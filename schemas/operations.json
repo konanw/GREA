@@ -1,0 +1,4950 @@
+{
+  "schema_version": 1,
+  "operations": [
+    {
+      "name": "command_catalog",
+      "description": "List GREA commands and their parser-derived parameters; optionally select a module and action.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "module": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "action": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "schema_version": {
+            "const": 1
+          },
+          "product": {
+            "const": "grea"
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "run_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "partial",
+              "error"
+            ]
+          },
+          "result": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "limits": {
+            "type": "object"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  },
+                  "message": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  },
+                  "retryable": {
+                    "type": "boolean"
+                  },
+                  "details": {
+                    "type": "object"
+                  },
+                  "next_action": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  }
+                },
+                "required": [
+                  "code",
+                  "message",
+                  "retryable",
+                  "details",
+                  "next_action"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "schema_version",
+          "product",
+          "version",
+          "operation",
+          "run_id",
+          "status",
+          "result",
+          "evidence",
+          "limitations",
+          "limits",
+          "error"
+        ],
+        "additionalProperties": false
+      },
+      "effects": [],
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "session",
+      "description": "Inspect grea identity, catalog digest and readiness without launching providers; optionally check an installed Skill.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "skill_dir": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Explicit local path; do not substitute a historical path."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "schema_version": {
+            "const": 1
+          },
+          "product": {
+            "const": "grea"
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "run_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "partial",
+              "error"
+            ]
+          },
+          "result": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "limits": {
+            "type": "object"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  },
+                  "message": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  },
+                  "retryable": {
+                    "type": "boolean"
+                  },
+                  "details": {
+                    "type": "object"
+                  },
+                  "next_action": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  }
+                },
+                "required": [
+                  "code",
+                  "message",
+                  "retryable",
+                  "details",
+                  "next_action"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "schema_version",
+          "product",
+          "version",
+          "operation",
+          "run_id",
+          "status",
+          "result",
+          "evidence",
+          "limitations",
+          "limits",
+          "error"
+        ],
+        "additionalProperties": false
+      },
+      "effects": [],
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "list_tools",
+      "description": "List the complete registered provider/helper inventory, including unavailable entries.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "schema_version": {
+            "const": 1
+          },
+          "product": {
+            "const": "grea"
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "run_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "partial",
+              "error"
+            ]
+          },
+          "result": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "limits": {
+            "type": "object"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  },
+                  "message": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  },
+                  "retryable": {
+                    "type": "boolean"
+                  },
+                  "details": {
+                    "type": "object"
+                  },
+                  "next_action": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  }
+                },
+                "required": [
+                  "code",
+                  "message",
+                  "retryable",
+                  "details",
+                  "next_action"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "schema_version",
+          "product",
+          "version",
+          "operation",
+          "run_id",
+          "status",
+          "result",
+          "evidence",
+          "limitations",
+          "limits",
+          "error"
+        ],
+        "additionalProperties": false
+      },
+      "effects": [],
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "describe_tool",
+      "description": "Read one registered tool contract, effects, command and limitations.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "tool_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Exact tool ID from list_tools; no implicit provider substitution."
+          }
+        },
+        "required": [
+          "tool_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "schema_version": {
+            "const": 1
+          },
+          "product": {
+            "const": "grea"
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "run_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "partial",
+              "error"
+            ]
+          },
+          "result": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "limits": {
+            "type": "object"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  },
+                  "message": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  },
+                  "retryable": {
+                    "type": "boolean"
+                  },
+                  "details": {
+                    "type": "object"
+                  },
+                  "next_action": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  }
+                },
+                "required": [
+                  "code",
+                  "message",
+                  "retryable",
+                  "details",
+                  "next_action"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "schema_version",
+          "product",
+          "version",
+          "operation",
+          "run_id",
+          "status",
+          "result",
+          "evidence",
+          "limitations",
+          "limits",
+          "error"
+        ],
+        "additionalProperties": false
+      },
+      "effects": [],
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "doctor",
+      "description": "Inspect installation presence; only run explicit selected version/help probes when probe=true.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "tool_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Exact tool ID from list_tools; no implicit provider substitution."
+            }
+          },
+          "probe": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "schema_version": {
+            "const": 1
+          },
+          "product": {
+            "const": "grea"
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "run_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "partial",
+              "error"
+            ]
+          },
+          "result": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "limits": {
+            "type": "object"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  },
+                  "message": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  },
+                  "retryable": {
+                    "type": "boolean"
+                  },
+                  "details": {
+                    "type": "object"
+                  },
+                  "next_action": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  }
+                },
+                "required": [
+                  "code",
+                  "message",
+                  "retryable",
+                  "details",
+                  "next_action"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "schema_version",
+          "product",
+          "version",
+          "operation",
+          "run_id",
+          "status",
+          "result",
+          "evidence",
+          "limitations",
+          "limits",
+          "error"
+        ],
+        "additionalProperties": false
+      },
+      "effects": [
+        "process_when_probe_requested"
+      ],
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "inspect_target",
+      "description": "Inventory a supplied artifact with content digests and explicit partial coverage; never execute it.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Explicit local path; do not substitute a historical path."
+          },
+          "max_files": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 1000,
+            "maximum": 100000
+          },
+          "max_bytes": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 268435456,
+            "maximum": 17179869184
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "schema_version": {
+            "const": 1
+          },
+          "product": {
+            "const": "grea"
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "run_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "partial",
+              "error"
+            ]
+          },
+          "result": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "limits": {
+            "type": "object"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  },
+                  "message": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  },
+                  "retryable": {
+                    "type": "boolean"
+                  },
+                  "details": {
+                    "type": "object"
+                  },
+                  "next_action": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  }
+                },
+                "required": [
+                  "code",
+                  "message",
+                  "retryable",
+                  "details",
+                  "next_action"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "schema_version",
+          "product",
+          "version",
+          "operation",
+          "run_id",
+          "status",
+          "result",
+          "evidence",
+          "limitations",
+          "limits",
+          "error"
+        ],
+        "additionalProperties": false
+      },
+      "effects": [
+        "filesystem_read"
+      ],
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "plan_workflow",
+      "description": "Select source/target-specific research, client or Go backend steps, dimensions and references; does not execute the plan.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "minLength": 1,
+            "description": "",
+            "enum": [
+              "recover",
+              "port",
+              "fix",
+              "reskin",
+              "evolve",
+              "refactor",
+              "performance",
+              "deliver",
+              "maintain",
+              "assess",
+              "evidence",
+              "research",
+              "feature",
+              "tuning",
+              "prototype",
+              "operate"
+            ]
+          },
+          "source_engine": {
+            "type": "string",
+            "minLength": 1,
+            "description": "",
+            "enum": [
+              "unknown",
+              "unity",
+              "cocos",
+              "laya",
+              "other"
+            ]
+          },
+          "engine_version": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "source_format": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "target_platform": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "acceptance_profile": {
+            "type": "string",
+            "minLength": 1,
+            "description": "",
+            "enum": [
+              "scoped",
+              "migration_no_regression",
+              "final_native_exit"
+            ]
+          },
+          "target_engine": {
+            "type": "string",
+            "minLength": 1,
+            "description": "",
+            "enum": [
+              "unity",
+              "cocos",
+              "none"
+            ],
+            "default": "unity"
+          },
+          "backend": {
+            "type": "string",
+            "minLength": 1,
+            "description": "",
+            "enum": [
+              "none",
+              "go"
+            ],
+            "default": "none"
+          },
+          "lifecycle_stage": {
+            "type": "string",
+            "minLength": 1,
+            "description": "",
+            "enum": [
+              "research",
+              "recover",
+              "reskin",
+              "develop",
+              "iterate",
+              "release",
+              "operate"
+            ]
+          },
+          "work_mode": {
+            "type": "string",
+            "minLength": 1,
+            "description": "",
+            "enum": [
+              "faithful",
+              "reskin",
+              "feature",
+              "tuning",
+              "prototype",
+              "operate"
+            ]
+          },
+          "delivery_level": {
+            "type": "string",
+            "minLength": 1,
+            "description": "",
+            "enum": [
+              "report",
+              "candidate",
+              "native_project",
+              "playable",
+              "release_candidate",
+              "operations_preview"
+            ]
+          },
+          "change_contract": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "oneOf": [
+              {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "schema_version",
+                  "scope",
+                  "baseline_sha256",
+                  "product_id",
+                  "baseline_product_id",
+                  "save_namespace",
+                  "baseline_save_namespace",
+                  "design",
+                  "allowed_changes",
+                  "invariants"
+                ],
+                "properties": {
+                  "schema_version": {
+                    "const": 1
+                  },
+                  "scope": {
+                    "const": "ui_ux"
+                  },
+                  "baseline_sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "product_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1024
+                  },
+                  "baseline_product_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1024
+                  },
+                  "save_namespace": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1024
+                  },
+                  "baseline_save_namespace": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1024
+                  },
+                  "design": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "state",
+                      "reference",
+                      "sha256"
+                    ],
+                    "properties": {
+                      "state": {
+                        "enum": [
+                          "candidate",
+                          "approved"
+                        ]
+                      },
+                      "reference": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 1024
+                      },
+                      "sha256": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{64}$"
+                      }
+                    }
+                  },
+                  "allowed_changes": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 5,
+                    "uniqueItems": true,
+                    "items": {
+                      "enum": [
+                        "visual_style",
+                        "layout",
+                        "navigation",
+                        "feedback",
+                        "readability"
+                      ]
+                    }
+                  },
+                  "invariants": {
+                    "type": "array",
+                    "minItems": 7,
+                    "maxItems": 7,
+                    "uniqueItems": true,
+                    "items": {
+                      "enum": [
+                        "combat_rules",
+                        "progression",
+                        "damage_hit_timing",
+                        "rng_choices",
+                        "costs_rewards_eligibility",
+                        "persistence_semantics",
+                        "animation_events_cancel"
+                      ]
+                    }
+                  },
+                  "ui_ux_budget": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1024
+                  },
+                  "art_production": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "stage",
+                      "ledger"
+                    ],
+                    "properties": {
+                      "stage": {
+                        "enum": [
+                          "style_sample",
+                          "art_production",
+                          "sample_replace",
+                          "full_reskin",
+                          "game_tuning"
+                        ]
+                      },
+                      "ledger": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "reference",
+                          "sha256"
+                        ],
+                        "properties": {
+                          "reference": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 1024
+                          },
+                          "sha256": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{64}$"
+                          }
+                        }
+                      },
+                      "reskin_complete": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "reference",
+                          "sha256"
+                        ],
+                        "properties": {
+                          "reference": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 1024
+                          },
+                          "sha256": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{64}$"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "product_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  },
+                  "baseline_product_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  },
+                  "save_namespace": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  },
+                  "baseline_save_namespace": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  },
+                  "user_source": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  },
+                  "objective": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  },
+                  "schema_version": {
+                    "const": 2
+                  },
+                  "scope": {
+                    "enum": [
+                      "faithful",
+                      "reskin",
+                      "feature",
+                      "tuning",
+                      "prototype",
+                      "operate"
+                    ]
+                  },
+                  "baseline_sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "design": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "state",
+                      "reference",
+                      "sha256"
+                    ],
+                    "properties": {
+                      "state": {
+                        "enum": [
+                          "candidate",
+                          "approved"
+                        ]
+                      },
+                      "reference": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 1024
+                      },
+                      "sha256": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{64}$"
+                      }
+                    }
+                  },
+                  "allowed_changes": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 128,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 4096
+                    }
+                  },
+                  "invariants": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 128,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 4096
+                    }
+                  },
+                  "verification": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 128,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 4096
+                    }
+                  },
+                  "compatibility": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "config",
+                      "save",
+                      "protocol",
+                      "pending"
+                    ],
+                    "properties": {
+                      "config": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 4096
+                      },
+                      "save": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 4096
+                      },
+                      "protocol": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 4096
+                      },
+                      "pending": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 4096
+                      }
+                    }
+                  },
+                  "experiment": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "question",
+                      "keep_discard_criteria"
+                    ],
+                    "properties": {
+                      "question": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 4096
+                      },
+                      "keep_discard_criteria": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 4096
+                      }
+                    }
+                  }
+                },
+                "required": [
+                  "product_id",
+                  "baseline_product_id",
+                  "save_namespace",
+                  "baseline_save_namespace",
+                  "user_source",
+                  "objective",
+                  "schema_version",
+                  "scope",
+                  "baseline_sha256",
+                  "design",
+                  "allowed_changes",
+                  "invariants",
+                  "verification",
+                  "compatibility"
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "schema_version": {
+            "const": 1
+          },
+          "product": {
+            "const": "grea"
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "run_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "partial",
+              "error"
+            ]
+          },
+          "result": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "limits": {
+            "type": "object"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  },
+                  "message": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  },
+                  "retryable": {
+                    "type": "boolean"
+                  },
+                  "details": {
+                    "type": "object"
+                  },
+                  "next_action": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  }
+                },
+                "required": [
+                  "code",
+                  "message",
+                  "retryable",
+                  "details",
+                  "next_action"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "schema_version",
+          "product",
+          "version",
+          "operation",
+          "run_id",
+          "status",
+          "result",
+          "evidence",
+          "limitations",
+          "limits",
+          "error"
+        ],
+        "additionalProperties": false
+      },
+      "effects": [],
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "run_tool",
+      "description": "Run one exact registered command with explicit argv and a new log directory; preserve nonzero/timeout/partial outcomes. Does not grant approval or assert game parity.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "tool_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Exact tool ID from list_tools; no implicit provider substitution."
+          },
+          "arguments": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "working_directory": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Optional existing absolute cwd; default is the new run directory. argv is never guessed or rewritten."
+          },
+          "run_dir": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Explicit local path; do not substitute a historical path."
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 120,
+            "maximum": 3600
+          },
+          "max_output_bytes": {
+            "type": "integer",
+            "minimum": 1024,
+            "default": 16777216,
+            "maximum": 1073741824
+          },
+          "max_inline_bytes": {
+            "type": "integer",
+            "minimum": 256,
+            "default": 32768,
+            "maximum": 1048576
+          }
+        },
+        "required": [
+          "tool_id",
+          "arguments",
+          "run_dir"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "schema_version": {
+            "const": 1
+          },
+          "product": {
+            "const": "grea"
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "run_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "partial",
+              "error"
+            ]
+          },
+          "result": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "limits": {
+            "type": "object"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  },
+                  "message": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  },
+                  "retryable": {
+                    "type": "boolean"
+                  },
+                  "details": {
+                    "type": "object"
+                  },
+                  "next_action": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  }
+                },
+                "required": [
+                  "code",
+                  "message",
+                  "retryable",
+                  "details",
+                  "next_action"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "schema_version",
+          "product",
+          "version",
+          "operation",
+          "run_id",
+          "status",
+          "result",
+          "evidence",
+          "limitations",
+          "limits",
+          "error"
+        ],
+        "additionalProperties": false
+      },
+      "effects": [
+        "process",
+        "filesystem_write",
+        "provider_declared_effects"
+      ],
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "init_case",
+      "description": "Create a project-local immutable baseline and explicit required acceptance dimensions. Existing cases are not overwritten.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project_dir": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Explicit local path; do not substitute a historical path."
+          },
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Explicit local path; do not substitute a historical path."
+          },
+          "mode": {
+            "type": "string",
+            "minLength": 1,
+            "description": "",
+            "enum": [
+              "recover",
+              "port",
+              "fix",
+              "reskin",
+              "evolve",
+              "refactor",
+              "performance",
+              "deliver",
+              "maintain",
+              "assess",
+              "evidence",
+              "research",
+              "feature",
+              "tuning",
+              "prototype",
+              "operate"
+            ]
+          },
+          "required_dimensions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "description": "",
+              "enum": [
+                "rules",
+                "runtime",
+                "visual",
+                "identity",
+                "performance",
+                "platform",
+                "native"
+              ]
+            }
+          },
+          "source_engine": {
+            "type": "string",
+            "minLength": 1,
+            "description": "",
+            "enum": [
+              "unknown",
+              "unity",
+              "cocos",
+              "laya",
+              "other"
+            ]
+          },
+          "engine_version": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "source_format": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "target_platform": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "acceptance_profile": {
+            "type": "string",
+            "minLength": 1,
+            "description": "",
+            "enum": [
+              "scoped",
+              "migration_no_regression",
+              "final_native_exit"
+            ]
+          },
+          "target_engine": {
+            "type": "string",
+            "minLength": 1,
+            "description": "",
+            "enum": [
+              "unity",
+              "cocos",
+              "none"
+            ],
+            "default": "unity"
+          },
+          "backend": {
+            "type": "string",
+            "minLength": 1,
+            "description": "",
+            "enum": [
+              "none",
+              "go"
+            ],
+            "default": "none"
+          },
+          "lifecycle_stage": {
+            "type": "string",
+            "minLength": 1,
+            "description": "",
+            "enum": [
+              "research",
+              "recover",
+              "reskin",
+              "develop",
+              "iterate",
+              "release",
+              "operate"
+            ]
+          },
+          "work_mode": {
+            "type": "string",
+            "minLength": 1,
+            "description": "",
+            "enum": [
+              "faithful",
+              "reskin",
+              "feature",
+              "tuning",
+              "prototype",
+              "operate"
+            ]
+          },
+          "delivery_level": {
+            "type": "string",
+            "minLength": 1,
+            "description": "",
+            "enum": [
+              "report",
+              "candidate",
+              "native_project",
+              "playable",
+              "release_candidate",
+              "operations_preview"
+            ]
+          },
+          "change_contract": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "oneOf": [
+              {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "schema_version",
+                  "scope",
+                  "baseline_sha256",
+                  "product_id",
+                  "baseline_product_id",
+                  "save_namespace",
+                  "baseline_save_namespace",
+                  "design",
+                  "allowed_changes",
+                  "invariants"
+                ],
+                "properties": {
+                  "schema_version": {
+                    "const": 1
+                  },
+                  "scope": {
+                    "const": "ui_ux"
+                  },
+                  "baseline_sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "product_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1024
+                  },
+                  "baseline_product_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1024
+                  },
+                  "save_namespace": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1024
+                  },
+                  "baseline_save_namespace": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1024
+                  },
+                  "design": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "state",
+                      "reference",
+                      "sha256"
+                    ],
+                    "properties": {
+                      "state": {
+                        "enum": [
+                          "candidate",
+                          "approved"
+                        ]
+                      },
+                      "reference": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 1024
+                      },
+                      "sha256": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{64}$"
+                      }
+                    }
+                  },
+                  "allowed_changes": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 5,
+                    "uniqueItems": true,
+                    "items": {
+                      "enum": [
+                        "visual_style",
+                        "layout",
+                        "navigation",
+                        "feedback",
+                        "readability"
+                      ]
+                    }
+                  },
+                  "invariants": {
+                    "type": "array",
+                    "minItems": 7,
+                    "maxItems": 7,
+                    "uniqueItems": true,
+                    "items": {
+                      "enum": [
+                        "combat_rules",
+                        "progression",
+                        "damage_hit_timing",
+                        "rng_choices",
+                        "costs_rewards_eligibility",
+                        "persistence_semantics",
+                        "animation_events_cancel"
+                      ]
+                    }
+                  },
+                  "ui_ux_budget": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1024
+                  },
+                  "art_production": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "stage",
+                      "ledger"
+                    ],
+                    "properties": {
+                      "stage": {
+                        "enum": [
+                          "style_sample",
+                          "art_production",
+                          "sample_replace",
+                          "full_reskin",
+                          "game_tuning"
+                        ]
+                      },
+                      "ledger": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "reference",
+                          "sha256"
+                        ],
+                        "properties": {
+                          "reference": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 1024
+                          },
+                          "sha256": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{64}$"
+                          }
+                        }
+                      },
+                      "reskin_complete": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "reference",
+                          "sha256"
+                        ],
+                        "properties": {
+                          "reference": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 1024
+                          },
+                          "sha256": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{64}$"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "product_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  },
+                  "baseline_product_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  },
+                  "save_namespace": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  },
+                  "baseline_save_namespace": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  },
+                  "user_source": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  },
+                  "objective": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  },
+                  "schema_version": {
+                    "const": 2
+                  },
+                  "scope": {
+                    "enum": [
+                      "faithful",
+                      "reskin",
+                      "feature",
+                      "tuning",
+                      "prototype",
+                      "operate"
+                    ]
+                  },
+                  "baseline_sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "design": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "state",
+                      "reference",
+                      "sha256"
+                    ],
+                    "properties": {
+                      "state": {
+                        "enum": [
+                          "candidate",
+                          "approved"
+                        ]
+                      },
+                      "reference": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 1024
+                      },
+                      "sha256": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{64}$"
+                      }
+                    }
+                  },
+                  "allowed_changes": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 128,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 4096
+                    }
+                  },
+                  "invariants": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 128,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 4096
+                    }
+                  },
+                  "verification": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 128,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 4096
+                    }
+                  },
+                  "compatibility": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "config",
+                      "save",
+                      "protocol",
+                      "pending"
+                    ],
+                    "properties": {
+                      "config": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 4096
+                      },
+                      "save": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 4096
+                      },
+                      "protocol": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 4096
+                      },
+                      "pending": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 4096
+                      }
+                    }
+                  },
+                  "experiment": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "question",
+                      "keep_discard_criteria"
+                    ],
+                    "properties": {
+                      "question": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 4096
+                      },
+                      "keep_discard_criteria": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 4096
+                      }
+                    }
+                  }
+                },
+                "required": [
+                  "product_id",
+                  "baseline_product_id",
+                  "save_namespace",
+                  "baseline_save_namespace",
+                  "user_source",
+                  "objective",
+                  "schema_version",
+                  "scope",
+                  "baseline_sha256",
+                  "design",
+                  "allowed_changes",
+                  "invariants",
+                  "verification",
+                  "compatibility"
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "project_dir",
+          "source",
+          "mode"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "schema_version": {
+            "const": 1
+          },
+          "product": {
+            "const": "grea"
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "run_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "partial",
+              "error"
+            ]
+          },
+          "result": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "limits": {
+            "type": "object"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  },
+                  "message": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  },
+                  "retryable": {
+                    "type": "boolean"
+                  },
+                  "details": {
+                    "type": "object"
+                  },
+                  "next_action": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  }
+                },
+                "required": [
+                  "code",
+                  "message",
+                  "retryable",
+                  "details",
+                  "next_action"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "schema_version",
+          "product",
+          "version",
+          "operation",
+          "run_id",
+          "status",
+          "result",
+          "evidence",
+          "limitations",
+          "limits",
+          "error"
+        ],
+        "additionalProperties": false
+      },
+      "effects": [
+        "filesystem_write"
+      ],
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "add_evidence",
+      "description": "Register an existing evidence file and its source/candidate role with a verified digest. The role is caller-declared, not authenticated original gameplay.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "case_dir": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Project .grea case directory, or its owning project directory."
+          },
+          "kind": {
+            "type": "string",
+            "minLength": 1,
+            "description": "",
+            "enum": [
+              "original_static",
+              "original_runtime",
+              "candidate_runtime",
+              "approved_design",
+              "test_report",
+              "build_manifest"
+            ]
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Explicit local path; do not substitute a historical path."
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "revision_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "run_instance": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          }
+        },
+        "required": [
+          "case_dir",
+          "kind",
+          "path",
+          "description"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "schema_version": {
+            "const": 1
+          },
+          "product": {
+            "const": "grea"
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "run_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "partial",
+              "error"
+            ]
+          },
+          "result": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "limits": {
+            "type": "object"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  },
+                  "message": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  },
+                  "retryable": {
+                    "type": "boolean"
+                  },
+                  "details": {
+                    "type": "object"
+                  },
+                  "next_action": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  }
+                },
+                "required": [
+                  "code",
+                  "message",
+                  "retryable",
+                  "details",
+                  "next_action"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "schema_version",
+          "product",
+          "version",
+          "operation",
+          "run_id",
+          "status",
+          "result",
+          "evidence",
+          "limitations",
+          "limits",
+          "error"
+        ],
+        "additionalProperties": false
+      },
+      "effects": [
+        "filesystem_read",
+        "filesystem_write"
+      ],
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "record_verification",
+      "description": "Record an explicit reviewer verdict for one dimension, bound to existing evidence IDs. It records a claim; it does not run tests or inspect images.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "case_dir": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Project .grea case directory, or its owning project directory."
+          },
+          "dimension": {
+            "type": "string",
+            "minLength": 1,
+            "description": "",
+            "enum": [
+              "rules",
+              "runtime",
+              "visual",
+              "identity",
+              "performance",
+              "platform",
+              "native"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "minLength": 1,
+            "description": "",
+            "enum": [
+              "passed",
+              "failed",
+              "not_run",
+              "not_applicable"
+            ]
+          },
+          "evidence_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "description": ""
+            }
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "revision_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          }
+        },
+        "required": [
+          "case_dir",
+          "dimension",
+          "status",
+          "evidence_ids",
+          "note"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "schema_version": {
+            "const": 1
+          },
+          "product": {
+            "const": "grea"
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "run_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "partial",
+              "error"
+            ]
+          },
+          "result": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "limits": {
+            "type": "object"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  },
+                  "message": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  },
+                  "retryable": {
+                    "type": "boolean"
+                  },
+                  "details": {
+                    "type": "object"
+                  },
+                  "next_action": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  }
+                },
+                "required": [
+                  "code",
+                  "message",
+                  "retryable",
+                  "details",
+                  "next_action"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "schema_version",
+          "product",
+          "version",
+          "operation",
+          "run_id",
+          "status",
+          "result",
+          "evidence",
+          "limitations",
+          "limits",
+          "error"
+        ],
+        "additionalProperties": false
+      },
+      "effects": [
+        "filesystem_write"
+      ],
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "case_status",
+      "description": "Recheck source/evidence integrity and report declared verdicts, missing coverage and contradictions. Static evidence cannot substitute for runtime/visual proof.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "case_dir": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Project .grea case directory, or its owning project directory."
+          },
+          "revision_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "max_hash_bytes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 68719476736
+          }
+        },
+        "required": [
+          "case_dir"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "schema_version": {
+            "const": 1
+          },
+          "product": {
+            "const": "grea"
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "run_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "partial",
+              "error"
+            ]
+          },
+          "result": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "limits": {
+            "type": "object"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  },
+                  "message": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  },
+                  "retryable": {
+                    "type": "boolean"
+                  },
+                  "details": {
+                    "type": "object"
+                  },
+                  "next_action": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  }
+                },
+                "required": [
+                  "code",
+                  "message",
+                  "retryable",
+                  "details",
+                  "next_action"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "schema_version",
+          "product",
+          "version",
+          "operation",
+          "run_id",
+          "status",
+          "result",
+          "evidence",
+          "limitations",
+          "limits",
+          "error"
+        ],
+        "additionalProperties": false
+      },
+      "effects": [
+        "filesystem_read"
+      ],
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "start_case_revision",
+      "description": "Freeze an explicit candidate selection and optional build identity as a new immutable revision; preserves old records.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "case_dir": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Project .grea case directory, or its owning project directory."
+          },
+          "candidate_root": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Explicit local path; do not substitute a historical path."
+          },
+          "candidate_files": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Explicit local path; do not substitute a historical path."
+            },
+            "minItems": 1,
+            "maxItems": 1000,
+            "uniqueItems": true
+          },
+          "platform": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "qa_profile": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "build_manifest": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Explicit local path; do not substitute a historical path."
+          },
+          "build_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Explicit local path; do not substitute a historical path."
+          },
+          "mode": {
+            "type": "string",
+            "minLength": 1,
+            "description": "",
+            "enum": [
+              "recover",
+              "port",
+              "fix",
+              "reskin",
+              "evolve",
+              "refactor",
+              "performance",
+              "deliver",
+              "maintain",
+              "assess",
+              "evidence",
+              "research",
+              "feature",
+              "tuning",
+              "prototype",
+              "operate"
+            ]
+          },
+          "required_dimensions_override": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "description": "",
+              "enum": [
+                "rules",
+                "runtime",
+                "visual",
+                "identity",
+                "performance",
+                "platform",
+                "native"
+              ]
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "lifecycle_stage": {
+            "type": "string",
+            "minLength": 1,
+            "description": "",
+            "enum": [
+              "research",
+              "recover",
+              "reskin",
+              "develop",
+              "iterate",
+              "release",
+              "operate"
+            ]
+          },
+          "work_mode": {
+            "type": "string",
+            "minLength": 1,
+            "description": "",
+            "enum": [
+              "faithful",
+              "reskin",
+              "feature",
+              "tuning",
+              "prototype",
+              "operate"
+            ]
+          },
+          "delivery_level": {
+            "type": "string",
+            "minLength": 1,
+            "description": "",
+            "enum": [
+              "report",
+              "candidate",
+              "native_project",
+              "playable",
+              "release_candidate",
+              "operations_preview"
+            ]
+          },
+          "change_contract": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "oneOf": [
+              {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "schema_version",
+                  "scope",
+                  "baseline_sha256",
+                  "product_id",
+                  "baseline_product_id",
+                  "save_namespace",
+                  "baseline_save_namespace",
+                  "design",
+                  "allowed_changes",
+                  "invariants"
+                ],
+                "properties": {
+                  "schema_version": {
+                    "const": 1
+                  },
+                  "scope": {
+                    "const": "ui_ux"
+                  },
+                  "baseline_sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "product_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1024
+                  },
+                  "baseline_product_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1024
+                  },
+                  "save_namespace": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1024
+                  },
+                  "baseline_save_namespace": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1024
+                  },
+                  "design": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "state",
+                      "reference",
+                      "sha256"
+                    ],
+                    "properties": {
+                      "state": {
+                        "enum": [
+                          "candidate",
+                          "approved"
+                        ]
+                      },
+                      "reference": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 1024
+                      },
+                      "sha256": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{64}$"
+                      }
+                    }
+                  },
+                  "allowed_changes": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 5,
+                    "uniqueItems": true,
+                    "items": {
+                      "enum": [
+                        "visual_style",
+                        "layout",
+                        "navigation",
+                        "feedback",
+                        "readability"
+                      ]
+                    }
+                  },
+                  "invariants": {
+                    "type": "array",
+                    "minItems": 7,
+                    "maxItems": 7,
+                    "uniqueItems": true,
+                    "items": {
+                      "enum": [
+                        "combat_rules",
+                        "progression",
+                        "damage_hit_timing",
+                        "rng_choices",
+                        "costs_rewards_eligibility",
+                        "persistence_semantics",
+                        "animation_events_cancel"
+                      ]
+                    }
+                  },
+                  "ui_ux_budget": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1024
+                  },
+                  "art_production": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "stage",
+                      "ledger"
+                    ],
+                    "properties": {
+                      "stage": {
+                        "enum": [
+                          "style_sample",
+                          "art_production",
+                          "sample_replace",
+                          "full_reskin",
+                          "game_tuning"
+                        ]
+                      },
+                      "ledger": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "reference",
+                          "sha256"
+                        ],
+                        "properties": {
+                          "reference": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 1024
+                          },
+                          "sha256": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{64}$"
+                          }
+                        }
+                      },
+                      "reskin_complete": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "reference",
+                          "sha256"
+                        ],
+                        "properties": {
+                          "reference": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 1024
+                          },
+                          "sha256": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{64}$"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "product_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  },
+                  "baseline_product_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  },
+                  "save_namespace": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  },
+                  "baseline_save_namespace": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  },
+                  "user_source": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  },
+                  "objective": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  },
+                  "schema_version": {
+                    "const": 2
+                  },
+                  "scope": {
+                    "enum": [
+                      "faithful",
+                      "reskin",
+                      "feature",
+                      "tuning",
+                      "prototype",
+                      "operate"
+                    ]
+                  },
+                  "baseline_sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "design": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "state",
+                      "reference",
+                      "sha256"
+                    ],
+                    "properties": {
+                      "state": {
+                        "enum": [
+                          "candidate",
+                          "approved"
+                        ]
+                      },
+                      "reference": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 1024
+                      },
+                      "sha256": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{64}$"
+                      }
+                    }
+                  },
+                  "allowed_changes": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 128,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 4096
+                    }
+                  },
+                  "invariants": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 128,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 4096
+                    }
+                  },
+                  "verification": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 128,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 4096
+                    }
+                  },
+                  "compatibility": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "config",
+                      "save",
+                      "protocol",
+                      "pending"
+                    ],
+                    "properties": {
+                      "config": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 4096
+                      },
+                      "save": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 4096
+                      },
+                      "protocol": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 4096
+                      },
+                      "pending": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 4096
+                      }
+                    }
+                  },
+                  "experiment": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "question",
+                      "keep_discard_criteria"
+                    ],
+                    "properties": {
+                      "question": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 4096
+                      },
+                      "keep_discard_criteria": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 4096
+                      }
+                    }
+                  }
+                },
+                "required": [
+                  "product_id",
+                  "baseline_product_id",
+                  "save_namespace",
+                  "baseline_save_namespace",
+                  "user_source",
+                  "objective",
+                  "schema_version",
+                  "scope",
+                  "baseline_sha256",
+                  "design",
+                  "allowed_changes",
+                  "invariants",
+                  "verification",
+                  "compatibility"
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "case_dir",
+          "candidate_root",
+          "candidate_files",
+          "platform",
+          "qa_profile"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "schema_version": {
+            "const": 1
+          },
+          "product": {
+            "const": "grea"
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "run_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "partial",
+              "error"
+            ]
+          },
+          "result": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "limits": {
+            "type": "object"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  },
+                  "message": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  },
+                  "retryable": {
+                    "type": "boolean"
+                  },
+                  "details": {
+                    "type": "object"
+                  },
+                  "next_action": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  }
+                },
+                "required": [
+                  "code",
+                  "message",
+                  "retryable",
+                  "details",
+                  "next_action"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "schema_version",
+          "product",
+          "version",
+          "operation",
+          "run_id",
+          "status",
+          "result",
+          "evidence",
+          "limitations",
+          "limits",
+          "error"
+        ],
+        "additionalProperties": false
+      },
+      "effects": [
+        "filesystem_read",
+        "filesystem_write"
+      ],
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "audit_unity_dependencies",
+      "description": "Audit a Unity Assets text-GUID dependency closure from explicit root assets. Dynamic references still require Editor verification.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "run_dir": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Explicit local path; do not substitute a historical path."
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 120,
+            "maximum": 3600
+          },
+          "max_output_bytes": {
+            "type": "integer",
+            "minimum": 1024,
+            "default": 16777216,
+            "maximum": 1073741824
+          },
+          "max_inline_bytes": {
+            "type": "integer",
+            "minimum": 256,
+            "default": 32768,
+            "maximum": 1048576
+          },
+          "assets": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Explicit local path; do not substitute a historical path."
+          },
+          "roots": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "description": ""
+            },
+            "minItems": 1
+          },
+          "output": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Explicit local path; do not substitute a historical path."
+          }
+        },
+        "required": [
+          "assets",
+          "roots",
+          "output",
+          "run_dir"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "schema_version": {
+            "const": 1
+          },
+          "product": {
+            "const": "grea"
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "run_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "partial",
+              "error"
+            ]
+          },
+          "result": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "limits": {
+            "type": "object"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  },
+                  "message": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  },
+                  "retryable": {
+                    "type": "boolean"
+                  },
+                  "details": {
+                    "type": "object"
+                  },
+                  "next_action": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  }
+                },
+                "required": [
+                  "code",
+                  "message",
+                  "retryable",
+                  "details",
+                  "next_action"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "schema_version",
+          "product",
+          "version",
+          "operation",
+          "run_id",
+          "status",
+          "result",
+          "evidence",
+          "limitations",
+          "limits",
+          "error"
+        ],
+        "additionalProperties": false
+      },
+      "effects": [
+        "filesystem_read",
+        "filesystem_write",
+        "process"
+      ],
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "snapshot_unity_assets",
+      "description": "Snapshot Unity asset paths, GUIDs, contents and Resources keys without moving assets or modifying Unity.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "run_dir": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Explicit local path; do not substitute a historical path."
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 120,
+            "maximum": 3600
+          },
+          "max_output_bytes": {
+            "type": "integer",
+            "minimum": 1024,
+            "default": 16777216,
+            "maximum": 1073741824
+          },
+          "max_inline_bytes": {
+            "type": "integer",
+            "minimum": 256,
+            "default": 32768,
+            "maximum": 1048576
+          },
+          "assets": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Explicit local path; do not substitute a historical path."
+          },
+          "output": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Explicit local path; do not substitute a historical path."
+          }
+        },
+        "required": [
+          "assets",
+          "output",
+          "run_dir"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "schema_version": {
+            "const": 1
+          },
+          "product": {
+            "const": "grea"
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "run_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "partial",
+              "error"
+            ]
+          },
+          "result": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "limits": {
+            "type": "object"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  },
+                  "message": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  },
+                  "retryable": {
+                    "type": "boolean"
+                  },
+                  "details": {
+                    "type": "object"
+                  },
+                  "next_action": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  }
+                },
+                "required": [
+                  "code",
+                  "message",
+                  "retryable",
+                  "details",
+                  "next_action"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "schema_version",
+          "product",
+          "version",
+          "operation",
+          "run_id",
+          "status",
+          "result",
+          "evidence",
+          "limitations",
+          "limits",
+          "error"
+        ],
+        "additionalProperties": false
+      },
+      "effects": [
+        "filesystem_read",
+        "filesystem_write",
+        "process"
+      ],
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "compare_gameplay_traces",
+      "description": "Find the first divergence between two ordered gameplay JSONL traces at explicit JSON Pointer fields. Does not establish correct sampling or reorder concurrent events.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "run_dir": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Explicit local path; do not substitute a historical path."
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 120,
+            "maximum": 3600
+          },
+          "max_output_bytes": {
+            "type": "integer",
+            "minimum": 1024,
+            "default": 16777216,
+            "maximum": 1073741824
+          },
+          "max_inline_bytes": {
+            "type": "integer",
+            "minimum": 256,
+            "default": 32768,
+            "maximum": 1048576
+          },
+          "before": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Explicit local path; do not substitute a historical path."
+          },
+          "after": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Explicit local path; do not substitute a historical path."
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          }
+        },
+        "required": [
+          "before",
+          "after",
+          "fields",
+          "run_dir"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "schema_version": {
+            "const": 1
+          },
+          "product": {
+            "const": "grea"
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "run_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "partial",
+              "error"
+            ]
+          },
+          "result": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "limits": {
+            "type": "object"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  },
+                  "message": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  },
+                  "retryable": {
+                    "type": "boolean"
+                  },
+                  "details": {
+                    "type": "object"
+                  },
+                  "next_action": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  }
+                },
+                "required": [
+                  "code",
+                  "message",
+                  "retryable",
+                  "details",
+                  "next_action"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "schema_version",
+          "product",
+          "version",
+          "operation",
+          "run_id",
+          "status",
+          "result",
+          "evidence",
+          "limitations",
+          "limits",
+          "error"
+        ],
+        "additionalProperties": false
+      },
+      "effects": [
+        "filesystem_read",
+        "filesystem_write",
+        "process"
+      ],
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "inspect_numeric_texture",
+      "description": "Validate raw floating-point texture bytes (VAT/numeric maps); ordinary PNG imagery is not equivalent numeric evidence.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "run_dir": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Explicit local path; do not substitute a historical path."
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 120,
+            "maximum": 3600
+          },
+          "max_output_bytes": {
+            "type": "integer",
+            "minimum": 1024,
+            "default": 16777216,
+            "maximum": 1073741824
+          },
+          "max_inline_bytes": {
+            "type": "integer",
+            "minimum": 256,
+            "default": 32768,
+            "maximum": 1048576
+          },
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Explicit local path; do not substitute a historical path."
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 1
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 1
+          },
+          "channels": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 4,
+            "maximum": 4
+          },
+          "dtype": {
+            "type": "string",
+            "minLength": 1,
+            "description": "",
+            "enum": [
+              "f16",
+              "f32"
+            ]
+          },
+          "endian": {
+            "type": "string",
+            "minLength": 1,
+            "description": "",
+            "enum": [
+              "little",
+              "big"
+            ],
+            "default": "little"
+          },
+          "candidate": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Explicit local path; do not substitute a historical path."
+          }
+        },
+        "required": [
+          "source",
+          "width",
+          "height",
+          "channels",
+          "dtype",
+          "run_dir"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "schema_version": {
+            "const": 1
+          },
+          "product": {
+            "const": "grea"
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "run_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "partial",
+              "error"
+            ]
+          },
+          "result": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "limits": {
+            "type": "object"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  },
+                  "message": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  },
+                  "retryable": {
+                    "type": "boolean"
+                  },
+                  "details": {
+                    "type": "object"
+                  },
+                  "next_action": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  }
+                },
+                "required": [
+                  "code",
+                  "message",
+                  "retryable",
+                  "details",
+                  "next_action"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "schema_version",
+          "product",
+          "version",
+          "operation",
+          "run_id",
+          "status",
+          "result",
+          "evidence",
+          "limitations",
+          "limits",
+          "error"
+        ],
+        "additionalProperties": false
+      },
+      "effects": [
+        "filesystem_read",
+        "filesystem_write",
+        "process"
+      ],
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "validate_unity_project",
+      "description": "Read-only profile/path/dependency/assembly checks. No Unity launch, writes or runtime acceptance.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project_root": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Explicit local path; do not substitute a historical path."
+          },
+          "profile": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Project-root-relative profile JSON path; absolute paths are rejected.",
+            "default": "grea-project.json"
+          },
+          "mode": {
+            "type": "string",
+            "minLength": 1,
+            "description": "",
+            "enum": [
+              "new",
+              "adopt",
+              "refactor"
+            ],
+            "default": "adopt"
+          },
+          "scope": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "description": ""
+            },
+            "minItems": 1,
+            "maxItems": 100,
+            "uniqueItems": true
+          },
+          "baseline": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Project-root-relative existing file within evidenceRoot; caller-declared behavioral baseline."
+          },
+          "max_files": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 2000,
+            "maximum": 100000
+          },
+          "max_bytes": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 67108864,
+            "maximum": 1073741824
+          }
+        },
+        "required": [
+          "project_root"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "schema_version": {
+            "const": 1
+          },
+          "product": {
+            "const": "grea"
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "run_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "partial",
+              "error"
+            ]
+          },
+          "result": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "limits": {
+            "type": "object"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  },
+                  "message": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  },
+                  "retryable": {
+                    "type": "boolean"
+                  },
+                  "details": {
+                    "type": "object"
+                  },
+                  "next_action": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  }
+                },
+                "required": [
+                  "code",
+                  "message",
+                  "retryable",
+                  "details",
+                  "next_action"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "schema_version",
+          "product",
+          "version",
+          "operation",
+          "run_id",
+          "status",
+          "result",
+          "evidence",
+          "limitations",
+          "limits",
+          "error"
+        ],
+        "additionalProperties": false
+      },
+      "effects": [
+        "filesystem_read"
+      ],
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "plan_unity_project",
+      "description": "Create a deterministic design-only Unity plan on stdout. No generation or project writes; generationReady is always false for this read-only operation.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project_root": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Explicit local path; do not substitute a historical path."
+          },
+          "profile": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Project-root-relative profile JSON path; absolute paths are rejected.",
+            "default": "grea-project.json"
+          },
+          "mode": {
+            "type": "string",
+            "minLength": 1,
+            "description": "",
+            "enum": [
+              "new",
+              "adopt",
+              "refactor"
+            ],
+            "default": "adopt"
+          },
+          "scope": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "description": ""
+            },
+            "minItems": 1,
+            "maxItems": 100,
+            "uniqueItems": true
+          },
+          "baseline": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Project-root-relative existing file within evidenceRoot; caller-declared behavioral baseline."
+          },
+          "max_files": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 2000,
+            "maximum": 100000
+          },
+          "max_bytes": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 67108864,
+            "maximum": 1073741824
+          },
+          "expected_plan_id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "required": [
+          "project_root"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "schema_version": {
+            "const": 1
+          },
+          "product": {
+            "const": "grea"
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "run_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "partial",
+              "error"
+            ]
+          },
+          "result": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "limits": {
+            "type": "object"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  },
+                  "message": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  },
+                  "retryable": {
+                    "type": "boolean"
+                  },
+                  "details": {
+                    "type": "object"
+                  },
+                  "next_action": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  }
+                },
+                "required": [
+                  "code",
+                  "message",
+                  "retryable",
+                  "details",
+                  "next_action"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "schema_version",
+          "product",
+          "version",
+          "operation",
+          "run_id",
+          "status",
+          "result",
+          "evidence",
+          "limitations",
+          "limits",
+          "error"
+        ],
+        "additionalProperties": false
+      },
+      "effects": [
+        "filesystem_read"
+      ],
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "plan_unity_generation",
+      "description": "Plan create-only recipe or read-only adopt. No Unity process or writes.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project_root": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Explicit local path; do not substitute a historical path."
+          },
+          "profile": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Explicit local path; do not substitute a historical path.",
+            "default": "grea-project.json"
+          },
+          "mode": {
+            "type": "string",
+            "minLength": 1,
+            "description": "",
+            "enum": [
+              "new",
+              "adopt"
+            ],
+            "default": "new"
+          }
+        },
+        "required": [
+          "project_root"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "schema_version": {
+            "const": 1
+          },
+          "product": {
+            "const": "grea"
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "run_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "partial",
+              "error"
+            ]
+          },
+          "result": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "limits": {
+            "type": "object"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  },
+                  "message": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  },
+                  "retryable": {
+                    "type": "boolean"
+                  },
+                  "details": {
+                    "type": "object"
+                  },
+                  "next_action": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  }
+                },
+                "required": [
+                  "code",
+                  "message",
+                  "retryable",
+                  "details",
+                  "next_action"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "schema_version",
+          "product",
+          "version",
+          "operation",
+          "run_id",
+          "status",
+          "result",
+          "evidence",
+          "limitations",
+          "limits",
+          "error"
+        ],
+        "additionalProperties": false
+      },
+      "effects": [
+        "filesystem_read"
+      ],
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "generate_unity_project",
+      "description": "Generate a new staged Unity project with Editor-created prefabs, verify and publish. Existing owned projects are verified without overwrites.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project_root": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Explicit local path; do not substitute a historical path."
+          },
+          "profile": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Explicit local path; do not substitute a historical path.",
+            "default": "grea-project.json"
+          },
+          "run_dir": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Project-root-relative new evidence directory, or exact previous run for recovery."
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 240,
+            "maximum": 3600
+          },
+          "max_output_bytes": {
+            "type": "integer",
+            "minimum": 1024,
+            "default": 16777216,
+            "maximum": 1073741824
+          },
+          "max_inline_bytes": {
+            "type": "integer",
+            "minimum": 256,
+            "default": 32768,
+            "maximum": 1048576
+          },
+          "plan_id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "required": [
+          "project_root",
+          "run_dir",
+          "plan_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "schema_version": {
+            "const": 1
+          },
+          "product": {
+            "const": "grea"
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "run_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "partial",
+              "error"
+            ]
+          },
+          "result": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "limits": {
+            "type": "object"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  },
+                  "message": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  },
+                  "retryable": {
+                    "type": "boolean"
+                  },
+                  "details": {
+                    "type": "object"
+                  },
+                  "next_action": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  }
+                },
+                "required": [
+                  "code",
+                  "message",
+                  "retryable",
+                  "details",
+                  "next_action"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "schema_version",
+          "product",
+          "version",
+          "operation",
+          "run_id",
+          "status",
+          "result",
+          "evidence",
+          "limitations",
+          "limits",
+          "error"
+        ],
+        "additionalProperties": false
+      },
+      "effects": [
+        "filesystem_read",
+        "filesystem_write",
+        "process"
+      ],
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "recover_unity_generation",
+      "description": "Resume a specific interrupted generation run after identity checks. Conflicts are retained; no automatic deletion or overwrite.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project_root": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Explicit local path; do not substitute a historical path."
+          },
+          "profile": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Explicit local path; do not substitute a historical path.",
+            "default": "grea-project.json"
+          },
+          "run_dir": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Project-root-relative new evidence directory, or exact previous run for recovery."
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 240,
+            "maximum": 3600
+          },
+          "max_output_bytes": {
+            "type": "integer",
+            "minimum": 1024,
+            "default": 16777216,
+            "maximum": 1073741824
+          },
+          "max_inline_bytes": {
+            "type": "integer",
+            "minimum": 256,
+            "default": 32768,
+            "maximum": 1048576
+          }
+        },
+        "required": [
+          "project_root",
+          "run_dir"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "schema_version": {
+            "const": 1
+          },
+          "product": {
+            "const": "grea"
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "run_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "partial",
+              "error"
+            ]
+          },
+          "result": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "limits": {
+            "type": "object"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  },
+                  "message": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  },
+                  "retryable": {
+                    "type": "boolean"
+                  },
+                  "details": {
+                    "type": "object"
+                  },
+                  "next_action": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  }
+                },
+                "required": [
+                  "code",
+                  "message",
+                  "retryable",
+                  "details",
+                  "next_action"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "schema_version",
+          "product",
+          "version",
+          "operation",
+          "run_id",
+          "status",
+          "result",
+          "evidence",
+          "limitations",
+          "limits",
+          "error"
+        ],
+        "additionalProperties": false
+      },
+      "effects": [
+        "filesystem_read",
+        "filesystem_write",
+        "process"
+      ],
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    }
+  ],
+  "sha256": "e6a5c9407feafd4bff197a74352269deb307b8b68a8f8bed9a24c4f984e5be64"
+}

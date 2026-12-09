@@ -1,0 +1,39 @@
+{
+  "name": "grea",
+  "version": "1.0.0",
+  "description": "GREA game research, source recovery, native project development and release, with five Skills and a shared CLI/MCP command catalog.",
+  "author": {
+    "name": "GREA contributors",
+    "url": "https://github.com/konanw/GREA"
+  },
+  "homepage": "https://github.com/konanw/GREA",
+  "license": "MIT",
+  "mcpServers": {
+    "grea": {
+      "command": "uv",
+      "args": [
+        "run",
+        "--no-project",
+        "--python",
+        "3.12",
+        "--",
+        "python",
+        "-I",
+        "-B",
+        "${CLAUDE_PLUGIN_ROOT}/launch.py",
+        "mcp"
+      ],
+      "type": "stdio"
+    }
+  },
+  "keywords": [
+    "unity",
+    "game-recovery",
+    "reverse-engineering",
+    "cocos-creator",
+    "laya",
+    "native-port",
+    "il2cpp",
+    "assetripper"
+  ]
+}

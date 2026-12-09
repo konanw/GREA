@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "scope": "adopted-sprite-source-geometry",
+  "status": "native-apply-and-cold-read-passed",
+  "sourceUnity": "2021.3.30f1",
+  "targetUnity": "6000.6.2f1",
+  "reader": {
+    "name": "UnityPy",
+    "version": "1.25.3"
+  },
+  "sourceCodeExecuted": false,
+  "sourceBundleSha256": "b2bd6cf27a1b16f43e0565e0c71ac761924bfba755a2fcdaa8afb9600075483e",
+  "typedObjectsSha256": "9dd4882b1e973ff24190f7fabb798919ec056c08063f5f07841c939ec2d520e3",
+  "jobSha256": "53427a6cf937c17501b322d8b4f5adabad47a37586c097dba627411ff89a1a93",
+  "helpers": [
+    {
+      "path": "NativeHelpers/UnityPrefabEmbeddedAssets.cs",
+      "sha256": "0659fe1dd673075ae26dd9fa5522d83b8d8dfc62ee3af29ba51223086f1a24cb"
+    },
+    {
+      "path": "NativeHelpers/UnitySpriteGeometryRepair.cs",
+      "sha256": "fccc9e16e9aec8a4ac7c4e3c031ba8aaad13e712303d781b44b2f7aea63db675"
+    }
+  ],
+  "native": {
+    "applyExitCode": 0,
+    "coldExitCode": 0,
+    "sprites": 9,
+    "applyReportSha256": "92dba4503f2ea8f3868dab0de039b9371023d1d6783c4a4a5c5f511436075550",
+    "coldReportSha256": "a597ef45dd9e407494743eca53b5ff6255aa5dfe4139b8d4b98b3bed91d0c7fc",
+    "metadataUnchanged": true,
+    "textureFilesUnchanged": true,
+    "renderTextureBindingUnchanged": true,
+    "persistentIdentityUnchanged": true,
+    "sourceMeshAndUvVerified": true,
+    "coldAssetsByteStable": true
+  },
+  "failuresPreserved": [
+    {
+      "attempt": 1,
+      "exitCode": 1,
+      "beforeEdits": true,
+      "cause": "Float32 arithmetic preflight rejected excess intermediate precision",
+      "reportSha256": "901325079ffcd2a035ef37d069dd86aa5ebba2ae0f11f8b975bd9f755190a521"
+    },
+    {
+      "attempt": 2,
+      "exitCode": 1,
+      "beforeEdits": true,
+      "cause": "Pinned texture did not match one existing render binding",
+      "reportSha256": "9db45bcf3d88c9b0c1cbb079cb0ce1711df198f6637cd5ed350b27da3f6e4e76"
+    }
+  ],
+  "python": {
+    "passed": 61,
+    "subtests": 220
+  },
+  "contracts": "generated-and-check-passed",
+  "skills": "five-entry-isolated-sync-and-check-passed",
+  "limits": [
+    "Native only; consumer Player display/input/business not run for these corrected assets",
+    "Existing texture pixels retained, original pixel identity not reverified",
+    "Unity may normalize generated render-key/UV/atlas caches on native save; four fields are the explicit assignments"
+  ],
+  "capturedUtc": "2026-11-13T22:36:53.049438+00:00"
+}

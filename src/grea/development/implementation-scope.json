@@ -1,0 +1,4 @@
+{
+  "schemaVersion": 2,
+  "areas": ["development", "features", "commands", "contracts", "kernel", "compat"]
+}

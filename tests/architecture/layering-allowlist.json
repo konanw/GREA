@@ -1,0 +1,52 @@
+{
+ "comment": "Existing violations of tests/test_layering.py rules. Entries may only be removed.",
+ "layerViolations": [
+  [
+   "grea.features.adapters",
+   "grea.application"
+  ],
+  [
+   "grea.features.system.registry_doctor",
+   "grea.application"
+  ],
+  [
+   "grea.unity_generation",
+   "grea.features.qa"
+  ],
+  [
+   "grea.unity_generation",
+   "grea.features.qa.unity_framework_audit"
+  ],
+  [
+   "grea.unity_generation",
+   "grea.runner"
+  ]
+ ],
+ "privateImports": [
+  [
+   "grea.features.asset.audio_routing",
+   "grea.development.configuration_v3",
+   "_check_schema"
+  ],
+  [
+   "grea.features.asset.audio_routing",
+   "grea.development.configuration_v3",
+   "_loads"
+  ],
+  [
+   "grea.features.config.table_runtime",
+   "grea.development.configuration_v3",
+   "_check_schema"
+  ],
+  [
+   "grea.unity_projects",
+   "grea.unity_generation",
+   "_profile"
+  ],
+  [
+   "grea.unity_projects",
+   "grea.unity_generation",
+   "_recipe"
+  ]
+ ]
+}

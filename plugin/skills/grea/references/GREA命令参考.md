@@ -1,0 +1,426 @@
+# GREA 命令参考
+
+> **用途**：列出 14 个功能模块的全部公开动作、必填参数与可选参数。  
+> **何时阅读**：选定模块后核对参数时查阅；内容由脚本从实际解析器生成，不手工编辑。  
+> **所属技能**：`grea`；共同规则见[执行规则与术语](执行规则与术语.md)，调用与回执语义见[工具调用与证据契约](工具调用与证据契约.md)。
+
+此表由实际执行用的参数解析器生成（`scripts/generate_command_reference.py`）。运行 `grea commands 模块 动作` 查看类型、默认值、可选值和互斥要求，追加 `--json` 可读取结构化清单。
+
+命令格式为 `grea 模块 动作 [参数]`。也可用 `grea --request 参数文件 模块 动作`，文件内容是一个 JSON 对象，键为去掉前导短横线的参数名；重复参数用数组，开关用布尔值。文件名 `-` 表示标准输入。同一调用选择一种输入方式。
+
+标准回执含 product、version、command、status、exit_code、result 和 diagnostics。result 保留操作自己的材料和原生验证结果。0 表示本次调用成功，1 表示部分完成或有检查发现，2 表示错误，3 表示阻塞；外层退出码继承实际操作。
+
+## system · 版本、能力、工具发现和环境诊断
+
+| 动作 | 必需参数 | 可选参数 |
+|---|---|---|
+| `check-skill` | `--workspace-root` | `--skill-dir` `--json` |
+| `command-catalog` | — | `--module` `--action` |
+| `describe-tool` | `--tool-id` | — |
+| `development-capabilities` | — | — |
+| `development-doctor` | — | `--editor-path` |
+| `diagnose` | `--source` `--output` | `--evidence…` `--max-issues` `--max-document-bytes` |
+| `diagnostics-summarize` | `--input…` `--output` | `--limit` |
+| `doctor` | — | `--tool-ids…` `--probe` |
+| `list-tools` | — | `--category` |
+| `recovery-capabilities` | — | `--json` |
+| `recovery-doctor` | `--output` | `--unity-editor` `--creator-editor` `--provider-python` |
+| `registry-doctor` | — | `--json` `--output` `--tool…` `--probe` `--verify-frida-pair` |
+| `run-tool` | `--tool-id` `--arguments…` `--run-dir` | `--working-directory` `--timeout-seconds` `--max-output-bytes` `--max-inline-bytes` |
+| `session` | — | `--skill-dir` |
+| `space-preview` | `--root` `--output` | `--protect…` `--max-files` |
+| `toolchain-check` | `--output` | — |
+| `version` | — | — |
+
+## workflow · 工作流、案例和验收范围
+
+| 动作 | 必需参数 | 可选参数 |
+|---|---|---|
+| `case-status` | `--case-dir` | `--revision-id` `--max-hash-bytes` |
+| `init-case` | `--project-dir` `--source` `--mode` | `--required-dimensions…` `--source-engine` `--engine-version` `--source-format` `--target-platform` `--acceptance-profile` `--target-engine` `--backend` `--lifecycle-stage` `--work-mode` `--delivery-level` `--change-contract` |
+| `plan-workflow` | `--mode` | `--source-engine` `--engine-version` `--source-format` `--target-platform` `--acceptance-profile` `--target-engine` `--backend` `--lifecycle-stage` `--work-mode` `--delivery-level` `--change-contract` |
+| `start-case-revision` | `--case-dir` `--candidate-root` `--candidate-files…` `--platform` `--qa-profile` | `--build-manifest` `--build-id` `--source` `--mode` `--required-dimensions-override…` `--lifecycle-stage` `--work-mode` `--delivery-level` `--change-contract` |
+
+## research · 原版调研和来源证据
+
+| 动作 | 必需参数 | 可选参数 |
+|---|---|---|
+| `inspect-target` | `--path` | `--max-files` `--max-bytes` |
+| `matrix` | `--root` `--output` | — |
+| `research-report` | `--input` `--output` | — |
+
+## source · 包体、资源清单、转换和交接
+
+| 动作 | 必需参数 | 可选参数 |
+|---|---|---|
+| `catalog` | `--source` `--source-profile` `--output` | — |
+| `cocos-convert` | `--input` `--output` `--source-version` | `--asset-map` |
+| `cocos-modules` | `--input` `--output` `--adapter` | — |
+| `convert` | — | `--unity-system-fonts` `--source` `--format` `--layout` `--source-family` `--provider-python` `--asset-ripper` `--provider-budget-seconds` `--unity-object-value-limit` `--unity-container-value-limit` `--unity-texture-cache` `--unity-quarantine-invalid-textures` `--unity-dependency-manifest` `--unity-export-scope` `--unity-prepared-textures` `--unity-reuse-provider-export` `--unity-reuse-inspection` `--unity-code-evidence` `--unity-schema-manifest` `--code-source` `--module-contract` `--module-selectors` `--configuration-table` `--reuse-candidate` `--expected-candidate` `--numeric-code-contract` `--cocos-code-language` `--reuse-source-stages` `--input-set` `--target` `--package` `--out` `--resume` `--recipe` `--offline` `--namespace` `--source-profile` `--asset-index…` `--all-assets` `--dependency-source…` `--evidence-source…` `--bindings` `--animation…` `--native` `--native-out` `--unity-editor` `--creator-editor` `--native-budget-seconds` `--remote-manifest` `--remote-cache-root` `--acquisition-out` `--remote-budget-seconds` |
+| `decode-mono-layouts` | `--manifest` `--expected-manifest` `--output` | — |
+| `decrypt-v1mmwx-wxapkg` | `appid` `input` `output` | — |
+| `diff` | `--before` `--after` `--output` | — |
+| `export` | `--plan` `--output` | — |
+| `export-unity` | `--source` `--output` | `--asset-ripper` `--budget-seconds` |
+| `export-unity-bulk` | `--prepared` `--output` `--deadline-utc` `--window-end-utc` | `--asset-ripper` `--budget-seconds` |
+| `freeze-handoff` | `--candidate` `--native-contract` `--verification` `--expected-manifest` `--output` | `--apply-owned` |
+| `freeze-unity-handoff` | `--candidate` `--texture-cache` `--source-manifest` `--source-root` `--expected-manifest` `--output` | — |
+| `handoff` | `--candidate` `--output` | `--native-contract` |
+| `hydrate-unity` | `--source` `--texture-cache` `--output` | `--selection-manifest` `--provider-python` `--budget-seconds` |
+| `index-config-code` | `--source` `--expected-source` `--output` | — |
+| `index-unity` | `--manifest` `--output` | `--provider-python` `--budget-seconds` |
+| `inspect` | `--source` `--source-profile` `--asset-index…` `--output` | `--evidence-source…` `--dependency-source…` |
+| `inspect-unity` | `--source` `--output` | `--schema-manifest` `--provider-python` `--budget-seconds` `--bundle-manifest` `--unity-object-value-limit` `--unity-container-value-limit` |
+| `laya-contract-audit` | `--converter` `--mesh…` | `--global-skin` `--particles` |
+| `normalize` | `--manifest` `--output` | — |
+| `plan` | `--ir` `--namespace` `--target-profile` `--output` | `--static-source-bundle` `--expected-static-source-bundle` `--system-font-resolution` `--expected-system-font-resolution` `--static-font-generation` `--expected-static-font-generation` `--spine-bindings` `--expected-spine-bindings` `--spine-resources` `--bindings` `--animation…` |
+| `preflight` | `--candidate` `--output` | `--log` `--progress` |
+| `prepare-unity-bulk` | `--inspection` `--texture-cache` `--capture` `--output` | `--provider-python` `--budget-seconds` `--resume` |
+| `reconcile-mappings` | `--manifest` `--expected-manifest` `--project` `--output` | — |
+| `unpack-wxapkg` | `input` `output` | — |
+| `unpack-xapk` | `source` `--output` | `--scope` `--max-files` `--max-bytes` |
+| `verify` | `--candidate` `--output` | `--level` `--editor-readback-sha256` `--source-prefabs-readback-sha256` |
+| `verify-files` | `--manifest` `--expected-manifest` `--root` `--output` | — |
+
+## project · 工程上下文、采用、工作区和原生事务
+
+| 动作 | 必需参数 | 可选参数 |
+|---|---|---|
+| `adopt-apply` | `--plan` `--expected-plan` `--output` `--editor-path` | `--timeout` |
+| `adopt-finalize` | `--transaction` `--editor-path` | `--timeout` `--canonicalize-parent-case` |
+| `adopt-plan` | `--candidate` `--target` `--output` | `--baseline` `--sdk-migration` `--expected-sdk-migration` `--lineage` |
+| `adopt-rollback` | `--transaction` `--editor-path` | `--timeout` |
+| `batch-apply` | `--plan` `--expected-plan` `--output` `--editor-path` | `--timeout` |
+| `batch-plan` | `--project` `--spec` `--output` | — |
+| `batch-recover` | `--transaction` `--output` `--editor-path` | `--timeout` `--expected-journal` |
+| `cocos-project` | `--output` | `--name` `--width` `--height` `--creator-version` `--audit-project` |
+| `freeze-native-selection` | `--candidate` `--prefab…` `--expected-manifest` `--expected-readback` `--output` | — |
+| `generate-unity-project` | `--project-root` `--run-dir` `--plan-id` | `--profile` `--timeout-seconds` `--max-output-bytes` `--max-inline-bytes` |
+| `inspect` | `--project` | `--assets` |
+| `layout-migration` | `--from` `--to` `--output` | — |
+| `native-finish` | `--candidate` `--preparation` `--output` `--editor-path` `--expected-manifest` `--deadline-utc` `--window-end-utc` | `--budget-seconds` `--execute` `--previous-execution` |
+| `native-finish-plan` | `--candidate` `--output` | `--exclude-scene…` |
+| `native-import` | `--candidate` `--output` `--editor-path` `--expected-manifest` `--deadline-utc` `--window-end-utc` | `--budget-seconds` `--execute` `--render-preview` |
+| `native-readback` | `--project` `--spec` `--output` `--editor-path` | `--timeout` `--summary` |
+| `plan-unity-generation` | `--project-root` | `--profile` `--mode` |
+| `plan-unity-project` | `--project-root` | `--profile` `--mode` `--scope…` `--baseline` `--max-files` `--max-bytes` `--expected-plan-id` |
+| `production-apply` | `--plan` `--expected-plan` `--output` `--editor-path` | `--timeout` |
+| `production-plan` | `--project` `--spec` `--output` | — |
+| `production-recover` | `--transaction` `--output` `--editor-path` | `--timeout` `--expected-journal` |
+| `project-model` | `--candidate` `--output` | — |
+| `recover-native-execution` | `--request` `--expected-request` `--output` | — |
+| `recover-unity-generation` | `--project-root` `--run-dir` | `--profile` `--timeout-seconds` `--max-output-bytes` `--max-inline-bytes` |
+| `restore-unity-plan` | `--index` `--expected-index` `--output` | — |
+| `shard-unity-plan` | `--plan` `--output` `--expected-manifest` | `--max-new-chunks` |
+| `structure-inspect` | `--project` `--output` | `--snapshot` `--exceptions` `--product-root` `--profile` `--summary` |
+| `structure-plan` | `--audit` `--mappings` `--output` | `--snapshot` `--consumer-resolutions` `--summary` |
+| `unity-apply` | `--plan` `--expected-plan` `--output` | `--editor-path` `--timeout` `--summary` |
+| `unity-pilot-clone` | `--snapshot` `--output` | — |
+| `unity-pilot-snapshot` | `--source` `--output` | `--unity-root` `--include…` |
+| `unity-pilot-verify` | `--snapshot` | `--source` |
+| `unity-plan` | `--project` `--spec` `--output` | `--summary` |
+| `unity-recover` | `--transaction` `--expected-plan` | `--editor-path` `--timeout` `--summary` |
+| `unity-recover-font-source` | `--transaction` `--expected-plan` `--review` `--output` | — |
+| `unity-reference-archive` | `--output` | — |
+| `unity-reference-prepare` | `--output` | — |
+| `unity-reference-restore` | `--archive` `--output` | — |
+| `unity-reference-verify` | `--archive` | — |
+| `upgrade-native-runtime` | `--candidate` `--expected-manifest` `--output` | — |
+| `validate-unity-project` | `--project-root` | `--profile` `--mode` `--scope…` `--baseline` `--max-files` `--max-bytes` |
+| `workspace-apply` | `--plan` `--expected-plan` `--output` | — |
+| `workspace-inspect` | `--project` | `--profile` |
+| `workspace-plan` | `--project` `--spec` `--output` | — |
+| `workspace-rebind` | `--project` `--profile` `--expected-profile` `--output` | `--accept-authority-change` `--spec` |
+
+## prefab · Prefab 恢复、脚本挂载、采用和冷读
+
+| 动作 | 必需参数 | 可选参数 |
+|---|---|---|
+| `audit-presentation` | `--project…` `--selection` `--output` | — |
+| `continue-static-prefabs` | `--request` `--expected-request` `--output` | — |
+| `freeze` | `--native-output` `--expected-execution` `--output` | `--input-path-map` `--expected-input-path-map` |
+| `inspect-schemas` | `--request` `--expected-request` `--output` | — |
+| `intake-apply` | `--plan` `--expected-plan` `--output` `--editor-path` | `--timeout` |
+| `intake-bindings-plan` | `--source` `--target` `--output` 任选一项 `--spec` / `--complete-from` | `--spec` `--complete-from` `--expected-candidate` `--dependency-report` |
+| `intake-export-bindings` | `--preparation` `--expected-plan` `--native-runtime` `--expected-native-producer` `--output` | — |
+| `intake-package-requirements` | `--candidate` `--target` `--source-project` `--editor-path` `--evidence` `--expected-evidence` `--output` | — |
+| `intake-plan` | `--candidate` `--target` `--spec` `--output` | `--package-evidence` `--expected-package-evidence` |
+| `intake-prepare-bindings` | `--plan` `--expected-plan` `--output` `--editor-path` | `--timeout` |
+| `intake-rollback` | `--transaction` `--expected-plan` `--editor-path` | `--timeout` |
+| `intake-spec-bindings` | `--candidate` `--target` `--expected-manifest` `--mapping` `--output` | `--policy` `--preparation-receipt` `--reuse-exact-assets` `--asset-evidence…` `--expected-asset-evidence…` `--binding-source` `--dependency-report` `--classify` `--script-target-root` `--runtime-readback` `--source-project` `--dotnet` `--sdk-root` `--package-evidence` `--expected-package-evidence` |
+| `prepare-hosts` | `--manifest` `--output` | `--project` |
+| `rebuild-assets` | `--request` `--expected-request` `--unity-editor` `--output` | `--budget-seconds` |
+| `rebuild-texture-materials` | `--request` `--expected-request` `--unity-editor` `--output` | `--budget-seconds` |
+| `recover` | `--request` `--expected-request` `--output` | `--input-path-map` `--expected-input-path-map` |
+| `select-presentation` | `--ir` `--output` | `--limit` `--pool` `--exclude` |
+| `static-fields` | `--manifest` `--ir` `--output` | — |
+| `verify` | `--candidate` `--expected-manifest` `--unity-editor` `--output` | `--headless` `--budget-seconds` `--input-path-map` `--expected-input-path-map` |
+| `verify-static-set` | `--project` `--selection` `--expected-selection` `--unity-editor` `--output` | `--budget-seconds` |
+
+## asset · 图片、字体、着色器、资源引用和纹理
+
+| 动作 | 必需参数 | 可选参数 |
+|---|---|---|
+| `acquire-resources` | `--manifest` `--input-set` `--output` | `--cache-root` `--resume-from` `--offline` `--budget-seconds` `--max-attempts` |
+| `acquire-unity-textures` | `--inspection` `--cache-manifest` `--cdn-source` `--cdn-root` `--output` | `--cache-root` `--budget-seconds` `--workers` `--resume` |
+| `apply-resource-backend` | `--project` `--manifest` `--expected-manifest` `--output` | — |
+| `apply-resource-binding-sources` | `--project` `--manifest` `--expected-manifest` `--output` | — |
+| `audit-numeric-texture` | `source` `--width` `--height` `--channels` `--dtype` | `--endian` `--candidate` `--output` |
+| `audit-unity-dependencies` | `--run-dir` `--assets` `--roots…` `--output` | `--timeout-seconds` `--max-output-bytes` `--max-inline-bytes` |
+| `classify-unity-shaders` | `--project` `--manifest` `--expected-manifest` `--output` | `--source-mapping` `--expected-source-mapping` |
+| `cocos-assets` | `--output` 任选一项 `--input` / `--config` | `--input` `--config` `--asset-index…` `--pack-adapter` `--adapter` `--max-bytes` `--max-output-bytes` |
+| `collect-recovered-layout` | `--project` `--output` `--unity-editor` | `--budget-seconds` |
+| `complete-native-font` | `--request` `--expected-request` `--output` | — |
+| `complete-static-spine-defaults` | `--request` `--expected-request` `--output` | — |
+| `export-unity-textures` | `--source` `--derivative` `--hydration-report` `--expected-hydration-sha256` `--selection-manifest` `--output` | `--provider-python` `--budget-seconds` |
+| `extract-unity-audio` | `--manifest` `--expected-manifest` `--output` | — |
+| `extract-unity-text` | `--manifest` `--expected-manifest` `--output` | — |
+| `finish-font-atlas-compaction` | `--stage` `--expected-stage` `--readback` `--expected-readback` `--output` | — |
+| `finish-native-font` | `--project` `--expected-stage-manifest` `--readback` `--expected-readback` `--output` | — |
+| `freeze-resource-candidate` | `--candidate` `--expected-manifest` `--expected-readback` `--output` | — |
+| `generate-source-system-fonts` | `--preparation` `--expected-preparation` `--output` | `--budget-seconds` |
+| `image-alpha-audit` | `--images…` `--output` | `--require-transparency` `--expect-size` `--max-colors` `--max-pixels` |
+| `image-compress` | `--input` `--output` | `--apply` `--expected-source` |
+| `image-contact-sheet` | `--manifest` `--output` | `--font` `--columns` `--cell-size` `--native-size` |
+| `image-inspect` | `--input` | — |
+| `inspect-aliases` | `--source` `--expected-sha` `--output` | `--member` `--limit` `--alias` `--content-source` `--content-prefix` |
+| `inspect-numeric-texture` | `--run-dir` `--source` `--width` `--height` `--channels` `--dtype` | `--timeout-seconds` `--max-output-bytes` `--max-inline-bytes` `--endian` `--candidate` |
+| `prepare-audio-routing` | `--project` `--audio-plan` `--expected-audio-plan` `--mixer-plan` `--expected-mixer-plan` `--spec` `--expected-spec` `--output` | — |
+| `prepare-bundle-models` | `--inspections` `--occupied` `--output` | — |
+| `prepare-button-material-retry` | `--candidate` `--expected-manifest` `--plan` `--ir` `--output` | — |
+| `prepare-curve-data` | `--manifest` `--expected-manifest` `--editor-version` `--output` | — |
+| `prepare-font-atlas-compaction` | `--request` `--expected-request` `--output` | — |
+| `prepare-resource-backend` | `--project` `--manifest` `--expected-manifest` `--output` | — |
+| `prepare-resource-bindings` | `--project` `--manifest` `--expected-manifest` `--output` | — |
+| `prepare-source-system-fonts` | `--request` `--expected-request` `--output` | — |
+| `prepare-sprite-geometry-repair` | `--request` `--expected-request` `--output` | — |
+| `prepare-unity-audio` | `--source` `--receipt` `--expected-receipt` `--ffmpeg` `--expected-ffmpeg` `--editor-version` `--output` | — |
+| `prepare-unity-mixer` | `--bundle` `--expected-bundle` `--asset` `--expected-asset` `--output` | — |
+| `prepare-unity-scenes` | `--manifest` `--expected-manifest` `--project` `--output` | — |
+| `prepare-visual-assets` | `--texture-plan` `--atlas-plan` `--output` | `--font-plan` `--binding-plan` `--packable-sprites` |
+| `reconstruct-gles-shader` | `--source` `--output` | — |
+| `recover-unity-scenes` | `--project` `--plan` `--expected-plan` `--unity-editor` `--output` `--phase` | `--budget-seconds` |
+| `references` | `--project` `--output` | `--cache` `--text-budget-gib` |
+| `refresh-static-spine-helpers` | `--request` `--expected-request` `--output` | — |
+| `repair-unity-visuals` | `--project` `--sources` `--pool` | `--fetch-base` |
+| `resource-image-inspect` | `--input` | — |
+| `resource-image-produce` | `--input` `--output` `--policy` `--expected-source` | — |
+| `resource-probe` | `--candidate` `--expected-manifest` `--output` 任选一项 `--spine…` / `--shader` | `--spine…` `--shader` |
+| `resource-validate-step` | `--project` `--spec` | — |
+| `shader-probe` | `source` `--output` | — |
+| `snapshot-unity-assets` | `--run-dir` `--assets` `--output` | `--timeout-seconds` `--max-output-bytes` `--max-inline-bytes` |
+| `stage-native-font` | `--candidate` `--expected-manifest` `--completion` `--expected-completion` `--output` | — |
+| `stage-recovered-layout` | `--project` `--inventory` `--output` | `--addresses` |
+| `static-asset-copy` | `--source` `--output` `--map…` | — |
+| `unity-asset-ledger-check-plan` | `--snapshot` `--plan` `--output` | — |
+| `unity-asset-ledger-compare` | `--before` `--after` `--output` | — |
+| `unity-asset-ledger-compare-editor` | `--before` `--after` `--output` | — |
+| `unity-asset-ledger-snapshot` | `--assets` `--output` | — |
+| `unity-asset-ledger-verify-moves` | `--before` `--after` `--plan` `--output` | — |
+| `unity-dependency-audit` | `--assets` `--root…` `--output` | `--max-text-mib` |
+| `unity-native-assets-prepare` | `--recipe` `--output` | — |
+| `unity-native-assets-spine-check` | `--skeleton` `--atlas` `--runtime-line` | — |
+| `verify-audio-routing` | `--project` `--plan` `--expected-plan` `--unity-editor` `--output` `--phase` | `--budget-seconds` |
+| `verify-curve-data` | `--project` `--plan` `--expected-plan` `--unity-editor` `--output` `--phase` | `--budget-seconds` |
+| `verify-recovered-layout` | `--project` `--inventory` `--output` `--before` `--ledger` | — |
+| `verify-unity-audio` | `--project` `--plan` `--expected-plan` `--unity-editor` `--output` `--phase` | `--mixer` `--mixer-plan` `--expected-mixer-plan` `--budget-seconds` |
+| `verify-visual-assets` | `--project` `--paths` `--unity-editor` `--output` | `--budget-seconds` |
+
+## code · C#、WASM、程序集和方法恢复
+
+| 动作 | 必需参数 | 可选参数 |
+|---|---|---|
+| `apply-unity-method-overlay` | `--project` `--manifest` | `--native-signatures` |
+| `architecture-module-prepare` | `--architecture` `--module` `--output` | `--dependency…` `--previous` `--expected-previous-manifest` `--supplemental-csharp-spec` `--codex` `--budget-seconds` `--idle-seconds` |
+| `architecture-module-recheck` | `--run` | — |
+| `architecture-module-recover` | `--run` | — |
+| `architecture-module-run` | `--run` | `--session` |
+| `architecture-module-status` | `--run` | — |
+| `architecture-prepare` | `--candidate` `--expected-manifest` `--output` | `--namespace` `--codex` `--budget-seconds` `--idle-seconds` |
+| `architecture-recheck` | `--run` | — |
+| `architecture-refine` | `--run` `--output` | `--codex` `--budget-seconds` `--idle-seconds` |
+| `architecture-run` | `--run` | `--session` |
+| `architecture-status` | `--run` | — |
+| `audit-candidate-corpus` | `--manifest` `--expected-manifest` `--output` | — |
+| `audit-drafts` | `--manifest` `--expected-manifest` `--output` | — |
+| `audit-foundation` | `--manifest` `--expected-manifest` `--project` `--output` | — |
+| `audit-native-code-dependencies` | `--candidate` `--expected-manifest` `--producer-candidate` `--expected-producer-manifest` `--output` | — |
+| `bindings-destinations` | `--prepared` `--candidate…` `--output` | `--compatible-prepared…` |
+| `bindings-index` | `--ledger` `--output` | — |
+| `bindings-prepare` | `--ir` `--bindings` `--code-index` `--source-root` `--output` | — |
+| `bindings-stage` | `--source` `--prepared` `--output` `--stage-id` | `--code-region…` `--compile-all-types` |
+| `check-owner-candidates` | `--manifest` `--expected-manifest` `--output` | — |
+| `close-candidate-corpus` | `--manifest` `--expected-manifest` `--output` | `--timeout-seconds` |
+| `compare-serialized-fields` | `--before` `--expected-before` `--after` `--expected-after` `--output` | — |
+| `csharp-inspect` | `--project` `--output` | `--toolchain` |
+| `csharp-module` | `--spec` `--output` | — |
+| `csharp-rename` | `--project` `--spec` `--output` | `--toolchain` |
+| `csharp-rename-sequence` | `--project` `--spec` `--output` | `--toolchain` |
+| `csharp-rewrite-apply` | `--plan` `--expected-plan` `--output` `--editor-path` | `--timeout` |
+| `csharp-rewrite-event-plan` | `--plan` `--expected-plan` `--events` `--expected-events` `--output` `--editor-path` | `--apply-out` |
+| `csharp-rewrite-event-verify` | `--plan` `--expected-plan` `--transaction` `--phase` `--output` `--editor-path` | — |
+| `csharp-rewrite-plan` | `--workspace` `--expected-workspace` `--output` | — |
+| `csharp-rewrite-prepare` | `--project` `--spec` `--output` | `--toolchain` |
+| `csharp-rewrite-recover` | `--transaction` `--output` `--editor-path` | `--timeout` |
+| `draft` | `--source` `--output` | `--scope-manifest` `--expected-source` `--reuse-from` `--expected-manifest` |
+| `emit` | `--source` `--output` 任选一项 `--code-model` / `--module-contract` / `--module-profile` | `--code-model` `--module-contract` `--module-profile` `--reuse-from` `--expected-manifest` `--configuration-table` `--namespace` `--numeric-field…` `--cocos-code-language` |
+| `export-candidate-corpus` | `--manifest` `--expected-manifest` `--output` | `--resume` `--jobs` |
+| `handoff` | `--candidate` `--output` | `--expected-manifest` `--apply-owned` `--reuse-facts` `--expected-facts` |
+| `infer-hosts` | `--source` `--manifest` `--output` | — |
+| `inspect` | `--project` | — |
+| `inspect-wasm-functions` | `--manifest` `--expected-manifest` `--output` | — |
+| `inspect-wasm-metadata` | `--manifest` `--expected-manifest` `--output` | — |
+| `inventory-unity-methods` | `--manifest` `--output` | `--include-body-bytes` `--exclude-overlay…` |
+| `lower-cocos-local-methods` | `--source` `--manifest` `--output` | — |
+| `model` | `--source` `--output` | `--module-name` `--lexical-graph` `--expected-source` `--method-id…` `--bulk` |
+| `native-add-json` | `--candidate` `--expected-manifest` `--spec` `--expected-spec` `--output` | — |
+| `native-continue` | `--run` `--output` `--priority…` | `--stop-after` |
+| `native-prepare` | `--architecture` `--output` | `--codex` `--budget-seconds` `--idle-seconds` `--external-references-file` `--retained-support-path…` |
+| `native-reassemble` | `--run` `--output` | `--allow-incomplete` |
+| `native-revise` | `--candidate` `--expected-manifest` `--revision` `--expected-revision` `--output` | — |
+| `native-run` | `--run` | — |
+| `native-status` | `--run` | — |
+| `plan-method-batches` | `--manifest` `--expected-manifest` `--output` | — |
+| `postprocess` | `--candidate` `--expected-manifest` `--selected-path…` `--task-file` `--output` | `--evidence-root` `--evidence-file…` `--codex` `--budget-seconds` `--idle-seconds` `--prepare-only` |
+| `postprocess-resume` | `--run` `--session` | — |
+| `prepare-draft-validation` | `--audit` `--expected-audit` `--template-project` `--output` | `--dynamic-binder` `--assembly-reference…` |
+| `prepare-method-fragments` | `--manifest` `--expected-manifest` `--output` | — |
+| `prepare-owner-candidates` | `--manifest` `--expected-manifest` `--output` | — |
+| `prepare-owner-overlay` | `--project` `--manifest` `--expected-manifest` `--output` | — |
+| `prepare-platform-framework` | `--manifest` `--expected-manifest` `--output` | — |
+| `prepare-record-code` | `--manifest` `--expected-manifest` `--output` | — |
+| `prepare-record-validation` | `--manifest` `--expected-manifest` `--output` | — |
+| `project-configure` | `--run` `--batch-seconds` `--idle-seconds` | — |
+| `project-pause` | `--run` | `--after-current-attempt` |
+| `project-prepare` | `--candidate` `--expected-manifest` `--output` | `--batch-max-files` `--batch-code-bytes` `--batch-seconds` `--idle-seconds` `--attempts` `--codex` |
+| `project-recheck` | `--run` | — |
+| `project-resume` | `--run` | `--retry-failed` |
+| `project-run` | `--run` | — |
+| `project-status` | `--run` | — |
+| `query-methods` | `--source` `--expected-sha` `--output` | `--member` `--limit` `--type` `--method` `--module` `--function` |
+| `read-elf-values` | `elf` `--address…` | `--type` `--count` |
+| `rebase-method-overlay` | `--manifest` `--expected-manifest` `--project` `--output` | — |
+| `run-method-validation` | `--project` `--manifest` `--expected-manifest` `--output` | — |
+| `select` | `--source` `--selectors` `--output` 任选一项 `--type-evidence` / `--module-profile` | `--type-evidence` `--module-profile` |
+| `types` | `--source` `--selectors` `--output` | `--type-evidence` `--namespace` |
+| `unity-code-candidate` | `--source-report` `--expected-report` `--output` | `--method-id…` |
+| `unity-code-model` | `--inspection` `--output` | `--bulk` |
+| `unity-code-source` | `--source` `--output` `--expected-source` | `--family` `--provider` `--metadata` `--method-map` `--expected-metadata` `--expected-method-map` |
+| `unity-field-plan` | `--candidate` `--trusted` `--trusted-sha256` `--bindings` `--inventory` `--inventory-sha256` `--source` `--metadata` `--target-root` `--output` | — |
+| `wasm-code-candidate` | `--source-report…` `--expected-report…` `--method…` `--output` | — |
+| `wasm-code-source` | `--source` `--expected-source` `--metadata` `--expected-metadata` `--method-map` `--expected-method-map` `--decoded-segments` `--output` | `--brotli-provider` `--method-id…` |
+
+## config · 配置、表结构和生成
+
+| 动作 | 必需参数 | 可选参数 |
+|---|---|---|
+| `compatibility-plan` | `--before` `--after` `--output` | `--sample…` |
+| `config-preflight` | `--contract` `--output` | — |
+| `decode-binary-tables` | `--plan` `--expected-plan` `--output` | — |
+| `decode-unity-data` | `--manifest` `--expected-manifest` `--output` | — |
+| `export-config-tables` | `bundle` `output` | `--adapter` |
+| `generate` | `--schema` `--output` | — |
+| `operations-preview-config` | `--before` `--after` `--schema` `--target` `--output` | — |
+| `operations-preview-events` | `--input` `--output` `--start` `--end` `--as-of` `--timezone` `--steps` `--data-kind` | `--active-event` `--window-seconds` |
+| `organize-tables` | `--manifest` `--expected-manifest` `--output` | `--max-file-mib` `--max-keys-per-file` |
+| `prepare-table-runtime` | `--source` `--receipt` `--expected-receipt` `--editor-version` `--output` | `--catalog-name` `--catalog-namespace` `--catalog-asset` |
+| `query-tables` | `--output` `--manifest` `--expected-manifest-sha` | `--source` `--member` `--expected-sha` `--limit` `--contains` `--extract` |
+| `schema-compare` | `--before-schema` `--after-schema` | `--before-input` `--after-input` |
+| `schema-generate` | `--schema` `--output` | — |
+| `schema-validate` | `--schema` `--input` | `--tables` `--project` |
+| `unity-config-candidate` | `--schema` `--input` `--output` | — |
+| `validate` | `--schema` `--input` | — |
+| `verify-table-runtime` | `--project` `--plan` `--expected-plan` `--unity-editor` `--output` `--phase` | `--budget-seconds` |
+
+## ui · 界面、布局、节点和事件
+
+| 动作 | 必需参数 | 可选参数 |
+|---|---|---|
+| `analyze` | `--snapshot` `--spec` `--output` | — |
+| `capture-source-text-reference` | `--preparation` `--expected-preparation` `--browser-executable` `--output` | `--timeout-seconds` |
+| `inspect` | `--project` `--spec` `--output` `--editor-path` | `--timeout` |
+| `layout-preview` | `--conversion` `--output` | `--layout` |
+| `native-layout-audit` | `--candidate` `--expected-manifest` `--output` | — |
+| `native-layout-bundle` | `--delta` `--output` | — |
+| `native-layout-finish` | `--execution` `--output` | — |
+| `native-layout-patch` | `--preparation` `--output` `--editor` `--deadline-utc` `--window-end-utc` | `--budget-seconds` `--execute` |
+| `native-layout-prepare` | `--audit` `--output` | `--previous-execution` |
+| `prepare-context-preview` | `--project` `--source-manifest` `--parent-id` `--target-id` `--output` | — |
+| `prepare-source-text-reference` | `--request` `--expected-request` `--output` | — |
+| `presentation-audit` | `--input` `--output` | — |
+| `repair-plan` | `--project` `--snapshot` `--spec` `--output` | — |
+| `theme-assets` | `action` `--manifest` `--output` | `--project` `--replacements` |
+| `wiring-plan` | `--project` `--snapshot` `--spec` `--output` | — |
+
+## server · Go 服务、协议和迁移
+
+| 动作 | 必需参数 | 可选参数 |
+|---|---|---|
+| `build` | `--project` | `--architecture` |
+| `check` | `--project` | `--package…` |
+| `compose-plan` | `--spec` `--output` | — |
+| `generate` | `--spec` `--output` | — |
+| `inspect` | `--project` | — |
+| `migration-apply` | `--project` `--plan` `--compose` `--project-name` `--owner` `--expected-state` | — |
+| `migration-plan` | `--project` `--output` | — |
+| `migration-state` | `--compose` `--project-name` `--owner` | — |
+| `module-generate` | `--spec` `--output` | — |
+| `module-plan` | `--project` `--spec` `--output` | — |
+| `protocol-diff` | `--before` `--after` | — |
+| `protocol-tools` | `--output` | — |
+| `runtime-inspect` | `--compose` `--project-name` `--gateway-port` | — |
+| `server-go-project` | `--output` | — |
+| `toolchain` | — | — |
+
+## qa · Player 实测、调试、输入与性能
+
+| 动作 | 必需参数 | 可选参数 |
+|---|---|---|
+| `bind` | `--project` `--build` `--profile` `--expected-owner` `--run` `--output` | `--backend` `--window` |
+| `collect` | `--project` `--build` `--profile` `--expected-owner` | `--run` `--output` |
+| `debug-inspect` | `--session` | — |
+| `debug-screenshot` | `--session` `--input` `--expected` | — |
+| `debug-start` | `--manifest` `--expected` `--output` | `--duration` `--width` `--height` `--observation-spec` `--expected-observation` `--deadline-utc` |
+| `debug-stop` | `--session` | — |
+| `debug-tail` | `--session` | `--lines` |
+| `debug-target` | `--transaction` | — |
+| `input` | `--session` `--expected-session` `--spec` `--expected-spec` `--output` | — |
+| `inspect-instance` | `--project` `--build` `--profile` `--expected-owner` `--run` `--output` | — |
+| `launch` | `--project` `--build` `--profile` `--expected-owner` | `--run` `--duration` |
+| `performance-compare` | `--before` `--after` `--output` | `--before-metadata` `--after-metadata` |
+| `player-run` | `--manifest` `--output` `--expected-manifest` | `--duration` `--headless` |
+| `prepare` | `--spec` `--expected-spec` | `--output` |
+| `unity-native-exit` | `--project` `--root…` `--policy` `--output` | — |
+| `unity-player-audit` | `--manifest` `--managed` `--policy` `--output` | — |
+| `virtual-bind` | `--project` `--build` `--profile` `--expected-owner` `--run` `--channel` `--expected-channel` `--output` | — |
+| `virtual-input` | `--session` `--expected-session` `--output` `--spec` `--expected-spec` | — |
+| `virtual-prepare` | `--spec` `--expected-spec` `--output` | — |
+| `virtual-status` | `--session` `--expected-session` `--output` | — |
+| `virtual-stop` | `--session` `--expected-session` `--output` | — |
+
+## build · 构建、备份、制品和封装
+
+| 动作 | 必需参数 | 可选参数 |
+|---|---|---|
+| `filter-collect` | `--project` `--spec` `--output` `--editor-path` | `--timeout` `--summary` |
+| `filter-plan` | `--project` `--snapshot` `--sources` `--target` `--output` | `--summary` |
+| `package-backup-plan` | `--backup` `--package…` `--output` | — |
+| `package-backup-snapshot` | `--project…` `--output` | — |
+| `package-windows-portable` | `--payload` `--entry` `--output` `--title` | `--machine` `--exclude…` `--makensis` `--sevenzip` `--timeout` |
+| `payload-apply` | `--plan` `--expected-plan` `--output` | — |
+| `payload-plan` | `--root` `--manifest` `--target` `--output` | `--overrides` `--override-root` |
+| `payload-verify` | `--root` `--manifest` | `--scope` `--allow-unlisted` `--unity-artifact` |
+| `verify-payload-tree` | `expected` `actual` | `--exclude…` `--output` |
+
+## evidence · 证据、画面、对照和验证回执
+
+| 动作 | 必需参数 | 可选参数 |
+|---|---|---|
+| `add-evidence` | `--case-dir` `--kind` `--path` `--description` | `--revision-id` `--run-instance` |
+| `compare-events` | `reference` `candidate` | `--field…` |
+| `compare-gameplay-traces` | `--run-dir` `--before` `--after` `--fields…` | `--timeout-seconds` `--max-output-bytes` `--max-inline-bytes` |
+| `compare-traces` | `reference` `candidate` | `--field…` |
+| `evidence-manifest` | `--root` `--manifest` `--adapter` `--output` | `--previous` `--previous-adapter` |
+| `record-verification` | `--case-dir` `--dimension` `--status` `--evidence-ids…` `--note` | `--revision-id` |
+| `video-manifest` | `recordings…` `--output` | `--ffprobe` `--ffmpeg` `--decode` `--require-audio` `--timeout` |
+| `video-sheet` | `source` `--output` | `--start` `--duration` `--fps` `--source-frames` `--timestamps-output` `--max-frames` `--crop` `--columns` `--width` `--ffmpeg` `--ffprobe` `--timeout` |

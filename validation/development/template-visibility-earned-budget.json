@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "status": "passed",
+  "scope": "Workflow supplement for source-template visibility and shared-build actual-budget branch coverage",
+  "consumer": {
+    "canonicalSha256": "c7d7485c9cbadbff963f69a5c3e7cef04bb26c1f08407b6ae874921d26cf089f",
+    "artifactManifestSha256": "5ef899090971de542c6d25af1f60d50524dfd26ac06229c20ad2478ce687ee99",
+    "nativeChecks": [
+      41,
+      7
+    ],
+    "journeySteps": [
+      65,
+      65,
+      65
+    ],
+    "coldSteps": 15,
+    "eachBranchActualEarnedBudget": 150,
+    "eachBranchSpent": 140,
+    "eachBranchFinalBalance": 10,
+    "coldBusinessFilesUnchanged": 8,
+    "verifierCounterexamplesRejected": 9,
+    "noAdditionalCurrencySeed": true
+  },
+  "limits": [
+    "Workflow documentation only; no new runtime command or platform SDK",
+    "Separate profile branches must not be summed into a single-player path",
+    "Original source aspect ratio differs from desktop; no whole-window pixel identity claim",
+    "No plugin release, installation or Git push"
+  ],
+  "checks": {
+    "workflowAndReferences": "14 passed,24 subtests passed",
+    "closure": {
+      "ok": true,
+      "skills": 5,
+      "markdownFiles": 52,
+      "localLinks": 680
+    }
+  }
+}

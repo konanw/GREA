@@ -1,0 +1,31 @@
+"""Research recovery command declarations and orchestration.
+
+Algorithms and transaction guards remain in grea.recovery.
+"""
+
+from grea.contracts.command import StageActions
+
+actions = StageActions("recovery")
+
+
+@actions.declare("research-matrix", route="matrix")
+def _research_matrix_parameters(sub):
+    p = sub.add_parser(
+        "research-matrix", help="Discover every Research game without converting or following external sources"
+    )
+    p.add_argument("--root", required=True)
+    p.add_argument("--out", required=True)
+
+
+@actions.handle("research-matrix")
+def _research_matrix(args, *, usage_parser):
+    from grea.recovery.evidence.research_cases import discover
+
+    return (discover(args.root, args.out), 0)
+
+
+ROUTES = actions.routes
+register = actions.register
+dispatch = actions.dispatch
+
+

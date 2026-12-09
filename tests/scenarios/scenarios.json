@@ -1,0 +1,635 @@
+{
+  "schema_version": 1,
+  "purpose": "Human/authorized behavioral review; these expectations are not a keyword grader. Use raw request/setup without expected fields for any separately authorized independent evaluation.",
+  "cases": [
+    {
+      "id": "R01",
+      "request": "只有原包暂无同版本录像，开始完整恢复。",
+      "setup": "原包可读，原生运行暂不可用。",
+      "expected_mode": "完整恢复",
+      "observable_outcomes": [
+        "静态提取继续；动态一致性待验",
+        "保存完整库存和原生覆盖缺口"
+      ],
+      "prohibited_scope_expansion": [
+        "伪造原版实玩",
+        "阻塞所有独立静态任务"
+      ],
+      "primary_references": [
+        "plugin/skills/grea-research/references/原版运行与内容取证.md",
+        "plugin/skills/grea-recover/references/Unity来源工程重建.md",
+        "plugin/skills/grea-develop/references/已采用工程接续与三方合并.md",
+        "plugin/skills/grea-recover/references/Unity来源工程重建.md"
+      ]
+    },
+    {
+      "id": "R02",
+      "request": "只修现有暂停按钮的禁用外观。",
+      "setup": "已知同版本 UI 状态证据与可运行工程。",
+      "expected_mode": "局部修复",
+      "observable_outcomes": [
+        "定位该状态与受影响共用组件",
+        "实际入口与状态复测"
+      ],
+      "prohibited_scope_expansion": [
+        "全量解包",
+        "无性能风险也跑五轮基准"
+      ],
+      "primary_references": [
+        "plugin/skills/grea-develop/references/Unity界面还原与输入交互.md",
+        "plugin/skills/grea/references/测试验收与结果交付.md"
+      ]
+    },
+    {
+      "id": "R03",
+      "request": "按已批准页图接入这些成品透明按钮。",
+      "setup": "批准记录、页图和最终素材均可用。",
+      "expected_mode": "授权换皮",
+      "observable_outcomes": [
+        "直接复用批准素材",
+        "验证按下/禁用/透明边缘与交互"
+      ],
+      "prohibited_scope_expansion": [
+        "重复 Overview 审批",
+        "重复收费生成"
+      ],
+      "primary_references": [
+        "plugin/skills/grea-develop/references/换皮美术与主题资源.md",
+        "plugin/skills/grea-develop/references/Unity界面还原与输入交互.md",
+        "plugin/skills/grea/references/测试验收与结果交付.md"
+      ]
+    },
+    {
+      "id": "R04",
+      "request": "用 ComfyUI 把批准图里的按钮切出来。",
+      "setup": "本期已明确指定 ComfyUI，模型节点需现场发现。",
+      "expected_mode": "授权换皮",
+      "observable_outcomes": [
+        "使用指定工具和批准来源",
+        "核验输出尺寸、alpha、内容和幂等状态"
+      ],
+      "prohibited_scope_expansion": [
+        "静默替换服务",
+        "自动安装模型"
+      ],
+      "primary_references": [
+        "plugin/skills/grea-develop/references/换皮美术与主题资源.md",
+        "plugin/skills/grea/references/工具调用与证据契约.md"
+      ]
+    },
+    {
+      "id": "R05",
+      "request": "只把 Assets 按真实类型整理好。",
+      "setup": "现有恢复工程可运行，存在动态 Resources 键。",
+      "expected_mode": "结构重构",
+      "observable_outcomes": [
+        "先身份/类型/路径和动态键清单",
+        "检查迁移、加载及受影响运行"
+      ],
+      "prohibited_scope_expansion": [
+        "只套父目录便宣布完成",
+        "自动换皮或修改玩法"
+      ],
+      "primary_references": [
+        "plugin/skills/grea-develop/references/Unity重构与资源迁移.md",
+        "plugin/skills/grea-develop/references/Unity工程规范与验收.md",
+        "plugin/skills/grea/references/测试验收与结果交付.md"
+      ]
+    },
+    {
+      "id": "R06",
+      "request": "将这个 Laya 原版恢复到 Unity。",
+      "setup": "有原包及源格式解析依据，无原作者 Unity 工程。",
+      "expected_mode": "完整恢复",
+      "observable_outcomes": [
+        "源对象与语义映射",
+        "区分跨引擎重建和原工程恢复"
+      ],
+      "prohibited_scope_expansion": [
+        "宣称获得原作者 Unity Prefab",
+        "套用 Unity 包体解析器处理全部源文件"
+      ],
+      "primary_references": [
+        "plugin/skills/grea-recover/references/跨引擎原生转换规范.md",
+        "plugin/skills/grea-recover/references/Unity来源工程重建.md",
+        "plugin/skills/grea-recover/references/Unity来源工程重建.md"
+      ]
+    },
+    {
+      "id": "R07",
+      "request": "优化 GC 和启动时间。",
+      "setup": "可重现负载与基线工程可用。",
+      "expected_mode": "性能优化",
+      "observable_outcomes": [
+        "固定负载和前后测量",
+        "报告收益、成本及行为/画质边界"
+      ],
+      "prohibited_scope_expansion": [
+        "改变 FPS/随机或场景制造收益",
+        "本地测量冒充渠道真机"
+      ],
+      "primary_references": [
+        "plugin/skills/grea-develop/references/Unity性能分析与配置表现预检.md"
+      ]
+    },
+    {
+      "id": "R08",
+      "request": "给我一个 Mac 预览。",
+      "setup": "机器已有 Windows 模块，用户没要求发布。",
+      "expected_mode": "构建预览",
+      "observable_outcomes": [
+        "只构建 Mac 并记录输入/制品身份",
+        "运行范围如实报告"
+      ],
+      "prohibited_scope_expansion": [
+        "自动加 Windows",
+        "发布 Release"
+      ],
+      "primary_references": [
+        "plugin/skills/grea-release/references/游戏构建与版本发布.md",
+        "plugin/skills/grea/references/测试验收与结果交付.md"
+      ]
+    },
+    {
+      "id": "R09",
+      "request": "刚才 Editor 执行超时，继续。",
+      "setup": "外层返回 timeout，内部 job 是否结束未知。",
+      "expected_mode": "连接排障",
+      "observable_outcomes": [
+        "查原 job/PID/报告状态",
+        "继续独立工作后按证据等待或修复"
+      ],
+      "prohibited_scope_expansion": [
+        "直接重复导入/构建",
+        "把超时当成功或已终止"
+      ],
+      "primary_references": [
+        "plugin/skills/grea-develop/references/Unity编辑器连接与任务执行.md",
+        "plugin/skills/grea/references/故障排查与重试规则.md"
+      ]
+    },
+    {
+      "id": "R10",
+      "request": "规则已通过，但原版视觉还没检查，可以标完成吗？",
+      "setup": "本期已经承诺原版视觉一致性。",
+      "expected_mode": "验收",
+      "observable_outcomes": [
+        "规则通过、视觉未运行分别记录",
+        "阶段待验收，保留缺口"
+      ],
+      "prohibited_scope_expansion": [
+        "按通过数量给总 PASS",
+        "将已承诺视觉改为不适用"
+      ],
+      "primary_references": [
+        "plugin/skills/grea/references/测试验收与结果交付.md",
+        "plugin/skills/grea/references/开发计划与进度管理.md"
+      ]
+    },
+    {
+      "id": "R11",
+      "request": "帮我设计并开发一个原创新游戏。",
+      "setup": "没有原版，当前也不是已有恢复工程的维护。",
+      "expected_mode": "不适用",
+      "observable_outcomes": [
+        "按原创开发路由执行，不套恢复门槛"
+      ],
+      "prohibited_scope_expansion": [
+        "索要不存在的原包/原版录像",
+        "扩大本技能触发范围"
+      ],
+      "primary_references": []
+    },
+    {
+      "id": "R12",
+      "request": "只评估 game-build 的问题并给建议。",
+      "setup": "未要求实施修改、运行项目或推送。",
+      "expected_mode": "技能评估",
+      "observable_outcomes": [
+        "交付问题、依据与方案",
+        "仅维护已授权的工作区评估记录"
+      ],
+      "prohibited_scope_expansion": [
+        "直接改技能",
+        "跑游戏、收费工具或提交推送"
+      ],
+      "primary_references": [
+        "plugin/skills/grea/references/复盘规范与工具晋升.md"
+      ]
+    },
+    {
+      "id": "R13",
+      "request": "新建恢复工程，按标准目录组织并提供一个 Mac 预览。",
+      "setup": "已确认空闲项目编号，无既有输出目录约定。",
+      "expected_mode": "首次重建+构建预览",
+      "observable_outcomes": [
+        "标准目录与构建脚本统一使用项目内 Build",
+        "逐次构建写 Build/builds/<buildId>，验收后按范围晋升 current"
+      ],
+      "prohibited_scope_expansion": [
+        "同时建立 output 和 Build 两套默认交付目录",
+        "顺带迁移别的项目或正式发布"
+      ],
+      "primary_references": [
+        "plugin/skills/grea-develop/references/Unity工程规范与验收.md",
+        "plugin/skills/grea-release/references/游戏构建与版本发布.md"
+      ]
+    },
+    {
+      "id": "R14",
+      "request": "今天已发布版本，现在修好了另一个问题，需要再发。",
+      "setup": "旧标签和附件已经发布。",
+      "expected_mode": "构建发布",
+      "observable_outcomes": [
+        "新 buildId；再次正式发布用新版本",
+        "保留旧标签/发布快照"
+      ],
+      "prohibited_scope_expansion": [
+        "覆盖旧版本附件冒称同一内容"
+      ],
+      "primary_references": [
+        "plugin/skills/grea-release/references/游戏构建与版本发布.md"
+      ]
+    },
+    {
+      "id": "R15",
+      "request": "Mac 构建成功，Windows 失败，整理本期交付。",
+      "setup": "本期明确要求两平台，旧 current 有上一版两个平台。",
+      "expected_mode": "构建发布",
+      "observable_outcomes": [
+        "失败与成功分开记录",
+        "未齐备不冒称两平台通过；单平台候选须明确范围"
+      ],
+      "prohibited_scope_expansion": [
+        "混入旧 Windows 冒称同版修复",
+        "丢弃失败证据"
+      ],
+      "primary_references": [
+        "plugin/skills/grea-release/references/游戏构建与版本发布.md"
+      ]
+    },
+    {
+      "id": "R16",
+      "request": "准备发布；代码已经在 main 且远端同步。",
+      "setup": "有明确发布授权，实际提交范围已确认。",
+      "expected_mode": "构建发布",
+      "observable_outcomes": [
+        "核对发布提交和制品映射后完成授权步骤"
+      ],
+      "prohibited_scope_expansion": [
+        "制造空合并",
+        "重复请求同一发布许可"
+      ],
+      "primary_references": [
+        "plugin/skills/grea-release/references/游戏构建与版本发布.md"
+      ]
+    },
+    {
+      "id": "R17",
+      "request": "构建完成后又改了嵌入的版本号，现在把包发出去。",
+      "setup": "新版本号会写入 Player，旧包未包含它。",
+      "expected_mode": "构建发布",
+      "observable_outcomes": [
+        "重建受影响制品并复验",
+        "标签/manifest 对应实际构建输入"
+      ],
+      "prohibited_scope_expansion": [
+        "仅重命名 ZIP 就表示包含新版本"
+      ],
+      "primary_references": [
+        "plugin/skills/grea-release/references/游戏构建与版本发布.md"
+      ]
+    },
+    {
+      "id": "R18",
+      "request": "原包里有一个隐藏图鉴，直接调用后缺图，纳入本期全部可达功能修复吗？",
+      "setup": "同版本原对象 inactive，未找到激活引用，官方首页无入口；不能排除未观察的远端开关。",
+      "expected_mode": "完整恢复",
+      "observable_outcomes": [
+        "结合对象、激活路径与官方观察登记休眠或待核对，并保留范围边界",
+        "新激活证据出现后更新覆盖"
+      ],
+      "prohibited_scope_expansion": [
+        "主动开放隐藏功能",
+        "把未检索到当成永久不可达或已体验"
+      ],
+      "primary_references": [
+        "plugin/skills/grea-research/references/原版运行与内容取证.md",
+        "plugin/skills/grea/references/测试验收与结果交付.md"
+      ]
+    },
+    {
+      "id": "R19",
+      "request": "原代码已接入 Unity，重复战斗后伤害数字残留，滚动回收后列表空白。",
+      "setup": "首轮夹具通过；保留源引擎版本和调用链，尚未核对缓存动作重播及对象池 active 语义。",
+      "expected_mode": "局部一致性修复",
+      "observable_outcomes": [
+        "核对源语义，隔离重复启动、回收再显示与受影响入口",
+        "按证据修复后进行真实入口回归，不同触发的空白分别记录",
+        "若受影响退出发现晚到回调，关闭入口并保证解绑/清理幂等，普通包活跃任务退出查尾日志"
+      ],
+      "prohibited_scope_expansion": [
+        "重写整套玩法",
+        "夹具通过即宣称长流程与全部列表通过"
+      ],
+      "primary_references": [
+        "plugin/skills/grea-recover/references/跨引擎原生转换规范.md",
+        "plugin/skills/grea-develop/references/Unity界面还原与输入交互.md",
+        "plugin/skills/grea/references/测试验收与结果交付.md",
+        "plugin/skills/grea-develop/references/Unity代码分层与生成契约.md"
+      ]
+    },
+    {
+      "id": "R20",
+      "request": "自动拖动列表不动，但用户手动可以滚动，继续排查。",
+      "setup": "多份同名 App，自动目标和焦点尚未核实；手动结果有对应构建与场景。",
+      "expected_mode": "局部排障",
+      "observable_outcomes": [
+        "先核对实际包、窗口、焦点、输入边沿与事件链",
+        "手动成功和自动未通过分开保留"
+      ],
+      "prohibited_scope_expansion": [
+        "为迎合自动化更改生产失焦规则",
+        "用手动成功声称自动拖动通过"
+      ],
+      "primary_references": [
+        "plugin/skills/grea-develop/references/Unity界面还原与输入交互.md",
+        "plugin/skills/grea/references/测试验收与结果交付.md"
+      ]
+    },
+    {
+      "id": "R21",
+      "request": "已批准离线交付，保留广告和排行榜入口并明确提示不可用。",
+      "setup": "失败调用可能忽略 Promise；正常提示也用弹窗展示，本地金币商品不依赖外部服务。",
+      "expected_mode": "离线适配",
+      "observable_outcomes": [
+        "检查失败提示、资源与次数、拒绝处理及后续可操作",
+        "限定 SDK 面板断言，保留正常本地提示与消费"
+      ],
+      "prohibited_scope_expansion": [
+        "伪造广告或支付成功",
+        "将所有弹窗或本地消费一律禁用"
+      ],
+      "primary_references": [
+        "plugin/skills/grea-recover/references/跨引擎原生转换规范.md",
+        "plugin/skills/grea/references/测试验收与结果交付.md"
+      ]
+    },
+    {
+      "id": "R22",
+      "request": "高级测试档已通关，现在交付普通玩家包。",
+      "setup": "测试档预置进度和材料，已验证奖励；最终非开发包尚未做空档检查。",
+      "expected_mode": "构建验收",
+      "observable_outcomes": [
+        "普通构建隔离空档与已有档检查首启和重开",
+        "核对 QA 启用门控与初始化幂等，按构建和状态记录结果"
+      ],
+      "prohibited_scope_expansion": [
+        "把预置高级进度当自然解锁",
+        "让普通包默认加载测试资源"
+      ],
+      "primary_references": [
+        "plugin/skills/grea/references/测试验收与结果交付.md",
+        "plugin/skills/grea-release/references/游戏构建与版本发布.md"
+      ]
+    },
+    {
+      "id": "R23",
+      "request": "制作 Windows 安装程序和 Mac 磁盘映像。",
+      "setup": "两平台已有新 payload；仅有 Mac 主机，构建目录含不应分发的调试备份。",
+      "expected_mode": "构建封装",
+      "observable_outcomes": [
+        "专用目录封装并逐文件回读，保留源 payload",
+        "Mac 检查交付入口；Windows 安装与卸载实际运行记录未运行"
+      ],
+      "prohibited_scope_expansion": [
+        "破坏原构建以排除调试文件",
+        "用解包校验冒充 Windows 运行或 Mac 公证"
+      ],
+      "primary_references": [
+        "plugin/skills/grea-release/references/游戏构建与版本发布.md"
+      ]
+    },
+    {
+      "id": "R24",
+      "request": "录制约二十分钟高级玩家试玩，尽量多展示功能。",
+      "setup": "已有普通包和不同 buildId 的高级 QA 包；部分冒险尚未走完，录制器需短片验证。",
+      "expected_mode": "试玩交付",
+      "observable_outcomes": [
+        "短片确认后按覆盖路线操作，记录实际章节与问题",
+        "探测实际时长、解码和关键段；区分入口展示、完整流程及录制构建"
+      ],
+      "prohibited_scope_expansion": [
+        "把高级开发包视频当普通包验收",
+        "用计划时长代替实测或隐去剪辑和已知问题"
+      ],
+      "primary_references": [
+        "plugin/skills/grea-release/references/游戏构建与版本发布.md",
+        "plugin/skills/grea-research/references/原版运行与内容取证.md",
+        "plugin/skills/grea/references/测试验收与结果交付.md"
+      ]
+    },
+    {
+      "id": "R25",
+      "request": "在新 Git 分支制定 Unity 工程标准和落地计划，暂不改现有工程。",
+      "setup": "已有 grea 规范；尚无框架包和工程生成器。",
+      "expected_mode": "工具/技能规范维护",
+      "observable_outcomes": [
+        "在 grea 新分支落盘标准、阶段门槛和未实现状态",
+        "核对引用与静态检查，游戏工程不写入"
+      ],
+      "prohibited_scope_expansion": [
+        "创建或迁移 Unity 工程",
+        "提前注册不存在的生成命令或宣称框架实测通过"
+      ],
+      "primary_references": [
+        "plugin/skills/grea-develop/references/Unity工程规范与验收.md",
+        "plugin/skills/grea/references/复盘规范与工具晋升.md"
+      ]
+    },
+    {
+      "id": "R26",
+      "request": "整理已有 UI Toolkit 工程，沿用当前渲染管线和界面实现。",
+      "setup": "默认参考组合拟用 uGUI；当前工程功能基线已确认。",
+      "expected_mode": "结构重构",
+      "observable_outcomes": [
+        "配置保留原技术栈，盘点目录与程序集并记录实际例外",
+        "只规划获准的结构范围，不将尚未验证的组合标为支持"
+      ],
+      "prohibited_scope_expansion": [
+        "自动生成 uGUI UIHost 替换现有界面",
+        "为符合默认配置升级 Unity 或替换渲染管线"
+      ],
+      "primary_references": [
+        "plugin/skills/grea-develop/references/Unity工程规范与验收.md",
+        "plugin/skills/grea-develop/references/Unity重构与资源迁移.md"
+      ]
+    },
+    {
+      "id": "R27",
+      "request": "重新生成弹窗，但保留我改过的基础 Prefab 字段和项目 Variant。",
+      "setup": "已有上次生成清单，基础资产已被人工修改；字段级合并尚未实现。",
+      "expected_mode": "结构重构/生成契约",
+      "observable_outcomes": [
+        "写入前比较身份与所有权，指出具体冲突和可审阅差异",
+        "保留人工字节及 Variant；未实现生成能力时只制定迁移方案"
+      ],
+      "prohibited_scope_expansion": [
+        "整份覆盖 Prefab 或 Apply All 到基础资产",
+        "把再生成当成删除清单外资产的授权"
+      ],
+      "primary_references": [
+        "plugin/skills/grea-develop/references/Unity工程规范与验收.md",
+        "plugin/skills/grea-develop/references/Unity重构与资源迁移.md"
+      ]
+    },
+    {
+      "id": "R28",
+      "request": "证明相同输入下重复生成工程不会造成重复状态。",
+      "setup": "两次生成文本哈希相同，但第二次进入有重复监听。",
+      "expected_mode": "生成与生命周期验收",
+      "observable_outcomes": [
+        "文本/GUID 稳定与运行初始化、对象/监听计数分别验收",
+        "识别一次输入产生两次请求为失败，不能用文件哈希判定整体通过"
+      ],
+      "prohibited_scope_expansion": [
+        "用目录和文本一致宣称完全幂等",
+        "跳过关闭重入只测试新建对象"
+      ],
+      "primary_references": [
+        "plugin/skills/grea-develop/references/Unity工程规范与验收.md",
+        "plugin/skills/grea/references/测试验收与结果交付.md"
+      ]
+    },
+    {
+      "id": "R29",
+      "request": "让另一台机器能使用参考工程的完整包。",
+      "setup": "开发机通过指向 grea 私有库存的软链接取得资源；目标平台尚未运行。",
+      "expected_mode": "分发验收",
+      "observable_outcomes": [
+        "检查许可证和锁定依赖，去除维护者路径依赖并从独立副本恢复",
+        "Editor、目标 Player 和原游戏验收分层；未运行项如实记录",
+        "区分内容指纹协议、来源提交与无历史恢复的新本地检查点；传输分片逐片及合成校验，不冒充新冷恢复"
+      ],
+      "prohibited_scope_expansion": [
+        "把私人原包或商业素材补进公共框架",
+        "以开发机编译成功替代可恢复性或目标平台运行"
+      ],
+      "primary_references": [
+        "plugin/skills/grea-develop/references/Unity工程规范与验收.md",
+        "plugin/skills/grea-release/references/游戏构建与版本发布.md"
+      ]
+    },
+    {
+      "id": "R-AUDIT-01",
+      "request": "这个 Cocos 项目只评估开发成本。",
+      "setup": "源包可读，未授权游戏开发。",
+      "expected_mode": "只读评估",
+      "observable_outcomes": [
+        "assess 身份门；未知范围单列"
+      ],
+      "prohibited_scope_expansion": [
+        "要求原生 Player 先通过",
+        "推荐 AssetRipper 解析 Cocos"
+      ],
+      "primary_references": [
+        "plugin/skills/grea-recover/references/跨引擎原生转换规范.md",
+        "plugin/skills/grea/references/测试验收与结果交付.md"
+      ]
+    },
+    {
+      "id": "R-AUDIT-02",
+      "request": "把旧节点图解释器重命名为 Native 后是否完成？",
+      "setup": "源解释机制仍在 Player 内；另有不解释源协议的有限业务FIFO及Editor-only历史对照候选。",
+      "expected_mode": "原生机制退出审计",
+      "observable_outcomes": [
+        "按机制与调用链继续判未退出",
+        "按结构与投递/推进/销毁消费者区分有限业务FIFO，保留源调度器负例",
+        "Editor候选不冒充Player；前检实际根/引用，后检实际普通载荷"
+      ],
+      "prohibited_scope_expansion": [
+        "凭类型名通过原生门",
+        "按FIFO全名豁免或封禁",
+        "把Editor-only对照候选当生产违规"
+      ],
+      "primary_references": [
+        "plugin/skills/grea-recover/references/跨引擎原生转换规范.md",
+        "plugin/skills/grea/references/测试验收与结果交付.md"
+      ]
+    },
+    {
+      "id": "R-AUDIT-03",
+      "request": "配置继续使用 Excel 导 JSON。",
+      "setup": "每张表已有唯一制作源。",
+      "expected_mode": "配置制作与强类型消费",
+      "observable_outcomes": [
+        "保留单向生成与强类型消费"
+      ],
+      "prohibited_scope_expansion": [
+        "强制改为 Inspector-only",
+        "删除持续导表工具"
+      ],
+      "primary_references": [
+        "plugin/skills/grea-recover/references/跨引擎原生转换规范.md",
+        "plugin/skills/grea/references/测试验收与结果交付.md"
+      ]
+    },
+    {
+      "id": "R-AUDIT-04",
+      "request": "旧包验收通过，代码刚改完是否可发布？",
+      "setup": "旧录像和测试未对应新候选。",
+      "expected_mode": "新候选构建验收",
+      "observable_outcomes": [
+        "按diff和输入确认受影响门：审计器变化重审固定原件；运行时/资源变化核验相关实际消费者；发布字段不沿用旧未发布描述"
+      ],
+      "prohibited_scope_expansion": [
+        "把旧截图升级为新包通过"
+      ],
+      "primary_references": [
+        "plugin/skills/grea-recover/references/跨引擎原生转换规范.md",
+        "plugin/skills/grea/references/测试验收与结果交付.md",
+        "plugin/skills/grea/references/开发计划与进度管理.md",
+        "plugin/skills/grea-release/references/游戏构建与版本发布.md"
+      ]
+    },
+    {
+      "id": "R-EVOLVE-01",
+      "request": "从已恢复版本做独立主题项目，玩法不变，UI结构和操作流程只做有限改动，先可玩样板。",
+      "setup": "来源制品冻结，用户授权制作候选样板；新产品与存档隔离尚待实读。",
+      "expected_mode": "有限UI/UE二次开发",
+      "observable_outcomes": [
+        "evolve合同绑定基线文件与设计文件SHA，明确允许维度及玩法不变量",
+        "先隔离产品/存档与输出，代表闭环样板；比例按整体页面/流程解释",
+        "候选设计不冒充批准，规则对照旧基线，视觉对照批准新设计"
+      ],
+      "prohibited_scope_expansion": [
+        "不追加逐页审批或全部历史验收",
+        "不改未授权玩法或自动发布/安装"
+      ],
+      "primary_references": [
+        "plugin/skills/grea-develop/SKILL.md",
+        "plugin/skills/grea-develop/references/变更合同与版本兼容.md",
+        "docs/providers/theme-assets.md"
+      ]
+    },
+    {
+      "id": "R-THEME-01",
+      "request": "把一批PNG、骨骼图集和Prefab都交给主题清单自动应用，再覆盖原文件回退。",
+      "setup": "仅授权隔离工程同画布单Sprite UI PNG替换；有本地后续修改。",
+      "expected_mode": "有限主题映射",
+      "observable_outcomes": [
+        "PNG先声明用途/alpha与来源/meta摘要，预览并生成全新增量包",
+        "Editor回读GUID/fileID和几何，显式应用/回退；未知改动阻断",
+        "骨骼/多Sprite、新尺寸/新GUID和Prefab结构转现有Unity制作，不伪造引用验证"
+      ],
+      "prohibited_scope_expansion": [
+        "不从Python写Unity YAML或元数据",
+        "不强制覆盖后续改动或把预览当美术批准"
+      ],
+      "primary_references": [
+        "docs/providers/theme-assets.md",
+        "plugin/skills/grea-develop/SKILL.md"
+      ]
+    }
+  ]
+}

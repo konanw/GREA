@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "id": "grea-sprite-trim-f32-boundary-20261114",
+  "status": "passed",
+  "scope": "Float32 endpoint validation in prepare and native counterpart; exact CLI prepare, native geometry save, independent cold read. No consumer Player/pixel identity acceptance.",
+  "implementation": {
+    "src/grea/recovery/prefab/unity/unity_prefab_trimmed_atlas.py": "a33e59808fcba7bdb9cd79617ce61e1d149c39018df34a8ce915b18c614c217c",
+    "src/grea/recovery/targets/unity_source/UnityPrefabEmbeddedAssets.cs": "d733e33c09577f92d66c77774fccec232fbd556654f544d670a2ce003cbccbe3"
+  },
+  "tests": {
+    "targetedArchitectureAndSkills": {
+      "passed": 54,
+      "subtestsPassed": 220
+    },
+    "stageSignatureAndEmbeddedAssets": {
+      "passed": 7
+    },
+    "cases": "Both axes accept a Float32 endpoint exactly on the edge; next representable real overrun still refuses."
+  },
+  "consumerEvidence": {
+    "requestSHA256": "bb3e5330811e26aeb591144b498dd2ee2b8f3744ef2ab0a1251668c3b43d73c3",
+    "jobSHA256": "3eefc87f656dcea368fb2efbe51609186ae65e0b7e3cfdc58688b1c0bae36aca",
+    "sourceCodeExecuted": false,
+    "sourceInputAndFailurePreserved": true,
+    "nativeApplyFirst": {
+      "status": "failed-before-edit",
+      "receiptSHA256": "305226079940f1287a0cc0701fd3ee30bdc34ee940c75ceabf85cd9bd9079f93"
+    },
+    "nativeApply": {
+      "actualExitCode": 0,
+      "status": "completed",
+      "assets": 15,
+      "receiptSHA256": "81a515715ca17db6639dc061ced51a561d03593cf0871184338e82acd64431cc"
+    },
+    "nativeCold": {
+      "actualExitCode": 0,
+      "status": "completed",
+      "assets": 15,
+      "receiptSHA256": "15fbf692251e9505426712b9ea77ca75a496130f2482787177b491c1f6fabbc4"
+    },
+    "identities": "GUID/localID, source mesh, atlas mapping and existing texture/meta bytes verified by fixed native helper",
+    "inputPins": 2552,
+    "fontsUnchanged": 6,
+    "unrelatedWipFilesRestored": 4,
+    "temporaryPinnedHelpersRemoved": true,
+    "pixelIdentity": "not-reverified-existing-textures-preserved"
+  },
+  "skills": {
+    "isolatedSync": "passed",
+    "entryCount": 5,
+    "localLinks": 680
+  },
+  "compatibility": "Public request/job contract and command parameters unchanged. Included native helper changes the recovery implementation signature; prior checkpoints keep their old identities.",
+  "distribution": {
+    "pluginBuilt": false,
+    "globalInstallChanged": false,
+    "pushed": false
+  }
+}

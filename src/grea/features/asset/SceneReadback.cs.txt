@@ -1,0 +1,962 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Collections.Generic;
+using System.Reflection;
+using Newtonsoft.Json.Linq;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using Object = UnityEngine.Object;
+
+namespace Grea.SceneRecovery
+{
+    public static class SceneReadback
+    {
+        static string Out => Environment.GetEnvironmentVariable("GREA_SCENE_OUT");
+
+        static JObject plan;
+        static readonly JArray issues = new JArray(), identities = new JArray(), checks = new JArray();
+        static Dictionary<string, Object> objects;
+        static Dictionary<string, Object> assets = new Dictionary<string, Object>();
+        static readonly JArray runtimeErrors = new JArray(), editorInfrastructureErrors = new JArray();
+        static int sceneIndex;
+        static bool optionsCaptured;
+        static bool oldEnabled;
+        static EnterPlayModeOptions oldOptions;
+        static double entered;
+        static int frameCount;
+        static readonly HashSet<string> Owned = new HashSet<string>
+        {
+            "m_GameObject",
+            "m_Script",
+            "m_Component",
+            "m_Children",
+            "m_Father",
+            "m_RootOrder",
+            "m_ObjectHideFlags",
+            "m_CorrespondingSourceObject",
+            "m_PrefabInstance",
+            "m_PrefabAsset"
+        };
+        static string IdentityPath => Path.Combine("Analysis/SceneRecovery", (string)plan["identity"] + ".json");
+
+        static Type FindType(string name) => AppDomain.CurrentDomain.GetAssemblies().Select(a => a.GetType(name)).FirstOrDefault(t => t != null);
+        static Type TargetType(JToken row)
+        {
+            if (row["scriptPath"] != null)
+            {
+                var s = AssetDatabase.LoadAssetAtPath<MonoScript>((string)row["scriptPath"]);
+                if (!s || s.GetClass() == null)
+                    throw new Exception("Unbound source carrier " + row["scriptPath"]);
+                return s.GetClass();
+            }
+
+            var t = FindType((string)row["runtimeType"] ?? "UnityEngine." + (string)row["type"]);
+            if (t == null)
+                throw new Exception("Unknown native type " + row["runtimeType"]);
+            return t;
+        }
+
+        static JObject Body(Object obj)
+        {
+            var d = JObject.Parse(EditorJsonUtility.ToJson(obj));
+            return d.Properties().Count() == 1 && d.Properties().First().Value is JObject body ? body : d;
+        }
+
+        static string Wrapper(Object obj) => obj is MonoBehaviour || obj is ScriptableObject ? "MonoBehaviour" : obj.GetType().Name;
+        static Object Ref(JToken value)
+        {
+            if (value == null || value.Type == JTokenType.Null)
+                return null;
+            if (value["scene"] != null)
+                return objects[(string)value["scene"]];
+            if (value["asset"] != null)
+            {
+                string key = (string)value["asset"];
+                if (assets.TryGetValue(key, out var cached))
+                    return cached;
+                var a = plan["assets"][key];
+                string path = (string)a["path"];
+                long id = (long)a["fileId"];
+                Object found = null;
+                foreach (var item in AssetDatabase.LoadAllAssetsAtPath(path))
+                {
+                    if (AssetDatabase.TryGetGUIDAndLocalFileIdentifier(item, out string guid, out long fileId) && fileId == id)
+                    {
+                        if (a["guid"] != null && guid != (string)a["guid"])
+                            throw new Exception("Asset GUID differs: " + key);
+                        found = item;
+                        break;
+                    }
+                }
+
+                if (!found)
+                    throw new Exception("Missing exact native asset " + key + " -> " + path + ":" + id);
+                assets[key] = found;
+                return found;
+            }
+
+            throw new Exception("Malformed reference");
+        }
+
+        static void SetRefs(SerializedObject so, JToken value, string path)
+        {
+            if (value is JObject obj)
+            {
+                if (obj["$ref"] != null)
+                {
+                    var p = so.FindProperty(path);
+                    if (p == null || p.propertyType != SerializedPropertyType.ObjectReference)
+                    {
+                        if (Ref(obj["$ref"]) != null)
+                            issues.Add("missing reference field " + path);
+                        return;
+                    }
+
+                    p.objectReferenceValue = Ref(obj["$ref"]);
+                    return;
+                }
+
+                foreach (var prop in obj.Properties())
+                    SetRefs(so, prop.Value, path == "" ? prop.Name : path + "." + prop.Name);
+            }
+            else if (value is JArray array)
+            {
+                for (int i = 0; i < array.Count; i++)
+                    SetRefs(so, array[i], path + ".Array.data[" + i + "]");
+            }
+        }
+
+        static JToken StripRefs(JToken value)
+        {
+            if (value is JObject obj)
+            {
+                if (obj["$ref"] != null)
+                    return new JObject
+                    {
+                        {
+                            "instanceID",
+                            0
+                        }
+                    };
+                var result = new JObject();
+                foreach (var p in obj.Properties())
+                    result[p.Name] = StripRefs(p.Value);
+                return result;
+            }
+
+            if (value is JArray a)
+                return new JArray(a.Select(StripRefs));
+            return value.DeepClone();
+        }
+
+        static JObject Fields(JToken row)
+        {
+            var source = (JObject)row["data"].DeepClone();
+            foreach (string k in Owned)
+                source.Remove(k);
+            string type = (string)row["type"];
+            if ((string)row["runtimeType"] == "TMPro.TMP_FontAsset" || (string)row["runtimeType"] == "TMPro.TMP_SpriteAsset")
+            {
+                source.Remove("hashCode");
+                source.Remove("materialHashCode");
+                if (source["material"] != null)
+                {
+                    source["m_Material"] = source["material"];
+                    source.Remove("material");
+                }
+            }
+
+            if ((string)row["runtimeType"] == "TMPro.TMP_FontAsset" && (int? )source["m_AtlasPopulationMode"] == 1 && (int? )source["m_FaceInfo"]?["m_UnitsPerEM"] == 0)
+                ((JObject)source["m_FaceInfo"]).Remove("m_UnitsPerEM");
+            if ((string)row["runtimeType"] == "TMPro.TMP_SpriteAsset")
+            {
+                source["m_GlyphTable"] = source["m_SpriteGlyphTable"];
+                source.Remove("m_SpriteGlyphTable");
+                foreach (JObject character in (JArray)source["m_SpriteCharacterTable"])
+                    character.Remove("m_HashCode");
+            }
+
+            if ((string)row["runtimeType"] == "TMPro.TMP_StyleSheet")
+                foreach (JObject style in (JArray)source["m_StyleList"])
+                    foreach (string prefix in new[]
+                    {
+                        "m_OpeningTag",
+                        "m_ClosingTag"
+                    }
+
+                    )
+                    {
+                        var old = (JArray)style[prefix + "UnicodeArray"];
+                        if (old.Count != 0 && !JToken.DeepEquals(old, style[prefix + "Array"]))
+                            throw new Exception("Distinct legacy Unicode style cache needs an explicit adapter");
+                        style.Remove(prefix + "UnicodeArray");
+                    }
+
+            if ((string)row["runtimeType"] == "TMPro.TMP_Settings")
+            {
+                source["m_TextWrappingMode"] = (bool)source["m_enableWordWrapping"] ? 0 : 1;
+                source.Remove("m_enableWordWrapping");
+            }
+
+            if ((string)row["runtimeType"] == "Spine.Unity.SkeletonGraphic" && source["updateMode"] != null)
+            {
+                if ((int)source["updateMode"] != 3)
+                    throw new Exception("Legacy Spine adapter only preserves FullUpdate mode");
+                source.Remove("updateMode");
+            }
+
+            if (type == "LightingSettings")
+                source.Remove("m_GIWorkflowMode");
+            if (type == "RenderSettings")
+            {
+                source.Remove("m_AmbientProbe");
+                source.Remove("m_IndirectSpecularColor");
+                var generated = source["m_GeneratedSkyboxReflection"]?["$ref"];
+                if (generated != null && generated.Type != JTokenType.Null)
+                {
+                    source["m_CustomReflection"] = source["m_GeneratedSkyboxReflection"];
+                    source["m_DefaultReflectionMode"] = 1;
+                }
+
+                source.Remove("m_GeneratedSkyboxReflection");
+            }
+
+            if (type == "Light")
+            {
+                if ((bool? )source["m_BakingOutput"]?["isBaked"] == true || (int? )source["m_Shape"] != 0)
+                    throw new Exception("Baked/legacy area light needs a separate adapter");
+                source.Remove("m_BakingOutput");
+                source.Remove("m_Shape");
+                source["m_CookieSize2D"] = new JObject
+                {
+                    {
+                        "x",
+                        source["m_CookieSize"]
+                    },
+                    {
+                        "y",
+                        source["m_CookieSize"]
+                    }
+                };
+                source.Remove("m_CookieSize");
+            }
+
+            if (type.EndsWith("Renderer"))
+            {
+                source.Remove("m_SortingLayer");
+                foreach (string key in new[]
+                {
+                    "m_LightmapIndex",
+                    "m_LightmapIndexDynamic"
+                }
+
+                )
+                {
+                    if (source[key] != null && (int)source[key] != 65535)
+                        throw new Exception("Renderer has baked lightmap indices; native lighting-data adapter required");
+                    source.Remove(key);
+                }
+
+                source.Remove("m_LightmapTilingOffset");
+                source.Remove("m_LightmapTilingOffsetDynamic");
+            }
+
+            if ((string)row["runtimeType"] == "TMPro.TextMeshPro")
+            {
+                if (source["m_enableWordWrapping"] != null)
+                {
+                    source["m_TextWrappingMode"] = (int)source["m_enableWordWrapping"] != 0 ? 0 : 1;
+                    source.Remove("m_enableWordWrapping");
+                }
+
+                foreach (string key in new[]
+                {
+                    "m_fontColor32",
+                    "m_faceColor"
+                }
+
+                )
+                    if (source[key]?["rgba"] != null)
+                    {
+                        uint rgba = (uint)source[key]["rgba"];
+                        source[key] = new JObject
+                        {
+                            {
+                                "r",
+                                rgba & 255
+                            },
+                            {
+                                "g",
+                                (rgba >> 8) & 255
+                            },
+                            {
+                                "b",
+                                (rgba >> 16) & 255
+                            },
+                            {
+                                "a",
+                                (rgba >> 24) & 255
+                            }
+                        };
+                    }
+            }
+
+            if (type == "LightmapSettings")
+            {
+                if (((JArray)source["m_Lightmaps"]).Count != 0 || ((JObject)source["m_EnlightenSceneMapping"]).Properties().Any(p => ((JArray)p.Value).Count != 0))
+                    throw new Exception("Nonempty baked lighting needs a native lighting-data adapter");
+                source.Remove("m_Lightmaps");
+                source.Remove("m_LightmapsMode");
+                source.Remove("m_EnlightenSceneMapping");
+            }
+
+            return source;
+        }
+
+        static void Apply(JToken row, Object obj)
+        {
+            var source = Fields(row);
+            var body = Body(obj);
+            var payload = (JObject)StripRefs(source);
+            foreach (var key in payload.Properties().Select(p => p.Name).ToArray())
+                if (!body.ContainsKey(key))
+                    payload.Remove(key);
+            EditorJsonUtility.FromJsonOverwrite(new JObject { [Wrapper(obj)] = payload }.ToString(), obj);
+            var so = new SerializedObject(obj);
+            SetRefs(so, source, "");
+            so.ApplyModifiedPropertiesWithoutUndo();
+            if (obj is SpriteRenderer sprite && source["m_Size"] != null)
+                sprite.size = new Vector2((float)source["m_Size"]["x"], (float)source["m_Size"]["y"]);
+            if (obj is Light light && source["m_CookieSize2D"] != null)
+            {
+                var settings = new SerializedObject(light);
+                settings.FindProperty("m_CookieSize2D").vector2Value = new Vector2((float)source["m_CookieSize2D"]["x"], (float)source["m_CookieSize2D"]["y"]);
+                settings.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            EditorUtility.SetDirty(obj);
+        }
+
+        static bool Ignored(string type, string path)
+        {
+            var rules = plan["compatibility"]?[type] as JArray;
+            return rules != null && rules.Values<string>().Any(p => path == p || path.StartsWith(p + "/", StringComparison.Ordinal));
+        }
+
+        static void Compare(JToken expected, JToken actual, string path, string type)
+        {
+            if (path == "serializedVersion" || path.EndsWith("/serializedVersion") || Ignored(type, path))
+                return;
+            if (expected is JObject o)
+            {
+                if (o["$ref"] != null)
+                    return;
+                if (actual == null)
+                {
+                    issues.Add(type + " missing " + path);
+                    return;
+                }
+
+                foreach (var p in o.Properties())
+                    Compare(p.Value, actual[p.Name], path == "" ? p.Name : path + "/" + p.Name, type);
+                return;
+            }
+
+            if (expected is JArray a)
+            {
+                if (!(actual is JArray b) || a.Count != b.Count)
+                {
+                    issues.Add(type + " length " + path);
+                    return;
+                }
+
+                for (int i = 0; i < a.Count; i++)
+                    Compare(a[i], b[i], path + "/" + i, type);
+                return;
+            }
+
+            if (actual == null)
+            {
+                issues.Add(type + " missing " + path);
+                return;
+            }
+
+            if (expected.Type == JTokenType.Float || expected.Type == JTokenType.Integer)
+            {
+                double x = (double)expected;
+                double y = actual.Type == JTokenType.Boolean ? ((bool)actual ? 1 : 0) : (double)actual;
+                if (Math.Abs(x - y) > 1e-6 * Math.Max(1, Math.Abs(x)))
+                    issues.Add(type + " value " + path + " " + x + " != " + y);
+            }
+            else if (!JToken.DeepEquals(expected, actual))
+                issues.Add(type + " value " + path + " " + expected + " != " + actual);
+        }
+
+        static void CheckRefs(SerializedObject so, JToken value, string path, string label)
+        {
+            if (value is JObject o)
+            {
+                if (o["$ref"] != null)
+                {
+                    var p = so.FindProperty(path);
+                    var expected = Ref(o["$ref"]);
+                    if (p == null)
+                    {
+                        if (expected)
+                            issues.Add(label + " reference missing " + path);
+                    }
+                    else if (p.objectReferenceValue != expected)
+                        issues.Add(label + " reference differs " + path);
+                    return;
+                }
+
+                foreach (var prop in o.Properties())
+                    CheckRefs(so, prop.Value, path == "" ? prop.Name : path + "." + prop.Name, label);
+            }
+            else if (value is JArray a)
+                for (int i = 0; i < a.Count; i++)
+                    CheckRefs(so, a[i], path + ".Array.data[" + i + "]", label);
+        }
+
+        static Object Settings(string type)
+        {
+            var t = FindType("UnityEngine." + type);
+            var m = t?.GetMethod("Get" + type, BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static);
+            var result = m?.Invoke(null, null) as Object;
+            if (!result && type == "LightmapSettings")
+            {
+                var editor = typeof(Editor).Assembly.GetType("UnityEditor.LightmapEditorSettings");
+                m = editor?.GetMethod("GetLightmapSettings", BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static);
+                result = m?.Invoke(null, null) as Object;
+            }
+
+            return result ? result : Resources.FindObjectsOfTypeAll(t).FirstOrDefault();
+        }
+
+        static IEnumerable<Object> All(Scene scene)
+        {
+            foreach (var root in scene.GetRootGameObjects())
+                foreach (var tr in root.GetComponentsInChildren<Transform>(true))
+                {
+                    yield return tr.gameObject;
+                    foreach (var c in tr.GetComponents<Component>())
+                        if (c)
+                            yield return c;
+                }
+        }
+
+        static void Create(JToken scene)
+        {
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            objects = new Dictionary<string, Object>();
+            var rows = (JArray)scene["objects"];
+            foreach (var row in rows.Where(r => (string)r["type"] == "GameObject"))
+            {
+                bool rect = rows.Any(c => (string)c["gameObject"] == (string)row["id"] && (string)c["type"] == "RectTransform");
+                var go = rect ? new GameObject((string)row["data"]["m_Name"], typeof(RectTransform)) : new GameObject((string)row["data"]["m_Name"]);
+                go.SetActive(false);
+                objects[(string)row["id"]] = go;
+            }
+
+            foreach (var row in rows.Where(r => (string)r["type"] == "Transform" || (string)r["type"] == "RectTransform"))
+                objects[(string)row["id"]] = ((GameObject)objects[(string)row["gameObject"]]).transform;
+            foreach (var row in rows.Where(r => r["parent"] != null))
+            {
+                var tr = (Transform)objects[(string)row["id"]];
+                if ((string)row["parent"] != "0")
+                    tr.SetParent((Transform)objects[(string)row["parent"]], false);
+            }
+
+            foreach (var row in rows)
+            {
+                string id = (string)row["id"], type = (string)row["type"];
+                if (objects.ContainsKey(id) || type == "NavMeshSettings")
+                    continue;
+                if (type == "LightingSettings")
+                {
+                    var obj = new LightingSettings();
+                    string assetPath = (string)row["assetPath"];
+                    Directory.CreateDirectory(Path.GetDirectoryName(assetPath));
+                    AssetDatabase.Refresh();
+                    AssetDatabase.CreateAsset(obj, assetPath);
+                    Lightmapping.lightingSettings = obj;
+                    objects[id] = obj;
+                    continue;
+                }
+
+                if (type == "RenderSettings" || type == "LightmapSettings")
+                {
+                    var obj = Settings(type);
+                    if (!obj)
+                        throw new Exception("Native settings unavailable: " + type);
+                    objects[id] = obj;
+                    continue;
+                }
+
+                var go = (GameObject)objects[(string)row["gameObject"]];
+                var t = TargetType(row);
+                var existing = go.GetComponents(t).FirstOrDefault(c => !objects.Values.Contains(c));
+                objects[id] = existing ? existing : go.AddComponent(t);
+            }
+
+            foreach (var row in rows)
+            {
+                if ((string)row["type"] == "NavMeshSettings")
+                    continue;
+                Apply(row, objects[(string)row["id"]]);
+            }
+
+            foreach (var group in rows.Where(r => r["componentIndex"] != null).GroupBy(r => (string)r["gameObject"]))
+                foreach (var row in group.OrderBy(r => (int)r["componentIndex"]))
+                {
+                    var component = (Component)objects[(string)row["id"]];
+                    int desired = (int)row["componentIndex"];
+                    while (Array.IndexOf(component.GetComponents<Component>(), component) > desired)
+                        if (!UnityEditorInternal.ComponentUtility.MoveComponentUp(component))
+                            throw new Exception("Cannot preserve component order");
+                }
+
+            foreach (var row in rows.Where(r => r["parent"] != null).OrderBy(r => (int? )r["order"] ?? 0))
+                ((Transform)objects[(string)row["id"]]).SetSiblingIndex((int? )row["order"] ?? 0);
+            foreach (var row in rows.Where(r => (string)r["type"] == "GameObject"))
+                ((GameObject)objects[(string)row["id"]]).SetActive((int)row["data"]["m_IsActive"] != 0);
+            var render = rows.FirstOrDefault(r => (string)r["type"] == "RenderSettings");
+            var coefficients = render?["data"]?["m_AmbientProbe"] as JObject;
+            if (coefficients != null && coefficients.Properties().Any(p => (float)p.Value != 0))
+            {
+                var go = new GameObject("RecoveredSceneEnvironment");
+                var component = go.AddComponent(FindType("Game.SceneLighting.SceneEnvironment"));
+                float[] values = coefficients.Properties().Select(p => (float)p.Value).ToArray();
+                component.GetType().GetField("ambientProbe").SetValue(component, values);
+                component.GetType().GetMethod("Apply").Invoke(component, null);
+                EditorUtility.SetDirty(component);
+            }
+
+            Check(scene, "before-save");
+            string path = (string)scene["target"];
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            AssetDatabase.Refresh();
+            EditorSceneManager.SaveScene(SceneManager.GetActiveScene(), path);
+            var ids = new JObject();
+            foreach (var pair in objects)
+                ids[pair.Key] = GlobalObjectId.GetGlobalObjectIdSlow(pair.Value).targetObjectId.ToString();
+            identities.Add(new JObject { { "target", path }, { "ids", ids } });
+        }
+
+        static void Load(JToken scene, JToken identity)
+        {
+            var loaded = EditorSceneManager.OpenScene((string)scene["target"], OpenSceneMode.Single);
+            objects = new Dictionary<string, Object>();
+            var rows = (JArray)scene["objects"];
+            var pending = rows.Where(r => r["parent"] != null).ToList();
+            while (pending.Count > 0)
+            {
+                bool progress = false;
+                foreach (var row in pending.ToArray())
+                {
+                    string parent = (string)row["parent"];
+                    if (parent != "0" && !objects.ContainsKey(parent))
+                        continue;
+                    int index = (int)row["order"];
+                    var tr = parent == "0" ? loaded.GetRootGameObjects()[index].transform : ((Transform)objects[parent]).GetChild(index);
+                    objects[(string)row["id"]] = tr;
+                    objects[(string)row["gameObject"]] = tr.gameObject;
+                    pending.Remove(row);
+                    progress = true;
+                }
+
+                if (!progress)
+                    throw new Exception("Source hierarchy cycle");
+            }
+
+            foreach (var row in rows)
+            {
+                string id = (string)row["id"], type = (string)row["type"];
+                if (objects.ContainsKey(id) || type == "NavMeshSettings")
+                    continue;
+                Object obj;
+                if (type == "RenderSettings" || type == "LightmapSettings")
+                    obj = Settings(type);
+                else if (type == "LightingSettings")
+                    obj = Lightmapping.lightingSettings;
+                else
+                {
+                    var go = (GameObject)objects[(string)row["gameObject"]];
+                    obj = go.GetComponents<Component>()[(int)row["componentIndex"]];
+                    if (!obj || obj.GetType() != TargetType(row))
+                        throw new Exception("Saved component order/type differs " + id);
+                }
+
+                objects[id] = obj;
+            }
+        }
+
+        static void Check(JToken scene, string phase)
+        {
+            CheckEnvironment(scene, false);
+            int count = 0;
+            foreach (var row in scene["objects"])
+            {
+                string type = (string)row["type"];
+                if (type == "NavMeshSettings")
+                    continue;
+                var obj = objects[(string)row["id"]];
+                File.WriteAllText(Path.Combine(Out, "native-" + Path.GetFileNameWithoutExtension((string)scene["target"]) + "-" + row["id"] + ".json"), Body(obj).ToString());
+                Compare(Fields(row), Body(obj), "", (string)row["runtimeType"] ?? type);
+                CheckRefs(new SerializedObject(obj), Fields(row), "", type + " " + row["id"]);
+                if (row["parent"] != null)
+                {
+                    var tr = (Transform)obj;
+                    var parent = (string)row["parent"] == "0" ? null : (Transform)objects[(string)row["parent"]];
+                    if (tr.parent != parent)
+                        issues.Add("Hierarchy parent differs " + row["id"]);
+                    if (tr.GetSiblingIndex() != (int)row["order"])
+                        issues.Add("Hierarchy sibling order differs " + row["id"]);
+                }
+
+                if (obj is GameObject go && GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(go) != 0)
+                    issues.Add("Missing script " + go.name);
+                count++;
+            }
+
+            checks.Add(new JObject { { "scene", scene["target"] }, { "phase", phase }, { "objects", count } });
+            File.WriteAllText(Path.Combine(Out, "field-issues.json"), issues.ToString());
+            if (issues.Count > 0)
+                throw new Exception("Scene source readback differs: " + issues.Count + " fields; inspect field-issues.json");
+        }
+
+        static void CheckEnvironment(JToken scene, bool runtime)
+        {
+            var row = scene["objects"].FirstOrDefault(r => (string)r["type"] == "RenderSettings");
+            var source = row?["data"]?["m_AmbientProbe"] as JObject;
+            if (source == null || !source.Properties().Any(p => (float)p.Value != 0))
+                return;
+            var expected = source.Properties().Select(p => (float)p.Value).ToArray();
+            var type = FindType("Game.SceneLighting.SceneEnvironment");
+            var components = SceneManager.GetActiveScene().GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren(type, true)).ToArray();
+            if (components.Length != 1)
+                throw new Exception("Expected exactly one source ambient probe adapter");
+            var stored = (float[])type.GetField("ambientProbe").GetValue(components[0]);
+            if (stored.Length != 27 || expected.Length != 27 || !stored.SequenceEqual(expected))
+                throw new Exception("Serialized source ambient probe differs");
+            if (runtime)
+                for (int channel = 0; channel < 3; channel++)
+                    for (int coefficient = 0; coefficient < 9; coefficient++)
+                        if (RenderSettings.ambientProbe[channel, coefficient] != expected[channel * 9 + coefficient])
+                            throw new Exception("Runtime ambient probe differs");
+        }
+
+        static void CheckFontMetrics(JToken row, Object asset)
+        {
+            if ((string)row["runtimeType"] != "TMPro.TMP_FontAsset" || (int? )row["data"]["m_AtlasPopulationMode"] != 1 || (int? )row["data"]["m_FaceInfo"]?["m_UnitsPerEM"] != 0)
+                return;
+            var font = (TMPro.TMP_FontAsset)asset;
+            if (!font.sourceFontFile)
+                throw new Exception("Dynamic font has no source font");
+            if (UnityEngine.TextCore.LowLevel.FontEngine.LoadFontFace(font.sourceFontFile, (int)font.faceInfo.pointSize) != UnityEngine.TextCore.LowLevel.FontEngineError.Success)
+                throw new Exception("Cannot read original font metrics");
+            if (font.faceInfo.unitsPerEM != UnityEngine.TextCore.LowLevel.FontEngine.GetFaceInfo().unitsPerEM)
+                throw new Exception("Resolved dynamic font metrics differ");
+        }
+
+        static void CheckTextAssets()
+        {
+            var rows = plan["textAssets"] as JArray;
+            if (rows == null)
+                return;
+            foreach (var row in rows)
+            {
+                var asset = AssetDatabase.LoadAssetAtPath<TextAsset>((string)row["target"]);
+                if (!asset)
+                    throw new Exception("TextAsset did not import natively");
+                using (var sha = System.Security.Cryptography.SHA256.Create())
+                {
+                    string digest = BitConverter.ToString(sha.ComputeHash(asset.bytes)).Replace("-", "").ToLowerInvariant();
+                    if (digest != (string)row["sha256"] || asset.bytes.Length != (long)row["bytes"])
+                        throw new Exception("Native TextAsset payload differs");
+                }
+            }
+        }
+
+        static void DataAssets(bool create)
+        {
+            CheckTextAssets();
+            var rows = plan["dataAssets"] as JArray;
+            if (rows == null)
+                return;
+            if (create)
+            {
+                foreach (var row in rows)
+                {
+                    string path = (string)row["target"];
+                    if (AssetDatabase.LoadMainAssetAtPath(path))
+                        throw new Exception("Data asset already exists " + path);
+                    Directory.CreateDirectory(Path.GetDirectoryName(path));
+                    AssetDatabase.Refresh();
+                    var type = TargetType(row);
+                    var asset = typeof(ScriptableObject).IsAssignableFrom(type) ? (Object)ScriptableObject.CreateInstance(type) : (Object)Activator.CreateInstance(type);
+                    AssetDatabase.CreateAsset(asset, path);
+                }
+
+                foreach (var row in rows)
+                {
+                    var asset = AssetDatabase.LoadMainAssetAtPath((string)row["target"]);
+                    Apply(row, asset);
+                    asset.name = (string)row["data"]["m_Name"];
+                    EditorUtility.SetDirty(asset);
+                }
+
+                AssetDatabase.SaveAssets();
+            }
+
+            foreach (var row in rows)
+            {
+                var asset = AssetDatabase.LoadMainAssetAtPath((string)row["target"]);
+                CheckFontMetrics(row, asset);
+                Compare(Fields(row), Body(asset), "", (string)row["runtimeType"]);
+                CheckRefs(new SerializedObject(asset), Fields(row), "", (string)row["target"]);
+            }
+
+            if (issues.Count > 0)
+                throw new Exception("Native data assets differ");
+        }
+
+        public static void Run()
+        {
+            try
+            {
+                plan = JObject.Parse(File.ReadAllText(Path.Combine(Out, "scene-plan.json")));
+                bool create = Environment.GetEnvironmentVariable("GREA_SCENE_PHASE") == "create";
+                DataAssets(create);
+                if (create)
+                {
+                    foreach (var scene in plan["scenes"])
+                    {
+                        Create(scene);
+                        Check(scene, "created");
+                    }
+
+                    Directory.CreateDirectory(Path.GetDirectoryName(IdentityPath));
+                    File.WriteAllText(IdentityPath, new JObject { { "identity", plan["identity"] }, { "scenes", identities } }.ToString());
+                }
+                else
+                {
+                    foreach (var scene in plan["scenes"])
+                        identities.Add(new JObject());
+                }
+
+                sceneIndex = 0;
+                optionsCaptured = true;
+                oldEnabled = EditorSettings.enterPlayModeOptionsEnabled;
+                oldOptions = EditorSettings.enterPlayModeOptions;
+                EditorSettings.enterPlayModeOptionsEnabled = true;
+                EditorSettings.enterPlayModeOptions = EnterPlayModeOptions.DisableDomainReload | EnterPlayModeOptions.DisableSceneReload;
+                Next();
+            }
+            catch (Exception e)
+            {
+                Fail(e);
+            }
+        }
+
+        static void Next()
+        {
+            try
+            {
+                if (sceneIndex == ((JArray)plan["scenes"]).Count)
+                {
+                    EditorSettings.enterPlayModeOptionsEnabled = oldEnabled;
+                    EditorSettings.enterPlayModeOptions = oldOptions;
+                    File.WriteAllText(Path.Combine(Out, "result.json"), new JObject { { "editorInfrastructureErrors", editorInfrastructureErrors }, { "scenes", sceneIndex }, { "checks", checks }, { "issues", issues }, { "business", "not_verified" } }.ToString());
+                    EditorApplication.Exit(0);
+                    return;
+                }
+
+                var scene = plan["scenes"][sceneIndex];
+                Load(scene, identities[sceneIndex]);
+                Check(scene, "reopened");
+                runtimeErrors.Clear();
+                Application.logMessageReceived += OnLog;
+                EditorApplication.playModeStateChanged += OnPlay;
+                EditorApplication.EnterPlaymode();
+            }
+            catch (Exception e)
+            {
+                Fail(e);
+            }
+        }
+
+        static void OnPlay(PlayModeStateChange state)
+        {
+            if (state == PlayModeStateChange.EnteredPlayMode)
+            {
+                entered = EditorApplication.timeSinceStartup;
+                frameCount = Time.frameCount;
+                EditorApplication.update += Tick;
+            }
+
+            if (state == PlayModeStateChange.EnteredEditMode)
+            {
+                EditorApplication.playModeStateChanged -= OnPlay;
+                sceneIndex++;
+                EditorApplication.delayCall += Next;
+            }
+        }
+
+        static void OnLog(string text, string stack, LogType type)
+        {
+            if (type == LogType.Error || type == LogType.Exception || type == LogType.Assert)
+            {
+                if (stack.Contains("UnityEditor.Search.SearchDatabase") && stack.Contains("UnityEditor.Search.SearchInit.IndexationOnStartup") && !stack.Contains("Assets/"))
+                    editorInfrastructureErrors.Add(text + "\n" + stack);
+                else
+                    runtimeErrors.Add(text + "\n" + stack);
+            }
+        }
+
+        static string SaveCamera(Camera camera, string suffix)
+        {
+            var target = RenderTexture.GetTemporary(540, 960, 24, RenderTextureFormat.ARGB32);
+            var previous = camera.targetTexture;
+            var active = RenderTexture.active;
+            Texture2D texture = null;
+            try
+            {
+                camera.targetTexture = target;
+                Canvas.ForceUpdateCanvases();
+                camera.Render();
+                RenderTexture.active = target;
+                texture = new Texture2D(540, 960, TextureFormat.RGB24, false);
+                texture.ReadPixels(new Rect(0, 0, 540, 960), 0, 0);
+                texture.Apply();
+                string file = Path.GetFileNameWithoutExtension((string)plan["scenes"][sceneIndex]["target"]) + suffix + ".png";
+                File.WriteAllBytes(Path.Combine(Out, file), texture.EncodeToPNG());
+                return file;
+            }
+            finally
+            {
+                camera.targetTexture = previous;
+                RenderTexture.active = active;
+                if (texture)
+                    Object.DestroyImmediate(texture);
+                RenderTexture.ReleaseTemporary(target);
+            }
+        }
+
+        static JArray Capture()
+        {
+            var captures = new JArray();
+            int index = 0;
+            foreach (var camera in Camera.allCameras.OrderBy(c => c.depth))
+            {
+                if (!camera.isActiveAndEnabled)
+                    continue;
+                captures.Add(new JObject { { "camera", camera.name }, { "file", SaveCamera(camera, "-camera-" + index++) }, { "scope", "native source camera in Play Mode; UI overlay excluded" } });
+            }
+
+            var canvases = Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None).Where(c => c.isRootCanvas && c.renderMode == RenderMode.ScreenSpaceOverlay && c.isActiveAndEnabled).ToArray();
+            if (canvases.Length > 0)
+            {
+                var previous = canvases.Select(c => new { canvas = c, camera = c.worldCamera, distance = c.planeDistance }).ToArray();
+                var go = new GameObject("TemporarySceneUIPreview");
+                var camera = go.AddComponent<Camera>();
+                camera.orthographic = true;
+                camera.orthographicSize = 1;
+                camera.nearClipPlane = 0.01f;
+                camera.farClipPlane = 100;
+                camera.clearFlags = CameraClearFlags.SolidColor;
+                camera.backgroundColor = Color.clear;
+                var target = RenderTexture.GetTemporary(540, 960, 24);
+                camera.targetTexture = target;
+                try
+                {
+                    foreach (var c in canvases)
+                    {
+                        c.renderMode = RenderMode.ScreenSpaceCamera;
+                        c.worldCamera = camera;
+                        c.planeDistance = 1;
+                        foreach (var component in c.GetComponents<MonoBehaviour>())
+                            if (component && component.GetType().FullName == "UnityEngine.UI.CanvasScaler")
+                                component.GetType().GetMethod("Update", BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(component, null);
+                    }
+
+                    Canvas.ForceUpdateCanvases();
+                    captures.Add(new JObject { { "file", SaveCamera(camera, "-ui-preview") }, { "scope", "native UI preview at 540x960; overlays temporarily attached to a preview camera; original scene restored" } });
+                }
+                finally
+                {
+                    foreach (var entry in previous)
+                    {
+                        entry.canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+                        entry.canvas.worldCamera = entry.camera;
+                        entry.canvas.planeDistance = entry.distance;
+                    }
+
+                    camera.targetTexture = null;
+                    Object.DestroyImmediate(go);
+                    RenderTexture.ReleaseTemporary(target);
+                    Canvas.ForceUpdateCanvases();
+                }
+            }
+
+            return captures;
+        }
+
+        static void Tick()
+        {
+            if (EditorApplication.timeSinceStartup - entered < 0.5 || Time.frameCount - frameCount < 3)
+                return;
+            EditorApplication.update -= Tick;
+            try
+            {
+                CheckEnvironment(plan["scenes"][sceneIndex], true);
+                CheckTextAssets();
+                foreach (var row in plan["dataAssets"] ?? new JArray())
+                    if ((string)row["runtimeType"] == "UnityEngine.PhysicsMaterial2D")
+                    {
+                        var material = AssetDatabase.LoadAssetAtPath<PhysicsMaterial2D>((string)row["target"]);
+                        var go = new GameObject("TemporaryPhysicsMaterialReadback");
+                        var collider = go.AddComponent<BoxCollider2D>();
+                        collider.sharedMaterial = material;
+                        if (collider.sharedMaterial != material || Math.Abs(material.friction - (float)row["data"]["friction"]) > 1e-7 || Math.Abs(material.bounciness - (float)row["data"]["bounciness"]) > 1e-7)
+                            throw new Exception("Runtime 2D physics material differs");
+                        Object.DestroyImmediate(go);
+                    }
+
+                var captures = Capture();
+                Application.logMessageReceived -= OnLog;
+                if (runtimeErrors.Count > 0)
+                {
+                    File.WriteAllText(Path.Combine(Out, "runtime-errors.json"), runtimeErrors.ToString());
+                    throw new Exception("Play Mode emitted errors");
+                }
+
+                checks.Add(new JObject { { "captures", captures }, { "scene", plan["scenes"][sceneIndex]["target"] }, { "phase", "play-mode" }, { "frames", Time.frameCount - frameCount }, { "gameObjects", SceneManager.GetActiveScene().GetRootGameObjects().Sum(g => g.GetComponentsInChildren<Transform>(true).Length) } });
+                EditorApplication.ExitPlaymode();
+            }
+            catch (Exception e)
+            {
+                Fail(e);
+            }
+        }
+
+        static void Fail(Exception e)
+        {
+            Application.logMessageReceived -= OnLog;
+            EditorApplication.update -= Tick;
+            EditorApplication.playModeStateChanged -= OnPlay;
+            if (optionsCaptured)
+            {
+                EditorSettings.enterPlayModeOptionsEnabled = oldEnabled;
+                EditorSettings.enterPlayModeOptions = oldOptions;
+            }
+
+            File.WriteAllText(Path.Combine(Out, "failure.txt"), e.ToString());
+            File.WriteAllText(Path.Combine(Out, "field-issues.json"), issues.ToString());
+            EditorApplication.Exit(1);
+        }
+    }
+}

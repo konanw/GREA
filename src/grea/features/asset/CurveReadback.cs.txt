@@ -1,0 +1,75 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Globalization;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using UnityEngine;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+namespace Grea.CurveVerification {
+ public static class CurveReadback {
+  [Serializable] class Result {public int assets,curves,keys,samples;public string error;}
+  static JObject plan;static bool oldEnabled;static EnterPlayModeOptions oldOptions;
+  static string Out=>Environment.GetEnvironmentVariable("GREA_CURVE_OUT");
+  static Type AssetType(string name)=>AppDomain.CurrentDomain.GetAssemblies().Select(a=>a.GetType(name)).FirstOrDefault(t=>t!=null);
+  public static void Run() {
+   try {
+    plan=JObject.Parse(File.ReadAllText(Path.Combine(Out,"curve-plan.json")));
+    if(Environment.GetEnvironmentVariable("GREA_CURVE_PHASE")=="import")foreach(var row in (JArray)plan["records"]){
+     string path=(string)row["target"];if(AssetDatabase.LoadMainAssetAtPath(path))throw new Exception("Curve asset already exists");
+     var type=AssetType((string)row["typeName"]);if(type==null||!typeof(ScriptableObject).IsAssignableFrom(type))throw new Exception("Missing generated curve asset type");
+     Directory.CreateDirectory(Path.GetDirectoryName(path));AssetDatabase.Refresh();
+     var asset=ScriptableObject.CreateInstance(type);
+     if(!MonoScript.FromScriptableObject(asset))throw new Exception("Generated curve type has no persistent MonoScript");
+     var payload=new JObject{["MonoBehaviour"]=row["nativeData"].DeepClone()};
+     EditorJsonUtility.FromJsonOverwrite(payload.ToString(),asset);
+     Compare(row["data"],JObject.Parse(EditorJsonUtility.ToJson(asset))["MonoBehaviour"],path);
+     AssetDatabase.CreateAsset(asset,path);
+     asset.name=(string)row["data"]["m_Name"];EditorUtility.SetDirty(asset);
+    }
+    AssetDatabase.SaveAssets();EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
+    oldEnabled=EditorSettings.enterPlayModeOptionsEnabled;oldOptions=EditorSettings.enterPlayModeOptions;
+    EditorSettings.enterPlayModeOptionsEnabled=true;EditorSettings.enterPlayModeOptions=EnterPlayModeOptions.DisableDomainReload|EnterPlayModeOptions.DisableSceneReload;
+    EditorApplication.playModeStateChanged+=OnPlay;EditorApplication.EnterPlaymode();
+   }catch(Exception e){File.WriteAllText(Path.Combine(Out,"failure.txt"),e.ToString());EditorApplication.Exit(1);}
+  }
+  static void Compare(JToken expected,JToken actual,string path){
+   if(actual==null)throw new Exception("Missing curve field: "+path);
+   if(expected is JObject obj){foreach(var p in obj.Properties())Compare(p.Value,actual[p.Name],path+"/"+p.Name);return;}
+   if(expected is JArray a){if(!(actual is JArray b)||a.Count!=b.Count)throw new Exception("Curve array length differs: "+path);for(int i=0;i<a.Count;i++)Compare(a[i],b[i],path+"/"+i);return;}
+   if(expected.Type==JTokenType.Float){if(BitConverter.SingleToInt32Bits((float)expected)!=BitConverter.SingleToInt32Bits((float)actual))throw new Exception("Curve float bits differ: "+path);}
+   else if(!JToken.DeepEquals(expected,actual))throw new Exception("Curve value differs: "+path);
+  }
+  static double Hermite(JObject a,JObject b,double time){double dt=(double)b["time"]-(double)a["time"],t=(time-(double)a["time"])/dt,t2=t*t,t3=t2*t;return (2*t3-3*t2+1)*(double)a["value"]+(t3-2*t2+t)*dt*(double)a["outSlope"]+(-2*t3+3*t2)*(double)b["value"]+(t3-t2)*dt*(double)b["inSlope"];}
+  static void OnPlay(PlayModeStateChange state){
+   if(state!=PlayModeStateChange.EnteredPlayMode)return;EditorApplication.playModeStateChanged-=OnPlay;
+   var result=new Result();
+   try {using(var log=new StreamWriter(Path.Combine(Out,"curves.tsv"))) {
+    foreach(var row in (JArray)plan["records"]){
+     string path=(string)row["target"];var asset=AssetDatabase.LoadAssetAtPath<ScriptableObject>(path);
+     if(!asset||asset.GetType().FullName!=(string)row["typeName"])throw new Exception("Wrong saved curve type");
+     Compare(row["data"],JObject.Parse(EditorJsonUtility.ToJson(asset))["MonoBehaviour"],path);
+     AssetDatabase.TryGetGUIDAndLocalFileIdentifier(asset,out string guid,out long fileId);
+     foreach(string field in row["curves"].Values<string>()){
+      var curve=(AnimationCurve)asset.GetType().GetField(field).GetValue(asset);var keys=(JArray)row["data"][field]["m_Curve"];
+      if(curve.length!=keys.Count)throw new Exception("Runtime key count differs");result.keys+=keys.Count;result.curves++;
+      for(int i=0;i<keys.Count;i++){
+       float time=(float)keys[i]["time"],value=curve.Evaluate(time);
+       if(Math.Abs(value-(double)keys[i]["value"])>1e-5*Math.Max(1,Math.Abs((double)keys[i]["value"])))throw new Exception("Curve does not reproduce source knot");result.samples++;
+      }
+      for(int i=0;i+1<keys.Count;i++)for(int j=1;j<4;j++){
+       float time=(float)((double)keys[i]["time"]+((double)keys[i+1]["time"]-(double)keys[i]["time"])*j/4);
+       float value=curve.Evaluate(time);if(float.IsNaN(value)||float.IsInfinity(value))throw new Exception("Curve evaluation is not finite");
+       if((int)keys[i]["weightedMode"]==0&&(int)keys[i+1]["weightedMode"]==0){double expected=Hermite((JObject)keys[i],(JObject)keys[i+1],time);if(Math.Abs(value-expected)>1e-5*Math.Max(1,Math.Abs(expected)))throw new Exception("Source Hermite interpolation differs");}
+       log.WriteLine(path+"\t"+guid+"\t"+fileId+"\t"+field+"\t"+time.ToString("R",CultureInfo.InvariantCulture)+"\t"+value.ToString("R",CultureInfo.InvariantCulture));result.samples++;
+      }
+     }
+     result.assets++;
+    }
+   }}catch(Exception e){result.error=e.ToString();}
+   File.WriteAllText(Path.Combine(Out,"result.json"),JsonUtility.ToJson(result,true));EditorApplication.isPlaying=false;
+   EditorApplication.delayCall+=()=>{EditorSettings.enterPlayModeOptionsEnabled=oldEnabled;EditorSettings.enterPlayModeOptions=oldOptions;EditorApplication.Exit(result.error==null?0:1);};
+  }
+ }
+}

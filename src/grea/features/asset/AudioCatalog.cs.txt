@@ -1,0 +1,59 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using Game.Audio.Configuration;
+using Game.Configuration;
+using UnityEngine;
+using UnityEngine.Audio;
+namespace Game.Audio {
+    [Serializable] public sealed class ClipBinding { public string key; public AudioClip clip; }
+    [Serializable] public sealed class MixerBinding { public int value; public AudioMixerGroup group; }
+    public sealed class AudioCatalog : ScriptableObject {
+        public TextAsset settingsJson;
+        public ClipBinding[] clips;
+        public MixerBinding[] routes;
+        AudioSettingsDocument settings;
+        Dictionary<string,AudioSettingsDocument_settingsItem> byKey;
+        Dictionary<string,AudioClip> byClip;
+        Dictionary<int,AudioMixerGroup> byRoute;
+        public static AudioSettingsDocument Parse(string json) { return ConfigurationJsonRuntime.Read<AudioSettingsDocument>(json,__SCHEMA__); }
+        public AudioSettingsDocument Reload() {
+            if(!settingsJson)throw new InvalidDataException("Audio settings JSON missing");
+            // Validate into locals: a failed reload must not expose partially loaded settings.
+            settings=null;byKey=null;byClip=null;byRoute=null;
+            var next=Parse(settingsJson.text);
+            var keys=new Dictionary<string,AudioSettingsDocument_settingsItem>(StringComparer.Ordinal);
+            var clipMap=new Dictionary<string,AudioClip>(StringComparer.Ordinal);
+            var routeMap=new Dictionary<int,AudioMixerGroup>();
+            foreach(var c in clips) {if(c==null||string.IsNullOrEmpty(c.key)||!c.clip||clipMap.ContainsKey(c.key))throw new InvalidDataException("Invalid audio key binding");clipMap.Add(c.key,c.clip);}
+            foreach(var r in routes) {if(r==null||!r.group||routeMap.ContainsKey(r.value))throw new InvalidDataException("Invalid audio Mixer binding");routeMap.Add(r.value,r.group);}
+            foreach(var s in next.Settings) {
+                if(string.IsNullOrEmpty(s.Key)||keys.ContainsKey(s.Key)||!routeMap.ContainsKey(s.MixerGroup))throw new InvalidDataException("Invalid audio setting key or route");
+                if(s.Volume.X>s.Volume.Y||s.MiniGameVolume.X>s.MiniGameVolume.Y||s.Pitch.X>s.Pitch.Y)throw new InvalidDataException("Invalid audio range");
+                foreach(var c in s.ClipPaths)if(c.Path.Length!=0&&!clipMap.ContainsKey(c.Path))throw new InvalidDataException("Unbound audio clip: "+c.Path);
+                keys.Add(s.Key,s);
+            }
+            settings=next;byKey=keys;byClip=clipMap;byRoute=routeMap;return settings;
+        }
+        public AudioSettingsDocument_settingsItem Find(string key) {
+            if(settings==null)Reload();
+            if(!byKey.TryGetValue(key,out var value))throw new KeyNotFoundException(key);
+            return value;
+        }
+        public AudioClip Clip(string key) {
+            if(settings==null)Reload();
+            if(!byClip.TryGetValue(key,out var value))throw new KeyNotFoundException(key);
+            return value;
+        }
+        public void BindSelected(AudioSource source,string key,int clipIndex) {
+            if(!source)throw new ArgumentNullException(nameof(source));
+            var setting=Find(key);
+            if(clipIndex<0||clipIndex>=setting.ClipPaths.Count)throw new ArgumentOutOfRangeException(nameof(clipIndex));
+            var clip=setting.ClipPaths[clipIndex];
+            if(string.IsNullOrEmpty(clip.Path))throw new InvalidDataException("Source audio slot is empty: "+key+"/"+clipIndex);
+            source.clip=Clip(clip.Path);source.outputAudioMixerGroup=byRoute[setting.MixerGroup];
+        }
+        // Selection, random ranges, fades and concurrency belong to the caller's recovered policy.
+        // BindSelected preserves data and native routing; it deliberately does not infer that policy.
+    }
+}

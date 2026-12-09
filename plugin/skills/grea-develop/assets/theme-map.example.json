@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "change_contract": {
+    "schema_version": 1,
+    "scope": "ui_ux",
+    "baseline_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "product_id": "Derived",
+    "baseline_product_id": "Original",
+    "save_namespace": "derived-profile",
+    "baseline_save_namespace": "original-profile",
+    "design": {
+      "state": "candidate",
+      "reference": "own-design.json",
+      "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    "allowed_changes": [
+      "visual_style"
+    ],
+    "invariants": [
+      "combat_rules",
+      "progression",
+      "damage_hit_timing",
+      "rng_choices",
+      "costs_rewards_eligibility",
+      "persistence_semantics",
+      "animation_events_cancel"
+    ],
+    "ui_ux_budget": "Only after full reskin and bug fixes: scoped page/flow UI UX tuning; not art coverage or a per-page quota",
+    "art_production": {
+      "stage": "style_sample",
+      "ledger": {
+        "reference": "art-ledger.example.json",
+        "sha256": "600ff16885be9fb35f82fb509b186fb8887f59933da12780e925dc9b1987457a"
+      }
+    }
+  },
+  "assets": [
+    {
+      "usage": "ui_sprite",
+      "alpha_required": true,
+      "asset": "Assets/UI/control.png",
+      "replacement": "control-theme.png",
+      "source_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "replacement_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "meta_sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "guid": "11111111111111111111111111111111",
+      "sprite": {
+        "mode": "single",
+        "width": 64,
+        "height": 64,
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "border": [
+          12,
+          12,
+          12,
+          12
+        ],
+        "pixels_per_unit": 100,
+        "file_id": 21300000
+      },
+      "ledger_record": "screen-main"
+    }
+  ]
+}

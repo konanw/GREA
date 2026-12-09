@@ -1,0 +1,56 @@
+using System;
+using UnityEngine;
+
+namespace Grea.Runtime.Assets {
+    // Target resource-provider adapter, not recovered game resource-manager code.
+    // Requests load existing source-key bindings. Cancellation detaches completion;
+    // shared imported assets are never destroyed or unloaded by a consumer handle.
+    public sealed class GreaAssetRequest<T> : IDisposable where T : UnityEngine.Object {
+        ResourceRequest request;
+        Action<AsyncOperation> completed;
+        uint generation;
+        public T Value { get; private set; }
+        public bool IsLoading { get; private set; }
+        public bool IsDestroyed { get; private set; }
+
+        public void LoadAsync(string key, Action<T> onLoaded) {
+            string normalized = GreaAssetLoader.NormalizeKey(key);
+            Cancel();
+            Value = null;
+            IsDestroyed = false;
+            IsLoading = true;
+            uint token = generation;
+            request = Resources.LoadAsync<GreaAssetBinding>(GreaAssetLoader.BindingKey(normalized));
+            var pending = request;
+            completed = operation => {
+                if (token != generation || IsDestroyed) return;
+                pending.completed -= completed;
+                completed = null;
+                request = null;
+                IsLoading = false;
+                var binding = pending.asset as GreaAssetBinding;
+                if (binding && binding.Key != normalized)
+                    throw new InvalidOperationException("Resource binding identity differs: " + key);
+                Value = binding ? binding.Value as T : null;
+                onLoaded?.Invoke(Value);
+            };
+            pending.completed += completed;
+        }
+
+        public void Cancel() {
+            unchecked { generation++; }
+            if (request != null && completed != null) request.completed -= completed;
+            completed = null;
+            request = null;
+            IsLoading = false;
+        }
+
+        public void Destroy() {
+            Cancel();
+            IsDestroyed = true;
+            Value = null;
+        }
+
+        public void Dispose() { Destroy(); }
+    }
+}

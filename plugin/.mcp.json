@@ -1,0 +1,30 @@
+{
+  "mcpServers": {
+    "grea": {
+      "command": "uv",
+      "args": [
+        "run",
+        "--no-project",
+        "--python",
+        "3.12",
+        "--",
+        "python",
+        "-I",
+        "-B",
+        "./launch.py",
+        "mcp"
+      ],
+      "cwd": ".",
+      "env_vars": [
+        "GREA_TOOLS_HOME",
+        "GREA_PROVIDERS",
+        "GREA_RUNTIME_SOURCE",
+        "GREA_OFFLINE",
+        "UV_OFFLINE",
+        "UV_CACHE_DIR",
+        "UV_PYTHON_INSTALL_DIR"
+      ],
+      "startup_timeout_sec": 180
+    }
+  }
+}

@@ -1,0 +1,62 @@
+#if UNITY_EDITOR
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using UnityEditor;
+using UnityEngine;
+using YooAsset.Editor;
+
+public static class ResourceBackendWriter {
+    const string Target = "Assets/Game/Content/Config/ResourcePackages/GreaBundleCollectorSetting.asset";
+    [Serializable] class Plan { public int schemaVersion; public string provider, packageName; public Entry[] bindings; public Revision collectorBefore; }
+    [Serializable] class Revision { public string sha256, metaSha256; }
+    [Serializable] class Entry { public string key, asset, guid, sha256, metaSha256; }
+    static string Hash(string path) { using(var hash=SHA256.Create()) using(var stream=File.OpenRead(path)) return BitConverter.ToString(hash.ComputeHash(stream)).Replace("-", "").ToLowerInvariant(); }
+    static string ProjectPath(string asset) {
+        if (string.IsNullOrEmpty(asset) || !asset.StartsWith("Assets/Game/Content/", StringComparison.Ordinal) || asset.Contains("\\") || asset.Split('/').Any(p=>p=="" || p=="." || p=="..")) throw new InvalidDataException("Noncanonical resource path");
+        return Path.Combine(Path.GetDirectoryName(Application.dataPath), asset);
+    }
+    public static void Build(string planPath, string expectedSha256, string output) {
+        if (Hash(planPath) != expectedSha256) throw new InvalidDataException("Backend plan changed");
+        var plan = JsonUtility.FromJson<Plan>(File.ReadAllText(planPath));
+        if (plan.schemaVersion != 1 || plan.provider != "yooasset-3.0.6" || plan.bindings == null || plan.bindings.Length < 1 || plan.bindings.Length > 10000 || !System.Text.RegularExpressions.Regex.IsMatch(plan.packageName ?? "", "^[A-Za-z][A-Za-z0-9_]{0,63}$")) throw new InvalidDataException("Invalid backend plan");
+        var keys = new HashSet<string>(); var assets = new HashSet<string>(); var readback = new List<string>();
+        foreach(var row in plan.bindings) {
+            if (string.IsNullOrEmpty(row.key) || !keys.Add(row.key)) throw new InvalidDataException("Duplicate or missing key");
+            var path = ProjectPath(row.asset);
+            if (Hash(path) != row.sha256 || Hash(path+".meta") != row.metaSha256 || AssetDatabase.AssetPathToGUID(row.asset) != row.guid) throw new InvalidDataException("Resource identity changed: "+row.asset);
+            var value = AssetDatabase.LoadMainAssetAtPath(row.asset);
+            if (!value || !AssetDatabase.TryGetGUIDAndLocalFileIdentifier(value, out string guid, out long id) || guid != row.guid) throw new InvalidDataException("Native resource identity differs");
+            assets.Add(row.asset); readback.Add(row.key+"\t"+row.asset+"\t"+guid+"\t"+id+"\t"+value.GetType().FullName);
+        }
+        // This bounded generator owns one configuration. Existing user settings are not merged implicitly.
+        if (AssetDatabase.FindAssets("t:BundleCollectorSetting").Any(g=>AssetDatabase.GUIDToAssetPath(g)!=Target)) throw new InvalidDataException("Existing YooAsset collector requires an explicit migration");
+        var candidate = ScriptableObject.CreateInstance<BundleCollectorSetting>();
+        var package = new BundleCollectorPackage { PackageName=plan.packageName, EnableAddressable=false, SupportExtensionless=false, LocationToLower=false, IncludeAssetGUID=true };
+        var group = new BundleCollectorGroup { GroupName="GreaSourceKeys" };
+        foreach(var asset in assets.OrderBy(x=>x, StringComparer.Ordinal)) group.Collectors.Add(new BundleCollector { CollectPath=asset, CollectorGUID=AssetDatabase.AssetPathToGUID(asset), AddressRuleName=nameof(AddressDisable), PackRuleName=nameof(PackSeparately) });
+        package.Groups.Add(group); candidate.Packages.Add(package);
+        var existing = AssetDatabase.LoadAssetAtPath<BundleCollectorSetting>(Target);
+        try {
+            if (File.Exists(ProjectPath(Target))) {
+                if (!existing) throw new InvalidDataException("Collector configuration occupied");
+                if (plan.collectorBefore != null && Hash(ProjectPath(Target)+".meta") != plan.collectorBefore.metaSha256) throw new InvalidDataException("Collector metadata changed");
+                if (JsonUtility.ToJson(existing)!=JsonUtility.ToJson(candidate)) {
+                    if (plan.collectorBefore == null || Hash(ProjectPath(Target)) != plan.collectorBefore.sha256) throw new InvalidDataException("Collector configuration occupied or modified");
+                    EditorUtility.CopySerialized(candidate, existing);
+                }
+            } else {
+                if (plan.collectorBefore != null) throw new InvalidDataException("Collector revision target is missing");
+                if (File.Exists(ProjectPath(Target)+".meta")) throw new InvalidDataException("Orphan collector metadata");
+                Directory.CreateDirectory(Path.GetDirectoryName(ProjectPath(Target)));
+                AssetDatabase.CreateAsset(candidate, Target); existing=candidate;
+            }
+            AssetDatabase.SaveAssetIfDirty(existing);
+            existing.CheckPackageConfigError(plan.packageName);
+            File.WriteAllLines(output, readback);
+        } finally { if (candidate!=existing) UnityEngine.Object.DestroyImmediate(candidate); }
+    }
+}
+#endif

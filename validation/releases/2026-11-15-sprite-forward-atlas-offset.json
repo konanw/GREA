@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "status": "passed-native-geometry-tool",
+  "recordedUtc": "2026-11-14T20:11:08.697678+00:00",
+  "scope": "Source-proven trimmed unrotated atlas geometry: validate origin from separate Float32 offset+trim operations rather than non-invertible subtraction. No tolerance added; exact UV, source mesh, fixed before-images and native identity retained.",
+  "regression": {
+    "preFix": "Two legitimate axis variants failed; six one-ULP negative variants rejected.",
+    "postFix": "62 tests and220 subtests passed, including original cases and both axes, one-ULP origin/offset/UV negatives, command/layering/name checks and skill closure/sync."
+  },
+  "consumer": {
+    "requestSha256": "e81df8997ae569a11cab37a70f2b78e9e93e4d1aadfc2dd81c7f6c6fcca82131",
+    "sourceInspectionSha256": "8f441696f3670f19a4af3f199a5cce4c4198ec684ccd47f0d14f9ab17a4ab33b",
+    "typedObjectsSha256": "f5caae714f3d7029bb526bb464fe4700d1cce32670ab176ebd403d445e235b63",
+    "jobSha256": "f49c6ebe5affc6859c0efc202b8b2e3f33d72cb00a32ecf12fb536a4c6d1097b",
+    "nativeJournalSha256": "f7a2cb9958d6d2d22a0e3a0d72411c51cc6c08302cc3b830fd7ea7a7e023ec82",
+    "assets": 4,
+    "pinnedCSharpFiles": 2558,
+    "pinnedAssets": 64,
+    "phases": [
+      {
+        "phase": "apply",
+        "actualExitCode": 0,
+        "reportSha256": "b92a1cc82c6b05429eadd58a9a5e163d171b8fcec79c5d2ea8d2eab8268cf80f",
+        "codeStable": true,
+        "assetStableExceptDeclared": true,
+        "spritesStable": true,
+        "fontsStable": true
+      },
+      {
+        "phase": "read",
+        "actualExitCode": 0,
+        "reportSha256": "b1dd06f6a54c40ff0c3db372d4683f8b49b7e02e3daedd8667b29e799772f39c",
+        "codeStable": true,
+        "assetStableExceptDeclared": true,
+        "spritesStable": true,
+        "fontsStable": true
+      }
+    ],
+    "persistentIdentityAndSourceMeshVerified": true,
+    "oldWorkInProgressRestored": true,
+    "temporaryHelpersRemoved": true
+  },
+  "preservedFailures": [
+    "Static preparation before forward mapping correction; target unchanged.",
+    "First native application retained older inverse check; exit1 before asset writes, protected work restored."
+  ],
+  "sourceCodeExecuted": false,
+  "playerVerified": false,
+  "limitations": [
+    "Existing texture bytes/bindings preserved; no new proof of original pixel identity.",
+    "Native apply and independent read do not prove Player appearance, input or complete product business.",
+    "No plugin binary build, global install or remote push."
+  ]
+}

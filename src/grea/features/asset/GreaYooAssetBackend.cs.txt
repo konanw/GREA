@@ -1,0 +1,113 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using UnityEngine;
+using YooAsset;
+
+namespace Grea.Runtime.Assets {
+    public enum GreaAssetState { Loading, Succeeded, Failed, Cancelled, Released }
+
+    // Target adapter. Package initialization/updates remain owned by the application.
+    // One lease owns one SDK handle; source keys never trigger a fallback backend.
+    public sealed class GreaYooAssetBackend : IDisposable {
+        readonly ResourcePackage package;
+        readonly Dictionary<string, string> locations = new Dictionary<string, string>(StringComparer.Ordinal);
+        readonly HashSet<IDisposable> leases = new HashSet<IDisposable>();
+        readonly int threadId = Thread.CurrentThread.ManagedThreadId;
+        bool disposed;
+        public int ActiveLeaseCount { get { OnThread(); return leases.Count; } }
+        public GreaYooAssetBackend(ResourcePackage package, IReadOnlyDictionary<string, string> sourceKeys) {
+            this.package = package ?? throw new ArgumentNullException(nameof(package));
+            if (sourceKeys == null) throw new ArgumentNullException(nameof(sourceKeys));
+            foreach (var pair in sourceKeys) {
+                string key = GreaAssetLoader.NormalizeKey(pair.Key);
+                if (string.IsNullOrEmpty(pair.Value)) throw new ArgumentException("Empty YooAsset location");
+                locations.Add(key, pair.Value);
+            }
+        }
+        internal void OnThread() {
+            if (Thread.CurrentThread.ManagedThreadId != threadId)
+                throw new InvalidOperationException("Resource operations must remain on their Unity owner thread");
+        }
+        string Resolve(string key) {
+            OnThread();
+            if (disposed) throw new ObjectDisposedException(nameof(GreaYooAssetBackend));
+            if (package.InitializeStatus != EOperationStatus.Succeeded || !package.PackageValid)
+                throw new InvalidOperationException("Resource package is not ready: " + package.PackageName);
+            if (!locations.TryGetValue(GreaAssetLoader.NormalizeKey(key), out string location))
+                throw new KeyNotFoundException("Resource key is not mapped: " + key);
+            return location;
+        }
+        internal void Forget(IDisposable lease) { leases.Remove(lease); }
+        public GreaYooAssetLease<T> Load<T>(string key) where T : UnityEngine.Object {
+            var handle = package.LoadAssetSync<T>(Resolve(key));
+            return Attach<T>(handle, null);
+        }
+        // SDK cache hits may complete synchronously, including inside this method.
+        public GreaYooAssetLease<T> LoadAsync<T>(string key, Action<GreaYooAssetLease<T>> completed = null) where T : UnityEngine.Object {
+            var handle = package.LoadAssetAsync<T>(Resolve(key));
+            return Attach(handle, completed);
+        }
+        GreaYooAssetLease<T> Attach<T>(AssetHandle handle, Action<GreaYooAssetLease<T>> completed) where T : UnityEngine.Object {
+            var lease = new GreaYooAssetLease<T>(this, handle, completed);
+            leases.Add(lease);
+            try { lease.Start(); return lease; }
+            catch { lease.Dispose(); throw; }
+        }
+        public void Dispose() {
+            OnThread();
+            if (disposed) return;
+            disposed = true;
+            foreach (var lease in new List<IDisposable>(leases)) lease.Dispose();
+        }
+    }
+
+    public sealed class GreaYooAssetLease<T> : IDisposable where T : UnityEngine.Object {
+        readonly GreaYooAssetBackend owner;
+        AssetHandle handle;
+        Action<GreaYooAssetLease<T>> callback;
+        public GreaAssetState State { get; private set; } = GreaAssetState.Loading;
+        public string Error { get; private set; } = string.Empty;
+        public T Value { get; private set; }
+        public bool IsDone { get { return State != GreaAssetState.Loading; } }
+        internal GreaYooAssetLease(GreaYooAssetBackend owner, AssetHandle handle, Action<GreaYooAssetLease<T>> callback) {
+            this.owner = owner; this.handle = handle; this.callback = callback;
+        }
+        internal void Start() { handle.Completed += Completed; }
+        void Completed(AssetHandle result) {
+            owner.OnThread();
+            if (State != GreaAssetState.Loading) return;
+            result.Completed -= Completed;
+            Value = result.Status == EOperationStatus.Succeeded ? result.AssetObject as T : null;
+            if (Value) State = GreaAssetState.Succeeded;
+            else {
+                State = GreaAssetState.Failed;
+                Error = result.Status == EOperationStatus.Succeeded ? "Loaded asset type differs or asset is missing" : result.Error;
+                ReleaseHandle();
+            }
+            var action = callback; callback = null;
+            try { action?.Invoke(this); }
+            catch { Dispose(); throw; }
+        }
+        void ReleaseHandle() {
+            var current = handle; handle = null;
+            owner.Forget(this);
+            if (current != null && current.IsValid) {
+                current.Completed -= Completed;
+                current.Release();
+            }
+        }
+        public void Cancel() {
+            owner.OnThread();
+            if (State != GreaAssetState.Loading) return;
+            State = GreaAssetState.Cancelled; callback = null; Value = null;
+            ReleaseHandle();
+        }
+        public void Dispose() {
+            owner.OnThread();
+            if (State == GreaAssetState.Released) return;
+            State = GreaAssetState.Released; callback = null; Value = null;
+            ReleaseHandle();
+        }
+    }
+}

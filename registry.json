@@ -1,0 +1,5532 @@
+{
+  "schema_version": 2,
+  "path_tokens": {
+    "tools": "registry parent directory",
+    "home": "current user home",
+    "grea": "registry parent directory",
+    "python": "active grea interpreter",
+    "provider": "resolved managed provider command or explicit local binding",
+    "provider-python": "Python interpreter of the managed provider environment"
+  },
+  "tools": [
+    {
+      "id": "assetripper",
+      "probe": [
+        "{provider}",
+        "--version"
+      ],
+      "check_level": "launch/version",
+      "formats": "Unity assets/bundles",
+      "side_effects": "probe only; normal tool execution writes explicit output",
+      "usage": "grea describe-tool {\"tool_id\": \"assetripper\"}",
+      "output_schema": "upstream CLI; pin help before use",
+      "tested_samples": "Validate the selected provider against the current input; historical project-specific evidence is not distributed.",
+      "execution": {
+        "command": [
+          "{provider}"
+        ],
+        "finding_exit_codes": []
+      },
+      "category": "provider",
+      "effects": [
+        "provider_declared_effects"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Managed recipe or explicit local binding; native coverage depends on the selected upstream artifact."
+      },
+      "capability": {
+        "implementation": "external_cli",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [
+          "providers.lock.json#assetripper"
+        ],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "provider_declared_effects"
+        ],
+        "support_formats": "Unity assets/bundles"
+      }
+    },
+    {
+      "id": "cpp2il",
+      "probe": [
+        "{provider}",
+        "--version"
+      ],
+      "check_level": "launch/version",
+      "formats": "IL2CPP binary+metadata",
+      "side_effects": "probe only; normal tool execution writes explicit output",
+      "usage": "grea describe-tool {\"tool_id\": \"cpp2il\"}",
+      "output_schema": "upstream CLI; pin help before use",
+      "tested_samples": "Validate the selected provider against the current input; historical project-specific evidence is not distributed.",
+      "execution": {
+        "command": [
+          "{provider}"
+        ],
+        "finding_exit_codes": []
+      },
+      "category": "provider",
+      "effects": [
+        "provider_declared_effects"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Managed recipe or explicit local binding; native coverage depends on the selected upstream artifact."
+      },
+      "capability": {
+        "implementation": "external_cli",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [
+          "providers.lock.json#cpp2il"
+        ],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "provider_declared_effects"
+        ],
+        "support_formats": "IL2CPP binary+metadata"
+      }
+    },
+    {
+      "id": "ilspy",
+      "probe": [
+        "{provider}",
+        "--version"
+      ],
+      "check_level": "launch/version",
+      "formats": "Managed DLL",
+      "side_effects": "probe only; normal tool execution writes explicit output",
+      "usage": "grea describe-tool {\"tool_id\": \"ilspy\"}",
+      "output_schema": "upstream CLI; pin help before use",
+      "tested_samples": "Validate the selected provider against the current input; historical project-specific evidence is not distributed.",
+      "execution": {
+        "command": [
+          "{provider}"
+        ],
+        "finding_exit_codes": []
+      },
+      "category": "provider",
+      "effects": [
+        "provider_declared_effects"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Managed recipe or explicit local binding; native coverage depends on the selected upstream artifact."
+      },
+      "capability": {
+        "implementation": "external_cli",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [
+          "providers.lock.json#ilspy"
+        ],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "provider_declared_effects"
+        ],
+        "support_formats": "Managed DLL"
+      }
+    },
+    {
+      "id": "apktool",
+      "probe": [
+        "{provider}",
+        "--version"
+      ],
+      "check_level": "launch/version",
+      "formats": "APK resources",
+      "side_effects": "probe only; normal tool execution writes explicit output",
+      "usage": "grea describe-tool {\"tool_id\": \"apktool\"}",
+      "output_schema": "upstream CLI; pin help before use",
+      "tested_samples": "Validate the selected provider against the current input; historical project-specific evidence is not distributed.",
+      "execution": {
+        "command": [
+          "{provider}"
+        ],
+        "finding_exit_codes": []
+      },
+      "category": "provider",
+      "effects": [
+        "provider_declared_effects"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Managed recipe or explicit local binding; native coverage depends on the selected upstream artifact."
+      },
+      "capability": {
+        "implementation": "external_cli",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [
+          "providers.lock.json#apktool"
+        ],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "provider_declared_effects"
+        ],
+        "support_formats": "APK resources"
+      }
+    },
+    {
+      "id": "jadx",
+      "probe": [
+        "{provider}",
+        "--version"
+      ],
+      "check_level": "launch/version",
+      "formats": "DEX/APK",
+      "side_effects": "probe only; normal tool execution writes explicit output",
+      "usage": "grea describe-tool {\"tool_id\": \"jadx\"}",
+      "output_schema": "upstream CLI; pin help before use",
+      "tested_samples": "Validate the selected provider against the current input; historical project-specific evidence is not distributed.",
+      "execution": {
+        "command": [
+          "{provider}"
+        ],
+        "finding_exit_codes": []
+      },
+      "category": "provider",
+      "effects": [
+        "provider_declared_effects"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Managed recipe or explicit local binding; native coverage depends on the selected upstream artifact."
+      },
+      "capability": {
+        "implementation": "external_cli",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [
+          "providers.lock.json#jadx"
+        ],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "provider_declared_effects"
+        ],
+        "support_formats": "DEX/APK"
+      }
+    },
+    {
+      "id": "rizin",
+      "probe": [
+        "{provider}",
+        "-v"
+      ],
+      "check_level": "launch/version",
+      "formats": "ELF/PE/Mach-O",
+      "side_effects": "probe only; normal tool execution writes explicit output",
+      "usage": "grea describe-tool {\"tool_id\": \"rizin\"}",
+      "output_schema": "upstream CLI; pin help before use",
+      "tested_samples": "Validate the selected provider against the current input; historical project-specific evidence is not distributed.",
+      "execution": {
+        "command": [
+          "{provider}"
+        ],
+        "finding_exit_codes": []
+      },
+      "category": "provider",
+      "effects": [
+        "provider_declared_effects"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Managed recipe or explicit local binding; native coverage depends on the selected upstream artifact."
+      },
+      "capability": {
+        "implementation": "external_cli",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [
+          "providers.lock.json#rizin"
+        ],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "provider_declared_effects"
+        ],
+        "support_formats": "ELF/PE/Mach-O"
+      }
+    },
+    {
+      "id": "binwalk",
+      "probe": [
+        "{provider}",
+        "--version"
+      ],
+      "check_level": "launch/version",
+      "formats": "Binary blob",
+      "side_effects": "probe only; normal tool execution writes explicit output",
+      "usage": "grea describe-tool {\"tool_id\": \"binwalk\"}",
+      "output_schema": "upstream CLI; pin help before use",
+      "tested_samples": "Validate the selected provider against the current input; historical project-specific evidence is not distributed.",
+      "execution": {
+        "command": [
+          "{provider}"
+        ],
+        "finding_exit_codes": []
+      },
+      "category": "provider",
+      "effects": [
+        "provider_declared_effects"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Managed recipe or explicit local binding; native coverage depends on the selected upstream artifact."
+      },
+      "capability": {
+        "implementation": "external_cli",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [
+          "providers.lock.json#binwalk"
+        ],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "provider_declared_effects"
+        ],
+        "support_formats": "Binary blob"
+      }
+    },
+    {
+      "id": "7zz",
+      "probe": [
+        "{provider}",
+        "i"
+      ],
+      "check_level": "launch/version",
+      "formats": "Archives",
+      "side_effects": "probe only; normal tool execution writes explicit output",
+      "usage": "grea describe-tool {\"tool_id\": \"7zz\"}",
+      "output_schema": "upstream CLI; pin help before use",
+      "tested_samples": "Validate the selected provider against the current input; historical project-specific evidence is not distributed.",
+      "execution": {
+        "command": [
+          "{provider}"
+        ],
+        "finding_exit_codes": []
+      },
+      "category": "provider",
+      "effects": [
+        "provider_declared_effects"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Managed recipe or explicit local binding; native coverage depends on the selected upstream artifact."
+      },
+      "capability": {
+        "implementation": "external_cli",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [
+          "providers.lock.json#7zz"
+        ],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "provider_declared_effects"
+        ],
+        "support_formats": "Archives"
+      }
+    },
+    {
+      "id": "ffmpeg",
+      "probe": [
+        "{provider}",
+        "-version"
+      ],
+      "check_level": "launch/version",
+      "formats": "see upstream help",
+      "usage": "ffmpeg -version",
+      "side_effects": "version probe only; no device attachment",
+      "output_schema": "upstream version text",
+      "tested_samples": "Validate the selected provider against the current input; historical project-specific evidence is not distributed.",
+      "execution": {
+        "command": [
+          "{provider}"
+        ]
+      },
+      "category": "provider",
+      "effects": [
+        "provider_declared_effects"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Managed recipe or explicit local binding; native coverage depends on the selected upstream artifact."
+      },
+      "capability": {
+        "implementation": "external_cli",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [
+          "providers.lock.json#ffmpeg"
+        ],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "provider_declared_effects"
+        ],
+        "support_formats": "see upstream help"
+      }
+    },
+    {
+      "id": "ffprobe",
+      "probe": [
+        "{provider}",
+        "-version"
+      ],
+      "check_level": "launch/version",
+      "formats": "see upstream help",
+      "usage": "ffprobe -version",
+      "side_effects": "version probe only; no device attachment",
+      "output_schema": "upstream version text",
+      "tested_samples": "Validate the selected provider against the current input; historical project-specific evidence is not distributed.",
+      "execution": {
+        "command": [
+          "{provider}"
+        ]
+      },
+      "category": "provider",
+      "effects": [
+        "provider_declared_effects"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Managed recipe or explicit local binding; native coverage depends on the selected upstream artifact."
+      },
+      "capability": {
+        "implementation": "external_cli",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [
+          "providers.lock.json#ffprobe"
+        ],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "provider_declared_effects"
+        ],
+        "support_formats": "see upstream help"
+      }
+    },
+    {
+      "id": "scrcpy",
+      "probe": [
+        "{provider}",
+        "--version"
+      ],
+      "check_level": "launch/version",
+      "formats": "see upstream help",
+      "usage": "grea describe-tool {\"tool_id\": \"scrcpy\"}",
+      "side_effects": "version probe only; no device attachment",
+      "output_schema": "upstream version text",
+      "tested_samples": "Validate the selected provider against the current input; historical project-specific evidence is not distributed.",
+      "execution": {
+        "command": [
+          "{provider}"
+        ],
+        "finding_exit_codes": []
+      },
+      "category": "provider",
+      "effects": [
+        "provider_declared_effects"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Managed recipe or explicit local binding; native coverage depends on the selected upstream artifact."
+      },
+      "capability": {
+        "implementation": "external_cli",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [
+          "providers.lock.json#scrcpy"
+        ],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "provider_declared_effects"
+        ],
+        "support_formats": "see upstream help"
+      }
+    },
+    {
+      "id": "adb",
+      "probe": [
+        "{provider}",
+        "version"
+      ],
+      "check_level": "launch/version",
+      "formats": "see upstream help",
+      "usage": "grea describe-tool {\"tool_id\": \"adb\"}",
+      "side_effects": "version probe only; no device attachment",
+      "output_schema": "upstream version text",
+      "tested_samples": "Validate the selected provider against the current input; historical project-specific evidence is not distributed.",
+      "execution": {
+        "command": [
+          "{provider}"
+        ],
+        "finding_exit_codes": []
+      },
+      "category": "provider",
+      "effects": [
+        "provider_declared_effects"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Managed recipe or explicit local binding; native coverage depends on the selected upstream artifact."
+      },
+      "capability": {
+        "implementation": "external_cli",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [
+          "providers.lock.json#adb"
+        ],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "provider_declared_effects"
+        ],
+        "support_formats": "see upstream help"
+      }
+    },
+    {
+      "id": "nsis",
+      "probe": [
+        "{provider}",
+        "-VERSION"
+      ],
+      "check_level": "launch/version",
+      "formats": "see upstream help",
+      "usage": "grea describe-tool {\"tool_id\": \"nsis\"}",
+      "side_effects": "version probe only; no device attachment",
+      "output_schema": "upstream version text",
+      "tested_samples": "Validate the selected provider against the current input; historical project-specific evidence is not distributed.",
+      "execution": {
+        "command": [
+          "{provider}"
+        ],
+        "finding_exit_codes": []
+      },
+      "category": "provider",
+      "effects": [
+        "provider_declared_effects"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Managed recipe or explicit local binding; native coverage depends on the selected upstream artifact."
+      },
+      "capability": {
+        "implementation": "external_cli",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [
+          "providers.lock.json#nsis"
+        ],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "provider_declared_effects"
+        ],
+        "support_formats": "see upstream help"
+      }
+    },
+    {
+      "id": "frida",
+      "probe": [
+        "{provider}",
+        "--version"
+      ],
+      "check_level": "launch/version",
+      "formats": "see upstream help",
+      "usage": "grea describe-tool {\"tool_id\": \"frida\"}",
+      "side_effects": "version probe only; no device attachment",
+      "output_schema": "upstream version text",
+      "tested_samples": "Validate the selected provider against the current input; historical project-specific evidence is not distributed.",
+      "execution": {
+        "command": [
+          "{provider}"
+        ],
+        "finding_exit_codes": []
+      },
+      "category": "provider",
+      "effects": [
+        "provider_declared_effects"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Managed recipe or explicit local binding; native coverage depends on the selected upstream artifact."
+      },
+      "capability": {
+        "implementation": "external_cli",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [
+          "providers.lock.json#frida"
+        ],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "provider_declared_effects"
+        ],
+        "support_formats": "see upstream help"
+      }
+    },
+    {
+      "id": "unitypy",
+      "probe": [
+        "{provider-python}",
+        "-c",
+        "import UnityPy; print(UnityPy.__version__)"
+      ],
+      "check_level": "launch/version",
+      "formats": "see upstream help",
+      "usage": "{grea}/.private/runtimes/python/.venv/bin/python -c import UnityPy,cryptography; print(UnityPy.__version__,cryptography.__version__)",
+      "side_effects": "version probe only; no device attachment",
+      "output_schema": "upstream version text",
+      "tested_samples": "Validate the selected provider against the current input; historical project-specific evidence is not distributed.",
+      "execution": {
+        "command": [
+          "{provider}"
+        ]
+      },
+      "category": "unity-runtime",
+      "effects": [
+        "provider_declared_effects"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Managed recipe or explicit local binding; native coverage depends on the selected upstream artifact."
+      },
+      "capability": {
+        "implementation": "external_cli",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [
+          "providers.lock.json#unitypy"
+        ],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "provider_declared_effects"
+        ],
+        "support_formats": "see upstream help"
+      }
+    },
+    {
+      "id": "spine38",
+      "files": [
+        "{grea}/.private/providers/spine/Spine38/vendor/core/Animation.cs"
+      ],
+      "check_level": "presence-only",
+      "formats": "source/runtime or native analysis",
+      "side_effects": "none in probe",
+      "usage": "read local README/help before executing",
+      "output_schema": "presence boolean",
+      "tested_samples": "Validate the selected provider against the current input; historical project-specific evidence is not distributed.",
+      "execution": null,
+      "category": "unity-runtime",
+      "effects": [
+        "provider_declared_effects"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Routing declaration only; see validation reports for actual executed host/input/version."
+      },
+      "capability": {
+        "implementation": "dependency_library",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [
+          "Unity Editor",
+          "matching Spine runtime source"
+        ],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "provider_declared_effects"
+        ],
+        "support_formats": "source/runtime or native analysis"
+      }
+    },
+    {
+      "id": "spine41",
+      "files": [
+        "{grea}/.private/providers/spine/Spine41/vendor/core/Animation.cs"
+      ],
+      "check_level": "presence-only",
+      "formats": "source/runtime or native analysis",
+      "side_effects": "none in probe",
+      "usage": "read local README/help before executing",
+      "output_schema": "presence boolean",
+      "tested_samples": "Validate the selected provider against the current input; historical project-specific evidence is not distributed.",
+      "execution": null,
+      "category": "unity-runtime",
+      "effects": [
+        "provider_declared_effects"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Routing declaration only; see validation reports for actual executed host/input/version."
+      },
+      "capability": {
+        "implementation": "dependency_library",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [
+          "Unity Editor",
+          "matching Spine runtime source"
+        ],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "provider_declared_effects"
+        ],
+        "support_formats": "source/runtime or native analysis"
+      }
+    },
+    {
+      "id": "ghidra",
+      "check_level": "launcher-presence",
+      "formats": "source/runtime or native analysis",
+      "side_effects": "none in probe",
+      "usage": "Set GHIDRA_HOME or use the installed Homebrew formula; launcher presence does not prove engine readiness.",
+      "output_schema": "presence boolean",
+      "tested_samples": "Validate the selected provider against the current input; historical project-specific evidence is not distributed.",
+      "execution": {
+        "command": [
+          "{provider}"
+        ],
+        "finding_exit_codes": []
+      },
+      "category": "provider",
+      "effects": [
+        "provider_declared_effects"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Managed recipe or explicit local binding; native coverage depends on the selected upstream artifact."
+      },
+      "capability": {
+        "implementation": "external_cli",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [
+          "providers.lock.json#ghidra"
+        ],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "provider_declared_effects"
+        ],
+        "support_formats": "source/runtime or native analysis"
+      },
+      "probe": null
+    },
+    {
+      "id": "blender",
+      "check_level": "presence-only",
+      "formats": "source/runtime or native analysis",
+      "side_effects": "none in probe",
+      "usage": "Configure the native Blender executable explicitly through GREA_PROVIDERS.",
+      "output_schema": "presence boolean",
+      "tested_samples": "Validate the selected provider against the current input; historical project-specific evidence is not distributed.",
+      "execution": {
+        "command": [
+          "{provider}"
+        ]
+      },
+      "category": "provider",
+      "effects": [
+        "provider_declared_effects"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Managed recipe or explicit local binding; native coverage depends on the selected upstream artifact."
+      },
+      "capability": {
+        "implementation": "external_cli",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [
+          "providers.lock.json#blender"
+        ],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "provider_declared_effects"
+        ],
+        "support_formats": "source/runtime or native analysis"
+      },
+      "probe": [
+        "{provider}",
+        "--version"
+      ]
+    },
+    {
+      "id": "il2cppdumper",
+      "check_level": "presence-only",
+      "formats": "source/runtime or native analysis",
+      "side_effects": "none in probe",
+      "usage": "read local README/help before executing",
+      "output_schema": "presence boolean",
+      "tested_samples": "Validate the selected provider against the current input; historical project-specific evidence is not distributed.",
+      "execution": {
+        "command": [
+          "{provider}"
+        ]
+      },
+      "category": "provider",
+      "effects": [
+        "provider_declared_effects"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Managed recipe or explicit local binding; native coverage depends on the selected upstream artifact."
+      },
+      "capability": {
+        "implementation": "external_cli",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [
+          "providers.lock.json#il2cppdumper"
+        ],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "provider_declared_effects"
+        ],
+        "support_formats": "source/runtime or native analysis"
+      },
+      "probe": null
+    },
+    {
+      "id": "unity_asset_ledger",
+      "probe": [
+        "{python}",
+        "-m",
+        "grea.cli",
+        "develop",
+        "tool",
+        "unity_asset_ledger",
+        "--help"
+      ],
+      "check_level": "help-only",
+      "formats": "Unity Assets and ledger JSON",
+      "side_effects": "read-only snapshots and explicit new reports; no migration",
+      "usage": "grea describe-tool {\"tool_id\": \"unity_asset_ledger\"}",
+      "output_schema": "JSON; plugin/skills/grea/references/资源制品与规则检查工具.md",
+      "tested_samples": "Validate the selected provider against the current input; historical project-specific evidence is not distributed.",
+      "execution": {
+        "command": [
+          "{python}",
+          "-m",
+          "grea.cli",
+          "develop",
+          "tool",
+          "unity_asset_ledger"
+        ],
+        "finding_exit_codes": [
+          1
+        ]
+      },
+      "category": "helper",
+      "effects": [
+        "filesystem_read",
+        "explicit_output_write"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Routing declaration only; see validation reports for actual executed host/input/version."
+      },
+      "capability": {
+        "implementation": "grea_builtin",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "filesystem_read",
+          "explicit_output_write"
+        ],
+        "support_formats": "Unity Assets and ledger JSON"
+      },
+      "required_files": [],
+      "feature": "develop",
+      "configuration_source": "grea-builtin",
+      "module": "asset"
+    },
+    {
+      "id": "unity_dependency_audit",
+      "probe": [
+        "{python}",
+        "-m",
+        "grea.cli",
+        "develop",
+        "tool",
+        "unity_dependency_audit",
+        "--help"
+      ],
+      "check_level": "help-only",
+      "formats": "see skill tool catalog",
+      "side_effects": "help only; execution per skill contract",
+      "usage": "grea describe-tool {\"tool_id\": \"unity_dependency_audit\"}",
+      "output_schema": "existing skill contract",
+      "tested_samples": "Validate the selected provider against the current input; historical project-specific evidence is not distributed.",
+      "execution": {
+        "command": [
+          "{python}",
+          "-m",
+          "grea.cli",
+          "develop",
+          "tool",
+          "unity_dependency_audit"
+        ],
+        "finding_exit_codes": [
+          1
+        ]
+      },
+      "category": "helper",
+      "effects": [
+        "filesystem_read",
+        "explicit_output_write"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Routing declaration only; see validation reports for actual executed host/input/version."
+      },
+      "capability": {
+        "implementation": "grea_builtin",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "filesystem_read",
+          "explicit_output_write"
+        ],
+        "support_formats": "see skill tool catalog"
+      },
+      "required_files": [],
+      "feature": "develop",
+      "configuration_source": "grea-builtin",
+      "module": "asset"
+    },
+    {
+      "id": "compare_traces",
+      "probe": [
+        "{python}",
+        "-m",
+        "grea.cli",
+        "develop",
+        "tool",
+        "compare_traces",
+        "--help"
+      ],
+      "check_level": "help-only",
+      "formats": "see skill tool catalog",
+      "side_effects": "help only; execution per skill contract",
+      "usage": "grea describe-tool {\"tool_id\": \"compare_traces\"}",
+      "output_schema": "existing skill contract",
+      "tested_samples": "Validate the selected provider against the current input; historical project-specific evidence is not distributed.",
+      "execution": {
+        "command": [
+          "{python}",
+          "-m",
+          "grea.cli",
+          "develop",
+          "tool",
+          "compare_traces"
+        ],
+        "finding_exit_codes": [
+          1
+        ]
+      },
+      "category": "helper",
+      "effects": [
+        "filesystem_read",
+        "explicit_output_write"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Routing declaration only; see validation reports for actual executed host/input/version."
+      },
+      "capability": {
+        "implementation": "grea_builtin",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "filesystem_read",
+          "explicit_output_write"
+        ],
+        "support_formats": "see skill tool catalog"
+      },
+      "required_files": [],
+      "feature": "develop",
+      "configuration_source": "grea-builtin",
+      "module": "evidence"
+    },
+    {
+      "id": "video_manifest",
+      "probe": [
+        "{python}",
+        "-m",
+        "grea.cli",
+        "develop",
+        "tool",
+        "video_manifest",
+        "--help"
+      ],
+      "check_level": "help-only",
+      "formats": "see skill tool catalog",
+      "side_effects": "help only; execution per skill contract",
+      "usage": "grea describe-tool {\"tool_id\": \"video_manifest\"}",
+      "output_schema": "existing skill contract",
+      "tested_samples": "Validate the selected provider against the current input; historical project-specific evidence is not distributed.",
+      "execution": {
+        "command": [
+          "{python}",
+          "-m",
+          "grea.cli",
+          "develop",
+          "tool",
+          "video_manifest"
+        ],
+        "finding_exit_codes": [
+          1
+        ]
+      },
+      "category": "helper",
+      "effects": [
+        "filesystem_read",
+        "explicit_output_write"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Routing declaration only; see validation reports for actual executed host/input/version."
+      },
+      "capability": {
+        "implementation": "grea_builtin",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "filesystem_read",
+          "explicit_output_write"
+        ],
+        "support_formats": "see skill tool catalog"
+      },
+      "required_files": [],
+      "feature": "develop",
+      "configuration_source": "grea-builtin",
+      "module": "evidence"
+    },
+    {
+      "id": "verify_payload_tree",
+      "probe": [
+        "{python}",
+        "-m",
+        "grea.cli",
+        "develop",
+        "tool",
+        "verify_payload_tree",
+        "--help"
+      ],
+      "check_level": "help-only",
+      "formats": "see skill tool catalog",
+      "side_effects": "help only; execution per skill contract",
+      "usage": "grea describe-tool {\"tool_id\": \"verify_payload_tree\"}",
+      "output_schema": "existing skill contract",
+      "tested_samples": "Validate the selected provider against the current input; historical project-specific evidence is not distributed.",
+      "execution": {
+        "command": [
+          "{python}",
+          "-m",
+          "grea.cli",
+          "develop",
+          "tool",
+          "verify_payload_tree"
+        ],
+        "finding_exit_codes": [
+          1
+        ]
+      },
+      "category": "helper",
+      "effects": [
+        "filesystem_read",
+        "explicit_output_write"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Routing declaration only; see validation reports for actual executed host/input/version."
+      },
+      "capability": {
+        "implementation": "grea_builtin",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "filesystem_read",
+          "explicit_output_write"
+        ],
+        "support_formats": "see skill tool catalog"
+      },
+      "required_files": [],
+      "feature": "develop",
+      "configuration_source": "grea-builtin",
+      "module": "build"
+    },
+    {
+      "id": "package_windows_portable",
+      "probe": [
+        "{python}",
+        "-m",
+        "grea.cli",
+        "develop",
+        "tool",
+        "package_windows_portable",
+        "--help"
+      ],
+      "check_level": "help-only",
+      "formats": "see skill tool catalog",
+      "side_effects": "help only; execution per skill contract",
+      "usage": "grea describe-tool {\"tool_id\": \"package_windows_portable\"}",
+      "output_schema": "existing skill contract",
+      "tested_samples": "Validate the selected provider against the current input; historical project-specific evidence is not distributed.",
+      "execution": {
+        "command": [
+          "{python}",
+          "-m",
+          "grea.cli",
+          "develop",
+          "tool",
+          "package_windows_portable"
+        ],
+        "finding_exit_codes": []
+      },
+      "category": "helper",
+      "effects": [
+        "filesystem_read",
+        "explicit_output_write"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Routing declaration only; see validation reports for actual executed host/input/version."
+      },
+      "capability": {
+        "implementation": "grea_builtin",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "filesystem_read",
+          "explicit_output_write"
+        ],
+        "support_formats": "see skill tool catalog"
+      },
+      "required_files": [],
+      "feature": "develop",
+      "configuration_source": "grea-builtin",
+      "module": "build"
+    },
+    {
+      "id": "audit_numeric_texture",
+      "probe": [
+        "{python}",
+        "-m",
+        "grea.cli",
+        "develop",
+        "tool",
+        "audit_numeric_texture",
+        "--help"
+      ],
+      "check_level": "help-only",
+      "formats": "raw floats / JSONL / explicitly trusted Laya parser",
+      "side_effects": "read-only except explicit new report; Laya loads selected local Python",
+      "usage": "grea describe-tool {\"tool_id\": \"audit_numeric_texture\"}",
+      "output_schema": "JSON; see plugin/skills/grea/references/资源制品与规则检查工具.md",
+      "tested_samples": "Validate the selected provider against the current input; historical project-specific evidence is not distributed.",
+      "execution": {
+        "command": [
+          "{python}",
+          "-m",
+          "grea.cli",
+          "develop",
+          "tool",
+          "audit_numeric_texture"
+        ],
+        "finding_exit_codes": [
+          1
+        ]
+      },
+      "category": "helper",
+      "effects": [
+        "filesystem_read",
+        "explicit_output_write"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Routing declaration only; see validation reports for actual executed host/input/version."
+      },
+      "capability": {
+        "implementation": "grea_builtin",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "filesystem_read",
+          "explicit_output_write"
+        ],
+        "support_formats": "raw floats / JSONL / explicitly trusted Laya parser"
+      },
+      "required_files": [],
+      "feature": "develop",
+      "configuration_source": "grea-builtin",
+      "module": "asset"
+    },
+    {
+      "id": "compare_events",
+      "probe": [
+        "{python}",
+        "-m",
+        "grea.cli",
+        "develop",
+        "tool",
+        "compare_events",
+        "--help"
+      ],
+      "check_level": "help-only",
+      "formats": "raw floats / JSONL / explicitly trusted Laya parser",
+      "side_effects": "read-only except explicit new report; Laya loads selected local Python",
+      "usage": "grea describe-tool {\"tool_id\": \"compare_events\"}",
+      "output_schema": "JSON; see plugin/skills/grea/references/资源制品与规则检查工具.md",
+      "tested_samples": "Validate the selected provider against the current input; historical project-specific evidence is not distributed.",
+      "execution": {
+        "command": [
+          "{python}",
+          "-m",
+          "grea.cli",
+          "develop",
+          "tool",
+          "compare_events"
+        ],
+        "finding_exit_codes": [
+          1
+        ]
+      },
+      "category": "helper",
+      "effects": [
+        "filesystem_read",
+        "explicit_output_write"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Routing declaration only; see validation reports for actual executed host/input/version."
+      },
+      "capability": {
+        "implementation": "grea_builtin",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "filesystem_read",
+          "explicit_output_write"
+        ],
+        "support_formats": "raw floats / JSONL / explicitly trusted Laya parser"
+      },
+      "required_files": [],
+      "feature": "develop",
+      "configuration_source": "grea-builtin",
+      "module": "evidence"
+    },
+    {
+      "id": "laya_contract_audit",
+      "probe": [
+        "{python}",
+        "-m",
+        "grea.cli",
+        "recover",
+        "tool",
+        "laya_contract_audit",
+        "--help"
+      ],
+      "check_level": "help-only",
+      "formats": "raw floats / JSONL / explicitly trusted Laya parser",
+      "side_effects": "read-only except explicit new report; Laya loads selected local Python",
+      "usage": "grea describe-tool {\"tool_id\": \"laya_contract_audit\"}",
+      "output_schema": "JSON; see plugin/skills/grea/references/资源制品与规则检查工具.md",
+      "tested_samples": "Validate the selected provider against the current input; historical project-specific evidence is not distributed.",
+      "execution": {
+        "command": [
+          "{python}",
+          "-m",
+          "grea.cli",
+          "recover",
+          "tool",
+          "laya_contract_audit"
+        ],
+        "finding_exit_codes": []
+      },
+      "category": "helper",
+      "effects": [
+        "filesystem_read",
+        "explicit_output_write",
+        "executes_explicit_project_parser"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Routing declaration only; see validation reports for actual executed host/input/version."
+      },
+      "capability": {
+        "implementation": "grea_builtin",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "filesystem_read",
+          "explicit_output_write",
+          "executes_explicit_project_parser"
+        ],
+        "support_formats": "raw floats / JSONL / explicitly trusted Laya parser"
+      },
+      "required_files": [],
+      "feature": "recover",
+      "configuration_source": "grea-builtin",
+      "module": "source"
+    },
+    {
+      "id": "glslangValidator",
+      "probe": [
+        "{provider}",
+        "--version"
+      ],
+      "check_level": "launch/version",
+      "formats": "SPIR-V/GLES",
+      "side_effects": "probe only; analysis writes explicit output",
+      "usage": "grea describe-tool {\"tool_id\": \"glslangValidator\"}",
+      "output_schema": "upstream CLI; tools P1 README",
+      "tested_samples": "Validate the selected provider against the current input; historical project-specific evidence is not distributed.",
+      "execution": {
+        "command": [
+          "{provider}"
+        ],
+        "finding_exit_codes": []
+      },
+      "category": "provider",
+      "effects": [
+        "provider_declared_effects"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Managed recipe or explicit local binding; native coverage depends on the selected upstream artifact."
+      },
+      "capability": {
+        "implementation": "external_cli",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [
+          "providers.lock.json#glslangValidator"
+        ],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "provider_declared_effects"
+        ],
+        "support_formats": "SPIR-V/GLES"
+      }
+    },
+    {
+      "id": "spirv-cross",
+      "probe": [
+        "{provider}",
+        "--revision"
+      ],
+      "check_level": "launch/version",
+      "formats": "SPIR-V/GLES",
+      "side_effects": "probe only; analysis writes explicit output",
+      "usage": "grea describe-tool {\"tool_id\": \"spirv-cross\"}",
+      "output_schema": "upstream CLI; tools P1 README",
+      "tested_samples": "Validate the selected provider against the current input; historical project-specific evidence is not distributed.",
+      "execution": {
+        "command": [
+          "{provider}"
+        ],
+        "finding_exit_codes": []
+      },
+      "category": "provider",
+      "effects": [
+        "provider_declared_effects"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Managed recipe or explicit local binding; native coverage depends on the selected upstream artifact."
+      },
+      "capability": {
+        "implementation": "external_cli",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [
+          "providers.lock.json#spirv-cross"
+        ],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "provider_declared_effects"
+        ],
+        "support_formats": "SPIR-V/GLES"
+      }
+    },
+    {
+      "id": "spirv-val",
+      "probe": [
+        "{provider}",
+        "--version"
+      ],
+      "check_level": "launch/version",
+      "formats": "SPIR-V/GLES",
+      "side_effects": "probe only; analysis writes explicit output",
+      "usage": "grea describe-tool {\"tool_id\": \"spirv-val\"}",
+      "output_schema": "upstream CLI; tools P1 README",
+      "tested_samples": "Validate the selected provider against the current input; historical project-specific evidence is not distributed.",
+      "execution": {
+        "command": [
+          "{provider}"
+        ],
+        "finding_exit_codes": []
+      },
+      "category": "provider",
+      "effects": [
+        "provider_declared_effects"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Managed recipe or explicit local binding; native coverage depends on the selected upstream artifact."
+      },
+      "capability": {
+        "implementation": "external_cli",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [
+          "providers.lock.json#spirv-val"
+        ],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "provider_declared_effects"
+        ],
+        "support_formats": "SPIR-V/GLES"
+      }
+    },
+    {
+      "id": "il2cpp-inspector",
+      "probe": [
+        "{provider}",
+        "--help"
+      ],
+      "check_level": "help-only",
+      "formats": "IL2CPP binary+metadata",
+      "side_effects": "probe only; analysis writes explicit output",
+      "usage": "grea describe-tool {\"tool_id\": \"il2cpp-inspector\"}",
+      "output_schema": "upstream CLI; tools P1 README",
+      "tested_samples": "Validate the selected provider against the current input; historical project-specific evidence is not distributed.",
+      "execution": {
+        "command": [
+          "{provider}"
+        ],
+        "finding_exit_codes": []
+      },
+      "category": "provider",
+      "effects": [
+        "provider_declared_effects"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Managed recipe or explicit local binding; native coverage depends on the selected upstream artifact."
+      },
+      "capability": {
+        "implementation": "external_cli",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [
+          "providers.lock.json#il2cpp-inspector"
+        ],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "provider_declared_effects"
+        ],
+        "support_formats": "IL2CPP binary+metadata"
+      }
+    },
+    {
+      "id": "image_alpha_audit",
+      "probe": [
+        "{python}",
+        "-m",
+        "grea.cli",
+        "develop",
+        "tool",
+        "image_alpha_audit",
+        "--help"
+      ],
+      "check_level": "help-only",
+      "formats": "Pillow supported raster images; Pillow required",
+      "side_effects": "reads images; writes explicit new JSON only",
+      "usage": "grea describe-tool {\"tool_id\": \"image_alpha_audit\"}",
+      "output_schema": "JSON; plugin/skills/grea/references/资源制品与规则检查工具.md",
+      "tested_samples": "Validate the selected provider against the current input; historical project-specific evidence is not distributed.",
+      "execution": {
+        "command": [
+          "{python}",
+          "-m",
+          "grea.cli",
+          "develop",
+          "tool",
+          "image_alpha_audit"
+        ],
+        "finding_exit_codes": [
+          1
+        ]
+      },
+      "category": "helper",
+      "effects": [
+        "filesystem_read",
+        "explicit_output_write"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Routing declaration only; see validation reports for actual executed host/input/version."
+      },
+      "capability": {
+        "implementation": "grea_builtin",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "filesystem_read",
+          "explicit_output_write"
+        ],
+        "support_formats": "Pillow supported raster images; Pillow required"
+      },
+      "required_files": [],
+      "feature": "develop",
+      "configuration_source": "grea-builtin",
+      "module": "asset"
+    },
+    {
+      "id": "pngquant",
+      "probe": [
+        "{provider}",
+        "--version"
+      ],
+      "check_level": "launch/version",
+      "formats": "PNG RGBA to indexed PNG",
+      "side_effects": "probe only; compression writes explicitly selected output",
+      "usage": "grea describe-tool {\"tool_id\": \"pngquant\"}",
+      "output_schema": "PNG plus process exit code; version 3.0.3 verified",
+      "tested_samples": "Validate the selected provider against the current input; historical project-specific evidence is not distributed.",
+      "execution": {
+        "command": [
+          "{provider}"
+        ],
+        "finding_exit_codes": []
+      },
+      "category": "provider",
+      "effects": [
+        "provider_declared_effects"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Managed recipe or explicit local binding; native coverage depends on the selected upstream artifact."
+      },
+      "capability": {
+        "implementation": "external_cli",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [
+          "providers.lock.json#pngquant"
+        ],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "provider_declared_effects"
+        ],
+        "support_formats": "PNG RGBA to indexed PNG"
+      }
+    },
+    {
+      "id": "android_emulator_arm32_legacy",
+      "check_level": "presence-only in doctor; project launch and ABI separately verified",
+      "formats": "Android ARM32 AVD; official Emulator 27.3.5",
+      "side_effects": "launch writes only specified AVD; installs require session authorization",
+      "usage": "Compatibility alias; use android-emulator-arm32. No independent execution definition.",
+      "output_schema": "upstream emulator and adb; explicit serial required",
+      "tested_samples": "Validate the selected provider against the current input; historical project-specific evidence is not distributed.",
+      "category": "provider",
+      "effects": [
+        "provider_declared_effects"
+      ],
+      "alias_of": "android-emulator-arm32",
+      "deprecated": true,
+      "capability": {
+        "implementation": "alias",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [
+          "android-emulator-arm32"
+        ],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "provider_declared_effects"
+        ],
+        "support_formats": "Android ARM32 AVD; official Emulator 27.3.5"
+      }
+    },
+    {
+      "id": "check_game_build_skill",
+      "check_level": "help-only",
+      "formats": "local Markdown skill, recovery dispatcher and registry JSON; Python 3.9+",
+      "side_effects": "read-only; no tool execution, network or file writes; JSON to stdout",
+      "usage": "Compatibility alias; use check_grea_skill. No independent execution definition.",
+      "output_schema": "JSON and exits 0=static checks pass, 1=findings, 2=input error; grea/tests/scenarios/README.md",
+      "tested_samples": "Validate the selected provider against the current input; historical project-specific evidence is not distributed.",
+      "category": "helper",
+      "effects": [
+        "filesystem_read",
+        "explicit_output_write"
+      ],
+      "deprecated_alias_for": "check_grea_skill",
+      "alias_of": "check_grea_skill",
+      "deprecated": true,
+      "capability": {
+        "implementation": "alias",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [
+          "check_grea_skill"
+        ],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "filesystem_read",
+          "explicit_output_write"
+        ],
+        "support_formats": "local Markdown skill, recovery dispatcher and registry JSON; Python 3.9+"
+      }
+    },
+    {
+      "id": "video_sheet",
+      "probe": [
+        "{python}",
+        "-m",
+        "grea.cli",
+        "develop",
+        "tool",
+        "video_sheet",
+        "--help"
+      ],
+      "check_level": "help-only",
+      "usage": "grea describe-tool {\"tool_id\": \"video_sheet\"}",
+      "side_effects": "See canonical helper contract; read inputs and write explicit outputs.",
+      "formats": "See helper --help",
+      "output_schema": "Legacy JSON/exit code wrapped by grea result envelope.",
+      "execution": {
+        "command": [
+          "{python}",
+          "-m",
+          "grea.cli",
+          "develop",
+          "tool",
+          "video_sheet"
+        ],
+        "finding_exit_codes": []
+      },
+      "category": "helper",
+      "effects": [
+        "filesystem_read",
+        "explicit_output_write"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Routing declaration only; see validation reports for actual executed host/input/version."
+      },
+      "capability": {
+        "implementation": "grea_builtin",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "filesystem_read",
+          "explicit_output_write"
+        ],
+        "support_formats": "See helper --help"
+      },
+      "required_files": [],
+      "feature": "develop",
+      "configuration_source": "grea-builtin",
+      "module": "evidence"
+    },
+    {
+      "id": "read_elf_values",
+      "probe": [
+        "{python}",
+        "-m",
+        "grea.cli",
+        "recover",
+        "tool",
+        "read_elf_values",
+        "--help"
+      ],
+      "check_level": "help-only",
+      "usage": "grea describe-tool {\"tool_id\": \"read_elf_values\"}",
+      "side_effects": "See canonical helper contract; read inputs and write explicit outputs.",
+      "formats": "See helper --help",
+      "output_schema": "Legacy JSON/exit code wrapped by grea result envelope.",
+      "execution": {
+        "command": [
+          "{python}",
+          "-m",
+          "grea.cli",
+          "recover",
+          "tool",
+          "read_elf_values"
+        ],
+        "finding_exit_codes": []
+      },
+      "category": "helper",
+      "effects": [
+        "filesystem_read",
+        "explicit_output_write"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Routing declaration only; see validation reports for actual executed host/input/version."
+      },
+      "capability": {
+        "implementation": "grea_builtin",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "filesystem_read",
+          "explicit_output_write"
+        ],
+        "support_formats": "See helper --help"
+      },
+      "required_files": [],
+      "feature": "recover",
+      "configuration_source": "grea-builtin",
+      "module": "code"
+    },
+    {
+      "id": "unpack_xapk",
+      "probe": [
+        "{python}",
+        "-m",
+        "grea.cli",
+        "recover",
+        "tool",
+        "unpack_xapk",
+        "--help"
+      ],
+      "check_level": "help-only",
+      "usage": "SOURCE --output NEW_DIRECTORY [--scope assets|all-entries] [--max-files N] [--max-bytes N]",
+      "side_effects": "See canonical helper contract; read inputs and write explicit outputs.",
+      "formats": "APK or XAPK with APK entries; explicit assets/all-entries scope, OBB preserved opaque",
+      "output_schema": "Legacy JSON/exit code wrapped by grea result envelope.",
+      "execution": {
+        "command": [
+          "{python}",
+          "-m",
+          "grea.cli",
+          "recover",
+          "tool",
+          "unpack_xapk"
+        ],
+        "finding_exit_codes": []
+      },
+      "category": "helper",
+      "effects": [
+        "filesystem_read",
+        "explicit_output_write"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Routing declaration only; see validation reports for actual executed host/input/version."
+      },
+      "capability": {
+        "implementation": "grea_builtin",
+        "adapters": [
+          "apk-assets",
+          "apk-all-entries",
+          "xapk-assets",
+          "xapk-all-entries"
+        ],
+        "format_scope": "explicit_adapters",
+        "provider_requirements": [],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "filesystem_read",
+          "explicit_output_write"
+        ],
+        "support_formats": "APK or XAPK with APK entries; explicit assets/all-entries scope, OBB preserved opaque"
+      },
+      "tested_samples": "tests/test_xapk_extraction.py; complete inventory does not prove game recovery",
+      "required_files": [],
+      "feature": "recover",
+      "configuration_source": "grea-builtin",
+      "module": "source"
+    },
+    {
+      "id": "registry_doctor",
+      "probe": [
+        "{python}",
+        "{grea}/launch_tool.py",
+        "registry_doctor",
+        "--help"
+      ],
+      "check_level": "help-only",
+      "usage": "grea describe-tool {\"tool_id\": \"registry_doctor\"}",
+      "side_effects": "See canonical helper contract; read inputs and write explicit outputs.",
+      "formats": "See helper --help",
+      "output_schema": "Legacy JSON/exit code wrapped by grea result envelope.",
+      "execution": {
+        "command": [
+          "{python}",
+          "{grea}/launch_tool.py",
+          "registry_doctor"
+        ],
+        "finding_exit_codes": []
+      },
+      "category": "helper",
+      "effects": [
+        "filesystem_read",
+        "explicit_output_write"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Routing declaration only; see validation reports for actual executed host/input/version."
+      },
+      "capability": {
+        "implementation": "builtin",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [
+          "python"
+        ],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "filesystem_read",
+          "explicit_output_write"
+        ],
+        "support_formats": "See helper --help"
+      },
+      "module": "system"
+    },
+    {
+      "id": "android-emulator-arm32",
+      "category": "provider",
+      "check_level": "presence-only",
+      "execution": {
+        "command": [
+          "{provider}"
+        ],
+        "finding_exit_codes": []
+      },
+      "effects": [
+        "provider_declared_effects"
+      ],
+      "usage": "Read the wrapper and provider help before executing.",
+      "limitations": [
+        "No generic --help probe assumed for this wrapper."
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Managed recipe or explicit local binding; native coverage depends on the selected upstream artifact."
+      },
+      "capability": {
+        "implementation": "external_cli",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [
+          "providers.lock.json#android-emulator-arm32"
+        ],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "provider_declared_effects"
+        ],
+        "support_formats": "Only the documented provider interface; inspect usage before execution"
+      },
+      "probe": [
+        "{provider}",
+        "-version"
+      ]
+    },
+    {
+      "id": "assembly-sanitizer",
+      "category": "provider",
+      "check_level": "presence-only",
+      "execution": {
+        "command": [
+          "{provider}"
+        ],
+        "finding_exit_codes": []
+      },
+      "effects": [
+        "provider_declared_effects"
+      ],
+      "usage": "Read the wrapper and provider help before executing.",
+      "limitations": [
+        "No generic --help probe assumed for this wrapper."
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Managed recipe or explicit local binding; native coverage depends on the selected upstream artifact."
+      },
+      "capability": {
+        "implementation": "external_cli",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [
+          "providers.lock.json#assembly-sanitizer"
+        ],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "provider_declared_effects"
+        ],
+        "support_formats": "Only the documented provider interface; inspect usage before execution"
+      },
+      "probe": null
+    },
+    {
+      "id": "decode-doctor",
+      "category": "provider",
+      "check_level": "presence-only",
+      "effects": [
+        "provider_declared_effects"
+      ],
+      "usage": "Compatibility alias; use registry_doctor. No independent execution definition.",
+      "limitations": [
+        "No generic --help probe assumed for this wrapper."
+      ],
+      "alias_of": "registry_doctor",
+      "deprecated": true,
+      "capability": {
+        "implementation": "alias",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [
+          "registry_doctor"
+        ],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "provider_declared_effects"
+        ],
+        "support_formats": "Only the documented provider interface; inspect usage before execution"
+      }
+    },
+    {
+      "id": "spirv-dis",
+      "category": "provider",
+      "check_level": "presence-only",
+      "execution": {
+        "command": [
+          "{provider}"
+        ],
+        "finding_exit_codes": []
+      },
+      "effects": [
+        "provider_declared_effects"
+      ],
+      "usage": "Read the wrapper and provider help before executing.",
+      "limitations": [
+        "No generic --help probe assumed for this wrapper."
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Managed recipe or explicit local binding; native coverage depends on the selected upstream artifact."
+      },
+      "capability": {
+        "implementation": "external_cli",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [
+          "providers.lock.json#spirv-dis"
+        ],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "provider_declared_effects"
+        ],
+        "support_formats": "Only the documented provider interface; inspect usage before execution"
+      },
+      "probe": [
+        "{provider}",
+        "--version"
+      ]
+    },
+    {
+      "id": "unity-export-assets",
+      "category": "provider",
+      "check_level": "presence-only",
+      "execution": null,
+      "effects": [
+        "provider_declared_effects"
+      ],
+      "usage": "Configure this compatibility ID with an explicitly supplied project adapter through GREA_PROVIDERS. No project implementation is distributed.",
+      "limitations": [
+        "No generic --help probe assumed for this wrapper."
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": []
+      },
+      "distribution": "local-only project adapter; implementation excluded from public source",
+      "capability": {
+        "implementation": "project_adapter",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [
+          "GREA_PROVIDERS"
+        ],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "provider_declared_effects"
+        ],
+        "support_formats": "Only the documented provider interface; inspect usage before execution"
+      },
+      "probe": null
+    },
+    {
+      "id": "unity-export-config",
+      "category": "provider",
+      "check_level": "presence-only",
+      "files": [
+        "{grea}/bin/unity-export-config"
+      ],
+      "execution": {
+        "command": [
+          "{python}",
+          "-m",
+          "grea.cli",
+          "recover",
+          "tool",
+          "export_config_tables"
+        ],
+        "finding_exit_codes": [
+          1
+        ]
+      },
+      "effects": [
+        "provider_declared_effects"
+      ],
+      "usage": "Read the wrapper and provider help before executing.",
+      "limitations": [
+        "No generic --help probe assumed for this wrapper."
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Routing declaration only; see validation reports for actual executed host/input/version."
+      },
+      "required_files": [],
+      "capability": {
+        "implementation": "module_delegate",
+        "adapters": [
+          "textasset-generic",
+          "level-datas-v1"
+        ],
+        "format_scope": "explicit_adapters",
+        "provider_requirements": [],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "provider_declared_effects"
+        ],
+        "support_formats": "Observed TextAsset bytes; generic extraction by default; explicit level-datas-v1 for legacy table checks"
+      },
+      "formats": "Observed TextAsset bytes; generic extraction by default; explicit level-datas-v1 for legacy table checks",
+      "side_effects": "Read bundle, create a new output directory. No inferred source path or default business validation.",
+      "output_schema": "TABLE_INDEX.json schema_version 2; LEVEL_TABLE_SUMMARY.json with explicit applicability.",
+      "probe": [
+        "{python}",
+        "-m",
+        "grea.cli",
+        "recover",
+        "tool",
+        "export_config_tables",
+        "--help"
+      ],
+      "feature": "recover",
+      "configuration_source": "grea-builtin"
+    },
+    {
+      "id": "webgl-xxtea-decrypt",
+      "category": "provider",
+      "check_level": "presence-only",
+      "execution": null,
+      "effects": [
+        "provider_declared_effects"
+      ],
+      "usage": "Configure this compatibility ID with an explicitly supplied project adapter through GREA_PROVIDERS. No project implementation is distributed.",
+      "limitations": [
+        "No generic --help probe assumed for this wrapper."
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": []
+      },
+      "distribution": "local-only project adapter; implementation excluded from public source",
+      "capability": {
+        "implementation": "project_adapter",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [
+          "GREA_PROVIDERS"
+        ],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "provider_declared_effects"
+        ],
+        "support_formats": "Only the documented provider interface; inspect usage before execution"
+      },
+      "probe": null
+    },
+    {
+      "id": "wxapkg-decrypt",
+      "category": "provider",
+      "check_level": "presence-only",
+      "files": [
+        "{grea}/bin/wxapkg-decrypt"
+      ],
+      "execution": {
+        "command": [
+          "{python}",
+          "-m",
+          "grea.cli",
+          "recover",
+          "tool",
+          "decrypt_v1mmwx_wxapkg"
+        ],
+        "finding_exit_codes": []
+      },
+      "effects": [
+        "provider_declared_effects"
+      ],
+      "usage": "Read the wrapper and provider help before executing.",
+      "limitations": [
+        "No generic --help probe assumed for this wrapper."
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Routing declaration only; see validation reports for actual executed host/input/version."
+      },
+      "required_files": [],
+      "capability": {
+        "implementation": "module_delegate",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "provider_declared_effects"
+        ],
+        "support_formats": "Only the documented provider interface; inspect usage before execution"
+      },
+      "probe": [
+        "{python}",
+        "-m",
+        "grea.cli",
+        "recover",
+        "tool",
+        "decrypt_v1mmwx_wxapkg",
+        "--help"
+      ],
+      "feature": "recover",
+      "configuration_source": "grea-builtin"
+    },
+    {
+      "id": "wxapkg-unpack",
+      "category": "provider",
+      "check_level": "presence-only",
+      "files": [
+        "{grea}/bin/wxapkg-unpack"
+      ],
+      "execution": {
+        "command": [
+          "{python}",
+          "-m",
+          "grea.cli",
+          "recover",
+          "tool",
+          "unpack_wxapkg"
+        ],
+        "finding_exit_codes": []
+      },
+      "effects": [
+        "provider_declared_effects"
+      ],
+      "usage": "Read the wrapper and provider help before executing.",
+      "limitations": [
+        "No generic --help probe assumed for this wrapper."
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Routing declaration only; see validation reports for actual executed host/input/version."
+      },
+      "required_files": [],
+      "capability": {
+        "implementation": "module_delegate",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "provider_declared_effects"
+        ],
+        "support_formats": "Only the documented provider interface; inspect usage before execution"
+      },
+      "probe": [
+        "{python}",
+        "-m",
+        "grea.cli",
+        "recover",
+        "tool",
+        "unpack_wxapkg",
+        "--help"
+      ],
+      "feature": "recover",
+      "configuration_source": "grea-builtin"
+    },
+    {
+      "id": "check_grea_skill",
+      "probe": [
+        "python3",
+        "{grea}/launch_tool.py",
+        "check_skill",
+        "--help"
+      ],
+      "check_level": "help-only",
+      "formats": "local Markdown skill, recovery dispatcher and registry JSON; Python 3.9+",
+      "side_effects": "read-only; no tool execution, network or file writes; JSON to stdout",
+      "usage": "grea legacy check_grea_skill --workspace-root /path/Games --json",
+      "output_schema": "JSON and exits 0=static checks pass, 1=findings, 2=input error; grea/tests/scenarios/README.md",
+      "tested_samples": "Validate the selected provider against the current input; historical project-specific evidence is not distributed.",
+      "execution": {
+        "command": [
+          "{python}",
+          "{grea}/launch_tool.py",
+          "check_skill"
+        ],
+        "finding_exit_codes": [
+          1
+        ]
+      },
+      "category": "helper",
+      "effects": [
+        "filesystem_read",
+        "explicit_output_write"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Routing declaration only; see validation reports for actual executed host/input/version."
+      },
+      "capability": {
+        "implementation": "builtin",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [
+          "python"
+        ],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "filesystem_read",
+          "explicit_output_write"
+        ],
+        "support_formats": "local Markdown skill, recovery dispatcher and registry JSON; Python 3.9+"
+      }
+    },
+    {
+      "id": "unity_cli",
+      "category": "editor",
+      "probe": [
+        "{provider}",
+        "--version"
+      ],
+      "check_level": "launch/version",
+      "execution": {
+        "command": [
+          "{provider}"
+        ],
+        "finding_exit_codes": []
+      },
+      "effects": [
+        "editor_process",
+        "project_mutation_by_command"
+      ],
+      "usage": "Use the current official Unity CLI skill/schema and bind a specific project.",
+      "limitations": [
+        "Installed CLI does not establish a connected Editor/Pipeline."
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Managed recipe or explicit local binding; native coverage depends on the selected upstream artifact."
+      },
+      "capability": {
+        "implementation": "external_cli",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [
+          "providers.lock.json#unity_cli"
+        ],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "editor_process",
+          "project_mutation_by_command"
+        ],
+        "support_formats": "Only the documented provider interface; inspect usage before execution"
+      }
+    },
+    {
+      "id": "unity_pipeline",
+      "category": "editor",
+      "execution": null,
+      "check_level": "project-scoped",
+      "effects": [
+        "editor_mutation_by_command"
+      ],
+      "usage": "Discover the live Editor/Pipeline schema through the official Unity tools.",
+      "limitations": [
+        "Not a standalone executable; requires a ready Editor and project package."
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Routing declaration only; see validation reports for actual executed host/input/version."
+      },
+      "capability": {
+        "implementation": "editor_only",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [
+          "Unity Editor",
+          "com.unity.pipeline"
+        ],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "editor_mutation_by_command"
+        ],
+        "support_formats": "Only the documented provider interface; inspect usage before execution"
+      }
+    },
+    {
+      "id": "validate_unity_project",
+      "category": "helper",
+      "effects": [
+        "filesystem_read"
+      ],
+      "probe": [
+        "{python}",
+        "{grea}/launch.py",
+        "validate-unity-project",
+        "--help"
+      ],
+      "execution": {
+        "command": [
+          "{python}",
+          "{grea}/launch.py",
+          "validate-unity-project"
+        ],
+        "finding_exit_codes": [
+          1
+        ]
+      },
+      "check_level": "static-only",
+      "formats": "Unity project profile and bounded filesystem inventory",
+      "side_effects": "Reads selected local files; JSON to stdout; no Editor or writes",
+      "usage": "grea validate-unity-project --input /path/request.json",
+      "output_schema": "schemas/unity-report.schema.json inside the public result envelope",
+      "tested_samples": "Synthetic isolated projects; no Unity Editor, Player or existing-game acceptance.",
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Routing declaration only; see validation reports for actual executed host/input/version."
+      },
+      "capability": {
+        "implementation": "builtin",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [
+          "python"
+        ],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "filesystem_read"
+        ],
+        "support_formats": "Unity project profile and bounded filesystem inventory"
+      }
+    },
+    {
+      "id": "plan_unity_project",
+      "category": "helper",
+      "effects": [
+        "filesystem_read"
+      ],
+      "probe": [
+        "{python}",
+        "{grea}/launch.py",
+        "plan-unity-project",
+        "--help"
+      ],
+      "execution": {
+        "command": [
+          "{python}",
+          "{grea}/launch.py",
+          "plan-unity-project"
+        ],
+        "finding_exit_codes": [
+          1
+        ]
+      },
+      "check_level": "static-only",
+      "formats": "Unity project profile and bounded filesystem inventory",
+      "side_effects": "Reads selected local files; JSON to stdout; no Editor or writes",
+      "usage": "grea plan-unity-project --input /path/request.json",
+      "output_schema": "schemas/unity-plan.schema.json inside the public result envelope",
+      "tested_samples": "Synthetic isolated projects; no Unity Editor, Player or existing-game acceptance.",
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Routing declaration only; see validation reports for actual executed host/input/version."
+      },
+      "capability": {
+        "implementation": "builtin",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [
+          "python"
+        ],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "filesystem_read"
+        ],
+        "support_formats": "Unity project profile and bounded filesystem inventory"
+      }
+    },
+    {
+      "id": "plan_unity_generation",
+      "category": "helper",
+      "effects": [
+        "filesystem_read"
+      ],
+      "probe": [
+        "{python}",
+        "{grea}/launch.py",
+        "plan-unity-generation",
+        "--help"
+      ],
+      "execution": {
+        "command": [
+          "{python}",
+          "{grea}/launch.py",
+          "plan-unity-generation"
+        ],
+        "finding_exit_codes": [
+          1
+        ]
+      },
+      "check_level": "static-only",
+      "formats": "M3 profile, ownership manifest and journal",
+      "side_effects": "Read-only; JSON plan to stdout.",
+      "usage": "Unity generation: see docs/Unity工程生成与恢复.md.",
+      "output_schema": "schemas/result.schema.json",
+      "tested_samples": "See docs/validation/2026-10-13-unity-m3.json for scoped evidence.",
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Routing declaration only; see validation reports for actual executed host/input/version."
+      },
+      "limitations": [
+        "Create-only generation recipe; no existing-game refactor or Player acceptance."
+      ],
+      "capability": {
+        "implementation": "builtin",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [
+          "python"
+        ],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "filesystem_read"
+        ],
+        "support_formats": "M3 profile, ownership manifest and journal"
+      }
+    },
+    {
+      "id": "generate_unity_project",
+      "category": "helper",
+      "effects": [
+        "filesystem_read",
+        "filesystem_write",
+        "editor_process"
+      ],
+      "probe": [
+        "{python}",
+        "{grea}/launch.py",
+        "generate-unity-project",
+        "--help"
+      ],
+      "execution": {
+        "command": [
+          "{python}",
+          "{grea}/launch.py",
+          "generate-unity-project"
+        ],
+        "finding_exit_codes": [
+          1
+        ]
+      },
+      "check_level": "editor_compile_bindings",
+      "formats": "M3 profile, ownership manifest and journal",
+      "side_effects": "Creates an isolated staged project, restores Unity dependencies and runs Editor; publishes only a new target.",
+      "usage": "Unity generation: see docs/Unity工程生成与恢复.md.",
+      "output_schema": "schemas/result.schema.json",
+      "tested_samples": "See docs/validation/2026-10-13-unity-m3.json for scoped evidence.",
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Routing declaration only; see validation reports for actual executed host/input/version."
+      },
+      "limitations": [
+        "Create-only generation recipe; no existing-game refactor or Player acceptance."
+      ],
+      "capability": {
+        "implementation": "builtin",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [
+          "python"
+        ],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "filesystem_read",
+          "filesystem_write",
+          "editor_process"
+        ],
+        "support_formats": "M3 profile, ownership manifest and journal"
+      }
+    },
+    {
+      "id": "recover_unity_generation",
+      "category": "helper",
+      "effects": [
+        "filesystem_read",
+        "filesystem_write",
+        "editor_process"
+      ],
+      "probe": [
+        "{python}",
+        "{grea}/launch.py",
+        "recover-unity-generation",
+        "--help"
+      ],
+      "execution": {
+        "command": [
+          "{python}",
+          "{grea}/launch.py",
+          "recover-unity-generation"
+        ],
+        "finding_exit_codes": [
+          1
+        ]
+      },
+      "check_level": "editor_compile_bindings",
+      "formats": "M3 profile, ownership manifest and journal",
+      "side_effects": "Creates an isolated staged project, restores Unity dependencies and runs Editor; publishes only a new target.",
+      "usage": "Unity generation: see docs/Unity工程生成与恢复.md.",
+      "output_schema": "schemas/result.schema.json",
+      "tested_samples": "See docs/validation/2026-10-13-unity-m3.json for scoped evidence.",
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Routing declaration only; see validation reports for actual executed host/input/version."
+      },
+      "limitations": [
+        "Create-only generation recipe; no existing-game refactor or Player acceptance."
+      ],
+      "capability": {
+        "implementation": "builtin",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [
+          "python"
+        ],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "filesystem_read",
+          "filesystem_write",
+          "editor_process"
+        ],
+        "support_formats": "M3 profile, ownership manifest and journal"
+      }
+    },
+    {
+      "id": "unity_reference",
+      "probe": [
+        "{python}",
+        "{grea}/launch_tool.py",
+        "unity_reference",
+        "--help"
+      ],
+      "check_level": "help-only",
+      "usage": "Prepare/archive/verify/restore the reference reference source; see docs/Unity参考游戏.md.",
+      "execution": {
+        "command": [
+          "{python}",
+          "{grea}/launch_tool.py",
+          "unity_reference"
+        ],
+        "finding_exit_codes": []
+      },
+      "category": "helper",
+      "effects": [
+        "filesystem_read",
+        "filesystem_write"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Routing declaration only; see validation reports for actual executed host/input/version."
+      },
+      "limitations": [
+        "Source distribution only; Unity restore/build/test is an explicit separate operation."
+      ],
+      "capability": {
+        "implementation": "builtin",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [
+          "python"
+        ],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "filesystem_read",
+          "filesystem_write"
+        ],
+        "support_formats": "Only the documented provider interface; inspect usage before execution"
+      },
+      "module": "project"
+    },
+    {
+      "id": "unity_pilot",
+      "probe": [
+        "{python}",
+        "-m",
+        "grea.cli",
+        "develop",
+        "tool",
+        "unity_pilot",
+        "--help"
+      ],
+      "check_level": "help-only",
+      "usage": "Freeze selected authoring inputs, create isolated copies and verify source identity; see docs/Unity隔离迁移指南.md.",
+      "execution": {
+        "command": [
+          "{python}",
+          "-m",
+          "grea.cli",
+          "develop",
+          "tool",
+          "unity_pilot"
+        ],
+        "finding_exit_codes": [
+          1
+        ]
+      },
+      "category": "helper",
+      "effects": [
+        "filesystem_read",
+        "filesystem_write"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Routing declaration only; see validation reports for actual executed host/input/version."
+      },
+      "limitations": [
+        "Never migrates source or starts Unity. Snapshots contain local paths and must remain private for private inputs.",
+        "Cooperative local filesystem only; reject symlinks and detect drift, not an adversarial concurrent-writer sandbox."
+      ],
+      "capability": {
+        "implementation": "grea_builtin",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "filesystem_read",
+          "filesystem_write"
+        ],
+        "support_formats": "Only the documented provider interface; inspect usage before execution"
+      },
+      "required_files": [],
+      "feature": "develop",
+      "configuration_source": "grea-builtin",
+      "module": "project"
+    },
+    {
+      "id": "shader_probe",
+      "probe": [
+        "{python}",
+        "-m",
+        "grea.cli",
+        "recover",
+        "tool",
+        "shader_probe",
+        "--help"
+      ],
+      "check_level": "help-only",
+      "usage": "Probe combined GLES sources through explicitly installed shader compilers.",
+      "execution": {
+        "command": [
+          "{python}",
+          "-m",
+          "grea.cli",
+          "recover",
+          "tool",
+          "shader_probe"
+        ],
+        "finding_exit_codes": [
+          1
+        ]
+      },
+      "category": "helper",
+      "effects": [
+        "filesystem_read",
+        "filesystem_write",
+        "subprocess"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Routing declaration only; see validation reports for actual executed host/input/version."
+      },
+      "capability": {
+        "implementation": "grea_builtin",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "filesystem_read",
+          "filesystem_write",
+          "subprocess"
+        ],
+        "support_formats": "Only the documented provider interface; inspect usage before execution"
+      },
+      "required_files": [],
+      "feature": "recover",
+      "configuration_source": "grea-builtin",
+      "module": "asset"
+    },
+    {
+      "id": "unity_package_backup",
+      "probe": [
+        "{python}",
+        "-m",
+        "grea.cli",
+        "develop",
+        "tool",
+        "package_backup",
+        "--help"
+      ],
+      "check_level": "help-only",
+      "usage": "Snapshot selected UPM dependencies or prepare a verified restore plan; no Editor execution.",
+      "execution": {
+        "command": [
+          "{python}",
+          "-m",
+          "grea.cli",
+          "develop",
+          "tool",
+          "package_backup"
+        ],
+        "finding_exit_codes": [
+          1
+        ]
+      },
+      "category": "helper",
+      "effects": [
+        "filesystem_read",
+        "filesystem_write"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Routing declaration only; see validation reports for actual executed host/input/version."
+      },
+      "capability": {
+        "implementation": "module_delegate",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "filesystem_read",
+          "filesystem_write"
+        ],
+        "support_formats": "Only the documented provider interface; inspect usage before execution"
+      },
+      "required_files": [],
+      "feature": "develop",
+      "configuration_source": "grea-builtin"
+    },
+    {
+      "id": "static_asset_copy",
+      "probe": [
+        "{python}",
+        "-m",
+        "grea.cli",
+        "develop",
+        "tool",
+        "static_asset_copy",
+        "--help"
+      ],
+      "check_level": "help-only",
+      "usage": "Copy explicit FROM=TO mappings unchanged into a new or empty disjoint output; see plugin/skills/grea/references/资源制品与规则检查工具.md.",
+      "execution": {
+        "command": [
+          "{python}",
+          "-m",
+          "grea.cli",
+          "develop",
+          "tool",
+          "static_asset_copy"
+        ],
+        "finding_exit_codes": []
+      },
+      "category": "helper",
+      "effects": [
+        "filesystem_read",
+        "filesystem_write"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Routing declaration only; see validation reports for actual executed host/input/version."
+      },
+      "limitations": [
+        "Copy only; no bundling, compilation or runtime acceptance.",
+        "Preflight rejects source symlinks, traversal and overlapping mappings; copy-time failure retains partial output. Cooperative filesystem only."
+      ],
+      "capability": {
+        "implementation": "grea_builtin",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "filesystem_read",
+          "filesystem_write"
+        ],
+        "support_formats": "Only the documented provider interface; inspect usage before execution"
+      },
+      "required_files": [],
+      "feature": "develop",
+      "configuration_source": "grea-builtin",
+      "module": "asset"
+    },
+    {
+      "id": "cocos_assets",
+      "probe": [
+        "{python}",
+        "{grea}/launch_tool.py",
+        "cocos_assets",
+        "--help"
+      ],
+      "check_level": "synthetic-and-private-replay",
+      "formats": "Cocos 2.4 compiled-v1 / explicit pack and selected bundle import assets; explicit Creator 3.4.1 index/CCON JSON v1 (no CCONB or curve execution)",
+      "side_effects": "Read explicit sources; create a new candidate directory only; never execute input JS or modify Unity",
+      "usage": "grea run-tool with explicit --input/--output and --adapter; see plugin/skills/grea-recover/references/Cocos离线解析工具.md",
+      "output_schema": "Versioned structural evidence JSON; see plugin/skills/grea-recover/references/Cocos离线解析工具.md",
+      "tested_samples": "Own synthetic success/failure inputs; private replay hashes and limitations in docs/validation/2026-10-16-project-tools.json",
+      "execution": {
+        "command": [
+          "{python}",
+          "{grea}/launch_tool.py",
+          "cocos_assets"
+        ],
+        "finding_exit_codes": [
+          1
+        ]
+      },
+      "category": "helper",
+      "effects": [
+        "filesystem_read",
+        "explicit_output_write"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Routing declaration only; see validation reports for actual executed host/input/version."
+      },
+      "required_files": [],
+      "capability": {
+        "implementation": "builtin",
+        "adapters": [
+          "cocos-2.4-compiled-v1",
+          "cocos-2.4-pack-v1",
+          "cocos-2.4-texture-pack-v1",
+          "cocos-3.4.1-index-v1",
+          "cocos-3.4.1-ccon-json-v1"
+        ],
+        "format_scope": "explicit_adapters",
+        "provider_requirements": [
+          "python"
+        ],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "filesystem_read",
+          "explicit_output_write"
+        ],
+        "support_formats": "Cocos 2.4 compiled-v1 / explicit pack and selected bundle import assets; explicit Creator 3.4.1 index/CCON JSON v1 (no CCONB or curve execution)"
+      },
+      "module": "asset"
+    },
+    {
+      "id": "cocos_modules",
+      "probe": [
+        "{python}",
+        "{grea}/launch_tool.py",
+        "cocos_modules",
+        "--help"
+      ],
+      "check_level": "synthetic-and-private-replay",
+      "formats": "ECMAScript 2020 literal loader tables; obfuscated factory candidates remain partial",
+      "side_effects": "Read explicit sources; create a new candidate directory only; never execute input JS or modify Unity",
+      "usage": "grea run-tool with explicit --input/--output and --adapter; see plugin/skills/grea-recover/references/Cocos离线解析工具.md",
+      "output_schema": "Versioned structural evidence JSON; see plugin/skills/grea-recover/references/Cocos离线解析工具.md",
+      "tested_samples": "Own synthetic success/failure inputs; private replay hashes and limitations in docs/validation/2026-10-16-project-tools.json",
+      "execution": {
+        "command": [
+          "{python}",
+          "{grea}/launch_tool.py",
+          "cocos_modules"
+        ],
+        "finding_exit_codes": [
+          1
+        ]
+      },
+      "category": "helper",
+      "effects": [
+        "filesystem_read",
+        "explicit_output_write",
+        "process"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Routing declaration only; see validation reports for actual executed host/input/version."
+      },
+      "capability": {
+        "implementation": "builtin",
+        "adapters": [
+          "browserify-table-v1",
+          "define-browserify-v1",
+          "define-factory-candidates-v1",
+          "system-register-v1"
+        ],
+        "format_scope": "explicit_adapters",
+        "provider_requirements": [
+          "Node.js and locked Acorn on first use"
+        ],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "filesystem_read",
+          "explicit_output_write",
+          "process"
+        ],
+        "support_formats": "ECMAScript 2020 literal loader tables; obfuscated factory candidates remain partial"
+      },
+      "module": "source"
+    },
+    {
+      "id": "unity_native_exit",
+      "probe": [
+        "{python}",
+        "-m",
+        "grea.cli",
+        "develop",
+        "tool",
+        "unity_native_exit",
+        "--help"
+      ],
+      "check_level": "synthetic-and-isolated-native-evidence",
+      "formats": "Unity Assets C# lexical candidates and text GUID roots; never a complete native-pass verdict",
+      "side_effects": "Read explicitly selected source/metadata; create a new report; no inspected DLL execution or project mutation",
+      "usage": "grea run-tool with explicit policy and source paths; see plugin/skills/grea-recover/references/Unity原生退出检查工具.md",
+      "output_schema": "Versioned layer-separated evidence; input schemas generated under schemas/",
+      "tested_samples": "Own synthetic layouts/assemblies and isolated Editor/Mono Player; see docs/validation/2026-10-16-project-tools.json",
+      "execution": {
+        "command": [
+          "{python}",
+          "-m",
+          "grea.cli",
+          "develop",
+          "tool",
+          "unity_native_exit"
+        ],
+        "finding_exit_codes": [
+          1
+        ]
+      },
+      "category": "helper",
+      "effects": [
+        "filesystem_read",
+        "explicit_output_write"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Routing declaration only; see validation reports for actual executed host/input/version."
+      },
+      "required_files": [],
+      "capability": {
+        "implementation": "grea_builtin",
+        "adapters": [
+          "unity-native-exit-policy-v1"
+        ],
+        "format_scope": "explicit_adapters",
+        "provider_requirements": [],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "filesystem_read",
+          "explicit_output_write"
+        ],
+        "support_formats": "Unity Assets C# lexical candidates and text GUID roots; never a complete native-pass verdict"
+      },
+      "feature": "develop",
+      "configuration_source": "grea-builtin",
+      "module": "qa"
+    },
+    {
+      "id": "unity_player_audit",
+      "probe": [
+        "{python}",
+        "{grea}/launch_tool.py",
+        "unity_player_audit",
+        "--help"
+      ],
+      "check_level": "synthetic-and-isolated-native-evidence",
+      "formats": "Mono managed DLL metadata with explicit complete manifest and policy; IL2CPP unsupported",
+      "side_effects": "Read explicitly selected source/metadata; create a new report; no inspected DLL execution or project mutation",
+      "usage": "grea run-tool with explicit policy and source paths; see plugin/skills/grea-recover/references/Unity原生退出检查工具.md",
+      "output_schema": "Versioned layer-separated evidence; input schemas generated under schemas/",
+      "tested_samples": "Own synthetic layouts/assemblies and isolated Editor/Mono Player; see docs/validation/2026-10-16-project-tools.json",
+      "execution": {
+        "command": [
+          "{python}",
+          "{grea}/launch_tool.py",
+          "unity_player_audit"
+        ],
+        "finding_exit_codes": [
+          1
+        ]
+      },
+      "category": "helper",
+      "effects": [
+        "filesystem_read",
+        "explicit_output_write",
+        "process"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Routing declaration only; see validation reports for actual executed host/input/version."
+      },
+      "required_files": [
+        "{grea}/tools/unity/assembly-audit/bin/Release/net8.0/Grea.AssemblyAudit.dll",
+        "{grea}/tools/unity/assembly-audit/bin/Release/net8.0/Mono.Cecil.dll"
+      ],
+      "capability": {
+        "implementation": "builtin",
+        "adapters": [
+          "mono-managed-assemblies"
+        ],
+        "format_scope": "explicit_adapters",
+        "provider_requirements": [
+          "dotnet-8",
+          "Mono.Cecil-0.11.6"
+        ],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "filesystem_read",
+          "explicit_output_write",
+          "process"
+        ],
+        "support_formats": "Mono managed DLL metadata with explicit complete manifest and policy; IL2CPP unsupported"
+      },
+      "module": "qa"
+    },
+    {
+      "id": "unity_config_candidate",
+      "probe": [
+        "{python}",
+        "-m",
+        "grea.cli",
+        "develop",
+        "tool",
+        "unity_config_candidate",
+        "--help"
+      ],
+      "check_level": "synthetic-and-isolated-native-evidence",
+      "formats": "Closed scalar schema + JSON rows → strongly typed C#/Editor-only importer candidates; no runtime JSON",
+      "side_effects": "Read explicit inputs; create candidate output directory, repeat identical candidates unchanged; refuse manual conflicts. Editor companion requires explicit isolated project and creates native assets.",
+      "usage": "See plugin/skills/grea-develop/references/Unity工程生成与制作工具.md",
+      "output_schema": "Versioned layer-separated evidence; input schemas generated under schemas/",
+      "tested_samples": "Own synthetic layouts/assemblies and isolated Editor/Mono Player; see docs/validation/2026-10-16-project-tools.json",
+      "execution": {
+        "command": [
+          "{python}",
+          "-m",
+          "grea.cli",
+          "develop",
+          "tool",
+          "unity_config_candidate"
+        ],
+        "finding_exit_codes": []
+      },
+      "category": "helper",
+      "effects": [
+        "filesystem_read",
+        "explicit_output_write"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Routing declaration only; see validation reports for actual executed host/input/version."
+      },
+      "required_files": [],
+      "capability": {
+        "implementation": "grea_builtin",
+        "adapters": [
+          "unity-config-authoring-v1"
+        ],
+        "format_scope": "explicit_adapters",
+        "provider_requirements": [],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "filesystem_read",
+          "explicit_output_write"
+        ],
+        "support_formats": "Closed scalar schema + JSON rows → strongly typed C#/Editor-only importer candidates; no runtime JSON"
+      },
+      "feature": "develop",
+      "configuration_source": "grea-builtin",
+      "module": "config"
+    },
+    {
+      "id": "unity_native_assets",
+      "probe": [
+        "{python}",
+        "-m",
+        "grea.cli",
+        "develop",
+        "tool",
+        "unity_native_assets",
+        "--help"
+      ],
+      "check_level": "synthetic-and-isolated-native-evidence",
+      "formats": "Finite Sprite trim/rotation/border and explicit linear Transform clip recipe; Spine closure check only",
+      "side_effects": "Read explicit inputs; create candidate output directory, repeat identical candidates unchanged; refuse manual conflicts. Editor companion requires explicit isolated project and creates native assets.",
+      "usage": "See plugin/skills/grea-develop/references/Unity工程生成与制作工具.md",
+      "output_schema": "Versioned layer-separated evidence; input schemas generated under schemas/",
+      "tested_samples": "Own synthetic layouts/assemblies and isolated Editor/Mono Player; see docs/validation/2026-10-16-project-tools.json",
+      "execution": {
+        "command": [
+          "{python}",
+          "-m",
+          "grea.cli",
+          "develop",
+          "tool",
+          "unity_native_assets"
+        ],
+        "finding_exit_codes": [
+          1
+        ]
+      },
+      "category": "helper",
+      "effects": [
+        "filesystem_read",
+        "explicit_output_write"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Routing declaration only; see validation reports for actual executed host/input/version."
+      },
+      "required_files": [],
+      "capability": {
+        "implementation": "grea_builtin",
+        "adapters": [
+          "unity-native-assets-v1",
+          "spine-json-text-atlas"
+        ],
+        "format_scope": "explicit_adapters",
+        "provider_requirements": [],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "filesystem_read",
+          "explicit_output_write"
+        ],
+        "support_formats": "Finite Sprite trim/rotation/border and explicit linear Transform clip recipe; Spine closure check only"
+      },
+      "feature": "develop",
+      "configuration_source": "grea-builtin",
+      "module": "asset"
+    },
+    {
+      "check_level": "synthetic-and-isolated-native-evidence",
+      "category": "helper",
+      "effects": [
+        "filesystem_read",
+        "explicit_output_write"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Routing declaration only; see validation reports for actual executed host/input/version."
+      },
+      "id": "evidence_manifest",
+      "probe": [
+        "{python}",
+        "-m",
+        "grea.cli",
+        "develop",
+        "tool",
+        "evidence_manifest",
+        "--help"
+      ],
+      "execution": {
+        "command": [
+          "{python}",
+          "-m",
+          "grea.cli",
+          "develop",
+          "tool",
+          "evidence_manifest"
+        ],
+        "finding_exit_codes": [
+          1
+        ]
+      },
+      "formats": "Versioned flat-v1 or layers-v1 manifest with explicit local root",
+      "usage": "--root ROOT --manifest FILE --adapter flat-v1|layers-v1 --output NEW_REPORT [--previous FILE]",
+      "output_schema": "schemas/evidence-manifest.schema.json (input); JSON report includes current_closure, manifest_diff and hash coverage.",
+      "side_effects": "Read explicit local files and write one new report. No network.",
+      "tested_samples": "tests/test_evidence_manifest.py and tests/test_audit_regressions.py; execution evidence is versioned separately.",
+      "capability": {
+        "implementation": "grea_builtin",
+        "adapters": [
+          "flat-v1",
+          "layers-v1"
+        ],
+        "format_scope": "explicit_adapters",
+        "provider_requirements": [],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "filesystem_read",
+          "explicit_output_write"
+        ],
+        "support_formats": "Versioned flat-v1 or layers-v1 manifest with explicit local root"
+      },
+      "required_files": [],
+      "feature": "develop",
+      "configuration_source": "grea-builtin",
+      "module": "evidence"
+    },
+    {
+      "check_level": "synthetic-and-isolated-native-evidence",
+      "category": "helper",
+      "effects": [
+        "filesystem_read",
+        "explicit_output_write"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Routing declaration only; see validation reports for actual executed host/input/version."
+      },
+      "id": "config_preflight",
+      "probe": [
+        "{python}",
+        "-m",
+        "grea.cli",
+        "develop",
+        "tool",
+        "config_preflight",
+        "--help"
+      ],
+      "execution": {
+        "command": [
+          "{python}",
+          "-m",
+          "grea.cli",
+          "develop",
+          "tool",
+          "config_preflight"
+        ],
+        "finding_exit_codes": []
+      },
+      "formats": "typed-json-v1 explicit table contracts, JSON exports and reference rules",
+      "usage": "--contract CONTRACT --output NEW_REPORT",
+      "output_schema": "Versioned JSON report; see plugin/skills/grea-develop/references/Unity性能分析与配置表现预检.md",
+      "side_effects": "Read explicit local files and write one new report. No network.",
+      "tested_samples": "tests/test_observation_tools.py; target game verification is separate.",
+      "capability": {
+        "implementation": "grea_builtin",
+        "adapters": [
+          "typed-json-v1"
+        ],
+        "format_scope": "explicit_adapters",
+        "provider_requirements": [],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "filesystem_read",
+          "explicit_output_write"
+        ],
+        "support_formats": "typed-json-v1 explicit table contracts, JSON exports and reference rules"
+      },
+      "required_files": [],
+      "feature": "develop",
+      "configuration_source": "grea-builtin",
+      "module": "config"
+    },
+    {
+      "check_level": "synthetic-and-isolated-native-evidence",
+      "category": "helper",
+      "effects": [
+        "filesystem_read",
+        "explicit_output_write"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Routing declaration only; see validation reports for actual executed host/input/version."
+      },
+      "id": "presentation_audit",
+      "probe": [
+        "{python}",
+        "-m",
+        "grea.cli",
+        "develop",
+        "tool",
+        "presentation_audit",
+        "--help"
+      ],
+      "execution": {
+        "command": [
+          "{python}",
+          "-m",
+          "grea.cli",
+          "develop",
+          "tool",
+          "presentation_audit"
+        ],
+        "finding_exit_codes": [
+          1
+        ]
+      },
+      "formats": "presentation-observation-v1 actual per-frame component state",
+      "usage": "--input CAPTURE --output NEW_REPORT",
+      "output_schema": "Versioned JSON report; see plugin/skills/grea-develop/references/Unity性能分析与配置表现预检.md",
+      "side_effects": "Read explicit local files and write one new report. No network.",
+      "tested_samples": "tests/test_observation_tools.py; target game verification is separate.",
+      "capability": {
+        "implementation": "grea_builtin",
+        "adapters": [
+          "presentation-observation-v1"
+        ],
+        "format_scope": "explicit_adapters",
+        "provider_requirements": [],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "filesystem_read",
+          "explicit_output_write"
+        ],
+        "support_formats": "presentation-observation-v1 actual per-frame component state"
+      },
+      "required_files": [],
+      "feature": "develop",
+      "configuration_source": "grea-builtin",
+      "module": "ui"
+    },
+    {
+      "check_level": "synthetic-and-isolated-native-evidence",
+      "category": "helper",
+      "effects": [
+        "filesystem_read",
+        "explicit_output_write"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Routing declaration only; see validation reports for actual executed host/input/version."
+      },
+      "id": "performance_compare",
+      "probe": [
+        "{python}",
+        "-m",
+        "grea.cli",
+        "develop",
+        "tool",
+        "performance_compare",
+        "--help"
+      ],
+      "execution": {
+        "command": [
+          "{python}",
+          "-m",
+          "grea.cli",
+          "develop",
+          "tool",
+          "performance_compare"
+        ],
+        "finding_exit_codes": []
+      },
+      "formats": "performance-run-v1 fixed workload and measurement identities",
+      "usage": "--before RUN --after RUN --output NEW_DIRECTORY",
+      "output_schema": "Versioned JSON report; see plugin/skills/grea-develop/references/Unity性能分析与配置表现预检.md",
+      "side_effects": "Read explicit local files and write one new report. No network.",
+      "tested_samples": "tests/test_observation_tools.py; target game verification is separate.",
+      "capability": {
+        "implementation": "grea_builtin",
+        "adapters": [
+          "performance-run-v1"
+        ],
+        "format_scope": "explicit_adapters",
+        "provider_requirements": [],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "filesystem_read",
+          "explicit_output_write"
+        ],
+        "support_formats": "performance-run-v1 fixed workload and measurement identities"
+      },
+      "required_files": [],
+      "feature": "develop",
+      "configuration_source": "grea-builtin",
+      "module": "qa"
+    },
+    {
+      "id": "theme_assets",
+      "probe": [
+        "{python}",
+        "{grea}/launch_tool.py",
+        "theme_assets",
+        "--help"
+      ],
+      "check_level": "synthetic-fixtures-and-readonly-consumer-evidence",
+      "formats": "theme-map-v1 and declared art-ledger-v1; automatic assets limited to existing single-Sprite UI PNG",
+      "side_effects": "Read explicit inputs; create new previews/incremental bundles; never mutate project from Python",
+      "usage": "See plugin/skills/grea-develop/references/换皮美术与主题资源.md; validate-ledger without project/media; validate/preview/prepare with explicit roots",
+      "output_schema": "JSON plan/bundle declarations; plugin/skills/grea-develop/references/换皮美术与主题资源.md",
+      "tested_samples": "Own PNG and rejection fixtures; actual Editor/GUI remain separately recorded",
+      "execution": {
+        "command": [
+          "{python}",
+          "{grea}/launch_tool.py",
+          "theme_assets"
+        ]
+      },
+      "category": "helper",
+      "effects": [
+        "filesystem_read",
+        "explicit_output_write"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Routing declaration only; see validation reports for actual executed host/input/version."
+      },
+      "capability": {
+        "implementation": "builtin",
+        "adapters": [
+          "theme-map-v1",
+          "art-ledger-v1"
+        ],
+        "format_scope": "provider_documented",
+        "provider_requirements": [
+          "python"
+        ],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "filesystem_read",
+          "explicit_output_write"
+        ],
+        "support_formats": "theme-map-v1 and declared art-ledger-v1; automatic assets limited to existing single-Sprite UI PNG"
+      },
+      "required_files": [
+        "{grea}/src/grea/features/ui/theme_assets.py"
+      ],
+      "module": "ui"
+    },
+    {
+      "id": "research_report",
+      "probe": [
+        "{python}",
+        "{grea}/launch_tool.py",
+        "research_report",
+        "--help"
+      ],
+      "check_level": "synthetic-fixtures-and-readonly-consumer-evidence",
+      "formats": "research-input-v1; stage and protocol direction normalization; explicit evidence hashes",
+      "side_effects": "Read explicit inputs; create new previews/incremental bundles; never mutate project from Python",
+      "usage": "See plugin/skills/grea-research/references/调研输入归一工具.md; --input JSON --output new-directory",
+      "output_schema": "JSON metrics and Markdown analyst report",
+      "tested_samples": "Owned evidence fixtures; no full game re-analysis",
+      "execution": {
+        "command": [
+          "{python}",
+          "{grea}/launch_tool.py",
+          "research_report"
+        ]
+      },
+      "category": "helper",
+      "effects": [
+        "filesystem_read",
+        "explicit_output_write"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Routing declaration only; see validation reports for actual executed host/input/version."
+      },
+      "capability": {
+        "implementation": "builtin",
+        "adapters": [
+          "research-input-v1"
+        ],
+        "format_scope": "provider_documented",
+        "provider_requirements": [
+          "python"
+        ],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "filesystem_read",
+          "explicit_output_write"
+        ],
+        "support_formats": "research-input-v1; stage and protocol direction normalization; explicit evidence hashes"
+      },
+      "required_files": [
+        "{grea}/src/grea/features/research/research_report.py"
+      ],
+      "module": "research"
+    },
+    {
+      "id": "cocos_project",
+      "probe": [
+        "{python}",
+        "{grea}/launch_tool.py",
+        "cocos_project",
+        "--help"
+      ],
+      "check_level": "synthetic-fixtures-and-readonly-consumer-evidence",
+      "formats": "Creator3.8.8 create-only five-layer sample",
+      "side_effects": "Read explicit inputs; create new previews/incremental bundles; never mutate project from Python",
+      "usage": "See plugin/skills/grea-develop/references/Cocos存量工程与目标工具.md",
+      "output_schema": "Versioned generation/conversion JSON manifest",
+      "tested_samples": "Owned synthetic fixtures; live runtime status separately recorded",
+      "execution": {
+        "command": [
+          "{python}",
+          "{grea}/launch_tool.py",
+          "cocos_project"
+        ]
+      },
+      "category": "helper",
+      "effects": [
+        "filesystem_read",
+        "explicit_output_write"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Routing declaration only; see validation reports for actual executed host/input/version."
+      },
+      "capability": {
+        "implementation": "builtin",
+        "adapters": [
+          "cocos_project-v1"
+        ],
+        "format_scope": "provider_documented",
+        "provider_requirements": [
+          "python"
+        ],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "filesystem_read",
+          "explicit_output_write"
+        ],
+        "support_formats": "Creator3.8.8 create-only five-layer sample"
+      },
+      "required_files": [
+        "{grea}/src/grea/features/project/cocos_project.py"
+      ],
+      "module": "project"
+    },
+    {
+      "id": "cocos_convert",
+      "probe": [
+        "{python}",
+        "{grea}/launch_tool.py",
+        "cocos_convert",
+        "--help"
+      ],
+      "check_level": "synthetic-fixtures-and-readonly-consumer-evidence",
+      "formats": "2.4.15 and 3.8.8 bounded serialized objects, explicit UUID closure; unsupported refuses graph",
+      "side_effects": "Read explicit inputs; create new previews/incremental bundles; never mutate project from Python",
+      "usage": "See plugin/skills/grea-develop/references/Cocos存量工程与目标工具.md",
+      "output_schema": "Versioned generation/conversion JSON manifest",
+      "tested_samples": "Owned synthetic fixtures; live runtime status separately recorded",
+      "execution": {
+        "command": [
+          "{python}",
+          "{grea}/launch_tool.py",
+          "cocos_convert"
+        ]
+      },
+      "category": "helper",
+      "effects": [
+        "filesystem_read",
+        "explicit_output_write"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Routing declaration only; see validation reports for actual executed host/input/version."
+      },
+      "capability": {
+        "implementation": "builtin",
+        "adapters": [
+          "cocos_convert-v1"
+        ],
+        "format_scope": "provider_documented",
+        "provider_requirements": [
+          "python"
+        ],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "filesystem_read",
+          "explicit_output_write"
+        ],
+        "support_formats": "2.4.15 and 3.8.8 bounded serialized objects, explicit UUID closure; unsupported refuses graph"
+      },
+      "required_files": [
+        "{grea}/src/grea/features/source/cocos_convert.py"
+      ],
+      "module": "source"
+    },
+    {
+      "id": "server_go_project",
+      "probe": [
+        "{python}",
+        "{grea}/launch_tool.py",
+        "server_go_project",
+        "--help"
+      ],
+      "check_level": "synthetic-fixtures-and-readonly-consumer-evidence",
+      "formats": "Go six-role development framework; generates source only; no Docker deployment",
+      "side_effects": "Read explicit inputs; create new previews/incremental bundles; never mutate project from Python",
+      "usage": "See plugin/skills/grea-develop/references/Go服务端六服框架.md",
+      "output_schema": "Versioned generation/conversion JSON manifest",
+      "tested_samples": "Owned synthetic fixtures; live runtime status separately recorded",
+      "execution": {
+        "command": [
+          "{python}",
+          "{grea}/launch_tool.py",
+          "server_go_project"
+        ]
+      },
+      "category": "helper",
+      "effects": [
+        "filesystem_read",
+        "explicit_output_write"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Routing declaration only; see validation reports for actual executed host/input/version."
+      },
+      "capability": {
+        "implementation": "builtin",
+        "adapters": [
+          "server_go_project-v1"
+        ],
+        "format_scope": "provider_documented",
+        "provider_requirements": [
+          "python"
+        ],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "filesystem_read",
+          "explicit_output_write"
+        ],
+        "support_formats": "Go six-role development framework; generates source only; no Docker deployment"
+      },
+      "required_files": [
+        "{grea}/src/grea/features/server/server_go_project.py"
+      ],
+      "module": "server"
+    },
+    {
+      "id": "image_contact_sheet",
+      "probe": [
+        "{python}",
+        "-m",
+        "grea.cli",
+        "develop",
+        "tool",
+        "image_contact_sheet",
+        "--help"
+      ],
+      "check_level": "synthetic-fixtures-and-readonly-consumer-evidence",
+      "formats": "Explicit image label manifest v1; Pillow static previews",
+      "side_effects": "Read explicit inputs; create new previews/incremental bundles; never mutate project from Python",
+      "usage": "--manifest JSON --output NEW [--font FONT] [--native-size]",
+      "output_schema": "JSON metrics and Markdown analyst report",
+      "tested_samples": "Owned wide/tall images, Chinese font review, limits and source protection",
+      "execution": {
+        "command": [
+          "{python}",
+          "-m",
+          "grea.cli",
+          "develop",
+          "tool",
+          "image_contact_sheet"
+        ],
+        "finding_exit_codes": []
+      },
+      "category": "helper",
+      "effects": [
+        "filesystem_read",
+        "explicit_output_write"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Routing declaration only; see validation reports for actual executed host/input/version."
+      },
+      "capability": {
+        "implementation": "grea_builtin",
+        "adapters": [
+          "image-contact-v1"
+        ],
+        "format_scope": "provider_documented",
+        "provider_requirements": [],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "filesystem_read",
+          "explicit_output_write"
+        ],
+        "support_formats": "Explicit image label manifest v1; Pillow static previews"
+      },
+      "required_files": [],
+      "feature": "develop",
+      "configuration_source": "grea-builtin",
+      "module": "asset"
+    },
+    {
+      "id": "compatibility_plan",
+      "probe": [
+        "{python}",
+        "-m",
+        "grea.cli",
+        "develop",
+        "tool",
+        "compatibility_plan",
+        "--help"
+      ],
+      "check_level": "synthetic-fixtures-and-readonly-consumer-evidence",
+      "formats": "Declared top-level save/config/protocol compatibility v1",
+      "side_effects": "Read explicit inputs; create new previews/incremental bundles; never mutate project from Python",
+      "usage": "--before CONTRACT --after CONTRACT --sample JSON --output NEW",
+      "output_schema": "JSON metrics and Markdown analyst report",
+      "tested_samples": "Owned local fixtures; no ordinary save migration, real player data, production or channel execution",
+      "execution": {
+        "command": [
+          "{python}",
+          "-m",
+          "grea.cli",
+          "develop",
+          "tool",
+          "compatibility_plan"
+        ],
+        "finding_exit_codes": [
+          1
+        ]
+      },
+      "category": "helper",
+      "effects": [
+        "filesystem_read",
+        "explicit_output_write"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Routing declaration only; see validation reports for actual executed host/input/version."
+      },
+      "capability": {
+        "implementation": "grea_builtin",
+        "adapters": [
+          "compatibility_plan-v1"
+        ],
+        "format_scope": "provider_documented",
+        "provider_requirements": [],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "filesystem_read",
+          "explicit_output_write"
+        ],
+        "support_formats": "Declared top-level save/config/protocol compatibility v1"
+      },
+      "required_files": [],
+      "feature": "develop",
+      "configuration_source": "grea-builtin",
+      "module": "config"
+    },
+    {
+      "id": "operations_preview",
+      "probe": [
+        "{python}",
+        "-m",
+        "grea.cli",
+        "develop",
+        "tool",
+        "operations_preview",
+        "--help"
+      ],
+      "check_level": "synthetic-fixtures-and-readonly-consumer-evidence",
+      "formats": "operations-event-v1 JSONL and local config/schema preview",
+      "side_effects": "Read explicit inputs; create new previews/incremental bundles; never mutate project from Python",
+      "usage": "events --input JSONL --start ISO --end ISO --as-of ISO --timezone IANA --steps EVENT,EVENT --data-kind simulation --output NEW; config --before JSON --after JSON --schema JSON --target JSON --output NEW",
+      "output_schema": "JSON metrics and Markdown analyst report",
+      "tested_samples": "Owned local fixtures; no ordinary save migration, real player data, production or channel execution",
+      "execution": {
+        "command": [
+          "{python}",
+          "-m",
+          "grea.cli",
+          "develop",
+          "tool",
+          "operations_preview"
+        ],
+        "finding_exit_codes": []
+      },
+      "category": "helper",
+      "effects": [
+        "filesystem_read",
+        "explicit_output_write"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Routing declaration only; see validation reports for actual executed host/input/version."
+      },
+      "capability": {
+        "implementation": "grea_builtin",
+        "adapters": [
+          "operations_preview-v1"
+        ],
+        "format_scope": "provider_documented",
+        "provider_requirements": [],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "filesystem_read",
+          "explicit_output_write"
+        ],
+        "support_formats": "operations-event-v1 JSONL and local config/schema preview"
+      },
+      "required_files": [],
+      "feature": "develop",
+      "configuration_source": "grea-builtin",
+      "module": "config"
+    },
+    {
+      "id": "toolchain_check",
+      "probe": [
+        "{python}",
+        "{grea}/launch_tool.py",
+        "toolchain_check",
+        "--help"
+      ],
+      "check_level": "synthetic-fixtures-and-readonly-consumer-evidence",
+      "formats": "Checks the two integrated implementation packages without running an Editor.",
+      "side_effects": "Explicit receipt writes and bounded capability subprocess; no engineering writes, installation or upgrade.",
+      "usage": "grea system toolchain-check --output NEW_DIRECTORY",
+      "output_schema": "JSON readiness receipt; needs_action never means execution passed",
+      "tested_samples": "See validation/development/triad-skill-first-20261026.json",
+      "execution": {
+        "command": [
+          "{python}",
+          "{grea}/launch_tool.py",
+          "toolchain_check"
+        ],
+        "finding_exit_codes": [
+          1
+        ]
+      },
+      "category": "helper",
+      "effects": [
+        "filesystem_read",
+        "process",
+        "explicit_output_write"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Routing declaration only; see validation reports for actual executed host/input/version."
+      },
+      "capability": {
+        "implementation": "grea_builtin",
+        "format_scope": "local feature presence",
+        "runtime": "not_checked"
+      },
+      "required_files": [
+        "{grea}/src/grea/features/system/toolchain_check.py"
+      ],
+      "module": "system"
+    },
+    {
+      "id": "recover",
+      "category": "builtin",
+      "probe": [
+        "{python}",
+        "-m",
+        "grea.cli",
+        "recover",
+        "capabilities"
+      ],
+      "execution": {
+        "command": [
+          "{python}",
+          "-m",
+          "grea.cli",
+          "recover"
+        ],
+        "finding_exit_codes": [
+          1
+        ]
+      },
+      "formats": "Recover source packages, assets, prefabs and code.",
+      "usage": "grea recover --help",
+      "effects": [
+        "process",
+        "explicit_output_write"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": []
+      },
+      "required_files": [],
+      "configuration_source": "grea-builtin"
+    },
+    {
+      "id": "develop",
+      "category": "builtin",
+      "probe": [
+        "{python}",
+        "-m",
+        "grea.cli",
+        "develop",
+        "capabilities"
+      ],
+      "execution": {
+        "command": [
+          "{python}",
+          "-m",
+          "grea.cli",
+          "develop"
+        ],
+        "finding_exit_codes": [
+          1
+        ]
+      },
+      "formats": "Adopt, edit, test and build development projects.",
+      "usage": "grea develop --help",
+      "effects": [
+        "process",
+        "explicit_output_write"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": []
+      },
+      "required_files": [],
+      "configuration_source": "grea-builtin"
+    },
+    {
+      "id": "system",
+      "category": "builtin",
+      "probe": [
+        "{python}",
+        "-m",
+        "grea.cli",
+        "system",
+        "--help"
+      ],
+      "execution": {
+        "command": [
+          "{python}",
+          "-m",
+          "grea.cli",
+          "system"
+        ],
+        "finding_exit_codes": [
+          1
+        ]
+      },
+      "formats": "版本、能力、工具发现和环境诊断",
+      "usage": "grea commands system",
+      "effects": [
+        "process",
+        "explicit_output_write"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": []
+      },
+      "required_files": [],
+      "configuration_source": "grea-builtin"
+    },
+    {
+      "id": "workflow",
+      "category": "builtin",
+      "probe": [
+        "{python}",
+        "-m",
+        "grea.cli",
+        "workflow",
+        "--help"
+      ],
+      "execution": {
+        "command": [
+          "{python}",
+          "-m",
+          "grea.cli",
+          "workflow"
+        ],
+        "finding_exit_codes": [
+          1
+        ]
+      },
+      "formats": "工作流、案例和验收范围",
+      "usage": "grea commands workflow",
+      "effects": [
+        "process",
+        "explicit_output_write"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": []
+      },
+      "required_files": [],
+      "configuration_source": "grea-builtin"
+    },
+    {
+      "id": "research",
+      "category": "builtin",
+      "probe": [
+        "{python}",
+        "-m",
+        "grea.cli",
+        "research",
+        "--help"
+      ],
+      "execution": {
+        "command": [
+          "{python}",
+          "-m",
+          "grea.cli",
+          "research"
+        ],
+        "finding_exit_codes": [
+          1
+        ]
+      },
+      "formats": "原版调研和来源证据",
+      "usage": "grea commands research",
+      "effects": [
+        "process",
+        "explicit_output_write"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": []
+      },
+      "required_files": [],
+      "configuration_source": "grea-builtin"
+    },
+    {
+      "id": "source",
+      "category": "builtin",
+      "probe": [
+        "{python}",
+        "-m",
+        "grea.cli",
+        "source",
+        "--help"
+      ],
+      "execution": {
+        "command": [
+          "{python}",
+          "-m",
+          "grea.cli",
+          "source"
+        ],
+        "finding_exit_codes": [
+          1
+        ]
+      },
+      "formats": "包体、资源清单、转换和交接",
+      "usage": "grea commands source",
+      "effects": [
+        "process",
+        "explicit_output_write"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": []
+      },
+      "required_files": [],
+      "configuration_source": "grea-builtin"
+    },
+    {
+      "id": "project",
+      "category": "builtin",
+      "probe": [
+        "{python}",
+        "-m",
+        "grea.cli",
+        "project",
+        "--help"
+      ],
+      "execution": {
+        "command": [
+          "{python}",
+          "-m",
+          "grea.cli",
+          "project"
+        ],
+        "finding_exit_codes": [
+          1
+        ]
+      },
+      "formats": "工程上下文、采用、工作区和原生事务",
+      "usage": "grea commands project",
+      "effects": [
+        "process",
+        "explicit_output_write"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": []
+      },
+      "required_files": [],
+      "configuration_source": "grea-builtin"
+    },
+    {
+      "id": "prefab",
+      "category": "builtin",
+      "probe": [
+        "{python}",
+        "-m",
+        "grea.cli",
+        "prefab",
+        "--help"
+      ],
+      "execution": {
+        "command": [
+          "{python}",
+          "-m",
+          "grea.cli",
+          "prefab"
+        ],
+        "finding_exit_codes": [
+          1
+        ]
+      },
+      "formats": "Prefab 恢复、脚本挂载、采用和冷读",
+      "usage": "grea commands prefab",
+      "effects": [
+        "process",
+        "explicit_output_write"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": []
+      },
+      "required_files": [],
+      "configuration_source": "grea-builtin"
+    },
+    {
+      "id": "asset",
+      "category": "builtin",
+      "probe": [
+        "{python}",
+        "-m",
+        "grea.cli",
+        "asset",
+        "--help"
+      ],
+      "execution": {
+        "command": [
+          "{python}",
+          "-m",
+          "grea.cli",
+          "asset"
+        ],
+        "finding_exit_codes": [
+          1
+        ]
+      },
+      "formats": "图片、字体、着色器、资源引用和纹理",
+      "usage": "grea commands asset",
+      "effects": [
+        "process",
+        "explicit_output_write"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": []
+      },
+      "required_files": [],
+      "configuration_source": "grea-builtin"
+    },
+    {
+      "id": "code",
+      "category": "builtin",
+      "probe": [
+        "{python}",
+        "-m",
+        "grea.cli",
+        "code",
+        "--help"
+      ],
+      "execution": {
+        "command": [
+          "{python}",
+          "-m",
+          "grea.cli",
+          "code"
+        ],
+        "finding_exit_codes": [
+          1
+        ]
+      },
+      "formats": "C#、WASM、程序集和方法恢复",
+      "usage": "grea commands code",
+      "effects": [
+        "process",
+        "explicit_output_write"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": []
+      },
+      "required_files": [],
+      "configuration_source": "grea-builtin"
+    },
+    {
+      "id": "config",
+      "category": "builtin",
+      "probe": [
+        "{python}",
+        "-m",
+        "grea.cli",
+        "config",
+        "--help"
+      ],
+      "execution": {
+        "command": [
+          "{python}",
+          "-m",
+          "grea.cli",
+          "config"
+        ],
+        "finding_exit_codes": [
+          1
+        ]
+      },
+      "formats": "配置、表结构和生成",
+      "usage": "grea commands config",
+      "effects": [
+        "process",
+        "explicit_output_write"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": []
+      },
+      "required_files": [],
+      "configuration_source": "grea-builtin"
+    },
+    {
+      "id": "ui",
+      "category": "builtin",
+      "probe": [
+        "{python}",
+        "-m",
+        "grea.cli",
+        "ui",
+        "--help"
+      ],
+      "execution": {
+        "command": [
+          "{python}",
+          "-m",
+          "grea.cli",
+          "ui"
+        ],
+        "finding_exit_codes": [
+          1
+        ]
+      },
+      "formats": "界面、布局、节点和事件",
+      "usage": "grea commands ui",
+      "effects": [
+        "process",
+        "explicit_output_write"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": []
+      },
+      "required_files": [],
+      "configuration_source": "grea-builtin"
+    },
+    {
+      "id": "server",
+      "category": "builtin",
+      "probe": [
+        "{python}",
+        "-m",
+        "grea.cli",
+        "server",
+        "--help"
+      ],
+      "execution": {
+        "command": [
+          "{python}",
+          "-m",
+          "grea.cli",
+          "server"
+        ],
+        "finding_exit_codes": [
+          1
+        ]
+      },
+      "formats": "Go 服务、协议和迁移",
+      "usage": "grea commands server",
+      "effects": [
+        "process",
+        "explicit_output_write"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": []
+      },
+      "required_files": [],
+      "configuration_source": "grea-builtin"
+    },
+    {
+      "id": "qa",
+      "category": "builtin",
+      "probe": [
+        "{python}",
+        "-m",
+        "grea.cli",
+        "qa",
+        "--help"
+      ],
+      "execution": {
+        "command": [
+          "{python}",
+          "-m",
+          "grea.cli",
+          "qa"
+        ],
+        "finding_exit_codes": [
+          1
+        ]
+      },
+      "formats": "Player 实测、调试、输入与性能",
+      "usage": "grea commands qa",
+      "effects": [
+        "process",
+        "explicit_output_write"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": []
+      },
+      "required_files": [],
+      "configuration_source": "grea-builtin"
+    },
+    {
+      "id": "build",
+      "category": "builtin",
+      "probe": [
+        "{python}",
+        "-m",
+        "grea.cli",
+        "build",
+        "--help"
+      ],
+      "execution": {
+        "command": [
+          "{python}",
+          "-m",
+          "grea.cli",
+          "build"
+        ],
+        "finding_exit_codes": [
+          1
+        ]
+      },
+      "formats": "构建、备份、制品和封装",
+      "usage": "grea commands build",
+      "effects": [
+        "process",
+        "explicit_output_write"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": []
+      },
+      "required_files": [],
+      "configuration_source": "grea-builtin"
+    },
+    {
+      "id": "evidence",
+      "category": "builtin",
+      "probe": [
+        "{python}",
+        "-m",
+        "grea.cli",
+        "evidence",
+        "--help"
+      ],
+      "execution": {
+        "command": [
+          "{python}",
+          "-m",
+          "grea.cli",
+          "evidence"
+        ],
+        "finding_exit_codes": [
+          1
+        ]
+      },
+      "formats": "证据、画面、对照和验证回执",
+      "usage": "grea commands evidence",
+      "effects": [
+        "process",
+        "explicit_output_write"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": []
+      },
+      "required_files": [],
+      "configuration_source": "grea-builtin"
+    }
+  ],
+  "product": "grea",
+  "product_version": "1.0.0",
+  "version": "0.1.1",
+  "required_providers": [],
+  "builtin_features": [
+    "system",
+    "workflow",
+    "research",
+    "source",
+    "project",
+    "prefab",
+    "asset",
+    "code",
+    "config",
+    "ui",
+    "server",
+    "qa",
+    "build",
+    "evidence"
+  ]
+}

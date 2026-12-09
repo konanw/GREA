@@ -1,0 +1,240 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Collections.Generic;
+using System.Security.Cryptography;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Audio;
+namespace Grea.AudioRecovery
+{
+    [Serializable] class Plan
+    {
+        public ClipSpec[] records;
+    }
+    [Serializable] class ClipSpec
+    {
+        public string target;
+        public int channels,frequency,samples;
+    }
+    [Serializable] class Row
+    {
+        public string path,guid,error,pcmHash;
+        public long fileId;
+        public int channels,frequency,samples;
+        public bool dataRead;
+    }
+    [Serializable] class Report
+    {
+        public string phase;
+        public List<Row> rows=new List<Row>();
+        public int failures;
+    }
+    [Serializable] class PlayRow
+    {
+        public string path,group,error;
+        public int timeSamples;
+        public double dspElapsed;
+        public bool playing;
+    }
+    [Serializable] class Playback
+    {
+        public List<PlayRow> rows=new List<PlayRow>();
+        public string scope="AudioSource playback and explicit test routing; original trigger logic not verified";
+    }
+    [Serializable] class MixerPlan
+    {
+        public string target,sha256;
+        public MixerVerified verified;
+    }
+    [Serializable] class MixerVerified
+    {
+        public MixerGroup[] groups;
+    }
+    [Serializable] class MixerGroup
+    {
+        public string name,groupId;
+        public string[] children;
+    }
+    public static class AudioReadback
+    {
+        static string Out
+        {
+            get
+            {
+                return Environment.GetEnvironmentVariable("GREA_AUDIO_OUT");
+            }
+        }
+        static Plan ReadPlan()
+        {
+            return JsonUtility.FromJson<Plan>(File.ReadAllText(Environment.GetEnvironmentVariable("GREA_AUDIO_PLAN")));
+        }
+        public static void Inspect()
+        {
+            var report=new Report
+            {
+                phase=Environment.GetEnvironmentVariable("GREA_AUDIO_PHASE")
+            };
+            foreach(var item in ReadPlan().records)
+            {
+                var row=new Row
+                {
+                    path=item.target
+                };
+                report.rows.Add(row);
+                try
+                {
+                    var importer=AssetImporter.GetAtPath(item.target) as AudioImporter;
+                    if(importer==null)throw new Exception("Not an AudioImporter");
+                    if(report.phase=="import")
+                    {
+                        var s=importer.defaultSampleSettings;
+                        s.loadType=AudioClipLoadType.DecompressOnLoad;
+                        s.sampleRateSetting=AudioSampleRateSetting.PreserveSampleRate;
+                        s.compressionFormat=AudioCompressionFormat.PCM;
+                        importer.defaultSampleSettings=s;
+                        importer.forceToMono=false;
+                        importer.loadInBackground=false;
+                        importer.SaveAndReimport();
+                    }
+                    var clip=AssetDatabase.LoadAssetAtPath<AudioClip>(item.target);
+                    if(clip==null)throw new Exception("Missing AudioClip");
+                    clip.LoadAudioData();
+                    row.channels=clip.channels;
+                    row.frequency=clip.frequency;
+                    row.samples=clip.samples;
+                    AssetDatabase.TryGetGUIDAndLocalFileIdentifier(clip,out row.guid,out row.fileId);
+                    if(row.channels!=item.channels||row.frequency!=item.frequency||row.samples!=item.samples)throw new Exception("PCM dimensions differ from prepared plan");
+                    var data=new float[Math.Min(clip.samples,16384)*clip.channels];
+                    row.dataRead=clip.GetData(data,0);
+                    if(!row.dataRead)throw new Exception("PCM GetData failed");
+                    if(data.Any(x=>float.IsNaN(x)||float.IsInfinity(x)))throw new Exception("Nonfinite PCM");
+                    var bytes=new byte[data.Length*4];
+                    Buffer.BlockCopy(data,0,bytes,0,bytes.Length);
+                    using(var hash=SHA256.Create())row.pcmHash=BitConverter.ToString(hash.ComputeHash(bytes)).Replace("-","").ToLowerInvariant();
+                    clip.UnloadAudioData();
+                }
+                catch(Exception e)
+                {
+                    row.error=e.Message;
+                    report.failures++;
+                }
+            }
+            AssetDatabase.SaveAssets();
+            File.WriteAllText(Path.Combine(Out,"audio-native.json"),JsonUtility.ToJson(report,true));
+            if(report.failures>0)throw new Exception("Audio readback failures: "+report.failures);
+        }
+        static bool oldPlayModeEnabled;
+        static EnterPlayModeOptions oldPlayModeOptions;
+        static AudioSource source;
+        static AudioMixerGroup[] groups;
+        static Plan plan;
+        static Playback playback;
+        static int index;
+        static double start,dsp;
+        public static void Play()
+        {
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
+            plan=ReadPlan();
+            playback=new Playback();
+            var mixerPath=Environment.GetEnvironmentVariable("GREA_AUDIO_MIXER");
+            var mixer=string.IsNullOrEmpty(mixerPath)?null:AssetDatabase.LoadAssetAtPath<AudioMixer>(mixerPath);
+            if(!string.IsNullOrEmpty(mixerPath)&&mixer==null)throw new Exception("Requested Mixer did not import");
+            groups=mixer==null?new AudioMixerGroup[]
+            {
+                null
+            }
+            :mixer.FindMatchingGroups("");
+            if(groups.Length==0)throw new Exception("No mixer groups");
+            if(mixer!=null)CheckMixer();
+            oldPlayModeEnabled=EditorSettings.enterPlayModeOptionsEnabled;
+            oldPlayModeOptions=EditorSettings.enterPlayModeOptions;
+            EditorSettings.enterPlayModeOptionsEnabled=true;
+            EditorSettings.enterPlayModeOptions=EnterPlayModeOptions.DisableDomainReload|EnterPlayModeOptions.DisableSceneReload;
+            EditorApplication.playModeStateChanged+=OnPlay;
+            EditorApplication.EnterPlaymode();
+        }
+        // Serialized GUIDs use low-nibble-first text, unlike Hash128.ToString().
+        static string GroupId(UnityEngine.Object group)
+        {
+            var hash=new SerializedObject(group).FindProperty("m_GroupID").hash128Value.ToString().ToCharArray();
+            for(int i=0;
+            i<hash.Length;
+            i+=2)
+            {
+                var c=hash[i];
+                hash[i]=hash[i+1];
+                hash[i+1]=c;
+            }
+            return new string(hash);
+        }
+        static void CheckMixer()
+        {
+            var expected=JsonUtility.FromJson<MixerPlan>(File.ReadAllText(Environment.GetEnvironmentVariable("GREA_MIXER_PLAN")));
+            if(groups.Length!=expected.verified.groups.Length)throw new Exception("Mixer group count differs");
+            foreach(var row in expected.verified.groups)
+            {
+                var group=groups.SingleOrDefault(x=>GroupId(x)==row.groupId);
+                if(group==null)throw new Exception("Missing group "+row.name+" "+row.groupId+"; native="+string.Join(",",groups.Select(x=>x.name+":"+GroupId(x))));
+                if(group.name!=row.name)throw new Exception("Mixer group name differs");
+                var children=new SerializedObject(group).FindProperty("m_Children");
+                var ids=new List<string>();
+                for(int i=0;
+                i<children.arraySize;
+                i++)ids.Add(GroupId(children.GetArrayElementAtIndex(i).objectReferenceValue));
+                if(!ids.SequenceEqual(row.children))throw new Exception("Mixer hierarchy differs");
+            }
+            AssetDatabase.SaveAssets();
+            File.WriteAllText(Path.Combine(Out,"mixer-native.json"),JsonUtility.ToJson(expected.verified,true));
+        }
+        static void OnPlay(PlayModeStateChange state)
+        {
+            if(state!=PlayModeStateChange.EnteredPlayMode)return;
+            EditorApplication.playModeStateChanged-=OnPlay;
+            new GameObject("Audio verification listener").AddComponent<AudioListener>();
+            source=new GameObject("Audio verification source").AddComponent<AudioSource>();
+            source.volume=0;
+            source.loop=true;
+            index=0;
+            Next();
+            EditorApplication.update+=Tick;
+        }
+        static void Next()
+        {
+            source.Stop();
+            source.clip=AssetDatabase.LoadAssetAtPath<AudioClip>(plan.records[index%plan.records.Length].target);
+            source.outputAudioMixerGroup=groups[index];
+            source.Play();
+            start=EditorApplication.timeSinceStartup;
+            dsp=AudioSettings.dspTime;
+        }
+        static void Tick()
+        {
+            if(EditorApplication.timeSinceStartup-start<.35)return;
+            var row=new PlayRow
+            {
+                path=AssetDatabase.GetAssetPath(source.clip),group=groups[index]==null?"direct":groups[index].name,timeSamples=source.timeSamples,dspElapsed=AudioSettings.dspTime-dsp,playing=source.isPlaying
+            };
+            if(!row.playing||row.timeSamples<=0||row.dspElapsed<=0)row.error="Playback clock did not advance";
+            playback.rows.Add(row);
+            index++;
+            if(index<groups.Length)
+            {
+                Next();
+                return;
+            }
+            source.Stop();
+            EditorApplication.update-=Tick;
+            File.WriteAllText(Path.Combine(Out,"audio-playback.json"),JsonUtility.ToJson(playback,true));
+            var code=playback.rows.Any(x=>!string.IsNullOrEmpty(x.error))?1:0;
+            EditorApplication.isPlaying=false;
+            EditorApplication.delayCall+=()=>
+            {
+                EditorSettings.enterPlayModeOptionsEnabled=oldPlayModeEnabled;
+                EditorSettings.enterPlayModeOptions=oldPlayModeOptions;
+                EditorApplication.Exit(code);
+            };
+        }
+    }
+}

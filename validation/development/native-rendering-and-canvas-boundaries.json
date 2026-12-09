@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "status": "passed",
+  "scope": "Workflow supplement for real offscreen rendering and source canvas boundaries",
+  "reference": {
+    "path": "plugin/skills/grea/references/测试验收与结果交付.md",
+    "sha256": "8501325d0aeb28218b9974823d9108f45d4d45c912e11198d625e09b05488678"
+  },
+  "basis": [
+    "Null-renderer uniform screenshots were distinguished from actual native rule execution",
+    "Consumer retained source-order, font, mask and dirty-state experiments; restoring the original relative canvas sort produced the missing glyphs on a real graphics backend",
+    "Target Player acceptance remains a separate consumer exit"
+  ],
+  "checks": {
+    "skillClosure": {
+      "skills": 5,
+      "markdownFiles": 52,
+      "localLinks": 680
+    },
+    "isolatedSync": "passed",
+    "documentLinks": {
+      "documents": 220,
+      "examples": 461,
+      "localLinks": 1042
+    },
+    "semanticReferences": 11,
+    "regression": "8 tests and7 subtests passed"
+  },
+  "limits": [
+    "Documentation only; consumer rendering guard and business implementation remain in its own project",
+    "No new runtime command, plugin release, global installation or Git push"
+  ]
+}

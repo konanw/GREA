@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "status": "passed",
+  "recordedUtc": "2026-11-14T14:55:40.449703+00:00",
+  "scope": "Documentation contract for source UI mesh visibility, transparent atlas diagnosis, preview lifecycle and complete sequence observation. Consumer code/resources remain outside this repository.",
+  "consumerReceiptSHA256s": {
+    "preservedFailure": "fcc7c4848b6467519409e2717b7ded922b84a3dd8e32cdce3d5422b4e178ebb4",
+    "completePageJourney": "75bba70945bca27841954433d8ffe9a52a7dc008912916c2682b05f6bcbe44e2",
+    "independentCold": "4a226b89751d0f4a85802f8f84cbc6ec93ba1c5b233ae454cc5565ae990755b1"
+  },
+  "observed": {
+    "unusedEmpty3DBoundsWithVisibleUIMesh": true,
+    "observerCorrectedToTransformedDrawnVertices": true,
+    "actualTargetPlayerScreensAndMotionReviewed": true,
+    "sameSourceProductAndBusinessAcrossObserverFix": true,
+    "wholeSourceChangeRestrictedToReadOnlyProbe": true,
+    "completeSequenceHeldBeforeNavigation": true,
+    "transparentAtlasAlphaContainsExpectedGlyph": true,
+    "preservedFailureReclassified": false
+  },
+  "checks": {
+    "repositoryTestsPassed": 23,
+    "repositorySubtestsPassed": 9,
+    "isolatedSkills": 5,
+    "markdownFiles": 52,
+    "localLinks": 680,
+    "isolatedSyncConsistent": true,
+    "closureErrors": []
+  },
+  "limits": [
+    "Documentation and consumer observation correction only; no new runtime tool capability",
+    "Preview lifecycle equivalence requires actual initialization evidence; no generic initialization executor added",
+    "Source logical Sprite geometry remains unknown when source metadata is missing",
+    "No assertion of original-video timing or whole-game visual parity",
+    "No plugin packaging, global installation, native OS input, push or release"
+  ]
+}

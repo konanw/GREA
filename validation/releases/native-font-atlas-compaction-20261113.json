@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "scope": "Generic source-preserving static TMP atlas compaction in a new isolated candidate",
+  "sourceProjectWritten": false,
+  "nativeExecution": {
+    "apply": {"exitCode": 0, "ownedProcessId": 80488, "reaped": true},
+    "independentReopen": {"exitCode": 0, "ownedProcessId": 81724, "reaped": true},
+    "readbackSha256": "2c7ad56c86964c7f91eb13d840ffc6f6cbead981cbc62a408422636050f60d63",
+    "finish": {"exitCode": 0, "candidateManifestSha256": "5de22f07e876577e8cc55cec6f97501b7051bc614e333daba851f8bd422cc9d8"}
+  },
+  "preservation": {
+    "glyphCount": 29,
+    "glyphRgbaPixels": "exact",
+    "glyphMetricsAndKerning": "exact",
+    "fontAndMaterialProperties": "exact",
+    "guidAndLocalIds": "exact",
+    "protectedPrefabBytes": "exact",
+    "originalTextureFormat": "ARGB32",
+    "originalFilter": "Bilinear",
+    "originalWrap": "Clamp",
+    "atlasBefore": [4096, 4096],
+    "atlasAfter": [4096, 256],
+    "fontBytesBefore": 134235798,
+    "fontBytesAfter": 8406644
+  },
+  "rasterComparison": {
+    "exactPixels": false,
+    "renderComparisonPassed": true,
+    "explicitCallerPolicy": {"maxChannelDelta": 3, "maxDifferentPixels": 64, "maxDifferentPixelFraction": 0.0001},
+    "glyphProbe": {"pixels": 1000500, "differentPixels": 13, "maxChannelDelta": 3},
+    "completeSourcePrefabProbe": {"sourceNodes": 46, "pixels": 1000500, "differentPixels": 34, "maxChannelDelta": 3},
+    "boundary": "Raster quantization is separate from exact glyph and property preservation; finish independently recomputes the actual PNG differences. Missing policy or evidence is rejected."
+  },
+  "checks": {
+    "targetedAndCompatibility": {"passed": 71, "subtestsPassed": 224},
+    "independentTargetedReview": {"passed": 32, "subtestsPassed": 12},
+    "realUnityReferenceHelperCompile": "passed",
+    "skillEntries": 5,
+    "skillMarkdownFiles": 53,
+    "skillLinks": 695,
+    "commandExamples": 464,
+    "generatedSchemas": "passed",
+    "diffCheck": "passed"
+  },
+  "excludedClaims": ["Game acceptance", "Mac Player validation", "Plugin installation", "Plugin release or remote publication"]
+}

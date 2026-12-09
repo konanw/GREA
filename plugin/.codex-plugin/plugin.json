@@ -1,0 +1,44 @@
+{
+  "name": "grea",
+  "version": "1.0.0",
+  "description": "GREA game research, source recovery, native project development and release, with five Skills and a shared CLI/MCP command catalog.",
+  "author": {
+    "name": "GREA contributors",
+    "url": "https://github.com/konanw/GREA"
+  },
+  "homepage": "https://github.com/konanw/GREA",
+  "license": "MIT",
+  "keywords": [
+    "unity",
+    "game-recovery",
+    "reverse-engineering",
+    "cocos-creator",
+    "laya",
+    "native-port",
+    "il2cpp",
+    "assetripper"
+  ],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "requires_local_executor": true,
+  "interface": {
+    "displayName": "GREA",
+    "shortDescription": "游戏调研、恢复与开发工作流",
+    "longDescription": "GREA 在同一工具中完成来源恢复、Prefab 和代码导出、工程采用、验证与构建。五个技能按任务选用功能模块，CLI 与 MCP 共享命令参数。",
+    "developerName": "GREA contributors",
+    "category": "Developer Tools",
+    "capabilities": [
+      "Read",
+      "Write"
+    ],
+    "defaultPrompt": [
+      "把这个 Cocos Creator 微信小游戏转换为原生 Unity 工程。",
+      "审计这个 Unity 项目里残留的 Cocos 中间件，并给出原生化方案。",
+      "对照原版修复战斗结算和奖励弹窗的差异。"
+    ],
+    "composerIcon": "./assets/icon_64.png",
+    "logo": "./assets/logo_light_512.png",
+    "logoDark": "./assets/logo_dark_512.png",
+    "brandColor": "#20C8A0"
+  }
+}

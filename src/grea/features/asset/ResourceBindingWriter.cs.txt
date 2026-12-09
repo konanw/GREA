@@ -1,0 +1,39 @@
+#if UNITY_EDITOR
+using System;using System.IO;using System.Linq;using System.Security.Cryptography;using UnityEditor;using UnityEngine;
+public static class ResourceBindingWriter {
+ [Serializable]class Plan {public int schemaVersion;public Entry[] bindings;}
+ [Serializable]class Entry {public string key,asset,guid,sha256,metaSha256,target;}
+ static string Hash(string path){using(var hash=SHA256.Create())using(var stream=File.OpenRead(path))return BitConverter.ToString(hash.ComputeHash(stream)).Replace("-","").ToLowerInvariant();}
+ static string ProjectPath(string asset){
+  if(string.IsNullOrEmpty(asset)||!asset.StartsWith("Assets/Game/",StringComparison.Ordinal)||asset.Contains("\\")||asset.Split('/').Any(p=>p==""||p=="."||p==".."))throw new InvalidDataException("Noncanonical asset path");
+  return Path.Combine(Path.GetDirectoryName(Application.dataPath),asset);
+ }
+ public static void Build(string planPath,string expectedSha256,string output){
+  if(Hash(planPath)!=expectedSha256)throw new InvalidDataException("Binding plan changed");
+  var plan=JsonUtility.FromJson<Plan>(File.ReadAllText(planPath));var type=AppDomain.CurrentDomain.GetAssemblies().Single(a=>a.GetName().Name=="Grea.ResourceBindings").GetType("Grea.Runtime.Assets.GreaAssetBinding",true);
+  if(plan.schemaVersion!=1||plan.bindings==null||plan.bindings.Length<1||plan.bindings.Length>10000)throw new InvalidDataException("Invalid binding plan");
+  var loader=type.Assembly.GetType("Grea.Runtime.Assets.GreaAssetLoader",true);var normalize=loader.GetMethod("NormalizeKey");var bindingKey=loader.GetMethod("BindingKey");
+  var keys=new System.Collections.Generic.HashSet<string>();
+  var values=new System.Collections.Generic.List<UnityEngine.Object>();
+  // Preflight all source identities and occupied destinations before any asset write.
+  foreach(var item in plan.bindings){
+   if(!keys.Add(item.key)||(string)normalize.Invoke(null,new object[]{item.key})!=item.key||item.target!="Assets/Game/Content/Config/ResourceBindings/Resources/"+(string)bindingKey.Invoke(null,new object[]{item.key})+".asset")throw new InvalidDataException("Binding identity differs");
+   if(!item.asset.StartsWith("Assets/Game/Content/",StringComparison.Ordinal))throw new InvalidDataException("Unexpected resource source");
+   if(Hash(ProjectPath(item.asset))!=item.sha256||Hash(ProjectPath(item.asset)+".meta")!=item.metaSha256||AssetDatabase.AssetPathToGUID(item.asset)!=item.guid)throw new InvalidDataException("Resource input changed: "+item.asset);
+   var value=AssetDatabase.LoadMainAssetAtPath(item.asset);if(!value)throw new InvalidDataException(item.asset);values.Add(value);
+   if(File.Exists(ProjectPath(item.target))){
+    var existing=AssetDatabase.LoadMainAssetAtPath(item.target);if(!existing||existing.GetType()!=type)throw new InvalidDataException("Occupied binding: "+item.target);
+    using(var so=new SerializedObject(existing))if(so.FindProperty("Key").stringValue!=item.key||so.FindProperty("Value").objectReferenceValue!=value)throw new InvalidDataException("Binding conflict: "+item.target);
+   }else if(File.Exists(ProjectPath(item.target)+".meta"))throw new InvalidDataException("Orphan binding metadata: "+item.target);
+  }
+  var rows=new System.Collections.Generic.List<string>();
+  for(int i=0;i<plan.bindings.Length;i++){
+   var item=plan.bindings[i];var obj=AssetDatabase.LoadMainAssetAtPath(item.target);
+   if(!obj){Directory.CreateDirectory(Path.GetDirectoryName(ProjectPath(item.target)));obj=ScriptableObject.CreateInstance(type);using(var so=new SerializedObject(obj)){so.FindProperty("Key").stringValue=item.key;so.FindProperty("Value").objectReferenceValue=values[i];so.ApplyModifiedPropertiesWithoutUndo();}AssetDatabase.CreateAsset(obj,item.target);}
+   AssetDatabase.SaveAssetIfDirty(obj);
+   using(var so=new SerializedObject(obj)){var actual=so.FindProperty("Value").objectReferenceValue;if(!AssetDatabase.TryGetGUIDAndLocalFileIdentifier(actual,out string guid,out long localId)||guid!=item.guid)throw new InvalidDataException("Binding readback differs");rows.Add(item.key+"\t"+item.asset+"\t"+guid+"\t"+localId+"\t"+item.target+"\t"+AssetDatabase.AssetPathToGUID(item.target));}
+  }
+  File.WriteAllLines(output,rows);
+ }
+}
+#endif

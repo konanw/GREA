@@ -1,0 +1,117 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Collections.Generic;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Audio;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using Game.Audio;
+namespace Grea.AudioRecovery {
+    [Serializable] class RoutingClip {public string key,target;}
+    [Serializable] class RoutingRoute {public int @enum;public long fileId;public string groupId,path,fullPath;}
+    [Serializable] class RoutingPlan {public RoutingClip[] clips;public RoutingRoute[] routes;public string mixer,config,catalog;public int settings,slots;}
+    [Serializable] class RoutingResult {public int clips,settings,played,empty,routes;public bool editReload,badConfigRejected,unknownKeyRejected;public string error;}
+    public static class AudioRoutingReadback {
+        static string Out=>Environment.GetEnvironmentVariable("GREA_AUDIO_ROUTING_OUT");
+        static RoutingPlan plan;static AudioCatalog catalog;static AudioSource player;
+        static RoutingResult result=new RoutingResult();
+        static List<(string key,int index,string clip,int route)> slots=new List<(string,int,string,int)>();
+        static int cursor;static double start,dsp;static bool oldEnabled;static EnterPlayModeOptions oldOptions;
+        static JToken Parse(string text) {using(var r=new JsonTextReader(new StringReader(text)){FloatParseHandling=FloatParseHandling.Decimal,DateParseHandling=DateParseHandling.None})return JToken.Load(r);}
+        public static void Run() {
+            try {
+                plan=JsonUtility.FromJson<RoutingPlan>(File.ReadAllText(Path.Combine(Out,"plan.json")));
+                var groups=AssetDatabase.LoadAllAssetsAtPath(plan.mixer).OfType<AudioMixerGroup>().ToArray();
+                catalog=AssetDatabase.LoadAssetAtPath<AudioCatalog>(plan.catalog);
+                if(Environment.GetEnvironmentVariable("GREA_AUDIO_ROUTING_PHASE")=="import") {
+                    if(catalog)throw new Exception("Catalog already exists");
+                    Directory.CreateDirectory(Path.GetDirectoryName(plan.catalog));AssetDatabase.Refresh();
+                    catalog=ScriptableObject.CreateInstance<AudioCatalog>();
+                    catalog.settingsJson=AssetDatabase.LoadAssetAtPath<TextAsset>(plan.config);
+                    catalog.clips=plan.clips.Select(c=>new ClipBinding{key=c.key,clip=AssetDatabase.LoadAssetAtPath<AudioClip>(c.target)}).ToArray();
+                    catalog.routes=plan.routes.Select(r=>new MixerBinding{value=r.@enum,group=groups.Single(g=>{AssetDatabase.TryGetGUIDAndLocalFileIdentifier(g,out string guid,out long id);return id==r.fileId;})}).ToArray();
+                    AssetDatabase.CreateAsset(catalog,plan.catalog);AssetDatabase.SaveAssets();
+                }
+                if(!catalog||AssetDatabase.GetAssetPath(catalog.settingsJson)!=plan.config||catalog.clips.Length!=plan.clips.Length||catalog.routes.Length!=plan.routes.Length)throw new Exception("Incomplete native catalog");
+                foreach(var r in plan.routes) {
+                    var group=catalog.routes.Single(x=>x.value==r.@enum).group;
+                    if(!group||AssetDatabase.GetAssetPath(group)!=plan.mixer||group.name!=r.path.Split('/').Last())throw new Exception("Mixer group binding differs");
+                    AssetDatabase.TryGetGUIDAndLocalFileIdentifier(group,out string guid,out long id);
+                    if(id!=r.fileId)throw new Exception("Mixer localID differs");
+                }
+                EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
+                oldEnabled=EditorSettings.enterPlayModeOptionsEnabled;oldOptions=EditorSettings.enterPlayModeOptions;
+                EditorSettings.enterPlayModeOptionsEnabled=true;EditorSettings.enterPlayModeOptions=EnterPlayModeOptions.DisableDomainReload|EnterPlayModeOptions.DisableSceneReload;
+                EditorApplication.playModeStateChanged+=OnPlay;EditorApplication.EnterPlaymode();
+            }catch(Exception e){File.WriteAllText(Path.Combine(Out,"failure.txt"),e.ToString());EditorApplication.Exit(1);}
+        }
+        static void OnPlay(PlayModeStateChange state) {
+            if(state!=PlayModeStateChange.EnteredPlayMode)return;
+            EditorApplication.playModeStateChanged-=OnPlay;
+            try {
+                var settings=catalog.Reload();
+                if(settings.Settings.Count!=plan.settings||!JToken.DeepEquals(Parse(catalog.settingsJson.text),Parse(JsonConvert.SerializeObject(settings))))throw new Exception("Typed audio settings differ");
+                result.settings=plan.settings;result.clips=plan.clips.Length;result.routes=plan.routes.Length;
+                using(var tsv=new StreamWriter(Path.Combine(Out,"bindings.tsv"))) {
+                    foreach(var c in plan.clips) {
+                        var clip=catalog.Clip(c.key);
+                        if(AssetDatabase.GetAssetPath(clip)!=c.target)throw new Exception("Clip key binding differs");
+                        AssetDatabase.TryGetGUIDAndLocalFileIdentifier(clip,out string guid,out long id);tsv.WriteLine("clip\t"+c.key+"\t"+guid+"\t"+id);
+                    }
+                    foreach(var r in plan.routes) {
+                        var group=catalog.routes.Single(x=>x.value==r.@enum).group;
+                        AssetDatabase.TryGetGUIDAndLocalFileIdentifier(group,out string guid,out long id);tsv.WriteLine("route\t"+r.@enum+"\t"+guid+"\t"+id);
+                    }
+                }
+                try{catalog.Find("__missing_audio_setting__");}catch(KeyNotFoundException){result.unknownKeyRejected=true;}
+                var original=File.ReadAllBytes(plan.config);var edit=(JObject)Parse(catalog.settingsJson.text);
+                var first=edit["settings"][0];var key=(string)first["key"];var value=(int)first["MaxPlayNumOnce"]+1;
+                first["MaxPlayNumOnce"]=value;
+                try {
+                    File.WriteAllText(plan.config,edit.ToString());AssetDatabase.ImportAsset(plan.config,ImportAssetOptions.ForceSynchronousImport|ImportAssetOptions.ForceUpdate);
+                    catalog.Reload();result.editReload=catalog.Find(key).MaxPlayNumOnce==value;
+                }finally{File.WriteAllBytes(plan.config,original);AssetDatabase.ImportAsset(plan.config,ImportAssetOptions.ForceSynchronousImport|ImportAssetOptions.ForceUpdate);catalog.Reload();}
+                ((JObject)first).Remove("MixerGroup");try{AudioCatalog.Parse(edit.ToString());}catch(Exception){result.badConfigRejected=true;}
+                if(!result.editReload||!result.badConfigRejected||!result.unknownKeyRejected)throw new Exception("Audio config edit/rejection check failed");
+                new GameObject("Routing verification listener").AddComponent<AudioListener>();
+                player=new GameObject("Routing verification source").AddComponent<AudioSource>();player.volume=0;player.loop=true;
+                foreach(var s in settings.Settings)for(int i=0;i<s.ClipPaths.Count;i++) {
+                    if(string.IsNullOrEmpty(s.ClipPaths[i].Path)) {
+                        bool rejected=false;try{catalog.BindSelected(player,s.Key,i);}catch(InvalidDataException){rejected=true;}
+                        if(!rejected)throw new Exception("Empty source slot accepted");result.empty++;
+                    }else slots.Add((s.Key,i,s.ClipPaths[i].Path,s.MixerGroup));
+                }
+                if(slots.Count==0)throw new Exception("No playable slots");
+                cursor=0;Next();EditorApplication.update+=Tick;
+            }catch(Exception e){Finish(e);}
+        }
+        static void Next() {
+            var slot=slots[cursor];player.Stop();catalog.BindSelected(player,slot.key,slot.index);
+            if(player.clip!=catalog.Clip(slot.clip)||player.outputAudioMixerGroup!=catalog.routes.Single(r=>r.value==slot.route).group)throw new Exception("Selected route differs");
+            player.Play();start=EditorApplication.timeSinceStartup;dsp=UnityEngine.AudioSettings.dspTime;
+        }
+        static void Tick() {
+            try {
+                if(EditorApplication.timeSinceStartup-start<.08)return;
+                if(!player.isPlaying||player.timeSamples<=0||UnityEngine.AudioSettings.dspTime<=dsp) {
+                    if(EditorApplication.timeSinceStartup-start<2)return;
+                    throw new Exception("Playback did not advance: "+slots[cursor].key+"/"+slots[cursor].index);
+                }
+                var slot=slots[cursor];
+                File.AppendAllText(Path.Combine(Out,"playback.tsv"),slot.key+"\t"+slot.index+"\t"+slot.clip+"\t"+slot.route+"\t"+player.timeSamples+"\t"+(UnityEngine.AudioSettings.dspTime-dsp).ToString("R",System.Globalization.CultureInfo.InvariantCulture)+"\n");
+                result.played++;cursor++;if(cursor<slots.Count)Next();else Finish(null);
+            }catch(Exception e){Finish(e);}
+        }
+        static void Finish(Exception error) {
+            EditorApplication.update-=Tick;
+            if(player)player.Stop();
+            if(error!=null){result.error=error.ToString();File.WriteAllText(Path.Combine(Out,"failure.txt"),result.error);}
+            File.WriteAllText(Path.Combine(Out,"result.json"),JsonUtility.ToJson(result,true));
+            EditorApplication.isPlaying=false;
+            EditorApplication.delayCall+=()=>{EditorSettings.enterPlayModeOptionsEnabled=oldEnabled;EditorSettings.enterPlayModeOptions=oldOptions;EditorApplication.Exit(error==null?0:1);};
+        }
+    }
+}

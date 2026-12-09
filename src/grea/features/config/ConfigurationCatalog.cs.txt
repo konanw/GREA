@@ -1,0 +1,65 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Newtonsoft.Json;
+using UnityEngine;
+namespace Game.Configuration {
+    [Serializable] public sealed class ConfigurationEntry {
+        public string key;
+        public string schema;
+        public TextAsset text;
+        public bool grouped;
+    }
+    public sealed class ConfigurationGroup<T> {
+        [JsonProperty("schemaVersion",Required=Required.Always)] public int SchemaVersion {get;set;}
+        [JsonProperty("tables",Required=Required.Always)] public Dictionary<string,T> Tables {get;set;}
+    }
+    public sealed class ConfigurationCatalog : ScriptableObject {
+        public ConfigurationEntry[] entries;
+        Dictionary<string, ConfigurationEntry> index;
+        readonly Dictionary<TextAsset,Dictionary<string,object>> groups=new Dictionary<TextAsset,Dictionary<string,object>>();
+        readonly Queue<TextAsset> groupOrder=new Queue<TextAsset>();
+        public ConfigurationEntry Find(string key) {
+            if (index == null) {
+                index = new Dictionary<string, ConfigurationEntry>(StringComparer.Ordinal);
+                foreach (var item in entries) {
+                    if (item == null || string.IsNullOrEmpty(item.key) || item.text == null || index.ContainsKey(item.key))
+                        throw new InvalidDataException("Invalid or duplicate configuration key");
+                    index.Add(item.key, item);
+                }
+            }
+            if (!index.TryGetValue(key, out var entry)) throw new KeyNotFoundException(key);
+            return entry;
+        }
+        public object Read(string key) {
+            var entry = Find(key);
+            if(entry.grouped) {
+                if(!groups.TryGetValue(entry.text,out var tables)) {
+                    tables=ParseGroup(entry.schema,entry.text.text);
+                    if(groups.Count>=8)groups.Remove(groupOrder.Dequeue());
+                    groups.Add(entry.text,tables);groupOrder.Enqueue(entry.text);
+                }
+                if(!tables.TryGetValue(key,out var table))throw new KeyNotFoundException("Missing table in group: "+key);
+                return table;
+            }
+            return Parse(entry.schema, entry.text.text);
+        }
+        public object Reload(string key) {groups.Clear();groupOrder.Clear();return Read(key);}
+        static Dictionary<string,object> ReadGroup<T>(string json,string schema) {
+            return ConfigurationJsonRuntime.Read<ConfigurationGroup<T>>(json,schema).Tables.ToDictionary(p=>p.Key,p=>(object)p.Value,StringComparer.Ordinal);
+        }
+        static Dictionary<string,object> ParseGroup(string schema,string json) {
+            switch(schema) {
+                // __GROUP_READERS__
+                default:throw new InvalidDataException("Unknown configuration group schema: "+schema);
+            }
+        }
+        public static object Parse(string schema, string json) {
+            switch (schema) {
+                // __READERS__
+                default: throw new InvalidDataException("Unknown configuration schema: " + schema);
+            }
+        }
+    }
+}

@@ -1,0 +1,655 @@
+{
+  "schema_version": 2,
+  "install_defaults": [
+    "unitypy",
+    "assetripper",
+    "cpp2il",
+    "unity_cli"
+  ],
+  "providers": [
+    {
+      "tool_id": "assetripper",
+      "version": "2.0.0",
+      "kind": "download",
+      "upstream": "https://github.com/AssetRipper/AssetRipper",
+      "artifacts": {
+        "darwin-arm64": {
+          "url": "https://github.com/AssetRipper/AssetRipper/releases/download/2.0.0/AssetRipper_mac_arm64.tar.xz",
+          "sha256": "237a6da404bf089c5e5c71a5a9a698c2ea580872292dfa5ce21e25fd1dbe9045",
+          "entry": "AssetRipper.GUI.Free"
+        },
+        "darwin-x64": {
+          "url": "https://github.com/AssetRipper/AssetRipper/releases/download/2.0.0/AssetRipper_mac_x64.tar.xz",
+          "sha256": "1b3836f135d16845cb57595fadff5739cbb86d28caaf621005b4301dba9b5a56",
+          "entry": "AssetRipper.GUI.Free"
+        },
+        "linux-arm64": {
+          "url": "https://github.com/AssetRipper/AssetRipper/releases/download/2.0.0/AssetRipper_linux_arm64.tar.xz",
+          "sha256": "8031752621d7fb27addab6108bad8bfbd43546bbb07b36912a987dfb4029c914",
+          "entry": "AssetRipper.GUI.Free"
+        },
+        "linux-x64": {
+          "url": "https://github.com/AssetRipper/AssetRipper/releases/download/2.0.0/AssetRipper_linux_x64.tar.xz",
+          "sha256": "6f5d4352d36795b944243eb3ec790ec37dbca6d6756e52605bc8616e042d384e",
+          "entry": "AssetRipper.GUI.Free"
+        },
+        "windows-arm64": {
+          "url": "https://github.com/AssetRipper/AssetRipper/releases/download/2.0.0/AssetRipper_win_arm64.zip",
+          "sha256": "c2c3a335948aa0ecaf26baf22ac77e36993d1a1695b5db291cb63f66872627f1",
+          "entry": "AssetRipper.GUI.Free.exe"
+        },
+        "windows-x64": {
+          "url": "https://github.com/AssetRipper/AssetRipper/releases/download/2.0.0/AssetRipper_win_x64.zip",
+          "sha256": "9a7ef0e7c5c3ea5b90b4e6d855e2d98d5f7ec8c3f9e26fccbc194c6a7b01baf7",
+          "entry": "AssetRipper.GUI.Free.exe"
+        }
+      }
+    },
+    {
+      "tool_id": "cpp2il",
+      "version": "2022.1.0-pre-release.21",
+      "kind": "download",
+      "upstream": "https://github.com/SamboyCoding/Cpp2IL",
+      "artifacts": {
+        "darwin-arm64": {
+          "url": "https://github.com/SamboyCoding/Cpp2IL/releases/download/2022.1.0-pre-release.21/Cpp2IL-2022.1.0-pre-release.21-OSX-ARM64",
+          "sha256": "6670ddb93f28d4e7f329251d2597d2abbc6ba23e46382f7ca7b5e437ec93606a",
+          "entry": "Cpp2IL-2022.1.0-pre-release.21-OSX-ARM64"
+        },
+        "darwin-x64": {
+          "url": "https://github.com/SamboyCoding/Cpp2IL/releases/download/2022.1.0-pre-release.21/Cpp2IL-2022.1.0-pre-release.21-OSX",
+          "sha256": "15faab020698512807f792aef32a89fe529d41d2cc03955dd3516f0519fe8f72",
+          "entry": "Cpp2IL-2022.1.0-pre-release.21-OSX"
+        },
+        "linux-arm64": {
+          "url": "https://github.com/SamboyCoding/Cpp2IL/releases/download/2022.1.0-pre-release.21/Cpp2IL-2022.1.0-pre-release.21-Linux-ARM64",
+          "sha256": "2d8e76b11f52fd85440ec60abf87d5c3455ea54f5104e0af51da15ba4440871b",
+          "entry": "Cpp2IL-2022.1.0-pre-release.21-Linux-ARM64"
+        },
+        "linux-x64": {
+          "url": "https://github.com/SamboyCoding/Cpp2IL/releases/download/2022.1.0-pre-release.21/Cpp2IL-2022.1.0-pre-release.21-Linux",
+          "sha256": "526998e593c52c029c5a6215c5c6c9f9d963706bfc409fc9ff80a95c4c500349",
+          "entry": "Cpp2IL-2022.1.0-pre-release.21-Linux"
+        },
+        "windows-arm64": {
+          "url": "https://github.com/SamboyCoding/Cpp2IL/releases/download/2022.1.0-pre-release.21/Cpp2IL-2022.1.0-pre-release.21-Windows-ARM64.exe",
+          "sha256": "8986f219b5992f9290cb13e1f49431756cbd8865f1cf1f5a38ba61acc27cc1fb",
+          "entry": "Cpp2IL-2022.1.0-pre-release.21-Windows-ARM64.exe"
+        },
+        "windows-x64": {
+          "url": "https://github.com/SamboyCoding/Cpp2IL/releases/download/2022.1.0-pre-release.21/Cpp2IL-2022.1.0-pre-release.21-Windows.exe",
+          "sha256": "663fb432433b4371fd1ee0ebc321a8fff2a9aac5ac4230c843f9e03ddee4e04c",
+          "entry": "Cpp2IL-2022.1.0-pre-release.21-Windows.exe"
+        }
+      },
+      "host_runtime": "dotnet8"
+    },
+    {
+      "tool_id": "il2cppdumper",
+      "version": "6.7.46",
+      "kind": "download",
+      "upstream": "https://github.com/Perfare/Il2CppDumper",
+      "artifacts": {
+        "any": {
+          "url": "https://github.com/Perfare/Il2CppDumper/releases/download/v6.7.46/Il2CppDumper-net6-v6.7.46.zip",
+          "sha256": "db9bbbc538e33abfb057c7757ae5d6c1f16a05fdc0d13af8a5a67ea31faaba0c",
+          "entry": "Il2CppDumper.dll"
+        }
+      },
+      "runtime": "dotnet8"
+    },
+    {
+      "tool_id": "il2cpp-inspector",
+      "version": "2026.2",
+      "kind": "download",
+      "upstream": "https://github.com/LukeFZ/Il2CppInspectorRedux",
+      "artifacts": {
+        "darwin-arm64": {
+          "url": "https://github.com/LukeFZ/Il2CppInspectorRedux/releases/download/2026.2/Il2CppInspectorRedux.CLI-osx-arm64.zip",
+          "sha256": "e754e8d265b808f864d38d8005e3068119fe745a4a247c509d5ca22da553d139",
+          "entry": "Il2CppInspector.Redux.CLI"
+        },
+        "darwin-x64": {
+          "url": "https://github.com/LukeFZ/Il2CppInspectorRedux/releases/download/2026.2/Il2CppInspectorRedux.CLI-osx-x64.zip",
+          "sha256": "a86cf2b53e63cb6fd3f158df5b988ba008c2fb65bfad5e32b0a4cb30e535f9fa",
+          "entry": "Il2CppInspector.Redux.CLI"
+        },
+        "linux-arm64": {
+          "url": "https://github.com/LukeFZ/Il2CppInspectorRedux/releases/download/2026.2/Il2CppInspectorRedux.CLI-linux-arm64.zip",
+          "sha256": "21d80bd9be303ace0493f89e964b9b9aba9c9caa098e22de27d82a53fef44733",
+          "entry": "Il2CppInspector.Redux.CLI"
+        },
+        "linux-x64": {
+          "url": "https://github.com/LukeFZ/Il2CppInspectorRedux/releases/download/2026.2/Il2CppInspectorRedux.CLI-linux-x64.zip",
+          "sha256": "10429eb06f007a5e011f680e83109eca2a7a1cef4d946f37bf2adf439280f269",
+          "entry": "Il2CppInspector.Redux.CLI"
+        },
+        "windows-x64": {
+          "url": "https://github.com/LukeFZ/Il2CppInspectorRedux/releases/download/2026.2/Il2CppInspectorRedux.CLI-win-x64.zip",
+          "sha256": "65c697bf79e03f1d530f98db5efd77b88831109cb7e91513bf132e56571358ef",
+          "entry": "Il2CppInspector.Redux.CLI.exe"
+        }
+      },
+      "host_runtime": "dotnet10"
+    },
+    {
+      "tool_id": "apktool",
+      "version": "3.0.3",
+      "kind": "download",
+      "upstream": "https://github.com/iBotPeaches/Apktool",
+      "artifacts": {
+        "any": {
+          "url": "https://github.com/iBotPeaches/Apktool/releases/download/v3.0.3/apktool_3.0.3.jar",
+          "sha256": "dbf930b076c6b9be08d57c449cacefc3bdd6b71ebd59b3066fc0e1f5b14f9423",
+          "entry": "apktool.jar"
+        }
+      },
+      "runtime": "java"
+    },
+    {
+      "tool_id": "jadx",
+      "version": "1.5.6",
+      "kind": "download",
+      "upstream": "https://github.com/skylot/jadx",
+      "artifacts": {
+        "any": {
+          "url": "https://github.com/skylot/jadx/releases/download/v1.5.6/jadx-1.5.6.zip",
+          "sha256": "545ea2be9c242511bc145755cf4bda2485ade42966e096f8b4d3da2a230e8974",
+          "entry": "jadx-1.5.6-all.jar"
+        }
+      },
+      "runtime": "jadx"
+    },
+    {
+      "tool_id": "ghidra",
+      "version": "Ghidra_12.2_build",
+      "kind": "download",
+      "upstream": "https://github.com/NationalSecurityAgency/ghidra",
+      "artifacts": {
+        "any": {
+          "url": "https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_12.2_build/ghidra_12.2_PUBLIC_20261016.zip",
+          "sha256": "2c2cd776db3c1f6a097ba418922378ac3649cadd5e844a6f5f088ae628a7be67",
+          "entry": "analyzeHeadless"
+        }
+      },
+      "windows_entry": "analyzeHeadless.bat",
+      "host_runtime": "java"
+    },
+    {
+      "tool_id": "scrcpy",
+      "version": "5.0.1",
+      "kind": "download",
+      "upstream": "https://github.com/Genymobile/scrcpy",
+      "artifacts": {
+        "darwin-arm64": {
+          "url": "https://github.com/Genymobile/scrcpy/releases/download/v5.0.1/scrcpy-macos-aarch64-v5.0.1.tar.gz",
+          "sha256": "33611e51977a8289e2e124b220f727895181ef2eb9060e0987a4dc2db9cf0d6b",
+          "entry": "scrcpy"
+        },
+        "darwin-x64": {
+          "url": "https://github.com/Genymobile/scrcpy/releases/download/v5.0.1/scrcpy-macos-x86_64-v5.0.1.tar.gz",
+          "sha256": "31a5467a9e907f162b093267cbbab1276b15c6e709c2ea8159566a8d165beb50",
+          "entry": "scrcpy"
+        },
+        "linux-x64": {
+          "url": "https://github.com/Genymobile/scrcpy/releases/download/v5.0.1/scrcpy-linux-x86_64-v5.0.1.tar.gz",
+          "sha256": "9f969d30cc574816077edecda65719c1c70b0aee1df1ba5fa00779ac07b8fd6e",
+          "entry": "scrcpy"
+        },
+        "windows-arm64": {
+          "url": "https://github.com/Genymobile/scrcpy/releases/download/v5.0.1/scrcpy-winarm64-v5.0.1.zip",
+          "sha256": "16c3fc2068df64946f670e3504b4752073ebae47a416a45b46e79a5ab19c689b",
+          "entry": "scrcpy.exe"
+        },
+        "windows-x64": {
+          "url": "https://github.com/Genymobile/scrcpy/releases/download/v5.0.1/scrcpy-win64-v5.0.1.zip",
+          "sha256": "b12a2c4ee8be317422451fc7dcf8ee20a71b5ea7ef9ad73ddd825a25316227a5",
+          "entry": "scrcpy.exe"
+        }
+      }
+    },
+    {
+      "tool_id": "pixi",
+      "version": "0.84.2",
+      "kind": "download",
+      "upstream": "https://github.com/prefix-dev/pixi",
+      "artifacts": {
+        "darwin-arm64": {
+          "url": "https://github.com/prefix-dev/pixi/releases/download/v0.84.2/pixi-aarch64-apple-darwin",
+          "sha256": "86b4e47c6fbbf3da8aa47a2ad8ea2e1ec3f505ecf6d7d4c4fdaa203071690148",
+          "entry": "pixi"
+        },
+        "darwin-x64": {
+          "url": "https://github.com/prefix-dev/pixi/releases/download/v0.84.2/pixi-x86_64-apple-darwin",
+          "sha256": "134bce0a41861e59d0981b5c0b6e750c2b7837a80d114954390b0486df6253aa",
+          "entry": "pixi"
+        },
+        "linux-arm64": {
+          "url": "https://github.com/prefix-dev/pixi/releases/download/v0.84.2/pixi-aarch64-unknown-linux-musl",
+          "sha256": "68995ac4a33d821f0080c1af4fb6fec4efd6dc3022c490d9dd904a2a7065610c",
+          "entry": "pixi"
+        },
+        "linux-x64": {
+          "url": "https://github.com/prefix-dev/pixi/releases/download/v0.84.2/pixi-x86_64-unknown-linux-musl",
+          "sha256": "32523b4d1f43ca1583579252bbf7f977f83e4ce16f1333225379ece9f46bff0c",
+          "entry": "pixi"
+        },
+        "windows-arm64": {
+          "url": "https://github.com/prefix-dev/pixi/releases/download/v0.84.2/pixi-aarch64-pc-windows-msvc.exe",
+          "sha256": "8a5ca3b514ea144bde5b7f2807cb7b7418836875cf3ce5e89bc176c54014efa9",
+          "entry": "pixi.exe"
+        },
+        "windows-x64": {
+          "url": "https://github.com/prefix-dev/pixi/releases/download/v0.84.2/pixi-x86_64-pc-windows-msvc.exe",
+          "sha256": "8ba2fea6c5d81174472a0d49b369ceb2b97235febd69c433de201ca0c5d8f75b",
+          "entry": "pixi.exe"
+        }
+      }
+    },
+    {
+      "tool_id": "rizin",
+      "version": "0.9.1",
+      "kind": "download",
+      "upstream": "https://github.com/rizinorg/rizin",
+      "artifacts": {
+        "linux-x64": {
+          "url": "https://github.com/rizinorg/rizin/releases/download/v0.9.1/rizin-v0.9.1-static-x86_64.tar.xz",
+          "sha256": "9102249a9f0b6319c5334a2e5cf8d9cc3f2035e1d3def027c41f6a90f647e8cf",
+          "entry": "rizin"
+        },
+        "darwin-arm64": {
+          "url": "https://github.com/rizinorg/rizin/releases/download/v0.9.1/rizin-macos-v0.9.1.pkg",
+          "sha256": "949f56d56698bdad2f39996badc10d0ada13033fad5fc7ef4fe5eaa89d945e94",
+          "entry": "rizin"
+        },
+        "darwin-x64": {
+          "url": "https://github.com/rizinorg/rizin/releases/download/v0.9.1/rizin-macos-v0.9.1.pkg",
+          "sha256": "949f56d56698bdad2f39996badc10d0ada13033fad5fc7ef4fe5eaa89d945e94",
+          "entry": "rizin"
+        },
+        "windows-x64": {
+          "url": "https://github.com/rizinorg/rizin/releases/download/v0.9.1/rizin-windows-shared64-v0.9.1.zip",
+          "sha256": "45ffa004e26653eaee8d262b8e6eeae09402a7d319c1f20a2ba794bd6af1cc28",
+          "entry": "rizin.exe"
+        }
+      }
+    },
+    {
+      "tool_id": "blender",
+      "version": "4.5.3",
+      "kind": "download",
+      "upstream": "https://www.blender.org",
+      "artifacts": {
+        "darwin-arm64": {
+          "url": "https://download.blender.org/release/Blender4.5/blender-4.5.3-macos-arm64.dmg",
+          "sha256": "73ea841053b55404bb3a71a9a22366f1f8821787fe5c899f8b55a7fff929d01b",
+          "entry": "blender"
+        },
+        "darwin-x64": {
+          "url": "https://download.blender.org/release/Blender4.5/blender-4.5.3-macos-x64.dmg",
+          "sha256": "c1fd8f30eef1b37918659ad65c504d30cebd3e5bac74dd54f7df1a311aeebe18",
+          "entry": "blender"
+        },
+        "linux-x64": {
+          "url": "https://download.blender.org/release/Blender4.5/blender-4.5.3-linux-x64.tar.xz",
+          "sha256": "975c58fcb244273838534bba771e64ad87739216b0f9b39a888531a49a72d845",
+          "entry": "blender"
+        },
+        "windows-x64": {
+          "url": "https://download.blender.org/release/Blender4.5/blender-4.5.3-windows-x64.zip",
+          "sha256": "6b657c8bdd3a7b65b07b9e1ae17eb4be7dd4aa23121da7f3d3354fc2551330a7",
+          "entry": "blender.exe"
+        },
+        "windows-arm64": {
+          "url": "https://download.blender.org/release/Blender4.5/blender-4.5.3-windows-arm64.zip",
+          "sha256": "61246e957fe1591ac1df665a1dc8cb37b2986cb50be96be7b638c96a2528b655",
+          "entry": "blender.exe"
+        }
+      }
+    },
+    {
+      "tool_id": "unity_cli",
+      "version": "1.0.0",
+      "kind": "download",
+      "upstream": "https://docs.unity.com/en-us/unity-cli",
+      "artifacts": {
+        "darwin-arm64": {
+          "url": "https://public-cdn.cloud.unity3d.com/hub/prod/cli/1.0.0/unity-darwin-arm64",
+          "sha256": "de6cb46c1ac1871d524965ed2ed5f14e1eb13b4fc25210a209a55c0b1154014f",
+          "entry": "unity"
+        },
+        "darwin-x64": {
+          "url": "https://public-cdn.cloud.unity3d.com/hub/prod/cli/1.0.0/unity-darwin-x64",
+          "sha256": "2ce9f3cbdc537e4468f178382749508eca7c611cf4b304cc23395c63321a7d96",
+          "entry": "unity"
+        },
+        "linux-arm64": {
+          "url": "https://public-cdn.cloud.unity3d.com/hub/prod/cli/1.0.0/unity-linux-arm64",
+          "sha256": "9534d3a98c92178f4abfc8e7d50a62df91da190db838bc6576e8982552269a37",
+          "entry": "unity"
+        },
+        "linux-x64": {
+          "url": "https://public-cdn.cloud.unity3d.com/hub/prod/cli/1.0.0/unity-linux-x64",
+          "sha256": "bd680055cb4a8d9d244c70d79eefa5828f6668075097559547e1ca4aece07b2b",
+          "entry": "unity"
+        },
+        "windows-arm64": {
+          "url": "https://public-cdn.cloud.unity3d.com/hub/prod/cli/1.0.0/unity-windows-arm64.exe",
+          "sha256": "3d9afe83c78d1de0a81e7c856f29a5663e89a1a426418cd3af97571e483263f1",
+          "entry": "unity.exe"
+        },
+        "windows-x64": {
+          "url": "https://public-cdn.cloud.unity3d.com/hub/prod/cli/1.0.0/unity-windows-x64.exe",
+          "sha256": "1bca103f1daa94534e0232474b6b7e18f1c132d8a5868e20c71a649e92507c73",
+          "entry": "unity.exe"
+        }
+      }
+    },
+    {
+      "tool_id": "android-emulator-arm32",
+      "version": "27.3.5",
+      "kind": "download",
+      "upstream": "https://android.googlesource.com/platform/prebuilts/android-emulator",
+      "artifacts": {
+        "darwin-x64": {
+          "url": "https://android.googlesource.com/platform/prebuilts/android-emulator/+archive/refs/tags/android-9.0.0_r1/darwin-x86_64.tar.gz",
+          "sha256": "29003cb3930280ef39444037fe0bd039f2af872d088eb1705c3f610fed6bf379",
+          "entry": "emulator"
+        }
+      }
+    },
+    {
+      "tool_id": "unitypy",
+      "version": "1.25.3",
+      "kind": "uv-project",
+      "upstream": "https://github.com/K0lb3/UnityPy"
+    },
+    {
+      "tool_id": "frida",
+      "version": "14.13.1",
+      "kind": "uv-tool",
+      "package": "frida-tools",
+      "binary": "frida",
+      "constraints": [
+        "frida==17.18.0"
+      ],
+      "upstream": "https://github.com/frida/frida-tools"
+    },
+    {
+      "tool_id": "ilspy",
+      "version": "9.1.0.7988",
+      "kind": "dotnet-tool",
+      "package": "ilspycmd",
+      "binary": "ilspycmd",
+      "upstream": "https://github.com/icsharpcode/ILSpy"
+    },
+    {
+      "tool_id": "assembly-sanitizer",
+      "version": "1",
+      "kind": "dotnet-project",
+      "project": "tools/dotnet/AssemblySanitizer/AssemblySanitizer.csproj",
+      "binary": "AssemblySanitizer.dll"
+    },
+    {
+      "tool_id": "7zz",
+      "version": "26.06",
+      "kind": "conda",
+      "package": "7zip",
+      "binary": "7zz",
+      "upstream": "https://anaconda.org/conda-forge/7zip"
+    },
+    {
+      "tool_id": "binwalk",
+      "version": "3.1.0",
+      "kind": "conda",
+      "package": "binwalk",
+      "binary": "binwalk",
+      "upstream": "https://anaconda.org/conda-forge/binwalk"
+    },
+    {
+      "tool_id": "ffmpeg",
+      "version": "9.0.2",
+      "kind": "conda",
+      "package": "ffmpeg",
+      "binary": "ffmpeg",
+      "upstream": "https://anaconda.org/conda-forge/ffmpeg"
+    },
+    {
+      "tool_id": "ffprobe",
+      "version": "9.0.2",
+      "kind": "conda",
+      "package": "ffmpeg",
+      "binary": "ffprobe",
+      "upstream": "https://anaconda.org/conda-forge/ffmpeg"
+    },
+    {
+      "tool_id": "nsis",
+      "version": "3.12",
+      "kind": "conda",
+      "package": "nsis",
+      "binary": "makensis",
+      "upstream": "https://anaconda.org/conda-forge/nsis"
+    },
+    {
+      "tool_id": "pngquant",
+      "version": "3.0.3",
+      "kind": "conda",
+      "package": "pngquant",
+      "binary": "pngquant",
+      "upstream": "https://anaconda.org/conda-forge/pngquant"
+    },
+    {
+      "tool_id": "glslangValidator",
+      "version": "16.6.0",
+      "kind": "conda",
+      "package": "glslang",
+      "binary": "glslangValidator",
+      "upstream": "https://anaconda.org/conda-forge/glslang"
+    },
+    {
+      "tool_id": "spirv-cross",
+      "version": "1.4.363.0",
+      "kind": "conda",
+      "package": "spirv-cross",
+      "binary": "spirv-cross",
+      "upstream": "https://anaconda.org/conda-forge/spirv-cross"
+    },
+    {
+      "tool_id": "spirv-val",
+      "version": "2026.4",
+      "kind": "conda",
+      "package": "spirv-tools",
+      "binary": "spirv-val",
+      "upstream": "https://anaconda.org/conda-forge/spirv-tools"
+    },
+    {
+      "tool_id": "spirv-dis",
+      "version": "2026.4",
+      "kind": "conda",
+      "package": "spirv-tools",
+      "binary": "spirv-dis",
+      "upstream": "https://anaconda.org/conda-forge/spirv-tools"
+    },
+    {
+      "tool_id": "java",
+      "version": "25.0.2",
+      "kind": "conda",
+      "package": "openjdk",
+      "binary": "java",
+      "upstream": "https://anaconda.org/conda-forge/openjdk"
+    },
+    {
+      "tool_id": "node",
+      "version": "22.22.0",
+      "kind": "conda",
+      "package": "nodejs",
+      "binary": "node",
+      "upstream": "https://anaconda.org/conda-forge/nodejs"
+    },
+    {
+      "tool_id": "dotnet8",
+      "version": "8.0.428",
+      "kind": "conda",
+      "package": "dotnet-sdk",
+      "binary": "dotnet",
+      "upstream": "https://anaconda.org/conda-forge/dotnet-sdk"
+    },
+    {
+      "tool_id": "dotnet10",
+      "version": "10.0.100",
+      "kind": "conda",
+      "package": "dotnet-sdk",
+      "binary": "dotnet",
+      "upstream": "https://anaconda.org/conda-forge/dotnet-sdk"
+    },
+    {
+      "tool_id": "adb",
+      "version": "37.0.3",
+      "kind": "download",
+      "upstream": "https://developer.android.com/tools/releases/platform-tools",
+      "artifacts": {
+        "darwin-arm64": {
+          "url": "https://dl.google.com/android/repository/platform-tools_r37.0.3-darwin.zip",
+          "sha256": "f89baeb829903ceaf3ac92a78a2d25152728049d6316ebeaaca06d716e64842d",
+          "entry": "adb"
+        },
+        "darwin-x64": {
+          "url": "https://dl.google.com/android/repository/platform-tools_r37.0.3-darwin.zip",
+          "sha256": "f89baeb829903ceaf3ac92a78a2d25152728049d6316ebeaaca06d716e64842d",
+          "entry": "adb"
+        },
+        "linux-x64": {
+          "url": "https://dl.google.com/android/repository/platform-tools_r37.0.3-linux.zip",
+          "sha256": "214548146cadb2ca3508143d8a1d4be4c59de5bb837253e3ede89ed74cf450d1",
+          "entry": "adb"
+        },
+        "windows-x64": {
+          "url": "https://dl.google.com/android/repository/platform-tools_r37.0.3-win.zip",
+          "sha256": "b5d2015f5d5b7a24a2ac646a245f20f63fb501e4174c61863c74bed1df6de4bd",
+          "entry": "adb.exe"
+        }
+      }
+    },
+    {
+      "tool_id": "go",
+      "version": "1.26.2",
+      "kind": "download",
+      "upstream": "https://go.dev/dl/",
+      "artifacts": {
+        "darwin-x64": {
+          "url": "https://go.dev/dl/go1.26.2.darwin-amd64.tar.gz",
+          "sha256": "bc3f1500d9968c36d705442d90ba91addf9271665033748b82532682e90a7966",
+          "entry": "go/bin/go"
+        },
+        "darwin-arm64": {
+          "url": "https://go.dev/dl/go1.26.2.darwin-arm64.tar.gz",
+          "sha256": "32af1522bf3e3ff3975864780a429cc0b41d190ec7bf90faa661d6d64566e7af",
+          "entry": "go/bin/go"
+        },
+        "linux-x64": {
+          "url": "https://go.dev/dl/go1.26.2.linux-amd64.tar.gz",
+          "sha256": "990e6b4bbba816dc3ee129eaeaf4b42f17c2800b88a2166c265ac1a200262282",
+          "entry": "go/bin/go"
+        },
+        "linux-arm64": {
+          "url": "https://go.dev/dl/go1.26.2.linux-arm64.tar.gz",
+          "sha256": "c958a1fe1b361391db163a485e21f5f228142d6f8b584f6bef89b26f66dc5b23",
+          "entry": "go/bin/go"
+        },
+        "windows-x64": {
+          "url": "https://go.dev/dl/go1.26.2.windows-amd64.zip",
+          "sha256": "98eb3570bade15cb826b0909338df6cc6d2cf590bc39c471142002db3832b708",
+          "entry": "go/bin/go.exe"
+        },
+        "windows-arm64": {
+          "url": "https://go.dev/dl/go1.26.2.windows-arm64.zip",
+          "sha256": "094d05caaf6ba235e2bd570b625d064ceb65943866252722a8f3fdba232139c6",
+          "entry": "go/bin/go.exe"
+        }
+      }
+    },
+    {
+      "tool_id": "protoc",
+      "version": "34.1",
+      "kind": "download",
+      "upstream": "https://github.com/protocolbuffers/protobuf",
+      "artifacts": {
+        "linux-arm64": {
+          "url": "https://github.com/protocolbuffers/protobuf/releases/download/v34.1/protoc-34.1-linux-aarch_64.zip",
+          "sha256": "31c5e9e3c7bf013cf41fb97765ee255c140024a6b175b6cc9b64beddd7c23ba7",
+          "entry": "bin/protoc"
+        },
+        "linux-x64": {
+          "url": "https://github.com/protocolbuffers/protobuf/releases/download/v34.1/protoc-34.1-linux-x86_64.zip",
+          "sha256": "af27ea66cd26938fe48587804ca7d4817457a08350021a1c6e23a27ccc8c6904",
+          "entry": "bin/protoc"
+        },
+        "darwin-arm64": {
+          "url": "https://github.com/protocolbuffers/protobuf/releases/download/v34.1/protoc-34.1-osx-aarch_64.zip",
+          "sha256": "2c7e92b8b578916937df132b3032e2e8e6c170862ecf7a8333094a6f3d03650c",
+          "entry": "bin/protoc"
+        },
+        "darwin-x64": {
+          "url": "https://github.com/protocolbuffers/protobuf/releases/download/v34.1/protoc-34.1-osx-x86_64.zip",
+          "sha256": "ab124429c1f49951f03b6c0c0e911fec04e2c7c20de5c935e0cde7353bbd016c",
+          "entry": "bin/protoc"
+        },
+        "windows-x64": {
+          "url": "https://github.com/protocolbuffers/protobuf/releases/download/v34.1/protoc-34.1-win64.zip",
+          "sha256": "6d7ebdc75e9c1f0026d4fb28f17ef1d0aae77d36744d83a9e052d79ba493724f",
+          "entry": "bin/protoc.exe"
+        }
+      }
+    },
+    {
+      "tool_id": "wabt",
+      "version": "1.0.41",
+      "kind": "download",
+      "upstream": "https://github.com/WebAssembly/wabt",
+      "artifacts": {
+        "linux-arm64": {
+          "url": "https://github.com/WebAssembly/wabt/releases/download/1.0.41/wabt-1.0.41-linux-arm64.tar.gz",
+          "sha256": "5e35416ee8725dc7cc0572e4392a8117cbf008b0e34c0db65c75506b0299cdbf",
+          "entry": "bin/wasm-decompile"
+        },
+        "linux-x64": {
+          "url": "https://github.com/WebAssembly/wabt/releases/download/1.0.41/wabt-1.0.41-linux-x64.tar.gz",
+          "sha256": "83f8122e924745fcd70636e3594bc01c4c47f2d4c8f3c63b5d70d3f83a482677",
+          "entry": "bin/wasm-decompile"
+        },
+        "darwin-arm64": {
+          "url": "https://github.com/WebAssembly/wabt/releases/download/1.0.41/wabt-1.0.41-macos-arm64.tar.gz",
+          "sha256": "e5269d6bbe05dfeb179e4f21111b3a641d6ccaa38b0b21d472ae5c65f8c4ff5d",
+          "entry": "bin/wasm-decompile"
+        },
+        "windows-x64": {
+          "url": "https://github.com/WebAssembly/wabt/releases/download/1.0.41/wabt-1.0.41-windows-x64.tar.gz",
+          "sha256": "37285ec7244384ffd382841f93fd23335aae846c92016a132d765c60f27a2f31",
+          "entry": "bin/wasm-decompile.exe"
+        }
+      }
+    },
+    {
+      "tool_id": "protoc-gen-go",
+      "version": "1.36.12",
+      "kind": "go-tool",
+      "package": "google.golang.org/protobuf/cmd/protoc-gen-go",
+      "upstream": "https://github.com/protocolbuffers/protobuf-go"
+    },
+    {
+      "tool_id": "protoc-gen-go-grpc",
+      "version": "1.6.2",
+      "kind": "go-tool",
+      "package": "google.golang.org/grpc/cmd/protoc-gen-go-grpc",
+      "upstream": "https://github.com/grpc/grpc-go"
+    },
+    {
+      "tool_id": "assembly-audit",
+      "version": "0.11.6",
+      "kind": "dotnet-project",
+      "project": "tools/unity/assembly-audit/Grea.AssemblyAudit.csproj",
+      "binary": "Grea.AssemblyAudit.dll",
+      "upstream": "https://www.nuget.org/packages/Mono.Cecil/0.11.6"
+    }
+  ]
+}

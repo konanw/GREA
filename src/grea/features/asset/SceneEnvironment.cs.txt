@@ -1,0 +1,18 @@
+using UnityEngine;
+using UnityEngine.Rendering;
+namespace Game.SceneLighting {
+ // Original baked SH coefficients retained because Editor scenes do not serialize
+ // the player's RenderSettings ambient-probe cache. No source business executes.
+ [ExecuteAlways,DisallowMultipleComponent]
+ public sealed class SceneEnvironment : MonoBehaviour {
+  public float[] ambientProbe = new float[27];
+  public void Apply() {
+   if(ambientProbe==null||ambientProbe.Length!=27)return;
+   var probe=new SphericalHarmonicsL2();
+   for(int channel=0;channel<3;channel++)for(int coefficient=0;coefficient<9;coefficient++)probe[channel,coefficient]=ambientProbe[channel*9+coefficient];
+   RenderSettings.ambientProbe=probe;
+  }
+  void OnEnable(){Apply();}
+  void OnValidate(){Apply();}
+ }
+}

@@ -1,0 +1,130 @@
+import hashlib
+import io
+import json
+import os
+from pathlib import Path
+import platform
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from unittest.mock import patch
+import zipfile
+
+import pytest
+from grea import registry, runner
+from grea.common import GreaError
+from grea.host import acquisition, provider_tools
+
+
+@pytest.fixture
+def tools_home(tmp_path, monkeypatch):
+    root = tmp_path.resolve()
+    monkeypatch.setenv('GREA_TOOLS_HOME',str(root/'tools home'))
+    monkeypatch.delenv('GREA_PROVIDERS',raising=False)
+    monkeypatch.delenv('GREA_SYSTEM_BIN',raising=False)
+    monkeypatch.delenv('GREA_OFFLINE',raising=False)
+    return root
+
+
+def payload(name='program', data=b'known upstream bytes'):
+    stream = io.BytesIO()
+    with zipfile.ZipFile(stream,'w') as archive:
+        archive.writestr(name,data)
+    return stream.getvalue()
+
+
+def recipe(data):
+    asset = dict(url='https://example.invalid/test.zip',sha256=hashlib.sha256(data).hexdigest(),entry='program')
+    return {'fixture':dict(tool_id='fixture',version='1',kind='download',artifacts={'any':asset})}
+
+
+def test_parallel_first_use_and_offline_reentry(tools_home,monkeypatch):
+    data=payload()
+    with patch.object(provider_tools,'catalog',return_value=recipe(data)), \
+         patch.object(acquisition.urllib.request,'urlopen',side_effect=lambda *a,**k:io.BytesIO(data)) as download:
+        with ThreadPoolExecutor(4) as pool:
+            paths=list(pool.map(provider_tools.resolve,['fixture']*4))
+        assert len(set(paths))==1 and download.call_count==1
+        assert paths[0].read_bytes()==b'known upstream bytes'
+        monkeypatch.setenv('GREA_OFFLINE','1')
+        assert provider_tools.resolve('fixture')==paths[0]
+        assert download.call_count==1
+
+
+@pytest.mark.parametrize('invalid', ['checksum','traversal'])
+def test_failed_install_has_no_ready_marker_or_escape(tools_home,invalid):
+    data=payload('../escaped') if invalid=='traversal' else payload()
+    rows=recipe(data)
+    raw=b'wrong' if invalid=='checksum' else data
+    with patch.object(provider_tools,'catalog',return_value=rows), \
+         patch.object(acquisition.urllib.request,'urlopen',return_value=io.BytesIO(raw)):
+        with pytest.raises(GreaError):
+            provider_tools.resolve('fixture')
+    assert not list(tools_home.rglob('installed.json'))
+    assert not list(tools_home.rglob('escaped'))
+
+
+def test_discovery_is_read_only_and_override_runs_in_attempt_dir(tools_home,monkeypatch):
+    with patch.object(acquisition.urllib.request,'urlopen',side_effect=AssertionError('discovery used network')):
+        assert registry.presence(registry.tool('assetripper'))['state']=='unavailable'
+        assert not acquisition.home().exists()
+    config=tools_home/'bindings.json'
+    config.write_text(json.dumps(dict(schema_version=1,providers={'assetripper':dict(systems=[platform.system()],
+                              command=[sys.executable,'-c','import os;print(os.getcwd())'])})))
+    monkeypatch.setenv('GREA_PROVIDERS',str(config))
+    result,_,error=runner.execute('assetripper',[],tools_home/'attempt')
+    assert error is None
+    assert Path(result['stdout'].strip()).samefile(tools_home/'attempt')
+    assert not acquisition.home().exists()
+
+
+def test_one_cli_template_and_pinned_artifacts_for_all_six_hosts():
+    rows=provider_tools.catalog()
+    for tool_id in ('unity_cli','assetripper','cpp2il'):
+        assert set(rows[tool_id]['artifacts'])=={s+'-'+a for s in ('darwin','linux','windows') for a in ('arm64','x64')}
+    for row in rows.values():
+        for asset in row.get('artifacts',{}).values():
+            assert asset['url'].startswith('https://')
+            assert len(bytes.fromhex(asset['sha256']))==32
+
+
+@pytest.mark.skipif(os.name != 'posix', reason='Linux-only compiler provisioning')
+def test_arm64_compiler_uses_temporary_prefix_but_keeps_the_requested_venv(tools_home, monkeypatch):
+    root = tools_home/'managed tools'/'unitypy'
+    root.mkdir(parents=True)
+    monkeypatch.setattr(provider_tools, 'target', lambda: 'linux-arm64')
+    monkeypatch.setattr(provider_tools.shutil, 'which', lambda name: '/bin/uv' if name == 'uv' else None)
+    monkeypatch.setattr(provider_tools, 'resolve', lambda name: '/bin/pixi')
+    monkeypatch.setattr(provider_tools.tempfile, 'gettempdir', lambda: str(root))
+    manifests = []
+
+    def build(command, env):
+        manifest = Path(command[command.index('--manifest-path') + 1])
+        assert manifest.is_file() and not any(char.isspace() for char in str(manifest))
+        assert 'cxx-compiler' in manifest.read_text(encoding='utf-8')
+        assert Path(env['UV_PROJECT_ENVIRONMENT']) == root/'venv'
+        manifests.append(manifest)
+
+    monkeypatch.setattr(provider_tools, 'run', build)
+    assert provider_tools.install_file({'kind': 'uv-project'}, root) == root/'venv/bin/python'
+    assert len(manifests) == 1 and not manifests[0].parent.exists()
+
+
+@pytest.mark.skipif(os.name != 'posix', reason='POSIX conda SDK layout')
+def test_conda_sdk_finds_host_in_lib_dotnet_without_a_bin_link(tools_home, monkeypatch):
+    monkeypatch.setattr(provider_tools, 'target', lambda: 'linux-arm64')
+    monkeypatch.setattr(provider_tools, 'resolve', lambda name: '/bin/pixi')
+    monkeypatch.setattr(provider_tools, 'run', lambda *args, **kwargs: None)
+    monkeypatch.setenv('LD_LIBRARY_PATH', '/existing')
+    sdk = provider_tools.catalog()['dotnet8']
+    root = provider_tools.directory(sdk)
+    lib = root/'.pixi/envs/default/lib'
+    host = lib/'dotnet/dotnet'
+    host.parent.mkdir(parents=True)
+    host.touch(mode=0o755)
+    assert provider_tools.install_file(sdk, root) == host
+    (root/'installed.json').write_text(json.dumps({'entry': str(host.relative_to(root)),
+                                                  'recipe_sha256': provider_tools.identity(sdk)}))
+    env = provider_tools.environment('cpp2il')
+    assert env['DOTNET_ROOT'] == str(host.parent)
+    assert env['LD_LIBRARY_PATH'].split(os.pathsep) == [str(lib), '/existing']
+    assert os.environ['LD_LIBRARY_PATH'] == '/existing'

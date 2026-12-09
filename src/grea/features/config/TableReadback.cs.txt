@@ -1,0 +1,124 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Collections;
+using System.Collections.Generic;
+using System.Security.Cryptography;
+using UnityEngine;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using Game.Configuration;
+namespace Grea.ConfigurationVerification {
+    [Serializable] class Item { public string target,sha256,runtimeKey,schema; public int rows;public bool grouped; }
+    [Serializable] class Plan { public Item[] records; }
+    [Serializable] class Result { public int tables,rows,failures,precisionChecks,schemaReferenceChecks;public bool editReload,invalidRejected,unknownKeyRejected; public string editKey,editField; }
+    public static class TableReadback {
+        const string CatalogPath="Assets/Game/Content/Config/Common/TableCatalog.asset";
+        static string Out => Environment.GetEnvironmentVariable("GREA_TABLE_OUT");
+        static Plan plan;static ConfigurationCatalog catalog;static bool oldEnabled;static EnterPlayModeOptions oldOptions;
+        static string Hash(byte[] bytes) { using(var sha=SHA256.Create())return BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-","").ToLowerInvariant(); }
+        static JToken Parse(string text) { using(var reader=new JsonTextReader(new StringReader(text)){FloatParseHandling=FloatParseHandling.Decimal,DateParseHandling=DateParseHandling.None})return JToken.Load(reader); }
+        static int VerifyReferences() {
+            const string schema="{\"schemaVersion\":2,\"definitions\":{\"A/B~C\":{\"type\":\"object\",\"properties\":{\"value\":{\"type\":\"integer\",\"minimum\":0,\"default\":{\"policy\":\"value\",\"value\":7}}},\"required\":[],\"additionalProperties\":false}},\"root\":{\"type\":\"dictionary\",\"values\":{\"$ref\":\"#/definitions/A~1B~0C\"}}}";
+            var value=Game.Configuration.ConfigurationJsonRuntime.Read<JObject>("{\"item\":{}}",schema);
+            if((int)value["item"]["value"]!=7)throw new Exception("Referenced dictionary default failed");
+            int checks=1;
+            foreach(var invalid in new[]{"{\"item\":{\"value\":-1}}","{\"item\":{\"extra\":1}}"}) {
+                bool rejected=false;try{Game.Configuration.ConfigurationJsonRuntime.Read<JObject>(invalid,schema);}catch(Game.Configuration.ConfigValidationException){rejected=true;}
+                if(!rejected)throw new Exception("Referenced schema constraints ignored");checks++;
+            }
+            foreach(var invalidSchema in new[]{"{\"root\":{\"$ref\":\"#/definitions/missing\"}}","{\"definitions\":{\"loop\":{\"$ref\":\"#/definitions/loop\"}},\"root\":{\"$ref\":\"#/definitions/loop\"}}"}) {
+                bool rejected=false;try{Game.Configuration.ConfigurationJsonRuntime.Read<JObject>("{}",invalidSchema);}catch(Game.Configuration.ConfigValidationException){rejected=true;}
+                if(!rejected)throw new Exception("Invalid reference accepted");checks++;
+            }
+            return checks;
+        }
+        public static void Run() {
+            plan=JsonUtility.FromJson<Plan>(File.ReadAllText(Environment.GetEnvironmentVariable("GREA_TABLE_PLAN")));
+            bool create=Environment.GetEnvironmentVariable("GREA_TABLE_PHASE")=="import";
+            catalog=AssetDatabase.LoadAssetAtPath<ConfigurationCatalog>(CatalogPath);
+            if(create) {
+                if(catalog)throw new Exception("Catalog already exists");
+                Directory.CreateDirectory(Path.GetDirectoryName(CatalogPath));AssetDatabase.Refresh();
+                catalog=ScriptableObject.CreateInstance<ConfigurationCatalog>();
+                catalog.entries=plan.records.Select(r=>new ConfigurationEntry{key=r.runtimeKey,schema=r.schema,grouped=r.grouped,text=AssetDatabase.LoadAssetAtPath<TextAsset>(r.target)}).ToArray();
+                if(catalog.entries.Any(x=>x.text==null))throw new Exception("Missing TextAsset import");
+                AssetDatabase.CreateAsset(catalog,CatalogPath);AssetDatabase.SaveAssets();
+            }
+            if(!catalog||catalog.entries.Length!=plan.records.Length)throw new Exception("Missing or incomplete saved catalog");
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
+            oldEnabled=EditorSettings.enterPlayModeOptionsEnabled;oldOptions=EditorSettings.enterPlayModeOptions;
+            EditorSettings.enterPlayModeOptionsEnabled=true;EditorSettings.enterPlayModeOptions=EnterPlayModeOptions.DisableDomainReload|EnterPlayModeOptions.DisableSceneReload;
+            EditorApplication.playModeStateChanged+=OnPlay;EditorApplication.EnterPlaymode();
+        }
+        static void OnPlay(PlayModeStateChange state) {
+            if(state!=PlayModeStateChange.EnteredPlayMode)return;
+            EditorApplication.playModeStateChanged-=OnPlay;
+            var result=new Result();
+            try {
+                result.schemaReferenceChecks=VerifyReferences();
+                using(var log=new StreamWriter(Path.Combine(Out,"tables.tsv"))) {
+                    string lastPath=null;JObject expectedFile=null;
+                    foreach(var row in plan.records) {
+                        var entry=catalog.Find(row.runtimeKey);
+                        if(AssetDatabase.GetAssetPath(entry.text)!=row.target||entry.grouped!=row.grouped)throw new Exception("JSON source binding changed: "+row.runtimeKey);
+                        if(lastPath!=row.target) {
+                            if(Hash(entry.text.bytes)!=row.sha256)throw new Exception("JSON payload changed: "+row.runtimeKey);
+                            expectedFile=(JObject)Parse(entry.text.text);lastPath=row.target;
+                        }
+                        var expected=row.grouped?expectedFile["tables"][row.runtimeKey]:expectedFile;
+                        var typed=catalog.Read(row.runtimeKey);
+                        var values=(ICollection)typed.GetType().GetProperty("Rows").GetValue(typed);
+                        if(values.Count!=row.rows)throw new Exception("Typed row count differs");
+                        if(!JToken.DeepEquals(expected,Parse(JsonConvert.SerializeObject(typed))))throw new Exception("Typed JSON values differ: "+row.runtimeKey);
+                        if(result.precisionChecks==0) {
+                            var precisionDocument=(JObject)expected.DeepClone();
+                            var raw=precisionDocument.Descendants().OfType<JProperty>().FirstOrDefault(p=>(p.Name=="rawValue"||p.Name=="_serializedValue")&&p.Value.Type==JTokenType.String);
+                            if(raw!=null) {
+                                foreach(var invalid in new[]{"9223372036854775808","-9223372036854775809","1.5","01","+1","1\n"}) {
+                                    raw.Value=invalid;bool rejected=false;
+                                    try {ConfigurationCatalog.Parse(row.schema,precisionDocument.ToString());}catch(Exception){rejected=true;}
+                                    if(!rejected)throw new Exception("Invalid fixed-point raw value accepted: "+invalid);
+                                    result.precisionChecks++;
+                                }
+                            }
+                        }
+                        AssetDatabase.TryGetGUIDAndLocalFileIdentifier(entry.text,out string guid,out long id);
+                        log.WriteLine(row.runtimeKey+"\t"+row.target+"\t"+guid+"\t"+id+"\t"+row.sha256+"\t"+values.Count);
+                        result.tables++;result.rows+=values.Count;
+                    }
+                }
+                try {catalog.Read("__missing_configuration_key__");}catch(KeyNotFoundException){result.unknownKeyRejected=true;}
+                Item selected=null;JObject document=null,selectedTable=null;JProperty property=null;long changed=0;
+                foreach(var candidate in plan.records.Where(r=>r.rows>0)) {
+                    var candidateDocument=(JObject)Parse(catalog.Find(candidate.runtimeKey).text.text);
+                    var candidateTable=candidate.grouped?(JObject)candidateDocument["tables"][candidate.runtimeKey]:candidateDocument;
+                    foreach(var field in ((JObject)candidateTable["rows"][0]).Descendants().OfType<JProperty>().Where(x=>x.Value.Type==JTokenType.Integer&&(long)x.Value>=0&&(long)x.Value<1000000)) {
+                        var before=field.Value;long next=(long)before+1;field.Value=next;
+                        try {ConfigurationCatalog.Parse(candidate.schema,candidateTable.ToString());}
+                        catch(Exception){field.Value=before;continue;}
+                        selected=candidate;document=candidateDocument;selectedTable=candidateTable;property=field;changed=next;break;
+                    }
+                    if(selected!=null)break;
+                }
+                if(selected==null)throw new Exception("No schema-valid editable integer field found");
+                var original=File.ReadAllBytes(selected.target);
+                string fieldPath=property.Value.Path.Substring(selectedTable.Path.Length).TrimStart('.');
+                result.editKey=selected.runtimeKey;result.editField=fieldPath;
+                try {
+                    File.WriteAllText(selected.target,document.ToString());AssetDatabase.ImportAsset(selected.target,ImportAssetOptions.ForceSynchronousImport|ImportAssetOptions.ForceUpdate);
+                    var loaded=Parse(JsonConvert.SerializeObject(catalog.Reload(selected.runtimeKey)));
+                    result.editReload=(long)loaded.SelectToken(fieldPath)==changed;
+                } finally {File.WriteAllBytes(selected.target,original);AssetDatabase.ImportAsset(selected.target,ImportAssetOptions.ForceSynchronousImport|ImportAssetOptions.ForceUpdate);}
+                property.Remove();
+                try {ConfigurationCatalog.Parse(selected.schema,selectedTable.ToString());}catch(Exception){result.invalidRejected=true;}
+                if(!result.editReload||!result.invalidRejected||!result.unknownKeyRejected)throw new Exception("Edit/rejection probe failed");
+            } catch(Exception error) {result.failures++;File.WriteAllText(Path.Combine(Out,"failure.txt"),error.ToString());}
+            File.WriteAllText(Path.Combine(Out,"result.json"),JsonUtility.ToJson(result,true));
+            EditorApplication.isPlaying=false;
+            EditorApplication.delayCall+=()=>{EditorSettings.enterPlayModeOptionsEnabled=oldEnabled;EditorSettings.enterPlayModeOptions=oldOptions;EditorApplication.Exit(result.failures==0?0:1);};
+        }
+    }
+}

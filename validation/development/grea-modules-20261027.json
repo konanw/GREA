@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "date": "2026-10-27",
+  "status": "local_source_candidate_not_committed_not_released",
+  "scope": "GREA module lock, grea_modules tool, plugin build bundling, provider discovery of module installs, registry receiver map, skill lessons from SampleA/SampleB",
+  "grea_version": "2026.10.26.dev4 (unchanged version string; changes layered on uncommitted dev4)",
+  "wip_snapshot": {
+    "path": "[私有本地路径已脱敏]/",
+    "tracked_patch_sha256": "71155aeeca81096640e2ab9f32aad45a92ed9d5024d8901d6188c2e6093605d9",
+    "untracked_tgz_sha256": "4e224b6aec7d0298b387b80f7326d294fa181b02faebdb539a91a84f6c7ed50a",
+    "head": "e093c4ee15318b412e7ca2dd107791017ff30eb7"
+  },
+  "modules": {
+    "monkey": {
+      "version": "0.4.0",
+      "wheel_sha256": "ec5a4b1655c4bc7994e17eeba495b108d6a90fc61570f2e990c50decd6d6208b",
+      "source": "[私有本地路径已脱敏]"
+    },
+    "beaver": {
+      "version": "0.3.0",
+      "wheel_sha256": "d4dd7229fa9ce56eabb9054d0af2b88591aa0777fe4e3d0fc139b74a105eb598",
+      "implementation_sha256": "e6191235381d587870291b8a01ba492b4dac4b2f7faeced50590dbc1342f0882",
+      "source": "[私有本地路径已脱敏]"
+    }
+  },
+  "real_install_isolated_state": {
+    "state_dir": "session scratchpad, discarded",
+    "monkey_install": "ok; monkey --version 0.4.0; capabilities --json parsed",
+    "beaver_install": "ok; beaver version producer 0.3.0 implementation e6191235...",
+    "beaver_pin": "ok ready via existing beaver_pipeline pin",
+    "monkey_ensure": "ready via existing monkey_pipeline ensure",
+    "toolchain_check": "ok ready=true",
+    "real_user_provider_bindings": "unchanged (~/.local/share/grea/providers not written)"
+  },
+  "checks": {
+    "unit_tests_new": "tests/test_grea_modules.py 11/11",
+    "affected_readiness_tests": "test_provider_toolchain + test_monkey_readiness pass",
+    "generate_contracts_check": "ok, no drift",
+    "check_skill": "ok 58 markdown, 371 local links, 0 errors",
+    "skill_sync": "isolated destination consistent; workspace .agents/skills NOT updated (still dev3)",
+    "full_suite": "418 tests: 417 pass/14 skipped, 1 error pre-existing from uncommitted dev4 AGENTS.md local-home header (present in WIP snapshot); not caused by this change"
+  },
+  "not_run": [
+    "complete plugin archive build (runtime download / clean tree)",
+    "Windows module install (explicit needs_action)",
+    "Codex/Claude client install of a bundled plugin",
+    "beaver/monkey equivalence of receiver capabilities",
+    "any engine, Player, game or server operation"
+  ],
+  "registry_receiver_map": {
+    "tagged": 35,
+    "receiver_capability_available_equivalence_unverified": 17,
+    "gap_open_no_receiver_capability": 18
+  },
+  "publication_redaction": {
+    "status": "redacted_public_summary",
+    "source_sha256": "086a4e09637d52671ada1f6c32fd3bcecfb2db3394638b1679cda72df4fd519d",
+    "original_preserved_privately": true,
+    "notice": "Publication-redacted summary, not the original raw execution receipt."
+  }
+}

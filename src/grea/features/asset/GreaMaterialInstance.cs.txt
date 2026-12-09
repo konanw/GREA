@@ -1,0 +1,25 @@
+using System;
+using UnityEngine;
+namespace Grea.Runtime.Assets {
+    // Own a mutable runtime copy while retaining the caller's source identity.
+    // No asset writes and no sharing of per-component render state.
+    public sealed class GreaMaterialInstance : IDisposable {
+        public Material Source { get; private set; }
+        public Material Value { get; private set; }
+        public Material Acquire(Material source) {
+            if(!source){Dispose();return null;}
+            if(Value && (source==Source || source==Value))return Value;
+            Dispose();
+            Source=source;
+            Value=new Material(source) { name=source.name+" (Runtime)", hideFlags=HideFlags.DontSave };
+            return Value;
+        }
+        public void Dispose() {
+            var owned=Value;
+            Value=null;Source=null;
+            if(!owned)return;
+            if(Application.isPlaying)UnityEngine.Object.Destroy(owned);
+            else UnityEngine.Object.DestroyImmediate(owned);
+        }
+    }
+}

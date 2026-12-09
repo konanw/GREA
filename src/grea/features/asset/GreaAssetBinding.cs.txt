@@ -1,0 +1,31 @@
+using System;
+using System.Security.Cryptography;
+using System.Text;
+using UnityEngine;
+namespace Grea.Runtime.Assets {
+    // One lazy reference asset per source key; source assets retain their paths/GUIDs.
+    public sealed class GreaAssetBinding : ScriptableObject {
+        public string Key;
+        public UnityEngine.Object Value;
+    }
+    public static class GreaAssetLoader {
+        public static string NormalizeKey(string key) {
+            if(string.IsNullOrEmpty(key)||key.Length>1024)throw new ArgumentException("Empty resource key");
+            var chars=key.Replace('\\','/').ToCharArray();
+            for(int i=0;i<chars.Length;i++)if(chars[i]>='A'&&chars[i]<='Z')chars[i]=(char)(chars[i]+32);
+            var normalized=new string(chars);
+            foreach(var part in normalized.Split('/'))if(part.Length==0||part=="."||part==".."||part.IndexOf(':')>=0)throw new ArgumentException("Invalid resource key: "+key);
+            return normalized;
+        }
+        public static string BindingKey(string key) {
+            using(var hash=SHA256.Create())return "Grea/AssetBindings/"+BitConverter.ToString(hash.ComputeHash(Encoding.UTF8.GetBytes(NormalizeKey(key)))).Replace("-","").ToLowerInvariant();
+        }
+        public static T Load<T>(string key) where T:UnityEngine.Object {
+            if(string.IsNullOrEmpty(key))return null;
+            var normalized=NormalizeKey(key);var binding=Resources.Load<GreaAssetBinding>(BindingKey(normalized));
+            if(!binding)return null;
+            if(binding.Key!=normalized)throw new InvalidOperationException("Resource binding identity differs: "+key);
+            return binding.Value as T;
+        }
+    }
+}

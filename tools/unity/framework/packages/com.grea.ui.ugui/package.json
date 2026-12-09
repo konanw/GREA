@@ -1,0 +1,12 @@
+{
+  "name": "com.grea.ui.ugui",
+  "version": "0.3.1",
+  "displayName": "com.grea.ui.ugui",
+  "description": "Grea minimal framework candidate; see package documentation for validation boundaries.",
+  "unity": "6000.6",
+  "license": "MIT",
+  "dependencies": {
+    "com.grea.foundation": "0.2.2",
+    "com.unity.ugui": "2.6.0"
+  }
+}

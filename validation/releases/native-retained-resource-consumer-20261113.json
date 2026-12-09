@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "scope": "Exact native resource consumer selection, bare legacy metadata and official bundled TMP package declarations",
+  "implementationSha256": "102efe78cc6992be94d8edc0366204ec3d26a2c398bed72b924603adfc71fd63",
+  "validation": {
+    "python": {
+      "command": ".venv/bin/python -m pytest -q tests/development/test_intake*.py tests/architecture/test_neutral_names.py tests/architecture/test_layering.py tests/repository/test_skill_closure.py",
+      "passed": 192,
+      "subtestsPassed": 71,
+      "durationSeconds": 8.43
+    },
+    "generatedSchemas": "check passed",
+    "skills": {
+      "entries": 5,
+      "markdownFiles": 53,
+      "localLinks": 695,
+      "commandExamples": 465,
+      "errors": []
+    },
+    "actualNative": {
+      "preflight": "verified",
+      "apply": "verified",
+      "independentReopen": "verified",
+      "journalState": "complete",
+      "processExited": true,
+      "existingBytesUnchanged": true,
+      "additions": 16,
+      "externalAssets": 16,
+      "externalScripts": 21,
+      "packageScripts": 7,
+      "newScripts": 0,
+      "fieldsChecked": 18613,
+      "externalObjects": 25,
+      "externalReferences": 120,
+      "targetWrites": "only declared new payload; retained product bytes unchanged",
+      "parentCandidateNative": "unknown",
+      "declaredSubsetNative": "verified",
+      "outerStatus": "partial",
+      "cliExitCode": 1,
+      "scopeExplanation": "Native declared intake subset passed; parent export validation is not promoted",
+      "proofs": {
+        "intake-result.json": "95ff9a9d245ed5c1c58b948589b4b6d81130da0035002e164f402c125aec44f5",
+        "journal.json": "6dd62d194cc275ee234a6caeeb372eb7e224e49984a6b2f5d51cab8d9ddd2292",
+        "native-intake-preflight.json": "a143f9ded17c3454fbe5ab3b4d7cbb4c26fae0cab4827ad640e0c9286f5b3c8b",
+        "native-apply.json": "e92a03e37792e94db8870c08b5b406c0630e8861340d89f1681a8427f0f83999",
+        "native-intake-verify.json": "169cff9f9da4e1a46171aef82016d6f6f9c7ecd2a3e3f5a55ccd149441dec233"
+      }
+    }
+  },
+  "selection": {
+    "parentUnchanged": true,
+    "deferredCompilerInputs": 56,
+    "retainedNonMonoScriptCompilerSupport": 1,
+    "native": "not claimed by selection plan",
+    "planSha256": "a06d95d33062171dc9b5c178aa401984513e8532123fbee5428903877066466a",
+    "candidateManifestSha256": "e24ca9cb6fe8fd66abdefaddcc5f6895f14972bdbfe104897c8ff4cac67c594a"
+  },
+  "limits": [
+    "No whole-source, visual or gameplay acceptance claim",
+    "No plugin installation or release",
+    "No push"
+  ]
+}

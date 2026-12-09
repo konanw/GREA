@@ -1,0 +1,18 @@
+* text=auto eol=lf
+*.py text eol=lf
+*.sh text eol=lf
+/bin/* text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.cmd text eol=crlf
+# Preserve Unity-imported meta bytes, including spaces after empty YAML values.
+*.meta text eol=lf whitespace=-blank-at-eol
+# Preserve Editor-serialized reference assets instead of hand-normalizing YAML.
+tests/unity/reference-project/**/*.prefab text eol=lf whitespace=-blank-at-eol
+tests/unity/reference-project/**/*.unity text eol=lf whitespace=-blank-at-eol
+tests/unity/reference-project/**/*.asset text eol=lf whitespace=-blank-at-eol
+
+*.png -text
+*.svg text eol=lf
