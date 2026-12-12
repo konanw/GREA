@@ -45,7 +45,7 @@ def inspect(source,output,expected_sha256=None,selected=()):
     return dict(status='source_indexed',source=report['source'],summary=report['summary'],report=str(out/'code-graph.json'),sourceExecuted=False)
 
 
-def draft_records(source, *, module_ids=()):
+def draft_records(source, *, module_ids=(), package_factories=False):
     """Parse complete input once and stream every source function as bounded AST data.
 
     Class factory wrappers are flattened into their classes/methods. Indexed
@@ -61,22 +61,30 @@ def draft_records(source, *, module_ids=()):
     env={k:v for k,v in os.environ.items()if k not in ('NODE_OPTIONS','NODE_PATH')}
     with tempfile.TemporaryDirectory(prefix='grea-recovery-draft-ast-') as tmp:
         spool=Path(tmp)/'functions.jsonl'
-        args=[node,'--max-old-space-size=768',str(Path(__file__).parents[2].joinpath('code-graph.cjs')),'draft-stream']
+        # Large published bundles contain several million AST nodes. Keep the
+        # usual heap and spool bounds for smaller scripts.
+        large = len(raw) > 8 * 1024**2
+        args=[node,'--max-old-space-size='+('2304' if large else '768'),str(Path(__file__).parents[2].joinpath('code-graph.cjs')),'draft-stream']
         if module_ids:
             selection=Path(tmp)/'module-selection.json';write_json(selection,list(module_ids));args[-1]='module-stream';args.append(str(selection))
+        elif package_factories:
+            args.append('--package-factories')
         with source.open('rb') as src,spool.open('wb') as dst:
             try:
                 result=subprocess.run(args,stdin=src,stdout=dst,stderr=subprocess.DEVNULL,timeout=240,env=env)
             except subprocess.TimeoutExpired:fail('CODE_DRAFT_PARSE_TIMEOUT',source.name,'Static draft stream exceeded240 seconds')
         if result.returncode:fail('CODE_DRAFT_PARSE_FAILED',source.name,'Static parser could not finish; no source program executed')
-        if spool.stat().st_size>1024*1024**2:fail('CODE_DRAFT_AST_BUDGET',source.name,'Static AST bridge exceeds1GiB')
+        if spool.stat().st_size > (2 if large else 1) * 1024**3:
+            fail('CODE_DRAFT_AST_BUDGET',source.name,'Static AST bridge exceeds its source-size budget')
         if sha(read(source))!=identity['sha256']:fail('SOURCE_CHANGED',source.name,'Source changed while parsing drafts')
         with spool.open('rb') as stream:
             first=True;finished=False
             while line:=stream.readline(64*1024**2+1):
                 if len(line)>64*1024**2:fail('CODE_DRAFT_AST_LINE_BUDGET',source.name,'AST record exceeds64MiB')
                 try:
-                    row=load(line,max_nodes=3_000_000,max_depth=600)
+                    # The first record inventories the whole source, including
+                    # declaration keys. Function records remain independently bounded.
+                    row=load(line,max_nodes=6_000_000 if first and large else 3_000_000,max_depth=600)
                 except (RecursionError,ValueError):
                     if module_ids:fail('CODE_MODULE_AST_RECORD',source.name,'Complete module statement AST is required')
                     marker=b',"ast":';metadata,found,_=line.partition(marker)

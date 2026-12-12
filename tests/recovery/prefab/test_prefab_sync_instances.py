@@ -136,6 +136,56 @@ class SyncPrefabTests(unittest.TestCase):
         self.assertIn(cloned["staticFieldBinding"]["scriptPath"], {script["target"] for script in result["staticFieldScripts"]})
         self.assertEqual(len(next(x for x in result["sourcePrefabs"] if x["sourceId"] == "bundle:a")["nodes"]), 3)
 
+    def test_sync_native_control_references_point_to_each_instance(self):
+        plan = _plan()
+        source = plan["components"][0]
+        source["type"] = "cc.Button"
+        fields = {
+            "has_target": True,
+            "v_target": {"objectId": "bundle:t#2"},
+            "has_clickEvents": True,
+            "v_clickEvents": [{
+                "target": {"objectId": "bundle:t#1"},
+                "component": "Receiver",
+                "handler": "onClick",
+                "data": "bundle:t#2",
+            }],
+        }
+        source["nativeSourceFields"] = json.dumps(fields)
+
+        result = bind_sync_prefab_instances(plan, _manifest())
+        components = {row["sourceId"]: row for row in result["components"]}
+        self.assertEqual(json.loads(components["bundle:t#c0"]["nativeSourceFields"]), fields)
+        for relation in result["syncPrefabBindings"]:
+            nodes = {row["templateSourceId"]: row["instanceSourceId"] for row in relation["origins"]}
+            [origin] = relation["componentOrigins"]
+            instance = json.loads(components[origin["instanceSourceId"]]["nativeSourceFields"])
+            self.assertEqual(instance["v_target"], {"objectId": nodes["bundle:t#2"]})
+            self.assertEqual(instance["v_clickEvents"], [{
+                "target": {"objectId": relation["root"]},
+                "component": "Receiver",
+                "handler": "onClick",
+                "data": "bundle:t#2",
+            }])
+
+    def test_sync_animation_keeps_template_motion_identity_through_nested_clones(self):
+        plan = _plan()
+        plan["components"][0].update(type="cc.Animation", clips=["asset:clip"],
+                                     defaultClip="asset:clip", playOnLoad=False)
+        manifest = _manifest()
+        # A -> B -> T, with the same authored clip on both cloned components.
+        manifest["assets"][0]["document"]["instances"][1]["_prefab"]["asset"]["__uuid__"] = "uuid-b"
+        manifest["assets"][1]["document"]["instances"][0]["data"]["__id__"] = 2
+        result = bind_sync_prefab_instances(plan, manifest)
+        [original, *instances] = result["components"]
+        self.assertNotIn("animationTemplateComponentId", original)
+        self.assertEqual(len(instances), 2)
+        self.assertEqual(len({row["sourceId"] for row in instances}), 2)
+        for row in instances:
+            self.assertEqual(row["animationTemplateComponentId"], original["sourceId"])
+            self.assertEqual(row["clips"], ["asset:clip"])
+            self.assertEqual(row["defaultClip"], "asset:clip")
+
     def test_missing_template_cycle_and_unsupported_root_override_fail_closed(self):
         for manifest, code in ((_manifest(missing=True), "SYNC_PREFAB_TEMPLATE_MISSING"),
                                (_manifest(cycle=True), "SYNC_PREFAB_CYCLE"),

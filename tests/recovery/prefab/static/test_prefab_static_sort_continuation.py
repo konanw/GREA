@@ -89,7 +89,7 @@ class StaticSortContinuationTests(unittest.TestCase):
             self.assertEqual(patched["staticSortContinuation"]["sourceComponents"][1]["sourceSortOrder"], 17)
             self.assertTrue(patched["staticSortContinuation"]["queueReadbackRequired"])
             self.assertEqual(patched["staticSortContinuation"]["sourceComponents"][1]["expectedMarkerType"],
-                             "GreaRecovery.StaticSortQueueProxy.NativeStaticSortOrderIdentity")
+                             "Grea.StaticSortQueueProxy.NativeStaticSortOrderIdentity")
             self.assertEqual(patched["staticSortContinuation"]["sourceComponents"][1]["sourceBehaviorStatus"],
                              "dynamic_not_run")
             module_stage = Path(summary["moduleStage"])

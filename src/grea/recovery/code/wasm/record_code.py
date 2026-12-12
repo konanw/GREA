@@ -9,7 +9,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from grea.kernel.io import safe, new_output, write_json
-from grea.recovery.code.wasm.unity_method_overlay import source_evidence, pinned, native_signature, declaration_method_name
+from grea.recovery.code.wasm.unity_method_overlay import decode_dump, source_evidence, pinned, native_signature, declaration_method_name
 from grea.recovery.code.wasm.wasm_code_sources import _scan_wasm
 from grea.recovery.code.wasm.wasm_record_codec import BufferCall, LOADS, lift, decode
 from grea.recovery.code.wasm.wasm_record_structures import RecordCall, entry_reads, initialize, lower, index_calls, data_initializer, array_touches, copy_fields
@@ -50,7 +50,7 @@ def prepare(args):
         raise ValueError('Record selections overlap support contracts')
     metadata, declared, _, functions = source_evidence(manifest.parent,spec,all_indices)
     raw_metadata = pinned(safe(manifest.parent/spec['metadata']['path']),spec['metadata']['sha256'])
-    dump = pinned(safe(manifest.parent/spec['dump']['path']),spec['dump']['sha256']).decode('utf-8-sig')
+    dump = decode_dump(pinned(safe(manifest.parent/spec['dump']['path']),spec['dump']['sha256']))
     blocks = {}
     for block in re.split(r'^// Namespace: ',dump,flags=re.M)[1:]:
         found = re.search(r'^(.*) // TypeDefIndex: (\d+)$',block,re.M)
@@ -171,7 +171,7 @@ def prepare(args):
     for selection in selections:
         ti=selection['typeIndex'];owner=metadata['types'][ti];namespace,header,block=blocks[ti]
         asset=selection['asset'];guid=selection['guid'];name=owner['name'];relative=Path(asset)
-        if (relative.is_absolute() or '..' in relative.parts or '\\' in asset or str(relative)!=asset
+        if (relative.is_absolute() or '..' in relative.parts or '\\' in asset or relative.as_posix()!=asset
                 or not asset.startswith('Assets/Game/Scripts/') or relative.name!=name+'.cs'
                 or asset.casefold() in seen_assets or not re.fullmatch('[a-f0-9]{32}',guid) or guid in seen_guids
                 or not re.fullmatch(r'[A-Za-z0-9_][A-Za-z0-9_.-]*',selection['targetAssembly'])):
@@ -293,7 +293,7 @@ def prepare(args):
             using=''if data_holder else ''.join('using '+n+';\n'for n in sorted({r['type'].rsplit('.',1)[0]for r in dependencies if '.'in r['type'] and r is not contracts['errorEnum']}))
             # The nested enum's declaring namespace is supplied by buffer contracts.
             text='// Generated from exact source fields, method bodies and buffer calls.\n'+using+('namespace '+namespace+' {\n' if namespace else '')+header+' {\n'+''.join('    public '+kind+' @'+field+';\n'for kind,field in fields.values())+'\n'.join(code)+'\n}\n'+('}\n' if namespace else '')
-            target=output/'templates'/asset;target.parent.mkdir(parents=True,exist_ok=True);target.write_text(text);meta_path=Path(str(target)+'.meta');meta_path.write_text('fileFormatVersion: 2\nguid: '+guid+'\n')
+            target=output/'templates'/asset;target.parent.mkdir(parents=True,exist_ok=True);target.write_text(text, newline="\n");meta_path=Path(str(target)+'.meta');meta_path.write_text('fileFormatVersion: 2\nguid: '+guid+'\n', newline="\n")
             script=dict(asset=asset,guid=guid,create=True,before=None,type=selection['type'],typeIndex=ti,translation=str(target.relative_to(output)),after=hashlib.sha256(target.read_bytes()).hexdigest(),metaTranslation=str(meta_path.relative_to(output)),metaSha256=hashlib.sha256(meta_path.read_bytes()).hexdigest(),methods=methods)
             scripts.append(script);records.extend(type_records);expected_methods.extend(native_signature(script,m)for m in methods)
         except (ValueError,IndexError) as error_value:

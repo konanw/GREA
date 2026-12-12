@@ -13,6 +13,13 @@ def test_hidden_parameter_must_be_dead_on_every_path():
     assert not unused_entry_parameter(bytes.fromhex('002001210120010b'), 1)
 
 
+def test_receiver_register_updated_on_both_arms_is_dead_at_entry():
+    both=bytes.fromhex('00200104404101210005410221000b20000f0b')
+    assert unused_entry_parameter(both,0,branch_joins=True)
+    assert not unused_entry_parameter(bytes.fromhex('0020010440410121000b20000f0b'),0,branch_joins=True)
+    assert not unused_entry_parameter(bytes.fromhex('00200104402000210005410221000b20000f0b'),0,branch_joins=True)
+
+
 def test_hidden_parameter_overwrite_after_metadata_guard_is_definite():
     assert unused_entry_parameter(bytes.fromhex('004100044041001a0b4100210120010f0b'),1)
     assert not unused_entry_parameter(bytes.fromhex('00024041000d00410021010b20010b'),1)
@@ -41,3 +48,23 @@ def test_shared_body_alias_requires_exact_identity_signature_and_no_memory_effec
     md['methods'][1]['name']='Different';assert pure_static_alias([(0,1),(1,2)],0,md,raw,0,12,fn)is None
     md['methods'][1]['name']='Abs';effect=bytes.fromhex('0020002802000b');row=dict(row,bytes=len(effect));fn={1:(row,effect,'b'*64),2:(row,effect,'b'*64)}
     assert pure_static_alias([(0,1),(1,2)],0,md,raw,0,12,fn)is None
+
+
+def test_different_names_of_one_type_require_an_identical_pure_body_and_dead_method_info():
+    import struct
+    from grea.recovery.code.wasm.wasm_call_parameters import pure_static_alias
+    methods=[dict(name=name,declaringType=0,flags=150,genericContainerIndex=-1,
+                  parameterStart=0,parameterCount=1,returnTypeIndex=5) for name in ('First','Second')]
+    md=dict(types=[dict(namespace='Example',genericContainerIndex=-1)],methods=methods)
+    def recover(body):
+        row=dict(offset=0,bytes=len(body),functionIndex=7,sha256='a'*64,typeSignature=dict(params=[127,127],results=[127]))
+        functions={i:(row,body,'b'*64) for i in (1,2)}
+        return pure_static_alias([(1,2),(0,1)],0,md,struct.pack('<iii',0,0,5),0,12,functions)
+    code=bytes.fromhex('00200041016a0b')
+    assert recover(code)['selected']==(0,1)
+    base=dict(offset=0,bytes=len(code),functionIndex=7,sha256='a'*64,typeSignature=dict(params=[127,127],results=[127]))
+    assert pure_static_alias([(0,1),(1,1)],0,md,struct.pack('<iii',0,0,5),0,12,{1:(base,code,'b'*64)}) is None
+    assert recover(bytes.fromhex('00200141016a0b')) is None
+    assert recover(bytes.fromhex('0020002802000b')) is None
+    methods[1]['returnTypeIndex']=4
+    assert recover(code) is None

@@ -1,0 +1,85 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using UnityEditor;
+using UnityEngine;
+
+// Rebuilds original TextAsset members as AssetBundles for the Editor's active build target.
+// Inputs: GREA_TEXT_CARRIER_PLAN (text-carriers.json of the kit) and GREA_TEXT_CARRIER_OUTPUT (a new directory).
+// Every rebuilt member is loaded back and compared with the content digest recorded from the source package.
+public static class GreaTextCarrierBuilder
+{
+    [Serializable] class Member { public string asset, address, name, sha256; }
+    [Serializable] class Carrier { public string id; public Member[] members; }
+    [Serializable] class Plan { public int schemaVersion; public string buildTarget; public Carrier[] bundles; }
+    [Serializable] class Built { public string id, file, sha256; public long bytes; }
+    [Serializable] class Result { public int schemaVersion = 1; public string buildTarget, planSha256; public Built[] bundles; }
+
+    static string Digest(byte[] bytes)
+    {
+        using (var hash = SHA256.Create())
+            return BitConverter.ToString(hash.ComputeHash(bytes)).Replace("-", "").ToLowerInvariant();
+    }
+
+    public static void Run()
+    {
+        string planPath = Environment.GetEnvironmentVariable("GREA_TEXT_CARRIER_PLAN");
+        string output = Environment.GetEnvironmentVariable("GREA_TEXT_CARRIER_OUTPUT");
+        if (string.IsNullOrEmpty(planPath) || string.IsNullOrEmpty(output))
+            throw new InvalidDataException("Set GREA_TEXT_CARRIER_PLAN and GREA_TEXT_CARRIER_OUTPUT");
+        if (Directory.Exists(output) && Directory.EnumerateFileSystemEntries(output).Any())
+            throw new InvalidDataException("The carrier output directory must be new or empty");
+        byte[] raw = File.ReadAllBytes(planPath);
+        var plan = JsonUtility.FromJson<Plan>(Encoding.UTF8.GetString(raw));
+        var target = EditorUserBuildSettings.activeBuildTarget;
+        if (plan.schemaVersion != 1 || plan.bundles == null || plan.bundles.Length == 0)
+            throw new InvalidDataException("Unsupported text carrier plan");
+        if (plan.buildTarget != target.ToString())
+            throw new InvalidDataException("The plan is for " + plan.buildTarget + " but the Editor builds " + target);
+        AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+        foreach (var carrier in plan.bundles)
+            foreach (var member in carrier.members)
+            {
+                var source = AssetDatabase.LoadAssetAtPath<TextAsset>(member.asset);
+                if (!source || Digest(source.bytes) != member.sha256)
+                    throw new InvalidDataException("Imported text input differs: " + member.asset);
+            }
+        var builds = plan.bundles.Select(carrier => new AssetBundleBuild {
+            assetBundleName = carrier.id,
+            assetNames = carrier.members.Select(m => m.asset).ToArray(),
+            addressableNames = carrier.members.Select(m => m.address).ToArray()
+        }).ToArray();
+        Directory.CreateDirectory(output);
+        if (!BuildPipeline.BuildAssetBundles(output, builds,
+                BuildAssetBundleOptions.ChunkBasedCompression | BuildAssetBundleOptions.ForceRebuildAssetBundle, target))
+            throw new InvalidDataException("Text carrier build failed");
+        var built = new Built[plan.bundles.Length];
+        for (int i = 0; i < plan.bundles.Length; i++)
+        {
+            var carrier = plan.bundles[i];
+            string file = carrier.id.ToLowerInvariant();
+            string path = Path.Combine(output, file);
+            var loaded = AssetBundle.LoadFromFile(path);
+            if (!loaded) throw new InvalidDataException("Cannot open rebuilt carrier " + carrier.id);
+            try
+            {
+                if (loaded.GetAllAssetNames().Length != carrier.members.Length)
+                    throw new InvalidDataException("Rebuilt member count differs: " + carrier.id);
+                foreach (var member in carrier.members)
+                {
+                    var text = loaded.LoadAsset<TextAsset>(member.address);
+                    if (!text || text.name != member.name || Digest(text.bytes) != member.sha256)
+                        throw new InvalidDataException("Rebuilt member differs: " + member.address);
+                }
+            }
+            finally { loaded.Unload(true); }
+            byte[] bytes = File.ReadAllBytes(path);
+            built[i] = new Built { id = carrier.id, file = file, sha256 = Digest(bytes), bytes = bytes.LongLength };
+        }
+        var result = new Result { buildTarget = target.ToString(), planSha256 = Digest(raw), bundles = built };
+        File.WriteAllText(Path.Combine(output, "built.json"), JsonUtility.ToJson(result, true) + "\n");
+        Debug.Log("GREA-TEXT-CARRIERS verified " + plan.bundles.Sum(c => c.members.Length) + " members in " + built.Length + " carriers");
+    }
+}

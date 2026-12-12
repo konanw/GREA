@@ -236,9 +236,9 @@ def prepare_probe(candidate: Path, expected_manifest: Path | dict[str, Any], sou
     probe_source = (Path(__file__).parents[1] / "targets" / "UnityShaderProbe.cs").read_text("utf-8")
     probe_source = probe_source.replace("__GREA_RECOVERY_SHADER_ASSET_PATH__", _csharp_literal_content(expected_paths["shader"]))
     probe_source = probe_source.replace("__GREA_RECOVERY_MATERIAL_ASSET_PATH__", _csharp_literal_content(expected_paths["material"]))
-    (project / "Assets" / "Editor" / "UnityShaderProbe.cs").write_text(probe_source, "utf-8")
-    (project / "Packages" / "manifest.json").write_text('{"dependencies":{}}\n', "utf-8")
-    (project / "ProjectSettings" / "ProjectVersion.txt").write_text("m_EditorVersion: 6000.6.2f1\n", "utf-8")
+    (project / "Assets" / "Editor" / "UnityShaderProbe.cs").write_text(probe_source, "utf-8", newline="\n")
+    (project / "Packages" / "manifest.json").write_text('{"dependencies":{}}\n', "utf-8", newline="\n")
+    (project / "ProjectSettings" / "ProjectVersion.txt").write_text("m_EditorVersion: 6000.6.2f1\n", "utf-8", newline="\n")
     plan = {"schemaVersion": 1, "status": "prepared-not-run", "sourceId": source_id,
             "candidateShaderSha256": expected_shader, "editor": "Unity 6000.6.2f1",
             "executionBudgetSeconds": 1200, "externalWindowLimitMinutes": 30,

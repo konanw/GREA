@@ -18,7 +18,7 @@ using UnityEngine.Rendering;
 using UnityEngine.TextCore;
 using UnityEngine.UI;
 
-namespace GreaRecovery.NativeEditor
+namespace Grea.NativeEditor
 {
     public static class UnityFontAtlasCompaction
     {

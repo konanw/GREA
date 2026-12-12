@@ -39,6 +39,7 @@ public class Object{}
 public class Component:Object {public GameObject gameObject;}
 public class MonoBehaviour:Component {public bool enabled;}
 public class Transform:Component{} public class CanvasGroup:Component{} public class Animator:Component{}
+public class RecoveredSourceNode:Component{}
 public class AnimationClip:Object{} public class TextAsset:Object{} public class ScriptableObject:Object{}
 public class SerializeField:Attribute{} public class DisallowMultipleComponent:Attribute{}
 public class GameObject:Object {
@@ -63,9 +64,13 @@ static class UnityStaticRetainedAssets {
 }
 '''
         program=r'''
-class Plan {public object staticRetainedAssets=new object();}
+class Plan {public object staticRetainedAssets=new object();} class NodeSpec {}
 static Plan spineStaticPlan;static SpineEnvelope spineStaticEnvelope;
 static void IdentifyOptionalSpineDerivedComponent(Component c,ref bool derived){}
+static void IsDeferredSourceRuntimeMarker(Component c,ref bool deferred){deferred=c is RecoveredSourceNode;}
+static void IsDeferredSourceRuntimeComponent(Component c,Plan p,NodeSpec n,GameObject previous,ref bool deferred){}
+static bool IsLabelOutlineEffect(Component c){return false;}
+static string MissingCounterpart(Component c,GameObject t,Plan p,NodeSpec n){return "Native template component has no supported instance counterpart";}
 static void Require(bool value,string message){if(!value)throw new Exception(message);}
 static SpineComponent Row(string id,string node){return new SpineComponent{
     sourceComponentId=id,sourceTemplateComponentId="template",sourcePrefabId="owner",sourceNodeId=node,sourceTemplateNodeId="T",
@@ -99,7 +104,7 @@ static void Main(){
         var old=nodes[row.sourceNodeId];Animation(old,row.sourceComponentId+"-animation");
         var target=new GameObject();var destination=target.AddComponent<NativeStaticSpineReference>();destination.sourceTemplateComponentId="template";Animation(target,"template-animation");
         var map=new Dictionary<UnityEngine.Object,UnityEngine.Object>();var pairs=new List<KeyValuePair<Component,Component>>();
-        PairNativeInstanceComponents(old,target,map,pairs);
+        PairNativeInstanceComponents(old,target,map,pairs,null,null);
         var original=SpineCarrier(row,nodes);
         Require(pairs.Count==3&&map[original]==destination,"Spine and Animation counterpart pairing");
         Require(map[old.GetComponents<NativeStaticAnimationBinding>()[0]]==target.GetComponents<NativeStaticAnimationBinding>()[0],"exact Animation reference replacement");
@@ -110,12 +115,16 @@ static void Main(){
     var reversed=new GameObject();var targetExtra=reversed.AddComponent<NativeStaticSpineReference>();targetExtra.sourceTemplateComponentId="extra-template";
     var targetMain=reversed.AddComponent<NativeStaticSpineReference>();targetMain.sourceTemplateComponentId="template";Animation(reversed,"template-animation");
     var exactMap=new Dictionary<UnityEngine.Object,UnityEngine.Object>();var exactPairs=new List<KeyValuePair<Component,Component>>();
-    PairNativeInstanceComponents(nodes["A"],reversed,exactMap,exactPairs);
+    PairNativeInstanceComponents(nodes["A"],reversed,exactMap,exactPairs,null,null);
     Require(exactMap[SpineCarrier(rows[1],nodes)]==targetMain&&exactMap[extra]==targetExtra,"same-type components use exact template identity, not order");
     var absent=new GameObject();var unsupported=new GameObject();unsupported.AddComponent<NativeStaticSpineReference>();
-    bool refused=false;try{PairNativeInstanceComponents(absent,unsupported,new Dictionary<UnityEngine.Object,UnityEngine.Object>(),new List<KeyValuePair<Component,Component>>());}
+    bool refused=false;try{PairNativeInstanceComponents(absent,unsupported,new Dictionary<UnityEngine.Object,UnityEngine.Object>(),new List<KeyValuePair<Component,Component>>(),null,null);}
     catch(InvalidOperationException e){refused=e.Message.Contains("no supported instance counterpart");}
     Require(refused,"missing source counterpart still refused");
+    var templateWithRuntimeMarker=new GameObject();var marker=templateWithRuntimeMarker.AddComponent<RecoveredSourceNode>();
+    var runtimePairs=new List<KeyValuePair<Component,Component>>();
+    PairNativeInstanceComponents(new GameObject(),templateWithRuntimeMarker,new Dictionary<UnityEngine.Object,UnityEngine.Object>(),runtimePairs,null,null);
+    Require(runtimePairs.Count==0&&templateWithRuntimeMarker.GetComponents<RecoveredSourceNode>()[0]==marker,"template runtime marker is deferred for instance rebinding");
     nodes["A"]=nodes["T"];Require(SpineCarrier(rows[1],nodes)==null,"template carrier cannot impersonate instance");
     Console.WriteLine("production static instance counterparts: pass");
 }'''

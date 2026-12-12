@@ -4,19 +4,27 @@ Omitted defaults follow cocos-engine v3.8.7 Node/UITransform/UIOpacity/UIRendere
 Label/Sprite. Nested Prefab instances/overrides require a separate adapter.
 """
 import copy
+from .creator_component_state import TYPES38, authored_fields
 from .compiled import fail
+from grea.recovery.prefab.static.prefab_static_fields import asset_uuid_index, serialized_fields
 
 PROFILE='cocos-3.8.7-node-ui-v1'
 BASELINE='https://github.com/cocos/cocos-engine/tree/v3.8.7/cocos'
 
 
 def graph(asset,*,profile=PROFILE,version='3.8.7'):
-    return _graph(asset,False,profile=profile,version=version)
+    nodes,components,gaps=_graph(asset,False,profile=profile,version=version)
+    _script_fields(asset, {n['sourceId']:n for n in nodes}, {c['sourceId']:c for c in components},
+                   asset_uuid_index([asset]), gaps)
+    return nodes,components,gaps
 
 
 def resolved_graph(asset,resolver,*,profile=PROFILE,version='3.8.7'):
     resolved=resolver.resolve(asset)
     nodes,components,gaps=_graph(resolved,True,profile=profile,version=version)
+    # Object-table references still index the expanded graph. Its rows acquire stable instance IDs below.
+    local_nodes={n['sourceId']:n for n in nodes}
+    local_components={c['sourceId']:c for c in components}
     namespace=asset['sourceId'];identities=resolved['objectIdentities']
     def source_id(value):
         if value is None or not value.startswith(namespace+'#'):return value
@@ -24,15 +32,34 @@ def resolved_graph(asset,resolver,*,profile=PROFILE,version='3.8.7'):
         if index not in identities:fail('PREFAB_NORMALIZED_IDENTITY',value,'Resolved source object identity unavailable')
         return identities[index]+(separator+tail if separator else '')
     for node in nodes:
-        for key in ('sourceId','parent'):node[key]=source_id(node[key])
-        for key in ('children','components','sourceGeometryComponents'):node[key]=[source_id(x)for x in node[key]]
+        for key in ('sourceId','parent','sourceUITransformComponent'):
+            if key in node:node[key]=source_id(node[key])
+        for key in ('children','components','sourceGeometryComponents','sourceComponentOrder'):node[key]=[source_id(x)for x in node[key]]
     for component in components:
         for key in ('sourceId','node','target','content'):
             if key in component:component[key]=source_id(component[key])
     for gap in gaps:gap['sourceId']=source_id(gap['sourceId'])
+    _script_fields(resolved, local_nodes, local_components, resolver.asset_uuids, gaps)
     live={n['sourceId']for n in nodes}
     resolved['prefabInstances']=[link for link in resolved['prefabInstances']if link['root']in live]
     return nodes,components,gaps,resolved
+
+
+def _script_fields(asset, nodes, components, uuid_index, gaps):
+    asset_id = asset['sourceId']
+    bundle = asset.get('bundle', asset_id.partition(':')[0])
+    for component in components.values():
+        if component['type'].startswith(('cc.', 'sp.')) or 'sourceData' not in component:
+            continue
+        diagnostics = []
+        fields = serialized_fields(component['sourceData'], component['sourceId'], asset_id, bundle,
+                                  asset['document']['instances'], uuid_index, nodes, components,
+                                  diagnostics, metadata=('__prefab',))
+        component['staticFieldSnapshot'] = dict(sourceId=component['sourceId'], node=component['node'],
+            sourceType=component['type'], fields=fields, gaps=['source_declaration_defaults_not_verified'],
+            native='not_run', declarationDefaults='unverified', behavior='disabled')
+        gaps.extend(dict(sourceId=component['sourceId'], message=d['sourceId'] + ': ' + d['message'])
+                    for d in diagnostics)
 
 
 def _graph(asset,instances_resolved,*,profile=PROFILE,version='3.8.7'):
@@ -89,7 +116,15 @@ def _graph(asset,instances_resolved,*,profile=PROFILE,version='3.8.7'):
         if len(ui)>1 or len(opacity)>1 or len(renderers)>1:
             fail('COCOS3_UI_COMPONENT_AMBIGUOUS',namespace,'One UITransform/UIOpacity/renderer per node is supported')
         def vec(field,kind,keys,default):return source_vector(obj.get(field),kind,keys,default,field)
-        position=vec('_lpos',1,['x','y','z'],[0,0,0]);rotation=vec('_lrot',3,['x','y','z','w'],[0,0,0,1]);scale=vec('_lscale',1,['x','y','z'],[1,1,1])
+        position=vec('_lpos',1,['x','y','z'],[0,0,0]);scale=vec('_lscale',1,['x','y','z'],[1,1,1])
+        null_rotation = version == '3.4.1' and obj.get('_lrot') == {'__value_type__': 3, 'values': [None]*4}
+        if null_rotation:
+            # In the JS 3.4.1 Mat4.fromRTS equations each product of these
+            # components is zero. The resulting local rotation matrix is identity.
+            rotation = [0,0,0,1]
+            gap(index, 'All-null source quaternion projected by its local transform matrix; source rotation state retained')
+        else:
+            rotation=vec('_lrot',3,['x','y','z','w'],[0,0,0,1])
         if abs(sum(v*v for v in rotation)-1)>.0001:fail('COCOS3_ROTATION',namespace,'Unnormalized source quaternion')
         size=[0,0];anchor=[.5,.5];alpha=255
         geometry=[]
@@ -112,12 +147,16 @@ def _graph(asset,instances_resolved,*,profile=PROFILE,version='3.8.7'):
         known={'__type__','_name','_objFlags','_parent','_children','_active','_components','_prefab','_lpos','_lrot','_lscale','_mobility','_layer','_euler','_id','__editorExtras__','_globals','autoReleaseAssets','_autoReleaseAssets'}
         for key in obj:
             if key not in known:gap(index,'Unsupported node field: '+key)
-        projected=dict(__type__=obj['__type__'],_name=obj.get('_name','New Node'),_parent=obj.get('_parent'),_children=obj.get('_children',[]),_active=obj.get('_active',True),
+        projected=dict(__type__=obj['__type__'],_id=obj.get('_id'),_name=obj.get('_name','New Node'),_parent=obj.get('_parent'),_children=obj.get('_children',[]),_active=obj.get('_active',True),
                        _trs=position+rotation+scale,_contentSize=dict(width=size[0],height=size[1]),_anchorPoint=dict(x=anchor[0],y=anchor[1]),
                        _color=dict(zip(['r','g','b','a'],color)),_opacity=alpha,_components=[{'__sourceId__':namespace+'#'+cid}for cid in refs if cid not in consumed])
         node,_=node_ir(namespace,index,projected)
         if obj['__type__']=='cc.Scene':node['sourceType']='cc.Scene';gap(index,'Source Scene globals/cameras remain pending; static hierarchy only')
-        node.update(sourceGeometryProfile=profile,sourceLayer=layer,sourceGeometryComponents=geometry)
+        node.update(sourceGeometryProfile=profile,sourceLayer=layer,sourceGeometryComponents=geometry,
+                    sourceComponentOrder=[namespace+'#'+cid for cid in refs])
+        if ui:node['sourceUITransformComponent']=namespace+'#'+ui[0][0]
+        if null_rotation:
+            node['sourceRotation'] = copy.deepcopy(obj['_lrot'])
         if ui and not ui[0][1].get('_enabled',True):node['sourceUITransformEnabled']=False
         nodes.append(node)
     metadata={'cc.Prefab','cc.SceneAsset','cc.Node','cc.Scene','cc.PrefabInfo','cc.CompPrefabInfo','cc.TargetInfo','cc.PrefabInstance','CCPropertyOverrideInfo','cc.TargetOverrideInfo','cc.MountedChildrenInfo','cc.MountedComponentsInfo'}
@@ -127,8 +166,21 @@ def _graph(asset,instances_resolved,*,profile=PROFILE,version='3.8.7'):
         typ=obj.get('__type__')
         if not typ:continue
         sid=namespace+'#'+index
+        if typ == 'cc.Mask' and version == '3.4.1':
+            shape = obj.get('_type', 0)
+            inverted = obj.get('_inverted', False)
+            rectangle = type(shape) is int and shape == 0 and inverted is False
+            components.append(dict(sourceId=sid, type=typ, node=ref(obj.get('node'),namespace),
+                                   sourceGeometryProfile=profile, enabled=obj.get('_enabled', True),
+                                   materials=[], maskType=shape if type(shape) is int else -1,
+                                   inverted=inverted is not False, supported=rectangle, sourceData=copy.deepcopy(obj)))
+            if not rectangle:
+                gap(index, 'Creator 3.4.1 non-rectangular or inverted mask requires a stencil adapter')
+            continue
         if typ not in ('cc.Sprite','cc.Label','cc.Widget','cc.Layout'):
             components.append(dict(sourceId=sid,type=typ,node=ref(obj.get('node'),namespace),enabled=obj.get('_enabled',True),materials=[],supported=False,sourceData=copy.deepcopy(obj)))
+            if typ in TYPES38:
+                components[-1]['nativeSourceFields'] = authored_fields(obj,namespace,objects)
             gap(index,'Creator '+version+' component requires a separate semantic adapter: '+typ);continue
         value=copy.deepcopy(obj)
         value.pop('__prefab',None);value.pop('_color',None)
@@ -164,6 +216,8 @@ def _graph(asset,instances_resolved,*,profile=PROFILE,version='3.8.7'):
         component['sourceGeometryProfile']=profile
         if obj.get('_enableShadow') or obj.get('_useGrayscale'):component['supported']=False
         components.append(component)
+        if typ in TYPES38:
+            component['nativeSourceFields'] = authored_fields(obj,namespace,objects)
         for message in missing:gap(index,message)
         if typ=='cc.Label'and obj.get('_enableOutline',False):
             outline=dict(__type__='cc.LabelOutline',node=obj.get('node'),_enabled=obj.get('_enabled',True),_width=obj.get('_outlineWidth',2),_color=obj.get('_outlineColor',dict(r=0,g=0,b=0,a=255)))

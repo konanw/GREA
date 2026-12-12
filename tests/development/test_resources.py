@@ -3,6 +3,7 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from grea.kernel.errors import DevelopmentError
 from grea.development.resources import validate_step, declared_paths, inspect_image, produce_image
@@ -120,17 +121,35 @@ class ResourceTests(unittest.TestCase):
         except ImportError:
             self.skipTest("Pillow optional dependency unavailable")
         previous = Path.cwd()
-        try:
-            with tempfile.TemporaryDirectory() as directory:
-                root = Path(directory)
-                source_dir=root / "source"; output_dir=root / "candidate"; unrelated_cwd=root / "cwd"
-                source_dir.mkdir(); output_dir.mkdir(); unrelated_cwd.mkdir(); os.chdir(unrelated_cwd)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source_dir=root / "source"; output_dir=root / "candidate"; unrelated_cwd=root / "cwd"
+            source_dir.mkdir(); output_dir.mkdir(); unrelated_cwd.mkdir()
+            os.chdir(unrelated_cwd)
+            try:
                 source = source_dir / "source.png"
                 Image.new("RGBA", (10, 10), (1, 2, 3, 128)).save(source)
                 digest = hashlib.sha256(source.read_bytes()).hexdigest()
                 operation(Image, output_dir, source, digest)
-        finally:
-            os.chdir(previous)
+            finally:
+                os.chdir(previous)
+
+    def test_image_fixture_leaves_working_directory_before_cleanup(self):
+        previous = Path.cwd()
+        base = tempfile.TemporaryDirectory
+        testcase = self
+
+        class CheckedTemporaryDirectory(base):
+            def __exit__(self, *exc):
+                testcase.assertEqual(Path.cwd(), previous)
+                return super().__exit__(*exc)
+
+        def fail_inside_fixture(*args):
+            raise RuntimeError("fixture failure")
+
+        with patch.object(tempfile, "TemporaryDirectory", CheckedTemporaryDirectory):
+            with self.assertRaisesRegex(RuntimeError, "fixture failure"):
+                self._image_test(fail_inside_fixture)
 
     def test_lossless_png_candidate(self):
         def run(Image, work, source, digest):

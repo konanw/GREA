@@ -30,8 +30,22 @@ from grea.contracts.authoring import documents as authoring_documents
 outputs.update(authoring_documents())
 from grea.contracts.evidence import documents as evidence_documents
 outputs.update(evidence_documents())
+from grea.contracts.qa_smoke import documents as qa_smoke_documents
+outputs.update(qa_smoke_documents())
+from grea.contracts.qa_progression import documents as qa_progression_documents
+outputs.update(qa_progression_documents())
+from grea.contracts.ui_smoke import documents as ui_smoke_documents
+outputs.update(ui_smoke_documents())
 from grea.contracts.lifecycle_data import documents as lifecycle_data_documents
 outputs.update(lifecycle_data_documents())
+from grea.contracts.reviewed_bodies import documents as reviewed_body_documents
+outputs.update(reviewed_body_documents())
+from grea.contracts.source_refresh import documents as source_refresh_documents
+outputs.update(source_refresh_documents())
+from grea.contracts.conversion_batches import documents as conversion_batch_documents
+outputs.update(conversion_batch_documents())
+from grea.contracts.unity_reference_repairs import documents as reference_repair_documents
+outputs.update(reference_repair_documents())
 outputs['unity-capabilities.json']=capability_matrix()
 # Input documents authored from Skills ship the same generated schema bytes.
 # Runtime contracts remain canonical here, never manually copied into references.
@@ -40,9 +54,11 @@ skill_assets={
  'change-contract.schema.json':'grea-develop',
  'theme-map.schema.json':'grea-develop',
  'art-ledger.schema.json':'grea-develop',
+ 'qa-progression-suite.schema.json':'grea-develop',
+ 'development/unity-reference-repair-request.schema.json':'grea-develop',
 }
 paths={str(Path('schemas')/name):value for name,value in outputs.items()}
-paths.update({str(Path('plugin/skills')/skill/'assets'/name):outputs[name]
+paths.update({str(Path('plugin/skills')/skill/'assets'/Path(name).name):outputs[name]
               for name,skill in skill_assets.items()})
 failed=[]
 for name,value in paths.items():

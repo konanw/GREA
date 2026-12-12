@@ -8,7 +8,7 @@ from recovery.code.wasm.test_source_call_adapters import fixture as wrapper_fixt
 from recovery.test_wasm_code_sources import section, uleb
 
 
-def fixture(root,*,wrong_parent=False,wrong_underlying=False,missing_value=False,byref=False,reference_kind=False,nested=False,typed_parameter=False,**options):
+def fixture(root,*,wrong_parent=False,wrong_underlying=False,missing_value=False,byref=False,reference_kind=False,nested=False,typed_parameter=False,underlying_kind=8,**options):
     args=wrapper_fixture(root,**options);p=Path(args.manifest);q=json.loads(p.read_text());raw=bytearray((root/'metadata').read_bytes())
     def table(i):
         at,size=struct.unpack_from('<II',raw,8+i*8);return raw[at:at+size]
@@ -41,7 +41,7 @@ def fixture(root,*,wrong_parent=False,wrong_underlying=False,missing_value=False
             memory=bytearray(data[-1024:])
             def put(at,*xs):struct.pack_into('<'+'I'*len(xs),memory,at,*[x&0xffffffff for x in xs])
             put(56,10,128);put(72,5,192);put(192,0,0,224,228,0);put(224,8,8)
-            for i,at,value,kind in [(5,896,2,17),(6,904,3,18 if reference_kind else 17),(7,912,0,8),(8,920,4,18),(9,928,0,9 if wrong_underlying else 8)]:
+            for i,at,value,kind in [(5,896,2,17),(6,904,3,18 if reference_kind else 17),(7,912,0,underlying_kind),(8,920,4,18),(9,928,0,underlying_kind ^ 1 if wrong_underlying else underlying_kind)]:
                 put(128+i*4,at);put(at,value,kind<<16|6|((1<<29)if byref and i==6 else 0))
             put(40,2,320);put(320,336,348);put(336,1,344);put(344,896);put(348,1,356);put(356,904)
             put(64,3,640);put(640,1,-1,0,2,-1,0,1,-1,1);put(800,0xc0000005)
@@ -75,6 +75,7 @@ public class Enum // TypeDefIndex: 4
 {
 }
 '''
+    if underlying_kind!=8:dump=dump.replace('public int value__','public '+{4:'sbyte',5:'byte',6:'short',7:'ushort',9:'uint',10:'long',11:'ulong'}[underlying_kind]+' value__')
     if nested:dump+='''// Namespace: Example
 public struct Box<T> // TypeDefIndex: 5
 {
@@ -85,7 +86,7 @@ public class ValueType // TypeDefIndex: 6
 }
 '''
     if typed_parameter:dump=dump.replace('Run(int n)','Run('+('Box<string>'if nested else'ActualCode')+' n)').replace('Echo<T>(int value','Echo<T>(T value')
-    (root/'dump').write_text(dump);q['dump']['sha256']=hashlib.sha256(dump.encode()).hexdigest();p.write_text(json.dumps(q));args.expected_manifest=hashlib.sha256(p.read_bytes()).hexdigest();return args
+    (root/'dump').write_text(dump, newline="\n");q['dump']['sha256']=hashlib.sha256(dump.encode()).hexdigest();p.write_text(json.dumps(q));args.expected_manifest=hashlib.sha256(p.read_bytes()).hexdigest();return args
 
 
 def recovered(root,**options):return json.loads(Path(prepare(fixture(root,**options))['report']).read_text())
@@ -111,6 +112,17 @@ def test_source_registered_nested_value_argument_preserves_closed_reference(tmp_
 def test_shared_enum_as_actual_generic_parameter_keeps_enum_value_identity(tmp_path):
     r=recovered(tmp_path,typed_parameter=True);assert not r['blockedMethods'];m=r['methods'][0]
     assert '@Echo<Example.ActualCode>(@n,'in m['source']
+
+
+@pytest.mark.parametrize('kind', [4,5,6,7,9])
+def test_sharing_checks_the_signed_backing_even_when_both_arguments_use_i32(tmp_path, kind):
+    positive = recovered(tmp_path/'equal', underlying_kind=kind, typed_parameter=True)
+    assert not positive['blockedMethods']
+    call, = (op for op in positive['methods'][0]['stateIR']['operations'] if op['kind']=='call')
+    proof, = call['source']['genericSharing']['methodArguments']
+    assert proof['implemented']['underlyingKind'] == proof['called']['underlyingKind'] == kind
+    negative = recovered(tmp_path/'different', underlying_kind=kind, typed_parameter=True, wrong_underlying=True)
+    assert negative['blockedMethods'] and not negative['methods']
 
 
 def test_nested_value_generic_parameter_never_becomes_a_reference(tmp_path):

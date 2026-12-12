@@ -1,0 +1,139 @@
+{
+  "schemaVersion": 1,
+  "stage": "Creator 2.4 extension sort queue in the default Unity export",
+  "engine": "Unity 6000.6.2f1 macOS arm64 Metal",
+  "sourceNativeAdapters": {
+    "cc.SortOrder": {
+      "evidence": {
+        "end": 650863,
+        "sha256": "23a8bffdf3a210c5e3fd7a1fe8b6fb36ce31a34c8937389f4e985aaad449ebe5",
+        "start": 650152
+      },
+      "kind": "unity_sort_queue",
+      "linkedSources": [
+        {
+          "end": 926877,
+          "sha256": "31f38ea2827662b9c1e5b7a7b111f0647bd784b96a16b3f35f86473ef7333d01",
+          "start": 920701
+        }
+      ],
+      "path": "cc.SortOrder",
+      "paths": [
+        "cc.SortOrder"
+      ],
+      "sourceSha256": "6ff7859cfe0694f863a46ae8bc5050bcaa45854ba6dfd7a567480ba0069d7d57"
+    },
+    "cc.SortRoot": {
+      "evidence": {
+        "end": 651570,
+        "sha256": "5f78b1d745743db168fd322d01209ff936cc8141ccf6fcba66c895df49c62599",
+        "start": 650873
+      },
+      "kind": "unity_sort_queue",
+      "linkedSources": [
+        {
+          "end": 926877,
+          "sha256": "31f38ea2827662b9c1e5b7a7b111f0647bd784b96a16b3f35f86473ef7333d01",
+          "start": 920701
+        },
+        {
+          "end": 606869,
+          "sha256": "b45ce5f2e6955f182127e18a4c5f14dbc4b8206b9e75f63f5821995f317b00b2",
+          "start": 603637
+        }
+      ],
+      "path": "cc.SortRoot",
+      "paths": [
+        "cc.SortRoot"
+      ],
+      "sourceSha256": "6ff7859cfe0694f863a46ae8bc5050bcaa45854ba6dfd7a567480ba0069d7d57"
+    }
+  },
+  "sourcePackageReferences": {
+    "cc.SortOrder": 12,
+    "cc.SortRoot": 11
+  },
+  "typedGraphComponents": {
+    "cc.SortOrder": 1229,
+    "cc.SortRoot": 248
+  },
+  "nativeFixtures": [
+    {
+      "canvas": "overlay",
+      "viewport": [
+        512,
+        512
+      ],
+      "features": [
+        "Source constructor and name lookup",
+        "Disabled order drops to zero",
+        "Live key changes and stable traversal ties",
+        "Nested groups including high and low child keys",
+        "Stencil and rect clip",
+        "Native raycast targets",
+        "Reparenting original nodes and restoring native drawing on root disable"
+      ],
+      "imageSha256": "ec8ed0555ea2d637ff9943f12c2a73b602447f87534ea3afcea4e62a3a1fdc97",
+      "rawLogSha256": "44fad8416ca6e29ba5731f8ec7f76ed33d3bafa8ea00c41a80b8c5334f41ce1b"
+    },
+    {
+      "canvas": "projected world space",
+      "viewport": [
+        512,
+        512
+      ],
+      "features": [
+        "Source constructor and name lookup",
+        "Disabled order drops to zero",
+        "Live key changes and stable traversal ties",
+        "Nested groups including high and low child keys",
+        "Stencil and rect clip",
+        "Native raycast targets",
+        "Reparenting original nodes and restoring native drawing on root disable"
+      ],
+      "imageSha256": "ec8ed0555ea2d637ff9943f12c2a73b602447f87534ea3afcea4e62a3a1fdc97",
+      "rawLogSha256": "936568eaf384b9c2b187995cf0c47057006504ae09ed9444b517c67853faea29"
+    }
+  ],
+  "wholePackage": {
+    "files": 16728,
+    "sourceStartupSha256": "21af08e48846f6ad1a2e0673b0c945358136723b1664f0cd1f6ec9b3df6c5cb5",
+    "nativeComponentAdapter": true,
+    "verifiedSourceStageReuse": "verified-source-stages-v2"
+  },
+  "gamePlayer": {
+    "executableSha256": "57039afad37388e489ac49af169cfb1998442d2b1aba7fe371fab11fda70e1a2",
+    "framebuffer": [
+      750,
+      1334
+    ],
+    "sameRoleBoardAndRevision": true,
+    "coldStarts": [
+      {
+        "phase": "fresh",
+        "sourceWindowLoaded": true,
+        "sourcePlayableStart": true,
+        "subsequentDialogueLines": 6,
+        "windowFrameSha256": "086a51feb3a84459226cf733f3c266b3ae454ff09ed1320183c9389ab30963a6",
+        "playerLogSha256": "e36fa655e93bcbbb55dbad63159ee7a6ac8dfb881f004dec09cbc6aa454706f8",
+        "sortQueuePresentationErrors": 0,
+        "nativeShutdownVerified": true
+      },
+      {
+        "phase": "reopened",
+        "sourceWindowLoaded": true,
+        "sourcePlayableStart": true,
+        "subsequentDialogueLines": 6,
+        "windowFrameSha256": "60654e9d522d418d965dd5e2e57e72cb7384f5e7ac17450bc11b8afd4adf3208",
+        "playerLogSha256": "c55f84d7061f12037209fb6ac5995c8164badfe71607ed03733d0b8f73951e50",
+        "sortQueuePresentationErrors": 0,
+        "nativeShutdownVerified": false
+      }
+    ]
+  },
+  "boundary": "The complete sort-queue fixture passed. The source tutorial window opened in both default Player launches. The next guide action stopped while refreshing the node matrix; a merge and HomeScreen input remain unverified.",
+  "automatedChecks": {
+    "pipelineAndArchitecture": 76,
+    "subtests": 225
+  }
+}

@@ -1,0 +1,13 @@
+{
+ "schemaVersion": 1, "game": "__GAME__", "realm": "r1", "profile": "single", "instance": "single-1",
+ "gateway": {"transports": ["websocket"], "listen": "0.0.0.0:8080", "proxyTermination": true, "trustedProxies": ["192.0.2.0/24"]},
+ "storage": {"driver": "mysql", "mysql": {
+  "login": {"dsnFile": "/run/secrets/login.dsn", "tls": {"ca": "/run/secrets/mysql-ca.pem"}},
+  "world": {"dsnFile": "/run/secrets/world.dsn", "tls": {"ca": "/run/secrets/mysql-ca.pem"}},
+  "game": {"dsnFile": "/run/secrets/game.dsn", "tls": {"ca": "/run/secrets/mysql-ca.pem"}},
+  "billing": {"dsnFile": "/run/secrets/billing.dsn", "tls": {"ca": "/run/secrets/mysql-ca.pem"}},
+  "chat": {"dsnFile": "/run/secrets/chat.dsn", "tls": {"ca": "/run/secrets/mysql-ca.pem"}}}},
+ "cache": {"driver": "redis", "redis": {"endpoint": "redis:6379", "prefix": "__GAME__:r1:", "passwordFile": "/run/secrets/redis.password", "tls": {"ca": "/run/secrets/redis-ca.pem"}}},
+ "login": {"providers": [{"type": "platform"}]},
+ "healthListen": "0.0.0.0:9090"
+}

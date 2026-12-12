@@ -34,6 +34,37 @@ def test_resolves_original_generic_argument_instead_of_guessing_component():
     assert row['methodArguments'][0]['typeDefinitionIndex']==1
 
 
+def test_registered_rectangular_arrays_keep_rank_and_nested_element_order():
+    from grea.recovery.code.wasm.wasm_generic_facts import type_key
+    _, metadata, raw, put = fixture()
+    put(152, 168, 20 << 16)
+    put(168, 128, 2, 0, 0)
+    put(192, 152, 29 << 16)
+    put(200, 216, 20 << 16)
+    put(216, 192, 3, 0, 0)
+    image = DataImage()
+    image.add(data_module(0, raw))
+    resolver = Resolver(image, metadata, 0)
+    assert resolver.type(152)['name'] == 'Example.Outline[,]'
+    assert resolver.type(192)['name'] == 'Example.Outline[][,]'
+    assert resolver.type(200)['name'] == 'Example.Outline[,,][][,]'
+    rank_two = resolver.type(152)
+    put(168, 128, 3, 0, 0)
+    image.add(data_module(0, raw))
+    assert type_key(rank_two) != type_key(resolver.type(152))
+
+
+@pytest.mark.parametrize('shape,sizes,lowers', [(0,0,0),(1,0,0),(33,0,0),(0x102,0,0),(2,240,0),(2,0,240)])
+def test_rectangular_array_requires_supported_rank_and_unspecified_dimensions(shape, sizes, lowers):
+    _, metadata, raw, put = fixture()
+    put(152, 168, 20 << 16)
+    put(168, 128, shape, sizes, lowers)
+    image = DataImage()
+    image.add(data_module(0, raw))
+    with pytest.raises(ValueError, match='rank and unspecified bounds'):
+        Resolver(image, metadata, 0).type(152)
+
+
 @pytest.mark.parametrize('kind,label',[(1,'type-info'),(2,'il2cpp-type')])
 def test_type_usage_indexes_registered_types_not_type_definitions(kind,label):
     _,meta,raw,put=fixture()
@@ -85,6 +116,17 @@ def test_rejects_cycles_and_nongeneric_method_with_type_arguments():
     with pytest.raises(ValueError,match='nongeneric'):Resolver(image,meta,0).usage(144)
 
 
+def test_the_wall_clock_deadline_is_a_runaway_guard_not_a_working_limit():
+    import time
+    image=DataImage();image.add(data_module(0,bytes(16)))
+    # A preparation of several minutes on a busy machine has to finish well inside it.
+    assert image.DEADLINE_SECONDS>=3600 and image.deadline-time.monotonic()>image.DEADLINE_SECONDS-5
+    assert image.word(0)==0
+    image.deadline=time.monotonic()-1
+    with pytest.raises(ValueError,match='read budget'):image.word(4)
+    assert image.word(0)==0  # a cached word costs nothing
+
+
 def test_expansion_and_read_budgets():
     image,meta,_,_=fixture();resolver=Resolver(image,meta,0);resolver.type_visits=16384
     with pytest.raises(ValueError,match='expansion'):resolver.usage(144)
@@ -124,6 +166,29 @@ def test_static_blob_uses_field_reference_owner_and_relative_index():
     assert row['metadataFieldIndex']==1 and row['fieldRefIndex']==0
     assert row['hex']==payload.hex() and row['bytes']==4
     assert row['sha256']==hashlib.sha256(payload).hexdigest()
+
+
+def test_primitive_static_blob_checks_compiler_owner_and_exact_storage():
+    from grea.recovery.code.il2cpp_arrays import field_blob
+
+    _, meta, raw, payload = blob_fixture()
+    names = [
+        dict(typeDefinitionIndex=0, name='<PrivateImplementationDetails>'),
+        dict(name='int', initializerStorageBytes=4),
+        dict(name='long', initializerStorageBytes=8),
+    ]
+    def decoded():
+        return field_blob(raw, meta, names.__getitem__, 144, 0x80000001, 0)
+
+    assert decoded()['hex'] == payload.hex()
+
+    struct.pack_into('<i', raw, 212, 2)
+    with pytest.raises(ValueError, match='default type differs'):
+        decoded()
+    struct.pack_into('<i', raw, 212, 1)
+    names[0]['name'] = 'UserData'
+    with pytest.raises(ValueError, match='Only bounded compiler static-array blobs'):
+        decoded()
 
 
 def test_static_blob_rejects_duplicate_default_without_collecting_rows():

@@ -32,9 +32,12 @@ class ReviewContractTests(unittest.TestCase):
                 patch.dict(os.environ,{'GREA_SYSTEM_BIN':str(self.root)}):
             entry = registry.tool('jadx')
             self.assertEqual(registry.presence(entry)['state'],'unavailable')
-            exe = self.root/'jadx';exe.write_text('#!/bin/sh\nexit 0\n');exe.chmod(0o755)
+            name = 'jadx.exe' if os.name == 'nt' else 'jadx'
+            exe = self.root / name
+            exe.touch()
+            exe.chmod(0o755)
             report=registry.presence(entry)
-            self.assertEqual(report['state'],'detected');self.assertEqual(report['executable'],str(exe))
+            self.assertEqual(report['state'],'detected');self.assertEqual(Path(report['executable']), exe)
 
     def test_session_explicit_skill_compatibility(self):
         from grea import __version__

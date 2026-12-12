@@ -1,0 +1,25 @@
+#!/bin/sh
+# Build the server image offline from the module cache: vendor into a temporary context, no network.
+set -eu
+cd "$(dirname "$0")/__ROOT_REL__"
+image="${1:-__GAME__-server:local}"
+base_image="$(awk '/^FROM / { print $2; exit }' __OUT__/Dockerfile)"
+docker image inspect "$base_image" >/dev/null
+context="$(mktemp -d)"
+trap 'rm -rf "$context"' EXIT
+# Exclusions apply at the module root only (bsdtar patterns are not anchored, so tar is not used here).
+python3 -I - "$context" <<'PY'
+import shutil, sys
+from pathlib import Path
+skip = {".git", "bin", "data", "GreaRewrite", "node_modules", "vendor"}
+for entry in sorted(Path(".").iterdir()):
+    if entry.name in skip:
+        continue
+    dest = Path(sys.argv[1]) / entry.name
+    if entry.is_dir() and not entry.is_symlink():
+        shutil.copytree(entry, dest, symlinks=True, ignore=shutil.ignore_patterns(".local") if entry.name == "__OUT__" else None)
+    else:
+        shutil.copy2(entry, dest, follow_symlinks=False)
+PY
+GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local GOWORK=off go mod vendor -o "$context/vendor"
+docker build --network=none --pull=false -f __OUT__/Dockerfile -t "$image" "$context"

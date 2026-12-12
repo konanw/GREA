@@ -1,0 +1,110 @@
+{
+  "feature": "Creator 38 LTS published modules and Unity startup",
+  "toolVersion": "1.2.4",
+  "officialReference": {
+    "version": "3.8.8",
+    "sourceRevision": "411f98df047c25902f93440d4b22925c2fb65461",
+    "viewSourceSha256": "99eaf20fdd801665ca00be6f3879e0fc1b9c9889f6360f7c0d847b1df23f5117",
+    "declarationSha256": "4b549dcfd4be065f081fd842749efb8de2c44a941306ec39630ec80240f4036a",
+    "documentedOwners": 924,
+    "documentedMethodEntries": 4136
+  },
+  "unity": "6000.6.2f1",
+  "nativeGraphics": "Metal",
+  "sdkViewportStrategyVectors38": 20,
+  "projects": [
+    {
+      "source": "Creator 3.8.8 editor Web Mobile debug build of hello-3d-world with a source numeric probe",
+      "inventorySha256": "05746a0fae3bd68a8efd07a034636e5f4d4ad798f67289fb7bbf29e513c97675",
+      "inputFiles": 70,
+      "route": {
+        "baseline": "3.8",
+        "baselineId": "38",
+        "declaredProfile": null,
+        "serializationProfile": "cocos-3.8.7-bundle",
+        "sourceVersion": "3.8.8"
+      },
+      "sourceStartup": {
+        "assembly": "GreaRecovery.SourcePackage",
+        "baselineId": "38",
+        "bootstrapScene": "Assets/Game/Scenes/Creator38Entry.unity",
+        "engineMethods": 555,
+        "entries": [
+          "virtual:///prerequisite-imports/main"
+        ],
+        "evidence": "Analysis/Code/Creator/creator38-modules.json",
+        "modules": 12,
+        "runtimeValidation": "not_run",
+        "startupScope": "preloaded_bundle_scripts",
+        "status": "installed"
+      },
+      "engineProviders": [
+        {
+          "modules": 1,
+          "provider": "source-package",
+          "sha256": "962511e77955ae30e8a679a7751b123f9445fe76f4d105f7117f281faed291c4",
+          "version": null
+        }
+      ],
+      "compiledMethodFamilies": 74,
+      "rawResourceNormalization": {
+        "components": 10,
+        "fonts": 0,
+        "jsonAssets": 0,
+        "nodes": 12,
+        "spriteFrames": 0
+      },
+      "stockLogSha256": "799117ec5f87a2e8d9ffb30bc914e20fe0187cfe1512346a9ddbdd454cf3589b",
+      "probeLogSha256": "807831b750a015941c01645cffc5ce09b11c92c284f5fc427d86f86b0519d085",
+      "stockAndObserverSourceAssemblySha256": "265249a8e2a9276d2af5540c9c9cbf3a84a26c62e2d8ebfda3c781f521f5cb8f",
+      "observed": "Native38Proof 9,14,18,91,1 view=750,600 actual=750,600"
+    },
+    {
+      "source": "System-format TypeScript modules emitted by the installed SDK compiler",
+      "inventorySha256": "b6e26395ef73ffa428bfc5be66c2904f57f2e7c0a78fdade845d38af88342aa6",
+      "inputFiles": 12,
+      "route": {
+        "baseline": "3.8",
+        "baselineId": "38",
+        "declaredProfile": null,
+        "serializationProfile": "cocos-3.8.7-bundle",
+        "sourceVersion": "3.8.8"
+      },
+      "sourceStartup": {
+        "assembly": "GreaRecovery.SourcePackage",
+        "baselineId": "38",
+        "bootstrapScene": "Assets/Game/Scenes/Creator38Entry.unity",
+        "engineMethods": 514,
+        "entries": [
+          "entry.js"
+        ],
+        "evidence": "Analysis/Code/Creator/creator38-modules.json",
+        "modules": 2,
+        "runtimeValidation": "not_run",
+        "startupScope": "explicit_module_entries",
+        "status": "installed"
+      },
+      "engineProviders": [
+        {
+          "modules": 1451,
+          "provider": "creator38-sdk",
+          "sha256": "0c3797e29940e5b4d0b6b3be6d22fb8ac91b70da5fee953c9cf8091dfd071acc",
+          "version": "3.8.8"
+        }
+      ],
+      "compiledMethodFamilies": 72,
+      "rawResourceNormalization": {
+        "components": 0,
+        "fonts": 0,
+        "jsonAssets": 0,
+        "nodes": 1,
+        "spriteFrames": 1
+      },
+      "stockLogSha256": "bf99d9df1741cf4386d2be1474daa1076715995586d66761d23ad796b0ef60d2",
+      "probeLogSha256": "8cc8fef66f9bc3205f3a087246aad8ac309ec669a25bc7f3512f7b5c206894f2",
+      "stockAndObserverSourceAssemblySha256": "f0b4f612b1ed1c89d4a411319438717eef6eee0cd7266c6513af500f9b37756f",
+      "observed": "Native38Proof 9,14,18,91,1,750,600,0,19,1.171875 actual=750,600"
+    }
+  ],
+  "scope": "Stock standalone startup and source module exports. Scene renderer, all engine methods and complete business flows require separate runtime evidence."
+}

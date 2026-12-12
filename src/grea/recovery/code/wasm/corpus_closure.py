@@ -27,12 +27,12 @@ MAX_REFERENCES = 1024
 DEEP_NESTING = 128
 PREDEFINED_ASSEMBLIES = frozenset(('Assembly-CSharp', 'Assembly-CSharp-firstpass', 'Assembly-CSharp-Editor', 'Assembly-CSharp-Editor-firstpass'))
 _KEYS = {'schemaVersion', 'assemblies', 'sharedSourceRoots', 'references', 'declarationAssemblies',
-         'declarationReferences', 'defines', 'maxIterations'}
+         'declarationReferences', 'defines', 'maxIterations', 'assemblyGraph', 'providerSurfaces'}
 
 
 def tool_source():
     path = Path(__file__).resolve().parents[2] / 'targets' / 'unity_source' / TOOL
-    return path.read_text(encoding='utf-8')
+    return path.read_text(encoding='utf-8') + '\n' + path.with_name('CorpusProviderSurface.cs').read_text(encoding='utf-8')
 
 
 def _implicit_reference(name):
@@ -107,7 +107,59 @@ def _sources(base, roots, label):
     return files
 
 
-def close(args, *, run_tool):
+def assembly_graph(rows, selected):
+    if not isinstance(rows, list) or not 1 <= len(rows) <= MAX_ASSEMBLIES:
+        raise ValueError('A bounded assembly graph is required')
+    graph, seen = {}, set()
+    for row in rows:
+        if not isinstance(row, dict) or set(row) != {'name', 'projectReferences'}:
+            raise ValueError('Expected an assembly name and its direct project references')
+        name, refs = row['name'], row['projectReferences']
+        _check_assembly_name(name, seen)
+        if not isinstance(refs, list) or not all(isinstance(r, str) for r in refs) or len(refs) != len(set(refs)):
+            raise ValueError('Invalid project references for ' + name)
+        graph[name] = sorted(refs)
+    if not set(selected) <= graph.keys() or any(set(refs) - graph.keys() for refs in graph.values()):
+        raise ValueError('Source assembly or project reference is absent from the pinned graph')
+    done = set()
+
+    def visit(name, visiting):
+        if name in visiting:
+            raise ValueError('Cyclic assembly graph: ' + name)
+        if name not in done:
+            for dep in graph[name]:
+                visit(dep, visiting | {name})
+            done.add(name)
+    for name in graph:
+        visit(name, set())
+    return [dict(name=name, projectReferences=graph[name]) for name in sorted(graph)]
+
+
+def provider_surfaces(base, rows, references):
+    if not isinstance(rows, list) or len(rows) > MAX_ASSEMBLIES:
+        raise ValueError('Expected a bounded provider surface list')
+    targets = {p.stem: p for p in references}
+    result, seen = [], set()
+    for row in rows:
+        if not isinstance(row, dict) or set(row) != {'assembly', 'original', 'review', 'types'}:
+            raise ValueError('A provider surface requires explicit original declarations, review and types')
+        name = row['assembly']
+        _check_assembly_name(name, seen)
+        types = row['types']
+        if (name not in targets or not isinstance(types, list) or not 1 <= len(types) <= 128 or
+                not all(isinstance(t, str) and re.fullmatch(r'[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*(?:`[1-9][0-9]*)?', t) for t in types)
+                or len(set(types)) != len(types)):
+            raise ValueError('Invalid visibility migration for ' + name)
+        original, = _pinned_files(base, [row['original']], 'Original provider declarations', required=True)
+        review = row['review']
+        if not isinstance(review, dict) or set(review) != {'path', 'sha256'} or not pinned(safe(base/review['path']), review['sha256']).strip():
+            raise ValueError('Pinned nonempty provider migration review required')
+        result.append(dict(target=str(targets[name]), targetSha256=_digest(targets[name]), original=str(original),
+                           originalSha256=row['original']['sha256'], reviewSha256=review['sha256'], types=sorted(types)))
+    return result
+
+
+def close(args, *, run_tool, corpus_root=None):
     """Validate the pinned request, run the Roslyn closure tool and write the receipt.
 
     ``run_tool(source_text, request_path)`` is supplied by the caller that owns
@@ -157,7 +209,14 @@ def close(args, *, run_tool):
     roots = [safe(base / root) for row in rows for root in row['roots']] + [safe(base / root) for root in spec.get('sharedSourceRoots', [])]
     out = new_output(args.output, [manifest, *roots])
     request = out / 'tool-request.json'
-    write_json(request, dict(output=str(out), maxIterations=limit, defines=defines,
+    extra = {}
+    if 'assemblyGraph' in spec:
+        extra['assemblyGraph'] = assembly_graph(spec['assemblyGraph'], [a['name'] for a in assemblies])
+    if 'providerSurfaces' in spec:
+        extra['providerSurfaces'] = provider_surfaces(base, spec['providerSurfaces'], references)
+    if corpus_root:
+        extra.update(emitAssemblies=True, logicalPaths={p: Path(p).relative_to(corpus_root).as_posix() for p in source_paths})
+    write_json(request, dict(**extra, output=str(out), maxIterations=limit, defines=defines,
                              references=[str(p) for p in references],
                              assemblies=[dict(name=a['name'], sources=[str(p) for p in a['sources']]) for a in assemblies],
                              sharedSources=[str(p) for p in shared],
@@ -219,5 +278,15 @@ def close(args, *, run_tool):
             'Remaining errors are reported with their codes and are not hidden by generated declarations.',
             'Bodies nested deeper than %d braces are listed in deepNesting: a host compiler with a smaller stack may reject them (CS8078) although this compilation accepts them.' % DEEP_NESTING,
         ])
+    if corpus_root:
+        receipt['binaries'] = report['binaries']
+        generated = {p.relative_to(out).as_posix(): _digest(p) for p in declared}
+        if generated != report['generatedSourceHashes']:
+            raise ValueError('Generated declarations differ from the sources Roslyn compiled')
+        logical = {extra['logicalPaths'][p]: compiled[p] for p in source_paths}
+        logical.update(generated)
+        receipt['sources']['portableSha256'] = hashlib.sha256(encoded(sorted(logical.items()))).hexdigest()
+    if 'providerSurfaces' in extra:
+        receipt['providerSurfaces'] = report['providerSurfaces']
     write_json(out / 'closure.json', receipt)
     return receipt

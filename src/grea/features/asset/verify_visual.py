@@ -23,7 +23,7 @@ def verify(args):
         if not path.startswith('Assets/') or not target.is_relative_to(project / 'Assets') or not target.is_file():
             raise ValueError(f'Invalid native asset path: {path}')
     out = new_output(args.output, [project, editor, paths])
-    (out / 'new-paths.txt').write_text('\n'.join(selected) + '\n', encoding='utf-8')
+    (out / 'new-paths.txt').write_text('\n'.join(selected) + '\n', encoding='utf-8', newline="\n")
     probe = project / 'Assets/Game/Editor/Validators/GreaVisualAssetReadback.cs'
     source = Path(__file__).with_name('VisualAssetReadback.cs.txt').read_bytes().replace(
         b'namespace Grea.VisualRecovery {', b'namespace Grea.VisualReadbackProbe {')
@@ -61,7 +61,7 @@ def verify(args):
                       objectFingerprints=str(out / 'object-fingerprints.tsv'),
                       editorCacheReferences=str(out / 'editor-cache.tsv'), fingerprintVersion=2,
                       verificationScope='Persistent identity and references; not visual or gameplay equivalence')
-        (out / 'result.json').write_text(json.dumps(result, indent=2))
+        (out / 'result.json').write_text(json.dumps(result, indent=2), newline="\n")
         return result
     except subprocess.TimeoutExpired as error:
         raise ValueError(f'Unity readback timed out; inspect {out / "unity.log"}') from error

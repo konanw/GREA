@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "scope": "Typed field snapshot hydration in a whole-package Creator-to-Unity export",
+  "sourceSemantics": {
+    "inspectedCreatorVersions": [
+      "2.4.15",
+      "3.8.8"
+    ],
+    "references": "Nested source node and component IDs resolve against the owning instance. Asset IDs use the existing bundle lookup.",
+    "compatibility": "The authored snapshot JSON remains the carrier. Primitive values, nested arrays and object type tags are retained."
+  },
+  "exports": [
+    "Creator 24 whole-package Unity startup",
+    "Creator 38 Unity startup"
+  ],
+  "managed": {
+    "pytestPassed": 49,
+    "subtestsPassed": 218,
+    "checked": "The generated runtime restores nested primitives, nulls, node, component and asset references. The same source ID resolves to a different node in each owning instance."
+  },
+  "player": {
+    "sourceBaseline": "24",
+    "Unity": "6000.6.2f1 macOS",
+    "fullNativeBuild": true,
+    "scene": "source launch scene",
+    "viewport": [
+      750,
+      1334
+    ],
+    "graphics": "Metal",
+    "checks": [
+      "Cold start an existing save.",
+      "Open the original chooser and show saved progress and locked entries.",
+      "Use the source back control to return to the street.",
+      "Open the original main board and wait for the source scene transition to finish.",
+      "Reopen the database and verify the board, progression and economy are unchanged."
+    ],
+    "normalExit": true,
+    "foregroundSamples": 114,
+    "playerBecameForeground": false,
+    "buildLogSha256": "695bd9b2b3a198a20fa97bf6caa707358ade148e0ce5811a63e1be05af379667",
+    "receiptSha256": "4a211a71e8401a2d8dcdd6e1b2b8023659f826cb66cc7220db0e9a0d4749acb9",
+    "chooserFrameSha256": "a009fdcc3a01fb1700c31e9ebbaa5a46a1b6d31d3b77bdcb05c4cea773243d87",
+    "reentryFrameSha256": "9e4e1cc18d72c77d792b808ca77433d32c0c2960a585c457b2e0c6b1c8940676"
+  }
+}

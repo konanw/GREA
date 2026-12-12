@@ -13,6 +13,7 @@ import unittest
 from unittest.mock import patch
 
 from grea.development.debug import _app_arguments, _identity, inspect_native, inspect_session, screenshot_record, start, stop, tail
+from grea.host.interactive import probe_pid
 from grea.kernel.errors import DevelopmentError
 from grea.kernel.io import load, read, write_json
 from grea.kernel.output_limits import digest_file
@@ -154,6 +155,7 @@ class DebugSessionTests(unittest.TestCase):
             time.sleep(0.05)
         self.fail('debug worker status did not reach expected state: '+str(status_path))
 
+    @unittest.skipUnless(os.name == 'posix', 'Detached macOS candidate fixture executes a Unix shebang')
     def test_detached_worker_records_mock_exit_and_stop_without_session_write_race(self):
         with tempfile.TemporaryDirectory(dir=os.environ.get('GREA_DEVELOPMENT_TEST_TMPDIR')) as temp:
             root = Path(temp)
@@ -214,6 +216,7 @@ class DebugSessionTests(unittest.TestCase):
                     with self.assertRaises(DevelopmentError): start(manifest, root/'no-worker', digest_file(manifest), **args)
                     self.assertFalse((root/'no-worker').exists()); popen.assert_not_called()
 
+    @unittest.skipUnless(os.name == 'posix', 'Cold-start macOS candidate fixture executes a Unix shebang')
     def test_observation_reaches_exact_new_root_and_cold_start_keeps_artifact(self):
         with tempfile.TemporaryDirectory(dir=os.environ.get('GREA_DEVELOPMENT_TEST_TMPDIR')) as temp:
             root = Path(temp).resolve()
@@ -238,13 +241,14 @@ class DebugSessionTests(unittest.TestCase):
                 self.assertEqual((run/'player.log').read_text(), 'native-log-marker')
                 self.assertIsInstance(ended['artifactVerificationAfter'], dict)
                 self.assertEqual(digest_file(manifest), original)
-                absent = subprocess.run(['ps','-p',str(ended['pid']),'-o','pid='], capture_output=True, text=True)
-                self.assertEqual(absent.stdout.strip(), '')
+                with self.assertRaises(ProcessLookupError):
+                    probe_pid(ended['pid'])
                 pids.append(ended['pid'])
             self.assertNotEqual(*pids)
             with self.assertRaises(DevelopmentError):
                 start(manifest, root/'first cold run', original, observation_spec=spec, expected_observation=expected)
 
+    @unittest.skipUnless(os.name == 'posix', 'MacOS candidate fixture uses a Unix shebang, signals and ps')
     def test_legacy_stop_file_reaps_only_owned_child_and_deadline_shortens_budget(self):
         with tempfile.TemporaryDirectory(dir=os.environ.get('GREA_DEVELOPMENT_TEST_TMPDIR')) as temp:
             root = Path(temp).resolve()
@@ -302,11 +306,17 @@ class DebugSessionTests(unittest.TestCase):
             def injected(path, status, **fields):
                 if status == 'running': raise OSError('simulated status write failure after spawn')
                 return original(path, status, **fields)
-            with patch('grea.development.debug._write_status', side_effect=injected): debug._worker(launched['session'])
+            app_arguments = debug._app_arguments
+            def python_candidate(*args, **kwargs):
+                return [sys.executable, *app_arguments(*args, **kwargs)]
+            with patch.object(debug, '_write_status', side_effect=injected), \
+                 patch.object(debug, '_app_arguments', side_effect=python_candidate):
+                debug._worker(launched['session'])
             ended = load(read(Path(launched['session']).with_name('status.json')))
-            self.assertEqual(ended['status'], 'failed'); self.assertTrue(ended['childReaped'])
-            absent = subprocess.run(['ps','-p',str(ended['pid']),'-o','pid='],capture_output=True,text=True)
-            self.assertEqual(absent.stdout.strip(), '')
+            self.assertEqual(ended['status'], 'failed')
+            self.assertTrue(ended['childReaped'])
+            with self.assertRaises(ProcessLookupError):
+                probe_pid(ended['pid'])
 
     def transaction(self, root, unity=False, operation='validate.play', play_frames=None,
                     report_status='verified', report_plan_override=None, exited=True):
@@ -326,7 +336,7 @@ class DebugSessionTests(unittest.TestCase):
         else:
             plan = dict(contract='grea-development-batch/2', schemaVersion=2, projectRoot=project, spec={})
             plan_name, journal_contract, process = 'batch-plan.json', 'grea-development-batch-transaction/2', dict(
-                pid=3456, owned=True, executable='/Applications/Unity.app/Contents/MacOS/Unity',
+                pid=3456, owned=True, executable=str(root.resolve() / 'Unity.app/Contents/MacOS/Unity'),
                 startedUtc='2026-10-26T00:00:00Z', exited=exited, exitCode=0 if exited else None)
             report = dict(status=report_status, mode='apply', planSha256='pending')
             report_name = 'native-result.json'

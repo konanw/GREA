@@ -161,6 +161,21 @@ def _remap_static_binding(value, mapping):
     return _replace_exact(value, mapping)
 
 
+def remap_authored_object_references(fields, mapping):
+    """Map local object IDs inside typed native fields, including event targets."""
+    if not fields:
+        return fields
+
+    def remap_reference(row):
+        object_id = row.get("objectId")
+        if isinstance(object_id, str) and object_id in mapping:
+            row["objectId"] = mapping[object_id]
+        return row
+
+    authored = json.loads(fields, object_hook=remap_reference)
+    return json.dumps(authored, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+
+
 def _clone_id(root, origin, kind):
     token = hashlib.sha256(origin.encode("utf-8")).hexdigest()[:16]
     return f"{root}::sync-{kind}-{token}"
@@ -314,8 +329,15 @@ def bind_sync_prefab_instances(plan, source_manifest, source_ir=None, source_pro
 
             for component in template_components:
                 cloned = _remap_static_binding(copy.deepcopy(component), identity_map)
+                if component.get("nativeSourceFields"):
+                    cloned["nativeSourceFields"] = remap_authored_object_references(component["nativeSourceFields"], identity_map)
                 cloned["sourceId"] = component_map[component["sourceId"]]
                 cloned["node"] = origin_map[component["node"]]
+                if component["type"] == "cc.Animation":
+                    # Sync clones inherit clip usage. Native motions were planned
+                    # before expansion and keep the original component identity.
+                    cloned["animationTemplateComponentId"] = component.get(
+                        "animationTemplateComponentId", component["sourceId"])
                 if cloned.get("staticFieldBinding"):
                     cloned["staticFieldBinding"]["sourceTemplateId"] = component["sourceId"]
                 if cloned.get("spineBinding"):

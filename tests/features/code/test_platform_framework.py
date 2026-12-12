@@ -17,7 +17,7 @@ def platform_fixture(tmp_path):
     struct.pack_into('<H',raw,off+68,0)
     meth,_=struct.unpack_from('<II',raw,8+5*8);struct.pack_into('<H',raw,meth+24,0x16)
     raw=raw.replace(b'op_Addition',b'PlatformApi');(tmp_path/'metadata').write_bytes(raw)
-    (tmp_path/'dump').write_text('// Namespace: SampleCore\npublic class FP // TypeDefIndex: 0\n{\n// RVA: 0x3 Offset: 0x3\npublic static int PlatformApi() { }\n}\n')
+    (tmp_path/'dump').write_text('// Namespace: SampleCore\npublic class FP // TypeDefIndex: 0\n{\n// RVA: 0x3 Offset: 0x3\npublic static int PlatformApi() { }\n}\n', newline="\n")
     for key in ('metadata','dump'):spec[key]['sha256']=hashlib.sha256((tmp_path/key).read_bytes()).hexdigest()
     spec.pop('methods');spec.update(scope='interfaces-and-basic-implementation',usingNamespaces=['System'],types=[dict(type='SampleCore.FP',typeIndex=0,asset='Assets/Game/Scripts/Main/SampleCore/FP.cs',guid='a'*32,targetAssembly='Recovered.Main')],unsupportedMethods=[],reviewedMethods=[])
     def args(name='out'):
@@ -49,7 +49,7 @@ def test_platform_rejects_incomplete_hierarchy_stale_reviews_and_unused_policy(t
     with pytest.raises(ValueError,match='Reviewed method body'):prepare(args())
     spec['reviewedMethods']=[];spec['unsupportedMethods']=[1]
     with pytest.raises(ValueError,match='Unused method policy'):prepare(args())
-    spec['unsupportedMethods']=[];p=tmp_path/'dump';p.write_text(p.read_text().replace('class FP //','class FP : MissingApi //'));spec['dump']['sha256']=hashlib.sha256(p.read_bytes()).hexdigest()
+    spec['unsupportedMethods']=[];p=tmp_path/'dump';p.write_text(p.read_text().replace('class FP //','class FP : MissingApi //'), newline="\n");spec['dump']['sha256']=hashlib.sha256(p.read_bytes()).hexdigest()
     with pytest.raises(ValueError,match='inheritance disagrees'):prepare(args())
     assert not(tmp_path/'out').exists()
 
@@ -72,7 +72,8 @@ def test_platform_signature_retains_defaults_and_rejects_unhandled_properties():
     with pytest.raises(ValueError):explicit_signature('public void Run(int x = SomeConstant) { }')
 
 
-def test_complete_interface_is_joined_to_raw_metadata_and_exported(tmp_path):
+@pytest.mark.parametrize('newline', ['\n', '\r\n'], ids=['lf', 'crlf'])
+def test_complete_interface_is_joined_to_raw_metadata_and_exported(tmp_path,newline):
     spec,args=platform_fixture(tmp_path)
     old=(tmp_path/'metadata').read_bytes();tables=[]
     for i in range(31):
@@ -86,7 +87,7 @@ def test_complete_interface_is_joined_to_raw_metadata_and_exported(tmp_path):
     raw=bytearray(old[:256])
     for i,table in enumerate(tables):struct.pack_into('<II',raw,8+i*8,len(raw),len(table));raw+=table
     (tmp_path/'metadata').write_bytes(raw)
-    (tmp_path/'dump').write_text('// Namespace: SampleCore\npublic class FP : IApi // TypeDefIndex: 0\n{\n// RVA: 0x3 Offset: 0x3\npublic int PlatformApi() { }\n}\n// Namespace: SampleCore\npublic interface IApi // TypeDefIndex: 1\n{\n// RVA: -1 Offset: -1 Slot: 0\npublic abstract int PlatformApi();\n}\n')
+    (tmp_path/'dump').write_text('// Namespace: SampleCore\npublic class FP : IApi // TypeDefIndex: 0\n{\n// RVA: 0x3 Offset: 0x3\npublic int PlatformApi() { }\n}\n// Namespace: SampleCore\npublic interface IApi // TypeDefIndex: 1\n{\n// RVA: -1 Offset: -1 Slot: 0\npublic abstract int PlatformApi();\n}\n', newline=newline)
     for key in ('metadata','dump'):spec[key]['sha256']=hashlib.sha256((tmp_path/key).read_bytes()).hexdigest()
     spec['types'].append(dict(type='SampleCore.IApi',typeIndex=1,asset='Assets/Game/Scripts/Main/SampleCore/IApi.cs',guid='b'*32,targetAssembly='Recovered.Main'))
     result=prepare(args());assert result['sourceMethods']==1 and result['abstractDeclarations']==1
@@ -142,7 +143,7 @@ def test_platform_generic_gap_is_emitted_without_invented_body_or_restored_count
     tables[12]=struct.pack('<iIhhHH',0,parameter_name,-1,0,0,0);tables[14]=struct.pack('<iiii',1,1,1,0)
     raw=bytearray(old[:256])
     for i,table in enumerate(tables):struct.pack_into('<II',raw,8+i*8,len(raw),len(table));raw+=table
-    (tmp_path/'metadata').write_bytes(raw);d=tmp_path/'dump';d.write_text(d.read_text().replace('\n}\n','\n// RVA: -1 Offset: -1\npublic static T Unsupported<T>() { }\n}\n'))
+    (tmp_path/'metadata').write_bytes(raw);d=tmp_path/'dump';d.write_text(d.read_text().replace('\n}\n','\n// RVA: -1 Offset: -1\npublic static T Unsupported<T>() { }\n}\n'), newline="\n")
     for key in ('metadata','dump'):spec[key]['sha256']=hashlib.sha256((tmp_path/key).read_bytes()).hexdigest()
     with pytest.raises(ValueError,match='explicit unsupported policy'):prepare(args('missing-policy'))
     spec['unsupportedMethods']=[1];result=prepare(args());report=json.loads(Path(result['report']).read_text());overlay=json.loads(Path(result['overlay']).read_text());api=json.loads((tmp_path/'out/expected-platform-api.json').read_text())
@@ -165,7 +166,7 @@ def target_adapter_fixture(tmp_path):
     raw=bytearray(old[:256])
     for i,table in enumerate(tables):struct.pack_into('<II',raw,8+i*8,len(raw),len(table));raw+=table
     (tmp_path/'metadata').write_bytes(raw)
-    d=tmp_path/'dump';d.write_text(d.read_text().replace('\n}\n','\n// RVA: 0x3 Offset: 0x3\npublic static int AdapterApi() { }\n}\n'))
+    d=tmp_path/'dump';d.write_text(d.read_text().replace('\n}\n','\n// RVA: 0x3 Offset: 0x3\npublic static int AdapterApi() { }\n}\n'), newline="\n")
     for key in ('metadata','dump'):spec[key]['sha256']=hashlib.sha256((tmp_path/key).read_bytes()).hexdigest()
     def pin(name,text):
         path=tmp_path/name;path.write_text(text);return dict(path=name,sha256=hashlib.sha256(path.read_bytes()).hexdigest())
@@ -208,7 +209,7 @@ def property_fixture(tmp_path, global_namespace=False):
     tables[19]=typ;method=bytearray(tables[5]);struct.pack_into('<I',method,0,getter_name);struct.pack_into('<H',method,24,0xdc6);tables[5]=method;tables[4]=struct.pack('<IiiII',property_name,0,-1,0,0x17000001)
     raw=bytearray(old[:256])
     for i,table in enumerate(tables):struct.pack_into('<II',raw,8+i*8,len(raw),len(table));raw+=table
-    (tmp_path/'metadata').write_bytes(raw);ns=''if global_namespace else'SampleCore';full='FP'if global_namespace else'SampleCore.FP';(tmp_path/'dump').write_text('// Namespace: '+ns+'\npublic interface FP // TypeDefIndex: 0\n{\npublic abstract int Value { get; }\n// RVA: -1 Offset: -1 Slot: 0\npublic abstract int get_Value();\n}\n');spec['types'][0]['type']=full
+    (tmp_path/'metadata').write_bytes(raw);ns=''if global_namespace else'SampleCore';full='FP'if global_namespace else'SampleCore.FP';(tmp_path/'dump').write_text('// Namespace: '+ns+'\npublic interface FP // TypeDefIndex: 0\n{\npublic abstract int Value { get; }\n// RVA: -1 Offset: -1 Slot: 0\npublic abstract int get_Value();\n}\n', newline="\n");spec['types'][0]['type']=full
     for key in ('metadata','dump'):spec[key]['sha256']=hashlib.sha256((tmp_path/key).read_bytes()).hexdigest()
     return spec,args
 
@@ -255,7 +256,7 @@ def disposable_fixture(tmp_path):
     tables[19]=bytes(type0+type1);method=bytearray(tables[5]);struct.pack_into('<I',method,0,dispose);struct.pack_into('<i',method,4,1);struct.pack_into('<H',method,24,0x5c6);struct.pack_into('<I',method,20,0x06000002);tables[5]+=method;tables[16]=struct.pack('<i',2)
     raw=bytearray(old[:256])
     for i,table in enumerate(tables):struct.pack_into('<II',raw,8+i*8,len(raw),len(table));raw+=table
-    (tmp_path/'metadata').write_bytes(raw);p=tmp_path/'dump';p.write_text(p.read_text().replace('interface FP //','interface FP : IDisposable //')+'\n// Namespace: System\npublic interface IDisposable // TypeDefIndex: 1\n{\n// RVA: -1 Offset: -1 Slot: 0\npublic abstract void Dispose();\n}\n')
+    (tmp_path/'metadata').write_bytes(raw);p=tmp_path/'dump';p.write_text(p.read_text().replace('interface FP //','interface FP : IDisposable //')+'\n// Namespace: System\npublic interface IDisposable // TypeDefIndex: 1\n{\n// RVA: -1 Offset: -1 Slot: 0\npublic abstract void Dispose();\n}\n', newline="\n")
     for key in ('metadata','dump'):spec[key]['sha256']=hashlib.sha256((tmp_path/key).read_bytes()).hexdigest()
     spec['frameworkInterfaces']=['System.IDisposable'];return spec,args
 
@@ -272,5 +273,5 @@ def test_framework_disposable_requires_explicit_source_matched_dependency(tmp_pa
 def test_framework_policy_cannot_claim_unused_or_wrong_dispose_contract(tmp_path):
     spec,args=property_fixture(tmp_path);spec['frameworkInterfaces']=['System.IDisposable']
     with pytest.raises(ValueError,match='Unused framework'):prepare(args())
-    folder=tmp_path/'different';folder.mkdir();spec,args=disposable_fixture(folder);p=folder/'dump';p.write_text(p.read_text().replace('void Dispose();','int Dispose();'));spec['dump']['sha256']=hashlib.sha256(p.read_bytes()).hexdigest()
+    folder=tmp_path/'different';folder.mkdir();spec,args=disposable_fixture(folder);p=folder/'dump';p.write_text(p.read_text().replace('void Dispose();','int Dispose();'), newline="\n");spec['dump']['sha256']=hashlib.sha256(p.read_bytes()).hexdigest()
     with pytest.raises(ValueError,match='dump identity'):prepare(args())

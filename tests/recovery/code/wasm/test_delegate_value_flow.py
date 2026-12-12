@@ -124,6 +124,31 @@ def test_delegate_call_result_retains_contract_without_repeating_factory():
     with pytest.raises(ValueError,match='receiver'):lower(body,{},[],LONG,static=True,object_abi=True,calls={('direct',8,0):result_target()},call_signatures={1:dict(params=[127,126,127],results=[126])})
 
 
+def test_delegate_dispatch_rebinds_a_registered_array_element():
+    item = {key:value for key,value in CALLBACK.items() if key != 'delegateContract'}
+    array = dict(identity='19:4', storage='reference', type='Example.Callback[]', name='items')
+    # Read items[0] once, then read all three dispatch slots on this same value.
+    body = bytes.fromhex('01017f200028021021012001280220427f2001280214200128020c1101000b')
+
+    def recover(code, element=item, abi=None):
+        return lower(code, {}, [array], LONG, static=True, object_abi=True,
+                     array_element=lambda _: element,
+                     delegate_of=lambda desc: CONTRACT if desc.get('typeDefinitionIndex') == 4 else None,
+                     call_signatures={1: abi or dict(params=[127,126,127], results=[126])})
+
+    result = recover(body)
+    assert result['source'].count('@items[0]') == 1
+    assert result['dependenciesNotClaimedRestored'] == [1]
+    assert any(op['kind'] == 'delegate-invoke' for op in result['stateIR']['operations'])
+    with pytest.raises(ValueError):
+        recover(body, element=dict(item, typeDefinitionIndex=None))
+    with pytest.raises(ValueError, match='ABI'):
+        recover(body, abi=dict(params=[127,127,127], results=[126]))
+    different_receiver = body.replace(bytes.fromhex('2001280214'), bytes.fromhex('2000280210280214'))
+    with pytest.raises(ValueError, match='receiver'):
+        recover(different_receiver)
+
+
 def test_delegate_scalar_record_return_projects_original_bits():
     field=dict(LONG,target='Bits');record=dict(identity='17:5',storage='struct',type='Example.Record',scalarAbiField=field)
     callback=dict(CALLBACK,delegateContract=dict(CONTRACT,parameters=[],result=record))

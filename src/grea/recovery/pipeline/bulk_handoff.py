@@ -35,7 +35,7 @@ Source SceneAssets are Assets/Game/Scenes/Sources/main/main.unity and room16_tes
 Analysis/Readback/native-identity-contract.json binds source IDs to actual Sprite/Prefab/Scene GUIDs and local fileIDs, importer settings, geometry and saved PPtrs. Preserve existing game-side manual border/geometry; byte or GUID equality alone does not authorize replacement.
 SourceRecovery/CodeDrafts/NamedCSharp contains named, noncompiled TODO drafts; Analysis/Code/named-code-handoff.json links literal source modules, members and exact byte/hash evidence. No original business method is claimed implemented.
 Analysis/Readback/editor-readback.json retains original source limitations. Analysis/Readback/bulk-finish-readback.json is the separate successful incremental layer. Previous failed checks remain in the execution journals; this initial project does not imply Player, gameplay or pixel parity acceptance.
-''')
+''', newline="\n")
     manifest=load(original,max_nodes=16_000_000,max_depth=128);manifest['bulkInitialHandoff']=report
     manifest['coverage']['nativeObjects']='actual-native-readback';manifest['editorValidation']=checked['editorValidation'];manifest['resultKind']='editable-initial';manifest['status']='partial'
     # Library/Temp and local logs are rebuildable execution state, not shipped project files.

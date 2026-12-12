@@ -11,10 +11,10 @@ import ctypes
 from jsonschema import Draft202012Validator
 from .common import GreaError, digest, package_root, write_new
 from . import runner, registry
-from .unity_projects import Reader, relative, overlaps, strict_json, KEYWORDS
+from .unity_project_files import Reader, relative, overlaps, strict_json, KEYWORDS
 from grea.contracts.unity_project import PROFILE, REFERENCE, MANIFEST as MANIFEST_SCHEMA
-from .features.qa import unity_framework_audit
-from .features.qa.unity_framework_audit import inspect as inspect_framework
+from . import unity_framework_audit
+from .unity_framework_audit import inspect as inspect_framework
 
 def boundary_implementation_hash():
     return hashlib.sha256(Path(unity_framework_audit.__file__).read_bytes()).hexdigest()
@@ -46,7 +46,7 @@ def _reader(root, cancel=None):
     return Reader(supplied, 10000, 134217728, cancel)
 
 
-def _profile(reader, profile):
+def load_profile(reader, profile):
     profile = relative(profile)
     p = strict_json(reader.read(profile, json_file=True), profile)
     if list(Draft202012Validator(PROFILE).iter_errors(p)):
@@ -84,7 +84,7 @@ def _profile(reader, profile):
     return p
 
 
-def _recipe(p):
+def build_recipe(p):
     root = package_root()
     files = {}
     package_dir = root / 'tools/unity/framework/packages'
@@ -161,8 +161,8 @@ def _manifest_check(reader, unity, current, recipe_id):
 
 
 def plan_generation(project_root, profile='grea-project.json', mode='new', cancel=None):
-    reader = _reader(project_root, cancel); p = _profile(reader, profile)
-    unity = p['paths']['unityProject']; files = _recipe(p)
+    reader = _reader(project_root, cancel); p = load_profile(reader, profile)
+    unity = p['paths']['unityProject']; files = build_recipe(p)
     source = {name: sha(value) for name, value in files.items()}
     identity = digest({'generator': VERSION, 'implementation': sha(Path(__file__).read_bytes()), 'boundaryImplementation': boundary_implementation_hash(), 'profile': p,
                        'source': source, 'provider': registry.tool('unity_cli')})
@@ -252,7 +252,7 @@ from .common import publish_directory as _publish_new
 
 
 def _prepare(stage, p, state, cancel):
-    files = _recipe(p)
+    files = build_recipe(p)
     request = {'generatorVersion': VERSION, 'identity': state['recipeId'], 'bootstrapScene': p['scenes']['bootstrap'], 'entryScene': p['scenes']['entry'],
                'bootstrapType': p['namespace'] + '.Bootstrap.ProjectBootstrap', 'playerSaveNamespace': p['saveNamespace'], 'qaSaveNamespace': p['qaSaveNamespace']}
     files['Tools/Generated/request.json'] = encoded(request)
@@ -271,7 +271,7 @@ def _prepare(stage, p, state, cancel):
 
 def generate_project(project_root, plan_id, run_dir, profile='grea-project.json', timeout_seconds=240,
                      max_output_bytes=16777216, max_inline_bytes=32768, cancel=None):
-    reader = _reader(project_root, cancel); p = _profile(reader, profile); root = reader.root
+    reader = _reader(project_root, cancel); p = load_profile(reader, profile); root = reader.root
     run_dir = relative(run_dir)
     if not run_dir.startswith(p['paths']['evidenceRoot'] + '/'):
         raise GreaError('INVALID_OUTPUT', 'Run directory must be under the configured evidence root.')
@@ -296,7 +296,7 @@ def generate_project(project_root, plan_id, run_dir, profile='grea-project.json'
 
 def recover_generation(project_root, run_dir, profile='grea-project.json', timeout_seconds=240,
                        max_output_bytes=16777216, max_inline_bytes=32768, cancel=None):
-    reader = _reader(project_root, cancel); p = _profile(reader, profile); root = reader.root
+    reader = _reader(project_root, cancel); p = load_profile(reader, profile); root = reader.root
     run_dir = relative(run_dir)
     if not run_dir.startswith(p['paths']['evidenceRoot'] + '/'):
         raise GreaError('INVALID_OUTPUT', 'Recovery must select an evidence run under this root.')
@@ -398,7 +398,7 @@ def _advance(root, out, p, state, timeout, output_budget, inline_budget, cancel)
     if _stage_snapshot(stage) != state['verifiedFiles'] or sha((stage / MANIFEST).read_bytes()) != state['manifestSha256']:
         raise GreaError('OWNERSHIP_CONFLICT', 'Verified staging was changed; retained.')
     # Recheck all configured paths just before atomic publication. Same filesystem is required.
-    reader = _reader(root); _profile(reader, state['profile'])
+    reader = _reader(root); load_profile(reader, state['profile'])
     current_plan = plan_generation(root, state['profile'])
     if current_plan['planId'] != state['planId']: raise GreaError('STALE_PLAN', 'Inputs changed before publication.')
     target.parent.mkdir(parents=True, exist_ok=True)

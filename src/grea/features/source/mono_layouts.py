@@ -19,7 +19,7 @@ def layout_node(base,fields):
     if len(strings)!=1:raise ValueError('Unknown native MonoBehaviour prefix')
     def node(typ,name,level,size=-1,flags=0):
         return dict(m_Type=typ,m_Name=name,m_Level=level,m_ByteSize=size,m_Version=1,m_MetaFlag=flags)
-    def add(field,level):
+    def add(field,level,element=False):
         if level>16 or len(flat)>8192:raise ValueError('Metadata layout nesting/node budget exceeded')
         name,kind=field['name'],field['kind']
         if not re.fullmatch('[A-Za-z_][A-Za-z0-9_]*',name):raise ValueError('Invalid field name')
@@ -32,14 +32,14 @@ def layout_node(base,fields):
             flat.extend([node('PPtr<Object>',name,level,12),node('int','m_FileID',level+1,4),node('SInt64','m_PathID',level+1,8)])
         elif kind in ('bool','byte','int','uint','float'):
             typ,size={'bool':('bool',1),'byte':('UInt8',1),'int':('int',4),'uint':('unsigned int',4),'float':('float',4)}[kind]
-            flat.append(node(typ,name,level,size,16384 if kind in ('bool','byte') else 0))
+            flat.append(node(typ,name,level,size,16384 if kind in ('bool','byte') and not element else 0))
         elif kind=='struct':
             flat.append(node(field.get('typeName','SourceData'),name,level))
             if not isinstance(field.get('fields'),list) or len(field['fields'])>512:raise ValueError('Nested field budget exceeded')
             for child in field['fields']:add(child,level+1)
         elif kind=='array':
-            flat.extend([node('vector',name,level),node('Array','Array',level+1),node('int','size',level+2,4)])
-            add(dict(field['element'],name='data'),level+2)
+            flat.extend([node('vector',name,level),node('Array','Array',level+1,flags=16384),node('int','size',level+2,4)])
+            add(dict(field['element'],name='data'),level+2,element=True)
         else:raise ValueError('Unsupported metadata layout field: '+kind)
     names=[f['name'] for f in fields]
     if len(names)!=len(set(names)) or set(names)&{n.m_Name for n in base.m_Children}:raise ValueError('Duplicate source field')
@@ -49,8 +49,9 @@ def layout_node(base,fields):
 
 def decode(args):
     import UnityPy
-    from UnityPy.helpers.TypeTreeHelper import write_typetree
-    from UnityPy.streams import EndianBinaryWriter
+    from UnityPy.helpers.Tpk import get_typetree_node
+    from grea.recovery.sources.unity_worker import MAX_VALUES, schema_node, type_identity
+    from grea.recovery.unity.unity_stripped_layouts import read_verified_layout
     manifest,sources=pinned_bundles(args.manifest,args.expected_manifest);spec=json.loads(manifest.read_bytes())
     layouts=spec.get('layouts',[])
     if not 1<=len(layouts)<=128:raise ValueError('Expected 1..128 declaration layouts')
@@ -70,7 +71,6 @@ def decode(args):
         key=tuple(layout['requiredSchemaIdentity'])
         if key in models:raise ValueError('Duplicate layout identity')
         models[key]=layout;pins.append(p)
-    from grea.recovery.sources.unity_worker import type_identity
     records=[];used=set()
     for path,pin in sources:
         raw=path.read_bytes()
@@ -80,7 +80,8 @@ def decode(args):
             key=type_identity(obj.assets_file,obj.serialized_type)
             if key not in models:continue
             if obj.serialized_type.node:raise ValueError('Embedded layout already exists; do not replace it')
-            model=models[key];node=layout_node(obj._get_typetree_node(),model['fields']);data=obj.read_typetree(node)
+            model=models[key];node=layout_node(get_typetree_node(obj.class_id,obj.version),model['fields'])
+            data,_=read_verified_layout(obj,schema_node(node),node,MAX_VALUES)
             script=data['m_Script'];sf=obj.assets_file
             if script['m_FileID']:
                 script_file=sf.externals[script['m_FileID']-1].path.rsplit('/',1)[-1].lower()
@@ -91,8 +92,6 @@ def decode(args):
             if not script_obj or script_obj.type.name!='MonoScript':raise ValueError('Source MonoScript unavailable')
             script_data=script_obj.read_typetree();source_type='.'.join(filter(None,[script_data['m_Namespace'],script_data['m_ClassName']]))
             if source_type!=model['sourceType']:raise ValueError('Declared source class identity differs')
-            writer=EndianBinaryWriter(endian=obj.reader.endian);write_typetree(data,node,writer,obj.assets_file)
-            if writer.bytes!=obj.get_raw_data():raise ValueError('Metadata layout binary roundtrip differs')
             records.append(dict(file=obj.assets_file.name,pathId=str(obj.path_id),sourceType=model['sourceType'],sourceBundleSha256=pin['sha256'],sourceObjectSha256=hashlib.sha256(obj.get_raw_data()).hexdigest(),schemaEvidence=model['evidence'],layoutOrigin='explicit-source-declarations-with-byte-roundtrip',data=data))
             used.add(key)
     if set(models)!=used:raise ValueError('A selected source layout was not found')

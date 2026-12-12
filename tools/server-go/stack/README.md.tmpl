@@ -1,0 +1,18 @@
+# 开发部署包（由 `grea server stack` 生成）
+
+在本机 Docker 上运行 single（一个容器六个角色）与 distributed（六个容器）两种形态，依赖 MySQL 8.4 与 Redis 7.4。
+
+```sh
+__OUT__/stack.sh single up        # 构建镜像（离线）、生成私有凭据、迁移、启动、等待网关
+__OUT__/stack.sh single down      # 停止，保留 MySQL 卷；purge 同时删除卷
+__OUT__/stack.sh distributed up
+```
+
+- **网关：** single 发布在 `http://127.0.0.1:__PORT_SINGLE__`，distributed 发布在 `http://127.0.0.1:__PORT_DISTRIBUTED__`。网关不终止 TLS；正式环境的 HTTPS 由负载均衡器负责。
+- **登录：** 使用 `devtoken`，令牌在 `.local/<形态>/login/devtokens`。第一行是玩家账号，第二行是另一个账号。
+- **私有凭据：** `.local/` 由 `prepare_local.py` 生成，内容是数据库与 Redis 口令、内部 CA 与证书，已被 Git 忽略。
+- **内部链路：**
+  - MySQL 与 Redis 只在 Compose 网络内可达，并启用 TLS；
+  - 每个数据所有者使用独立的库与账号（`__GAME___<owner>`）；
+  - distributed 的角色之间走 mTLS，证书由服务端二进制的 `pki` 子命令签发。
+- **配置：** `configs/` 下是开发配置（`environment: development`）。生产环境需要自己的配置、正式身份提供者、密钥管理，并在 `gateway.trustedProxies` 中填写负载均衡器的网段。

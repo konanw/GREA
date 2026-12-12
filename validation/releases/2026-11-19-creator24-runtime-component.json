@@ -1,0 +1,149 @@
+{
+  "scope": "UUID-less cc.Component subclass construction and lifecycle through Creator 2.4 whole-package Unity export",
+  "unity": "6000.6.2f1 macOS Metal",
+  "engineSourceSha256": {
+    "Creator 2.4.15 cocos2d/core/utils/base-node.js": "497fc8b106c1d35e6d8c26b788a72a8c208b33e9644fd978b60efa861b7fd8e6",
+    "Creator 3.8.8 cocos/scene-graph/node.ts": "ce9d9662b77114e40f6e47e4d14126dcfb6c765573dc5e7b6a35e0bdb7053593"
+  },
+  "originalInputs": {
+    "count": 16728,
+    "bytes": 809934334,
+    "inventorySha256": "811287e58a9b82065b5a5f8e8b4f0add1d354a6aef3f1aec34e667a6b988f764",
+    "sourceMember": "main/subpackages/main/game.js",
+    "sourceSha256": "21af08e48846f6ad1a2e0673b0c945358136723b1664f0cd1f6ec9b3df6c5cb5"
+  },
+  "originalCall": {
+    "caller": "Main.onLoad",
+    "component": "Pi",
+    "base": "cc.Component",
+    "registeredUuid": false,
+    "sourceSpans": {
+      "source": {
+        "startByte": 3580342,
+        "endByteExclusive": 3580449,
+        "sha256": "d5a4705800e77c7240db195fb3f0b99f7dfd63f80f93139756ecd062392cf442"
+      },
+      "method": {
+        "startByte": 128074,
+        "endByteExclusive": 128114,
+        "sha256": "6870c1fb4ab59db7f26ab4f56ba2596b474cb195563e3863db08607b7ef30250"
+      }
+    }
+  },
+  "export": {
+    "status": "partial",
+    "completed": true,
+    "startup": "installed",
+    "freshInspectionAndNormalization": true,
+    "packageSignature": "3fbade47ea5a2fced7df8e0753c86d69d35f69e84fdfe43ebad79665f4ff0749",
+    "launchSceneSavedAndReopened": true,
+    "launchSceneNodeCount": 32
+  },
+  "verification": {
+    "defaultPlayer": "Built from fresh ordinary export with saved source scene and default enabled build scenes",
+    "observation": "Separate Player with lifecycle callback observation and isolated inactive-node and clone exercises",
+    "comparedGameScriptsAndAssemblyDefinitions": {
+      "files": 1631,
+      "sha256": "41fb46161b07ef57c86ad08a7e03dbf64865cfe1c466865fa586c15300968caa"
+    },
+    "assemblySha256": {
+      "defaultPlayer": {
+        "GreaRecovery.SourcePackage": "0d5415d72fb0ae4d539a5c0bd4c5833f0c9dc453ce65d7cfebdc71b9a7946f27",
+        "Assembly-CSharp": "b7038c326b343515fe13f9e55f25fd8ea5e2d8b43470aec58180c5245a56cd49"
+      },
+      "lifecyclePlayer": {
+        "GreaRecovery.SourcePackage": "351cd12471d8b9dc89f3b63d7fb9b24c49be960b96535a4ed2e1eea6ea5c3f81",
+        "Assembly-CSharp": "c5804dbfffd12594a8e282f475054db5a9614b78d300505ff889c427f2d7e45e"
+      }
+    },
+    "nativeBuildLogSha256": "06313f2aa58adfb9740a2105ff90c6fa6b371b0981e2046e6005a3fc2be959d4",
+    "observationBuildLogSha256": "af1bfcdfccb40ce27e9ca3d7bf04a8cb299e142ddf37941c24ea8e4de86d6dec",
+    "observationCodeSha256": "481fe67b77189cc061d15820393f72dcc6a04d0c242e8d944f4b47a0fe4cf5a8",
+    "routes": [
+      {
+        "save": "fresh",
+        "prelaunchStorageSha256": null,
+        "beforeLaunchCallbacks": 1,
+        "defaultPlayer": {
+          "pid": 80531,
+          "identity": "GREA source Player scene=Assets/Game/Scenes/Source/main.unity index=0 graphics=Metal build=7c058e81502f4d9b879a60e2681fa0a3",
+          "logSha256": "de297b6c08f81d16a6522297294bb2f717425cef038ca1a39ee6d1615163422c",
+          "sourceMilestones": [
+            "GameConfig.init 完成",
+            "组件添加完成",
+            "initGame完成, 开始startUp",
+            "网络命令初始化完成"
+          ],
+          "remainingErrors": [
+            "Unhandled promise rejection: HostNotBoundError: Host member 'cc.Widget' is not bound",
+            "Unhandled promise rejection: TypeError: Cannot perform runtime binding on a null reference"
+          ],
+          "visibleScreen": "SampleGame loading artwork, progress 0%",
+          "windowPoints": [
+            375,
+            699
+          ],
+          "screenshotSha256": "b836ee00072e2c1e4dde48b935751acf41e31ca3a91535f877f8642c651f0708"
+        },
+        "lifecycleObservation": {
+          "pid": 77696,
+          "readbackSha256": "14de52bb2c849cf71b5d9c22c95b86e67860abac43a33597bee8cda4ccfa0d3f",
+          "logSha256": "9fbca4301f4ec2d6d1b1fd56195bafe9cbb6b378a98442ec72c7caf41aa645d2",
+          "originalSingletonMatchesNodeLookup": true,
+          "onLoad": 1,
+          "update": 77,
+          "inactiveAddDefersOnLoad": true,
+          "activationCallsOriginalOnLoad": true,
+          "cloneHasDistinctInstanceAndCorrectOwner": true
+        }
+      },
+      {
+        "save": "returning",
+        "prelaunchStorageSha256": "bbfe3f8199d02372d4759b13a633eb9522bee0fc2902f20c99e23acbfeb8d13f",
+        "beforeLaunchCallbacks": 0,
+        "defaultPlayer": {
+          "pid": 80564,
+          "identity": "GREA source Player scene=Assets/Game/Scenes/Source/main.unity index=0 graphics=Metal build=7c058e81502f4d9b879a60e2681fa0a3",
+          "logSha256": "e0c64825ca62cf52fdca008fb25f7b9c348877bd6f647e6a10005b9015503752",
+          "sourceMilestones": [
+            "GameConfig.init 完成",
+            "组件添加完成",
+            "initGame完成, 开始startUp",
+            "网络命令初始化完成"
+          ],
+          "remainingErrors": [
+            "Unhandled promise rejection: HostNotBoundError: Host member 'cc.Widget' is not bound",
+            "Unhandled promise rejection: TypeError: Cannot perform runtime binding on a null reference"
+          ],
+          "visibleScreen": "SampleGame loading artwork, progress 0%",
+          "windowPoints": [
+            375,
+            699
+          ],
+          "screenshotSha256": "312017a6560e860f604a1bc040e71dc62fe156b10108a1e4f5c7c0cccf0bfd44"
+        },
+        "lifecycleObservation": {
+          "pid": 77717,
+          "readbackSha256": "6f5d4b07716c40dacaa715d464868795eb9118dba700563de2bd86b5de04c8c6",
+          "logSha256": "6b0ac9bc8c0dbf419a048cfd36f382ae3bf8c65b862cea340a57b663f8751dde",
+          "originalSingletonMatchesNodeLookup": true,
+          "onLoad": 1,
+          "update": 88,
+          "inactiveAddDefersOnLoad": true,
+          "activationCallsOriginalOnLoad": true,
+          "cloneHasDistinctInstanceAndCorrectOwner": true
+        }
+      }
+    ]
+  },
+  "regression": {
+    "command": "pytest tests/architecture tests/recovery/pipeline tests/recovery/code/js/test_cocos_registration_host.py tests/recovery/test_creator_animation_playback.py",
+    "passed": 76,
+    "subtestsPassed": 218
+  },
+  "remaining": "Default Player reaches network command initialization. Both cold starts still report an unbound cc.Widget and a separate null-reference rejection.",
+  "additionalRegression": {
+    "command": "pytest tests/recovery/test_creator_static_sort_mask_lifecycle.py tests/recovery/test_cocos34.py",
+    "passed": 13
+  }
+}

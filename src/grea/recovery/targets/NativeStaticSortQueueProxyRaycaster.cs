@@ -6,7 +6,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-namespace GreaRecovery.StaticSortQueueProxy
+namespace Grea.StaticSortQueueProxy
 {
     /// <summary>
     /// Supplements a Canvas raycast for baked sort-queue Graphics while returning
@@ -25,9 +25,9 @@ namespace GreaRecovery.StaticSortQueueProxy
             public bool pendingDestroy;
             public bool cleanupScheduled;
             public int lifecycleVersion;
-            public readonly Dictionary<NativeStaticSortQueueProxyPresenter,
+            public readonly Dictionary<Component,
                 Dictionary<NativeStaticSortQueueProxyGraphic, Graphic>> presenters =
-                new Dictionary<NativeStaticSortQueueProxyPresenter,
+                new Dictionary<Component,
                     Dictionary<NativeStaticSortQueueProxyGraphic, Graphic>>();
         }
 
@@ -50,7 +50,9 @@ namespace GreaRecovery.StaticSortQueueProxy
         /// component is made. Call Unregister when the presenter is disabled or destroyed.
         /// </summary>
         public static bool Register(NativeStaticSortQueueProxyPresenter presenter,
-            IEnumerable<ProxyGraphicBinding> bindings)
+            IEnumerable<ProxyGraphicBinding> bindings) => Register((Component)presenter, bindings);
+
+        internal static bool Register(Component presenter, IEnumerable<ProxyGraphicBinding> bindings)
         {
             if (!Application.isPlaying || presenter == null || bindings == null)
                 return false;
@@ -63,7 +65,7 @@ namespace GreaRecovery.StaticSortQueueProxy
                 {
                     if (proxy == null || proxy.canvas == null) continue;
                     var source = proxy.sourceGraphic != null ? proxy.sourceGraphic : binding.sourceGraphic;
-                    if (!IsSupportedSource(source)) continue;
+                    if (source == null || presenter is NativeStaticSortQueueProxyPresenter && !IsSupportedSource(source)) continue;
                     var canvas = proxy.canvas;
                     if (!mappings.TryGetValue(canvas, out var mapped))
                         mappings.Add(canvas, mapped = new Dictionary<NativeStaticSortQueueProxyGraphic, Graphic>());
@@ -137,9 +139,11 @@ namespace GreaRecovery.StaticSortQueueProxy
         }
 
         /// <summary>Remove a presenter's proxy mappings and destroy an unused runtime raycaster we created.</summary>
-        public static void Unregister(NativeStaticSortQueueProxyPresenter presenter)
+        public static void Unregister(NativeStaticSortQueueProxyPresenter presenter) => Unregister((Component)presenter);
+
+        internal static void Unregister(Component presenter)
         {
-            if (presenter == null) return;
+            if (ReferenceEquals(presenter, null)) return;
             foreach (var pair in Registries.ToArray())
             {
                 var registry = pair.Value;
@@ -204,7 +208,7 @@ namespace GreaRecovery.StaticSortQueueProxy
                 {
                     var proxy = pair.Key;
                     var original = pair.Value;
-                    if (proxy == null || !IsSupportedSource(original) || !proxy.isActiveAndEnabled ||
+                    if (proxy == null || original == null || !proxy.isActiveAndEnabled ||
                         !proxy.gameObject.activeInHierarchy)
                         continue;
 
@@ -242,6 +246,10 @@ namespace GreaRecovery.StaticSortQueueProxy
                     // but let normal EventSystem dispatch target the source object.
                     var mappedHit = hit;
                     mappedHit.gameObject = target;
+                    // uGUI compares Graphic depth only within the same root raycaster.
+                    // Report the authored Canvas module for both mirrored and ordinary hits.
+                    mappedHit.module = registry.settingsSource;
+                    mappedHit.index = resultAppendList.Count;
                     resultAppendList.Add(mappedHit);
                 }
             }
@@ -292,7 +300,7 @@ namespace GreaRecovery.StaticSortQueueProxy
             out GameObject target)
         {
             target = null;
-            if (!IsSupportedSource(source) || !source.enabled || !source.gameObject.activeInHierarchy ||
+            if (!source || !source.enabled || !source.gameObject.activeInHierarchy ||
                 !source.raycastTarget || !RectTransformUtility.RectangleContainsScreenPoint(
                     source.rectTransform, screenPosition, camera) || !source.Raycast(screenPosition, camera))
                 return false;

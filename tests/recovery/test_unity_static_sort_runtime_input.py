@@ -46,6 +46,8 @@ class UnityStaticSortRuntimeInputContractTests(unittest.TestCase):
         self.assertIn("TryGetEligibleTarget(source, eventData.position, eventCamera, out var target)", raycast)
         self.assertIn("seenSources.Add(target)", raycast)
         self.assertIn("mappedHit.gameObject = target", raycast)
+        self.assertIn("mappedHit.module = registry.settingsSource", raycast)
+        self.assertIn("mappedHit.index = resultAppendList.Count", raycast)
         eligibility = self.source.split("static bool TryGetEligibleTarget(", 1)[1]
         self.assertIn("source.enabled", eligibility)
         self.assertIn("source.gameObject.activeInHierarchy", eligibility)

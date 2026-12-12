@@ -495,7 +495,7 @@ def prepare(request_path: str | Path, expected_request_sha256: str, output: str 
         base_html = _runner_html(cases, runtime_name=Path(runtime_rel).as_posix(), viewport=viewport,
                                  source_manifest_sha=_digest(inputs["manifestRaw"]))
     runner_path = output / "source-reference.html"
-    runner_path.write_text(base_html, encoding="utf-8")
+    runner_path.write_text(base_html, encoding="utf-8", newline='\n')
     record = {
         "schemaVersion": 1, "contract": SCHEMA, "status": "prepared" if cases else "partial",
         "sourceVersion": SOURCE_VERSION, "sourceProfile": SOURCE_PROFILE,
@@ -616,12 +616,12 @@ def capture(preparation_path: str | Path, expected_preparation_sha256: str,
     except subprocess.TimeoutExpired as error:
         raise SourceTextReferenceError("SOURCE_REFERENCE_BROWSER_TIMEOUT") from error
     if result.returncode != 0:
-        (output / "browser-stderr.txt").write_text(result.stderr[-20000:], encoding="utf-8")
+        (output / "browser-stderr.txt").write_text(result.stderr[-20000:], encoding="utf-8", newline='\n')
         raise SourceTextReferenceError(f"SOURCE_REFERENCE_BROWSER_FAILED:{result.returncode}")
     match = re.search(r'data-source-reference-result="([^"]*)"', result.stdout)
     if not match:
-        (output / "browser-dom.txt").write_text(result.stdout[-200000:], encoding="utf-8")
-        (output / "browser-stderr.txt").write_text(result.stderr[-20000:], encoding="utf-8")
+        (output / "browser-dom.txt").write_text(result.stdout[-200000:], encoding="utf-8", newline='\n')
+        (output / "browser-stderr.txt").write_text(result.stderr[-20000:], encoding="utf-8", newline='\n')
         raise SourceTextReferenceError("SOURCE_REFERENCE_BROWSER_RESULT_MISSING")
     try:
         payload = json.loads(unquote(html.unescape(match.group(1))))

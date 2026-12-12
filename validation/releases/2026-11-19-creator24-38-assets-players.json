@@ -1,0 +1,261 @@
+{
+  "scope": "assets",
+  "unity": "6000.6.2f1",
+  "target": "macOS standalone / Metal",
+  "engineSources": {
+    "24": {
+      "revision": "cbbfa85937965792f9188f44b13721905b08c090",
+      "files": {
+        "cocos2d/core/asset-manager/CCAssetManager.js": "b332cfb9b9ee53e44eed79f11bb4caad256706bd86a037a5ea9ae6b2fb359dbf",
+        "cocos2d/core/asset-manager/bundle.js": "b99bc00083a9314959793ab6fd5576742c0f4994c83567586ce40c523f5fdc27",
+        "cocos2d/core/asset-manager/config.js": "ac43255c75c2b2d74c751bfec58e43d9e69b4095dc5062d37cbda53b385c2e89",
+        "cocos2d/core/asset-manager/cache.js": "eef50096aa1f83e187c1ccf0cde1702ca38452189314763a68e4c1a73917651f",
+        "cocos2d/core/asset-manager/downloader.js": "b34d5e465019a43b98db314e68d59cd043163380392d406e2325b97cc72bfeec",
+        "cocos2d/core/asset-manager/download-dom-image.js": "68e76ca8e75729640ff6e2985155bf99ffb3ebc3fc3df9a580b93083b4df35ef",
+        "cocos2d/core/asset-manager/parser.js": "0b6a4247d320879ff1d22092f12bda7b130f5eb57fe691b4098810a3afd7204d",
+        "cocos2d/core/asset-manager/factory.js": "92b88aedfb64efc350454d789c2fb1fe27037ccabb15dda4d7516cf43cba5ae6"
+      },
+      "editorAdapter": {
+        "builtin/adapters/platforms/wechat/res/main.js": "04466cf49c6459130611b70bb0352dc04abf2b62252f41ae2a755fe843f9cedf"
+      }
+    },
+    "38": {
+      "revision": "411f98df047c25902f93440d4b22925c2fb65461",
+      "files": {
+        "cocos/asset/asset-manager/asset-manager.ts": "417a48c0b42241fda54df55b25a9623809d65cbde9b445f3a85bb08849314c4a",
+        "cocos/asset/asset-manager/bundle.ts": "40beb79b5547e810679747e0da221ac8771211ab58001e8f573418b26b9c1081",
+        "cocos/asset/asset-manager/config.ts": "5ab1010951ef50dec1b22be7d58eaffe0bbe4cce96efd148f6d98546d303697f",
+        "cocos/asset/asset-manager/cache.ts": "3f6458b78b0d83974fae5c3c1d7776360861a51140d0375756f9d6f915b723b3",
+        "cocos/asset/asset-manager/downloader.ts": "5740536b57454b5016a71b9f31d44055594ef22b359814a08ec74a16d6884283",
+        "cocos/asset/asset-manager/download-dom-image.ts": "bd3cf76b87b5c9e0da9fdcc5704879df236cf3b13264dfecf33dcb40834fcc1e",
+        "cocos/asset/asset-manager/parser.ts": "fe657c0bb005705ae9b163402a5930c23b32f1519fe5e0acd5edafb1644c3f15",
+        "cocos/asset/asset-manager/factory.ts": "0a72770938880896466d4c163c8d0f22665c2037af89232c83a77916eb6be644"
+      }
+    }
+  },
+  "players": {
+    "24": {
+      "inputFiles": 16726,
+      "inputBytes": 809922038,
+      "inventorySha256": "fb2a9bec0a0bc98714b25f9e5a9051158e022890301ba8093487e31b8528cde0",
+      "exportStatus": "partial",
+      "engine": {
+        "baseline": "2.4",
+        "baselineId": "24",
+        "declaredProfile": "cocos-2.4.15-bundle",
+        "serializationProfile": "cocos-2.4.15-bundle",
+        "sourceVersion": "2.4.15"
+      },
+      "exportedRuntimeFilesCompared": 1624,
+      "matchingStockAndObservationAssemblies": {
+        "GreaRecovery.SourcePackage": "c7a95bc3da7fefa1e9e65f6627604fe8de4f01067ae7b7a327b01af401c596d9",
+        "Assembly-CSharp": "942935bc9144283ace1e463bd143e647ffb96010bf9f12dbad4fe6a7f5264a3e"
+      },
+      "configRegistry": {
+        "configCount": 12,
+        "capturedImages": 31,
+        "preloaded": [
+          "internal",
+          "main",
+          "resources"
+        ],
+        "scriptPending": [],
+        "receiptSha256": "8581d97b96e14615b39ee81871dbff84e11f040d48a158c5ee42a1d20f1a4926"
+      },
+      "decodedSourceImage": {
+        "source": "app/openDataContext/assets/icon_rank_2.png",
+        "sha256": "984c4b4f8bf57c5d3e9584b34460681315c5eeeaa031ebb1b73de6538f28246e"
+      },
+      "unityImageModule": "1.0.0",
+      "sourceStages": "verified inspect and normalize reuse",
+      "secondExportFromUncachedInputs": {
+        "finalPackageStageSignature": "834aedb760b54bc18d955075f34d24861ab7dff74f818a2a7afa57848c50ef0c",
+        "inventorySha256": "fb2a9bec0a0bc98714b25f9e5a9051158e022890301ba8093487e31b8528cde0",
+        "comparedProjectInputs": 38081,
+        "byteIdenticalInputs": 38080,
+        "provenanceOnlyDifferences": [
+          "Assets/Game/Editor/Conversion/import-plan.json"
+        ],
+        "verifiedProvenanceFields": [
+          "sourceManifestSha256",
+          "normalizedIrSha256"
+        ],
+        "importInstructionsSemanticallyEqual": true,
+        "separateStockProcesses": [
+          {
+            "route": "fresh",
+            "logSha256": "e89a29dd64a58ce83553eda11efadee99eddef8e5f254dc630abcd6cc27c963c"
+          },
+          {
+            "route": "returning",
+            "logSha256": "b8b6cedc69c77d67f3fb865317210bacffe4a5f81c10dafb47fa8489dffd1385"
+          }
+        ]
+      },
+      "launchScene": {
+        "sourceId": "main:b1eeaece-beb2-4d2e-b441-39185ba6268b",
+        "path": "Assets/Game/Scenes/Source/main.unity",
+        "savedReopened": true,
+        "nodes": 32,
+        "registeredScripts": 910,
+        "componentInstances": 17
+      },
+      "coldStarts": [
+        {
+          "route": "fresh",
+          "logSha256": "4a0af6889fdcbb69809d8e699bf155dc62cb5e79c571bbeb44dc7faf82cd217d",
+          "beforeCallbacks": 1,
+          "components": "GREA source components scene=main:b1eeaece-beb2-4d2e-b441-39185ba6268b instances=17 loaded=13 enabled=13",
+          "downstream": [],
+          "asyncGaps": [
+            "Unhandled promise rejection: Error: Source property is not a recovered callable: _init",
+            "Unhandled promise rejection: Error: Source property is not a recovered callable: load"
+          ],
+          "startupMessages": [
+            "🚀 [启动] onLoad 开始",
+            "🚀 [启动] 版本信息: 1.9.1",
+            "🚀 [启动] 性能配置完成",
+            "🚀 [启动] 动态图集配置完成",
+            "🚀 [启动] 资源加载器和引擎启动完成",
+            "🚀 [启动] 开始初始化i18n, initI18n: 1",
+            "i18nManager sys:en-us result:zh i18nType:0",
+            "🚀 [启动] 设置语言为: zh",
+            "🚀 [启动] Loading READY set to: false",
+            "🚀 [启动] Loading LOADFINISH set to: false"
+          ],
+          "observerLogSha256": "d4d644124c4f73f3ec7c59eb554d983d5b3dd15935d7192f5ae61dfb3c0aecbf",
+          "readbackSha256": "47b50f0377ecef5f0b91d4d3a8c327d20855647d653e8133b9f60b909fc137d0",
+          "assertions": [
+            "live source caches=gameAsset,internal,main,remoteAsset,resources,spineAsset,zh",
+            "24 resources and undefined miss",
+            "source resource path/uuid 23e42372-ce61-4115-9796-df1e6b0f6638",
+            "typed lookup",
+            "directory count=14",
+            "SampleGame original .head handler returned its URL",
+            "registered factory dispatch",
+            "main identity",
+            "source scene=db://assets/Scene/main.fire",
+            "cache own keys and overwrite",
+            "cache find/remove falsy",
+            "cache clear",
+            "pending requests coalesced",
+            "cached dispatch and three completions",
+            "cached bundle callback deferred",
+            "unrequested local bundle unloaded",
+            "registered image parser: 128x128 RGBA=RGBA(198, 198, 198, 255)",
+            "loaded local jp config=jp",
+            "jp removed from cache and reloaded as a distinct bundle",
+            "asynchronous completions=5 retry attempts=2"
+          ]
+        },
+        {
+          "route": "returning",
+          "logSha256": "511e0b7fd6e5f974f60fc7bf41bd5fa7c111eac4caef4b51824bb8163c8db45e",
+          "beforeCallbacks": 0,
+          "components": "GREA source components scene=main:b1eeaece-beb2-4d2e-b441-39185ba6268b instances=17 loaded=13 enabled=13",
+          "downstream": [],
+          "asyncGaps": [
+            "Unhandled promise rejection: Error: Source property is not a recovered callable: _init",
+            "Unhandled promise rejection: Error: Source property is not a recovered callable: load"
+          ],
+          "startupMessages": [
+            "🚀 [启动] onLoad 开始",
+            "🚀 [启动] 版本信息: 1.9.1",
+            "🚀 [启动] 性能配置完成",
+            "🚀 [启动] 动态图集配置完成",
+            "🚀 [启动] 资源加载器和引擎启动完成",
+            "🚀 [启动] 开始初始化i18n, initI18n: 1",
+            "i18nManager sys:en-us result:zh i18nType:0",
+            "🚀 [启动] 设置语言为: zh",
+            "🚀 [启动] Loading READY set to: false",
+            "🚀 [启动] Loading LOADFINISH set to: false"
+          ],
+          "observerLogSha256": "5a5952ea7dff56e2bc3d10e6a2b6b36c0da98d8a5d6231ee4a4cd1d954640ff7",
+          "readbackSha256": "47b50f0377ecef5f0b91d4d3a8c327d20855647d653e8133b9f60b909fc137d0",
+          "assertions": [
+            "live source caches=gameAsset,internal,main,remoteAsset,resources,spineAsset,zh",
+            "24 resources and undefined miss",
+            "source resource path/uuid 23e42372-ce61-4115-9796-df1e6b0f6638",
+            "typed lookup",
+            "directory count=14",
+            "SampleGame original .head handler returned its URL",
+            "registered factory dispatch",
+            "main identity",
+            "source scene=db://assets/Scene/main.fire",
+            "cache own keys and overwrite",
+            "cache find/remove falsy",
+            "cache clear",
+            "pending requests coalesced",
+            "cached dispatch and three completions",
+            "cached bundle callback deferred",
+            "unrequested local bundle unloaded",
+            "registered image parser: 128x128 RGBA=RGBA(198, 198, 198, 255)",
+            "loaded local jp config=jp",
+            "jp removed from cache and reloaded as a distinct bundle",
+            "asynchronous completions=5 retry attempts=2"
+          ],
+          "prelaunchStorageSha256": "bbfe3f8199d02372d4759b13a633eb9522bee0fc2902f20c99e23acbfeb8d13f"
+        }
+      ]
+    },
+    "38": {
+      "inputFiles": 70,
+      "inputBytes": 15614348,
+      "inventorySha256": "05746a0fae3bd68a8efd07a034636e5f4d4ad798f67289fb7bbf29e513c97675",
+      "exportStatus": "partial",
+      "engine": {
+        "baseline": "3.8",
+        "baselineId": "38",
+        "declaredProfile": null,
+        "serializationProfile": "cocos-3.8.7-bundle",
+        "sourceVersion": "3.8.8"
+      },
+      "exportedRuntimeFilesCompared": 139,
+      "matchingStockAndObservationAssemblies": {
+        "GreaRecovery.SourcePackage": "4fc30f2b956f6b69dccfb6b2a44b5afafad17236271917f35b8f28c5a699a9ee",
+        "Assembly-CSharp": "2ee5f93fe91e80369e1996434ec3aee4d46a557fd345ab25674782e8aa3def3a"
+      },
+      "configRegistry": {
+        "configCount": 2,
+        "capturedImages": 12,
+        "preloaded": [
+          "internal",
+          "main"
+        ],
+        "scriptPending": [],
+        "receiptSha256": "8c10d2c9f355aab6a482e98416dc0e80cbfd0e8155de1e224ccbbd2ff2c0c18d"
+      },
+      "decodedSourceImage": {
+        "source": "source/assets/main/native/6f/6f891a7b-5a08-48e6-9841-ddb364ac86b1.png",
+        "sha256": "79d12c80ca0d2d389f3880e60157e59cdcb441b1d4e2222df39d74cf9ed7ea0c"
+      },
+      "unityImageModule": "1.0.0",
+      "sourceStages": "fresh original input",
+      "stockEntry": "GREA Creator38 source returned virtual:///prerequisite-imports/main",
+      "stockLogSha256": "3cd78d5c8446c3d6a2d0640bccd88bec22aa2a593767b6eaf1aaf7c75c6b9f4b",
+      "observerLogSha256": "e159eafa6c312b6264f8c59a1110ff1e36866a27077c5d97c7215d05097c65d6",
+      "assertions": [
+        "boot caches=internal,main",
+        "38 named resources and null miss",
+        "38 Downloader and Parser namespace singletons",
+        "38 handlers live registry",
+        "registered factory dispatch",
+        "main identity",
+        "source scene=db://assets/scene/main.scene",
+        "cache own keys and overwrite",
+        "cache find/remove falsy",
+        "cache clear",
+        "pending requests coalesced",
+        "cached dispatch and three completions",
+        "cached bundle callback deferred",
+        "registered image parser: 512x512 RGBA=RGBA(10, 29, 54, 255)",
+        "asynchronous completions=4 retry attempts=2"
+      ]
+    }
+  },
+  "regression": {
+    "testsPassed": 171,
+    "subtestsPassed": 233,
+    "logSha256": "74d8bca85682f72e9eb14f261b72250fc190b60b63e5cfdde59b7d12c07af2e7"
+  }
+}

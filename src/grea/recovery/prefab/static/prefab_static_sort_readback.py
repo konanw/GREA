@@ -1758,9 +1758,10 @@ def _empty_renderer_matches(expected, actual, mode):
             return False
 
         if source_type == "cc.Sprite":
+            mesh_policy = actual.get("suppressesEmptySpriteMesh") is True
             return (actual.get("nativeTextureBound") is expected.get("sourceTextureBound") and
                     actual.get("nativeGraphicEnabled") is (expected.get("sourceEnabled") is True and
-                                                            expected.get("sourceTextureBound") is True))
+                                                            (expected.get("sourceTextureBound") is True or mesh_policy)))
         if source_type in ("cc.Label", "cc.RichText"):
             return (actual.get("nativeGraphicEnabled") is expected.get("sourceEnabled") and
                     actual.get("nativeText") == expected_native_text and
@@ -1780,6 +1781,11 @@ def _empty_renderer_matches(expected, actual, mode):
                     actual.get("noDrawReason") == "source-renderer-disabled")
         return actual.get("nativeComponentEnabled") is False and actual.get("noDrawReason") == "source-renderer-disabled"
     if source_type == "cc.Sprite":
+        if actual.get("suppressesEmptySpriteMesh") is True:
+            return (expected.get("sourceEnabled") is True and expected.get("sourceTextureBound") is False and
+                    actual.get("nativeGraphicEnabled") is True and actual.get("nativeTextureBound") is False and
+                    actual.get("sourceMeshPresent") is False and actual.get("sourceMeshVertexCount") == 0 and
+                    actual.get("noDrawReason") == "source-sprite-frame-null-native-zero-mesh")
         common_null_sprite = (expected.get("sourceEnabled") is True and expected.get("sourceTextureBound") is False and
                               actual.get("nativeGraphicEnabled") is False and actual.get("nativeTextureBound") is False)
         zero_mesh = (actual.get("sourceMeshPresent") is False and actual.get("sourceMeshVertexCount") == 0 and
@@ -2247,9 +2253,9 @@ def _check_source_mask_identities(spec, row, mode, plan):
             (actual_row.get(key) in (None, "") if key in optional_source_fields and expected.get(key) in (None, "")
              else actual_row.get(key) == expected.get(key))
             for key in source_fields)
-        expected_graphic_type = ("GreaRecovery.StaticMaskSort.NativeStaticInvertedMaskGraphic" if expected.get("inverted") else
+        expected_graphic_type = ("Grea.StaticMaskSort.NativeStaticInvertedMaskGraphic" if expected.get("inverted") else
                                  "UnityEngine.UI.Image") if expected.get("maskType") == 0 else (
-                                 "GreaRecovery.StaticMaskSort.NativeStaticEllipseMaskGraphic" if expected.get("maskType") == 1 else
+                                 "Grea.StaticMaskSort.NativeStaticEllipseMaskGraphic" if expected.get("maskType") == 1 else
                                  "UnityEngine.UI.Image")
         if (actual_row.get("node") != node or
                 not source_fields_match or

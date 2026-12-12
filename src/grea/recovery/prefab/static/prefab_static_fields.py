@@ -26,16 +26,16 @@ def _component_id(asset_id, node_index, ordinal=None):
     return f"{asset_id}#{suffix}"
 
 
-def _asset_uuid_index(manifest):
+def asset_uuid_index(assets):
     index = {}
-    assets={a.get('sourceId'):a for a in manifest.get('assets',[]) if isinstance(a,Mapping)}
+    by_id={a.get('sourceId'):a for a in assets if isinstance(a,Mapping)}
     def destination(identity):
         seen=set()
-        while identity in assets and assets[identity].get('kind')=='redirect':
+        while identity in by_id and by_id[identity].get('kind')=='redirect':
             if identity in seen:return None
-            seen.add(identity);identity=assets[identity].get('redirectTarget')
-        return identity if identity in assets else None
-    for asset in manifest.get("assets", []):
+            seen.add(identity);identity=by_id[identity].get('redirectTarget')
+        return identity if identity in by_id else None
+    for asset in assets:
         if not isinstance(asset, Mapping):
             continue
         source_id = asset.get("sourceId")
@@ -117,7 +117,7 @@ def extract_static_fields(manifest, ir):
                   if isinstance(row.get("type"), str) and not row["type"].startswith(("cc.", "sp."))}
     selected_assets = {sid.split("#", 1)[0] for sid in nodes}
 
-    uuid_index = _asset_uuid_index(manifest)
+    uuid_index = asset_uuid_index(assets)
     diagnostics = []
     records = []
     for asset_id, asset in asset_by_id.items():
@@ -180,17 +180,8 @@ def extract_static_fields(manifest, ir):
                 diagnostics.append({"code": "COMPONENT_TYPE_MISMATCH", "sourceId": comp_id,
                                     "message": "IR component type differs from serialized source type"})
             wanted_ids.discard(comp_id)
-            fields = []
-            seen_field_names = set()
-            for name, raw in source_obj.items():
-                if name in _EXCLUDED:
-                    continue
-                if name in seen_field_names:
-                    raise StaticFieldError(f"duplicate field identity {name!r} at {comp_id}")
-                seen_field_names.add(name)
-                kind, value = _encode(raw, asset_id, bundle, objects, uuid_index, nodes, components, diagnostics,
-                                      f"{comp_id}.{name}", set())
-                fields.append({"name": name, "kind": kind, "value": value})
+            fields = serialized_fields(source_obj, comp_id, asset_id, bundle, objects, uuid_index,
+                                       nodes, components, diagnostics)
             records.append({"sourceId": comp_id, "node": node_id, "sourceType": source_type,
                             "fields": fields, "behavior": "disabled",
                             "gaps": ["source_declaration_defaults_not_verified"]})
@@ -202,6 +193,23 @@ def extract_static_fields(manifest, ir):
     records.sort(key=lambda row: row["sourceId"])
     return {"schemaVersion": 1, "components": records, "diagnostics": diagnostics,
             "assetRedirects":[{"sourceId":a['sourceId'],"target":a.get('redirectTarget')}for a in assets if a.get('kind')=='redirect']}
+
+
+def serialized_fields(source, component_id, asset_id, bundle, objects, uuid_index, nodes, components,
+                      diagnostics, *, metadata=()):
+    """Encode authored values and resolve local references to the destination instance identities."""
+    fields = []
+    seen = set()
+    for name, raw in source.items():
+        if name in _EXCLUDED or name in metadata:
+            continue
+        if name in seen:
+            raise StaticFieldError(f"duplicate field identity {name!r} at {component_id}")
+        seen.add(name)
+        kind, value = _encode(raw, asset_id, bundle, objects, uuid_index, nodes, components,
+                              diagnostics, f"{component_id}.{name}", set())
+        fields.append(dict(name=name, kind=kind, value=value))
+    return fields
 
 
 def _encode(value, owner_asset, bundle, objects, uuid_index, nodes, components, diagnostics, path, active):
@@ -234,10 +242,10 @@ def _encode(value, owner_asset, bundle, objects, uuid_index, nodes, components, 
                         return "asset_ref", owner_asset
                     if target_type in {"cc.Node", "cc.Scene"}:
                         if target_id in nodes:
-                            return "node_ref", target_id
+                            return "node_ref", nodes[target_id]["sourceId"]
                         return _unresolved(diagnostics, path, f"node target {target_id} is absent from IR", dict(value))
                     if target_id in components:
-                        return "component_ref", target_id
+                        return "component_ref", components[target_id]["sourceId"]
                 return _unresolved(diagnostics, path, f"invalid object-table reference {index!r}", dict(value))
             if "__uuid__" in value:
                 if set(value) != {"__uuid__"}:

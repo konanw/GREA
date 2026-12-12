@@ -6,7 +6,7 @@ using System.Linq;
 using UnityEngine;
 using Spine.Unity;
 
-namespace GreaRecovery.Targets.Spine
+namespace Grea.Targets.Spine
 {
     public static class UnitySpineNativeStage
     {

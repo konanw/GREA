@@ -148,12 +148,12 @@ def prepare(ir, bindings, modules, source_files, declarations, output):
                 raise ValueError("no_proven_static_fields;empty_class_not_coverage")
             # Existing carrier generation owns all field/value encoding. The
             # named script identity additionally includes exact code region.
-            prepared = carriers.prepare([enriched], "unity", "GreaRecovery.StaticFields.Code", output / "carrier-input")
+            prepared = carriers.prepare([enriched], "unity", "Grea.StaticFields.Code", output / "carrier-input")
             spec = prepared["bindings"][sid]
             schema = carriers._schema(c["type"], spec["fields"])
             type_key = _sha(json.dumps({"region": binding["codeRegion"], "schema": schema}, sort_keys=True).encode())
             class_name = carriers._slug(m["name"])
-            namespace = "GreaRecovery.StaticFields.Code.N" + type_key[:24]
+            namespace = "Grea.StaticFields.Code.N" + type_key[:24]
             path = "Assets/Game/Scripts/Presentation/Common/NativeBindings/StaticFields/Code/" + type_key[:24] + "/" + class_name + ".cs"
             code = carriers._unity_script(namespace, class_name, spec["fields"]).encode()
             identity = carriers._script_identity("unity", namespace, path)
@@ -175,7 +175,7 @@ def prepare(ir, bindings, modules, source_files, declarations, output):
         destination = inside(output, "generated/" + path)
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_bytes(script.pop("code"))
-        Path(str(destination) + ".meta").write_text("fileFormatVersion: 2\nguid: " + script["identity"] + "\n")
+        Path(str(destination) + ".meta").write_text("fileFormatVersion: 2\nguid: " + script["identity"] + "\n", newline="\n")
         emitted.append(script)
     report = {"schemaVersion": SCHEMA, "sourceManifestSha256": ir["sourceManifestSha256"],
               "behaviorExecuted": False, "dynamicBehaviorComplete": False,

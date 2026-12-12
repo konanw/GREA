@@ -28,10 +28,12 @@ def validated_ir(stage):
     return derived,ir
 
 
-def recover(tree, roots, configs, source_profile, out, profiles, namespace, code_emission=None, layout=None, system_fonts=False):
+def recover(tree, roots, configs, source_profile, out, profiles, namespace, code_emission=None, layout=None, system_fonts=False, engine_sources=None, engine_route=None, closure_bytes=None):
     from . import __version__
     stage=out/'Structured';stage.mkdir(exist_ok=True)
     result=dict(schemaVersion=1,status='pending',sourceProfile=source_profile,stages=[],projects={})
+    if engine_route:
+        result['creatorEngine'] = engine_route
     if not source_profile:
         result.update(status='needs_action',reason='SOURCE_PROFILE_REQUIRED')
         write_json(stage/'recovery.json',result);return result
@@ -61,7 +63,7 @@ def recover(tree, roots, configs, source_profile, out, profiles, namespace, code
             result.setdefault('reused',[]).append(dict(stage='inspect',sha256=sha(stage_bytes(existing))))
         elif source_profile=='cocos-2.1.2-resource':
             from .sources.cocos_legacy import inspect as inspect_legacy
-            inspected=inspect_legacy(tree,stage/'inspect')
+            inspected=inspect_legacy(tree,stage/'inspect',source_version=(engine_route or {}).get('sourceVersion'))
         elif source_profile==project.PROFILE:
             root=tree/roots[0]['id'];parsed=project.Project(root)
             inspected=project.inspect(root,list(range(len(parsed.keys))),stage/'inspect',max_assets=50000,whole_input=True)
@@ -88,10 +90,11 @@ def recover(tree, roots, configs, source_profile, out, profiles, namespace, code
                             configSha256=sha(encoded(selected['data'])),reason='equivalent index; prefer supplied import/native payload tree'))
             if not paths:
                 result.update(status='needs_action',reason='BUNDLE_CONFIG_NOT_PROVIDED');write_json(stage/'recovery.json',result);return result
-            primary=bundle.Bundle(paths[0],source_profile)
+            version = (engine_route or {}).get('sourceVersion')
+            primary=bundle.Bundle(paths[0],source_profile,source_version=version)
             supplied=dict(source_tree=tree,provided_roots=[tree/r['id']for r in roots])if source_profile=='cocos-3.4.1-bundle'else{}
             inspected=bundle.inspect(paths[0],list(range(len(primary.keys))),stage/'inspect',paths[1:],
-                    include_all_bundles=True,max_assets=50000,max_bytes=1024*1024*1024,resolve_provided=True,source_profile=source_profile,**supplied)
+                    include_all_bundles=True,max_assets=50000,max_bytes=closure_bytes or 1024**3,resolve_provided=True,source_profile=source_profile,source_version=version,**supplied)
         result['stages'].append(dict(stage='inspect',status=stage_manifest(stage/'inspect')['status'],assets=len(inspected['assets'])))
         if (stage/'normalize/manifest.json').exists():
             check_signature('normalize')
@@ -127,11 +130,13 @@ def recover(tree, roots, configs, source_profile, out, profiles, namespace, code
                     raise ValueError('Target plan layout or layout.json changed; retained without overwrite')
                 result.setdefault('reused',[]).append(dict(stage=key+'-plan',sha256=sha(stage_bytes(plan_path))))
             else:
-                font_inputs = {}
+                plan_inputs = {}
                 if system_fonts:
                     from grea.recovery.cocos.source_system_font_preparation import conversion_plan_inputs
-                    font_inputs = conversion_plan_inputs(ir_path/'ir.json', stage/'inspect/source-manifest.json', stage/'SystemFonts')
-                plan=adapter.plan(ir_path/'ir.json',namespace,plan_path.parent,layout=layout,**font_inputs)
+                    plan_inputs = conversion_plan_inputs(ir_path/'ir.json', stage/'inspect/source-manifest.json', stage/'SystemFonts')
+                if profile == unity.PROFILE and source_profile in ('cocos-2.4.15-bundle', 'cocos-3.4.1-bundle'):
+                    plan_inputs['package_engine_sources'] = engine_sources or {}
+                plan=adapter.plan(ir_path/'ir.json',namespace,plan_path.parent,layout=layout,**plan_inputs)
             temporary=stage/'Emitted'/key
             if temporary.exists():
                 import uuid
@@ -147,6 +152,8 @@ def recover(tree, roots, configs, source_profile, out, profiles, namespace, code
                        sourceObjects=len(inspected['assets']),nodes=len(ir['nodes']),components=len(plan['components']),
                        convertibleComponents=sum(c['convertible'] for c in plan['components']),
                        nativeValidation='not_run',layout=plan.get('projectLayout'),formatProfile='none',namespace=namespace)
+            if plan.get('launchScene'):
+                result['projects'][profile]['launchScene'] = plan['launchScene']
         result['status']='partial'
     except (ValueError,OSError,KeyError,TypeError,IndexError) as error:
         result.update(status='failed',reason=getattr(error,'code','STRUCTURED_RECOVERY_FAILED'),message=str(error))

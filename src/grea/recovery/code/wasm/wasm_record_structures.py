@@ -14,6 +14,35 @@ from grea.recovery.code.wasm.wasm_code_sources import _u32
 from grea.recovery.code.wasm.wasm_code_semantics import _sleb
 from grea.recovery.code.wasm.wasm_record_codec import LOADS
 
+# Switch dispatch and exception handlers can nest dozens of empty blocks. Bound
+# the tree below the recursion limit of the lowering passes that consume it.
+MAX_CONTROL_DEPTH = 64
+MAX_RECORD_INSTRUCTIONS = 8192
+MAX_SWITCH_BLOCKS = 256
+INSTRUCTIONS_PER_SWITCH_BLOCK = 64
+MAX_MEMORY_EFFECT_BYTES = 512 * 1024
+MAX_MEMORY_EFFECT_INSTRUCTIONS = 256 * 1024
+
+
+def switch_label_blocks(code):
+    """Identify adjacent block openers that a br_table actually targets."""
+    active, labels = [], set()
+    for pos, row in enumerate(code):
+        op = row[0]
+        if op in (0x02, 0x03, 0x04):
+            active.append(pos)
+        elif op == 0x0b and active:
+            active.pop()
+        elif op == 0x0e:
+            targets = {*row[1], row[2]}
+            if not targets or min(targets) < 0 or max(targets) > len(active):
+                continue
+            blocks = {active[-1-depth] for depth in targets
+                      if depth < len(active) and code[active[-1-depth]][0] == 0x02}
+            if len(blocks) >= 2 and max(blocks) - min(blocks) + 1 == len(blocks):
+                labels.update(blocks)
+    return labels
+
 
 @dataclass(frozen=True)
 class Expr:
@@ -33,17 +62,37 @@ class RecordCall:
     uses_info: bool = False
 
 
-def instructions(body, *, constant_initializers=False, state_constants=False, typed_locals=False, object_abi=False):
-    if len(body)>65536: raise ValueError('Structured record body exceeds budget')
+def instructions(body, *, constant_initializers=False, state_constants=False, typed_locals=False, object_abi=False,
+                 spans=None, wide_switch=False, memory_effects=False):
+    max_bytes = MAX_MEMORY_EFFECT_BYTES if memory_effects else 65536
+    max_locals = 16384 if memory_effects else 256 if object_abi else 32
+    if len(body)>max_bytes: raise ValueError('Structured record body exceeds budget')
     groups,pos=_u32(body,0,len(body));locals_count=0;local_types=[]
     if groups>32: raise ValueError('Too many record local groups')
     for _ in range(groups):
         n,pos=_u32(body,pos,len(body))
         if pos>=len(body) or body[pos] not in ((0x7f,0x7d,0x7e,0x7c) if object_abi else (0x7f,0x7d) if state_constants else (0x7f,0x7e) if constant_initializers else (0x7f,)): raise ValueError('Unsupported record local type')
-        local_types.extend([body[pos]]*min(n,257 if object_abi else 33));pos+=1;locals_count+=n
-    if locals_count>(256 if object_abi else 32): raise ValueError('Too many record locals')
+        locals_count+=n
+        if locals_count>max_locals: raise ValueError('Too many record locals')
+        local_types.extend([body[pos]]*n);pos+=1
     code=[];depth=1
+    limit = MAX_RECORD_INSTRUCTIONS
+    if memory_effects:
+        limit = MAX_MEMORY_EFFECT_INSTRUCTIONS
+    elif wide_switch:
+        limit += MAX_SWITCH_BLOCKS * INSTRUCTIONS_PER_SWITCH_BLOCK
+    plain = {0x01,0x05,0x0b,0x0f,0x1a,0x45,0x46,0x47,0x48,0x49,0x4a,0x4b,0x4c,
+             0x4d,0x4e,0x4f,0x6a,0x6b,0x6c,0x71,0x72,0x74}
+    if state_constants:
+        plain.update((0x1b,0x5b,0x5c,0x5d,0x5e,0x5f,0x60,0x73,0x75,0x76,0x8b,0x8c,0x91,
+                      0x92,0x93,0x94,0x95,0xb2,0xb3))
+    if constant_initializers:
+        plain.update((0x88,0xa7))
+    if object_abi:
+        plain.update(range(0x45,0xc5))
+        plain.add(0x00)
     while pos<len(body):
+        start=pos
         op=body[pos];pos+=1;args=[]
         if op==0x41 or op==0x42 and (constant_initializers or object_abi):
             bits=32 if op==0x41 else 64;v,pos=_sleb(body,pos,5 if bits==32 else 10)
@@ -66,31 +115,56 @@ def instructions(body, *, constant_initializers=False, state_constants=False, ty
         elif op in (0x11,0x28,0x29,0x2a,0x2c,0x2d,0x2e,0x2f,0x36,0x38,0x3a,0x3b) + ((0x2b,0x30,0x31,0x32,0x33,0x34,0x35,0x37,0x39,0x3c,0x3d,0x3e) if object_abi else ()):
             for _ in range(2):v,pos=_u32(body,pos,len(body));args.append(v)
         elif op in (0x02,0x03,0x04):
-            if pos>=len(body) or body[pos]!=0x40: raise ValueError('Only void record control blocks supported')
-            pos+=1;depth+=1
-        elif op not in (0x01,0x05,0x0b,0x0f,0x1a,0x45,0x46,0x47,0x48,0x49,0x4a,0x4b,0x4c,0x4d,0x4e,0x4f,0x6a,0x6b,0x6c,0x71,0x72,0x74)+ ((0x1b,0x5b,0x5c,0x5d,0x5e,0x5f,0x60,0x73,0x75,0x76,0x8b,0x8c,0x91,0x92,0x93,0x94,0x95,0xb2,0xb3) if state_constants else ()) + ((0x88,0xa7) if constant_initializers else ()) + (tuple(range(0x45,0xc5))+(0x00,) if object_abi else ()):
+            if pos>=len(body):raise ValueError('Truncated WASM block type')
+            if memory_effects:
+                _,pos=_sleb(body,pos,5)
+            elif body[pos]==0x40:
+                pos+=1
+            else:raise ValueError('Only void record control blocks supported')
+            depth+=1
+        elif memory_effects and op in (0x3f,0x40):
+            index,pos=_u32(body,pos,len(body))
+            args=[index]
+        elif memory_effects and op==0xfc:
+            sub,pos=_u32(body,pos,len(body))
+            if sub>17:raise ValueError('Unsupported WASM memory extension: '+str(sub))
+            args=[sub]
+            argc=2 if sub in (8,10,12,14) else int(sub>=9)
+            for _ in range(argc):
+                operand,pos=_u32(body,pos,len(body));args.append(operand)
+        elif op not in plain:
             raise ValueError('Unsupported structured record instruction: '+hex(op))
         if op==0x0b:
             depth-=1
             if depth==0 and pos!=len(body): raise ValueError('Trailing structured record bytes')
-        if op!=1:code.append((op,*args))
-        if len(code)>8192:raise ValueError('Structured record instruction budget exceeded')
+        if op!=1:
+            code.append((op,*args))
+            if spans is not None:spans.append((start,pos))
+        if len(code)>limit:raise ValueError('Structured record instruction budget exceeded')
     if depth:raise ValueError('Missing structured function end')
+    if not memory_effects and len(code) > MAX_RECORD_INSTRUCTIONS:
+        credit = min(len(switch_label_blocks(code)), MAX_SWITCH_BLOCKS)
+        if len(code) > MAX_RECORD_INSTRUCTIONS + credit * INSTRUCTIONS_PER_SWITCH_BLOCK:
+            raise ValueError('Structured record instruction budget exceeded')
     return code,tuple(local_types) if typed_locals else locals_count
 
 
-def tree(code):
-    def seq(pos,depth):
-        if depth>32:raise ValueError('Structured record nesting exceeded')
+def tree(code, *, max_depth=MAX_CONTROL_DEPTH, wide_switch=False):
+    # A compiler nests switch labels even when the case bodies are siblings.
+    # Only these exact openers receive separate depth credit, on their own path.
+    labels = switch_label_blocks(code) if wide_switch and code.count((0x02,)) >= max_depth else ()
+    def seq(pos,depth,case_depth=0):
+        if depth>max_depth or case_depth>MAX_SWITCH_BLOCKS:raise ValueError('Structured record nesting exceeded')
         nodes=[]
         while pos<len(code):
             row=code[pos];pos+=1;op=row[0]
             if op in (0x05,0x0b):return nodes,pos,op
             if op in (0x02,0x03,0x04):
-                yes,pos,end=seq(pos,depth+1);no=[]
+                case = pos-1 in labels
+                yes,pos,end=seq(pos,depth+int(not case),case_depth+int(case));no=[]
                 if end==0x05:
                     if op!=0x04:raise ValueError('Else outside if')
-                    no,pos,end=seq(pos,depth+1)
+                    no,pos,end=seq(pos,depth+1,case_depth)
                 if end!=0x0b:raise ValueError('Missing block end')
                 nodes.append((op,yes,no))
             else:nodes.append(row)

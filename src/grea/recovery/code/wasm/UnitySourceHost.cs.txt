@@ -1,0 +1,216 @@
+// Generated Unity macOS Mono host for a source-bound JS import projection.
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text;
+using UnityEngine;
+
+namespace Grea.Recovery {
+    public static class SOURCE_HOST_CLASS {
+        const string Library = "/System/Library/Frameworks/JavaScriptCore.framework/JavaScriptCore";
+        const string Program = "SOURCE_HOST_BYTES";
+        static readonly Dictionary<Delegate, int> handles = new Dictionary<Delegate, int>();
+        static readonly List<Delegate> byHandle = new List<Delegate>();
+        static readonly Callback delivery = Deliver;
+        static readonly Callback indirect = Invoke;
+        static IntPtr context;
+        static bool initialized, timersPending;
+        static readonly bool trace = Environment.GetEnvironmentVariable("GREA_HOST_TRACE") == "1";
+        static readonly CultureInfo invariant = CultureInfo.InvariantCulture;
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        delegate IntPtr Callback(IntPtr ctx, IntPtr fn, IntPtr self, UIntPtr count, IntPtr arguments, IntPtr exception);
+        [DllImport(Library)] static extern IntPtr JSGlobalContextCreate(IntPtr cls);
+        [DllImport(Library)] static extern void JSGlobalContextRelease(IntPtr ctx);
+        [DllImport(Library)] static extern IntPtr JSContextGetGlobalObject(IntPtr ctx);
+        [DllImport(Library)] static extern IntPtr JSObjectMakeFunctionWithCallback(IntPtr ctx, IntPtr name, Callback cb);
+        [DllImport(Library)] static extern void JSObjectSetProperty(IntPtr ctx, IntPtr obj, IntPtr key, IntPtr value, uint attributes, out IntPtr exception);
+        [DllImport(Library)] static extern IntPtr JSStringCreateWithCharacters([MarshalAs(UnmanagedType.LPWStr)] string str, UIntPtr length);
+        [DllImport(Library)] static extern void JSStringRelease(IntPtr str);
+        [DllImport(Library)] static extern UIntPtr JSStringGetLength(IntPtr str);
+        [DllImport(Library)] static extern IntPtr JSStringGetCharactersPtr(IntPtr str);
+        [DllImport(Library)] static extern IntPtr JSEvaluateScript(IntPtr ctx, IntPtr script, IntPtr self, IntPtr url, int line, out IntPtr exception);
+        [DllImport(Library)] static extern IntPtr JSValueToStringCopy(IntPtr ctx, IntPtr value, out IntPtr exception);
+        [DllImport(Library)] [return: MarshalAs(UnmanagedType.I1)] static extern bool JSValueToBoolean(IntPtr ctx, IntPtr value);
+        [DllImport(Library)] static extern IntPtr JSValueMakeUndefined(IntPtr ctx);
+        [DllImport(Library)] static extern IntPtr JSValueMakeString(IntPtr ctx, IntPtr str);
+
+        static IntPtr JsString(string s) { return JSStringCreateWithCharacters(s, (UIntPtr)s.Length); }
+        static string Read(IntPtr ctx, IntPtr value) {
+            IntPtr ex;
+            var str = JSValueToStringCopy(ctx, value, out ex);
+            if (str == IntPtr.Zero) throw new InvalidOperationException("Cannot read JavaScript value");
+            try { return Marshal.PtrToStringUni(JSStringGetCharactersPtr(str), checked((int)JSStringGetLength(str).ToUInt64())); }
+            finally { JSStringRelease(str); }
+        }
+        static void Check(IntPtr ex) {
+            if (ex != IntPtr.Zero) throw new InvalidOperationException("Source host: " + Read(context, ex));
+        }
+        static IntPtr Eval(string code) {
+            var text = JsString(code);
+            try {
+                IntPtr ex;
+                var value = JSEvaluateScript(context, text, IntPtr.Zero, IntPtr.Zero, 1, out ex);
+                Check(ex);
+                return value;
+            } finally { JSStringRelease(text); }
+        }
+        static void Bind(string name, Callback cb) {
+            var key = JsString(name);
+            try {
+                IntPtr ex;
+                var fn = JSObjectMakeFunctionWithCallback(context, key, cb);
+                JSObjectSetProperty(context, JSContextGetGlobalObject(context), key, fn, 0, out ex);
+                Check(ex);
+            } finally { JSStringRelease(key); }
+        }
+        static void Start() {
+            if (initialized) return;
+            if (context != IntPtr.Zero) throw new InvalidOperationException("Reentry during source host initialization");
+            if (Application.platform != RuntimePlatform.OSXPlayer && Application.platform != RuntimePlatform.OSXEditor)
+                throw new PlatformNotSupportedException("Selected source host requires Unity macOS Mono");
+            context = JSGlobalContextCreate(IntPtr.Zero);
+            if (context == IntPtr.Zero) throw new InvalidOperationException("Cannot create JavaScriptCore context");
+            try {
+                Bind("__greaDeliver", delivery);
+                Bind("__greaInvoke", indirect);
+                Eval(Encoding.UTF8.GetString(Convert.FromBase64String(Program)));
+                var go = new GameObject(typeof(SOURCE_HOST_CLASS).Name);
+                go.hideFlags = HideFlags.HideInHierarchy;
+                UnityEngine.Object.DontDestroyOnLoad(go);
+                go.AddComponent<SOURCE_HOST_CLASSPump>();
+                Application.quitting += Stop;
+                initialized = true;
+            } catch { Stop(); throw; }
+        }
+        static void Stop() {
+            Application.quitting -= Stop;
+            initialized = false;
+            timersPending = false;
+            handles.Clear();
+            byHandle.Clear();
+            if (context != IntPtr.Zero) JSGlobalContextRelease(context);
+            context = IntPtr.Zero;
+        }
+        static IntPtr Run(string code) {
+            try { return Eval("globalThis.__greaFrame=" + Time.frameCount.ToString(invariant) + ";" + code); }
+            finally { timersPending = JSValueToBoolean(context, Eval("__greaHasTimers()")); }
+        }
+        internal static void Tick() { if (initialized && timersPending) Run("__greaTick()"); }
+        static string Quote(string s) {
+            if (s == null) return "null";
+            var b = new StringBuilder(s.Length + 2).Append('"');
+            foreach (var ch in s) {
+                if (ch == '"' || ch == '\\') b.Append('\\').Append(ch);
+                else if (ch < ' ' || ch > '~') b.Append("\\u").Append(((int)ch).ToString("x4", invariant));
+                else b.Append(ch);
+            }
+            return b.Append('"').ToString();
+        }
+        static string Call(string name, string arg) { return "__greaImports[" + Quote(name) + "](" + arg + ")"; }
+        public static bool Flag(string name) {
+            Start();
+            bool result = JSValueToBoolean(context, Run("((" + Call(name, "") + "|0)!==0)"));
+            if (trace) Debug.Log("GREA host flag " + name + " " + result);
+            return result;
+        }
+        public static void Text(string name, string arg) {
+            Start();
+            Run("__greaWithText(" + Quote(name) + "," + Quote(arg) + ")");
+        }
+        public static void Register(string name, Delegate arg) {
+            Start();
+            int id = 0;
+            if (arg != null && !handles.TryGetValue(arg, out id)) {
+                id = checked(handles.Count + 1);
+                handles.Add(arg, id);
+                byHandle.Add(arg);
+            }
+            Run(Call(name, id.ToString(invariant)));
+            if (trace) Debug.Log("GREA host registered " + name + " " + id);
+        }
+        static void Raise(IntPtr ctx, IntPtr exception, Exception error) {
+            var description = JsString(error.Message);
+            try { Marshal.WriteIntPtr(exception, JSValueMakeString(ctx, description)); }
+            finally { JSStringRelease(description); }
+        }
+        static IntPtr Invoke(IntPtr ctx, IntPtr fn, IntPtr self, UIntPtr count, IntPtr argv, IntPtr exception) {
+            try {
+                int n = checked((int)count.ToUInt64());
+                if (n < 1 || n > 5) throw new ArgumentException("Unsupported indirect callback arity");
+                int id = int.Parse(Read(ctx, Marshal.ReadIntPtr(argv)), invariant);
+                if (id <= 0 || id > byHandle.Count) throw new MissingMethodException("Unknown delegate handle");
+                var callback = byHandle[id - 1];
+                var invoke = callback.GetType().GetMethod("Invoke");
+                var parameters = invoke.GetParameters();
+                if (invoke.ReturnType != typeof(void) || parameters.Length != n - 1)
+                    throw new ArgumentException("Indirect callback signature differs");
+                var args = new object[n - 1];
+                for (int i = 0; i < args.Length; i++) {
+                    if (parameters[i].ParameterType != typeof(int))
+                        throw new ArgumentException("Unsupported indirect callback parameter");
+                    args[i] = int.Parse(Read(ctx, Marshal.ReadIntPtr(argv, IntPtr.Size * (i + 1))), invariant);
+                }
+                callback.DynamicInvoke(args);
+            } catch (TargetInvocationException error) { Raise(ctx, exception, error.InnerException ?? error); }
+            catch (Exception error) { Raise(ctx, exception, error); }
+            return JSValueMakeUndefined(ctx);
+        }
+        static IntPtr Deliver(IntPtr ctx, IntPtr fn, IntPtr self, UIntPtr count, IntPtr argv, IntPtr exception) {
+            try {
+                var n = checked((int)count.ToUInt64());
+                if (n != 3 && n != 4) throw new ArgumentException("Invalid Unity message ABI");
+                var args = new string[n];
+                for (int i = 0; i < n; i++) args[i] = Read(ctx, Marshal.ReadIntPtr(argv, IntPtr.Size * i));
+                Send(args[0], args[1], args[2], n == 4 ? args[3] : null);
+            } catch (Exception error) { Raise(ctx, exception, error); }
+            return JSValueMakeUndefined(ctx);
+        }
+        static object Argument(Type type, string transport, string value) {
+            if (transport == "SendMessageString" && type == typeof(string)) return value;
+            if (transport == "SendMessageFloat") {
+                var number = float.Parse(value, NumberStyles.Float, invariant);
+                if (type == typeof(float)) return number;
+                if (type == typeof(double)) return (double)number;
+                if (type == typeof(int) && (double)number >= int.MinValue &&
+                    (double)number <= int.MaxValue && Math.Truncate(number) == number) return checked((int)number);
+            }
+            throw new ArgumentException("Unsupported Unity message parameter " + type.FullName);
+        }
+        static void Send(string transport, string target, string method, string value) {
+            var obj = GameObject.Find(target);
+            if (obj == null) throw new MissingReferenceException("Missing active Unity message object " + target);
+            bool found = false;
+            foreach (var receiver in obj.GetComponents<MonoBehaviour>()) {
+                if (receiver == null) continue;
+                MethodInfo selected = null;
+                object[] args = null;
+                var type = receiver.GetType();
+                while (type != null && type != typeof(MonoBehaviour) && selected == null) {
+                    foreach (var candidate in type.GetMethods(BindingFlags.Instance | BindingFlags.Public |
+                                                               BindingFlags.NonPublic | BindingFlags.DeclaredOnly)) {
+                        var parameters = candidate.GetParameters();
+                        if (candidate.Name != method || candidate.ContainsGenericParameters ||
+                            parameters.Length != (transport == "SendMessage" ? 0 : 1)) continue;
+                        if (selected != null) throw new AmbiguousMatchException(target + "." + method);
+                        selected = candidate;
+                        args = parameters.Length == 0 ? null : new object[] {Argument(parameters[0].ParameterType, transport, value)};
+                    }
+                    type = type.BaseType;
+                }
+                if (selected == null) continue;
+                found = true;
+                if (trace) Debug.Log("GREA host deliver " + target + "." + method + " " + value);
+                try { selected.Invoke(receiver, args); }
+                catch (TargetInvocationException e) { Debug.LogException(e.InnerException ?? e, receiver); }
+            }
+            if (!found) throw new MissingMethodException("Missing Unity message receiver " + target + "." + method);
+        }
+    }
+
+    public sealed class SOURCE_HOST_CLASSPump : MonoBehaviour {
+        void Update() { SOURCE_HOST_CLASS.Tick(); }
+    }
+}

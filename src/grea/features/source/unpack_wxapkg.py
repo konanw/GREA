@@ -70,7 +70,7 @@ def main(argv=None):
         target.parent.mkdir(parents=True, exist_ok=True)
         write_bytes_new(target, data)
         manifest.append({"name": name, "offset": offset, "bytes": size})
-    with (args.output / "_WXAPKG_INDEX.json").open("x", encoding="utf-8") as stream:
+    with (args.output / "_WXAPKG_INDEX.json").open("x", encoding="utf-8", newline="\n") as stream:
         stream.write(
         json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
     )

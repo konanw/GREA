@@ -4,6 +4,7 @@ import plistlib
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from grea.kernel.errors import DevelopmentError
@@ -13,6 +14,26 @@ from grea.development.qa_runtime import prepare, launch, collect, failure_receip
 from grea.development import payload, qa_runtime
 
 
+class QaRuntimeHostTests(unittest.TestCase):
+    def test_windows_runtime_reports_unsupported_platform(self):
+        with patch.object(qa_runtime, "os", SimpleNamespace(name="nt")):
+            with self.assertRaises(DevelopmentError) as error:
+                qa_runtime._home_root()
+        self.assertEqual(error.exception.code, "QA_RUNTIME_UNSUPPORTED_HOST")
+
+
+    def test_bundle_hash_enforces_whole_artifact_byte_and_file_limits(self):
+        with tempfile.TemporaryDirectory() as temp:
+            tree = Path(temp).resolve()
+            (tree / "a").write_bytes(b"123456")
+            (tree / "b").write_bytes(b"abcdef")
+            with self.assertRaises(DevelopmentError):
+                _hash_tree(tree, max_file_bytes=8, max_total_bytes=10, max_files=10)
+            with self.assertRaises(DevelopmentError):
+                _hash_tree(tree, max_file_bytes=8, max_total_bytes=20, max_files=1)
+
+
+@unittest.skipUnless(os.name == 'posix', 'macOS QA app preparation uses POSIX modes and no-follow control files')
 class QaRuntimePrepareTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -107,6 +128,34 @@ class QaRuntimePrepareTests(unittest.TestCase):
         report = json.loads(Path(second["report"]).read_text())
         self.assertFalse(report["profileSeed"].get("seedApplied", True))
 
+    def test_app_scope_verifies_and_copies_bundle_with_an_unlisted_player_sibling(self):
+        spec = self.make_spec()
+        finder_file = self.bundle.parent / ".DS_Store"
+        finder_file.write_bytes(b"Finder sidecar")
+        with self.assertRaises(DevelopmentError) as rejected:
+            self.call_prepare(spec)
+        self.assertEqual(rejected.exception.code, "PAYLOAD_UNLISTED")
+
+        path, _ = spec
+        write_json(path, dict(json.loads(path.read_text()), playerScope="app"))
+        pinned_spec = path, digest_file(path)
+        before = digest_file(self.manifest)
+        unlisted_resource = self.bundle / "Contents" / "Resources" / "extra.json"
+        unlisted_resource.write_bytes(b"Unlisted app content")
+        with self.assertRaises(DevelopmentError) as rejected:
+            self.call_prepare(pinned_spec)
+        self.assertEqual(rejected.exception.code, "PAYLOAD_UNLISTED")
+        self.assertIn("extra.json", rejected.exception.location)
+        unlisted_resource.unlink()
+
+        prepared = self.call_prepare(pinned_spec)
+        report = json.loads(Path(prepared["report"]).read_text())
+        self.assertEqual(report["playerScope"], "app")
+        self.assertEqual(report["sourceVerificationBefore"]["scope"], str(self.bundle))
+        self.assertEqual(report["sourceVerificationAfter"]["manifestSha256"], before)
+        self.assertEqual(finder_file.read_bytes(), b"Finder sidecar")
+        self.assertFalse((Path(prepared["bundle"]["path"]).parent / ".DS_Store").exists())
+
     def test_external_symlink_and_documents_path_binding_are_rejected(self):
         spec = self.make_spec(bad_link=True)
         with self.assertRaises(DevelopmentError): self.call_prepare(spec)
@@ -175,13 +224,6 @@ class QaRuntimePrepareTests(unittest.TestCase):
             with patch("grea.development.qa_runtime._home_root", return_value=self.mock_home / "Library/Application Support/grea-development/unity-qa"), patch("grea.development.qa_runtime._pid_identity_snapshot", return_value={"status":"identity_unknown"}), patch("grea.development.qa_runtime.subprocess.Popen", return_value=fake):
                 launched = launch("fixture-project", "large-build2", "profile-a", result["ownerSha256"], run_id="large-run")
             self.assertEqual(launched["process"]["executableSha256"], digest_file(Path(launched["process"]["executablePath"]), max_bytes=qa_runtime.BUILD_FILE_BYTES))
-
-    def test_bundle_hash_enforces_whole_artifact_byte_and_file_limits(self):
-        tree = self.root / "budget-tree"; tree.mkdir()
-        (tree / "a").write_bytes(b"123456")
-        (tree / "b").write_bytes(b"abcdef")
-        with self.assertRaises(DevelopmentError): _hash_tree(tree, max_file_bytes=8, max_total_bytes=10, max_files=10)
-        with self.assertRaises(DevelopmentError): _hash_tree(tree, max_file_bytes=8, max_total_bytes=20, max_files=1)
 
     def test_mocked_gui_launch_and_collect_are_run_scoped_and_do_not_spawn_fixture(self):
         result = self.call_prepare(self.make_spec("launch-build"))

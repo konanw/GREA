@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace GreaRecovery.StaticSortQueueProxy
+namespace Grea.StaticSortQueueProxy
 {
     [AddComponentMenu("")]
     public sealed class NativeStaticSortQueueProxyMarker : MonoBehaviour

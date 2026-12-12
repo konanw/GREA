@@ -12,6 +12,8 @@ import hashlib
 import json
 from pathlib import Path
 
+from grea.recovery.assets.animation import bind_unity_position_vectors, sample, unity_native_channel
+
 
 SCHEMA = "grea-recovery-prefab-static-animation/1"
 ASSET_PLAN_SCHEMA = "grea-recovery-static-animation-asset-plan/1"
@@ -49,17 +51,15 @@ def plan_source_asset_animation_clips(ir: dict, selection: list[str], profile: s
                 diagnostics.append({"code": "PREFAB_STATIC_ANIMATION_ASSET_TRACK_INVALID",
                                     "sourceClipId": clip["sourceId"], "sourceLocation": track.get("sourceLocation")})
                 continue
+            if prop.startswith(("color.", "size.")):
+                diagnostics.append({"code": "PREFAB_STATIC_ANIMATION_ASSET_TARGET_UNVERIFIED",
+                                    "sourceClipId": clip["sourceId"], "sourceLocation": track.get("sourceLocation")})
+                continue
             key = (path, prop)
             by_channel[key] = by_channel.get(key, 0) + 1
             value_scale = 1 / 255 if unity_target and prop == "opacity" else 1
             if unity_target:
-                native_type = "CanvasGroup" if prop == "opacity" else "RectTransform" if prop.startswith("position.") else "Transform"
-                native_property = {
-                    "position.x": "m_AnchoredPosition.x",
-                    "position.y": "m_AnchoredPosition.y",
-                    "position.z": "m_LocalPosition.z",
-                    "opacity": "m_Alpha",
-                }.get(prop, "m_LocalScale." + prop[-1])
+                native_type, native_property = unity_native_channel(prop)
             else:
                 native_type = "UIOpacity" if prop == "opacity" else "Node"
                 native_property = prop
@@ -71,7 +71,6 @@ def plan_source_asset_animation_clips(ir: dict, selection: list[str], profile: s
                 continue
             probes_at = sorted(set([keyframe["time"] for keyframe in keys]
                                    + [(left["time"] + right["time"]) / 2 for left, right in zip(keys, keys[1:])]))
-            from grea.recovery.assets.animation import sample
             tracks.append({
                 **track,
                 "node": None,
@@ -87,6 +86,17 @@ def plan_source_asset_animation_clips(ir: dict, selection: list[str], profile: s
             diagnostics.append({"code": "PREFAB_STATIC_ANIMATION_ASSET_CHANNEL_COLLISION",
                                 "sourceClipId": clip["sourceId"], "channels": [list(key) for key in collisions]})
             tracks = [track for track in tracks if by_channel[(track["path"], track["property"])] == 1]
+        if unity_target:
+            positions = {}
+            for track in tracks:
+                if track["property"].startswith("position."):
+                    positions.setdefault(track["path"], set()).add(track["property"][-1])
+            sparse = {path for path, axes in positions.items() if "z" in axes and axes != {"x", "y", "z"}}
+            if sparse:
+                diagnostics.append({"code": "ANIMATION_SPARSE_POSITION_DEPTH_UNSUPPORTED",
+                                    "sourceClipId": clip["sourceId"], "paths": sorted(sparse)})
+                tracks = [track for track in tracks if track["property"] != "position.z" or track["path"] not in sparse]
+            bind_unity_position_vectors(tracks)
         source_id = clip["sourceId"]
         out.append({
             "id": source_id + "@source-asset",

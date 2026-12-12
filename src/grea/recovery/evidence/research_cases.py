@@ -93,5 +93,5 @@ def discover(root,output):
     for c in cases:
         clean=lambda s:str(s or 'unknown').replace('|','\\|').replace('\n',' ')
         lines.append('| '+' | '.join(clean(v) for v in [c['name'],c['engineHint']['family'],c['engineHint']['version'],c['availability'],'not_run'])+' |')
-    (out/'coverage.md').write_text('\n'.join(lines)+'\n')
+    (out/'coverage.md').write_text('\n'.join(lines)+'\n', newline="\n")
     return dict(status='discovered',denominator=len(cases),conversion='not_run',summary=content['summary'],report=str(out/'cases.json'))

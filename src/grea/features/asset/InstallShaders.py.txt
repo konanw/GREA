@@ -1,0 +1,143 @@
+#!/usr/bin/env python3
+"""Install rebuilt ShaderLab files into a closed Unity project, keeping source GUIDs.
+
+Reads shaders.json beside this script. Every rebuilt shader is copied to the
+project path of its serialized .asset with the .shader extension and the
+original GUID. A serialized .asset still present at that path is moved to
+--move-assets-to (never deleted); without that option the install stops.
+Nothing is written when any check fails.
+
+Unity resolves a reference by GUID, local ID and storage type. A serialized
+.asset is stored natively (type 2); an imported .shader is an importer
+artifact (type 3). Text-serialized files under Assets that reference an
+installed shader's main object are rewritten from type 2 to type 3; the GUID
+and local ID stay unchanged and every rewritten file is listed in the receipt.
+"""
+import argparse
+import hashlib
+import json
+import re
+import shutil
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+
+
+def sha(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def remap_references(project, guids, write):
+    """Rewrite ``{fileID: 4800000, guid: <installed>, type: 2}`` to storage type 3."""
+    pattern = re.compile(rb'\{fileID: 4800000, guid: ([0-9a-f]{32}), type: 2\}')
+    changed = []
+    for path in sorted((project / 'Assets').rglob('*')):
+        if path.suffix == '.meta' or not path.is_file() or path.is_symlink():
+            continue
+        with path.open('rb') as handle:
+            if handle.read(5) != b'%YAML':
+                continue
+        data = path.read_bytes()
+        if b'type: 2}' not in data:
+            continue
+        count = 0
+
+        def swap(match):
+            nonlocal count
+            if match[1].decode() not in guids:
+                return match[0]
+            count += 1
+            return match[0][:-2] + b'3}'
+        updated = pattern.sub(swap, data)
+        if not count:
+            continue
+        changed.append(dict(path=path.relative_to(project).as_posix(), references=count,
+                            before=hashlib.sha256(data).hexdigest(), after=hashlib.sha256(updated).hexdigest()))
+        if write:
+            temporary = path.with_name(path.name + '.grea-tmp')
+            temporary.write_bytes(updated)
+            temporary.replace(path)
+    return changed
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--project', required=True, help='Unity project root (closed in the Editor)')
+    parser.add_argument('--move-assets-to', help='Directory receiving still-present serialized .asset files')
+    parser.add_argument('--dry-run', action='store_true')
+    parser.add_argument('--receipt', help='Write the install receipt JSON here')
+    args = parser.parse_args()
+    project = Path(args.project).resolve()
+    if not (project / 'Assets').is_dir():
+        sys.exit(f'Not a Unity project: {project}')
+    report = json.loads((HERE / 'shaders.json').read_text())
+    rebuilt = [e for e in report['shaders'] if e['status'] == 'rebuilt']
+    plan, problems, moves = [], [], []
+    for entry in rebuilt:
+        source = HERE / entry['shader']
+        if sha(source) != entry['shaderSha256']:
+            problems.append(f'Rebuilt shader changed since the report: {entry["shader"]}')
+        target = project / entry['shader']
+        asset = project / entry['asset']
+        if asset.exists() or asset.with_name(asset.name + '.meta').exists():
+            if not args.move_assets_to:
+                problems.append(f'Serialized asset still present (use --move-assets-to): {entry["asset"]}')
+            moves.append(entry['asset'])
+        state = 'install'
+        if target.exists():
+            same = target.read_bytes() == source.read_bytes()
+            meta = target.with_name(target.name + '.meta')
+            same = same and meta.exists() and re.search(r'^guid: ' + entry['guid'] + r'\s*$', meta.read_text(), re.M)
+            if not same:
+                problems.append(f'Different file already at target: {entry["shader"]}')
+            state = 'present'
+        plan.append((entry, source, target, state))
+    wanted = {e['guid']: e for e in rebuilt}
+    for meta in (project / 'Assets').rglob('*.meta'):
+        match = re.search(r'^guid: ([0-9a-f]{32})\s*$', meta.read_text(errors='replace'), re.M)
+        if not match or match[1] not in wanted:
+            continue
+        entry = wanted[match[1]]
+        own = {entry['asset'] + '.meta', entry['shader'] + '.meta'}
+        if meta.relative_to(project).as_posix() not in own:
+            problems.append(f'GUID {match[1]} already used by {meta.relative_to(project).as_posix()}')
+    if problems:
+        print(json.dumps(dict(status='blocked', problems=problems), indent=1))
+        return 2
+    result = dict(status='dry-run' if args.dry_run else 'installed', project=str(project),
+                  installed=[], alreadyPresent=[], movedAssets=[], referenceStorageRemapped=[],
+                  notRebuilt=[dict(asset=e['asset'], guid=e.get('guid'), reason=e['reason'])
+                              for e in report['shaders'] if e['status'] != 'rebuilt'])
+    if not args.dry_run:
+        backup = Path(args.move_assets_to).resolve() if args.move_assets_to else None
+        for relative in moves:
+            for suffix in ('', '.meta'):
+                origin = project / (relative + suffix)
+                if origin.exists():
+                    destination = backup / (relative + suffix)
+                    if destination.exists():
+                        sys.exit(f'Backup target exists: {destination}')
+                    destination.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.move(str(origin), str(destination))
+            result['movedAssets'].append(relative)
+    for entry, source, target, state in plan:
+        if state == 'present':
+            result['alreadyPresent'].append(entry['shader'])
+            continue
+        if not args.dry_run:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, target)
+            shutil.copyfile(source.with_name(source.name + '.meta'), target.with_name(target.name + '.meta'))
+        result['installed'].append(dict(shader=entry['shader'], guid=entry['guid'], sha256=entry['shaderSha256']))
+    result['referenceStorageRemapped'] = remap_references(project, set(wanted), not args.dry_run)
+    result['referencesRemapped'] = sum(r['references'] for r in result['referenceStorageRemapped'])
+    text = json.dumps(result, indent=1, ensure_ascii=False)
+    if args.receipt:
+        Path(args.receipt).write_text(text)
+    print(json.dumps({k: (len(v) if isinstance(v, list) else v) for k, v in result.items()}))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

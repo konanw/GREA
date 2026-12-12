@@ -11,7 +11,7 @@ import uuid
 import unicodedata
 from grea.kernel.io import safe, inside, read, load, sha, encoded, write_json, new_output
 from grea.kernel.candidate_snapshot import snapshot, verify
-from grea.kernel.output_limits import digest_file, copy_verified, MANIFEST_BYTES, MANIFEST_NODES
+from grea.kernel.output_limits import digest_file, copy_verified, FILE_BYTES, MANIFEST_BYTES, MANIFEST_NODES
 from grea.kernel.errors import fail
 from grea.kernel.owned_fs import RootReader
 from . import __version__
@@ -27,7 +27,7 @@ def state_relative(target):
 GUID = re.compile(rb'^guid:\s*([a-f0-9]{32})\s*$',re.M)
 
 
-KERNEL_FILES=('candidate_snapshot.py','output_limits.py','owned_fs.py','io.py','errors.py')
+KERNEL_FILES=('candidate_snapshot.py','output_limits.py','owned_fs.py','io.py','errors.py','managed_metadata.py')
 
 
 def algorithm_id():
@@ -118,6 +118,69 @@ def canonical_existing_parent(path,parents):
 def same_payload(left,right):
     def shape(unit):return tuple((unit.get(k) or {}).get('sha256') for k in ('file','meta')) if unit else None
     return shape(left)==shape(right)
+
+
+def _unity_path_guid_collision(baseline, occupied, incoming):
+    """Report an occupied Unity path without treating path equality as ownership."""
+    if not occupied or not occupied['guid'] or not incoming['guid'] or occupied['guid'] == incoming['guid']:
+        return None
+    baseline_guid = baseline['guid'] if baseline else None
+    same_identity = baseline_guid == occupied['guid']
+    return dict(
+        path=incoming['path'], targetGuid=occupied['guid'], incomingGuid=incoming['guid'], baselineGuid=baseline_guid,
+        targetAssetChanged=(occupied['file']['sha256'] != baseline['file']['sha256']) if same_identity else None,
+        targetMetaChanged=(occupied['meta']['sha256'] != baseline['meta']['sha256']) if same_identity else None,
+    )
+
+
+_PREFAB_DOCUMENT = re.compile(rb'^--- !u!([0-9]+) &(-?[0-9]+)( stripped)?\r?$', re.M)
+_PREFAB_ASSET_POINTER = rb'\{fileID: (-?[0-9]+), guid: ([a-f0-9]{32}), type: ([0-9]+)\}'
+_PREFAB_TEMPLATE = re.compile(rb'^  m_SourcePrefab: ' + _PREFAB_ASSET_POINTER + rb'\r?$', re.M)
+_PREFAB_CORRESPONDENCE = re.compile(rb'^  m_CorrespondingSourceObject: ' + _PREFAB_ASSET_POINTER + rb'\r?$', re.M)
+_PREFAB_INSTANCE = re.compile(rb'^  m_PrefabInstance: \{fileID: (-?[0-9]+)\}\r?$', re.M)
+
+
+def _prefab_pointer(pattern, raw, start, end):
+    matches = pattern.findall(raw, start, end)
+    if len(matches) != 1:
+        return None
+    match = matches[0]
+    local_id = match[0] if isinstance(match, tuple) else match
+    return match if local_id != b'0' else None
+
+
+def prefab_objects(root, asset):
+    """Read saved document IDs and native instance lineage from Unity text Prefabs."""
+    row = asset['file']
+    raw = read(inside(root, asset['path']), max_bytes=FILE_BYTES)
+    if len(raw) != row['bytes'] or sha(raw) != row['sha256']:
+        fail('ADOPT_PREFAB_DRIFT', asset['path'], 'Prefab changed during local ID inspection')
+    if not raw.startswith((b'%YAML 1.1\n', b'%YAML 1.1\r\n')):
+        return None
+    documents = list(_PREFAB_DOCUMENT.finditer(raw))
+    if not documents or len(documents) != raw.count(b'\n--- !u!'):
+        return None
+    objects, relations = {}, {}
+    for index, match in enumerate(documents):
+        class_id, local_id, stripped = match.groups()
+        if local_id == b'0' or local_id in objects:
+            return None
+        objects[local_id] = (class_id, bool(stripped))
+        if not stripped and class_id != b'1001':
+            continue
+        end = documents[index + 1].start() if index + 1 < len(documents) else len(raw)
+        if stripped:
+            source = _prefab_pointer(_PREFAB_CORRESPONDENCE, raw, match.end(), end)
+            owner = _prefab_pointer(_PREFAB_INSTANCE, raw, match.end(), end)
+            if not source or not owner:
+                return None
+            relations[local_id] = (source, owner)
+        else:
+            template = _prefab_pointer(_PREFAB_TEMPLATE, raw, match.end(), end)
+            if not template:
+                return None
+            relations[local_id] = template
+    return objects, relations
 
 
 def _editor_kind(executable):
@@ -247,7 +310,17 @@ def build_plan(candidate,target,baseline=None,lineage=None,sdk_migration=None,ex
     if len(sdk_variants)!=sum(len(pair['variants']) for pair in (sdk_spec or {}).get('assemblies',[])):
         fail('ADOPT_SDK_SPEC','assemblies','A DLL path is assigned to multiple canonical roles')
     operations=[];preserved=[];removed=[];used=set();parents=existing_parent_spellings(actual)
-    def conflict(key,reason,left,right):conflicts.append(dict(identity=key,reason=reason,current=left.get('path') if left else None,desired=right.get('path') if right else None))
+    unity = profile.startswith('unity-')
+    before_by_path = {row['path']: row for row in before.values()} if unity else {}
+    current_by_path = {row['path']: row for row in current.values()} if unity else {}
+    def conflict(key,reason,left,right):
+        row = dict(identity=key,reason=reason,current=left.get('path') if left else None,desired=right.get('path') if right else None)
+        if unity and reason in ('unowned-destination-or-identity', 'occupied-destination'):
+            path = right['path']
+            collision = _unity_path_guid_collision(before_by_path.get(path), current_by_path.get(path), right)
+            if collision:
+                row['pathGuidCollision'] = collision
+        conflicts.append(row)
     for key,unit in sorted(desired.items()):
         base=before.get(key);live=current.get(key);dest=unit['path']
         canonical=canonical_existing_parent(dest,parents)
@@ -289,6 +362,18 @@ def build_plan(candidate,target,baseline=None,lineage=None,sdk_migration=None,ex
             conflict(key,'occupied-destination',live,unit);continue
         if not unit['guid'] and dest!=live['path']:
             conflict(key,'unproven-move-identity',live,unit);continue
+        if (profile.startswith('unity-') and dest.lower().endswith('.prefab')
+                and live['file']['sha256'] != unit['file']['sha256']):
+            old_prefab = prefab_objects(target, live)
+            new_prefab = prefab_objects(incoming, unit)
+            if old_prefab is None or new_prefab is None:
+                conflict(key, 'prefab-local-identities-unverified', live, unit);continue
+            old_objects, old_relations = old_prefab
+            new_objects, new_relations = new_prefab
+            if any(new_objects.get(local_id) != kind for local_id, kind in old_objects.items()):
+                conflict(key, 'prefab-local-identities-changed', live, unit);continue
+            if any(new_relations.get(local_id) != relation for local_id, relation in old_relations.items()):
+                conflict(key, 'prefab-instance-lineage-changed', live, unit);continue
         operations.append(dict(action='move' if dest!=live['path'] else 'update',identity=key,source=live['path'],target=dest,guid=unit['guid'],before=live,after=unit))
     for key,unit in before.items():
         if key not in desired:

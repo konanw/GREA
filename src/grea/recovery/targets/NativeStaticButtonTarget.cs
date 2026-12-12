@@ -2,7 +2,7 @@ using UnityEngine;
 
 // Explicit native reference retained when a source Button targets a grouping
 // node without a Graphic. This component has no callbacks or runtime behavior.
-public sealed class NativeStaticButtonTarget : MonoBehaviour, GreaRecovery.NativeUiContracts.INativeStaticButtonTarget
+public sealed class NativeStaticButtonTarget : MonoBehaviour, Grea.NativeUiContracts.INativeStaticButtonTarget
 {
     public GameObject Target;
     public GameObject TransitionTarget => Target;

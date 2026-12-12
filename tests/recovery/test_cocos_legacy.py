@@ -24,6 +24,21 @@ class LegacyResourcesTests(unittest.TestCase):
             self.assertEqual(len(ir['spriteFrames']),1);self.assertEqual(ir['nodes'],[])
             with Image.open(root/'normalize'/ir['spriteFrames'][0]['image'])as image:self.assertEqual(image.getpixel((0,0)),(24,36,48,255))
 
+    def test_creator24_baseline_reads_legacy_minor_with_separate_settings_and_engine(self):
+        from grea.recovery.pipeline.package import convert_package
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp).resolve();source=self.fixture(root)
+            script=(source/'engine.js').read_text()
+            assignment,settings=script.split(';',1)
+            (source/'engine.js').write_text(assignment.replace('2.1.2','2.2.1')+';')
+            (source/'settings.js').write_text(settings)
+            report=convert_package(source,'unity6',root/'export',offline=True)
+            self.assertEqual((report['creatorEngine']['baselineId'],report['creatorEngine']['sourceVersion']),('24','2.2.1'))
+            self.assertEqual(report['structuredRecovery']['normalized']['spriteFrames'],1)
+            inspected=json.loads((root/'export/Structured/inspect/source-manifest.json').read_bytes())
+            self.assertEqual(inspected['sourceVersion'],'2.2.1')
+            self.assertTrue(any(e['path'].endswith('engine.js') for e in inspected['inputs']))
+
     def test_wrong_cache_version_is_a_gap_and_never_selected(self):
         with tempfile.TemporaryDirectory()as t:
             root=Path(t).resolve();source=self.fixture(root)

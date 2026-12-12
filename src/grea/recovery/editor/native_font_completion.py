@@ -449,7 +449,7 @@ def complete_native_font_from_corpus(
         generated_dir = destination / "fresh-coretext-generation"
         proc = subprocess.run([shutil.which("swift") or "swift", str(generator.resolve()), str(plan_path), str(generated_dir)],
                               capture_output=True, text=True, timeout=240, check=False)
-        (destination / "coretext-generation.log").write_text(proc.stdout + proc.stderr, encoding="utf-8")
+        (destination / "coretext-generation.log").write_text(proc.stdout + proc.stderr, encoding="utf-8", newline="\n")
         if proc.returncode:
             raise NativeFontCompletionError("CoreText SDF generator failed; candidate is incomplete")
         fresh_atlas_path = generated_dir / "glyph-atlas.png"

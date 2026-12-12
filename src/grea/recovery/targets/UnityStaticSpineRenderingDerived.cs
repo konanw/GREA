@@ -11,7 +11,7 @@ using UnityEditor;
 using UnityEngine;
 using UnityEngine.UI;
 using Spine.Unity;
-using GreaRecovery.Targets.Spine;
+using Grea.Targets.Spine;
 
 public static partial class GreaRecoveryImporter
 {

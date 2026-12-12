@@ -3,6 +3,7 @@
 This module reports identity coverage only. It does not assert native, runtime,
 visual, or field-semantic completeness.
 """
+from collections import Counter, defaultdict
 from copy import deepcopy
 
 
@@ -13,6 +14,18 @@ PREFAB_KINDS = {'cc.Prefab', 'cc.SceneAsset'}
 
 class FieldError(ValueError):
     pass
+
+
+def component_usage(components):
+    """Rank the unique source records enumerated by audit, including untyped and unmapped records."""
+    counts = Counter()
+    assets = defaultdict(set)
+    for component in components:
+        kind = component['sourceType']
+        counts[kind] += 1
+        assets[kind].add(component['sourceAssetId'])
+    return [dict(sourceType=kind, instances=counts[kind], sourceAssets=len(assets[kind]))
+            for kind in sorted(counts, key=lambda kind: (-counts[kind], kind or ''))]
 
 
 def _same(left, right):
@@ -376,7 +389,7 @@ def audit(source_manifest: dict, ir: dict, selected_source_ids: list[str]) -> di
                     sourceNodes=0, sourceComponents=0, mapped=0, unmapped=0,
                     unknown=0, diagnostics=[dict(code='UNSUPPORTED_SOURCE_PROFILE', sourceId=None,
                     message=f'Expected Cocos 2.4.15 bundle/project; got {profile!r}')],
-                    nodes=[], components=[])
+                    nodes=[], components=[], componentUsage=[])
 
     if not isinstance(selected_source_ids, list):
         diag('INVALID_SELECTION', None, 'selected_source_ids must be a list of source IDs')
@@ -429,121 +442,12 @@ def audit(source_manifest: dict, ir: dict, selected_source_ids: list[str]) -> di
                 diag('DUPLICATE_IR_IDENTITY', identity, f'IR repeats {key} sourceId')
             table[identity] = record
 
-    source_nodes, source_components = [], []
-    source_component_by_id = {}
-    for sid in sorted(selected):
-        asset = by_asset.get(sid)
-        if not asset or asset.get('kind') not in PREFAB_KINDS:
-            if asset:
-                diag('SELECTED_SOURCE_NOT_PREFAB', sid, 'Selected asset is not a Prefab/SceneAsset')
-            continue
-        document = asset.get('document')
-        objects = document.get('instances') if isinstance(document, dict) else None
-        if not isinstance(objects, list):
-            diag('SOURCE_DOCUMENT_INVALID', sid, 'Expected document.instances object array')
-            continue
-
-        visited_nodes = {}
-
-        def object_at(index):
-            if type(index) is not int or index < 0 or index >= len(objects):
-                return None
-            value = objects[index]
-            return value if isinstance(value, dict) else None
-
-        def visit_node(index, node, identity):
-            # The source identity can be reached through the object table scan
-            # and through one or more parent child edges. Those are references
-            # to the same declaration when they resolve to the same object
-            # index. Only a different declaration claiming the same identity
-            # is a duplicate source identity.
-            declaration = ('object', index) if type(index) is int and index >= 0 else ('inline', identity)
-            previous = visited_nodes.get(identity)
-            if previous is not None:
-                if previous == declaration:
-                    return
-                diag('DUPLICATE_SOURCE_NODE_IDENTITY', identity,
-                     'Distinct source node declarations claim the same source identity')
-                return
-            visited_nodes[identity] = declaration
-            refs = node.get('_components', [])
-            source_nodes.append(dict(sourceId=identity, sourceAssetId=sid, sourceType=node.get('__type__'),
-                                     fields=[dict(name=k, value=deepcopy(v), traceability='unverified') for k, v in sorted(node.items())],
-                                     componentRefs=[]))
-            node_entry = source_nodes[-1]
-            seen_refs = set()
-            if not isinstance(refs, list):
-                diag('INVALID_COMPONENT_LIST', identity, 'Node._components is not an array')
-                refs = []
-            for ordinal, ref in enumerate(refs):
-                edge_id = f'{identity}/_components/{ordinal}'
-                if ref is None:
-                    diag('EMPTY_COMPONENT_REFERENCE', edge_id, 'Null Node._components entry is not a component')
-                    node_entry['componentRefs'].append(dict(edgeId=edge_id, target=None, status='invalid'))
-                    continue
-                inline = isinstance(ref, dict) and isinstance(ref.get('__type__'), str)
-                if inline:
-                    comp = ref
-                    comp_id = f'{identity.split("#",1)[1]}/components/{ordinal}'
-                    comp_id = sid + '#' + comp_id
-                elif isinstance(ref, dict) and type(ref.get('__id__')) is int:
-                    comp_index = ref['__id__']
-                    comp = object_at(comp_index)
-                    comp_id = sid + '#' + str(comp_index)
-                    if comp is None:
-                        diag('DANGLING_COMPONENT_REFERENCE', edge_id, f'__id__ {comp_index} is not a source object')
-                        node_entry['componentRefs'].append(dict(edgeId=edge_id, target=comp_id, status='invalid'))
-                        continue
-                else:
-                    diag('INVALID_COMPONENT_REFERENCE', edge_id, 'Expected exact integer __id__ or typed inline component')
-                    node_entry['componentRefs'].append(dict(edgeId=edge_id, target=None, status='invalid'))
-                    continue
-                if comp_id in seen_refs:
-                    diag('DUPLICATE_COMPONENT_REFERENCE', edge_id, f'Component {comp_id} is referenced more than once by this Node')
-                seen_refs.add(comp_id)
-                ctype = comp.get('__type__')
-                if comp_id not in source_component_by_id:
-                    source_component_by_id[comp_id] = dict(sourceId=comp_id, sourceAssetId=sid, sourceType=ctype,
-                                              known=ctype in {'cc.Sprite','cc.Label','cc.Button','cc.Widget','cc.Layout',
-                                                              'cc.Mask','cc.ScrollView','cc.ProgressBar','cc.Animation','cc.LabelOutline'},
-                                                           inline=inline,
-                                                           fields=[dict(name=k, value=deepcopy(v), traceability='unverified') for k, v in sorted(comp.items())],
-                                                           referenceEdges=[])
-                    source_components.append(source_component_by_id[comp_id])
-                source_component_by_id[comp_id]['referenceEdges'].append(dict(fromNode=identity, edgeId=edge_id))
-                node_entry['componentRefs'].append(dict(edgeId=edge_id, target=comp_id, status='enumerated'))
-            children = node.get('_children', [])
-            if not isinstance(children, list):
-                diag('INVALID_CHILD_LIST', identity, 'Node._children is not an array')
-                return
-            for ordinal, child_ref in enumerate(children):
-                if isinstance(child_ref, dict) and isinstance(child_ref.get('__type__'), str) and child_ref.get('__type__') in ('cc.Node', 'cc.PrivateNode'):
-                    child, child_id = child_ref, f'{identity.split("#",1)[1]}/_children/{ordinal}'
-                    child_id = sid + '#' + child_id
-                elif isinstance(child_ref, dict) and type(child_ref.get('__id__')) is int:
-                    child = object_at(child_ref['__id__']); child_id = sid + '#' + str(child_ref['__id__'])
-                else:
-                    continue
-                if isinstance(child, dict) and child.get('__type__') in NODE_TYPES:
-                    visit_node(child_ref.get('__id__') if isinstance(child_ref, dict) and type(child_ref.get('__id__')) is int else -1,
-                               child, child_id)
-
-        root = document.get('root')
-        if type(root) is int:
-            root_obj = object_at(root)
-        elif isinstance(root, dict) and type(root.get('__id__')) is int:
-            root = root['__id__']; root_obj = object_at(root)
-        else:
-            root_obj = None
-        # Enumerate all serialized Nodes, including detached records, so no source
-        # Node disappears from the denominator merely because hierarchy is broken.
-        for i, obj in enumerate(objects):
-            if isinstance(obj, dict) and obj.get('__type__') in NODE_TYPES:
-                visit_node(i, obj, sid + '#' + str(i))
-            elif isinstance(obj, dict) and obj.get('__type__') == 'cc.Prefab':
-                inline_root = obj.get('data')
-                if isinstance(inline_root, dict) and inline_root.get('__type__') in ('cc.Node', 'cc.PrivateNode'):
-                    visit_node(-1, inline_root, sid + '#' + str(i) + '/data')
+    selected_assets = (by_asset[sid] for sid in sorted(selected) if sid in by_asset)
+    source_nodes, source_components = serialized_records(selected_assets, diag)
+    for records in (source_nodes, source_components):
+        for record in records:
+            record['fields'] = [dict(name=k, value=deepcopy(v), traceability='unverified')
+                                for k, v in sorted(record.pop('sourceObject').items())]
 
     nodes_out, components_out = [], []
     source_node_ids = {record['sourceId'] for record in source_nodes}
@@ -604,4 +508,118 @@ def audit(source_manifest: dict, ir: dict, selected_source_ids: list[str]) -> di
     return dict(status='structure_accounting_only', scope='structure_accounting_only', sourceNodes=len(nodes_out),
                 sourceComponents=len(components_out), mapped=mapped, unmapped=unmapped, unknown=unknown,
                 semanticAccounting=semantic_counts, nodeFieldAccounting=node_semantic_counts,
-                diagnostics=diagnostics, nodes=nodes_out, components=components_out)
+                diagnostics=diagnostics, nodes=nodes_out, components=components_out,
+                componentUsage=component_usage(components_out))
+
+
+def serialized_records(assets, diag):
+    """Enumerate original node and component declarations independently of converted objects."""
+    source_nodes, source_components = [], []
+    source_component_by_id = {}
+    for asset in assets:
+        sid = asset['sourceId']
+        if asset.get('kind') not in PREFAB_KINDS:
+            diag('SELECTED_SOURCE_NOT_PREFAB', sid, 'Selected asset is not a Prefab/SceneAsset')
+            continue
+        document = asset.get('document')
+        objects = document.get('instances') if isinstance(document, dict) else None
+        if not isinstance(objects, list):
+            diag('SOURCE_DOCUMENT_INVALID', sid, 'Expected document.instances object array')
+            continue
+
+        visited_nodes = {}
+
+        def object_at(index):
+            if type(index) is not int or index < 0 or index >= len(objects):
+                return None
+            value = objects[index]
+            return value if isinstance(value, dict) else None
+
+        def visit_node(index, node, identity):
+            # The source identity can be reached through the object table scan
+            # and through one or more parent child edges. Those are references
+            # to the same declaration when they resolve to the same object
+            # index. Only a different declaration claiming the same identity
+            # is a duplicate source identity.
+            declaration = ('object', index) if type(index) is int and index >= 0 else ('inline', identity)
+            previous = visited_nodes.get(identity)
+            if previous is not None:
+                if previous == declaration:
+                    return
+                diag('DUPLICATE_SOURCE_NODE_IDENTITY', identity,
+                     'Distinct source node declarations claim the same source identity')
+                return
+            visited_nodes[identity] = declaration
+            refs = node.get('_components', [])
+            source_nodes.append(dict(sourceId=identity, sourceAssetId=sid, sourceType=node.get('__type__'),
+                                     sourceObject=node,
+                                     componentRefs=[]))
+            node_entry = source_nodes[-1]
+            seen_refs = set()
+            if not isinstance(refs, list):
+                diag('INVALID_COMPONENT_LIST', identity, 'Node._components is not an array')
+                refs = []
+            for ordinal, ref in enumerate(refs):
+                edge_id = f'{identity}/_components/{ordinal}'
+                if ref is None:
+                    diag('EMPTY_COMPONENT_REFERENCE', edge_id, 'Null Node._components entry is not a component')
+                    node_entry['componentRefs'].append(dict(edgeId=edge_id, target=None, status='invalid'))
+                    continue
+                inline = isinstance(ref, dict) and isinstance(ref.get('__type__'), str)
+                if inline:
+                    comp = ref
+                    comp_id = f'{identity.split("#",1)[1]}/components/{ordinal}'
+                    comp_id = sid + '#' + comp_id
+                elif isinstance(ref, dict) and type(ref.get('__id__')) is int:
+                    comp_index = ref['__id__']
+                    comp = object_at(comp_index)
+                    comp_id = sid + '#' + str(comp_index)
+                    if comp is None:
+                        diag('DANGLING_COMPONENT_REFERENCE', edge_id, f'__id__ {comp_index} is not a source object')
+                        node_entry['componentRefs'].append(dict(edgeId=edge_id, target=comp_id, status='invalid'))
+                        continue
+                else:
+                    diag('INVALID_COMPONENT_REFERENCE', edge_id, 'Expected exact integer __id__ or typed inline component')
+                    node_entry['componentRefs'].append(dict(edgeId=edge_id, target=None, status='invalid'))
+                    continue
+                if comp_id in seen_refs:
+                    diag('DUPLICATE_COMPONENT_REFERENCE', edge_id, f'Component {comp_id} is referenced more than once by this Node')
+                seen_refs.add(comp_id)
+                ctype = comp.get('__type__')
+                if comp_id not in source_component_by_id:
+                    source_component_by_id[comp_id] = dict(sourceId=comp_id, sourceAssetId=sid, sourceType=ctype,
+                                              known=isinstance(ctype, str) and ctype in {'cc.Sprite','cc.Label','cc.Button','cc.Widget','cc.Layout',
+                                                              'cc.Mask','cc.ScrollView','cc.ProgressBar','cc.Animation','cc.LabelOutline'},
+                                                           inline=inline,
+                                                           sourceObject=comp,
+                                                           referenceEdges=[])
+                    source_components.append(source_component_by_id[comp_id])
+                source_component_by_id[comp_id]['referenceEdges'].append(dict(fromNode=identity, edgeId=edge_id))
+                node_entry['componentRefs'].append(dict(edgeId=edge_id, target=comp_id, status='enumerated'))
+            children = node.get('_children', [])
+            if not isinstance(children, list):
+                diag('INVALID_CHILD_LIST', identity, 'Node._children is not an array')
+                return
+            for ordinal, child_ref in enumerate(children):
+                if isinstance(child_ref, dict) and isinstance(child_ref.get('__type__'), str) and child_ref.get('__type__') in ('cc.Node', 'cc.PrivateNode'):
+                    child, child_id = child_ref, f'{identity.split("#",1)[1]}/_children/{ordinal}'
+                    child_id = sid + '#' + child_id
+                elif isinstance(child_ref, dict) and type(child_ref.get('__id__')) is int:
+                    child = object_at(child_ref['__id__']); child_id = sid + '#' + str(child_ref['__id__'])
+                else:
+                    continue
+                if isinstance(child, dict) and child.get('__type__') in NODE_TYPES:
+                    visit_node(child_ref.get('__id__') if isinstance(child_ref, dict) and type(child_ref.get('__id__')) is int else -1,
+                               child, child_id)
+
+        # Enumerate all serialized Nodes, including detached records, so no source
+        # Node disappears from the denominator merely because hierarchy is broken.
+        for i, obj in enumerate(objects):
+            if isinstance(obj, dict) and obj.get('__type__') in NODE_TYPES:
+                visit_node(i, obj, sid + '#' + str(i))
+            elif isinstance(obj, dict) and obj.get('__type__') == 'cc.Prefab':
+                inline_root = obj.get('data')
+                if isinstance(inline_root, dict) and inline_root.get('__type__') in ('cc.Node', 'cc.PrivateNode'):
+                    visit_node(-1, inline_root, sid + '#' + str(i) + '/data')
+
+    return source_nodes, source_components

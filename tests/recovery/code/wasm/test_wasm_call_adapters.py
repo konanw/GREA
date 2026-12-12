@@ -52,6 +52,26 @@ def test_result_and_parameter_abi_must_match_the_entire_wrapper():
     assert proof('0020004101200110071a0b',results=(),callee_results=())is None
 
 
+def test_indirect_wrapper_requires_a_fixed_slot_and_the_declared_indirect_abi():
+    outer = dict(params=[127, 127], results=[127])
+    inner = dict(params=[127, 127, 127], results=[127])
+
+    def bind(slot, type_index):
+        return inner if (slot, type_index) == (7, 2) else None
+
+    def read(tail, resolve=bind):
+        return identify(bytes.fromhex('00200041012001'+tail+'0b'), outer, lambda _: None, table_signature=resolve)
+
+    result = read('4107110200')
+    assert result['tableSlot'] == 7 and result['typeIndex'] == 2
+    assert result['calleeSignature'] == inner
+    assert result['arguments'] == [dict(parameter=0), dict(constant=1, wasmType=127), dict(parameter=1)]
+    assert read('4107110200', lambda *_: None) is None
+    assert read('4107110300') is None
+    assert read('4107110201') is None
+    assert read('2000110200') is None
+
+
 def ordered_call():
     from grea.recovery.code.wasm.wasm_state_ir import lower
     integer=dict(identity='int',storage='int',type='int')

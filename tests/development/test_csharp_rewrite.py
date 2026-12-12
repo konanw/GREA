@@ -298,7 +298,9 @@ class NativeReceiptTests(unittest.TestCase):
     def setUp(self):
         self.instance=dict(prefabPath='Assets/Widget.prefab',prefabGuid='1'*32,nodeLocalId=11,componentLocalId=-12,fullType='Widget',sourceIdField='sourceId',sourceId='original#2')
         self.script=dict(path='Assets/Widget.cs',fullType='Widget',assembly='Assembly-CSharp',guid='2'*32)
-        self.data=dict(projectRoot='/project',instances=[self.instance],compatibility=[self.script],fileEdits=[dict(path='Assets/Widget.cs',sha256='b'*64)],pins=[dict(path='/project/Assets/Widget.cs',sha256='a'*64)])
+        with tempfile.TemporaryDirectory() as temp:
+            project = Path(temp).resolve()
+        self.data=dict(projectRoot=str(project),instances=[self.instance],compatibility=[self.script],fileEdits=[dict(path='Assets/Widget.cs',sha256='b'*64)],pins=[dict(path=str(project/'Assets/Widget.cs'),sha256='a'*64)])
         row=dict(prefabPath='Assets/Widget.prefab',prefabGuid='1'*32,nodeLocalId=11,componentLocalId=-12,fullType='Widget',nodePath='Root/Widget',assembly='Assembly-CSharp',scriptGuid='2'*32,scriptPath='Assets/Widget.cs',scriptSha256='a'*64,getClassVerified=True,enabled=False,properties=[dict(path='sourceId',kind='String',type='string',value='original#2'),dict(path='onClick.m_PersistentCalls.m_Calls.Array.data[0].m_Target',kind='ObjectReference',type='PPtr',value='3'*32+'#100|Widget@Assembly-CSharp')])
         self.before=dict(scriptCoverage=[dict(fullType='Widget',prefabPaths=['Assets/Widget.prefab'],instanceCount=1,scannedPrefabs=1,complete=True)],scriptInstances=[row],prefabs=[dict(path='Assets/Widget.prefab',guid='1'*32,contentSha256='c'*64,serializedTreeSha256='d'*64,nodes=[],missingScripts=0)])
         self.after=deepcopy(self.before);self.after['scriptInstances'][0]['scriptSha256']='b'*64

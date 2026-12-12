@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "stage": "Creator 2.4 collision manager",
+  "adapterSource": "392e3e9b41f14c7ebe198afbc89978756a3a2124c2c81b1d42ead7fbfd9373a9",
+  "observed": [
+    "director singleton and default disabled state",
+    "box, circle and polygon world geometry",
+    "enter, stay, exit and re-entry with original collision grouping"
+  ],
+  "player": {
+    "baseline": "24",
+    "engine": "Unity 6000.6.2f1",
+    "packagedSource": "319884615e8a52b4a59924de18aac22834b12f20032f3f3462597bcc624ef627",
+    "playerLog": "7534200ab18af0fd1c3b4042a435210f9e169f6afb7a3b3c92a1b30e2f439918",
+    "exportReceipt": "36d39600538497f5a1c9d88982ea4f9351bcd5c52ec776b0a2455c4b633e0880"
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "stage": "Creator tween interpolation and callbacks",
+  "engine": "Unity 6000.6.2f1 macOS Mono Player",
+  "adapterSources": {
+    "2.4.15": {
+      "easing": "09b06b570986639229e2f34fad50f527eb4dfe600a50adaee9768d09fa02827e",
+      "action": "e0240dc28963df3f7976842381445f4c1c9fbd3ae0130a43792614f277fd79ff"
+    },
+    "3.8.8": {
+      "easing": "f9dc0c58134e2e369bbbc9315ca1b77f2951bec91e8366488fb5cb89a4ad2854",
+      "action": "d2189496bc6798a4fb9f3789c9ae718eb738d307d70ca6f57806b102c369e2b2"
+    }
+  },
+  "observed": [
+    "named curves sampled against Creator source",
+    "custom easing and progress callbacks",
+    "per-property overrides",
+    "number and vector interpolation",
+    "relative by and set",
+    "3.8 start and complete callbacks"
+  ],
+  "exports": [
+    {
+      "baseline": "24",
+      "engine": "Unity 6000.6.2f1",
+      "packagedSource": "ee29d61dd0a4f388c6929758115f6d57c9b6142640a5c86a38cdf7823eb70341",
+      "playerLog": "441904a0bbbdad11aa0a12f9c96798cf2459903a94601e9b79ca03a4f3799374",
+      "exportReceipt": "6a9f52690ee725e53a5ebdb56c4d4d86a77689a9bdbc37e29eb5a9c200fa8082",
+      "curvesVerified": 43,
+      "samplesPerCurve": 11
+    },
+    {
+      "baseline": "38",
+      "engine": "Unity 6000.6.2f1",
+      "packagedSource": "61258f577528cae88db60ac7a1ab655e067e1078154d1f86aaeee91fceb02436",
+      "playerLog": "cabc40502ad5b1c8d288859965e5a67cb6617fb33205fadf23b7121ab4e0c4c9",
+      "exportReceipt": "e3bcf726fbeb3a19a189c79c6f2ab948945cdb0769c076e4aa0ec6e4727df82a",
+      "curvesVerified": 44,
+      "samplesPerCurve": 11
+    }
+  ]
+}

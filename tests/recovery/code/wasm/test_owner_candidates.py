@@ -2,7 +2,7 @@ import hashlib,json
 from pathlib import Path
 import pytest
 from grea.recovery.code.wasm.owner_candidates import prepare, render_owner
-from grea.recovery.code.wasm.state_fragments import type_spelling_matches
+from grea.recovery.code.wasm.source_signatures import type_spelling_matches
 from recovery.code.wasm.test_state_fragments import fixture as state_fixture
 import struct
 
@@ -68,12 +68,31 @@ def test_existing_serialization_attribute_is_retained_under_pinned_owner(tmp_pat
     assert r['retainedSerializedFields']==['backing'];assert '[UnityEngine.SerializeField] private object backing;'in(Path(result['report']).parent/r['candidate']).read_text()
 
 
-def test_reviewed_body_must_match_original_wasm_identity(tmp_path):
-    spec,args=fixture(tmp_path,field_offset=12);spec.pop('methods');spec['typeIndices']=[0]
+@pytest.mark.parametrize('field_offset', [8, 12])
+def test_reviewed_body_must_match_original_wasm_identity(tmp_path, field_offset):
+    spec,args=fixture(tmp_path,field_offset=field_offset);spec.pop('methods');spec['typeIndices']=[0]
     body=tmp_path/'body.cs';body.write_text('return backing;')
     pin=dict(path=str(body),sha256=hashlib.sha256(body.read_bytes()).hexdigest())
     spec['reviewedMethods']=[dict(metadataMethodIndex=0,moduleSha256=spec['segments'][0]['sha256'],bodySha256='0'*64,body=pin,evidence=[pin])]
     with pytest.raises(ValueError,match='source body differs'):prepare(args(spec))
+
+
+@pytest.mark.parametrize('invalid_pin', ['body', 'evidence'])
+def test_complete_match_still_validates_review_pins(tmp_path, invalid_pin):
+    spec, args = fixture(tmp_path)
+    spec['typeIndices'] = [0]
+    review = tmp_path / 'review.cs.txt'
+    review.write_bytes(b'return null;')
+    pin = dict(path=review.name, sha256=hashlib.sha256(review.read_bytes()).hexdigest())
+    invalid = dict(pin, sha256='0'*64)
+    spec['reviewedMethods'] = [dict(
+        metadataMethodIndex=0, moduleSha256=spec['segments'][0]['sha256'],
+        bodySha256=hashlib.sha256(bytes.fromhex('0020002802080b')).hexdigest(),
+        body=invalid if invalid_pin == 'body' else pin,
+        evidence=[invalid if invalid_pin == 'evidence' else pin],
+    )]
+    with pytest.raises(ValueError, match='Input fingerprint mismatch'):
+        prepare(args(spec))
 
 
 def test_compatibility_wrong_source_owner_rejected(tmp_path):

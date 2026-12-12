@@ -35,6 +35,8 @@ def isolated_environment(root):
         path = root/directory
         path.mkdir(parents=True, exist_ok=True)
         env[key] = str(path)
+    # The installed MCP launcher forwards UV_CACHE_DIR across the client environment boundary.
+    env['UV_CACHE_DIR'] = str(Path(env['XDG_CACHE_HOME'])/'uv')
     if os.name=='nt':
         env.update(SystemRoot=os.environ['SystemRoot'],PATH=str(Path(os.environ['SystemRoot'])/'System32'),USERPROFILE=env['HOME'],TEMP=env['TMPDIR'],TMP=env['TMPDIR'],PYTHONUTF8='1',
                    LOCALAPPDATA=str(root/'local-app-data'),APPDATA=str(root/'roaming-app-data'))

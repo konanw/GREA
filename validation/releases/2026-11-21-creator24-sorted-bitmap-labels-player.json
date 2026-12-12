@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "stage": "Sorted TMP graphics retain their authored font atlas",
+  "sourcePackage": {
+    "rawFileCount": 16728,
+    "rawBytes": 809934334,
+    "inventorySha256": "811287e58a9b82065b5a5f8e8b4f0add1d354a6aef3f1aec34e667a6b988f764",
+    "startupSha256": "21af08e48846f6ad1a2e0673b0c945358136723b1664f0cd1f6ec9b3df6c5cb5",
+    "exportStatus": "partial",
+    "sourceStartup": "installed",
+    "editor": "Unity 6000.6.2f1 macOS arm64",
+    "gameVerificationSha256": "b869974e980488d29149098c57af42c5daed868e71d8681fa952c598c038989a",
+    "framebuffer": [
+      750,
+      1334
+    ],
+    "dpi": 255.0,
+    "graphics": "Metal",
+    "launchSceneReadbackSha256": "676801e265abf6483f58b8cc046d0b406704e2d28118bea77848c2b96bdaaec5"
+  },
+  "reproduction": "A valid source TMP material and glyph UVs were found on all three labels. Changing only the source CanvasRenderer texture or shader left the measured output unchanged.",
+  "fix": "The Creator 2.4 sort proxy draws primary TMP meshes and TMP submeshes with their shared font material and its main texture.",
+  "originalBitmapAtlas": {
+    "rawAstcSha256": "1560fabb8fb22413448fc056915e2da56d78e5b8280ef878cfdbbd3899a7af09",
+    "decodedPage": [
+      1024,
+      512
+    ],
+    "allRgbaTexelsIdentical": true,
+    "fontDefinitionSha256": "a37970014803163341869c149b85d4d15d20034fbbcbe5d58f40fbf716b4f93e"
+  },
+  "dualMaterialFixture": {
+    "inkPixels": 1541,
+    "differingPixels": 0,
+    "renderTarget": [
+      256,
+      128
+    ],
+    "graphics": "Metal",
+    "sequence": "Direct primary bitmap and fallback SDF draw compared with the same meshes under the sort root",
+    "playerLogSha256": "3e8858e0b41e424086834bfa8bfca875d4090e82b863db4a6ae0d3f8f6e5532f"
+  },
+  "imageMeasurement": "Thresholded glyph silhouettes compared to the original bitmap atlas and font metrics at the captured size (intersection over union).",
+  "glyphs": {
+    "fresh": {
+      "energy": {
+        "text": "100",
+        "before": 0.604,
+        "after": 0.818
+      },
+      "coins": {
+        "text": "0",
+        "before": 0.588,
+        "after": 0.886
+      },
+      "diamonds": {
+        "text": "50",
+        "before": 0.625,
+        "after": 0.871
+      }
+    },
+    "reopened": {
+      "energy": {
+        "text": "100",
+        "before": 0.597,
+        "after": 0.818
+      },
+      "coins": {
+        "text": "0",
+        "before": 0.579,
+        "after": 0.886
+      },
+      "diamonds": {
+        "text": "50",
+        "before": 0.614,
+        "after": 0.871
+      }
+    }
+  },
+  "images": {
+    "fresh": "ceec6c0866c7583deb397abe22239dac1073605ab9579b6576b9faaeb1d0a4eb",
+    "reopened": "fd948cae17dd9d297a84a08e4aa03877a96d9d910162bffd39f51d908df79370"
+  },
+  "originalFlow": {
+    "fresh": {
+      "homeInputPassed": true,
+      "normalExit": true,
+      "authorityClosed": true,
+      "sqliteReadback": "passed",
+      "becameForeground": false
+    },
+    "reopened": {
+      "homeInputPassed": true,
+      "normalExit": true,
+      "authorityClosed": true,
+      "sqliteReadback": "passed",
+      "becameForeground": false
+    }
+  }
+}

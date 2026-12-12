@@ -8,9 +8,9 @@ using Spine.Unity;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.UI;
-using GreaRecovery.StaticMaskSort;
+using Grea.StaticMaskSort;
 
-namespace GreaRecovery.Targets.Spine
+namespace Grea.Targets.Spine
 {
     [DisallowMultipleComponent]
     [AddComponentMenu("")]

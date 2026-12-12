@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "scope": "Deliver source asset completions after component startup in the next Unity frame",
+  "sourceSemantics": {
+    "inspectedCreatorVersions": [
+      "2.4.15",
+      "3.8.8"
+    ],
+    "24": "CCAssetManager passes load and preload completion through utilities.asyncify and platform.callInNextTick.",
+    "38": "AssetManager passes completions through asyncify and the next-frame callback utility.",
+    "sharedExport": "Successful and failed asset loads and cached bundle completions use the host dispatcher. Returned assets are temporarily retained until callback delivery."
+  },
+  "managed": {
+    "pytestPassed": 39,
+    "subtestsPassed": 218,
+    "ltsCallbackCoverage": [
+      "24",
+      "38"
+    ]
+  },
+  "player": {
+    "sourceBaseline": "24",
+    "unity": "6000.6.2f1 macOS",
+    "fullNativeBuild": true,
+    "graphics": "Metal",
+    "viewport": [
+      750,
+      1334
+    ],
+    "existingArchive": {
+      "assetReadyTransform": {
+        "x": -114.1,
+        "y": -37.8,
+        "scale": 0.7
+      },
+      "savedFurnishings": 9,
+      "streetAndBoardReentryVerified": true,
+      "sqliteStatePreserved": true,
+      "receiptSha256": "a4233a57d0f89086970087574c473246870ce64269ac394a3a82a422c063156b"
+    },
+    "newArchive": {
+      "startupChecksPassed": 23,
+      "receiptSha256": "faa81d14c0cae696fe14dc74baa9196ab9df758e4b8b49610583713ea54130b6"
+    },
+    "processesClosed": true,
+    "foregroundSamples": 324,
+    "playerBecameForeground": false,
+    "buildLogSha256": "d5febac8a5e0a6c8663be870ff3d03eafef88a04c25fb8637e16a0ae90b1bc2e",
+    "executableSha256": "aee25ec7918f4901d29139d57c84683d29537270e834d2159d8a84cdcb930c71",
+    "sourceAssemblySha256": "19d8730f3fc543230d80b05f93bc44c9cd3706c5d24ddead9cf70a575afcc630",
+    "roomFrameSha256": "6e4706e908f109e22c62b6d46aa0c5f3f11b0c4e82e0c2711bbf54bbc681fce1"
+  }
+}

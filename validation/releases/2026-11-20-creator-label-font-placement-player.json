@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "stage": "Creator Label font identity, tint and serialized placement in the Unity export",
+  "engine": "Unity 6000.6.2f1 macOS arm64 Metal",
+  "sourcePackage": {
+    "inputFiles": 16728,
+    "sourceStartupSha256": "21af08e48846f6ad1a2e0673b0c945358136723b1664f0cd1f6ec9b3df6c5cb5",
+    "launchSceneReadbackSha256": "55e1285d362e13cfc0a74861ed5f11aac8fa0d3e144a3982a83b39ae782a2646"
+  },
+  "nativeFixture": {
+    "framebuffer": [512, 512],
+    "checks": 8,
+    "authoredChildLocalPosition": [374, -48, 0],
+    "savedChildLocalPosition": [374, -48, 0],
+    "checksCovered": [
+      "Child position when its parent appears later in the serialized graph",
+      "Reopened prefab original bitmap face and tint",
+      "Actual glyph geometry for named system font and packaged TTF",
+      "Runtime changes between system, TTF and authored bitmap font"
+    ]
+  },
+  "sourceHudReadback": {
+    "labels": 3,
+    "font": "FontGYMNormal",
+    "tintBefore": [255, 255, 255, 255],
+    "tintAfter": [123, 79, 34, 255],
+    "sourceTint": [123, 79, 34, 255],
+    "coinScreenXBefore": [717, 797],
+    "coinScreenXAfter": [342, 422],
+    "labelSnapshotSha256": "eb9ba1a75de22465b005a6b2c80d123ace51eae1fe717454f2d3541d94bea638"
+  },
+  "defaultPlayer": {
+    "executableSha256": "00f0f878c3f5bba94fd91e59324c7dcb5799f2164cc425432aa4dc557abeaf7d",
+    "framebuffer": [750, 1334],
+    "labelAuditProbeAbsent": true,
+    "coldStarts": ["fresh", "reopened"],
+    "sourceDialogueAndTutorialWindowInBothRuns": true,
+    "normalShutdownAndPersistedBoardReadbackInBothRuns": true,
+    "externalRunReceiptSha256": "a45a55078ea13a15b63725ed6a1f1f44fe06abc49ed266bde51c0f7876275abc"
+  },
+  "boundary": "The live HUD readback measured the source Graphics, whose presentation may be delegated to the sort queue. The source tutorial still owns input. Final unobscured HomeScreen and outline coverage require separate verification.",
+  "automatedChecks": {"passed": 58, "subtests": 7}
+}

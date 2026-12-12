@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "scope": "Runtime publication of SpriteFrame identities with both primary and untrimmed Unity outputs",
+  "engine": "Unity 6000.6.2f1 macOS, batchmode Metal",
+  "nativeFixture": {
+    "2.4": {
+      "playerLogSha256": "e6dfb4e5120b7ac528ce4b44f65bca7ecead64b7bc7532b603a412bc30684a0d",
+      "fixture": "runtime bundle/index and streamed trimmed PNG, original-size variant present",
+      "checks": [
+        "source ID",
+        "primary path",
+        "trim metadata",
+        "border",
+        "dimensions",
+        "RGBA pixel",
+        "same Sprite identity"
+      ]
+    },
+    "3.8": {
+      "playerLogSha256": "c9a552f93cdd2b61ee851a397d2c383595f04bf87370a15a50cc6c3820e3d842",
+      "fixture": "runtime bundle/index and streamed trimmed PNG, original-size variant present",
+      "checks": [
+        "source ID",
+        "primary path",
+        "trim metadata",
+        "border",
+        "dimensions",
+        "RGBA pixel",
+        "same Sprite identity"
+      ]
+    }
+  },
+  "wholePackage": {
+    "inputFileCount": 16728,
+    "registeredBefore": 19812,
+    "registeredAfter": 20297,
+    "spriteFramesAdded": 485,
+    "pendingSpriteFrames": 0,
+    "unchangedExistingEntries": 19812,
+    "indexSha256": "1055d163e2855ee5f3edf01569e537fcc279ec72a0ed7694d00b0acf99cffa9a"
+  },
+  "python": "25 passed including asset package, layer and naming contracts"
+}

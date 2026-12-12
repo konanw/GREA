@@ -1,0 +1,146 @@
+{
+  "schemaVersion": 1,
+  "scope": "spatial",
+  "sourceSDK": {
+    "2.4.15": {
+      "CCNode.js": "4de6e1ddf271fa383f88c8bf9d17d9e82a81eea89172a388b538977e57f3b593",
+      "utils/base-node.js": "497fc8b106c1d35e6d8c26b788a72a8c208b33e9644fd978b60efa861b7fd8e6",
+      "CCGame.js": "53254c4033e1b6f2caf3dd603a34575b13ca77c1074f8c83e3223153eedef72e",
+      "CCDirector.js": "75f2fed208e1cb1629270c4ac81d20118493003d5d6b48400101f234ebd1938e",
+      "value-types/mat4.ts": "43c64c3ad614f8437c760cf0cbbf00048079bef1a1ab49bc7a01c45b1d209e84"
+    },
+    "3.8.8": {
+      "scene-graph/node.ts": "ce9d9662b77114e40f6e47e4d14126dcfb6c765573dc5e7b6a35e0bdb7053593",
+      "scene-graph/node-enum.ts": "06e99b510f5ba32cab7d94cf51115362d90da079b3c2197143d180338b396c6a",
+      "scene-graph/node-event.ts": "84d965fed050a41cbae6afa0cdfd7fa8940884f0f8a6ef8f0cd4133dd712b096",
+      "scene-graph/node-event-processor.ts": "0ae27f104e34126aa48064d52e08d0485227dda090e22ac71da520d9e8f8f57e",
+      "game/director.ts": "d1fdab36a653e62160108468193c4cde9e9c691d8473af47366f0948b8480b08"
+    }
+  },
+  "inputSetSha256": "0f029f6a75a30517bf85e2a355b61bed10d280e9ed5cf9b0911eb6de3513c46c",
+  "unity": "Unity 6000.6.2f1 standalone macOS Player",
+  "sourceSamples": {
+    "24": "original 2.x mini-game main package, subpackages and resources",
+    "38": "authored 3.8 System.register source and referenced prefab"
+  },
+  "package": {
+    "24": {
+      "completed": true,
+      "startup": "installed",
+      "conversionStatus": "partial",
+      "receiptSha256": "85083751d063f26c8def89b8c098c3269d596a7f3de45e37bc3c68ac415e1bb5",
+      "sdkAndNativePaths": 146,
+      "nativeAdapterPaths": 111,
+      "runtimeChecks": [
+        "node-and-scene-identity",
+        "root-eligibility",
+        "distinct-clone-uuid",
+        "scene-reentry-duplicate-and-order",
+        "automatic-unpersist",
+        "explicit-unpersist",
+        "live-source-component-list",
+        "deferred-remove-and-reclone",
+        "type-and-authored-transform",
+        "local-trs-rotation-and-scale",
+        "24-size-anchor-world-rect-and-events",
+        "retained-across-unity-scene-unload"
+      ],
+      "probeLogSha256": "e8a306aef34a4b1900db8ad770af60c7d7485352332f883e99bbdd4b0c893fc7"
+    },
+    "38": {
+      "completed": true,
+      "startup": "installed",
+      "conversionStatus": "partial",
+      "receiptSha256": "8924e1b80ffcbf1723048fa14a6fc96e34ad2568aa1b78fac17762d140916cd1",
+      "sdkAndNativePaths": 107,
+      "nativeAdapterPaths": 88,
+      "runtimeChecks": [
+        "node-and-scene-identity",
+        "root-eligibility",
+        "distinct-clone-uuid",
+        "scene-reentry-duplicate-and-order",
+        "automatic-unpersist",
+        "explicit-unpersist",
+        "live-source-component-list",
+        "deferred-remove-and-reclone",
+        "type-and-authored-transform",
+        "local-trs-rotation-and-scale",
+        "38-retained-values-rts-and-dirty-bits",
+        "retained-across-unity-scene-unload"
+      ],
+      "probeLogSha256": "e51c34360d9087d2785dbfa7a1b516f4af037fb6552be3c3847878cab65f7b2c"
+    }
+  },
+  "mainReceiverUse": {
+    "count": 88,
+    "total": 4053,
+    "categories": {
+      "整包节点适配": 59,
+      "来源成员，需核对接收者": 13,
+      "实例事件监听": 5,
+      "主包原型扩展": 8,
+      "SDK 成员待补": 3
+    },
+    "sdkAdapterPaths": 110,
+    "sourceMainSha256": "21af08e48846f6ad1a2e0673b0c945358136723b1664f0cd1f6ec9b3df6c5cb5"
+  },
+  "unitySceneReopened": true,
+  "managedIdentity": {
+    "sourceAssembly": "1c748e55c8808c05444a455d8e73b04c6fac22572304caa26bb77c7cb79bf093",
+    "probeSourceAssembly": "1c748e55c8808c05444a455d8e73b04c6fac22572304caa26bb77c7cb79bf093",
+    "stockAssembly": "9e5128e3d1b914f8f05084c446b4576d6697337426f26b53602c7f75e4c95888"
+  },
+  "coldStarts": [
+    {
+      "route": "fresh",
+      "originalSaveSha256": null,
+      "beforeSceneLaunchCallbacks": 1,
+      "registered": true,
+      "gameConfigInit": true,
+      "originalLoginReached": true,
+      "sourceRejections": [
+        "Unhandled promise rejection: Error: Source property is not a recovered callable: delay",
+        "Unhandled promise rejection: ReferenceError: localStorage is not defined"
+      ],
+      "observationSeconds": 45,
+      "viewport": {
+        "frames": 2629,
+        "activeHome": 0,
+        "visibleGraphics": 0,
+        "width": 750,
+        "height": 1334,
+        "dpi": 217.0,
+        "screens": []
+      },
+      "stockLogSha256": "7d3bc37e6db86123697f61a21ee8085e08026dd4e8b76e4313c3199f6627576b",
+      "observedLogSha256": "34ff414cb6efb0a0f7f049a59e9c715252b262928539760c33b5eca66ceb165d",
+      "windowScreenshotSha256": "93b83aa2d0e9da1996d3a6409d81667f12362e549ca94e93b41158fc880d4fd6"
+    },
+    {
+      "route": "returning",
+      "originalSaveSha256": "bbfe3f8199d02372d4759b13a633eb9522bee0fc2902f20c99e23acbfeb8d13f",
+      "beforeSceneLaunchCallbacks": 0,
+      "registered": true,
+      "gameConfigInit": true,
+      "originalLoginReached": true,
+      "sourceRejections": [
+        "Unhandled promise rejection: Error: Source property is not a recovered callable: delay",
+        "Unhandled promise rejection: ReferenceError: localStorage is not defined"
+      ],
+      "observationSeconds": 45,
+      "viewport": {
+        "frames": 2635,
+        "activeHome": 0,
+        "visibleGraphics": 0,
+        "width": 750,
+        "height": 1334,
+        "dpi": 217.0,
+        "screens": []
+      },
+      "stockLogSha256": "90e38e2ab49260448dc4934e9ed533a888d4e187762c4e2784be2bab64b9d789",
+      "observedLogSha256": "ef5f3e46c556f8cf997045a1dd0c0a3c92421d6632b9da810640ffc9ca1f3b33",
+      "windowScreenshotSha256": "73c1de56007c7d99bf2c0a6dad04a504aaf082e827cff0a5cb18d4637a8414eb"
+    }
+  ],
+  "regression": "1268 passed, 13 skipped, 465 subtests passed in 140.53s (0:02:20)"
+}

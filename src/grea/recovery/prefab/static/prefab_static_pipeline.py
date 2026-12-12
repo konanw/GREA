@@ -10,6 +10,9 @@ from grea.recovery.sources.compiled import fail
 from grea.recovery.prefab.static.prefab_static_fields import extract_static_fields, StaticFieldError
 
 
+FIELD_PROFILES24 = {'cocos-2.4.15-bundle', 'cocos-2.4.15-project', 'cocos-2.4.11-bundle'}
+
+
 def attach_static_fields(manifest, ir):
     """Attach exact source records without promoting native convertibility."""
     try:
@@ -72,8 +75,7 @@ def ensure_static_fields(ir):
     """Enrich old frozen IR in memory without changing its font/resource identity."""
     if ir.get('staticFieldPreservation') or not ir.get('sourceManifestPath'):
         return
-    from grea.recovery.prefab.prefab_completeness import SUPPORTED
-    if ir.get('sourceProfile') not in SUPPORTED:
+    if ir.get('sourceProfile') not in FIELD_PROFILES24:
         return
     raw = io.stage_bytes(Path(ir['sourceManifestPath']))
     if io.sha(raw) != ir.get('sourceManifestSha256'):

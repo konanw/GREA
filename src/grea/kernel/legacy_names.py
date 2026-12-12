@@ -17,7 +17,7 @@ _OLD_RECOVERY = "mon" + "key"
 RETIRED_TOOLS = {
     _OLD_DEVELOPMENT: "Use the module commands: grea project|prefab|code|qa|build ... (see grea commands).",
     _OLD_RECOVERY: "Use the module commands: grea source|asset|prefab|code ... (see grea commands).",
-    _OLD_RECOVERY + "_bridge": "Use grea source handoff / grea project intake-plan.",
+    _OLD_RECOVERY + "_bridge": "Use grea source handoff / grea prefab intake-plan.",
     _OLD_RECOVERY + "_pipeline": "Use grea source convert and the recovery module commands.",
     _OLD_DEVELOPMENT + "_pipeline": "Use grea project and the development module commands.",
     "grea_modules": "Module wheels are no longer distributed; all modules are built into GREA.",

@@ -50,6 +50,19 @@ def _spine38_binary(blend_mode=0):
     return bytes(out)
 
 
+def test_bone_binding_comparison_reports_authored_absence_and_conversion_drift():
+    source = _spine38_binary()
+    candidate = source.replace(_string("root"), _string("replacement"), 1)
+    compare = spine_materials.compare_binary_bone_bindings
+    assert compare(source, candidate, {"root", "replacement", "absent"}) == {
+        "presentInBoth": [],
+        "absentFromBoth": ["absent"],
+        "lostInCandidate": ["root"],
+        "addedInCandidate": ["replacement"],
+    }
+    assert compare(source, source, {"root"})["presentInBoth"] == ["root"]
+
+
 def _fixture(root: Path, *, changed_formula=False, extra_override=False, blend_mode=0):
     root.mkdir(parents=True, exist_ok=True)
     vert = "void main () { gl_Position = vec4(1.0); }"

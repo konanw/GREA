@@ -28,6 +28,30 @@ def test_exports_and_dispatch_keep_exact_utf8_ranges_without_execution(tmp_path)
     assert not marker.exists()
 
 
+def test_selected_getter_keeps_literal_partitions_and_unevaluated_branch_evidence():
+    raw = '''/* 雪😀 */ function cfg(){
+        return this.variant ? (this.table = this.read("onboarding", 3)) : other["read"]("onboarding", 1);
+    }
+    this.read(dynamicName, selectedPartition());
+    this.skip("unselected");
+    var deferred = this.variant ? function() { return this.read("later", 9); } : null;
+    '''.encode()
+    assert 'configAccesses' not in index_source(raw)
+
+    result = index_source(raw, config_getters=('read',))
+    consequent, alternate, dynamic, deferred = result['configAccesses']
+    assert (consequent['receiver'], alternate['receiver']) == ('this', 'other')
+    assert (consequent['table'], consequent['partition'], consequent['branch']) == ('onboarding', 3, 'consequent')
+    assert (alternate['table'], alternate['partition'], alternate['branch']) == ('onboarding', 1, 'alternate')
+    assert consequent['conditionBinding'] == alternate['conditionBinding'] == 'this.variant'
+    assert consequent['conditionEvidence'] == alternate['conditionEvidence']
+    span = consequent['conditionEvidence']['sourceBytes']
+    assert raw[span['start']:span['end']] == b'this.variant'
+    assert (dynamic['table'], dynamic['partition']) == (None, None)
+    assert 'branch' not in dynamic and 'partitionEvidence' in dynamic
+    assert deferred['table'] == 'later' and 'branch' not in deferred
+
+
 @pytest.mark.parametrize('old,new',[
  ('exports.Reward=A;', 'exports.Reward=A; A=other;'),
  ('exports.Reward=A;', 'exports.Reward=A; exports.Reward=42;'),
@@ -78,6 +102,22 @@ def test_named_bundle_and_nested_inherited_constructor_scopes_are_distinct():
     method['sourceSha256'] = '0' * 64
     with pytest.raises(ValueError, match='hash mismatch'):
         source_method_containers(raw, [method], index)
+
+
+def test_named_system_registration_owns_its_factory_inside_an_outer_package():
+    raw = '''/* 目録 */ define("pack",function(){System.register("view",["ui"],function(out){
+        return {setters:[],execute:function(){out("asset","ui/panel")}};
+    }); System.register("dynamic",[variable],function(){});other.register("decoy",[],function(){});});'''.encode()
+    index = index_source(raw)
+    assert [item['name'] for item in index['modules']] == ['pack', 'view']
+    assert index['modules'][1]['dependencies'] == ['ui']
+    needle = b'function(){out("asset","ui/panel")}'
+    start = raw.index(needle)
+    method = dict(id='view-method', sourceBytes=dict(start=start, end=start+len(needle)),
+                  sourceSha256=hashlib.sha256(needle).hexdigest())
+    owner = source_method_containers(raw, [method], index)[0]['containers']['modules']
+    assert owner['name'] == 'view'
+    assert 'execution_not_verified' in owner['relation']
 
 
 @pytest.mark.parametrize('body', [

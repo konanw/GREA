@@ -115,4 +115,21 @@ class TextureSelectionTests(unittest.TestCase):
         self.assertEqual(matching_cache(pool,'rect name.1234abcd'),[])
 
 
+class TextureCacheBoundsTests(unittest.TestCase):
+    def test_cache_manifest_accepts_a_whole_game_pool_and_stays_bounded(self):
+        import sys
+        from grea.recovery.sources.compiled import ParseError
+        from grea.recovery.unity.unity_textures import MAX_CACHE_FILES, hydrate
+        with tempfile.TemporaryDirectory()as t:
+            root=Path(t).resolve();source=root/'source.bundle';source.write_bytes(b'x')
+            def run(count):
+                rows=[dict(path='p'+str(i),logicalPath='not-a-texture-path-'+str(i),bytes=1,sha256='0'*64)for i in range(count)]
+                manifest=root/('cache-'+str(count)+'.json');manifest.write_text(json.dumps(dict(schemaVersion=1,files=rows)))
+                with self.assertRaises(ParseError)as caught:hydrate(source,manifest,sys.executable,root/('out-'+str(count)))
+                return caught.exception.code
+            # 8,025 keys (one game) pass the size gate and fail only on the first row's path.
+            self.assertEqual(run(8025),'UNITY_TEXTURE_CACHE_PATH')
+            self.assertEqual(run(MAX_CACHE_FILES+1),'UNITY_TEXTURE_CACHE_SCHEMA')
+
+
 if __name__=='__main__':unittest.main()

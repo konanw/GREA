@@ -6,8 +6,6 @@
     "com.unity.test-framework": "1.8.0"
   },
   "testables": [
-    "com.grea.foundation",
-    "com.grea.ui.ugui",
-    "com.grea.editor"
+    "com.grea.framework"
   ]
 }

@@ -56,12 +56,12 @@
     "new_game_editor_runs": 0
   },
   "installation": {
-    "plugin_id": "grea@Konanw",
+    "plugin_id": "grea@<marketplace>",
     "installed": true,
     "enabled": true,
     "enabled_grea_registrations": 1,
-    "installed_cache": "plugins/cache/Konanw/grea/2026.10.24rc1",
-    "bundled_python": "plugins/cache/Konanw/grea/2026.10.24rc1/runtime/bin/python3",
+    "installed_cache": "plugins/cache/<marketplace>/grea/2026.10.24rc1",
+    "bundled_python": "plugins/cache/<marketplace>/grea/2026.10.24rc1/runtime/bin/python3",
     "payload_hashes_match": true,
     "skills": 12,
     "source_path_dependency": false,
@@ -73,7 +73,7 @@
   "independent_installed_mcp": {
     "scope": "Separate stdio process from installed launcher with empty test HOME/PATH; not current client hot-load",
     "version": "2026.10.24rc1",
-    "package_root": "plugins/cache/Konanw/grea/2026.10.24rc1",
+    "package_root": "plugins/cache/<marketplace>/grea/2026.10.24rc1",
     "calls": [
       "session",
       "describe_tool",
@@ -84,7 +84,7 @@
   "current_chat_mcp": {
     "version": "2026.10.17",
     "status": "ok",
-    "package_root": "plugins/cache/Konanw/grea/2026.10.17",
+    "package_root": "plugins/cache/<marketplace>/grea/2026.10.17",
     "read_only_capability": "describe_tool image_alpha_audit passed",
     "candidate_hot_loaded": false,
     "refresh_required": true,

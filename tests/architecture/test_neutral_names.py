@@ -2,7 +2,8 @@
 
 Retired repository names may appear only in frozen history, license texts and
 ``grea.kernel.legacy_names`` (the single alias table that reads artifacts of
-earlier versions).  Game project names may not appear in current files at all.
+earlier versions).  Game project names may not appear in any tracked file,
+frozen reports included: the public tree records evidence under neutral codes.
 """
 
 import re
@@ -37,14 +38,13 @@ class NeutralNameTests(unittest.TestCase):
                 continue
             if PROJECTS.search(name) or (not name.startswith(FROZEN) and RETIRED.search(name)):
                 offenders.append(name + " (path)")
-            if name.startswith(FROZEN):
-                continue
+            frozen = name.startswith(FROZEN)
             try:
                 text = path.read_text(encoding="utf-8")
             except UnicodeDecodeError:
                 continue
             for number, line in enumerate(text.splitlines(), 1):
-                if RETIRED.search(line) or PROJECTS.search(line):
+                if PROJECTS.search(line) or (not frozen and RETIRED.search(line)):
                     offenders.append(f"{name}:{number}")
         self.assertEqual(offenders[:20], [])
 

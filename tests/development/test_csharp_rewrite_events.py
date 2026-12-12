@@ -303,7 +303,7 @@ class RewriteEventVerifyTests(unittest.TestCase):
 
         with patch.object(events, '_production_plan', side_effect=fake_production_plan):
             result = events.verify(self.event_plan_path, sha(self.event_plan_path.read_bytes()),
-                                   self.transaction, 'applied', output, '/Unity')
+                                   self.transaction, 'applied', output, str(self.root / 'Unity'))
         self.assertEqual(result['status'], 'planned')
         report = __import__('json').loads(Path(result['report']).read_text())
         self.assertEqual(report['expectedCount'], 1)
@@ -315,7 +315,7 @@ class RewriteEventVerifyTests(unittest.TestCase):
         write_json(self.transaction / 'journal.json', self.journal)
         with self.assertRaises(DevelopmentError) as found:
             events.verify(self.event_plan_path, sha(self.event_plan_path.read_bytes()),
-                          self.transaction, 'applied', self.root / 'blocked', '/Unity')
+                          self.transaction, 'applied', self.root / 'blocked', str(self.root / 'Unity'))
         self.assertEqual(found.exception.code, 'REWRITE_EVENT_VERIFY_WRITE_SET')
 
     def test_verify_applied_requires_interactable_but_recovered_does_not(self):
@@ -331,7 +331,7 @@ class RewriteEventVerifyTests(unittest.TestCase):
 
         with patch.object(events, '_production_plan', side_effect=fake_production_plan):
             events.verify(self.event_plan_path, sha(self.event_plan_path.read_bytes()), self.transaction,
-                          'applied', self.root / 'policy-applied', '/Unity')
+                          'applied', self.root / 'policy-applied', str(self.root / 'Unity'))
         applied_inspect = captured[-1]['steps'][0]
         self.assertIs(applied_inspect['requireInteractable'], True)
 
@@ -345,7 +345,7 @@ class RewriteEventVerifyTests(unittest.TestCase):
         write_json(self.transaction / 'journal.json', self.journal)
         with patch.object(events, '_production_plan', side_effect=fake_production_plan):
             events.verify(self.event_plan_path, sha(self.event_plan_path.read_bytes()), self.transaction,
-                          'recovered', self.root / 'policy-recovered', '/Unity')
+                          'recovered', self.root / 'policy-recovered', str(self.root / 'Unity'))
         recovered_inspect = captured[-1]['steps'][0]
         self.assertNotIn('requireInteractable', recovered_inspect)
 
@@ -354,7 +354,7 @@ class RewriteEventVerifyTests(unittest.TestCase):
         write_json(self.transaction / 'journal.json', self.journal)
         with self.assertRaises(DevelopmentError) as found:
             events.verify(self.event_plan_path, sha(self.event_plan_path.read_bytes()),
-                          self.transaction, 'applied', self.root / 'patch-mismatch', '/Unity')
+                          self.transaction, 'applied', self.root / 'patch-mismatch', str(self.root / 'Unity'))
         self.assertEqual(found.exception.code, 'REWRITE_EVENT_VERIFY_APPLIED')
 
     def test_recovered_receipt_and_before_state_are_required(self):
@@ -375,7 +375,7 @@ class RewriteEventVerifyTests(unittest.TestCase):
 
         with patch.object(events, '_production_plan', side_effect=fake_production_plan):
             result = events.verify(self.event_plan_path, sha(self.event_plan_path.read_bytes()),
-                                   self.transaction, 'recovered', self.root / 'recovered-output', '/Unity')
+                                   self.transaction, 'recovered', self.root / 'recovered-output', str(self.root / 'Unity'))
         report = __import__('json').loads(Path(result['report']).read_text())
         self.assertEqual(report['expectedCount'], 0)
 
@@ -388,7 +388,7 @@ class RewriteEventVerifyTests(unittest.TestCase):
         write_json(self.transaction / 'journal.json', self.journal)
         with self.assertRaises(DevelopmentError) as found:
             events.verify(self.event_plan_path, sha(self.event_plan_path.read_bytes()),
-                          self.transaction, 'recovered', self.root / 'bad-recovered-output', '/Unity')
+                          self.transaction, 'recovered', self.root / 'bad-recovered-output', str(self.root / 'Unity'))
         self.assertEqual(found.exception.code, 'REWRITE_EVENT_VERIFY_RECOVERY')
 
 

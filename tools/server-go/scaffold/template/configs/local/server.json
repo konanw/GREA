@@ -1,0 +1,8 @@
+{
+ "schemaVersion": 1, "game": "__GAME__", "realm": "local", "profile": "local", "instance": "local-1",
+ "gateway": {"transports": ["websocket"], "listen": "127.0.0.1:0"},
+ "storage": {"driver": "sqlite", "sqlite": {"path": "set-by-companion"}},
+ "cache": {"driver": "memory"},
+ "login": {"providers": [{"type": "companion", "credentialFile": "set-by-companion"}]},
+ "billing": {"provider": {"type": "sandbox", "keyFile": "set-by-companion", "options": {"autoPay": true}}}
+}

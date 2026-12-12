@@ -80,10 +80,10 @@ def run(job_path,budget):
         if row['needsTextures']:result=one(row,pool,missing,root/'containers'/Path(row['path']).name)
         else:checked(row);result=dict(index=row['index'],source=row,derived=None,status='source-reused')
         done[row['index']]=result
-        with ledger.open('a')as log:log.write(json.dumps(result,ensure_ascii=False)+'\n');log.flush()
-        if len(done)%20==0:(root/'progress.json').write_text(json.dumps(dict(prepared=len(done),containers=len(job['sources'])))+'\n')
+        with ledger.open('a', newline="\n")as log:log.write(json.dumps(result,ensure_ascii=False)+'\n');log.flush()
+        if len(done)%20==0:(root/'progress.json').write_text(json.dumps(dict(prepared=len(done),containers=len(job['sources'])))+'\n', newline="\n")
     body=dict(schemaVersion=1,status='prepared'if len(done)==len(job['sources'])else'partial',jobSha256=digest(job_path.read_bytes()),containers=len(job['sources']),prepared=len(done),hydratedTextures=sum(len(r.get('resolved',[]))for r in done.values()),missingTextureObjects=sum(len(r.get('removed',[]))for r in done.values()),rows=[done[i]for i in sorted(done)],pixelsFabricated=False,sourceCodeExecuted=False,providerExport='not_run')
-    (root/'prepared.json').write_text(json.dumps(body,ensure_ascii=False,indent=2)+'\n')
+    (root/'prepared.json').write_text(json.dumps(body,ensure_ascii=False,indent=2)+'\n', newline="\n")
 
 
 if __name__=='__main__':run(Path(sys.argv[1]),int(sys.argv[2]))

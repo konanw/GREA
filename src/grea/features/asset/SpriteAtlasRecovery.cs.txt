@@ -33,7 +33,7 @@ public static class SpriteAtlasRecovery {
   for(int i=0;i<triangles.Length;i+=3){var a=vertices[triangles[i]];var b=vertices[triangles[i+1]];var c=vertices[triangles[i+2]];var d=b-a;var e=c-a;if(d.x*e.y-d.y*e.x<0){var swap=b;b=c;c=swap;}loops.Add(new[]{a,b,c}.Select(v=>v*s.pixelsPerUnit+s.pivot-s.rect.size/2).ToArray());}
   var result=Union(loops,"pftPositive");Require(result.Count>0,"Empty source polygon union "+s.name);return result;
  }
- static List<Vector2[]> Union(List<Vector2[]> loops,string fill){
+ internal static List<Vector2[]> Union(List<Vector2[]> loops,string fill){
   // Same native polygon union as Sprite Editor; exact signature is capability-checked.
   var type=typeof(Sprite).Assembly.GetType("UnityEngine.U2D.Clipper2D");Require(type!=null,"This Editor has no native Sprite polygon union");
   var method=type.GetMethod("Execute",BindingFlags.Public|BindingFlags.Static);Require(method!=null&&method.GetParameters().Length==8,"Unsupported native polygon union signature");
@@ -55,12 +55,15 @@ public static class SpriteAtlasRecovery {
  static string Same(Sprite source,Sprite target){
   Require(Vector4.Distance(new Vector4(RectFor(source).x,RectFor(source).y,source.rect.width,source.rect.height),new Vector4(target.rect.x,target.rect.y,target.rect.width,target.rect.height))<.001f,"Sprite rectangle changed "+source.name);
   Require(Vector2.Distance(source.pivot,target.pivot)<.001f&&Vector4.Distance(source.border,target.border)<.001f&&Mathf.Abs(source.pixelsPerUnit-target.pixelsPerUnit)<.0001f,"Sprite pivot/border/PPU changed "+source.name);
-  var a=Outlines(source);var b=Outlines(target);
+  return CompareOutlines(Outlines(source),target);
+ }
+ internal static string CompareOutlines(List<Vector2[]> a,Sprite target){
+  var b=Outlines(target);
   // Native texture import tessellation quantizes outline coordinates to the pixel grid.
   // Keep original standalone geometry; report the measured authoring-alias drift.
   float drift=Mathf.Max(a.SelectMany(x=>x).Max(x=>Distance(x,b)),b.SelectMany(x=>x).Max(x=>Distance(x,a)));
   double difference=0;
-  if(drift>.71f){difference=Area(Union(a.Concat(b).ToList(),"pftEvenOdd"));double perimeter=a.Sum(loop=>Enumerable.Range(0,loop.Length).Sum(i=>(double)Vector2.Distance(loop[i],loop[(i+1)%loop.Length])));Require(difference<=.71*perimeter+Math.PI*.71*.71,"Native tessellation exceeds pixel-grid area bound "+source.name+" delta="+difference+" original="+Area(a));}
+  if(drift>.71f){difference=Area(Union(a.Concat(b).ToList(),"pftEvenOdd"));double perimeter=a.Sum(loop=>Enumerable.Range(0,loop.Length).Sum(i=>(double)Vector2.Distance(loop[i],loop[(i+1)%loop.Length])));Require(difference<=.71*perimeter+Math.PI*.71*.71,"Native tessellation exceeds pixel-grid area bound "+target.name+" delta="+difference+" original="+Area(a));}
   return drift.ToString("R",System.Globalization.CultureInfo.InvariantCulture)+"\t"+difference.ToString("R",System.Globalization.CultureInfo.InvariantCulture);
  }
  static void Capability(ISpriteEditorDataProvider dp){

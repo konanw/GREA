@@ -73,13 +73,14 @@
 
 ### 通用包的维护位置
 
-自有框架源码在 GREA 的 `tools/unity/framework/packages/`，基础框架已交付 foundation、ui.ugui 和 editor 三包（校验与受限生成）；`tools/unity/templates/counter-composition/` 保存有测试的分层装配示例，也是 `grea-minimal-2d/0.1.0` 的 seed-once 源码输入。只按实际内容建目录；工程生成的实际创建/恢复范围见 生成器与 Prefab（[Unity 工程生成与制作工具](Unity工程生成与制作工具.md)），不先拆大量微包。
+自有框架源码在 GREA 的 `tools/unity/framework/packages/`，标准框架合并为一个包 `com.grea.framework`，包内按程序集分层（校验与受限生成在其 Editor 部分）；`tools/unity/templates/counter-composition/` 保存有测试的分层装配示例，也是 `grea-minimal-2d/0.1.0` 的 seed-once 源码输入。只按实际内容建目录；工程生成的实际创建/恢复范围见 生成器与 Prefab（[Unity 工程生成与制作工具](Unity工程生成与制作工具.md)），不先拆大量微包。
 
-| 候选包 | 内容和依赖边界 |
+| `com.grea.framework` 中的部分 | 内容和依赖边界 |
 | --- | --- |
-| com.grea.foundation | 纯契约与最小生命周期/诊断实现；不包含项目玩法、UI 技术栈或商业服务 |
-| com.grea.ui.ugui | 可选 uGUI 视图组件和无项目素材的基础 Prefab；显式依赖 foundation 与锁定 UI 包 |
-| com.grea.editor | Editor 内的生成、绑定与校验；不进入 Player，不携带原包或业务适配器 |
+| `Runtime/Foundation` | 纯契约与最小生命周期/诊断实现；不包含项目玩法、UI 技术栈或商业服务 |
+| `Runtime/Game` | 游戏框架服务（事件、计时、任务、存档、本地化、配置表、音频、资源、窗口、网络、平台端口）；Contracts 不引用 Unity |
+| `Runtime/UI` | 可选 uGUI 视图组件和无项目素材的基础 Prefab；显式依赖锁定的 UI 包 |
+| `Editor` | Editor 内的生成、绑定与校验；不进入 Player，不携带原包或业务适配器；依赖 URP，只在装了 URP 的工程中编译 |
 
 包内按实际内容建立 Runtime、Editor、Tests、Samples~、Documentation~，附 package.json、许可证和依赖范围。包目录规则参考 [Unity Package layout](https://docs.unity3d.com/6000.0/Documentation/Manual/cus-layout.html)。项目修改放自身扩展/Variant；不能直接修改 PackageCache，也不靠复制第二份同 GUID 资产来定制。
 

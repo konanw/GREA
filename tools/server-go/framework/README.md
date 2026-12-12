@@ -1,0 +1,45 @@
+# GREA 服务器框架
+
+`grea.dev/server` 是 GREA 维护的 Go 游戏服务器框架，长期作为多个项目共用的底座。它只包含与具体游戏无关的部分：六个角色的服务、统一的命令事务管线、存储与缓存、内部通信，以及三种部署形态的装配。游戏规则全部由项目实现的 `command.Module` 提供。
+
+| 目录 | 内容 |
+| --- | --- |
+| `api/grea/server/v1`、`api/grea/client/v1` | 框架协议与客户端协议（protobuf）；生成代码在 `api/serverv1`、`api/clientv1`，由 `scripts/genproto.sh` 生成 |
+| `kernel`、`config`、`rpc`、`host` | 基础、配置与安全校验、内部网络与调用表、进程监督 |
+| `store`、`cache`、`command` | 双方言存储与迁移、缓存、命令管线 |
+| `services/*` | login、world、game、billing、chat、gateway |
+| `stack` | 装配、`Main` 子命令、本地启动器 |
+| `testkit` | 一致性套件、协议客户端、端到端场景 |
+
+## 在项目中使用
+
+```bash
+grea server framework-sync --project <Server>   # 复制到 third_party/grea-server 并锁定
+```
+
+游戏的 main：
+
+```go
+func main() { stack.Main(mygame.Factory) }
+```
+
+`Factory` 根据配置的 `module` 段构造 `stack.Game{Module: ..., ...}`。配置示例和三种形态的启动方式见 GREA 技能 `grea-develop` 的《服务器三种部署形态》，命令语义见《服务器命令事务与回执》。
+
+## 开发与测试
+
+```bash
+go test -race ./...
+go vet ./...
+```
+
+MySQL 与 Redis 相关测试默认跳过。要运行它们，先起一次性的回环容器，并设置以下环境变量：
+- `GREA_TEST_MYSQL_DSN`：管理员 DSN，形如 `root:<pw>@tcp(127.0.0.1:<port>)/`；
+- `GREA_TEST_REDIS`：`127.0.0.1:<port>`。
+
+修改协议后，用固定版本的插件运行 `scripts/genproto.sh` 重新生成代码；插件可以用 `grea server protocol-tools --out <dir>` 构建。
+
+框架的改动在 GREA 仓库完成并提交，再由各项目重新同步副本。项目内的副本只读。
+
+## 许可
+
+框架源码采用 GREA 的 MIT 许可。它依赖的 Go 模块及其许可证列在仓库根目录 `THIRD_PARTY.md` 的“Go 服务器框架”一节，其中 go-sql-driver/mysql 采用 MPL-2.0。游戏服务端二进制（包括随客户端打包的本地形态）分发时，须附带这些许可通知。`grea server build-local` 会在输出目录生成 `THIRD_PARTY_NOTICES.txt`，内容按二进制实际链接的模块逐项收录许可全文。

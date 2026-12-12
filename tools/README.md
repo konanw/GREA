@@ -6,6 +6,7 @@ Python 执行能力在 `src/grea/` 的功能模块内，通过 `bin/grea` 和 [r
 | --- | --- |
 | cocos | 可选 Acorn AST 解析与依赖锁；Python 编排在 src/grea/features |
 | unity/assembly-audit | 可选 .NET/Cecil 元数据读取器源码和锁，不加载被检查 DLL |
+| unity/assembly-retarget | 可选 .NET/Cecil 测试 Player 静态属性调用改向器源码和锁 |
 | unity/framework | Foundation、uGUI、Editor 包源码、稳定 meta 与包测试 |
 | unity/adapters | 可选程序集适配包 |
 | unity/templates | 按用途命名的计数装配与最小工程模板 |

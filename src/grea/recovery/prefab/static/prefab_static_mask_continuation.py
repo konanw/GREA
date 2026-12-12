@@ -11,6 +11,7 @@ import hashlib
 import json
 import math
 import re
+from collections import defaultdict, deque
 from collections.abc import Mapping
 from pathlib import Path
 
@@ -23,6 +24,9 @@ SOURCE_VERSION = "2.4.15"
 SOURCE_ENGINE_PATH = "cocos2d/core/components/CCMask.js"
 SOURCE_ENGINE_URL = "https://raw.githubusercontent.com/cocos/cocos-engine/v2.4.15/cocos2d/core/components/CCMask.js"
 SOURCE_ENGINE_SHA256 = "33484e873f07be39fa6433c22819609bc52e51419992ffe8d230d68c453017a6"
+# Reviewed compiled CCMask factory compatible with the 2.4.15 profile. Its
+# bytes include the MaterialVariant import, defaults and _activateMaterial.
+COMPILED_MASK_FACTORY_SHA256 = "b7033eb0188f10f5a0cf0f6e08adb323b910d992a8a7cfef3e926c3ec7867868"
 
 _DEFAULTS = {
     "maskType": {"sourceProperty": "_type", "serializedKeys": ["_type", "_N$type"], "value": 0, "jsonValue": "0"},
@@ -80,7 +84,7 @@ def _with_origins(plan: Mapping, origins: Mapping[str, str]) -> dict:
     return clone
 
 
-def _effective_activity(plan: Mapping, node_id: str) -> tuple[bool, bool]:
+def _nodes_by_id(plan: Mapping) -> dict:
     nodes = plan.get("nodes")
     if not isinstance(nodes, list):
         raise StaticMaskContinuationError("source node activity denominator is absent")
@@ -91,7 +95,7 @@ def _effective_activity(plan: Mapping, node_id: str) -> tuple[bool, bool]:
         if node["sourceId"] in node_map:
             raise StaticMaskContinuationError(f"source node identity repeats: {node['sourceId']}")
         node_map[node["sourceId"]] = node
-    return _activity_from_nodes(node_map, node_id)
+    return node_map
 
 
 def _activity_from_nodes(node_map, node_id):
@@ -164,6 +168,98 @@ def build_contract(plan: Mapping, manifest: Mapping, *, source_engine_evidence: 
     separate fact: an inactive ancestor can remove a mask from RenderFlow while
     the saved source component still requires identity and field evidence.
     """
+    engine = _verify_source_engine_evidence(source_engine_evidence) if source_engine_evidence is not None else None
+    return _build_contract(plan, manifest, engine)
+
+
+def _package_engine_evidence(engine_sources):
+    from grea.recovery.sources.engine_facts import inspect
+
+    engines = []
+    reference = None
+    for digest, path in sorted(engine_sources.items()):
+        path = Path(path)
+        if digest == SOURCE_ENGINE_SHA256:
+            reference = _verify_source_engine_evidence({"files": [{"logicalPath": SOURCE_ENGINE_PATH,
+                "path": str(path), "sha256": digest, "originUrl": SOURCE_ENGINE_URL}]})
+            continue
+        if path.stat().st_size > 32 * 1024**2:
+            continue
+        raw = path.read_bytes()
+        if not all(marker in raw for marker in (b'cc.Mask', b'cc.Class')):
+            continue
+        result = inspect(path, include_masks=True)
+        if result["source"]["sha256"] != digest:
+            raise StaticMaskContinuationError("Package engine script changed after inventory")
+        if result["maskFactories"]:
+            engines.append(result)
+    evidence = reference if not engines else None
+    if len(engines) == 1:
+        engine = engines[0]
+        factories = engine["maskFactories"]
+        if len(factories) == 1 and factories[0]["sha256"] == COMPILED_MASK_FACTORY_SHA256:
+            evidence = {"path": SOURCE_ENGINE_PATH, "url": SOURCE_ENGINE_URL, "sha256": SOURCE_ENGINE_SHA256,
+                        "packageScriptSha256": engine["source"]["sha256"], "compiledFactory": factories[0]}
+    return evidence
+
+
+def prepare_package_masks(ir, manifest, engine_sources):
+    """Keep unrepresentable source graphs and their dependents out of native output."""
+    from grea.recovery.io import diagnostic
+
+    engine = _package_engine_evidence(engine_sources)
+    excluded = set()
+    for component in ir['components']:
+        if component['type'] != 'cc.Mask':
+            continue
+        try:
+            _origin_rows({'components': [component]}, manifest, 'cc.Mask',
+                         include_convertible_masks=True, mask_engine_defaults=engine)
+        except StaticMaskSortError as error:
+            sid = component['sourceId']
+            excluded.add(sid.partition('#')[0])
+            ir['diagnostics'].append(diagnostic('SOURCE_MASK_GRAPH_EXCLUDED', sid, str(error), sid))
+    if not excluded:
+        return engine
+
+    graphs = {n['sourceId'].partition('#')[0] for n in ir['nodes']}
+    by_key = defaultdict(set)
+    for sid in graphs:
+        by_key[sid.partition(':')[2]].add(sid)
+    dependents = defaultdict(set)
+    aliases = ir.get('aliases', {})
+    for asset in manifest['assets']:
+        owner = asset['sourceId']
+        if owner not in graphs:
+            continue
+        for key in asset.get('references', ()):
+            local = asset['bundle'] + ':' + key
+            target = aliases.get(local, local)
+            for dependency in ([target] if target in graphs else by_key.get(key, ())):
+                dependents[dependency].add(owner)
+    pending = deque(sorted(excluded))
+    while pending:
+        dependency = pending.popleft()
+        for owner in sorted(dependents[dependency] - excluded):
+            excluded.add(owner)
+            pending.append(owner)
+            ir['diagnostics'].append(diagnostic('SOURCE_MASK_DEPENDENCY_EXCLUDED', owner,
+                'A referenced source graph has unresolved clipping: ' + dependency, owner))
+    ir['excludedMaskGraphs'] = sorted(excluded)
+    for key in ('nodes', 'components'):
+        ir[key] = [row for row in ir[key] if row['sourceId'].partition('#')[0] not in excluded]
+    ir['prefabInstances'] = [row for row in ir.get('prefabInstances', [])
+                             if row['root'].partition('#')[0] not in excluded]
+    return engine
+
+
+def package_contract(plan, ir, manifest, engine):
+    """Join synchronized occurrences after the Unity plan has expanded their source graphs."""
+    _verify_ir_mask_origins(plan, ir)
+    return _build_contract(plan, manifest, engine)
+
+
+def _build_contract(plan, manifest, engine_defaults):
     if not isinstance(plan, Mapping) or not isinstance(manifest, Mapping):
         raise StaticMaskContinuationError("source plan and manifest must be mappings")
     _source_profile(plan, manifest)
@@ -182,7 +278,6 @@ def build_contract(plan: Mapping, manifest: Mapping, *, source_engine_evidence: 
 
     origins = _component_origins(plan)
     source_plan = _with_origins(plan, origins)
-    engine_defaults = _verify_source_engine_evidence(source_engine_evidence) if source_engine_evidence is not None else None
     prepared = _origin_rows(source_plan, manifest, "cc.Mask", include_convertible_masks=True,
                             mask_engine_defaults=engine_defaults)
     by_id = {row.get("sourceId"): row for row in prepared}
@@ -205,10 +300,10 @@ def build_contract(plan: Mapping, manifest: Mapping, *, source_engine_evidence: 
         raise StaticMaskContinuationError("source queue contains Mask IDs outside the component denominator")
 
     defaults_applied = {key: [] for key in _DEFAULTS}
+    node_map = _nodes_by_id(plan)
     rows = []
     for source_id in sorted(component_ids):
         row = by_id[source_id]
-        component = next(item for item in mask_components if item.get("sourceId") == source_id)
         origin_id = row.get("sourceOriginId")
         raw = _raw_component(manifest, origin_id)
         row["sourceFieldsJson"] = json.dumps(row["sourceFields"], ensure_ascii=False,
@@ -218,7 +313,7 @@ def build_contract(plan: Mapping, manifest: Mapping, *, source_engine_evidence: 
             if not any(key in raw for key in default["serializedKeys"]):
                 default_fields.append(field)
                 defaults_applied[field].append(source_id)
-        self_active, effective_active = _effective_activity(plan, row["node"])
+        self_active, effective_active = _activity_from_nodes(node_map, row["node"])
         events = queue_events.get(source_id, [])
         if len(events) > 1:
             raise StaticMaskContinuationError(f"source Mask has duplicate active queue events: {source_id}")
@@ -259,8 +354,8 @@ def build_contract(plan: Mapping, manifest: Mapping, *, source_engine_evidence: 
         "sourceManifestSha256": plan["sourceManifestSha256"],
         "sourceProfile": SOURCE_PROFILE,
         "sourceVersion": SOURCE_VERSION,
-        "sourceEngine": {"path": SOURCE_ENGINE_PATH, "sha256": SOURCE_ENGINE_SHA256,
-                         "url": SOURCE_ENGINE_URL},
+        "sourceEngine": engine_defaults or {"path": SOURCE_ENGINE_PATH, "sha256": SOURCE_ENGINE_SHA256,
+                                             "url": SOURCE_ENGINE_URL},
         "sourceDefaults": defaults,
         "masks": rows,
     }
@@ -457,6 +552,26 @@ def _mask_contract_parts(plan):
     return masks, contract, rows, ids, row_ids
 
 
+def _creator341_masks(plan):
+    if plan.get('sourceProfile') != 'cocos-3.4.1-bundle':
+        return None
+    if plan.get('staticMasks') is not None or plan.get('staticMasksPresent'):
+        raise StaticMaskContinuationError('CREATOR341_MASK_PROFILE_CONFLICT')
+    rows = [row for row in plan['components'] if row['type'] == 'cc.Mask']
+    nodes = {node['sourceId'] for node in plan['nodes']}
+    ids = set()
+    for row in rows:
+        raw = row.get('sourceData', {})
+        shape = raw.get('_type', 0)
+        rect = type(shape) is int and shape == 0 and raw.get('_inverted', False) is False
+        if (raw.get('__type__') != 'cc.Mask' or row.get('sourceGeometryProfile') != 'cocos-3.4.1-node-ui-v1'
+                or row.get('node') not in nodes or not row.get('sourceId') or row['sourceId'] in ids
+                or row.get('convertible') is not rect or (rect and row.get('nativeType') != 'UnityEngine.UI.RectMask2D')):
+            raise StaticMaskContinuationError('CREATOR341_MASK_SOURCE_BINDING_MISMATCH')
+        ids.add(row['sourceId'])
+    return dict(status='creator341-source-declaration', sourceMaskCount=len(ids), sourceMaskIds=sorted(ids))
+
+
 def _validate_legacy_mask_rows(plan, contract, masks, rows, ids, row_ids):
     if type(contract.get('schemaVersion')) is not int or contract['schemaVersion'] != 1 or contract.get('contract') not in (None, ''):
         raise StaticMaskContinuationError('STATIC_MASK_LEGACY_SCHEMA_INVALID')
@@ -518,6 +633,9 @@ def validate_export_contract(plan: Mapping) -> dict:
     denominator and the Unity consumer's schema-1 compatibility rule so the
     error is reported during export, before starting an Editor.
     """
+    modern = _creator341_masks(plan)
+    if modern is not None:
+        return modern
     masks, contract, rows, ids, row_ids = _mask_contract_parts(plan)
     if not masks:
         return {"status": "not-required", "sourceMaskCount": 0, "sourceMaskIds": []}
@@ -534,9 +652,10 @@ def validate_export_contract(plan: Mapping) -> dict:
 
     expected_by_id = {row["sourceId"]: row for row in masks}
     contract_by_id = {row["sourceId"]: row for row in rows}
-    node_map = plan.get("nodes")
-    if not isinstance(node_map, list):
-        raise StaticMaskContinuationError("STATIC_MASK_SOURCE_NODE_ACTIVITY_UNPROVEN")
+    try:
+        node_map = _nodes_by_id(plan)
+    except StaticMaskContinuationError as exc:
+        raise StaticMaskContinuationError("STATIC_MASK_SOURCE_NODE_ACTIVITY_UNPROVEN") from exc
     scoped_nodes, event_ids = _queue_denominator(plan) if "staticSortQueue" in plan else (set(), set())
     queue_rows: dict[str, list[Mapping]] = {}
     for queue in plan.get("staticSortQueue", []) or []:
@@ -580,6 +699,11 @@ def validate_export_contract(plan: Mapping) -> dict:
             original = _raw_component(source_manifest, expected_origin)
             if dict(original) != dict(source_fields):
                 raise StaticMaskSortError("Mask material source fields differ")
+            if row.get('resolvedSpriteFrameId') is not None:
+                from .prefab_static_mask_sort import _redirected_mask_frame
+                redirected = _redirected_mask_frame(source_manifest, expected_origin, original['_spriteFrame']['__uuid__'])
+                if row['resolvedSpriteFrameId'] != redirected:
+                    raise StaticMaskSortError("Mask SpriteFrame differs from source bundle redirect")
             material_proof = _mask_material_proof(source_manifest, sid.partition(":")[0], original,
                                                  engine_defaults=contract["sourceEngine"])
             if any(row.get(key) != value for key, value in material_proof.items()):
@@ -593,7 +717,7 @@ def validate_export_contract(plan: Mapping) -> dict:
         except (KeyError, OSError, ValueError, TypeError) as exc:
             raise StaticMaskContinuationError("STATIC_MASK_SOURCE_MATERIAL_PROOF_INVALID: " + sid) from exc
         try:
-            active_self, effective_active = _effective_activity(plan, row["node"])
+            active_self, effective_active = _activity_from_nodes(node_map, row["node"])
         except (KeyError, StaticMaskContinuationError) as exc:
             raise StaticMaskContinuationError("STATIC_MASK_SOURCE_NODE_ACTIVITY_UNPROVEN: " + sid) from exc
         if row.get("sourceActiveSelf") is not active_self or row.get("sourceActive") is not effective_active:
@@ -639,8 +763,19 @@ def validate_export_contract(plan: Mapping) -> dict:
 
 
 def _source_engine_metadata_matches(value: object) -> bool:
-    return (isinstance(value, Mapping) and value.get("path") == SOURCE_ENGINE_PATH and
-            value.get("sha256") == SOURCE_ENGINE_SHA256 and value.get("url") == SOURCE_ENGINE_URL)
+    if (not isinstance(value, Mapping) or value.get("path") != SOURCE_ENGINE_PATH or
+            value.get("sha256") != SOURCE_ENGINE_SHA256 or value.get("url") != SOURCE_ENGINE_URL):
+        return False
+    if "compiledFactory" not in value and "packageScriptSha256" not in value:
+        return True
+    factory = value.get("compiledFactory")
+    if not isinstance(factory, Mapping) or factory.get("sha256") != COMPILED_MASK_FACTORY_SHA256:
+        return False
+    span = factory.get("sourceBytes")
+    return (isinstance(span, Mapping) and type(span.get("start")) is int and type(span.get("end")) is int
+            and 0 <= span["start"] < span["end"] <= 32 * 1024**2
+            and isinstance(value.get("packageScriptSha256"), str)
+            and re.fullmatch(r"[0-9a-f]{64}", value["packageScriptSha256"]) is not None)
 
 
 
@@ -653,6 +788,9 @@ def validate_import_contract(instruction: Mapping) -> dict:
     declaration for joining actual saved native observations. It cannot grant
     clipping, rendering, original-byte provenance, or component acceptance.
     """
+    modern = _creator341_masks(instruction)
+    if modern is not None:
+        return modern
     masks, contract, rows, ids, row_ids = _mask_contract_parts(instruction)
     if not masks:
         if instruction.get('staticMasksPresent') is True:
@@ -744,6 +882,11 @@ def validate_import_contract(instruction: Mapping) -> dict:
         sprite = raw.get('_spriteFrame')
         expected_sprite = sprite.get('__uuid__') if isinstance(sprite, Mapping) else None
         if row.get('spriteFrameUuid') != expected_sprite or row['maskType'] == 2 and (not isinstance(expected_sprite, str) or not expected_sprite):
+            raise StaticMaskContinuationError('STATIC_MASK_IMPORT_SPRITE_REFERENCE_INVALID: '+sid)
+        resolved_frame = row.get('resolvedSpriteFrameId')
+        if resolved_frame is not None and (row['maskType'] != 2 or not isinstance(resolved_frame, str) or
+                not resolved_frame.partition(':')[0] or resolved_frame.partition(':')[2] != expected_sprite or
+                sum(t.get('id') == resolved_frame for t in instruction.get('textures', ())) != 1):
             raise StaticMaskContinuationError('STATIC_MASK_IMPORT_SPRITE_REFERENCE_INVALID: '+sid)
         if row['maskType'] == 2 and (not all(isinstance(row.get(k), str) and row[k] for k in
                 ('unityMaskShaderPath', 'unityMaskShaderSha256', 'unityMaskMaterialGuid', 'unityMaskMaterialPath')) or

@@ -25,4 +25,4 @@ def publish(template,output,replacements=None):
 def receipt(root,kind,options):
     files={p.relative_to(root).as_posix():hashlib.sha256(p.read_bytes()).hexdigest() for p in root.rglob('*') if p.is_file()}
     result=dict(schema_version=1,template=kind,template_version='0.1.0',status='generated_not_runtime_verified',options=options,files=files)
-    (root/'grea-generated.json').write_text(json.dumps(result,ensure_ascii=False,indent=2)+'\n',encoding='utf-8');return result
+    (root/'grea-generated.json').write_text(json.dumps(result,ensure_ascii=False,indent=2)+'\n',encoding='utf-8', newline="\n");return result

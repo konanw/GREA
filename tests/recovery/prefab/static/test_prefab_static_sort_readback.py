@@ -207,7 +207,7 @@ class StaticSortReadbackTests(unittest.TestCase):
                     "unityMaskMaterialGuid": None, "unityMaskShaderPath": None, "unityMaskShaderSha256": None}
         plan["staticMasks"]["masks"] = [copy.deepcopy(expected)]
         actual = {"sourceId": "mask-source", "nativeId": "mask-native", "node": "mask",
-                  "nativeMaskType": "UnityEngine.UI.Mask", "graphicType": "GreaRecovery.StaticMaskSort.NativeStaticEllipseMaskGraphic",
+                  "nativeMaskType": "UnityEngine.UI.Mask", "graphicType": "Grea.StaticMaskSort.NativeStaticEllipseMaskGraphic",
                   "sourceFieldsJson": expected["sourceFieldsJson"], "spriteFrameUuid": None,
                   "sourceMaterialId": None, "resolvedSourceMaterialId": None, "sourceEffectId": None,
                   "sourceEffectName": None, "sourceEffectDocumentSha256": None,
@@ -260,7 +260,7 @@ class StaticSortReadbackTests(unittest.TestCase):
                     "unityMaskShaderSha256": ""}
         plan["staticMasks"]["masks"] = [copy.deepcopy(expected)]
         actual = {"sourceId": "inverted-mask", "nativeId": "native-mask", "node": "mask",
-                  "nativeMaskType": "UnityEngine.UI.Mask", "graphicType": "GreaRecovery.StaticMaskSort.NativeStaticInvertedMaskGraphic",
+                  "nativeMaskType": "UnityEngine.UI.Mask", "graphicType": "Grea.StaticMaskSort.NativeStaticInvertedMaskGraphic",
                   **{key: expected[key] for key in ("sourceFieldsJson", "spriteFrameUuid", "sourceMaterialId",
                       "resolvedSourceMaterialId", "sourceEffectId", "sourceEffectName", "sourceEffectDocumentSha256",
                       "unityMaskMaterialGuid", "unityMaskShaderPath", "unityMaskShaderSha256")},

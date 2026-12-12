@@ -151,7 +151,7 @@ def build_plan(candidate, target, spec_path, package_evidence=None, expected_pac
             if g != row['guid'] or files[src]['sha256'] != row['sha256'] or files[src+'.meta']['sha256'] != row['metaSha256']:
                 fail('INTAKE_NEW_SCRIPT_PIN', src, 'Reviewed exact compiler source/meta/GUID required')
             for path in before if spec['schemaVersion'] < 5 else []:
-                if path.endswith(('.asmdef','.asmref')) and dest.startswith(str(Path(path).parent)+'/'):
+                if path.endswith(('.asmdef','.asmref')) and dest.startswith(Path(path).parent.as_posix()+'/'):
                     fail('INTAKE_NEW_SCRIPT_DOMAIN', dest, 'New scripts require default Assembly-CSharp, not an existing assembly scope')
         if g in existing_guids or g in new_guids:
             fail('INTAKE_GUID_OCCUPIED', g, 'New asset GUID is already owned; declare external script reuse separately')
@@ -225,7 +225,10 @@ def build_plan(candidate, target, spec_path, package_evidence=None, expected_pac
         for path, expected in [(r['path'], r['sha256']), (r['path']+'.meta', r['metaSha256'])]:
             if before.get(path, {}).get('sha256') != expected:
                 fail('INTAKE_PROTECTED_DRIFT', path, 'Protected before-image differs')
-    for r in spec['evidence']: pinned(r['path'], r['sha256'])
+    for row in spec['evidence']:
+        if not Path(row['path']).is_absolute():
+            fail('INTAKE_SPEC_PATH', row['path'], 'Evidence requires an absolute path on this host')
+        pinned(row['path'], row['sha256'])
     parents = set()
     for row in additions:
         p = Path(row['target']).parent

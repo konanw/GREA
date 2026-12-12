@@ -52,7 +52,8 @@ class ProductionTests(unittest.TestCase):
         binding=dict(assetPath='Assets/Game/Window.prefab',nodePath='',componentType='Example.View',property='font',objectPath='Assets/Game/A.asset',objectName='A')
         font=dict(kind='resource.font',assetPath='Assets/Game/A.asset',sourceFontPath='Assets/Game/Source.ttf',characterSet='texts',texts=['A'],samplingPointSize=48,atlasPadding=5,renderMode='SDFAA',atlasSize=1024,fallbackPaths=[],consumerBindings=[binding])
         other=dict(font,assetPath='Assets/Game/B.asset',consumerBindings=[dict(binding,objectPath='Assets/Game/B.asset',objectName='B')])
-        with self.assertRaises(DevelopmentError) as error:validate(dict(schemaVersion=3,operation='production',profile='/unused/profile.json',steps=[font,other]))
+        with tempfile.TemporaryDirectory() as temp, self.assertRaises(DevelopmentError) as error:
+            validate(dict(schemaVersion=3, operation='production', profile=str(Path(temp).resolve() / 'profile.json'), steps=[font, other]))
         self.assertEqual(error.exception.code,'PRODUCTION_BINDING_CONFLICT')
 
     def test_deferred_settings_need_independent_strict_verdict(self):

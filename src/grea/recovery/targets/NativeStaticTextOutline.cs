@@ -696,10 +696,11 @@ public sealed class NativeStaticTextOutline : MonoBehaviour
         float sourceOutlineWidth = sourceWidth, labelFontSize = labelSize;
         float width = sourceOutlineWidth * pointSize / labelFontSize / (gradient - 1f);
         if (!isStrokePass) return width;
-        // CoreText stores the full signed range in an 8-bit atlas. TMP SDFAA
-        // stores half that distance range for the same GradientScale. The two
-        // native encodings therefore need different radius-to-threshold maps.
-        return UsesGeneratedDistanceAtlas(font, material) ? width * (254f / 255f) : width * .5f;
+        // CoreText stores the full signed range in an 8-bit atlas (254 of 255 steps).
+        // TMP SDFAA atlases (dynamic font assets) encode the same GradientScale range:
+        // halving their width drew half the Cocos stroke radius (measured 2 px for a
+        // 4 px source stroke at 36 pt on a 90 pt / padding 16 asset).
+        return UsesGeneratedDistanceAtlas(font, material) ? width * (254f / 255f) : width;
     }
 
     float OutlineFaceDilate(TMP_FontAsset font, Material material, float width)

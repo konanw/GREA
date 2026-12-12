@@ -11,10 +11,10 @@ using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.UI;
-using GreaRecovery.StaticMaskSort;
-using GreaRecovery.StaticSortQueue;
+using Grea.StaticMaskSort;
+using Grea.StaticSortQueue;
 
-namespace GreaRecovery.StaticSortQueueProxy
+namespace Grea.StaticSortQueueProxy
 {
     [Serializable] public sealed class ProxyRendererSpec
     {
@@ -272,7 +272,7 @@ namespace GreaRecovery.StaticSortQueueProxy
         public bool sourceEnabled, sourceActive, sourceActiveSelf, sourceSerializedActive,
             sourceSerializedActiveVerified, sourceHierarchyActiveMatchesExpected, sourceActivityMatchesExpected,
             nativeGraphicEnabled, nativeComponentEnabled, sourceActiveInHierarchy,
-            sourceTextureBound, nativeTextureBound, sourceTextEmpty, nativeTextEmpty,
+            sourceTextureBound, nativeTextureBound, suppressesEmptySpriteMesh, sourceTextEmpty, nativeTextEmpty,
             sourceFontMissing, nativeFontMissing, sourceMeshPresent, carrierPresent,
             carrierAssetIdentityVerified, carrierOwnerScopeVerified,
             sourceSpineNullDataProofVerified, sourceSpineNullDataRootFallbackQuad,
@@ -2600,7 +2600,7 @@ namespace GreaRecovery.StaticSortQueueProxy
             { diagnostic = "source-null-spine-owner-has-unregistered-child-graphic"; return false; }
             var components = sourceNode.GetComponents<Component>();
             if (components.Any(component => component != null && component.GetType().FullName ==
-                "GreaRecovery.Targets.Spine.UnitySpineGraphicMaterialPresentation"))
+                "Grea.Targets.Spine.UnitySpineGraphicMaterialPresentation"))
             { diagnostic = "source-null-spine-owner-has-material-presentation"; return false; }
 
             var sourceTargetFields = new List<string>();
@@ -2820,7 +2820,7 @@ namespace GreaRecovery.StaticSortQueueProxy
             { diagnostic = "source-identity-time-scale-contract-differs"; return false; }
 
             var helper = sourceNode.GetComponents<Component>().SingleOrDefault(component => component != null &&
-                component.GetType().FullName == "GreaRecovery.Targets.Spine.UnitySpineGraphicMaterialPresentation");
+                component.GetType().FullName == "Grea.Targets.Spine.UnitySpineGraphicMaterialPresentation");
             if (helper == null || !(helper is Behaviour helperBehaviour) || !helperBehaviour.enabled ||
                 !TryReadSpineMember(helper, "graphic", out var helperGraphic) || helperGraphic as Graphic != owner)
             { diagnostic = "exact-spine-material-presentation-helper-missing-or-mismatched"; return false; }
@@ -3300,6 +3300,9 @@ namespace GreaRecovery.StaticSortQueueProxy
             return false;
         }
 
+        static bool HasEmptySpriteMeshPolicy(Image image) =>
+            image != null && image.TryGetComponent<Grea.CreatorSpriteMesh>(out var mesh) && mesh.enabled;
+
         static bool TryCreateEmptyRendererCarrier(ProxyQueueSpec queueSpec, ProxyRendererSpec spec,
             IDictionary<string, GameObject> sourceNodes, GameObject sourceNode,
             Transform parent, int queueIndex, out NativeStaticSortQueueProxyMarker marker,
@@ -3315,6 +3318,7 @@ namespace GreaRecovery.StaticSortQueueProxy
             var sprite = source as Image;
             var text = source as TMPro.TMP_Text;
             var spriteFrameBound = sprite != null && sprite.sprite != null;
+            var suppressesEmptySpriteMesh = HasEmptySpriteMeshPolicy(sprite);
             var textIsEmpty = text != null && String.IsNullOrEmpty(text.GetParsedText());
             var fontMissing = text != null && text.font == null;
             var sourceMesh = source == null || source.canvasRenderer == null ? null : source.canvasRenderer.GetMesh();
@@ -3331,7 +3335,7 @@ namespace GreaRecovery.StaticSortQueueProxy
                 else if (source == null || source.GetType().FullName != spec.expectedGraphicType)
                     return false;
                 else if (spec.sourceType == "cc.Sprite" && (sprite == null || spriteFrameBound != spec.sourceTextureBound ||
-                    source.enabled != (spec.sourceEnabled && spec.sourceTextureBound))) return false;
+                    source.enabled != (spec.sourceEnabled && (spec.sourceTextureBound || suppressesEmptySpriteMesh)))) return false;
                 else if ((spec.sourceType == "cc.Label" || spec.sourceType == "cc.RichText") &&
                     (text == null || text.enabled != spec.sourceEnabled ||
                      !String.Equals(text.text ?? String.Empty, spec.nativeTextExpectation ?? String.Empty, StringComparison.Ordinal) ||
@@ -3344,17 +3348,18 @@ namespace GreaRecovery.StaticSortQueueProxy
                 reason = "source-renderer-disabled";
             else if (spec.sourceType == "cc.Sprite")
             {
-                // UnityImporter deliberately disables Image when the source
-                // Sprite has no frame. Keep that distinction from the source
-                // component's authored enabled bit.
+                // New exports keep the authored enabled bit and suppress the empty mesh.
+                // Older candidates used a disabled Image for the same source state.
                 var sourceCanvas = source == null ? null : source.canvasRenderer;
                 var zeroMesh = MeshHasNoVertices(sourceMesh);
                 var zeroMaterials = sourceCanvas != null && sourceCanvas.materialCount == 0;
-                if (!spec.sourceEnabled || spec.sourceTextureBound || sprite == null || spriteFrameBound || source.enabled ||
+                if (!spec.sourceEnabled || spec.sourceTextureBound || sprite == null || spriteFrameBound ||
+                    source.enabled != suppressesEmptySpriteMesh || (suppressesEmptySpriteMesh && !zeroMesh) ||
                     sourceNode.GetComponent<Mask>() != null || sourceNode.GetComponent<RectMask2D>() != null ||
                     !zeroMesh && !zeroMaterials)
                     return false;
-                reason = zeroMesh ? "source-sprite-frame-null-native-image-disabled-zero-mesh" :
+                reason = suppressesEmptySpriteMesh ? "source-sprite-frame-null-native-zero-mesh" :
+                    zeroMesh ? "source-sprite-frame-null-native-image-disabled-zero-mesh" :
                     "source-sprite-frame-null-native-image-disabled-no-material";
             }
             else if (spec.sourceType == "cc.Label" || spec.sourceType == "cc.RichText")
@@ -4162,6 +4167,7 @@ namespace GreaRecovery.StaticSortQueueProxy
             var image = graphic as Image; var text = graphic as TMPro.TMP_Text;
             var mesh = graphic == null || graphic.canvasRenderer == null ? null : graphic.canvasRenderer.GetMesh();
             var sourceTextureBound = image != null && image.sprite != null;
+            var suppressesEmptySpriteMesh = HasEmptySpriteMeshPolicy(image);
             var sourceTextEmpty = spec.sourceTextEmpty;
             var sourceFontMissing = text != null && text.font == null;
             var sourceText = text == null ? String.Empty : text.text ?? String.Empty;
@@ -4250,7 +4256,7 @@ namespace GreaRecovery.StaticSortQueueProxy
                     spec.sourceCommandsEmpty && GraphicsMaterialGuidsMatch(spec.sourceMaterialGuids, staticGraphics.sourceMaterials) :
                     graphic != null &&
                     (spec.sourceType == "cc.Sprite" ? image != null && (image.sprite != null) == spec.sourceTextureBound &&
-                        image.enabled == (spec.sourceEnabled && spec.sourceTextureBound) : graphic.enabled == spec.sourceEnabled) &&
+                        image.enabled == (spec.sourceEnabled && (spec.sourceTextureBound || suppressesEmptySpriteMesh)) : graphic.enabled == spec.sourceEnabled) &&
                     (spec.sourceType == "cc.Sprite" ? true :
                      spec.sourceType == "cc.Label" || spec.sourceType == "cc.RichText" ? text != null &&
                         String.Equals(sourceText, spec.nativeTextExpectation ?? String.Empty, StringComparison.Ordinal) &&
@@ -4262,7 +4268,7 @@ namespace GreaRecovery.StaticSortQueueProxy
                  spec.sourceType == "cc.Graphics" ? staticGraphics != null && !staticGraphics.enabled &&
                     staticGraphics.sourceId == spec.sourceComponentId && staticGraphics.sourceDrawingCommands == spec.sourceDrawingCommands &&
                     spec.sourceCommandsEmpty && GraphicsMaterialGuidsMatch(spec.sourceMaterialGuids, staticGraphics.sourceMaterials) :
-                 spec.sourceType == "cc.Sprite" ? image != null && !image.enabled && image.sprite == null &&
+                 spec.sourceType == "cc.Sprite" ? image != null && image.enabled == suppressesEmptySpriteMesh && image.sprite == null &&
                     spec.sourceEnabled && !spec.sourceTextureBound :
                  spec.sourceType == "cc.Label" || spec.sourceType == "cc.RichText" ? text != null &&
                     text.enabled == spec.sourceEnabled && nativeTextEmpty == spec.sourceTextEmpty &&
@@ -4318,7 +4324,7 @@ namespace GreaRecovery.StaticSortQueueProxy
                 fixedEmptyPoseMarker ? "source-spine-fixed-pose-no-renderable-attachments" :
                     "source-spine-data-reference-absent-no-source-renderable-output" :
                 !spec.sourceActive ? "source-node-inactive" : !spec.sourceEnabled ? "source-renderer-disabled" :
-                spec.sourceType == "cc.Sprite" ? MeshHasNoVertices(mesh)
+                spec.sourceType == "cc.Sprite" ? suppressesEmptySpriteMesh ? "source-sprite-frame-null-native-zero-mesh" : MeshHasNoVertices(mesh)
                     ? "source-sprite-frame-null-native-image-disabled-zero-mesh"
                     : "source-sprite-frame-null-native-image-disabled-no-material" :
                 spec.sourceType == "cc.Label" || spec.sourceType == "cc.RichText" ? "source-text-empty-zero-mesh" :
@@ -4367,6 +4373,7 @@ namespace GreaRecovery.StaticSortQueueProxy
                 nativeComponentEnabled = sourceComponent is Behaviour behaviour && behaviour.enabled,
                 sourceActiveInHierarchy = sourceActive,
                 sourceTextureBound = spec.sourceTextureBound, nativeTextureBound = sourceTextureBound,
+                suppressesEmptySpriteMesh = suppressesEmptySpriteMesh,
                 sourceTextEmpty = spec.sourceTextEmpty, nativeTextEmpty = nativeTextEmpty,
                 sourceFontMissing = spec.sourceFontMissing, nativeFontMissing = sourceFontMissing,
                 sourceMeshPresent = mesh != null && mesh.vertexCount > 0, sourceMeshVertexCount = mesh == null ? 0 : mesh.vertexCount,

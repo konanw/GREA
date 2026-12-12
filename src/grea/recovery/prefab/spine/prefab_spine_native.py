@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import posixpath
 import re
 from pathlib import Path
 from typing import Any
@@ -508,7 +509,8 @@ def build_unity_native_binding_plan(emission: dict, material_contract: dict,
             raise SpineNativePlanError(f"source Atlas page identity is duplicate for {source_id}")
 
         stem = _asset_stem(closure["skeletonPath"])
-        folder = str(Path(closure["skeletonPath"]).parent)
+        # Unity asset paths are POSIX on every host; a host-separator parent would miss the texture keys.
+        folder = posixpath.dirname(closure["skeletonPath"])
         key = _safe_key(source_id)
         page_specs = []
         for page in profile.get("sourceAtlasPages", []):

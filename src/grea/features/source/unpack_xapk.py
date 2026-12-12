@@ -112,7 +112,7 @@ def unpack(source, output, scope='assets', max_files=100000, max_bytes=16 * 1024
                                             output=relative.as_posix() if selected else None, **detail))
                     listing = analysis / stem.parent / (stem.name + '-files.txt')
                     listing.parent.mkdir(parents=True, exist_ok=True)
-                    with listing.open('x') as stream:
+                    with listing.open('x', newline="\n") as stream:
                         stream.write('\n'.join(item.filename for item in items))
             if hash_file(source)['sha256'] != source_identity['sha256']:
                 raise ValueError('Original input changed during extraction')

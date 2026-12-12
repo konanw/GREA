@@ -7,7 +7,10 @@ import threading
 import unittest
 import uuid
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
+
+import pytest
 
 from grea.development import qa_virtual_pointer as vp
 from grea.kernel.errors import DevelopmentError
@@ -50,9 +53,22 @@ class MockPointerServer:
         return self.server.server_address[1]
 
 
+def test_windows_private_channel_reports_unsupported_platform():
+    with patch.object(vp, "os", SimpleNamespace(name="nt")):
+        with pytest.raises(DevelopmentError, match="QA_VP_UNSUPPORTED_HOST"):
+            vp._read_private("unused.json")
+
+
+def test_pending_is_rejected_as_a_top_level_receipt():
+    receipt = dict(schemaVersion=1, contract=vp.RECEIPT_CONTRACT, backend=vp.BACKEND, status="pending")
+    with pytest.raises(DevelopmentError, match="Server receipt status is invalid"):
+        vp._public_receipt(receipt, "a" * 64)
+
+
+@unittest.skipUnless(os.name == 'posix', 'macOS companion uses POSIX UID, private modes and directory handles')
 class VirtualPointerTests(unittest.TestCase):
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory(dir=Path.home())
+        self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)
         self.home = self.root / "home"
         self.home.mkdir()
@@ -492,11 +508,6 @@ class VirtualPointerTests(unittest.TestCase):
             for context in reversed(contexts): context.__exit__(None, None, None)
             server.__exit__(None, None, None)
 
-    def test_pending_is_rejected_as_a_top_level_receipt(self):
-        receipt = self.receipt({"sequence": 0}, "pending")
-        with self.assertRaises(Exception):
-            vp._public_receipt(receipt, "a" * 64)
-
     def test_archived_clean_exit_retires_only_original_private_files_without_dispatch(self):
         case = self.make_retirement_case()
         case["state"]["blockedUnknown"] = True
@@ -539,6 +550,31 @@ class VirtualPointerTests(unittest.TestCase):
         self.assertTrue(typed_copy.exists())
         self.assertTrue(case["app"].exists())
         self.assertTrue(case["runPath"].exists())
+
+    def test_archived_clean_exit_accepts_bounded_physical_input_diagnostic(self):
+        diagnostic = {"contract": "grea-development-physical-takeover-diagnostic/1",
+                      "policy": "fresh-foreground-and-mouse-viewport/2",
+                      "origin": "InputSystem state event; native device does not prove human origin",
+                      "changedEvents": 1, "backgroundChangedEvents": 1, "outsideMouseMotionEvents": 0,
+                      "trigger": None, "recentEvents": [{"decision": "ignore_not_target_foreground"}], "context": []}
+        case = self.make_retirement_case()
+        write_json(case["lifecyclePath"], dict(case["lifecycle"], takeoverDiagnostic=diagnostic))
+        os.chmod(case["lifecyclePath"], 0o644)
+        result = self.call_archived_stop(case)
+        self.assertTrue(result["retiredAfterCleanExit"])
+        self.assertFalse(Path(case["channel"]["configPath"]).exists())
+        self.assertTrue(case["lifecyclePath"].exists())
+
+        for change in ({"trigger": {}}, {"changedEvents": -1}, {"backgroundChangedEvents": 2},
+                       {"recentEvents": [{}] * 5}, {"context": [{}] * 9}, {"extra": 1}):
+            with self.subTest(change=change):
+                rejected = self.make_retirement_case()
+                bad = dict(diagnostic, **change)
+                write_json(rejected["lifecyclePath"], dict(rejected["lifecycle"], takeoverDiagnostic=bad))
+                os.chmod(rejected["lifecyclePath"], 0o644)
+                with self.assertRaises(DevelopmentError): self.call_archived_stop(rejected)
+                self.assertTrue(Path(rejected["channel"]["configPath"]).exists())
+                self.assertTrue(rejected["statePath"].exists())
 
     def test_archived_retirement_holds_state_lock_for_full_validation_and_delete(self):
         from contextlib import contextmanager
@@ -767,6 +803,7 @@ if __name__ == "__main__":
     unittest.main()
 
 
+@pytest.mark.skipif(os.name != 'posix', reason='Companion receipt validation requires POSIX UID and private modes')
 def test_takeover_diagnostic_is_bound_to_the_private_companion(tmp_path):
     root = tmp_path / "receipts"
     root.mkdir(mode=0o700)

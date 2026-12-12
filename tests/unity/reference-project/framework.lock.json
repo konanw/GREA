@@ -1,17 +1,9 @@
 {
   "schemaVersion": 1,
   "packages": {
-    "com.grea.editor": {
-      "version": "0.3.1",
-      "treeSha256": "61ca54cf476f4c4855f62bd797a91c73bc6ceb01fd2a65d1723888ee9d1d7038"
-    },
-    "com.grea.ui.ugui": {
-      "version": "0.3.1",
-      "treeSha256": "f3c13582bb22388dcfdc179a41b07b6e6415358cd6754ad7f71073a4070bcb60"
-    },
-    "com.grea.foundation": {
-      "version": "0.2.2",
-      "treeSha256": "9911158857b0e870227c8c79914a181b44923483836213990da983ed0f0851c9"
+    "com.grea.framework": {
+      "version": "0.16.0",
+      "treeSha256": "2fc679e4a1746c95ebf56f9f591dceed0fbeab892f8bb138bf7c1e2254550194"
     }
   }
 }

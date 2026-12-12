@@ -15,6 +15,12 @@ _PREFIX = {
     "unity": "Assets/Game/Scripts/Presentation/Common/NativeBindings/StaticFields/",
     "creator": "assets/Game/Scripts/Presentation/Recovered/StaticFields/",
 }
+# A component that owns a source class's fields; the source class reads and writes it live.
+NATIVE_PREFIX = "Assets/Game/Scripts/Presentation/Components/"
+NATIVE_ASSEMBLY = NATIVE_NAMESPACE = "Grea.Presentation.Components"
+NATIVE_OWNERS = "Analysis/Code/native-class-owners.json"
+_NATIVE_KINDS = {"float": "double", "bool": "bool", "string": "string"}
+_NATIVE_SCALAR_STORAGE = frozenset(_NATIVE_KINDS.values())
 _NAMESPACE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*$")
 _IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 _NATIVE_SCALARS = {"bool", "float", "string", "node_ref", "component_ref", "asset_ref"}
@@ -523,8 +529,105 @@ def _creator_script(namespace, class_name, fields):
     return "\n".join(lines)
 
 
-def prepare(components, target, namespace, output):
-    """Generate deduplicated target scripts and sourceId-addressed bindings."""
+def _native_literal(field):
+    value = field.get("initial")
+    if field["storage"] not in ("double", "bool", "string"):
+        return None  # a reference starts unassigned (null), as the source declaration does
+    if field["storage"] == "double":
+        if not isinstance(value, (int, float)) or isinstance(value, bool):
+            return "0d"
+        if math.isnan(value):
+            return "double.NaN"
+        if math.isinf(value):
+            return "double.PositiveInfinity" if value > 0 else "double.NegativeInfinity"
+        return repr(float(value)) + "d"
+    if field["storage"] == "bool":
+        return "true" if value is True else "false"
+    return _cs_literal(value) if isinstance(value, str) else "string.Empty"
+
+
+def native_component_script(entry, ancestors=()):
+    """Readable component holding one source class's fields and converted methods. A class whose base class has a
+    component derives from it, as the source class does; ``ancestors`` are those base entries, nearest first."""
+    from grea.recovery.code.js.native_methods import uses_data
+    from grea.recovery.code.js.data_tables import DATA_ASSEMBLY
+    usings = ["using UnityEngine;"] + ([f"using SourceData = {DATA_ASSEMBLY};"] if uses_data(entry.get("nativeMethods", [])) else [])
+    lines = [*usings, "", f"namespace {NATIVE_NAMESPACE}", "{"]
+    comment = len(lines)
+    inherited = set(entry.get("inherited", []))
+    # A member named like an ancestor component's hides it: each forward calls the member its prototype holds.
+    hidden = {m["name"] for base in ancestors for m in base.get("nativeMethods", [])}
+    base = entry.get("base") or "MonoBehaviour"
+    sealed = "" if entry.get("hasSubclasses") else "sealed "
+    lines += [f"    // Fields of the source script {entry['script']}. Its class reads and writes them here.",
+             f"    public {sealed}class {entry['className']} : {base}", "    {"]
+    for field in entry["fields"]:
+        if field["name"] in inherited:
+            continue
+        if field["storage"] == "source":
+            # The value lives on the source object; the component keeps only what the scene restores onto it.
+            if field.get("carrier"):
+                lines.append(f"        // Serialized value of {field['name']}, restored onto the source object, which keeps it.")
+                lines.append(f"        public {field['carrier'][0]} {field['csName']};")
+            continue
+        if field["storage"] == "object":
+            # A runtime field the source class never serializes: any source value, undefined until written.
+            lines.append(f"        [System.NonSerialized] public object {field['csName']};")
+            continue
+        literal = _native_literal(field)
+        lines.append(f"        public {field['storage']} {field['csName']}" + (f" = {literal};" if literal is not None else ";"))
+    from grea.recovery.code.js.native_methods import members
+    converted = members(entry, hidden)
+    if converted:
+        lines += [""] + converted[:-1]
+        lines[comment] = f"    // Fields and converted methods of the source script {entry['script']}; its class forwards to them."
+    lines += ["    }", "}", ""]
+    return "\n".join(lines)
+
+
+def _native_spec(entry, snapshot_fields):
+    """Instance fields keyed by the component's own field names, or None when one does not fit."""
+    by_name = {field["name"]: field for field in entry["fields"]}
+    fields = []
+    for index, source_field in enumerate(snapshot_fields):
+        target = by_name.get(source_field.get("name"))
+        if target is None:
+            return None
+        kind = source_field.get("kind")
+        if target["storage"] == "source":
+            # Stored as the carrier would store it, under the component's member for it.
+            field, _ = _field_plan(source_field, index)
+            if not target.get("carrier") or [field["storageType"], field.get("mode", "")] != list(target["carrier"]):
+                return None
+            field["fieldName"] = target["csName"]
+            fields.append(field)
+            continue
+        if target["storage"] in _NATIVE_SCALAR_STORAGE:
+            if _NATIVE_KINDS.get(kind) != target["storage"]:
+                return None
+        # A reference field takes the matching reference or an explicit null; the import checks the Unity type.
+        elif not ((kind == "node_ref" and target["storage"] == "UnityEngine.GameObject") or
+                  (kind == "component_ref" and target["storage"] != "UnityEngine.GameObject") or kind == "null"):
+            return None
+        field, gap = _field_plan(source_field, index)
+        if gap:
+            return None
+        field["fieldName"] = target["csName"].lstrip("@")
+        fields.append(field)
+    return fields
+
+
+def prepare(components, target, namespace, output, native=None):
+    """Generate deduplicated target scripts and sourceId-addressed bindings.
+
+    ``native`` lists source classes that get one readable component each instead of hashed carriers.
+    """
+    from grea.recovery.pipeline.handoff_package import script_identity
+    # Plain classes (no component): static C# methods on the source object, written beside the components.
+    records = [entry for entry in (native or []) if entry.get("record")] if target == "unity" else []
+    native = [entry for entry in (native or []) if not entry.get("record")]
+    native_by_type = {script_identity(entry["uuid"]): entry for entry in native} if target == "unity" else {}
+    native_instances = {}
     if target not in _PREFIX:
         raise StaticCarrierError(f"unsupported target {target!r}")
     if not isinstance(namespace, str) or not _NAMESPACE.fullmatch(namespace):
@@ -580,32 +683,67 @@ def prepare(components, target, namespace, output):
         gaps = sorted(set(gaps))
         diagnostics.extend({"code": "STATIC_CARRIER_GAP", "sourceId": source_id, "message": gap}
                            for gap in gaps)
-        schema = _schema(source_type, fields)
-        schema_hash = hashlib.sha256(_json({"sourceType": source_type, "fields": schema}).encode("utf-8")).hexdigest()[:12]
-        class_name = f"StaticFields_{_slug(source_type)}_{schema_hash}"
-        full_type = namespace + "." + class_name
-        extension = ".cs" if target == "unity" else ".ts"
-        target_path = _PREFIX[target] + class_name + extension
+        entry = native_by_type.get(script_identity(source_type))
+        native_fields = _native_spec(entry, source_fields) if entry else None
+        if entry and native_fields is None:
+            diagnostics.append({"code": "NATIVE_COMPONENT_FIELD_MISMATCH", "sourceId": source_id,
+                                "message": "Instance fields do not fit " + entry["className"] + "; a carrier holds them"})
+        if native_fields is not None:
+            fields = native_fields
+            class_name = entry["className"]
+            full_type = NATIVE_NAMESPACE + "." + class_name
+            target_path = NATIVE_PREFIX + class_name + ".cs"
+            native_instances.setdefault(class_name, []).append(source_id)
+        else:
+            schema = _schema(source_type, fields)
+            schema_hash = hashlib.sha256(_json({"sourceType": source_type, "fields": schema}).encode("utf-8")).hexdigest()[:12]
+            class_name = f"StaticFields_{_slug(source_type)}_{schema_hash}"
+            full_type = namespace + "." + class_name
+            extension = ".cs" if target == "unity" else ".ts"
+            target_path = _PREFIX[target] + class_name + extension
         identity = _script_identity(target, namespace, target_path)
         spec = {"sourceId": source_id, "node": node, "sourceType": source_type,
                 "typeName": full_type, "scriptGuid": identity, "scriptPath": target_path,
                 "scriptSha256": None, "fields": fields, "behavior": "disabled", "enabled": False,
                 "nativeCreate": "no-callbacks", "fieldsVerified": False, "gaps": gaps,
                 "declarationDefaults": "verified" if declaration_defaults_verified else "unverified",
-                "declarationDefaultsVerified": declaration_defaults_verified, "dynamicBehaviorComplete": False}
+                "declarationDefaultsVerified": declaration_defaults_verified, "dynamicBehaviorComplete": False,
+                "nativeOwner": native_fields is not None}
         rows.append((target_path, target_path.rsplit("/", 1)[-1], source_type, class_name, fields, spec))
 
+    native_by_class = {entry["className"]: entry for entry in native_by_type.values()}
+
+    def ancestors(entry):
+        found, base = [], entry.get("base")
+        while base in native_by_class:
+            found.append(native_by_class[base])
+            base = native_by_class[base].get("base")
+        return found
+    for entry in native_by_class.values():
+        entry["hasSubclasses"] = any(e.get("base") == entry["className"] for e in native_by_class.values())
     by_target = {}
     for target_path, filename, source_type, class_name, fields, spec in rows:
-        key = (target_path, _json(_schema(source_type, fields)))
+        key = (target_path, "native" if spec["nativeOwner"] else _json(_schema(source_type, fields)))
         if key in by_target:
             continue
-        code = _unity_script(namespace, class_name, fields) if target == "unity" else _creator_script(namespace, class_name, fields)
+        if spec["nativeOwner"]:
+            code = native_component_script(native_by_class[class_name], ancestors(native_by_class[class_name]))
+        else:
+            code = _unity_script(namespace, class_name, fields) if target == "unity" else _creator_script(namespace, class_name, fields)
         raw = code.encode("utf-8")
         digest = sha(raw)
         spec["scriptSha256"] = digest
         by_target[key] = {"source": "static-field-scripts/" + filename, "target": target_path,
                           "sha256": digest, "identity": spec["scriptGuid"], "_bytes": raw}
+    # Components without a serialized instance: bases the native ones derive from, and classes only code creates
+    # (addComponent), whose component the lifecycle adds when the source object is constructed.
+    needed = set(native_by_class)
+    for name in sorted(needed - set(native_instances)):
+        target_path = NATIVE_PREFIX + name + ".cs"
+        raw = native_component_script(native_by_class[name], ancestors(native_by_class[name])).encode("utf-8")
+        by_target[(target_path, "native")] = {"source": "static-field-scripts/" + name + ".cs", "target": target_path,
+                                              "sha256": sha(raw), "identity": _script_identity(target, namespace, target_path),
+                                              "_bytes": raw}
     # Set the class digest on every source binding after script de-duplication.
     scripts = []
     target_to_script = {}
@@ -623,7 +761,92 @@ def prepare(components, target, namespace, output):
         script = target_to_script[target_path]
         spec["scriptSha256"] = script["sha256"]
         bindings[spec["sourceId"]] = spec
-    return {"scripts": scripts, "bindings": bindings, "diagnostics": diagnostics}
+    owners = [dict(script=entry["script"], uuid=entry["uuid"], className=entry["className"],
+                   type=NATIVE_NAMESPACE + "." + entry["className"], path=NATIVE_PREFIX + entry["className"] + ".cs",
+                   state="native", instances=len(native_instances.get(entry["className"], [])),
+                   fields=[{k: f[k] for k in ("name", "csName", "storage", "serialized", "initial", "declaredBy")}
+                           for f in entry["fields"]], sourceSha256=entry.get("sourceSha256"),
+                   methods=[{k: m[k] for k in ("name", "kind", "className", "start", "marker", "returns", "params", "uses", "propertyType", "sourceConstruct", "setterOnly") if k in m}
+                            for m in entry.get("nativeMethods", [])],
+                   hostMethods=entry.get("hostMethods", []),
+                   # The host keeps only the class shell; the lifecycle calls the component directly.
+                   exit=bool(entry.get("exit")),
+                   **({"classSpan": entry["classSpan"]} if entry.get("classSpan") else {}),
+                   # Calls from other code whose receiver is proven this class: the drafts call the component.
+                   **({"directCalls": entry["directCalls"]} if entry.get("directCalls") else {}),
+                   # Its methods its converted code reads as values (callbacks, `.bind(this)`).
+                   **({"methodValues": entry["methodValues"]} if entry.get("methodValues") else {}),
+                   # Its methods serialized data calls by name; on the prototype as shared functions once it exits.
+                   **({"dispatched": entry["dispatched"]} if entry.get("dispatched") else {}),
+                   # Its prototype names a method decorator may have replaced: the lifecycle keeps the host call.
+                   **({"replaced": entry["replaced"]} if entry.get("replaced") else {}),
+                   # Its properties other code reads or writes by name; their accessors stay on the prototype once it exits.
+                   **({"sharedAccessors": entry["sharedAccessors"]} if entry.get("sharedAccessors") else {}),
+                   **({"exitReferences": entry["exitReferences"]} if entry.get("exitReferences") else {}),
+                   **({"exitBlocked": entry["exitBlocked"]} if entry.get("exitBlocked") else {}))
+              for entry in sorted(native_by_class.values(), key=lambda e: e["className"])
+              if entry["className"] in native_instances or entry["className"] in needed]
+    from grea.recovery.code.js.native_methods import record_script
+    from grea.recovery.code.js.data_tables import DATA_ASSEMBLY as data_assembly
+    for entry in sorted(records, key=lambda e: e["className"]):
+        if not entry.get("nativeMethods"):
+            continue
+        path = NATIVE_PREFIX + "Records/" + entry["className"] + ".cs"
+        raw = record_script(NATIVE_NAMESPACE, entry, data_assembly).encode("utf-8")
+        source = "static-field-scripts/Records/" + entry["className"] + ".cs"
+        destination = inside(output, source)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_bytes(raw)
+        scripts.append({"source": source, "target": path, "sha256": sha(raw),
+                        "identity": _script_identity(target, namespace, path)})
+        owners.append(dict(kind="record", script=entry["script"], uuid=None, className=entry["className"],
+                           type=NATIVE_NAMESPACE + "." + entry["className"], path=path, state="record", instances=0,
+                           fields=[], sourceSha256=entry.get("sourceSha256"),
+                           methods=[{k: m[k] for k in ("name", "kind", "className", "start", "marker", "returns", "params", "uses", "propertyType", "sourceConstruct", "setterOnly") if k in m}
+                                    for m in entry["nativeMethods"]],
+                           hostMethods=entry.get("hostMethods", []), exit=False,
+                           **({"classSpan": entry["classSpan"]} if entry.get("classSpan") else {})))
+    if owners:
+        assembly = {"name": NATIVE_ASSEMBLY, "rootNamespace": NATIVE_NAMESPACE}
+        # uGUI field types, and the node interface converted methods use, need the UI assembly.
+        if any(f["storage"].startswith("UnityEngine.UI.") for owner in owners for f in owner["fields"]) or \
+                any(owner["methods"] for owner in owners):
+            assembly["references"] = ["UnityEngine.UI"]
+        # Converted methods that read data tables need the data assembly (batch 4).
+        from grea.recovery.code.js.native_methods import uses_data
+        from grea.recovery.code.js.data_tables import DATA_ASSEMBLY
+        if any(uses_data(owner["methods"]) for owner in owners):
+            assembly.setdefault("references", []).append(DATA_ASSEMBLY)
+        # Converted label lookups read the framework's localization (com.grea.framework, embedded in every export).
+        from grea.recovery.code.js.native_methods import uses_labels
+        if uses_labels(owners):
+            assembly.setdefault("references", []).append("Grea.Game.Contracts")
+        asmdef = (json.dumps(assembly, indent=2) + "\n").encode("utf-8")
+        source = "static-field-scripts/" + NATIVE_ASSEMBLY + ".asmdef"
+        destination = inside(output, source)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_bytes(asmdef)
+        scripts.append({"source": source, "target": NATIVE_PREFIX + NATIVE_ASSEMBLY + ".asmdef", "sha256": sha(asmdef),
+                        "identity": _script_identity(target, namespace, NATIVE_PREFIX + NATIVE_ASSEMBLY + ".asmdef")})
+    if any(owner["methods"] for owner in owners):
+        # Converted methods reach engine nodes through this interface; the source runtime implements it.
+        from grea.recovery.code.js import native_methods
+        generated = [(native_methods.NODES_FILE, native_methods.nodes_script(NATIVE_NAMESPACE)),
+                     (native_methods.CONSTANTS_FILE, native_methods.constants_script(NATIVE_NAMESPACE, owners)),
+                     (native_methods.SERVICES_FILE, native_methods.services_script(NATIVE_NAMESPACE, owners)),
+                     (native_methods.LABELS_FILE, native_methods.labels_script(NATIVE_NAMESPACE, owners)),
+                     (native_methods.EVENTS_FILE, native_methods.events_script(NATIVE_NAMESPACE, owners))]
+        for name, text in generated:
+            if text is None:
+                continue
+            raw = text.encode("utf-8")
+            source = "static-field-scripts/" + name
+            destination = inside(output, source)
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination.write_bytes(raw)
+            scripts.append({"source": source, "target": NATIVE_PREFIX + name, "sha256": sha(raw),
+                            "identity": _script_identity(target, namespace, NATIVE_PREFIX + name)})
+    return {"scripts": scripts, "bindings": bindings, "diagnostics": diagnostics, "nativeOwners": owners}
 
 
 def _script_identity(target, namespace, path):
@@ -644,7 +867,8 @@ def emit(plan, plan_root, target, out):
     emitted = []
     seen_targets = set()
     for item in rows:
-        if not isinstance(item, dict) or not item.get("target", "").startswith(_PREFIX[target]):
+        if not isinstance(item, dict) or not (item.get("target", "").startswith(_PREFIX[target]) or
+                                              (target == "unity" and item.get("target", "").startswith(NATIVE_PREFIX))):
             raise StaticCarrierError("static field script destination is outside the carrier namespace")
         if item["target"] in seen_targets:
             raise StaticCarrierError("duplicate static field script destination: " + item["target"])
@@ -662,9 +886,14 @@ def emit(plan, plan_root, target, out):
             destination.unlink()
             raise StaticCarrierError(f"refusing to replace target metadata: {metadata}")
         if target == "unity":
-            metadata.write_text("fileFormatVersion: 2\nguid: " + item["identity"] + "\n", encoding="utf-8")
+            metadata.write_text("fileFormatVersion: 2\nguid: " + item["identity"] + "\n", encoding="utf-8", newline='\n')
         else:
             write_json(metadata, {"ver": "4.0.24", "uuid": item["identity"], "importer": "typescript",
                                   "imported": False, "files": [], "subMetas": {}, "userData": {}})
         emitted.append(item["target"])
+    owners = plan.get("nativeClassOwners") or []
+    if owners and target == "unity":
+        write_json(inside(out, NATIVE_OWNERS), {"schemaVersion": 1, "assembly": NATIVE_ASSEMBLY, "classes": owners,
+                                                "excluded": plan.get("nativeClassGaps") or []})
+        emitted.append(NATIVE_OWNERS)
     return emitted

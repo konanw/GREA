@@ -17,6 +17,19 @@ class Creator38GraphTests(unittest.TestCase):
         nodes,components,gaps=graph(a);n=nodes[0];c=components[0]
         self.assertEqual(n['size'],[100,100]);self.assertEqual(n['anchor'],[.25,.75]);self.assertEqual(n['position'],[17,-22,0]);self.assertEqual(n['scale'],[2,3,1]);self.assertEqual(n['color'],[17,34,52,255]);self.assertEqual(n['opacity'],123)
         self.assertEqual(n['sourceLayer'],1<<30);self.assertEqual(c['sizeMode'],1);self.assertEqual(n['components'],[c['sourceId']]);self.assertEqual(len(n['sourceGeometryComponents']),2)
+        self.assertEqual(n['sourceUITransformComponent'],n['sourceGeometryComponents'][0])
+        self.assertEqual(n['sourceComponentOrder'],n['sourceGeometryComponents']+[c['sourceId']])
+
+    def test_transform_identity_keeps_its_position_without_inventing_one(self):
+        source=asset([dict(__type__='cc.Node',_components=[dict(__type__='cc.Widget',node=ref(0)),
+            dict(__type__='cc.UITransform',node=ref(0)),dict(__type__='cc.Sprite',node=ref(0))]),
+            dict(__type__='cc.Node',_components=[dict(__type__='cc.UIOpacity',node=ref(1))])])
+        source['document']['root']=None
+        nodes,components,_=graph(source)
+        by_id={n['sourceId']:n for n in nodes};node=by_id['main:original#0'];no_transform=by_id['main:original#1']
+        self.assertEqual(node['sourceComponentOrder'],['main:original#0/components/0','main:original#0/components/1','main:original#0/components/2'])
+        self.assertEqual(node['sourceUITransformComponent'],'main:original#0/components/1')
+        self.assertNotIn('sourceUITransformComponent',no_transform)
 
     def test_omitted_label_defaults_use_v387_not_v24_and_outline_is_named(self):
         a=asset([{'__type__':'cc.Node','_components':[{'__type__':'cc.UITransform','node':ref(0)},{'__type__':'cc.Label','node':ref(0),'_enableOutline':True}]}])

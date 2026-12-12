@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace GreaRecovery.StaticMaskSort
+namespace Grea.StaticMaskSort
 {
     /// <summary>Ellipse stencil geometry used by the native uGUI Mask.</summary>
     [AddComponentMenu("")]

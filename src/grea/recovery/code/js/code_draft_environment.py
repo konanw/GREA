@@ -183,7 +183,8 @@ class ModuleEnvironment:
                 if child is None or child.parent is not self or child.method['sourceSha256'] != node.get('sourceSha256'):
                     raise ValueError('Selected module reference requires its exact lexical parent and source identity')
                 references[child.method['id']] = dict(targetClass=child.name, parentEnvironment=context)
-            metadata = dict(name=name, semanticRuntime=self.runtime, environmentBindings=targets, moduleReferences=references)
+            metadata = dict(name=name, semanticRuntime=self.runtime, environmentBindings=targets,
+                            moduleReferences=references, sourceValueEnvironment=True)
             if self.script_rooted:
                 metadata['programBindings'] = sorted(b for b in relevant - set(self.targets(context)) - _declared_bindings(part) if isinstance(b, str))
             if part.get('type') == 'SourceModuleFunctionReference' and hoisted:
@@ -198,7 +199,7 @@ class ModuleEnvironment:
                 lines = ['        return '+(renderer.expr(part['argument']) if part.get('argument') else renderer.undefined_value)+';']
             else:
                 lines = renderer.function_body(block, 2)
-                if has_body_omission(renderer.diagnostics):
+                if has_body_omission(renderer.own_diagnostics()):
                     lines.append('        throw new System.NotImplementedException("Module initializer contains unresolved source statements");')
             self.diagnostics.extend(renderer.diagnostics)
             for flag, using in [('uses_linq','System.Linq'),('uses_tasks','System.Threading.Tasks'),('uses_unity','UnityEngine')]:
@@ -280,7 +281,25 @@ def prepare_modules(source, candidates, *, raw, namespace, draft_root, semantic_
     from grea.recovery.code.js.code_graph import draft_records
     wanted = {r['id']:r for r in candidates}
     writers, reports, files = {}, [], {}
-    for row in draft_records(source, module_ids=list(wanted)):
+    # The parser bounds one pass to 16 environments. Keep every lexical family
+    # together, while independent top-level package definitions can span passes.
+    batches, batch, family = [], [], []
+    for item in sorted(candidates, key=lambda r: (r['sourceBytes']['start'], -r['sourceBytes']['end'])):
+        if family and item['sourceBytes']['start'] >= family[0]['sourceBytes']['end']:
+            if len(batch) + len(family) > 16:
+                batches.append(batch)
+                batch = []
+            batch.extend(family)
+            family = []
+        family.append(item)
+        if len(family) > 16:
+            raise ValueError('A module closure exceeds 16 nested environments')
+    if len(batch) + len(family) > 16:
+        batches.append(batch)
+        batch = []
+    batches.append(batch + family)
+    rows = (row for group in batches for row in draft_records(source, module_ids=[m['id'] for m in group]))
+    for row in rows:
         if row['record'] == 'header':
             pending = list(row['moduleEnvironments'])
             while pending:
@@ -328,6 +347,8 @@ def prepare_modules(source, candidates, *, raw, namespace, draft_root, semantic_
             files[path] = ('\n'.join('using '+u+';' for u in report['usings'])+'\nnamespace '+namespace+' {\n'+unit['source']+'\n}\n').encode()
         report.update(targetClass=writer.name,targetPath=paths[writer.name+'.cs'],targetPaths=list(paths.values()),
                       parentModuleId=writer.method.get('parentModuleId'), isContainer=writer.method.get('isContainer',False))
+        if 'packageId' in wanted[writer.method['id']]:
+            report['packageId'] = wanted[writer.method['id']]['packageId']
         for part in report['parts']:part['targetPath'] = paths[part.pop('file')]
         for embedded in report['embeddedFunctions']:embedded['targetPath'] = paths[embedded.pop('targetFile')]
         reports.append(report)

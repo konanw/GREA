@@ -137,12 +137,23 @@ public static partial class CLASSNAME {
     public static bool HasOwn(object value,object key) { return OwnDescriptor(value,key)!=null; }
     public static bool HasProperty(object value,object key) {
         if(value is CLASSNAMEObject||value is CLASSNAMEFunction){for(object current=value;current!=null;current=PrototypeOf(current))if(PropertyStore(current).Contains(key))return true;return false;}
+        if(value is CLASSNAMETypedArray typed) {
+            string name = CLASSNAMEObject.Key(key);
+            if (TypedNumericKey(name)) return ArrayIndex(name, out int index) && index < typed.Length;
+            return HasOwn(typed,key) || ((CLASSNAMEObject)PrimitivePrototype(typed)).HasProperty(key);
+        }
         if(value is CLASSNAMEArray)return HasOwn(value,key) || ArrayPrototype.HasProperty(key);
         return HasOwn(value,key);
     }
     public static System.Collections.ICollection EnumerableKeys(object value) {
+        if (IsNullish(value)) return System.Array.Empty<object>();
         var record=value as CLASSNAMEObject;
         return record != null ? record.EnumerableKeys() : OwnKeys(value);
+    }
+    public static System.Collections.Generic.IEnumerable<object> ForInKeys(object value) {
+        var candidates = EnumerableKeys(value);
+        foreach (object key in candidates)
+            if (HasProperty(value, key)) yield return key;
     }
     public static bool InstanceOf(object value,object constructor) {
         var function=constructor as CLASSNAMEFunction;
@@ -167,13 +178,11 @@ public static partial class CLASSNAME {
     public static bool IsObject(object value) {
         return !IsNullish(value) && !(value is string) && !(value is bool) && !value.GetType().IsValueType;
     }
-    public static object InvokeKey(object receiver, object key, object[] arguments) {
-        var record = receiver as CLASSNAMEObject;
-        if (record != null && key is string) return record.InvokeKey((string)key,arguments);
-        var function = receiver as CLASSNAMEFunction;
-        if (function != null && key is string) return function.InvokeProperty((string)key,arguments);
-        if (record == null && function == null) return InvokeMember(receiver,CLASSNAMEObject.Key(key),arguments);
-        throw new System.NotSupportedException("Source computed call requires a recovered receiver/key contract");
+    public static dynamic InvokeKey(object receiver, object key, object[] arguments) {
+        string name = CLASSNAMEObject.Key(key);
+        if (receiver is System.Collections.IDictionary || receiver is System.Collections.IList)
+            return CallFunction((object)Index(receiver, key), receiver, arguments);
+        return InvokeMember(receiver, name, arguments);
     }
 }
 // Source functions with ordinary this, call/apply and exact argument arrays.
@@ -197,10 +206,32 @@ public sealed class CLASSNAMEFunction : System.Dynamic.DynamicObject {
             properties.DefineData("prototype",prototype,true,false,false);
         }
     }
-    public object Construct(object[] arguments) {
-        if(boundTarget != null) return boundTarget.Construct(Join(boundPrefix,arguments));
-        if (!constructible) throw new System.InvalidOperationException("Source function is not constructible");
-        object proto=ReadProperty("prototype");
+    private System.Func<object, object[], object> nativeCallback;
+    public readonly struct CallbackBinding {
+        public readonly object Identity;
+        readonly CLASSNAMEFunction function;
+        public CallbackBinding(object callback) {
+            Identity = callback;
+            function = callback as CLASSNAMEFunction;
+        }
+        public object Invoke(object receiver, params object[] args) {
+            return function != null ? function.InvokeArray(receiver, args) : CLASSNAME.CallFunction(Identity, receiver, args);
+        }
+    }
+    public bool IsNativeCallback => nativeCallback != null;
+    public static CLASSNAMEFunction FromNative(int arity, System.Func<object, object[], object> callback, bool constructible) {
+        if (callback == null) throw new System.ArgumentNullException(nameof(callback));
+        var function = new CLASSNAMEFunction(arity, (receiver, arguments, self) => callback((object)receiver, arguments), constructible);
+        function.nativeCallback = callback;
+        return function;
+    }
+    internal bool CanConstruct => boundTarget != null ? boundTarget.CanConstruct : constructible;
+    public object Construct(object[] arguments) { return ConstructWith(arguments, this); }
+    internal object ConstructWith(object[] arguments, CLASSNAMEFunction newTarget) {
+        if (boundTarget != null) return boundTarget.ConstructWith(Join(boundPrefix,arguments),
+            ReferenceEquals(newTarget, this) ? boundTarget : newTarget);
+        if (!constructible) throw CLASSNAME.ThrowError("TypeError", "Source function is not constructible");
+        object proto=newTarget.ReadProperty("prototype");
         var instance = new CLASSNAMEObject(CLASSNAME.IsObject(proto)?proto:CLASSNAME.ObjectPrototype);
         object result = body(instance,arguments,this);
         return CLASSNAME.IsObject(result) ? result : instance;
@@ -222,7 +253,7 @@ public sealed class CLASSNAMEFunction : System.Dynamic.DynamicObject {
         return arguments;
     }
     public dynamic InvokeArray(object receiver, object[] arguments) {
-        return body(receiver, arguments, this);
+        return nativeCallback != null ? nativeCallback(receiver, arguments) : body(receiver, arguments, this);
     }
     public override bool TryInvoke(System.Dynamic.InvokeBinder binder, object[] arguments, out object result) {
         result = body(CLASSNAME.Undefined, arguments, this); return true;
@@ -235,8 +266,11 @@ public sealed class CLASSNAMEFunction : System.Dynamic.DynamicObject {
         var record = arguments as CLASSNAMEObject;
         if(record != null) {
             object rawLength=record.ReadKey("length");
-            if(!(rawLength is int) || (int)rawLength<0) throw new System.NotSupportedException("Source array-like length coercion contract is unresolved");
-            var array=new object[(int)rawLength];
+            double length=CLASSNAME.ToNumber(rawLength);
+            if(double.IsNaN(length) || length<0)length=0;
+            length=System.Math.Floor(length);
+            if(length>int.MaxValue)throw CLASSNAME.ThrowError("RangeError","Too many arguments");
+            var array=new object[(int)length];
             for(int i=0;i<array.Length;i++)array[i]=record.ReadKey(i);
             return body(receiver,array,this);
         }
@@ -256,6 +290,8 @@ public sealed class CLASSNAMEFunction : System.Dynamic.DynamicObject {
     }
     public object ReadProperty(string name) { return CLASSNAME.ReadProperty(this,name); }
     public object WriteProperty(string name,object value) { return properties.WriteWithReceiver(name,value,this); }
+    public object ReadKey(object key) { return CLASSNAME.ReadProperty(this,key); }
+    public object WriteKey(object key, object value) { return properties.WriteWithReceiver(key,value,this); }
     public override System.Dynamic.DynamicMetaObject GetMetaObject(System.Linq.Expressions.Expression expression) {
         return new FunctionMetaObject(expression,this);
     }
@@ -272,6 +308,15 @@ public sealed class CLASSNAMEFunction : System.Dynamic.DynamicObject {
             var expressions = new System.Linq.Expressions.Expression[arguments.Length];
             for(int i=0;i<arguments.Length;i++) expressions[i]=System.Linq.Expressions.Expression.Convert(arguments[i].Expression,typeof(object));
             return System.Linq.Expressions.Expression.NewArrayInit(typeof(object),expressions);
+        }
+        public override System.Dynamic.DynamicMetaObject BindGetIndex(System.Dynamic.GetIndexBinder binder, System.Dynamic.DynamicMetaObject[] indices) {
+            if (indices.Length != 1) return binder.FallbackGetIndex(this,indices);
+            return Call("ReadKey", System.Linq.Expressions.Expression.Convert(indices[0].Expression,typeof(object)));
+        }
+        public override System.Dynamic.DynamicMetaObject BindSetIndex(System.Dynamic.SetIndexBinder binder, System.Dynamic.DynamicMetaObject[] indices, System.Dynamic.DynamicMetaObject value) {
+            if (indices.Length != 1) return binder.FallbackSetIndex(this,indices,value);
+            return Call("WriteKey", System.Linq.Expressions.Expression.Convert(indices[0].Expression,typeof(object)),
+                System.Linq.Expressions.Expression.Convert(value.Expression,typeof(object)));
         }
         public override System.Dynamic.DynamicMetaObject BindInvoke(System.Dynamic.InvokeBinder binder,System.Dynamic.DynamicMetaObject[] arguments) {
             return Call("InvokeUnbound",Arguments(arguments));

@@ -1,0 +1,278 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Text;
+using UnityEngine;
+using UnityEngine.Networking;
+
+namespace Grea.Recovery.Resources
+{
+    [Serializable] public class StartupIndexes { public string versions, dependencies, preload, addresses; }
+    [Serializable] public class StartupTarget { public string platform, catalog, version; public bool original; public int requests; }
+    [Serializable] public class StartupImage { public string key, role, name, sha256, format, mvid, version; public long bytes; }
+    [Serializable] public class StartupConfig
+    {
+        public int schemaVersion;
+        public string version;
+        public StartupIndexes indexes;
+        public StartupTarget[] targets;
+        public StartupImage[] images;
+    }
+    [Serializable] class VersionEntry { public string path; public long hash; }
+    [Serializable] class VersionList { public VersionEntry[] list; }
+    [Serializable] class PreloadEntry { public string asset; }
+    [Serializable] class PreloadList { public PreloadEntry[] list; }
+    [Serializable] public class StartupEvent
+    {
+        public string caller, operation, status, version, key, identity;
+        public ResourceRead resource;
+    }
+
+    // Owned by the original consumer. The kit never installs a component or switches a scene.
+    public sealed class GreaStartupLoader : IDisposable
+    {
+        public const string ConfigSha256 = "__GREA_STARTUP_SHA256__";
+        public event Action<StartupEvent> Observed;
+        public bool Ready { get; private set; }
+        public string Failure { get; private set; }
+        public string Version { get { return config == null ? null : config.version; } }
+        readonly string root;
+        readonly Func<byte[],Assembly> loadAssembly;
+        GreaBundleResolver resolver;
+        StartupConfig config;
+        bool opening, disposed;
+        string[] preload;
+
+        public GreaStartupLoader(Func<byte[],Assembly> managedBackend = null)
+        {
+            loadAssembly = managedBackend;
+#if !ENABLE_IL2CPP
+            if (loadAssembly == null) loadAssembly = Assembly.Load;
+#endif
+            string path = Application.streamingAssetsPath;
+            root = (path.Contains("://") || path.StartsWith("jar:", StringComparison.Ordinal) ?
+                    path : new Uri(Path.GetFullPath(path)).AbsoluteUri).TrimEnd('/') + "/GreaStartup";
+        }
+
+        void Report(string caller, string operation, string status, string key = null,
+                    string identity = null, ResourceRead resource = null)
+        {
+            var item = new StartupEvent { caller = caller, operation = operation, status = status, version = Version,
+                                          key = key, identity = identity, resource = resource };
+            Debug.Log("GREA-STARTUP " + JsonUtility.ToJson(item));
+            Observed?.Invoke(item);
+        }
+
+        IEnumerator Fetch(string path, string digest, Action<byte[]> accept, Action<string> fail)
+        {
+            using (var request = UnityWebRequest.Get(root + "/" + path))
+            {
+                yield return request.SendWebRequest();
+                if (request.result != UnityWebRequest.Result.Success) { fail("transport-failed"); yield break; }
+                byte[] bytes = request.downloadHandler.data;
+                if (GreaBundleResolver.Digest(bytes) != digest) { fail("integrity-failed"); yield break; }
+                accept(bytes);
+            }
+        }
+
+        static T Decode<T>(byte[] bytes) { return JsonUtility.FromJson<T>(Encoding.UTF8.GetString(bytes)); }
+        static string Site(Type owner, string member) { return owner.FullName + "." + member; }
+
+        void Stop(string caller, string key, string error)
+        {
+            Failure = error;
+            Report(caller, "open", error, key);
+        }
+
+        public IEnumerator Open(Type owner, [CallerMemberName] string member = "")
+        {
+            string site = Site(owner, member);
+            while (opening) yield return null;
+            if (disposed) throw new ObjectDisposedException(nameof(GreaStartupLoader));
+            if (Ready) { Report(site, "open", "reused"); yield break; }
+            opening = true;
+            Failure = null;
+            try
+            {
+                yield return Fetch("startup.json", ConfigSha256, b => config = Decode<StartupConfig>(b),
+                                   s => Stop(site, "startup.json", s));
+                if (Failure != null) yield break;
+                var target = config.targets.SingleOrDefault(t => t.platform == Application.platform.ToString());
+                if (target == null) { Stop(site, Application.platform.ToString(), "unsupported-target"); yield break; }
+                Dictionary<string,long> versions = null;
+                yield return Fetch("versions.json", config.indexes.versions,
+                                   b => versions = Decode<VersionList>(b).list.ToDictionary(x => x.path, x => x.hash),
+                                   s => Stop(site, "versions", s));
+                if (Failure != null) yield break;
+                yield return Fetch("dependencies.json", config.indexes.dependencies, b => {},
+                                   s => Stop(site, "dependencies", s));
+                if (Failure != null) yield break;
+                if (!string.IsNullOrEmpty(config.indexes.addresses))
+                {
+                    yield return Fetch("addresses.json", config.indexes.addresses, b => {},
+                                       s => Stop(site, "addresses", s));
+                    if (Failure != null) yield break;
+                }
+                string[] ordered = null;
+                yield return Fetch("preload.json", config.indexes.preload,
+                                   b => ordered = Decode<PreloadList>(b).list.Select(x => x.asset).ToArray(),
+                                   s => Stop(site, "preload", s));
+                if (Failure != null) yield break;
+                yield return Fetch(target.platform + "/catalog.json", target.catalog,
+                                   b => resolver = new GreaBundleResolver(b, target.catalog, root + "/" + target.platform),
+                                   s => Stop(site, "catalog", s));
+                if (Failure != null) yield break;
+                if (target.original)
+                    foreach (var bundle in resolver.Catalog.bundles)
+                        if (!versions.TryGetValue(bundle.id + ".ab", out var hash) ||
+                            hash.ToString(System.Globalization.CultureInfo.InvariantCulture) != bundle.versionKey)
+                        { Stop(site, bundle.id, "version-mismatch"); yield break; }
+                var keys = new HashSet<string>(resolver.Catalog.requests, StringComparer.Ordinal);
+                preload = ordered.Where(keys.Contains).ToArray();
+                if (resolver.Catalog.version != target.version || !preload.SequenceEqual(resolver.Catalog.requests) ||
+                    (target.original && preload.Length != ordered.Length))
+                { Stop(site, "preload", "catalog-mismatch"); yield break; }
+                Ready = true;
+                Report(site, "open", target.original ? "source-catalog" : "target-catalog", target.platform, target.catalog);
+            }
+            finally
+            {
+                if (!Ready && resolver != null) { resolver.Dispose(); resolver = null; }
+                opening = false;
+            }
+        }
+
+        public IEnumerator Preload(Type owner, Action<bool> completed, [CallerMemberName] string member = "")
+        {
+            if (!Ready) throw new InvalidOperationException("Open the startup loader first");
+            if (completed == null) throw new ArgumentNullException(nameof(completed));
+            string site = Site(owner, member);
+            foreach (var key in preload)
+            {
+                ResourceRead read = null;
+                yield return resolver.Preload(key, value => read = value);
+                Report(site, "preload", read.status, key, resource:read);
+                if (read.status != "bundle-ready") { completed(false); yield break; }
+            }
+            completed(true);
+        }
+
+        // Opens the bundles of the keys the source loads after its startup. They are not part of the source
+        // preload list, which Open compares with the catalog; a caller that reads them synchronously runs this first.
+        public IEnumerator PreloadOnDemand(Type owner, Action<bool> completed, [CallerMemberName] string member = "")
+        {
+            if (!Ready) throw new InvalidOperationException("Open the startup loader first");
+            if (completed == null) throw new ArgumentNullException(nameof(completed));
+            string site = Site(owner, member);
+            foreach (var key in resolver.Catalog.onDemandRequests ?? new string[0])
+            {
+                ResourceRead read = null;
+                yield return resolver.Preload(key, value => read = value);
+                Report(site, "on-demand-preload", read.status, key, resource:read);
+                if (read.status != "bundle-ready") { completed(false); yield break; }
+            }
+            completed(true);
+        }
+
+        public UnityEngine.Object LoadResident(string key, Type requestedType, Type owner,
+                                               [CallerMemberName] string member = "")
+        {
+            if (!Ready) throw new InvalidOperationException("Open the startup loader first");
+            var value = resolver.LoadResident(key, requestedType, out var read);
+            Report(Site(owner, member), "resident-load", read.status, key, resource:read);
+            return value;
+        }
+
+        public IEnumerator Load(string key, Type owner, Action<ResourceRead,UnityEngine.Object> completed,
+                                [CallerMemberName] string member = "")
+        {
+            if (!Ready) throw new InvalidOperationException("Open the startup loader first");
+            if (completed == null) throw new ArgumentNullException(nameof(completed));
+            return resolver.Load(key, (read, obj) => {
+                Report(Site(owner, member), "load", read.status, key, resource:read);
+                completed(read, obj);
+            });
+        }
+
+        public IEnumerator ReadMetadata(string key, Type owner, Action<string,byte[]> completed,
+                                        [CallerMemberName] string member = "")
+        {
+            if (!Ready) throw new InvalidOperationException("Open the startup loader first");
+            if (completed == null) throw new ArgumentNullException(nameof(completed));
+            var image = config.images.SingleOrDefault(x => x.key == key);
+            byte[] bytes = null;
+            string status;
+            if (image == null) status = "image-missing";
+            else if (image.role != "aot-metadata") status = "wrong-image-role";
+            else
+            {
+                status = image.format == "opaque" ? "opaque-image" : "metadata-read";
+                yield return Fetch("images/" + image.sha256, image.sha256, b => bytes = b, s => status = s);
+            }
+            Report(Site(owner, member), "metadata", status, key, image == null ? null : image.format);
+            completed(status, status == "metadata-read" ? bytes : null);
+        }
+
+        // Loading an image is always an explicit request. Metadata is never executable input.
+        public IEnumerator LoadImage(string key, Type owner, Action<string,Assembly> completed,
+                                     [CallerMemberName] string member = "")
+        {
+            if (!Ready) throw new InvalidOperationException("Open the startup loader first");
+            if (completed == null) throw new ArgumentNullException(nameof(completed));
+            var image = config.images.SingleOrDefault(x => x.key == key);
+            Assembly assembly = null;
+            string status = null;
+            if (image == null) status = "image-missing";
+            else
+            {
+                byte[] bytes = null;
+                yield return Fetch("images/" + image.sha256, image.sha256, b => bytes = b, s => status = s);
+                if (status == null && image.format == "opaque") status = "opaque-image";
+                if (status == null && image.role == "aot-metadata") status = "metadata-only";
+                if (status == null && image.format != "managed-pe") status = "packed-image-needs-decoder";
+                if (status == null)
+                {
+                    var residents = AppDomain.CurrentDomain.GetAssemblies().Where(a => a.GetName().Name == image.name).ToArray();
+                    if (residents.Length != 0)
+                    {
+                        if (residents.Length == 1 && Matches(residents[0], image))
+                        { assembly = residents[0]; status = "resident"; }
+                        else status = "resident-conflict";
+                    }
+                    else if (loadAssembly == null) status = "dynamic-load-unsupported";
+                    else
+                    {
+                        try
+                        {
+                            var loaded = loadAssembly(bytes);
+                            if (Matches(loaded, image)) { assembly = loaded; status = "loaded"; }
+                            else status = "identity-mismatch";
+                        }
+                        catch (Exception e) { status = "load-failed/" + e.GetType().Name; }
+                    }
+                }
+            }
+            Report(Site(owner, member), "image", status, key, image == null ? null : image.sha256);
+            completed(status, assembly);
+        }
+
+        static bool Matches(Assembly assembly, StartupImage image)
+        {
+            try { return assembly.GetName().Name == image.name && assembly.GetName().Version.ToString() == image.version &&
+                         assembly.ManifestModule.ModuleVersionId.ToString() == image.mvid; }
+            catch (NotSupportedException) { return false; }
+        }
+
+        public void Dispose()
+        {
+            if (opening) throw new InvalidOperationException("Startup load is in progress");
+            resolver?.Dispose();
+            Ready = false;
+            disposed = true;
+        }
+    }
+}

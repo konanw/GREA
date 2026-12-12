@@ -1,0 +1,118 @@
+{
+  "schemaVersion": 1,
+  "scope": "Creator legacy resource loading, typed effects and native 2.4 default techniques",
+  "sdk": [
+    "2.4.15",
+    "3.8.8"
+  ],
+  "unity": "6000.6.2f1",
+  "shutdownRegression": {
+    "before": "Finalizer exceeded Unity Mono cleanup timeout while freeing dynamic methods",
+    "finalizerSampleSha256": "bef4763ff4d9f5f1db101b57ce1ae9d1801d6ac76b5450f640d61118814bc1b7",
+    "blockedMainThreadSampleSha256": "c860090339d7de5759c75059bd2e3ccf910e4570d4e590b2e94fa50c7bfc02c7",
+    "terminationPolicy": "A forcibly reaped process fails the run"
+  },
+  "fixture": "tests/recovery/native/CreatorLegacyResourceLoads.js",
+  "nativeFixtures": {
+    "24": {
+      "normalExitCode": 0,
+      "receiptSha256": "41c07676560c6a2a6b9e977ab17922208e7c1419b987af576b6c53379f2a3545",
+      "sourceSha256": "766ef2150c6d50b12df76ab2421841cf5bb17008ef8b9bd6cc1d66e9f4218448",
+      "playerLogSha256": "0dd39847314a8b4369bb6a9169752618d94fcf4121b8ef536dac2c7539594890"
+    },
+    "38": {
+      "normalExitCode": 0,
+      "receiptSha256": "f95094f21972c1b159292cde05c015ba8b369a1d74f45be19305eb6b45e7993c",
+      "sourceSha256": "766ef2150c6d50b12df76ab2421841cf5bb17008ef8b9bd6cc1d66e9f4218448",
+      "playerLogSha256": "60306d46b60e1b1dc21c601354971a8a54e038ac3506bdb5de7a11e71332d591"
+    }
+  },
+  "sourcePackage": {
+    "originalInputs": 16728,
+    "originalBytes": 809934334,
+    "conversion": "partial",
+    "sourceStartup": "installed",
+    "effectAssets": 38,
+    "defaultTechniques": 47,
+    "translatedDefaultTechniques": 24,
+    "publishedMaterialAssets": 32,
+    "pendingSerializedMaterialPasses": 4,
+    "assetIndexSha256": "1894db740398dee58a4361ddbdaef5515c9c955abe4851760391323d1949822e"
+  },
+  "classContract": {
+    "constructor": "CreatorAssetPackages",
+    "instanceState": "per-instance source techniques, shaders and properties"
+  },
+  "profiles": {
+    "fresh": {
+      "releasedDynamicCallSites": 127724,
+      "readbackSha256": "1170b5583cc04ece23204ab641749d752a2a587eabddddb773c2a81ceb788ded",
+      "originalInitialization": true,
+      "graphics": "Metal",
+      "rgbAndAlpha": {
+        "normal": {
+          "sampledSlots": 16,
+          "maxChannelErrorBytes": 0
+        },
+        "additive": {
+          "sampledSlots": 16,
+          "maxChannelErrorBytes": 0
+        }
+      },
+      "originalHomeInput": "passed",
+      "persistentReadback": "passed",
+      "settingsReentry": null,
+      "becameForeground": false,
+      "exitCode": 0
+    },
+    "reopened": {
+      "releasedDynamicCallSites": 113525,
+      "readbackSha256": "1170b5583cc04ece23204ab641749d752a2a587eabddddb773c2a81ceb788ded",
+      "originalInitialization": true,
+      "graphics": "Metal",
+      "rgbAndAlpha": {
+        "normal": {
+          "sampledSlots": 16,
+          "maxChannelErrorBytes": 0
+        },
+        "additive": {
+          "sampledSlots": 16,
+          "maxChannelErrorBytes": 0
+        }
+      },
+      "originalHomeInput": "passed",
+      "persistentReadback": "passed",
+      "settingsReentry": "passed",
+      "becameForeground": false,
+      "exitCode": 0
+    },
+    "preexistingSQLiteSaveAfterAdoption": {
+      "releasedDynamicCallSites": 113525,
+      "readbackSha256": "1170b5583cc04ece23204ab641749d752a2a587eabddddb773c2a81ceb788ded",
+      "originalInitialization": true,
+      "graphics": "Metal",
+      "rgbAndAlpha": {
+        "normal": {
+          "sampledSlots": 16,
+          "maxChannelErrorBytes": 0
+        },
+        "additive": {
+          "sampledSlots": 16,
+          "maxChannelErrorBytes": 0
+        }
+      },
+      "originalHomeInput": "passed",
+      "persistentReadback": "passed",
+      "settingsReentry": "passed",
+      "becameForeground": false,
+      "exitCode": 0
+    }
+  },
+  "viewport": [
+    750,
+    1334
+  ],
+  "startupReceiptSha256": "8850b796eeb56d42cfa4c989852c114a508a4ec0199f0f78304f2a32d3b15800",
+  "movieClipRegressionSha256": "1fc077f941217c7a65474b08649e76b93418b25e41337c685643cb99a5a4e439",
+  "popupBlurRegressionSha256": "c1de850d85458f92d8b8202cbbca3434b79c71caf7fa4e33e79ab777c38f79b2"
+}

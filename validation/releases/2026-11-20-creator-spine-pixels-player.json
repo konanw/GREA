@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "stage": "Recovered Spine 3.8 geometry in source pixels",
+  "engine": "Unity 6000.6.2f1 macOS arm64 Metal Player",
+  "framebuffer": [750, 1334],
+  "canvasReferencePixelsPerUnit": 100,
+  "beforeFix": {
+    "skeletonScale": 1,
+    "meshVertices": 41,
+    "meshSize": [63800, 19600],
+    "frameSha256": "3cd9fd867ae066de30197f055f1d3f1fdfb45393ff6948edfe1257a14808a2d1"
+  },
+  "afterFix": {
+    "skeletonScale": 0.01,
+    "meshVertices": 41,
+    "meshSize": [638, 196],
+    "frameSha256": "621777d6c02ad006d4a468a84914d27b4c01145e997139f4e40aab96b58799d7"
+  },
+  "fixturePlayerLogSha256": "d8bcbda96acbfc4c62acd038770db5bc1b51bb2905750e6a4d0882492eb9de9f",
+  "originalPackageFrames": {
+    "freshSpineFrameSha256": "f81ad71fb447f04bfe9e94a73d38f8186689e7553b6aa957b15ee17ff5644a11",
+    "reopenedSpineFrameSha256": "b29e5c9146fd96d2fe8185238be170185bc62412ca2894c0ac30520b22867acb"
+  },
+  "importerSha256": "d4152ff283b61a2ee2de60f8e96189d56c1f1e0703bafc05955607a71758ad3b"
+}

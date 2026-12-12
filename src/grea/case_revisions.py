@@ -10,6 +10,7 @@ from .common import GreaError, digest, now, write_new
 from .case_hashing import hash_file, audit_hashes, audit_report
 from grea.kernel.safe_paths import relative_name
 from .workflows import required_dimensions
+from .case_store import load_case, locate, locked, next_order, read_record, required_kinds
 
 
 def identity(project, path):
@@ -69,7 +70,6 @@ def snapshot(root, selections, max_bytes=8 * 1024**3, max_files=100000):
 
 
 def revisions(root):
-    from .cases import read_record
     directory = root / 'revisions'
     if directory.is_symlink():
         raise GreaError('INVALID_CASE', 'Revision directory may not be a link.')
@@ -106,7 +106,6 @@ def check_revision(root, case, revision):
 
 def start(case_dir, candidate_root, candidate_files, platform, qa_profile, build_manifest=None,
           build_id=None, source=None, mode=None, required_dimensions_override=None, change_contract=None, lifecycle_stage=None, work_mode=None, delivery_level=None):
-    from .cases import locate, locked, load_case, next_order
     root = locate(case_dir)
     with locked(root):
         case = load_case(root)
@@ -157,7 +156,6 @@ def start(case_dir, candidate_root, candidate_files, platform, qa_profile, build
 
 
 def read_evidence(root, case, evidence_id, verify=True):
-    from .cases import read_record
     if not evidence_id.startswith('ev_') or len(evidence_id) != 67 or any(c not in '0123456789abcdef' for c in evidence_id[3:]):
         raise GreaError('INVALID_EVIDENCE_REFERENCE', 'Expected an evidence identity.')
     path = root / 'evidence' / (evidence_id + '.json')
@@ -172,7 +170,6 @@ def read_evidence(root, case, evidence_id, verify=True):
 
 
 def add(case_dir, kind, path, description, revision_id=None, run_instance=None):
-    from .cases import locate, locked, load_case
     root = locate(case_dir)
     with locked(root):
         case = load_case(root)
@@ -191,7 +188,6 @@ def add(case_dir, kind, path, description, revision_id=None, run_instance=None):
 
 
 def validate_claim(root, case, revision, dimension, status, evidence_ids):
-    from .cases import required_kinds
     if len(evidence_ids) != len(set(evidence_ids)):
         raise GreaError('INVALID_EVIDENCE_REFERENCE', 'Evidence IDs must be unique.')
     selected = [read_evidence(root, case, key) for key in evidence_ids]
@@ -225,7 +221,6 @@ def validate_claim(root, case, revision, dimension, status, evidence_ids):
 
 
 def record(case_dir, dimension, status, evidence_ids, note, revision_id=None):
-    from .cases import locate, locked, load_case, next_order
     root = locate(case_dir)
     with locked(root):
         case = load_case(root)
@@ -244,7 +239,6 @@ def record(case_dir, dimension, status, evidence_ids, note, revision_id=None):
 
 
 def _status(case_dir, revision_id=None):
-    from .cases import locate, locked, load_case, read_record
     root = locate(case_dir)
     with locked(root, write=False):
         case = load_case(root)

@@ -12,7 +12,7 @@ using UnityEditor;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace GreaRecovery.Targets.Spine
+namespace Grea.Targets.Spine
 {
     public static class UnitySpineNativeFactory
     {
@@ -1068,7 +1068,7 @@ namespace GreaRecovery.Targets.Spine
             if (sourceMaterial == null || graphicMaterial == null || sourceMaterial.mainTexture == null ||
                 graphicMaterial.mainTexture != sourceMaterial.mainTexture)
                 throw new InvalidOperationException("SPINE_UI_GRAPHIC_MATERIAL_REFERENCE_MISMATCH:" + sourceMaterialId);
-            var factors = GreaRecovery.Targets.SpineMaterials.UnitySpineMaterialBindings.BlendFactors(mode, pma);
+            var factors = Grea.Targets.SpineMaterials.UnitySpineMaterialBindings.BlendFactors(mode, pma);
             if (!GraphicProfileMaterialMatches(graphicMaterial, graphicMaterial.shader, sourceMaterial.mainTexture, mode, pma))
                 throw new InvalidOperationException("SPINE_UI_GRAPHIC_MATERIAL_PROFILE_MISMATCH:" + sourceMaterialId);
             var graphicPath = AssetDatabase.GetAssetPath(graphicMaterial);
@@ -1098,12 +1098,12 @@ namespace GreaRecovery.Targets.Spine
             var material = new Material(shader) { name = Path.GetFileNameWithoutExtension(path), mainTexture = texture };
             if (!material.HasProperty("_SrcBlend") || !material.HasProperty("_DstBlend"))
             { UnityEngine.Object.DestroyImmediate(material); throw new InvalidOperationException("SPINE_PROFILE_SHADER_BLEND_PROPERTIES_MISSING"); }
-            try { GreaRecovery.Targets.SpineMaterials.UnitySpineMaterialBindings.ConfigureProfileMaterial(material, mode, spec.premultipliedAlpha); }
+            try { Grea.Targets.SpineMaterials.UnitySpineMaterialBindings.ConfigureProfileMaterial(material, mode, spec.premultipliedAlpha); }
             catch { UnityEngine.Object.DestroyImmediate(material); throw; }
             AssetDatabase.CreateAsset(material, path); createdPaths.Add(path);
             var saved = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (saved == null || saved.shader != shader || saved.mainTexture != texture ||
-                !GreaRecovery.Targets.SpineMaterials.UnitySpineMaterialBindings.ProfileMaterialMatches(saved, mode, spec.premultipliedAlpha))
+                !Grea.Targets.SpineMaterials.UnitySpineMaterialBindings.ProfileMaterialMatches(saved, mode, spec.premultipliedAlpha))
                 throw new InvalidOperationException("SPINE_PROFILE_MATERIAL_SAVED_READBACK_MISMATCH: " + page.sourceAtlasPage + "/" + mode);
             return saved;
         }
@@ -1132,7 +1132,7 @@ namespace GreaRecovery.Targets.Spine
                 material.shader.name != UnitySpineGraphicMaterialPresentation.ExpectedUiShaderName ||
                 !material.HasProperty("_SrcBlend") || !material.HasProperty("_DstBlend"))
                 throw new InvalidOperationException("SPINE_UI_GRAPHIC_SHADER_BLEND_PROPERTIES_MISSING");
-            var factors = GreaRecovery.Targets.SpineMaterials.UnitySpineMaterialBindings.BlendFactors(mode, pma);
+            var factors = Grea.Targets.SpineMaterials.UnitySpineMaterialBindings.BlendFactors(mode, pma);
             material.SetInt("_SrcBlend", factors[0]); material.SetInt("_DstBlend", factors[1]);
             // The frozen source profile shader samples source atlas pixels
             // directly; alpha-mode conversion has no evidence input here.
@@ -1154,7 +1154,7 @@ namespace GreaRecovery.Targets.Spine
                 !material.HasProperty("_SrcBlend") || !material.HasProperty("_DstBlend") ||
                 !material.HasProperty("_StraightAlphaInput") || !material.HasProperty("_CanvasGroupCompatible") ||
                 !material.HasProperty("_PremultipliedAlpha")) return false;
-            var factors = GreaRecovery.Targets.SpineMaterials.UnitySpineMaterialBindings.BlendFactors(mode, pma);
+            var factors = Grea.Targets.SpineMaterials.UnitySpineMaterialBindings.BlendFactors(mode, pma);
             return material.GetInt("_SrcBlend") == factors[0] && material.GetInt("_DstBlend") == factors[1] &&
                 material.GetInt("_StraightAlphaInput") == 0 && material.GetInt("_CanvasGroupCompatible") == (pma ? 1 : 0) &&
                 material.GetInt("_PremultipliedAlpha") == (pma ? 1 : 0) &&
@@ -1168,7 +1168,7 @@ namespace GreaRecovery.Targets.Spine
 
         static bool BlendMatches(Material material, bool pma, string mode)
         {
-            return GreaRecovery.Targets.SpineMaterials.UnitySpineMaterialBindings.ProfileMaterialMatches(material, mode, pma);
+            return Grea.Targets.SpineMaterials.UnitySpineMaterialBindings.ProfileMaterialMatches(material, mode, pma);
         }
 
         static void CreateOwnedAsset(UnityEngine.Object asset, string path, List<string> createdPaths)

@@ -1,0 +1,10 @@
+{
+ "schemaVersion": 1, "game": "__GAME__", "realm": "r1", "profile": "distributed", "instance": "gateway-1",
+ "roles": ["gateway"],
+ "gateway": {"transports": ["websocket"], "listen": "0.0.0.0:8080", "proxyTermination": true, "trustedProxies": ["192.0.2.0/24"]},
+ "transport": {"mode": "mtls", "listen": "0.0.0.0:7000",
+  "tls": {"ca": "/run/secrets/pki/ca.pem", "cert": "/run/secrets/pki/gateway.pem", "key": "/run/secrets/pki/gateway-key.pem"},
+  "peers": {"login": "login:7000", "world": "world:7000", "game": "game:7000", "billing": "billing:7000", "chat": "chat:7000"}},
+ "cache": {"driver": "redis", "redis": {"endpoint": "redis:6379", "prefix": "__GAME__:r1:", "passwordFile": "/run/secrets/redis.password", "tls": {"ca": "/run/secrets/redis-ca.pem"}}},
+ "healthListen": "0.0.0.0:9090"
+}

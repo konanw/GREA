@@ -1,0 +1,159 @@
+{
+  "schemaVersion": 1,
+  "scope": "Creator 2.4 Tween position curves, shared action composition and 3.8 Tween value spline progress",
+  "sources": {
+    "2.4.15": "cocos2d/actions/tween.js",
+    "3.8.8": [
+      "cocos/tween/tween.ts",
+      "cocos/tween/tween-progress.ts",
+      "cocos/core/geometry/spline.ts"
+    ]
+  },
+  "package": {
+    "branch": "v1.2.4",
+    "inputSetSha256": "0f029f6a75a30517bf85e2a355b61bed10d280e9ed5cf9b0911eb6de3513c46c",
+    "originalEntrySha256": "21af08e48846f6ad1a2e0673b0c945358136723b1664f0cd1f6ec9b3df6c5cb5",
+    "inputFiles": 16728,
+    "inputBytes": 809934334,
+    "conversion": "partial",
+    "sourceStartup": "installed",
+    "defaultAssemblySha256": "25e734e87f57826046053b1a494f0dd2b3aeda40f3eb107b06d92f3e47b76b41",
+    "qaAssemblySha256": "2d2d2bb19980ba1fffbdc4a366fefa6f276990e82cd8a0db49c8f513ac8c62c2",
+    "localServiceSha256": "44d950afce5b788809b1562d1cb8ad747716bbe7662bf7c26eb2fee94d2e38b4"
+  },
+  "nativeFixturePlayers": [
+    {
+      "baseline": "24",
+      "engine": "Unity 6000.6.2f1 macOS",
+      "sourceSha256": "9c84bc8aeef37051f118864c5954dbff4578092c497a37b0128bcb4f920bb9bc",
+      "playerLogSha256": "d7de58bb0d8a8d1bd45e0e162e7cd3a72ae85aaa993ca314b9513997c78dbce1",
+      "samples": [
+        "function",
+        [
+          2.25,
+          6.5,
+          9,
+          4,
+          20,
+          "side"
+        ],
+        [
+          9,
+          2,
+          "side,next"
+        ],
+        [
+          13,
+          8,
+          9
+        ],
+        [],
+        "side,next",
+        [
+          5,
+          2,
+          9,
+          3
+        ]
+      ]
+    },
+    {
+      "baseline": "38",
+      "engine": "Unity 6000.6.2f1 macOS",
+      "sourceSha256": "c2a525f44a22b2ca06565edffeee9067de967c73486e2f3c716e9786a3a34432",
+      "playerLogSha256": "919ca057c6df3cfe230af3ec6f8d70c7b877afa820f4895bf882840ae0ab0ed3",
+      "samples": [
+        "undefined",
+        [
+          2.25,
+          6.5,
+          9,
+          0,
+          4,
+          "side"
+        ],
+        [
+          9,
+          2,
+          "side,next"
+        ],
+        [
+          13,
+          8,
+          9
+        ],
+        [
+          21,
+          10
+        ],
+        "side,next",
+        [
+          5,
+          2,
+          9,
+          3
+        ]
+      ]
+    }
+  ],
+  "playerRuns": [
+    {
+      "phase": "fresh",
+      "viewport": [
+        750,
+        1334
+      ],
+      "dpi": 217.0,
+      "graphics": "Metal",
+      "sourceComicPanels": 6,
+      "sourceDialogueLines": 16,
+      "sourceBoardMerges": 10,
+      "sourceDropGuideCompletions": 1,
+      "sourceOrderSubmissions": 2,
+      "orderItems": [
+        9001104,
+        9001305
+      ],
+      "boardDragPressAndRelease": 10,
+      "sourceSubmitControlHits": 2,
+      "normalShutdown": {
+        "normalExit": true,
+        "exitCode": 0,
+        "goListenerClosed": true,
+        "seconds": 24.98
+      },
+      "logSha256": "58d8aa169e3d01a4d6c95fc7613eb412cfeab4eddfd36139119d64c4da182135",
+      "secondOrderFrameSha256": "c1e3b075d6550ba5411087f4771a87c512e837e9c23a5067cee4bbcfc2f8ea7e"
+    },
+    {
+      "phase": "reopened",
+      "viewport": [
+        750,
+        1334
+      ],
+      "dpi": 217.0,
+      "graphics": "Metal",
+      "sourceComicPanels": 6,
+      "sourceDialogueLines": 16,
+      "sourceBoardMerges": 10,
+      "sourceDropGuideCompletions": 1,
+      "sourceOrderSubmissions": 2,
+      "orderItems": [
+        9001104,
+        9001305
+      ],
+      "boardDragPressAndRelease": 10,
+      "sourceSubmitControlHits": 2,
+      "normalShutdown": {
+        "normalExit": true,
+        "exitCode": 0,
+        "goListenerClosed": true,
+        "seconds": 27.33
+      },
+      "logSha256": "19f9b9ce0a280a0718fdf15aaa8603baf4158faa540cf0858ec6c97744a1cb9b",
+      "secondOrderFrameSha256": "49e373d475a99d02b4da130078d6422b45ecd0820d0bb636ce47f484bba98900"
+    }
+  ],
+  "input": "Hidden macOS Player using process-local uGUI input and Metal framebuffer capture",
+  "verifiedEndpoint": "The original producer drop finishes and the source accepts the second playable order in a fresh profile and after cold restart of the same profile."
+}

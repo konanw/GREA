@@ -10,7 +10,7 @@ public static class GreaRecoveryNumericCode {
     [Serializable] public class Result { public string sourceId,sourceScriptIdentity,scriptGuid,componentFileId,labelFileId,fileIdOwner; public bool bound,uninitialized,numberBoundaries,instancesIndependent,textUnchanged; }
     static Type TypeFor(GreaRecoveryImporter.ComponentSpec spec) {
         if(!System.Text.RegularExpressions.Regex.IsMatch(spec.codeClassName??"","^[A-Za-z_][A-Za-z0-9_]*$"))throw new Exception("Invalid generated class name");
-        var space=string.IsNullOrEmpty(spec.codeNamespace)?"GreaRecovery.Recovered":spec.codeNamespace;
+        var space=string.IsNullOrEmpty(spec.codeNamespace)?"Grea.Recovered":spec.codeNamespace;
         if(!System.Text.RegularExpressions.Regex.IsMatch(space,"^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*$"))throw new Exception("Invalid generated namespace");
         var matches=AppDomain.CurrentDomain.GetAssemblies().Select(assembly=>assembly.GetType(space+"."+spec.codeClassName,false)).Where(type=>type!=null).ToArray();
         if(matches.Length!=1||!typeof(MonoBehaviour).IsAssignableFrom(matches[0]))throw new Exception("Generated numeric class not registered");return matches[0];

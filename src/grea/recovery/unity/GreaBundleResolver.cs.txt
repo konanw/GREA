@@ -1,0 +1,261 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using UnityEngine;
+using UnityEngine.Networking;
+using Object = UnityEngine.Object;
+
+namespace Grea.Recovery.Resources
+{
+    [Serializable] public class SourceBundle { public string id, versionKey, status, sha256; public long bytes; }
+    [Serializable] public class ResourceRoute
+    {
+        public string key, bundle, kind, status, asset, name, sourceType, contentSha256, scriptType, assembly;
+        public bool subAssets;
+    }
+    [Serializable] public class BundleOrder { public string bundle; public string[] order; }
+    [Serializable] public class ResourceCatalog
+    {
+        public int schemaVersion;
+        public string version;
+        public string[] requests;
+        // Keys the source loads after its startup; absent from catalogs that have none.
+        public string[] onDemandRequests;
+        public SourceBundle[] bundles;
+        public ResourceRoute[] routes;
+        public BundleOrder[] closures;
+    }
+    [Serializable] public class BundleRead
+    {
+        public string id, versionKey, sha256, status;
+        public long bytes;
+        public bool cached;
+    }
+    [Serializable] public class ResourceRead
+    {
+        public string key, bundle, status, asset, name, actualType, actualAssembly, contentSha256, failedBundle;
+        public bool sceneOpened;
+        public string[] nativeCandidates;
+        public string matchedType;
+        public List<BundleRead> reads = new List<BundleRead>();
+    }
+
+    // One session owns its loaded handles. Paths below the kit are content-addressed.
+    public sealed class GreaBundleResolver : IDisposable
+    {
+        public readonly string CatalogSha256;
+        public readonly ResourceCatalog Catalog;
+        readonly string root;
+        readonly Dictionary<string,SourceBundle> bundles;
+        readonly Dictionary<string,ResourceRoute> routes;
+        readonly Dictionary<string,BundleOrder> orders;
+        readonly Dictionary<string,AssetBundle> handles = new Dictionary<string,AssetBundle>();
+        bool busy, disposed;
+
+        public static string Digest(byte[] bytes)
+        {
+            using (var hash = SHA256.Create())
+                return BitConverter.ToString(hash.ComputeHash(bytes)).Replace("-", "").ToLowerInvariant();
+        }
+
+        public GreaBundleResolver(byte[] catalog, string expectedSha256, string kitUri)
+        {
+            CatalogSha256 = Digest(catalog);
+            if (CatalogSha256 != expectedSha256) throw new InvalidDataException("Resource catalog digest differs");
+            Catalog = JsonUtility.FromJson<ResourceCatalog>(Encoding.UTF8.GetString(catalog));
+            if (Catalog.schemaVersion != 1) throw new InvalidDataException("Unsupported resource catalog");
+            bundles = Catalog.bundles.ToDictionary(b => b.id, StringComparer.Ordinal);
+            routes = Catalog.routes.ToDictionary(r => r.key, StringComparer.Ordinal);
+            orders = Catalog.closures.ToDictionary(o => o.bundle, StringComparer.Ordinal);
+            root = kitUri.TrimEnd('/');
+        }
+
+        IEnumerator Open(SourceBundle source, BundleRead read)
+        {
+            if (source.status != "ready") { read.status = source.status; yield break; }
+            if (handles.ContainsKey(source.sha256))
+            {
+                read.sha256 = source.sha256; read.bytes = source.bytes; read.cached = true; read.status = "loaded";
+                yield break;
+            }
+            using (var request = UnityWebRequest.Get(root + "/bundles/" + source.sha256))
+            {
+                yield return request.SendWebRequest();
+                if (request.result != UnityWebRequest.Result.Success) { read.status = "transport-failed"; yield break; }
+                var bytes = request.downloadHandler.data;
+                read.sha256 = Digest(bytes);
+                read.bytes = bytes.LongLength;
+                if (read.sha256 != source.sha256 || read.bytes != source.bytes) { read.status = "carrier-integrity"; yield break; }
+                AssetBundleCreateRequest load = null;
+                try { load = AssetBundle.LoadFromMemoryAsync(bytes); }
+                catch (Exception) { read.status = "bundle-rejected"; }
+                if (load == null) { read.status = "bundle-rejected"; yield break; }
+                yield return load;
+                if (!load.assetBundle) { read.status = "bundle-rejected"; yield break; }
+                handles.Add(source.sha256, load.assetBundle);
+                read.status = "loaded";
+            }
+        }
+
+        public static string RuntimeTypeName(string type)
+        {
+            switch (type)
+            {
+                case "AudioMixerController": return "AudioMixer";
+                case "AudioMixerGroupController": return "AudioMixerGroup";
+                case "AudioMixerSnapshotController": return "AudioMixerSnapshot";
+                default: return type;
+            }
+        }
+
+        static bool TypeMatches(Object value, ResourceRoute route)
+        {
+            if (!value) return false;
+            if (!string.IsNullOrEmpty(route.scriptType))
+                return value.GetType().FullName == route.scriptType && value.GetType().Assembly.GetName().Name == route.assembly;
+            string type = RuntimeTypeName(route.sourceType);
+            for (var t = value.GetType(); t != null; t = t.BaseType) if (t.Name == type) return true;
+            return false;
+        }
+
+        IEnumerator ReadAsset(ResourceRoute route, AssetBundle bundle, ResourceRead result, Action<Object> assign)
+        {
+            if (route.kind == "scene")
+            {
+                bool found = bundle.GetAllScenePaths().Contains(route.asset, StringComparer.OrdinalIgnoreCase);
+                result.status = found ? "scene-available" : "native-member-missing";
+                if (found) { result.name = route.name; result.actualType = "Scene"; }
+                yield break;
+            }
+            AssetBundleRequest request = null;
+            try
+            {
+                request = route.subAssets ? bundle.LoadAssetWithSubAssetsAsync<Object>(route.asset) :
+                                            bundle.LoadAssetAsync<Object>(route.asset);
+            }
+            catch (Exception) { result.status = "native-member-rejected"; }
+            if (request == null) { result.status = "native-member-rejected"; yield break; }
+            yield return request;
+            var assets = route.subAssets ? request.allAssets : new[] {request.asset};
+            var value = SelectAsset(route, assets, result);
+            if (value) assign(value);
+        }
+
+        static Object SelectAsset(ResourceRoute route, Object[] assets, ResourceRead result)
+        {
+            var matching = assets.Where(v => TypeMatches(v, route) &&
+                                        (string.IsNullOrEmpty(route.name) || v.name == route.name)).ToArray();
+            if (matching.Length != 1)
+            {
+                result.nativeCandidates = assets.Where(v => v).Select(v => v.GetType().FullName + "/" + v.name).Take(64).ToArray();
+                result.status = matching.Length > 1 ? "ambiguous-native-member" : "native-member-missing";
+                return null;
+            }
+            var value = matching[0];
+            result.matchedType = string.IsNullOrEmpty(route.scriptType) ? RuntimeTypeName(route.sourceType) : route.scriptType;
+            result.name = value.name; result.actualType = value.GetType().FullName; result.actualAssembly = value.GetType().Assembly.GetName().Name;
+            if (value is TextAsset text)
+            {
+                result.contentSha256 = Digest(text.bytes);
+                if (result.contentSha256 != route.contentSha256) { result.status = "content-integrity"; return null; }
+            }
+            result.status = "asset-loaded";
+            return value;
+        }
+
+        // Synchronous game APIs may read already-open bundles on the Unity main thread.
+        // Fetching a missing dependency remains an asynchronous preload operation.
+        public Object LoadResident(string key, Type requestedType, out ResourceRead read)
+        {
+            if (disposed) throw new ObjectDisposedException(nameof(GreaBundleResolver));
+            if (requestedType == null) throw new ArgumentNullException(nameof(requestedType));
+            read = new ResourceRead {key = key};
+            if (string.IsNullOrEmpty(key) || !routes.TryGetValue(key, out var route))
+            { read.status = "unmapped-key"; return null; }
+            read.bundle = route.bundle;
+            read.asset = route.asset;
+            if (route.status != "ready") { read.status = route.status; return null; }
+            if (route.kind == "scene") { read.status = "scene-requires-async"; return null; }
+            foreach (var id in orders[route.bundle].order)
+            {
+                var source = bundles[id];
+                if (source.status != "ready")
+                { read.status = source.status; read.failedBundle = id; return null; }
+                if (!handles.TryGetValue(source.sha256, out var handle) || !handle)
+                { read.status = "bundle-not-resident"; read.failedBundle = id; return null; }
+            }
+            var bundle = handles[bundles[route.bundle].sha256];
+            Object[] assets;
+            try
+            {
+                assets = route.subAssets ? bundle.LoadAssetWithSubAssets<Object>(route.asset)
+                                         : new[] {bundle.LoadAsset<Object>(route.asset)};
+            }
+            catch (Exception) { read.status = "native-member-rejected"; return null; }
+            var value = SelectAsset(route, assets, read);
+            if (value && !requestedType.IsInstanceOfType(value))
+            { read.status = "requested-type-mismatch"; return null; }
+            return value;
+        }
+
+        public IEnumerator Load(string key, Action<ResourceRead,Object> completed)
+        {
+            return Resolve(key, false, completed);
+        }
+
+        public IEnumerator Preload(string key, Action<ResourceRead> completed)
+        {
+            if (completed == null) throw new ArgumentNullException(nameof(completed));
+            return Resolve(key, true, (read, asset) => completed(read));
+        }
+
+        IEnumerator Resolve(string key, bool preload, Action<ResourceRead,Object> completed)
+        {
+            if (completed == null) throw new ArgumentNullException(nameof(completed));
+            while (busy && !disposed) yield return null;
+            if (disposed) throw new ObjectDisposedException(nameof(GreaBundleResolver));
+            busy = true;
+            var result = new ResourceRead {key = key};
+            Object value = null;
+            try
+            {
+                if (!routes.TryGetValue(key, out var route)) result.status = "unmapped-key";
+                else
+                {
+                    result.bundle = route.bundle; result.asset = route.asset;
+                    foreach (var id in orders[route.bundle].order)
+                    {
+                        var source = bundles[id];
+                        var read = new BundleRead {id = id, versionKey = source.versionKey};
+                        result.reads.Add(read);
+                        yield return Open(source, read);
+                        if (read.status != "loaded")
+                        {
+                            result.status = read.status; result.failedBundle = id;
+                            break;
+                        }
+                    }
+                    if (result.status == null)
+                    {
+                        if (route.status != "ready") result.status = route.status;
+                        else if (preload) result.status = "bundle-ready";
+                        else yield return ReadAsset(route, handles[bundles[route.bundle].sha256], result, v => value = v);
+                    }
+                }
+            }
+            finally { busy = false; }
+            completed(result, value);
+        }
+
+        public void Dispose()
+        {
+            if (busy) throw new InvalidOperationException("Resource load is in progress");
+            foreach (var bundle in handles.Values) if (bundle) bundle.Unload(false);
+            handles.Clear(); disposed = true;
+        }
+    }
+}

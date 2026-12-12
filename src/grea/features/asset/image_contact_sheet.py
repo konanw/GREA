@@ -14,38 +14,42 @@ def create(manifest,output,font=None,columns=4,cell_size=(192,192),native_size=F
     if not 1<=columns<=16 or any(not 1<=x<=8192 for x in cell_size):raise ValueError('Invalid columns/cell dimensions')
     ids=set();images=[];total=0
     for row in spec['images']:
-        if set(row)!={'id','path'} or not isinstance(row['id'],str) or not 1<=len(row['id'])<=64 or any(ord(c)<32 for c in row['id']):raise ValueError('Expected short unique label and image path')
+        if set(row) not in ({'id','path'},{'id','path','crop'}) or not isinstance(row['id'],str) or not 1<=len(row['id'])<=64 or any(ord(c)<32 for c in row['id']):raise ValueError('Expected short unique label and image path')
         key=unicodedata.normalize('NFC',row['id']).casefold()
         if key in ids:raise ValueError('Duplicate normalized image label')
         ids.add(key);path=manifest.parent/relative_name(row['path'])
         if any(p.is_symlink() for p in (path,*path.parents)):raise ValueError('Linked image refused')
         info=inspect_image(path);total+=info['width']*info['height']
         if total>40000000:raise ValueError('Total source pixels exceed 40 million')
-        images.append((row,path,info))
+        crop=row.get('crop',[0,0,info['width'],info['height']])
+        if (not isinstance(crop,list) or len(crop)!=4 or any(type(n) is not int for n in crop)
+                or not 0<=crop[0]<crop[2]<=info['width'] or not 0<=crop[1]<crop[3]<=info['height']):
+            raise ValueError('Crop must be an in-bounds pixel box [left, top, right, bottom]')
+        images.append((row,path,info,crop))
     if font:
         font=canonical_path(font);font_info=hash_file(font,128*1024**2);face=ImageFont.truetype(str(font),16)
     else:
-        if any(not row['id'].isascii() for row,_,_ in images):raise ValueError('Non-ASCII labels require an explicit font supporting those glyphs')
+        if any(not row['id'].isascii() for row,_,_,_ in images):raise ValueError('Non-ASCII labels require an explicit font supporting those glyphs')
         font_info=None;face=ImageFont.load_default(size=16)
     # Bound each label by rendered width; reject rather than silently truncate unique IDs.
-    image_w=max(info['width'] for _,_,info in images) if native_size else cell_size[0]
-    image_h=max(info['height'] for _,_,info in images) if native_size else cell_size[1]
-    label_w=max(math.ceil(face.getlength(row['id'])) for row,_,_ in images)
+    image_w=max(box[2]-box[0] for _,_,_,box in images) if native_size else cell_size[0]
+    image_h=max(box[3]-box[1] for _,_,_,box in images) if native_size else cell_size[1]
+    label_w=max(math.ceil(face.getlength(row['id'])) for row,_,_,_ in images)
     if label_w>4096:raise ValueError('Label width limit')
     cell_w=max(image_w,label_w)+16;cell_h=image_h+44
     width=cell_w*min(columns,len(images));height=cell_h*math.ceil(len(images)/columns)
     if width*height>20000000 or max(width,height)>16384:raise ValueError('Sheet pixel/dimension budget exceeded')
-    out=disjoint(output,manifest,*[path for _,path,_ in images],*[font] if font else [])
+    out=disjoint(output,manifest,*[path for _,path,_,_ in images],*[font] if font else [])
     if out.exists() or not out.parent.is_dir():raise ValueError('Use a new output directory')
     canvas=Image.new('RGB',(width,height),(238,238,238));draw=ImageDraw.Draw(canvas);records=[]
-    for index,(row,path,info) in enumerate(images):
+    for index,(row,path,info,crop) in enumerate(images):
         with Image.open(path) as im:
-            rgba=im.convert('RGBA')
+            rgba=im.crop(crop).convert('RGBA')
             if not native_size:rgba.thumbnail(cell_size,Image.Resampling.NEAREST)
             x=index%columns*cell_w+8;y=index//columns*cell_h+8
             canvas.paste(rgba,(x,y),rgba)
             draw.text((x,y+image_h+4),row['id'],font=face,fill=(0,0,0))
-            records.append(dict(id=row['id'],source=info,display_size=list(rgba.size),scale=rgba.width/info['width']))
+            records.append(dict(id=row['id'],source=info,display_size=list(rgba.size),scale=rgba.width/(crop[2]-crop[0]),**({'crop':crop} if 'crop' in row else {})))
         if hash_file(path)['sha256']!=info['sha256']:raise ValueError('Source changed during rendering')
     if hash_file(manifest)!=initial or font and hash_file(font)!=font_info:raise ValueError('Manifest/font changed during rendering')
     out.mkdir();canvas.save(out/'sheet.png')

@@ -198,11 +198,11 @@ def _guid_from_meta(raw, path):
     return match.group(1).lower()
 
 
-def _asmdef(layer, external_refs):
+def _asmdef(layer, external_refs, root_namespace):
     refs = list(LAYER_REFS[layer]) + list(external_refs.get(layer, ()))
     doc = {
         'name': 'Game.' + layer,
-        'rootNamespace': 'Game.' + layer,
+        'rootNamespace': root_namespace + '.' + layer,
         'references': refs,
         'includePlatforms': [],
         'excludePlatforms': [],
@@ -545,7 +545,7 @@ def assemble_native_candidate(candidate_root, candidate_manifest_sha256,
                 _fail('OUTPUT_BUDGET', meta_path, 'Assembled project exceeds byte budget')
         for layer in LAYERS:
             path = f'Assets/Game/Scripts/{layer}/{layer}.asmdef'
-            raw = _asmdef(layer, normalized_refs)
+            raw = _asmdef(layer, normalized_refs, plan['rootNamespace'])
             target = inside(output, path)
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(raw)

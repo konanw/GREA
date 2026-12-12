@@ -9,6 +9,8 @@ public static partial class GreaRecoveryImporter
         UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(context,contents.scene);
         context.GetComponent<Canvas>().renderMode=RenderMode.WorldSpace;
         var rect=(RectTransform)context.transform;rect.pivot=Vector2.zero;rect.sizeDelta=new Vector2(plan.designSize[0],plan.designSize[1]);
+        if(IsCreator24Ui(plan.sourceProfile) && contents.transform is RectTransform root && root.anchorMin == root.anchorMax)
+            rect.pivot=root.anchorMin;
         contents.transform.SetParent(rect,false);
         BindOptionalStaticSpineControlledCanvasContext(context,plan);
         return context;
@@ -94,6 +96,7 @@ public static partial class GreaRecoveryImporter
             (spec.flags&center)!=0?NativeRectConstraints.Edge.Center:NativeRectConstraints.Edge.Unconstrained;
         controller.Horizontal=edge(8,16,32);controller.Vertical=edge(4,2,1);
         controller.Policy=(NativeRectConstraints.UpdatePolicy)spec.alignMode;
+        controller.SourceAbsolute=spec.absolute;controller.SourceCenterAbsolute=spec.centerAbsolute;
         var minimum=Vector2.zero;var maximum=Vector2.zero;var minimumFraction=Vector2.zero;var maximumFraction=Vector2.zero;
         for(int axis=0;axis<2;axis++) {
             if(spec.absolute[axis])minimum[axis]=spec.margins[axis];else minimumFraction[axis]=spec.margins[axis];

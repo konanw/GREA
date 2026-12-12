@@ -40,7 +40,7 @@ def write_report(report, output=None, sources=()):
     content = json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
     if output:
         output = validate_output(output, sources)
-        with output.open("x", encoding="utf-8") as stream:
+        with output.open("x", encoding="utf-8", newline="\n") as stream:
             stream.write(content)
     else:
         print(content, end="")

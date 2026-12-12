@@ -30,10 +30,16 @@ public class Client : Base, IThing, System.IDisposable {
     public void Run(Mode mode) { }
     public static Client Create(int size = 3, Mode mode = Mode.Fast) { return null; }
     public T Pick<T>(System.Collections.Generic.List<T> items, out bool found) where T : class, new() { found = false; return null; }
+    public static bool operator ==(Client left, Client right) { return object.ReferenceEquals(left, right); }
+    public static bool operator !=(Client left, Client right) { return !object.ReferenceEquals(left, right); }
     public static Client operator +(Client left, Client right) { return left; }
     void System.IDisposable.Dispose() { }
     private int hidden;
     public class Options { public bool Verbose; }
+    public abstract class Derived<T> : Base where T : struct, System.Enum {
+        protected Derived(int seed) : base(seed) { }
+        public abstract override string Label { get; }
+    }
 }
 }'''
 GAME_DECLARATIONS = '''namespace Game {
@@ -150,6 +156,8 @@ def test_missing_declarations_close_per_assembly_with_observed_references(tmp_pa
                      'void global::System.IDisposable.Dispose()', 'this[string key]', 'operator +(', 'where T : class, new()',
                      'global::Vendor.Mode mode = unchecked((global::Vendor.Mode)(2))', 'public class Options', 'throw new global::System.NotSupportedException('):
         assert expected in client, expected
+    assert 'abstract override string Label' in client and 'where T : struct, global::System.Enum' in client
+    assert 'global::System.ValueType' not in client
     assert 'hidden' not in client
     definitions = {d['assembly']: json.loads((out/d['path']).read_text()) for d in receipt['assemblyDefinitions']}
     # Core is only used inside a method body: the declaration assembly never recorded that reference.
@@ -239,3 +247,20 @@ def test_predefined_unity_assemblies_get_no_definition_and_mark_their_references
     assert result['Assembly-CSharp'] is None
     assert result['Logic'] == dict(name='Logic', references=['Base', 'Unity.TextMeshPro'], allowUnsafeCode=True, autoReferenced=True, overrideReferences=False)
     assert result['Base']['autoReferenced'] is False and result['Base']['references'] == []
+
+
+def test_global_namespace_and_stripped_comparison_peer(tmp_path):
+    # Simulate a managed declaration image in which only op_Inequality retains its operator name.
+    def strip_peer(spec):
+        vendor = Path(spec['declarationAssemblies'][0]['path'])
+        image = vendor.read_bytes()
+        assert image.count(b'op_Equality\0') == 1
+        vendor.write_bytes(image.replace(b'op_Equality\0', b'xx_Equality\0'))
+        spec['declarationAssemblies'][0]['sha256'] = sha(vendor)
+
+    uses = 'public class Uses { public global::Vendor.Client Make() => null; }'
+    out = tmp_path / 'closure'
+    receipt = run(fixture(tmp_path, uses=uses, mutate=strip_peer), out)
+    assert receipt['remainingErrors'] == 0
+    source = (out / 'DeclarationClosure/Vendor/Vendor.Client.cs').read_text()
+    assert 'bool op_Inequality(' in source and ' operator !=(' not in source

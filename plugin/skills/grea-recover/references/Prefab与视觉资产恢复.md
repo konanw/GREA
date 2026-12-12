@@ -10,10 +10,12 @@
 
 | 入口 | 类型 | 说明 |
 | --- | --- | --- |
+| `grea asset audit-spine-attachments` | 模块命令 | Check pinned Spine 3.8 binary attachments against exported atlas text. |
 | `grea asset prepare-bundle-models` | 模块命令 | Prepare pinned static models for native Unity recovery. |
 | `grea asset prepare-visual-assets` | 模块命令 | Pin source-derived texture, atlas and dynamic font plans for Unity. |
 | `grea asset prepare-sprite-geometry-repair` | 模块命令 | Prepare source-proven logical/trim geometry repair for pinned adopted Sprites; no Editor or project write |
 | `grea asset reconstruct-gles-shader` | 模块命令 | Reconstruct editable ShaderLab from serialized GLES source. |
+| `grea asset recover-unity-editable-consumers` | 模块命令 | 从原场景的序列化引用恢复可编辑资产，在独立 Unity 候选中保存并冷读。 |
 | `grea asset verify-visual-assets` | 模块命令 | Read native visual objects and their persistent references. |
 | `grea prefab continue-static-prefabs` | 模块命令 | Continue pinned component families in a fresh plan without rerunning source normalization |
 | `grea prefab recover` | 模块命令 | Recover selected Unity-source Prefabs from exact reader/provider caches and structural type evidence |
@@ -67,10 +69,38 @@
 
 - `grea asset prepare-bundle-models --inspections 检查目录 --occupied 已占路径.txt --output 新目录`：读取 GREA 批量检查的 `BatchInspection/job.json` 和已固定 typed-objects，复核包体及检查文件哈希，生成 `job.json` 与 `BundleModelRecovery.cs`。只接受 Transform、MeshFilter、MeshRenderer 的静态 FBX 根；外部网格、自定义材质依赖、脚本及骨骼模型明确拒绝。路径由公共 LayoutPlanner 分配。
 - `grea asset prepare-visual-assets --texture-plan 纹理.json --atlas-plan 图集.json [--font-plan 动态字体.json] [--binding-plan 材质接线.json] [--packable-sprites] --output 新目录`：固定来源派生的计划与原生脚本，不修改工程。输入数值与成员身份必须已经由源对象证明。
-- `grea asset reconstruct-gles-shader --source 源程序目录 --output 新目录`：输入原始 Shader 的 `form.json` 和按 blobIndex 命名的 `.glsl`，输出可编辑 ShaderLab、输入哈希与变体数量。支持 HLSLcc GLES2/GLES3 的非实例化组合程序；原平台剥离的整个 SubShader 使用其原有后续可用 SubShader。部分 Pass 缺程序、未知采样方式或损坏程序不可用其他 Shader 代替。
+- `grea asset reconstruct-gles-shader --source 源程序目录 --output 新目录`：输入原始 Shader 的 `form.json` 和按 blobIndex 命名的 `.glsl`，输出可编辑 ShaderLab、输入哈希与变体数量。支持 HLSLcc GLES2/GLES3 的非实例化组合程序；原平台剥离的整个 SubShader 使用其原有后续可用 SubShader。部分 Pass 缺程序、未知采样方式或损坏程序不可用其他 Shader 代替。同一 Shader 同时引用 GLES3 与 GLES2 程序时（各平台 blobIndex 独立），GLES2 程序放在 `gles2/` 子目录。
+- `grea asset rebuild-serialized-shaders --assets 目录 [--bundle 原包…] --output 新目录`：批量读取目录下文本序列化的 Shader（class 48）`.asset` 及 `.meta`，从自身 `m_ParsedForm` 与压缩程序重建 `.shader`，`.shader.meta` 保留原 GUID 和包名。资产只保留表单、没有程序时，只从 `--bundle` 中“作者字段”（属性、关键字、SubShader/Pass 状态与标签、回退与编辑器）完全一致的同名 Shader 借用程序，按名字近似不接受；仍无程序或翻译失败的逐个写明原因。输出 `shaders.json`（来源哈希、程序来源、变体数、输出哈希）、`sources/<GUID>/` 源程序目录（可再交给 `reconstruct-gles-shader` 复现）和 `install_shaders.py`。安装脚本在工程关闭时执行：原 `.asset` 仍在则须 `--move-assets-to` 移走（不删除），检查 GUID 冲突，再复制，并把 `Assets` 下文本资产对这些 Shader 主对象的引用由存储类型 2 改为 3（GUID 与 localID 不变），逐文件记录前后哈希；`--dry-run` 只报告。
 - `grea asset verify-visual-assets --project 工程 --paths 路径.txt --unity-editor Editor可执行文件 --output 新目录`：通过临时原生探针逐资产读取对象、引用身份和指纹，检查缺引用、Shader 错误和未识别动画属性。发现问题返回 partial；不代替源对象对账、截图或 Play Mode 验收。
 
 所有入口的参数由[命令索引](../../grea/references/GREA命令参考.md)生成。准备结果中的 `nativeReadback=not_run` 表示尚未执行 Unity。
+
+### Spine 附件检查
+
+对已有冻结闭包的 Creator 候选，在启动 Unity 前使用本机 .NET 8 SDK 及已取得的 Spine 3.8 运行时检查：
+
+```sh
+grea asset audit-spine-attachments --candidate /absolute/UnityProject --expected-manifest CANDIDATE_SHA256 --runtime /absolute/UnityRuntime --expected-runtime RUNTIME_SHA256 --out /absolute/new-audit
+grea system diagnose --source /absolute/new-audit --out /absolute/new-diagnostics
+```
+
+两个 SHA-256 分别固定候选与 SDK 目录内的 `manifest.json`。命令复核归属清单上的闭包、骨架二进制和 Atlas 文本，以及 SDK 清单中的 `spine-csharp.dll`。默认检查清单上的全部闭包，可重复传入 `--source-id` 只检查指定项。报告记录每项状态及读取失败时遇到的第一个缺失区域和附件名称。任何项阻断或无法检查时返回 `partial` 和退出码 1，保留 `spine-attachment-audit.json`。此检查只解析骨架和 Atlas 文本，Unity 中的图页、材质与实际播放需要另行验收。
+
+### 从场景消费者恢复可编辑资产
+
+已有带完整清单、原件、类型化对象和字段声明的 Unity 来源候选时，执行：
+
+```shell
+grea asset recover-unity-editable-consumers --request request.json --expected-request SHA256 --unity-editor /path/to/Unity --out /path/to/new-output
+```
+
+请求包含 `schemaVersion: 1`、候选绝对路径 `project`、其 `recovery-manifest.json` 的 `manifestSha256` 和 `scenes`。每个场景用原容器 SHA-256 `container` 与序列化文件名 `file` 选择。对象选择再加十进制字符串 `pathId` 和 `rawSha256`。可选 `--budget-seconds` 为每个 Editor 进程的时限，默认 600 秒。
+
+- **图集与字体**。从 uGUI Image 的 Sprite 引用遍历原图集全部成员，核原始纹理像素、裁切、枢轴、九宫格、PPU 和网格，生成能在 Sprite Editor 中编辑的切片，重接场景并实际打包。已验证单层纹理及当前支持的反射、半转布局。字体沿 Text 的原引用读取嵌入字体文件，逐字符记录可用和缺失的字形。可选 `dynamicFontCaches` 接受空白动态 TMP 字库的原对象身份。Unity 6 使用空白的 1×1 Alpha8 起始页，保留原字体和运行时图集尺寸。
+- **Spine 与材质**。当前覆盖 Spine 3.8 二进制与 `SkeletonGraphic`。提供 `spineRuntime.assemblies` 中的两个匹配 SDK 程序集及 `spineRuntime.license`，每个文件固定绝对 `path` 与 `sha256`。骨骼旋转、位移、缩放和倾斜关键帧生成 Unity 可编辑资产，由原骨架数据加载。插值、蒙皮和其他轨道继续从原二进制读取。`shaders` 每项给出原 Shader 对象 `source`、目标平台 ShaderLab 的 `path` 与 `sha256`，同目录依赖列入 `includes`。保留原 Shader GUID 和 Resources 路径，回读材质上的原始值与页纹理。目标 ShaderLab 的来源记录与原编译程序各自保留。
+- **配置表**。`tables` 每项给出原 TextAsset 身份 `source`、含 `byteOrder`、`magic`、`version`、`fields` 和文件凭据 `evidence` 的 `wire`、整型 `idField` 与字符串 `textField`。每条 `bindings` 包含原 Text 的 `component`、整数行键 `id` 和支持该接线的源代码凭据 `evidence`（路径与 SHA-256）。整表导出为 JSON 并逐字节编码还原。生成的读取组件通过序列化引用在启用时查表，字段布局与消费者行键都需要显式来源。
+
+通过后交付 `UnityProject/`。该目录保留来源证据和新的恢复清单，可直接用于工程采用计划。工作目录中的 `job.json` 记录源对象与目标映射，`apply.json` 和 `cold.json` 记录独立 Editor 进程的结果，`editable-consumers.json` 记录候选身份。打开候选或做编辑试验时使用副本。Player 中实际采样、动画推进及游戏触发需在消费场景验证。
 
 ### 原生计划与执行
 
@@ -123,7 +153,7 @@
 
 ```bash
 "$UNITY_EDITOR" -batchmode -projectPath /absolute/stage/UnityProject \
-  -executeMethod GreaRecovery.NativeEditor.UnityFontAtlasCompaction.Run \
+  -executeMethod Grea.NativeEditor.UnityFontAtlasCompaction.Run \
   -greaRecoveryFontAtlasRequest /absolute/stage/native-request.json \
   -greaRecoveryFontAtlasRequestSha256 原生请求SHA256 \
   -greaRecoveryFontAtlasPhase apply -logFile /absolute/stage/apply.log
@@ -194,3 +224,17 @@ Shader 验证包括实际源关键词变体，而不仅默认 Pass。源矩阵�
 - [开发计划与进度管理](../../grea/references/开发计划与进度管理.md)
 - [候选采用与工程事务](../../grea/references/候选采用与工程事务.md)
 - [GREA 命令参考](../../grea/references/GREA命令参考.md)
+
+### Cocos 固定字段的原生 Prefab 回读
+
+完整 Unity Editor 导入会在保存全部 Prefab 后读取 `Analysis/Mappings/authored-asset-slots.json`，逐个匹配源组件并在完整导入生成的原生 Prefab 或场景上保存 Unity 原生引用。源对象树（`SourceRecovery/Graphs/*.creatorgraph`）是 `Assets` 之外的转换输入，Unity 不导入也不打包，不从它生成 Prefab；没有原生 Prefab 或场景的字段记为 `native_prefab_missing`。Editor 与 Player 只加载该原生资产；场景随 Player 构建，回读时从保存的场景读取。对已接管的字段重复执行会保留 Inspector 中的更改和清空。
+
+需要独立验证时，在候选路径运行同一版本 Unity Editor 两次。第一次用 `-batchmode -nographics -projectPath <候选路径> -executeMethod Grea.GreaRecoveryImporter.ImportBatchAsync` 完成整包导入，末尾写入 `Analysis/Readback/native-asset-materialization.json`。已完成整包导入的工程只需补写字段时，改用 `Grea.NativeAssetAdoption.Materialize`，它等待本地 TMP Essential Resources 导入完成，生成原始图集和字形支持的位图字体后自行退出。第二次添加 `-quit` 并将方法名换为 `Grea.NativeAssetAdoption.Verify`，读取 `Analysis/Readback/native-asset-readback.json`。回执按组件与字段记录 GUID、local file ID、未解析字段，并对各类已采用字段清空、保存、重开一次。检验 Player 中的渲染、业务操作或冷启动时，另行记录运行结果。
+
+核对跨导出的引用稳定性时，从同一组原始输入分别导出到两个空目录，在每份工程中独立执行上述保存和冷读。按源组件和字段比对实际目标 GUID、local file ID，再从每份工程的 `Analysis/Readback/native-prefab-identities.json` 按路径、节点和组件逐个比对 Prefab 自身的 GUID 及内部对象的 local file ID。Prefab 的对象身份由完整导入确定；再次处理时沿用工程中保存的身份。
+
+业务脚本字段引用的源组件，若其 Unity 组件由运行时绑定才挂上（Spine 骨骼对应 `CreatorSpinePlayback`、Animation 对应 `CreatorAnimationPlayback`，以及标签渲染器、碰撞体等），完整导入在运行时绑定之后补连：只填写仍为空、且字段类型接受该组件的引用，目标取节点 `RecoveredSourceNode` 记录的绑定组件。较早导出的工程这类字段保存为空，运行时读到 `null`。对已导出的工程执行 `grea prefab link-runtime-references --project <工程> --plan <导出时的 plan.json> --editor <Unity> --output <新目录>`，工具把补连步骤装入工程的导入器目录（沿用导入器所在的命名空间），逐个打开计划中的源 Prefab 补连并保存；加 `--dry-run` 只统计不保存。回执列出各组件类型的补连数、仍无法解析的字段，以及节点结构与计划不一致而跳过的 Prefab（`skippedPrefabs`）。
+
+Creator 2.4 把 Layout 的"受缩放影响"序列化为 `_N$affectedByScale`；归一化同时读取它与 `_affectedByScale`。较早导出的计划漏读别名，原生线性排版按子节点原尺寸排列缩放为 0 的子节点，容器被撑宽，而运行时源排版按缩放计算，两者每帧互相覆盖尺寸，滚动视图会把内容弹回。对已导出的工程执行 `grea prefab apply-layout-scale --project <工程> --plan <导出时的 plan.json> --editor <Unity> --output <新目录>`，按计划 `nativeSourceFields` 中的源值为对应线性排版打开按缩放计算；参数与回执同 `link-runtime-references`，节点结构与计划不一致的 Prefab 列入 `skippedPrefabs` 而不改动。
+
+执行 `grea prefab compare-native-identities --fixed-assets --before <工程A> --expected-before <A的manifest.json摘要> --after <工程B> --expected-after <B的manifest.json摘要> --output <新报告目录>`。工具核对固定字段的来源计划、两份冷读、资源当前的 `.meta` 以及 Prefab 实际保存的对象编号，在 `fixed-asset-identity-comparison.json` 单列两侧缺项、身份差异与样例。存在未解决字段或 Inspector 修改时报告部分完成。

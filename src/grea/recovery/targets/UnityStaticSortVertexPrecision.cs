@@ -5,7 +5,7 @@
 using System;
 using UnityEngine;
 
-namespace GreaRecovery.StaticSortQueueProxy
+namespace Grea.StaticSortQueueProxy
 {
     internal static class UnityStaticSortVertexPrecision
     {

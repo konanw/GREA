@@ -1,0 +1,199 @@
+{
+  "schemaVersion": 1,
+  "scope": "interaction",
+  "sourceSDK": {
+    "2.4.15": {
+      "CCNode.js": "4de6e1ddf271fa383f88c8bf9d17d9e82a81eea89172a388b538977e57f3b593",
+      "utils/base-node.js": "497fc8b106c1d35e6d8c26b788a72a8c208b33e9644fd978b60efa861b7fd8e6",
+      "CCGame.js": "53254c4033e1b6f2caf3dd603a34575b13ca77c1074f8c83e3223153eedef72e",
+      "CCDirector.js": "75f2fed208e1cb1629270c4ac81d20118493003d5d6b48400101f234ebd1938e",
+      "value-types/mat4.ts": "43c64c3ad614f8437c760cf0cbbf00048079bef1a1ab49bc7a01c45b1d209e84",
+      "event/event.js": "effc9bba02aefadd74815150b187b26dccd881ee0c3cdb701daffad6503aa48b",
+      "event-manager/CCEvent.js": "94b34301b68737f55081025ce22e7067ea6ec1ab45402c083cd0e681c9f76630",
+      "event-manager/CCTouch.js": "6515f58fda5ee613398dfca964d55ae3fba9d1afd2d7a1ba6e7005fac1b62039",
+      "event-manager/CCEventListener.js": "62cda454db4133c44526c7ef4df17a98259ce1decdd2af9817a93d37a6ba8026",
+      "../actions/CCActionManager.js": "fb8530ffbcdf51500d2db476bcac3d45901a49acde3db274ff63bea1965e72ef",
+      "../actions/tween.js": "e0240dc28963df3f7976842381445f4c1c9fbd3ae0130a43792614f277fd79ff"
+    },
+    "3.8.8": {
+      "scene-graph/node.ts": "ce9d9662b77114e40f6e47e4d14126dcfb6c765573dc5e7b6a35e0bdb7053593",
+      "scene-graph/node-enum.ts": "06e99b510f5ba32cab7d94cf51115362d90da079b3c2197143d180338b396c6a",
+      "scene-graph/node-event.ts": "84d965fed050a41cbae6afa0cdfd7fa8940884f0f8a6ef8f0cd4133dd712b096",
+      "scene-graph/node-event-processor.ts": "0ae27f104e34126aa48064d52e08d0485227dda090e22ac71da520d9e8f8f57e",
+      "game/director.ts": "d1fdab36a653e62160108468193c4cde9e9c691d8473af47366f0948b8480b08",
+      "2d/event/pointer-event-dispatcher.ts": "6460922bc2a22af82d81e5fa6a803b21495f19e67b8bf24bfeb8007b5aaddbf4",
+      "input/types/event/event-touch.ts": "e809253f446cbde39f3c725a2ed2cdad8bd92a6d8c8ec2a721c3493133b3912c",
+      "input/types/event/event-mouse.ts": "a5e368ea948c240fbef3ae2ef25dac1def19ce4f1445ae92abf553c1e82e6dfe",
+      "input/types/touch.ts": "4fadee41ac9b39fc92ccfb4d9c65380a41ac2ff4cf90882deffe8e7279dd5cfe"
+    }
+  },
+  "inputSetSha256": "0f029f6a75a30517bf85e2a355b61bed10d280e9ed5cf9b0911eb6de3513c46c",
+  "unity": "Unity 6000.6.2f1 standalone macOS Player",
+  "sourceSamples": {
+    "24": "original 2.x mini-game main package, subpackages and resources",
+    "38": "authored 3.8 System.register source and referenced prefab"
+  },
+  "package": {
+    "24": {
+      "completed": true,
+      "startup": "installed",
+      "conversionStatus": "partial",
+      "receiptSha256": "d97980c08237b806c03a7389f2f28f1621ffe6313b5192aa83d3fd76e1da2847",
+      "sdkAndNativePaths": 148,
+      "nativeAdapterPaths": 130,
+      "runtimeChecks": [
+        "node-and-scene-identity",
+        "root-eligibility",
+        "distinct-clone-uuid",
+        "scene-reentry-duplicate-and-order",
+        "automatic-unpersist",
+        "explicit-unpersist",
+        "live-source-component-list",
+        "deferred-remove-and-reclone",
+        "type-and-authored-transform",
+        "local-trs-rotation-and-scale",
+        "24-size-anchor-world-rect-and-events",
+        "capture-target-bubble-and-once",
+        "native-pointer-and-recursive-pause",
+        "node-ancestry-synthetic-touch-and-mouse",
+        "tagged-action-callback-pause-resume-and-stop",
+        "canvas-raycast-delivers-typed-events",
+        "paused-raycast",
+        "resumed-raycast",
+        "overlapping-touch-swallow-and-release",
+        "retained-across-unity-scene-unload"
+      ],
+      "probeLogSha256": "829d882ce05f6fed9e367eda48bb61de883883b09a31709005aa63ed9e222202",
+      "reusedSourceStages": {
+        "mode": "verified-source-stages-v2",
+        "sourceStageManifests": {
+          "inspect": "337197c03b49c5f1a64ae4b43678afaab46876b5689108d0cb84aef4adaecf5e",
+          "normalize": "ca03898383c9ce4e4c65609f6500eaef1ac034803cb91fb7f8671c3ef1d65970"
+        },
+        "sourceReaderExecuted": false,
+        "pixelDecoderExecuted": false
+      }
+    },
+    "38": {
+      "completed": true,
+      "startup": "installed",
+      "conversionStatus": "partial",
+      "receiptSha256": "828002540f63a35ca191b05c4dd4aa3d74249232640d7bfb3d36f28942013fa7",
+      "sdkAndNativePaths": 107,
+      "nativeAdapterPaths": 98,
+      "runtimeChecks": [
+        "node-and-scene-identity",
+        "root-eligibility",
+        "distinct-clone-uuid",
+        "scene-reentry-duplicate-and-order",
+        "automatic-unpersist",
+        "explicit-unpersist",
+        "live-source-component-list",
+        "deferred-remove-and-reclone",
+        "type-and-authored-transform",
+        "local-trs-rotation-and-scale",
+        "38-retained-values-rts-and-dirty-bits",
+        "capture-target-bubble-and-once",
+        "native-pointer-and-recursive-pause",
+        "node-ancestry-synthetic-touch-and-mouse",
+        "canvas-raycast-delivers-typed-events",
+        "paused-raycast",
+        "resumed-raycast",
+        "overlapping-touch-swallow-and-release",
+        "retained-across-unity-scene-unload"
+      ],
+      "probeLogSha256": "36e096b3013fd44960165509cf0bff06d1fd8f44100c307959b376ded076a6bc"
+    }
+  },
+  "mainReceiverUse": {
+    "count": 88,
+    "total": 4053,
+    "categories": {
+      "整包节点适配": 69,
+      "来源成员，需核对接收者": 4,
+      "主包对 .node 字段有赋值": 6,
+      "主包原型扩展": 8,
+      "主包给实例化节点赋值": 1
+    },
+    "directEventTypes": {
+      "TOUCH_END": 103,
+      "TOUCH_START": 82,
+      "TOUCH_CANCEL": 53,
+      "TOUCH_MOVE": 40,
+      "POSITION_CHANGED": 13,
+      "SIZE_CHANGED": 11,
+      "MOUSE_WHEEL": 8,
+      "SCALE_CHANGED": 7,
+      "CHILD_ADDED": 5,
+      "CHILD_REMOVED": 5,
+      "CHILD_REORDER": 2,
+      "ANCHOR_CHANGED": 1,
+      "MOUSE_DOWN": 1,
+      "MOUSE_LEAVE": 1,
+      "MOUSE_MOVE": 1,
+      "MOUSE_UP": 1
+    },
+    "nodePoolReferences": 8,
+    "sdkAdapterPaths": 128,
+    "sourceMainSha256": "21af08e48846f6ad1a2e0673b0c945358136723b1664f0cd1f6ec9b3df6c5cb5"
+  },
+  "unitySceneReopened": true,
+  "managedIdentity": {
+    "sourceAssembly": "a6350d9980c3111676f303d3111d60aee2047f7aaf8dc9874f23afab7be8f4da",
+    "probeSourceAssembly": "a6350d9980c3111676f303d3111d60aee2047f7aaf8dc9874f23afab7be8f4da",
+    "stockAssembly": "142466100c45c7da3d688e03c2ae27790b21ce8b7ff27172bdc5e1853b539807"
+  },
+  "coldStarts": [
+    {
+      "route": "fresh",
+      "originalSaveSha256": null,
+      "beforeSceneLaunchCallbacks": 1,
+      "registered": true,
+      "gameConfigInit": true,
+      "originalLoginReached": true,
+      "sourceRejections": [
+        "Unhandled promise rejection: ReferenceError: localStorage is not defined"
+      ],
+      "observationSeconds": 45,
+      "viewport": {
+        "frames": 5234,
+        "activeHome": 0,
+        "visibleGraphics": 0,
+        "width": 750,
+        "height": 1334,
+        "dpi": 255.0,
+        "screens": []
+      },
+      "stockLogSha256": "d6ea99a63c07b8bb06c55511f3fdfa919d7188338f074a06e3f288dcb7d68e43",
+      "observedLogSha256": "7b3ad1b59527052f1c7db7597cd8c46d42aed0b8dab9ecdf50b53b6eb4e21cdb",
+      "windowScreenshotSha256": "0584757218b0d9b7c528850e74cb2c5c6d0a05c5b4144c6945a259d1586fb007"
+    },
+    {
+      "route": "returning",
+      "originalSaveSha256": "bbfe3f8199d02372d4759b13a633eb9522bee0fc2902f20c99e23acbfeb8d13f",
+      "beforeSceneLaunchCallbacks": 0,
+      "registered": true,
+      "gameConfigInit": true,
+      "originalLoginReached": true,
+      "sourceRejections": [
+        "Unhandled promise rejection: ReferenceError: localStorage is not defined"
+      ],
+      "observationSeconds": 45,
+      "viewport": {
+        "frames": 5240,
+        "activeHome": 0,
+        "visibleGraphics": 0,
+        "width": 750,
+        "height": 1334,
+        "dpi": 255.0,
+        "screens": []
+      },
+      "stockLogSha256": "a1aa639d37ce5d3b9bc567af51cb0bb53bb45df315fcad6be1995f7b4bdc1ff8",
+      "observedLogSha256": "d1ed43ec9bf874905626a3c34f838be6e5a113054b16e4d56e8037464305ee0c",
+      "windowScreenshotSha256": "4d6d99fb13c53764db1557edb66342731f5dc3884d65e54765eb1f0387d32f4c"
+    }
+  ],
+  "regression": "3754 passed, 48 skipped, 714 subtests passed in 314.43s (0:05:14)",
+  "taggedActionRegression": "1 passed, 11 deselected in 0.94s",
+  "freshSourceConversionSha256": "f7730f294d7edb63f07f0abd5a0ce7adb18584cf67e7f1fa6295cd592efde7f9"
+}

@@ -68,6 +68,12 @@ class DraftSymbolTests(unittest.TestCase):
         self.assertTrue(refs);self.assertTrue(all(n.get('_draftIdentifierTarget')==capture['targetName']for n in refs))
         self.assertEqual(inner['ast']['draftFunctionId'],inner['method']['id'])
 
+    def test_captured_constructor_is_a_value_not_a_csharp_type(self):
+        ast=dict(type='NewExpression',callee=dict(type='Identifier',name='Ctor',bindingId='captured:ctor'),arguments=[])
+        self.planner.annotate(ast,{},[dict(bindingId='captured:ctor',targetName='__capture_ctor')])
+        self.assertTrue(ast['_draftValueConstruction'])
+        self.assertEqual(ast['callee']['_draftIdentifierTarget'],'__capture_ctor')
+
     def test_mutated_constructor_binding_retains_uncertainty(self):
         bid=self.methods['foo']['method']['ownerBindingId'];header=dict(self.header,draftMutatedBindings=[bid])
         _,_,names=_class_records(header);planner=DraftSymbols(header,names,_identifier)

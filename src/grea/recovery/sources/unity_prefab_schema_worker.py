@@ -156,7 +156,7 @@ def main() -> int:
             "sourceCodeExecuted": False,
             "performance": {"elapsedSeconds": round(time.monotonic() - started, 3)},
         }
-        result_path.write_text(json.dumps(error, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        result_path.write_text(json.dumps(error, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
         return 1
 
 

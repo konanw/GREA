@@ -11,8 +11,9 @@ class Project:
     def __init__(self, root):
         self.root=safe(root);self.inputs={};self.name=""
         self.project=self.json(self.root/'project.json')
-        if self.project.get('version')!='2.4.15':
-            fail('UNSUPPORTED_VERSION','project.json/version','Editable project must declare version 2.4.15')
+        from .creator_versions import VERSION
+        if not str(self.project.get('version','')).startswith('2.') or not VERSION.fullmatch(str(self.project['version'])):
+            fail('UNSUPPORTED_VERSION','project.json/version','Expected an editable Creator 2.x project')
         self.name=self.project.get('id') or self.project.get('name')
         if not isinstance(self.name,str) or not self.name or ':' in self.name:
             fail('INVALID_PROJECT_ID','project.json','Expected stable project id or name without colon')
@@ -114,8 +115,8 @@ def inspect(root,selection,output,*,max_assets=2048,whole_input=False):
     for item in p.inputs.values():
         if sha(read(p.root/item['path']))!=item['sha256']:fail('SOURCE_CHANGED',item['path'],'Source changed during inspection')
     out=new_output(output,[p.root])
-    report=dict(schemaVersion=1,toolVersion=__version__,sourceProfile=PROFILE,sourceVersion='2.4.15',
-                versionEvidence='project.json/version exact match',sourceRoot=str(p.root),sourceRoots={p.name:str(p.root)},
+    report=dict(schemaVersion=1,toolVersion=__version__,sourceProfile=PROFILE,sourceVersion=p.project['version'],conversionBaseline='2.4',
+                versionEvidence='project.json/version',sourceRoot=str(p.root),sourceRoots={p.name:str(p.root)},
                 bundle=p.name,selection=selection,inputs=sorted(p.inputs.values(),key=lambda x:x['path']),assets=sorted(assets,key=lambda x:x['sourceId']),diagnostics=diagnostics)
     if whole_input:report['packageSelection']=dict(allProvidedAssets=True,maxAssets=max_assets)
     write_json(out/'source-manifest.json',report);return finish(out,report)

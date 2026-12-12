@@ -52,6 +52,14 @@ def test_class_aliases_share_storage_and_keep_lexical_values(tmp_path, js):
     compare_fixture(tmp_path, js)
 
 
+def test_captured_constructor_is_invoked_as_a_source_value(tmp_path):
+    compare_fixture(tmp_path, '''function check(){
+var C=(function(){function Item(value){this.value=value;}return Item;})();
+function make(Constructor){return [1,2].map(function(n){return new Constructor(n+5).value;});}
+return make(C);
+}''')
+
+
 def compare_fixture(tmp_path, js):
     source = tmp_path/'fixture.js'
     source.write_text(js)
@@ -317,6 +325,20 @@ def test_object_intrinsics_descriptors_and_prototypes_match_source(tmp_path,js):
     compare_fixture(tmp_path,js)
 
 
+def test_frozen_source_array_preserves_identity_descriptors_and_mutation_guards(tmp_path):
+    compare_fixture(tmp_path, '''function check(){"use strict";
+var nested={n:1},a=[1,,nested];a.label="kept";var same=Object.freeze(a),errors=[];
+function attempt(fn){try{fn();errors.push(false);}catch(e){errors.push(e instanceof TypeError);}}
+attempt(function(){a[0]=8;});attempt(function(){a[1]=8;});attempt(function(){a.length=1;});
+attempt(function(){a.push(9);});attempt(function(){a.pop();});attempt(function(){a.splice(0,1);});
+attempt(function(){a.label="changed";});attempt(function(){a.push();});attempt(function(){a.sort();});
+var empty=Object.freeze([]);attempt(function(){empty.pop();});attempt(function(){empty.unshift();});
+nested.n=4;var index=Object.getOwnPropertyDescriptor(a,"0"),length=Object.getOwnPropertyDescriptor(a,"length");
+return [same===a,Object.isFrozen(a),Object.isSealed(a),Object.isExtensible(a),Object.isFrozen([]),
+index.writable,index.enumerable,index.configurable,length.writable,length.configurable,
+0 in a,1 in a,Reflect.deleteProperty(a,"0"),Reflect.deleteProperty(a,"1"),a.length,a[0],a[2].n,a.label,errors];}''')
+
+
 @pytest.mark.parametrize('js',[
 '''function check(){return [511&-(1&3),0|-(1&3),~(-3.5),~(1.2),~NaN,~Infinity,~null,~undefined,
 4294967295|0,4294967296|0,-4294967297|0,2147483648|0,-1>>>0,-1>>>1];}''',
@@ -346,3 +368,35 @@ Console.WriteLine(record.run(3)+","+function.run(4)+","+calls);}}''')
     ran=subprocess.run([tools['dotnet'],str(target)],capture_output=True,text=True,timeout=30)
     assert ran.returncode==0,ran.stderr
     assert ran.stdout.strip()=='4,5,2'
+
+
+def test_computed_constructor_properties_use_function_receiver(tmp_path):
+    compare_fixture(tmp_path, '''function check(){
+        function Strategy(){}
+        var key="SHOW_ALL", slot="selected";
+        Strategy[key]=2;
+        Object.defineProperty(Strategy,slot,{get:function(){return this[key];},
+            set:function(value){this[key]=value;}});
+        var before=Strategy[slot];
+        Strategy[slot]=7;
+        return [before,Strategy[key],Strategy.SHOW_ALL,Strategy["prototype"].constructor===Strategy];
+    }''')
+
+
+def test_for_in_skips_null_and_undefined_exports(tmp_path):
+    compare_fixture(tmp_path, '''function check(){var seen=0;for(var key in null)seen++;
+        var initial;for(var other in initial)seen++;return seen;}''')
+
+
+def test_for_in_skips_timer_removed_by_an_earlier_callback(tmp_path):
+    compare_fixture(tmp_path, '''function check(){
+        var calls=[];
+        var timers={
+            first:{update:function(){calls.push("first");delete timers.expired;
+                timers.added={update:function(){calls.push("added");}};}},
+            expired:{update:function(){calls.push("expired");}},
+            last:{update:function(){calls.push("last");}}
+        };
+        for(var key in timers)timers[key].update();
+        return [calls,Object.keys(timers)];
+    }''')

@@ -1,0 +1,121 @@
+{
+  "schemaVersion": 1,
+  "scope": "Creator 2.4 and 3.8 Unity startup hosts can use a shared render target for view size, safe area and source input",
+  "package": {
+    "sourceEntrySha256": "21af08e48846f6ad1a2e0673b0c945358136723b1664f0cd1f6ec9b3df6c5cb5",
+    "inputSetSha256": "0f029f6a75a30517bf85e2a355b61bed10d280e9ed5cf9b0911eb6de3513c46c",
+    "inputFiles": 16728,
+    "inputBytes": 809934334,
+    "conversionStatus": "partial",
+    "launchSceneSavedAndReopened": true,
+    "defaultAssemblySha256": "a0c3d8124e6db1417326426d453c3699d478b2f7c8bfae078a8cb59e5524f1a6",
+    "qaAssemblySha256": "2229ce695d356e79f15e84fb79c1b6533f6276279f0be2f8403e1bbfa7141142",
+    "localServiceSha256": "1910f18a977308a3649e5c98ca86a09dcb97ecc52cb458e6f5c79543a1c5bd47",
+    "testDeviceAbsentFromDefaultAssembly": true,
+    "launchSceneReadbackSha256": "d9d7505a5419610bcfd122a8f383f13ff9988b2f973ff86d5dcb11150f470529"
+  },
+  "playerLaunch": {
+    "platform": "Unity 6000.6.2f1 macOS",
+    "arguments": [
+      "-batchmode",
+      "-force-metal"
+    ],
+    "LSBackgroundOnly": true,
+    "framebuffer": "750 x 1334 RenderTexture with depth/stencil",
+    "inputTransport": "private in-process uGUI device",
+    "foregroundMonitor": "Read-only LaunchServices front process sampling for the lifetime of each child",
+    "osInputEventsUsed": false,
+    "sourceAppFocusFlag": "Unity batch mode reports focus internally; the independent foreground samples compare native process IDs."
+  },
+  "native38DefaultOutput": {
+    "scope": "Ordinary 3.8 export and native fixture Player with no custom render target",
+    "unity": "Unity 6000.6.2f1 macOS",
+    "sourceSha256": "c2a525f44a22b2ca06565edffeee9067de967c73486e2f3c716e9786a3a34432",
+    "playerLogSha256": "51af4f1a5d474a480eb25a5c27e15b8da7e636643ce684773b09cd17f5d863e9"
+  },
+  "native38ExplicitRenderOutput": {
+    "sourceBaseline": "3.8",
+    "sourceSha256": "164e8f8572abcbb5a67eb441e019c9219c50defa99bca054c9dccc93b0359c0c",
+    "graphics": "Metal",
+    "batchMode": true,
+    "LSBackgroundOnly": true,
+    "exitCode": 0,
+    "foreground": {
+      "samples": 8,
+      "playerBecameForeground": false
+    },
+    "frame": [
+      750,
+      1334
+    ],
+    "canvas": [
+      750,
+      1334
+    ],
+    "window": [
+      750,
+      1334
+    ],
+    "safeArea": [
+      0,
+      0,
+      750,
+      1334
+    ],
+    "playerLogSha256": "14ecf15239e5c3e530f0f35764d4948fa3ea42f5cec5e16aad2ff048972410c3"
+  },
+  "native24PlayerRuns": [
+    {
+      "phase": "fresh",
+      "requestedPixels": [
+        750,
+        1334
+      ],
+      "renderedPixels": [
+        750,
+        1334
+      ],
+      "dpi": 217.0,
+      "graphics": "Metal",
+      "foregroundSamples": 168,
+      "playerBecameForeground": false,
+      "sourceInteraction": "open primary board",
+      "frameChangedPixelFraction": 0.9459,
+      "streetGrassFraction": 0.8144,
+      "beforeFrameSha256": "9b92f44b61b771626145c91a76b7ae67cf14d67773854b0420dbff2be4f38b19",
+      "afterFrameSha256": "ec9fa29fede3bb5b347c72634133a0181c4afd5d97ceeb4ebeb57fd82e773590",
+      "normalExit": true,
+      "exitCode": 0,
+      "serviceListenerClosed": true,
+      "playerLogSha256": "88ace727ec8a9add478fbdf84ea44aa1f76e6433aed2fc6120cc038ec3ae82a1"
+    },
+    {
+      "phase": "reopened",
+      "requestedPixels": [
+        750,
+        1334
+      ],
+      "renderedPixels": [
+        750,
+        1334
+      ],
+      "dpi": 217.0,
+      "graphics": "Metal",
+      "foregroundSamples": 65,
+      "playerBecameForeground": false,
+      "sourceInteraction": "open settings",
+      "frameChangedPixelFraction": 0.9954,
+      "streetGrassFraction": 0.8157,
+      "beforeFrameSha256": "102d60121f44d5fc2e0642f8df75c9da410d6ef1d709a0eb70bc66cdae173712",
+      "afterFrameSha256": "de5821eb46bc36101c509e93e62e53632d31d29ac42d8fee25738597e0bced47",
+      "normalExit": true,
+      "exitCode": 0,
+      "serviceListenerClosed": true,
+      "playerLogSha256": "77991f8a308097c798c43690518694e1fc2b34e0e92fd4391e73539eb96e3b88"
+    }
+  ],
+  "sameSQLiteRoleRevisionAndBoard": true,
+  "freshOriginalComicPanels": 6,
+  "reopenedOriginalComicPanels": 0,
+  "coldStartReportSha256": "7f7f80407c0880f89fb07d54b7404e03bd73646d1891a037bcb8f0829152cdf8"
+}

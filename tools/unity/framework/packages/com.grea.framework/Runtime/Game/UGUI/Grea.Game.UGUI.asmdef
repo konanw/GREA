@@ -1,0 +1,10 @@
+{
+  "name": "Grea.Game.UGUI",
+  "references": [
+    "Grea.Game.Contracts",
+    "UnityEngine.UI"
+  ],
+  "includePlatforms": [],
+  "autoReferenced": false,
+  "noEngineReferences": false
+}

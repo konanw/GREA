@@ -11,6 +11,7 @@ import json
 import tempfile
 from importlib import import_module
 
+from grea.common import GreaError
 from grea.contracts.command import Command, core_parser, leaves, CommandResult
 
 
@@ -32,6 +33,11 @@ def recovery_result(arguments, operation, parser):
 
     try:
         return CommandResult(*operation(arguments, usage_parser=parser))
+    except GreaError as error:
+        structured_error = error.as_dict()
+        diagnostic = dict(status="error", **structured_error)
+        return CommandResult(exit_code=2, diagnostics=json.dumps(diagnostic, ensure_ascii=False),
+                             error=structured_error)
     except (ParseError, OSError, ValueError, KeyError, TypeError, IndexError, RecursionError) as error:
         diagnostic = dict(status="error", code=getattr(error, "code", "INPUT_ERROR"), message=str(error))
         if hasattr(error, "byte_budget"):
@@ -69,13 +75,7 @@ def core_commands(module, operations):
 
     for operation in operations:
         description, schema, _ = CONTRACTS[operation]
-
-        def execute(args, raw, parser, operation=operation):
-            from grea.application import dispatch
-
-            value = dispatch(operation, vars(args))
-            return CommandResult(value, {"ok": 0, "partial": 1, "error": 2}[value["status"]])
-
+        # Declaration only: the interface layer dispatches the operation (Command.operation).
         yield Command(
             module,
             operation.replace("_", "-"),
@@ -83,8 +83,8 @@ def core_commands(module, operations):
             core_parser(operation, description, schema),
             {},
             description,
-            execute,
-            schema,
+            schema=schema,
+            operation=operation,
         )
 
 
@@ -106,7 +106,7 @@ def helper_arguments(parser, raw):
 
 def printed_result(operation):
     """Quarantine legacy helper printing without loading large receipts into RAM."""
-    with tempfile.SpooledTemporaryFile(max_size=1024 * 1024, mode="w+", encoding="utf-8") as output:
+    with tempfile.SpooledTemporaryFile(max_size=1024 * 1024, mode="w+", encoding="utf-8", newline="\n") as output:
         diagnostic = ""
         try:
             with contextlib.redirect_stdout(output):

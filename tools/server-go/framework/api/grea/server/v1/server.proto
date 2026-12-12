@@ -1,0 +1,369 @@
+// Framework-only contract shared by the six roles. Game rules never appear
+// here: a game command, result or view travels as google.protobuf.Any holding
+// a message of the game's own proto package. Protobuf is the only message
+// standard; HTTP carries the same messages in their canonical ProtoJSON form. Game-specific RPCs are declared in the
+// game's own proto package and registered on the same role servers.
+syntax = "proto3";
+
+package grea.server.v1;
+
+option go_package = "grea.dev/server/api/serverv1;serverv1";
+
+import "google/protobuf/timestamp.proto";
+import "google/protobuf/empty.proto";
+import "google/protobuf/any.proto";
+
+// ---------- shared identity ----------
+
+message PlayerRef {
+  string game_id = 1;
+  string realm_id = 2;
+  string player_id = 3;
+}
+
+message CallContext {
+  string request_id = 1;
+  PlayerRef player = 2;
+  // Set only by the gateway after the session was validated by login.
+  string account_id = 3;
+}
+
+// ---------- login ----------
+
+message AuthenticateRequest {
+  string request_id = 1;
+  string game_id = 2;
+  string realm_id = 3;
+  string provider = 4;
+  bytes credential = 5;
+  // Provider-defined account key, when the provider needs one.
+  string account = 6;
+}
+
+// Creates an account with a provider that keeps its own accounts (password)
+// and opens a session for it.
+message RegisterRequest {
+  string request_id = 1;
+  string game_id = 2;
+  string realm_id = 3;
+  string provider = 4;
+  string account = 5;
+  bytes credential = 6;
+}
+
+message Session {
+  string session_id = 1;
+  string account_id = 2;
+  string access_token = 3;
+  string refresh_token = 4;
+  uint64 version = 5;
+  google.protobuf.Timestamp expires_at = 6;
+  // The player already owned by the account in this realm, if any.
+  string player_id = 7;
+}
+
+message ValidateSessionRequest {
+  string request_id = 1;
+  string access_token = 2;
+  PlayerRef player = 3;
+  // Reserve the player for this account when no owner exists yet.
+  bool create_role = 4;
+}
+
+message ValidateSessionReply {
+  string session_id = 1;
+  string account_id = 2;
+  uint64 version = 3;
+  google.protobuf.Timestamp expires_at = 4;
+  bool role_created = 5;
+}
+
+message RefreshRequest {
+  string request_id = 1;
+  string refresh_token = 2;
+}
+
+message RevokeRequest {
+  string request_id = 1;
+  string access_token = 2;
+  string session_id = 3;
+}
+
+service Login {
+  rpc Authenticate(AuthenticateRequest) returns (Session);
+  rpc Register(RegisterRequest) returns (Session);
+  rpc ValidateSession(ValidateSessionRequest) returns (ValidateSessionReply);
+  rpc Refresh(RefreshRequest) returns (Session);
+  rpc Revoke(RevokeRequest) returns (google.protobuf.Empty);
+}
+
+// ---------- world ----------
+
+message NodeRegistration {
+  string role = 1;
+  string instance_id = 2;
+  string endpoint = 3;
+  uint32 capacity = 4;
+  reserved 5;
+}
+
+// A running node whose lease expired asks for a new epoch with the lease it
+// held. World grants it only if that lease is still the instance's
+// registration and has expired; a newer registration fences the old node. A
+// separate method (not a field on RegisterNode) so that a world without it
+// answers Unimplemented instead of treating the call as a fresh registration.
+message NodeReacquisition {
+  NodeRegistration node = 1;
+  string previous_lease_id = 2;
+}
+
+message NodeLease {
+  string instance_id = 1;
+  string lease_id = 2;
+  uint64 epoch = 3;
+  google.protobuf.Timestamp expires_at = 4;
+}
+
+message HeartbeatRequest {
+  string instance_id = 1;
+  string lease_id = 2;
+  uint32 active = 3;
+}
+
+message ResolveRequest {
+  string request_id = 1;
+  PlayerRef player = 2;
+}
+
+message Route {
+  PlayerRef player = 1;
+  string instance_id = 2;
+  string endpoint = 3;
+  // Owner fence: a game node writes the aggregate only with its current epoch.
+  uint64 epoch = 4;
+  google.protobuf.Timestamp expires_at = 5;
+}
+
+service World {
+  rpc RegisterNode(NodeRegistration) returns (NodeLease);
+  rpc ReacquireNode(NodeReacquisition) returns (NodeLease);
+  rpc Heartbeat(HeartbeatRequest) returns (NodeLease);
+  rpc ResolveRole(ResolveRequest) returns (Route);
+}
+
+// ---------- game (the "server" role) ----------
+
+message Command {
+  // 32 lowercase hex characters, chosen by the client and stable across retries.
+  string operation_id = 1;
+  string kind = 2;
+  // Absent means the command declares itself revision-free in its module.
+  optional uint64 expected_revision = 3;
+  string config_version = 4;
+  google.protobuf.Any payload = 5;
+}
+
+message ExecuteRequest {
+  CallContext context = 1;
+  Command command = 2;
+  // Owner fence obtained from world.ResolveRole.
+  uint64 route_epoch = 3;
+}
+
+enum Outcome {
+  OUTCOME_UNSPECIFIED = 0;
+  // Durable: the state changed and the receipt was stored in one transaction.
+  OUTCOME_COMMITTED = 1;
+  // Durable decision that nothing changed (rejection or read).
+  OUTCOME_NOT_COMMITTED = 2;
+}
+
+message CommandResult {
+  string operation_id = 1;
+  // Stable business code: APPLIED, REJECTED, CONFLICT, OPERATION_CONFLICT,
+  // REVISION_CONFLICT, CONFIG_MISMATCH or a module-defined upper-case code.
+  string code = 2;
+  Outcome outcome = 3;
+  string message = 4;
+  // Aggregate revision after the command (the committed revision when replayed).
+  uint64 revision = 5;
+  // Module-defined compact result (rewards, ids) kept in the receipt.
+  google.protobuf.Any result = 6;
+  // Module projection of the current state for the caller.
+  google.protobuf.Any view = 7;
+  bool replayed = 8;
+  google.protobuf.Timestamp server_time = 9;
+}
+
+message ReadRequest {
+  CallContext context = 1;
+  string kind = 2;
+  google.protobuf.Any payload = 3;
+}
+
+message ReadReply {
+  uint64 revision = 1;
+  google.protobuf.Any view = 2;
+  string config_version = 3;
+  bool exists = 4;
+  google.protobuf.Timestamp server_time = 5;
+}
+
+message QuotePurchaseRequest {
+  PlayerRef player = 1;
+  string sku = 2;
+}
+
+message QuotePurchaseReply {
+  string sku = 1;
+  string currency = 2;
+  int64 amount_minor = 3;
+  string catalog_version = 4;
+}
+
+message GrantPurchaseRequest {
+  PlayerRef player = 1;
+  // Stable grant identity; the game converts it to the command operation id.
+  string grant_id = 2;
+  string order_id = 3;
+  string sku = 4;
+  uint32 quantity = 5;
+  string catalog_version = 6;
+  // Verified settlement the grant is based on.
+  string provider = 7;
+  string currency = 8;
+  int64 amount_minor = 9;
+  string transaction_id = 10;
+  // SHA-256 of the provider's original signed statement.
+  string receipt_sha256 = 11;
+  google.protobuf.Timestamp ordered_at = 12;
+  google.protobuf.Timestamp paid_at = 13;
+}
+
+message GrantPurchaseReply {
+  string grant_id = 1;
+  uint64 revision = 2;
+  bool replayed = 3;
+}
+
+service Game {
+  rpc Execute(ExecuteRequest) returns (CommandResult);
+  rpc Read(ReadRequest) returns (ReadReply);
+  rpc QuotePurchase(QuotePurchaseRequest) returns (QuotePurchaseReply);
+  rpc GrantPurchase(GrantPurchaseRequest) returns (GrantPurchaseReply);
+}
+
+// ---------- billing ----------
+
+message CreateOrderRequest {
+  CallContext context = 1;
+  // Client-chosen stable intent id (32 lowercase hex).
+  string intent_id = 2;
+  string sku = 3;
+}
+
+message QueryOrderRequest {
+  CallContext context = 1;
+  string order_id = 2;
+}
+
+message Order {
+  string order_id = 1;
+  PlayerRef player = 2;
+  string sku = 3;
+  string provider = 4;
+  string currency = 5;
+  int64 amount_minor = 6;
+  string catalog_version = 7;
+  // pending, paid, granted, rejected
+  string status = 8;
+  // Provider-specific message the client needs to start payment.
+  google.protobuf.Any client_payload = 9;
+}
+
+message Header {
+  string name = 1;
+  repeated string values = 2;
+}
+
+message ProviderCallbackRequest {
+  string request_id = 1;
+  string provider = 2;
+  string method = 3;
+  string target = 4;
+  repeated Header headers = 5;
+  bytes body = 6;
+}
+
+message ProviderCallbackReply {
+  uint32 http_status = 1;
+  string content_type = 2;
+  bytes body = 3;
+}
+
+service Billing {
+  rpc CreateOrder(CreateOrderRequest) returns (Order);
+  rpc QueryOrder(QueryOrderRequest) returns (Order);
+  rpc HandleProviderCallback(ProviderCallbackRequest) returns (ProviderCallbackReply);
+}
+
+// ---------- chat ----------
+
+message ChatSendRequest {
+  CallContext context = 1;
+  string channel_id = 2;
+  // Client-chosen idempotency id (32 lowercase hex).
+  string message_id = 3;
+  string text = 4;
+}
+
+message ChatMessage {
+  string channel_id = 1;
+  uint64 sequence = 2;
+  string message_id = 3;
+  string sender_player_id = 4;
+  string text = 5;
+  google.protobuf.Timestamp sent_at = 6;
+}
+
+message ChatHistoryRequest {
+  CallContext context = 1;
+  string channel_id = 2;
+  uint64 after_sequence = 3;
+  uint32 limit = 4;
+}
+
+message ChatHistoryReply {
+  repeated ChatMessage messages = 1;
+  bool has_more = 2;
+}
+
+service Chat {
+  rpc Send(ChatSendRequest) returns (ChatMessage);
+  rpc History(ChatHistoryRequest) returns (ChatHistoryReply);
+}
+
+// ---------- gateway (server push) ----------
+
+message PushRequest {
+  // A player id selects that player's sockets; an empty player id broadcasts
+  // to every socket of the game and realm subscribed to the topic.
+  PlayerRef player = 1;
+  string topic = 2;
+  google.protobuf.Any payload = 3;
+}
+
+message PushReply {
+  // Accepted into a bounded session queue; not proof of client delivery.
+  uint32 accepted = 1;
+}
+
+message DisconnectRequest {
+  PlayerRef player = 1;
+  string reason = 2;
+}
+
+service Gateway {
+  rpc Push(PushRequest) returns (PushReply);
+  rpc Disconnect(DisconnectRequest) returns (google.protobuf.Empty);
+}

@@ -1,0 +1,139 @@
+using System;
+using UnityEngine;
+
+namespace GreaDevelopment.Tools {
+    /// <summary>
+    /// Emulated screen for background QA Players. A batch-mode Player reports a fixed 640x480 Screen whatever size
+    /// is requested, so portrait layouts are laid out landscape. With GREA_VIEWPORT=WIDTHxHEIGHT every camera renders
+    /// into one off-screen texture of that size and overlay canvases are drawn by a viewport camera, so canvases lay
+    /// out at the requested size. `grea qa viewport player` retargets the game's Screen.width/height/safeArea reads to
+    /// these getters in a test Player copy; without the variable they return the real Screen values.
+    /// </summary>
+    public static class GreaViewportScreen {
+        public const string Variable = "GREA_VIEWPORT";
+        static bool parsed;
+        static int requestedWidth, requestedHeight;
+
+        public static bool Active { get { Parse(); return requestedWidth > 0; } }
+        public static int width => Active ? requestedWidth : Screen.width;
+        public static int height => Active ? requestedHeight : Screen.height;
+        public static Rect safeArea => Active ? new Rect(0f, 0f, requestedWidth, requestedHeight) : Screen.safeArea;
+        /// <summary>The texture all redirected cameras draw into; null when the viewport is not active.</summary>
+        public static RenderTexture Target => GreaDevelopmentViewport.Texture;
+
+        /// <summary>Accepts "750x1334"; anything else leaves the real Screen in effect.</summary>
+        public static bool TryParse(string value, out int parsedWidth, out int parsedHeight) {
+            parsedWidth = parsedHeight = 0;
+            if (string.IsNullOrEmpty(value)) return false;
+            var parts = value.Trim().ToLowerInvariant().Split('x');
+            if (parts.Length != 2 || !int.TryParse(parts[0], out var w) || !int.TryParse(parts[1], out var h)) return false;
+            if (w < 16 || h < 16 || w > 8192 || h > 8192) return false;
+            parsedWidth = w; parsedHeight = h;
+            return true;
+        }
+
+        static void Parse() {
+            if (parsed) return;
+            parsed = true;
+            if (TryParse(Environment.GetEnvironmentVariable(Variable), out var w, out var h)) {
+                requestedWidth = w; requestedHeight = h;
+            }
+        }
+    }
+
+    /// <summary>Redirects cameras and overlay canvases into the emulated viewport; created only when it is active.</summary>
+    public sealed class GreaDevelopmentViewport : MonoBehaviour {
+        internal static RenderTexture Texture;
+        static GreaDevelopmentViewport instance;
+        Camera overlay;
+        int cameras, canvases;
+        bool reported;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        static void Boot() {
+            if (!GreaViewportScreen.Active || Texture != null) return;
+            var host = new GameObject("GreaDevelopmentViewport") { hideFlags = HideFlags.HideAndDontSave };
+            DontDestroyOnLoad(host);
+            host.AddComponent<GreaDevelopmentViewport>();
+        }
+
+        void Awake() {
+            instance = this;
+            Texture = new RenderTexture(GreaViewportScreen.width, GreaViewportScreen.height, 24, RenderTextureFormat.ARGB32) {
+                name = "GreaDevelopmentViewport"
+            };
+            Texture.Create();
+            overlay = gameObject.AddComponent<Camera>();
+            overlay.clearFlags = CameraClearFlags.Depth;
+            overlay.cullingMask = 0;
+            overlay.orthographic = true;
+            overlay.depth = 1000000f;
+            overlay.nearClipPlane = 0.1f;
+            overlay.farClipPlane = 1000f;
+            overlay.targetTexture = Texture;
+            Canvas.preWillRenderCanvases += Redirect;
+            Redirect();
+        }
+
+        void OnDestroy() {
+            Canvas.preWillRenderCanvases -= Redirect;
+            if (Texture != null) { Texture.Release(); Destroy(Texture); Texture = null; }
+            if (instance == this) instance = null;
+        }
+
+        void LateUpdate() => Redirect();
+
+        void Redirect() {
+            if (Texture == null) return;
+            foreach (var camera in Camera.allCameras) {
+                if (camera == overlay || camera.targetTexture != null) continue;
+                camera.targetTexture = Texture;
+                cameras++;
+            }
+            foreach (var canvas in FindObjectsByType<Canvas>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)) {
+                if (!canvas.isRootCanvas) continue;
+                var drawnByScreen = canvas.renderMode == RenderMode.ScreenSpaceOverlay ||
+                    canvas.renderMode == RenderMode.ScreenSpaceCamera && canvas.worldCamera == null;
+                if (!drawnByScreen) continue;
+                // Overlay canvases draw after every camera; the viewport camera has the highest depth, and canvases
+                // sharing it keep their sorting layer and order.
+                canvas.renderMode = RenderMode.ScreenSpaceCamera;
+                canvas.worldCamera = overlay;
+                canvas.planeDistance = 100f;
+                overlay.cullingMask |= 1 << canvas.gameObject.layer;
+                canvases++;
+            }
+            if (!reported && (cameras > 0 || canvases > 0)) {
+                reported = true;
+                Debug.Log("GREA-VIEWPORT " + Status());
+            }
+        }
+
+        /// <summary>JSON line with the requested and actual sizes, for run receipts.</summary>
+        public static string Status() {
+            var self = instance;
+            return "{\"requested\":[" + GreaViewportScreen.width + "," + GreaViewportScreen.height + "]" +
+                ",\"hostScreen\":[" + Screen.width + "," + Screen.height + "]" +
+                ",\"dpi\":" + Screen.dpi.ToString(System.Globalization.CultureInfo.InvariantCulture) +
+                ",\"active\":" + (GreaViewportScreen.Active ? "true" : "false") +
+                ",\"texture\":" + (Texture != null ? "[" + Texture.width + "," + Texture.height + "]" : "null") +
+                ",\"redirectedCameras\":" + (self != null ? self.cameras : 0) +
+                ",\"redirectedCanvases\":" + (self != null ? self.canvases : 0) + "}";
+        }
+
+        /// <summary>Copies the viewport into a new texture; null when the viewport is not active.</summary>
+        public static Texture2D Capture() {
+            if (Texture == null) return null;
+            var previous = RenderTexture.active;
+            try {
+                RenderTexture.active = Texture;
+                var frame = new Texture2D(Texture.width, Texture.height, TextureFormat.RGB24, false);
+                frame.ReadPixels(new Rect(0, 0, Texture.width, Texture.height), 0, 0);
+                frame.Apply();
+                return frame;
+            } finally {
+                RenderTexture.active = previous;
+            }
+        }
+    }
+}

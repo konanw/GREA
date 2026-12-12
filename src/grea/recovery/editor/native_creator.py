@@ -61,7 +61,7 @@ def native_import(candidate,output,editor,expected_manifest,budget_seconds,deadl
         env=dict(os.environ,GREA_RECOVERY_NATIVE_EXECUTE='1',GREA_RECOVERY_NATIVE_PROJECT=str(project),GREA_RECOVERY_NATIVE_MANIFEST=expected_manifest,
             GREA_RECOVERY_NATIVE_DEADLINE_UTC=stamp(deadline),GREA_RECOVERY_NATIVE_BUDGET_SECONDS=str(budget_seconds))
         console.touch(mode=0o600)
-        with console.open('w') as stream:
+        with console.open('w', newline="\n") as stream:
             process=subprocess.Popen([str(executable),'--project',str(project)],cwd=project,env=with_legacy_environment(env),stdout=stream,stderr=subprocess.STDOUT)
             result.update(pid=process.pid,processStarted=True,processExited=False)
             write_json(out/'execution-journal.json',dict(result,status='running'))

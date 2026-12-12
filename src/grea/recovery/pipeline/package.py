@@ -19,6 +19,8 @@ from grea.recovery.targets import cocos, unity
 from grea.recovery.layout.standard import find_analysis
 from grea.kernel.legacy_names import DEFAULT_NAMESPACE
 
+SCRIPT_SUFFIXES = {'.js', '.cjs', '.mjs', '.ts'}
+
 TARGETS = {'unity':unity.PROFILE,'unity6':unity.PROFILE,unity.PROFILE:unity.PROFILE,
            'cocos':cocos.PROFILE,'cocos38':cocos.PROFILE,cocos.PROFILE:cocos.PROFILE}
 
@@ -42,8 +44,8 @@ def classify(name, raw):
         return 'Audio','.mp3','copied',None
     if raw.startswith(b'RIFF') and raw[8:12]==b'WAVE':
         return 'Audio','.wav','copied',None
-    if suffix in ('.js','.ts','.jsc','.wasm'):
-        return 'Code',suffix,'source_recovered' if suffix in ('.js','.ts') else 'unconverted','Static recovery only; never execute source'
+    if suffix in SCRIPT_SUFFIXES or suffix in ('.jsc','.wasm'):
+        return 'Code',suffix,'source_recovered' if suffix in SCRIPT_SUFFIXES else 'unconverted','Static recovery only; never execute source'
     if suffix in ('.so','.dex','.dll','.dylib') or name.startswith('META-INF/') or Path(name).name in ('AndroidManifest.xml','resources.arsc'):
         return 'Platform',suffix,'filtered','Source-platform binary/metadata retained outside target runtime; business content may remain unresolved'
     if suffix in ('.json','.prefab','.fire','.anim','.mtl','.effect'):
@@ -82,10 +84,10 @@ def _input_entries(unit):
     if unit.get('cacheList'):
         from grea.recovery.sources.cache import entries as cache_entries
         return cache_entries(unit['path'],unit['cacheList'],unit['cacheKind'])
-    return entries(unit['path'])
+    return entries(unit['path'], directory_bytes=unit.get('maxDirectoryBytes'))
 
 
-def convert_package(source, target, output, namespace=DEFAULT_NAMESPACE,offline=False,input_set_path=None,resume_state=None,reuse_source_stages=None,format_profile='none',code_contract=None,cocos_code_language='ts',layout_path=None,typed_modules=None,system_fonts=False):
+def convert_package(source, target, output, namespace=DEFAULT_NAMESPACE,offline=False,input_set_path=None,resume_state=None,reuse_source_stages=None,format_profile='none',code_contract=None,cocos_code_language='ts',layout_path=None,typed_modules=None,system_fonts=False,declared_profile=None):
     if system_fonts and target not in ('unity','unity6',unity.PROFILE):
         fail('SOURCE_FONT_PROFILE_UNSUPPORTED',str(target),'CoreText font conversion requires Unity')
     if format_profile not in ('none','grea'):fail('FORMAT_PROFILE',str(format_profile),'Expected none or grea')
@@ -93,6 +95,7 @@ def convert_package(source, target, output, namespace=DEFAULT_NAMESPACE,offline=
     overrides,overrides_sha=load_overrides(safe(layout_path) if layout_path else None)
     if resume_state and resume_state['report'].get('layout',{}).get('overridesSha256')!=overrides_sha:
         fail('RESUME_LAYOUT_CHANGED',str(layout_path),'layout.json differs from the resumed conversion; use a fresh output')
+    from grea.recovery.sources import creator_versions
     from grea.recovery.inputs import input_set
     code_spec=None
     if code_contract:
@@ -112,7 +115,10 @@ def convert_package(source, target, output, namespace=DEFAULT_NAMESPACE,offline=
                 inputContainerSha256=None if source.is_dir() else fingerprint(source),
                 inputSet=dict(sha256=selection['sha256'],identityStatus=selection['identityStatus'],frozenRelationVerified=selection['frozenRelationVerified'],maxInputBytes=selection['maxInputBytes']) if selection else None,
                 diagnostics=[],validation=dict(editor='not_run',visual='not_run',business='not_run'),projects=[],
-                layout=dict(version=LAYOUT_VERSION,overridesSha256=overrides_sha,rootNamespace=overrides.get('rootNamespace') or 'Game'))
+                layout=dict(version=LAYOUT_VERSION,overridesSha256=overrides_sha,rootNamespace=overrides.get('rootNamespace') or 'Grea'))
+    directory_override = selection and selection.get('maxDirectoryBytes') is not None
+    if directory_override:
+        report['inputSet']['maxDirectoryBytes']=selection['maxDirectoryBytes']
     if system_fonts:
         report['unitySystemFonts']='coretext'
     try:
@@ -147,13 +153,20 @@ def convert_package(source, target, output, namespace=DEFAULT_NAMESPACE,offline=
                     if Path(name).name=='project.json':
                         try:
                             project_data=json.loads(raw)
-                            if isinstance(project_data,dict) and project_data.get('version')=='2.4.15':
-                                cocos_evidence.append(dict(path=name,kind='editable-cocos-project',version='2.4.15'))
+                            if isinstance(project_data,dict) and str(project_data.get('version', '')).startswith('2.') and creator_versions.VERSION.fullmatch(str(project_data['version'])):
+                                cocos_evidence.append(dict(path=name,kind='editable-cocos-project',version=project_data['version'],sha256=digest))
+                        except (ValueError,UnicodeError,RecursionError): pass
+                    if Path(name).name=='package.json' and suffix=='.json':
+                        try:
+                            pkg=json.loads(raw)
+                            version=pkg.get('creator',{}).get('version') if isinstance(pkg,dict) and isinstance(pkg.get('creator'),dict) else None
+                            if isinstance(version,str) and version.startswith('3.') and creator_versions.VERSION.fullmatch(version):
+                                cocos_evidence.append(dict(path=name,kind='editable-creator3-project',version=version,sha256=digest))
                         except (ValueError,UnicodeError,RecursionError): pass
                     if Path(name).name.startswith('settings.')and suffix=='.json':
                         try:
                             settings_data=json.loads(raw)
-                            if isinstance(settings_data,dict)and settings_data.get('CocosEngine')in ('3.8.7','3.4.1'):
+                            if isinstance(settings_data,dict)and creator_versions.VERSION.fullmatch(str(settings_data.get('CocosEngine', ''))):
                                 cocos_evidence.append(dict(path=name,kind='creator-published-settings',version=settings_data['CocosEngine'],sha256=digest))
                         except (ValueError,UnicodeError,RecursionError):pass
                     if category=='Bundle':
@@ -165,10 +178,22 @@ def convert_package(source, target, output, namespace=DEFAULT_NAMESPACE,offline=
                     if Path(name).name in ('libcocos2djs.so','cocos2d-js.js','cocos2d-js-min.js'):
                         cocos_evidence.append(dict(path=name,kind='cocos-engine-name',version='unknown'))
                     if category=='Code': script_paths.append(row)
-                    if category=='Code'and suffix=='.js'and b'ENGINE_VERSION'in raw :
+                    legacy_settings = category=='Code' and suffix=='.js' and all(k in raw for k in (b'_CCSettings',b'packedAssets',b'md5AssetsMap'))
+                    if category=='Code' and suffix=='.js' and (b'ENGINE_VERSION' in raw or legacy_settings):
                         from grea.recovery.sources.engine_facts import inspect as engine_facts
                         try:
-                            facts=engine_facts(spool/digest)
+                            if legacy_settings:
+                                try:
+                                    facts=engine_facts(spool/digest,include_settings=True)
+                                except ValueError as error:
+                                    report['diagnostics'].append(diagnostic('LEGACY_SOURCE_SETTINGS_PENDING',name,str(error)))
+                                    facts=engine_facts(spool/digest)
+                            else:
+                                facts=engine_facts(spool/digest)
+                            for settings in facts.get('settings',[]):
+                                data=settings['data']
+                                if isinstance(data.get('uuids'),list) and isinstance(data.get('packedAssets'),dict) and isinstance(data.get('md5AssetsMap'),dict):
+                                    cocos_evidence.append(dict(path=name,kind='legacy-creator-settings',sha256=digest,settingsSha256=settings['sha256']))
                             cocos_evidence.extend(dict(path=name,kind='creator-engine-literal',version=fact['version'],sha256=digest,fact=fact)for fact in facts['facts'])
                             report['sourceCodeParserExecuted']=True;report['engineVersionParserExecuted']=True
                         except ValueError as error:report['diagnostics'].append(diagnostic('SOURCE_ENGINE_EVIDENCE_PENDING',name,str(error)))
@@ -200,23 +225,6 @@ def convert_package(source, target, output, namespace=DEFAULT_NAMESPACE,offline=
                     for mod in found:
                         mod['entryType']='module_candidate';mod['sourceFile']=row['path'];mod['sourceSnapshotPath']=row['inputRoot']+'/'+row['localPath'];mod['sourceId']=row['sourceId']+'#'+str(mod['name'] or mod['candidate_id'])+'@'+str(mod['source_bytes']['start'])
                         recovered.append(mod)
-        full_drafts=[]
-        if target in ('unity','unity6','unity-6000.6.2f1-ugui','both'):
-            stage='full-csharp-drafts'
-            from grea.recovery.pipeline.package_modules import prepare_drafts, cached_drafts
-            draft_reuse={}
-            if reuse_source_stages:
-                previous=safe(reuse_source_stages);previous_receipt=load(read(previous/'conversion-result.json'))
-                old_project=previous_receipt['projects'][0]
-                from grea.recovery.candidate_snapshot import snapshot
-                old_root,old_manifest,old_rows,old_pin=snapshot(previous/old_project['path'])
-                if old_pin!=old_project['manifestSha256']:fail('REPLAN_STAGE_DRIFT','manifest','Cached full draft candidate changed')
-                draft_reuse=cached_drafts(old_root,old_manifest,old_rows)
-            full_drafts=prepare_drafts([(spool/row['sha256'],row['path']) for row in rows if row.get('suffix')=='.js' and row.get('category')=='Code'],reuse=draft_reuse)
-            parsed=any(item.get('stageReuse',{}).get('parserExecuted',True)for item in full_drafts)
-            report['fullCSharpParserExecuted']=parsed
-            report['sourceCodeParserExecuted']=report.get('sourceCodeParserExecuted',False) or parsed
-            report['fullCSharpStages']=[dict(sourceSha256=item['report']['source']['sha256'],stage=item.get('stageReuse'))for item in full_drafts]
         typed_prepared=None
         if typed_modules:
             stage='typed-module-recovery'
@@ -226,13 +234,16 @@ def convert_package(source, target, output, namespace=DEFAULT_NAMESPACE,offline=
         if code_spec:
             stage='source-code-emission'
             from grea.recovery.pipeline.package_code import prepare
-            code_emission=prepare(recovered,code_spec,namespace,out/'CodeEmission',overrides.get('rootNamespace') or 'Game')
+            code_emission=prepare(recovered,code_spec,namespace,out/'CodeEmission',overrides.get('rootNamespace') or 'Grea')
             report['codeEmission']=load(read(code_emission/'package-code.json'))
         # Resolve physical source records for each literal UUID/logical resource key.
         stage='asset-index';asset_index=[];bundles={};by_stem={}
         for row in rows: by_stem.setdefault(Path(row['path']).name.split('.')[0],[]).append(row['path'])
         for item in configs:
             c=item['data'];bundle=c['name']
+            if c.get('debug') is True and any(str(e.get('version','')).startswith('3.') for e in cocos_evidence):
+                from grea.recovery.sources.creator38_debug_config import normalize as normalize_debug
+                c=normalize_debug(c)
             string_indices=(selection and selection['sourceProfile']=='cocos-3.4.1-bundle')or any(e.get('version')=='3.4.1'for e in cocos_evidence)
             def pack_index(value):
                 if string_indices and isinstance(value,str)and re.fullmatch(r'0|[1-9][0-9]{0,5}',value):return int(value)
@@ -247,13 +258,17 @@ def convert_package(source, target, output, namespace=DEFAULT_NAMESPACE,offline=
                 fail('BUNDLE_IDENTITY_CONFLICT',item['path'],'Same bundle name has different configs; do not mix versions')
             bundles[bundle]=sha(json.dumps(c,sort_keys=True).encode())
             from grea.recovery.sources.compiled import asset_key
+            packs_by_index = {}
+            for pack, indices in c.get('packs', {}).items():
+                for member in indices:
+                    packs_by_index.setdefault(pack_index(member), []).append(str(pack))
+            prefix=Path(item['ledgerPath']).parent.as_posix()
+            prefix='' if prefix=='.' else prefix+'/'
             for index,key in enumerate(c['uuids']):
                 try: canonical=asset_key(key)
                 except (ValueError,TypeError): canonical=str(key)
-                prefix=Path(item['ledgerPath']).parent.as_posix()
-                prefix='' if prefix=='.' else prefix+'/'
                 matches=[p for p in by_stem.get(canonical,[]) if p.startswith(prefix)]
-                pack_keys=[str(pack) for pack,indices in c.get('packs',{}).items() if index in [pack_index(value)for value in indices]]
+                pack_keys=packs_by_index.get(index, ())
                 if pack_keys:
                     matches += [p for pack in pack_keys for p in by_stem.get(pack,[]) if p.startswith(prefix)]
                 logical=c.get('paths',{}).get(str(index))
@@ -272,27 +287,51 @@ def convert_package(source, target, output, namespace=DEFAULT_NAMESPACE,offline=
             else:unique_assets[key]=indexed
         asset_index=list(unique_assets.values())
         stage='structured-recovery'
-        source_profile=selection['sourceProfile'] if selection else ('cocos-2.4.15-project' if any(e['kind']=='editable-cocos-project' for e in cocos_evidence) else
-                        'cocos-2.1.2-resource'if any(e.get('version')=='2.1.2'for e in cocos_evidence)else
-                        'cocos-3.8.7-bundle'if any(e.get('version')=='3.8.7'for e in cocos_evidence)else
-                        'cocos-3.4.1-bundle'if any(e.get('version')=='3.4.1'for e in cocos_evidence)else
-                        'cocos-2.4.11-bundle'if any(e.get('version')=='2.4.11'for e in cocos_evidence)else
-                        'cocos-2.4.15-bundle' if any(e.get('version')=='2.4.15' for e in cocos_evidence) else None)
-        if source_profile=='cocos-2.4.11-bundle'and not any(e.get('version')=='2.4.11'and e['kind']in ('creator-engine-literal','cocos-bundle-config')for e in cocos_evidence):
-            fail('SOURCE_VERSION_EVIDENCE_REQUIRED','2.4.11','Include original engine version assignment or explicit source bundle engineVersion')
-        cocos3_version={'cocos-3.8.7-bundle':'3.8.7','cocos-3.4.1-bundle':'3.4.1'}.get(source_profile)
-        if cocos3_version and not any(e['kind']=='creator-published-settings'and e['version']==cocos3_version for e in cocos_evidence):
-            fail('COCOS3_VERSION_EVIDENCE_REQUIRED','settings','Published settings.CocosEngine='+cocos3_version+' must be included in explicit inputs')
-        expected_version={'cocos-3.8.7-bundle':'3.8.7','cocos-3.4.1-bundle':'3.4.1','cocos-2.4.11-bundle':'2.4.11','cocos-2.4.15-bundle':'2.4.15','cocos-2.4.15-project':'2.4.15','cocos-2.1.2-resource':'2.1.2'}.get(source_profile)
-        versions={e['version']for e in cocos_evidence if e.get('version')and e['version']!='unknown'}
-        if expected_version and versions-{expected_version}:
-            fail('SOURCE_ENGINE_PROFILE_CONFLICT','engine','Conflicting source engine versions cannot share a profile')
+        declared = selection['sourceProfile'] if selection else declared_profile
+        if declared in ('cocos-3.4.1-bundle','cocos-3.8.7-bundle') and not any(
+                e['kind']=='creator-published-settings' and e.get('version')==declared.split('-')[1] for e in cocos_evidence):
+            fail('COCOS3_VERSION_EVIDENCE_REQUIRED','settings','Published settings must match the explicitly versioned source profile')
+        route = creator_versions.select(cocos_evidence, declared)
+        source_profile = route['serializationProfile'] if route else (selection['sourceProfile'] if selection else None)
+        if route:
+            report['creatorEngine'] = route
+        if source_profile=='cocos-2.4.11-bundle' and not any(e.get('version')=='2.4.11' and e['kind'] in ('creator-engine-literal','cocos-bundle-config') for e in cocos_evidence):
+            fail('SOURCE_VERSION_EVIDENCE_REQUIRED','2.4.11','Include the original engine version assignment or bundle declaration')
+        if route and route['baseline']=='3.8' and not any(e['kind'] in ('creator-published-settings','creator-engine-literal','cocos-bundle-config','editable-creator3-project') and e.get('version')==route['sourceVersion'] for e in cocos_evidence):
+            fail('COCOS3_VERSION_EVIDENCE_REQUIRED','settings','Include the original Creator version declaration')
         if reuse_source_stages:
             from grea.recovery.pipeline.replan import reuse_source_stages as reuse_stages
             report['sourceStageReuse']=reuse_stages(reuse_source_stages,out,selection,namespace)
         from grea.recovery.structured import recover
-        structured=recover(tree,roots,configs,source_profile,out,profiles,namespace,code_emission=code_emission,layout=(overrides,overrides_sha),system_fonts=system_fonts)
+        engine_sources = {row['sha256']: spool/row['sha256'] for row in rows
+                          if row['category'] == 'Code' and row['suffix'] == '.js'}
+        if source_profile == 'cocos-3.4.1-bundle':
+            engine_sources = {row['sha256']: spool / row['sha256'] for row in cocos_evidence
+                              if row['kind'] == 'creator-published-settings'}
+        structured=recover(tree,roots,configs,source_profile,out,profiles,namespace,code_emission=code_emission,layout=(overrides,overrides_sha),system_fonts=system_fonts,engine_sources=engine_sources,engine_route=route,
+                           closure_bytes=selection['maxInputBytes'] if directory_override else None)
         report['structuredRecovery']=structured
+        full_drafts=[]
+        if target in ('unity','unity6','unity-6000.6.2f1-ugui','both'):
+            stage='full-csharp-drafts'
+            from grea.recovery.pipeline.package_modules import prepare_drafts, cached_drafts
+            from grea.recovery.pipeline import package_startup
+            scene = structured.get('projects', {}).get(unity.PROFILE, {}).get('launchScene')
+            candidates = package_startup.sources(scene, configs, rows)
+            draft_reuse={}
+            if reuse_source_stages:
+                previous=safe(reuse_source_stages);previous_receipt=load(read(previous/'conversion-result.json'))
+                old_project=previous_receipt['projects'][0]
+                from grea.recovery.candidate_snapshot import snapshot
+                old_root,old_manifest,old_rows,old_pin=snapshot(previous/old_project['path'])
+                if old_pin!=old_project['manifestSha256']:fail('REPLAN_STAGE_DRIFT','manifest','Cached full draft candidate changed')
+                draft_reuse=cached_drafts(old_root,old_manifest,old_rows)
+            full_drafts=prepare_drafts([(spool/row['sha256'],row['path']) for row in rows if row.get('suffix') in SCRIPT_SUFFIXES and row.get('category')=='Code' and not (route and route['baselineId']=='38' and 'cocos-js' in Path(row['localPath']).parts)],reuse=draft_reuse,
+                                       host_sources={r['sha256'] for r in candidates})
+            parsed=any(item.get('stageReuse',{}).get('parserExecuted',True)for item in full_drafts)
+            report['fullCSharpParserExecuted']=parsed
+            report['sourceCodeParserExecuted']=report.get('sourceCodeParserExecuted',False) or parsed
+            report['fullCSharpStages']=[dict(sourceSha256=item['report']['source']['sha256'],stage=item.get('stageReuse'))for item in full_drafts]
         if system_fonts and unity.PROFILE not in structured.get('projects',{}):
             fail('SOURCE_FONT_CONVERSION_FAILED',str(out/'Structured/recovery.json'),structured.get('message') or structured.get('reason') or 'Unity system-font plan was not emitted')
         if code_spec and (structured['status']=='failed' or set(structured.get('projects',{}))!=set(profiles)):
@@ -361,10 +400,10 @@ def convert_package(source, target, output, namespace=DEFAULT_NAMESPACE,offline=
                 if record['disposition']=='copied' and row['sourceId'] in consumed and (category!='Audio' or digest in structured_content):
                     record.update(disposition='unconverted',reason='Payload carried by a normalized native object; raw input retained as evidence')
                 metadata=file_metadata.get(digest) or dict(bundle=row['inputRoot'],logicalPath=row['localPath'],nameProvenance='input-relative-path')
-                prepared.append((row,record,raw,record['disposition']=='copied',metadata))
+                prepared.append((row,record,record['disposition']=='copied',metadata))
             naming.reserve([(row['sourceId'],kinds[row['category']],row['suffix'],'',metadata,None)
-                            for row,record,raw,direct,metadata in prepared if direct and row['sha256'] not in structured_content])
-            for row,record,raw,direct,metadata in prepared:
+                            for row,record,direct,metadata in prepared if direct and row['sha256'] not in structured_content])
+            for row,record,direct,metadata in prepared:
                 category=row['category'];digest=row['sha256']
                 content_key=(category,digest,row['suffix'],'runtime'if direct else evidence_path(record).split('/',2)[1])
                 if direct and digest in structured_content:
@@ -385,6 +424,8 @@ def convert_package(source, target, output, namespace=DEFAULT_NAMESPACE,offline=
                 if dest in seen:
                     record['duplicateOf']=seen[dest];record['disposition']='deduplicated'
                 else:
+                    raw=read(spool/digest,max_bytes=MAX_FILE)
+                    if sha(raw)!=digest:fail('SOURCE_CHANGED',row['path'],'Inventory cache changed')
                     seen[dest]=row['sourceId'];_write(project,dest,raw)
                     if direct:
                         uid=unity.guid(namespace,row['sourceId']) if profile==unity.PROFILE else cocos.identity(namespace,row['sourceId'])
@@ -505,6 +546,9 @@ Neither target requires grea-recovery, Python, the source tree, the other target
                 count=enrich_handoff(project)
                 if count is not None:handoff['aggregateTasks']=count
             inspected_path=out/'Structured/inspect/source-manifest.json'
+            source_manifest = {}
+            spine = None
+            catalog = None
             if inspected_path.exists() and (inspected_path.parent/'manifest.json').exists():
                 from grea.recovery.assets.spine import recover_closures
                 from grea.recovery.io import stage_document
@@ -518,7 +562,8 @@ Neither target requires grea-recovery, Python, the source tree, the other target
                 coverage['spineClosures']=dict(closed=spine['closed'],unresolved=spine['unresolved'],nativeValidation='not_run')
                 from grea.recovery.assets.catalog import export_catalog
                 catalog=export_catalog(source_manifest,project,engine,namespace,out/'TextureCache',overrides)
-                coverage['resourceCatalog']=dict(textures=len(catalog['textures']),shaderEffects=len(catalog['shaders']),shaderCompilation='needs_adapter')
+                coverage['resourceCatalog']=dict(textures=len(catalog['textures']),unresolvedTextures=len(catalog['unresolvedTextures']),
+                    shaderEffects=len(catalog['shaders']),shaderCompilation='needs_adapter')
             objects=load(read(find_analysis(project,'structured-objects.json')))['objects']
             by_input={}
             for obj in objects:
@@ -530,11 +575,35 @@ Neither target requires grea-recovery, Python, the source tree, the other target
                 if good and record['disposition']=='unconverted':
                     record['disposition']='structured_candidate';record['targetState']='native_plan_pending_import' if profile in structured.get('projects',{}) else 'normalized_evidence_only'
                 record['nativeInstructionsAvailable']=profile in structured.get('projects',{})
+            if spine is not None:
+                from grea.recovery.assets.spine import link_source_inputs
+                coverage['spineClosures']['sourceInputEvidence']=link_source_inputs(dispositions,spine)
             coverage['dispositions']=dict(Counter(r['disposition'] for r in dispositions))
             coverage['nativeObjects']='planned_native_import' if profile in structured.get('projects',{}) else 'pending_adapter'
             coverage['structuredObjects']=dict(Counter(a['state'] for a in objects))
             from grea.recovery.assets.config import export_tables
-            config=export_tables(project,asset_index,rows,lambda row:read(spool/row['sha256'],max_bytes=MAX_FILE),naming,namespace)
+            remote=selection.get('remoteAssets',[]) if selection else []
+            by_path={r['path']:r for r in rows}
+            remote_configs=[]
+            for item in remote:
+                row=by_path.get(item['sourcePath'])
+                if not row or row['sha256']!=item['sha256']:
+                    raise ValueError('Captured remote asset differs from inspected source: '+item['sourcePath'])
+                if item.get('logicalKey'):
+                    relative=item['sourcePath'].partition('/')[2]
+                    remote_configs.append(dict(sourceId=item['inputRoot']+':'+relative,bundle=item['inputRoot'],
+                        sourceType=item['kind'],logicalKey=[item['logicalKey']],sourceFiles=[item['sourcePath']]))
+            config=export_tables(project,[*asset_index,*remote_configs],rows,lambda row:read(spool/row['sha256'],max_bytes=MAX_FILE),naming,namespace,
+                                 frame=selection.get('configJsonFrame') if selection else None)
+            remote_paths={item['sourcePath'] for item in remote}
+            config_by_path={p.get('sourcePath'):p for p in config['packs'] if p.get('sourcePath') in remote_paths}
+            for record in dispositions:
+                pack=config_by_path.get(record['path'])
+                if pack and pack['status']=='json_exported':
+                    record.update(disposition='structured_candidate',targetState='configuration_json_exported_runtime_pending',
+                                  reason='Captured remote bytes decoded into source-bound JSON; runtime binding is not yet verified',
+                                  configurationExports=[t['path'] for t in pack['tables']])
+            coverage['dispositions']=dict(Counter(r['disposition'] for r in dispositions))
             coverage['configTables']={key:config[key] for key in ('exportedPacks','exportedTables','needsAdapter')}
             write_json(find_analysis(project,'package-name-map.json'),naming.report())
             if 'declaredAssetsNotProvided'in structured:coverage['declaredAssetsNotProvided']=structured['declaredAssetsNotProvided'];coverage['declaredAssets']=structured.get('declaredAssets')
@@ -550,6 +619,45 @@ Neither target requires grea-recovery, Python, the source tree, the other target
                 from grea.recovery.pipeline.package_modules import install_drafts
                 install_drafts(full_drafts,project,native_manifest)
                 report['codeDrafts']=native_manifest['codeDrafts']
+                if route and route['baselineId']=='38':
+                    from grea.recovery.pipeline import creator38_package
+                    startup, survey = creator38_package.install(project, rows, spool, configs=configs,remote_assets=remote)
+                    native_manifest['sourceStartup'] = report['sourceStartup'] = startup
+                    native_manifest['creatorPackageMembers'] = report['creatorPackageMembers'] = survey
+                elif scene:
+                    startup = package_startup.install(project, scene, candidates, full_drafts,
+                                                      selection['identity'] if selection else {}, rows=rows, spool=spool, configs=configs)
+                    native_manifest['sourceStartup'] = report['sourceStartup'] = startup
+                if full_drafts and not (route and route['baselineId']=='38') and (not scene or startup['status'] != 'installed'):
+                    from grea.recovery.pipeline.creator_package_surface import install_inventory
+                    survey = install_inventory(project, full_drafts)
+                    native_manifest['creatorPackageMembers'] = report['creatorPackageMembers'] = survey
+                startup_state = report.get('sourceStartup', {})
+                runtime_present = (startup_state.get('status') == 'installed' or
+                    startup_state.get('baselineId') == '38' and startup_state.get('status') == 'modules_installed_entry_pending'
+                    and startup_state.get('assembly'))
+                if route and runtime_present:
+                    from grea.recovery.pipeline import creator_loadable_assets
+                    native_manifest['sourceStartup']['assetLoading'] = creator_loadable_assets.install(
+                        project, source_manifest, rows, spool, configs,
+                        fragment_origins=selection['fragmentTextureOrigins'] if selection else None)
+                elif coverage.get('spineClosures',{}).get('closed'):
+                    from grea.recovery.pipeline.creator_spine38 import install as install_spine_assets
+                    coverage['spineClosures']['nativeDescriptors']=len(install_spine_assets(project))
+                if catalog is not None and route and route['baselineId']=='38' and runtime_present:
+                    from grea.recovery.pipeline.creator_loadable_assets import link_input_evidence
+                    coverage['resourceCatalog']['runtimeInputEvidence']=link_input_evidence(
+                        project,dispositions,asset_index,catalog,lambda digest:read(spool/digest,max_bytes=MAX_FILE))
+                    write_json(find_analysis(project,'resource-ledger.json'),dict(schemaVersion=1,coverage=coverage,files=dispositions))
+            if route:
+                native_manifest['creatorEngine'] = route
+            if project.name == 'UnityProject':
+                from grea.recovery.targets.unity_namespaces import apply_generated_root
+                apply_generated_root(project)
+                native_manifest['generatedCodeRootNamespace'] = 'Grea'
+                # Creator content is loaded by asset path from the content package, never from a Resources folder.
+                from grea.recovery.pipeline.content_package import assert_no_resources
+                assert_no_resources(project)
             files=[dict(path=p.relative_to(project).as_posix(),sha256=fingerprint(p),bytes=p.stat().st_size,owner='generated')
                    for p in sorted(project.rglob('*')) if p.is_file() and p!=project/'manifest.json']
             from grea.recovery.identities import assigned

@@ -25,6 +25,53 @@ def candidate(root,path='A.txt',content=b'old',guid=GUID,namespace='game'):
 
 
 class AdoptionTests(unittest.TestCase):
+    def test_prefab_adoption_blocks_local_id_changes_even_when_guid_matches(self):
+        def prefab(node_id, name, extra=b''):
+            return (b'%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n--- !u!1 &11\nGameObject:\n'
+                    b'  m_Name: ' + name + b'\n--- !u!224 &' + node_id + b'\nRectTransform:\n' + extra)
+
+        with tempfile.TemporaryDirectory() as temp:
+            work = Path(temp).resolve()
+            baseline = candidate(work/'base', 'View.prefab', prefab(b'22', b'Before'))
+            target = work/'target'
+            shutil.copytree(baseline, target)
+            changed = candidate(work/'changed', 'View.prefab', prefab(b'33', b'After'))
+            blocked = build_plan(changed, target, baseline)
+            self.assertEqual([row['reason'] for row in blocked['conflicts']], ['prefab-local-identities-changed'])
+            self.assertFalse(blocked['operations'])
+            stable = candidate(work/'stable', 'View.prefab', prefab(b'22', b'After', b'--- !u!1 &44\nGameObject:\n'))
+            allowed = build_plan(stable, target, baseline)
+            self.assertFalse(allowed['conflicts'])
+            self.assertEqual(len(allowed['operations']), 1)
+            self.assertEqual((target/(PREFIX+'View.prefab')).read_bytes(), prefab(b'22', b'Before'))
+
+    def test_prefab_adoption_blocks_rebinding_an_existing_instance_or_stripped_object(self):
+        def prefab(template=GUID, source_id=8, value=1):
+            return (f'%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n'
+                    f'--- !u!1001 &11\nPrefabInstance:\n'
+                    f'  m_Modification:\n    m_Modifications:\n    - propertyPath: m_AnchorMin.x\n      value: {value}\n'
+                    f'  m_SourcePrefab: {{fileID: 100100000, guid: {template}, type: 3}}\n'
+                    f'--- !u!224 &22 stripped\nRectTransform:\n'
+                    f'  m_CorrespondingSourceObject: {{fileID: {source_id}, guid: {template}, type: 3}}\n'
+                    f'  m_PrefabInstance: {{fileID: 11}}\n').encode()
+
+        with tempfile.TemporaryDirectory() as temp:
+            work = Path(temp).resolve()
+            baseline = candidate(work/'base', 'View.prefab', prefab())
+            target = work/'target'
+            shutil.copytree(baseline, target)
+            for name, content in (('other-template', prefab(template=GUID2)), ('other-source-object', prefab(source_id=9))):
+                with self.subTest(name=name):
+                    changed = candidate(work/name, 'View.prefab', content)
+                    blocked = build_plan(changed, target, baseline)
+                    self.assertEqual([row['reason'] for row in blocked['conflicts']], ['prefab-instance-lineage-changed'])
+                    self.assertFalse(blocked['operations'])
+            stable = candidate(work/'stable', 'View.prefab', prefab(value=7))
+            allowed = build_plan(stable, target, baseline)
+            self.assertFalse(allowed['conflicts'])
+            self.assertEqual(len(allowed['operations']), 1)
+            self.assertEqual((target/(PREFIX+'View.prefab')).read_bytes(), prefab())
+
     def test_preview_move_preserves_unknown_files_and_retains_removed_assets(self):
         with tempfile.TemporaryDirectory() as temp:
             w=Path(temp).resolve();b=candidate(w/'base');a=candidate(w/'after','B.txt');t=w/'target';shutil.copytree(b,t)
@@ -45,6 +92,34 @@ class AdoptionTests(unittest.TestCase):
             preview(a,t,w/'blocked',b)
             with self.assertRaises(ParseError):prepare(w/'blocked/adoption-plan.json',w/'execute')
             self.assertFalse((w/'execute').exists())
+
+    def test_same_path_guid_collision_reports_pinned_local_asset_and_meta_drift(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            baseline = candidate(root/'base')
+            incoming = candidate(root/'incoming', content=b'candidate', guid=GUID2)
+            target = root/'target'
+            shutil.copytree(baseline, target)
+            asset = target/(PREFIX+'A.txt')
+            meta = Path(str(asset)+'.meta')
+            asset.write_bytes(b'local edit')
+            expected = dict(path=PREFIX+'A.txt', targetGuid=GUID, incomingGuid=GUID2, baselineGuid=GUID,
+                            targetAssetChanged=True, targetMetaChanged=False)
+
+            def collision():
+                plan = build_plan(incoming, target, baseline)
+                row, = plan['conflicts']
+                self.assertEqual(row['reason'], 'unowned-destination-or-identity')
+                self.assertEqual(plan['operations'], [])
+                return row['pathGuidCollision']
+
+            self.assertEqual(collision(), expected)
+            meta.write_text(meta.read_text()+'userData: local\n')
+            self.assertEqual(collision(), dict(expected, targetMetaChanged=True))
+            third = '33333333333333333333333333333333'
+            meta.write_text(meta.read_text().replace(GUID, third))
+            self.assertEqual(collision(), dict(expected, targetGuid=third, targetAssetChanged=None, targetMetaChanged=None))
+            self.assertEqual(asset.read_bytes(), b'local edit')
 
     def test_stale_plan_tamper_foreign_namespace_and_destination_collision_reject(self):
         with tempfile.TemporaryDirectory() as temp:

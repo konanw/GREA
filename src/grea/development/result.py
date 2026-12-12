@@ -20,7 +20,7 @@ def development_result(arguments, *, operation, parse=None):
             a = parse()
         data = operation(a)
         status = data.get("status") if data.get("status") in ("blocked","partial","failed","not_run") else "ok"
-        if a.command=='ui' and data.get('status')=='issues':status='partial'
+        if a.command in ('ui','anim') and data.get('status')=='issues':status='partial'
         if data.get('status') in ('identity_unknown','starting','stopping','not_available'):status='partial'
         if data.get('status')=='needs_action':status='blocked'
         if data.get('status') in ('stale_plan','migration_order_blocked','blocked_existing_output','partial_or_untracked_database'):status='blocked'
@@ -40,6 +40,21 @@ def development_result(arguments, *, operation, parse=None):
             base["artifacts"].append(dict(path=result_path, sha256=sha(Path(result_path).read_bytes())))
         if data.get("nativeReadback"):
             base["verification"]["native"] = data["nativeReadback"]
+        if a.command == "code" and a.action == "rewrite-rename":
+            if data.get("published"):
+                base["actualChanges"] = [dict(operation="code.rewrite-rename", counts=data["actualChanges"])]
+            if data.get("mode") == "apply":
+                base["verification"]["static"] = "passed" if data["static"]["passed"] else "blocked"
+                base["verification"]["compilation"] = {
+                    name: "passed" if row["passed"] else "failed" for name, row in data["compilation"].items()
+                }
+        if a.command == "code" and a.action == "rewrite-prune":
+            if data.get("published"):
+                base["actualChanges"] = [dict(operation="code.rewrite-prune", counts=data["counts"])]
+            if data.get("compilation"):
+                base["verification"]["compilation"] = {
+                    name: "passed" if row["passed"] else "failed" for name, row in data["compilation"].items()
+                }
         if a.command == "adopt" and a.action == "apply":
             base["actualChanges"] = [dict(operation='adoption.apply',transaction=data['transaction'],counts=data.get('counts',{}))]
         if a.command=='intake' and a.action in ('apply','rollback'):
@@ -51,6 +66,8 @@ def development_result(arguments, *, operation, parse=None):
         if a.command=='intake' and a.action=='export-bindings':
             base['actualChanges']=[dict(operation='intake.export-bindings',exportDirectory=a.out,targetProjectWrites=False,originalPreparationWrites=False)]
             base['verification']['native']=data.get('native','not_run')
+        if a.command == "refresh-unity-sources" and a.action == "apply":
+            base["actualChanges"] = data["changes"]
         if a.command == "unity" and a.action == "apply":
             base["actualChanges"] = data.get("changes", [])
         if a.command=='unity' and a.action=='recover':
@@ -72,7 +89,11 @@ def development_result(arguments, *, operation, parse=None):
             base['verification']['native']='rolled_back'
             base['actualChanges']=[dict(operation='adoption.rollback',restored=data.get('restored'),report=data.get('report'))]
         if a.command=='player':
-            base['verification']['player']='launched_and_exited' if not data.get('stoppedByBudget') else 'launched_and_stopped_by_budget'
+            if 'smoke' in data:
+                base['verification']['player'] = ('smoke_plan_reported' if data['smoke']['completedPlan']
+                                                   else 'smoke_plan_incomplete')
+            else:
+                base['verification']['player']='launched_and_exited' if not data.get('stoppedByBudget') else 'launched_and_stopped_by_budget'
         if a.command=='qa':
             if a.action.startswith('virtual-'):
                 base['verification']['virtualInput']=('application-device-consumed' if data.get('status') in ('verified','consumed') else 'not_verified') if a.action=='virtual-input' else ('device-cleanup-receipt' if a.action=='virtual-stop' else 'not_dispatched')
@@ -87,6 +108,8 @@ def development_result(arguments, *, operation, parse=None):
                 base['actualChanges']=[dict(operation='qa.launch',runId=data.get('runId'),pid=data.get('pid'),processRecord=data.get('processRecord'))]
                 base['verification']['player']=data.get('status','unknown')
                 if data.get('stoppedByBudget'):base['status']='partial';status='partial'
+            elif a.action=='progression-suite' and data["playerStarted"]:
+                base["verification"]["player"] = "progression_suite_reported"
             elif a.action=='bind':
                 base['verification']['native']='attach-only-window-bound' if data.get('status')=='bound' else 'not_bound'
             elif a.action=='input':

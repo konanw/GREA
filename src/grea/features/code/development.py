@@ -42,6 +42,10 @@ def _csharp_parameters(sub):
     cm = csharp.add_parser("module")
     cm.add_argument("--spec", required=True)
     cm.add_argument("--out", required=True)
+    layout = csharp.add_parser("registration-layout", help="Stage source-named Creator registration partitions")
+    for option in ("source", "source-type", "output-type", "families", "out"):
+        layout.add_argument("--" + option, required=True)
+    layout.add_argument("--toolchain")
     rw = csharp.add_parser("rewrite-prepare")
     for option in ("project", "spec", "out"):
         rw.add_argument("--" + option, required=True)
@@ -97,6 +101,10 @@ def _csharp(a):
     if a.action == "module":
         return module_generate(a.spec, a.out)
     toolchain = load(read(a.toolchain)) if a.toolchain else None
+    if a.action == "registration-layout":
+        from grea.development.creator_registration_layout import stage
+
+        return stage(a.source, a.source_type, a.output_type, a.families, a.out, toolchain)
     if a.action == "rename-sequence":
         return rename_sequence_plan(a.project, load(read(a.spec)), a.out, toolchain)
     return (

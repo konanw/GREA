@@ -1,6 +1,18 @@
 import struct
 import pytest
-from grea.recovery.code.wasm.iterator_owners import render, field_type
+from grea.recovery.code.wasm.iterator_owners import cleanup_target, field_type, managed_iterator_name, render
+
+
+def test_iterator_self_references_and_cleanup_calls_match_the_emitted_type():
+    owner = dict(index=7, name='<Run>d__4', genericContainerIndex=-1)
+    header = 'private sealed class Parent.<Run>d__4 : IEnumerator<object>, IDisposable, IEnumerator // TypeDefIndex: 7'
+    method = dict(index=14, name='<>m__Finally1', declaringType=7, parameterCount=0, flags=1)
+    assert managed_iterator_name('Example.Parent.<Run>d__4', 7) == 'Example.Parent.GreaSourceType7'
+    assert cleanup_target(owner, method, header) == 'GreaSourceMethod14'
+    assert cleanup_target(owner, dict(method, name='System.IDisposable.Dispose'), header) == 'Dispose'
+    assert cleanup_target(owner, dict(method, declaringType=8), header) is None
+    assert cleanup_target(owner, dict(method, name='<>m__Other1'), header) is None
+    assert cleanup_target(owner, method, header.replace('IDisposable, ', '')) is None
 
 
 def test_iterator_field_arguments_belong_to_their_original_nested_declarations():

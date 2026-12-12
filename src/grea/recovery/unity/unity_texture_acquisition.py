@@ -114,7 +114,7 @@ def acquire(inspection,cache_manifest,cdn_source,cdn_root,output,cache_root=None
         futures=[executor.submit(task,item)for item in pending]
         for future in concurrent.futures.as_completed(futures):
             row=future.result();results[row['logicalPath']]=row
-            with ledger.open('a')as stream:stream.write(json.dumps(row,ensure_ascii=False)+'\n')
+            with ledger.open('a', newline="\n")as stream:stream.write(json.dumps(row,ensure_ascii=False)+'\n')
             total[0]+=row.get('bytes',0)
             if total[0]>8*1024**3:stop.set()
             if len(results)%32==0:write_json(out/'progress.json',dict(processed=len(results),total=len(wanted),captured=sum(r['status']=='captured'for r in results.values()),stageDeadlineReached=time.monotonic()>=deadline))

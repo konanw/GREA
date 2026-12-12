@@ -42,12 +42,31 @@ public static partial class CLASSNAME {
             var box=receiver as CLASSNAMEObject;if(box!=null&&box.PrimitiveTag!=null)tag=box.PrimitiveTag;
             return "[object "+tag+"]";
         }));
+        ObjectPrototype.DefineHidden("toLocaleString",Builtin(0,(receiver,args)=>InvokeMember(receiver,"toString",System.Array.Empty<object>())));
+        ObjectPrototype.DefineAccessor("__proto__",Builtin(0,(receiver,args)=>{
+            if(IsNullish(receiver))throw ThrowError("TypeError","Cannot read prototype of null or undefined");
+            return PrototypeOf(receiver);
+        }),Builtin(1,(receiver,args)=>{
+            if(IsNullish(receiver))throw ThrowError("TypeError","Cannot set prototype of null or undefined");
+            object proto=Argument(args,0);
+            if(proto!=null&&!IsObject(proto))return Undefined;
+            if(!IsObject(receiver))return Undefined;
+            RequirePrototype(proto);
+            if(object.ReferenceEquals(PrototypeOf(receiver),proto))return Undefined;
+            if(object.ReferenceEquals(receiver,ObjectPrototype)||!PropertyStore(receiver).Extensible)
+                throw ThrowError("TypeError","Prototype mutation is forbidden");
+            for(object current=proto;current!=null;current=PrototypeOf(current))
+                if(object.ReferenceEquals(current,receiver))throw ThrowError("TypeError","Cyclic source prototype");
+            var fn=receiver as CLASSNAMEFunction;
+            if(fn!=null){fn.PrototypeParent=proto;fn.PrototypeWasSet=true;}else PropertyStore(receiver).Prototype=proto;
+            return Undefined;
+        }));
         SetObjectBuiltin(ctor,"create",2,(receiver,args)=>{
             var proto=Argument(args,0);RequirePrototype(proto);var result=new CLASSNAMEObject(proto);
             if(!IsUndefined(Argument(args,1)))DefineProperties(result,Argument(args,1));return result;
         });
         SetObjectBuiltin(ctor,"defineProperty",3,(receiver,args)=>{
-            var target=Argument(args,0);PropertyStore(target).Define(Argument(args,1),DescriptorFrom(Argument(args,2)));return target;
+            var target=Argument(args,0);DefineOwn(target,Argument(args,1),DescriptorFrom(Argument(args,2)));return target;
         });
         SetObjectBuiltin(ctor,"defineProperties",2,(receiver,args)=>DefineProperties(Argument(args,0),Argument(args,1)));
         SetObjectBuiltin(ctor,"getOwnPropertyDescriptor",2,(receiver,args)=>DescriptorObject(OwnDescriptor(BoxObject(Argument(args,0)),Argument(args,1))));
@@ -80,19 +99,32 @@ public static partial class CLASSNAME {
         SetObjectBuiltin(ctor,"is",2,(receiver,args)=>SameValue(Argument(args,0),Argument(args,1)));
         SetObjectBuiltin(ctor,"hasOwn",2,(receiver,args)=>HasOwn(BoxObject(Argument(args,0)),Argument(args,1)));
         SetObjectBuiltin(ctor,"preventExtensions",1,(receiver,args)=>{
-            var target=Argument(args,0);if(IsObject(target))PropertyStore(target).Extensible=false;return target;
+            var target=Argument(args,0);if(target is CLASSNAMEArray array && array.Frozen)return target;
+            if(IsObject(target))PropertyStore(target).Extensible=false;return target;
         });
-        SetObjectBuiltin(ctor,"isExtensible",1,(receiver,args)=>IsObject(Argument(args,0))&&PropertyStore(Argument(args,0)).Extensible);
+        SetObjectBuiltin(ctor,"isExtensible",1,(receiver,args)=>{
+            var target=Argument(args,0);if(target is CLASSNAMEArray array)return !array.Frozen;
+            return IsObject(target)&&PropertyStore(target).Extensible;
+        });
         foreach(string mode in new[]{"freeze","seal"}){
             string operation=mode;SetObjectBuiltin(ctor,mode,1,(receiver,args)=>{
-                var target=Argument(args,0);if(!IsObject(target))return target;var store=PropertyStore(target);store.Extensible=false;
+                var target=Argument(args,0);if(!IsObject(target))return target;
+                if(operation=="freeze" && target is CLASSNAMEArray array){
+                    array.Frozen=true;
+                    if(array.Extra!=null){array.Extra.Extensible=false;foreach(object key in array.Extra.AllKeys){var d=array.Extra.Own(key);d.Configurable=false;if(!d.Accessor)d.Writable=false;}}
+                    return target;
+                }
+                if(target is CLASSNAMEArray sealedArray && sealedArray.Frozen)return target;
+                var store=PropertyStore(target);store.Extensible=false;
                 foreach(object key in store.AllKeys){var descriptor=store.Own(key);descriptor.Configurable=false;if(operation=="freeze"&&!descriptor.Accessor)descriptor.Writable=false;}
                 return target;
             });
         }
         foreach(string mode in new[]{"isFrozen","isSealed"}){
             string operation=mode;SetObjectBuiltin(ctor,mode,1,(receiver,args)=>{
-                var target=Argument(args,0);if(!IsObject(target))return true;var store=PropertyStore(target);if(store.Extensible)return false;
+                var target=Argument(args,0);if(!IsObject(target))return true;
+                if(target is CLASSNAMEArray array)return array.Frozen;
+                var store=PropertyStore(target);if(store.Extensible)return false;
                 foreach(object key in store.AllKeys){var d=store.Own(key);if(d.Configurable||operation=="isFrozen"&&!d.Accessor&&d.Writable)return false;}
                 return true;
             });
@@ -104,7 +136,25 @@ public static partial class CLASSNAME {
     private static CLASSNAMEFunction Builtin(int arity,System.Func<object,object[],object> body){return new CLASSNAMEFunction(arity,(receiver,args,self)=>body((object)receiver,args),false);}
     private static void SetObjectBuiltin(CLASSNAMEFunction ctor,string name,int arity,System.Func<object,object[],object> body){ctor.Properties.DefineHidden(name,Builtin(arity,body));}
     internal static void RequirePrototype(object value){if(value!=null&&!(value is CLASSNAMEObject)&&!(value is CLASSNAMEFunction))throw new System.NotSupportedException("Native/exotic prototype requires a verified target contract");}
+    internal static bool TypedNumericKey(string name) {
+        return name == "-0" || double.TryParse(name, System.Globalization.NumberStyles.Float,
+            System.Globalization.CultureInfo.InvariantCulture, out double number) && NumberToString(number) == name;
+    }
+    private static void DefineOwn(object target, object key, CLASSNAMEProperty descriptor) {
+        string name = CLASSNAMEObject.Key(key);
+        if (target is CLASSNAMETypedArray view && TypedNumericKey(name)) {
+            if (!ArrayIndex(name, out int index) || index >= view.Length || descriptor.Accessor ||
+                descriptor.Present.Contains("writable") && !descriptor.Writable ||
+                descriptor.Present.Contains("enumerable") && !descriptor.Enumerable ||
+                descriptor.Present.Contains("configurable") && !descriptor.Configurable)
+                throw ThrowError("TypeError", "Invalid typed array index descriptor");
+            if (descriptor.Present.Contains("value")) view[index] = descriptor.Value;
+            return;
+        }
+        PropertyStore(target).Define(name,descriptor);
+    }
     internal static CLASSNAMEObject PropertyStore(object value){
+        if (value is CLASSNAMETypedArray typed) return typed.Properties;
         var record=value as CLASSNAMEObject;if(record!=null)return record;var fn=value as CLASSNAMEFunction;if(fn!=null)return fn.Properties;
         throw new System.NotSupportedException("Native/exotic property mutation requires a verified target contract");
     }
@@ -130,7 +180,11 @@ public static partial class CLASSNAME {
     internal static System.Collections.ICollection AllOwnKeys(object value){
         if(value is CLASSNAMEObject||value is CLASSNAMEFunction)return PropertyStore(value).AllKeys;
         var dict=value as System.Collections.IDictionary;if(dict!=null)return dict.Keys;
-        var list=value as System.Collections.IList;if(list!=null){var keys=new System.Collections.ArrayList();for(int i=0;i<list.Count;i++)if(OwnIndex(list,i))keys.Add(i.ToString(System.Globalization.CultureInfo.InvariantCulture));keys.Add("length");
+        var list=value as System.Collections.IList;if(list!=null){var keys=new System.Collections.ArrayList();for(int i=0;i<list.Count;i++)if(OwnIndex(list,i))keys.Add(i.ToString(System.Globalization.CultureInfo.InvariantCulture));if (value is CLASSNAMETypedArray typed) {
+                if (typed.Extra != null) keys.AddRange(typed.Extra.AllKeys);
+                return keys;
+            }
+            keys.Add("length");
             var array=value as CLASSNAMEArray;if(array!=null&&array.Extra!=null)keys.AddRange(array.Extra.AllKeys);return keys;}
         var text=value as string;if(text!=null){var keys=new System.Collections.ArrayList();for(int i=0;i<text.Length;i++)keys.Add(i.ToString(System.Globalization.CultureInfo.InvariantCulture));keys.Add("length");return keys;}
         if(value is bool||IsNumber(value)||value is CLASSNAMESymbol)return new System.Collections.ArrayList();
@@ -140,8 +194,10 @@ public static partial class CLASSNAME {
         string name=CLASSNAMEObject.Key(key);
         if(value is CLASSNAMEObject||value is CLASSNAMEFunction)return PropertyStore(value).Own(name);
         var dict=value as System.Collections.IDictionary;if(dict!=null)return dict.Contains(name)?new CLASSNAMEProperty{Value=dict[name],Writable=true,Enumerable=true,Configurable=true}:null;
-        var list=value as System.Collections.IList;if(list!=null){int index;if(name=="length")return new CLASSNAMEProperty{Value=list.Count,Writable=true};
-            if(ArrayIndex(name,out index))return OwnIndex(list,index)?new CLASSNAMEProperty{Value=list[index],Writable=true,Enumerable=true,Configurable=true}:null;
+        var list=value as System.Collections.IList;if(list!=null){int index;if(value is CLASSNAMETypedArray typed && !ArrayIndex(name,out index))return typed.Extra?.Own(name);
+            bool frozen=value is CLASSNAMEArray frozenArray && frozenArray.Frozen;
+            if(name=="length")return new CLASSNAMEProperty{Value=list.Count,Writable=!frozen};
+            if(ArrayIndex(name,out index))return OwnIndex(list,index)?new CLASSNAMEProperty{Value=list[index],Writable=!frozen,Enumerable=true,Configurable=!frozen}:null;
             var array=value as CLASSNAMEArray;return array!=null&&array.Extra!=null?array.Extra.Own(name):null;}
         var text=value as string;if(text!=null){int index;if(name=="length")return new CLASSNAMEProperty{Value=text.Length};
             return ArrayIndex(name,out index)&&index<text.Length?new CLASSNAMEProperty{Value=text[index].ToString(),Enumerable=true}:null;}
@@ -188,9 +244,9 @@ public static partial class CLASSNAME {
         return result;
     }
     private static object DefineProperties(object target,object properties){
-        var store=PropertyStore(target);var source=BoxObject(properties);var pending=new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<object,CLASSNAMEProperty>>();
+        PropertyStore(target);var source=BoxObject(properties);var pending=new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<object,CLASSNAMEProperty>>();
         foreach(object key in KeyArray(AllOwnKeys(source))){var d=OwnDescriptor(source,key);if(d!=null&&d.Enumerable)pending.Add(new System.Collections.Generic.KeyValuePair<object,CLASSNAMEProperty>(key,DescriptorFrom(ReadProperty(source,key))));}
-        foreach(var item in pending)store.Define(item.Key,item.Value);return target;
+        foreach(var item in pending)DefineOwn(target,item.Key,item.Value);return target;
     }
 }
 public enum CLASSNAMEMember { Get, Set, Spread }
@@ -209,6 +265,7 @@ public sealed class CLASSNAMEObject : System.Dynamic.DynamicObject, System.Colle
     // Internal state of a library object (date, collection, promise, pattern, buffer or boxed primitive).
     internal object Slot;
     internal void DefineAccessor(string key,object getter){values[key]=new CLASSNAMEProperty{Accessor=true,Getter=getter,Configurable=true};}
+    internal void DefineAccessor(string key,object getter,object setter){values[key]=new CLASSNAMEProperty{Accessor=true,Getter=getter,Setter=setter,Configurable=true};}
     public CLASSNAMEObject():this(CLASSNAME.ObjectPrototype){}
     public CLASSNAMEObject(object prototype){CLASSNAME.RequirePrototype(prototype);Prototype=prototype;}
     internal static string Key(object key){
@@ -244,7 +301,7 @@ public sealed class CLASSNAMEObject : System.Dynamic.DynamicObject, System.Colle
         for(object current=receiver;current!=null;current=CLASSNAME.PrototypeOf(current)){found=CLASSNAME.PropertyStore(current).Own(name);if(found!=null)break;}
         if(found!=null){
             if(found.Accessor){if(CLASSNAME.IsUndefined(found.Setter))throw new System.NotSupportedException("Assignment to getter-only property requires a strictness contract");((CLASSNAMEFunction)found.Setter).InvokeArray(receiver,new[]{value});return value;}
-            if(!found.Writable)throw new System.NotSupportedException("Assignment to readonly property requires a strictness contract");
+            if(!found.Writable)throw CLASSNAME.ThrowError("TypeError","Assignment to readonly property");
         }
         var store=CLASSNAME.PropertyStore(receiver);var own=store.Own(name);
         if(own!=null)own.Value=value;else{if(!store.Extensible)throw new System.NotSupportedException("Adding a property requires a source strictness contract");store.DefineData(name,value,true,true,true);}

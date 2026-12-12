@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace GreaRecovery.StaticSortQueueProxy
+namespace Grea.StaticSortQueueProxy
 {
     /// <summary>Draws a baked native CanvasRenderer mesh through uGUI MaskableGraphic stencil state.</summary>
     [AddComponentMenu("")]

@@ -21,7 +21,7 @@ def class_name(module):
 
 class CodeLayout:
     def __init__(self,engine,overrides=None,known_modules=()):
-        self.engine=engine;self.overrides=overrides or {};self.root=self.overrides.get('rootNamespace') or 'Game'
+        self.engine=engine;self.overrides=overrides or {};self.root=self.overrides.get('rootNamespace') or 'Grea'
         self.known=sorted({m for m in known_modules if len(m)>=3},key=lambda m:(-len(m),m))
         self.records=[];self._claims={}
 

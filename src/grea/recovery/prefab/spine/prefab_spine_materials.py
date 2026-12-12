@@ -68,7 +68,7 @@ UNITY_SPINE38_REFERENCE = {
 }
 UNITY_PROFILE_SHADER_SHA256 = "7b4fb289977cf8811c05ca9835c29a8dbed78a17721dcfc0f2ebe2a86c18070a"
 CREATOR_BINDING_HELPER_SHA256 = "cb2bc9f1470efd6a8ea0093a3607b85f317eaa7c0079df6ac1163532c770f32a"
-UNITY_BINDING_HELPER_SHA256 = "cefa52042d1d18cc4c378ff7eeb9b2657b93a28f2daf983fa97db6742af09d14"
+UNITY_BINDING_HELPER_SHA256 = "f38fa19c063842f17cc38354d62804197507b6aa479dc90c7cc595453ef48308"
 TARGET_DIR = Path(__file__).parents[2] / "targets" / "materials" / "spine"
 
 
@@ -145,7 +145,7 @@ class _SpineReader:
         return strings[index - 1]
 
 
-def _binary_slot_blend_modes(raw: bytes) -> dict:
+def _binary_slot_blend_modes(raw: bytes, *, bone_names: set[str] | None = None) -> dict:
     """Read only the Spine 3.8 header/bone/slot prefix; never execute the asset."""
     reader = _SpineReader(raw)
     reader.string()  # hash
@@ -162,7 +162,11 @@ def _binary_slot_blend_modes(raw: bytes) -> dict:
     strings = [reader.string() for _ in range(reader.count("string-table"))]
     bone_count = reader.count("bone")
     for index in range(bone_count):
-        reader.string()
+        name = reader.string()
+        if bone_names is not None:
+            if not name:
+                raise SpineMaterialError("Spine bone name is empty")
+            bone_names.add(name)
         if index:
             reader.varint()
         for _ in range(8):
@@ -187,6 +191,20 @@ def _binary_slot_blend_modes(raw: bytes) -> dict:
             "blendModeCounts": {name: sum(1 for slot in slots if slot["blendMode"] == name)
                                 for name in blend_names},
             "binaryPrefixBytesRead": reader.pos}
+
+
+def compare_binary_bone_bindings(source: bytes, candidate: bytes, names: set[str]) -> dict:
+    """Compare serialized binding names against the two pinned Spine binaries."""
+    original_names: set[str] = set()
+    candidate_names: set[str] = set()
+    _binary_slot_blend_modes(source, bone_names=original_names)
+    _binary_slot_blend_modes(candidate, bone_names=candidate_names)
+    return {
+        "presentInBoth": sorted(names & original_names & candidate_names),
+        "absentFromBoth": sorted(names - original_names - candidate_names),
+        "lostInCandidate": sorted((names & original_names) - candidate_names),
+        "addedInCandidate": sorted((names & candidate_names) - original_names),
+    }
 
 
 def _asset_rows(manifest: dict) -> dict[str, list[dict]]:

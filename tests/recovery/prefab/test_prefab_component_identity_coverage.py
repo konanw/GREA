@@ -319,9 +319,9 @@ class PrefabComponentIdentityCoverageTests(unittest.TestCase):
             "identityPath": [f"{aux_guid}:211"]}
         identity_guid = "d" * 32
         native_mask_identity = {"guid": identity_guid, "localFileId": 212, "componentUuid": f"{identity_guid}:212",
-            "nativeType": "GreaRecovery.StaticMaskSort.NativeStaticMaskIdentity", "persistent": True,
+            "nativeType": "Grea.StaticMaskSort.NativeStaticMaskIdentity", "persistent": True,
             "enabledKnown": False, "enabled": True,
-            "nativeBaseTypes": ["GreaRecovery.StaticMaskSort.NativeStaticMaskIdentity", "UnityEngine.MonoBehaviour",
+            "nativeBaseTypes": ["Grea.StaticMaskSort.NativeStaticMaskIdentity", "UnityEngine.MonoBehaviour",
                                 "UnityEngine.Behaviour", "UnityEngine.Component", "UnityEngine.Object", "System.Object"],
             "sourceComponentIds": [], "role": "unmapped", "identityOrigin": "direct-observation",
             "identityPath": [f"{identity_guid}:212"]}

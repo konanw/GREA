@@ -1,0 +1,63 @@
+services:
+  mysql:
+    image: mysql:8.4.8@sha256:2952e3be7807f06fc18de50b3ea1a632d5c70d63482ff7d7376fe3aa8999babf
+    pull_policy: never
+    entrypoint: ["/bin/sh", "/opt/__GAME__/mysql-entrypoint.sh"]
+    command:
+      - mysqld
+      - --require-secure-transport=ON
+      - --mysqlx=OFF
+      # Interpret schema grant names literally, including the underscore.
+      - --partial-revokes=ON
+      - --ssl-ca=/run/__GAME__-mysql/ca.pem
+      - --ssl-cert=/run/__GAME__-mysql/cert.pem
+      - --ssl-key=/run/__GAME__-mysql/key.pem
+    environment:
+      MYSQL_ROOT_HOST: localhost
+    tmpfs:
+      - /run/__GAME__-mysql
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./mysql-entrypoint.sh:/opt/__GAME__/mysql-entrypoint.sh:ro
+      - ./mysql-init.sh:/opt/__GAME__/mysql-init.sh:ro
+      - type: bind
+        source: ./.local/${__ENV___PROFILE:?select the profile env file}/mysql
+        target: /run/mysql-input
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "mysqladmin", "--protocol=tcp", "--host=127.0.0.1", "--ssl-mode=REQUIRED", "ping", "--silent"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: public.ecr.aws/docker/library/redis:7.4@sha256:4fa24486b8bcca8eec45ee0eb166edc674795e53a2b53d1a9ef263eecebaac85
+    pull_policy: never
+    user: "${__ENV___UID:?select the profile env file}:${__ENV___GID:?select the profile env file}"
+    command: ["redis-server", "/usr/local/etc/redis/__GAME__.conf"]
+    tmpfs:
+      - /data
+    volumes:
+      - ./redis.conf:/usr/local/etc/redis/__GAME__.conf:ro
+      - type: bind
+        source: ./.local/${__ENV___PROFILE}/redis
+        target: /run/__GAME__/redis
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./.local/${__ENV___PROFILE}/common/redis.password
+        target: /run/__GAME__/redis.password
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$$(cat /run/__GAME__/redis.password) redis-cli --tls --cacert /run/__GAME__/redis/ca.pem -h redis --user __GAME__ ping | grep -qx PONG"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  mysql-data:

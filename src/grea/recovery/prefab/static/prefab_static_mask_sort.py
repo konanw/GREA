@@ -110,6 +110,18 @@ def _uuid_asset(manifest: Mapping, bundle: str, uuid: str) -> tuple[str, Mapping
     return original["sourceId"], asset
 
 
+def _redirected_mask_frame(manifest, origin_id, frame):
+    bundle = origin_id.partition(':')[0]
+    local_id = bundle + ':' + frame
+    if any(asset.get('sourceId') == local_id and asset.get('kind') == 'redirect'
+           for asset in manifest.get('assets', ())):
+        _, target = _uuid_asset(manifest, bundle, frame)
+        if target.get('kind') != 'cc.SpriteFrame' or target['sourceId'].partition(':')[2] != frame:
+            raise StaticMaskSortError(f"image stencil redirect does not identify its source SpriteFrame: {local_id}")
+        return target['sourceId']
+    return None
+
+
 def _mask_material_proof(manifest: Mapping, bundle: str, raw: Mapping, *, engine_defaults: Mapping | None = None) -> dict:
     from grea.recovery.shader.shader_profiles import FRAGMENT_SHA256, VERTEX_SHA256
 
@@ -257,6 +269,9 @@ def _origin_rows(plan: Mapping, manifest: Mapping, source_type: str, *, include_
                 raise StaticMaskSortError(f"plan mask identity/fields differ from source: {source_id}")
             material = _mask_material_proof(manifest, source_id.partition(":")[0], raw, engine_defaults=mask_engine_defaults)
             if mask_type == 2:
+                resolved_frame = _redirected_mask_frame(manifest, root_id, sprite['__uuid__'])
+                if resolved_frame is not None:
+                    binding['resolvedSpriteFrameId'] = resolved_frame
                 shader_path = Path(__file__).parents[2] / "targets/materials/static_mask/NativeStaticImageMask.shader"
                 try:
                     shader_bytes = shader_path.read_bytes()

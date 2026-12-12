@@ -4,7 +4,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using GreaRecovery.StaticSortQueueProxy;
+using Grea.StaticSortQueueProxy;
 using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -13,7 +13,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
-namespace GreaRecovery.Tests
+namespace Grea.Tests
 {
     [Serializable]
     public sealed class StaticSortRuntimeProbeReceipt
@@ -37,6 +37,7 @@ namespace GreaRecovery.Tests
         public bool typedProgressBindingRefreshed;
         public int firstProxyVertexCount, secondProxyVertexCount, sourceVertexCount;
         public int buttonClickCount, eventSystemRaycastCount;
+        public bool ordinaryBackdropBelowProxy, ordinaryOverlayAboveProxy;
         public string bakedMeshSha256, bakedMeshSha256After;
         public string pixelReadback, maskPixelReadback;
         public string[] limitations = Array.Empty<string>();
@@ -213,6 +214,27 @@ namespace GreaRecovery.Tests
 
                 r.maskBindingPresent = state.presenterA != null && state.presenterA.maskBindings != null &&
                     state.presenterA.maskBindings.Any(x => x != null && x.proxyMask == state.proxyMask);
+
+                // A non-proxied sibling still shares the Canvas display order with the button.
+                var overlay = new GameObject("Ordinary sibling", typeof(RectTransform), typeof(Image));
+                var overlayRect = (RectTransform)overlay.transform;
+                overlayRect.SetParent(state.raycasterCanvas.transform, false);
+                overlayRect.anchorMin = Vector2.zero;
+                overlayRect.anchorMax = Vector2.one;
+                overlayRect.offsetMin = overlayRect.offsetMax = Vector2.zero;
+                overlayRect.SetAsFirstSibling();
+                Canvas.ForceUpdateCanvases(); yield return null;
+                r.ordinaryBackdropBelowProxy = TryMappedButtonRaycast(state, out _);
+                overlayRect.SetAsLastSibling();
+                Canvas.ForceUpdateCanvases(); yield return null;
+                var overlayHits = new List<RaycastResult>();
+                state.eventSystem.RaycastAll(new PointerEventData(state.eventSystem) {
+                    position = ButtonScreenPoint(state.buttonImage) }, overlayHits);
+                r.ordinaryOverlayAboveProxy = overlayHits.Count > 0 && overlayHits[0].gameObject == overlay;
+                if (!r.ordinaryBackdropBelowProxy || !r.ordinaryOverlayAboveProxy)
+                    errors.Add("Mixed ordinary and projected graphics did not follow their Canvas depth.");
+                overlay.SetActive(false);
+                Destroy(overlay);
 
                 // A real EventSystem raycast must return the source button GameObject from the proxy hit.
                 r.sourceButtonRaycastMapped = TryMappedButtonRaycast(state, out var raycastHit);

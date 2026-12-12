@@ -1,0 +1,9 @@
+{
+  "name": "Grea.Game.Contracts",
+  "references": [
+    "Grea.Foundation.Contracts"
+  ],
+  "includePlatforms": [],
+  "autoReferenced": false,
+  "noEngineReferences": true
+}

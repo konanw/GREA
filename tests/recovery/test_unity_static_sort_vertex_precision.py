@@ -17,7 +17,7 @@ DOTNET = shutil.which("dotnet")
 HARNESS = r"""
 using System;
 using UnityEngine;
-using GreaRecovery.StaticSortQueueProxy;
+using Grea.StaticSortQueueProxy;
 
 static class Check
 {

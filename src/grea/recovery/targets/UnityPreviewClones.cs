@@ -111,7 +111,7 @@ public static class UnityPreviewClones
     public delegate GameObject TemplateProvider(string templatePrefabId, string rootSourceId);
     static readonly HashSet<string> LayoutHelpers = new HashSet<string>(StringComparer.Ordinal) {
         "NativeRectConstraints", "NativeTextLineBox", "IntrinsicGridLayoutGroup", "NativeLinearLayoutGroup",
-        "NativeHorizontalProgressFill", "NativeInputBlocker", "NativeInputBlockerSurface", "NativeStaticTextOutline", "GreaRecovery.Targets.Spine.UnitySpineGraphicMaterialPresentation"
+        "NativeHorizontalProgressFill", "NativeInputBlocker", "NativeInputBlockerSurface", "NativeStaticTextOutline", "Grea.Targets.Spine.UnitySpineGraphicMaterialPresentation"
     };
 
     static void Require(bool condition, string code) { if (!condition) throw new InvalidOperationException(code); }

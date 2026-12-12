@@ -7,6 +7,37 @@ def is_iterator_name(name):
     return bool(re.fullmatch(r'<[A-Za-z_]\w*>d__\d+|<<[A-Za-z_]\w*>g__[A-Za-z_]\w*\|\d+_\d+>d',name))
 
 
+def iterator_header(header):
+    match = re.fullmatch(r'private sealed class [^ ]+ : (.+)', header)
+    return bool(match and sorted(part.strip() for part in match[1].split(',')) ==
+                ['IDisposable', 'IEnumerator', 'IEnumerator<object>'])
+
+
+def cleanup_name(method):
+    if method['name'] == 'System.IDisposable.Dispose':
+        return 'Dispose'
+    if re.fullmatch(r'<>m__Finally\d+', method['name']):
+        return 'GreaSourceMethod' + str(method['index'])
+    return None
+
+
+def managed_iterator_name(original, index):
+    parent, _, _ = original.rpartition('.')
+    return (parent + '.' if parent else '') + 'GreaSourceType' + str(index)
+
+
+def cleanup_target(owner, method, block):
+    """The callable name used by this original iterator's managed declaration."""
+    name = cleanup_name(method)
+    if (not name or not is_iterator_name(owner['name']) or owner['genericContainerIndex'] >= 0
+            or method['declaringType'] != owner['index'] or method['parameterCount']
+            or method['flags'] & (0x10 | 0x400) or method['flags'] & 7 != 1):
+        return None
+    header = re.search(r'^(private sealed class [^\n]+?) // TypeDefIndex: (\d+)$', block, re.M)
+    if header and int(header[2]) == owner['index'] and iterator_header(header[1]):
+        return name
+
+
 def field_type(name,depth=0):
     """Place flattened CLR generic arguments on their declaring nested types."""
     if depth>=16:raise ValueError('Iterator field type nesting exceeds budget')
@@ -31,8 +62,7 @@ def field_type(name,depth=0):
 def render(metadata,raw,owner,header,block,methods,bodies,resolve_type):
     name=owner['name']
     if not is_iterator_name(name):return None
-    match=re.fullmatch(r'private sealed class [^ ]+ : (.+)',header)
-    if not match or sorted(x.strip()for x in match[1].split(','))!=sorted(['IEnumerator<object>','IEnumerator','IDisposable']):raise ValueError('Unsupported iterator interface declaration')
+    if not iterator_header(header):raise ValueError('Unsupported iterator interface declaration')
     if owner['genericContainerIndex']>=0:raise ValueError('Generic iterator requires separate lowering')
     fields=metadata['fields'][owner['fieldStart']:owner['fieldStart']+owner['fieldCount']]
     actual={metadata['methods'][r['metadataMethodIndex']]['name']:r for r in methods}
@@ -49,7 +79,7 @@ def render(metadata,raw,owner,header,block,methods,bodies,resolve_type):
         if n=='.ctor':
             po,ps=struct.unpack_from('<II',raw,8+10*8);at=m['parameterStart']
             if at<0 or(at+1)*12>ps or resolve_type(struct.unpack_from('<i',raw,po+at*12+8)[0]) not in ('int','System.Int32'):raise ValueError('Iterator constructor state is not original int32')
-    native='GreaSourceType'+str(owner['index']);lines=['private sealed class '+native+' : System.Collections.Generic.IEnumerator<object> {'];mapping=[];missing=[]
+    native=managed_iterator_name(name,owner['index']);lines=['private sealed class '+native+' : System.Collections.Generic.IEnumerator<object> {'];mapping=[];missing=[]
     for f in fields:
         match=re.search(r'^\s*(public|private|internal|protected) ([^;\n]+) '+re.escape(f['name'])+r'; // 0x[0-9a-fA-F]+$',block,re.M)
         if not match:raise ValueError('Iterator field declaration missing')
@@ -73,7 +103,7 @@ def render(metadata,raw,owner,header,block,methods,bodies,resolve_type):
     lines.append('    object System.Collections.IEnumerator.Current { get { '+body(plain)+' } }')
     for original in (generic,plain):mapping.append(dict(metadataMethodIndex=actual[original]['metadataMethodIndex'],sourceName=original,nativeName=original))
     for original in sorted(extra):
-        i=actual[original]['metadataMethodIndex'];target='GreaSourceMethod'+str(i)
+        i=actual[original]['metadataMethodIndex'];target=cleanup_name(metadata['methods'][i])
         lines.append('    private void '+target+'() { '+body(original)+' }')
         mapping.append(dict(metadataMethodIndex=i,sourceName=original,nativeName=target))
     lines.append('}');return '\n'.join(lines)+'\n',missing,mapping

@@ -147,6 +147,23 @@ def test_pending_local_publishes_the_constructed_value_after_the_exact_construct
         pending_factory(generic=generic,construct=False)
 
 
+def test_constructed_reference_joins_only_its_own_pending_allocation_and_explicit_null():
+    # local 3 starts at an explicit zero. One branch fills it with a newly constructed object.
+    # The saved allocation is read before its constructor, then published on this branch.
+    prefix='01017f4100210302402001450d00'
+    allocation='41e40028020010052203'
+    constructor='20014100100741001006'
+    suffix='0b20030f0b'
+    lifted=pending_factory(body_override=prefix+allocation+constructor+suffix)
+    assert 'Payload greaVar3_' in lifted['source'] and '= null;' in lifted['source']
+    assert lifted['source'].index('Probe.@Next(')<lifted['source'].index('new Payload(')
+    assert lifted['dependenciesNotClaimedRestored']==[6,7]
+    with pytest.raises(ValueError):
+        pending_factory(body_override=prefix.replace('41002103','41012103')+allocation+constructor+suffix)
+    with pytest.raises(ValueError):
+        pending_factory(body_override=prefix+allocation+'1a'+suffix)
+
+
 def test_failed_constructor_has_one_root_and_preserves_independent_failures():
     diagnosed=pending_factory(missing_constructor=True,diagnostic=True)
     assert len(diagnosed['blockers'])==1 and 'call target'in diagnosed['blockers'][0]['reason']
@@ -158,6 +175,22 @@ def test_failed_constructor_has_one_root_and_preserves_independent_failures():
     body='01017f024003402001450d0141e40028020010052203200141001007410010060c010b0b20031a4100100841000b'
     other=pending_factory(body_override=body,missing_constructor=True,diagnostic=True)
     assert len(other['blockers'])==2
+
+
+BRANCH_CONSTRUCTION = ('01017f41e40028020010052103024020010440'
+                       '20034101410010060c010b20034102410010060b20030b')
+
+
+def test_mutually_exclusive_constructors_publish_a_common_local():
+    result = pending_factory(body_override=BRANCH_CONSTRUCTION)
+    text = result['source']
+    assert result['dependenciesNotClaimedRestored'] == [6]
+    assert text.count('new Payload(') == 2 and '((int)(1))' in text and '((int)(2))' in text
+    assigned = re.findall(r'(\w+) = greaObject\d+;', text)
+    assert len(assigned) == 2 and assigned[0] == assigned[1] and 'else' in text
+    # Reading the pending receiver to decide whether to construct is a different operation.
+    with pytest.raises(ValueError):
+        pending_factory(body_override=BRANCH_CONSTRUCTION.replace('024020010440','024020030440'))
 
 
 def test_constructor_on_an_alternate_path_keeps_a_gap_without_leaking_a_branch_value():
@@ -218,6 +251,8 @@ def test_native_scope_and_entry_values_preserve_control_flow_and_call_order(tmp_
         typename='GenericPayload<int>'if generic else'Payload'
         for optional in (False,True):
             methods.append('public '+typename+' Factory'+str(int(generic))+str(int(optional))+'(int n) {\n'+pending_factory(optional,generic)['source']+'\n}')
+    choice = pending_factory(body_override=BRANCH_CONSTRUCTION)
+    methods.append('public Payload ChooseFactory(int n) {\n'+choice['source']+'\n}')
     failed=pending_factory(missing_constructor=True,diagnostic=True,partial=True)
     methods.append('public Payload FailedFactory(int n) {\n'+failed['source']+'\n}')
     alternate='01017f0240034041e4002802001005210320010440200341014100100620030f0b20034102410010060c010b0b20030b'
@@ -275,6 +310,8 @@ public class Probe : JoinBase {
         Check(trace.Count == 2 && trace[0] == -1 && trace[1] == 991);
         trace.Clear(); try { probe.FailedFactory(1); return 1; } catch (Grea.Recovery.GreaGapException) {}
         Check(trace.Count == 1 && trace[0] == 1);
+        trace.Clear(); Check(probe.ChooseFactory(1).Value == 1 && probe.ChooseFactory(0).Value == 2);
+        Check(trace.Count == 2 && trace[0] == 1001 && trace[1] == 1002);
         trace.Clear(); try { probe.AlternateFactory(1); return 1; } catch (Grea.Recovery.GreaGapException) {}
         Check(trace.Count == 0);
         Check(probe.AlternateFactory(0).Value == 2 && trace.Count == 1 && trace[0] == 1002);
@@ -292,3 +329,21 @@ public class Probe : JoinBase {
         tfm=ref_dirs[-1].name,framework=dict(name='Microsoft.NETCore.App',version=runtimes[-1].name)))))
     ran=subprocess.run([str(sdk/'dotnet'),str(assembly)],cwd=tmp_path,capture_output=True,text=True,timeout=30)
     assert ran.returncode==0,ran.stdout+ran.stderr
+def test_terminal_address_choice_preserves_the_instance_offset_and_static_load_on_its_own_branch():
+    from grea.recovery.code.wasm.wasm_state_branches import conditional_field_load
+    read,write=(0x20,4),(0x21,1)
+    load=(0x28,2,4)
+    yes=[read,(0x41,24),(0x6a,),write,(0x0c,1)]
+    static=[(0x41,412),(0x28,2,0),(0x28,2,92)]
+    def make(arm,tail,ending):
+        return [(0x02,[read,(0x04,arm,[])]+tail+[write],[]),(0x20,1),load,ending]
+    nodes=make(yes,static,(0x0f,))
+    facts=[dict(address=412,usage=dict(kind='type-info'))]
+    result,proof=conditional_field_load(nodes,facts)
+    expected=[read,(0x28,2,28),write,(0x0c,1)]
+    assert result==[(0x02,[read,(0x04,expected,[])]+static+[load,write],[]),(0x20,1),(0x0f,)]
+    assert proof['instanceOffset']==24 and proof['memberOffset']==4 and proof['staticTypeAddress']==412
+    assert conditional_field_load(nodes,[])[1] is None
+    for other in (make(yes+[(0x10,20)],static,(0x0f,)),make(yes[:-1]+[(0x0c,2)],static,(0x0f,)),
+                  make(yes,static+[(0x10,20)],(0x0f,)),make(yes,static,(0x1a,))):
+        assert conditional_field_load(other,facts)[1] is None

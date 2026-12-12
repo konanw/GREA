@@ -1,9 +1,12 @@
 name: GREA
 on:
   push:
-    branches: ['v[0-9]*']
+    branches: ['v[0-9]*', 'GREA-release-*']
     tags: ['v[0-9]*']
   pull_request:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 permissions:
   contents: read
 env:
@@ -12,9 +15,9 @@ env:
 jobs:
   source:
     runs-on: ubuntu-24.04
-    env:
+    env: &source-env
       GREA_TEST_CREATOR_ENGINE: ${{ github.workspace }}/.private/cocos-engine-3.8.8
-    steps:
+    steps: &source-steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
@@ -35,9 +38,42 @@ jobs:
         with:
           version: '0.12.21'
           python-version: '3.12'
+      - uses: actions/setup-dotnet@baa11fbfe1d6520db94683bd5c7a3818018e4309 # v5.1.0
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/grea-dotnet
+        with:
+          dotnet-version: '8.0.x'
+      - uses: actions/setup-node@395ad3262231945c25e8478fd5baf05154b1d79f # v6.1.0
+        with:
+          node-version: '24'
+      - name: Verify .NET 8 and Node for source tests
+        shell: bash
+        run: |
+          command -v dotnet
+          dotnet --list-sdks
+          sdk=$(dotnet --version)
+          runtimes=$(dotnet --list-runtimes)
+          printf 'Selected SDK: %s\n%s\n' "$sdk" "$runtimes"
+          [[ "$sdk" == 8.* ]]
+          grep -q '^Microsoft\.NETCore\.App 8\.' <<< "$runtimes"
+          node -p 'process.execPath'
+          node --version
+          npm --version
       - run: uv sync --frozen --extra unity-visuals
       - name: Use the repository's locked Go compiler for server tests
         run: uv run python -c "import os; from grea.host.provider_tools import resolve; print(resolve('go').parent, file=open(os.environ['GITHUB_PATH'], 'a'))"
+      - name: Prefetch the server framework's locked Go modules (server builds run with GOPROXY=off)
+        shell: bash
+        env:
+          GOMODCACHE: ${{ runner.temp }}/grea-go-modules
+        run: |
+          command -v go
+          go version
+          go env -json GOMODCACHE GOCACHE
+          go -C tools/server-go/framework mod download
+          go -C tools/server-go/framework mod verify
+          git diff --exit-code HEAD -- tools/server-go/framework/go.mod tools/server-go/framework/go.sum
+          printf 'GOMODCACHE=%s\n' "$GOMODCACHE" >> "$GITHUB_ENV"
       - run: npm ci --prefix tools/cocos --ignore-scripts --no-audit --no-fund
       - run: uv run python scripts/audit_public_tree.py
       - run: uv run python scripts/generate_contracts.py --check
@@ -46,7 +82,24 @@ jobs:
       - run: uv run python scripts/check_docs.py
       - run: uv run python scripts/check_semantic_docs.py
       - run: uv run python scripts/render_brand_assets.py --check
-      - run: uv run python -m pytest -q tests
+      - name: Run the source test suite
+        # faulthandler prints the stack of any test still running after 10 minutes; the step limit sends an
+        # interrupt, after which pytest still writes the per-test JUnit report for the tests that finished.
+        timeout-minutes: 90
+        run: uv run python -m pytest -q -rs --durations=25 -o faulthandler_timeout=600 --junitxml=test-results/junit.xml tests
+      - name: Keep per-test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: source-tests-${{ runner.os }}
+          path: test-results/junit.xml
+          if-no-files-found: ignore
+  source-windows:
+    runs-on: windows-2025
+    # Advisory while establishing a native baseline.
+    continue-on-error: true
+    env: *source-env
+    steps: *source-steps
   bundle:
     runs-on: ubuntu-24.04
     env:

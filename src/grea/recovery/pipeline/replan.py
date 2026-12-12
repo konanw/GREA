@@ -1,4 +1,4 @@
-"""Create-only, verified source-stage reuse for the explicit names-metadata migration."""
+"""Create-only reuse of verified source stages in a fresh output."""
 import os
 import shutil
 from pathlib import Path
@@ -10,15 +10,6 @@ from grea.recovery.stage_contracts import compatible
 from grea.recovery.names import source_names
 from grea.recovery.layout.standard import analysis_rel
 
-# Reviewed 838d05b geometry/pixel stage; only source-name metadata is added here.
-_NAMES_V1_FROM=('87e3c05e3e4c3398cc9b33cae2adb23ff114980b50af651c1ff08695817ab56e',
-                '64f902e01c423f08df594009669b9ee7ecb94c66af4fc2610b87c0b8c82eddfa')
-
-# c3e97a3 adds name metadata only; directory/device-name guard changes no geometry.
-_NAMES_V1_C3=('30f3edcd872a12cdd43f10bf6b266797b3cd3bdc014c5afadb05b61b8756e1b7',
-              'a324312d1a35ac0a85830fceb98fdfe57326d97d4b384f64c45d261b69ce66cb')
-
-
 def reuse_source_stages(previous,out,selection,namespace):
     old=safe(previous);out=safe(out)
     receipt=load(read(old/'conversion-result.json'))
@@ -26,9 +17,12 @@ def reuse_source_stages(previous,out,selection,namespace):
             or receipt.get('namespace')!=namespace):
         fail('REPLAN_SOURCE_IDENTITY',str(old),'Completed input-set and namespace must match exactly')
     signatures=load(read(old/'Structured/stage-signatures.json'));current=phase_signatures()
+    for kind in ('inspect','normalize'):
+        if not compatible(signatures,current,kind):
+            fail('REPLAN_ALGORITHM_UNSUPPORTED',str(old),
+                 f'{kind} checkpoint algorithm signature differs or is absent. '
+                 'Recompute source stages in a fresh output without --reuse-source-stages')
     pair=tuple(signatures[k]['sha256'] for k in ('inspect','normalize'))
-    if pair not in (_NAMES_V1_FROM,_NAMES_V1_C3) and not all(compatible(signatures,current,k) for k in ('inspect','normalize')):
-        fail('REPLAN_ALGORITHM_UNSUPPORTED',str(old),'Only exact current stages or the reviewed names-v1 metadata migration are accepted')
     stages={k:stage_manifest(old/'Structured'/k) for k in ('inspect','normalize')}
     for k,manifest in stages.items():
         root=old/'Structured'/k

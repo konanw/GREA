@@ -1,0 +1,13 @@
+# __GAME__ 服务端
+
+基于 GREA 服务器框架（副本在 `third_party/grea-server`，只读；用 `grea server framework-sync --project .` 更新）。
+
+- `internal/game`：游戏规则（示例为计数器与购买发货，替换为你的命令）。
+- `cmd/server`：唯一入口，`serve` / `migrate` / `check` / `companion` / `pki`。
+- `configs/local/server.json`：随客户端打包的本地载荷模板；`configs/single.json`、`configs/distributed/*.json`：Linux 部署示例（补齐其余五个角色的配置）。
+- 网关不终止 TLS：证书部署在负载均衡器上，网关以明文 HTTP 监听（`proxyTermination`）。上线前，把 `trustedProxies` 中的示例网段 `192.0.2.0/24` 换成负载均衡器的实际网段。
+
+```bash
+go test ./...
+go build -o bin/server ./cmd/server
+```

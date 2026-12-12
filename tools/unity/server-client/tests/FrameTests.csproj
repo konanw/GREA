@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../com.grea.server-client/Runtime/TcpFrameCodec.cs" Link="TcpFrameCodec.cs" />
+    <Compile Include="../com.grea.server-client/Runtime/WebSocketFrames.cs" Link="WebSocketFrames.cs" />
+    <Compile Include="../com.grea.server-client/Runtime/FrameConnections.cs" Link="FrameConnections.cs" />
+  </ItemGroup>
+</Project>

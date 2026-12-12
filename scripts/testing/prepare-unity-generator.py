@@ -34,7 +34,7 @@ def prepare(output, generated_project=None):
         shutil.copytree(tests/'Runtime',output/'Assets/M3PlayTests')
         manifest=output/'Packages/manifest.json';data=json.loads(manifest.read_text(encoding='utf-8'))
         data['dependencies']['com.unity.test-framework']='1.8.0'
-        data['testables']=['com.grea.foundation','com.grea.ui.ugui','com.grea.editor']
+        data['testables']=['com.grea.framework']
         manifest.write_text(json.dumps(data,indent=2)+'\n', encoding='utf-8')
     return {'output':str(output),'unityExecuted':False,'mode':'generated-prefab-playmode' if generated_project else 'generator-editmode'}
 

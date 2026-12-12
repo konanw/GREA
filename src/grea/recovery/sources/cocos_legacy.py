@@ -78,16 +78,25 @@ def document(value):
     return dict(root=0,instances=[value])
 
 
-def inspect(tree, output):
-    tree=Path(tree).resolve();proofs=[]
+def inspect(tree, output, *, source_version=None):
+    tree=Path(tree).resolve()
+    settings_sources,engine_sources=[],[]
     for path in sorted(tree.rglob('*.js')):
         raw=read(path)
-        if b'_CCSettings'not in raw or b'ENGINE_VERSION'not in raw:continue
-        proof=engine_facts(path,True)
-        if {f['version']for f in proof['facts']}=={'2.1.2'} and len(proof.get('settings',[]))==1:
-            proofs.append((path,proof))
-    if len(proofs)!=1:fail('LEGACY_SETTINGS_PROOF','$','Exactly one original 2.1.2 engine/settings declaration required')
-    source,proof=proofs[0];settings=proof['settings'][0]['data'];uuids=settings.get('uuids')
+        if b'_CCSettings' not in raw and b'ENGINE_VERSION' not in raw:continue
+        doc=engine_facts(path, b'_CCSettings' in raw)
+        if doc['facts']:engine_sources.append((path,doc))
+        if doc.get('settings'):settings_sources.append((path,doc))
+    versions={v['version'] for _,doc in engine_sources for v in doc['facts']}
+    if len(settings_sources)!=1 or len(versions)!=1:
+        fail('LEGACY_SETTINGS_PROOF','$','Expected one source settings declaration and an unambiguous engine version')
+    engine_version=next(iter(versions))
+    if not engine_version.startswith('2.') or source_version and source_version!=engine_version:
+        fail('LEGACY_SETTINGS_PROOF','$','Legacy Creator settings and 2.x engine version must agree')
+    source,proof=settings_sources[0]
+    proof=dict(proof,engineEvidence=[dict(path=p.relative_to(tree).as_posix(),source=d['source'],facts=d['facts'])
+                                     for p,d in engine_sources])
+    settings=proof['settings'][0]['data'];uuids=settings.get('uuids')
     if not isinstance(uuids,list) or not 1<=len(uuids)<=50000:fail('LEGACY_SETTINGS_UUIDS','$','Bounded original UUID table required')
     keys=[asset_key(v)for v in uuids]
     if len(set(keys))!=len(keys):fail('LEGACY_SETTINGS_UUIDS','$','Duplicate original identity')
@@ -100,6 +109,7 @@ def inspect(tree, output):
         relative=path.relative_to(tree).as_posix();raw=read(path)
         inputs[relative]=dict(bundle='legacy',path=relative,bytes=len(raw),sha256=sha(raw));return raw
     record(source)
+    for engine,_ in engine_sources: record(engine)
     def add(key,doc,path,native=None):
         entry=dict(sourceId='legacy:'+key,key=key,index=None,bundle='legacy',kind=doc['instances'][doc['root']].get('__type__'),
             logicalPath=None,references=[],native=native,document=doc,importPath=path.relative_to(tree).as_posix())
@@ -159,7 +169,7 @@ def inspect(tree, output):
     for relative,entry in inputs.items():
         if sha(read(inside(tree,relative)))!=entry['sha256']:fail('SOURCE_CHANGED',relative,'Observed input changed')
     out=new_output(output,[tree]);write_json(out/'settings-proof.json',proof)
-    report=dict(schemaVersion=1,toolVersion=__version__,sourceProfile=PROFILE,sourceVersion='2.1.2',
+    report=dict(schemaVersion=1,toolVersion=__version__,sourceProfile=PROFILE,sourceVersion=engine_version,conversionBaseline='2.4',
         versionEvidence='original static AST assignment and settings',sourceRoot=str(tree),sourceRoots={'legacy':str(tree)},bundle='legacy',
         selection=[],inputs=list(inputs.values()),assets=sorted(assets.values(),key=lambda a:a['sourceId']),diagnostics=diagnostics,
         declaredAssets=len(declared),missingDeclaredAssets=missing,settingsProofSha256=sha(read(out/'settings-proof.json')),

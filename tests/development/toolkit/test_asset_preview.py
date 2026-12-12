@@ -25,3 +25,23 @@ class AssetPreview(unittest.TestCase):
    root=Path(td).resolve();Image.new('RGBA',(50,80),'red').save(root/'im.png');m=root/'m.json';m.write_text(json.dumps(dict(schema_version=1,images=[dict(id='own',path='im.png')])))
    r=create(m,root/'native',native_size=True);self.assertEqual(r['images'][0]['display_size'],[50,80]);self.assertEqual(r['images'][0]['scale'],1)
    with self.assertRaises(ValueError):create(m,root/'large',cell_size=[8192,8192])
+
+ def test_crop_uses_source_pixels_and_keeps_source_identity(self):
+  with tempfile.TemporaryDirectory() as td:
+   root=Path(td)
+   image=Image.new('RGB',(8,7),'blue')
+   image.paste('red',(2,1,6,6))
+   image.save(root/'source.png')
+   manifest=root/'spec.json'
+   def specify(box):
+    manifest.write_text(json.dumps({'schema_version':1,'images':[{'id':'region','path':'source.png','crop':box}]}))
+   specify([2,1,6,6])
+   result=create(manifest,root/'sheet',native_size=True)
+   item=result['images'][0]
+   self.assertEqual((item['display_size'],item['scale'],item['crop']),([4,5],1,[2,1,6,6]))
+   self.assertEqual(item['source']['sha256'],hashlib.sha256((root/'source.png').read_bytes()).hexdigest())
+   with Image.open(root/'sheet/sheet.png') as sheet:
+    self.assertEqual(sheet.crop((8,8,12,13)).getcolors(),[(20,(255,0,0))])
+   for box in ([0,0,9,7],[0,2,1,2],[False,0,1,1],None):
+    specify(box)
+    with self.assertRaises(ValueError):create(manifest,root/'bad')

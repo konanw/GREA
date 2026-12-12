@@ -10,7 +10,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-namespace GreaRecoveryUnitySource
+namespace Grea.UnitySource
 {
     public static partial class UnityPrefabStaticReadback
     {

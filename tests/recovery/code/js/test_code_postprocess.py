@@ -5,6 +5,9 @@ import threading
 import tempfile
 import time
 import unittest
+from unittest.mock import patch
+
+from path_support import python_fixture_call
 
 import grea.recovery.code.js.code_postprocess as postprocess
 from grea.recovery.code.js.code_postprocess import _ledger_rows, _normalize_file_results, configure_checkpoint, prepare, request_pause, run
@@ -36,6 +39,12 @@ class CodePostprocessTests(unittest.TestCase):
         self.codex = self.root / 'codex'
         self.output = self.root / 'revision'
         self.fake_cli('import sys\nsys.stdin.read()\n')
+        self.enterContext(patch.object(postprocess.subprocess, 'Popen',
+            python_fixture_call(postprocess.subprocess.Popen, self.codex)))
+        if os.name == 'nt':
+            # The Job backend calls CreateProcessW directly and needs an interpreter.
+            self.enterContext(patch.object(postprocess.interactive, 'start',
+                python_fixture_call(postprocess.interactive.start, self.codex)))
 
     def tearDown(self):
         for before in self.root.glob('*/before'):
@@ -493,7 +502,9 @@ else:
         while time.monotonic() < deadline:
             try:
                 process = json.loads((self.output / 'process.json').read_text())
-                if process.get('state') == 'running': break
+                events = (self.output / 'events.jsonl').read_bytes()
+                if process.get('state') == 'running' and SESSION.encode() in events:
+                    break
             except (FileNotFoundError, json.JSONDecodeError): pass
             time.sleep(0.02)
         else: self.fail('synthetic Codex child did not start')

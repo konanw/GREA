@@ -113,6 +113,41 @@ def test_successful_sequence_and_fresh_output(tmp_path):
         run_scenario(doc, adapter, tmp_path / "result")
 
 
+def test_passed_wait_keeps_the_frame_that_satisfied_its_condition(tmp_path):
+    adapter = Adapter(tmp_path)
+    snapshots = iter(({"values": {"state": "ending"}, "frame": 19},
+                      {"values": {"state": "finished"}, "frame": 20}))
+    adapter.observe = lambda deadline: next(snapshots)
+    doc = scenario(step("ending", "wait", condition="state", equals="ending"),
+                   step("saved", "assert", condition="state", equals="finished"))
+    result = run_scenario(doc, adapter, tmp_path / "result")
+    assert result["status"] == "passed"
+    assert [row["observation"]["frame"] for row in result["steps"]] == [19, 20]
+
+
+def test_pinned_viewport_blocks_input_for_wrong_actual_size(tmp_path):
+    adapter = Adapter(tmp_path)
+    adapter.observe = lambda deadline: dict(width=640, height=480, frame=37, values={"state": "entry"})
+    expected = dict(width=750, height=1334)
+    doc = dict(scenario(step("open", "click", target="main")), viewport=expected)
+    result = run_scenario(doc, adapter, tmp_path / "result")
+    assert result["status"] == "failed" and adapter.clicks == 0
+    failure = result["steps"][0]
+    assert failure["observation"]["frame"] == 37
+    assert failure["viewportMismatch"] == {"expected": expected, "observed": {"width": 640, "height": 480}}
+
+
+@pytest.mark.parametrize("width,expected_status", [(32, "passed"), (750, "failed")])
+def test_capture_pixels_must_match_the_pinned_viewport(tmp_path, width, expected_status):
+    adapter = Adapter(tmp_path)
+    adapter.observe = lambda deadline: dict(width=width, height=32, values={"state": "entry"})
+    doc = dict(scenario(step("frame", "capture")), viewport=dict(width=width, height=32))
+    result = run_scenario(doc, adapter, tmp_path / "result")
+    assert result["status"] == expected_status
+    if width != 32:
+        assert result["steps"][0]["captureMismatch"]["observed"] == {"width": 32, "height": 32}
+
+
 @pytest.mark.parametrize("change", [
     {"target": ""},
     {"target": None},
@@ -371,3 +406,74 @@ def test_follow_preserves_dispatch_error_when_cleanup_is_blocked(tmp_path):
     assert result["status"] == "failed"
     assert "physical_takeover" in row["error"]
     assert "channel is stopped" in row["pointerReleaseError"]
+
+
+@pytest.mark.parametrize("change", [dict(target="NoMethod"), dict(target="A.B", args=["x"] * 9), dict(target="A.B", args=[1])])
+def test_invoke_validates_hook_target_and_string_arguments(change):
+    with pytest.raises(ValueError):
+        validate(scenario(step("hook", "invoke", **dict(dict(target="Game.QA.Hooks.Open"), **change))))
+
+
+def test_invoke_records_the_hook_result_and_needs_an_adapter_method(tmp_path):
+    class HookAdapter(Adapter):
+        def invoke(self, target, args, deadline):
+            self.value = f"{target}:{','.join(args)}"
+            return "opened"
+
+    doc = scenario(step("hook", "invoke", target="Game.QA.Hooks.Open", args=["ShopWindow"]),
+                   step("opened", "assert", condition="state", equals="Game.QA.Hooks.Open:ShopWindow"))
+    result = run_scenario(doc, HookAdapter(tmp_path), tmp_path / "result")
+    assert result["status"] == "passed" and result["steps"][0]["result"] == "opened"
+    plain = run_scenario(scenario(step("hook", "invoke", target="Game.QA.Hooks.Open")), Adapter(tmp_path), tmp_path / "plain")
+    assert plain["status"] == "failed" and "NotImplementedError" in plain["steps"][0]["error"]
+
+
+class SequenceAdapter(Adapter):
+    def capture_sequence(self, name, row, deadline):
+        folder = self.root / name
+        folder.mkdir(parents=True)
+        count = row["frames"] - (1 if row.get("target") == "short" else 0)
+        frames = [dict(index=i, frame=10 + i, time=i / row.get("fps", 60), unscaledDeltaTime=1 / row.get("fps", 60),
+                       file=f"frame-{i:05d}.png") for i in range(count)]
+        return dict(name=name, fps=row.get("fps", 60), requestedFrames=row["frames"], click=row.get("target"), frames=frames,
+                    intervals=dict(expected=1 / 60), folder=str(folder))
+
+
+def test_capture_sequence_step(tmp_path):
+    doc = scenario(step("open", "capture-sequence", frames=6, fps=60, target="Root/Button", crop=[0, 0, 100, 200]))
+    result = run_scenario(doc, SequenceAdapter(tmp_path / "a"), tmp_path / "out")
+    row = result["steps"][0]
+    assert result["status"] == "passed" and row["sequence"]["frames"] == 6 and row["sequence"]["click"] == "Root/Button"
+    short = run_scenario(scenario(step("open", "capture-sequence", frames=3, target="short")), SequenceAdapter(tmp_path / "b"), tmp_path / "out2")
+    assert short["status"] == "failed" and "ended early" in short["steps"][0]["error"]
+    missing = run_scenario(scenario(step("open", "capture-sequence", frames=3)), Adapter(tmp_path), tmp_path / "out3")
+    assert missing["status"] == "failed" and "NotImplementedError" in missing["steps"][0]["error"]
+
+
+@pytest.mark.parametrize("change", [
+    {"frames": 0}, {"frames": 3601}, {"frames": 1.5}, {"fps": 0}, {"fps": 500}, {"crop": [0, 0, 10]},
+    {"crop": [10, 0, 5, 5]}, {"target": ""}, {"startFrames": 0}, {"extra": 1},
+])
+def test_capture_sequence_validation(change):
+    row = step("seq", "capture-sequence", frames=10)
+    row.update(change)
+    with pytest.raises(ValueError):
+        validate(scenario(row))
+
+
+def test_capture_sequence_state_fields():
+    row = step("seq", "capture-sequence", frames=10, track=["Root/Window"], members=["Mover.Speed"], images=False,
+               timeScale=1, pace=True, unscaledClock="dotween")
+    validate(scenario(row))
+
+
+@pytest.mark.parametrize("change", [
+    {"track": []}, {"track": "Root"}, {"members": [""]}, {"images": False}, {"images": "no", "track": ["R"]},
+    {"timeScale": 0}, {"pace": 1}, {"unscaledClock": "spine"}, {"invoke": 3}, {"invoke": "A.B", "target": "X"},
+    {"invoke": "A.B", "invokeArgs": [1]},
+])
+def test_capture_sequence_state_validation(change):
+    row = step("seq", "capture-sequence", frames=10)
+    row.update(change)
+    with pytest.raises(ValueError):
+        validate(scenario(row))

@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 from io import BytesIO
 from PIL import Image
-from grea.recovery.assets.spine import binary_version,atlas_pages,recover_closures
+from grea.recovery.assets.spine import binary_version,atlas_pages,recover_closures,link_source_inputs
 from grea.recovery.targets.prefabs import plan_prefabs
 from grea.recovery.editor.preflight import classify_log, validate_progress
 from grea.recovery.io import sha
@@ -58,6 +58,24 @@ class BoundaryTests(unittest.TestCase):
             self.assertTrue(all(f['path'].startswith('Assets/Game/Content/Spine/') for f in row['files']),row['files'])
             files={Path(f['path']).name:root/'out'/f['path'] for f in row['files']}
             self.assertEqual(next(p for n,p in files.items() if n.endswith('.skel.bytes')).read_bytes(),binary);self.assertEqual(next(p for n,p in files.items() if n.endswith('.atlas.txt')).read_text(),atlas)
+            inputs=[dict(path='native/s.bin',suffix='.bin',sha256=sha(binary),disposition='unconverted'),
+                    dict(path='native/a.atlas',suffix='.atlas',sha256=sha(atlas.encode()),disposition='unconverted'),
+                    dict(path='native/other.bin',suffix='.bin',sha256=sha(b'other'),disposition='unconverted')]
+            coverage=link_source_inputs(inputs,result)
+            self.assertEqual(coverage['sourceInputsMatched'],2)
+            self.assertEqual(coverage['sourceInputsByRole'],{'atlas':1,'skeleton':1})
+            self.assertEqual(coverage['sourceInputsByDisposition'],{'unconverted':2})
+            self.assertEqual(coverage['nativeValidation'],'not_run')
+            self.assertEqual([x['disposition'] for x in inputs],['unconverted']*3)
+            for item in inputs[:2]:
+                link,=item['spineClosureRepresentations'];path=root/'out'/link['path']
+                self.assertEqual(sha(path.read_bytes()),link['sha256'])
+                self.assertEqual(link['match'],'source-byte-sha256')
+            self.assertNotIn('spineClosureRepresentations',inputs[2])
+            incomplete={'skeletons':[dict(row,status='needs_action')]}
+            unmatched=[dict(suffix='.bin',sha256=sha(binary))]
+            self.assertEqual(link_source_inputs(unmatched,incomplete)['sourceInputsMatched'],0)
+            self.assertNotIn('spineClosureRepresentations',unmatched[0])
             inline={'skeleton':{'spine':'3.8-from-4.2.43'},'bones':[{'name':'root'}],'slots':[],'skins':{},'animations':{}}
             skeleton['native']=None;skeleton['document']['instances'][0]['_skeletonJson']=inline
             result=recover_closures(manifest,root/'inline')
@@ -85,6 +103,11 @@ class BoundaryTests(unittest.TestCase):
             self.assertIn('中文区域',atlas_text)
             self.assertEqual(atlas_pages(atlas_text),['E.png'])
             self.assertTrue((root/'pinyin'/Path(atlas_path).parent/'E.png').is_file())
+            changed=[dict(suffix='.atlas',sha256=sha(obj['_atlasText'].encode()))]
+            self.assertEqual(link_source_inputs(changed,chinese)['sourceInputsMatched'],1)
+            exported,=changed[0]['spineClosureRepresentations']
+            self.assertEqual(exported['sha256'],sha((root/'pinyin'/atlas_path).read_bytes()))
+            self.assertNotEqual(exported['sha256'],changed[0]['sha256'])
             finish(root/'pinyin',dict(schemaVersion=1,diagnostics=[]))
             with patch('grea.recovery.assets.spine.open_texture',side_effect=AssertionError('pixel decode repeated')):
                 chinese_reuse=recover_closures(manifest,root/'pinyin-reuse',previous=(root/'pinyin',sha((root/'pinyin/manifest.json').read_bytes())))

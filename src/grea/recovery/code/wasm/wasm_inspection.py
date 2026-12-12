@@ -208,9 +208,9 @@ def inspect(args):
         exact = out/f'{index}.body.bin'
         exact.write_bytes(code)
         view = out/f'{index}.dcmp'
-        view.write_text('// Source module SHA256: '+spec['source']['sha256']+'; functionIndex: '+str(index)+'\n// Unverified C-like review aid. WABT display rounds float literals and may omit required parentheses, print rotations as shifts, or hide shift signedness. Check paired stack-form WAT and exact body bytes.\n' + views[index])
+        view.write_text('// Source module SHA256: '+spec['source']['sha256']+'; functionIndex: '+str(index)+'\n// Unverified C-like review aid. WABT display rounds float literals and may omit required parentheses, print rotations as shifts, or hide shift signedness. Check paired stack-form WAT and exact body bytes.\n' + views[index], newline="\n")
         wat = out/f'{index}.wat'
-        wat.write_text(wat_views[index])
+        wat.write_text(wat_views[index], newline="\n")
         records.append(dict(moduleSha256=spec['source']['sha256'], functionIndex=index, sha256=body['sha256'], sourceOffset=body['offset'], bytes=body['bytes'], exactBody=exact.name, view=view.name, viewSha256=digest(view.read_bytes()), wat=wat.name, watSha256=digest(wat.read_bytes()), typeSignature=body['typeSignature']))
     if forwarders is not None:
         for record in records:
@@ -226,5 +226,11 @@ def inspect(args):
     write_json(out/'function-names.json', names)
     write_json(out/'function-identities.json', {name:dict(moduleSha256=spec['source']['sha256'],functionIndex=index) for name,index in names.items()})
     report = dict(schemaVersion=1, source=dict(path=str(source),sha256=spec['source']['sha256']), request=dict(path=str(manifest),sha256=args.expected_manifest), decompiler=dict(path=executable,version=version,sha256=digest(Path(executable).read_bytes())), disassembler=dict(path=disassembler,version=wat_version,sha256=digest(Path(disassembler).read_bytes())), analysisModuleSha256=digest(reduced), functions=records, sourceExecuted=False, native='not_run', limitations=['Analysis module is not behavior equivalent: unselected bodies are unreachable; data/custom/start sections removed. Never run it.', 'Function names and indices are module-local: retain moduleSha256 with every lookup; cross-module index matches are not identities.', 'Function indices, types, imports and selected body bytes are retained; use original module for data and indirect-call evidence.', 'WABT C-like text is an unverified aid, not recovered C# or proof of semantics. Float literals may be rounded, required parentheses omitted, rotations printed as shifts and shift signedness hidden. Verify arithmetic grouping, integer operations and constants against paired stack-form WAT and exact bytes.', 'No inferred source method names, generic types, field layouts or automatic adoption.'])
+    if getattr(args, 'csharp_view', False):
+        from grea.recovery.code.wasm.wasm_csharp_views import convert
+        csharp, tool = convert(raw, bodies, out)
+        for record in records:
+            record['wasmCSharp'] = csharp[record['functionIndex']]
+        report['wasm2usharp'] = tool
     write_json(out/'wasm-inspection.json', report)
     return dict(status='inspected', functions=len(records), report=str(out/'wasm-inspection.json'), sourceExecuted=False, projectChanged=False, native='not_run')

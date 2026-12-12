@@ -11,7 +11,7 @@ import struct
 from pathlib import Path
 
 from grea.kernel.io import safe, new_output, write_json
-from grea.recovery.code.wasm.unity_method_overlay import source_evidence, pinned, declaration_method_name, native_signature, lift_integer_constant, lift_void_noop, lift_null_reference, lift_out_defaults
+from grea.recovery.code.wasm.unity_method_overlay import decode_dump, source_evidence, pinned, declaration_method_name, native_signature, lift_integer_constant, lift_void_noop, lift_null_reference, lift_out_defaults
 
 _NAME = r'[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*'
 _LIFTS = {'integer-constant': lift_integer_constant, 'null-reference': lift_null_reference,
@@ -125,7 +125,7 @@ def prepare(args):
     used_framework_interfaces = set()
     metadata,declared,fields,functions=source_evidence(manifest.parent,spec,set(indices))
     metadata_raw=pinned(safe(manifest.parent/spec['metadata']['path']),spec['metadata']['sha256'])
-    dump=pinned(safe(manifest.parent/spec['dump']['path']),spec['dump']['sha256']).decode('utf-8-sig')
+    dump=decode_dump(pinned(safe(manifest.parent/spec['dump']['path']),spec['dump']['sha256']))
     blocks={}
     for block in re.split(r'^// Namespace: ',dump,flags=re.M)[1:]:
         match=re.search(r'^(.*) // TypeDefIndex: (\d+)$',block,re.M)

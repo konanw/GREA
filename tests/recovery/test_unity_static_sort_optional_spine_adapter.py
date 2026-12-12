@@ -79,7 +79,7 @@ class OptionalSpineAdapterTests(unittest.TestCase):
         proxy = (ROOT / "src/grea/recovery/targets/UnityStaticSortQueueProxy.cs").read_text()
         adapter = (ROOT / "src/grea/recovery/targets/UnityStaticSortSpineBinding.cs").read_text()
         self.assertNotIn("using Spine.Unity;", proxy)
-        self.assertNotIn("using GreaRecovery.Targets.Spine;", proxy)
+        self.assertNotIn("using Grea.Targets.Spine;", proxy)
         self.assertIn("RegisterOptionalCocosStaticSpineIdentityResolver();", proxy)
         self.assertIn('cocos-static-spine-required-adapter-missing', proxy)
         self.assertIn("applicable = true;", proxy)

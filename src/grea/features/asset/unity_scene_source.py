@@ -178,7 +178,7 @@ def prepare(args):
     out=new_output(args.output,[manifest,project,*(p for p,_ in sources)]);candidate=out/'Unity'
     generated['Assets/Game/Scripts/Services/SceneLighting/SceneEnvironment.cs']=Path(__file__).with_name('SceneEnvironment.cs.txt').read_text()
     for name,code in generated.items():
-        dest=candidate/name;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_text(code)
+        dest=candidate/name;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_text(code, newline="\n")
     from .unity_text import text_payload
     for selection in raw_selections:
         obj=files[selection['file'].lower()].objects[int(selection['id'])]

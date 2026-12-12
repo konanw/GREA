@@ -57,7 +57,7 @@ class UnityFrameworkTests(unittest.TestCase):
                 self.assertFalse(destination.exists())
 
     def test_distinct_samples_are_copied_and_checked_without_game_dependencies_in_packages(self):
-        from grea.features.qa.unity_framework_audit import inspect
+        from grea.unity_framework_audit import inspect
         for name in ('numeric-combat', 'grid-puzzle'):
             with self.subTest(sample=name), tempfile.TemporaryDirectory() as tmp:
                 dest = Path(tmp).resolve() / 'project'
@@ -80,7 +80,7 @@ class UnityFrameworkTests(unittest.TestCase):
                 self.assertNotIn(data['name'], assemblies)
                 assemblies[data['name']] = data
                 name = data['name']
-                if name in {'Grea.Foundation.Contracts', 'Game.Domain', 'Game.Gameplay', 'Game.Services'}:
+                if name in {'Grea.Foundation.Contracts', 'Grea.Game.Contracts', 'Game.Domain', 'Game.Gameplay', 'Game.Services'}:
                     self.assertTrue(data['noEngineReferences'])
                 if 'Tests' in name:
                     self.assertIn('UNITY_INCLUDE_TESTS', data['defineConstraints'])
@@ -112,7 +112,8 @@ class UnityFrameworkTests(unittest.TestCase):
 
         for name in assemblies:
             visit(name)
-        self.assertEqual(len(assemblies), 14)
+        # com.grea.framework holds every framework assembly: foundation, game, uGUI, editor and their tests.
+        self.assertEqual(len(assemblies), 19)
 
     def test_meta_identity_complete_unique_and_no_binary_payloads(self):
         guids = set()
@@ -183,7 +184,7 @@ class UnityFrameworkTests(unittest.TestCase):
             result = prepare_m2.prepare(dest, include_sample=False)
             self.assertFalse(result['includesSample'])
             self.assertEqual(list((dest / 'Assets').iterdir()), [])
-            self.assertTrue((dest / 'Packages/com.grea.foundation/package.json').is_file())
+            self.assertTrue((dest / 'Packages/com.grea.framework/package.json').is_file())
 
 
 if __name__ == '__main__':

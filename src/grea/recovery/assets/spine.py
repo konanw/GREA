@@ -43,6 +43,12 @@ def atlas_pages(text):
 def recover_closures(manifest,destination,previous=None,engine='unity',namespace=DEFAULT_NAMESPACE,overrides=None):
     destination=Path(destination);assets={a['sourceId']:a for a in manifest['assets']}
     inputs={(i.get('bundle',manifest['bundle']),i['path']):i for i in manifest['inputs']}
+    def resolve(sid):
+        seen=set()
+        while sid in assets and assets[sid].get('kind')=='redirect':
+            if sid in seen:fail('SPINE_REDIRECT_CYCLE',sid,'Texture redirect cycle')
+            seen.add(sid);sid=assets[sid].get('redirectTarget')
+        return sid
     def resource(asset):
         bundle=asset.get('bundle',manifest['bundle']);relative=asset.get('native')
         if not relative:fail('SPINE_NATIVE_MISSING',asset['sourceId'],'Native resource not provided')
@@ -101,13 +107,14 @@ def recover_closures(manifest,destination,previous=None,engine='unity',namespace
             for name,ref in zip(names,textures):
                 if Path(name).suffix.lower()!='.png':fail('SPINE_PAGE_FORMAT',name,'Only explicit PNG atlas page outputs supported')
                 key=ref.get('__uuid__') if isinstance(ref,dict) else None
-                sid=asset.get('bundle',manifest['bundle'])+':'+str(key);seen=set()
-                while sid in assets and assets[sid].get('kind')=='redirect':
-                    if sid in seen:fail('SPINE_REDIRECT_CYCLE',sid,'Texture redirect cycle')
-                    seen.add(sid);sid=assets[sid].get('redirectTarget')
+                sid=resolve(asset.get('bundle',manifest['bundle'])+':'+str(key))
                 texture=assets.get(sid)
                 if not texture or texture.get('kind')!='cc.Texture2D':fail('SPINE_TEXTURE_MISSING',str(sid),'Explicit texture dependency not provided')
-                image_raw,image_path=resource(texture)
+                image_asset=texture
+                if manifest.get('sourceProfile')=='cocos-3.4.1-bundle':
+                    from ..sources.cocos34 import texture_image
+                    image_asset,_=texture_image(sid,assets,resolve)
+                image_raw,image_path=resource(image_asset)
                 prior=old_rows.get(asset['sourceId'])
                 if prior and prior['status']=='closure_recovered':
                     atlas_file=next((f for f in prior['files'] if f['path'].endswith(('.atlas','.atlas.txt'))),None)
@@ -116,13 +123,15 @@ def recover_closures(manifest,destination,previous=None,engine='unity',namespace
                     page=next((f for f in prior['files'] if f['path'].endswith('/'+page_name)),None)
                     if (prior.get('sourceSkeletonSha256')!=sha(raw) or atlas_file is None
                             or prior.get('sourceAtlasSha256',sha(old_bytes(atlas_file['path'])))!=sha(atlas.encode('utf-8'))
-                            or dependency is None or dependency['sourceId']!=sid or dependency['sourceSha256']!=sha(image_raw) or page is None):
+                            or dependency is None or dependency['sourceId']!=sid or dependency.get('imageSourceId',sid)!=image_asset['sourceId'] or dependency['sourceSha256']!=sha(image_raw) or page is None):
                         fail('REPLAN_SPINE_SOURCE_CHANGED',asset['sourceId'],'Frozen closure does not match current skeleton/atlas/texture identities')
                     files[name]=old_bytes(page['path']);reused_pages+=1
                 else:
                     image=open_texture(image_raw,Path(image_path).suffix.lower())
                     stream=BytesIO();image.save(stream,format='PNG');files[name]=stream.getvalue();decoded_pages+=1
-                dependencies.append(dict(page=name,sourceId=sid,sourceSha256=sha(image_raw)))
+                dependency=dict(page=name,sourceId=sid,sourceSha256=sha(image_raw))
+                if image_asset is not texture:dependency['imageSourceId']=image_asset['sourceId']
+                dependencies.append(dependency)
             folder=naming.folder(asset['sourceId'],'spine',root=ROOTS[engine]['content'])
             stem=casing.snake(naming.record(asset['sourceId'],'spine','','folder')['stem'])
             page_map={};claimed=set()
@@ -151,7 +160,7 @@ def recover_closures(manifest,destination,previous=None,engine='unity',namespace
                 row['files'].append(dict(path=folder+'/'+name,sha256=sha(data),bytes=len(data)))
                 identity=asset['sourceId']+('/atlas' if name==atlas_name else '/skeleton' if name==stem+skeleton_suffix else '/page/'+name)
                 if engine=='unity':
-                    Path(str(path)+'.meta').write_text('fileFormatVersion: 2\nguid: '+unity.guid(namespace,identity)+'\n',encoding='utf-8')
+                    Path(str(path)+'.meta').write_text('fileFormatVersion: 2\nguid: '+unity.guid(namespace,identity)+'\n',encoding='utf-8', newline='\n')
                 else:
                     uid=cocos.identity(namespace,identity)
                     if name==stem+skeleton_suffix and compatible:meta=cocos.meta(uid,'spine-data','1.2.7',dict(atlasUuid=atlas_uuid))
@@ -170,3 +179,41 @@ def recover_closures(manifest,destination,previous=None,engine='unity',namespace
                 unresolved=sum(r['status']!='closure_recovered' for r in results),nativeValidation='not_run',naming=naming.report(),decodedPages=decoded_pages,reusedPages=reused_pages)
     (destination/'Analysis').mkdir(parents=True,exist_ok=True)
     write_json(find_analysis(destination,'spine-closures.json'),report);return report
+
+
+def link_source_inputs(records, report):
+    """Link byte-identical source inputs to recovered Spine files without claiming native validation."""
+    from collections import Counter
+
+    index = {}
+    for closure in report.get('skeletons', []):
+        if closure.get('status') != 'closure_recovered':
+            continue
+        files = {item['path']: item for item in closure.get('files', []) if 'path' in item and 'sha256' in item}
+        pairs = [('atlas', '.atlas', closure.get('sourceAtlasSha256'), closure.get('atlasPath'))]
+        if closure.get('skeletonSource') == 'native-binary':
+            pairs.append(('skeleton', '.bin', closure.get('sourceNativeSha256'), closure.get('skeletonPath')))
+        for role, suffix, digest, path in pairs:
+            target = files.get(path)
+            if not isinstance(digest, str) or not target:
+                continue
+            # Binary skeleton outputs must still be the exact original bytes.
+            if role == 'skeleton' and target['sha256'] != digest:
+                continue
+            link = dict(sourceId=closure['sourceId'], role=role, path=path,
+                        sha256=target['sha256'], match='source-byte-sha256', nativeValidation='not_run')
+            index.setdefault((suffix, digest), []).append(link)
+    roles = Counter()
+    dispositions = Counter()
+    matched = 0
+    for record in records:
+        links = index.get((record.get('suffix'), record.get('sha256')), [])
+        if not links:
+            continue
+        record['spineClosureRepresentations'] = sorted(links, key=lambda row: (row['sourceId'], row['role'], row['path']))
+        matched += 1
+        roles.update({link['role'] for link in links})
+        dispositions[record.get('disposition', 'unknown')] += 1
+    return dict(sourceInputsMatched=matched, sourceInputsByRole=dict(sorted(roles.items())),
+                sourceInputsByDisposition=dict(sorted(dispositions.items())),
+                match='byte_identity_only', nativeValidation='not_run')

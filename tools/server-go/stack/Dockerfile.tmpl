@@ -1,0 +1,13 @@
+FROM golang:1.26-alpine@sha256:a6a091eac01ceac4b97496fe2957a49b6cdd83365337d5f46f6f73710424e805 AS build
+WORKDIR /src
+ENV CGO_ENABLED=0 GOTOOLCHAIN=local GOWORK=off GOPROXY=off GOSUMDB=off
+COPY . .
+RUN go build -mod=vendor -trimpath -ldflags='-s -w' -o /out/__BINARY__ __PACKAGE__
+RUN mkdir -p /out/assets
+__ASSET_COPIES__
+FROM scratch
+COPY --from=build /out/__BINARY__ /app/__BINARY__
+COPY --from=build /out/assets/ /app/
+USER 10001:10001
+WORKDIR /app
+ENTRYPOINT ["/app/__BINARY__"]

@@ -20,7 +20,7 @@ def name(value):
     return value
 
 
-def emit(source,model_path,output,numeric_fields,language='ts',namespace=DEFAULT_NAMESPACE,root_namespace='Game'):
+def emit(source,model_path,output,numeric_fields,language='ts',namespace=DEFAULT_NAMESPACE,root_namespace='Grea'):
     source=safe(source);model_path=safe(model_path);raw=read(source);model_raw=read(model_path);model=load(model_raw)
     if not isinstance(namespace,str)or not re.fullmatch(r'[A-Za-z0-9_.-]{1,80}',namespace):fail('CODE_NAMESPACE',str(namespace),'Expected bounded identity namespace')
     if language not in ('ts','js'):fail('CODE_LANGUAGE',str(language),'Expected ts or js')

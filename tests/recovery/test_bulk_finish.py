@@ -27,6 +27,20 @@ class BulkFinishTests(unittest.TestCase):
             with patch('subprocess.Popen',side_effect=AssertionError('planning must not launch')):result=finish.execute(**opts)
             self.assertEqual(result['status'],'planned');self.assertFalse((opts['candidate']/'Analysis/bulk-finish-plan.json').exists());self.assertFalse((opts['candidate']/'Assets/Editor/UnityBulkFinish.cs').exists())
 
+    def test_helper_and_entry_follow_the_exported_importer_namespace(self):
+        with tempfile.TemporaryDirectory() as temp:
+            opts = self.fixture(Path(temp).resolve())
+            project, prepared = opts['candidate'], opts['preparation']
+            write_json(project/'manifest.json', {'generatedCodeRootNamespace': 'Grea'})
+            opts['expected_manifest'] = sha((project/'manifest.json').read_bytes())
+            helper = finish.finish_helper(project)
+            self.assertIn(b'namespace Grea\n{', helper)
+            (prepared/'UnityBulkFinish.cs').write_bytes(helper)
+            receipt = json.loads((prepared/'preparation.json').read_text())
+            receipt.update(sourceManifestSha256=opts['expected_manifest'], helperSha256=sha(helper))
+            write_json(prepared/'preparation.json', receipt)
+            self.assertEqual(finish.execute(**opts)['method'], 'Grea.GreaRecoveryImporter.FinishBulkBatch')
+
     def test_changed_frozen_prefab_or_helper_is_refused_before_output(self):
         for kind in ['prefab','helper']:
             with self.subTest(kind=kind),tempfile.TemporaryDirectory()as temp:

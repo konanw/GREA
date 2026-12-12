@@ -246,13 +246,17 @@ def inspect_bytes(raw, schema_job=None, schema_cache=None, parse_limits=None, pa
                         row['nativePrefix']=dict(status='unreadable',error=str(prefix_error)[:240])
             row['parseMetrics'].update(inlineValues=counter[0],streamedValues=sum(b['length']for b in blocks)if row['status']=='parsed'else 0)
             objects.append(row)
-    return dict(schemaVersion=1, sourceFamily='unity', provider=dict(name='UnityPy',version=PROVIDER_VERSION),
+    document = dict(schemaVersion=1, sourceFamily='unity', provider=dict(name='UnityPy',version=PROVIDER_VERSION),
                 parseLimits=limits,parseUsage=dict(inlineValues=typed_values,payloadBytes=writer.total if writer else 0,payloadChunks=len(writer.files)if writer else 0),
                 payloadFiles=writer.files if writer else [],identifierEncoding='signed-int64-decimal-string-v1', files=files, objects=objects, embeddedSchemas=schemas, borrowedSchemas=borrowed_schemas,
                 summary=dict(serializedFiles=len(files), objects=len(objects),
                              parsed=sum(o['status']=='parsed' for o in objects),
                              unparsed=sum(o['status']=='unparsed' for o in objects), borrowedSchemaParsed=sum(o['status']=='parsed' and o['typeTreeSource']=='exact-frozen-bundle' for o in objects), externalTextureTokens=sum(o.get('texturePayload',{}).get('kind')=='external-key-token-candidate' for o in objects), invalidInlineTextures=sum(o.get('texturePayload',{}).get('kind')=='invalid-inline-etc1' for o in objects), types=dict(Counter(o['type'] for o in objects))),
                 sourceCodeExecuted=False, externalFilesResolved=False, nativeExport='not_run')
+    if schema_job and 'il2cppLayouts' in schema_job:
+        from grea.recovery.unity.unity_stripped_layouts import recover
+        recover(document, assets, schema_job, digest(raw), schema_node, portable)
+    return document
 
 
 def astc_header(raw,width,height,hint=None):
@@ -312,7 +316,7 @@ def hydrate_manifest(job_path,output):
                     wholeContainerComplete=status=='hydrated',resolved=resolved,missing=missing,deferred=deferred,diagnostics=diagnostics,
                     originalSourceWritten=False,sourceCodeExecuted=False,pixelsDecoded=bool(resolved),serializationCommitted=False,inventoryComplete=False,
                     canonicalPixelDecoder=(resolved[0]['decoder']if resolved and len({r['decoder']for r in resolved})==1 else'per-cache-family-pinned-decoder'))
-        report.update(extra);output.write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+        report.update(extra);output.write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n',encoding='utf-8', newline="\n")
     if chosen is not None:
         for key,row in chosen.items():
             actual=before.get(key)
@@ -432,7 +436,7 @@ def export_selected_textures(job_path,output):
                             sourceSettings={k:before.get(k)for k in ('m_ColorSpace','m_TextureSettings','m_MipCount','m_TextureDimension')},
                             payloadPath=relative,width=w,height=h,**{k:p[k]for k in ('rgbaRawSha256','logicalPath','cacheSha256','normalization','decoder')}))
     if any(digest(Path(job['paths'][k]).read_bytes())!=job['pins'][k]for k in raw):raise ValueError('An export input changed during readback')
-    output.write_text(json.dumps(dict(schemaVersion=1,status='selected-pixels-verified',textures=records,unselectedObjectsUnchanged=True,sourceAndDerivativeUnchanged=True,sourceCodeExecuted=False),ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+    output.write_text(json.dumps(dict(schemaVersion=1,status='selected-pixels-verified',textures=records,unselectedObjectsUnchanged=True,sourceAndDerivativeUnchanged=True,sourceCodeExecuted=False),ensure_ascii=False,indent=2)+'\n',encoding='utf-8', newline="\n")
 
 
 def quarantine_invalid_textures(job_path,output):
@@ -463,7 +467,7 @@ def quarantine_invalid_textures(job_path,output):
     report=dict(schemaVersion=1,status='quarantined',sourceSha256=digest(raw),removed=removed,
         derivedSha256=digest(encoded),derivedBytes=len(encoded),retainedObjects=len(after),retainedObjectsUnchanged=True,
         sourceCodeExecuted=False,pixelsFabricated=False,referencesToRemovedObjects='unresolved-not-replaced',originalRetainedByConversion=True)
-    output.write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n')
+    output.write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n', newline="\n")
 
 
 def index_manifest(manifest_path,output):
@@ -492,7 +496,7 @@ def index_manifest(manifest_path,output):
         with source.open('rb') as stream:after=stream.read(MAX_BYTES+1)
         if digest(after)!=item['sha256']:raise ValueError('Source changed while indexing')
         rows.append(row)
-        if i%16==0:(output.parent/'index-progress.json').write_text(json.dumps(dict(processed=i+1,total=len(job['files']))))
+        if i%16==0:(output.parent/'index-progress.json').write_text(json.dumps(dict(processed=i+1,total=len(job['files']))), newline="\n")
     report=dict(schemaVersion=1,provider=dict(name='UnityPy',version=PROVIDER_VERSION),containers=rows,
         sourceManifestSha256=job['sourceManifestSha256'],identifierEncoding='signed-int64-decimal-string-v1',
         summary=dict(containers=len(rows),indexed=sum(r['status']=='indexed' for r in rows),failed=sum(r['status']=='failed' for r in rows),objects=object_count,inputBytes=total),
@@ -529,11 +533,11 @@ def inspect_batch(job_path, output):
             receipt.update(status='failed',error=dict(type=type(error).__name__,message=str(error)[:300]))
         receipt['performance']=runtime_stats(started)
         receipt['sourceUnchanged']=digest(source.read_bytes())==row['sha256']
-        (dest/'inspection.json').write_text(json.dumps(receipt,indent=2)+'\n')
+        (dest/'inspection.json').write_text(json.dumps(receipt,indent=2)+'\n', newline="\n")
         reports.append(dict(path=str(source),inspection=str(dest),receipt=receipt))
-        (output.parent/'batch-progress.json').write_text(json.dumps(dict(processed=index+1,total=len(rows)))+'\n')
+        (output.parent/'batch-progress.json').write_text(json.dumps(dict(processed=index+1,total=len(rows)))+'\n', newline="\n")
     output.write_text(json.dumps(dict(schemaVersion=1,files=reports,schemaBundlesRead=len(pool['files'])if pool else 0,
-                                     containersInspected=len(rows),sourceCodeExecuted=False),separators=(',',':'))+'\n')
+                                     containersInspected=len(rows),sourceCodeExecuted=False),separators=(',',':'))+'\n', newline="\n")
 
 
 def main():
@@ -552,7 +556,7 @@ def main():
     data = inspect_bytes(raw, schema_job,parse_limits=limits,payload_root=output.parent)
     data['source'] = dict(bytes=len(raw), sha256=digest(raw))
     write_document(output,data)
-    (output.parent/'reader-runtime.json').write_text(json.dumps(runtime_stats(started)))
+    (output.parent/'reader-runtime.json').write_text(json.dumps(runtime_stats(started)), newline="\n")
 
 
 if __name__ == '__main__':

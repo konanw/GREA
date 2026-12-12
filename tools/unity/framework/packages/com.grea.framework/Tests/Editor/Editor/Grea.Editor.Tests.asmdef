@@ -1,0 +1,27 @@
+{
+  "name": "Grea.Editor.Tests",
+  "references": [
+    "Grea.Editor",
+    "Grea.Foundation.Runtime",
+    "Grea.UI.UGUI"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "autoReferenced": false,
+  "noEngineReferences": false,
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ],
+  "defineConstraints": [
+    "GREA_URP",
+    "UNITY_INCLUDE_TESTS"
+  ],
+  "versionDefines": [
+    {
+      "name": "com.unity.render-pipelines.universal",
+      "expression": "",
+      "define": "GREA_URP"
+    }
+  ]
+}

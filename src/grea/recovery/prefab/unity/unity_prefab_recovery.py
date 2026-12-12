@@ -448,7 +448,7 @@ def recover(request_path, expected_request, output):
         if dest.exists():
             fail("UNITY_PREFAB_ENUM_PATH_COLLISION", str(dest), "Enum would overwrite a selected file")
         dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_text(text)
+        dest.write_text(text, newline='\n')
     for assembly in sorted({r["identity"]["assembly"] for r in code_records} | {key[0] for key in enums}):
         if assembly == "Assembly-CSharp.dll":
             continue
@@ -461,7 +461,7 @@ def recover(request_path, expected_request, output):
     tags = "ExportedProject/ProjectSettings/TagManager.asset"
     if tags in rows:
         (project / "ProjectSettings/TagManager.asset").write_bytes(payload(tags))
-    (project / "ProjectSettings/ProjectVersion.txt").write_text("m_EditorVersion: 6000.6.2f1\n")
+    (project / "ProjectSettings/ProjectVersion.txt").write_text("m_EditorVersion: 6000.6.2f1\n", newline='\n')
     write_json(project / "Packages/manifest.json", dict(dependencies={"com.unity.ugui": "2.6.0"}))
     write_json(project / "Analysis/Evidence/source-graph.json", graph)
     write_json(project / "Analysis/Evidence/source-inputs.json", source_evidence)

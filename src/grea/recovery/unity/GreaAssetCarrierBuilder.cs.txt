@@ -1,0 +1,103 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using UnityEditor;
+using UnityEngine;
+
+// Rebuilds recovered assets as AssetBundles for the Editor's active build target.
+// Inputs: GREA_ASSET_CARRIER_PLAN (asset-carriers.json of the kit) and GREA_ASSET_CARRIER_OUTPUT (a new directory).
+// Every planned asset has to import with the planned GUID and without a missing script; every member that
+// answers an original resource key is loaded back from its rebuilt carriers by its original address.
+public static class GreaAssetCarrierBuilder
+{
+    [Serializable] class Member { public string asset, guid, key, address, name, type; }
+    [Serializable] class Carrier { public string id; public string[] dependencies; public Member[] members; }
+    [Serializable] class Plan { public int schemaVersion; public string buildTarget; public Carrier[] bundles; }
+    [Serializable] class Built { public string id, file, sha256; public long bytes; public string[] dependencies; }
+    [Serializable] class Result { public int schemaVersion = 1; public string buildTarget, planSha256; public Built[] bundles; }
+
+    static string Digest(byte[] bytes)
+    {
+        using (var hash = SHA256.Create())
+            return BitConverter.ToString(hash.ComputeHash(bytes)).Replace("-", "").ToLowerInvariant();
+    }
+
+    public static void Run()
+    {
+        string planPath = Environment.GetEnvironmentVariable("GREA_ASSET_CARRIER_PLAN");
+        string output = Environment.GetEnvironmentVariable("GREA_ASSET_CARRIER_OUTPUT");
+        if (string.IsNullOrEmpty(planPath) || string.IsNullOrEmpty(output))
+            throw new InvalidDataException("Set GREA_ASSET_CARRIER_PLAN and GREA_ASSET_CARRIER_OUTPUT");
+        if (Directory.Exists(output) && Directory.EnumerateFileSystemEntries(output).Any())
+            throw new InvalidDataException("The carrier output directory must be new or empty");
+        byte[] raw = File.ReadAllBytes(planPath);
+        var plan = JsonUtility.FromJson<Plan>(Encoding.UTF8.GetString(raw));
+        var target = EditorUserBuildSettings.activeBuildTarget;
+        if (plan.schemaVersion != 1 || plan.bundles == null || plan.bundles.Length == 0)
+            throw new InvalidDataException("Unsupported asset carrier plan");
+        if (plan.buildTarget != target.ToString())
+            throw new InvalidDataException("The plan is for " + plan.buildTarget + " but the Editor builds " + target);
+        AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+        foreach (var carrier in plan.bundles)
+            foreach (var member in carrier.members)
+            {
+                if (AssetDatabase.AssetPathToGUID(member.asset) != member.guid)
+                    throw new InvalidDataException("Planned asset is absent or has another GUID: " + member.asset);
+                var main = AssetDatabase.LoadMainAssetAtPath(member.asset);
+                if (!main)
+                    throw new InvalidDataException("Planned asset does not import: " + member.asset);
+                if (main is GameObject root)
+                    foreach (var transform in root.GetComponentsInChildren<Transform>(true))
+                        if (GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(transform.gameObject) != 0)
+                            throw new InvalidDataException("Missing script in " + member.asset + " at " + transform.name);
+            }
+        var builds = plan.bundles.Select(carrier => new AssetBundleBuild {
+            assetBundleName = carrier.id,
+            assetNames = carrier.members.Select(m => m.asset).ToArray(),
+            addressableNames = carrier.members.Select(m => m.address).ToArray()
+        }).ToArray();
+        Directory.CreateDirectory(output);
+        var manifest = BuildPipeline.BuildAssetBundles(output, builds,
+            BuildAssetBundleOptions.ChunkBasedCompression | BuildAssetBundleOptions.ForceRebuildAssetBundle, target);
+        if (!manifest)
+            throw new InvalidDataException("Asset carrier build failed");
+        var files = plan.bundles.ToDictionary(c => c.id, c => Path.Combine(output, c.id.ToLowerInvariant()));
+        var loaded = new Dictionary<string, AssetBundle>();
+        try
+        {
+            // Dependencies stay open while a member is read, as the Player holds them.
+            foreach (var carrier in plan.bundles)
+            {
+                var bundle = AssetBundle.LoadFromFile(files[carrier.id]);
+                if (!bundle) throw new InvalidDataException("Cannot open rebuilt carrier " + carrier.id);
+                loaded[carrier.id] = bundle;
+            }
+            foreach (var carrier in plan.bundles)
+                foreach (var member in carrier.members.Where(m => !string.IsNullOrEmpty(m.key)))
+                {
+                    var value = loaded[carrier.id].LoadAsset(member.address);
+                    if (!value)
+                        throw new InvalidDataException("Rebuilt member does not load: " + member.key);
+                    if (!string.IsNullOrEmpty(member.type) && value.GetType().Name != member.type)
+                        throw new InvalidDataException("Rebuilt member " + member.key + " is a " + value.GetType().Name + ", not a " + member.type);
+                    if (!string.IsNullOrEmpty(member.name) && value.name != member.name)
+                        throw new InvalidDataException("Rebuilt member " + member.key + " is named " + value.name);
+                }
+        }
+        finally
+        {
+            foreach (var bundle in loaded.Values) bundle.Unload(true);
+        }
+        var built = plan.bundles.Select(carrier => {
+            byte[] bytes = File.ReadAllBytes(files[carrier.id]);
+            return new Built { id = carrier.id, file = carrier.id.ToLowerInvariant(), sha256 = Digest(bytes), bytes = bytes.LongLength,
+                               dependencies = manifest.GetDirectDependencies(carrier.id.ToLowerInvariant()) };
+        }).ToArray();
+        File.WriteAllText(Path.Combine(output, "built.json"),
+            JsonUtility.ToJson(new Result { buildTarget = target.ToString(), planSha256 = Digest(raw), bundles = built }, true));
+        Debug.Log("GREA-ASSET-CARRIERS built=" + built.Length + " target=" + target);
+    }
+}

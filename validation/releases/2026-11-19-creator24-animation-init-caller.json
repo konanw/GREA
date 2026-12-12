@@ -1,0 +1,131 @@
+{
+  "regression": {
+    "testsPassed": 173,
+    "subtestsPassed": 233,
+    "logSha256": "025176ffcb8c41a3c4085ea03b15f423ed773392adeeab77335139f0a6df3da3"
+  },
+  "scope": "Creator 24 receiver-call evidence",
+  "conversionStatus": "partial",
+  "inventorySha256": "fb2a9bec0a0bc98714b25f9e5a9051158e022890301ba8093487e31b8528cde0",
+  "moduleLibrarySha256": "9613efeebc3e126286136ac96fc4c21be9ad5dc308ba571605c1b63a42f83aa8",
+  "comparedUnityAssetFiles": 43915,
+  "byteIdenticalFiles": 43788,
+  "packageStagePinOnlyFiles": 127,
+  "verifiedStagePins": [
+    "Structured/inspect/source-manifest.json",
+    "Structured/normalize/ir.json"
+  ],
+  "comparedAgainst": "2026-11-19-creator24-38-bundle-load.json",
+  "chain": [
+    "Loading.startLoading",
+    "Loading.reset",
+    "animNode.getComponent(cc.Animation).play",
+    "cc.Animation.prototype.playAdditive",
+    "this._init"
+  ],
+  "game": {
+    "path": "main/subpackages/main/game.js",
+    "sha256": "21af08e48846f6ad1a2e0673b0c945358136723b1664f0cd1f6ec9b3df6c5cb5",
+    "startLoading": {
+      "startByte": 3619345,
+      "endByteExclusive": 3619380,
+      "sha256": "4aa0b8d8560640e81b87424b2eb653eab8e2c8f1ede7ca72a860c486874a27d5"
+    },
+    "reset": {
+      "startByte": 3622738,
+      "endByteExclusive": 3622766,
+      "sha256": "f67fb8a5e151641602f1b3e06db53a2f5cae7c6e7b89e436469a28a0612533cb"
+    },
+    "playCall": {
+      "startByte": 3622870,
+      "endByteExclusive": 3622917,
+      "sha256": "b102d96ca6d51a7d1d36cd4a935574196f18d5540df7f80e70da1deff0ca7695"
+    }
+  },
+  "scene": {
+    "id": "main:b1eeaece-beb2-4d2e-b441-39185ba6268b",
+    "node": "main:b1eeaece-beb2-4d2e-b441-39185ba6268b#7",
+    "nodeName": "loadingIcon",
+    "component": "main:b1eeaece-beb2-4d2e-b441-39185ba6268b#7/components/0",
+    "defaultClip": "main:1fc1e1d2-4289-4624-9e77-4f40e1f1b563",
+    "clipName": "loading_iconjump",
+    "seconds": 0.6666666666666666,
+    "sampleRate": 30
+  },
+  "engine": {
+    "path": "app/game.js",
+    "sha256": "6ff7859cfe0694f863a46ae8bc5050bcaa45854ba6dfd7a567480ba0069d7d57",
+    "factory": "123",
+    "play": {
+      "binding": "projected_member",
+      "evidence": {
+        "end": 547642,
+        "sha256": "f74600db8405276b258409f7aae21968da347d7e20be0227e02306b654eed32f",
+        "start": 547625
+      },
+      "member": "playAdditive",
+      "receiverMember": "cc.Animation.prototype.playAdditive"
+    },
+    "playAdditive": {
+      "binding": "runtime_lookup",
+      "evidence": {
+        "end": 547744,
+        "sha256": "43eb8f611e661c495ad1af67ef6ee5a534f8829c9e9773a34d5b710cf000e553",
+        "start": 547734
+      },
+      "member": "_init",
+      "receiverMember": "cc.Animation.prototype._init"
+    },
+    "originalInitDefinition": {
+      "startByte": 550044,
+      "endByteExclusive": 550066,
+      "sha256": "a02afb4e683f643fc0367a0e83ca8d868db90813cf28611780f07522d372db1b"
+    },
+    "animatorFactoryImport": {
+      "startByte": 546164,
+      "endByteExclusive": 546203,
+      "sha256": "a39a257c2912dcf65e61b58be2eb7cf3268a3296bc2a7db593cf6a38f996f3f1"
+    },
+    "animatorFactoryId": "9",
+    "publishedAnimation": {
+      "factories": [
+        "123"
+      ],
+      "reason": "existing_runtime_binding",
+      "status": "compiled_provider"
+    },
+    "sdkSource": "cocos2d/core/components/CCAnimation.js",
+    "sdkVersion": "2.4.15",
+    "sdkSourceSha256": "1c13347919ec0d50d9bad91eaf8dc0a05830be3799331b1725d0d9b556e73618"
+  },
+  "runtime": [
+    {
+      "route": "fresh",
+      "stockPlayerLogSha256": "50619f8629001dd06bf606dd51a792f11862fabacdf3a7c2abc51695f9241f7d",
+      "diagnosticCopyLogSha256": "f34638f243017dda477ca388f62e89b116e3356855674f1402636ca0cb020c1a",
+      "managedFrames": [
+        "Engine749e38504e6f.SourceModule_14e191d58d83+<>c.<Initialize_28_0>b__28_0",
+        "Engine749e38504e6f.SourceModule_14e191d58d83+<>c.<Initialize_27_0>b__27_0",
+        "SourceModule_d78532d5e2a8+<>c__DisplayClass1647_28.<Initialize_1647_0>b__152",
+        "SourceModule_d78532d5e2a8+<>c__DisplayClass1647_16.<Initialize_1647_0>b__92"
+      ],
+      "i18nCompleted": true,
+      "handledMainError": "ReferenceError: location is not defined"
+    },
+    {
+      "route": "returning",
+      "stockPlayerLogSha256": "e1b02c98548bf652832864bb94a3013c797cdf12f2a5f73d5fe9c8448bdb2003",
+      "diagnosticCopyLogSha256": "b9123f01668c25d33d68bf68c4beeacc0f88ada3d8c6eac1585fe989d9fb6ad1",
+      "managedFrames": [
+        "Engine749e38504e6f.SourceModule_14e191d58d83+<>c.<Initialize_28_0>b__28_0",
+        "Engine749e38504e6f.SourceModule_14e191d58d83+<>c.<Initialize_27_0>b__27_0",
+        "SourceModule_d78532d5e2a8+<>c__DisplayClass1647_28.<Initialize_1647_0>b__152",
+        "SourceModule_d78532d5e2a8+<>c__DisplayClass1647_16.<Initialize_1647_0>b__92"
+      ],
+      "i18nCompleted": true,
+      "handledMainError": "ReferenceError: location is not defined"
+    }
+  ],
+  "observationMethod": "Managed exception stack captured in copies of the stock Player. Cold-start milestones and scene activation measured in separate production and observation Players.",
+  "outcome": "Animation._init is present in the published engine. It closes over the animation-animator import and is absent from the recovered receiver. Both saves pass i18n. Main.onLoad also reports a missing global location during GameConfig.init."
+}

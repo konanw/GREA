@@ -1,0 +1,152 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-11-17",
+  "scope": "Opt-in Creator 2.4 registration and package loading in a standalone macOS Mono validation Player.",
+  "input": {
+    "mainSourceSha256": "21af08e48846f6ad1a2e0673b0c945358136723b1664f0cd1f6ec9b3df6c5cb5",
+    "bytes": 7147892,
+    "scopeManifestSha256": "8c891ef8addb6195fa61b66cb3488017da6d726d85763e1994cf1e735e32d34e",
+    "bootstrapSha256": "6ff7859cfe0694f863a46ae8bc5050bcaa45854ba6dfd7a567480ba0069d7d57"
+  },
+  "candidate": {
+    "command": "grea code draft --source <source> --scope-manifest <scope> --expected-source <sha256> --host-profile cocos-2.4-registration --out <candidate>",
+    "exitCode": 1,
+    "receiptStatus": "partial",
+    "manifestSha256": "7d85a0dd9cdcd177a889175bf5e9c5d25fd18ee95fd44e8824a9873b34e00d50",
+    "profileSha256": "3e1da8eaa9f5c16133a5592835b6d5dd5680ed9929313fbb6046336b0181ec87",
+    "namedRootFactories": 1,
+    "staticScriptFramePushCallSites": {
+      "wholeSource": 914,
+      "inScope": 874,
+      "measurement": "Acorn CallExpression nodes whose callee is cc._RF.push, counted by byte span against the pinned exclusions. Branches and execution counts are determined at runtime."
+    },
+    "reportedSourceFunctions": 35656,
+    "csharpFiles": 268,
+    "compileErrors": 0
+  },
+  "cliMcpParity": {
+    "fixture": "tests/recovery/code/js/test_cocos_registration_host.py#SOURCE",
+    "fixtureSha256": "f323b0cc69da0e1821d1897144911865f00432dcb9ce30501624a737fecae9d8",
+    "cliExit": 1,
+    "mcpEnvelope": "partial",
+    "files": 6,
+    "packageIds": [
+      "pkg/value.js",
+      "pkg/main.js"
+    ],
+    "generatedCSharpSha256": "ad4bd5571bb6153693bbbfa3e23e51701d6012c35ef7fe05a035fe18e26dabdb",
+    "pinnedReuse": "Plain to profile to plain produces 4, 6 and 4 C# files respectively; each set is byte-identical to a fresh candidate of that mode."
+  },
+  "native": {
+    "engine": "Unity 6000.6.2f1",
+    "backend": "Mono",
+    "target": "StandaloneOSX",
+    "machines": [
+      "arm64"
+    ],
+    "gameGraphics": "batchmode -nographics",
+    "buildResult": "Success",
+    "packagedSourceAssemblySha256": "7f4c1c1d561a3c3d778a5354ea4bcff671a65d34034be8b6c20acab86891a8d9",
+    "compilerOutputSameBytes": true,
+    "coldLaunchExitCodes": [
+      0,
+      0
+    ],
+    "coldReadSha256": [
+      "18fd28da39cfc963a0913d138a7731e5ee9424e9a0fadc3b73880c581d756947",
+      "18fd28da39cfc963a0913d138a7731e5ee9424e9a0fadc3b73880c581d756947"
+    ],
+    "normalizedResultSha256": "8beb4f1ada07cf37c6a78f192bc13e36916c9c7d877a2cc08c097399c832e76e",
+    "normalization": "UTF-8 LF, all result rows except stack addresses. Both launches match.",
+    "host": {
+      "development": false,
+      "debug": false,
+      "isBrowser": false,
+      "isNative": true,
+      "platform": "cc.sys.MACOS",
+      "os": "cc.sys.OS_OSX",
+      "includeSpine": true
+    },
+    "packageRequireCompleted": false,
+    "scriptFramePushes": 25,
+    "scriptFramePops": 25,
+    "registeredClasses": 25,
+    "classesWithSerializedTypeId": 21,
+    "firstUnsupported": {
+      "operation": "new cc.RenderTexture()._getHash()",
+      "hostPath": "cc.RenderTexture",
+      "errorName": "HostNotBoundError"
+    }
+  },
+  "sourceChecks": {
+    "serializedComponent": {
+      "assetPackSha256": "92122c986c6ed04ab98f01a2d039fb1d5f3921580a414f6e2420f7efc4fe64ea",
+      "decodedPayloadSha256": "4807b69227aba10d693c4ca3d9dd8feb47d025cffe4812e60763af08b664e72c",
+      "sectionOrdinal": 8,
+      "instanceIndex": 34,
+      "nodeIndex": 6,
+      "nodeContainsComponentReference": true,
+      "serializedTypeIdSha256": "786f0f89ff1f00c4eb3818af97034962caf0bf3af2649bf00b682b95e939e05b",
+      "lookupReturnedRegisteredClass": true
+    },
+    "callbackRegistration": {
+      "sourceBytes": {
+        "start": 57314,
+        "end": 57393,
+        "sha256": "37cbc97b3ccef0def011ec8f8f17db2d1b94be8b6dd536113fd55de0aff3631f"
+      },
+      "nodeCounts": [
+        0,
+        1,
+        1
+      ],
+      "playerCounts": [
+        0,
+        1,
+        1
+      ],
+      "callbackReferencePreserved": true
+    },
+    "touchRelease": {
+      "sourceBytes": {
+        "start": 14254,
+        "end": 14336,
+        "sha256": "5856da527b8ce120431c3d38dc355a794190689b190dfae61ee4d5592a31a56c"
+      },
+      "nodeState": [
+        false,
+        null,
+        null
+      ],
+      "playerState": [
+        false,
+        null,
+        null
+      ]
+    },
+    "comparison": "Only the two pinned function expressions ran in a Node VM. The Player executed the generated C# from the full scoped candidate; the touch-release receiver was seeded independently of a scene."
+  },
+  "verification": {
+    "suites": [
+      "tests/recovery/code/js",
+      "tests/architecture tests/repository tests/interface tests/contracts"
+    ],
+    "results": [
+      "445 passed, 1 skipped, 47 subtests passed",
+      "139 passed, 1 skipped, 348 subtests passed"
+    ],
+    "checks": [
+      "generated contracts",
+      "command reference",
+      "skill command examples",
+      "skill closure",
+      "documentation links and semantic references"
+    ]
+  },
+  "remaining": [
+    "Graphics resource creation and drawing",
+    "full package initialization",
+    "scene startup and gameplay",
+    "consumer adoption"
+  ]
+}

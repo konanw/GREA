@@ -89,7 +89,7 @@ def unpack(archive, url, root, entry):
         with source, path.open('xb') as dst:
             shutil.copyfileobj(source, dst)
         path.chmod(0o755 if mode & 0o111 else 0o644)
-    if url.endswith('.zip'):
+    if url.endswith(('.zip', '.nupkg')):
         with zipfile.ZipFile(archive) as z:
             for info in z.infolist():
                 mode = info.external_attr >> 16

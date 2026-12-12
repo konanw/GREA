@@ -1,0 +1,134 @@
+{
+  "schemaVersion": 1,
+  "generatedScripts": {
+    "sourceEntrySha256": "21af08e48846f6ad1a2e0673b0c945358136723b1664f0cd1f6ec9b3df6c5cb5",
+    "scripts": 1664,
+    "treeSha256": "92fae1726bb29955bc59cade880d7c2f8b9b4f8a8c2e963f810765587aefb2ea",
+    "spine38": {
+      "CreatorSpine38DataAsset.cs": "0016a86ea10e48cfe44d7c9e7ed6b39cef1203e87db27c67fbbdd4f31da971cb",
+      "CreatorSpine38Driver.cs": "aeba59ac1e034669f57dc73b590cf0e09e2f752ab30c1855e94db8609c9deb41"
+    }
+  },
+  "operation": "TypedArray numeric views in generated C# and native Player cold starts",
+  "source": {
+    "sourceEntrySha256": "21af08e48846f6ad1a2e0673b0c945358136723b1664f0cd1f6ec9b3df6c5cb5",
+    "inputSetSha256": "0f029f6a75a30517bf85e2a355b61bed10d280e9ed5cf9b0911eb6de3513c46c",
+    "inputFiles": 16728,
+    "inputBytes": 809934334,
+    "exporterStatus": "partial",
+    "sourceEntryInstalled": true
+  },
+  "differential": {
+    "revision": "2a1ade303f72d3de80565c921d685222405c32ce",
+    "manifestSha256": "e8e6a151d24028eadd6b506a3fe235da8d2506abc17ec8b432d3f004e104b02b",
+    "numericElementTypes": 9,
+    "prototypeMembers": 38,
+    "test262Scripts": 56,
+    "sortScripts": 18,
+    "modes": [
+      "script",
+      "strict"
+    ],
+    "node": "25.9.0",
+    "jint": "4.18.0",
+    "generatedCSharpRuntime": ".NET 8",
+    "testCount": 115,
+    "runnerLogSha256": "b4a48a942abd4651df55cc9d70bbce3ffa42b24b8d7b8028e4f2f248b1c2fc30",
+    "additionalJsRegressionCases": 463,
+    "regressionSubtests": 47,
+    "skippedHistoricalCompilerFixture": 1,
+    "regressionLogSha256": "946c03b37b39771b57a6df7bebb1d7c71161839d2bffc4298390d14927cacb70"
+  },
+  "player": {
+    "unityVersion": "6000.6.2f1",
+    "target": "macOS Mono",
+    "executableSha256": "e151d5c15ef8f2fbc47120f21f9482c01b2359153a3cf9cfb815ab26137d8153",
+    "localGoSha256": "1910f18a977308a3649e5c98ca86a09dcb97ecc52cb458e6f5c79543a1c5bd47",
+    "goSourceBuildMatches": true,
+    "readbackSha256": "e0616cdcf3a8999c91e0302dc36a8d778d1f0fe19ad52567f8f094bf7df46a8c",
+    "runs": [
+      {
+        "phase": "fresh",
+        "unityChecksPassed": 23,
+        "virtualInputEvents": 69,
+        "viewport": [
+          750,
+          1334
+        ],
+        "graphics": "Metal",
+        "dpi": 255.0,
+        "homeFrameSha256": "3feff8b48cde82a352e375253fd4338f30809857defc368fa9446bc0ff86b592",
+        "homePixels": {
+          "visible": true,
+          "coloredFraction": 0.9941428571428571,
+          "colorBins": 41,
+          "streetGrassFraction": 0.8141025641025641
+        },
+        "changedPixelsAfterInput": 0.9456,
+        "action": "guided home control opened board",
+        "windowless": {
+          "samples": 178,
+          "playerBecameForeground": false,
+          "backgroundOnlyBundle": true
+        },
+        "saveRevision": 5
+      },
+      {
+        "phase": "reopened",
+        "unityChecksPassed": 7,
+        "virtualInputEvents": 1,
+        "viewport": [
+          750,
+          1334
+        ],
+        "graphics": "Metal",
+        "dpi": 255.0,
+        "homeFrameSha256": "d48694b7f7f7437361d06ecf96103e7bedebb8cf9f75197f1668efa0c34ac31f",
+        "homePixels": {
+          "visible": true,
+          "coloredFraction": 0.9961428571428571,
+          "colorBins": 104,
+          "streetGrassFraction": 0.816025641025641
+        },
+        "changedPixelsAfterInput": 0.9955,
+        "action": "home control opened settings",
+        "windowless": {
+          "samples": 58,
+          "playerBecameForeground": false,
+          "backgroundOnlyBundle": true
+        },
+        "saveRevision": 5
+      }
+    ],
+    "sameSaveOnReopen": {
+      "roleNumber": true,
+      "boardId": true,
+      "cellsSha256": true,
+      "revision": true,
+      "guide": true
+    }
+  },
+  "observedRuntimeDiagnostics": {
+    "fresh": {
+      "current": {
+        "noncallableThenPromiseRejections": 4,
+        "spineSharedAnimationCacheUpdateErrors": 1
+      },
+      "previous": {
+        "noncallableThenPromiseRejections": 4,
+        "spineSharedAnimationCacheUpdateErrors": 1
+      }
+    },
+    "reopened": {
+      "current": {
+        "noncallableThenPromiseRejections": 0,
+        "spineSharedAnimationCacheUpdateErrors": 0
+      },
+      "previous": {
+        "noncallableThenPromiseRejections": 0,
+        "spineSharedAnimationCacheUpdateErrors": 0
+      }
+    }
+  },
+  "frameInspection": "The home street and its controls were visible in both offscreen frames. Some top HUD numbers were still drawn as solid rectangles on reopen."
+}

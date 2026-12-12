@@ -34,7 +34,7 @@ class TargetBehaviorTests(unittest.TestCase):
         return {'sourceId':'source#2','nativeBehavior':{'targets':{'unity':{
             'status':'lowered_with_gaps','requiredProviders':[],
             'component':'Example','scriptPath':'Assets/Game/Scripts/Presentation/Recovered/Example.cs',
-            'scriptSha256':'a'*64,'nativeType':'GreaRecovery.Recovered.Behaviors.Example',
+            'scriptSha256':'a'*64,'nativeType':'Grea.Recovered.Behaviors.Example',
             'fields':[{'name':'delay','type':'float','value':0.5,'valueValidated':True}],
             'unsupportedBehaviors':['runtime-unverified']}}}}
 

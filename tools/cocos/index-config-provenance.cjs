@@ -9,22 +9,25 @@ const isFunction = n => n && /^(FunctionExpression|FunctionDeclaration|ArrowFunc
 const nameOf = n => n?.type === 'Identifier' ? n.name : null;
 const property = n => n?.type === 'MemberExpression' ? (!n.computed && nameOf(n.property)) ||
     (n.computed && n.property.type === 'Literal' && typeof n.property.value === 'string' ? n.property.value : null) : null;
-function walk(root, visit, scopeOnly=false) {
-    const stack = [{node:root,parent:null}]; let count = 0;
+function walk(root, visit, scopeOnly=false, trackBranches=false) {
+    const stack = [{node:root,parent:null,branch:null}]; let count = 0;
     while (stack.length) {
-        const {node,parent} = stack.pop();
+        const {node,parent,branch} = stack.pop();
         if (++count > 3000000) throw new Error('AST node budget exceeded');
-        visit(node,parent);
+        visit(node,parent,branch);
         if (scopeOnly && isFunction(node) && node !== root) continue;
+        const enclosingBranch = trackBranches && !isFunction(node) ? branch : null;
         for (const [key,value] of Object.entries(node)) {
             if (key === 'start' || key === 'end') continue;
+            const childBranch = trackBranches && node.type==='ConditionalExpression' &&
+                (key==='consequent' || key==='alternate') ? {side:key,test:node.test} : enclosingBranch;
             if (Array.isArray(value)) {
-                for (let i=value.length-1;i>=0;i--) if (value[i]?.type) stack.push({node:value[i],parent:node});
-            } else if (value?.type) stack.push({node:value,parent:node});
+                for (let i=value.length-1;i>=0;i--) if (value[i]?.type) stack.push({node:value[i],parent:node,branch:childBranch});
+            } else if (value?.type) stack.push({node:value,parent:node,branch:childBranch});
         }
     }
 }
-function index(raw) {
+function index(raw, getters=[]) {
     if (raw.length > 32*1024*1024) throw new Error('Source exceeds 32 MiB');
     if (acorn.version !== '8.15.0') throw new Error('Pinned acorn 8.15.0 required');
     const source = new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(raw);
@@ -39,6 +42,7 @@ function index(raw) {
     const evidence = n => ({sourceBytes:{start:offsets[n.start],end:offsets[n.end]},
         sha256:sha(raw.subarray(offsets[n.start],offsets[n.end]))});
     const namespaces=[], classes=[], tableDecoders=[], issues=[], modules=[], constructorScopes=[], functionScopes=[];
+    const getterNames=new Set(getters), configAccesses=[];
     // Syntactic owners are navigation evidence, never an inferred runtime type.
     const receiver = n => {
         if (n?.type === 'Identifier') return n.name;
@@ -47,7 +51,26 @@ function index(raw) {
         const base=receiver(n.object);
         return base ? base+'.'+property(n) : null;
     };
-    walk(ast, (node,parent) => {
+    walk(ast, (node,parent,branch) => {
+        if (getterNames.size && node.type==='CallExpression' && getterNames.has(property(node.callee))) {
+            const [tableArg, partitionArg] = node.arguments;
+            const table = tableArg?.type==='Literal' && typeof tableArg.value==='string' &&
+                Buffer.from(tableArg.value,'utf8').toString('utf8')===tableArg.value ? tableArg.value : null;
+            const partitionValue = partitionArg?.type==='Literal' ? partitionArg.value : null;
+            const partition = Number.isSafeInteger(partitionValue) ||
+                (typeof partitionValue==='string' && Buffer.from(partitionValue,'utf8').toString('utf8')===partitionValue)
+                ? partitionValue : null;
+            const access = {getter:property(node.callee), receiver:receiver(node.callee.object),
+                table, partition, ...evidence(node)};
+            if (tableArg) access.tableEvidence=evidence(tableArg);
+            if (partitionArg) access.partitionEvidence=evidence(partitionArg);
+            if (branch) {
+                access.branch=branch.side;
+                access.conditionBinding=receiver(branch.test);
+                access.conditionEvidence=evidence(branch.test);
+            }
+            configAccesses.push(access);
+        }
         if (!isFunction(node)) return;
         let kind='anonymous_function', binding=nameOf(node.id);
         if (node.type==='FunctionDeclaration') kind='function_declaration';
@@ -63,7 +86,7 @@ function index(raw) {
         functionScopes.push({id:'function-scope@'+offsets[node.start],kind,binding,
             ...evidence(node),contextEvidence:evidence(parent||node),
             relation:'lexical_function_syntax; binding_not_original_type_or_runtime_identity'});
-    });
+    },false,getterNames.size>0);
     walk(ast, node => {
         if (node.type !== 'CallExpression') return;
         if (nameOf(node.callee) === 'define' && node.arguments.length === 2 &&
@@ -72,6 +95,17 @@ function index(raw) {
             const factory = node.arguments[1];
             modules.push({name:node.arguments[0].value, ...evidence(factory),
                 registrationEvidence:evidence(node), relation:'literal_define_factory_syntax; execution_not_verified'});
+        }
+        if (nameOf(node.callee.object) === 'System' && property(node.callee) === 'register' &&
+            node.arguments.length === 3) {
+            const [id, imports, factory] = node.arguments;
+            if (id.type === 'Literal' && typeof id.value === 'string' && imports.type === 'ArrayExpression' &&
+                imports.elements.every(item => item?.type === 'Literal' && typeof item.value === 'string') &&
+                isFunction(factory)) {
+                modules.push({name:id.value, dependencies:imports.elements.map(item => item.value),
+                    ...evidence(factory), registrationEvidence:evidence(node),
+                    relation:'literal_system_register_factory_syntax; execution_not_verified'});
+            }
         }
         const fn = node.callee;
         if (fn.type !== 'FunctionExpression') return;
@@ -170,11 +204,13 @@ function index(raw) {
             },true);
         }
     });
+    configAccesses.sort((a,b)=>a.sourceBytes.start-b.sourceBytes.start);
     return {schemaVersion:1,source:{sha256:sha(raw),bytes:raw.length},namespaces,classes,tableDecoders,issues,modules,constructorScopes,functionScopes,
+        ...(getterNames.size ? {configAccesses} : {}),
         boundary:'Syntax and byte identity only. Exports are not executed; table schema, consumers, semantics and recovery acceptance require separate evidence.'};
 }
 module.exports={index};
 if (require.main===module) {
-    try {process.stdout.write(JSON.stringify(index(fs.readFileSync(0))));}
+    try {process.stdout.write(JSON.stringify(index(fs.readFileSync(0),process.argv.slice(2))));}
     catch (error) {process.stdout.write(JSON.stringify({error:{code:'JAVASCRIPT_PROVENANCE_INPUT',message:error.message}}));process.exitCode=1;}
 }

@@ -388,16 +388,19 @@ def test_integer_constant_requires_complete_body_and_primitive_return():
             lift_integer_constant(bytes.fromhex('0041000b'), {}, signature)
 
 
-def test_overlay_explicit_new_source_preserves_guids_and_can_resume(tmp_path):
+@pytest.mark.parametrize('newline', [b'\n', b'\r\n'], ids=['lf', 'crlf'])
+def test_overlay_explicit_new_source_preserves_guids_and_can_resume(tmp_path, newline):
     from features.code.test_foundation_code import fixture
     from grea.recovery.code.wasm.rebase_overlay import prepare
     spec,args,target,_,_,pin=fixture(tmp_path)
     result=prepare(args(spec));manifest=Path(result['overlay']);doc=json.loads(manifest.read_text());row=doc['scripts'][0]
-    meta=Path(str(target)+'.meta');row.update(create=True,before=None,metaTranslation=str(meta),metaSha256=hashlib.sha256(meta.read_bytes()).hexdigest())
+    meta=Path(str(target)+'.meta')
+    meta.write_bytes(meta.read_bytes().replace(b'\r\n', b'\n').replace(b'\n', newline))
+    row.update(create=True,before=None,metaTranslation=str(meta),metaSha256=hashlib.sha256(meta.read_bytes()).hexdigest())
     row['asset']='Assets/New/FP.cs';manifest.write_text(json.dumps(doc));project=target.parents[1]
     with pytest.raises(ValueError,match='GUID already'):apply(project,manifest)
     assert not(project/row['asset']).exists()
-    newmeta=pin('new-source.meta',b'guid: '+b'd'*32+b'\n');row.update(guid='d'*32,metaTranslation=newmeta['path'],metaSha256=newmeta['sha256']);manifest.write_text(json.dumps(doc))
+    newmeta=pin('new-source.meta',b'guid: '+b'd'*32+newline);row.update(guid='d'*32,metaTranslation=newmeta['path'],metaSha256=newmeta['sha256']);manifest.write_text(json.dumps(doc))
     assert apply(project,manifest)==apply(project,manifest)
     created=project/row['asset'];assert created.read_bytes()==(manifest.parent/row['translation']).read_bytes();assert Path(str(created)+'.meta').read_bytes()==Path(newmeta['path']).read_bytes()
     Path(str(created)+'.meta').unlink();apply(project,manifest);assert Path(str(created)+'.meta').exists()

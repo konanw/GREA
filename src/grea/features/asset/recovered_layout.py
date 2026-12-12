@@ -352,7 +352,7 @@ def materialize(project, dest, records, native, addresses):
     with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
         pending = Path(tmp)/'output'
         pending.mkdir()
-        with (pending/'layout.jsonl').open('w', encoding='utf-8') as ledger:
+        with (pending/'layout.jsonl').open('w', encoding='utf-8', newline="\n") as ledger:
             for r in records:
                 src, target = project/r['source'], pending/r['target']
                 target.parent.mkdir(parents=True, exist_ok=True)
@@ -377,6 +377,6 @@ def materialize(project, dest, records, native, addresses):
                        ledgerSha256=digest_file(pending/'layout.jsonl'),
                        prefabRootAliases=sum('prefabRootAlias' in r for r in records),
                        moved=sum(r['source'] != r['target'] for r in records))
-        (pending/'summary.json').write_text(json.dumps(summary, indent=2))
+        (pending/'summary.json').write_text(json.dumps(summary, indent=2), newline="\n")
         publish_directory(pending, dest)
     return dict(**summary, report=str(dest/'summary.json'))

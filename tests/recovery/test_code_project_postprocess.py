@@ -1,4 +1,5 @@
-import fcntl,json,tempfile,unittest
+import json,tempfile,unittest
+from grea.host.files import lock_descriptor
 from pathlib import Path
 from unittest.mock import patch
 from recovery.code.js.test_code_postprocess_plan import CodePostprocessPlanTests
@@ -74,7 +75,7 @@ class ProjectPostprocessTests(unittest.TestCase):
   self.assertEqual(json.loads(path.read_bytes())['batches'][batch]['attempts'],1)
   self.assertEqual(json.loads((self.output/'request.json').read_bytes())['batchSeconds'],3600)
   with (self.output/'run.lock').open('a+b')as lock:
-   fcntl.flock(lock.fileno(),fcntl.LOCK_EX|fcntl.LOCK_NB)
+   lock_descriptor(lock.fileno(),write=True,blocking=False)
    with self.assertRaises(ParseError)as error:project.configure(self.output,batch_seconds=100,idle_seconds=50)
    self.assertEqual(error.exception.code,'PROJECT_POSTPROCESS_BUSY')
    with self.assertRaises(ParseError)as error:project.resume(self.output)

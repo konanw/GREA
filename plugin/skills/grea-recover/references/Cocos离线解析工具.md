@@ -35,6 +35,19 @@ JSON
 
 bundle 模式使用 `--config /absolute/bundle/config.hash.json --asset-index N`；索引可重复，最多 64 项。配置中的 import version 精确选择文件；无 version 时仅在唯一匹配时继续。pack 的 `pack_section_ordinal` 与 `asset_index` 分开记录。Texture pack 必须显式指定 `--pack-adapter cocos-2.4-texture-pack-v1`，不会按数组长度猜格式。native 二进制资源不在本工具范围。
 
+配置中的 `uuids` 按引擎解码规则读取：只有 22 字符压缩形式被展开，其余字符串（合图包成员使用的短标识、长度不规范的字面标识）即身份本身，原样保留并用于定位 import 与 native 文件；含路径分隔符、空白或超过 64 字符的值仍拒绝。pack 成员只解码所选小节：整包先按 1,600 万节点上限核对一次，再用共享表头解码被选中的小节，其他小节是否可解不影响本次导出。
+
+#### 整包清点
+
+`--config /absolute/bundle/config.hash.json --inventory --output /absolute/new-inventory` 读取一个 bundle 的全部资产（最多 50 万项、累计读取 4 GiB），不接受 `--asset-index`。它回答“这个包里的每项资产，离线读取器能否解码、native 载荷是否在位”，用于恢复前确定分母和读取器缺口：
+
+- `inventory.json`：`totals`（`assets`、`read`、`redirected`、`failed`、`nativeDeclared`、`nativePresent`）、按声明类型的 `byType`、各 pack 的形态与状态、按错误码归并的 `failures`（含类型分布和一个示例）、`redirectedTo`（转向其他 bundle 的数量）、`nativeExtensions` 和序列化类实例数 `classes`（前 500）。
+- `assets.jsonl`：每项资产一行，含索引、身份、声明类型与路径、`storage`（`pack`／`single`／`redirect`）、读取形态 `form`、根类 `rootClass`、native 是否在位及扩展名。
+
+pack 的两种编码形状互斥，清点按实际形状识别而不需要选择适配器；未编译的带 `__type__` 对象记为 `cocos-2.4-plain-v1`。单项失败只计数，不中断清点；全部可读且 native 齐备时为 `complete`，否则 `partial`（退出码 1）。字体等以目录保存的 native 取目录内唯一文件。来源归档若把相同载荷只存一份、其余路径做成别名，用 `--alias-root /absolute/ancestor` 显式给出别名可以解析到的上级目录（必须包含该 bundle）；未给出时，指向 bundle 之外的别名按缺失计。
+
+清点只证明 import 记录可离线解码和 native 文件存在。`redirected` 的资产属于依赖 bundle，需在对应 bundle 的清点中核对。它不解码纹理或音频、不生成 Unity 资产，也不表示组件语义已恢复；`classes` 中以压缩标识出现的自定义脚本类仍要由代码恢复确定含义。
+
 ### `cocos_modules`：JavaScript 静态语法证据
 
 0.1.0 是可选 AST 工具，需本机 Node 与锁定 Acorn 8.15.0。只有维护或明确采用该工具时，才在已安装 GREA 产品根目录执行：
@@ -81,6 +94,8 @@ JSON
 
 缺少版本、重复身份、越界、多个 pack 归属或节数不一致时失败；不按 glob 首个结果猜选，也不下载 native 数据。
 
+`grea source inspect` 的 Bundle 读取器也接受 5 位或 6 位小写十六进制子资源后缀。定位 import 文件和解析编译引用时保留完整后缀，因此共享前 5 位的子资源能通过各自的标识查找。
+
 ### `cocos_assets`：CCON JSON 与 BIN sidecar
 
 ```sh
@@ -91,6 +106,8 @@ JSON
 
 仅支持观察到的 CCON JSON version 1、单个 `.bin` sidecar 和 `Uint8Array` 字节范围。JSON 的 `document` 是对象表，`__id__` 保留为数据引用；`TypedArrayRef` 指向经 SHA-256 校验的 BIN 子范围。缺少 BIN、未知版本或构造器、多个 chunk 均明确拒绝。曲线编码、骨骼播放、CCONB 二进制容器和游戏运行不在范围内。
 
+以 `cocos-3.4.1-bundle` 执行 `grea source convert --package` 时，standalone `cc.AnimationClip` 也走相同的 CCON 检查。解码证据保留版本化 JSON、同名 BIN 与每个已引用区间的哈希。嵌套 Prefab 的 RichText 使用已应用实例覆盖的序列化字段。若发布数据的 `_lrot` 为四个 `null`，3.4.1 静态几何按原引擎局部变换矩阵映射为单位旋转，IR 保留原四元数并记录逐节点诊断。
+
 ### `cocos_modules`：System.register
 
 ```sh
@@ -100,6 +117,14 @@ JSON
 ```
 
 使用锁定 Acorn AST 提取 System.register 工厂函数原始字节范围及字面量依赖。动态模块名/依赖和匿名调用保留 unresolved，并将报告标为 partial；重复字面量身份失败。不执行工厂、不求值表达式、不导入游戏模块；语法调用不证明运行时已注册。
+
+已有完整发布脚本时，可用内置的固定版本 Acorn 只清查调用位置。
+
+```sh
+grea source cocos-modules --input /absolute/file.js --expected-sha SHA256 --adapter system-register-v1 --scope-only --output /absolute/new-scope
+```
+
+只生成 `report.json`。其中记录 `System.register` 调用和工厂函数的字节区间、工厂 SHA-256，以及 `System.import` 调用和可直接读取的字面量参数。位置分为函数外、作为带字面量名称的 `define` 调用第二参数的工厂内、其他函数内。重复名称逐调用保留。`runtime_validation=not_run` 表示仍需在原入口验证动态参数、条件分支和模块调度。
 
 ### 证据范围
 
@@ -115,3 +140,25 @@ JSON
 | Node.js | JavaScript 静态解析运行时 | <https://nodejs.org/> |
 
 外部程序的固定版本、许可与安装方式见[外部工具与第三方依赖](../../grea/references/外部工具与第三方依赖.md)。
+
+### Creator 24 和 Creator 38 来源基线
+
+常规整包转换从来源配置、发布设置或引擎版本声明识别主版本。Creator 2.x 采用 2.4 LTS API，Creator 3.x 采用 3.8 LTS API。对于不同小版本的资源，转换器按实际序列化结构解码。整包回执的 `creatorEngine.sourceVersion` 是来源版本，`baselineId` 为 `24` 或 `38`，`serializationProfile` 标识使用的资源解码器。可在输入清单或命令行显式声明 `cocos-2.4-bundle`、`cocos-3.8-bundle`，精确补丁号声明须与来源一致。
+
+整包 Unity 导出的 `Analysis/Code/Creator/api-families.json` 按 LTS 文档的 API 所有者汇总方法、原包用点和绑定来源。`package-members.json` 可追到脚本 SHA-256 与字节区间。Creator 24 解析全局 `cc`、词法别名、类原型、单例和 `cc.Class`。默认 Player 将设计分辨率的五种标准策略应用到 Unity Canvas 和相机，并在窗口变化时重算可见区域。
+
+同一文件的 `nodeSystem` 列出 Node 静态成员、原型成员和包内的节点成员用量。通过每份来源的 `nodeReceivers` 可以区分 `.node` 属性、子节点查询和 `cc.find` 的使用次数。自定义脚本也可能定义同名属性，核对脚本 SHA-256、原型扩展和实际组件后再判断接收者。
+节点输入由 Unity 的 GraphicRaycaster 命中，按来源节点的捕获、目标和冒泡阶段分派。验收时覆盖带子节点的暂停与恢复、一次性监听器、触点身份和鼠标按键。2.4 的类型入口是 `cc.Event.EventTouch` 与 `cc.Event.EventMouse`，3.8 使用 `EventTouch` 与 `EventMouse`。2.4 节点动作与 Tween 共用 ActionManager，可从节点按标签查询、暂停和停止正在播放的动作。
+`NodePool` 的构造器、每个池独立的节点数组和组件处理器随整包安装。`put` 脱离父节点并调用组件 `unuse`，`get` 按后进先出顺序取出原实例。Creator 2.4 将各参数传入 `reuse`，3.8 将本次调用的 `arguments` 作为单个参数传入。验收覆盖按名字和构造器查找脚本组件，以及 `clear` 后的延迟销毁。
+组件事件处理器支持脚本构造和导入引用。2.4 的入口为 `cc.Component.EventHandler`，3.8 的 `EventHandler` 与 `Component.EventHandler` 共享身份。Unity 导入时保存目标引用、组件 UUID 或旧组件名、方法名和附加参数，运行时实例化节点后绑定来源回调。重开 Prefab 后用 Unity 按钮点击验证目标和参数。两版均从 Node 和 Component 核对单个、全部及子节点组件查询。
+检查 `cc.instantiate` 时，从 Prefab 创建节点，修改原生控件及派生脚本的可序列化属性，再克隆该节点。逐项核对克隆体的当前值、子树内的组件和事件目标、子树外的引用，以及再次克隆后的实例独立性。
+
+节点复核应覆盖场景与普通节点的类型判定、原节点和克隆的 UUID、跨场景常驻节点、组件删除后再次实例化，以及父级变换下的坐标往返。Creator 24 还需检查标量缩放、锚点和内容大小。Creator 38 需检查向量缩放、四元数和局部与世界变换。
+
+Creator 38 识别 `cc` 模块的具名导入、命名空间导入及 `System.register` 的 setter。Unity 绑定和来源方法共用一份 `cc` 导出对象。转换器优先从包内 `cocos-js` 及 `cc.js` 的再导出表定位实现。仅提供业务模块时，可以设置 `GREA_CREATOR38_ENGINE` 指向 Creator 3.8 安装内含 `package.json` 和 `bin/.cache/dev/preview/bundled/index.js` 的引擎目录。macOS 的标准 Creator 3.8.8 安装会自动识别。所用来源及哈希写入 `creator38-modules.json`。
+
+整包也为识别到的项目 CommonJS 工厂生成目标代码并惰性注册，不因覆盖全量而主动执行工厂。`sourceStartup.compiledContainers` 和 `creator38-modules.json` 中的 `compilation` 表示生成结果；`dependencyValidation` 单列静态依赖是否核过，动态或未运行的依赖不能视作可用。归一化后同名或占用 GREA 运行时保留身份的工厂列为 `blocked`，不会覆盖已有模块。`cocos-js` 引擎容器作为引擎提供方记录。Unity 编译、实际加载和平台行为均需分别验证。
+
+对于有直接 `System.import` 入口的模块，可执行该入口及解析到的依赖。对于 Creator 38 标准发布包，启动宿主依据发布设置的预加载 bundle、bundle 配置及别名运行对应脚本，并应用来源设计分辨率。
+
+整包扫描也将文件末尾指向同文件唯一字面量 `define` 工厂的顶层 `require` 记入 `creator38-modules.json` 的 `sourceEntries`，保留调用的字节区间和哈希。包内只有一个可识别的启动入口，且发布脚本的其他有效顶层语句均为已解析的工厂声明、CommonJS 依赖可静态核对时，生成的 Unity 启动器才会调用原工厂，随后推进 Promise 作业。额外的顶层语句（含影响工厂语义的脚本级指令）、动态依赖或入口歧义保留待处理诊断。回调中的 `System.import` 由原工厂的调用链发起。查看 `sourceStartup.startupScope`、`sourceEntries`、`scheduledEntries` 及 `pending` 核对入口身份、调度和阻塞依据。场景、材质、原生 IO、组件实例状态和平台接口各自保留转换与运行证据。未能解析的模块和相互冲突的方法会记入报告。

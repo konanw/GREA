@@ -28,6 +28,29 @@ CODEC=b'globalThis.bon={encode:x,decode:y};case 1:return this.dr.readInt32();cas
 
 
 class ConfigTests(unittest.TestCase):
+    def test_declared_json_frame_keeps_exact_original_text_and_requires_its_evidence(self):
+        # Length bytes use the low mask byte, the payload alternates two independent bytes.
+        body=' { "项" : [1.00, 9007199254740993] }\n'.encode()
+        header=bytes(b^37 for b in len(body).to_bytes(4,'little'))
+        wire=header+bytes(b^(37,53)[i%2] for i,b in enumerate(body))+b'\0'
+        payloads={'src.js':b'published reader','a.bin':wire,'cut.bin':wire[:-1]}
+        rows=[dict(path=p,suffix=Path(p).suffix,sha256=sha(v),bytes=len(v)) for p,v in payloads.items()]
+        profile=dict(codec='u32le-xor16-utf8-json',bundle='main',logicalPrefix='config/',logicalKeys=['other/rows'],
+                     mask=53*256+37,trailerHex='00',evidence=[dict(path='src.js',sha256=sha(payloads['src.js']))])
+        assets=[dict(sourceId=p,bundle='main',logicalKey=[key,0],sourceType='cc.BufferAsset',sourceFiles=[p])
+                for p,key in [('a.bin','other/rows'),('cut.bin','config/short')]]
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            result=export_tables(root,assets,rows,lambda row:payloads[row['path']],LayoutPlanner('unity'),'test',frame=profile)
+            self.assertEqual((result['exportedPacks'],result['needsAdapter']),(1,1))
+            pack,failed=result['packs']
+            self.assertTrue(pack['byteExactRoundtrip']);self.assertEqual(pack['tables'][0]['jsonPointer'],'')
+            self.assertEqual((root/pack['tables'][0]['path']).read_bytes(),body)
+            self.assertIn('trailer mismatch',failed['reason'])
+            payloads['src.js']=b'changed'
+            with self.assertRaisesRegex(ValueError,'evidence differs'):
+                export_tables(root,assets,rows,lambda row:payloads[row['path']],LayoutPlanner('unity'),'test',frame=profile)
+
     def test_exact_json_values_and_string_references(self):
         data={'奖励表':{'9007199254740993':{'id':9007199254740993,'text':'中文','float':0.25,'nil':None,'flags':[True,False]}}}
         self.assertEqual(decode(bon(data)),data)

@@ -8,7 +8,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using UnityEditor;
 
-namespace GreaRecovery.StaticMaskSort
+namespace Grea.StaticMaskSort
 {
     [Serializable] public sealed class MaskSpec
     {
@@ -16,7 +16,8 @@ namespace GreaRecovery.StaticMaskSort
         public int maskType;
         public bool enabled, inverted;
         public float alphaThreshold;
-        public string spriteFrameUuid;
+        public string spriteFrameUuid, resolvedSpriteFrameId;
+        public string SpriteReference => String.IsNullOrEmpty(resolvedSpriteFrameId) ? spriteFrameUuid : resolvedSpriteFrameId;
         public string sourceFieldsJson;
         public string[] sourceDefaultFields;
         public bool sourceActiveSelf, sourceActive;
@@ -127,7 +128,7 @@ namespace GreaRecovery.StaticMaskSort
                     shape = go.AddComponent<NativeStaticEllipseMaskGraphic>();
                 else if (spec.maskType == 2)
                 {
-                    var sprite = resolveSprite == null ? null : resolveSprite(spec.spriteFrameUuid);
+                    var sprite = resolveSprite == null ? null : resolveSprite(spec.SpriteReference);
                     if (sprite == null) throw new InvalidOperationException("STATIC_MASK_SPRITE_MISSING: " + spec.sourceId);
                     var image = go.GetComponent<Image>() ?? go.AddComponent<Image>();
                     image.sprite = sprite;
@@ -145,9 +146,12 @@ namespace GreaRecovery.StaticMaskSort
                 else throw new InvalidOperationException("STATIC_MASK_TYPE_UNSUPPORTED: " + spec.sourceId);
                 shape.raycastTarget = false;
                 shape.enabled = spec.enabled;
-                var mask = go.AddComponent<Mask>();
+                var mask = go.AddComponent<CreatorStencilMask>();
+                mask.SetHitShape(spec.maskType, spec.inverted);
                 mask.showMaskGraphic = false;
-                mask.enabled = spec.enabled;
+                if (!shape.GetComponent<CreatorSpriteMesh>())
+                    mask.SetStencilGraphic(shape);
+                mask.SetClippingEnabled(spec.enabled);
                 var identity = go.AddComponent<NativeStaticMaskIdentity>();
                 identity.sourceId = spec.sourceId; identity.nativeId = spec.nativeId;
                 identity.sourceMaskType = spec.maskType; identity.sourceInverted = spec.inverted;
@@ -173,7 +177,7 @@ namespace GreaRecovery.StaticMaskSort
             var invertedCanvasOk = !spec.inverted || (graphic is NativeStaticInvertedMaskGraphic &&
                 graphic.GetComponentInParent<Canvas>() != null);
             var imageMaterialOk = spec.maskType != 2 || (image != null && image.sprite != null && image.material != null &&
-                image.material.HasProperty("_AlphaThreshold") && image.sprite == (resolveSprite == null ? null : resolveSprite(spec.spriteFrameUuid)) &&
+                image.material.HasProperty("_AlphaThreshold") && image.sprite == (resolveSprite == null ? null : resolveSprite(spec.SpriteReference)) &&
                 Math.Abs(image.material.GetFloat("_AlphaThreshold") - spec.alphaThreshold) < .000001f &&
                 ImageMaskAssetMatches(spec, image.material));
             var verified = mask != null && identity != null && typeOk && identity.sourceId == spec.sourceId &&
@@ -202,6 +206,46 @@ namespace GreaRecovery.StaticMaskSort
                 sourceMaterialResolution=identity==null?null:identity.sourceMaterialResolution, sourceMaterialResolverPath=identity==null?null:identity.sourceMaterialResolverPath, sourceMaterialResolverSha256=identity==null?null:identity.sourceMaterialResolverSha256,
                 unityMaskMaterialGuid = spec.unityMaskMaterialGuid, unityMaskShaderPath = spec.unityMaskShaderPath,
                 unityMaskShaderSha256 = spec.unityMaskShaderSha256, verified = verified };
+        }
+
+        // Names each readback check that fails, for the import error; ReadStaticMask stays the single verdict.
+        public static string Mismatch(MaskSpec spec, GameObject go, Func<string, Sprite> resolveSprite)
+        {
+            var mask = go == null ? null : go.GetComponent<Mask>();
+            var identity = go == null ? null : go.GetComponent<NativeStaticMaskIdentity>();
+            var graphic = go == null ? null : go.GetComponent<Graphic>();
+            var image = graphic as Image;
+            var failed = new List<string>();
+            void Check(bool ok, string name) { if (!ok) failed.Add(name); }
+            Check(mask != null, "mask");
+            Check(identity != null, "identity");
+            Check(graphic != null, "graphic");
+            if (mask != null) {
+                Check(mask.enabled == spec.enabled, "mask.enabled=" + mask.enabled);
+                Check(!mask.showMaskGraphic, "showMaskGraphic");
+            }
+            if (graphic != null) {
+                Check(graphic.enabled == spec.enabled, "graphic.enabled=" + graphic.enabled + " (" + graphic.GetType().Name + ")");
+                Check(!graphic.raycastTarget, "raycastTarget");
+            }
+            if (identity != null) {
+                Check(identity.sourceId == spec.sourceId, "sourceId=" + identity.sourceId);
+                Check(identity.nativeId == spec.nativeId, "nativeId");
+                Check(identity.sourceMaskType == spec.maskType && identity.sourceInverted == spec.inverted &&
+                      identity.sourceAlphaThreshold == spec.alphaThreshold, "type fields");
+                Check(identity.sourceFieldsJson == spec.sourceFieldsJson, "sourceFieldsJson");
+                Check(identity.sourceMaterialId == spec.sourceMaterialId && identity.resolvedSourceMaterialId == spec.resolvedSourceMaterialId,
+                      "material id");
+                Check(identity.sourceEffectId == spec.sourceEffectId && identity.sourceEffectName == spec.sourceEffectName &&
+                      identity.sourceEffectDocumentSha256 == spec.sourceEffectDocumentSha256, "effect");
+            }
+            if (spec.maskType == 2) {
+                Check(image != null && image.sprite != null, "image.sprite");
+                Check(image != null && image.sprite == (resolveSprite == null ? null : resolveSprite(spec.SpriteReference)), "sprite identity");
+                Check(image != null && image.material != null && image.material.HasProperty("_AlphaThreshold") &&
+                      ImageMaskAssetMatches(spec, image.material), "image material");
+            }
+            return failed.Count == 0 ? "none" : string.Join(", ", failed);
         }
 
         public static SortReadback[] CreateStaticSort(SortSpec[] orderSpecs, SortRootSpec[] rootSpecs,

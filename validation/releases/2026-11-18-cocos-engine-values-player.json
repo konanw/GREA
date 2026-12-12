@@ -1,0 +1,355 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-11-18",
+  "toolVersion": "1.2.4",
+  "inputSetSha256": "0f029f6a75a30517bf85e2a355b61bed10d280e9ed5cf9b0911eb6de3513c46c",
+  "originalArchives": [
+    "6fe7dcabf014f80ad33112896ea8b509990a9fd8064b1ff5a21ac1a099955ae0",
+    "cc49deb3b93feecb1fda70a4be255b2516ace4c6a45c5db35a11db30ef9a1f50"
+  ],
+  "inventorySha256": "fb2a9bec0a0bc98714b25f9e5a9051158e022890301ba8093487e31b8528cde0",
+  "inputFiles": 16726,
+  "inputBytes": 809922038,
+  "sourceSha256": "21af08e48846f6ad1a2e0673b0c945358136723b1664f0cd1f6ec9b3df6c5cb5",
+  "factorySourceId": "function@1029",
+  "entrySpan": {
+    "end": 7147888,
+    "start": 7147853
+  },
+  "entryCallSha256": "82576d8a057cf48251727a52a25ab946c9d7f3eaa37e776ccc71e82d897c3790",
+  "sourceFunctions": 36515,
+  "sourceScopeExclusions": 0,
+  "wholeProjectManifestSha256": "709393149728166a98e48e974c02ec304e7d063d44bc2b3979f261d92d848dd5",
+  "wholeImportPlanSha256": "6ef1747133cad904376728c8c9ccfa119ea21dad882b2b500272d91974fa79fa",
+  "defaultScene": {
+    "guid": "e7d25473176a55aea10eb3ae4d07e35f",
+    "savedAndReopened": true,
+    "nodes": 32,
+    "unityBuildIndex": 0,
+    "serializedSha256": "bb80cbc34476725434491a4a502d9b6644e14e5d8e46b4152ffed51a80e61cf5",
+    "projectReopenLogSha256": "e82f2633da0e5b65fac2fe4c47b967528c6a3c95fe324b7e1b2fa7bee2e65a3b"
+  },
+  "nativeScope": "Configured source scene and referenced assets inside the regular whole export",
+  "generatedCSharpFiles": 274,
+  "playerAssemblySha256": "a2d8a372b4dcb1eda122f96e05eb4394a27c7a891a2570933c0b5ef0b3763d0e",
+  "playerBuildGuid": "fb4543ab79644873a7d0f912a30e7f16",
+  "unity": "6000.6.2f1",
+  "platform": "macOS Standalone Mono",
+  "graphics": "Metal",
+  "existingStoreSha256": "bbfe3f8199d02372d4759b13a633eb9522bee0fc2902f20c99e23acbfeb8d13f",
+  "coldStarts": [
+    {
+      "store": "fresh",
+      "processId": 64640,
+      "defaultEntryInvocations": 1,
+      "registeredClasses": 285,
+      "sourceOutcome": "Source property is not a recovered callable: fromHEX",
+      "logSha256": "b113d6e72e395d0f75707eb7153fa300792f3859b8f3e15e9100f2e6a56d0c28",
+      "completedBeforeSceneListeners": 1,
+      "initializationReturned": false
+    },
+    {
+      "store": "returning",
+      "processId": 64670,
+      "defaultEntryInvocations": 1,
+      "registeredClasses": 285,
+      "sourceOutcome": "Source property is not a recovered callable: fromHEX",
+      "logSha256": "69979e5494be70ae24a3a201cfbaa80a55e1ba167f7bd7dfc06e6537e398029a",
+      "completedBeforeSceneListeners": 0,
+      "initializationReturned": false
+    }
+  ],
+  "scope": "Whole offline export, two independent windowed default Player cold starts and a separate Player using the identical source assembly to invoke the original package object-pool methods on an actual saved prefab.",
+  "exportStatus": "partial",
+  "previousColdStartReceipt": "2026-11-18-cocos-instance-pool-player.json",
+  "engineSha256": "6ff7859cfe0694f863a46ae8bc5050bcaa45854ba6dfd7a567480ba0069d7d57",
+  "sourceStageReuse": true,
+  "engineConversion": {
+    "definitions": 125,
+    "inventoriedPaths": 482,
+    "observedByConversion": {
+      "host_profile": 62,
+      "platform_binding": 7,
+      "requires_adapter": 302,
+      "source_definition": 108,
+      "unity_binding": 3
+    },
+    "path": "Analysis/Code/creator-engine-api.json",
+    "sourcePaths": 482,
+    "sourceReferences": 13443,
+    "inventorySha256": "f2bd0afb8b4cdeb2765588fa9919a6c0846f9c9427fd7d3af2335d976b3dae8f",
+    "generatedEngineFiles": 2,
+    "crossReference": "2026-11-18-cocos-engine-api-conversion.json",
+    "availableSourcePaths": 418,
+    "observedReferencesByConversion": {
+      "requires_adapter": 4286,
+      "source_definition": 749,
+      "host_profile": 6015,
+      "unity_binding": 2261,
+      "platform_binding": 132
+    }
+  },
+  "prefab": {
+    "sourceId": "miniGameRes:b248f8e6-811b-4980-b20f-4cd364c81435",
+    "sourceNodes": 154,
+    "savedAndReopened": true,
+    "serializedSha256": "a494c061fe754a54a3b4e60b307d0d60da62bea9726e842ac63ed52e38c393bb",
+    "prefabGuid": "402c01249b9554eb7ab01f1c4d026350",
+    "scriptGlobalObjectId": "GlobalObjectId_V1-1-402c01249b9554eb7ab01f1c4d026350-6879079490899664760-0",
+    "spriteComponentGlobalObjectId": "GlobalObjectId_V1-1-402c01249b9554eb7ab01f1c4d026350-1700617704405865540-0",
+    "spriteAssetGlobalObjectId": "GlobalObjectId_V1-1-6d2502334b955c989d550d71e6540a13-21300000-0"
+  },
+  "nativePoolComparison": {
+    "originalMethods": {
+      "pool": {
+        "start": 1328276,
+        "end": 1329007,
+        "sha256": "2f0a57aa54c446bc41c3c504d1b2adb352feff0e528706d2da81be0c80a38e06"
+      },
+      "getObject": {
+        "start": 3189751,
+        "end": 3189913,
+        "sha256": "583cea8d8d813d4dac393c3c5eb1ba19b224d72211e14d68689823cd7a6c9dcc"
+      },
+      "returnObject": {
+        "start": 3190058,
+        "end": 3190283,
+        "sha256": "46957e5dc73c4432445d3d85edc8c9a969dbc136a6f956d6386944d7d8b83816"
+      },
+      "getObjectByName": {
+        "start": 3189942,
+        "end": 3190032,
+        "sha256": "5e381ed2bc8a5b4d131c0e36d81a76e8f06b2a6d699b88b90216c19e623b070c"
+      },
+      "clearPool": {
+        "start": 3190356,
+        "end": 3190414,
+        "sha256": "6aa57fd70db267bb7f2b78d9a446eba492b6accfbcece381249b36ed13c2a1b3"
+      }
+    },
+    "originalPackageExpected": {
+      "distinct": true,
+      "sizeAfterDuplicate": 2,
+      "duplicateParent": true,
+      "lifo": true,
+      "activeWhenRetrieved": [
+        true,
+        false
+      ],
+      "empty": true,
+      "cleared": true
+    },
+    "sourceClassReadback": {
+      "slot": "Slot__j_0bdfcea2",
+      "sourceFactoryByte": 3189605,
+      "generatedModuleSha256": "637bca18bbea4868abf7e98703cdbecd24bd1b77115a3339bd77d68f981a2002"
+    },
+    "sameSourceAssembly": true,
+    "scope": "The observer retrieved the original object-pool class from the live package closure, supplied a receiver with the original initial fields and bound its owner to a scene node. The source methods created, returned, reactivated and destroyed actual source instances. The default startup did not call these methods itself.",
+    "runs": [
+      {
+        "store": "fresh",
+        "processId": 66035,
+        "facts": {
+          "source": "21af08e48846f6ad1a2e0673b0c945358136723b1664f0cd1f6ec9b3df6c5cb5",
+          "registered": "285",
+          "build": "612b580316a54892901b218974256e3f",
+          "screen": "750x1334",
+          "dpi": "255",
+          "safeArea": "(x:0.00, y:0.00, width:750.00, height:1334.00)",
+          "graphics": "Metal",
+          "duplicateParentMatchesSource": "true",
+          "originalClassFromLiveClosure": "true",
+          "clonedNodes": "154",
+          "emptyClones": "2",
+          "retainedFieldRemapped": "true",
+          "sharedSprite": "true",
+          "liveNodeClone": "true",
+          "duplicateSafe": "true",
+          "lifo": "true",
+          "emptyNull": "true",
+          "enumAlias": "True",
+          "touchStart": "touchstart",
+          "spriteFilled": "3",
+          "keyUp": "38",
+          "maxZ": "32767",
+          "radians": "1.5707963267948966",
+          "clamp": "1",
+          "destroyedAfterFrame": "true"
+        },
+        "easingCurves": 43,
+        "maximumEasingError": 0.0,
+        "readbackSha256": "1a764bef4a8324e5aed9ea616d45563fe17af20c274ddddd11b54e1a923098bf",
+        "playerLogSha256": "64e7d9ae631159ab8db64d2d8140e525c23db23bd1a371014124eddaaeab887b",
+        "sourceConstantsMatched": 42
+      },
+      {
+        "store": "returning",
+        "processId": 66077,
+        "facts": {
+          "source": "21af08e48846f6ad1a2e0673b0c945358136723b1664f0cd1f6ec9b3df6c5cb5",
+          "registered": "285",
+          "build": "612b580316a54892901b218974256e3f",
+          "screen": "750x1334",
+          "dpi": "255",
+          "safeArea": "(x:0.00, y:0.00, width:750.00, height:1334.00)",
+          "graphics": "Metal",
+          "duplicateParentMatchesSource": "true",
+          "originalClassFromLiveClosure": "true",
+          "clonedNodes": "154",
+          "emptyClones": "2",
+          "retainedFieldRemapped": "true",
+          "sharedSprite": "true",
+          "liveNodeClone": "true",
+          "duplicateSafe": "true",
+          "lifo": "true",
+          "emptyNull": "true",
+          "enumAlias": "True",
+          "touchStart": "touchstart",
+          "spriteFilled": "3",
+          "keyUp": "38",
+          "maxZ": "32767",
+          "radians": "1.5707963267948966",
+          "clamp": "1",
+          "destroyedAfterFrame": "true"
+        },
+        "easingCurves": 43,
+        "maximumEasingError": 0.0,
+        "readbackSha256": "1a764bef4a8324e5aed9ea616d45563fe17af20c274ddddd11b54e1a923098bf",
+        "playerLogSha256": "856ddd2b8261f9ca125512c13a46f906c5ddb12c9aadcf991fbca57647810dd3",
+        "sourceConstantsMatched": 42
+      }
+    ]
+  },
+  "regression": {
+    "passed": 504,
+    "skipped": 1,
+    "subtestsPassed": 265
+  },
+  "sourceScalarComparison": {
+    "matched": 42,
+    "engineVersion": "2.0.0 alpha",
+    "scalarValues": {
+      "cc.Action.TAG_INVALID": -1,
+      "cc.Director.EVENT_PROJECTION_CHANGED": "director_projection_changed",
+      "cc.Director.EVENT_BEFORE_SCENE_LOADING": "director_before_scene_loading",
+      "cc.Director.EVENT_BEFORE_SCENE_LAUNCH": "director_before_scene_launch",
+      "cc.Director.EVENT_AFTER_SCENE_LAUNCH": "director_after_scene_launch",
+      "cc.Director.EVENT_BEFORE_UPDATE": "director_before_update",
+      "cc.Director.EVENT_AFTER_UPDATE": "director_after_update",
+      "cc.Director.EVENT_BEFORE_VISIT": "director_before_draw",
+      "cc.Director.EVENT_AFTER_VISIT": "director_before_draw",
+      "cc.Director.EVENT_BEFORE_DRAW": "director_before_draw",
+      "cc.Director.EVENT_AFTER_DRAW": "director_after_draw",
+      "cc.Director.PROJECTION_2D": 0,
+      "cc.Director.PROJECTION_3D": 1,
+      "cc.Director.PROJECTION_CUSTOM": 3,
+      "cc.Director.EVENT_BEFORE_PHYSICS": "director_before_physics",
+      "cc.Director.EVENT_AFTER_PHYSICS": "director_after_physics",
+      "cc.EventListener.UNKNOWN": 0,
+      "cc.EventListener.TOUCH_ONE_BY_ONE": 1,
+      "cc.EventListener.TOUCH_ALL_AT_ONCE": 2,
+      "cc.EventListener.KEYBOARD": 3,
+      "cc.EventListener.MOUSE": 4,
+      "cc.EventListener.ACCELERATION": 6,
+      "cc.EventListener.CUSTOM": 8,
+      "cc.Event.NO_TYPE": "no_type",
+      "cc.Event.TOUCH": "touch",
+      "cc.Event.MOUSE": "mouse",
+      "cc.Event.KEYBOARD": "keyboard",
+      "cc.Event.ACCELERATION": "acceleration",
+      "cc.Event.NONE": 0,
+      "cc.Event.CAPTURING_PHASE": 1,
+      "cc.Event.AT_TARGET": 2,
+      "cc.Event.BUBBLING_PHASE": 3,
+      "cc.ResolutionPolicy.EXACT_FIT": 0,
+      "cc.ResolutionPolicy.NO_BORDER": 1,
+      "cc.ResolutionPolicy.SHOW_ALL": 2,
+      "cc.ResolutionPolicy.FIXED_HEIGHT": 3,
+      "cc.ResolutionPolicy.FIXED_WIDTH": 4,
+      "cc.ResolutionPolicy.UNKNOWN": 5,
+      "cc.ParticleSystem.DURATION_INFINITY": -1,
+      "cc.ParticleSystem.START_SIZE_EQUAL_TO_END_SIZE": -1,
+      "cc.ParticleSystem.START_RADIUS_EQUAL_TO_END_RADIUS": -1,
+      "cc.ENGINE_VERSION": "2.0.0 alpha"
+    }
+  },
+  "largestPendingApiFamilies": [
+    {
+      "family": "audioEngine",
+      "paths": 23,
+      "requiresAdapter": 23
+    },
+    {
+      "family": "assetManager",
+      "paths": 21,
+      "requiresAdapter": 21
+    },
+    {
+      "family": "view",
+      "paths": 18,
+      "requiresAdapter": 18
+    },
+    {
+      "family": "sys",
+      "paths": 31,
+      "requiresAdapter": 15
+    },
+    {
+      "family": "director",
+      "paths": 16,
+      "requiresAdapter": 11
+    },
+    {
+      "family": "game",
+      "paths": 17,
+      "requiresAdapter": 10
+    },
+    {
+      "family": "renderer",
+      "paths": 10,
+      "requiresAdapter": 10
+    },
+    {
+      "family": "Animation",
+      "paths": 11,
+      "requiresAdapter": 9
+    },
+    {
+      "family": "dynamicAtlasManager",
+      "paths": 8,
+      "requiresAdapter": 8
+    },
+    {
+      "family": "Camera",
+      "paths": 7,
+      "requiresAdapter": 6
+    },
+    {
+      "family": "Layout",
+      "paths": 18,
+      "requiresAdapter": 6
+    },
+    {
+      "family": "ScrollView",
+      "paths": 6,
+      "requiresAdapter": 6
+    }
+  ],
+  "nextStop": {
+    "runtimeMessage": "Source property is not a recovered callable: fromHEX",
+    "sourceCall": {
+      "start": 4188514,
+      "end": 4188543,
+      "sha256": "e6f459e36bc4cef91131bfe5495b04fcdcdcacb99f58e1c95706aa4c27b46056"
+    },
+    "sourceMember": "cc.Color.prototype.fromHEX",
+    "originalEngineAssignment": {
+      "start": 1068842,
+      "end": 1069088,
+      "sha256": "1eb3d62227df1bffbc62f24b8ce4b86e07af0eb29ba563c5eb2b9ccb8a84e603"
+    },
+    "usage": "Button style initializers call the instance method on the result of the source color factory. This receiver is outside the direct-global path count."
+  },
+  "verifiedDraftEvidenceFilesRetained": 974
+}

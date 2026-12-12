@@ -114,7 +114,7 @@ def create(project,replacements,manifest,out,preview=False):
         report['bundle']=bundle
         report['status']='incremental_bundle_prepared_not_applied'
     if inspect(project,replacements,manifest)['plan_id']!=report['plan_id']:raise ValueError('Input changed while producing output; partial output retained')
-    (out/'theme-plan.json').write_text(json.dumps(report,ensure_ascii=False,indent=2,allow_nan=False)+'\n',encoding='utf-8')
+    (out/'theme-plan.json').write_text(json.dumps(report,ensure_ascii=False,indent=2,allow_nan=False)+'\n',encoding='utf-8', newline="\n")
     return report
 
 def build_parser():
@@ -131,12 +131,12 @@ def main(argv=None):
         if a.action=='validate-ledger':
             manifest=canonical_path(a.manifest);result=validate_ledger(read_json(manifest))
             out=disjoint(a.output,manifest)
-            with out.open('x',encoding='utf-8') as f:json.dump(result,f,ensure_ascii=False,indent=2,allow_nan=False)
+            with out.open('x',encoding='utf-8', newline="\n") as f:json.dump(result,f,ensure_ascii=False,indent=2,allow_nan=False)
         elif a.project is None or a.replacements is None:
             raise ValueError('PNG actions require --project and --replacements')
         elif a.action=='validate':
             result=inspect(a.project,a.replacements,a.manifest);out=disjoint(a.output,a.project,a.replacements,a.manifest)
-            with out.open('x',encoding='utf-8') as f:json.dump(result,f,ensure_ascii=False,indent=2,allow_nan=False)
+            with out.open('x',encoding='utf-8', newline="\n") as f:json.dump(result,f,ensure_ascii=False,indent=2,allow_nan=False)
         else:result=create(a.project,a.replacements,a.manifest,a.output,a.action=='preview')
         print(json.dumps({'status':result['status'],**({'plan_id':result['plan_id']} if 'plan_id' in result else {})}));return 0
     except (OSError,ValueError,KeyError,TypeError,GreaError,ValidationError) as error:

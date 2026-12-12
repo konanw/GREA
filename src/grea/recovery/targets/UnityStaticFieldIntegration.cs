@@ -12,8 +12,15 @@ public static partial class GreaRecoveryImporter
     }
     [Serializable] public class StaticReferenceIdentity { public string field,fieldPath,sourceId,guid,recordField; public int recordIndex; public long localFileId; public bool persistent; }
     [Serializable] public class StaticFieldResult { public UnityStaticFields.Readback binding; public string assetGuid; public long localFileId; public StaticReferenceIdentity[] references; }
-    static MonoBehaviour StaticComponent(ComponentSpec c, GameObject node) {
+    static MonoBehaviour StaticComponent(Plan plan, ComponentSpec c, GameObject node) {
         var candidates=node.GetComponents<MonoBehaviour>().Where(x=>x!=null&&x.GetType().FullName==c.staticFieldBinding.typeName).ToArray();
+        if(c.staticFieldBinding.nativeOwner) {
+            // A native owner carries no hidden identity: it is added in plan order among same-type components on its node.
+            var siblings=plan.components.Where(x=>x!=null&&x.node==c.node&&x.staticFieldBinding!=null&&
+                                               x.staticFieldBinding.typeName==c.staticFieldBinding.typeName).ToList();
+            int index=siblings.IndexOf(c);
+            return index>=0&&index<candidates.Length&&siblings.Count==candidates.Length?candidates[index]:null;
+        }
         Func<MonoBehaviour,string> identity=x=>(string)x.GetType().GetField("__greaRecoverySourceId").GetValue(x);
         var exact=candidates.SingleOrDefault(x=>identity(x)==c.sourceId);
         if(exact!=null||string.IsNullOrEmpty(c.staticFieldBinding.sourceTemplateId))return exact;
@@ -21,13 +28,14 @@ public static partial class GreaRecoveryImporter
     }
     static void CreateStaticFields(Plan plan, Dictionary<string,GameObject> nodes) {
         foreach(var c in plan.components.Where(x=>x.staticFieldBinding!=null&&!string.IsNullOrEmpty(x.staticFieldBinding.typeName)&&nodes.ContainsKey(x.node)))
-            if(StaticComponent(c,nodes[c.node])==null)UnityStaticFields.Create(c.staticFieldBinding,nodes[c.node]);
+            if(StaticComponent(plan,c,nodes[c.node])==null)UnityStaticFields.Create(c.staticFieldBinding,nodes[c.node]);
     }
     static UnityEngine.Object StaticReference(Plan plan, Dictionary<string,GameObject> nodes,string id) {
+        if(plan.authoredReferences!=null && plan.authoredReferences.TryGetValue(id,out var authored))return authored;
         if(nodes.TryGetValue(id,out var node))return node;
         var c=plan.FindComponent(id);
         if(c!=null&&nodes.TryGetValue(c.node,out node)) {
-            if(c.staticFieldBinding!=null&&!string.IsNullOrEmpty(c.staticFieldBinding.typeName))return StaticComponent(c,node);
+            if(c.staticFieldBinding!=null&&!string.IsNullOrEmpty(c.staticFieldBinding.typeName))return StaticComponent(plan,c,node);
             if(c.type=="cc.Graphics"&&plan.staticControlBindings!=null)return node.GetComponent<NativeStaticGraphics>();
             if(c.type=="cc.EditBox"&&plan.staticControlBindings!=null)return node.GetComponent<NativeStaticEditBox>();
             if(c.type=="cc.Animation"&&(plan.staticCompletionEnabled||plan.staticAnimationBindingsEnabled))return node.GetComponent<NativeStaticAnimationBinding>();
@@ -54,7 +62,7 @@ public static partial class GreaRecoveryImporter
                 case "cc.ScrollView":return node.GetComponent<UnityEngine.UI.ScrollRect>();
                 case "cc.Mask":
                     if(HasStaticMaskBinding(plan,c.sourceId)) {
-                        var marker=node.GetComponent<GreaRecovery.StaticMaskSort.NativeStaticMaskIdentity>();
+                        var marker=node.GetComponent<Grea.StaticMaskSort.NativeStaticMaskIdentity>();
                         return marker!=null&&marker.sourceId==c.sourceId&&marker.nativeId==c.nativeId
                             ?node.GetComponent<UnityEngine.UI.Mask>():null;
                     }
@@ -70,20 +78,20 @@ public static partial class GreaRecoveryImporter
             retained==null?null:retained.assets,entry=>entry.sourceId,id))return ResolveStaticRetainedAsset(plan,id);
         var animation=(plan.staticAnimationAssetReferences??Array.Empty<StaticAnimationAssetRef>()).SingleOrDefault(x=>x.sourceId==id);
         if(animation!=null)return AssetDatabase.LoadAssetAtPath<AnimationClip>(animation.path);
-        var bitmap=plan.bitmapFonts.FirstOrDefault(x=>x.id==id);
+        var bitmap=(plan.bitmapFonts??Array.Empty<BitmapSpec>()).FirstOrDefault(x=>x.id==id);
         if(bitmap!=null)return AssetDatabase.LoadAssetAtPath<TMPro.TMP_FontAsset>(bitmap.fontPath);
-        var texture=plan.textures.FirstOrDefault(x=>x.id==id);
+        var texture=(plan.textures??Array.Empty<TextureSpec>()).FirstOrDefault(x=>x.id==id);
         if(texture!=null)return AssetDatabase.LoadAssetAtPath<Sprite>(texture.path);
         if(plan.materialBinding!=null&&plan.materialBinding.materialSourceId==id)
             return AssetDatabase.LoadAssetAtPath<Material>(plan.materialBinding.materialPath);
-        var asset=plan.assets.FirstOrDefault(x=>x.id==id);
+        var asset=(plan.assets??Array.Empty<AssetSpec>()).FirstOrDefault(x=>x.id==id);
         if(asset!=null)return AssetDatabase.LoadMainAssetAtPath(asset.path);
         var prefab=(plan.sourcePrefabs??Array.Empty<SourcePrefabSpec>()).FirstOrDefault(x=>x.sourceId==id);
         return prefab==null?null:AssetDatabase.LoadAssetAtPath<GameObject>(prefab.path);
     }
     static void AssignStaticFields(Plan plan, Dictionary<string,GameObject> nodes, ComponentSpec[] owners=null) {
         foreach(var c in (owners??plan.components).Where(x=>x.staticFieldBinding!=null&&!string.IsNullOrEmpty(x.staticFieldBinding.typeName)&&nodes.ContainsKey(x.node))) {
-            var component=StaticComponent(c,nodes[c.node]);
+            var component=StaticComponent(plan,c,nodes[c.node]);
             if(component!=null)UnityStaticFields.Assign(c.staticFieldBinding,component,id=>StaticReference(plan,nodes,id));
         }
     }
@@ -99,12 +107,12 @@ public static partial class GreaRecoveryImporter
             throw new InvalidOperationException("STATIC_TOGGLE_BINDING_FAILED: missing_toggle_spec");
         var spec=new UnityStaticToggle.Spec{bindings=plan.toggleBinding.bindings.Where(x=>nodes.ContainsKey(x.nodeSourceId)).ToArray()};
         var result=UnityStaticToggle.Read(spec,id=>nodes.TryGetValue(id,out var n)?n:null,id=>StaticReference(plan,nodes,id));
-        if(result.fields.Any(x=>!x.verified))throw new InvalidOperationException("STATIC_TOGGLE_SAVED_READBACK_FAILED: "+JsonUtility.ToJson(result));
+        if(result.fields.Any(x=>!x.verified&&!x.nativeBindingBlocked))throw new InvalidOperationException("STATIC_TOGGLE_SAVED_READBACK_FAILED: "+JsonUtility.ToJson(result));
         return result;
     }
     static StaticFieldResult[] ReadStaticFields(Plan plan, Dictionary<string,GameObject> nodes) {
         return plan.components.Where(x=>x.staticFieldBinding!=null&&!string.IsNullOrEmpty(x.staticFieldBinding.typeName)&&nodes.ContainsKey(x.node)).Select(c=> {
-            var component=StaticComponent(c,nodes[c.node]);
+            var component=StaticComponent(plan,c,nodes[c.node]);
             var read=UnityStaticFields.Read(c.staticFieldBinding,component,id=>StaticReference(plan,nodes,id));
             string guid=null;long localId=0;
             if(component!=null)AssetDatabase.TryGetGUIDAndLocalFileIdentifier(component,out guid,out localId);

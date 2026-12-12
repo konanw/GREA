@@ -12,6 +12,9 @@
 | --- | --- | --- |
 | `compare_events`（`grea system describe-tool`） | 登记工具 | raw floats / JSONL / explicitly trusted Laya parser |
 | `video_sheet`（`grea system describe-tool`） | 登记工具 | See helper --help |
+| `grea anim reference` | 模块命令 | Sample source animation data (Cocos Creator 2.x clip, cc.tween/cc.Action timelines) frame by frame |
+| `grea anim extract-tweens` | 模块命令 | Extract cc.tween chains and runAction trees from source JavaScript as tween descriptions |
+| `grea anim compare` | 模块命令 | Compare a reference series with Player node states (capture-sequence track) frame by frame |
 
 > **何时读**：动画、粒子、Spine 或 Shader 表现与原版不同，特效"导入了但没播放"，或命中、结算、奖励的时序与原版不一致时。
 > **读完产出**：从请求到画面的引用链检查记录、事件时序对照（命中 → 表现 → 移除 → 完成）、动画写入所有权说明、按阶段截取的录像或关键帧证据。
@@ -80,6 +83,76 @@ Spine 等动态网格组件可能在源 Prefab 中没有 Mesh 或材质，动画
 - **外观从同一状态派生**：隐藏、揭示、高亮等状态影响的所有部件（主体、数字、附属件）从同一可见状态派生，并随状态更新。
 - **序列帧使用固定画布**：保持稳定的锚点；表现调整不改变一次性采集、奖励与完成回调。
 - **中断与失焦可收口**：暂停、失焦、关闭、换关、对象回收和连续新操作分别规定旧动画是暂停、取消还是续接；取消后清除旧回调与循环，只有仍有效的操作代次能提交最终姿态或释放忙态。验证被打断的真实中间姿态及恢复路径，不能只验证最终静止截图。
+
+## 动画数据逐帧对比（无原版录屏）
+
+没有原版录屏时，以原版动画定义为参考做帧级对比：Cocos Creator 2.x 的 AnimationClip、原版脚本里的 `cc.tween` / `cc.Action` 参数。流程分三步：探针逐帧记录 Player 节点状态，`grea anim reference` 按原版运行时语义采样参考序列，`grea anim compare` 对齐并逐帧比较。有录屏时另用 `grea ui frame-compare` 比像素，见[确定性逐帧截取与帧对比](Unity界面还原与输入交互.md#确定性逐帧截取与帧对比)。
+
+### 1. 逐帧节点状态
+
+探针 `capture-sequence` 加 `track` 后，每帧在截图的同一时刻写 `state-NNNNN.json`（序号与 `frame-NNNNN.png` 相同）：
+
+```python
+session.capture_sequence('popup-open', frames=90, fps=60,
+                         click='Canvas/UIRoot/HUD/ShopButton',       # 可选：探针指针点击，释放被处理的那一帧开始
+                         track=['Canvas/UIRoot/WINDOW/ShopWindow'],  # 记录整棵子树；'=<路径>' 只记该节点
+                         members=['ImportedAnimationPlayback.CurrentClip.Name'],  # 可选：组件成员（反射读取）
+                         images=False,                               # 只记状态，不写 PNG
+                         time_scale=1, pace=True)                    # 可选：固定 timeScale；每帧实时至少 1/fps
+```
+
+每帧顶层字段：`index`、`frame`、`time`（Time.time）、`unscaledTime`、`real`（realtimeSinceStartup）、`timeScale`、`tweens`（DOTween 正在播放与活动补间数 `[playing, active]`，工程无 DOTween 时为 null）、`nodes`。节点字段（未激活的节点也记录）：
+
+| 字段 | 含义 |
+| --- | --- |
+| `p` / `on` / `vis` | 路径（同名兄弟加 `#k`）、activeSelf、activeInHierarchy |
+| `lp` / `ap` / `sc` | localPosition、anchoredPosition、轴心的屏幕坐标（像素，原点左下） |
+| `s` / `rz` / `sz` | localScale、局部 Z 旋转（-180..180，逆时针）、RectTransform 尺寸 |
+| `a` / `ea` / `cg` | 自身透明度（节点 CanvasGroup，否则图形或 SpriteRenderer 颜色 alpha）、有效透明度（图形 alpha × CanvasGroup 链）、CanvasGroup alpha |
+| `col` / `spr` / `fill` | 图形颜色 RGBA（0–1）、Image/SpriteRenderer 当前 sprite 名、Filled 图片的 fillAmount |
+| `anim` / `ctrl` | 旧版 Animation 当前片段、归一化时间与秒；Animator 第 0 层片段、状态哈希、归一化时间、updateMode |
+| `tw` / `m` | 以该节点（或其组件、Transform）为目标的播放中 DOTween 数；`members` 的值 |
+
+由代码打开、没有按钮的窗口或特效，用 `invoke='<命名空间.类型.方法>'`（项目 QA 钩子，字符串参数放 `invoke_args`，与 `click` 互斥）代替点击：钩子在首帧前一帧调用，异步钩子不等待完成，回执记录 `invokeCompleted` 与 `invokeResult`。窗口实例名在打开前未知时，`track` 写窗口层容器路径，再在对比时用 `--map` 的 `re:` 匹配。
+
+场景步骤写法：`{"id":"open","action":"capture-sequence","frames":90,"fps":60,"target":"<点击路径>","track":["<窗口路径>"],"images":false,"pace":true}`，可选 `members`、`timeScale`、`unscaledClock`、`invoke` 与 `invokeArgs`（替代 `target`）。
+
+按 unscaled 时间推进的动画：`captureDeltaTime` 只固定游戏时间。写 PNG 时每帧真实耗时约 0.04–0.07 秒，unscaled 驱动的补间、Animator（UnscaledTime）和 Spine 会比游戏时间跑得快。处理办法依次为：
+
+1. `images=False` 加 `pace=True`：不编码图片，每帧真实时长补足到 1/fps，unscaled 时钟平均约等于游戏时钟（实测 60 fps 时 `unscaledDeltaTime` 平均 0.0168 秒，单帧在 0.010–0.035 秒间波动；偏差见各帧 `unscaledTime`）。
+2. `unscaled_clock='dotween'`（隐含 pace）：采集期间打开 DOTween 的 `useSmoothDeltaTime`，并把 `maxSmoothUnscaledTime` 设为 1/fps，使忽略时间缩放的 DOTween 补间每帧恰好前进一步；结束后恢复。此时按缩放时间推进的 DOTween 补间改读 `Time.smoothDeltaTime`，它在固定步长下收敛到 1/fps。
+3. 对比时用 `--clock unscaled`，按每帧记录的 `unscaledTime` 取参考值，不要求两种时钟一致。
+
+只读 `Time.realtimeSinceStartup`、系统时钟或自行计时的代码不受以上设置影响，记为局限。
+
+### 2. 参考序列
+
+```sh
+grea anim reference --out <输出目录> --clip <剪辑.json>
+grea anim reference --out <输出目录> --manifest <恢复目录>/source-manifest.json --clip-name Anim/Window/open --root Panel --fps 60 --duration 1.2 --speed 1 --wrap-mode normal --repeat-count 1 --clip-start 0
+grea anim extract-tweens --js <原版脚本目录>/Popup.js --context <原版脚本目录>/BaseEffect.js --out <输出目录>
+grea anim reference --out <输出目录> --tweens <输出目录>/anim-tweens.json --chain Popup:0 --param this.tweenTime=0.3 --target this.node=. --fps 60
+```
+
+- **剪辑输入**：`--clip` 接受剪辑对象、序列化实例数组或 `{instances, root}` 文档；`--manifest` 加 `--clip-name` 从恢复的 `source-manifest.json` 中取剪辑（sourceId、uuid、逻辑路径或其结尾、剪辑名；重名时报出候选），并用其中的 `cc.SpriteFrame` 把 uuid 转成 sprite 名（`--sprite-names` 可补充）。
+- **剪辑语义（Creator 2.4 运行时）**：关键帧 `frame` 为秒；`curve` 决定到下一帧的插值：`linear`、`constant`、`cc.easing` 名称、`[x1,y1,x2,y2]` 时间贝塞尔。数值、向量、颜色插值（颜色通道按 8 位截断），active 与 spriteFrame 保持前一帧。`wrapMode`（Normal、Loop、PingPong、Reverse、LoopReverse、PingPongReverse）、repeatCount 和 speed 按 `getWrappedInfo` 计算；事件按时间列出。属性拆成标量：`x`、`y`、`scaleX`、`scaleY`、`angle`（`rotation` 取负）、`opacity`、`color.r/g/b`、`width`、`height`、`active`、`spriteFrame`、`fillRange`；其他组件属性以 `<组件>.<属性>` 列出，读不懂的值记入 `unsupported`。
+- **补间描述**：`{"tweens":[{"id","target"|"node","start","initial":{...},"steps":[...]}]}`。步骤包括 `to`、`by`、`set`、`delay`、`call`、`parallel`（`branches`）、`sequence`、`repeat`（`times`）、`repeatForever`、`bezierTo/By`（`c1`、`c2`、`to`）、`jumpTo/By`、`scaleBy`、`rotateTo/By`（与 2.x 一致按顺时针）、`show`、`hide`、`removeSelf`。`easing` 取 `cc.easing` 名称、`cc.ease*` 工厂名，或 `{"fn":"easeIn","rate":2}`、`{"fn":"easeElasticOut","period":0.3}`、`{"fn":"easeBezierAction","p":[...]}`，也可按属性分别给出。`initial` 未给出的属性起点未知，参考值写成 `values + startWeights × S`（`startUnknown`），对比时用 Player 在对齐起点的值求出 S。
+- **脚本提取**：`extract-tweens` 读编译或压缩后的单类脚本，识别 `cc.tween(...)` 链与 `runAction(...)` 动作树，记录目标表达式、所在方法、步骤、紧邻其前赋给目标的初值（如 `this.node.scale = ...`、`setScale`、`setPosition`）。字面量、简单算术及 `--js`/`--context` 文件中唯一的类字段默认值会被求值，来源写在 `resolved`（序列化值或调用方传值可能不同）；其余写成 `{"unknown": "<表达式>"}` 并列入 `unknowns`，由 `--param 表达式=值` 填入。`--target 表达式=节点路径` 给补间目标命名；剪辑节点以 `.`（或 `--root`）为根。
+- **输出** `anim-reference.json`：`fps`、`frames`、`duration`、`sources`、`tracks`（`node`、`property`、`type`、逐帧 `values`、可选 `startWeights`、`timing` 开始/结束帧）、`events`、`unsupported`、`notes`、`activity`（整体开始与结束秒）。
+
+### 3. 对比
+
+```sh
+grea anim compare --reference <参考目录>/anim-reference.json --test <采集目录> --out <输出目录>
+grea anim compare --reference <参考目录>/anim-reference.json --test <采集目录> --out <输出目录> --root Canvas/UIRoot/WINDOW/ShopWindow --map '{"Panel/title":"re:/title$"}' --align start --test-start 4 --search 120 --clock game --tolerance position=2,scale=0.02,angle=1,opacity=8 --position local --position-mode relative --alpha own --properties scale,opacity --tail 0.2
+```
+
+- **节点映射**：依次使用 `--map`（参考节点 → Player 路径，`re:` 前缀为正则）、`--root`（参考 `.` 即该路径，`a/b` 即 `<root>/a/b`；缺省取采集里唯一的 `track` 根）、按路径结尾唯一匹配（多个候选时取最短并标为 `name-ambiguous`）。
+- **对齐**：`--align motion`（默认）让 Player 第一次运动（已映射节点的属性变化超过容差的 1/4，节点出现本身不算）对上参考的第一次运动，只吸收触发延迟，形状与时长差异仍可见；找不到运动时退回 auto。`--align auto` 在 Player 前 `--search` 帧（默认 120）中找归一化偏差最小的起点（会把起点滑到最像的位置，可能掩盖开头的时序错误；结果同时作为 `autoStart` 报出）；`--align start` 由 `--test-start` 指定。Player 第 k 帧在 `--clock` 时钟上距起点的秒数决定配对的参考时刻：`game`（默认，Time.time）、`unscaled`、`real` 或 `index`（帧号 / fps）。参考在两帧之间线性插值，离散值取前一帧。
+- **默认容差**：位置 2（节点本地单位）、缩放 0.02、角度 1°、透明度 8（0–255）、颜色 8（0–255）、尺寸 2、fill 0.02、其他 0.01；active 与 sprite 不一致即超差。`--position-mode relative`（默认）先去掉源与 Player 位置的常量偏移（如 Widget 布局造成），偏移写在 `positionOffset`。opacity 默认对节点自身透明度，`--alpha effective` 对有效透明度。
+- **输出** `anim-compare.json`：`mapping`、`alignment`（起点、得分、对齐曲线）、`summary`（各状态数、参考与 Player 动画时长及差 `durationDiff`、最差轨道、`playerChangingAtCaptureEnd`）、`tracks`（每节点属性的最大偏差及出现帧/时刻、平均偏差、超差帧数、`resolvedStart`、`status`）、`timing`（每节点属性运动开始/结束的参考与 Player 对照，差值以秒和参考帧计，用于发现顺序与时长错误）、`events`；`frames.csv` 为逐帧表；`plots/` 每条轨道一张曲线图（蓝为参考、橙为 Player、浅蓝为容差带、红线为最大偏差处）。有超差、未映射或缺失的轨道时状态为 `issues`；剪辑里指向原版预制体中本就不存在节点的路径（Cocos 运行时静默跳过），核实后用 `--allow-unmapped` 不计入状态。
+
+局限：参考来自动画定义而非画面，父节点透明度级联、Widget/Layout 重排、动画期间其他代码对同一属性的写入、引擎首帧时机（例如动作首帧不推进）都不在参考内，需从时序摘要和曲线判断；补间起点、运行时计算的参数和序列化覆盖值需人工确认；Spine 骨骼动画不在本工具范围内（官方运行时播放，按需另行逐帧核对）；位置以节点本地单位比较，前提是转换保持设计分辨率与节点层级。
 
 ## 特效排错顺序
 

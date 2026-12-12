@@ -1,8 +1,15 @@
 """Plan one bounded incremental source-scene/font finish in an existing owned copy."""
 from pathlib import Path
-from grea.recovery.io import safe, inside, read, load, sha, new_output, write_json
+from grea.recovery.io import safe, inside, read, load, sha, new_output, write_json, stage_manifest
+from grea.recovery.targets.unity_namespaces import generated_source
 from grea.recovery.sources.compiled import fail
 from grea.recovery.layout.standard import find_analysis, analysis_rel, find_output_paths
+
+
+def finish_helper(root):
+    namespace = stage_manifest(root).get('generatedCodeRootNamespace')
+    source = read(Path(__file__).parents[1]/'targets/UnityBulkFinish.cs')
+    return generated_source(source, namespace)
 
 
 def prepare(candidate,output,excluded=()):
@@ -26,8 +33,8 @@ def prepare(candidate,output,excluded=()):
         actual=labels.get(c['sourceId']);font=fonts.get(c.get('font'))
         if actual and font and c.get('overflow')==2 and actual['fontGuid']==font['guid']and actual['text']==c['text']and actual['allCharactersPresent']and abs(actual['fontSize']-c['fontSize'])>.00001:bad.append(c['sourceId'])
     spec=dict(inputPlanSha256=sha(read(plan_path,max_bytes=128*1024**2)),candidatePrefabSha256=sha(read(inside(root,locations['prefab']),max_bytes=128*1024**2)),priorReadbackSha256=sha(raw),scenes=scenes,fontSourceIds=bad,budgetSeconds=600,deadlineUtc='set-at-execution-only')
-    write_json(out/'bulk-finish-plan.json',spec);helper=Path(__file__).parents[1]/'targets/UnityBulkFinish.cs';(out/'UnityBulkFinish.cs').write_bytes(read(helper))
-    write_json(out/'preparation.json',dict(schemaVersion=1,source=str(root),sourceManifestSha256=sha(read(root/'manifest.json',max_bytes=128*1024**2)),planSha256=sha(read(out/'bulk-finish-plan.json')),helperSha256=sha(read(helper)),sourceScenes=len(scenes),exportScenes=sum(s['status']=='export'for s in scenes),fontCases=len(bad),editor='not_run'))
+    write_json(out/'bulk-finish-plan.json',spec);helper=finish_helper(root);(out/'UnityBulkFinish.cs').write_bytes(helper)
+    write_json(out/'preparation.json',dict(schemaVersion=1,source=str(root),sourceManifestSha256=sha(read(root/'manifest.json',max_bytes=128*1024**2)),planSha256=sha(read(out/'bulk-finish-plan.json')),helperSha256=sha(helper),sourceScenes=len(scenes),exportScenes=sum(s['status']=='export'for s in scenes),fontCases=len(bad),editor='not_run'))
     return dict(status='prepared',sourceScenes=[{k:v for k,v in scene.items()if k!='nodes'}for scene in scenes],fontCases=len(bad),report=str(out/'preparation.json'))
 
 
@@ -36,7 +43,7 @@ def validated_preparation(candidate,preparation,expected_manifest):
     if sha(read(root/'manifest.json',max_bytes=128*1024**2))!=expected_manifest or receipt.get('sourceManifestSha256')!=expected_manifest or receipt.get('source')!=str(root):
         fail('BULK_FINISH_SOURCE_CHANGED',str(root),'Exact prepared candidate manifest required')
     raw=read(prepared/'bulk-finish-plan.json');helper=read(prepared/'UnityBulkFinish.cs')
-    if sha(raw)!=receipt.get('planSha256')or sha(helper)!=receipt.get('helperSha256')or sha(helper)!=sha(read(Path(__file__).parents[1]/'targets/UnityBulkFinish.cs')):
+    if sha(raw)!=receipt.get('planSha256')or sha(helper)!=receipt.get('helperSha256')or helper!=finish_helper(root):
         fail('BULK_FINISH_PREPARATION_CHANGED',str(prepared),'Prepared plan/helper differs from frozen current implementation')
     plan=load(raw);locations=load(read(find_output_paths(root)))
     for path,key in [(locations['plan'],'inputPlanSha256'),(locations['prefab'],'candidatePrefabSha256'),(analysis_rel(root,'editor-readback.json'),'priorReadbackSha256')]:
@@ -73,7 +80,7 @@ def execute(candidate,preparation,output,editor,expected_manifest,budget_seconds
         if row['status']=='export'and inside(root,row['path']).exists():fail('BULK_FINISH_EXISTING_SCENE',row['path'],'Source Scene already exists')
     out=new_output(output,[root,safe(preparation),executable]);plan.update(budgetSeconds=budget_seconds,deadlineUtc=stamp(deadline))
     spec=dict(schemaVersion=1,status='planned',project=str(root),preparation=str(safe(preparation)),sourceManifestSha256=expected_manifest,
-              planSha256=sha(read(safe(preparation)/'bulk-finish-plan.json')),helperSha256=sha(helper),editor=str(executable),method='GreaRecoveryImporter.FinishBulkBatch',
+              planSha256=sha(read(safe(preparation)/'bulk-finish-plan.json')),helperSha256=sha(helper),editor=str(executable),method=('Grea.' if stage_manifest(root).get('generatedCodeRootNamespace') == 'Grea' else '') + 'GreaRecoveryImporter.FinishBulkBatch',
               deadlineUtc=stamp(deadline),windowEndUtc=stamp(end),budgetSeconds=budget_seconds,fullReimport=False,processStarted=False,processExited=True)
     write_json(out/'execution-plan.json',spec)
     if not execute:return dict(spec,report=str(out/'execution-plan.json'))

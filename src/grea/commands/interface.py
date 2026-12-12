@@ -15,14 +15,12 @@ from grea.features.catalog import MODULES
 
 
 def inventory(module=None, action=None):
-    if action and not module:
-        raise ValueError("Select a module before an action")
     if module and module not in MODULES:
         raise ValueError(f"Unknown module: {module}")
     selected = [
         v for (m, a), v in sorted(commands().items()) if (not module or m == module) and (not action or a == action)
     ]
-    if action and not selected:
+    if module and action and not selected:
         raise ValueError(f"Unknown command: {module} {action}")
     return dict(
         version=__version__,
@@ -46,7 +44,7 @@ def show_commands(argv):
     if args.json:
         print(json.dumps(data, ensure_ascii=False, indent=2))
     elif args.action:
-        print(commands()[args.module, args.action].parser.format_help(), end="")
+        print(commands()[args.module, args.action].format_help(), end="")
     elif args.module:
         print(f"usage: grea {args.module} ACTION [parameters]")
         for item in data["commands"]:
@@ -161,6 +159,17 @@ def core_request(command, request):
     return argparse.Namespace(**result)
 
 
+def run_declared(command, args, raw):
+    """Core operations run through the application dispatcher; other commands bring a handler."""
+    if command.operation:
+        from grea.application import dispatch
+        from grea.contracts.command import CommandResult
+
+        value = dispatch(command.operation, vars(args))
+        return CommandResult(value, {"ok": 0, "partial": 1, "error": 2}[value["status"]])
+    return command.handler(args, raw, command.parser)
+
+
 def run_command(module, action, raw, request_file=None):
     command = commands().get((module, action))
     if command is None:
@@ -181,10 +190,11 @@ def run_command(module, action, raw, request_file=None):
         return 2
     option_tokens = raw[: raw.index("--")] if "--" in raw else raw
     if "-h" in option_tokens or "--help" in option_tokens:
-        print(command.parser.format_help(), end="")
+        print(command.format_help(), end="")
         return 0
-    with tempfile.SpooledTemporaryFile(max_size=1024 * 1024, mode="w+", encoding="utf-8") as errors:
+    with tempfile.SpooledTemporaryFile(max_size=1024 * 1024, mode="w+", encoding="utf-8", newline="\n") as errors:
         result = None
+        structured_error = None
         try:
             with contextlib.redirect_stderr(errors):
                 if request_file is not None:
@@ -200,8 +210,9 @@ def run_command(module, action, raw, request_file=None):
                     args = command.parser.parse_args(raw)
                 for key, value in command.defaults.items():
                     setattr(args, key, value)
-                outcome = command.handler(args, raw, command.parser)
+                outcome = run_declared(command, args, raw)
                 result, code = outcome.value, outcome.exit_code
+                structured_error = outcome.error
                 if outcome.diagnostics:
                     errors.write(outcome.diagnostics)
         except SystemExit as error:
@@ -223,6 +234,8 @@ def run_command(module, action, raw, request_file=None):
         result=result,
         diagnostics=diagnostics,
     )
+    if structured_error is not None:
+        receipt["error"] = structured_error
     print(json.dumps(receipt, ensure_ascii=False, allow_nan=False))
     return code
 

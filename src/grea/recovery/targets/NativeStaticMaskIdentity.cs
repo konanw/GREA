@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace GreaRecovery.StaticMaskSort
+namespace Grea.StaticMaskSort
 {
     /// <summary>Source identity and static values retained beside Unity's native Mask.</summary>
     [AddComponentMenu("")]

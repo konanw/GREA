@@ -6,7 +6,7 @@ using UnityEditor;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace GreaRecovery.StaticSortQueue
+namespace Grea.StaticSortQueue
 {
     [Serializable] public sealed class QueueRendererSpec
     {

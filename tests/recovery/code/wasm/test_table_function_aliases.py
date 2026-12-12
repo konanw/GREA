@@ -7,7 +7,7 @@ from grea.recovery.code.wasm.method_fragments import prepare
 from recovery.test_wasm_code_sources import section, uleb
 
 
-def fixture(root,*,different_body=False,duplicate_body=False,live_info=False,ambiguous=False,nominal=False,inherit=False,wrong_abi=False,wide=False,hidden_local=False):
+def fixture(root,*,different_body=False,duplicate_body=False,live_info=False,ambiguous=False,nominal=False,inherit=False,wrong_abi=False,wide=False,hidden_local=False,private_nominal=False,type_only=False,void=False,unregistered_slot=False,protected_actual=False,same_declaring=False,different_formal=False,base_dispatch=False,other_receiver=False):
     root.mkdir(exist_ok=True);strings=bytearray();names={}
     def name(s):
         if s not in names:names[s]=len(strings);strings.extend(s.encode()+b'\0')
@@ -15,48 +15,151 @@ def fixture(root,*,different_body=False,duplicate_body=False,live_info=False,amb
     definitions=['Caller','Actual','Nominal','Object']+(['Dummy'+str(i)for i in range(70)]if wide else[]);nclass=len(definitions);methods=[];types=[];fields=[];slots=[];next_slot=3;next_field=0
     for ti,n in enumerate(definitions):
         declarations=[('Run',0)]if ti==0 else[('Read',1)]+([('AlsoRead',3)]if ambiguous else[])if ti==1 else[('Wrong',2)]if ti==2 else[]if ti==3 else[('Read',next_slot)]
+        if same_declaring and ti in (1,2):
+            declarations = [('Read',1),('Wrong',2)] if ti==1 else []
         if ti>=4:next_slot+=1
         ms=len(methods);fs=len(fields);fc=int(ti not in(0,3)and not(ti==1 and inherit))
         if fc:fields.append(struct.pack('<IiI',name('other'if ti==2 else'value'),nclass,0x04000001+fs))
         for method,slot in declarations:
-            index=len(methods);methods.append(struct.pack('<IiiiiIHHHH',name(method),ti,nclass,0 if ti==0 else 2,-1,0x06000001+index,6,0,65535,2 if ti==0 else 1));slots.append((ti,method,slot,index))
-        types.append(struct.pack('<IIiiiiiIiiiiiiiiHHHHHHHHII',name(n),name('System'if ti==3 else'Example'),ti,-1,-1 if ti==3 else 2 if ti==1 and inherit else 3,-1,-1,1,fs,ms,0,0,0,-1,0,0,len(declarations),0,fc,0,0,0,0,0,0,0x02000001+ti))
+            visibility = 1 if private_nominal and slot==2 else 4 if protected_actual and slot==1 else 6
+            if base_dispatch and ti in (1, 2):
+                visibility = 0x40 | 4
+            param_start = 0 if ti==0 else 3 if slot==2 and different_formal else 2
+            index=len(methods);methods.append(struct.pack('<IiiiiIHHHH',name(method),ti,nclass+int(void),param_start,-1,0x06000001+index,visibility,0,65535,2 if ti==0 else 1));slots.append((ti,method,slot,index))
+        parent = -1 if ti==3 else 2 if ti==1 and inherit else 1 if ti==0 and protected_actual else 3
+        types.append(struct.pack('<IIiiiiiIiiiiiiiiHHHHHHHHII',name(n),name('System'if ti==3 else'Example'),ti,-1,parent,-1,-1,1,fs,ms,0,0,0,-1,0,0,len(declarations),0,fc,0,0,0,0,0,0,0x02000001+ti))
     params=b''.join(struct.pack('<IIi',name(n),0x08000001+i,t)for i,(n,t)in enumerate([('obj',2 if nominal else 1),('n',nclass),('n',nclass)]))
+    if different_formal:
+        params+=struct.pack('<IIi',name('n'),0x08000004,nclass+1+int(void))
     raw=bytearray(8+31*8);pairs=[(len(raw),0)]*31
     for table,data in [(2,strings),(5,b''.join(methods)),(10,params),(11,b''.join(fields)),(19,b''.join(types))]:pairs[table]=(len(raw),len(data));raw.extend(data)
     struct.pack_into('<II',raw,0,0xfab11baf,29)
     for i,pair in enumerate(pairs):struct.pack_into('<II',raw,8+i*8,*pair)
     memory=bytearray(8192)
     def put(at,*v):struct.pack_into('<'+'I'*len(v),memory,at,*v)
-    put(56,nclass+1,128);put(72,nclass,512);put(4096,8)
-    for i in range(nclass+1):
-        put(128+i*4,2048+i*8);put(2048+i*8,i if i<nclass and i!=3 else 0,(8 if i==nclass else 28 if i==3 else 18)<<16|6)
+    type_kinds=[28 if i==3 else 18 for i in range(nclass)]+[8]+([1] if void else [])+([9] if different_formal else [])
+    put(56,len(type_kinds),128);put(72,nclass,512);put(4096,8)
+    for i,kind in enumerate(type_kinds):
+        put(128+i*4,2048+i*8);put(2048+i*8,i if kind==18 else 0,kind<<16|6)
         if i<nclass:put(512+i*4,4096 if i not in(0,3)and not(i==1 and inherit)else 0)
-    caller=bytes.fromhex('00200120024100410211')+bytes([2 if wrong_abi else 1,0,11]);callee=bytes.fromhex('00200028020820016a')+(bytes.fromhex('20022802006a')if live_info else b'')+b'\x0b';bodies=[caller,callee]
+    caller=bytes.fromhex('00200120024100410211')+bytes([2 if wrong_abi else 3 if type_only else 1,0,11])
+    if base_dispatch and not other_receiver:
+        caller = caller[:2] + b'\0' + caller[3:]
+    callee=bytes.fromhex('0020002001360208' if void else '00200028020820016a')
+    if live_info:
+        callee += bytes.fromhex('20022802001a' if void else '20022802006a')
+    callee+=b'\x0b';bodies=[caller,callee]
     if hidden_local:
         # A br_table forces the general local-web path, where dropping the
         # shared body's unused-MethodInfo proof previously changed merges.
         bodies[0]=b'\0'+bytes.fromhex('024041000e00000b')+caller[1:].replace(bytes.fromhex('41004102'),bytes.fromhex('20024102'))
     table=[0]+[1]*max(slot for _,_,slot,_ in slots)
-    if different_body or duplicate_body:bodies.append(callee if duplicate_body else bytes.fromhex('00200028020820016b0b'));table[1]=2
+    if different_body or duplicate_body:
+        bodies.append(callee if duplicate_body else bytes.fromhex('00200041003602080b' if void else '00200028020820016b0b'))
+        table[1]=2
     if wrong_abi:bodies.append(bytes.fromhex('0043000000000b'))
-    signatures=bytes.fromhex('0360047f7f7f7f017f60037f7f7f017f60037f7f7f017d');codes=[0,1]+([2 if wrong_abi else 1]if len(bodies)==3 else[])
+    result=bytes.fromhex('00' if void else '017f')
+    callee_signature=bytes.fromhex('60037f7f7f')+result
+    signatures=bytes([4 if type_only else 3])+bytes.fromhex('60047f7f7f7f')+result+callee_signature+bytes.fromhex('60037f7f7f017d')
+    if type_only:signatures+=callee_signature
+    codes=[0,1]+([2 if wrong_abi else 1]if len(bodies)==3 else[])
     wasm=b'\0asm\1\0\0\0'+section(1,signatures)+section(3,uleb(len(bodies))+bytes(codes))+section(4,b'\1\x70\0'+uleb(len(table)))+section(5,b'\1\0\1')+section(9,b'\1\0\x41\0\x0b'+uleb(len(table))+b''.join(uleb(x)for x in table))+section(10,uleb(len(bodies))+b''.join(uleb(len(v))+v for v in bodies))+section(11,b'\1\0\x41\0\x0b'+uleb(len(memory))+memory)
     chunks=['// Image 0: Game.dll - 0']
     for ti,n in enumerate(definitions):
-        chunks+=['// Namespace: '+('System'if ti==3 else'Example'),'public class '+n+(' : Nominal'if ti==1 and inherit else'')+' // TypeDefIndex: '+str(ti),'{']
+        parent = ' : Nominal' if ti==1 and inherit else ' : Actual' if ti==0 and protected_actual else ''
+        chunks+=['// Namespace: '+('System'if ti==3 else'Example'),'public class '+n+parent+' // TypeDefIndex: '+str(ti),'{']
         if ti not in(0,3)and not(ti==1 and inherit):chunks+=['public int '+('other'if ti==2 else'value')+'; // 0x8']
         for owner,method,slot,index in slots:
             if owner!=ti:continue
-            chunks+=['// RVA: '+hex(slot),'public int '+method+'('+('Nominal'if nominal else'Actual')+' obj, int n) { }'if ti==0 else'public int '+method+'(int n) { }']
+            chunks+=['// RVA: '+('-1' if ti==2 and unregistered_slot else hex(slot)),'public int '+method+'('+('Nominal'if nominal else'Actual')+' obj, int n) { }'if ti==0 else'public int '+method+'(int n) { }']
+            if private_nominal and slot==2:chunks[-1]=chunks[-1].replace('public int','private int')
+            if protected_actual and slot==1:chunks[-1]=chunks[-1].replace('public int','protected int')
+            if base_dispatch and ti in (1, 2):chunks[-1]=chunks[-1].replace('public int','protected virtual int')
+            if void:chunks[-1]=chunks[-1].replace(' int '+method+'(', ' void '+method+'(', 1)
+            if different_formal and slot==2:chunks[-1]=chunks[-1].replace('(int ', '(uint ', 1)
         chunks+=['}']
     def pin(n,data):
         p=root/n;p.write_bytes(data);return dict(path=str(p),sha256=hashlib.sha256(data).hexdigest())
-    request=dict(schemaVersion=1,profile='instance-state-v1',metadata=pin('metadata',raw),dump=pin('dump','\n'.join(chunks).encode()),segments=[pin('module',wasm)],metadataRegistrationAddress=32,methods=[0,1,next(i for ti,_,_,i in slots if ti==2)])
+    request=dict(schemaVersion=1,profile='instance-state-v1',metadata=pin('metadata',raw),dump=pin('dump','\n'.join(chunks).encode()),segments=[pin('module',wasm)],metadataRegistrationAddress=32,methods=[0,1,next(i for _,_,slot,i in slots if slot==2)])
     p=pin('request.json',json.dumps(request).encode());return SimpleNamespace(manifest=p['path'],expected_manifest=p['sha256'],output=str(root/'out'))
 
 
 def recovered(root,**options):return json.loads(Path(prepare(fixture(root,**options))['report']).read_text())
+
+
+@pytest.mark.parametrize('option',[None,'nominal','inherit','different_body','live_info','ambiguous'])
+def test_inaccessible_table_declaration_requires_a_distinct_typed_receiver(tmp_path,option):
+    report = recovered(tmp_path,private_nominal=True,**({option:True} if option else {}))
+    caller = next((m for m in report['methods'] if m['metadataMethodIndex']==0),None)
+    if option:
+        assert caller is None
+    else:
+        assert '@Read(@n)' in caller['source'] and caller['dependenciesNotClaimedRestored']==[1]
+        proof, = [op for op in caller['stateIR']['operations'] if op['kind']=='original-table-function-alias']
+        assert (proof['dispatchSlot'],proof['methodSlot'],proof['nominal'])==(2,1,False)
+
+
+@pytest.mark.parametrize('option', [None, 'hidden_local', 'nominal', 'inherit', 'live_info', 'ambiguous', 'protected_actual'])
+def test_inaccessible_void_table_declaration_needs_an_exact_accessible_receiver(tmp_path, option):
+    report = recovered(tmp_path, private_nominal=True, void=True, **({option: True} if option else {}))
+    caller = next((m for m in report['methods'] if m['metadataMethodIndex'] == 0), None)
+    if option and option != 'hidden_local':
+        assert caller is None
+    else:
+        assert '@Read(@n);' in caller['source']
+        proof, = [op for op in caller['stateIR']['operations'] if op['kind'] == 'original-table-function-alias']
+        assert (proof['dispatchSlot'], proof['methodSlot']) == (2, 1)
+        if option == 'hidden_local':
+            assert any(op['kind'] == 'unused-hidden-local-read' for op in caller['stateIR']['operations'])
+
+
+@pytest.mark.parametrize('option', [None, 'different_body', 'duplicate_body', 'live_info', 'ambiguous', 'wrong_abi', 'protected_actual'])
+def test_unregistered_table_slot_requires_the_same_function_and_exact_receiver(tmp_path, option):
+    report = recovered(tmp_path, unregistered_slot=True, **({option: True} if option else {}))
+    caller = next((m for m in report['methods'] if m['metadataMethodIndex'] == 0), None)
+    if option:
+        assert caller is None
+    else:
+        assert '@Read(@n)' in caller['source']
+        proof, = [op for op in caller['stateIR']['operations'] if op['kind'] == 'original-table-function-alias']
+        assert proof['unregisteredDispatchSlot']
+        assert (proof['dispatchSlot'], proof['methodSlot'], proof['receiverTypeIndex']) == (2, 1, 1)
+
+
+@pytest.mark.parametrize('option', [None, 'different_body', 'different_formal', 'live_info', 'protected_actual'])
+def test_inaccessible_table_call_can_use_a_public_alias_on_the_same_type(tmp_path, option):
+    report = recovered(tmp_path, same_declaring=True, private_nominal=True, void=True,
+                       **({option: True} if option else {}))
+    caller = next((m for m in report['methods'] if m['metadataMethodIndex'] == 0), None)
+    if option:
+        assert caller is None
+    else:
+        assert '@Read(@n);' in caller['source']
+        proof, = [op for op in caller['stateIR']['operations'] if op['kind'] == 'original-table-function-alias']
+        assert (proof['originalTableMethodIndex'], proof['metadataMethodIndex']) == (2, 1)
+
+
+@pytest.mark.parametrize('option', [None, 'other_receiver', 'different_body', 'different_formal', 'live_info', 'wrong_abi'])
+def test_inaccessible_protected_table_call_can_use_immediate_base_without_redispatch(tmp_path, option):
+    report = recovered(tmp_path, base_dispatch=True, protected_actual=True, void=True,
+                       **({option: True} if option else {}))
+    caller = next((m for m in report['methods'] if m['metadataMethodIndex'] == 0), None)
+    if option:
+        assert caller is None
+    else:
+        assert 'base.@Read(@n);' in caller['source']
+        proof, = [op for op in caller['stateIR']['operations'] if op['kind'] == 'original-table-function-alias']
+        assert (proof['dispatchSlot'], proof['methodSlot'], proof['baseTypeIndex']) == (2, 1, 1)
+
+
+@pytest.mark.parametrize('wrong_abi', [False, True])
+def test_call_indirect_matches_types_even_without_a_definition_using_the_type(tmp_path, wrong_abi):
+    report = recovered(tmp_path, nominal=True, type_only=True, wrong_abi=wrong_abi)
+    caller = next((m for m in report['methods'] if m['metadataMethodIndex'] == 0), None)
+    if wrong_abi:
+        assert caller is None
+    else:
+        assert '@Wrong(@n)' in caller['source']
 
 
 @pytest.mark.parametrize('wide',[False,True])

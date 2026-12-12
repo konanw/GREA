@@ -5,6 +5,7 @@ from PIL import Image
 from . import __version__
 from .io import safe, inside, read, load, sha, encoded, new_output, finish, write_json, diagnostic, stage_document, stage_bytes
 from .sources.compiled import fail, ParseError
+from .sources.creator_component_state import SORT_QUEUE24, TYPES24, authored_fields
 from .assets.bitmap import normalize_font
 from .assets.audio import AudioDecodeError, decode_m4a
 
@@ -261,7 +262,8 @@ def normalize(manifest_path, output, *, audio_provider=None):
                 else:diagnostics.append(diagnostic('UNSUPPORTED_MATERIAL',asset.get('importPath',sid),'Custom effect/defines require material mapping',sid))
             elif kind == 'cc.AnimationClip':
                 from .assets.animation import normalize_clip
-                clip,gaps=normalize_clip(value,sid,str(asset.get('importPath'))+'#instances/'+str(doc['root']))
+                clip,gaps=normalize_clip(value,sid,str(asset.get('importPath'))+'#instances/'+str(doc['root']),
+                                         creator24=m['sourceProfile'].startswith('cocos-2.4.'))
                 result['animationClips'].append(clip);diagnostics.extend(gaps)
             elif kind == 'cc.BitmapFont':
                 continue
@@ -285,7 +287,7 @@ def normalize(manifest_path, output, *, audio_provider=None):
                                 if isinstance(value, dict) and '__type__' in value:
                                     inline_index = f'{index}/components/{ordinal}'
                                     inline_id = sid+'#'+inline_index
-                                    component, component_gaps = component_ir(sid, inline_index, value, source_profile=m['sourceProfile'])
+                                    component, component_gaps = component_ir(sid, inline_index, value, source_profile=m['sourceProfile'], source_objects=objects)
                                     result['components'].append(component)
                                     diagnostics.extend(diagnostic('UNSUPPORTED_COMPONENT_SEMANTIC',location+f'/_components/{ordinal}',g,inline_id) for g in component_gaps)
                                     refs.append({'__sourceId__':inline_id})
@@ -307,7 +309,7 @@ def normalize(manifest_path, output, *, audio_provider=None):
                                 result['sourceValueObjects'].append(dict(sourceId=sid+'#'+str(index),
                                     type=typ, sourceData=copy.deepcopy(obj), native='not_run'))
                                 continue
-                            component, gaps = component_ir(sid, index, obj, source_profile=m['sourceProfile'])
+                            component, gaps = component_ir(sid, index, obj, source_profile=m['sourceProfile'], source_objects=objects)
                             result['components'].append(component)
                             diagnostics.extend(diagnostic('UNSUPPORTED_COMPONENT_SEMANTIC', location, g, component['sourceId']) for g in gaps)
                 except (ParseError,KeyError,TypeError,ValueError,IndexError,AttributeError) as error:
@@ -353,8 +355,8 @@ def normalize(manifest_path, output, *, audio_provider=None):
                                           'mapped', 'unmapped', 'unknown')},
             fieldSemantics='unverified', native='not_run', runtime='not_run',
             visual='not_run', complete=False)
-    if m['sourceProfile'] in SUPPORTED:
-        from grea.recovery.prefab.static.prefab_static_pipeline import attach_static_fields
+    from grea.recovery.prefab.static.prefab_static_pipeline import FIELD_PROFILES24, attach_static_fields
+    if m['sourceProfile'] in FIELD_PROFILES24:
         write_json(out / 'prefab-static-fields.json', attach_static_fields(m, result))
     write_json(out / 'ir.json', result)
     return finish(out, result)
@@ -453,14 +455,28 @@ def node_ir(namespace, index, obj):
         position, rotation, scale = [0,0,0], [0,0,0,1], [1,1,1]
         if '_trs' in obj: gaps.append('unrecognized transform encoding; identity requires review')
     if obj.get('_skewX', 0) or obj.get('_skewY', 0):
-        gaps.append('skew unsupported')
+        gaps.append('skew requires native renderer projection')
     size = vector(obj.get('_contentSize'), ['width','height'], [0,0])
     anchor = vector(obj.get('_anchorPoint'), ['x','y'], [.5,.5])
     color = vector(obj.get('_color'), ['r','g','b','a'], [255]*4)
     known = {'__type__','_name','_objFlags','_parent','_children','_active','_components','_prefab','_opacity',
              '_color','_contentSize','_anchorPoint','_trs','_eulerAngles','_skewX','_skewY','_groupIndex','groupIndex','_id','_zIndex'}
     gaps.extend('unknown node field: ' + key for key in obj if key not in known)
-    return dict(sourceId=namespace+'#'+str(index), name=obj.get('_name','Node'),
+    hierarchy = {}
+    group = obj.get('groupIndex', obj.get('_groupIndex', 0))
+    if type(group) is int and group:
+        hierarchy['sourceGroupIndex'] = group
+    for axis in ('X', 'Y'):
+        value = obj.get('_skew' + axis)
+        if type(value) in (int, float) and value:
+            hierarchy['sourceSkew' + axis] = value
+    if obj.get('_is3DNode') is True:
+        hierarchy['sourceIs3D'] = True
+    if isinstance(obj.get('_id'), str) and obj['_id']:
+        hierarchy['nodeUuid'] = obj['_id']
+    if isinstance(obj.get('_zIndex'), int) and not isinstance(obj['_zIndex'], bool):
+        hierarchy['zIndex'] = max(-32768, min(32767, obj['_zIndex']))
+    return dict(sourceId=namespace+'#'+str(index), name=obj.get('_name','Node'), **hierarchy,
                 parent=ref(obj.get('_parent'),namespace), children=[ref(v,namespace) for v in obj.get('_children',[])],
                 position=position, rotation=rotation, scale=scale,
                 size=size, anchor=anchor,
@@ -468,7 +484,7 @@ def node_ir(namespace, index, obj):
                 opacity=obj.get('_opacity',255), components=[ref(v,namespace) for v in obj.get('_components',[])]), gaps
 
 
-def component_ir(namespace, index, obj, *, source_profile=None):
+def component_ir(namespace, index, obj, *, source_profile=None, source_objects=()):
     typ = obj.get('__type__')
     base = dict(sourceId=namespace+'#'+str(index), type=typ, node=ref(obj.get('node'),namespace), enabled=obj.get('_enabled',True),materials=[ref(v,namespace) for v in obj.get('_materials',[]) if v])
     gaps = []
@@ -557,8 +573,8 @@ def component_ir(namespace, index, obj, *, source_profile=None):
                     padding=[obj.get('_N$paddingLeft',0),obj.get('_N$paddingBottom',0),obj.get('_N$paddingRight',0),obj.get('_N$paddingTop',0)],
                     horizontalDirection=obj.get('_N$horizontalDirection',0),verticalDirection=obj.get('_N$verticalDirection',1),
                     startAxis=obj.get('_N$startAxis',0),cellSizeFromSource=('_N$cellSize'in obj or '_cellSize'in obj),cellSize=vector(obj.get('_N$cellSize',obj.get('_cellSize')),['width','height'],[40,40]),
-                    affectedByScale=obj.get('_affectedByScale',False),alignCross=obj.get('_isAlign',False),constraint=obj.get('_constraint',0),constraintCount=obj.get('_constraintNum',2))
-        known={'_N$layoutType','_resize','_N$spacingX','_N$spacingY','_N$paddingLeft','_N$paddingRight','_N$paddingTop','_N$paddingBottom','_N$horizontalDirection','_N$verticalDirection','_N$startAxis','_N$cellSize','_cellSize','_layoutSize','_affectedByScale','_isAlign','_constraint','_constraintNum'}
+                    affectedByScale=obj.get('_N$affectedByScale',obj.get('_affectedByScale',False)),alignCross=obj.get('_isAlign',False),constraint=obj.get('_constraint',0),constraintCount=obj.get('_constraintNum',2))
+        known={'_N$layoutType','_resize','_N$spacingX','_N$spacingY','_N$paddingLeft','_N$paddingRight','_N$paddingTop','_N$paddingBottom','_N$horizontalDirection','_N$verticalDirection','_N$startAxis','_N$cellSize','_cellSize','_layoutSize','_affectedByScale','_N$affectedByScale','_isAlign','_constraint','_constraintNum'}
     elif typ == 'cc.Button':
         events=[]
         for ordinal,event in enumerate(obj.get('clickEvents',[]) or []):
@@ -578,6 +594,8 @@ def component_ir(namespace, index, obj, *, source_profile=None):
         known={'_clips','_defaultClip','playOnLoad'}
     elif typ == 'cc.BlockInputEvents':
         known = set()
+    elif typ in SORT_QUEUE24:
+        known = {'_sortOrder', 'sortOrder'} if typ == 'cc.SortOrder' else set()
     elif typ == 'cc.LabelOutline':
         base.update(width=obj.get('_width',1),outlineColor=vector(obj.get('_color'),['r','g','b','a'],[255]*4))
         known={'_width','_color'}
@@ -587,4 +605,8 @@ def component_ir(namespace, index, obj, *, source_profile=None):
         known = set()
     ignored = {'__type__','_name','_objFlags','node','_enabled','_id'}
     gaps.extend('unknown component field: '+key for key in obj if key not in known|ignored)
+    if typ in TYPES24 or typ in SORT_QUEUE24:
+        fields = authored_fields(obj,namespace,source_objects)
+        if fields:
+            base['nativeSourceFields'] = fields
     return base, gaps

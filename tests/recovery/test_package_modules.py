@@ -1,6 +1,7 @@
 """Package main-flow behavior, source ownership and full-candidate consumer boundaries."""
 import contextlib
 import io
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -115,6 +116,52 @@ class PackageModulesTests(unittest.TestCase):
 if __name__=='__main__':unittest.main()
 
 class NativeResourceFreezeTests(unittest.TestCase):
+    def test_freeze_pinned_large_pair_preserves_archived_readbacks_and_rejects_bad_pin(self):
+        import gzip
+        from grea.recovery.pipeline.package_modules import freeze_native_resources
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp).resolve();source,_,_=inputs(root);convert_package(source,'unity6',root/'base',offline=True)
+            base=root/'base/UnityProject';pin=sha(read(base/'manifest.json'))
+            plan_path=base/'Assets/Game/Editor/Conversion/import-plan.json';plan_raw=read(plan_path);plan=load(plan_raw)
+            spec,=plan['sourcePrefabs'];guid='1'*32;prefab=base/spec['path'];prefab.parent.mkdir(parents=True,exist_ok=True)
+            self.assertFalse(prefab.exists());prefab.write_bytes(b'saved native prefab')
+            meta=base/(spec['path']+'.meta');meta.write_bytes(('guid: '+guid+'\n').encode())
+            row=dict(path=spec['path'],guid=guid,sourceId=spec['sourceId'],importPlanSha256=sha(plan_raw),
+                     sourceManifestSha256=plan['sourceManifestSha256'],prefabSha256=sha(read(prefab)),prefabMetaSha256=sha(read(meta)))
+            folder=base/'Analysis/Readback/Prefabs';folder.mkdir(parents=True)
+            (folder/(guid+'.json')).write_text(json.dumps(row,indent=4))
+            doc=dict(launchScene=dict(path='Assets/Game/Scenes/Source/game.unity'),importPlanSha256=sha(plan_raw),
+                     sourceManifestSha256=plan['sourceManifestSha256'],status='imported',unityVersion='6000.6.2f1',missingScripts=0,
+                     editableRoundtrip=True,sceneReopened=True,nativeScope='source-node-subset',sourceGraphVerification='saved-source-node-subset',
+                     nativeFiles=[dict(path=spec['path'],sha256=sha(read(prefab))),dict(path=spec['path']+'.meta',sha256=sha(read(meta)))],
+                     sourcePrefabs=[row])
+            editor=folder.parent/'editor-readback.json';source_rb=folder.parent/'source-prefabs-readback.json'
+            for path in (editor,source_rb):path.write_text(json.dumps(doc,indent=4))
+            with patch('grea.recovery.pipeline.package_modules.READBACK_INLINE_LIMIT',1,create=True), \
+                 patch('grea.recovery.pipeline.package_modules.READBACK_ARCHIVE_THRESHOLD',1,create=True):
+                with self.assertRaisesRegex(ParseError,'RESOURCE_FREEZE_READBACK_PAIR_REQUIRED'):
+                    freeze_native_resources(base,pin,sha(read(editor)),root/'missing-pair')
+                self.assertFalse((root/'missing-pair').exists())
+                with self.assertRaisesRegex(ParseError,'NATIVE_AGGREGATE_INVALID'):
+                    freeze_native_resources(base,pin,sha(read(editor)),root/'bad',expected_source_readback_sha256='0'*64)
+                self.assertFalse((root/'bad').exists())
+                prefab.write_bytes(b'changed after native save')
+                with self.assertRaisesRegex(ParseError,'NATIVE_AGGREGATE_INVALID'):
+                    freeze_native_resources(base,pin,sha(read(editor)),root/'changed-prefab',expected_source_readback_sha256=sha(read(source_rb)))
+                self.assertFalse((root/'changed-prefab').exists());prefab.write_bytes(b'saved native prefab')
+                collision=editor.with_name(editor.name+'.gz');collision.write_bytes(b'keep existing archive')
+                with self.assertRaisesRegex(ParseError,'RESOURCE_FREEZE_ARCHIVE_COLLISION'):
+                    freeze_native_resources(base,pin,sha(read(editor)),root/'collision',expected_source_readback_sha256=sha(read(source_rb)))
+                self.assertFalse((root/'collision').exists());self.assertEqual(collision.read_bytes(),b'keep existing archive');collision.unlink()
+                result=freeze_native_resources(base,pin,sha(read(editor)),root/'frozen-pair',expected_source_readback_sha256=sha(read(source_rb)))
+                freeze_native_resources(base,pin,sha(read(editor)),root/'frozen-again',expected_source_readback_sha256=sha(read(source_rb)))
+            frozen=root/'frozen-pair';_,manifest,files,_=snapshot(frozen);verify(frozen,files)
+            archives=manifest['resourceFreeze']['archivedReadbacks'];self.assertEqual(len(archives),2)
+            for item in archives:
+                self.assertEqual(gzip.decompress((frozen/item['archivePath']).read_bytes()),read(base/item['sourcePath']))
+                self.assertEqual(read(frozen/item['archivePath']),read(root/'frozen-again'/item['archivePath']))
+            self.assertEqual(result['nativeFiles'],2);self.assertEqual(result['sourceAcceptance'],'not_granted')
+
     def test_freeze_includes_proven_native_additions_retains_settings_and_rejects_unlisted_code(self):
         from grea.recovery.pipeline.package_modules import freeze_native_resources
         with tempfile.TemporaryDirectory() as temp:

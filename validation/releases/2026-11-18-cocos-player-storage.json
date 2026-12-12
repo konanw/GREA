@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-11-18",
+  "toolVersion": "1.2.4",
+  "scope": "Explicit persistent storage binding on a generated Cocos registration host; the acceptance Player explicitly registered and required the original package factory on the configured launch scene.",
+  "sourceSha256": "21af08e48846f6ad1a2e0673b0c945358136723b1664f0cd1f6ec9b3df6c5cb5",
+  "scopeSha256": "8c891ef8addb6195fa61b66cb3488017da6d726d85763e1994cf1e735e32d34e",
+  "excludedSourceSpans": 40,
+  "sourceFunctionRecords": 35656,
+  "sourceClassFactories": 928,
+  "candidateManifestSha256": "f63505d457437d29bf6696016f17a805bf817284939b0fe0bb54883ec8cf6306",
+  "compiledAndLoadedAssemblySha256": "e3464f87a3be84d55a0f1fd3671bb545f27699f7d80c47269fcae97478a700aa",
+  "unity": "6000.6.2f1",
+  "platform": "macOS Metal",
+  "priorStop": "cc.sys.localStorage.getItem",
+  "priorReadbackSha256": "b4b6140147f016b38e73142f193c7fb586a545fb354d69b28c11b909c7ac9703",
+  "freshTargetMissingValue": "Empty string explicitly supplied by the Unity acceptance host. The source package forwards to the platform storage API.",
+  "storageFileSha256": "bbfe3f8199d02372d4759b13a633eb9522bee0fc2902f20c99e23acbfeb8d13f",
+  "runs": [
+    {
+      "process": 81328,
+      "activeBuildIndex": 0,
+      "sourceNodes": 32,
+      "registeredClasses": 25,
+      "sourceReadKeySha256": "070b30a69f964684e8e1f26846bab3a876e81f4afe37d16c0fdd47e2359fcb03",
+      "observedType": "string",
+      "observedValue": "",
+      "storedString": "true",
+      "nextSourceStop": "HostNotBoundError: Host member 'cc.Director.EVENT_BEFORE_SCENE_LAUNCH' is not bound",
+      "reportSha256": "6cb610844807be0df1641073d94ec3466dcfd7c5ebe2d7f6af7e4b8b7ec898fe"
+    },
+    {
+      "process": 81360,
+      "activeBuildIndex": 0,
+      "sourceNodes": 32,
+      "registeredClasses": 25,
+      "sourceReadKeySha256": "070b30a69f964684e8e1f26846bab3a876e81f4afe37d16c0fdd47e2359fcb03",
+      "observedType": "string",
+      "observedValue": "true",
+      "storedString": "true",
+      "nextSourceStop": "ReferenceError: HTMLCanvasElement is not defined",
+      "reportSha256": "a0e2b7fd10e6ba140e257965db39138ed97cc5e08bc0e75ef0ab8d8e2157b229"
+    }
+  ],
+  "packageInitializationReturned": false,
+  "cleanProjectAutomaticallyInstallsCode": false,
+  "regression": {
+    "passed": 447,
+    "skipped": 1,
+    "subtestsPassed": 47
+  }
+}

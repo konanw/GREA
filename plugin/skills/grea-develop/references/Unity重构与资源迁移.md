@@ -66,6 +66,7 @@
 - **先在Editor同步创建/登记目标父目录并完成需要保留GUID的目录移动，再暂停文件导入做批量文件移动。** 新文件夹尚未进入AssetDatabase时，MoveAsset会报父目录不可用；不要靠反复重跑整个删除脚本解决。
 - 用AssetDatabase移动/重命名/删除，StartAssetEditing必须配finally StopAssetEditing。分阶段保存日志；异常不意味着此前操作全部撤销。
 - 恢复时按GUID确定项处于旧路径、已审核中间路径还是目标路径，并重验备份。只继续未完成项；未知状态、目标已有内容或源已改变时停下调查，不“存在就跳过”。
+- Unity 原生移动异常退出时，可对事务目录执行 `grea project unity-inspect-move --transaction <目录> --expected-plan <SHA256>`。工具只读核对原计划、日志、前镜像、当前项目指纹与移动目标，适用于文件与目录移动。返回 `safe_to_replan` 表示失败事务的源文件、meta、设置和目标状态仍与前镜像一致，可以生成新计划。返回 `matches_completed_move` 表示当前项目仍符合已完成事务的记录。`review_required` 时用变化路径和失配前镜像定位残留。这个检查不启动 Editor 或执行回滚，原生 GUID/localID 读回仍以实际移动事务为准。
 - 根引用收敛且备份验证后再退休旧资源；最后清理真正空目录。被图集、Addressables或生成流程引用的目录不能因只含.meta而自动认定可删除。
 - 新Editor回读GUID/子资源/名称契约、场景及Prefab引用，重新编译并按影响范围回归。普通构建检查资源未被意外改写。
 
@@ -128,3 +129,19 @@ Unity生成的YAML/meta可能含合法行尾空格；源码/文档格式检查�
 - [游戏构建与版本发布](../../grea-release/references/游戏构建与版本发布.md)
 - [Unity 工程生成与制作工具](Unity工程生成与制作工具.md)
 - [候选采用与工程事务](../../grea/references/候选采用与工程事务.md)
+### 整体重构工作流
+
+用 `grea workflow plan-workflow --mode refactor --target-engine unity` 读取工作顺序和证据要求。按同一已采用工程执行以下四步。
+
+1. 固定分支、启动入口和运行基线。用 `grea code inspect --project <Unity工程>` 记录 `assemblyDefinitions` 的引用与平台声明，以及每个脚本由最近的程序集声明决定的 `compileScope`。两项均是静态证据，实际编译和运行另行核对。按调用链确定规则、会话、显示和服务的 C# 所有者，记录仍在运行的兼容入口。移动运行脚本时保留 GUID、序列化类型和引擎调用顺序。存在 Creator 注册程序集时，可用 `grea code csharp-registration-layout --source <目录> --source-type <类型> --output-type <新类型> --families <映射JSON> --out <独立目录>` 在工程外按源注册名分区。映射是由 `Prefix` 和 `Directory` 字符串对象组成的数组，目录使用相对模块路径。工具保留初始化调用顺序，输出源指纹和方法映射。分区结果记录为兼容代码布局，原生化进度以实际切换到强类型所有者的调用为准。
+2. 从同一候选构建目标 Player，使用用户指定范围的真实入口和隔离档案执行冒烟。每个检查记录可见入口、操作结果和适用的持久化回执。修复重构回归后重跑受影响链路。
+3. 把经过真实项目验证且与产品无关的判定、参数和安全边界提升为 GREA 工具，并把调用顺序写进工作流。项目专有映射、玩法和 QA 数据留在产品仓库。按[复盘规范与工具晋升](../../grea/references/复盘规范与工具晋升.md)验收通用工具。
+4. 以 Unity 原生引用、加载键、反射和编译合同识别中间产物。先保存文件和 `.meta` 指纹及回退路径，再清退已证实无运行消费者的条目，重建并复核相同冒烟出口。参与构建或动态加载的生成内容按运行依赖管理。
+
+### 将导入子资源固化为 Unity 原生资产
+
+先在隔离工程用 Unity Editor 保存 Prefab、AnimationClip、Sprite 或其他原生资产，读取旧对象及新对象的 GUID 和 localFileID。从 Editor 写出的实际引用记录确定 PPtr 类型。同一 GUID 下的多个子资源要逐项映射。随后使用 `grea asset stage-native-references --project <Unity工程> --spec <JSON> --out <独立目录>` 准备消费者文件。
+
+请求使用 `schemaVersion: 1`，`retiredGuids` 存放待替换的导入资产身份。`objects` 的每一行写入 `sourceGuid`、`sourceLocalId`、`targetPath`、`targetGuid`、`targetLocalId` 和 `targetType`，类型取 Unity 已写出的 2 或 3。`consumers` 每一行包含 `path` 和 `sha256`。路径相对 Unity 工程。工具核对目标 meta、消费者摘要及完整的对象映射，把有替换的 YAML 和逐文件回执写入独立候选。
+
+采用后核对 Prefab 内部 fileID、实际 Sprite 和动画属性、资源目录加载键与所有原生对象的依赖。确认旧导入资产和转换器退出工作工程后，冷开 Editor 并构建目标 Player。布局和业务脚本分别确认，保留转换输入与取证于独立恢复工作区。

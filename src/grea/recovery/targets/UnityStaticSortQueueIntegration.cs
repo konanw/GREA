@@ -5,9 +5,9 @@ using System.Linq;
 using System.Security.Cryptography;
 using UnityEditor;
 using UnityEngine;
-using GreaRecovery.StaticMaskSort;
-using GreaRecovery.StaticSortQueue;
-using GreaRecovery.StaticSortQueueProxy;
+using Grea.StaticMaskSort;
+using Grea.StaticSortQueue;
+using Grea.StaticSortQueueProxy;
 
 public static partial class GreaRecoveryImporter
 {

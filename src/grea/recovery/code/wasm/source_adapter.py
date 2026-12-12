@@ -3,7 +3,7 @@ import json
 from grea.kernel.io import safe
 from grea.recovery.code.wasm.unity_method_overlay import pinned
 
-KEYS={'metadataRegistrationAddress','codeRegistrationAddress','delegateBindings','classInitializerBindings','allocatorBindings','runtimeCheckBindings','staticMemoryInitialization','targetApiBindings'}
+KEYS={'metadataRegistrationAddress','codeRegistrationAddress','delegateBindings','classInitializerBindings','allocatorBindings','runtimeCheckBindings','staticMemoryInitialization','exceptionBindings','targetApiBindings'}
 
 def expand(spec,base):
     if 'sourceAdapter'not in spec:return spec

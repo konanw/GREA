@@ -36,7 +36,7 @@ def write_new(path,value):
     path=Path(path)
     if path.is_symlink():raise GreaError('OUTPUT_EXISTS','Output is a symlink.')
     try:
-        with path.open('x',encoding='utf-8') as f:f.write(json.dumps(value,ensure_ascii=False,indent=2,allow_nan=False)+'\n')
+        with path.open('x',encoding='utf-8', newline="\n") as f:f.write(json.dumps(value,ensure_ascii=False,indent=2,allow_nan=False)+'\n')
     except FileExistsError:raise GreaError('OUTPUT_EXISTS','Output already exists; evidence is never overwritten.',details={'path':str(path)})
 
 def envelope(operation,result=None,*,status='ok',evidence=None,limitations=None,limits=None,error=None,run_id=None):

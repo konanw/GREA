@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "scope": "Drain recovered C# dynamic call sites after source destruction in Mono Players",
+  "unity": "6000.6.2f1",
+  "monoSource": "https://github.com/Unity-Technologies/mono/blob/unity-main/mono/metadata/gc.c",
+  "monoFinalizerTimeoutSeconds": 40,
+  "before": {
+    "finalizerSampleSha256": "bef4763ff4d9f5f1db101b57ce1ae9d1801d6ac76b5450f640d61118814bc1b7",
+    "blockedMainThreadSampleSha256": "c860090339d7de5759c75059bd2e3ccf910e4570d4e590b2e94fa50c7bfc02c7"
+  },
+  "fixedDrainSampleSha256": "bac4c874e0e5d62fe2f8adbea468f2f34760f6709c641029229c8bd563ce0ed9",
+  "emittedLifecycleSha256": "8424ce337ea9eeb9c808ebd3601515319ea1beab81f8c6f6436fc5f9a92d1ebf",
+  "runs": {
+    "instrumented": {
+      "fresh": {
+        "releasedCallSites": 127724,
+        "exitCode": 0,
+        "seconds": 34.06,
+        "listenerClosed": true,
+        "logSha256": "956ea9ba00f955b28a124deafd3923c24661dfb50a30d334e5acec1bc7b630bb"
+      },
+      "reopened": {
+        "releasedCallSites": 113525,
+        "exitCode": 0,
+        "seconds": 25.85,
+        "listenerClosed": true,
+        "logSha256": "50373a7c951c9af9e3599617596ada525bd47d15b3d1a610447dc7ccdacaa466"
+      }
+    },
+    "regularSourceExport": {
+      "fresh": {
+        "releasedCallSites": 127724,
+        "exitCode": 0,
+        "seconds": 41.37,
+        "listenerClosed": true,
+        "logSha256": "49d72c06405b84995cb9ee3a94abaec7090d86b171c1f62b91809e874e2ef5cc"
+      },
+      "reopened": {
+        "releasedCallSites": 113525,
+        "exitCode": 0,
+        "seconds": 23.26,
+        "listenerClosed": true,
+        "logSha256": "769e302a68fa1958560fbf3d3160de76154579a24001c24d9b0826b647e3f782"
+      }
+    }
+  }
+}

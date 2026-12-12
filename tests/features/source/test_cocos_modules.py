@@ -75,4 +75,41 @@ class ModuleTests(unittest.TestCase):
             with self.assertRaises(ParseError):export_index(source,root/'no-output','browserify-table-v1')
             self.assertFalse((root/'no-output').exists())
 
+@unittest.skipUnless(shutil.which('node'), 'Node is required to read the vendored AST parser')
+class ScopeTests(unittest.TestCase):
+    def test_scope_receipt_binds_utf8_ranges_and_does_not_emit_module_text(self):
+        raw = ('/* 雪 */ System.register("repeated", [], function(){ throw Error("never run"); });'
+               'define("chunk.js", function(){'
+               'System.register("repeated", [], function(){});'
+               'function start(){ System.import("./chunk.js"); System.import(getName()); }'
+               '});').encode()
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            source = root/'source.js'
+            source.write_bytes(raw)
+            output = root/'audit'
+            report = export_index(source, output, 'system-register-v1', scope_only=True,
+                                  expected_sha=hashlib.sha256(raw).hexdigest())
+            self.assertEqual([item.name for item in output.iterdir()], ['report.json'])
+            self.assertNotIn('never run', (output/'report.json').read_text())
+
+            outside, wrapper = report['modules']
+            self.assertEqual(outside['scope'], {'kind': 'outside-function'})
+            self.assertEqual(wrapper['scope']['kind'], 'literal-define-factory')
+            self.assertEqual(wrapper['scope']['wrapperId'], 'chunk.js')
+            self.assertEqual([row['name'] for row in report['modules']], ['repeated', 'repeated'])
+            for module in report['modules']:
+                span = module['source_bytes']
+                self.assertEqual(module['sha256'], hashlib.sha256(raw[span['start']:span['end']]).hexdigest())
+            self.assertEqual([row['specifier'] for row in report['imports']], ['./chunk.js', None])
+            self.assertEqual([row['scope']['kind'] for row in report['imports']], ['nested-function'] * 2)
+            self.assertEqual(report['runtime_validation'], 'not_run')
+
+            rejected = root/'changed'
+            with self.assertRaises(ParseError) as error:
+                export_index(source, rejected, 'system-register-v1', scope_only=True, expected_sha='0' * 64)
+            self.assertEqual(error.exception.code, 'SOURCE_IDENTITY_MISMATCH')
+            self.assertFalse(rejected.exists())
+
+
 if __name__=='__main__':unittest.main()

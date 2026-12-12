@@ -4,7 +4,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using GreaRecovery.StaticSortQueueProxy;
+using Grea.StaticSortQueueProxy;
 using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -13,7 +13,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
-namespace GreaRecovery.Tests
+namespace Grea.Tests
 {
     [InitializeOnLoad]
     public static class StaticSortRuntimeProbe

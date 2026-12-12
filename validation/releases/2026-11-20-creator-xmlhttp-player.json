@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "stage": "Creator package asynchronous XMLHttpRequest",
+  "adapterSources": {
+    "2.4.15": "b22eed744160312553fe39bf53afb256fa9fa6a2503d80e1d14ca9bb68cfb41a",
+    "3.8.8": "5b2bb0c2b8f23ce65ff820ae019716d9b1f39b6b99848a1cbd19ce6e2fe94917"
+  },
+  "engine": "Unity 6000.6.2f1 macOS Mono Player",
+  "observed": [
+    "window and GameGlobal constructor identity",
+    "2.4 cc.loader alias",
+    "typed-array view POST and ArrayBuffer response",
+    "request/response headers and state order",
+    "JSON with HTTP 404",
+    "text MIME charset override",
+    "timeout and loadend",
+    "reentrant abort before network dispatch",
+    "HTTP 204 with empty response"
+  ],
+  "exports": [
+    {
+      "baseline": "24",
+      "engine": "Unity 6000.6.2f1",
+      "packagedSource": "70fce7cc0b211daf1b81fa302b2242b28a2f059bd7f648b7d484a5ee9897ab3e",
+      "exportReceipt": "64a4d5a63bfef4d2de02255ee582b739e4ec0e1bf73b68b6f35f1086c52dbd94",
+      "playerLog": "dc033744a28084703d91a5cf6e0e94d33bae50d1ceace660a781336039332e66",
+      "servedRequests": [
+        [
+          "POST",
+          "/bytes",
+          [
+            2,
+            3,
+            4
+          ]
+        ],
+        [
+          "GET",
+          "/json",
+          null
+        ],
+        [
+          "GET",
+          "/text",
+          null
+        ],
+        [
+          "GET",
+          "/slow",
+          null
+        ],
+        [
+          "HEAD",
+          "/head",
+          null
+        ]
+      ],
+      "callbackChecks": "pass"
+    },
+    {
+      "baseline": "38",
+      "engine": "Unity 6000.6.2f1",
+      "packagedSource": "0fbbb57e1940d0fcfa3cabd63b0b5ca54b30ebc0e56796ca1d1c24206c023e4f",
+      "exportReceipt": "f2aa5f164cf024c801f7563ddd84a67abf6ebec8e4ea3caa85b03775a8f0c1ad",
+      "playerLog": "1958e319210e476f1a3dca81dd0c58c9857467ad4d21e636287648f9354f31df",
+      "servedRequests": [
+        [
+          "POST",
+          "/bytes",
+          [
+            2,
+            3,
+            4
+          ]
+        ],
+        [
+          "GET",
+          "/json",
+          null
+        ],
+        [
+          "GET",
+          "/text",
+          null
+        ],
+        [
+          "GET",
+          "/slow",
+          null
+        ],
+        [
+          "HEAD",
+          "/head",
+          null
+        ]
+      ],
+      "callbackChecks": "pass"
+    }
+  ]
+}

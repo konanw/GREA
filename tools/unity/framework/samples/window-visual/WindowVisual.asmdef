@@ -1,0 +1,5 @@
+{
+  "name": "WindowVisual",
+  "references": ["Grea.Game.Contracts", "Grea.Game.UGUI", "UnityEngine.UI"],
+  "autoReferenced": false
+}

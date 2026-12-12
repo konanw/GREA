@@ -5,7 +5,7 @@ from grea.recovery.io import safe, read, load, sha, inside, write_json, new_outp
 from grea.recovery.providers.assetripper import fingerprint
 from grea.recovery.sources.compiled import fail
 from grea.recovery.sources.unity_serialized import container_kind
-from grea.recovery.unity.unity_schemas import frozen_pool
+from grea.recovery.unity.unity_schemas import frozen_pool, input_paths
 from grea.recovery.layout.standard import find_analysis
 
 
@@ -14,7 +14,9 @@ def protected_inputs(source,dependencies,texture_cache,schema_manifest,dependenc
     if any(not p.is_file()for p in (source,*extras,provider,python)):
         fail('UNITY_PROVIDER_MISSING','$','Source, dependency and existing provider files are required before acquisition')
     protected=[source,*extras,provider.parent,python.parent]
-    for manifest in (texture_cache,schema_manifest,dependency_manifest):
+    if schema_manifest:
+        protected.extend([safe(schema_manifest),*input_paths(frozen_pool(schema_manifest, with_layouts=True))])
+    for manifest in (texture_cache,dependency_manifest):
         if manifest:
             manifest=safe(manifest);protected.append(manifest)
             protected.extend(safe(manifest.parent/row['path']) for row in load(read(manifest))['files'])

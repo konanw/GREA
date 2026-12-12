@@ -183,7 +183,7 @@ def _contract(namespace):
             'This architecture design is an executable generation contract, not a compilation or recovery completion claim'])
 
 
-def prepare(candidate,expected_manifest,output,*,namespace='Game',codex=worker.DEFAULT_CODEX,timeout_seconds=3600,idle_seconds=900):
+def prepare(candidate,expected_manifest,output,*,namespace='Grea',codex=worker.DEFAULT_CODEX,timeout_seconds=3600,idle_seconds=900):
     if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*',namespace):fail('CODE_ARCHITECTURE_NAMESPACE',namespace,'Expected an ASCII C# root namespace')
     root=safe(output)
     if root.exists():fail('CODE_ARCHITECTURE_OUTPUT',str(root),'Require a new independent stage directory')

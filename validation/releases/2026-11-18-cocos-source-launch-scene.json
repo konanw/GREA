@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-11-18",
+  "toolVersion": "1.2.4",
+  "scope": "Source-configured Unity launch scene, persistent node identities and cold start using default build settings.",
+  "wholePackage": {
+    "sourceObjects": 23955,
+    "sourcePrefabs": 1696,
+    "maskOccurrences": 325,
+    "imageMaskOccurrences": 16,
+    "crossBundleImageMaskOccurrences": 5,
+    "sampleImageMaskEqualsNativeTest": true,
+    "launchSceneEqualsNativeTest": true,
+    "importPlanSha256": "4e80ecdc03459541018c7b801aa7d375e6c8477521b2c00eb3a060b5054ef51f",
+    "sourcePlanSha256": "e182e4d69d92ca663cbe896d92202d25f7ae95d033aff0353d5b1ef862c3df04",
+    "inputFiles": 16726,
+    "inputBytes": 809922038,
+    "inventorySha256": "fb2a9bec0a0bc98714b25f9e5a9051158e022890301ba8093487e31b8528cde0",
+    "cliExit": 1,
+    "cliStatus": "partial",
+    "receiptSha256": "3f84f675ef50117bb04d4bae8f13a8a77b5301b50cdc3c4d9d5cf2ebc8a226fc"
+  },
+  "source": {
+    "settings": {
+      "assignmentSha256": "ed0e4b69b339e0488d457084307ca7ed0c149afe4f27caab1b634689933c1f23",
+      "scriptSha256": "6ff7859cfe0694f863a46ae8bc5050bcaa45854ba6dfd7a567480ba0069d7d57",
+      "sourceBytes": {
+        "end": 2123547,
+        "start": 2121216
+      }
+    },
+    "bundleConfigSha256": "64420e04c01aed5456bc12528d62f4d5275b8e161efbcf03568b2eb264ab16bf",
+    "sceneTableEntriesInSourceOrder": [
+      61,
+      6
+    ],
+    "selectedIndex": 6,
+    "sourceNodeCount": 32,
+    "sourceGraphIdentitySha256": "e4a61aa9ede2f86a499dd22dd6e2c9d3f6d0cf90a46d9bc3498f5b8b1c553e4e"
+  },
+  "native": {
+    "version": "6000.6.2f1",
+    "prefabsAndBothSourceScenesIncludedInImport": true,
+    "candidateNodeCount": 302,
+    "sourceRootCount": 1,
+    "sceneGuid": "e7d25473176a55aea10eb3ae4d07e35f",
+    "savedSceneSha256": "b8bfa5d00a0b573883b2fa0ee0e9a8843217d9ff67e406f4cb9f5450d86d0077",
+    "editorBuildSettingsSha256": "a2041ff862413744bf1ca7179d073aa63fbaf02eb84d414b5971cf0eb39db39e",
+    "persistedNodeIdentities": 32,
+    "nativeReadbackSha256": "f9b79896c02ae44308fd743d49fd47d46f079f723b3412407157672d649fa85f",
+    "savedReopened": true,
+    "defaultBuildIndex": 0
+  },
+  "player": {
+    "platform": "macOS",
+    "graphics": "Metal",
+    "buildSceneCount": 1,
+    "developmentBuildWithPassiveObserver": "b4297d35312641f48053aaf483554f95",
+    "developmentBuildWithoutObserver": "3922ee956d774d28be199870b06e8ebb",
+    "coldLaunches": [
+      {
+        "separateProcessPid": 74518,
+        "sourceSceneMatched": true,
+        "activeBuildIndex": 0,
+        "loadedSceneCount": 1,
+        "sourceNodes": 32,
+        "allNodeReferencesInActiveScene": true,
+        "playerExit": 0
+      },
+      {
+        "separateProcessPid": 74526,
+        "sourceSceneMatched": true,
+        "activeBuildIndex": 0,
+        "loadedSceneCount": 1,
+        "sourceNodes": 32,
+        "allNodeReferencesInActiveScene": true,
+        "playerExit": 0
+      }
+    ],
+    "cleanPlayerSmoke": {
+      "processId": 75054,
+      "wasRunning": true,
+      "metal": true,
+      "engineInitialized": true,
+      "loadedStartup": true,
+      "sourceSceneInPlayerBuild": true,
+      "observerPresent": false
+    }
+  },
+  "remaining": "Source package execution, lifecycle, input and the original first screen require separate validation.",
+  "regression": {
+    "testsPassed": 76,
+    "skipped": 1,
+    "subtestsPassed": 30
+  }
+}

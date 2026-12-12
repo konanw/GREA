@@ -22,7 +22,7 @@ def declaration(path, language='ts'):
     return dict(path=str(path),sha256=sha(raw),data=data,language=language)
 
 
-def prepare(recovered, spec, namespace, output, root_namespace='Game'):
+def prepare(recovered, spec, namespace, output, root_namespace='Grea'):
     from grea.recovery.code.js.code_model import inspect
     from grea.recovery.code.js.code_emit import emit
     data=spec['data']
@@ -131,6 +131,6 @@ def enrich_handoff(project):
            'Pending original methods: '+', '.join('`'+m['name']+'`'for m in contract['pendingMethods'])+'.',
            'Exact source ranges, SHA256, helper context and method mappings: `../Analysis/Code/code-contract.json`. Original module, reviewed helper and typeof dependency: `../SourceRecovery/Original/`.',
            'This generated candidate has no compile, numeric runtime, Player or gameplay acceptance yet. External validation receipts must name this candidate and exact code hashes.','']
-    (project/'Docs/STATIC-NUMERIC-UTILITY.md').write_text('\n'.join(lines),encoding='utf-8')
-    start=project/'Docs/START-HERE.md';start.write_text(start.read_text(encoding='utf-8')+'\nAn evidenced static utility is available: [calls, domain and pending methods](STATIC-NUMERIC-UTILITY.md). Its generated methods are separate from the uncompiled original code drafts.\n',encoding='utf-8')
+    (project/'Docs/STATIC-NUMERIC-UTILITY.md').write_text('\n'.join(lines),encoding='utf-8', newline='\n')
+    start=project/'Docs/START-HERE.md';start.write_text(start.read_text(encoding='utf-8')+'\nAn evidenced static utility is available: [calls, domain and pending methods](STATIC-NUMERIC-UTILITY.md). Its generated methods are separate from the uncompiled original code drafts.\n',encoding='utf-8', newline='\n')
     return len(work['tasks'])

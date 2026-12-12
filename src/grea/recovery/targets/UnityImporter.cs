@@ -3,6 +3,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Globalization;
+using System.Text.RegularExpressions;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -10,6 +12,7 @@ using UnityEngine.SceneManagement;
 
 public static partial class GreaRecoveryImporter
 {
+    static partial void ImportNamedSpriteAtlases();
     [Serializable] public class Plan {
         [NonSerialized] Dictionary<string,ComponentSpec> componentsById;
         [NonSerialized] ILookup<string,ComponentSpec> componentsByNode;
@@ -23,7 +26,9 @@ public static partial class GreaRecoveryImporter
         }
         public UnityStaticToggle.Spec toggleBinding;
         public bool toggleBindingPresent, staticMasksPresent;
-        public StaticLayoutCompletionContract layoutCompletion; public StaticMaskContract staticMasks; public GreaRecovery.StaticSortQueueProxy.ProxyQueueSpec[] staticSortQueue;
+        public SourceSceneSpec launchScene;
+        public string wholeImportPlanSha256;
+        public StaticLayoutCompletionContract layoutCompletion; public StaticMaskContract staticMasks; public Grea.StaticSortQueueProxy.ProxyQueueSpec[] staticSortQueue;
         public BitmapMissingGlyphContract bitmapMissingGlyphs;
         public string spriteOutlineBindingJson;
         public string staticTimeMaterialsJson,sourceManifestSha256,staticTextContinuationJson;
@@ -32,7 +37,8 @@ public static partial class GreaRecoveryImporter
         public UnitySystemFonts.BindingSet systemFontBinding;
         public string staticFontReceiptPath,staticFontReceiptSha256;
         public int uiStateProbeVersion; public string[] uiProbeSources;
-        public float[] designSize; public float pixelsPerUnit; public string uiGeometryReadback;
+        public float[] designSize; public float pixelsPerUnit; public string uiGeometryReadback, sourceProfile;
+        [NonSerialized] public Dictionary<string,UnityEngine.Object> authoredReferences;
         public TextureSpec[] textures; public AssetSpec[] assets; public BitmapSpec[] bitmapFonts; public int sourceDiagnosticCount;
         public UnityStaticRetainedAssets.Contract staticRetainedAssets; public string staticSpineContinuationJson,staticSpineRenderingJson; public StaticControlSpec[] staticControlBindings; public bool staticCompletionEnabled,staticAnimationBindingsEnabled; public StaticAnimationEvidenceSpec[] staticAnimationEvidence; public StaticAnimationComponentOrigin[] staticAnimationComponentOrigins; public StaticAnimationAssetRef[] staticAnimationAssetReferences;
         public NodeSpec[] nodes; public ComponentSpec[] components; public MotionSpec[] animations; public bool galleryOnly; public SourcePrefabSpec[] sourcePrefabs; public PrefabInstanceSpec[] prefabInstances; public TmpResourceSpec tmpResources;
@@ -45,13 +51,22 @@ public static partial class GreaRecoveryImporter
     }
     static Shader tmpBitmapShader,tmpDistanceShader;
     static TmpResourceResult tmpResourceResult;
-    [Serializable] public class SourcePrefabSpec { public string sourceId,root,path; public string[] nodes; public int nodeCount; }
+    [Serializable] public class SourcePrefabSpec { public string sourceId,root,path,guid; public string[] nodes; public int nodeCount; }
+    [Serializable] public class SourceSceneSpec : SourcePrefabSpec { public string sourceUrl; public string[] canvasNodes; }
+    [Serializable] public class SourceSceneResult {
+        public string sourceId,root,path,guid,sha256,buildSettingsSha256;
+        public string[] nodeIds,globalObjectIds,enabledBuildScenes;
+        public bool savedReopened;
+    }
+    static partial void BindSourceRuntime(Plan plan, Dictionary<string,GameObject> nodes, Dictionary<string,NodeSpec> specs, string[] ids);
+    static partial void BindAnimationPlayback(Plan plan, Dictionary<string,GameObject> nodes, Dictionary<string,NodeSpec> specs, string[] ids);
+    static partial void SaveSourceScene(Plan plan,Dictionary<string,GameObject> live,ref SourceSceneResult result);
     [Serializable] public class SourcePrefabResult {
         public string importPlanSha256,sourceManifestSha256,prefabSha256,prefabMetaSha256;
         public long prepareMilliseconds,layoutMilliseconds,saveMilliseconds,readbackMilliseconds;
         public SourceComponentCoverage[] components;
         public PrefabInstanceResult[] prefabInstances;
-        public StaticSortPrefabReadback staticSortFields; public int generatedSortNodeCount; public StaticLayoutProbeResult staticLayoutProbe; public StaticLayoutNodeReadback[] staticLayoutFields; public GreaRecovery.StaticMaskSort.MaskReadback[] staticMaskFields;
+        public StaticSortPrefabReadback staticSortFields; public int generatedSortNodeCount; public StaticLayoutProbeResult staticLayoutProbe; public StaticLayoutNodeReadback[] staticLayoutFields; public Grea.StaticMaskSort.MaskReadback[] staticMaskFields;
         public NativeBitmapMissingGlyphs.Readback[] bitmapMissingGlyphFields;
         public GreaRecoveryNumericCode.Result[] numericCodeBindings;
         public GreaRecoveryBehaviorBindings.Result[] behaviorBindings; public StaticControlReadback[] staticControlFields; public StaticAnimationReadback[] staticAnimationFields; public StaticProgressResult[] staticProgressFields; public StaticFieldResult[] staticFieldBindings; public UnityStaticToggle.Readback toggleFields;
@@ -61,30 +76,30 @@ public static partial class GreaRecoveryImporter
     }
     [Serializable] public class MotionKey { public float time,value; public string interpolation; }
     [Serializable] public class MotionProbe { public float time,value; }
-    [Serializable] public class MotionTrack { public string node,path,nativeType,nativeProperty; public MotionKey[] keys; public MotionProbe[] probes; }
-    [Serializable] public class MotionSpec { public string id,name,root,path,wrap; public float duration,sample; public bool convertible,assetOnly; public MotionTrack[] tracks; }
-    [Serializable] public class MotionTrackResult { public string path,property,nativeType; public float[] times,values,probeTimes,probeValues; public string[] interpolations; }
+    [Serializable] public class MotionTrack { public string node,path,templatePath,nativeType,nativeProperty; public bool anchorOffset,sizeOffset; public MotionKey[] keys; public MotionProbe[] probes; }
+    [Serializable] public class MotionSpec { public string id,name,root,path,wrap; public float duration,sample,speed; public bool convertible,assetOnly,speedKnown; public MotionTrack[] tracks; }
+    [Serializable] public class MotionTrackResult { public string path,property,nativeType; public float offset; public float[] times,values,probeTimes,probeValues; public string[] interpolations; }
     [Serializable] public class MotionResult { public string id,path,guid,wrap; public float duration; public int eventCount,curveCount; public MotionTrackResult[] tracks; }
     [Serializable] public class TextureSpec {
         public string id, path, guid; public float[] border, size, originalSize, offset;
     }
     [Serializable] public class AssetSpec { public string id, kind, path, fontAssetPath; }
     [Serializable] public class NodeSpec {
-        public string sourceId, name, parent,sourceGeometryProfile; public bool verifyUiColor; public string[] children, components;
+        public string sourceId, name, parent,sourceGeometryProfile, sourceUITransformComponent, nodeUuid; public int zIndex, sourceGroupIndex; public long sourceLayer = 1L << 30; public float sourceSkewX, sourceSkewY; public bool sourceIs3D, verifyUiColor, sourceUITransformEnabled = true; public string[] children, components, sourceComponentOrder;
         public float[] position, rotation, scale, size, anchor, color;
         public float opacity; public bool active;
     }
     [Serializable] public class NumericMethodsSpec { public string setter,getter; }
     [Serializable] public class ComponentSpec {
-        public string[] materials; public string untrimmedGeometryPolicy;
-        public string[] clips; public string defaultClip; public bool defaultClipKnown,playOnLoad;
+        public string[] materials; public string untrimmedGeometryPolicy, nativeSourceFields;
+        public string[] clips; public string defaultClip,animationTemplateComponentId; public bool defaultClipKnown,playOnLoad;
         public StaticButtonColors staticButtonBinding; public StaticProgressSpec staticProgressBinding;
         public string nativeStaticTimeMaterialSourceId,nativeStaticTimeSourceComponentId;
         public GreaRecoveryBehaviorBindings.Spec behaviorBinding; public UnityStaticFields.Spec staticFieldBinding; public UnityStaticRichText.Spec staticRichText;
         public string codeClassName,codeNamespace,codeScriptGuid,sourceScriptIdentity; public NumericMethodsSpec numericMethods;
-        public string sourceId, type, node, spriteFrame, font, text, nativeLayoutMode,staticPresentationPolicy;
+        public string sourceId, type, node, spriteFrame, font, text, nativeType, nativeLayoutMode,staticPresentationPolicy;
         public string bitmapMissingGlyphPolicy,bitmapMissingGlyphDisplayText;
-        public string barNode; public float progress,totalLength;
+        public string barNode,barSprite; public float progress,totalLength;
         public float[] nativeCellSize;
         public int mode, sizeMode, fillType, horizontalAlign, verticalAlign, overflow; public float fontSize,lineHeight,fillRange;
         public bool enabled, convertible, trim, wrap, bold, italic, underline, sourceBold, bitmapLabel,staticBitmapOutline; public float spacing; public BitmapProbe bitmapProbe;
@@ -101,6 +116,7 @@ public static partial class GreaRecoveryImporter
     static partial void ResolveOptionalStaticTimeMaterial(Plan plan,string id,ref UnityEngine.Object value);
     static partial void IdentifyOptionalGeneratedSpineChild(Transform child,ref bool generated);
     static partial void InitializeSavedStaticSpine(GameObject root);
+    static partial void MaterializeNativeAssetFields();
     static partial void FinalizePreviewSpineMeshes(Canvas canvas);
     static partial void RefreshOptionalStaticMasksForPrefab(Plan plan,SourcePrefabSpec prefab,Dictionary<string,GameObject> nodes,Dictionary<string,Sprite> sprites);
     static partial void BindOptionalStaticSpineControlledCanvasContext(GameObject context,Plan plan);
@@ -162,6 +178,7 @@ public static partial class GreaRecoveryImporter
     [Serializable] public class LabelResult { public string sourceId, text, fontGuid, geometryProbe; public bool autoSizeReadback,autoSizing; public float fontSizeMin,fontSizeMax; public float fontSize,lineBoxHeight,lineBoxLineHeight,lineBoxExtra; public string bitmapMissingGlyphPolicy,bitmapDisplayText; public bool bitmapMissingGlyphProofVerified; public int characterCount,lineCount; public bool lineBoxPresent,lineBoxActive; public bool allCharactersPresent; public GlyphBounds[] glyphBounds; }
     [Serializable] public class GlyphBounds { public uint unicode; public float left,top,width,height,quadPadding; }
     [Serializable] public class Readback {
+        public SourceSceneResult launchScene;
         public string buttonMaterialProjectionSha256;
         public SourceComponentCoverage[] components,sceneComponents;
         public string sceneComponentContract,sceneComponentPhase;
@@ -211,8 +228,10 @@ public static partial class GreaRecoveryImporter
             var config=new[]{"Assets/Game/Editor/Conversion/output-paths.json","Analysis/output-paths.json"}.FirstOrDefault(File.Exists);
             var data=config!=null?JsonUtility.FromJson<OutputPaths>(File.ReadAllText(config)):new OutputPaths();
             if(data==null||data.nativeRoots==null||data.metaRoots==null||data.nativeRoots.Length<1||data.nativeRoots.Length>8||data.metaRoots.Length<1||data.metaRoots.Length>8)throw new InvalidOperationException("Invalid typed output roots");
-            foreach(var path in new[]{data.plan,data.prefab,data.scene,data.bootstrap,data.artRoot,data.controllersRoot,data.materialsRoot,data.animationsRoot,data.sourcePrefabsRoot,data.editableProbe}.Concat(data.nativeRoots).Concat(data.metaRoots))
+            foreach(var path in new[]{data.plan,data.prefab,data.scene,data.bootstrap,data.artRoot,data.controllersRoot,data.materialsRoot,data.animationsRoot,data.sourcePrefabsRoot,data.editableProbe}.Concat(data.nativeRoots))
                 if(string.IsNullOrEmpty(path)||!path.StartsWith("Assets/",StringComparison.Ordinal)||path.Contains("..")||path.Contains("\\")||path.Contains(":")||path.Contains("\0"))throw new InvalidOperationException("Unsafe typed output location");
+            foreach(var path in data.metaRoots)
+                if(path!="Assets"&&(string.IsNullOrEmpty(path)||!path.StartsWith("Assets/",StringComparison.Ordinal)||path.Contains("..")||path.Contains("\\")||path.Contains(":")||path.Contains("\0")))throw new InvalidOperationException("Unsafe metadata root");
             outputPaths=data;return data;
         }
     }
@@ -231,13 +250,17 @@ public static partial class GreaRecoveryImporter
             || AssetDatabase.FindAssets("t:Scene",new[]{"Assets/Game"}).Length!=0
             || plan.sourcePrefabs.Any(x=>File.Exists(x.path)))
             throw new InvalidOperationException("VISIBLE_IMPORT_REQUIRES_FRESH_UNIMPORTED_CANDIDATE");
-        Directory.CreateDirectory("Assets/Game/Preview");
+        EnsureNativeDirectory("Assets/Game/Preview");
         if(!EditorSceneManager.SaveScene(scene,"Assets/Game/Preview/ImportContext.unity"))
             throw new InvalidOperationException("VISIBLE_IMPORT_CONTEXT_SAVE_FAILED");
         ImportCandidate();
     }
     public static void ImportBatch() { ExecuteImport(); }
     public static void ImportBatchAsync() { BeginAsync(true); }
+    // Use the saved source scene as the default Player entry while retaining the whole package asset library.
+    public static void ImportLaunchSceneBatch() { BeginAsync(true, true); }
+    static bool launchOnly;
+    static string ActiveImportPlan => launchOnly ? "Analysis/Launch/source-scene-plan.json" : Paths.plan;
 
     [Serializable] public class NativeProgress {
         public int schemaVersion=1,processed,total;
@@ -274,7 +297,7 @@ public static partial class GreaRecoveryImporter
         Application.logMessageReceived-=CaptureEngineError;firstEngineError=null;handlingFailure=false;
         ownedScene=default(Scene);priorScene=default(Scene);nativeProgress=null;
         nativeClock=System.Diagnostics.Stopwatch.StartNew();
-        nativeProgress=new NativeProgress {status="running",phase="preflight",planSha256=Hash(Paths.plan)};
+        nativeProgress=new NativeProgress {status="running",phase="preflight",planSha256=Hash(ActiveImportPlan)};
         nativeDeadline=DateTime.MaxValue;nativeBudget=0;ownedScene=default(Scene);priorScene=default(Scene);tmpBitmapShader=null;tmpDistanceShader=null;tmpResourceResult=null;
             var budget=Environment.GetEnvironmentVariable("GREA_RECOVERY_NATIVE_BUDGET_SECONDS");
             if(!string.IsNullOrEmpty(budget) && (!double.TryParse(budget,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out nativeBudget) || double.IsNaN(nativeBudget) || double.IsInfinity(nativeBudget) || nativeBudget<1 || nativeBudget>3600))
@@ -293,17 +316,25 @@ public static partial class GreaRecoveryImporter
         catch {if(nativeProgress!=null)WriteNativeProgress("failed");CloseOwnedScene();throw;}
         finally {Application.logMessageReceived-=CaptureEngineError;}
     }
-    static void BeginAsync(bool batch) {
+    static Action<Plan> assetContinuation;
+    static Plan assetPlan;
+    internal static void BeginAssetPreparation(Action<Plan> continuation) => BeginAsync(true, false, continuation);
+    static void BeginAsync(bool batch, bool sourceSceneOnly=false, Action<Plan> prepareAssets=null) {
         if(asyncRunning)throw new InvalidOperationException("An import is already pending in this Editor");
-        asyncRunning=true;asyncBatch=batch;packagePending=false;tmpImportCompleted=false;continuationStarted=false;nextAsyncTick=0;
+        assetContinuation=prepareAssets;assetPlan=null;
+        launchOnly=sourceSceneOnly;asyncRunning=true;asyncBatch=batch;packagePending=false;tmpImportCompleted=false;continuationStarted=false;nextAsyncTick=0;
         try {
-            InitializeImport();ValidateEditorContext();
+            InitializeImport();ValidateEditorContext(createScene:prepareAssets==null);
             if(batch && (!Application.isBatchMode || Environment.GetCommandLineArgs().Any(a=>a.StartsWith("-",StringComparison.Ordinal) && a.TrimStart('-').Split('=')[0].Equals("quit",StringComparison.OrdinalIgnoreCase))))
                 throw new InvalidOperationException("ASYNC_ENTRYPOINT_REQUIRES_BATCH_WITHOUT_QUIT: use grea-recovery native-import");
             NativeCheckpoint("preflight",0,1);
             EditorApplication.update+=CheckAsyncBudget;
-            var plan=JsonUtility.FromJson<Plan>(File.ReadAllText(Paths.plan));
-            if(NeedsTmp(plan) && !TmpFilesPresent()) {
+            var plan=JsonUtility.FromJson<Plan>(File.ReadAllText(ActiveImportPlan));
+            if(launchOnly && (String.IsNullOrEmpty(plan.launchScene?.sourceId) || plan.wholeImportPlanSha256!=Hash(Paths.plan)))
+                throw new InvalidOperationException("Launch scene instruction differs from the whole package");
+            if (prepareAssets!=null) assetPlan=plan;
+            bool needsTmp=prepareAssets!=null ? plan.bitmapFonts?.Length>0 : NeedsTmp(plan);
+            if(needsTmp && !TmpFilesPresent()) {
                 NativeCheckpoint("tmp-resources",0,1);
                 var archive=ResolveTmpArchive(plan.tmpResources);
                 tmpResourceResult.status="import_pending";WriteTmpResourceResult();packagePending=true;
@@ -359,9 +390,15 @@ public static partial class GreaRecoveryImporter
         continuationStarted=true;
         try {
             NativeCheckpoint("tmp-resources",tmpImportCompleted?1:0,1);
-            if(Hash(Paths.plan)!=nativeProgress.planSha256)
+            if(Hash(ActiveImportPlan)!=nativeProgress.planSha256)
                 throw new InvalidOperationException("IMPORT_PLAN_CHANGED_WHILE_PENDING");
-            Run();FinishAsync(0);
+            if (assetContinuation==null) Run();
+            else {
+                if (assetPlan.bitmapFonts?.Length>0) EnsureTmpResources(assetPlan.tmpResources);
+                assetContinuation(assetPlan);
+                WriteNativeProgress("completed");
+            }
+            FinishAsync(0);
         } catch(Exception error) {FailAsync(error);}
     }
     static void FailAsync(Exception error) {
@@ -373,7 +410,8 @@ public static partial class GreaRecoveryImporter
         finally {try {CloseOwnedScene();} finally {Debug.LogException(error);FinishAsync(error is OperationCanceledException?3:1);}}
     }
     static void FinishAsync(int exitCode) {
-        bool ownsBatch=asyncBatch;asyncRunning=false;packagePending=false;
+        assetContinuation=null;assetPlan=null;
+        bool ownsBatch=asyncBatch;launchOnly=false;asyncRunning=false;packagePending=false;
         DetachPackageCallbacks();EditorApplication.update-=CheckAsyncBudget;EditorApplication.delayCall-=ContinueAsync;
         Application.logMessageReceived-=CaptureEngineError;
         if(ownsBatch && Application.isBatchMode)EditorApplication.Exit(exitCode);
@@ -461,6 +499,7 @@ public static partial class GreaRecoveryImporter
     const string settings="Assets/TextMesh Pro/Resources/TMP Settings.asset";
     static bool NeedsTmp(Plan plan) {
         return plan.bitmapFonts.Length>0 || plan.assets.Any(a=>a.path.EndsWith(".ttf",StringComparison.OrdinalIgnoreCase)) ||
+            plan.launchScene != null || plan.components.Any(c=>c.type=="cc.LabelOutline") ||
             (plan.systemFontBinding!=null && plan.systemFontBinding.status=="prepared");
     }
     static bool TmpFilesPresent() {return File.Exists(bitmap) && File.Exists(distance) && File.Exists(mobile) && File.Exists(settings);}
@@ -507,12 +546,12 @@ public static partial class GreaRecoveryImporter
         Directory.CreateDirectory("Analysis/Readback");File.WriteAllText("Analysis/Readback/tmp-resources.json",JsonUtility.ToJson(tmpResourceResult,true));
     }
 
-    static void ValidateEditorContext() {
+    static void ValidateEditorContext(bool createScene=true) {
         if (Application.unityVersion != "6000.6.2f1")
             throw new InvalidOperationException("Candidate requires Unity 6000.6.2f1; no automatic version migration");
         if (EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling)
             throw new InvalidOperationException("Editor must be idle");
-        if (File.Exists(PrefabPath) || File.Exists(ScenePath) || File.Exists(BootstrapPath))
+        if (createScene && (File.Exists(PrefabPath) || File.Exists(ScenePath) || File.Exists(BootstrapPath)))
             throw new InvalidOperationException("Create-only import: Prefab/Scene already exists. Use a new candidate.");
         for(int i=0;i<SceneManager.sceneCount;i++) {
             var open=SceneManager.GetSceneAt(i);
@@ -522,75 +561,112 @@ public static partial class GreaRecoveryImporter
         }
     }
 
-    static void Run()
+    internal static void EnsureNativeDirectory(string path)
     {
-        ValidateEditorContext();
-        var plan = JsonUtility.FromJson<Plan>(File.ReadAllText(Paths.plan));
-        ApplyButtonMaterialProjection(plan);
-        var diagnostics = new List<string>();
-        foreach(var directory in new[]{Path.GetDirectoryName(PrefabPath),Path.GetDirectoryName(ScenePath),Path.GetDirectoryName(BootstrapPath),Path.GetDirectoryName(Paths.editableProbe),Paths.artRoot,Paths.controllersRoot,Paths.materialsRoot,"Analysis/Readback"})
-            Directory.CreateDirectory(directory);
-        foreach(var font in plan.bitmapFonts)Directory.CreateDirectory(Path.GetDirectoryName(font.fontPath));
-        foreach(var animation in plan.animations.Where(a=>a.convertible))Directory.CreateDirectory(Path.GetDirectoryName(animation.path));
-        foreach(var planned in plan.components.SelectMany(c=>new[]{c.controllerPath,c.materialPath,c.normalClipPath,c.pressedClipPath}).Where(v=>!string.IsNullOrEmpty(v))) {
-            if(!planned.StartsWith("Assets/",StringComparison.Ordinal)||planned.Contains("..")||planned.Contains("\\"))throw new InvalidOperationException("Unsafe planned native asset path");
-            Directory.CreateDirectory(Path.GetDirectoryName(planned));
+        path=path.Replace('\\','/');
+        if (!path.StartsWith("Assets/",StringComparison.Ordinal) && path!="Assets") {
+            Directory.CreateDirectory(path);
+            return;
         }
-        AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
-        if (plan.sourceDiagnosticCount > 0) diagnostics.Add("SOURCE_GAPS: " + plan.sourceDiagnosticCount);
-        if(NeedsTmp(plan))EnsureTmpResources(plan.tmpResources);
-        var spriteMap = ImportTextures(plan);
-        GreaRecoveryUnityMaterialBindings.CreatedMaterial recoveredMaterial=null;
-        if(plan.materialBinding!=null&&!string.IsNullOrEmpty(plan.materialBinding.profile))
-            recoveredMaterial=GreaRecoveryUnityMaterialBindings.CreateSaveReadback(plan.materialBinding);
-        NativeCheckpoint("fonts",0,plan.bitmapFonts.Length+plan.assets.Count(a=>a.path.EndsWith(".ttf",StringComparison.OrdinalIgnoreCase)));
-        var fonts = new Dictionary<string, TMPro.TMP_FontAsset>();
-        if(plan.systemFontBinding!=null&&plan.systemFontBinding.status=="prepared") {
-            var systemFontReadback=UnitySystemFonts.Import(plan.systemFontBinding,plan.staticFontReceiptPath,plan.staticFontReceiptSha256);
-            File.WriteAllText("Analysis/Readback/system-fonts.json",JsonUtility.ToJson(systemFontReadback,true));
-            foreach(var fontSpec in plan.systemFontBinding.systemFonts.fonts) {
-                var font=AssetDatabase.LoadAssetAtPath<TMPro.TMP_FontAsset>(fontSpec.assetPath);
-                if(font==null)throw new InvalidOperationException("SYSTEM_FONT_NATIVE_ASSET_MISSING: "+fontSpec.assetId);
-                fonts.Add(fontSpec.assetId,font);
-            }
+        if (AssetDatabase.IsValidFolder(path)) return;
+        string parent = Path.GetDirectoryName(path).Replace('\\','/');
+        EnsureNativeDirectory(parent);
+        string guid=Hash128.Compute("native-field-adoption/v1/folder/"+path).ToString();
+        if (Directory.Exists(path) || File.Exists(path+".meta"))
+            throw new IOException("Unregistered native resource directory: "+path);
+        Directory.CreateDirectory(path);
+        File.WriteAllText(path+".meta","fileFormatVersion: 2\nguid: "+guid+"\nfolderAsset: yes\nDefaultImporter:\n  externalObjects: {}\n");
+        AssetDatabase.ImportAsset(path,ImportAssetOptions.ForceSynchronousImport);
+        if (AssetDatabase.AssetPathToGUID(path)!=guid) throw new IOException("Could not register directory: "+path);
+    }
+    static string GeneratedAssetGuid(string role,string identity) => Hash128.Compute("native-import/v1/"+role+"/"+identity).ToString();
+
+    internal static void StageNativeGuid(string path, string guid)
+    {
+        // Legacy instructions may omit the GUID. New imports claim a fresh meta;
+        // Unity serializes the Prefab or Scene and is responsible for object IDs.
+        if (String.IsNullOrEmpty(guid)) return;
+        if (guid.Length != 32 || guid.Any(c => !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')))
+            || guid.All(c => c == '0'))
+            throw new InvalidOperationException("Invalid planned Unity asset GUID: " + path);
+        if (File.Exists(path) || !String.IsNullOrEmpty(AssetDatabase.GUIDToAssetPath(guid)))
+            throw new InvalidOperationException("Planned Unity asset path or GUID is already occupied: " + path);
+        using (var stream = new FileStream(path + ".meta", FileMode.CreateNew, FileAccess.Write))
+        using (var writer = new StreamWriter(stream))
+            writer.Write("fileFormatVersion: 2\nguid: " + guid + "\n");
+    }
+
+    // Remap only native YAML document anchors and complete, local PPtr fields.
+    // External GUID/fileID pairs, managed reference IDs and quoted strings keep their values.
+    static readonly Regex NativeYamlId=new Regex(
+        @"(?m)^(?<anchor>--- !u!\d+ &)(?<id>-?\d+)(?=[ \t]*\r?$)|^(?<pointer>[ \t]*(?:-[ \t]+)?(?:[\w.]+:[ \t]+)?\{fileID: )(?<id>-?\d+)(?=\}[ \t]*\r?$)");
+
+    internal static void RemapLocalFileIds(string draft, Dictionary<long,long> ids)
+    {
+        var anchors=new HashSet<long>();
+        string yaml=NativeYamlId.Replace(File.ReadAllText(draft),match => {
+            bool anchor=match.Groups["anchor"].Success;
+            long before=Int64.Parse(match.Groups["id"].Value,CultureInfo.InvariantCulture);
+            if (!anchor && before==0) return match.Value;
+            if (!ids.TryGetValue(before,out long after) || (anchor && !anchors.Add(before)))
+                throw new InvalidDataException("Unknown native object "+before+" in "+draft);
+            return match.Groups[anchor?"anchor":"pointer"].Value+after.ToString(CultureInfo.InvariantCulture);
+        });
+        if (anchors.Count!=ids.Count) throw new InvalidDataException("Incomplete text serialization: "+draft);
+        File.WriteAllText(draft,yaml);
+    }
+
+    static void VerifyNativeGuid(string path, string guid)
+    {
+        if (!String.IsNullOrEmpty(guid) && AssetDatabase.AssetPathToGUID(path) != guid)
+            throw new InvalidOperationException("Saved Unity asset GUID differs: " + path);
+    }
+
+    // CreateAsset overwrites an unregistered .meta. Serialize the complete object first,
+    // then import the final asset and its owned GUID together, before publishing references.
+    static string nativeDraftDirectory;
+
+    internal static void PublishNativeAsset(string path, string guid, Action<string> write)
+    {
+        if (nativeDraftDirectory == null) {
+            nativeDraftDirectory = AssetDatabase.GenerateUniqueAssetPath("Assets/GreaSerializationDraft");
+            AssetDatabase.CreateFolder("Assets", Path.GetFileName(nativeDraftDirectory));
+            string directory = nativeDraftDirectory;
+            EditorApplication.quitting += () => { if (AssetDatabase.IsValidFolder(directory)) AssetDatabase.DeleteAsset(directory); };
         }
-        int fontProgress=0;int fontTotal=plan.bitmapFonts.Length+plan.assets.Count(a=>a.path.EndsWith(".ttf",StringComparison.OrdinalIgnoreCase));
-        foreach (var item in plan.assets.Where(a => a.path.EndsWith(".ttf", StringComparison.OrdinalIgnoreCase)))
-        {
+        string scratch = nativeDraftDirectory + "/" + Path.GetFileName(path);
+        if (File.Exists(scratch)) throw new IOException("Serialization draft is occupied: " + scratch);
+        bool stagedMeta = false, stagedFile = false;
+        try {
+            write(scratch);
+            StageNativeGuid(path, guid);
+            stagedMeta = true;
+            File.Copy(scratch, path);
+            stagedFile = true;
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+            VerifyNativeGuid(path, guid);
+        } catch {
+            if (stagedFile) File.Delete(path);
+            if (stagedMeta) File.Delete(path + ".meta");
+            throw;
+        } finally {
+            if (File.Exists(scratch)) AssetDatabase.DeleteAsset(scratch);
+        }
+    }
+
+    internal static void ImportBitmapFonts(BitmapSpec[] specs, Dictionary<string,TMPro.TMP_FontAsset> fonts,
+                                  int fontProgress, int fontTotal)
+    {
+        foreach (var spec in specs) {
             NativeCheckpoint("fonts",fontProgress++,fontTotal);
-            var source = AssetDatabase.LoadAssetAtPath<Font>(item.path);
-            if (source == null) { diagnostics.Add("FONT_IMPORT_FAILED: " + item.id); continue; }
-            if (tmpDistanceShader == null) {
-                diagnostics.Add("TMP_SHADER_RESOURCES_MISSING: " + item.id); continue;
+            var existing=AssetDatabase.LoadAssetAtPath<TMPro.TMP_FontAsset>(spec.fontPath);
+            if (existing) {
+                if (!existing.material || existing.atlasTextures.Length!=1 || !existing.atlasTextures[0] ||
+                    AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(existing.atlasTextures[0]))!=spec.atlasGuid ||
+                    existing.material.mainTexture!=existing.atlasTextures[0])
+                    throw new InvalidOperationException("Existing bitmap font has a different atlas: "+spec.fontPath);
+                fonts[spec.id]=existing;continue;
             }
-            var needed = string.Concat(plan.components.Where(c=>c.type=="cc.Label" && c.convertible && c.font==item.id).Select(c=>c.text));
-            // Reserve bounded atlas space for the complete declared text set. A
-            // 1024 atlas can overflow even when every glyph exists in the TTF.
-            // 128 pixels conservatively covers the fixed 90 point / 16 padding
-            // import cell; TryAddCharacters remains the strict capacity proof.
-            var cellCount = needed.Where(c=>!char.IsControl(c)).Distinct().Count();
-            int atlasSize=1024;
-            while(atlasSize<4096 && (atlasSize/128)*(atlasSize/128)<cellCount)atlasSize*=2;
-            var font = TMPro.TMP_FontAsset.CreateFontAsset(source,90,16,UnityEngine.TextCore.LowLevel.GlyphRenderMode.SDFAA,atlasSize,atlasSize,TMPro.AtlasPopulationMode.Dynamic,false);
-            CheckEngineErrors();
-            if (font == null) { diagnostics.Add("TMP_FONT_CREATION_FAILED: " + item.id); continue; }
-            // An unused original font has no requested glyphs. TMP returns false for
-            // an empty request; retain a native dynamic asset backed by that source.
-            if (!string.IsNullOrEmpty(needed) && !font.TryAddCharacters(needed,out string missing)) {diagnostics.Add("TTF_GLYPHS_MISSING: " + missing);UnityEngine.Object.DestroyImmediate(font);continue;}
-            font.atlasPopulationMode=string.IsNullOrEmpty(needed)?TMPro.AtlasPopulationMode.Dynamic:TMPro.AtlasPopulationMode.Static;
-            font.fallbackFontAssetTable=new List<TMPro.TMP_FontAsset>();
-            var path = !string.IsNullOrEmpty(item.fontAssetPath)?item.fontAssetPath:item.path.Substring(0,item.path.Length-4) + ".asset";
-            if (File.Exists(path)) throw new InvalidOperationException("Font target exists: " + path);
-            AssetDatabase.CreateAsset(font,path);
-            if (font.material != null) AssetDatabase.AddObjectToAsset(font.material,font);
-            foreach (var atlas in font.atlasTextures)
-                if (atlas != null) AssetDatabase.AddObjectToAsset(atlas,font);
-            EditorUtility.SetDirty(font);
-            AssetDatabase.SaveAssetIfDirty(font);
-            fonts[item.id] = font;
-        }
-        foreach (var spec in plan.bitmapFonts) {
-            NativeCheckpoint("fonts",fontProgress++,fontTotal);
             var atlasImporter = AssetImporter.GetAtPath(spec.path) as TextureImporter;
             if (atlasImporter == null) throw new InvalidOperationException("Bitmap atlas missing: " + spec.id);
             atlasImporter.textureType = TextureImporterType.Default;
@@ -642,9 +718,15 @@ public static partial class GreaRecoveryImporter
                     secondAdjustmentRecord=new UnityEngine.TextCore.LowLevel.GlyphAdjustmentRecord(k.second,new UnityEngine.TextCore.LowLevel.GlyphValueRecord(0,0,0,0))
                 });
             }
-            AssetDatabase.CreateAsset(font,spec.fontPath);AssetDatabase.AddObjectToAsset(material,font);
-            font.ReadFontAssetDefinition();EditorUtility.SetDirty(material);EditorUtility.SetDirty(font);AssetDatabase.SaveAssetIfDirty(font);
-            AssetDatabase.ImportAsset(spec.fontPath,ImportAssetOptions.ForceSynchronousImport);
+            string fontGuid=Hash128.Compute("native-bitmap-font/v1/"+spec.id).ToString();
+            PublishNativeAsset(spec.fontPath,fontGuid,draft => {
+                AssetDatabase.CreateAsset(font,draft);AssetDatabase.AddObjectToAsset(material,font);
+                font.ReadFontAssetDefinition();EditorUtility.SetDirty(material);EditorUtility.SetDirty(font);AssetDatabase.SaveAssetIfDirty(font);
+                if (!AssetDatabase.TryGetGUIDAndLocalFileIdentifier(font,out _,out long fontId) ||
+                    !AssetDatabase.TryGetGUIDAndLocalFileIdentifier(material,out _,out long materialId))
+                    throw new InvalidDataException("Missing serialized TMP font or material: "+spec.id);
+                RemapLocalFileIds(draft,new Dictionary<long,long> {{fontId,fontId},{materialId,2100000L}});
+            });
             var persisted=AssetDatabase.LoadAssetAtPath<TMPro.TMP_FontAsset>(spec.fontPath);
             if(persisted==null || persisted.atlasTextures.Length!=1 || persisted.atlasTextures[0]==null || persisted.material==null || persisted.material.mainTexture==null ||
                 AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(persisted.atlasTextures[0]))!=spec.atlasGuid ||
@@ -652,6 +734,82 @@ public static partial class GreaRecoveryImporter
                 throw new InvalidOperationException("Saved bitmap atlas/material binding differs: "+spec.id);
             fonts[spec.id]=persisted;
         }
+    }
+
+    static void Run()
+    {
+        ValidateEditorContext();
+        var plan = JsonUtility.FromJson<Plan>(File.ReadAllText(ActiveImportPlan));
+        var identitySeed = ReadPrefabIdentitySeed(plan);
+        var identitySeeds = identitySeed?.prefabs.ToDictionary(entry => entry.sourceId);
+        var identityReceipts = new List<ReplayedPrefab>();
+        ApplyButtonMaterialProjection(plan);
+        var diagnostics = new List<string>();
+        foreach(var directory in new[]{Path.GetDirectoryName(PrefabPath),Path.GetDirectoryName(ScenePath),Path.GetDirectoryName(BootstrapPath),Path.GetDirectoryName(Paths.editableProbe),Paths.artRoot,Paths.controllersRoot,Paths.materialsRoot,"Analysis/Readback"})
+            EnsureNativeDirectory(directory);
+        foreach(var font in plan.bitmapFonts)EnsureNativeDirectory(Path.GetDirectoryName(font.fontPath));
+        foreach(var animation in plan.animations.Where(a=>a.convertible))EnsureNativeDirectory(Path.GetDirectoryName(animation.path));
+        foreach(var planned in plan.components.SelectMany(c=>new[]{c.controllerPath,c.materialPath,c.normalClipPath,c.pressedClipPath}).Where(v=>!string.IsNullOrEmpty(v))) {
+            if(!planned.StartsWith("Assets/",StringComparison.Ordinal)||planned.Contains("..")||planned.Contains("\\"))throw new InvalidOperationException("Unsafe planned native asset path");
+            EnsureNativeDirectory(Path.GetDirectoryName(planned));
+        }
+        AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+        if (plan.sourceDiagnosticCount > 0) diagnostics.Add("SOURCE_GAPS: " + plan.sourceDiagnosticCount);
+        if(NeedsTmp(plan))EnsureTmpResources(plan.tmpResources);
+        var spriteMap = ImportTextures(plan);
+        ImportNamedSpriteAtlases();
+        GreaRecoveryUnityMaterialBindings.CreatedMaterial recoveredMaterial=null;
+        if(plan.materialBinding!=null&&!string.IsNullOrEmpty(plan.materialBinding.profile))
+            recoveredMaterial=GreaRecoveryUnityMaterialBindings.CreateSaveReadback(plan.materialBinding);
+        NativeCheckpoint("fonts",0,plan.bitmapFonts.Length+plan.assets.Count(a=>a.path.EndsWith(".ttf",StringComparison.OrdinalIgnoreCase)));
+        var fonts = new Dictionary<string, TMPro.TMP_FontAsset>();
+        if(plan.systemFontBinding!=null&&plan.systemFontBinding.status=="prepared") {
+            var systemFontReadback=UnitySystemFonts.Import(plan.systemFontBinding,plan.staticFontReceiptPath,plan.staticFontReceiptSha256);
+            File.WriteAllText("Analysis/Readback/system-fonts.json",JsonUtility.ToJson(systemFontReadback,true));
+            foreach(var fontSpec in plan.systemFontBinding.systemFonts.fonts) {
+                var font=AssetDatabase.LoadAssetAtPath<TMPro.TMP_FontAsset>(fontSpec.assetPath);
+                if(font==null)throw new InvalidOperationException("SYSTEM_FONT_NATIVE_ASSET_MISSING: "+fontSpec.assetId);
+                fonts.Add(fontSpec.assetId,font);
+            }
+        }
+        int fontProgress=0;int fontTotal=plan.bitmapFonts.Length+plan.assets.Count(a=>a.path.EndsWith(".ttf",StringComparison.OrdinalIgnoreCase));
+        foreach (var item in plan.assets.Where(a => a.path.EndsWith(".ttf", StringComparison.OrdinalIgnoreCase)))
+        {
+            NativeCheckpoint("fonts",fontProgress++,fontTotal);
+            var source = AssetDatabase.LoadAssetAtPath<Font>(item.path);
+            if (source == null) { diagnostics.Add("FONT_IMPORT_FAILED: " + item.id); continue; }
+            if (tmpDistanceShader == null) {
+                diagnostics.Add("TMP_SHADER_RESOURCES_MISSING: " + item.id); continue;
+            }
+            var needed = string.Concat(plan.components.Where(c=>c.type=="cc.Label" && c.convertible && c.font==item.id).Select(c=>c.text));
+            // Reserve bounded atlas space for the complete declared text set. A
+            // 1024 atlas can overflow even when every glyph exists in the TTF.
+            // 128 pixels conservatively covers the fixed 90 point / 16 padding
+            // import cell; TryAddCharacters remains the strict capacity proof.
+            var cellCount = needed.Where(c=>!char.IsControl(c)).Distinct().Count();
+            int atlasSize=1024;
+            while(atlasSize<4096 && (atlasSize/128)*(atlasSize/128)<cellCount)atlasSize*=2;
+            var font = TMPro.TMP_FontAsset.CreateFontAsset(source,90,16,UnityEngine.TextCore.LowLevel.GlyphRenderMode.SDFAA,atlasSize,atlasSize,TMPro.AtlasPopulationMode.Dynamic,false);
+            CheckEngineErrors();
+            if (font == null) { diagnostics.Add("TMP_FONT_CREATION_FAILED: " + item.id); continue; }
+            // An unused original font has no requested glyphs. TMP returns false for
+            // an empty request; retain a native dynamic asset backed by that source.
+            if (!string.IsNullOrEmpty(needed) && !font.TryAddCharacters(needed,out string missing)) {diagnostics.Add("TTF_GLYPHS_MISSING: " + missing);UnityEngine.Object.DestroyImmediate(font);continue;}
+            font.atlasPopulationMode=string.IsNullOrEmpty(needed)?TMPro.AtlasPopulationMode.Dynamic:TMPro.AtlasPopulationMode.Static;
+            font.fallbackFontAssetTable=new List<TMPro.TMP_FontAsset>();
+            var path = !string.IsNullOrEmpty(item.fontAssetPath)?item.fontAssetPath:item.path.Substring(0,item.path.Length-4) + ".asset";
+            if (File.Exists(path)) throw new InvalidOperationException("Font target exists: " + path);
+            PublishNativeAsset(path,GeneratedAssetGuid("typeface",item.id),draft => {
+                AssetDatabase.CreateAsset(font,draft);
+                if (font.material != null) AssetDatabase.AddObjectToAsset(font.material,font);
+                foreach (var atlas in font.atlasTextures)
+                    if (atlas != null) AssetDatabase.AddObjectToAsset(atlas,font);
+                EditorUtility.SetDirty(font);
+                AssetDatabase.SaveAssetIfDirty(font);
+            });
+            fonts[item.id]=AssetDatabase.LoadAssetAtPath<TMPro.TMP_FontAsset>(path);
+        }
+        ImportBitmapFonts(plan.bitmapFonts,fonts,fontProgress,fontTotal);
         // Additive preview scene preserves any previously open scene.
         NativeCheckpoint("hierarchy",0,plan.nodes.Length);
         var previous = SceneManager.GetActiveScene();priorScene=previous;
@@ -659,7 +817,10 @@ public static partial class GreaRecoveryImporter
         // Only replace the clean startup scene of our dedicated batch process. Never save a user's scene.
         if(ownedBatchUntitled) {previous=default(Scene);priorScene=default(Scene);}
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,ownedBatchUntitled?NewSceneMode.Single:NewSceneMode.Additive);ownedScene=scene;
+        string bootstrapGuid=GeneratedAssetGuid("bootstrap",BootstrapPath);
+        StageNativeGuid(BootstrapPath,bootstrapGuid);
         if(!EditorSceneManager.SaveScene(scene,BootstrapPath))throw new InvalidOperationException("Isolated bootstrap scene save failed");
+        VerifyNativeGuid(BootstrapPath,bootstrapGuid);
         var canvas = new GameObject("GreaRecoveryCandidate",typeof(RectTransform),typeof(Canvas),
             typeof(UnityEngine.UI.CanvasScaler),typeof(UnityEngine.UI.GraphicRaycaster));
         SceneManager.MoveGameObjectToScene(canvas,scene);
@@ -723,6 +884,7 @@ public static partial class GreaRecoveryImporter
                     diagnostics.Add("MULTIPLE_GRAPHICS_ON_NODE: " + spec.sourceId); continue;
                 }
                 var image = go.AddComponent<UnityEngine.UI.Image>();
+                go.AddComponent<Grea.CreatorSpriteMesh>();
                 image.sprite = string.IsNullOrEmpty(spec.spriteFrame)?null:spriteMap[key]; image.color = color; image.raycastTarget = false;
                 image.type = spec.mode == 1 ? UnityEngine.UI.Image.Type.Sliced : spec.mode==2 ? UnityEngine.UI.Image.Type.Tiled : UnityEngine.UI.Image.Type.Simple;
                 if (spec.mode == 3) {
@@ -738,7 +900,7 @@ public static partial class GreaRecoveryImporter
                         image.fillAmount = spec.fillRange;
                     }
                 }
-                image.enabled = spec.enabled && !string.IsNullOrEmpty(spec.spriteFrame);
+                image.enabled = spec.enabled;
             }
             else if(spec.type=="cc.RichText") {
                 if(!fonts.ContainsKey(spec.font))throw new InvalidOperationException("RICHTEXT_FONT_MISSING");
@@ -907,6 +1069,8 @@ public static partial class GreaRecoveryImporter
         PrepareOptionalSpriteOutline(plan.spriteOutlineBindingJson,plan,nodeMap,spriteMap);
         PrepareOptionalStaticTimeMaterials(plan.staticTimeMaterialsJson,plan,nodeMap,spriteMap);
         WarmNativeUiShaderVariants();
+        var derivedLabels=Grea.NativeEditor.UnityDerivedLabels.Open();
+        derivedLabels?.PrepareNodes(nodeMap);
         NativeCheckpoint("static-field-references",0,plan.components.Length);
         AssignStaticFields(plan,nodeMap);
         SettleNativeLayout(canvas);
@@ -931,11 +1095,12 @@ public static partial class GreaRecoveryImporter
         var events=new GameObject("EventSystem",typeof(UnityEngine.EventSystems.EventSystem),typeof(UnityEngine.EventSystems.StandaloneInputModule));
         SceneManager.MoveGameObjectToScene(events,scene);
         var sourcePrefabResults=new List<SourcePrefabResult>();
+        sourcePrefabReceipts.Clear();
         prefabTemplateHashes=new Dictionary<string,string>();
         foreach(var spec in plan.sourcePrefabs ?? new SourcePrefabSpec[0]) {
             if(string.IsNullOrEmpty(spec.path) || !spec.path.StartsWith(Paths.sourcePrefabsRoot+"/",StringComparison.Ordinal) || spec.path.Contains(".."))
                 throw new InvalidOperationException("Invalid source prefab path");
-            Directory.CreateDirectory(Path.GetDirectoryName(spec.path));
+            EnsureNativeDirectory(Path.GetDirectoryName(spec.path));
         }
         AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
         foreach(var spec in plan.sourcePrefabs ?? new SourcePrefabSpec[0]) {
@@ -952,7 +1117,12 @@ public static partial class GreaRecoveryImporter
                 AttachStaticAnimationBindings(plan,nodeMap,motionReadback,plan.staticAnimationEvidence,plan.staticAnimationComponentOrigins,owned);
             // The assignment owners are local, but reference resolution still sees the live global map.
             AssignStaticFields(plan,nodeMap,owned);
+            BindAnimationPlayback(plan,nodeMap,nodeSpecs,spec.nodes);
+            BindSourceRuntime(plan,nodeMap,nodeSpecs,spec.nodes);
+            // References to components that exist only after the runtime binding (Spine, Animation).
+            LinkRuntimeComponentReferences(plan,nodeMap,owned,null);
             long prepared=timer.ElapsedMilliseconds;
+            derivedLabels?.ApplyPrefab(spec.sourceId,nodeMap);
             var liveRoot=nodeMap[spec.root];
             // Direct siblings under the fixed DesignRoot have no common layout controller.
             SettleNativeLayout(liveRoot.transform.parent==designRoot.transform?liveRoot:canvas);
@@ -962,8 +1132,14 @@ public static partial class GreaRecoveryImporter
             // SaveAsPrefabAsset serializes this subtree without modifying it.
             // A managed active Instantiate can run layout lifecycle callbacks
             // while the cloned hierarchy is still initializing.
-            var sourcePrefab=PrefabUtility.SaveAsPrefabAsset(nodeMap[spec.root],spec.path,out bool saved);
-            if(!saved || sourcePrefab==null)throw new InvalidOperationException("Source prefab save failed: "+spec.sourceId);
+            var sourcePrefab = SaveWithPrefabRootAnchor(plan.sourceProfile, (RectTransform)liveRoot.transform, () => {
+                if (identitySeeds != null && identitySeeds.TryGetValue(spec.sourceId, out var seed))
+                    return ReplayPrefabIdentity(plan, spec, seed, nodeMap, nodeSpecs, identityReceipts);
+                StageNativeGuid(spec.path, spec.guid);
+                var saved = SaveIdentityPrefab(liveRoot, spec.path);
+                VerifyNativeGuid(spec.path, spec.guid);
+                return saved;
+            });
             var nativePrefabType=PrefabUtility.GetPrefabAssetType(sourcePrefab);
             bool rootVariant=(plan.prefabInstances??new PrefabInstanceSpec[0]).Any(p=>p.owner==spec.sourceId&&p.root==spec.root);
             if(nativePrefabType!=(rootVariant?PrefabAssetType.Variant:PrefabAssetType.Regular))throw new InvalidOperationException("Native Prefab/Variant type differs from source relationship");
@@ -983,17 +1159,21 @@ public static partial class GreaRecoveryImporter
                 int generatedTextSubmeshCount=transforms.Count(t=>!IsWithinGeneratedSortProxy(t)&&IsGeneratedTextSubmesh(t));
                 int generatedSpineSubmeshCount=transforms.Count(t=>!IsWithinGeneratedSortProxy(t)&&IsGeneratedSpineSubmesh(t));
                 int generatedTextStrokeCount=transforms.Count(t=>!IsWithinGeneratedSortProxy(t)&&NativeStaticTextOutline.IsGeneratedStroke(t));
-                int reopenedSourceNodeCount=transforms.Length-generatedTextSubmeshCount-generatedSpineSubmeshCount-generatedSortNodeCount-generatedTextStrokeCount;
+                int generatedSourcePresentationCount=transforms.Count(t=>!IsWithinGeneratedSortProxy(t) && !IsGeneratedTextSubmesh(t) &&
+                    !IsGeneratedSpineSubmesh(t) && !NativeStaticTextOutline.IsGeneratedStroke(t) && IsWithinSourceRuntimePresentation(t));
+                int reopenedSourceNodeCount=transforms.Length-generatedTextSubmeshCount-generatedSpineSubmeshCount-generatedSortNodeCount-generatedTextStrokeCount-generatedSourcePresentationCount;
                 if(reopenedSourceNodeCount!=spec.nodeCount || missing!=0) {
                     var treeDiagnostic=DescribeSourcePrefabReopenMismatch(spec,nodeSpecs,contents.transform,transforms);
                     throw new InvalidOperationException("Source prefab reopen mismatch: "+spec.sourceId+
                         ";transforms="+transforms.Length+";expectedSourceNodes="+spec.nodeCount+
                         ";observedSourceNodes="+reopenedSourceNodeCount+";generatedTextSubmesh="+generatedTextSubmeshCount+
                         ";generatedSpineSubmesh="+generatedSpineSubmeshCount+";generatedSort="+generatedSortNodeCount+";generatedTextStroke="+generatedTextStrokeCount+
+                        ";generatedSourcePresentation="+generatedSourcePresentationCount+
                         ";missingScripts="+missing+";unclassifiedOrMissing="+treeDiagnostic);
                 }
                 var mapped=SavedNodeMap(plan.nodes,contents,spec,nodeSpecs);
                 var persistentMap=SavedNodeMap(plan.nodes,sourcePrefab,spec,nodeSpecs);
+                derivedLabels?.VerifyPrefab(spec.sourceId,persistentMap);
                 BindOptionalStaticSpineReadbackOwnerContext(plan,spec.sourceId,
                     persistentMap.ToDictionary(x=>x.Key,x=>x.Value.gameObject),
                     mapped.ToDictionary(x=>x.Key,x=>x.Value.gameObject),uiContext);
@@ -1003,7 +1183,8 @@ public static partial class GreaRecoveryImporter
                     if(c.behaviorBinding!=null&&!string.IsNullOrEmpty(c.behaviorBinding.typeName))valid=GreaRecoveryBehaviorBindings.Read(c.behaviorBinding,go,c.enabled);
                     else if(c.type=="cc.Sprite") {
                         var image=go.GetComponent<UnityEngine.UI.Image>();
-                        valid=image!=null && image.enabled==(c.enabled&&!string.IsNullOrEmpty(c.spriteFrame)) && (string.IsNullOrEmpty(c.spriteFrame)?image.sprite==null:image.sprite==spriteMap[SpriteKey(c)]);
+                        valid=image!=null && image.TryGetComponent<Grea.CreatorSpriteMesh>(out _) && image.enabled==c.enabled &&
+                            (string.IsNullOrEmpty(c.spriteFrame)?image.sprite==null:image.sprite==spriteMap[SpriteKey(c)]);
                         if(recoveredMaterial!=null&&plan.materialBinding.spriteBindings.Any(b=>b.sourceId==c.sourceId))
                             valid=valid&&GreaRecoveryUnityMaterialBindings.ReadBound(plan.materialBinding,recoveredMaterial.asset,image);
                     } else if(c.type=="cc.Label" || c.type=="cc.LabelOutline" || c.type=="cc.RichText") {
@@ -1052,7 +1233,7 @@ public static partial class GreaRecoveryImporter
                     } else if(c.type=="cc.BlockInputEvents")valid=go.GetComponent<NativeInputBlocker>()!=null && go.GetComponent<NativeInputBlocker>().Surface!=null;
                     else if(c.type=="cc.Mask") {
                         if(HasStaticMaskBinding(plan,c.sourceId)) {
-                            var identity=go.GetComponent<GreaRecovery.StaticMaskSort.NativeStaticMaskIdentity>();
+                            var identity=go.GetComponent<Grea.StaticMaskSort.NativeStaticMaskIdentity>();
                             valid=go.GetComponent<UnityEngine.UI.Mask>()!=null&&identity!=null&&
                                 identity.sourceId==c.sourceId&&identity.nativeId==c.nativeId;
                         } else valid=go.GetComponent<UnityEngine.UI.RectMask2D>()!=null;
@@ -1093,6 +1274,7 @@ public static partial class GreaRecoveryImporter
                 using(var receipt=new StreamWriter(new FileStream(pendingReceipt,FileMode.CreateNew,FileAccess.Write)))
                     receipt.Write(JsonUtility.ToJson(measured,true));
                 File.Move(pendingReceipt,receiptPath);
+                sourcePrefabReceipts.Add(receiptPath);
             } finally {
                 if(uiContext!=null){ReleasePrefabUiContext(uiContext);contents.transform.SetParent(null,false);UnityEngine.Object.DestroyImmediate(uiContext);}
                 PrefabUtility.UnloadPrefabContents(contents);
@@ -1104,6 +1286,24 @@ public static partial class GreaRecoveryImporter
         if(plan.staticCompletionEnabled||plan.staticAnimationBindingsEnabled)AttachStaticAnimationBindings(plan,nodeMap,motionReadback,plan.staticAnimationEvidence,plan.staticAnimationComponentOrigins);
         AssignStaticFields(plan,nodeMap);
         var view = canvas.AddComponent<ContentPreviewView>();
+        SourceSceneResult launchScene=null;
+        if(!String.IsNullOrEmpty(plan.launchScene?.sourceId)){
+            BindAnimationPlayback(plan,nodeMap,nodeSpecs,plan.launchScene.nodes);
+            BindSourceRuntime(plan,nodeMap,nodeSpecs,plan.launchScene.nodes);
+            var sceneNodes=new HashSet<string>(plan.launchScene.nodes);
+            LinkRuntimeComponentReferences(plan,nodeMap,plan.components.Where(c=>c!=null&&sceneNodes.Contains(c.node)),null);
+        }
+        SaveSourceScene(plan,nodeMap,ref launchScene);
+        if(!String.IsNullOrEmpty(plan.launchScene?.sourceId)&&launchScene==null)
+            throw new InvalidOperationException("Source launch scene adapter missing");
+        if(launchOnly) {
+            if(launchScene==null)throw new InvalidOperationException("Configured launch scene is missing");
+            NativeCheckpoint("source-scene",1,1);
+            File.WriteAllText("Analysis/Readback/launch-scene-readback.json",JsonUtility.ToJson(launchScene,true));
+            CloseOwnedScene();
+            WriteNativeProgress("completed");
+            return;
+        }
         view.Images = canvas.GetComponentsInChildren<UnityEngine.UI.Image>(true);
         view.Labels = canvas.GetComponentsInChildren<TMPro.TextMeshProUGUI>(true).Where(label=>!NativeStaticTextOutline.IsGeneratedStroke(label.transform)).ToArray();
         view.Buttons = canvas.GetComponentsInChildren<UnityEngine.UI.Button>(true);
@@ -1147,6 +1347,7 @@ public static partial class GreaRecoveryImporter
         // not invent an asset correspondence between those two save operations.
         var sceneComponents=ReadSourceComponentCoverage(plan,savedNodeMap.ToDictionary(x=>x.Key,x=>x.Value.gameObject),new HashSet<string>(),true);
         var readback = new Readback {
+            launchScene=launchScene,
             components=sourceComponents,staticPresentationValidation=ReadSourcePresentationCoverage(plan,sourceComponents),
             sceneComponents=sceneComponents,sceneComponentContract="grea-recovery-unity-saved-scene-components/1",sceneComponentPhase="saved-scene-reopened",
             importPlanSha256=Hash(Paths.plan),sourceManifestSha256=plan.sourceManifestSha256,
@@ -1199,6 +1400,7 @@ public static partial class GreaRecoveryImporter
             return new ViewReference {sourceId=c.sourceId,field=field,index=index,prefabFileId=fileId,bound=component!=null && index>=0};
         }).ToArray();
         readback.editableRoundtrip=CheckEditableClone();
+        WritePrefabIdentityReplay(identitySeed, identityReceipts);
         readback.colorSpace=QualitySettings.activeColorSpace.ToString();
         try {
             var preview="Analysis/Readback/native-page.png";
@@ -1208,12 +1410,13 @@ public static partial class GreaRecoveryImporter
         catch(Exception exception) {readback.previewError=exception.Message;}
         if (!EditorSceneManager.SaveScene(scene,ScenePath)) throw new InvalidOperationException("Scene save after native preview failed");
         Directory.CreateDirectory("Analysis/Readback");
-        File.WriteAllText("Analysis/Readback/source-prefabs-readback.json",JsonUtility.ToJson(readback,true));
+        WriteAggregateReadback("Analysis/Readback/source-prefabs-readback.json",readback);
         readback.staticPreviews=BuildStaticPreviews(plan);
         readback.staticPreview=readback.staticPreviews.LastOrDefault();
         WriteOptionalStaticSpineOwnerContextLifecycleEvidence();
         readback.nativeFiles = Paths.nativeRoots.Where(Directory.Exists).SelectMany(folder=>Directory.GetFiles(folder,"*",SearchOption.AllDirectories))
             .Concat(Paths.metaRoots.Where(Directory.Exists).SelectMany(folder=>Directory.GetFiles(folder,"*.meta",SearchOption.AllDirectories)))
+            .Distinct(StringComparer.Ordinal)
             .OrderBy(path=>path,StringComparer.Ordinal).Select(path=>new FileResult {
                 path=path.Replace('\\','/'), sha256=Hash(path)
             }).ToArray();
@@ -1224,13 +1427,45 @@ public static partial class GreaRecoveryImporter
         readback.staticSpineReadbackFiles=spineAuxiliaryFiles.OrderBy(path=>path,StringComparer.Ordinal).Select(path=>new FileResult{path=path.Replace('\\','/'),sha256=Hash(path)}).ToArray();
         readback.staticTextReadbackFiles=Directory.Exists("Analysis/Readback/TextMetrics")?Directory.GetFiles("Analysis/Readback/TextMetrics","*.json").OrderBy(path=>path,StringComparer.Ordinal).Select(path=>new FileResult{path=path.Replace('\\','/'),sha256=Hash(path)}).ToArray():new FileResult[0];
         readback.staticMaskReadbackFiles=Directory.Exists("Analysis/Readback/MaskClipping")?Directory.GetFiles("Analysis/Readback/MaskClipping").Where(path=>path.EndsWith(".json",StringComparison.Ordinal)||path.EndsWith(".png",StringComparison.Ordinal)).OrderBy(path=>path,StringComparer.Ordinal).Select(path=>new FileResult{path=path.Replace('\\','/'),sha256=Hash(path)}).ToArray():new FileResult[0];
+        derivedLabels?.Finish();
         StampButtonMaterialProjection(readback);
-        File.WriteAllText("Analysis/Readback/editor-readback.json",JsonUtility.ToJson(readback,true));
+        MaterializeNativeAssetFields();
+        WriteAggregateReadback("Analysis/Readback/editor-readback.json",readback);
         nativeProgress.phase="complete";nativeProgress.processed=1;nativeProgress.total=1;WriteNativeProgress(readback.status=="imported"?"completed":"completed_partial");
         Debug.Log("GreaRecovery native import: "+readback.status+"; readback Analysis/Readback/editor-readback.json");
         if (previous.IsValid()) SceneManager.SetActiveScene(previous);
         if(!Application.isBatchMode&&plan.previewState!=null&&!string.IsNullOrEmpty(plan.previewState.stateSha256))EditorApplication.delayCall+=OpenStaticPreview;
         // Keep the candidate scene open for editing; no global SaveAssets, no other scenes saved.
+    }
+    // Saved Prefab receipts, in import order; the aggregate embeds them instead of serializing the rows again.
+    static readonly List<string> sourcePrefabReceipts=new List<string>();
+    // A whole-package aggregate can exceed the largest string .NET can hold, so it is written as a stream: the
+    // other fields as JsonUtility writes them, and each Prefab row copied from its receipt with the same indentation.
+    static void WriteAggregateReadback(string path,Readback readback) {
+        var rows=readback.sourcePrefabs;
+        if(rows!=null&&rows.Length!=sourcePrefabReceipts.Count)throw new InvalidOperationException("Prefab receipts and readback rows differ");
+        string json;
+        readback.sourcePrefabs=new SourcePrefabResult[0];
+        try {json=JsonUtility.ToJson(readback,true);} finally {readback.sourcePrefabs=rows;}
+        const string empty="\"sourcePrefabs\": []";
+        int at=json.IndexOf(empty,StringComparison.Ordinal);
+        if(at<0||json.IndexOf(empty,at+1,StringComparison.Ordinal)>=0)throw new InvalidOperationException("Aggregate readback layout changed");
+        var pending=path+".tmp";
+        using(var writer=new StreamWriter(pending,false,new System.Text.UTF8Encoding(false))) {
+            writer.Write(json.Substring(0,at));
+            if(rows==null||rows.Length==0) writer.Write(empty);
+            else {
+                writer.Write("\"sourcePrefabs\": [");
+                for(int i=0;i<sourcePrefabReceipts.Count;i++) {
+                    writer.Write(i==0?"\n        ":",\n        ");
+                    writer.Write(File.ReadAllText(sourcePrefabReceipts[i]).Replace("\n","\n        "));
+                }
+                writer.Write("\n    ]");
+            }
+            writer.Write(json.Substring(at+empty.Length));
+        }
+        if(File.Exists(path))File.Delete(path);
+        File.Move(pending,path);
     }
     static bool CheckEditableClone() {
         var path=Paths.editableProbe;
@@ -1254,6 +1489,32 @@ public static partial class GreaRecoveryImporter
     static string SpriteKey(ComponentSpec spec) {
         return spec.spriteFrame + (spec.trim || spec.untrimmedGeometryPolicy == "creator24-packed-frame-insets" ? "" : "@original");
     }
+    static GameObject SaveWithPrefabRootAnchor(string sourceProfile, RectTransform root, Func<GameObject> save) {
+        if (!IsCreator24Ui(sourceProfile)) return save();
+        var anchorMin = root.anchorMin;
+        var anchorMax = root.anchorMax;
+        var position = root.anchoredPosition3D;
+        // Creator 2.4 CCNode stores parent-relative translation in _trs.
+        // DesignRoot's corner is a build context. A standalone asset has no
+        // parent, so use the default Creator parent pivot for its fixed anchors.
+        // Stretched axes follow the parent's size, not its origin: keep them.
+        var min = anchorMin; var max = anchorMax;
+        if (min.x == max.x) min.x = max.x = .5f;
+        if (min.y == max.y) min.y = max.y = .5f;
+        SetPrefabRootAnchor(root, min, max, position);
+        try { return save(); }
+        finally { SetPrefabRootAnchor(root, anchorMin, anchorMax, position); }
+    }
+    static bool IsCreator24Ui(string sourceProfile) {
+        return sourceProfile == "cocos-2.4.15-bundle" || sourceProfile == "cocos-2.4.15-project";
+    }
+    static void SetPrefabRootAnchor(RectTransform root, Vector2 min, Vector2 max, Vector3 position) {
+        root.anchorMin = min;
+        root.anchorMax = max;
+        root.anchoredPosition3D = position;
+        if (PrefabUtility.IsPartOfPrefabInstance(root)) PrefabUtility.RecordPrefabInstancePropertyModifications(root);
+    }
+
     static void CaptureSourcePrefabPreview(GameObject prefab,SourcePrefabSpec spec,Plan plan,SourcePrefabResult result) {
         // A separate throwaway scene prevents other windows from covering this
         // diagnostic image. Only root visibility is overridden and disclosed;
@@ -1442,8 +1703,16 @@ public static partial class GreaRecoveryImporter
     static bool IsGeneratedSpineSubmesh(Transform child) {
         bool generated=false;IdentifyOptionalGeneratedSpineChild(child,ref generated);return generated;
     }
-    static bool IsWithinGeneratedSortProxy(Transform child) { for(var current=child;current!=null;current=current.parent)if(GreaRecovery.StaticSortQueueProxy.UnityStaticSortQueueProxy.IsGeneratedSortProxyRoot(current))return true;return false; }
-    public static bool IsGeneratedNativePresentationChild(Transform child) => NativeStaticTextOutline.IsGeneratedStroke(child)||IsGeneratedTextSubmesh(child)||IsGeneratedSpineSubmesh(child)||GreaRecovery.StaticSortQueueProxy.UnityStaticSortQueueProxy.IsGeneratedSortProxyRoot(child);
+    static partial void IdentifySourceRuntimePresentation(Transform child,ref bool generated);
+    static bool IsSourceRuntimePresentation(Transform child) {
+        bool generated=false;IdentifySourceRuntimePresentation(child,ref generated);return generated;
+    }
+    static bool IsWithinSourceRuntimePresentation(Transform child) {
+        for(var current=child;current!=null;current=current.parent)if(IsSourceRuntimePresentation(current))return true;
+        return false;
+    }
+    static bool IsWithinGeneratedSortProxy(Transform child) { for(var current=child;current!=null;current=current.parent)if(Grea.StaticSortQueueProxy.UnityStaticSortQueueProxy.IsGeneratedSortProxyRoot(current))return true;return false; }
+    public static bool IsGeneratedNativePresentationChild(Transform child) => NativeStaticTextOutline.IsGeneratedStroke(child)||IsGeneratedTextSubmesh(child)||IsGeneratedSpineSubmesh(child)||Grea.StaticSortQueueProxy.UnityStaticSortQueueProxy.IsGeneratedSortProxyRoot(child)||IsSourceRuntimePresentation(child);
     static string SourcePrefabTransformPath(Transform node,Transform root) {
         if(node==null||root==null)return "<null>";
         var names=new Stack<string>();var current=node;
@@ -1469,7 +1738,7 @@ public static partial class GreaRecoveryImporter
         }
         var unknown=new List<string>();
         foreach(var transform in transforms??Array.Empty<Transform>()) {
-            if(transform==null||IsWithinGeneratedSortProxy(transform)||IsGeneratedNativePresentationChild(transform))continue;
+            if(transform==null||IsWithinGeneratedSortProxy(transform)||IsWithinSourceRuntimePresentation(transform)||IsGeneratedNativePresentationChild(transform))continue;
             var path=SourcePrefabTransformPath(transform,sourceRoot);
             if(expectedPathCounts.TryGetValue(path,out var remaining)&&remaining>0) {expectedPathCounts[path]=remaining-1;continue;}
             var kinds=transform.GetComponents<Component>().Select(component=>component==null?"<missing-script>":component.GetType().FullName).ToArray();
@@ -1553,40 +1822,89 @@ public static partial class GreaRecoveryImporter
             return BitConverter.ToString(algorithm.ComputeHash(input)).Replace("-","").ToLowerInvariant();
     }
 
+    static Type MotionType(MotionTrack track) => track.nativeType switch {
+        "CanvasGroup" => typeof(CanvasGroup),
+        "Image" => typeof(UnityEngine.UI.Image),
+        "TextMeshProUGUI" => typeof(TMPro.TextMeshProUGUI),
+        "NativeEulerAnimation" => TypeCache.GetTypesDerivedFrom<MonoBehaviour>().FirstOrDefault(t=>t.FullName=="Grea.NativeEulerAnimation")
+            ?? throw new InvalidOperationException("SOURCE_EULER_ANIMATION_RUNTIME_MISSING"),
+        "RectTransform" => typeof(RectTransform),
+        "GameObject" => typeof(GameObject),
+        _ => typeof(Transform)
+    };
+
+    static EditorCurveBinding MotionBinding(MotionTrack track) => track.nativeType=="GameObject"
+        ? EditorCurveBinding.DiscreteCurve(track.path,typeof(GameObject),track.nativeProperty)
+        : EditorCurveBinding.FloatCurve(track.path,MotionType(track),track.nativeProperty);
+
+    // Creator positions are relative to the parent pivot. A Widget/Layout node
+    // keeps its converted anchors, so its anchored position differs by a
+    // constant that the imported RectTransform defines.
+    public static float MotionOffset(MotionTrack track,Func<MotionTrack,Transform> target) {
+        if(!track.anchorOffset&&!track.sizeOffset)return 0;
+        var rect=target?.Invoke(track) as RectTransform;
+        if(!rect)throw new InvalidOperationException("ANIMATION_RECT_OFFSET_TARGET_MISSING: "+track.path);
+        var axis=track.nativeProperty.EndsWith(".x",StringComparison.Ordinal)?0:1;
+        if(track.sizeOffset)return rect.sizeDelta[axis]-rect.rect.size[axis];
+        return rect.anchoredPosition[axis]-rect.localPosition[axis];
+    }
+
+    static void PrepareMotionTarget(MotionTrack track,Transform target) {
+        var type=MotionType(track);
+        if(type==typeof(CanvasGroup) && !target.GetComponent<CanvasGroup>())
+            target.gameObject.AddComponent<CanvasGroup>();
+        if(type!=typeof(GameObject) && !target.GetComponent(type))
+            throw new InvalidOperationException("ANIMATION_BINDING_COMPONENT_MISSING: "+track.path+" "+type.Name);
+    }
+
+    public static AnimationClip CreateMotionClip(MotionSpec spec,Func<MotionTrack,Transform> target=null) {
+        var clip=new AnimationClip {name=spec.name,frameRate=spec.sample};
+        foreach(var track in spec.tracks) {
+            var offset=MotionOffset(track,target);
+            var curve=new AnimationCurve(track.keys.Select(k=>new Keyframe(k.time,k.value+offset)).ToArray());
+            curve.preWrapMode=curve.postWrapMode=WrapMode.ClampForever;
+            for(var i=0;i<track.keys.Length;i++) {
+                AnimationUtility.SetKeyBroken(curve,i,true);
+                AnimationUtility.SetKeyLeftTangentMode(curve,i,AnimationUtility.TangentMode.Linear);
+                AnimationUtility.SetKeyRightTangentMode(curve,i,track.keys[i].interpolation=="step"?AnimationUtility.TangentMode.Constant:AnimationUtility.TangentMode.Linear);
+            }
+            for(var i=1;i<track.keys.Length;i++)AnimationUtility.SetKeyLeftTangentMode(curve,i,track.keys[i-1].interpolation=="step"?AnimationUtility.TangentMode.Constant:AnimationUtility.TangentMode.Linear);
+            AnimationUtility.SetEditorCurve(clip,MotionBinding(track),curve);
+        }
+        var settings=AnimationUtility.GetAnimationClipSettings(clip);settings.loopTime=spec.wrap=="loop";settings.stopTime=spec.duration;
+        AnimationUtility.SetAnimationClipSettings(clip,settings);AnimationUtility.SetAnimationEvents(clip,Array.Empty<AnimationEvent>());
+        return clip;
+    }
+
     static MotionResult[] BuildMotions(Plan plan,Dictionary<string,GameObject> nodes) {
         var results=new List<MotionResult>();
         foreach(var spec in plan.animations ?? Array.Empty<MotionSpec>()) {
             if(!spec.convertible)continue;
             if(!spec.path.StartsWith(Paths.animationsRoot+"/",StringComparison.Ordinal) || spec.path.Contains("..") || File.Exists(spec.path))
                 throw new InvalidOperationException("Unsafe/existing animation output: "+spec.path);
-            Directory.CreateDirectory(Paths.animationsRoot);
-            var clip=new AnimationClip {name=spec.name,frameRate=spec.sample};
+            EnsureNativeDirectory(Paths.animationsRoot);
+            Transform Target(MotionTrack track) => string.IsNullOrEmpty(track.node) ? null : nodes[track.node].transform;
             foreach(var track in spec.tracks) {
-                if(!spec.assetOnly&&AnimationUtility.CalculateTransformPath(nodes[track.node].transform,nodes[spec.root].transform)!=track.path)
+                var targetNode=Target(track);
+                if(!targetNode && spec.assetOnly)continue;
+                var expectedPath=string.IsNullOrEmpty(track.templatePath)?track.path:track.templatePath;
+                if(!targetNode || AnimationUtility.CalculateTransformPath(targetNode,nodes[spec.root].transform)!=expectedPath)
                     throw new InvalidOperationException("Animation hierarchy mismatch");
-                var type=track.nativeType=="CanvasGroup"?typeof(CanvasGroup):track.nativeType=="RectTransform"?typeof(RectTransform):typeof(Transform);
-                if(!spec.assetOnly&&type==typeof(CanvasGroup) && nodes[track.node].GetComponent<CanvasGroup>()==null)nodes[track.node].AddComponent<CanvasGroup>();
-                var curve=new AnimationCurve(track.keys.Select(k=>new Keyframe(k.time,k.value)).ToArray());
-                curve.preWrapMode=curve.postWrapMode=WrapMode.ClampForever;
-                for(var i=0;i<track.keys.Length;i++) {
-                    AnimationUtility.SetKeyBroken(curve,i,true);
-                    AnimationUtility.SetKeyLeftTangentMode(curve,i,AnimationUtility.TangentMode.Linear);
-                    AnimationUtility.SetKeyRightTangentMode(curve,i,track.keys[i].interpolation=="step"?AnimationUtility.TangentMode.Constant:AnimationUtility.TangentMode.Linear);
-                }
-                for(var i=1;i<track.keys.Length;i++)AnimationUtility.SetKeyLeftTangentMode(curve,i,track.keys[i-1].interpolation=="step"?AnimationUtility.TangentMode.Constant:AnimationUtility.TangentMode.Linear);
-                AnimationUtility.SetEditorCurve(clip,EditorCurveBinding.FloatCurve(track.path,type,track.nativeProperty),curve);
+                PrepareMotionTarget(track,targetNode);
             }
-            var settings=AnimationUtility.GetAnimationClipSettings(clip);settings.loopTime=spec.wrap=="loop";
-            AnimationUtility.SetAnimationClipSettings(clip,settings);AnimationUtility.SetAnimationEvents(clip,Array.Empty<AnimationEvent>());
-            AssetDatabase.CreateAsset(clip,spec.path);EditorUtility.SetDirty(clip);AssetDatabase.SaveAssetIfDirty(clip);
+            Func<MotionTrack,Transform> target=Target;
+            var clip=CreateMotionClip(spec,target);
+            PublishNativeAsset(spec.path,GeneratedAssetGuid("motion",spec.id),draft => {
+                AssetDatabase.CreateAsset(clip,draft);EditorUtility.SetDirty(clip);AssetDatabase.SaveAssetIfDirty(clip);
+            });
             AssetDatabase.ImportAsset(spec.path,ImportAssetOptions.ForceUpdate);
             var saved=AssetDatabase.LoadAssetAtPath<AnimationClip>(spec.path);
             results.Add(new MotionResult {id=spec.id,path=spec.path,guid=AssetDatabase.AssetPathToGUID(spec.path),duration=saved.length,
                 wrap=AnimationUtility.GetAnimationClipSettings(saved).loopTime?"loop":"normal",eventCount=AnimationUtility.GetAnimationEvents(saved).Length,curveCount=AnimationUtility.GetCurveBindings(saved).Length,
                 tracks=spec.tracks.Select(track=>{
-                    var type=track.nativeType=="CanvasGroup"?typeof(CanvasGroup):track.nativeType=="RectTransform"?typeof(RectTransform):typeof(Transform);
-                    var curve=AnimationUtility.GetEditorCurve(saved,EditorCurveBinding.FloatCurve(track.path,type,track.nativeProperty));
-                    return new MotionTrackResult {path=track.path,property=track.nativeProperty,nativeType=track.nativeType,
+                    var binding=MotionBinding(track);
+                    var curve=AnimationUtility.GetEditorCurve(saved,binding);
+                    return new MotionTrackResult {path=track.path,property=track.nativeProperty,nativeType=binding.type.Name,offset=MotionOffset(track,target),
                         times=curve.keys.Select(k=>k.time).ToArray(),values=curve.keys.Select(k=>k.value).ToArray(),
                         interpolations=Enumerable.Range(0,curve.length).Select(i=>AnimationUtility.GetKeyRightTangentMode(curve,i)==AnimationUtility.TangentMode.Constant?"step":AnimationUtility.GetKeyRightTangentMode(curve,i)==AnimationUtility.TangentMode.Linear?"linear":"unsupported").ToArray(),
                         probeTimes=track.probes.Select(p=>p.time).ToArray(),probeValues=track.probes.Select(p=>curve.Evaluate(p.time)).ToArray()};

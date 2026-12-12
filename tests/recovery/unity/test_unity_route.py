@@ -1,4 +1,5 @@
 import contextlib,io,tempfile,unittest
+import json
 from unittest.mock import patch
 from pathlib import Path
 from grea.compat.recover_cli import main
@@ -76,6 +77,58 @@ class UnityRouteTests(unittest.TestCase):
             self.assertFalse(report['completed']);self.assertEqual(report['projects'],[])
             self.assertEqual(report['diagnostics'][0]['code'],'UNITY_PROVIDER_EVIDENCE_ONLY')
             self.assertFalse((root/'out/UnityProject').exists())
+
+    def test_conversion_docs_and_manifest_use_the_same_layout_version(self):
+        from grea.contracts.project_layout import VERSION
+        from grea.recovery.io import sha, write_json
+        from grea.recovery.layout import standard
+        from grea.recovery.unity import recover_unity
+
+        def inspect(source, python, output, *args, **kwargs):
+            output.mkdir()
+            write_json(output / "typed-objects.json", {"files": [], "objects": []})
+            return dict(status="inspected", sourceUnchanged=True, processExited=True,
+                        source={"sha256": sha(source.read_bytes())}, summary={"unparsed": 0})
+
+        def model(source, output):
+            output.mkdir()
+            events = output / "unity-event-calls.json"
+            write_json(events, {})
+            write_json(output / "unity-code-model.json", {
+                "classes": [],
+                "unityEventCalls": {"path": events.name, "sha256": sha(events.read_bytes())},
+            })
+            return {}
+
+        def export(source, provider, output, *args, **kwargs):
+            project = output / "exported"
+            (project / "Packages").mkdir(parents=True)
+            (project / "Assets").mkdir()
+            write_json(project / "Packages/manifest.json", {"dependencies": {}})
+            return dict(status="exported_partial", processExited=True, sourceUnchanged=True,
+                        project="exported")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            providers = root / "providers"
+            providers.mkdir()
+            provider = providers / "unused-provider"
+            provider.touch()
+            source = root / "fixture.ab"
+            source.write_bytes(b"UnityFS\0test")
+            output = root / "output"
+
+            with patch.object(recover_unity, "inspect_unity", side_effect=inspect), \
+                 patch.object(recover_unity, "code_model", side_effect=model), \
+                 patch.object(recover_unity, "export_unity", side_effect=export):
+                result = recover_unity.convert(source, output, provider, provider)
+
+            self.assertTrue(result["completed"])
+            project = output / "UnityProject"
+            for path in (project / "recovery-manifest.json", project / standard.analysis("layout-check.json")):
+                self.assertEqual(VERSION, json.loads(path.read_text(encoding="utf-8"))["projectLayout"])
+            self.assertIn(VERSION, (output / "README.md").read_text(encoding="utf-8"))
+            self.assertIn(VERSION, (project / "Docs/START-HERE.md").read_text(encoding="utf-8"))
 
     def test_public_settings_form_distinguishes_disabled_and_disk_save_flags(self):
         p=Form();p.feed('<input name="TargetVersion" value="6000.6.2f1"><input type="checkbox" name="Premium" checked disabled><input type="checkbox" name="SaveSettingsToDisk"><select name="ScriptContentLevel"><option value="Level2">x</option><option value="Level0" selected>y</option></select>')

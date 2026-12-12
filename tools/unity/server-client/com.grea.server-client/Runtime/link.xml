@@ -1,0 +1,5 @@
+<!-- IL2CPP code stripping must keep the protobuf runtime and the generated protocol types (reflection-based parsing). -->
+<linker>
+  <assembly fullname="Google.Protobuf" preserve="all"/>
+  <assembly fullname="Grea.ServerClient" preserve="all"/>
+</linker>

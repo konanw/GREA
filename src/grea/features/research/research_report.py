@@ -54,14 +54,14 @@ def report(source,output):
     for row in value['sources']:disjoint(output,source.parent/row['path'])
     if output.exists():raise ValueError('Use a new output directory')
     output.mkdir()
-    (output/'research.json').write_text(json.dumps(value,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+    (output/'research.json').write_text(json.dumps(value,ensure_ascii=False,indent=2)+'\n',encoding='utf-8', newline="\n")
     lines=['# '+value['game'],'','状态：证据归一；不自动批准开发。','','## 分析判断']
     lines += [f"- [{j['type']}] {j['topic']}: {j['text']}" for j in value['judgments']] or ['尚无分析者判断；事实指标见JSON，不用统计表替代立项判断。']
     lines += ['','## 实玩覆盖（分析者申报，工具不认证机制理解）']+[f"- {c['area']}/{c['system']}: {c['status']}；版本/进度/视口 {c['identity']}；操作者 {c['operator']}；入口 {c['entry']}；动作 {c['actions']}；结果 {c['result']}；理解 {c['understanding']}；媒体 {c['media']}；下一步 {c['next_step']}" for c in value['play_coverage']]
     lines += ['- '+gap for gap in value['play_coverage_gaps']]
     lines += ['','## 成本假设']+[f"- {e['role']}: 主动小时 {e['active_hours']}；协作工作日 {e['collaboration_days']}；后端已包含 {e['backend_included']}；置信度 {e['confidence']}；前提 {'; '.join(e['assumptions'])}" for e in value['estimates']]
     lines += ['','## 证据边界']+['- '+x for x in value['coverage_gaps']+value['limitations']]
-    (output/'report.md').write_text('\n'.join(lines)+'\n',encoding='utf-8');return value
+    (output/'report.md').write_text('\n'.join(lines)+'\n',encoding='utf-8', newline="\n");return value
 
 def build_parser():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--input',type=Path,required=True);p.add_argument('--output',type=Path,required=True)

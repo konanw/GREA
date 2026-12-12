@@ -72,7 +72,7 @@ def emit(plan, plan_root, target, output):
         dest.parent.mkdir(parents=True, exist_ok=True); dest.write_bytes(raw)
         metadata = Path(str(dest) + '.meta')
         if target == 'unity':
-            metadata.write_text('fileFormatVersion: 2\nguid: ' + item['identity'] + '\n')
+            metadata.write_text('fileFormatVersion: 2\nguid: ' + item['identity'] + '\n', newline='\n')
         else:
             write_json(metadata, meta(item['identity'], 'typescript', '4.0.24'))
 

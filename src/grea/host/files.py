@@ -1,9 +1,14 @@
-"""Local-filesystem locks and atomic same-volume, no-replace publication."""
+"""Local-filesystem locks, atomic publication and cleanup."""
 import contextlib
 import ctypes
 import os
-from grea.host.paths import Path
+import shutil
+import stat
 import sys
+import tempfile
+import time
+
+from grea.host.paths import Path
 
 
 def is_link(path):
@@ -40,6 +45,63 @@ def file_lock(path, *, write=True, blocking=True):
     with Path(path).open('rb') as stream:
         lock_descriptor(stream.fileno(), write=write, blocking=blocking)
         yield
+
+
+@contextlib.contextmanager
+def staged_file(path, content, *, durable=False):
+    """Yield a closed, same-directory temporary file for atomic publication."""
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as stream:
+            temporary = Path(stream.name)
+            stream.write(content)
+            if durable:
+                stream.flush()
+                os.fsync(stream.fileno())
+        yield temporary
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+
+
+def atomic_write(path, content, *, durable=False):
+    """Atomically write bytes, allowing brief Windows sharing conflicts to clear."""
+    with staged_file(path, content, durable=durable) as temporary:
+        if os.name == 'nt':
+            for delay in (0.05, 0.1, 0.2):
+                try:
+                    os.replace(temporary, path)
+                    return
+                except PermissionError as error:
+                    if getattr(error, 'winerror', None) != 32:
+                        raise
+                    time.sleep(delay)
+        os.replace(temporary, path)
+
+
+def remove_tree(path, *, ignore_errors=False):
+    """Remove an owned tree, including read-only files such as Git objects."""
+    if os.name != 'nt':
+        shutil.rmtree(path, ignore_errors=ignore_errors)
+        return
+
+    def retry_readonly(operation, name, error):
+        try:
+            if operation not in (os.unlink, os.rmdir) or getattr(error, 'winerror', None) != 5:
+                raise error
+            attributes = os.lstat(name).st_file_attributes
+            if not attributes & stat.FILE_ATTRIBUTE_READONLY or attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+                raise error
+            os.chmod(name, stat.S_IWRITE)
+            operation(name)
+        except OSError:
+            if not ignore_errors:
+                raise
+
+    if sys.version_info >= (3, 12):
+        shutil.rmtree(path, onexc=retry_readonly)
+    else:
+        shutil.rmtree(path, onerror=lambda operation, name, exc_info: retry_readonly(operation, name, exc_info[1]))
 
 
 def publish_directory(source, target):
@@ -83,7 +145,7 @@ def publish_directory(source, target):
 
 def private_directory(parent=None,prefix='grea-'):
     """Owner-private staging; include the current lowbox SID only when needed."""
-    import tempfile,re
+    import re
     from .paths import in_appcontainer
     if not re.fullmatch(r'[A-Za-z0-9._-]{1,64}',prefix):raise ValueError('Invalid staging prefix')
     if in_appcontainer():
@@ -94,7 +156,6 @@ def private_directory(parent=None,prefix='grea-'):
 
 @contextlib.contextmanager
 def temporary_directory(prefix='grea-',dir=None):
-    import shutil
     path=private_directory(dir,prefix)
     try:yield str(path)
     finally:shutil.rmtree(path)

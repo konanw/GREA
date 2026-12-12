@@ -1,0 +1,51 @@
+// Annotations for game configuration schemas (see configpack).
+//
+// A game declares one root message whose fields are its tables; each table
+// field is `repeated Row`. Data sources are ProtoJSON files named after the
+// table field (<data>/<field>.json, a JSON array of rows). The build checks
+// keys, references and ranges, then writes a server bundle (everything) and
+// a client bundle (server-only tables and fields removed).
+syntax = "proto3";
+
+package grea.config.v1;
+
+option go_package = "grea.dev/server/api/configv1;configv1";
+option csharp_namespace = "Grea.Config.V1";
+
+import "google/protobuf/descriptor.proto";
+
+enum Audience {
+  // Both bundles.
+  AUDIENCE_BOTH = 0;
+  // Server bundle only (prices of secret offers, redeem prefixes, odds).
+  AUDIENCE_SERVER = 1;
+  // Client bundle only (localized texts, presentation).
+  AUDIENCE_CLIENT = 2;
+}
+
+message TableRules {
+  Audience audience = 1;
+  // Field name of the row key; keys are unique within the table.
+  string key = 2;
+}
+
+message FieldRules {
+  // Removed from the client bundle.
+  bool server_only = 1;
+  // Reference to another table's key: "<table field>" (for example "elements").
+  string ref = 2;
+  // Inclusive range for integer fields (checked only when has_min/has_max).
+  bool has_min = 3;
+  int64 min = 4;
+  bool has_max = 5;
+  int64 max = 6;
+  // The value is required (non-zero / non-empty).
+  bool required = 7;
+}
+
+extend google.protobuf.FieldOptions {
+  // On a root table field: the table's rules.
+  TableRules table = 51700;
+  // On a row field: the field's rules.
+  FieldRules field = 51701;
+}

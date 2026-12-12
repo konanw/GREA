@@ -11,14 +11,16 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from grea.kernel.io import new_output, safe, write_json
-from grea.recovery.code.wasm.unity_method_overlay import pinned, source_evidence
+from grea.recovery.code.wasm.review_bindings import resolve_review, review_addresses, shared_slots
+from grea.recovery.code.wasm.review_members import apply_member_edits, read_member_edit, review_text
+from grea.recovery.code.wasm.unity_method_overlay import decode_dump, pinned, source_declarations, source_evidence
 from grea.recovery.code.wasm.wasm_code_sources import _metadata_v29
-from grea.recovery.code.wasm.state_fragments import prepare as prepare_state, split_arguments
-from grea.recovery.code.wasm.source_signatures import required_signature
-from grea.recovery.code.wasm.owner_lowering import generated_field_name, generated_visibility
+from grea.recovery.code.wasm.state_fragments import prepare as prepare_state
+from grea.recovery.code.wasm.source_signatures import required_signature, split_arguments
+from grea.recovery.code.wasm.owner_lowering import capture_dependencies, generated_field_name, generated_visibility
 
 
-def render_owner(header, namespace, block, methods, bodies, *, properties=None, events=None, type_constraints="", method_constraints=None, nested=False, using_namespaces=(), generated_names=None, constructor_initializers=None, field_initializers=None, explicit_methods=None):
+def render_owner(header, namespace, block, methods, bodies, *, properties=None, events=None, type_constraints="", method_constraints=None, nested=False, using_namespaces=(), generated_names=None, constructor_initializers=None, field_initializers=None, explicit_methods=None, constructor_guards=None):
     declaration = re.fullmatch(r'((?:public|internal|private|protected)(?: abstract| sealed| static)?) (class|struct|interface) ([A-Za-z_]\w*(?:<[^<>]+>)?)(?: : (.+))?', header)
     if not declaration:
         raise ValueError('Unsupported owner declaration; original retained')
@@ -46,7 +48,36 @@ def render_owner(header, namespace, block, methods, bodies, *, properties=None, 
             name=field.split()[-1]
             if name in field_initializers:
                 if any(x in field.split()for x in ('static','const'))or '='in field:raise ValueError('Constructor initializer targets a non-instance declaration')
-                field+=' = '+field_initializers[name];seen_initializers.add(name)
+                expression=field_initializers[name]
+                if isinstance(expression,dict):
+                    value_factory='valueInitialization' in expression
+                    helper='GreaInitializeField'+str(expression['metadataFieldIndex'])
+                    if helper in block or type(expression['metadataFieldIndex']) is not int or expression['metadataFieldIndex']<0:
+                        raise ValueError('Invalid guarded field initializer')
+                    if value_factory:
+                        result_type=field.rsplit(' ', 1)[0].split(' ', 1)[1].removeprefix('readonly ')
+                    else:
+                        result=expression['resultType']
+                        if not re.fullmatch(r'[A-Za-z_]\w*(?:\.\w+)*',result):
+                            raise ValueError('Invalid guarded field initializer')
+                        result_type='global::'+result
+                    fields.append('    private static '+result_type+' '+helper+'() {')
+                    if value_factory:
+                        fields.extend('        '+line for line in expression['valueInitialization'])
+                    elif 'componentInitialization' in expression:
+                        fields.append('        global::'+result+' value = default;')
+                        fields.extend('        '+line for line in expression['componentInitialization'])
+                        fields.append('        return value;')
+                    else:
+                        # Preserve class initialization even when typeof(T) is folded.
+                        guard=expression['typeInitialization']
+                        if not re.fullmatch(r'[A-Za-z_]\w*(?:\.\w+)*',guard):
+                            raise ValueError('Invalid guarded field initializer')
+                        fields.extend(['        global::System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(global::'+guard+').TypeHandle);',
+                                       '        return '+expression['expression']+';'])
+                    fields.append('    }')
+                    expression=helper+'()'
+                field+=' = '+expression;seen_initializers.add(name)
             fields.append('    ' + ''.join('['+a+'] 'for a in field_attributes) + field + ';')
         if line.strip() and not line.strip().startswith('['):field_attributes=[]
     # Constants must not disappear just because they have no runtime offset.
@@ -114,7 +145,18 @@ def render_owner(header, namespace, block, methods, bodies, *, properties=None, 
             if kind == 'struct' and name == '.ctor' and ': this(' not in constructor_initializers.get(index,''):
                 # Source struct constructors may leave fields at their zero value; C# 9 needs every field assigned.
                 body = 'this = default; ' + body
-            output.append('    ' + modifiers + ' ' + class_name + '(' + parameters + ')'+constructor_initializers.get(index,'')+' { ' + body + ' }')
+            initializer = constructor_initializers.get(index, '')
+            if constructor_guards and index in constructor_guards:
+                # C# evaluates a delegating constructor's arguments before the base
+                # constructor. A private tag keeps the public and serialized shape intact.
+                tag = 'GreaBaseGuard' + str(index)
+                if kind != 'class' or name != '.ctor' or initializer != ' : base()' or tag in block:
+                    raise ValueError('Guarded constructor cannot preserve original base initialization')
+                output.extend(['    private struct '+tag+' {',
+                               '        internal static '+tag+' Run() { '+constructor_guards[index]+' return default; }',
+                               '    }', '    private '+class_name+'('+tag+' _) : base() { }'])
+                initializer = ' : this('+tag+'.Run())'
+            output.append('    ' + modifiers + ' ' + class_name + '(' + parameters + ')'+initializer+' { ' + body + ' }')
         elif name.startswith('op_') and not (name in {'op_Equality','op_Inequality','op_LessThan','op_GreaterThan','op_LessThanOrEqual','op_GreaterThanOrEqual','op_True','op_False'} and {'op_Equality':'op_Inequality','op_Inequality':'op_Equality','op_LessThan':'op_GreaterThan','op_GreaterThan':'op_LessThan','op_LessThanOrEqual':'op_GreaterThanOrEqual','op_GreaterThanOrEqual':'op_LessThanOrEqual','op_True':'op_False','op_False':'op_True'}[name] not in operator_names):
             operators={'op_Addition':'+','op_Subtraction':'-','op_Multiply':'*','op_Division':'/','op_Modulus':'%','op_BitwiseAnd':'&','op_BitwiseOr':'|','op_ExclusiveOr':'^','op_LeftShift':'<<','op_RightShift':'>>','op_Equality':'==','op_Inequality':'!=','op_LessThan':'<','op_GreaterThan':'>','op_LessThanOrEqual':'<=','op_GreaterThanOrEqual':'>=','op_UnaryNegation':'-','op_UnaryPlus':'+','op_LogicalNot':'!','op_OnesComplement':'~','op_Increment':'++','op_Decrement':'--','op_True':'true','op_False':'false'}
             if not modifiers.startswith('public static '):raise ValueError('Operator must retain source public/static flags')
@@ -157,7 +199,7 @@ def render_owner(header, namespace, block, methods, bodies, *, properties=None, 
     return '\n'.join(output) + '\n', missing
 
 
-def prepare(args):
+def prepare(args, *, receiver_owners=None):
     manifest = safe(args.manifest)
     raw = manifest.read_bytes()
     if len(raw) > 8*1024**2 or hashlib.sha256(raw).hexdigest() != args.expected_manifest:
@@ -185,7 +227,7 @@ def prepare(args):
         from grea.recovery.code.wasm.wasm_memory_image import enable_initial_memory
         enable_initial_memory(image,manifest.parent,spec)
         resolver=Resolver(image,md,spec['metadataRegistrationAddress'],md_raw)
-        dump=pinned(safe(manifest.parent/spec['dump']['path']),spec['dump']['sha256']).decode('utf-8-sig')
+        dump=decode_dump(pinned(safe(manifest.parent/spec['dump']['path']),spec['dump']['sha256']))
         from grea.recovery.code.wasm.method_dependencies import from_reports
         body_edges=from_reports(manifest.parent,spec,md)
         closure=expand(md_raw,md,dump,resolver,indices,spec['dependencyClosure'],body_edges=body_edges)
@@ -193,10 +235,16 @@ def prepare(args):
     ids = [m['index'] for i in indices for m in md['methods'][md['types'][i]['methodStart']:md['types'][i]['methodStart']+md['types'][i]['methodCount']]]
     if len(ids) > 32768:
         raise ValueError('Owner method budget exceeded')
-    md, declarations, _, functions = source_evidence(manifest.parent, spec, set(indices))
+    reviews = spec.get('reviewedMethods', [])
+    if not isinstance(reviews, list) or len(reviews) > 4096 or len({r['metadataMethodIndex'] for r in reviews}) != len(reviews):
+        raise ValueError('Distinct bounded reviewed methods required')
+    shared = shared_slots(reviews)
+    md, declarations, _, functions = source_evidence(manifest.parent, spec, set(indices), review_slots=shared)
     body_selection=spec.get('bodyMethodIndices')
     if body_selection is not None and (not isinstance(body_selection,list)or len(body_selection)>32768 or any(type(i)is not int or i not in ids for i in body_selection)or len(set(body_selection))!=len(body_selection)):
         raise ValueError('Body selection must contain distinct selected source method IDs')
+    if body_selection is not None:
+        body_selection=set(body_selection)
     surfaces={}
     surface_rows=spec.get('externalMethodSurfaces',[])
     if not isinstance(surface_rows,list)or len(surface_rows)>64:raise ValueError('At most 64 explicit platform surfaces required')
@@ -210,48 +258,70 @@ def prepare(args):
         pin=item['evidence'];evidence=pinned(safe(manifest.parent/pin['path']),pin['sha256'])
         if not evidence or len(evidence)>1024**2:raise ValueError('Bounded nonempty platform boundary evidence required')
         surfaces[ti]=set(selected)
-    dump = pinned(safe(manifest.parent/spec['dump']['path']), spec['dump']['sha256']).decode('utf-8-sig')
+    dump = decode_dump(pinned(safe(manifest.parent/spec['dump']['path']), spec['dump']['sha256']))
     blocks = {int(m[2]): (block.splitlines()[0], m[1], block) for block in re.split(r'^// Namespace: ', dump, flags=re.M)[1:] if (m := re.search(r'^(.*) // TypeDefIndex: (\d+)$', block, re.M))}
     out = new_output(args.output, [manifest])
     matched = {}
     blocked = []
-    for start in range(0, 0 if declarations_only else len(ids), 1024):
-        batch = dict(spec, profile='instance-state-v1', methods=ids[start:start+1024])
+    capture_owners=set()
+    capture_methods=set()
+    allowed_captures=receiver_owners
+    if receiver_owners is None:receiver_owners=frozenset(indices)
+    selected_ids=set(ids)
+    pending=[] if declarations_only else [ids[start:start+1024] for start in range(0,len(ids),1024)]
+    for number, methods in enumerate(pending,1):
+        batch = dict(spec, profile='instance-state-v1', methods=methods)
         batch.pop('typeIndices', None)
         batch['stateBindings'] = [r for r in spec.get('stateBindings', []) if r['metadataMethodIndex'] in batch['methods']]
         # Keep original manifest base for source pins; state producer receives the
         # explicit batch spec directly and never changes or installs the project.
-        result = prepare_state(SimpleNamespace(manifest=str(manifest), output=str(out/f'fragments-{start//1024+1}')), batch)
+        result = prepare_state(SimpleNamespace(manifest=str(manifest), output=str(out/f'fragments-{number}')), batch,receiver_owners=receiver_owners)
         report = json.loads(Path(result['report']).read_text())
         matched.update({r['metadataMethodIndex']: r for r in report['methods']})
         blocked += report['blockedMethods']
+        dependencies=set()
+        for method in report['methods']:
+            if body_selection is None or method['metadataMethodIndex'] in body_selection:
+                dependencies.update(capture_dependencies(md,method,allowed_captures))
+        additional=sorted(dependencies-selected_ids)
+        if additional:
+            capture_methods.update(additional)
+            capture_owners.update(md['methods'][i]['declaringType'] for i in additional)
+            if len(ids)+len(capture_methods)>32768 or len(set(indices)|capture_owners)>1024:
+                raise ValueError('Generated capture dependencies exceed owner budget')
+            selected_ids.update(additional)
+            if body_selection is not None:
+                body_selection.update(additional)
+            pending.extend(additional[start:start+1024] for start in range(0,len(additional),1024))
+    if capture_owners:
+        indices=[*indices,*sorted(capture_owners-set(indices))]
+        declarations,_=source_declarations(md,dump,spec,set(indices))
     from grea.recovery.code.wasm.owner_declarations import method_rows, property_contracts, constraints
-    reviews = spec.get('reviewedMethods', [])
-    if not isinstance(reviews, list) or len(reviews) > 4096 or len({r['metadataMethodIndex'] for r in reviews}) != len(reviews):
-        raise ValueError('Distinct bounded reviewed methods required')
     reviewed = {}
+    member_edits = {}
+    superseded_reviews = []
+    addresses = review_addresses(declarations) if reviews else {}
     for review in reviews:
         index = review['metadataMethodIndex']
-        if index not in ids or index in matched:
-            raise ValueError('Review must address an unmatched selected source method')
-        method = md['methods'][index]
-        ordinal = index-md['types'][method['declaringType']]['methodStart']
-        key = next((key for key, (_, n) in declarations.items() if key[1] == method['declaringType'] and n == ordinal), None)
-        if key is None:
+        if type(index) is not int or index not in ids or (body_selection is not None and index not in body_selection):
+            raise ValueError('Review must address a selected source method body')
+        if resolve_review(review, md, dump, addresses, functions, shared) is None:
             raise ValueError('Reviewed method lacks addressed source declaration')
-        slot = declarations[key][0]
-        body, _, module_sha = functions[slot]
-        if body['sha256'] != review['bodySha256'] or module_sha != review['moduleSha256']:
-            raise ValueError('Reviewed method source body differs')
-        evidence = review['evidence']
-        text = pinned(safe(manifest.parent/review['body']['path']), review['body']['sha256'])
-        if len(text) > 1024**2 or not evidence or len(evidence) > 64:
-            raise ValueError('Bounded body and review evidence required')
-        for pin in evidence:
-            path = safe(manifest.parent/pin['path'])
-            if path.stat().st_size > 8*1024**2 or not pinned(path, pin['sha256']):
-                raise ValueError('Bounded nonempty review evidence required')
-        reviewed[index] = text.decode('utf-8')
+        reviewed_source, evidence = review_text(manifest.parent, review)
+        edit = read_member_edit(manifest.parent, review, md, reviewed_source, evidence)
+        # Only complete recovery rows are matched. Partial bodies stay in blockedMethods.
+        if index in matched:
+            superseded_reviews.append(dict(
+                metadataMethodIndex=index,
+                reviewedBodySha256=review['body']['sha256'],
+                generatedBodySha256=hashlib.sha256(matched[index]['source'].encode('utf-8')).hexdigest(),
+            ))
+        else:
+            reviewed[index] = reviewed_source
+            if edit is not None:
+                member_edits[index] = edit
+    inline_reviews = {i: body for i, body in reviewed.items()
+                      if i not in member_edits or member_edits[i]["initializerOnly"]}
     compatibility = {}
     compatibility_sources = spec.get('compatibilitySources', [])
     if not isinstance(compatibility_sources, list) or len(compatibility_sources) > len(indices):
@@ -284,9 +354,12 @@ def prepare(args):
             if ns and re.fullmatch(r'[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*',ns):
                 dest=owner_imports.setdefault(edge['fromTypeIndex'],[])
                 if ns not in dest:dest.append(ns)
-    from grea.recovery.code.wasm.owner_lowering import generated_type_map, replace_generated_types, unavailable_base_initializers
+    from grea.recovery.code.wasm.owner_lowering import capture_header, generated_type_map, replace_generated_types, unavailable_base_initializers
     generated_types=generated_type_map(md)
     owners = []
+    from .wasm_runtime_delegates import prove as prove_delegate, source_calls
+    delegate_slots = {md['types'][ti]['methodStart']+n:slot for (_,ti,_),(slot,n) in declarations.items()}
+    delegate_lookup = source_calls(functions)
     from grea.recovery.code.wasm.wasm_metadata import DataImage, Resolver
     image=DataImage()
     for segment in spec['segments']:image.add(pinned(safe(manifest.parent/segment['path']),segment['sha256']))
@@ -299,12 +372,12 @@ def prepare(args):
         rows = method_rows(md,t,block)
         folder = out/'owners'/str(ti)
         folder.mkdir(parents=True)
-        (folder/'source.txt').write_text(block)
+        (folder/'source.txt').write_text(block, newline="\n")
         entry = dict(type=md['qualifiedNames'][ti], typeIndex=ti, sourceMethods=len(rows), declaredMethods=rows, matchedMethods=sum(r['metadataMethodIndex'] in matched for r in rows), reviewedMethods=sum(r['metadataMethodIndex'] in reviewed for r in rows), originalDeclaration=str((folder/'source.txt').relative_to(out)), generatedTypeNames={n:v for n,v in generated_types.items()if n in block or n.rsplit('.',2)[-2:]==md['qualifiedNames'][ti].rsplit('.',2)[-2:]}, native='not_run', adoptable=False)
         # Blocked methods with a single root cause render their partial body (explicit throwing gaps)
         # instead of a bare stub; they stay blocked and are never counted as recovered.
         partial = {b['metadataMethodIndex']: a['partialBody']['source'] for b in blocked for a in b.get('attempts') or [] if a.get('partialBody')}
-        bodies = partial | {i: r['source'] for i, r in matched.items()} | reviewed
+        bodies = partial | {i: r['source'] for i, r in matched.items()} | inline_reviews
         if body_selection is not None:
             bodies={i:body for i,body in bodies.items()if i in body_selection}
             entry['emittedBodyMethodIndices']=sorted(i for i in bodies if md['methods'][i]['declaringType']==ti)
@@ -323,9 +396,12 @@ def prepare(args):
                 if not parent:raise ValueError('Nested owner parent identity unavailable')
                 entry['declaringTypeIndex']=parent['index']
                 local=generated_types.get(md['qualifiedNames'][ti],re.sub(r'`\d+','',t['name'])).rsplit('.',1)[-1]
-                render_header=re.sub(r'((?:class|struct|enum) )[^ :<]+(?:<>c__DisplayClass\w*)?',lambda m:m[1]+local,header,count=1) if md['qualifiedNames'][ti]not in generated_types else re.sub(r'((?:class|struct|enum) )[^ ]+',lambda m:m[1]+local,header,count=1)
+                if md['qualifiedNames'][ti] in generated_types:
+                    render_header=capture_header(header,t['name'],local)
+                else:
+                    render_header=re.sub(r'((?:class|struct|enum) )[^ :<]+(?:<>c__DisplayClass\w*)?',lambda m:m[1]+local,header,count=1)
             parameters,clauses=constraints(md_raw,t,resolve_type=lambda i:type_resolver.registered_type(i)['name'])
-            type_names=None if iterator_owner else re.search(r' (?:class|struct|interface) [^< :]+<([^<>]+)>',header)
+            type_names=None if iterator_owner else re.search(r' (?:class|struct|interface) [^< :]+<([^<>]+)>',render_header)
             if [p['name']for p in parameters] != ([x.strip()for x in type_names[1].split(',')]if type_names else []):
                 raise ValueError('Generic owner parameter identity differs')
             method_clauses={}
@@ -355,6 +431,12 @@ def prepare(args):
                 entry['usingNamespaces']=list(dict.fromkeys(imports+owner_imports.get(ti,[])))
                 code=delegate if nested else ''.join('using '+n+';\n'for n in ['System',*entry['usingNamespaces']])+('namespace '+namespace+' {\n'if namespace else '')+delegate+('}\n'if namespace else '')
                 missing=[];entry['runtimeDelegate']=True
+                indices_here = {r['metadataMethodIndex'] for r in rows}
+                if not declarations_only and (body_selection is None or indices_here<=body_selection) and not indices_here & reviewed.keys():
+                    proofs=prove_delegate(type_resolver,t,rows,delegate,delegate_slots,functions,delegate_lookup)
+                    covered=[r for r in proofs if r['metadataMethodIndex'] not in matched]
+                    if covered:
+                        entry['runtimeDelegateMethods']=covered
             else:
                 render_block,render_rows=block,rows
                 if re.search(r'\bObject\b',block):
@@ -391,7 +473,7 @@ def prepare(args):
                 entry['omittedPartialConstructors']=[]
                 entry['unloweredConstructors']=[]
                 proven={i:r['baseConstructor']['initializer']for i,r in matched.items()if i in bodies and md['methods'][i]['declaringType']==ti and r.get('baseConstructor',{}).get('initializer')}
-                initializers=unavailable_base_initializers(md,t,rows,blocks,bodies,lambda i:type_resolver.registered_type(i),partial_methods=set(partial)-set(matched)-set(reviewed),omitted=entry['omittedPartialConstructors'],proven=proven,unlowered_methods=set(matched)-set(reviewed),unlowered=entry['unloweredConstructors'])
+                initializers=unavailable_base_initializers(md,t,rows,blocks,bodies,lambda i:type_resolver.registered_type(i),partial_methods=partial.keys()-matched.keys()-inline_reviews.keys(),omitted=entry['omittedPartialConstructors'],proven=proven,unlowered_methods=matched.keys()-inline_reviews.keys(),unlowered=entry['unloweredConstructors'])
                 for i in proven:bodies[i]=matched[i]['constructorBody']
                 entry['sourceBaseInitializers']={i:matched[i]['baseConstructor']for i in proven}
                 if body_selection is not None:entry['emittedBodyMethodIndices']=sorted(i for i in bodies if md['methods'][i]['declaringType']==ti)
@@ -401,12 +483,13 @@ def prepare(args):
                 initialized=[i for i in constructors if i in bodies and matched.get(i,{}).get('fieldInitializers')]
                 if initialized:
                     if len(constructors)!=1:raise ValueError('Shared field initializers require a unique original constructor')
-                    ci=initialized[0];field_initializers={v['name']:v['expression']for v in matched[ci]['fieldInitializers']};bodies[ci]=matched[ci].get('constructorBody','')
+                    ci=initialized[0];field_initializers={v['name']:v if {'typeInitialization','componentInitialization','valueInitialization'}&v.keys() else v['expression'] for v in matched[ci]['fieldInitializers']};bodies[ci]=matched[ci].get('constructorBody','')
                 entry['sourceFieldInitializers']=field_initializers
                 from grea.recovery.code.wasm.explicit_interfaces import methods as explicit_interface_methods
                 explicit=explicit_interface_methods(md_raw,md,t,render_rows,type_resolver)
                 entry['explicitInterfaceMethods']=explicit
-                code, missing = render_owner(render_header, ''if nested else namespace, render_block, render_rows, bodies,properties=props,events=events,type_constraints=clauses,method_constraints=method_clauses,nested=nested,using_namespaces=entry['usingNamespaces'],generated_names=generated_names,constructor_initializers=initializers,field_initializers=field_initializers,explicit_methods=explicit)
+                guards={i:matched[i]['source'] for i in proven if matched[i]['baseConstructor'].get('classInitialization')}
+                code, missing = render_owner(render_header, ''if nested else namespace, render_block, render_rows, bodies,properties=props,events=events,type_constraints=clauses,method_constraints=method_clauses,nested=nested,using_namespaces=entry['usingNamespaces'],generated_names=generated_names,constructor_initializers=initializers,field_initializers=field_initializers,explicit_methods=explicit,constructor_guards=guards)
                 if nested:
                     start=code.index(render_header)
                     if code[:start].rstrip().endswith('[Serializable]'):start=code.rfind('[Serializable]',0,start)
@@ -417,7 +500,7 @@ def prepare(args):
             entry['sourceEvents']=events
             retained = []
             for spelling, field in compatibility.get(ti, []):
-                from grea.recovery.code.wasm.state_fragments import type_spelling_matches
+                from grea.recovery.code.wasm.source_signatures import type_spelling_matches
                 pattern = r'(?m)^    (?:\[(?:UnityEngine\.)?SerializeField\] )?((?:private|public|internal|protected) ([^;]+?) ' + re.escape(field) + r';)$'
                 match = re.search(pattern, code)
                 if not match or not (type_spelling_matches(spelling, match[2]) or type_spelling_matches(match[2], spelling)):
@@ -427,19 +510,33 @@ def prepare(args):
                 retained.append(field)
             entry['retainedSerializedFields'] = retained
             path = folder/(t['name']+'.cs.txt')
-            path.write_text(code)
+            path.write_text(code, newline="\n")
             entry.update(candidate=str(path.relative_to(out)), candidateSha256=hashlib.sha256(path.read_bytes()).hexdigest(), missingMethods=missing, allBodiesPresent=not missing and not entry.get('runtimeDelegate',False))
             if ti in surfaces or declarations_only:entry['allBodiesPresent']=False
         except ValueError as error:
             entry['renderBlocked'] = str(error)
         owners.append(entry)
+    from .wasm_receiver_bodies import collect, insert
+    projections=collect([*matched.values(), *blocked], reviewed=reviewed)
+    for entry in owners:
+        ti=entry['typeIndex']
+        if ti not in projections:continue
+        if not entry.get('candidate') or entry.get('memberFragment'):
+            raise ValueError('Receiver-independent method needs its declaring owner candidate')
+        path=out/entry['candidate']
+        content=insert(path.read_text(),entry['type'],projections[ti]).encode()
+        path.write_bytes(content)
+        entry['candidateSha256']=hashlib.sha256(content).hexdigest()
     embed_nested_candidates(out,owners,{i:block[0]for i,block in blocks.items()})
+    apply_member_edits(out, owners, md, member_edits)
     report = dict(schemaVersion=1, source={k:spec[k] for k in ('metadata','dump','segments')}, compatibilitySources=spec.get('compatibilitySources', []), owners=owners, matchedMethods=list(matched.values()), reviewedMethodIds=sorted(reviewed), blockedMethods=blocked, native='not_run', projectChanged=False, limitations=['Candidate text only; no Unity writes or automatic adoption.', 'Unmatched renderable methods explicitly throw; unsupported owner syntax remains original evidence. Neither is recovered behavior.', 'Original base/dependency types are preserved, not substituted. Compilation, serialization compatibility and independent behavior must be verified before adoption.'])
+    report['supersededReviews'] = superseded_reviews
     if declarations_only:report['declarationsOnly']=True
+    if capture_methods:report['embeddedCaptureMethods']=sorted(capture_methods)
     if closure is not None:
         write_json(out/'declaration-closure.json',closure);report['declarationClosure']='declaration-closure.json'
     write_json(out/'owner-candidates.json', report)
-    return dict(status='prepared', sourceOwners=len(owners), sourceMethods=len(ids), matchedMethods=len(matched), reviewedMethods=len(reviewed), renderedOwners=sum('candidate' in r and not r.get('memberFragment') for r in owners), nestedMemberCandidates=sum(r.get('memberFragment',False)and 'candidate'in r for r in owners), ownersWithAllBodies=sum(r.get('allBodiesPresent', False) for r in owners), report=str(out/'owner-candidates.json'), native='not_run', projectChanged=False)
+    return dict(status='prepared', sourceOwners=len(owners), sourceMethods=len(ids), matchedMethods=len(matched), reviewedMethods=len(reviewed), supersededReviewedMethods=len(superseded_reviews), supersededReviews=superseded_reviews, renderedOwners=sum('candidate' in r and not r.get('memberFragment') for r in owners), nestedMemberCandidates=sum(r.get('memberFragment',False)and 'candidate'in r for r in owners), ownersWithAllBodies=sum(r.get('allBodiesPresent', False) for r in owners), report=str(out/'owner-candidates.json'), native='not_run', projectChanged=False)
 
 
 def embed_nested_candidates(out, owners, namespaces):
@@ -459,13 +556,13 @@ def embed_nested_candidates(out, owners, namespaces):
         path=out/parent['candidate'];code=path.read_text();pos=code.rfind('}')
         if namespaces.get(parent['typeIndex'])and not parent.get('memberFragment'):pos=code.rfind('}',0,pos)
         if pos<0:raise ValueError('Parent candidate lacks source body boundary')
-        code=code[:pos]+(out/entry['candidate']).read_text()+'\n'+code[pos:];path.write_text(code)
+        code=code[:pos]+(out/entry['candidate']).read_text()+'\n'+code[pos:];path.write_text(code, newline="\n")
         # Nested declarations share their parent's compilation unit. Preserve
         # their source-bound imports when stripping the standalone fragment.
         inherited=[n for n in entry.get('usingNamespaces',[])if n not in parent.get('usingNamespaces',[])]
         parent.setdefault('usingNamespaces',[]).extend(inherited)
         if not parent.get('memberFragment'):
-            code=''.join('using '+n+';\n'for n in inherited)+code;path.write_text(code)
+            code=''.join('using '+n+';\n'for n in inherited)+code;path.write_text(code, newline="\n")
         parent['candidateSha256']=hashlib.sha256(path.read_bytes()).hexdigest();parent.setdefault('embeddedTypeIndices',[]).append(entry['typeIndex'])
         parent['allBodiesPresent']=parent['allBodiesPresent']and (entry['allBodiesPresent']or entry.get('runtimeDelegate',False))
         entry['embeddedIn']=parent['candidate']

@@ -31,8 +31,8 @@ _EXPECTED_RAW_FIELDS = {
     "cc.SortOrder": {"__type__", "node", "_sortOrder"},
 }
 _IDENTITY_TYPES = {
-    "cc.SortRoot": "GreaRecovery.StaticSortQueueProxy.NativeStaticSortRootIdentity",
-    "cc.SortOrder": "GreaRecovery.StaticSortQueueProxy.NativeStaticSortOrderIdentity",
+    "cc.SortRoot": "Grea.StaticSortQueueProxy.NativeStaticSortRootIdentity",
+    "cc.SortOrder": "Grea.StaticSortQueueProxy.NativeStaticSortOrderIdentity",
 }
 
 

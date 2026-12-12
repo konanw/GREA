@@ -49,7 +49,7 @@ class ReferenceDistributionTests(unittest.TestCase):
             root=Path(tmp).resolve();archive=root/'source.zip';ref.archive(archive);files=ref.read_archive(archive)
             dest=root/'独立 restore';ref.write_project(dest,files)
             for name,data in files.items():self.assertEqual((dest/name).read_bytes(),data)
-            self.assertTrue((dest/'Packages/com.grea.foundation/package.json').is_file())
+            self.assertTrue((dest/'Packages/com.grea.framework/package.json').is_file())
             self.assertTrue((dest/'Assets/Reference/Scenes/Reference.unity').is_file())
             self.assertFalse((dest/'Library').exists())
             manifest=json.loads((dest/'Packages/manifest.json').read_text())
@@ -77,7 +77,7 @@ class ReferenceDistributionTests(unittest.TestCase):
     def test_framework_lock_drift_is_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
             framework=Path(tmp)/'packages';shutil.copytree(ref.FRAMEWORK,framework)
-            with (framework/'com.grea.foundation/package.json').open('a') as f:f.write(' ')
+            with (framework/'com.grea.framework/package.json').open('a') as f:f.write(' ')
             with patch.object(ref,'FRAMEWORK',framework):
                 with self.assertRaises(ValueError):ref.source_files()
     def test_accidental_source_cache_is_rejected(self):

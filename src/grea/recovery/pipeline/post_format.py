@@ -15,5 +15,5 @@ def run(report,output,profile):
     lines=['# Conversion output','',f"Layout {VERSION}; status {report.get('status')}; completed {report.get('completed')}.",'']
     lines+=[f"- `{row['path']}/` ({row.get('targetProfile','')}): open it in the matching editor and start with `{row['path']}/Docs/START-HERE.md`." for row in report['projects']]
     lines+=['','`conversion-result.json` is the full receipt. Conversion-only folders (InputCache, InputTree, Structured) are not needed by the projects.','']
-    (root/'README.md').write_text('\n'.join(lines),encoding='utf-8')
+    (root/'README.md').write_text('\n'.join(lines),encoding='utf-8', newline='\n')
     write_json(root/'conversion-result.json',report);return report

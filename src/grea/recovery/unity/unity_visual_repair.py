@@ -13,7 +13,6 @@ import json
 import math
 import os
 import re
-import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -25,6 +24,7 @@ from PIL import Image
 from grea.recovery.normalize import open_texture
 from grea.recovery.unity.unity_object_dependencies import pointer
 from grea.kernel.legacy_names import IDENTITY_SALT
+from grea.host.files import atomic_write, staged_file
 
 MARKER = re.compile(rb'.([^/\\\x00]+?\.[0-9a-fA-F]{8})(?:_\d+###)?', re.S)
 ROTATIONS = {1: Image.Transpose.FLIP_LEFT_RIGHT, 2: Image.Transpose.FLIP_TOP_BOTTOM,
@@ -60,24 +60,15 @@ def write_owned(path, raw):
             raise ValueError(f'Conflicting generated asset: {path}')
         return
     path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(dir=path.parent) as tmp:
-        tmp.write(raw)
-        tmp.flush()
+    with staged_file(path, raw) as temporary:
         try:
-            os.link(tmp.name, path)
+            os.link(temporary, path)
         except FileExistsError:
             if path.read_bytes() != raw:
                 raise ValueError(f'Conflicting generated asset: {path}')
 
 def replace_file(path, content):
-    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
-        temp_path = Path(tmp.name)
-        try:
-            tmp.write(content)
-            tmp.flush()
-            os.replace(temp_path, path)
-        finally:
-            temp_path.unlink(missing_ok=True)
+    atomic_write(path, content)
 
 
 def install_editor_sources(project):

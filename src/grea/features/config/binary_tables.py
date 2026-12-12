@@ -173,7 +173,7 @@ def export(args):
             if encode_table(json.loads(serialized),schema,header) != raw:
                 raise ValueError('JSON roundtrip is not byte-exact')
             target = planner.path(row['identity'],'config','.json',metadata={'logicalPath':row['logicalPath'],'sourceName':row['name']})
-            dest = out/target;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_text(serialized,encoding='utf-8')
+            dest = out/target;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_text(serialized,encoding='utf-8', newline="\n")
             records.append(dict(identity=row['identity'],schema=row['schema'],name=row['name'],sourceSha256=row['sha256'],
                 target=target,sha256=hashlib.sha256(dest.read_bytes()).hexdigest(),rows=len(document['rows']),
                 header=header,byteExactRoundtrip=True,runtimeKey=row.get('runtimeKey'),addresses=row.get('addresses',[])))

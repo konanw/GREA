@@ -191,7 +191,7 @@ def _run(stage, project, editor, mode, budget):
     args = [str(editor), '-batchmode', '-nographics', '-projectPath', str(project), '-executeMethod',
             'GreaDevelopmentIntakeBindings.Run', '-logFile', str(stage/(mode+'.log'))]
     handlers = {}; interrupted = []
-    with (stage/(mode+'-console.log')).open('w') as log:
+    with (stage/(mode+'-console.log')).open('w', newline="\n") as log:
         process = subprocess.Popen(args, cwd=project, env=editor_environment('GREA_DEVELOPMENT_INTAKE_BINDINGS_JOB', path), stdout=log, stderr=subprocess.STDOUT)
         try:
             for n in (signal.SIGINT, signal.SIGTERM): handlers[n] = signal.signal(n, lambda n, f: interrupted.append(n))

@@ -1,0 +1,63 @@
+using System;
+using System.Collections;
+using System.IO;
+using UnityEngine;
+using UnityEngine.Networking;
+using UnityEngine.SceneManagement;
+
+namespace Grea.Recovery.Resources
+{
+    // Explicitly invoked by an isolated test consumer. The resolver itself never starts a replay.
+    public static class GreaResourceReplay
+    {
+        [Serializable] class Entry
+        {
+            public string runId, phase, catalogSha256, version, platform, unityVersion;
+            public int index;
+            public ResourceRead request;
+        }
+
+        public static IEnumerator Run(string kitUri, string expectedCatalogSha256, Action<string> writeLine,
+                                      bool openScenes = false, Action<ResourceRead,UnityEngine.Object> observe = null)
+        {
+            byte[] raw;
+            using (var get = UnityWebRequest.Get(kitUri.TrimEnd('/') + "/catalog.json"))
+            {
+                yield return get.SendWebRequest();
+                if (get.result != UnityWebRequest.Result.Success) throw new IOException("Resource catalog: " + get.error);
+                raw = get.downloadHandler.data;
+            }
+            using (var resolver = new GreaBundleResolver(raw, expectedCatalogSha256, kitUri))
+            {
+                var entry = new Entry {runId=Guid.NewGuid().ToString("N"), phase="begin",
+                    catalogSha256=resolver.CatalogSha256, version=resolver.Catalog.version,
+                    platform=Application.platform.ToString(), unityVersion=Application.unityVersion};
+                writeLine(JsonUtility.ToJson(entry));
+                foreach (var key in resolver.Catalog.requests)
+                {
+                    ResourceRead observed = null;
+                    yield return resolver.Load(key, (read, asset) =>
+                    {
+                        observed = read;
+                        if (observe != null) observe(read, asset);
+                    });
+                    if (openScenes && observed.status == "scene-available")
+                    {
+                        AsyncOperation op = null;
+                        try { op = SceneManager.LoadSceneAsync(observed.asset, LoadSceneMode.Additive); }
+                        catch (Exception) { observed.status = "scene-open-failed"; }
+                        if (op != null) yield return op;
+                        var scene = SceneManager.GetSceneByPath(observed.asset);
+                        observed.sceneOpened = op != null && scene.IsValid() && scene.isLoaded;
+                        if (observed.sceneOpened) yield return SceneManager.UnloadSceneAsync(scene);
+                        else observed.status = "scene-open-failed";
+                    }
+                    entry.phase = "request"; entry.request = observed;
+                    writeLine(JsonUtility.ToJson(entry)); entry.index++;
+                }
+                entry.phase = "end"; entry.request = null;
+                writeLine(JsonUtility.ToJson(entry));
+            }
+        }
+    }
+}

@@ -118,28 +118,39 @@ public static partial class CLASSNAME {
             if (nested != null && depth >= 1) Flatten(nested, target, depth - 1); else target.Add(item);
         }
     }
-    private static int SortCompare(object left, object right, object comparer) {
+    private static int SortCompare(object left, object right, object comparer, bool numeric) {
         bool lu = IsUndefined(left), ru = IsUndefined(right);
         if (lu || ru) return lu && ru ? 0 : lu ? 1 : -1;
         if (!IsUndefined(comparer)) { double order = ToNumber(CallFunction(comparer, Undef, left, right)); return order < 0 ? -1 : order > 0 ? 1 : 0; }
-        return string.CompareOrdinal(ToStringValue(left), ToStringValue(right));
+        if (!numeric) return string.CompareOrdinal(ToStringValue(left), ToStringValue(right));
+        double a = System.Convert.ToDouble(left), b = System.Convert.ToDouble(right);
+        if (double.IsNaN(a)) return double.IsNaN(b) ? 0 : 1;
+        if (double.IsNaN(b)) return -1;
+        if (a == 0 && b == 0) return System.BitConverter.DoubleToInt64Bits(a).CompareTo(System.BitConverter.DoubleToInt64Bits(b));
+        return a.CompareTo(b);
     }
-    private static void StableSort(System.Collections.IList list, object comparer) {
-        int length = list.Count;
-        var present = new System.Collections.Generic.List<object>(length);
-        foreach (int index in PresentIndices(list, length)) present.Add(list[index]);
+    private static object StableSort(object receiver, object comparer, bool numeric = false) {
+        if (!IsUndefined(comparer)) RequireCallable(comparer);
+        if (IsNullish(receiver)) throw ThrowError("TypeError", "Cannot sort null or undefined");
+        object target = BoxObject(receiver);
+        int length = IterationLength(target);
+        if (length == 0) return target;
+        var present = new System.Collections.Generic.List<object>();
+        foreach (int index in PresentIndices(target, length)) present.Add(ReadProperty(target, index));
         var items = present.ToArray();
         var buffer = new object[items.Length];
-        MergeSort(items, buffer, 0, items.Length, comparer);
-        for (int i = 0; i < items.Length; i++) WriteProperty(list, i, items[i]);
-        for (int i = items.Length; i < length; i++) DeleteProperty(list, i);
+        MergeSort(items, buffer, 0, items.Length, comparer, numeric);
+        for (int i = 0; i < items.Length; i++) WriteProperty(target, i, items[i]);
+        for (int i = items.Length; i < length; i++)
+            if (!DeleteProperty(target, i)) throw ThrowError("TypeError", "Cannot delete a sorted index");
+        return target;
     }
-    private static void MergeSort(object[] items, object[] buffer, int start, int end, object comparer) {
+    private static void MergeSort(object[] items, object[] buffer, int start, int end, object comparer, bool numeric) {
         if (end - start < 2) return;
         int middle = (start + end) / 2;
-        MergeSort(items, buffer, start, middle, comparer); MergeSort(items, buffer, middle, end, comparer);
+        MergeSort(items, buffer, start, middle, comparer, numeric); MergeSort(items, buffer, middle, end, comparer, numeric);
         int a = start, b = middle, k = start;
-        while (a < middle && b < end) buffer[k++] = SortCompare(items[b], items[a], comparer) < 0 ? items[b++] : items[a++];
+        while (a < middle && b < end) buffer[k++] = SortCompare(items[b], items[a], comparer, numeric) < 0 ? items[b++] : items[a++];
         while (a < middle) buffer[k++] = items[a++];
         while (b < end) buffer[k++] = items[b++];
         System.Array.Copy(buffer, start, items, start, end - start);
@@ -150,6 +161,8 @@ public static partial class CLASSNAME {
         return text.ToString();
     }
     private static void InstallArray() {
+        CollectionIteratorKey = CLASSNAMEObject.Key(ReadProperty(GlobalValue("Symbol"), "iterator"));
+        arrayIteratorPrototype = IteratorPrototype();
         ArrayPrototype = new CLASSNAMEObject();
         var array = DefineConstructor("Array", 1, ArrayPrototype, (receiver, args, self) => {
             if (args.Length == 1 && IsNumber(args[0])) {
@@ -165,13 +178,24 @@ public static partial class CLASSNAME {
             return result;
         });
         var p = ArrayPrototype;
-        DefineBuiltin(p, "push", 1, (receiver, args) => { var list = RequireList(receiver); foreach (object item in args) list.Add(item); return list.Count; });
-        DefineBuiltin(p, "pop", 0, (receiver, args) => { var list = RequireList(receiver); if (list.Count == 0) return Undef; object last = list[list.Count - 1]; list.RemoveAt(list.Count - 1); return last; });
-        DefineBuiltin(p, "shift", 0, (receiver, args) => { var list = RequireList(receiver); if (list.Count == 0) return Undef; object first = list[0]; list.RemoveAt(0); return first; });
-        DefineBuiltin(p, "unshift", 1, (receiver, args) => { var list = RequireList(receiver); for (int i = 0; i < args.Length; i++) list.Insert(i, args[i]); return list.Count; });
+        DefineBuiltin(p, "toLocaleString", 0, (receiver, args) => {
+            int length = IterationLength(receiver);
+            var result = new System.Text.StringBuilder();
+            for (int i = 0; i < length; i++) {
+                if (i > 0) result.Append(',');
+                object item = Index(receiver, i);
+                if (!IsNullish(item)) result.Append(ToStringValue((object)InvokeMember(item, "toLocaleString", args)));
+            }
+            return result.ToString();
+        });
+        DefineBuiltin(p, "push", 1, (receiver, args) => { var list = RequireList(receiver); if(receiver is CLASSNAMEArray a)a.RequireMutable(); foreach (object item in args) list.Add(item); return list.Count; });
+        DefineBuiltin(p, "pop", 0, (receiver, args) => { var list = RequireList(receiver); if(receiver is CLASSNAMEArray a)a.RequireMutable(); if (list.Count == 0) return Undef; object last = list[list.Count - 1]; list.RemoveAt(list.Count - 1); return last; });
+        DefineBuiltin(p, "shift", 0, (receiver, args) => { var list = RequireList(receiver); if(receiver is CLASSNAMEArray a)a.RequireMutable(); if (list.Count == 0) return Undef; object first = list[0]; list.RemoveAt(0); return first; });
+        DefineBuiltin(p, "unshift", 1, (receiver, args) => { var list = RequireList(receiver); if(receiver is CLASSNAMEArray a)a.RequireMutable(); for (int i = 0; i < args.Length; i++) list.Insert(i, args[i]); return list.Count; });
         DefineBuiltin(p, "slice", 2, (receiver, args) => { var list = ListView(receiver); int start = ClampIndex(Argument(args, 0), list.Count, 0), end = ClampIndex(Argument(args, 1), list.Count, list.Count); return SliceList(list, start, System.Math.Max(start, end)); });
         DefineBuiltin(p, "splice", 2, (receiver, args) => {
             var list = RequireList(receiver); int start = ClampIndex(Argument(args, 0), list.Count, 0);
+            if(receiver is CLASSNAMEArray a)a.RequireMutable();
             int count = args.Length == 0 ? 0 : args.Length == 1 ? list.Count - start : (int)System.Math.Max(0, System.Math.Min(ToInteger(args[1]), list.Count - start));
             var removed = SliceList(list, start, start + count);
             for (int i = 0; i < count; i++) list.RemoveAt(start);
@@ -256,10 +280,13 @@ public static partial class CLASSNAME {
             });
         }
         DefineBuiltin(p, "fill", 1, (receiver, args) => { var list = RequireList(receiver); int start = ClampIndex(Argument(args, 1), list.Count, 0), end = ClampIndex(Argument(args, 2), list.Count, list.Count); for (int i = start; i < end; i++) list[i] = Argument(args, 0); return receiver; });
-        DefineBuiltin(p, "sort", 1, (receiver, args) => { StableSort(RequireList(receiver), Argument(args, 0)); return receiver; });
-        DefineBuiltin(p, "keys", 0, (receiver, args) => { var list = ListView(receiver); var result = new CLASSNAMEArray(); for (int i = 0; i < list.Count; i++) result.Add(i); return result; });
-        DefineBuiltin(p, "values", 0, (receiver, args) => new CLASSNAMEArray(ListView(receiver)));
-        DefineBuiltin(p, "entries", 0, (receiver, args) => { var list = ListView(receiver); var result = new CLASSNAMEArray(); for (int i = 0; i < list.Count; i++) result.Add(new CLASSNAMEArray { i, list[i] }); return result; });
+        DefineBuiltin(p, "sort", 1, (receiver, args) => StableSort(receiver, Argument(args, 0)));
+        foreach (string name in new[] { "keys", "values", "entries" }) {
+            string mode = name;
+            DefineBuiltin(p, mode, 0, (receiver, args) => new CLASSNAMEObject(arrayIteratorPrototype) {
+                Slot = ArrayItems(receiver, mode).GetEnumerator() });
+        }
+        p.DefineHidden(CollectionIteratorKey, p.ReadKey("values"));
         DefineBuiltin(p, "flat", 0, (receiver, args) => { var result = new CLASSNAMEArray(); Flatten(ListView(receiver), result, IsUndefined(Argument(args, 0)) ? 1 : ToInteger(args[0])); return result; });
         DefineBuiltin(p, "flatMap", 1, (receiver, args) => {
             int length = IterationLength(receiver); object fn = RequireCallable(Argument(args, 0));
@@ -316,6 +343,10 @@ public static partial class CLASSNAME {
         DefineBuiltin(ctor.Properties, "fromCharCode", 1, (receiver, args) => { var text = new System.Text.StringBuilder(); foreach (object code in args) text.Append((char)(ushort)UInt32(ToNumber(code))); return text.ToString(); });
         DefineBuiltin(ctor.Properties, "fromCodePoint", 1, (receiver, args) => { var text = new System.Text.StringBuilder(); foreach (object code in args) text.Append(char.ConvertFromUtf32((int)ToInteger(code))); return text.ToString(); });
         var p = StringPrototype;
+        DefineBuiltin(p, "sub", 0, (receiver, args) => {
+            if (IsNullish(receiver)) throw ThrowError("TypeError", "String.prototype.sub requires a receiver");
+            return "<sub>" + ToStringValue(receiver) + "</sub>";
+        });
         DefineBuiltin(p, "toString", 0, (receiver, args) => ThisString(receiver));
         DefineBuiltin(p, "valueOf", 0, (receiver, args) => ThisString(receiver));
         DefineBuiltin(p, "charAt", 1, (receiver, args) => { string s = ThisString(receiver); double i = ToInteger(Argument(args, 0)); return i >= 0 && i < s.Length ? s[(int)i].ToString() : ""; });
@@ -733,7 +764,8 @@ internal sealed class CLASSNAMEMap {
             return System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(value);
         }
     }
-    private sealed class Entry { internal object Key, Value; internal bool Removed; }
+    private sealed class Entry { internal object Key, Value; internal long Order; internal bool Removed; }
+    private long sequence;
     private readonly System.Collections.Generic.List<Entry> entries = new System.Collections.Generic.List<Entry>();
     private readonly System.Collections.Generic.Dictionary<object, Entry> index = new System.Collections.Generic.Dictionary<object, Entry>(new KeyComparer());
     private Entry nullEntry;
@@ -745,7 +777,7 @@ internal sealed class CLASSNAMEMap {
     internal void Set(object key, object value) {
         var entry = Find(key);
         if (entry != null) { entry.Value = value; return; }
-        entry = new Entry { Key = key, Value = value }; entries.Add(entry);
+        entry = new Entry { Key = key, Value = value, Order = ++sequence }; entries.Add(entry);
         if (object.ReferenceEquals(key, null)) nullEntry = entry; else index[key] = entry;
     }
     internal bool Delete(object key) {
@@ -763,10 +795,24 @@ internal sealed class CLASSNAMEMap {
         finally { if (--iterating == 0) entries.RemoveAll(entry => entry.Removed); }
     }
     // shape: 0 keys, 1 values, 2 [key, value] pairs.
-    internal CLASSNAMEArray Snapshot(int shape) {
-        var result = new CLASSNAMEArray();
-        foreach (var entry in entries) if (!entry.Removed) result.Add(shape == 0 ? entry.Key : shape == 1 ? entry.Value : new CLASSNAMEArray { entry.Key, entry.Value });
-        return result;
+    internal System.Collections.Generic.IEnumerable<object> Items(int shape) {
+        long previous = 0;
+        int index = 0;
+        while (true) {
+            // A delete or clear between next() calls can shift the underlying list.
+            if (index > entries.Count || (index > 0 && entries[index - 1].Order != previous)) {
+                int lo = 0, hi = entries.Count;
+                while (lo < hi) {
+                    int mid = lo + (hi - lo) / 2;
+                    if (entries[mid].Order <= previous) lo = mid + 1; else hi = mid;
+                }
+                index = lo;
+            }
+            if (index == entries.Count) yield break;
+            var entry = entries[index++];
+            previous = entry.Order;
+            if (!entry.Removed) yield return shape == 0 ? entry.Key : shape == 1 ? entry.Value : new CLASSNAMEArray { entry.Key, entry.Value };
+        }
     }
 }
 internal sealed class CLASSNAMEPromise {
@@ -785,7 +831,34 @@ public static partial class CLASSNAME {
         if (map == null) throw ThrowError("TypeError", "Method " + tag + ".prototype called on incompatible receiver");
         return map;
     }
+    private static string CollectionIteratorKey;
+    private static CLASSNAMEObject collectionIteratorPrototype;
+    private static CLASSNAMEObject CollectionIterator(object receiver, string tag, int shape) {
+        return new CLASSNAMEObject(collectionIteratorPrototype) { Slot = ThisMap(receiver, tag).Items(shape).GetEnumerator() };
+    }
+    private static CLASSNAMEObject arrayIteratorPrototype;
+    private static System.Collections.Generic.IEnumerable<object> ArrayItems(object receiver, string mode) {
+        for (int i = 0; i < IterationLength(receiver); i++) {
+            if (mode == "keys") yield return i;
+            else {
+                object item = Index(receiver, i);
+                yield return mode == "entries" ? (object)new CLASSNAMEArray {i, item} : item;
+            }
+        }
+    }
+    private static CLASSNAMEObject IteratorPrototype() {
+        var prototype = new CLASSNAMEObject();
+        prototype.DefineHidden(CollectionIteratorKey, Builtin(0, (r,a) => r));
+        DefineBuiltin(prototype, "next", 0, (r,a) => {
+            var cursor = (r as CLASSNAMEObject)?.Slot as System.Collections.Generic.IEnumerator<object>;
+            if (cursor == null) throw ThrowError("TypeError", "Invalid collection iterator receiver");
+            bool more = cursor.MoveNext();
+            return new CLASSNAMEObject { { "value", more ? cursor.Current : (object)Undef }, { "done", !more } };
+        });
+        return prototype;
+    }
     private static void InstallCollections() {
+        collectionIteratorPrototype = IteratorPrototype();
         foreach (string kind in new[] { "Map", "Set" }) {
             string tag = kind; bool isMap = kind == "Map"; var prototype = new CLASSNAMEObject();
             DefineConstructor(kind, 0, prototype, (receiver, args, self) => {
@@ -800,9 +873,10 @@ public static partial class CLASSNAME {
             DefineBuiltin(prototype, "delete", 1, (receiver, args) => ThisMap(receiver, tag).Delete(Argument(args, 0)));
             DefineBuiltin(prototype, "clear", 0, (receiver, args) => { ThisMap(receiver, tag).Clear(); return Undef; });
             DefineBuiltin(prototype, "forEach", 1, (receiver, args) => { object fn = RequireCallable(Argument(args, 0)); ThisMap(receiver, tag).ForEach((key, value) => CallFunction(fn, Argument(args, 1), value, key, receiver)); return Undef; });
-            DefineBuiltin(prototype, "keys", 0, (receiver, args) => ThisMap(receiver, tag).Snapshot(0));
-            DefineBuiltin(prototype, "values", 0, (receiver, args) => ThisMap(receiver, tag).Snapshot(1));
-            DefineBuiltin(prototype, "entries", 0, (receiver, args) => ThisMap(receiver, tag).Snapshot(2));
+            DefineBuiltin(prototype, "keys", 0, (receiver, args) => CollectionIterator(receiver, tag, 0));
+            DefineBuiltin(prototype, "values", 0, (receiver, args) => CollectionIterator(receiver, tag, 1));
+            DefineBuiltin(prototype, "entries", 0, (receiver, args) => CollectionIterator(receiver, tag, 2));
+            prototype.DefineHidden(CollectionIteratorKey, prototype.ReadKey(isMap ? "entries" : "values"));
             if (isMap) {
                 DefineBuiltin(prototype, "get", 1, (receiver, args) => ThisMap(receiver, tag).Get(Argument(args, 0)));
                 DefineBuiltin(prototype, "set", 2, (receiver, args) => { ThisMap(receiver, tag).Set(Argument(args, 0), Argument(args, 1)); return receiver; });
@@ -823,6 +897,7 @@ public static partial class CLASSNAME {
             });
             DefineBuiltin(prototype, "has", 1, (receiver, args) => { object found; return IsObject(Argument(args, 0)) && table(receiver).TryGetValue(args[0], out found); });
             DefineBuiltin(prototype, "delete", 1, (receiver, args) => IsObject(Argument(args, 0)) && table(receiver).Remove(args[0]));
+            prototype.DefineHidden(CollectionIteratorKey, prototype.ReadKey(isMap ? "entries" : "values"));
             if (isMap) {
                 DefineBuiltin(prototype, "get", 1, (receiver, args) => { object found; return IsObject(Argument(args, 0)) && table(receiver).TryGetValue(args[0], out found) ? found : (object)Undef; });
                 DefineBuiltin(prototype, "set", 2, (receiver, args) => { var slot = table(receiver); slot.Remove(key(Argument(args, 0))); slot.Add(args[0], Argument(args, 1)); return receiver; });
@@ -1013,6 +1088,8 @@ BINARY_AND_REGEXP = r'''
 public sealed class CLASSNAMETypedArray : System.Collections.IList, System.Dynamic.IDynamicMetaObjectProvider {
     internal readonly CLASSNAMEObject Buffer; internal readonly int Offset, Length, Size; internal readonly string Kind;
     internal CLASSNAMETypedArray(string kind, CLASSNAMEObject buffer, int offset, int length) { Kind = kind; Buffer = buffer; Offset = offset; Length = length; Size = CLASSNAME.ElementSize(kind); }
+    internal CLASSNAMEObject Extra;
+    internal CLASSNAMEObject Properties => Extra ?? (Extra = new CLASSNAMEObject(null));
     internal byte[] Bytes { get { return (byte[])Buffer.Slot; } }
     public int Count { get { return Length; } }
     public object this[int index] {
@@ -1039,6 +1116,7 @@ internal sealed class CLASSNAMERegExp {
 }
 public static partial class CLASSNAME {
     public static CLASSNAMEObject TypedArrayPrototype { get; private set; }
+    private static readonly System.Collections.Generic.Dictionary<string, CLASSNAMEObject> typedArrayPrototypes = new System.Collections.Generic.Dictionary<string, CLASSNAMEObject>();
     private static CLASSNAMEObject bufferPrototype, regExpPrototype;
     internal static int ElementSize(string kind) {
         switch (kind) { case "Int8": case "Uint8": case "Uint8Clamped": return 1; case "Int16": case "Uint16": return 2; case "Float64": return 8; default: return 4; }
@@ -1076,6 +1154,20 @@ public static partial class CLASSNAME {
     private static CLASSNAMETypedArray ThisTyped(object receiver) {
         var typed = receiver as CLASSNAMETypedArray; if (typed == null) throw ThrowError("TypeError", "this is not a typed array"); return typed;
     }
+    private static CLASSNAMETypedArray CopyTyped(CLASSNAMETypedArray source) {
+        var bytes = new byte[source.Length * source.Size];
+        System.Array.Copy(source.Bytes, source.Offset, bytes, 0, bytes.Length);
+        return new CLASSNAMETypedArray(source.Kind, NewArrayBuffer(bytes), 0, source.Length);
+    }
+    private static CLASSNAMEFunction TypedConstructor(object value) {
+        if (value is CLASSNAMEFunction ctor && ctor.CanConstruct) return ctor;
+        throw ThrowError("TypeError", "TypedArray factory requires a constructor");
+    }
+    private static CLASSNAMETypedArray ConstructTyped(CLASSNAMEFunction ctor, int length) {
+        var view = ThisTyped((object)Construct(ctor, new object[] { length }));
+        if (view.Length < length) throw ThrowError("TypeError", "Constructed typed array is too short");
+        return view;
+    }
     private static void InstallBinary() {
         bufferPrototype = new CLASSNAMEObject();
         var buffer = DefineConstructor("ArrayBuffer", 1, bufferPrototype, (receiver, args, self) => {
@@ -1085,35 +1177,136 @@ public static partial class CLASSNAME {
         DefineBuiltin(buffer.Properties, "isView", 1, (receiver, args) => Argument(args, 0) is CLASSNAMETypedArray || Argument(args, 0) is CLASSNAMEObject && ((CLASSNAMEObject)args[0]).PrimitiveTag == "DataView");
         DefineGetter(bufferPrototype, "byteLength", receiver => BufferBytes(receiver).Length);
         DefineBuiltin(bufferPrototype, "slice", 2, (receiver, args) => { var bytes = BufferBytes(receiver); int start = ClampIndex(Argument(args, 0), bytes.Length, 0), end = ClampIndex(Argument(args, 1), bytes.Length, bytes.Length); var copy = new byte[System.Math.Max(0, end - start)]; System.Array.Copy(bytes, start, copy, 0, copy.Length); return NewArrayBuffer(copy); });
-        TypedArrayPrototype = new CLASSNAMEObject(ArrayPrototype);
+        TypedArrayPrototype = new CLASSNAMEObject(ObjectPrototype);
+        var intrinsic = DefineConstructor(null, 0, TypedArrayPrototype, (r, args, self) => {
+            throw ThrowError("TypeError", "TypedArray is an abstract constructor");
+        });
+        intrinsic.Properties.DefineData("name", "TypedArray", false, false, true);
+        DefineBuiltin(intrinsic.Properties, "of", 0, (receiver, args) => {
+            var view = ConstructTyped(TypedConstructor(receiver), args.Length);
+            for (int i = 0; i < args.Length; i++) view[i] = args[i];
+            return view;
+        });
+        DefineBuiltin(intrinsic.Properties, "from", 1, (receiver, args) => {
+            var ctor = TypedConstructor(receiver);
+            object source = Argument(args, 0), mapper = Argument(args, 1), thisArg = Argument(args, 2);
+            if (!IsUndefined(mapper)) RequireCallable(mapper);
+            object method = ReadProperty(source, CollectionIteratorKey);
+            if (!IsNullish(method)) source = new CLASSNAMEArray(IteratorValues(source, method));
+            int length = IterationLength(source);
+            var view = ConstructTyped(ctor, length);
+            for (int i = 0; i < length; i++) {
+                object item = ReadProperty(source, i);
+                view[i] = IsUndefined(mapper) ? item : CallFunction(mapper, thisArg, item, i);
+            }
+            return view;
+        });
+        DefineGetter(TypedArrayPrototype, "length", receiver => ThisTyped(receiver).Length);
+        DefineGetter(TypedArrayPrototype, CLASSNAMEObject.Key(ReadProperty((object)GlobalValue("Symbol"), "toStringTag")),
+            receiver => receiver is CLASSNAMETypedArray a ? (object)(a.Kind + "Array") : Undef);
+        foreach (string name in new[] { "at", "entries", "every", "fill", "find", "findIndex", "findLast", "findLastIndex",
+            "forEach", "includes", "indexOf", "join", "keys", "lastIndexOf", "reduce", "reduceRight", "reverse", "some", "toLocaleString", "values" }) {
+            var method = (CLASSNAMEFunction)ArrayPrototype.ReadKey(name);
+            DefineBuiltin(TypedArrayPrototype, name, method.length, (receiver, args) => CallFunction(method, ThisTyped(receiver), args));
+        }
+        TypedArrayPrototype.DefineHidden("toString", ArrayPrototype.ReadKey("toString"));
+        TypedArrayPrototype.DefineHidden(CollectionIteratorKey, TypedArrayPrototype.ReadKey("values"));
+        DefineBuiltin(TypedArrayPrototype, "sort", 1, (receiver, args) => {
+            var comparer = Argument(args, 0);
+            if (!IsUndefined(comparer)) RequireCallable(comparer);
+            var view = ThisTyped(receiver);
+            StableSort(view, comparer, true);
+            return view;
+        });
+        DefineBuiltin(TypedArrayPrototype, "copyWithin", 2, (receiver, args) => {
+            var view = ThisTyped(receiver);
+            int target = ClampIndex(Argument(args, 0), view.Length, 0), start = ClampIndex(Argument(args, 1), view.Length, 0);
+            int end = ClampIndex(Argument(args, 2), view.Length, view.Length);
+            int count = System.Math.Min(end - start, view.Length - target);
+            if (count > 0) System.Array.Copy(view.Bytes, view.Offset + start * view.Size, view.Bytes, view.Offset + target * view.Size, count * view.Size);
+            return view;
+        });
+        DefineBuiltin(TypedArrayPrototype, "toReversed", 0, (receiver, args) => {
+            var source = ThisTyped(receiver);
+            var result = new CLASSNAMETypedArray(source.Kind, NewArrayBuffer(new byte[source.Length * source.Size]), 0, source.Length);
+            for (int i = 0; i < source.Length; i++) System.Array.Copy(source.Bytes, source.Offset + i * source.Size,
+                result.Bytes, (source.Length - i - 1) * source.Size, source.Size);
+            return result;
+        });
+        DefineBuiltin(TypedArrayPrototype, "toSorted", 1, (receiver, args) => {
+            object comparer = Argument(args, 0);
+            if (!IsUndefined(comparer)) RequireCallable(comparer);
+            var result = CopyTyped(ThisTyped(receiver));
+            StableSort(result, comparer, true);
+            return result;
+        });
+        DefineBuiltin(TypedArrayPrototype, "with", 2, (receiver, args) => {
+            var source = ThisTyped(receiver);
+            double index = ToInteger(Argument(args, 0));
+            double value = ToNumber(Argument(args, 1));
+            if (index < 0) index += source.Length;
+            if (!(index >= 0 && index < source.Length)) throw ThrowError("RangeError", "Typed array index out of range");
+            var result = CopyTyped(source);
+            result[(int)index] = value;
+            return result;
+        });
+        foreach (string name in new[] { "map", "filter" }) {
+            object method = ArrayPrototype.ReadKey(name);
+            DefineBuiltin(TypedArrayPrototype, name, 1, (receiver, args) => {
+                var typed = ThisTyped(receiver);
+                object result = CallFunction(method, typed, args);
+                return Construct(typedArrayPrototypes[typed.Kind].ReadKey("constructor"), new[] { result });
+            });
+        }
         DefineGetter(TypedArrayPrototype, "buffer", receiver => ThisTyped(receiver).Buffer);
         DefineGetter(TypedArrayPrototype, "byteLength", receiver => ThisTyped(receiver).Length * ThisTyped(receiver).Size);
         DefineGetter(TypedArrayPrototype, "byteOffset", receiver => ThisTyped(receiver).Offset);
-        DefineGetter(TypedArrayPrototype, "BYTES_PER_ELEMENT", receiver => ThisTyped(receiver).Size);
-        DefineBuiltin(TypedArrayPrototype, "set", 2, (receiver, args) => { var typed = ThisTyped(receiver); var source = ListView(Argument(args, 0)); int offset = (int)ToInteger(Argument(args, 1)); if (offset < 0 || offset + source.Count > typed.Length) throw ThrowError("RangeError", "offset is out of bounds"); var values = new object[source.Count]; source.CopyTo(values, 0); for (int i = 0; i < values.Length; i++) typed[offset + i] = values[i]; return Undef; });
+        DefineBuiltin(TypedArrayPrototype, "set", 1, (receiver, args) => {
+            var typed = ThisTyped(receiver);
+            double offset = ToInteger(Argument(args, 1));
+            if (offset < 0) throw ThrowError("RangeError", "offset is out of bounds");
+            var source = ListView(Argument(args, 0));
+            if (offset > typed.Length - source.Count) throw ThrowError("RangeError", "offset is out of bounds");
+            var values = new object[source.Count];
+            source.CopyTo(values, 0);
+            for (int i = 0; i < values.Length; i++) typed[(int)offset + i] = values[i];
+            return Undef;
+        });
         DefineBuiltin(TypedArrayPrototype, "subarray", 2, (receiver, args) => { var typed = ThisTyped(receiver); int start = ClampIndex(Argument(args, 0), typed.Length, 0), end = ClampIndex(Argument(args, 1), typed.Length, typed.Length); return new CLASSNAMETypedArray(typed.Kind, typed.Buffer, typed.Offset + start * typed.Size, System.Math.Max(0, end - start)); });
         DefineBuiltin(TypedArrayPrototype, "slice", 2, (receiver, args) => { var typed = ThisTyped(receiver); int start = ClampIndex(Argument(args, 0), typed.Length, 0), end = ClampIndex(Argument(args, 1), typed.Length, typed.Length); int count = System.Math.Max(0, end - start); var copy = new byte[count * typed.Size]; System.Array.Copy(typed.Bytes, typed.Offset + start * typed.Size, copy, 0, copy.Length); return new CLASSNAMETypedArray(typed.Kind, NewArrayBuffer(copy), 0, count); });
-        foreach (string name in new[] { "push", "pop", "shift", "unshift", "splice", "concat", "flat", "flatMap" }) { string method = name; DefineBuiltin(TypedArrayPrototype, name, 0, (receiver, args) => { throw ThrowError("TypeError", method + " is not a function"); }); }
         foreach (string kind in new[] { "Int8", "Uint8", "Uint8Clamped", "Int16", "Uint16", "Int32", "Uint32", "Float32", "Float64" }) {
             string element = kind; int size = ElementSize(kind);
-            var ctor = DefineConstructor(kind + "Array", 3, null, (receiver, args, self) => {
+            var prototype = new CLASSNAMEObject(TypedArrayPrototype);
+            typedArrayPrototypes[element] = prototype;
+            prototype.DefineData("BYTES_PER_ELEMENT", size, false, false, false);
+            var ctor = DefineConstructor(kind + "Array", 3, prototype, (receiver, args, self) => {
+                if (Constructed(receiver, prototype) == null) throw ThrowError("TypeError", "Typed array constructor requires new");
                 object first = Argument(args, 0);
                 var record = first as CLASSNAMEObject;
                 if (record != null && record.PrimitiveTag == "ArrayBuffer") {
-                    var bytes = BufferBytes(first); int offset = (int)ToInteger(Argument(args, 1));
-                    if (offset < 0 || offset > bytes.Length || offset % size != 0) throw ThrowError("RangeError", "Start offset is outside the bounds of the buffer");
-                    int length = IsUndefined(Argument(args, 2)) ? (bytes.Length - offset) / size : (int)ToInteger(args[2]);
-                    if (length < 0 || offset + length * size > bytes.Length) throw ThrowError("RangeError", "Invalid typed array length");
+                    var bytes = BufferBytes(first);
+                    double byteOffset = ToInteger(Argument(args, 1));
+                    if (byteOffset < 0 || byteOffset > bytes.Length || byteOffset % size != 0) throw ThrowError("RangeError", "Start offset is outside the bounds of the buffer");
+                    int offset = (int)byteOffset;
+                    if (IsUndefined(Argument(args, 2)) && (bytes.Length - offset) % size != 0) throw ThrowError("RangeError", "Unaligned buffer length");
+                    double countElements = IsUndefined(Argument(args, 2)) ? (bytes.Length - offset) / size : ToInteger(args[2]);
+                    if (countElements < 0 || countElements > (bytes.Length - offset) / size) throw ThrowError("RangeError", "Invalid typed array length");
+                    int length = (int)countElements;
                     return new CLASSNAMETypedArray(element, record, offset, length);
                 }
-                if (IsObject(first)) { var source = ListView(first); var typed = new CLASSNAMETypedArray(element, NewArrayBuffer(new byte[source.Count * size]), 0, source.Count); var values = new object[source.Count]; source.CopyTo(values, 0); for (int i = 0; i < values.Length; i++) typed[i] = values[i]; return typed; }
+                if (IsObject(first)) {
+                    object method = first is CLASSNAMETypedArray ? Undef : ReadProperty(first, CollectionIteratorKey);
+                    var source = IsNullish(method) ? ListView(first) : new CLASSNAMEArray(IteratorValues(first, method));
+                    if ((long)source.Count * size > 1073741824) throw ThrowError("RangeError", "Invalid typed array length");
+                    var typed = new CLASSNAMETypedArray(element, NewArrayBuffer(new byte[source.Count * size]), 0, source.Count);
+                    for (int i = 0; i < source.Count; i++) typed[i] = source[i];
+                    return typed;
+                }
                 double count = IsUndefined(first) ? 0 : ToInteger(first); if (count < 0 || count * size > 1073741824) throw ThrowError("RangeError", "Invalid typed array length");
                 return new CLASSNAMETypedArray(element, NewArrayBuffer(new byte[(int)count * size]), 0, (int)count);
             });
-            ctor.Properties.DefineData("prototype", TypedArrayPrototype, false, false, false);
+            ctor.PrototypeParent = intrinsic; ctor.PrototypeWasSet = true;
             ctor.Properties.DefineData("BYTES_PER_ELEMENT", size, false, false, false);
-            DefineBuiltin(ctor.Properties, "from", 1, (receiver, args) => Construct(ctor, new object[] { new CLASSNAMEArray(Iterate(Argument(args, 0))) }));
-            DefineBuiltin(ctor.Properties, "of", 0, (receiver, args) => Construct(ctor, new object[] { new CLASSNAMEArray(args) }));
         }
         var viewPrototype = new CLASSNAMEObject();
         DefineConstructor("DataView", 3, viewPrototype, (receiver, args, self) => {
@@ -1310,7 +1503,19 @@ public static partial class CLASSNAME {
         DefineBuiltin(reflect, "deleteProperty", 2, (receiver, args) => DeleteProperty(Argument(args, 0), Argument(args, 1)));
         DefineBuiltin(reflect, "getPrototypeOf", 1, (receiver, args) => PrototypeOf(Argument(args, 0)));
         DefineBuiltin(reflect, "apply", 3, (receiver, args) => { var list = ListView(Argument(args, 2)); var values = new object[list.Count]; list.CopyTo(values, 0); return CallFunction(Argument(args, 0), Argument(args, 1), values); });
-        DefineBuiltin(reflect, "construct", 2, (receiver, args) => { var list = ListView(Argument(args, 1)); var values = new object[list.Count]; list.CopyTo(values, 0); return Construct(Argument(args, 0), values); });
+        DefineBuiltin(reflect, "construct", 2, (receiver, args) => {
+            object target = Argument(args, 0), newTarget = args.Length < 3 ? target : args[2];
+            var fn = target as CLASSNAMEFunction;
+            var constructor = newTarget as CLASSNAMEFunction;
+            if (!(fn != null ? fn.CanConstruct : target is ICLASSNAMEConstructor) ||
+                !(constructor != null ? constructor.CanConstruct : newTarget is ICLASSNAMEConstructor))
+                throw ThrowError("TypeError", "Reflect.construct requires constructors");
+            if (!IsObject(Argument(args, 1))) throw ThrowError("TypeError", "Reflect.construct requires an argument list");
+            var list = ListView(args[1]); var values = new object[list.Count]; list.CopyTo(values, 0);
+            if (ReferenceEquals(target, newTarget)) return Construct(target, values);
+            if (fn != null && constructor != null) return fn.ConstructWith(values, constructor);
+            throw new System.NotSupportedException("Unrelated native newTarget requires an instance adapter");
+        });
     }
 }
 #if UNITY_5_3_OR_NEWER

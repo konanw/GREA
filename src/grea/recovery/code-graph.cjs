@@ -34,7 +34,7 @@ const declare=(scope,id,node,kind)=>{
  bindings.push(b);bindingNodes.set(b.id,node);declarationBindings.set(id,b);const values=s.names.get(id.name)||[];values.push(b);s.names.set(id.name,values);return b;
 };
 while(stack.length){
- const[n,p,s,depth,inheritedStrict]=stack.pop();if(++nodes>3000000||depth>512)throw Error('CODE_AST_BUDGET');
+ const[n,p,s,depth,inheritedStrict]=stack.pop();if(++nodes>4000000||depth>512)throw Error('CODE_AST_BUDGET');
  let strict=inheritedStrict || n.type==='ClassDeclaration' || n.type==='ClassExpression';
  if(p)parent.set(n,p);let local=s;
  if(n.type==='FunctionDeclaration')declare(s,n.id,n,'function');
@@ -159,13 +159,21 @@ for(const fn of functions){const row=methodByFunction.get(fn);if(row)bodyFacts(f
 const functionById=new Map(functions.filter(fn=>methodByFunction.has(fn)).map(fn=>[methodByFunction.get(fn).id,fn]));
 const mode=process.argv[2]||'index';let selected=[],constructors=[];
 if(mode==='draft-stream'||mode==='module-stream'){
- let total=0;const send=row=>{const line=JSON.stringify(row,(_,v)=>typeof v==='bigint'?{unsupportedBigInt:v.toString()}:v)+'\n';total+=Buffer.byteLength(line);if(total>1024*1024*1024)throw Error('CODE_DRAFT_STREAM_BUDGET');fs.writeSync(1,line);};
+ const streamBudget=(raw.length>8*1024**2 ? 2 : 1)*1024**3;
+ let total=0;const send=row=>{const line=JSON.stringify(row,(_,v)=>typeof v==='bigint'?{unsupportedBigInt:v.toString()}:v)+'\n';total+=Buffer.byteLength(line);if(total>streamBudget)throw Error('CODE_DRAFT_STREAM_BUDGET');fs.writeSync(1,line);};
  const boundedNodes=(start,limit)=>{const todo=[start];let count=0;while(todo.length){const n=todo.pop();if(++count>limit)return count;for(const[k,v]of Object.entries(n)){if(k==='start'||k==='end')continue;if(Array.isArray(v)){for(const x of v)if(x&&typeof x.type==='string')todo.push(x);}else if(v&&typeof v.type==='string')todo.push(v);}}return count;};
- const functionIds=new WeakMap(),flattenedFunctions=new WeakSet();let flattened=0,containers=0;
+ const functionIds=new WeakMap(),flattenedFunctions=new WeakSet(),packageIds=new WeakMap();let flattened=0,containers=0;
  for(const fn of functions){
   functionIds.set(fn,methodByFunction.get(fn)?.id||'function@'+offsets[fn.start]);
+  if(mode==='draft-stream' && process.argv[3]==='--package-factories'){
+   const call=parent.get(fn), statement=parent.get(call);
+   if(call?.type==='CallExpression' && call.callee.type==='Identifier' && call.callee.name==='define' &&
+      !resolve('define',ownerScope.get(call)) && call.arguments.length===2 && call.arguments[1]===fn &&
+      literalString(call.arguments[0]) && fn.type==='FunctionExpression' && !fn.async && !fn.generator &&
+      statement?.type==='ExpressionStatement' && parent.get(statement)===ast)packageIds.set(fn,call.arguments[0].value);
+  }
   if(factoryClass.has(fn)){flattenedFunctions.add(fn);flattened++;}
-  else if(!methodByFunction.has(fn)&&boundedNodes(fn,300000)>300000){flattenedFunctions.add(fn);containers++;}
+  else if(!methodByFunction.has(fn)&&(packageIds.has(fn)||boundedNodes(fn,300000)>300000)){flattenedFunctions.add(fn);containers++;}
  }
  const moduleSelection=new Set();
  if(mode==='module-stream'){
@@ -365,11 +373,49 @@ if(mode==='draft-stream'||mode==='module-stream'){
    parentModuleId:ancestor?functionIds.get(ancestor):null,lexicalParentFunctionId:enclosingFunction(fn)?functionIds.get(enclosingFunction(fn)):null,params:convert(fn.params),functionIdentifier:convert(fn.id),bodyBytes:range(fn.body),bindings:owned,
    astType:fn.type,async:!!fn.async,generator:!!fn.generator,statementCount:fn.body.body.length};
  });
- send({record:'header',schemaVersion:1,source:{sha256:hash(raw),bytes:raw.length},sourceExecuted:false,
+ // Host surface: every reference to an identifier that no source declaration binds, with the
+ // member path it is used through. Rows are [byteOffset, path, kind]; nothing is resolved here.
+ const hostReferences=[];
+ {
+  const skipKeys=new Set(['type','start','end','loc','range','raw','regex','directive']),pending=[ast];let visited=0;
+  while(pending.length){
+   const n=pending.pop();if(++visited>3000000)break;
+   if(n.type==='Identifier'){
+    const p=parent.get(n);
+    const label=p&&(p.type==='LabeledStatement'||p.type==='BreakStatement'||p.type==='ContinueStatement')&&p.label===n;
+    const key=p&&(p.type==='MethodDefinition'||p.type==='PropertyDefinition')&&p.key===n&&!p.computed;
+    const member=p&&((p.type==='MemberExpression'&&p.property===n&&!p.computed)||(p.type==='Property'&&p.key===n&&!p.computed&&!p.shorthand));
+    if(!label&&!key&&!member&&!identifierBinding(n)){
+     const path=[n.name];let current=n,owner=parent.get(n);
+     while(owner&&owner.type==='MemberExpression'&&owner.object===current&&!owner.computed&&owner.property.type==='Identifier'&&path.length<4){
+      path.push(owner.property.name);current=owner;owner=parent.get(owner);
+     }
+     const kind=!owner?'read':owner.type==='CallExpression'&&owner.callee===current?'call':owner.type==='NewExpression'&&owner.callee===current?'new'
+      :(owner.type==='AssignmentExpression'&&owner.left===current)||(owner.type==='UpdateExpression'&&owner.argument===current)?'write'
+      :owner.type==='UnaryExpression'&&owner.operator==='typeof'&&current===n?'typeof':'read';
+     hostReferences.push([offsets[n.start],path.join('.'),kind]);
+    }
+    continue;
+   }
+   for(const k in n){
+    if(skipKeys.has(k))continue;const v=n[k];
+    if(Array.isArray(v)){for(let i=v.length-1;i>=0;i--)if(v[i]&&typeof v[i].type==='string')pending.push(v[i]);}
+    else if(v&&typeof v.type==='string')pending.push(v);
+   }
+  }
+ }
+ // A factory declaration alone does not establish which module the source starts.
+ const program = ast.body.filter(s => s.type !== 'EmptyStatement');
+ const requires = program.map(s => s.type === 'ExpressionStatement' && s.expression)
+   .filter(c => c?.type === 'CallExpression' && c.callee.type === 'Identifier' && c.callee.name === 'require');
+ const entry = requires.length === 1 && program.at(-1)?.expression === requires[0] ? requires[0] : null;
+ const entryId = entry && !resolve('require', ownerScope.get(entry)) && entry.arguments.length === 1 && literalString(entry.arguments[0]);
+ send({record:'header',schemaVersion:1,source:{sha256:hash(raw),bytes:raw.length},sourceExecuted:false,hostReferences,
+  ...(entryId && process.argv[3] === '--package-factories' ? {packageEntry:{packageId:entryId,sourceBytes:range(entry),sha256:digest(entry)}} : {}),
   summary:{astNodes:nodes,classes:classes.length,methods:methods.length,functions:functions.length},classes,registrations,
   draftDeclarations:functionRows.map(({method,kind})=>({...Object.fromEntries(metadataKeys.map(k=>[k,method[k]])),kind})),
   draftFields:fieldRows.map(r=>r.field),draftProperties:propertyRows,draftReceiverContracts:[...receiverContracts.values()],draftMutatedBindings:[...new Set(mutations.map(m=>m.bindingId).filter(Boolean))],draftValueOwners:[...valueOwners],draftBindingAliases:bindingAliases,
-  ...(mode==='module-stream'?{moduleEnvironments:moduleDefinitions}:{draftModuleCandidates:functions.filter(fn=>flattenedFunctions.has(fn)&&!factoryClass.has(fn)).map(fn=>({id:functionIds.get(fn),sourceBytes:range(fn),sourceSha256:digest(fn),isContainer:true}))})});
+  ...(mode==='module-stream'?{moduleEnvironments:moduleDefinitions}:{draftModuleCandidates:functions.filter(fn=>flattenedFunctions.has(fn)&&!factoryClass.has(fn)).map(fn=>({id:functionIds.get(fn),sourceBytes:range(fn),sourceSha256:digest(fn),isContainer:true,packageId:packageIds.get(fn)}))})});
  if(mode==='module-stream'){
   let count=0;
   for(const fn of moduleSelection){for(let index=0;index<fn.body.body.length;index++){

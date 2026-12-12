@@ -4,6 +4,9 @@
 // not declare are rendered from pinned declaration assemblies as declaration-only
 // source: exact signatures, every body throws. Nothing here recovers behaviour,
 // executes source code or adopts files into a project.
+using System.Reflection.Metadata;
+using System.Reflection.Metadata.Ecma335;
+using System.Reflection.PortableExecutable;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -38,11 +41,22 @@ public static class CandidateCorpusClosure
         int limit = request.TryGetProperty("maxIterations", out var raw) ? raw.GetInt32() : 16;
         var parse = new CSharpParseOptions(LanguageVersion.CSharp9, preprocessorSymbols: Strings(request, "defines"));
         var references = Strings(request, "references").Select(p => (MetadataReference)MetadataReference.CreateFromFile(p)).ToList();
-        var options = new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, allowUnsafe: true, concurrentBuild: true);
+        bool emit = request.TryGetProperty("emitAssemblies", out var emitFlag) && emitFlag.GetBoolean();
+        var binaries = new List<object>();
+        var surfaces = new List<object>();
+        var options = new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, allowUnsafe: true, concurrentBuild: true, deterministic: emit);
 
         // Declaration assemblies are read with every member visible; the corpus never references them.
         var declarationReferences = Strings(request, "declarationAssemblies").Select(p => MetadataReference.CreateFromFile(p)).ToList();
         var declarationContext = Strings(request, "declarationReferences").Select(p => (MetadataReference)MetadataReference.CreateFromFile(p)).ToList();
+        if (request.TryGetProperty("providerSurfaces", out var surfaceArray))
+            foreach (var surface in surfaceArray.EnumerateArray())
+            {
+                string target = surface.GetProperty("target").GetString();
+                int index = references.FindIndex(r => r.Display == target);
+                string adapted = CorpusProviderSurface.Restore(surface, output, references, declarationContext, surfaces);
+                references[index] = MetadataReference.CreateFromFile(adapted);
+            }
         var declarations = CSharpCompilation.Create("Declarations", null, (declarationContext.Count > 0 ? declarationContext : references).Concat(declarationReferences),
             options.WithMetadataImportOptions(MetadataImportOptions.All));
         var byName = new Dictionary<string, List<INamedTypeSymbol>>(StringComparer.Ordinal);
@@ -62,6 +76,8 @@ public static class CandidateCorpusClosure
         // One compilation per source assembly, linked by the dependencies the declarations record.
         var units = new Dictionary<string, Unit>(StringComparer.Ordinal);
         var shared = Strings(request, "sharedSources");
+        var logicalPaths = request.TryGetProperty("logicalPaths", out var logical)
+            ? logical.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString(), StringComparer.Ordinal) : null;
         var sourceTrees = new Dictionary<string, SyntaxTree>(StringComparer.Ordinal);
         var sourceHashes = new Dictionary<string, string>(StringComparer.Ordinal);
         int sourceFiles = 0;
@@ -74,7 +90,7 @@ public static class CandidateCorpusClosure
                 {
                     byte[] bytes = File.ReadAllBytes(path);
                     using var stream = new MemoryStream(bytes, false);
-                    tree = CSharpSyntaxTree.ParseText(SourceText.From(stream, Encoding.UTF8), parse, path);
+                    tree = CSharpSyntaxTree.ParseText(SourceText.From(stream, Encoding.UTF8), parse, logicalPaths == null ? path : logicalPaths[path]);
                     sourceHashes.Add(path, Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant());
                     sourceTrees.Add(path, tree);
                 }
@@ -101,14 +117,18 @@ public static class CandidateCorpusClosure
                     if (!corpusByShort.TryGetValue(simple, out var shortOwners)) corpusByShort[simple] = shortOwners = new HashSet<string>(StringComparer.Ordinal);
                     shortOwners.Add(unit.Name);
                 }
+        var graph = request.TryGetProperty("assemblyGraph", out var fixedGraph) ? fixedGraph.EnumerateArray()
+            .ToDictionary(r => r.GetProperty("name").GetString(), r => Strings(r, "projectReferences").ToList(), StringComparer.Ordinal) : null;
         Func<string, Unit> ensure = name =>
         {
+            if (graph != null && !graph.ContainsKey(name))
+                throw new InvalidDataException("Declaration assembly is absent from the pinned graph: " + name);
             if (!units.TryGetValue(name, out var unit)) units[name] = unit = new Unit { Name = name, ClosureOnly = true };
             return unit;
         };
         // Declaration assemblies record signature dependencies only; method bodies may use more.
         var observed = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
-        Func<string, IEnumerable<string>> edges = name =>
+        Func<string, IEnumerable<string>> edges = name => graph != null ? graph[name] :
             (declaredDependencies.TryGetValue(name, out var declared) ? declared : new List<string>()).Concat(observed.TryGetValue(name, out var extra) ? extra : new HashSet<string>());
         Func<string, string, bool> reaches = (from, to) =>
         {
@@ -146,6 +166,7 @@ public static class CandidateCorpusClosure
         };
 
         var emitted = new Dictionary<string, JsonRow>(StringComparer.Ordinal);
+        var generatedSourceHashes = new Dictionary<string, string>(StringComparer.Ordinal);
         var unresolved = new SortedDictionary<string, int>(StringComparer.Ordinal);
         var iterations = new List<object>();
         Func<List<KeyValuePair<Unit, Diagnostic>>> diagnose = () =>
@@ -181,7 +202,7 @@ public static class CandidateCorpusClosure
                     string owner = CorpusOwner(pair.Value, corpusByName, corpusByShort, pair.Key.Name);
                     if (owner != null)
                     {
-                        if (!edges(pair.Key.Name).Contains(owner) && !reaches(owner, pair.Key.Name))
+                        if (graph == null && !edges(pair.Key.Name).Contains(owner) && !reaches(owner, pair.Key.Name))
                         {
                             if (!observed.TryGetValue(pair.Key.Name, out var links)) observed[pair.Key.Name] = links = new HashSet<string>(StringComparer.Ordinal);
                             if (links.Add(owner)) linked++;
@@ -195,7 +216,7 @@ public static class CandidateCorpusClosure
                     string key = type.ContainingAssembly.Name + "|" + MetadataName(type);
                     string provider = type.ContainingAssembly.Name;
                     // A compilation needs a direct reference even where the provider is reachable transitively.
-                    if (provider != pair.Key.Name && !edges(pair.Key.Name).Contains(provider) && !reaches(provider, pair.Key.Name))
+                    if (graph == null && provider != pair.Key.Name && !edges(pair.Key.Name).Contains(provider) && !reaches(provider, pair.Key.Name))
                     {
                         if (!observed.TryGetValue(pair.Key.Name, out var extra)) observed[pair.Key.Name] = extra = new HashSet<string>(StringComparer.Ordinal);
                         if (extra.Add(provider)) linked++;
@@ -216,9 +237,11 @@ public static class CandidateCorpusClosure
                 string path = Path.Combine(output, relative);
                 Directory.CreateDirectory(Path.GetDirectoryName(path));
                 File.WriteAllText(path, source, new UTF8Encoding(false));
+                if (emit) generatedSourceHashes.Add(relative.Replace(Path.DirectorySeparatorChar, '/'),
+                    Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(source))).ToLowerInvariant());
                 var unit = ensure(assembly);
                 emitted[pair.Key] = new JsonRow { type = MetadataName(pair.Value), assembly = assembly, kind = Kind(pair.Value), path = relative.Replace('\\', '/'), members = Members(pair.Value), closureOnlyAssembly = unit.ClosureOnly };
-                unit.Trees.Add(CSharpSyntaxTree.ParseText(source, parse, path, Encoding.UTF8));
+                unit.Trees.Add(CSharpSyntaxTree.ParseText(source, parse, logicalPaths == null ? path : relative.Replace(Path.DirectorySeparatorChar, '/'), Encoding.UTF8));
             }
         }
         errors = diagnose();
@@ -226,8 +249,18 @@ public static class CandidateCorpusClosure
         foreach (var unit in units.Values.Where(u => !invalid.Contains(u)).OrderBy(u => u.Name, StringComparer.Ordinal))
         {
             using var image = new MemoryStream();
-            foreach (var diagnostic in unit.Compilation.Emit(image).Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error))
+            var emittedAssembly = unit.Compilation.Emit(image);
+            foreach (var diagnostic in emittedAssembly.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error))
                 errors.Add(new KeyValuePair<Unit, Diagnostic>(unit, diagnostic));
+            if (emit && emittedAssembly.Success)
+            {
+                byte[] data = image.ToArray();
+                string relative = "Assemblies/" + unit.Name + ".dll";
+                Directory.CreateDirectory(Path.Combine(output, "Assemblies"));
+                File.WriteAllBytes(Path.Combine(output, relative), data);
+                binaries.Add(new { name = unit.Name, path = relative, closureOnly = unit.ClosureOnly,
+                    sha256 = Convert.ToHexString(SHA256.HashData(data)).ToLowerInvariant() });
+            }
         }
         var codes = errors.GroupBy(d => d.Value.Id).OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal).Select(g => new
         {
@@ -239,10 +272,10 @@ public static class CandidateCorpusClosure
         }).ToList();
         var report = new
         {
-            schemaVersion = 1,
+            schemaVersion = 1, binaries, providerSurfaces = surfaces,
             status = errors.Count == 0 ? "closed" : "remaining_errors",
             sourceFiles,
-            sourceHashes,
+            sourceHashes, generatedSourceHashes,
             assemblies = units.Values.OrderBy(u => u.Name, StringComparer.Ordinal).Select(u => new
             {
                 name = u.Name,
@@ -359,7 +392,7 @@ public static class CandidateCorpusClosure
         var quoted = Quoted(diagnostic);
         if (quoted.Count == 0) return null;
         string name = Bare(quoted[0]);
-        if (diagnostic.Id == "CS0400") return byName.TryGetValue(name, out var global) ? global : new List<INamedTypeSymbol>();
+        if (diagnostic.Id == "CS0400") return LongestPrefix(Chain(diagnostic), byName) ?? new List<INamedTypeSymbol>();
         if (diagnostic.Id == "CS0234" && quoted.Count > 1)
             return byName.TryGetValue(quoted[1] + "." + name, out var exact) ? exact : LongestPrefix(Chain(diagnostic), byName) ?? new List<INamedTypeSymbol>();
         if (diagnostic.Id != "CS0246" && diagnostic.Id != "CS0103") return null;
@@ -513,7 +546,16 @@ public static class CandidateCorpusClosure
             if (parameter.HasReferenceTypeConstraint) parts.Add("class");
             if (parameter.HasUnmanagedTypeConstraint) parts.Add("unmanaged");
             else if (parameter.HasValueTypeConstraint) parts.Add("struct");
-            parts.AddRange(parameter.ConstraintTypes.Where(t => t.SpecialType != SpecialType.System_ValueType).Select(TypeName));
+            foreach (var constraint in parameter.ConstraintTypes)
+            {
+                // A stripped source core library can retain the CLI marker without Roslyn's SpecialType classification.
+                string assembly = constraint.ContainingAssembly?.Identity.Name;
+                bool coreValueType = constraint.ContainingType == null && constraint.MetadataName == "ValueType"
+                    && constraint.ContainingNamespace?.ToDisplayString() == "System"
+                    && (assembly == "mscorlib" || assembly == "System.Private.CoreLib" || assembly == "System.Runtime" || assembly == "netstandard");
+                if (constraint.SpecialType == SpecialType.System_ValueType || parameter.HasValueTypeConstraint && coreValueType) continue;
+                parts.Add(TypeName(constraint));
+            }
             if (parameter.HasConstructorConstraint && !parameter.HasValueTypeConstraint) parts.Add("new()");
             if (parts.Count > 0) text.Append(" where ").Append(Name(parameter.Name)).Append(" : ").Append(string.Join(", ", parts));
         }
@@ -548,7 +590,7 @@ public static class CandidateCorpusClosure
         string text = Access(member);
         if (member.IsStatic) text += "static ";
         if (Unsafe(member)) text += "unsafe ";
-        if (member.IsAbstract) text += "abstract ";
+        if (member.IsAbstract) text += member.IsOverride ? "abstract override " : "abstract ";
         else if (member.IsOverride) text += member.IsSealed ? "sealed override " : "override ";
         else if (member.IsVirtual) text += "virtual ";
         return text;
@@ -633,7 +675,18 @@ public static class CandidateCorpusClosure
                 else if (method.MethodKind == MethodKind.UserDefinedOperator)
                 {
                     string token = SyntaxFacts.GetText(SyntaxFacts.GetOperatorKind(method.Name));
-                    if (token.Length > 0) text.Append(inner).Append("public static ").Append(TypeName(method.ReturnType)).Append(" operator ").Append(token).Append('(').Append(Parameters(method.Parameters, false)).Append(')').Append(tail);
+                    string peer = method.Name switch {
+                        "op_Equality" => "op_Inequality", "op_Inequality" => "op_Equality",
+                        "op_GreaterThan" => "op_LessThan", "op_LessThan" => "op_GreaterThan",
+                        "op_GreaterThanOrEqual" => "op_LessThanOrEqual", "op_LessThanOrEqual" => "op_GreaterThanOrEqual",
+                        "op_True" => "op_False", "op_False" => "op_True", _ => null
+                    };
+                    bool paired = peer == null || type.GetMembers(peer).OfType<IMethodSymbol>().Any(other =>
+                        other.MethodKind == MethodKind.UserDefinedOperator && Declared(other, type) &&
+                        SymbolEqualityComparer.Default.Equals(method.ReturnType, other.ReturnType) &&
+                        method.Parameters.Select(p => p.Type).SequenceEqual(other.Parameters.Select(p => p.Type), SymbolEqualityComparer.Default));
+                    if (token.Length > 0) text.Append(inner).Append("public static ").Append(TypeName(method.ReturnType))
+                        .Append(paired ? " operator " + token : " " + Name(method.Name)).Append('(').Append(Parameters(method.Parameters, false)).Append(')').Append(tail);
                 }
                 else
                 {

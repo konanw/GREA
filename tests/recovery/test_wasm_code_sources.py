@@ -1,9 +1,14 @@
 import hashlib
 import json
+import os
+from pathlib import Path
 import struct
 import tempfile
 import unittest
-from pathlib import Path
+from unittest.mock import patch
+
+from path_support import python_fixture_call
+from grea.host import interactive
 
 from grea.recovery.sources.compiled import ParseError
 from grea.recovery.code.wasm.wasm_code_semantics import recover_wasm_subset
@@ -173,14 +178,22 @@ class WasmCodeSourceTests(unittest.TestCase):
             with self.assertRaisesRegex(ParseError, "WASM_CODE_SOURCE_SEGMENT_LINK"):
                 inspect_wasm(source, root / "bad-source-link", **kwargs)
 
+    def fake_brotli(self, root, *, extra=False):
+        provider = root / ("brotli-fixture.exe" if os.name == "nt" else "brotli-fixture")
+        body = "import sys\nfrom pathlib import Path\nsys.stdout.buffer.write(Path(sys.argv[3]).read_bytes())\n"
+        if extra:
+            body += "sys.stdout.buffer.write(b'x')\n"
+        provider.write_text(body, encoding="utf-8")
+        provider.chmod(0o755)
+        return provider
+
     def test_explicit_brotli_provider_verifies_exact_bytes_and_reports_provider_hash(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             source, _, _, kwargs, _ = self.prepare_inputs(root)
-            provider = root / "brotli-fixture"
-            provider.write_text('#!/bin/sh\ncat "$3"\n', encoding="utf-8")
-            provider.chmod(0o755)
-            result = inspect_wasm(source, root / "verified", brotli_provider=provider, **kwargs)
+            provider = self.fake_brotli(root)
+            with patch.object(interactive, "start", python_fixture_call(interactive.start, provider)):
+                result = inspect_wasm(source, root / "verified", brotli_provider=provider, **kwargs)
             report = json.loads(Path(result["report"]).read_text(encoding="utf-8"))
             self.assertEqual(report["brotliDecode"]["status"], "verified_brotli_bytes")
             self.assertEqual(report["brotliDecode"]["provider"]["sha256"], sha(provider.read_bytes()))
@@ -194,11 +207,10 @@ class WasmCodeSourceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             source, _, _, kwargs, _ = self.prepare_inputs(root)
-            provider = root / "brotli-overrun"
-            provider.write_text('#!/bin/sh\ncat "$3"\nprintf x\n', encoding="utf-8")
-            provider.chmod(0o755)
-            with self.assertRaisesRegex(ParseError, "WASM_CODE_BROTLI_OUTPUT_BUDGET"):
-                inspect_wasm(source, root / "overrun", brotli_provider=provider, **kwargs)
+            provider = self.fake_brotli(root, extra=True)
+            with patch.object(interactive, "start", python_fixture_call(interactive.start, provider)):
+                with self.assertRaisesRegex(ParseError, "WASM_CODE_BROTLI_OUTPUT_BUDGET"):
+                    inspect_wasm(source, root / "overrun", brotli_provider=provider, **kwargs)
 
 
 if __name__ == "__main__":

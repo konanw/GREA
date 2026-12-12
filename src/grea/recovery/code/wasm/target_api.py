@@ -6,13 +6,14 @@ The source member identity and every review/target artifact must remain pinned.
 import re
 import struct
 from grea.kernel.io import safe
-from grea.recovery.code.wasm.unity_method_overlay import pinned
+from grea.recovery.code.wasm.target_sources import declared,merge,missing
+from grea.recovery.code.wasm.unity_method_overlay import owner_names,pinned
 from grea.recovery.code.wasm.wasm_state_ir import csharp_type
 
 
 def load(spec,base,raw,metadata,resolver):
     config=spec.get('targetApiBindings',{})
-    if not isinstance(config,dict)or set(config)-{'methods','fields'}:raise ValueError('Explicit target API method/field bindings required')
+    if not isinstance(config,dict)or set(config)-{'methods','fields','sources'}:raise ValueError('Explicit target API method/field bindings required')
     def evidence(row):
         pins=row['evidence']
         if not isinstance(pins,list)or not 1<=len(pins)<=16:raise ValueError('Pinned target API review and SDK evidence required')
@@ -67,3 +68,53 @@ def load(spec,base,raw,metadata,resolver):
         values={'receiver':receiver,**{'arg'+str(i):v for i,v in enumerate(args)}}
         return dict(expression=re.sub(r'\{([^{}]+)\}',lambda m:'('+values[m[1]]+')',row['expression']),**row['proof'])
     return call,fields
+
+
+def source_types(rows,base,types):
+    """{type index: declared members} for the C# sources that stand in for dependency types.
+
+    `rows` is `targetApiBindings.sources`: pinned C# files which together define their types
+    completely. Every file must define at least one original type, and a type name must
+    identify a single original type.
+    """
+    if not isinstance(rows,list)or not 1<=len(rows)<=256:raise ValueError('Bounded target source list required')
+    surfaces=[];seen=set()
+    for row in rows:
+        if not isinstance(row,dict)or set(row)!={'path','sha256'}:raise ValueError('Pinned target source required')
+        path=safe(base/row['path'])
+        if path in seen or not 1<=path.stat().st_size<=4*1024**2:raise ValueError('Distinct bounded target sources required')
+        seen.add(path);surfaces.append(declared(pinned(path,row['sha256']).decode('utf-8-sig')))
+    names={}
+    for index,name in owner_names(types,range(len(types))).items():names.setdefault('.'.join(filter(None,name)),[]).append(index)
+    if any(not any(name in names for name in surface)for surface in surfaces):raise ValueError('Target source defines no original type')
+    result={}
+    for name,members in merge(surfaces).items():
+        indices=names.get(name,[])
+        if len(indices)>1:raise ValueError('Target source type name is ambiguous in the original: '+name)
+        if indices:result[indices[0]]=dict(members,name=name)
+    return result
+
+
+def unavailable(spec,base,metadata):
+    """A check for original methods the supplied target sources do not provide, or None when none are supplied.
+
+    The check returns the reason for a metadata method index, or None when the method's type is
+    not defined by a supplied source, the source declares the member, or a reviewed binding
+    replaces the call.
+    """
+    config=spec.get('targetApiBindings',{})
+    if 'sources'not in config:return None
+    types=source_types(config['sources'],base,metadata['types'])
+    if set(types)&(set(spec.get('typeIndices',[]))|{metadata['methods'][i]['declaringType']for i in spec.get('methods',[])}):raise ValueError('Target source must define a dependency type, not an emitted source type')
+    bound={r['metadataMethodIndex']for r in config.get('methods',[])}
+    def check(index):
+        method=metadata['methods'][index];surface=types.get(method['declaringType'])
+        if surface is None or index in bound:return None
+        reason=missing(surface,method)
+        return reason and 'Target source for '+surface['name']+' does not declare '+reason
+    def field(type_index,name):
+        """Is this field of a supplied type absent from its source (neither a field nor a property)?"""
+        surface=types.get(type_index)
+        return surface is not None and name not in surface['fields'] and name not in surface['properties']
+    check.field=field
+    return check

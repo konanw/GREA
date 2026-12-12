@@ -18,8 +18,8 @@ def recording(tmp_path):
     path = tmp_path / 'variable-offset.mp4'
     subprocess.run([
         'ffmpeg', '-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i',
-        'testsrc=size=96x64:rate=10:duration=1', '-vf',
-        "select='eq(n,0)+eq(n,1)+eq(n,3)+eq(n,6)+eq(n,9)',setpts=PTS+3/TB",
+        'testsrc=size=96x64:rate=10:duration=4', '-vf',
+        "select='eq(n,0)+eq(n,1)+eq(n,3)+eq(n,6)+eq(n,9)+eq(n,22)+eq(n,29)+eq(n,36)',setpts=PTS+3/TB",
         '-fps_mode', 'vfr', '-c:v', 'mpeg4', '-y', str(path),
     ], check=True, timeout=30)
     return path
@@ -121,3 +121,48 @@ def test_legacy_nominal_sampling_remains_available(recording, tmp_path):
     assert result.returncode == 0, result.stderr
     with Image.open(output) as sheet:
         assert sheet.width == 384 and sheet.height > 0
+
+
+def test_checkpoint_order_vfr_gaps_and_pixels_match_independent_decode(recording, tmp_path):
+    offsets = [2.21, 0.125, 0.3, 0, 2.2]
+    output, times = tmp_path / 'points.png', tmp_path / 'points.json'
+    result = cli(recording, '--output', output, '--at', *offsets, '--timestamps-output', times,
+                 '--columns', len(offsets), '--width', 96)
+    assert result.returncode == 0, result.stdout + result.stderr
+    manifest = json.loads(times.read_text())
+    assert manifest['selection']['mode'] == 'first_frame_at_or_after_each_offset'
+    probe = json.loads(subprocess.check_output([
+        'ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_frames',
+        '-show_entries', 'frame=pts:stream=time_base,start_pts', '-of', 'json', str(recording),
+    ], timeout=30))
+    clock = Fraction(probe['streams'][0]['time_base'])
+    origin = int(probe['streams'][0]['start_pts']) * clock
+    pts = [int(frame['pts']) for frame in probe['frames']]
+    rgb = subprocess.check_output(['ffmpeg', '-v', 'error', '-i', str(recording), '-map', '0:v:0',
+                                   '-fps_mode', 'passthrough', '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-'],
+                                  timeout=30)
+    assert len(rgb) == len(pts) * 96 * 64 * 3
+    assert Fraction(manifest['timeBase']) == clock
+    assert len(manifest['frames']) == len(offsets)
+    with Image.open(output) as sheet:
+        for tile, seconds in enumerate(offsets):
+            index = next(i for i, p in enumerate(pts) if p * clock >= origin + Fraction(str(seconds)))
+            assert manifest['frames'][tile] == {'tile': tile, 'pts': pts[index], 'requestedSeconds': seconds}
+            size = 96 * 64 * 3
+            actual = sheet.crop((tile * 96, 0, (tile + 1) * 96, 64)).tobytes()
+            assert actual == rgb[index * size:(index + 1) * size]
+
+
+@pytest.mark.parametrize(('options', 'message'), [
+    (['--at', '0.1', '8'], 'No frames decoded'),
+    (['--at', '-1'], 'nonnegative'),
+    (['--at', 'nan'], 'finite'),
+    (['--at', '0', '0.2', '--max-frames', '1'], 'max-frames'),
+    (['--at', '0.2', '--start', '1'], 'separate interval'),
+    (['--at', '0.2', '--fps', '2'], 'not allowed'),
+])
+def test_invalid_checkpoints_leave_no_partial_evidence(recording, tmp_path, options, message):
+    sheet, times = tmp_path / 'points.png', tmp_path / 'points.json'
+    result = cli(recording, '--output', sheet, '--timestamps-output', times, *options)
+    assert result.returncode != 0 and message in result.stdout + result.stderr
+    assert not sheet.exists() and not times.exists()

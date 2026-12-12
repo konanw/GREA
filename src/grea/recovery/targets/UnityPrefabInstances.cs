@@ -8,6 +8,8 @@ using UnityEngine;
 public static partial class GreaRecoveryImporter
 {
     static partial void ResolveOptionalStaticSpineInstanceCounterpart(Component source,GameObject target,ref Component destination);
+    static partial void IsDeferredSourceRuntimeMarker(Component component,ref bool deferred);
+    static partial void IsDeferredSourceRuntimeComponent(Component component,Plan plan,NodeSpec source,GameObject previous,ref bool deferred);
     [Serializable] public class PrefabObjectPair { public string instanceObject,templateObject; }
     [Serializable] public class PrefabMountedChildren { public string parent; public string[] roots,nodes; }
     [Serializable] public class PrefabMountedComponent { public string node,component,sourceType,nativeType; }
@@ -40,7 +42,7 @@ public static partial class GreaRecoveryImporter
         }
         to.ApplyModifiedPropertiesWithoutUndo();
     }
-    static void RemapNativeReferences(Component component,Dictionary<UnityEngine.Object,UnityEngine.Object> replacements) {
+    static void RemapNativeReferences(Component component,Dictionary<UnityEngine.Object,UnityEngine.Object> replacements,bool rejectUnmappedTransient=false) {
         // Transform parent/children are exclusively maintained by SetParent and
         // DestroyImmediate. Rewriting m_Children would duplicate live child links.
         if(component is Transform)return;
@@ -51,16 +53,37 @@ public static partial class GreaRecoveryImporter
             if(replacements.TryGetValue(property.objectReferenceValue,out var replacement)) {
                 property.objectReferenceValue=replacement;changed=true;
             }
+            else if(rejectUnmappedTransient&&!EditorUtility.IsPersistent(property.objectReferenceValue))
+                throw new InvalidOperationException("Linked Prefab component references an object outside its owner: "+component.GetType().Name+"."+property.propertyPath);
         }
         if(changed)serialized.ApplyModifiedPropertiesWithoutUndo();
         if(PrefabUtility.IsPartOfPrefabInstance(component))PrefabUtility.RecordPrefabInstancePropertyModifications(component);
     }
+    // A label outline adds its text effect lazily (ExecuteAlways); a saved template can already hold it while the
+    // instance's construction node does not. The effect is owned and reconfigured by the outline on the same node.
+    static string NodePath(Transform node) {
+        var names=new List<string>();for(var t=node;t;t=t.parent)names.Insert(0,t.name);return string.Join("/",names);
+    }
+    static string TemplateBindings(GameObject node) {
+        var marker=node.GetComponent<RecoveredSourceNode>();
+        if(marker==null)return "no marker";
+        return string.Join(", ",(marker.components??new RecoveredSourceNode.Binding[0]).Where(b=>b!=null)
+            .Select(b=>b.type+"->"+(b.native?b.native.GetType().Name:"none")));
+    }
+    static string MissingCounterpart(Component component,GameObject target,Plan plan,NodeSpec source) =>
+        "Native template component has no supported instance counterpart: "+component.GetType().Name+
+        " on "+NodePath(target.transform)+"; template bindings ["+TemplateBindings(target)+"]; instance source components ["+
+        string.Join(", ",(source?.components??new string[0]).Select(k=>plan.FindComponent(k)?.type??"?"))+"]";
+    static bool IsLabelOutlineEffect(Component component) =>
+        (component is CreatorOutlineText || component is NativeStaticTextOutline) &&
+        component.GetComponent<CreatorLabelOutline>() != null;
     static void PairNativeInstanceComponents(GameObject sourceNode,GameObject target,
-        Dictionary<UnityEngine.Object,UnityEngine.Object> replacements,List<KeyValuePair<Component,Component>> pairs) {
+        Dictionary<UnityEngine.Object,UnityEngine.Object> replacements,List<KeyValuePair<Component,Component>> pairs,Plan plan,NodeSpec source) {
         var counters=new Dictionary<Type,int>();
         foreach(var component in sourceNode.GetComponents<Component>().Where(c=>!(c is Transform))) {
             if(component==null)throw new InvalidOperationException("Missing component in native instance source");
             bool derived=false;IdentifyOptionalSpineDerivedComponent(component,ref derived);if(derived)continue;
+            if(IsLabelOutlineEffect(component))continue;
             var type=component.GetType();int index=counters.TryGetValue(type,out var count)?count:0;counters[type]=index+1;
             var candidates=target.GetComponents(type);
             Component destination=null;
@@ -72,7 +95,14 @@ public static partial class GreaRecoveryImporter
         foreach(var component in target.GetComponents<Component>().Where(c=>!(c is Transform))) {
             if(component is CanvasGroup)continue;
             bool derived=false;IdentifyOptionalSpineDerivedComponent(component,ref derived);if(derived)continue;
-            if(!pairs.Any(p=>p.Value==component))throw new InvalidOperationException("Native template component has no supported instance counterpart: "+component.GetType().Name);
+            if(pairs.Any(p=>p.Value==component))continue;
+            if(IsLabelOutlineEffect(component))continue;
+            // Source runtime markers on saved templates are populated after the
+            // instance has replaced the temporary source nodes. Do not treat a
+            // template marker as a source-authored native component.
+            bool deferred=false;IsDeferredSourceRuntimeMarker(component,ref deferred);if(deferred)continue;
+            IsDeferredSourceRuntimeComponent(component,plan,source,sourceNode,ref deferred);if(deferred)continue;
+            throw new InvalidOperationException(MissingCounterpart(component,target,plan,source));
         }
     }
     static void PrepareNativeInstances(Plan plan,string owner,Dictionary<string,GameObject> nodes,Dictionary<string,NodeSpec> sourceNodes) {
@@ -94,7 +124,7 @@ public static partial class GreaRecoveryImporter
                     if(!templateNodes.ContainsKey(pair.templateObject)||!nodes.ContainsKey(pair.instanceObject))throw new InvalidOperationException("Native instance mapping unavailable");
                     var old=nodes[pair.instanceObject];var target=templateNodes[pair.templateObject].gameObject;
                     replacements.Add(old,target);replacements.Add(old.transform,target.transform);
-                    PairNativeInstanceComponents(old,target,replacements,pairs);
+                    PairNativeInstanceComponents(old,target,replacements,pairs,plan,sourceNodes[pair.instanceObject]);
                 }
                 foreach(var group in instance.mountedChildren??new PrefabMountedChildren[0]) {
                     if(!nodes.ContainsKey(group.parent))throw new InvalidOperationException("Mounted parent missing");

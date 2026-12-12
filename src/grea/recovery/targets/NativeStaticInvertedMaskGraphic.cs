@@ -3,7 +3,7 @@ using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace GreaRecovery.StaticMaskSort
+namespace Grea.StaticMaskSort
 {
     /// <summary>Stencil geometry for an inverted RECT: canvas extent with the mask rect removed.</summary>
     [AddComponentMenu("")]

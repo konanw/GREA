@@ -177,8 +177,16 @@ def acquire(settings,offline=False):
         while any(r['id'].casefold()==name for r in entries):name+='-remote'
         entries.append(dict(id=name,path=str(fetched)))
         derived=out/'input-set.json'
-        write_json(derived,dict(schemaVersion=1,sourceProfile=selected['sourceProfile'],game=selected['identity'],inputs=entries,
-                               limits=dict(maxInputBytes=selected['maxInputBytes'])))
+        limits = dict(maxInputBytes=selected['maxInputBytes'])
+        if selected.get('maxDirectoryBytes') is not None:
+            limits['maxDirectoryBytes'] = selected['maxDirectoryBytes']
+        document=dict(schemaVersion=1,sourceProfile=selected['sourceProfile'],game=selected['identity'],inputs=entries,limits=limits)
+        if selected.get('configJsonFrame') is not None:document['configJsonFrame']=selected['configJsonFrame']
+        if selected.get('fragmentTextureOrigins'):document['fragmentTextureOrigins']=selected['fragmentTextureOrigins']
+        if selected.get('remoteAssets'):
+            document['remoteAssets']=[{k:v for k,v in row.items() if k!='inputRoot' and v is not None}
+                                      for row in selected['remoteAssets']]
+        write_json(derived,document)
         input_set(derived)
     return dict(inputSet=derived,receipt=out/'acquisition.json',summary=summary)
 

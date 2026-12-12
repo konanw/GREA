@@ -1,0 +1,250 @@
+{
+  "schemaVersion": 1,
+  "stage": "Render targets, runtime sprite frames, material properties and subtree camera presentation",
+  "editor": "Unity 6000.6.2f1",
+  "renderer": "Metal",
+  "packageSourceBaseline": "2.4.15",
+  "otherSdkBaseline": "3.8.8",
+  "isolatedFixtures": {
+    "24": {
+      "sourceMode": "normal package fixture",
+      "logSha256": "fb29b68fda2838db5263b79006d87ace94c541f9d567ccfec335815375c01236",
+      "allocatedReadbackRGBA": [
+        64,
+        128,
+        191,
+        255
+      ],
+      "subarrayByteOffset": 2,
+      "resized": [
+        3,
+        4
+      ],
+      "destructionChecked": true,
+      "cameraSubtreePixelRGBA": [
+        255,
+        0,
+        0,
+        255
+      ],
+      "frameCropAndOriginalSize": true
+    },
+    "38": {
+      "sourceMode": "normal package fixture",
+      "logSha256": "3b4e4c65916b180397eb8bd7dddfd26bd51431c6d929bd5197a744ff78b33f9c",
+      "allocatedReadbackRGBA": [
+        64,
+        128,
+        191,
+        255
+      ],
+      "subarrayByteOffset": 2,
+      "resized": [
+        3,
+        4
+      ],
+      "destructionChecked": true,
+      "cameraSubtreePixelRGBA": [
+        255,
+        0,
+        0,
+        255
+      ],
+      "uninitializedResizeAndWindowEvent": true
+    }
+  },
+  "package": {
+    "inputFiles": 16728,
+    "inputBytes": 809934334,
+    "status": "partial",
+    "inputSetSha256": "0f029f6a75a30517bf85e2a355b61bed10d280e9ed5cf9b0911eb6de3513c46c",
+    "sourceStartup": "installed",
+    "conversionReceiptSha256": "bdf5e4f001bdf82b7a83f237d8bc848e46714601fe462b48653010269f671a7f",
+    "indexedMaterialCount": 32,
+    "remainingPassCount": 4,
+    "remainingPassReasons": [
+      "requires an external GLSL extension, include or version",
+      "requires source depth or stencil",
+      "unsupported vertex input a_dist"
+    ]
+  },
+  "originalEntryRuns": {
+    "fresh": {
+      "homeInput": true,
+      "persistedRegistryReadback": true,
+      "exitCode": 0,
+      "localServerPortClosed": true,
+      "foregroundSamples": 195,
+      "becameForeground": false
+    },
+    "reopened": {
+      "homeInput": true,
+      "persistedRegistryReadback": true,
+      "exitCode": 0,
+      "localServerPortClosed": true,
+      "foregroundSamples": 69,
+      "becameForeground": false
+    }
+  },
+  "requestedFramebuffer": [
+    750,
+    1334
+  ],
+  "actualFramebuffer": [
+    750,
+    1334
+  ],
+  "input": "process-local virtual pointer",
+  "sourcePassSizes": [
+    [
+      750,
+      1334
+    ],
+    [
+      525,
+      933
+    ],
+    [
+      367,
+      653
+    ],
+    [
+      257,
+      457
+    ],
+    [
+      367,
+      653
+    ],
+    [
+      525,
+      933
+    ],
+    [
+      750,
+      1334
+    ]
+  ],
+  "sampling": {
+    "fresh": [
+      {
+        "chain": 0,
+        "passes": [
+          {
+            "opaqueEdgeChannels": 3497,
+            "meanErrorBytes": 0.2571,
+            "unfilteredErrorBytes": 5.6777
+          },
+          {
+            "opaqueEdgeChannels": 1406,
+            "meanErrorBytes": 0.2547,
+            "unfilteredErrorBytes": 2.7938
+          },
+          {
+            "opaqueEdgeChannels": 462,
+            "meanErrorBytes": 0.252,
+            "unfilteredErrorBytes": 2.2979
+          },
+          {
+            "opaqueEdgeChannels": 1437,
+            "meanErrorBytes": 0.2852,
+            "unfilteredErrorBytes": 2.7243
+          },
+          {
+            "opaqueEdgeChannels": 2139,
+            "meanErrorBytes": 0.2937,
+            "unfilteredErrorBytes": 2.0359
+          },
+          {
+            "opaqueEdgeChannels": 3751,
+            "meanErrorBytes": 0.2815,
+            "unfilteredErrorBytes": 1.8125
+          }
+        ]
+      }
+    ],
+    "reopened": [
+      {
+        "chain": 0,
+        "passes": [
+          {
+            "opaqueEdgeChannels": 3499,
+            "meanErrorBytes": 0.2571,
+            "unfilteredErrorBytes": 5.6654
+          },
+          {
+            "opaqueEdgeChannels": 1408,
+            "meanErrorBytes": 0.2527,
+            "unfilteredErrorBytes": 2.806
+          },
+          {
+            "opaqueEdgeChannels": 461,
+            "meanErrorBytes": 0.253,
+            "unfilteredErrorBytes": 2.2941
+          },
+          {
+            "opaqueEdgeChannels": 1439,
+            "meanErrorBytes": 0.2829,
+            "unfilteredErrorBytes": 2.7218
+          },
+          {
+            "opaqueEdgeChannels": 2142,
+            "meanErrorBytes": 0.2934,
+            "unfilteredErrorBytes": 2.0362
+          },
+          {
+            "opaqueEdgeChannels": 3758,
+            "meanErrorBytes": 0.282,
+            "unfilteredErrorBytes": 1.8125
+          }
+        ],
+        "display": "home-settings.png",
+        "screenErrorBytes": 0.2797,
+        "unfilteredScreenErrorBytes": 2.4431
+      },
+      {
+        "chain": 1,
+        "passes": [
+          {
+            "opaqueEdgeChannels": 3510,
+            "meanErrorBytes": 0.2575,
+            "unfilteredErrorBytes": 5.6598
+          },
+          {
+            "opaqueEdgeChannels": 1405,
+            "meanErrorBytes": 0.253,
+            "unfilteredErrorBytes": 2.807
+          },
+          {
+            "opaqueEdgeChannels": 460,
+            "meanErrorBytes": 0.2525,
+            "unfilteredErrorBytes": 2.3083
+          },
+          {
+            "opaqueEdgeChannels": 1437,
+            "meanErrorBytes": 0.2847,
+            "unfilteredErrorBytes": 2.7253
+          },
+          {
+            "opaqueEdgeChannels": 2136,
+            "meanErrorBytes": 0.294,
+            "unfilteredErrorBytes": 2.0387
+          },
+          {
+            "opaqueEdgeChannels": 3743,
+            "meanErrorBytes": 0.2824,
+            "unfilteredErrorBytes": 1.8138
+          }
+        ],
+        "display": "home-settings-reopened.png",
+        "screenErrorBytes": 0.2797,
+        "unfilteredScreenErrorBytes": 2.4431
+      }
+    ]
+  },
+  "settingsDismissedAndReopened": true,
+  "sourceMovieClipRegressionSha256": "ea36d46073bf3aa3a9eb3e87a13a8ba482fc0bdddf615676cc5fa15d33793fb1",
+  "startupEvidenceSha256": "ed7f94db9b2d1ac48fe1d3a2edeb7051775ad2d029517d3f6c0892bd705eba3b",
+  "pixelEvidenceSha256": "3439a9c0a04244f68076f37e698cbd6d82dd93fb159fb1e41f99da78b9b2ed11",
+  "scope": "Source package uses Creator 2.4. The Creator 3.8 standard color target, typed buffer, frame and resize lifecycle were exercised in a separate native Player."
+}

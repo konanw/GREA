@@ -8,7 +8,7 @@ using System.Globalization;
 using UnityEngine;
 using UnityEditor;
 using TMPro;
-namespace GreaRecovery.CodeRecovery {
+namespace Grea.CodeRecovery {
 public static class NumericCodeVerifier {
     [Serializable] public class Presentation { public string fontPath; public string text; public float fontSize; public float lineHeight; public float spacing; public int horizontalAlign; public int verticalAlign; public int sourceOverflow; public bool bold; public bool wrap; public bool enabled; public int[] color; }
     [Serializable] public class Binding { public string sourceNode; public string sourceComponent; public int[] childIndices; public Presentation presentation; }

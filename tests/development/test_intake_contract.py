@@ -1,5 +1,6 @@
 import copy
 import json
+from pathlib import PureWindowsPath
 from pathlib import Path
 import unittest
 
@@ -282,6 +283,21 @@ class AdditiveIntakeContractTests(unittest.TestCase):
         self.assert_invalid(value, "PATH")
         value = spec(); value["evidence"] = [{"path": "/missing/but-not-read.json", "sha256": HASH}]
         self.assertIs(validate_spec(value), value)
+
+    def test_windows_evidence_requires_an_unambiguous_absolute_path(self):
+        evidence = PureWindowsPath("C:/work/evidence/intake.json")
+        for path in (str(evidence), evidence.as_posix()):
+            with self.subTest(path=path):
+                value = spec()
+                value["evidence"] = [{"path": path, "sha256": HASH}]
+                self.assertIs(validate_spec(value), value)
+        for path in (r"C:evidence.json", r"\evidence.json", r"C:\work\..\evidence.json",
+                     r"C:\work\evidence.json:stream", r"C:\work/evidence.json",
+                     r"\\?\C:\work\evidence.json"):
+            with self.subTest(path=path):
+                value = spec()
+                value["evidence"] = [{"path": path, "sha256": HASH}]
+                self.assert_invalid(value, "PATH")
 
     def test_total_field_budget_is_enforced_before_field_validation(self):
         value = spec()

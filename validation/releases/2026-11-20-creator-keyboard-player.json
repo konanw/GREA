@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "stage": "Creator keyboard input through the normal Unity package export",
+  "engine": "Unity 6000.6.2f1",
+  "target": "macOS arm64",
+  "playerSettings": {
+    "activeInputHandler": 0
+  },
+  "submission": "CoreGraphics key-down and key-up to each running Player process",
+  "observed": [
+    "source event inheritance and key codes",
+    "listener target, once, remove and dispatch",
+    "native key down and up in both versions",
+    "held-key events in Creator 3.8"
+  ],
+  "players": [
+    {
+      "baseline": "24",
+      "source": "d09bdf94d59b078818003178ac07ecfdcf67be70c8de47c98c310ed3e5367dd4",
+      "playerLog": "2e71043b3d98b8b2d81e1f9b6bf5dad4413011a7938a575b4206273d4dbf4775",
+      "keyboardCodes": "fc7f91c7268bfa537c1b85a15b01e9b2ac9b30fe39accd61891b3a14babfa50e",
+      "completionMarker": "GREA native input fixture completed 24"
+    },
+    {
+      "baseline": "38",
+      "source": "d06398cb8c0330b7b4f396f55abc34bce678fcab3d3cce422ef7c586bf39a6e4",
+      "playerLog": "990a59b1d7950e3ed43a19ede4bc6ff1d7eeecda5aa889c7c5463941a63e565d",
+      "keyboardCodes": "f0f721de7b88d70f30b5e9fb66bec1fa3341fde58c0a4d2081a36d3988b03972",
+      "completionMarker": "GREA native input fixture completed 38"
+    }
+  ],
+  "adapterSource": "74f80d268ba40e52537e768f6c14f14bfca0bcb3e880d88ac9c761cfdfff00d0",
+  "limits": "No device accelerometer or non-keyboard system input validation."
+}

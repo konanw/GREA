@@ -10,12 +10,29 @@ MEMORY = {'char':(0x2f,1,0x3b),'sbyte':(0x2c,0,0x3a),'long':(0x29,3,0x37),'ulong
           'enum':(0x28,2,0x36)}
 
 
+class FieldWidthMismatch(ValueError):
+    def __init__(self, storage, opcode, store):
+        super().__init__('State field access width or alignment differs: '+str(storage)+' op '+hex(opcode)+(' store'if store else''))
+        self.storage=storage
+
+
+# A read narrower than, or reinterpreting, a registered scalar field observes exactly these bits of its value
+# (wasm32 is little-endian): (registered storage, load opcode) -> (C# result type, expression template).
+REINTERPRETED_READS={
+    **{(s,0x28):('int','unchecked((int)({}))') for s in ('long','ulong')},
+    **{(s,op):(kind,'unchecked(('+kind+')({}))') for s in ('int','uint','long','ulong','enum')
+       for op,kind in ((0x2c,'sbyte'),(0x2d,'byte'),(0x2e,'short'),(0x2f,'ushort'))},
+    ('float',0x28):('int','System.BitConverter.SingleToInt32Bits({})'),
+    ('double',0x29):('long','System.BitConverter.DoubleToInt64Bits({})'),
+}
+
+
 def field_at(fields, offset, opcode, alignment, *, store=False):
     field=fields.get(offset)
     if not field:raise ValueError('Unproved source field offset')
     memory=MEMORY.get(field['storage'])
     if not memory or (memory[2 if store else 0],memory[1])!=(opcode,alignment):
-        raise ValueError('State field access width or alignment differs: '+str(field.get('storage'))+' op '+hex(opcode)+(' store'if store else''))
+        raise FieldWidthMismatch(field.get('storage'),opcode,store)
     return field
 
 
@@ -102,7 +119,36 @@ def scalar(body, fields, parameters, result, *, constructor=False, static=False,
     return dict(kind='fluent-stores'if fluent else'empty-constructor'if not lines else'constructor-stores'if constructor else'field-stores',source='\n'.join(lines),fields=sorted(set(used)))
 
 
-def struct_accessor(body, fields, parameters, result):
+def word_copy_getter(body, size):
+    """Prove a struct-returning getter copies one value field word for word: `return this.<field>;`.
+
+    The IL2CPP ABI is (result pointer, this, method). Each 8-byte word is one
+    `local.get 0; local.get 1; [i32.const -k; i32.sub;] i64.load a; i64.store b`
+    group, in any order; the loaded source offsets must be `base + b` for every
+    destination word 0, 8, ..., size-8 exactly once. Returns `base`; raises otherwise.
+    """
+    if size<=0 or size%8:raise ValueError('Word copy needs whole 8-byte words')
+    code,_=instructions(body,state_constants=True,typed_locals=True,object_abi=True)
+    if not code or code[-1]!=(0x0b,):raise ValueError('Word copy getter lacks its end')
+    pairs={};i=0;ops=code[:-1]
+    while i<len(ops):
+        if ops[i:i+2]!=[(0x20,0),(0x20,1)]:raise ValueError('Word copy group shape differs')
+        i+=2;bias=0
+        if i+1<len(ops) and ops[i][0]==0x41 and ops[i+1]==(0x6b,):
+            bias=-ops[i][1];i+=2
+        if i+1>=len(ops) or ops[i][:2]!=(0x29,3) or ops[i+1][:2]!=(0x37,3):raise ValueError('Word copy load/store shape differs')
+        source=bias+ops[i][2];destination=ops[i+1][2];i+=2
+        if destination in pairs:raise ValueError('Word copy stores one destination twice')
+        pairs[destination]=source
+    if sorted(pairs)!=list(range(0,size,8)):raise ValueError('Word copy does not cover the whole value')
+    bases={source-destination for destination,source in pairs.items()}
+    if len(bases)!=1:raise ValueError('Word copy reads more than one field')
+    base=bases.pop()
+    if base<8:raise ValueError('Word copy source is not an instance field')
+    return base
+
+
+def struct_accessor(body, fields, parameters, result, *, payload_words=None):
     """Match bit-preserving IL2CPP packed-word copies of Unity value types."""
     if not body.startswith(bytes.fromhex('01017e')):raise ValueError('Expected one i64 packing temporary')
     getter=not parameters;cursor=3;loads=[];stores=[]
@@ -125,10 +171,10 @@ def struct_accessor(body, fields, parameters, result):
         consume('422086842103')
         for half in range(2):
             consume('20002003'if half==0 else'20002003422088');consume('a73602');stores.append(offset())
-    if body[cursor:]!=b'\x0b' or len(loads)!=len(stores):raise ValueError('Incomplete struct accessor copy')
+    if body[cursor:]!=b'\x0b' or not loads or len(loads)!=len(stores):raise ValueError('Incomplete struct accessor copy')
     base=loads[0]if getter else stores[0];f=fields.get(base)
-    if not f or words.get(f['type'])!=len(loads):raise ValueError('Packed copy is not a supported source value type')
-    count=words[f['type']]
+    count=payload_words if payload_words is not None else words.get(f['type']) if f else None
+    if not f or count!=len(loads):raise ValueError('Packed copy is not a supported source value type')
     if loads!=[base+i*4 if getter else i*4 for i in range(count)]or stores!=[i*4 if getter else base+i*4 for i in range(count)]:
         raise ValueError('Reordered or incomplete struct field copy')
     if getter and result==f['identity']:

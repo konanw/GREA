@@ -263,8 +263,8 @@ def execute(project, output, editor, budget_seconds=1200, format_profile='none')
     interrupted = []
     handlers = {}
     try:
-        with console.open('w') as stream:
-            child = subprocess.Popen([str(editor),'-batchmode','-nographics','-quit','-projectPath',str(work),'-executeMethod','GreaRecovery.UnityRecovery.SourceVerifier.Run','-logFile',str(log)],
+        with console.open('w', newline="\n") as stream:
+            child = subprocess.Popen([str(editor),'-batchmode','-nographics','-quit','-projectPath',str(work),'-executeMethod','Grea.UnityRecovery.SourceVerifier.Run','-logFile',str(log)],
                                      cwd=work,stdout=stream,stderr=subprocess.STDOUT)
             result['pid'] = child.pid
             write_json(receipt,result)
@@ -335,8 +335,18 @@ def finish_conversion(conversion, settings, format_profile='none'):
         conversion['nativeExecution'] = dict(status='not_run',reason='CONVERSION_INCOMPLETE')
     else:
         try:
-            proof = execute(candidate,settings['output'],settings['editors']['unity-6000.6.2f1-ugui'],settings['budget'],format_profile)
+            exports = conversion.get('exportTrees', [])
+            editor = settings['editors']['unity-6000.6.2f1-ugui']
+            if any(r['objectsWithLayout'] for r in exports):
+                from grea.recovery.unity import unity_field_native
+                proof = unity_field_native.execute(candidate, settings['output'], editor, settings['budget'], exports)
+            else:
+                proof = execute(candidate,settings['output'],editor,settings['budget'],format_profile)
             conversion['nativeExecution'] = dict(status=proof['status'],processExited=proof['processExited'],report=str(settings['output']/'execution-result.json'),error=proof.get('error') or proof.get('readback',{}).get('error'))
+            if 'byLayout' in proof:
+                conversion['validation']['editor'] = proof['status']
+                conversion['nativeExecution']['byLayout'] = proof['byLayout']
+                conversion['projects'][0]['serializedFieldStatus'] = proof['status']
             if proof['status'] == 'resource_subset_verified':
                 conversion['validation']['editor'] = 'resource_subset_verified'
                 conversion['projects'][0]['resourceStatus'] = 'leaf-prefab-sprite-references-save-reload-verified'

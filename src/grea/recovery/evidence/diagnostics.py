@@ -12,6 +12,7 @@ from grea.recovery.sources.compiled import fail
 
 NAMES=('conversion-result.json','manifest.json','recovery-manifest.json','acquisition.json',
        'verification.json','execution-result.json','validation.json','field-plan.json',
+       'spine-attachment-audit.json',
        'SourceInspection/typed-objects.json','Analysis/Evidence/unity-typed-objects.json',
        'Analysis/Readback/editor-readback.json','Analysis/Tasks/handoff.json',
        'Analysis/Tasks/initial-handoff.json','Analysis/Tasks/full-resource-handoff.json',
@@ -116,6 +117,15 @@ def diagnose(source,output,evidence=(),max_issues=2000,max_document_bytes=32*102
                     'Resume the exact manifest into a fresh acquisition layer; for 404 obtain the exact original version/cache. Never synthesize replacement bytes.',doc,
                     details={k:row[k]for k in ('httpStatus','expectedSha256','expectedBytes','attempts')if k in row})
         for row in data.get('skeletons',[]):
+            if data.get('scope') == 'binary-skeleton-and-atlas-text':
+                if (isinstance(row, dict) and row.get('status') in ('blocked', 'unverified')
+                        and isinstance(row.get('code'), str) and isinstance(row.get('sourceId'), str)):
+                    add(row['code'], 'resource-closure', dict(sourceId=row['sourceId']), row.get('skeletonPath'),
+                        'The pinned Spine binary and atlas text did not pass the attachment audit',
+                        'Inspect the source closure and the pinned runtime. For a missing region, verify the original atlas composition.',
+                        doc, 'error' if row['status'] == 'blocked' else 'warning',
+                        details={key: row[key] for key in ('sourceVersion', 'region', 'attachment', 'atlasPath', 'closureStatus') if key in row})
+                continue
             native=row.get('nativeValidation')
             if native not in ('passed','pass','verified'):
                 add('SPINE_RUNTIME_REQUIRED' if row.get('runtime')=='not_installed' else 'SPINE_VERSION_UNSUPPORTED' if row.get('runtime')=='source_version_requires_adapter' else 'SPINE_NATIVE_PLAYBACK_PENDING',
@@ -173,5 +183,5 @@ def diagnose(source,output,evidence=(),max_issues=2000,max_document_bytes=32*102
     text+='| Code | Source | Target | Next action |\n|---|---|---|---|\n'
     for row in rows[:50]:text+='| '+' | '.join(_clean(str(x)).replace('|','\\|').replace('\n',' ') for x in [row['code'],row['source'],row['target']or'',row['nextAction']])+' |\n'
     if omitted or len(rows)>50:text+='\nSee diagnostics.json for bounded coverage, all emitted identities, and omissions.\n'
-    (out/'DIAGNOSTICS.md').write_text(text,encoding='utf-8')
+    (out/'DIAGNOSTICS.md').write_text(text,encoding='utf-8', newline="\n")
     return dict(status=report['status'],coverage=report['coverage'],counts=dict(counts),report=str(out/'diagnostics.json'))

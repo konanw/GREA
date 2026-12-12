@@ -182,6 +182,19 @@ def capabilities():
             verification="six roles, explicit ownership, same JSON schema; no production deploy or payment success",
         ),
         dict(
+            id="server.codec-extract/codec-go",
+            state="implemented",
+            effects="create-only-description-and-go-package",
+            verification="pack and unpack walked independently and compared; unproved shapes are refused; generated Go round-trip tested",
+        ),
+        dict(
+            id="server.codec-samples",
+            state="requires_provider",
+            provider=".NET 8 SDK",
+            effects="temporary-project-and-sample-json",
+            verification="recovered classes compiled unchanged; bytes come from their own pack, unpack read back and repacked",
+        ),
+        dict(
             id="server.toolchain/protocol-tools/check/build",
             state="requires_provider",
             provider="Go + protoc + pinned Go plugins",

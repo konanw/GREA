@@ -2,7 +2,7 @@ import tempfile,unittest
 from pathlib import Path
 from grea.recovery.io import read,load
 from grea.recovery.layout.verify import scan
-from grea.recovery.unity.unity_layout import relocate
+from grea.recovery.unity.unity_layout import relocate, resource_text_origins
 
 YAML='%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n--- !u!{cls} &{fid}\n{body}\n'
 
@@ -37,6 +37,43 @@ def export(root):
 
 
 class UnityLayoutTests(unittest.TestCase):
+    def test_keeps_exact_source_textasset_resources_key_without_serialized_consumers(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            payload = '{"sample": "Textures/Sample"}'
+            good = 'Assets/Resources/Lookup/Index.bytes'
+            changed = 'Assets/Resources/Lookup/Changed.bytes'
+            external = 'Assets/Resources/Lookup/External.bytes'
+            ambiguous = 'Assets/Resources/Lookup/Ambiguous.bytes'
+            code = 'Assets/Resources/Lookup/Runtime.dll.bytes'
+            paths = [good, changed, external, ambiguous, code]
+            entries = []
+            objects = []
+            for i, relative in enumerate(paths, 1):
+                put(root, relative, 'different payload' if relative == changed else payload, str(i)*32)
+                entries.append([relative.lower(), {'asset': {'$type': 'UnityPPtr',
+                                'fileId': '1' if relative == external else '0', 'pathId': str(i)}}])
+                objects.append(dict(file='0', pathId=str(i), type='TextAsset', classId=49, status='parsed',
+                                    data={'m_Script': payload}))
+            document = {'files': [{'id': '0', 'name': 'CAB-test'}],
+                        'objects': [dict(file='0', pathId='0', type='AssetBundle', status='parsed',
+                                         data={'m_Container': entries}), *objects]}
+            origins = list(resource_text_origins(document, 'a'*64))
+            conflicting = next(row for row in resource_text_origins(document, 'b'*64)
+                               if row[0] == ambiguous.lower())
+            self.assertEqual({row[0] for row in origins}, {p.lower() for p in (good, changed, ambiguous)})
+            original_meta = (root / (good+'.meta')).read_bytes()
+            relocate(root, resource_text=[*origins, conflicting])
+            receipt = load(read(root/'Analysis/Mappings/unity-relocation.json'))
+            by_source = {move['source']: move for move in receipt['moves']}
+            target = 'Assets/Game/Content/Data/Resources/Lookup/Index.bytes'
+            self.assertEqual(by_source[good]['target'], target)
+            self.assertEqual(by_source[good]['reason'], 'source-text-resources-key-kept')
+            self.assertEqual((root/target).read_text(), payload)
+            self.assertEqual((root/(target+'.meta')).read_bytes(), original_meta)
+            for path in (changed, external, ambiguous, code):
+                self.assertTrue(by_source[path]['target'].startswith('SourceRecovery/'))
+
     def test_provider_export_moves_to_grea_recovery_project_with_identities(self):
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp).resolve();export(root)

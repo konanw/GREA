@@ -74,7 +74,7 @@ def snapshot(source, unity_root, output, extras=()):
               'includes': includes, 'files': files,
               'treeSha256': hashlib.sha256(json.dumps(files, sort_keys=True, separators=(',', ':')).encode()).hexdigest()}
     output.parent.mkdir(parents=True, exist_ok=True)
-    with output.open('x') as stream:
+    with output.open('x', newline="\n") as stream:
         json.dump(result, stream, indent=2); stream.write('\n')
     return {'files': len(files), 'treeSha256': result['treeSha256'], 'sourceWritten': False}
 

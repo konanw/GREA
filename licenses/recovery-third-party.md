@@ -7,6 +7,8 @@ monkey distributes independent Python implementations adapted from GREA and the 
 
 Pillow12.2.0 and pypinyin0.55.0 (MIT, https://pypi.org/project/pypinyin/0.55.0/) are external runtime dependencies; texture2ddecoder1.0.6 is optional. Their distributions supply their own license texts. Node.js, Unity and Cocos Creator are external tools and are not bundled.
 
+Babel and regenerator may be supplied by an external Creator SDK to lower JavaScript generators. The generated candidate retains the exact Babel runtime helper sources and copies the provider's Babel and regenerator MIT license texts into its `Licenses/` directory. They are not bundled with this repository.
+
 No private game source/assets, editor binaries or private tool implementations are distributed. Descriptions of independently implemented behavior do not extend this repository's license to external private tools. Algorithm provenance and limitations are recorded in `docs/PROVENANCE.md`.
 
 

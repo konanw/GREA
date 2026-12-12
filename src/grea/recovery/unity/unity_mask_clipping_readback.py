@@ -115,12 +115,17 @@ def _texture_owner_row(owned_files, texture_path):
     return row if isinstance(row, dict) else None
 
 
-def _canonical_texture_id(source_id, sprite_frame_id):
+def _canonical_texture_id(source_id, sprite_frame_id, resolved=None):
     if not isinstance(source_id, str) or ':' not in source_id:
         raise ValueError('source Mask ID has no bundle namespace')
     bundle = source_id.split(':',1)[0]
     if not bundle or not isinstance(sprite_frame_id, str) or not sprite_frame_id:
         raise ValueError('source SpriteFrame identity is malformed')
+    if resolved is not None:
+        if (not isinstance(resolved, str) or not resolved.partition(':')[0] or
+                ':' in sprite_frame_id or resolved.partition(':')[2] != sprite_frame_id):
+            raise ValueError('redirected SpriteFrame identity differs from its source UUID')
+        return resolved
     if sprite_frame_id.startswith(bundle + ':'):
         return sprite_frame_id
     if ':' in sprite_frame_id:
@@ -333,7 +338,8 @@ def verify(instruction, readback, candidate_root=None, *, candidate=None, owned_
                     if not (pixel[3]<=12 if label=='outside' and enabled else white):
                         raise ValueError('actual PNG pixels fail inside/outside stencil expectation')
                 if spec['maskType'] == 2:
-                    expected_texture_id = _canonical_texture_id(sid,spec.get('spriteFrameUuid'))
+                    expected_texture_id = _canonical_texture_id(spec.get('sourceOriginId') or sid, spec.get('spriteFrameUuid'),
+                                                                spec.get('resolvedSpriteFrameId'))
                     texture = [row for row in instruction.get('textures', [])
                                if isinstance(row, dict) and row.get('id') == expected_texture_id]
                     if len(texture) != 1:

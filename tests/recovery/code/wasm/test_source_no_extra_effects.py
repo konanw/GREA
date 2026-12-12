@@ -41,6 +41,46 @@ def test_unknown_metadata_and_nonvoid_results_are_rejected():
     with pytest.raises(ValueError):proof(signature=dict(params=[127],results=[127]))
 
 
+def test_reviewed_class_initialization_runs_before_exact_base_call():
+    from grea.recovery.code.wasm.owner_candidates import render_owner
+    original=dict(candidate(),typeIndex=3)
+    helper=dict(allowedTypes=[3],sourceHelper=dict(sha256='a'*64))
+    options=dict(initializer=None,resolve_usage=lambda _:dict(kind='type-info',type=dict(typeDefinitionIndex=3)),
+                 constructor=True,base_candidates=[original],class_initializers={('direct',7,0):helper},
+                 resolve_call=lambda k:original if k==('direct',8,0) else None)
+    body=bytes.fromhex('00412028020010072000410010080b')
+    result=recognize(body,SIG,**options)
+    assert result['kind']=='guarded-base-constructor' and result['baseConstructor']['classInitialization']['source']==helper['sourceHelper']
+    member=dict(metadataMethodIndex=2,signature='public void .ctor() { }')
+    code,_=render_owner('public class Child : Example.Base','','',[member],{2:result['constructorBody']},
+                        constructor_initializers={2:result['baseConstructor']['initializer']},constructor_guards={2:result['source']})
+    assert 'public Child() : this(GreaBaseGuard2.Run())' in code
+    assert 'RunClassConstructor(typeof(global::Example.Base).TypeHandle)' in code
+    assert 'private Child(GreaBaseGuard2 _) : base()' in code
+    for change in (dict(base_candidates=[dict(original,typeIndex=4)]),dict(class_initializers={}),
+                   dict(resolve_call=lambda k:None)):
+        with pytest.raises(ValueError):recognize(body,SIG,**(options|change))
+
+
+@pytest.mark.parametrize('dispatch,call', [
+    (('direct', 7, 0), '1007'),
+    (('indirect', 17, 2), '4111110200'),
+])
+def test_class_initializer_survives_an_inlined_empty_base_constructor(dispatch,call):
+    body = bytes.fromhex('004120280200'+call+'0b')
+    original = dict(candidate(), typeIndex=3)
+    options = dict(initializer=None, resolve_usage=lambda _: dict(kind='type-info', type=dict(typeDefinitionIndex=3)),
+                   constructor=True, class_initializers={dispatch: dict(allowedTypes=[3], sourceHelper={})})
+    result = recognize(body, SIG, base_candidates=[original], **options)
+    assert result['kind'] == 'guarded-base-constructor'
+    assert result['baseConstructor']['proof'] == 'original-empty-base-body'
+    with pytest.raises(ValueError):
+        recognize(body, SIG, base_candidates=[dict(original, body=bytes.fromhex('00200041073602080b'))], **options)
+    for changed in ('4112110200', '4111110300'):
+        with pytest.raises(ValueError):
+            recognize(bytes.fromhex('004120280200'+changed+'0b'), SIG, base_candidates=[original], **options)
+
+
 def test_erased_base_requires_every_bound_implementation_to_be_empty():
     p=proof(constructor=True,bases=[candidate()]);assert p['baseConstructor']['initializer']==' : base()'
     assert p['dependenciesNotClaimedRestored']==[9]
@@ -59,7 +99,7 @@ def test_original_nonempty_base_call_is_retained_with_dead_hidden_argument():
     with pytest.raises(ValueError):proof(bytes.fromhex('002000200010090b'),constructor=True,bases=[c],resolve_call=resolve)
 
 
-def raw_fixture(root,*,erased=False,nonempty_erased=False,private=False,live_hidden=False):
+def raw_fixture(root,*,erased=False,nonempty_erased=False,private=False,live_hidden=False,padded=False):
     import json,struct
     from pathlib import Path
     from recovery.code.wasm.test_folded_base_constructor import fixture
@@ -69,9 +109,12 @@ def raw_fixture(root,*,erased=False,nonempty_erased=False,private=False,live_hid
     raw=bytearray((root/'metadata').read_bytes());at=struct.unpack_from('<I',raw,8+5*8)[0]
     for i in range(2):struct.pack_into('<H',raw,at+i*32+30,0)
     (root/'metadata').write_bytes(raw);q['metadata']['sha256']=hashlib.sha256(raw).hexdigest()
-    dump=(root/'dump').read_text().replace('.ctor(int value)','.ctor()').replace('.ctor(int input)','.ctor()');(root/'dump').write_text(dump);q['dump']['sha256']=hashlib.sha256(dump.encode()).hexdigest()
+    dump=(root/'dump').read_text().replace('.ctor(int value)','.ctor()').replace('.ctor(int input)','.ctor()');(root/'dump').write_text(dump, newline="\n");q['dump']['sha256']=hashlib.sha256(dump.encode()).hexdigest()
     caller=b'\0\x41'+leb(480)+bytes.fromhex('2802001a0b')if erased else bytes.fromhex('002000200010010b')
     parent=bytes.fromhex('000f0b')if erased and not nonempty_erased else bytes.fromhex('002000'+('2001'if live_hidden else'4109')+'3602080b')
+    if padded:
+        caller=bytes.fromhex('00010b')
+        parent=bytes.fromhex('0001010f0b')
     def integer(data,pos):
         n=shift=0
         while True:
@@ -89,12 +132,12 @@ def raw_fixture(root,*,erased=False,nonempty_erased=False,private=False,live_hid
     (root/'module').write_bytes(out);q['segments'][0]['sha256']=hashlib.sha256(out).hexdigest();p.write_text(json.dumps(q));args.expected_manifest=hashlib.sha256(p.read_bytes()).hexdigest();return args
 
 
-@pytest.mark.parametrize('erased',[False,True])
-def test_raw_original_base_identity_survives_owner_emission(tmp_path,erased):
+@pytest.mark.parametrize('settings',[{},dict(erased=True),dict(padded=True)])
+def test_raw_original_base_identity_survives_owner_emission(tmp_path,settings):
     import json
     from pathlib import Path
     from grea.recovery.code.wasm.owner_candidates import prepare
-    r=json.loads(Path(prepare(raw_fixture(tmp_path,erased=erased))['report']).read_text());m=next(x for x in r['matchedMethods']if x['metadataMethodIndex']==0)
+    r=json.loads(Path(prepare(raw_fixture(tmp_path,**settings))['report']).read_text());m=next(x for x in r['matchedMethods']if x['metadataMethodIndex']==0)
     assert m['source']==''and m['baseConstructor']['metadataMethodIndex']==1
     assert m['baseConstructor']['initializer']==' : base()'and m['dependenciesNotClaimedRestored']==[1]
     child=next(x for x in r['owners']if x['typeIndex']==0);code=(tmp_path/'out'/child['candidate']).read_text()
@@ -141,7 +184,7 @@ def generic_base_fixture(root,*,wrong_argument=False,wrong_method=False):
     for table,data in [(12,struct.pack('<iIhhHH',0,t_index,0,0,0,0)),(14,struct.pack('<iiii',1,1,0,0))]:
         at=len(raw);raw.extend(data);struct.pack_into('<II',raw,8+table*8,at,len(data))
     (root/'metadata').write_bytes(raw);q['metadata']['sha256']=hashlib.sha256(raw).hexdigest()
-    dump=(root/'dump').read_text().replace('Child : Parent','Child : Parent<Child>').replace('class Parent //','class Parent<T> //').replace('// RVA: 0x1','// RVA: -1');(root/'dump').write_text(dump);q['dump']['sha256']=hashlib.sha256(dump.encode()).hexdigest()
+    dump=(root/'dump').read_text().replace('Child : Parent','Child : Parent<Child>').replace('class Parent //','class Parent<T> //').replace('// RVA: 0x1','// RVA: -1');(root/'dump').write_text(dump, newline="\n");q['dump']['sha256']=hashlib.sha256(dump.encode()).hexdigest()
     def integer(data,pos):
         n=shift=0
         while True:

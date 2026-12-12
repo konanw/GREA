@@ -33,7 +33,7 @@ def save(args,q):
 def nested_fixture(root,**options):
     args=fixture(root,**options);q=json.loads(Path(args.manifest).read_text())
     edit_module(root,q,body=bytes.fromhex('0020012802082802080b'),memory_change=lambda m:struct.pack_into('<I',m,708,416))
-    dump=(root/'dump').read_text().replace('Leaf : Mid<Host>','Leaf : Mid<Base<Host>>');(root/'dump').write_text(dump);q['dump']['sha256']=hashlib.sha256(dump.encode()).hexdigest();save(args,q);return args
+    dump=(root/'dump').read_text().replace('Leaf : Mid<Host>','Leaf : Mid<Base<Host>>');(root/'dump').write_text(dump, newline="\n");q['dump']['sha256']=hashlib.sha256(dump.encode()).hexdigest();save(args,q);return args
 
 
 def test_nested_closed_getter_retains_arguments_for_the_second_receiver(tmp_path):
@@ -75,7 +75,7 @@ def field_fixture(root,*,store=False,readonly=False,private=False,wrong_offset=F
     dump=(root/'dump').read_text().replace('private T backing;',('private 'if private else'public ')+('readonly 'if readonly else'')+'T backing;')
     if closed_parameter:
         raw=bytearray((root/'metadata').read_bytes());at=struct.unpack_from('<I',raw,8+10*8)[0];struct.pack_into('<i',raw,at+8,12);(root/'metadata').write_bytes(raw);q['metadata']['sha256']=hashlib.sha256(raw).hexdigest();dump=dump.replace('Run(Leaf node)','Run(Base<Host> node)')
-    (root/'dump').write_text(dump);q['dump']['sha256']=hashlib.sha256(dump.encode()).hexdigest();save(args,q);return args
+    (root/'dump').write_text(dump, newline="\n");q['dump']['sha256']=hashlib.sha256(dump.encode()).hexdigest();save(args,q);return args
 
 
 @pytest.mark.parametrize('store',[False,True])
@@ -152,3 +152,37 @@ def test_loop_receiver_type_learned_after_first_use_is_replayed_without_gaps():
     assert not diagnostic['blockers']and diagnostic['definitionWebTypes']
     complete=lower(body,fields,[],result,force_definition_webs=True,definition_web_types=diagnostic['definitionWebTypes'],**options)
     assert complete['stateIR']['definitionWebRetry']and '.@Count'in complete['source']and 'GreaGap'not in complete['source']
+def test_closed_reference_definition_requires_the_same_registered_class_and_complete_arguments():
+    from types import SimpleNamespace
+    from grea.recovery.code.wasm.wasm_generic_facts import closed_reference_definition
+    parameter=dict(typeKind=30,genericParameterIndex=21,name='T')
+    word=dict(typeKind=8,name='int')
+    td=dict(definition=dict(typeKind=18,typeDefinitionIndex=7),arguments=[word])
+    resolver=SimpleNamespace(name=lambda n:'Group`1',type=lambda p:td)
+    desc=dict(storage='reference',type='Group<int>',genericDefinitionIndex=7,genericArguments=99)
+    assert closed_reference_definition(desc,resolver,lambda _:False)==7
+    assert closed_reference_definition(dict(desc,genericArguments=[word]),resolver,lambda _:False)==7
+    for other in (dict(desc,genericDefinitionIndex=9),dict(desc,type='Group<long>'),dict(desc,storage='struct'),
+                  dict(desc,genericArguments=[parameter])):
+        assert closed_reference_definition(other,resolver,lambda _:False) is None
+    assert closed_reference_definition(desc,resolver,lambda _:True) is None
+
+
+def test_protected_generic_field_uses_legal_base_and_keeps_hidden_field_distinct(tmp_path):
+    from grea.recovery.code.wasm.wasm_state_ir import lower
+    from recovery.code.wasm.test_erased_receiver import run_managed
+    integer=dict(identity='int',storage='int',type='int')
+    field=dict(integer,target='count',fieldReceiverType='Base<int>',closedGenericField=dict(offset=8),
+               protectedQualifier=dict(base=True,receiver=False))
+    code=bytes.fromhex('0020002802080b')
+    body=lower(code,{8:field},[],integer,object_abi=True,owner_index=4,owner_type='Child')
+    assert any(op.get('protectedQualifier')=='base' for op in body['stateIR']['operations'])
+    source='''class Base<T> { protected int count=5; }
+    class Child : Base<int> { private new int count=17;
+        public int Read(){ BODY }
+        public static int Main(){ var c=new Child(); return c.Read()==5 && c.count==17 ? 0 : 1; }
+    }'''.replace('BODY',body['source'])
+    run_managed(tmp_path,source)
+    with pytest.raises(ValueError,match='hidden'):
+        lower(code,{8:dict(field,protectedQualifier=dict(base=False,receiver=False))},[],integer,
+              object_abi=True,owner_index=4,owner_type='Child')

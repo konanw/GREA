@@ -144,7 +144,7 @@ def cold_reopen(native_output, editor, budget_seconds=600):
     try:
         with (stage / "console.log").open("wb") as log:
             child = subprocess.Popen([str(editor), "-batchmode", "-nographics", "-quit", "-projectPath", str(work),
-                "-executeMethod", "GreaRecoveryUnitySource.UnityPrefabStaticReadback.Run", "-logFile", str(stage / "editor.log")],
+                "-executeMethod", "Grea.UnitySource.UnityPrefabStaticReadback.Run", "-logFile", str(stage / "editor.log")],
                 cwd=work, env=env, stdout=log, stderr=subprocess.STDOUT)
             result["pid"] = child.pid
             try:
@@ -571,7 +571,7 @@ def execute(project, expected_manifest, output, editor, budget_seconds=600, head
     try:
         with console.open("wb") as stream:
             child = subprocess.Popen([str(editor), "-batchmode", *( ["-nographics"] if headless else []), "-quit", "-projectPath", str(work),
-                "-executeMethod", "GreaRecoveryUnitySource.UnityPrefabStaticReadback.Run", "-logFile", str(log)],
+                "-executeMethod", "Grea.UnitySource.UnityPrefabStaticReadback.Run", "-logFile", str(log)],
                 env=env, cwd=work, stdout=stream, stderr=subprocess.STDOUT)
             result["pid"] = child.pid
             write_json(receipt, result)

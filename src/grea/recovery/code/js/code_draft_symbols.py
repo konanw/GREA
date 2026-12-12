@@ -111,6 +111,8 @@ class DraftSymbols:
         from grea.recovery.code.js.code_draft_lexical import plan
         lexical_owners, lexical_members = plan(ast, self.function_declarations, self.classes, self.class_aliases)
         lexical_owners.update(method.get('environmentBindings', {}))
+        value_constructors = set(lexical_owners) | set(capture_names)
+        source_value_environment = method.get('sourceValueEnvironment', False)
         self.stats['lexicalValueOwners'] += len(lexical_owners)
         self.stats['lexicalValueMembers'] += len(lexical_members)
         todo=[ast]
@@ -126,7 +128,7 @@ class DraftSymbols:
                 bid=node.get('bindingId')
                 if bid in capture_names:node['_draftIdentifierTarget']=capture_names[bid]
                 elif bid in self.owner_classes and bid not in self.mutated and bid not in lexical_owners and bid not in self.class_aliases:node['_draftIdentifierTarget']=self.owner_classes[bid]
-            elif node.get('type')=='NewExpression' and node.get('callee',{}).get('bindingId') in lexical_owners:
+            elif node.get('type')=='NewExpression' and node.get('callee',{}).get('bindingId') in value_constructors:
                 node['_draftValueConstruction']=True
             elif node.get('type')=='NewExpression' and node.get('callee',{}).get('bindingId') in self.class_aliases:
                 node['callee']['_draftIdentifierTarget']=self.owner_classes[node['callee']['bindingId']]
@@ -146,7 +148,10 @@ class DraftSymbols:
                 # variable. Its declared member spelling remains the same when
                 # a decorator/reassignment changes that external variable.
                 instance_receiver = not static and bool(this or alias)
-                if bid in self.value_owners | lexical_owners and isinstance(name,str):
+                # Factory instances carry JavaScript prototypes, including when
+                # the inferred owner also has a standalone C# draft declaration.
+                if isinstance(name, str) and (bid in self.value_owners | lexical_owners
+                                              or source_value_environment and instance_receiver):
                     node['_draftMember']=dict(name=name,receiver='source_record',sourceDeclarationId=values[0]['id'] if len(values)==1 else None)
                     self.stats['mappedSourceRecordMembers']+=1
                 elif bid in self.owner_classes and (bid not in self.mutated or instance_receiver) and len(values)==1:

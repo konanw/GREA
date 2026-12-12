@@ -13,6 +13,7 @@ import struct
 import time
 
 from grea.kernel.io import safe, new_output, write_json
+from grea.recovery.code.wasm.source_signatures import array_type_name
 from grea.recovery.code.wasm.unity_method_overlay import pinned, owner_names
 from grea.recovery.code.wasm.wasm_code_sources import _u32, _metadata_v29
 from grea.recovery.code.wasm.wasm_code_semantics import _sleb
@@ -20,18 +21,22 @@ from grea.recovery.code.wasm.wasm_code_semantics import _sleb
 
 class DataImage:
     # Distinct static words a generation may read (deterministic); the wall-clock
-    # deadline only stops runaway work and must not decide results under load.
+    # deadline only stops runaway work and must not decide results under load. A
+    # Player-scope preparation alone runs about seven minutes on an idle machine,
+    # so the deadline leaves room for a deeper selection and for a busy one.
     READ_BUDGET = 1_000_000
+    DEADLINE_SECONDS = 3600
 
     def __init__(self):
         self.ranges = []
+        self.range_sources = []
         self.revision = 0
         self.cache = {}
         self.reads = 0
         self.initial_zero_size = 0
         self.initialization_evidence = None
         self.zero_reads = set()
-        self.deadline = time.monotonic()+600
+        self.deadline = time.monotonic()+self.DEADLINE_SECONDS
 
     def add(self, raw):
         self.revision += 1
@@ -55,7 +60,8 @@ class DataImage:
             count, at = _u32(raw, start, end)
             if count > 100000 or len(self.ranges)+count > 100000:
                 raise ValueError('Data segment count exceeds budget')
-            for _ in range(count):
+            segment_sha = hashlib.sha256(raw).hexdigest()
+            for index in range(count):
                 flag, at = _u32(raw, at, end)
                 if flag == 2:
                     memory, at = _u32(raw, at, end)
@@ -73,6 +79,7 @@ class DataImage:
                 if at+length > end or address+length > 2**32:
                     raise ValueError('Data payload exceeds source or wasm32 address space')
                 self.ranges.append((address, raw[at:at+length]))
+                self.range_sources.append((segment_sha, index, at))
                 at += length
             if at != end:
                 raise ValueError('Trailing data section bytes')
@@ -112,8 +119,8 @@ class DataImage:
             self._flat_image = (flat, known); self._flat_revision = (self.revision, len(self.ranges))
         return self._flat_image
 
-    def words(self, address, count):
-        """Read a bounded contiguous table of unsigned words as one budgeted read."""
+    def words(self, address, count, *, explicit_only=False):
+        """Read a bounded table of unsigned words, optionally requiring explicit data bytes."""
         self.reads += 1
         if self.reads > self.READ_BUDGET or time.monotonic() > self.deadline:
             raise ValueError('Static metadata read budget exceeded')
@@ -127,13 +134,15 @@ class DataImage:
                 buffer[lo-address:hi-address] = data[lo-start:hi-start];known[lo-address:hi-address] = b'\1'*(hi-lo)
         for i in range(len(known)):
             if not known[i]:
-                if address+i < self.initial_zero_size:self.zero_reads.add(address+i)
+                if not explicit_only and address+i < self.initial_zero_size:self.zero_reads.add(address+i)
                 else:raise ValueError('Address is not covered by source data: '+str(address+i))
         import struct
         return list(struct.unpack('<%dI' % count, bytes(buffer)))
 
 
 class Resolver:
+    TYPE_VISIT_BUDGET = 16384
+
     def __init__(self, image, metadata, registration, raw_metadata=None, *, cache_types=False):
         self.image, self.metadata = image, metadata
         self.raw_metadata, self.registration = raw_metadata, registration
@@ -179,7 +188,7 @@ class Resolver:
             import copy
             return copy.deepcopy(self.type_cache[address])
         self.type_visits += 1
-        if self.type_visits > 16384:
+        if self.type_visits > self.TYPE_VISIT_BUDGET:
             raise ValueError('Generic type expansion exceeds budget')
         if address == 0 or address in seen or len(seen) >= 16:
             raise ValueError('Null, cyclic or excessively nested IL2CPP type')
@@ -192,9 +201,24 @@ class Resolver:
             result = dict(name=primitive[kind])
         elif kind in (17,18):
             result = dict(name=self.name(data),typeDefinitionIndex=data)
+        elif kind == 20:
+            if not data or data % 4:
+                raise ValueError('Invalid IL2CPP rectangular array descriptor')
+            element_ptr, shape, sizes, lower_bounds = self.image.words(data,4)
+            rank = shape & 255
+            if not 2 <= rank <= 32 or shape & 0xffff00 or sizes or lower_bounds:
+                raise ValueError('Rectangular array requires a supported rank and unspecified bounds')
+            element = self.type(element_ptr,seen)
+            if element['byRef'] or element['pinned'] or element['typeKind'] in (1,15,16):
+                raise ValueError('Rectangular array lacks a managed element type')
+            result = dict(name=array_type_name(element['name'],rank),element=element,rank=rank)
         elif kind in (15,16,29):
             element = self.type(data, seen)
-            result = dict(name=element['name']+{15:'*',16:'&',29:'[]'}[kind],element=element)
+            if kind==29:
+                name=array_type_name(element['name'],1)
+            else:
+                name=element['name']+{15:'*',16:'&'}[kind]
+            result = dict(name=name,element=element)
         elif kind == 21:
             base = self.type(self.image.word(data), seen)
             arguments = self.instance(self.image.word(data+4), seen)
@@ -251,7 +275,11 @@ class Resolver:
                 raise ValueError('Open generic method requires a bound method specification')
             return dict(kind='method-definition',address=address,encoded=encoded,metadataMethodIndex=index,
                         owner=self.name(method['declaringType']),name=method['name'],token=method['token'])
-        if index >= self.spec_count:
+        return dict(self.method_spec_usage(index),address=address,encoded=encoded)
+
+    def method_spec_usage(self, index):
+        """Describe the same MethodSpec whether named by an encoded usage or a context slot."""
+        if not 0 <= index < self.spec_count:
             raise ValueError('Method specification index outside registration')
         pointer = self.spec_table+index*12
         method_index = self.image.word(pointer, True)
@@ -264,7 +292,7 @@ class Resolver:
             raise ValueError('Generic method arguments attached to nongeneric declaration')
         if class_args and self.metadata['types'][method['declaringType']]['genericContainerIndex'] < 0:
             raise ValueError('Generic class arguments attached to nongeneric owner')
-        return dict(kind='generic-method',address=address,encoded=encoded,methodSpecIndex=index,metadataMethodIndex=method_index,
+        return dict(kind='generic-method',methodSpecIndex=index,metadataMethodIndex=method_index,
                     owner=self.name(method['declaringType']),name=method['name'],token=method['token'],
                     classArguments=class_args,methodArguments=method_args)
 
@@ -289,64 +317,8 @@ class Resolver:
                     hex=payload.hex(),text=text)
 
     def field_blob(self, address, encoded, index):
-        raw = self.raw_metadata
-        if raw is None:
-            raise ValueError('Raw v29 metadata required for field references')
-        def table(pair,width):
-            if len(raw) < 8+(pair+1)*8:
-                raise ValueError('Missing field metadata table header')
-            offset,size = struct.unpack_from('<II',raw,8+pair*8)
-            if size % width or offset+size > len(raw):
-                raise ValueError('Field metadata table outside bounds')
-            return offset,size
-        offset,size = table(22,8)  # fieldRefs, not the global fields table!
-        if index >= size//8:
-            raise ValueError('Field reference index outside metadata')
-        owner_index,relative_field = struct.unpack_from('<ii',raw,offset+index*8)
-        owner = self.registered_type(owner_index)
-        if 'typeDefinitionIndex' not in owner:
-            raise ValueError('Static blob owner must be a concrete type definition')
-        definition = self.metadata['types'][owner['typeDefinitionIndex']]
-        if not 0 <= relative_field < definition['fieldCount']:
-            raise ValueError('Relative field index outside owner')
-        field_index = definition['fieldStart']+relative_field
-        if not 0 <= field_index < len(self.metadata['fields']):
-            raise ValueError('Global field index outside metadata')
-        field = self.metadata['fields'][field_index]
-        field_type = self.registered_type(field['typeIndex'])
-        match = re.search(r'(?:^|\.)__StaticArrayInitTypeSize=(\d+)$',field_type['name'])
-        if not match or not 1 <= int(match[1]) <= 65536:
-            raise ValueError('Only bounded compiler static-array blobs are supported')
-        length = int(match[1])
-        offset,size = table(7,12)
-        if size//12 > 1000000:
-            raise ValueError('Field default rows exceed inspection budget')
-        default = None
-        for row,at in enumerate(range(offset,offset+size,12)):
-            if row % 1024 == 0 and time.monotonic() > self.image.deadline:
-                raise ValueError('Static metadata read budget exceeded')
-            if struct.unpack_from('<i',raw,at)[0] != field_index:
-                continue
-            if default is not None:
-                raise ValueError('Static field default is absent or ambiguous')
-            default = struct.unpack_from('<iii',raw,at)
-        if default is None:
-            raise ValueError('Static field default is absent or ambiguous')
-        _,type_index,data_index = default
-        if self.registered_type(type_index)['name'] != field_type['name']:
-            raise ValueError('Static field default type differs')
-        offset,size = table(8,1)
-        if data_index < 0 or data_index+length > size:
-            raise ValueError('Static field payload exceeds default-value data')
-        data = raw[offset+data_index:offset+data_index+length]
-        digest = hashlib.sha256(data).hexdigest()
-        # The compiler embeds a content hash in this synthetic field's name.
-        # Requiring it catches a wrong v29 fieldRefs/default table interpretation.
-        if not re.fullmatch('[A-Fa-f0-9]{64}',field['name']) or field['name'].lower() != digest:
-            raise ValueError('Compiler static-array field SHA256 does not match payload')
-        return dict(kind='static-array-blob',address=address,encoded=encoded,fieldRefIndex=index,
-                    metadataFieldIndex=field_index,owner=owner['name'],name=field['name'],token=field['token'],
-                    fieldType=field_type['name'],defaultDataIndex=data_index,bytes=length,sha256=digest,hex=data.hex())
+        from grea.recovery.code.il2cpp_arrays import field_blob
+        return field_blob(self.raw_metadata,self.metadata,self.registered_type,address,encoded,index,deadline=self.image.deadline)
 
 
 def inspect(args):

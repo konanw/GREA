@@ -1,6 +1,7 @@
 import base64
 import hashlib
 import json
+import os
 from pathlib import Path
 from types import SimpleNamespace
 from urllib.parse import quote
@@ -125,7 +126,7 @@ def test_rejects_runtime_byte_drift(fixture_inputs, tmp_path):
 
 def test_headless_capture_pins_actual_engine_row_and_rasters(fixture_inputs, tmp_path, monkeypatch):
     prepared = reference.prepare(fixture_inputs["requestPath"], fixture_inputs["requestSha"], tmp_path / "prepared")
-    browser = tmp_path / "fake-chrome"
+    browser = tmp_path / ("fake-chrome.exe" if os.name == "nt" else "fake-chrome")
     browser.write_text("fixture executable")
     browser.chmod(0o755)
     tiny_png = base64.b64encode(b"PNG fixture").decode()

@@ -1,7 +1,9 @@
 """Owned process groups, bounded capture and immutable attempt receipts."""
 import json,os,signal,subprocess,threading,time
 from grea.host.paths import Path
+from jsonschema import Draft202012Validator
 from .common import GreaError,hash_file,write_new,now,digest,implementation_identity
+from .contracts import ENVELOPE_SCHEMA, ERROR_SCHEMA
 from .registry import tool,command
 
 def terminate(proc):
@@ -26,7 +28,7 @@ def execute(tool_id,arguments,run_dir,timeout_seconds=120,max_output_bytes=16777
     cwd = Path(working_directory).expanduser() if working_directory is not None else None
     if cwd is not None and (not cwd.is_absolute() or not cwd.is_dir()):
         raise GreaError('INVALID_WORKING_DIRECTORY','working_directory must be an existing absolute directory.')
-    argv=command(entry,probe=probe)+arguments
+    argv=command(entry,probe=probe,install=not probe)+arguments
     bindings=[]
     for value in argv[:2]:
         path=Path(value)
@@ -96,8 +98,34 @@ def execute(tool_id,arguments,run_dir,timeout_seconds=120,max_output_bytes=16777
         try:parsed=json.loads(previews['stdout'],parse_constant=lambda value: (_ for _ in ()).throw(ValueError('Non-JSON constant '+value)))
         except ValueError:pass
     result={'tool_id':tool_id,'provider_contract_sha256':digest(entry),'implementation':implementation,'entrypoint_identities':bindings,'identity_observed_at':'before_launch','limits':limits,'cleanup_attempted':bool(reason) or os.name=='nt','cleanup_verified':cleanup_verified,'command':argv,'working_directory':str(cwd.resolve() if cwd else out),'exit_code':code,'status':status,'reason':reason,'run_dir':str(out),'started_at':began,'finished_at':now(),'duration_seconds':round(time.monotonic()-start,3),'captured_bytes':count,'capture_complete':not reason,'inline_truncated':inline_truncated,'stdout':previews['stdout'],'stderr':previews['stderr'],'parsed_stdout':parsed,'process_group':proc.pid if os.name=='posix' else None,'cleanup_scope':'owned_process_group' if os.name=='posix' else 'owned_job'}
+    result['log_paths'] = {log['stream']: log['path'] for log in logs}
+    business_error = None
+    builtin = entry.get('configuration_source') == 'grea-builtin'
+    if (not reason and builtin and isinstance(parsed, dict)
+            and parsed.get('product') == 'grea' and parsed.get('exit_code') == code
+            and parsed.get('status') in ('ok', 'partial', 'error', 'blocked')):
+        business = parsed.get('result')
+        business_status = business.get('status') if isinstance(business, dict) else None
+        result['business_status'] = business_status if isinstance(business_status, str) else parsed['status']
+        if status == 'error' and code == 2:
+            if Draft202012Validator(ERROR_SCHEMA).is_valid(parsed.get('error')):
+                business_error = GreaError(**parsed['error'])
+            if (parsed['status'] == business_status == 'error'
+                    and Draft202012Validator(ENVELOPE_SCHEMA).is_valid(business)
+                    and business['error'] is not None):
+                result['inner_error'] = business['error']
     write_new(out/'run.json',result)
     logs.append(dict(hash_file(out/'run.json'),kind='run_receipt'))
-    error=None
-    if status=='error':error=GreaError(reason or 'TOOL_FAILED','Registered tool did not complete successfully.',details={'tool_id':tool_id,'exit_code':code,'run_dir':str(out)},next_action='Inspect the preserved receipt/logs and current process state before retrying.')
+    error = business_error
+    if status == 'error' and error is None:
+        message = 'Registered tool did not complete successfully.'
+        next_action = 'Inspect the preserved receipt/logs and current process state before retrying.'
+        if (result.get('business_status') in ('blocked', 'not_run')
+                or (builtin and code == 3 and not reason and inline_truncated)):
+            message = 'Registered command was blocked by an unmet prerequisite.'
+            next_action = 'Read the command diagnostics in stdout.log and resolve the prerequisite before retrying.'
+        elif inline_truncated and not reason:
+            next_action = 'Read stdout.log and stderr.log for the complete output before deciding how to proceed.'
+        error = GreaError(reason or 'TOOL_FAILED', message,
+                          details={'tool_id':tool_id,'exit_code':code,'run_dir':str(out)}, next_action=next_action)
     return result,logs,error

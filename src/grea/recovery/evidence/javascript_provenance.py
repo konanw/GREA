@@ -22,7 +22,7 @@ def verify_span(raw, item):
         raise ValueError('JavaScript byte range/hash mismatch')
 
 
-def index_source(raw):
+def index_source(raw, *, config_getters=()):
     if len(raw) > 32 * 1024 * 1024:
         raise ValueError('JavaScript source exceeds 32 MiB')
     node = node_executable()
@@ -36,7 +36,7 @@ def index_source(raw):
         with tempfile.TemporaryFile() as stream:
             stream.write(raw)
             stream.seek(0)
-            run = subprocess.run([node, '--max-old-space-size=512', str(parser)], stdin=stream,
+            run = subprocess.run([node, '--max-old-space-size=512', str(parser), *config_getters], stdin=stream,
                                  capture_output=True, timeout=60, env=env)
         report = json.loads(run.stdout)
     except (OSError, ValueError, subprocess.TimeoutExpired) as error:
@@ -51,6 +51,12 @@ def index_source(raw):
             for field in ('exportEvidence', 'registrationEvidence', 'constructorEvidence', 'contextEvidence'):
                 if field in row:
                     verify_span(raw, row[field])
+    if config_getters:
+        for access in report['configAccesses']:
+            verify_span(raw, access)
+            for field in ('tableEvidence', 'partitionEvidence', 'conditionEvidence'):
+                if field in access:
+                    verify_span(raw, access[field])
     report['provider'] = dict(parserSha256=digest(parser.read_bytes()), acorn='8.15.0', mode='AST only; no source execution')
     return report
 

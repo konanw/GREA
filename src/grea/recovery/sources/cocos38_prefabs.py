@@ -5,6 +5,7 @@ material; native emitters must retain template instances rather than flatten the
 """
 import copy
 from .compiled import fail,ParseError
+from grea.recovery.prefab.static.prefab_static_fields import asset_uuid_index
 
 MAX_OBJECTS=200_000
 MAX_DEPTH=32
@@ -35,6 +36,7 @@ class Resolver:
     def __init__(self,assets,source_profile='cocos-3.8.7-bundle'):
         if source_profile not in ('cocos-3.4.1-bundle','cocos-3.8.7-bundle'):fail('PREFAB_SOURCE_PROFILE',source_profile,'Explicit audited source serialization required')
         self.source_profile=source_profile
+        self.asset_uuids=asset_uuid_index(assets)
         self.templates={};self.cache={};self.active=[]
         for asset in assets:
             if asset.get('kind')!='cc.Prefab'or not asset.get('document'):continue
@@ -225,8 +227,15 @@ class Resolver:
                     for ordinal,component in enumerate(group.get('components')or[]):
                         component_index=intern_component(component,identities[index]+'/mounted-components/'+str(group_index)+'/'+str(ordinal),reuse=True)
                         if dict(__id__=component_index)in objects[dest].get('_components',[]):fail('PREFAB_MOUNT_COMPONENT_DUPLICATE',asset['sourceId'],'Mounted component is already attached')
-                        objects[component_index]['node']=dict(__id__=dest);objects[dest].setdefault('_components',[]).append(dict(__id__=component_index))
-                        mounted_components.append(dict(node=identities[dest],localID=where,component=identities[component_index],sourceType=objects[component_index]['__type__']))
+                        mounted = objects[component_index]
+                        mounted['node']=dict(__id__=dest);objects[dest].setdefault('_components',[]).append(dict(__id__=component_index))
+                        row = dict(node=identities[dest],localID=where,component=identities[component_index],sourceType=mounted['__type__'])
+                        meta = mounted.get('__prefab')
+                        if meta:
+                            file_id = pointer(meta, objects, 'cc.CompPrefabInfo').get('fileId')
+                            if isinstance(file_id, str) and file_id:
+                                row['sourceFileId'] = file_id
+                        mounted_components.append(row)
                 applied=[]
                 for patch in instance.get('propertyOverrides')or[]:
                     override=pointer(patch,objects,'CCPropertyOverrideInfo');where=local_id(override.get('targetInfo'));dest=target(where,mapped);prop=override.get('propertyPath');value=override.get('value')

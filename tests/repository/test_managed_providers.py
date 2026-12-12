@@ -124,7 +124,8 @@ def test_conda_sdk_finds_host_in_lib_dotnet_without_a_bin_link(tools_home, monke
     assert provider_tools.install_file(sdk, root) == host
     (root/'installed.json').write_text(json.dumps({'entry': str(host.relative_to(root)),
                                                   'recipe_sha256': provider_tools.identity(sdk)}))
-    env = provider_tools.environment('cpp2il')
-    assert env['DOTNET_ROOT'] == str(host.parent)
-    assert env['LD_LIBRARY_PATH'].split(os.pathsep) == [str(lib), '/existing']
+    for provider in ('cpp2il', 'dotnet8'):
+        env = provider_tools.environment(provider)
+        assert env['DOTNET_ROOT'] == str(host.parent)
+        assert env['LD_LIBRARY_PATH'].split(os.pathsep) == [str(lib), '/existing']
     assert os.environ['LD_LIBRARY_PATH'] == '/existing'

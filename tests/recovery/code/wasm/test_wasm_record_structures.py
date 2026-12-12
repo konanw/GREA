@@ -24,6 +24,53 @@ def test_fixed_array_loop_has_typed_access_and_exact_early_error_branch():
     assert 'return (Error.Code)(greaLocal2);'in r['source']
 
 
+def test_deep_nested_dispatch_preserves_every_branch_target_within_its_budget():
+    from grea.recovery.code.wasm.wasm_exception_regions import flatten
+    from grea.recovery.code.wasm.wasm_record_structures import MAX_CONTROL_DEPTH, tree
+    def nested(depth):
+        return [(0x02,)] * depth + [(0x0c, depth-1)] + [(0x0b,)] * (depth+1)
+    for depth in (38,MAX_CONTROL_DEPTH):
+        code=nested(depth)
+        assert flatten(tree(code))+[(0x0b,)]==code
+    with pytest.raises(ValueError,match='nesting exceeded'):
+        tree(nested(MAX_CONTROL_DEPTH+1))
+
+
+def test_wide_switch_uses_distinct_case_labels_for_depth_and_instruction_credit():
+    from grea.recovery.code.wasm.wasm_exception_regions import flatten
+    from grea.recovery.code.wasm.wasm_inspection import leb as unsigned
+    from grea.recovery.code.wasm.wasm_record_structures import MAX_CONTROL_DEPTH, MAX_RECORD_INSTRUCTIONS, tree
+
+    cases = MAX_CONTROL_DEPTH + 10
+    table = b'\x0e' + unsigned(cases-1) + b''.join(unsigned(i) for i in range(cases))
+    # A selector followed by a large case body and several empty sibling cases.
+    body = (b'\0' + b'\x02\x40' * cases + get(0) + table + b'\x0b'
+            + (get(0) + b'\x1a') * (MAX_RECORD_INSTRUCTIONS // 2) + b'\x0b' * cases)
+    with pytest.raises(ValueError, match='instruction budget'):
+        instructions(body, object_abi=True)
+    code, _ = instructions(body, object_abi=True, wide_switch=True)
+    assert flatten(tree(code, wide_switch=True)) + [(0x0b,)] == code
+    with pytest.raises(ValueError, match='nesting exceeded'):
+        tree(code)
+    # Repeating one target, including the default, does not earn per-case credit.
+    repeated = body.replace(table, b'\x0e' + unsigned(cases-1) + b'\0' * cases)
+    with pytest.raises(ValueError, match='instruction budget'):
+        instructions(repeated, object_abi=True, wide_switch=True)
+
+
+def test_deep_control_away_from_switch_keeps_original_nesting_limit():
+    from grea.recovery.code.wasm.wasm_record_structures import MAX_CONTROL_DEPTH, MAX_SWITCH_BLOCKS, tree
+
+    count = MAX_CONTROL_DEPTH + 1
+    def ladder(n):
+        return [(0x02,)] * n + [(0x20, 0), (0x0e, tuple(range(n-1)), n-1)] + [(0x0b,)] * n
+    unrelated = [(0x04,)] * count + [(0x0b,)] * count
+    with pytest.raises(ValueError, match='nesting exceeded'):
+        tree(ladder(count) + unrelated + [(0x0b,)], wide_switch=True)
+    with pytest.raises(ValueError, match='nesting exceeded'):
+        tree(ladder(MAX_SWITCH_BLOCKS + 1) + [(0x0b,)], wide_switch=True)
+
+
 @pytest.mark.parametrize('old,new',[(const(16)+b'\x6a',const(12)+b'\x6a'),(const(2)+b'\x74',const(1)+b'\x74'),(b'\x0d\x02',b'\x0d\x05'),(b'\x10\x0b',b'\x10\x0c')])
 def test_wrong_header_stride_branch_or_helper_is_refused(old,new):
     with pytest.raises(ValueError):recover(LOOP.replace(old,new))

@@ -114,12 +114,12 @@ def prepare(args):
     out=new_output(args.output,[manifest,*(p for p,_ in sources)]);project=out/'Unity'
     (project/'Packages').mkdir(parents=True);(project/'ProjectSettings').mkdir()
     write_json(project/'Packages/manifest.json',dict(dependencies={'com.unity.nuget.newtonsoft-json':'3.2.2','com.unity.modules.jsonserialize':'1.0.0'}))
-    (project/'ProjectSettings/ProjectVersion.txt').write_text('m_EditorVersion: '+args.editor_version+'\n')
+    (project/'ProjectSettings/ProjectVersion.txt').write_text('m_EditorVersion: '+args.editor_version+'\n', newline="\n")
     for typ,fields in types.items():
         namespace,_,name=typ.rpartition('.');namespace='Game.RecoveredAssets'+('.'+namespace if namespace else '')
         path=project/'Assets/Game/Scripts/Services/RecoveredAssets'/typ.replace('.','/')/(name+'.cs')
         path.parent.mkdir(parents=True,exist_ok=True)
-        path.write_text('using UnityEngine;\nnamespace '+namespace+' {\n public sealed class '+name+' : ScriptableObject {\n'+''.join('  public '+t+' @'+n+';\n' for n,t in fields.items())+' }\n}\n')
+        path.write_text('using UnityEngine;\nnamespace '+namespace+' {\n public sealed class '+name+' : ScriptableObject {\n'+''.join('  public '+t+' @'+n+';\n' for n,t in fields.items())+' }\n}\n', newline="\n")
     write_json(out/'curve-plan.json',dict(schemaVersion=1,sourceManifestSha256=args.expected_manifest,project=str(project),records=records,native='not_run',business='not_verified'))
     return dict(status='prepared',report=str(out/'curve-plan.json'),project=str(project),assets=len(records),curves=sum(len(r['curves']) for r in records),native='not_run')
 

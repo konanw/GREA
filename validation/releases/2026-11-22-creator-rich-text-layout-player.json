@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "scope": "Resize Creator RichText from the native rendered line count after runtime text and width changes",
+  "sourceSemantics": {
+    "24": "Creator 2.4.15 CCRichText.js and text-utils.js",
+    "38": "Creator 3.8.8 rich-text.ts and text-utils.ts",
+    "contentHeight": "(lineCount + 0.26) * lineHeight",
+    "authoredWidth": "Preserve the measured width for uncapped text and the authored limit when wrapping."
+  },
+  "managed": {
+    "pytestPassed": 55,
+    "subtestsPassed": 12,
+    "runtimeTemplateSha256": "a54c00632f8c7d4160107e8b8ca6a56012c27a85bd0ae8ca1e5ecc8a4f905992"
+  },
+  "player24": {
+    "unity": "6000.6.2f1 macOS",
+    "build": "Full native Player from the frozen package project followed by a Unity scripts-only rebuild.",
+    "buildDocumentation": "https://docs.unity3d.com/6000.0/Documentation/ScriptReference/BuildOptions.BuildScriptsOnly.html",
+    "graphics": "Metal",
+    "viewport": [
+      750,
+      1334
+    ],
+    "fullyRebuiltFreshStartupChecksPassed": 23,
+    "fullyRebuiltFreshStartupReceiptSha256": "b98ac6cec469de450ec2e9ec110d625d4554c24bdd4bd46068782899e6d7ca0e",
+    "reopenedGuideReceiptSha256": "3c6fdb39e41dda2c3113bfdaacd766c1adea212211cf06747202e812ec3cb81f",
+    "backgroundSamples": 204,
+    "playerBecameForeground": false,
+    "closedNormally": true,
+    "initialPlaceholderHeight": 225.36,
+    "recalculatedHeight": 81.36,
+    "observedGlyphRows": {
+      "before": [
+        [
+          752,
+          775
+        ],
+        [
+          788,
+          811
+        ]
+      ],
+      "after": [
+        [
+          824,
+          847
+        ],
+        [
+          860,
+          883
+        ]
+      ]
+    },
+    "frameInteriorVerticalRange": [
+      765,
+      957
+    ],
+    "beforeFrameSha256": "3d0c66157b543f1f2b421a916d1c062487464f6ac2a1b3cb6d6be7cf894d612c",
+    "afterFrameSha256": "d3597f6862a14ce171091ef3e5823ee04119ba20b92184eac3489d8df565885d",
+    "buildLogSha256": "21670986e5e751f3d60ffe43d8165cf1b8f591a0c2d0c725ce54252154ab5411",
+    "scriptsBuildLogSha256": "ab0e81270293332c8802d63eb7659811ea20953f7dcffaa3a65bec1ab9679a4d",
+    "executableSha256": "ec5db1413e11ff8adead4e293dd93a1d009a46669a7fd0b266135e2b46c30c63",
+    "sourceAssemblySha256": "19d8730f3fc543230d80b05f93bc44c9cd3706c5d24ddead9cf70a575afcc630",
+    "mainAssemblySha256": "6ebfd24e7300c4122c0bdec449e59f864267761bd4f023eb30454f1ca9eef8af"
+  },
+  "player38": {
+    "method": "Export the fixture through the normal package entry, then run the dynamically added RichText through the native bridge.",
+    "sourceVersion": "3.8.8",
+    "graphics": "Metal",
+    "sixLineHeight": 225.36,
+    "twoLineHeight": 81.36,
+    "cappedWidth": 120,
+    "pivotPositionAndSourceStringRetained": true,
+    "uncappedWidth": 408,
+    "oneLineHeight": 45.36,
+    "exitCode": 0,
+    "buildLogSha256": "edb52ddbafb5c82125e59c4ab2ae35462e98d910b616b663454eecae4dadcc20",
+    "playerLogSha256": "d28c1e2e5cbd0662246dae2d419a32618be6c40591258330317e1bffb3dbbeac"
+  }
+}

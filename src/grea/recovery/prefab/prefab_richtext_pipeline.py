@@ -15,18 +15,26 @@ def enrich(ir):
     raw=io.stage_bytes(Path(path))
     if io.sha(raw)!=ir['sourceManifestSha256']:fail('RICHTEXT_SOURCE_CHANGED',path,'Source hash differs')
     assets={a['sourceId']:a for a in io.load(raw,max_nodes=8_000_000)['assets']}
+    creator3 = ir.get('sourceProfile') in ('cocos-3.4.1-bundle', 'cocos-3.8.7-bundle')
     for c in rows:
-        asset,suffix=c['sourceId'].split('#',1);parts=suffix.split('/')
-        obj=assets[asset]['document']['instances'][int(parts[0])]
-        for i in range(1,len(parts),2):
-            key='_components'if parts[i]=='components'else parts[i]
-            obj=obj[key][int(parts[i+1])]
-            if isinstance(obj,dict)and '__id__'in obj:obj=assets[asset]['document']['instances'][obj['__id__']]
+        if creator3 and 'sourceData' in c:
+            # The Creator 3 resolver already applied instance overrides to this
+            # owned IR row. Instance IDs are identities, not JSON paths.
+            obj = c['sourceData']
+        else:
+            asset,suffix=c['sourceId'].split('#',1);parts=suffix.split('/')
+            obj=assets[asset]['document']['instances'][int(parts[0])]
+            for i in range(1,len(parts),2):
+                key='_components'if parts[i]=='components'else parts[i]
+                obj=obj[key][int(parts[i+1])]
+                if isinstance(obj,dict)and '__id__'in obj:obj=assets[asset]['document']['instances'][obj['__id__']]
         if obj.get('__type__')!='cc.RichText':fail('RICHTEXT_SOURCE_TYPE',c['sourceId'],'Source type differs')
         c['sourceRichText']=deepcopy(obj)
-        spec=convert_static_richtext(obj,source_id=c['sourceId'],node_id=c['node'])
+        if creator3:
+            c['sourceRichTextProfile'] = ir['sourceProfile']
+        spec=convert_static_richtext(obj,source_id=c['sourceId'],node_id=c['node'],source_profile=c.get('sourceRichTextProfile'))
         for key in ('text','fontSize','lineHeight','maxWidth','horizontalAlign','verticalAlign','wrap'):
-            c[key]=obj.get('_N$string','')if key=='text'else spec[key]
+            c[key]=spec[key]
 
 def _selected_richtext_components(plan, source_ids):
     rows=[c for c in plan.get('components',[]) if c.get('type')=='cc.RichText']
@@ -59,7 +67,8 @@ def bind(plan_path, receipt_path, expected_receipt, output, *, source_ids: Seque
         source=c.get('sourceRichText')
         if not source:fail('RICHTEXT_SOURCE_NOT_ENRICHED',c['sourceId'],'Replan from the frozen IR')
         binding=dict(nativeFontAssetId=primary['assetId']if unity else 'system:'+metrics['postScriptName'],nativeFallbackAssetIds=[fallback['assetId']]if unity else [],coveredUnicode=covered,coverageEvidence=coverage,targetSystemFontFamily=metrics['family'])
-        spec=convert_static_richtext(source,source_id=c['sourceId'],node_id=c['node'],font_binding=binding)
+        spec=convert_static_richtext(source,source_id=c['sourceId'],node_id=c['node'],font_binding=binding,
+                                     source_profile=c.get('sourceRichTextProfile'))
         c['staticRichText']=spec;c['convertible']=spec['renderReady'];c['supported']=spec['renderReady']
         if unity:c['font']=primary['assetId']
         else:c.update(nativeType='cc.RichText',nativeSystemFont=True,fontFamily=metrics['family'])

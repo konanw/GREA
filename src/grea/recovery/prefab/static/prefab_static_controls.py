@@ -360,7 +360,7 @@ def emit_unity(report, output):
     if meta.exists() and meta.read_text(encoding="utf-8") != expected_meta:
         raise StaticControlError(f"Unity Graphics shader meta differs from the bound GUID: {relative}.meta")
     if not meta.exists():
-        meta.write_text(expected_meta, encoding="utf-8")
+        meta.write_text(expected_meta, encoding="utf-8", newline='\n')
     return [{"path": relative, "sha256": expected_sha, "guid": guid,
              "sourceEffectNormalizedGlslSha256": source_effect_sha}]
 

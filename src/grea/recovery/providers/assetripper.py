@@ -42,7 +42,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self,*args):return None
 
 
-def export(source,executable,output,budget_seconds=600,dependencies=None,bulk=False):
+def export(source,executable,output,budget_seconds=600,dependencies=None,bulk=False,*,managed_layouts=False):
     if not 30<=budget_seconds<=(1500 if bulk else 7200):fail('UNITY_EXPORT_BUDGET','$','Expected bounded provider stage')
     source=safe(source);exe=safe(executable)
     if not source.is_file() or not exe.is_file():fail('UNITY_EXPORT_INPUT','$','Explicit file and existing provider executable required')
@@ -129,16 +129,24 @@ def export(source,executable,output,budget_seconds=600,dependencies=None,bulk=Fa
             save('settings');html=request('/Settings/Edit');parsed=Form();parsed.feed(html.decode());values=parsed.values
             if not all(k in values for k in ('TargetVersion','ScriptContentLevel','ShaderExportMode','TextExportMode')):
                 raise RuntimeError('Provider settings schema differs')
-            values.update(TargetVersion=TARGET_VERSION,ScriptContentLevel='Level0',ShaderExportMode='Yaml',TextExportMode='Bytes',ExportUnreadableAssets='')
+            level = 'Level1' if managed_layouts else 'Level0'
+            values.update(TargetVersion=TARGET_VERSION,ScriptContentLevel=level,ShaderExportMode='Yaml',TextExportMode='Bytes',ExportUnreadableAssets='')
             values.pop('SaveSettingsToDisk',None)
             request('/Settings/Update',values);after=request('/Settings/Edit');parsed=Form();parsed.feed(after.decode())
-            required={'TargetVersion':TARGET_VERSION,'ScriptContentLevel':'Level0','ShaderExportMode':'Yaml','TextExportMode':'Bytes'}
+            required={'TargetVersion':TARGET_VERSION,'ScriptContentLevel':level,'ShaderExportMode':'Yaml','TextExportMode':'Bytes'}
             if any(parsed.values.get(k)!=v for k,v in required.items()) or 'SaveSettingsToDisk'in parsed.values:
                 raise RuntimeError('Provider did not retain exact settings')
             receipt['settings']=required;receipt['settingsReadbackSha256']=sha(after);save('load')
             # ASP.NET accepts at most 1024 form values. The private inputs
             # directory contains exactly the validated snapshots for this run.
-            if len(copied) > 1024:
+            if managed_layouts:
+                from .player_layout import stage_player
+                if len(copied) != 1:
+                    raise ValueError('Managed layouts require one self-contained player snapshot')
+                player_data = inputs/'Player_Data'
+                receipt['playerDataMembers'] = stage_player(source_raw, player_data)
+                request('/LoadFolder', {'Path': str(player_data)})
+            elif len(copied) > 1024:
                 request('/LoadFolder', {'Path': str(inputs)})
             else:
                 request('/LoadFile', {'Path': [str(p) for p in copied]})
@@ -161,7 +169,7 @@ def export(source,executable,output,budget_seconds=600,dependencies=None,bulk=Fa
             unreadable=list((project/'AssetRipper/UnreadableAssets').rglob('*.unreadable'))
             receipt.update(status='exported_partial'if asset_files else 'exported_evidence_only',project=str(project.relative_to(out)),outputFiles=len(files),outputBytes=total,
                            nativeAssetFiles=len(asset_files),unreadableObjectFiles=len(unreadable),
-                           scriptRecovery='disabled; original typed evidence retained separately',shaderRecovery='original YAML, compilation not verified')
+                           scriptRecovery='managed declaration layouts only' if managed_layouts else 'disabled; original typed evidence retained separately',shaderRecovery='original YAML, compilation not verified')
             write_json(out/'output-files.json',dict(schemaVersion=1,files=files));save('complete')
         except Exception as error:
             receipt.update(status='failed',error=dict(type=type(error).__name__,message=str(error).splitlines()[0][:300]));save()

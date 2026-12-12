@@ -29,7 +29,7 @@ ROOTS={
 SOURCE_RECOVERY='SourceRecovery'
 RECOVERY=dict(original='SourceRecovery/Original',unconverted='SourceRecovery/Unconverted',config='SourceRecovery/Config',
     modules='SourceRecovery/Code/Modules',drafts='SourceRecovery/Code/Drafts',source='SourceRecovery/Code/Source',
-    thirdParty='SourceRecovery/Code/ThirdParty',excluded='SourceRecovery/Excluded')
+    thirdParty='SourceRecovery/Code/ThirdParty',excluded='SourceRecovery/Excluded',graphs='SourceRecovery/Graphs')
 
 _C='Assets/Game/Editor/Conversion/'
 UNITY_FILES={
@@ -48,7 +48,9 @@ UNITY_FILES={
 LAYOUT_COMPONENTS=('NativeLinearLayoutGroup.cs','NativeRectConstraints.cs','NativeTextLineBox.cs','IntrinsicGridLayoutGroup.cs')
 UNITY_LAYOUT_DIR='Assets/Game/Scripts/Presentation/Common/Layout'
 UNITY_NATIVE_ROOTS=['Assets/Game/Content','Assets/Game/Scenes','Assets/Game/Scripts/Presentation','Assets/Game/Scripts/Domain','Assets/TextMesh Pro']
-UNITY_META_ROOTS=['Assets/Game/Editor/Conversion']
+# Unity assigns metadata to every imported asset, including generated runtime
+# scripts, resources and provider files outside the native content roots.
+UNITY_META_ROOTS=['Assets']
 
 _E='extensions/grea-recovery-import/'
 CREATOR_FILES={
@@ -121,11 +123,11 @@ def creator_output_paths():
 # candidates with the older flat Analysis/ remain readable. Unlisted names stay at the Analysis root.
 ANALYSIS_GROUPS={
     'Mappings':('source-map.json','name-map.json','package-name-map.json','module-name-map.json','decoded-name-map.json','cocos-assets.json',
-                'dynamic-keys.json','font-bindings.json','unity-relocation.json','layout-migration.json','modules.json','config.json','resource-catalog.json','resource-groups.json','resource-paths.json'),
+                'dynamic-keys.json','font-bindings.json','unity-relocation.json','unity-animation-guids.json','layout-migration.json','modules.json','config.json','resource-catalog.json','resource-groups.json','resource-paths.json'),
     'Ledger':('resource-ledger.json','all-inputs.json','all-texture-inputs.json','full-input-disposition.json','source-manifest.json','acquisition.json',
               'package-migration.json','provider-packages.json','dependency-closure.json'),
     'Code':('code-index.json','component-code-bindings.json','named-code-handoff.json','code-evidence-handoff.json','unity-code-model.json',
-            'unity-code-quarantine.json','code-contract.json','package-code.json','numeric-code-declaration.json'),
+            'unity-event-calls.json','unity-code-quarantine.json','code-contract.json','package-code.json','numeric-code-declaration.json'),
     'Readback':('layout-check.json','editor-readback.json','native-progress.json','native-engine-error.json','native-error.json','native-page.png','native-api-timing.json',
                 'tmp-resources.json','initial-editor-verification.json','bulk-finish-readback.json','native-identity-contract.json','unity-source-readback.json',
                 'layout-patch-readback.json','layout-patch-summary.json','numeric-code-readback.json','texture-hydration.json','unity-texture-normalization.json','layout-patch-history'),

@@ -1,0 +1,33 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Xml.Linq;
+using UnityEditor;
+using UnityEditor.Build;
+using UnityEditor.Build.Reporting;
+using UnityEditor.UnityLinker;
+using Grea.Recovery.Resources;
+
+namespace Grea.Recovery.Editor
+{
+    // Resolve wrappers against the installed Editor, since modules and namespaces vary by Unity version.
+    public sealed class GreaResourceLinker : IUnityLinkerProcessor
+    {
+        public int callbackOrder { get { return 0; } }
+        public string GenerateAdditionalLinkXmlFile(BuildReport report, UnityLinkerBuildPipelineData data)
+        {
+            var needed = new HashSet<string>(new string[] { SOURCE_NATIVE_TYPES }.Select(GreaBundleResolver.RuntimeTypeName));
+            var wrappers = TypeCache.GetTypesDerivedFrom<UnityEngine.Object>().Where(t =>
+                t.Namespace != null && (t.Namespace == "UnityEngine" || t.Namespace.StartsWith("UnityEngine.", StringComparison.Ordinal))
+                && t.Assembly.GetName().Name.StartsWith("UnityEngine", StringComparison.Ordinal) && needed.Contains(t.Name));
+            var doc = new XElement("linker",
+                wrappers.GroupBy(t => t.Assembly.GetName().Name).OrderBy(g => g.Key).Select(g =>
+                    new XElement("assembly", new XAttribute("fullname", g.Key), g.OrderBy(t => t.FullName).Select(t =>
+                        new XElement("type", new XAttribute("fullname", t.FullName), new XAttribute("preserve","all"))))));
+            string path = Path.GetFullPath("Library/GreaResourceWrappers.xml");
+            doc.Save(path);
+            return path;
+        }
+    }
+}

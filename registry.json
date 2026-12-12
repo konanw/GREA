@@ -434,6 +434,107 @@
       }
     },
     {
+      "id": "clang",
+      "probe": [
+        "{provider}",
+        "--version"
+      ],
+      "check_level": "launch/version",
+      "formats": "Native C toolchain for wasm2c generated C",
+      "usage": "grea system describe-tool clang",
+      "side_effects": "Version probe only",
+      "output_schema": "upstream version text",
+      "execution": {
+        "command": [
+          "{provider}"
+        ]
+      },
+      "category": "provider",
+      "effects": [
+        "provider_declared_effects"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Local toolchain declaration. See run-specific version receipts."
+      },
+      "capability": {
+        "implementation": "external_cli",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [
+          "providers.lock.json#clang"
+        ],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "See method differential evidence for the tested toolchain."
+        },
+        "limitations": [
+          "Presence does not establish the native compiler and runtime ABI are available."
+        ],
+        "effects": [
+          "provider_declared_effects"
+        ],
+        "support_formats": "Native C toolchain for wasm2c generated C"
+      }
+    },
+    {
+      "id": "wabt",
+      "probe": [
+        "{provider}",
+        "--version"
+      ],
+      "check_level": "launch/version",
+      "formats": "WebAssembly Binary Toolkit (managed entry: wasm-decompile)",
+      "usage": "grea system describe-tool wabt",
+      "side_effects": "Version probe only",
+      "output_schema": "upstream version text",
+      "execution": {
+        "command": [
+          "{provider}"
+        ]
+      },
+      "category": "provider",
+      "effects": [
+        "provider_declared_effects"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Linux",
+          "Windows"
+        ],
+        "architectures": [],
+        "verification": "Local toolchain declaration. See run-specific version receipts."
+      },
+      "capability": {
+        "implementation": "external_cli",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [
+          "providers.lock.json#wabt"
+        ],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "See method differential evidence for the tested toolchain."
+        },
+        "limitations": [
+          "Presence does not establish the native compiler and runtime ABI are available."
+        ],
+        "effects": [
+          "provider_declared_effects"
+        ],
+        "support_formats": "WebAssembly Binary Toolkit (managed entry: wasm-decompile)"
+      }
+    },
+    {
       "id": "ffmpeg",
       "probe": [
         "{provider}",
@@ -747,6 +848,61 @@
           "provider_declared_effects"
         ],
         "support_formats": "see upstream help"
+      }
+    },
+    {
+      "id": "unicorn",
+      "probe": [
+        "{provider-python}",
+        "-c",
+        "import unicorn; print(unicorn.__version__)"
+      ],
+      "check_level": "launch/version",
+      "formats": "AArch64 machine code used by code verify-arm64-methods",
+      "usage": "grea code verify-arm64-methods --help",
+      "side_effects": "Version probe imports the Python package without executing test inputs.",
+      "output_schema": "Unicorn version text",
+      "tested_samples": "Check behavior.json for the exact methods, vectors and host.",
+      "execution": {
+        "command": [
+          "{provider}",
+          "-c",
+          "import unicorn; print(unicorn.__version__)"
+        ]
+      },
+      "category": "provider",
+      "effects": [
+        "provider_declared_effects"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Python provider needs an upstream wheel or a compatible local build and host JIT."
+      },
+      "capability": {
+        "implementation": "external_cli",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [
+          "providers.lock.json#unicorn"
+        ],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "Consult behavior.json for run-specific verification."
+        },
+        "limitations": [
+          "Import does not verify emulator JIT support."
+        ],
+        "effects": [
+          "provider_declared_effects"
+        ],
+        "support_formats": "AArch64 instructions"
       }
     },
     {
@@ -4587,8 +4743,8 @@
         "--help"
       ],
       "check_level": "synthetic-fixtures-and-readonly-consumer-evidence",
-      "formats": "Go six-role development framework; generates source only; no Docker deployment",
-      "side_effects": "Read explicit inputs; create new previews/incremental bundles; never mutate project from Python",
+      "formats": "Go game server scaffold on the GREA server framework; generates source and a locked framework copy only; no deployment",
+      "side_effects": "Create a new output directory with the scaffold and its synced framework copy; never mutate an existing project",
       "usage": "See plugin/skills/grea-develop/references/Go服务端六服框架.md",
       "output_schema": "Versioned generation/conversion JSON manifest",
       "tested_samples": "Owned synthetic fixtures; live runtime status separately recorded",
@@ -4635,7 +4791,7 @@
           "filesystem_read",
           "explicit_output_write"
         ],
-        "support_formats": "Go six-role development framework; generates source only; no Docker deployment"
+        "support_formats": "Go game server scaffold on the GREA server framework; generates source and a locked framework copy only; no deployment"
       },
       "required_files": [
         "{grea}/src/grea/features/server/server_go_project.py"
@@ -5357,6 +5513,44 @@
       "configuration_source": "grea-builtin"
     },
     {
+      "id": "anim",
+      "category": "builtin",
+      "probe": [
+        "{python}",
+        "-m",
+        "grea.cli",
+        "anim",
+        "--help"
+      ],
+      "execution": {
+        "command": [
+          "{python}",
+          "-m",
+          "grea.cli",
+          "anim"
+        ],
+        "finding_exit_codes": [
+          1
+        ]
+      },
+      "formats": "动画数据采样、补间提取与逐帧对比",
+      "usage": "grea commands anim",
+      "effects": [
+        "process",
+        "explicit_output_write"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": []
+      },
+      "required_files": [],
+      "configuration_source": "grea-builtin"
+    },
+    {
       "id": "server",
       "category": "builtin",
       "probe": [
@@ -5510,7 +5704,7 @@
     }
   ],
   "product": "grea",
-  "product_version": "1.0.0",
+  "product_version": "2.0.0",
   "version": "0.1.1",
   "required_providers": [],
   "builtin_features": [
@@ -5524,6 +5718,7 @@
     "code",
     "config",
     "ui",
+    "anim",
     "server",
     "qa",
     "build",

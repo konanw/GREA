@@ -107,7 +107,7 @@ def verify(args):
     probe=project/'Assets/Game/Editor/Validators/SceneReadback.cs';template=Path(__file__).with_name('SceneReadback.cs.txt').read_bytes()
     if probe.exists() or Path(str(probe)+'.meta').exists():raise ValueError('Scene validator path occupied')
     out=new_output(args.output,[project,plan,editor]);(out/'scene-plan.json').write_bytes(raw)
-    (out/'dependency-normalizations.json').write_text(json.dumps(doc.get('nativeDependencyNormalizations',[]),indent=2))
+    (out/'dependency-normalizations.json').write_text(json.dumps(doc.get('nativeDependencyNormalizations',[]),indent=2), newline="\n")
     created=[];parent=probe.parent
     while not parent.exists():
         if Path(str(parent)+'.meta').exists():raise ValueError('Orphan validator metadata')

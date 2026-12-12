@@ -73,8 +73,8 @@ Editor Resources 补测：自动收集 Assets 下 exact Resources 目录中的�
 | Mono.Cecil | 托管程序集元数据读取 | <https://github.com/jbevain/cecil> |
 | Node.js | JavaScript 静态解析运行时 | <https://nodejs.org/> |
 
-GREA 仓库脚本（[konanw/GREA](https://github.com/konanw/GREA)，`v1.0.0` 版本）：
+GREA 仓库脚本（[konanw/GREA](https://github.com/konanw/GREA)，`v2.0.0` 版本）：
 
-- [`tools/unity/audit/NativeExitEditorAudit.cs`](https://github.com/konanw/GREA/blob/v1.0.0/tools/unity/audit/NativeExitEditorAudit.cs)
+- [`tools/unity/audit/NativeExitEditorAudit.cs`](https://github.com/konanw/GREA/blob/v2.0.0/tools/unity/audit/NativeExitEditorAudit.cs)
 
 外部程序的固定版本、许可与安装方式见[外部工具与第三方依赖](../../grea/references/外部工具与第三方依赖.md)。

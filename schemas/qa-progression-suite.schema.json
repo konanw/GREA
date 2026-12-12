@@ -1,0 +1,459 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "contract",
+    "runner",
+    "profiles",
+    "cases"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "contract": {
+      "const": "grea-qa-progression-suite/1"
+    },
+    "runner": {
+      "type": "object",
+      "required": [
+        "app",
+        "server",
+        "player",
+        "gateway",
+        "snapshot"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "app": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^/[^\\x00]*$"
+        },
+        "server": {
+          "type": "object",
+          "required": [
+            "command",
+            "readyEnv"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "command": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[^\\x00]+$"
+              },
+              "minItems": 1
+            },
+            "readyEnv": {
+              "type": "string",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+            },
+            "readyPrefix": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[^\\x00]+$"
+            },
+            "readyTimeoutSeconds": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "default": 30
+            }
+          }
+        },
+        "player": {
+          "type": "object",
+          "required": [
+            "scenarioEnv"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "scenarioEnv": {
+              "type": "string",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[^\\x00]*$"
+              }
+            },
+            "timeoutSeconds": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "default": 180
+            },
+            "failFastPatterns": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[^\\x00]+$"
+              },
+              "uniqueItems": true
+            },
+            "diagnosticPatterns": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[^\\x00]+$"
+              },
+              "uniqueItems": true
+            }
+          }
+        },
+        "env": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^[^\\x00]*$"
+          }
+        },
+        "gateway": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.?(/|$))[^\\x00]+$"
+        },
+        "snapshot": {
+          "type": "object",
+          "required": [
+            "sqlite",
+            "query",
+            "jsonColumnKey"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "sqlite": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.?(/|$))[^\\x00]+$",
+              "allOf": [
+                {
+                  "pattern": "^server-data/[^/]+"
+                }
+              ]
+            },
+            "query": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[^\\x00]+$"
+            },
+            "jsonColumnKey": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[^\\x00]+$"
+            },
+            "rolePath": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[^\\x00]+$",
+              "default": "role"
+            }
+          }
+        },
+        "workers": {
+          "type": "object",
+          "required": [],
+          "additionalProperties": false,
+          "properties": {
+            "max": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 6
+            },
+            "loadFraction": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 4,
+              "default": 0.6
+            },
+            "minFreeMemoryPercent": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100,
+              "default": 40
+            }
+          }
+        },
+        "retries": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0
+        }
+      }
+    },
+    "profiles": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "^[^\\x00]+$"
+      },
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^/[^\\x00]*$"
+          },
+          {
+            "type": "object",
+            "required": [
+              "template"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "template": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^/[^\\x00]*$"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "cases": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "profile",
+          "scenario",
+          "seed"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-][A-Za-z0-9_.-]*(/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$"
+          },
+          "profile": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[^\\x00]+$"
+          },
+          "scenario": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^/[^\\x00]*$"
+          },
+          "seed": {
+            "oneOf": [
+              {
+                "const": "fresh"
+              },
+              {
+                "type": "string",
+                "pattern": "^case:[A-Za-z0-9_-][A-Za-z0-9_.-]*(/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$"
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^/[^\\x00]*$"
+              }
+            ]
+          },
+          "role": {
+            "const": "bootstrap"
+          },
+          "timeoutSeconds": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "seedMaxAgeSeconds": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "prepare": {
+            "type": "object",
+            "required": [
+              "command"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "command": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "^[^\\x00]+$"
+                },
+                "minItems": 1
+              },
+              "timeoutSeconds": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "default": 300
+              }
+            }
+          },
+          "env": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+            },
+            "additionalProperties": {
+              "type": "string",
+              "pattern": "^[^\\x00]*$"
+            }
+          },
+          "snapshot": {
+            "type": "object",
+            "required": [],
+            "additionalProperties": false,
+            "properties": {
+              "sqlite": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.?(/|$))[^\\x00]+$",
+                "allOf": [
+                  {
+                    "pattern": "^server-data/[^/]+"
+                  }
+                ]
+              },
+              "query": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[^\\x00]+$"
+              },
+              "jsonColumnKey": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[^\\x00]+$"
+              },
+              "rolePath": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[^\\x00]+$"
+              }
+            }
+          },
+          "expect": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "cmd",
+                "ret"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "cmd": {
+                  "type": "integer"
+                },
+                "ret": {
+                  "type": "integer"
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "ledger": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "path"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "^[^\\x00]+$"
+                },
+                "equals": {},
+                "delta": {
+                  "type": "number"
+                },
+                "missingAs": {}
+              },
+              "oneOf": [
+                {
+                  "required": [
+                    "equals"
+                  ]
+                },
+                {
+                  "required": [
+                    "delta"
+                  ]
+                }
+              ]
+            }
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[^\\x00]+$"
+            },
+            "uniqueItems": true
+          },
+          "cold": {
+            "type": "object",
+            "required": [
+              "scenario"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "scenario": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^/[^\\x00]*$"
+              },
+              "ledgerUnchanged": {
+                "type": "boolean"
+              },
+              "expect": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "cmd",
+                    "ret"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "cmd": {
+                      "type": "integer"
+                    },
+                    "ret": {
+                      "type": "integer"
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "minItems": 1
+    }
+  }
+}

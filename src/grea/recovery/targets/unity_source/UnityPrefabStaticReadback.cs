@@ -14,7 +14,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
-namespace GreaRecoveryUnitySource
+namespace Grea.UnitySource
 {
     public static partial class UnityPrefabStaticReadback
     {

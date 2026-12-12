@@ -11,7 +11,7 @@ def run(args):
     if sha(raw) != args.expected_source:
         fail('SOURCE_CHANGED', str(source), 'Expected exact JavaScript source SHA256')
     try:
-        report = index_source(raw)
+        report = index_source(raw, config_getters=args.config_getter)
     except ValueError as error:
         fail('JAVASCRIPT_PROVENANCE_INPUT', str(source), str(error))
     out = new_output(args.output, [source])
@@ -20,6 +20,7 @@ def run(args):
     return dict(status='partial' if report['issues'] else 'indexed_syntax',
                 classes=len(report['classes']), tableDecoders=len(report['tableDecoders']),
                 modules=len(report['modules']), constructorScopes=len(report['constructorScopes']), functionScopes=len(report['functionScopes']),
+                **({'configAccesses': len(report['configAccesses'])} if args.config_getter else {}),
                 report=str(out / 'javascript-provenance.json'), native='not_run', implementation='not_verified')
 
 
@@ -29,6 +30,8 @@ def command():
     parser = argparse.ArgumentParser()
     for key in ['source', 'expected-source', 'output']:
         parser.add_argument('--' + key, required=True)
+    parser.add_argument('--config-getter', action='append', default=[],
+                        help='Index calls to this explicit member name and its literal table and partition arguments')
     return Command('source', 'index-config-code', (), parser,
                    dict(command='source', action='index-config-code'),
                    'Index literal namespace class exports and config dispatch by exact JavaScript byte identity.',

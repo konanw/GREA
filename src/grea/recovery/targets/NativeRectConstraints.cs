@@ -12,6 +12,8 @@ public sealed class NativeRectConstraints : UIBehaviour
     public Vector2 Minimum, Maximum, Center;
     public Vector2 MinimumFraction, MaximumFraction, CenterFraction;
     public bool Configured;
+    public bool[] SourceAbsolute, SourceCenterAbsolute;
+
     bool initialized,applying;
     Vector2 viewport;
     Rect previousParentRect;

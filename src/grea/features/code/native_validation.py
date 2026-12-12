@@ -27,7 +27,7 @@ def run(args):
     prepared={};input_files={}
     for row in fixtures:
         rel=Path(row['asset']);target=project/rel
-        if rel.is_absolute()or '..'in rel.parts or '\\'in str(rel)or not str(rel).startswith('Assets/Game/')or target.suffix!='.cs'or any(p.is_symlink()for p in [target,*target.parents])or not target.parent.is_dir()or target in prepared or target.exists()or Path(str(target)+'.meta').exists():raise ValueError('Validation fixture must use an unoccupied existing asset directory')
+        if rel.is_absolute()or '..'in rel.parts or '\\'in row['asset']or not rel.as_posix().startswith('Assets/Game/')or target.suffix!='.cs'or any(p.is_symlink()for p in [target,*target.parents])or not target.parent.is_dir()or target in prepared or target.exists()or Path(str(target)+'.meta').exists():raise ValueError('Validation fixture must use an unoccupied existing asset directory')
         data=pinned(safe(base/row['source']['path']),row['source']['sha256'])
         if len(data)>2*1024**2:raise ValueError('Validation fixture exceeds budget')
         prepared[target]=data
@@ -37,11 +37,11 @@ def run(args):
         input_files[name]=pinned(safe(base/row['source']['path']),row['source']['sha256'])
     for row in spec.get('protectedFiles',[]):
         rel=Path(row['asset'])
-        if rel.is_absolute() or '..' in rel.parts or '\\' in str(rel) or not str(rel).startswith(('Assets/','Packages/','ProjectSettings/')):raise ValueError('Invalid protected source path')
+        if rel.is_absolute() or '..' in rel.parts or '\\' in row['asset'] or not rel.as_posix().startswith(('Assets/','Packages/','ProjectSettings/')):raise ValueError('Invalid protected source path')
         pinned(safe(project/rel),row['sha256'])
     native_lock(project)
     out=new_output(args.output,[manifest]);digest=lambda p:hashlib.sha256(p.read_bytes()).hexdigest()
-    before={str(p.relative_to(project)):digest(p)for folder in ['Assets/Game/Scripts','Assets/Game/Editor','Packages','ProjectSettings']for p in(project/folder).rglob('*')if p.is_file()}
+    before={p.relative_to(project).as_posix():digest(p)for folder in ['Assets/Game/Scripts','Assets/Game/Editor','Packages','ProjectSettings']for p in(project/folder).rglob('*')if p.is_file()}
     write_json(out/'before.json',before);write_json(out/'request.json',spec)
     for name,data in input_files.items():(out/name).write_bytes(data)
     (out/'fixtures').mkdir()
@@ -50,7 +50,7 @@ def run(args):
     try:
         for target,data in prepared.items():target.write_bytes(data);installed.append(target)
         env=dict(os.environ,GREA_VALIDATION_OUTPUT=str(out),GREA_VALIDATION_INPUT=str(out),GREA_PLATFORM_OUTPUT=str(out),GREA_PLATFORM_INPUT=str(out))
-        with(out/'process.log').open('w')as log:
+        with(out/'process.log').open('w', newline="\n")as log:
             process=subprocess.Popen([str(editor),'-batchmode','-nographics','-projectPath',str(project),'-executeMethod',method,'-logFile',str(out/'unity.log')],env=env,stdout=log,stderr=subprocess.STDOUT)
             try:exit_code=process.wait(timeout=timeout);timed_out=False
             except subprocess.TimeoutExpired:process.kill();exit_code=process.wait();timed_out=True
@@ -60,7 +60,7 @@ def run(args):
         if process is not None and process.poll()is None:process.kill();process.wait()
         for target in installed:target.unlink(missing_ok=True);Path(str(target)+'.meta').unlink(missing_ok=True)
         changed=[rel for rel,h in before.items()if not(project/rel).is_file()or digest(project/rel)!=h]
-        after={str(p.relative_to(project)) for folder in ['Assets/Game/Scripts','Assets/Game/Editor','Packages','ProjectSettings'] for p in (project/folder).rglob('*') if p.is_file()}
+        after={p.relative_to(project).as_posix() for folder in ['Assets/Game/Scripts','Assets/Game/Editor','Packages','ProjectSettings'] for p in (project/folder).rglob('*') if p.is_file()}
         added=sorted(after-set(before))
         unexpected=[rel for rel in added if not (rel.endswith('.meta') and (project/rel[:-5]).is_dir())]
         guard=dict(checked=len(before),changed=changed,addedFiles=added,unexpectedAddedFiles=unexpected,helpersRemoved=all(not p.exists()and not Path(str(p)+'.meta').exists()for p in installed));write_json(out/'guard.json',guard)

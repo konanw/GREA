@@ -147,7 +147,7 @@ def atomic(path,raw):
 def lock(workspace):
     ws,state,_=workspace_paths(workspace);state.mkdir(exist_ok=True)
     path=inside(state,'update.lock')
-    try:stream=path.open('x')
+    try:stream=path.open('x', newline="\n")
     except FileExistsError:fail('UPDATE_LOCKED',str(path),'Previous update active/interrupted; inspect its journal before recovery')
     stream.write(str(os.getpid()));stream.close()
     try:yield

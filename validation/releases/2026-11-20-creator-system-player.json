@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "stage": "Creator package system APIs",
+  "engine": "Unity 6000.6.2f1 macOS Mono Player",
+  "adapterSources": {
+    "2.4.15": "b92ce068aac3a7e58ff99d04e2a7dc46fe49ac4e0fba6e20b37dc8eb04e0ec02",
+    "3.8.8": "8f719ecd13e3ba3af399d95e551dce30c0c777facea838db2fa63e01c4ca564a"
+  },
+  "observed": [
+    "desktop platform and operating system",
+    "language and region",
+    "Cocos network enum and LAN reachability",
+    "battery range, UTC time and object validity",
+    "safe area and framebuffer dimensions",
+    "3.8 module import, enums and capability queries",
+    "shared storage across fresh and reopened processes"
+  ],
+  "exports": [
+    {
+      "baseline": "24",
+      "engine": "Unity 6000.6.2f1",
+      "packagedSource": "8215dff012a2df17be67d5933d7cc1d42cdac1a1a4e60d5edfc706662bebe2e2",
+      "exportReceipt": "3b625fe9918131f9c6e601878fae6949f158b8784e170c611d857f5dab5bb283",
+      "coldPlayerLogs": {
+        "fresh": "148aaaca3b0798540ef780c852cd28251c8d69bf11ab1cf1b920a9f21da7cc30",
+        "reopened": "59d650f3616e1ce5bf0e3e8077f54d1c04ab3dc38034c13bd0606441c888cb4b"
+      }
+    },
+    {
+      "baseline": "38",
+      "engine": "Unity 6000.6.2f1",
+      "packagedSource": "3dc4504cb5dfa816317cc9a92e1bb753366da496867fe298a7be746b737a70e3",
+      "exportReceipt": "c53fc03fc9de57e40a7344d408e4d29b7d7e39b66e62b1b719246dabca39970e",
+      "coldPlayerLogs": {
+        "fresh": "13cfb587fbaec39cf068461dd3cd028ac7c868a675fda742957aeaee91df41d3",
+        "reopened": "81d6bac0614d9f0ecb456aea48a8eba930f22ffcc9918eb0f7ffab87f47a7d75"
+      }
+    }
+  ]
+}

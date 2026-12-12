@@ -30,7 +30,7 @@ def _duplicates(pairs):
     return result
 
 
-def _loads(raw, location):
+def parse_json(raw, location):
     if len(raw) > MAX_INPUT_BYTES:
         fail('CONFIG_INPUT_BUDGET', location, 'JSON exceeds the 64 MiB input bound')
     try:
@@ -64,11 +64,11 @@ def _document(value, label):
     if isinstance(value, dict):
         _budget(value,label);return value,None
     if isinstance(value, bytes):
-        return _loads(value,label),hashlib.sha256(value).hexdigest()
+        return parse_json(value,label),hashlib.sha256(value).hexdigest()
     if isinstance(value, (str,Path)):
         path=safe(value)
         raw=read(path,MAX_INPUT_BYTES)
-        return _loads(raw,str(path)),hashlib.sha256(raw).hexdigest()
+        return parse_json(raw,str(path)),hashlib.sha256(raw).hexdigest()
     fail('CONFIG_INPUT',label,'Expected an object, UTF-8 JSON bytes, or JSON file path')
 
 
@@ -86,7 +86,7 @@ def _resolve(schema, node):
     return target
 
 
-def _check_schema(schema):
+def check_schema(schema):
     if not isinstance(schema,dict) or schema.get('schemaVersion')!=SCHEMA_VERSION or not isinstance(schema.get('root'),dict):
         fail('CONFIG_SCHEMA','schema','Expected grea-development configuration schemaVersion 2')
     for key in ('rootName','namespace','goPackage'):
@@ -340,7 +340,7 @@ def _asset_guid_index(project):
 
 def validate(schema, input, tables=None, project=None):
     schema_doc,_=_document(schema,'schema')
-    _check_schema(schema_doc)
+    check_schema(schema_doc)
     document,input_hash=_document(input,'input')
     errors,defaults=schema_errors(schema_doc,document)
     indexes=_index_tables(schema_doc,document,tables,errors)
@@ -384,7 +384,7 @@ def validate(schema, input, tables=None, project=None):
 
 def compare(before_schema, after_schema, before_input=None, after_input=None):
     before,_=_document(before_schema,'before_schema');after,_=_document(after_schema,'after_schema')
-    _check_schema(before);_check_schema(after)
+    check_schema(before);check_schema(after)
     changes=[]
     def walk(old_raw,new_raw,path):
         old=_resolve(before,old_raw);new=_resolve(after,new_raw)
@@ -589,7 +589,7 @@ def _generate_go_types(schema):
 
 
 def generate(schema, output):
-    schema_doc,_=_document(schema,'schema');_check_schema(schema_doc)
+    schema_doc,_=_document(schema,'schema');check_schema(schema_doc)
     target=Path(output).absolute()
     if any(p.is_symlink() for p in (target,*target.parents)):fail('CONFIG_OUTPUT_SYMLINK',str(target),'Output path cannot contain symlinks')
     target=target.resolve()

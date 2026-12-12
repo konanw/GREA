@@ -24,6 +24,8 @@ def probe_sources(plan):
 def driven_fields(plan):
     nodes={n['sourceId']:n for n in plan['nodes']};result={}
     def allow(sid,key,axes):result.setdefault(sid,{}).setdefault(key,set()).update(axes)
+    for sid in plan.get('derivedLabelWidthNodes', ()):
+        allow(sid,'size',[0])
     components=list(plan['components'])
     if plan.get('targetProfile')=='cocos-3.8.8':
         for owner in (plan.get('layoutCompletion')or{}).get('nodes',[]):

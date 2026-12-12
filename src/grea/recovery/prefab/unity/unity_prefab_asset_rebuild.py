@@ -24,7 +24,7 @@ def _files(root, scopes):
             for scope in scopes for p in sorted((root / scope).rglob('*')) if p.is_file()]
 
 
-def _run(project, editor, plan, label, budget, *, method='GreaRecoveryUnitySource.UnityPrefabEmbeddedAssets.Run',
+def _run(project, editor, plan, label, budget, *, method='Grea.UnitySource.UnityPrefabEmbeddedAssets.Run',
          plan_variable='GREA_RECOVERY_UNITY_EMBEDDED_PLAN', readback_variable=None):
     rows = subprocess.check_output(['ps', '-axo', 'pid=,comm='], text=True).splitlines()
     if any(r.strip().endswith(('/Contents/MacOS/Unity', '/Contents/MacOS/CocosCreator', '/Unity.exe', '/CocosCreator.exe')) for r in rows):
@@ -108,7 +108,7 @@ def execute(request_path, expected_request, output, editor, budget_seconds=600):
     project = out / 'UnityProject'
     (project / 'Assets/Editor').mkdir(parents=True)
     (project / 'ProjectSettings').mkdir()
-    (project / 'ProjectSettings/ProjectVersion.txt').write_text('m_EditorVersion: 6000.6.2f1\n')
+    (project / 'ProjectSettings/ProjectVersion.txt').write_text('m_EditorVersion: 6000.6.2f1\n', newline='\n')
     write_json(project / 'Packages/manifest.json', dict(dependencies={}))
     helper = Path(__file__).parents[2] / 'targets/unity_source/UnityPrefabEmbeddedAssets.cs'
     shutil.copyfile(helper, project / 'Assets/Editor/UnityPrefabEmbeddedAssets.cs')

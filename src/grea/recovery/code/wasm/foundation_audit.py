@@ -8,7 +8,7 @@ from collections import Counter
 from pathlib import Path
 
 from grea.kernel.io import safe, new_output, write_json
-from grea.recovery.code.wasm.unity_method_overlay import owner_names, pinned
+from grea.recovery.code.wasm.unity_method_overlay import decode_dump, owner_names, pinned
 from grea.recovery.code.wasm.wasm_code_sources import _metadata_v29
 
 
@@ -25,7 +25,7 @@ def audit(args):
         return pinned(path,pin['sha256'])
     metadata_raw=read(spec['metadata'])
     metadata=_metadata_v29(metadata_raw)
-    dump=read(spec['dump']).decode('utf-8-sig')
+    dump=decode_dump(read(spec['dump']))
     images=[(int(start),name.removesuffix('.dll'))for name,start in re.findall(r'^// Image \d+: (.+) - (\d+)$',dump,re.M)]
     if not images or images[0][0]!=0 or images!=sorted(images) or len(set(i[1]for i in images))!=len(images):
         raise ValueError('Invalid source assembly boundaries')

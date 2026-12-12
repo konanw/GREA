@@ -5,6 +5,7 @@
   "description": "Offline AST-only module identity index; source JavaScript is never executed",
   "license": "MIT",
   "dependencies": {
-    "acorn": "8.15.0"
+    "acorn": "8.15.0",
+    "typescript": "6.0.3"
   }
 }

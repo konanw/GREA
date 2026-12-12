@@ -26,7 +26,7 @@ def main(argv=None):
     try:
         r=audit(a.source,a.width,a.height,a.channels,a.dtype,a.endian,a.candidate)
         if a.output:
-            with a.output.open('x',encoding='utf-8') as f:json.dump(r,f,indent=2)
+            with a.output.open('x',encoding='utf-8', newline="\n") as f:json.dump(r,f,indent=2)
         print(json.dumps(r));return 1 if r['nonfinite'] or r['candidate_equal'] is False else 0
     except (OSError,ValueError) as e:p.error(str(e))
 if __name__=='__main__':raise SystemExit(main())

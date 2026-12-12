@@ -13,6 +13,7 @@ public static class UnityStaticToggle
         public bool checkedPresent, checkedValue, interactablePresent, interactableValue;
         public bool checkMarkPresent, targetPresent, allowSwitchOffPresent, allowSwitchOffValue;
         public bool targetHasSourceRenderer, sourceToggleEnabled;
+        public bool nativeBindingBlocked;
         public bool zoomScalePresent, zoomScaleSourceDefaultVerified;
         public float zoomScaleValue;
         public bool transitionPresent, normalColorPresent, allowSwitchOffSourceDefaultVerified;
@@ -28,7 +29,7 @@ public static class UnityStaticToggle
     [Serializable] public sealed class FieldRead
     {
         public string sourceId, kind, checkMarkSourceId, targetSourceId, groupSourceId, groupNodeSourceId;
-        public bool verified, checkedValue, interactableValue, allowSwitchOffValue;
+        public bool verified, nativeBindingBlocked, checkedValue, interactableValue, allowSwitchOffValue;
         public float zoomScaleValue;
         public int transitionValue;
         public string unityTransition;
@@ -79,7 +80,7 @@ public static class UnityStaticToggle
         }
         foreach (var row in spec.bindings)
         {
-            if (row == null || row.kind == "cc.ToggleContainer") continue;
+            if (row == null || row.kind == "cc.ToggleContainer" || row.nativeBindingBlocked) continue;
             try
             {
                 var go = resolveNode?.Invoke(row.nodeSourceId);
@@ -209,7 +210,11 @@ public static class UnityStaticToggle
         }
         foreach (var row in spec.bindings)
         {
-            var result = new FieldRead { sourceId = row.sourceId, kind = row.kind, gaps = row.gaps ?? Array.Empty<string>() };
+            var result = new FieldRead { sourceId = row.sourceId, kind = row.kind, nativeBindingBlocked = row.nativeBindingBlocked,
+                checkMarkSourceId = row.checkMarkPresent ? row.checkMarkSourceId : null,
+                targetSourceId = row.targetPresent ? row.targetSourceId : null, groupSourceId = row.groupSourceId,
+                groupNodeSourceId = row.groupNodeSourceId, gaps = row.gaps ?? Array.Empty<string>() };
+            if (row.nativeBindingBlocked) { rows.Add(result); continue; }
             try
             {
                 var go = resolveNode?.Invoke(row.nodeSourceId);

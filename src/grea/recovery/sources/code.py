@@ -7,6 +7,41 @@ import subprocess
 import tempfile
 from pathlib import Path
 from ..io import sha
+from .compiled import fail
+
+
+def system_registration_scopes(raw):
+    """Parse and bind lexical System call sites without emitting module bodies."""
+    node = node_executable()
+    if not node:
+        fail('DEPENDENCY_MISSING', '$', 'Node is required for static module scope inspection')
+    env = {key: value for key, value in os.environ.items() if key not in ('NODE_OPTIONS', 'NODE_PATH')}
+    parser = Path(__file__).with_name('index-modules.cjs')
+    with tempfile.TemporaryFile() as stream:
+        stream.write(raw)
+        stream.seek(0)
+        try:
+            run = subprocess.run([node, '--max-old-space-size=512', str(parser), 'system-register-v1', '--scope-only'],
+                                 stdin=stream, capture_output=True, timeout=30, env=env)
+        except subprocess.TimeoutExpired:
+            fail('AST_UNAVAILABLE', '$', 'Static module scope inspection timed out')
+    if not run.stdout:
+        fail('AST_UNAVAILABLE', '$', 'Static parser returned no module scope evidence')
+    report = json.loads(run.stdout)
+    if 'error' in report:
+        error = report['error']
+        fail(error['code'], error['location'], error['message'])
+    if run.returncode or report['source'] != dict(sha256=sha(raw), bytes=len(raw)):
+        fail('SOURCE_IDENTITY_MISMATCH', '$', 'Static module scope evidence does not match the input')
+    for item in report['modules'] + report['imports']:
+        spans = [item['source_bytes'], item.get('registration'), item['scope'].get('source_bytes')]
+        if any(not 0 <= span['start'] < span['end'] <= len(raw) for span in spans if span is not None):
+            fail('SOURCE_IDENTITY_MISMATCH', '$', 'Static scope span outside the input')
+        if 'sha256' in item:
+            span = item['source_bytes']
+            if sha(raw[span['start']:span['end']]) != item['sha256']:
+                fail('SOURCE_IDENTITY_MISMATCH', '$', 'Module factory SHA-256 differs')
+    return report
 
 
 def modules(raw, source_path=None):
@@ -49,7 +84,7 @@ def modules(raw, source_path=None):
     return [],dict(code='UNSUPPORTED_WRAPPER',message='No supported literal module table; complete source retained')
 
 
-def drafts(module, module_id, namespace='Game.Gameplay.Unclassified'):
+def drafts(module, module_id, namespace='Grea.Gameplay.Unclassified'):
     """Named source members for AI editing; no fabricated unified Invoke API."""
     import re
     token='M'+sha(module_id.encode())[:20]

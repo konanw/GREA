@@ -1,9 +1,10 @@
 """Explicit 2.4.15 bundle config, compiled-v1 / pack-v1 subset."""
 import re
+from collections import deque
 from pathlib import Path
 from .. import __version__
 from ..io import safe, inside, read, load, sha, new_output, write_json, finish, diagnostic
-from .compiled import asset_key, source_asset_key, safe_source_asset_identity, decode_document, ADAPTERS, fail, at, array, ParseError
+from .compiled import asset_key, source_asset_key, safe_source_asset_identity, decode_document, ADAPTERS, fail, at, array, ParseError, CompiledV1, DeclaredSourceIds, budget
 
 PROFILE = 'cocos-2.4.15-bundle'
 
@@ -24,22 +25,35 @@ def pairs(values, location):
 
 
 class Bundle:
-    def __init__(self, config, source_profile=PROFILE):
+    def __init__(self, config, source_profile=PROFILE, *, source_version=None):
         self.config_path = safe(config)
         self.root = self.config_path.parent
         self.inputs = {}
+        self.input_bytes = 0
+        self.pack_header_nodes = {}
         self.config = self.json(self.config_path)
         c = self.config
         if not isinstance(c, dict) or not isinstance(c.get('name'), str):
             fail('INVALID_CONFIG', '$', 'Expected named bundle config')
-        from .cocos38 import PROFILE as COCOS38
-        from .cocos34 import PROFILE as COCOS34
-        self.cocos3=source_profile in (COCOS38,COCOS34)
-        versions={PROFILE:'2.4.15',COCOS38:'3.8.7',COCOS34:'3.4.1','cocos-2.4.11-bundle':'2.4.11'}
-        if source_profile not in versions:fail('UNSUPPORTED_PROFILE',source_profile,'Explicit verified bundle profile required')
-        self.source_profile=source_profile;expected=versions[source_profile]
+        from .creator_versions import BASELINES, BUNDLE, select
+        match = BUNDLE.fullmatch(str(source_profile))
+        if not match:
+            fail('UNSUPPORTED_PROFILE', source_profile, 'Expected a Creator 2.x or 3.x bundle profile')
+        expected = source_version or c.get('engineVersion') or match[1]
+        if not isinstance(expected, str):
+            fail('UNSUPPORTED_VERSION', '$.engineVersion', 'Expected a Creator version string')
         if c.get('engineVersion', expected) != expected:
-            fail('UNSUPPORTED_VERSION', '$.engineVersion', 'Profile requires '+expected)
+            fail('UNSUPPORTED_VERSION', '$.engineVersion', 'Conflicting bundle engine version')
+        declared = 'cocos-' + BASELINES[match[1][0]] + '-bundle' if source_version else source_profile
+        if source_version is None and match[1].count('.')==2 and expected!=match[1]:
+            fail('UNSUPPORTED_VERSION', '$.engineVersion', 'Source bundle and profile disagree')
+        route = select([dict(kind='cocos-bundle-config', version=expected)] if expected.count('.')>=2 else [], declared)
+        self.cocos3=route['baseline']=='3.8'
+        if self.cocos3:
+            from .creator38_debug_config import normalize
+            self.config = c = normalize(c)
+        self.source_profile=route['serializationProfile']
+        self.source_version=route['sourceVersion']
         self.bases={}
         for kind in ('import','native'):
             base=c.get(kind+'Base',kind)
@@ -63,12 +77,13 @@ class Bundle:
         if len(self.keys) > 50000 or len(set(self.keys)) != len(self.keys):
             fail('INVALID_IDENTITIES', '$.uuids', 'Duplicate IDs or asset budget exceeded')
         self.lookup = {key: i for i, key in enumerate(self.keys)}
+        self.declared_ids = DeclaredSourceIds(self.keys)
         self.members = {};self.member_candidates={}
         for pack, indices in c.get('packs', {}).items():
             if not re.fullmatch(r'[A-Za-z0-9_-]+', pack):
                 fail('INVALID_PACK', '$.packs', pack)
             for ordinal, index in enumerate(array(indices, '$.packs.' + pack)):
-                if source_profile==COCOS34 and isinstance(index,str)and re.fullmatch(r'0|[1-9][0-9]{0,5}',index):index=int(index)
+                if self.source_profile=='cocos-3.4.1-bundle' and isinstance(index,str)and re.fullmatch(r'0|[1-9][0-9]{0,5}',index):index=int(index)
                 at(self.keys, index, '$.packs.' + pack)
                 candidate=(pack,ordinal,len(indices));self.member_candidates.setdefault(index,[]).append(candidate)
                 if len(self.member_candidates[index])>16:fail('PACK_VARIANT_BUDGET','$.packs',str(index))
@@ -108,7 +123,7 @@ class Bundle:
                 if location.is_dir()and location not in locations:locations.append(location)
             self.resource_locations[kind]=locations
         self.root=tree;self.bases={k:(original/v).relative_to(tree).as_posix()for k,v in bases.items()}
-        self.inputs={};self.cache={};self.selected_files={};self.record(self.config_path)
+        self.inputs={};self.input_bytes=0;self.cache={};self.pack_header_nodes={};self.selected_files={};self.record(self.config_path)
 
     def unique_file(self,candidates,location):
         from .containers import fingerprint
@@ -128,9 +143,12 @@ class Bundle:
         info = dict(path=key, sha256=sha(raw), bytes=len(raw))
         if key in self.inputs and self.inputs[key] != info:
             fail('SOURCE_CHANGED', key, 'Source changed during inspection')
-        self.inputs[key] = info
-        if sum(v['bytes'] for v in self.inputs.values()) > getattr(self,'max_input_bytes',128*1024*1024):
-            fail('BYTE_BUDGET', '$', 'Selected source closure exceeds 128 MiB')
+        if key not in self.inputs:
+            self.inputs[key] = info
+            self.input_bytes += len(raw)
+        limit = getattr(self,'max_input_bytes',128*1024*1024)
+        if self.input_bytes > limit:
+            fail('BYTE_BUDGET', '$', f'Selected source closure exceeds {limit} bytes')
         return raw
 
     def json(self, path):
@@ -237,10 +255,29 @@ class Bundle:
             if not isinstance(raw,list) or len(raw)!=6 or not isinstance(raw[5],list) or len(raw[5])!=count:
                 fail('PACK_MEMBERSHIP_MISMATCH',str(path),'Pack shape/count differs from config')
             # Decode selected section only: unrelated scripts do not expand this scope.
-            decoded = decode_document(raw[:5]+array(raw[5][ordinal],f'$.sections[{ordinal}]'),
-                                      ADAPTERS[0], declared_source_ids=self.keys)
+            # The header belongs to the immutable pack, while the value/depth
+            # budget still applies to each complete logical document.
+            if path not in self.pack_header_nodes:
+                self.pack_header_nodes[path] = budget(raw[:5])
+            section = array(raw[5][ordinal], f'$.sections[{ordinal}]')
+            budget(section, max_nodes=500001 - self.pack_header_nodes[path])
+            decoded = CompiledV1(raw[:5] + section, self.declared_ids).decode()
+        elif self.source_profile == 'cocos-3.4.1-bundle' and isinstance(raw, dict) and 'chunks' in raw:
+            from .cocos34 import read_ccon_json
+
+            def read_chunk():
+                chunk = self.select('import', identity, version, '.bin')
+                return chunk.relative_to(self.root).as_posix(), self.record(chunk)
+
+            ccon = read_ccon_json(raw, read_chunk)
+            instances = ccon['document']
+            root_type = instances[0].get('__type__') if isinstance(instances[0], dict) else None
+            if root_type != 'cc.AnimationClip' or kind not in (None, root_type):
+                fail('UNSUPPORTED_CCON_ASSET', source_id, 'Expected a standalone CCON AnimationClip matching the bundle type')
+            decoded = dict(root=0, instances=instances)
+            entry['ccon'] = dict(version=1, chunk=ccon['chunk'], references=ccon['references'])
         else:
-            decoded = decode_document(raw,ADAPTERS[0], declared_source_ids=self.keys)
+            decoded = decode_document(raw,ADAPTERS[0], declared_source_ids=self.declared_ids)
         entry.update(document=decoded, importPath=path.relative_to(self.root).as_posix(),
                      pack=identity if member else None, packOrdinal=ordinal)
         if kind is None:
@@ -250,11 +287,18 @@ class Bundle:
             entry['kind'] = root_object.get('__type__')
         pending = [decoded]
         refs = set()
+        if self.source_profile == 'cocos-3.4.1-bundle' and entry['kind'] == 'cc.Texture2D':
+            # Creator 3.4 stores mipmap references as UUID strings in a custom
+            # payload, outside the compiled dependency table.
+            payload = decoded['instances'][decoded['root']].get('data')
+            levels = payload.get('mipmaps') if isinstance(payload, dict) else None
+            if isinstance(levels, list):
+                refs.update(source_asset_key(level, '$.mipmaps', self.declared_ids) for level in levels if isinstance(level, str))
         while pending:
             value = pending.pop()
             if isinstance(value, dict):
                 if '__uuid__' in value:
-                    refs.add(source_asset_key(value['__uuid__'], '$.references', self.keys))
+                    refs.add(source_asset_key(value['__uuid__'], '$.references', self.declared_ids))
                 pending.extend(value.values())
             elif isinstance(value, list):
                 pending.extend(value)
@@ -263,13 +307,14 @@ class Bundle:
 
 
 def inspect(config, selection, output, dependency_sources=(), evidence_sources=(), *, include_all_bundles=False,
-            max_assets=2048, max_bytes=128*1024*1024, resolve_provided=False, source_profile=PROFILE,source_tree=None,provided_roots=()):
+            max_assets=2048, max_bytes=128*1024*1024, resolve_provided=False, source_profile=PROFILE,source_tree=None,provided_roots=(),source_version=None):
     if len(dependency_sources)>15:
         fail('BUNDLE_BUDGET','$','At most 16 explicit bundles')
-    primary = Bundle(config,source_profile)
+    primary = Bundle(config,source_profile,source_version=source_version)
+    requested_profile, source_profile = source_profile, primary.source_profile
     bundles = {primary.config['name']:primary}
     for path in dependency_sources:
-        dep = Bundle(path,source_profile)
+        dep = Bundle(path,requested_profile,source_version=primary.source_version)
         if dep.config['name'] in bundles:
             fail('DUPLICATE_BUNDLE',str(path),'Bundle names must be unique')
         bundles[dep.config['name']] = dep
@@ -279,7 +324,7 @@ def inspect(config, selection, output, dependency_sources=(), evidence_sources=(
     # Explicit indices prevent accidentally parsing an entire private game.
     if not selection:
         fail('EMPTY_SELECTION', '$.selection', 'At least one --asset-index is required')
-    pending = [(primary.config['name'],i) for i in selection]
+    pending = deque((primary.config['name'],i) for i in selection)
     if include_all_bundles:
         pending += [(name,i) for name,b in bundles.items() if name!=primary.config['name'] for i in range(len(b.keys))]
     provided={}
@@ -299,9 +344,9 @@ def inspect(config, selection, output, dependency_sources=(), evidence_sources=(
         'Config-declared safe opaque source identity retained byte-for-byte', name+':'+b.keys[i])
         for name,b in bundles.items() for i in b.invalid_keys]
     while pending:
-        name,index = pending.pop(0)
+        name,index = pending.popleft()
         bundle = bundles[name]
-        if sum(v['bytes'] for b in bundles.values() for v in b.inputs.values())>max_bytes:
+        if sum(b.input_bytes for b in bundles.values())>max_bytes:
             fail('BYTE_BUDGET','$','Combined bundle closure exceeds declared byte budget')
         if (name,index) in seen:
             continue
@@ -360,6 +405,8 @@ def inspect(config, selection, output, dependency_sources=(), evidence_sources=(
                     diagnostics[-1]['reference']=ref
         assets.append(entry)
     # Detect mutation of any observed source before publishing the manifest.
+    if sum(b.input_bytes for b in bundles.values()) > max_bytes:
+        fail('BYTE_BUDGET', '$', 'Combined bundle closure exceeds declared byte budget')
     inputs = []
     for name,bundle in bundles.items():
         for relative, info in bundle.inputs.items():
@@ -374,7 +421,8 @@ def inspect(config, selection, output, dependency_sources=(), evidence_sources=(
         evidence.append(dict(path=str(path),sha256=sha(raw),bytes=len(raw)))
     out = new_output(output, [*[b.root for b in bundles.values()],*[safe(p) for p in evidence_sources]])
     report = dict(schemaVersion=1, toolVersion=__version__, sourceProfile=source_profile,
-                  sourceVersion={'cocos-3.8.7-bundle':'3.8.7','cocos-3.4.1-bundle':'3.4.1','cocos-2.4.11-bundle':'2.4.11'}.get(source_profile,'2.4.15'), versionEvidence='explicit profile declaration; compiled header validated',
+                  sourceVersion=primary.source_version, versionEvidence='bundle or explicit source version; serialization validated',
+                  conversionBaseline='3.8' if primary.cocos3 else '2.4',
                   sourceRoot=str(primary.root), sourceRoots={name:str(b.root) for name,b in bundles.items()},
                   bundle=primary.config['name'], selection=selection,evidenceFiles=evidence,
                   inputs=sorted(inputs, key=lambda x: (x['bundle'],x['path'])),

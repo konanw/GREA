@@ -638,7 +638,7 @@ def run(editor, project, stage, mode, plan, timeout):
     jobfile=stage/('job-'+mode+'.json')
     write_json(jobfile,job)
     args=[str(editor),'-batchmode','-nographics','-projectPath',str(project),'-executeMethod','GreaDevelopmentNative.Run','-logFile',str(stage/(mode+'.log'))]
-    with (stage/(mode+'-console.log')).open('w') as log:
+    with (stage/(mode+'-console.log')).open('w', newline="\n") as log:
         process=subprocess.Popen(args,cwd=project,env=editor_environment('GREA_DEVELOPMENT_NATIVE_JOB',jobfile),stdout=log,stderr=subprocess.STDOUT)
         write_json(stage/'process.json',dict(pid=process.pid,mode=mode,owned=True,exited=False))
         try:

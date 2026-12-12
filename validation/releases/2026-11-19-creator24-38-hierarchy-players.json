@@ -1,0 +1,193 @@
+{
+  "scope": "hierarchy",
+  "unity": "6000.6.2f1",
+  "target": "macOS standalone / Metal",
+  "engineSources": {
+    "24": {
+      "revision": "cbbfa85937965792f9188f44b13721905b08c090",
+      "files": {
+        "cocos2d/core/utils/base-node.js": "497fc8b106c1d35e6d8c26b788a72a8c208b33e9644fd978b60efa861b7fd8e6",
+        "cocos2d/core/CCNode.js": "4de6e1ddf271fa383f88c8bf9d17d9e82a81eea89172a388b538977e57f3b593"
+      }
+    },
+    "38": {
+      "revision": "411f98df047c25902f93440d4b22925c2fb65461",
+      "files": {
+        "cocos/scene-graph/node.ts": "ce9d9662b77114e40f6e47e4d14126dcfb6c765573dc5e7b6a35e0bdb7053593",
+        "cocos/scene-graph/node-event.ts": "84d965fed050a41cbae6afa0cdfd7fa8940884f0f8a6ef8f0cd4133dd712b096"
+      }
+    }
+  },
+  "players": {
+    "24": {
+      "inputFiles": 16726,
+      "inputBytes": 809922038,
+      "inventorySha256": "fb2a9bec0a0bc98714b25f9e5a9051158e022890301ba8093487e31b8528cde0",
+      "exportStatus": "partial",
+      "engine": {
+        "baseline": "2.4",
+        "baselineId": "24",
+        "declaredProfile": "cocos-2.4.15-bundle",
+        "serializationProfile": "cocos-2.4.15-bundle",
+        "sourceVersion": "2.4.15"
+      },
+      "exportedRuntimeFilesCompared": 1552,
+      "matchingStockAndObservationAssemblies": {
+        "GreaRecovery.SourcePackage": "b891d0e8937dd7877f1bdc275354700de687b8732e09513968d8c6e419592bb6",
+        "Assembly-CSharp": "610c65701c3da5503376a9e3e4d627cd98da8d04d70931f846290d1c7d4b4913"
+      },
+      "launchScene": {
+        "sourceId": "main:b1eeaece-beb2-4d2e-b441-39185ba6268b",
+        "path": "Assets/Game/Scenes/Source/main.unity",
+        "savedReopened": true,
+        "nodes": 32,
+        "registeredScripts": 910,
+        "componentInstances": 17
+      },
+      "coldStarts": [
+        {
+          "route": "fresh",
+          "logSha256": "f2df3a6735e3f505e8cbbec5ec1b834486b47c904962e171bebe2de36855b2ab",
+          "beforeCallbacks": 1,
+          "components": "GREA source components scene=main:b1eeaece-beb2-4d2e-b441-39185ba6268b instances=17 loaded=13 enabled=13",
+          "downstream": [],
+          "asyncGaps": [
+            "Unhandled promise rejection: Error: Source property is not a recovered callable: _init",
+            "Unhandled promise rejection: HostNotBoundError: Host member 'cc.assetManager.bundles' is not bound",
+            "Unhandled promise rejection: HostNotBoundError: Host member 'cc.assetManager.downloader.register' is not bound"
+          ],
+          "observerLogSha256": "926523a14582756f6ff95714e7482f62348ffa80c9ba275c746283a982767d75",
+          "readbackSha256": "739d7fa1a65a50dddab09262f11e41ce341203bcaa7979bf1ae141b2fcb13a10",
+          "assertions": [
+            "SampleGame layer 0 BG",
+            "SampleGame layer 1 SCREEN",
+            "SampleGame layer 2 FACEUI",
+            "SampleGame layer 3 WINDOW",
+            "SampleGame layer 4 TOP",
+            "SampleGame layer 5 TOP2",
+            "SampleGame layer 6 GUIDE",
+            "SampleGame layer 7 SWITCH",
+            "SampleGame layer 8 BLOCKER",
+            "SampleGame layer 9 TIP",
+            "order=abcd native=abcd",
+            "live children=4",
+            "order=adbc native=adbc",
+            "order=abcd native=abcd",
+            "order=dabc native=dabc",
+            "order=abcd native=abcd",
+            "order=dabc native=dabc",
+            "lookup identity",
+            "inclusive ancestry",
+            "walk=Pdaebc/deabcP",
+            "events=child-added:a,child-removed:a",
+            "order=dbc native=dbc",
+            "sort deferred",
+            "reparented rank",
+            "foreign removal preserved",
+            "detached rank",
+            "order=bcd native=bcd",
+            "after-update event once",
+            "order=bfcd native=bfcd",
+            "24 compatible accessors",
+            "order= native=",
+            "retained after clear",
+            "deferred destroy requested"
+          ]
+        },
+        {
+          "route": "returning",
+          "logSha256": "b2769e8e3b9a3fd40fe40451ca9d6aab0342267929082628df27e767f9815016",
+          "beforeCallbacks": 0,
+          "components": "GREA source components scene=main:b1eeaece-beb2-4d2e-b441-39185ba6268b instances=17 loaded=13 enabled=13",
+          "downstream": [],
+          "asyncGaps": [
+            "Unhandled promise rejection: Error: Source property is not a recovered callable: _init",
+            "Unhandled promise rejection: HostNotBoundError: Host member 'cc.assetManager.bundles' is not bound",
+            "Unhandled promise rejection: HostNotBoundError: Host member 'cc.assetManager.downloader.register' is not bound"
+          ],
+          "observerLogSha256": "18f7fe0c63c57190abcdb03fcb6d658879ee8077ef5ba4fc9ad162687ecbddd2",
+          "readbackSha256": "739d7fa1a65a50dddab09262f11e41ce341203bcaa7979bf1ae141b2fcb13a10",
+          "assertions": [
+            "SampleGame layer 0 BG",
+            "SampleGame layer 1 SCREEN",
+            "SampleGame layer 2 FACEUI",
+            "SampleGame layer 3 WINDOW",
+            "SampleGame layer 4 TOP",
+            "SampleGame layer 5 TOP2",
+            "SampleGame layer 6 GUIDE",
+            "SampleGame layer 7 SWITCH",
+            "SampleGame layer 8 BLOCKER",
+            "SampleGame layer 9 TIP",
+            "order=abcd native=abcd",
+            "live children=4",
+            "order=adbc native=adbc",
+            "order=abcd native=abcd",
+            "order=dabc native=dabc",
+            "order=abcd native=abcd",
+            "order=dabc native=dabc",
+            "lookup identity",
+            "inclusive ancestry",
+            "walk=Pdaebc/deabcP",
+            "events=child-added:a,child-removed:a",
+            "order=dbc native=dbc",
+            "sort deferred",
+            "reparented rank",
+            "foreign removal preserved",
+            "detached rank",
+            "order=bcd native=bcd",
+            "after-update event once",
+            "order=bfcd native=bfcd",
+            "24 compatible accessors",
+            "order= native=",
+            "retained after clear",
+            "deferred destroy requested"
+          ],
+          "prelaunchStorageSha256": "bbfe3f8199d02372d4759b13a633eb9522bee0fc2902f20c99e23acbfeb8d13f"
+        }
+      ]
+    },
+    "38": {
+      "inputFiles": 70,
+      "inputBytes": 15614348,
+      "inventorySha256": "05746a0fae3bd68a8efd07a034636e5f4d4ad798f67289fb7bbf29e513c97675",
+      "exportStatus": "partial",
+      "engine": {
+        "baseline": "3.8",
+        "baselineId": "38",
+        "declaredProfile": null,
+        "serializationProfile": "cocos-3.8.7-bundle",
+        "sourceVersion": "3.8.8"
+      },
+      "exportedRuntimeFilesCompared": 118,
+      "matchingStockAndObservationAssemblies": {
+        "GreaRecovery.SourcePackage": "c6d1afb57654e3e733f4a9f247427d6d51e9656aca7a9a6dcb772f1c76dddcfa",
+        "Assembly-CSharp": "c97a228e35249d3a27f82c32deafd4dddd481c1bb598811cbe369f200e83753c"
+      },
+      "stockEntry": "GREA Creator38 source returned virtual:///prerequisite-imports/main",
+      "stockLogSha256": "c645b72f86315f89e5446b5a1f83db3bec39d9dfabc20397374fa19392c07276",
+      "observerLogSha256": "805763c9a59d582e7110213b8ca4d8a86dbea62a7b89bd28336ada9d679469c4",
+      "assertions": [
+        "order=abcd native=abcd",
+        "live children=4",
+        "order=abdc native=abdc",
+        "order=abcd native=abcd",
+        "order=dabc native=dabc",
+        "order=abcd native=abcd",
+        "order=dabc native=dabc",
+        "lookup identity",
+        "inclusive ancestry",
+        "walk=Pdaebc/deabcP",
+        "named event enum",
+        "keep world transform",
+        "events=parent-changed:P,sibling-order-changed:void,child-removed:a,child-added:a",
+        "paths",
+        "reparented rank",
+        "foreign removal preserved",
+        "detached rank",
+        "order= native=",
+        "retained after clear",
+        "deferred destroy requested"
+      ]
+    }
+  }
+}

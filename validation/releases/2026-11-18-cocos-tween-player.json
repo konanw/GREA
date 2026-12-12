@@ -1,0 +1,282 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-11-18",
+  "toolVersion": "1.2.4",
+  "inputSetSha256": "0f029f6a75a30517bf85e2a355b61bed10d280e9ed5cf9b0911eb6de3513c46c",
+  "originalArchives": [
+    "6fe7dcabf014f80ad33112896ea8b509990a9fd8064b1ff5a21ac1a099955ae0",
+    "cc49deb3b93feecb1fda70a4be255b2516ace4c6a45c5db35a11db30ef9a1f50"
+  ],
+  "inventorySha256": "fb2a9bec0a0bc98714b25f9e5a9051158e022890301ba8093487e31b8528cde0",
+  "inputFiles": 16726,
+  "inputBytes": 809922038,
+  "sourceSha256": "21af08e48846f6ad1a2e0673b0c945358136723b1664f0cd1f6ec9b3df6c5cb5",
+  "factorySourceId": "function@1029",
+  "entrySpan": {
+    "end": 7147888,
+    "start": 7147853
+  },
+  "entryCallSha256": "82576d8a057cf48251727a52a25ab946c9d7f3eaa37e776ccc71e82d897c3790",
+  "sourceFunctions": 36515,
+  "sourceScopeExclusions": 0,
+  "wholeProjectManifestSha256": "0bd993b462d0cfb9024a5e9ac777838c112402f9e74e90c3ac60a0c52ebca1f6",
+  "wholeImportPlanSha256": "156964916288e9fbebebf6b9e63b7bb5d478b2b3c7f9ac8221cfa0b71db2734f",
+  "defaultScene": {
+    "guid": "e7d25473176a55aea10eb3ae4d07e35f",
+    "savedAndReopened": true,
+    "nodes": 32,
+    "unityBuildIndex": 0,
+    "serializedSha256": "63a11f598fd6aac75fd9cc34187108ef3a53c48fc1462e5a6f68f22f9d0c8a53",
+    "finalProjectReopenLogSha256": "50b8d93ac99dbbac448ec391c35da4c4ed316501afc11cf8d2fffdece7178cc3"
+  },
+  "nativeScope": "Configured source scene and referenced assets inside the regular whole export",
+  "generatedCSharpFiles": 274,
+  "playerAssemblySha256": "63b3267f92ef1670a16d9e23d5f0116769a324f43deabbbadbbdefd40e8fc98f",
+  "playerBuildGuid": "c3b4e930da504f14ae2cd67217e9614f",
+  "unity": "6000.6.2f1",
+  "platform": "macOS Standalone Mono",
+  "graphics": "Metal",
+  "existingStoreSha256": "bbfe3f8199d02372d4759b13a633eb9522bee0fc2902f20c99e23acbfeb8d13f",
+  "coldStarts": [
+    {
+      "store": "fresh",
+      "processId": 44092,
+      "defaultEntryInvocations": 1,
+      "registeredClasses": 212,
+      "sourceOutcome": "HostNotBoundError: Host member 'cc.instantiate' is not bound",
+      "logSha256": "7bbe684b0685bc5cc076b7c25ac415394d31a9b6ab570c32c789c78cf78c99eb",
+      "completedBeforeSceneListeners": 1,
+      "initializationReturned": false
+    },
+    {
+      "store": "returning",
+      "processId": 44123,
+      "defaultEntryInvocations": 1,
+      "registeredClasses": 212,
+      "sourceOutcome": "HostNotBoundError: Host member 'cc.instantiate' is not bound",
+      "logSha256": "2b81d13c0cf4341248bdb02ce89488ee9683e724c5410da3b93a25ec9041d872",
+      "completedBeforeSceneListeners": 0,
+      "initializationReturned": false
+    }
+  ],
+  "scope": "Regular offline whole export. Two windowed default Player cold starts. Separate Player using the saved source prefab and its registered percentage method for per-frame and Metal readback.",
+  "exportStatus": "partial",
+  "previousColdStartReceipt": "2026-11-18-cocos-misc-math-player.json",
+  "defaultPlayerMode": "Windowed, no runtime probe, no scene or entry override, 750x1334 requested",
+  "engineSha256": "6ff7859cfe0694f863a46ae8bc5050bcaa45854ba6dfd7a567480ba0069d7d57",
+  "sourceByteRanges": {
+    "actionModule1": {
+      "start": 176298,
+      "end": 180988,
+      "sha256": "4dbef684197b42df2cc2cfd9b5d62c6f34c1413a078608d87d10196c67a29130"
+    },
+    "actionModule4": {
+      "start": 191381,
+      "end": 195891,
+      "sha256": "b132060c0d94f5805bcab8291a0ebfb57a54e24a705c941a004876e050d01f81"
+    },
+    "actionModule5": {
+      "start": 195899,
+      "end": 225073,
+      "sha256": "d79e941713583c0513e7423779d7b9f833c1a1077f56ea7eb9057173f5c34312"
+    },
+    "actionModule6": {
+      "start": 225081,
+      "end": 229808,
+      "sha256": "0ebbb873b9c1ef757d9f23cb9eafe9ad670b9c015911ed6c50870b75f9ffd26b"
+    },
+    "actionModule8": {
+      "start": 230188,
+      "end": 235682,
+      "sha256": "7849db39fa8744318e46725bf7f627ab192f5102a6f1062a3fc0bcdeafd673d2"
+    },
+    "sourceSetPercent": {
+      "start": 3176108,
+      "end": 3176168,
+      "sha256": "fef69f956df7fdc239c4abf153416b292f9afc2e2234f3ce84e28028211a5367"
+    }
+  },
+  "savedSourcePrefab": {
+    "sourcePrefab": "miniGameRes:b248f8e6-811b-4980-b20f-4cd364c81435",
+    "nodeCount": 154,
+    "sourceScript": "ade4eWPcYhHOouYJRlbWxoG",
+    "sourceScriptComponent": "miniGameRes:b248f8e6-811b-4980-b20f-4cd364c81435#179",
+    "retainedFieldName": "hpSprite",
+    "sourceSprite": "miniGameRes:b248f8e6-811b-4980-b20f-4cd364c81435#178",
+    "spriteFrame": "miniGameRes:fd2adfda-d45e-4d22-bfbb-36874a078721",
+    "spriteMode": [
+      3,
+      0,
+      0,
+      1
+    ],
+    "frameSize": [
+      277,
+      56
+    ],
+    "prefabRowSha256": "c08fa168bff5a4da76268aa806904094de74afeea87eea7a6ddc914fece18bda",
+    "fieldRowSha256": "61993b2f5b7f30ec2849a32fa4d5229bf45f739f0a42ece5ac8062f37219f303",
+    "spriteRowSha256": "1583767aab5b349004ed1966c71eeaf31c475519a7794d03d32553a397b22cf9",
+    "frameRowSha256": "aa70ff08b2329389e91a3f466b2f49dc4d78d810e8c30264c0a6708316425071",
+    "fullPlanSha256": "156964916288e9fbebebf6b9e63b7bb5d478b2b3c7f9ac8221cfa0b71db2734f",
+    "scopePlanSha256": "6a596613c2798f131de003a59d6ec654f7002f99f8029df50344fc5649980e40",
+    "serializedPrefabSha256": "ec983788314078134200c20f074b2a7538495e026db6efa275025dba8202621e",
+    "savedAndReopened": true,
+    "prefabGuid": "67efaf6b64a494374b8593b47c13c7b3",
+    "scriptGlobalObjectId": "GlobalObjectId_V1-1-67efaf6b64a494374b8593b47c13c7b3-1001554842959732934-0",
+    "spriteComponentGlobalObjectId": "GlobalObjectId_V1-1-67efaf6b64a494374b8593b47c13c7b3-1990645204671495506-0",
+    "spriteAssetGlobalObjectId": "GlobalObjectId_V1-1-6d2502334b955c989d550d71e6540a13-21300000-0",
+    "targetRect": "(x:-132.96, y:-25.20, width:265.92, height:50.40)",
+    "editorReadbackSha256": "f64964ac1b5a066d2e0a6ffc88167eb6e29434398156a98cd1c18fbdcfba1e71"
+  },
+  "nextHost": {
+    "path": "cc.instantiate",
+    "packagePropertyRead": {
+      "start": 3189558,
+      "end": 3189601,
+      "sha256": "1b0f594a125ca1a45f87f2219dde7f7831c8bc78cdf1f604e83ced08bfd9e457"
+    },
+    "sourceConsumer": {
+      "start": 3189729,
+      "end": 3189913,
+      "sha256": "b0d0995456f1ca7d55e4eaccd02223c5ce1d0dc092b884bb6fb3a1328c4c1097"
+    },
+    "sourceUse": "The source object pool creates a named active instance on an empty pool and reuses an instance on a hit. This read occurs before that method is invoked."
+  },
+  "sourceToPlayerComparison": {
+    "scope": "Invoked the exported original percentage method on a controlled source receiver with the filled sprite from the serialized field of an instance of the original prefab. A separate windowed Player using the same source assembly renders that Image on a dedicated camera. The default startup has not entered the minigame.",
+    "wholePackageSourceAssemblyMatchesDefault": true,
+    "sourceMethod": "setPercent",
+    "controlledTarget": 0.25,
+    "durationSeconds": 0.3,
+    "simulationDeltaSeconds": 0.016666666666666666,
+    "unityPlayerLoop": "after ScriptRunBehaviourUpdate and before LateUpdate",
+    "requestedWindow": [
+      750,
+      1334
+    ],
+    "renderTextureSize": [
+      320,
+      80
+    ],
+    "pixelMeasure": "Green channel above 30 on the center scanline of the actual sprite on Metal",
+    "oracle": "Original engine Action, ActionInstant, ActionInterval, ActionManager and Tween module bodies and original percentage method, using each captured Unity frame delta",
+    "tolerance": 2e-06,
+    "runs": [
+      {
+        "store": "fresh",
+        "processId": 48547,
+        "buildGuid": "3f14668351da4e9e803e0c9a6d51974b",
+        "actualWindow": [
+          750,
+          1334
+        ],
+        "dpi": 255.0,
+        "safeArea": "(x:0.00, y:0.00, width:750.00, height:1334.00)",
+        "graphics": "Metal",
+        "componentRegistryPushes": 213,
+        "componentRegistryPops": 213,
+        "activeRegistrationFrame": null,
+        "synchronousSourceAndNativeValue": [
+          1,
+          1
+        ],
+        "frames": 24,
+        "firstFinalFrame": 18,
+        "firstFinalElapsedSeconds": 0.30000001564621925,
+        "sourceOracleWrites": 19,
+        "sourceOracleRemainingTargets": 0,
+        "lastNativeValue": 0.25,
+        "maximumSourceError": 0.0,
+        "maximumNativeError": 2.8870999813079834e-08,
+        "pixels": [
+          {
+            "sample": "start",
+            "visiblePixels": 266,
+            "fillAmount": 1.0,
+            "frameIndex": 0,
+            "rgbaSha256": "ef18b43b07053fb74234d0b4bf5fe36b0ea9144b7bfd3262833fa8e0e9726783"
+          },
+          {
+            "sample": "middle",
+            "visiblePixels": 166,
+            "fillAmount": 0.625,
+            "frameIndex": 9,
+            "rgbaSha256": "b57bd7d1ca81a1758c4f9abeb5e06de478cf75aed7d8bd0597a28a6f66cc70a6"
+          },
+          {
+            "sample": "end",
+            "visiblePixels": 67,
+            "fillAmount": 0.25,
+            "frameIndex": 23,
+            "rgbaSha256": "39000cb240d17f519a22ac9dd615dc37d7380e1115959a0df43dd68d3829f8ce"
+          }
+        ],
+        "frameLogSha256": "10d64cd60ba69a3f530e854a7b93f7a49c99af0875570381b37aa0498b9a37e9",
+        "engineOracleSha256": "27786e9558765185386b071ca75e62be87ed566e2bdd177770d8d8d374167e3c",
+        "readbackSha256": "fa5f7e7ee204130d9bade5604b04489bd1568cfc402c0737fe0f66d5fe43ae91",
+        "playerLogSha256": "96097d01fcb63fee2184378671aef31d711132ac3b68581aa624546c972b0048"
+      },
+      {
+        "store": "returning",
+        "processId": 48598,
+        "buildGuid": "3f14668351da4e9e803e0c9a6d51974b",
+        "actualWindow": [
+          750,
+          1334
+        ],
+        "dpi": 255.0,
+        "safeArea": "(x:0.00, y:0.00, width:750.00, height:1334.00)",
+        "graphics": "Metal",
+        "componentRegistryPushes": 213,
+        "componentRegistryPops": 213,
+        "activeRegistrationFrame": null,
+        "synchronousSourceAndNativeValue": [
+          1,
+          1
+        ],
+        "frames": 24,
+        "firstFinalFrame": 18,
+        "firstFinalElapsedSeconds": 0.30000001564621925,
+        "sourceOracleWrites": 19,
+        "sourceOracleRemainingTargets": 0,
+        "lastNativeValue": 0.25,
+        "maximumSourceError": 0.0,
+        "maximumNativeError": 2.8870999813079834e-08,
+        "pixels": [
+          {
+            "sample": "start",
+            "visiblePixels": 266,
+            "fillAmount": 1.0,
+            "frameIndex": 0,
+            "rgbaSha256": "ef18b43b07053fb74234d0b4bf5fe36b0ea9144b7bfd3262833fa8e0e9726783"
+          },
+          {
+            "sample": "middle",
+            "visiblePixels": 166,
+            "fillAmount": 0.625,
+            "frameIndex": 9,
+            "rgbaSha256": "b57bd7d1ca81a1758c4f9abeb5e06de478cf75aed7d8bd0597a28a6f66cc70a6"
+          },
+          {
+            "sample": "end",
+            "visiblePixels": 67,
+            "fillAmount": 0.25,
+            "frameIndex": 23,
+            "rgbaSha256": "39000cb240d17f519a22ac9dd615dc37d7380e1115959a0df43dd68d3829f8ce"
+          }
+        ],
+        "frameLogSha256": "10d64cd60ba69a3f530e854a7b93f7a49c99af0875570381b37aa0498b9a37e9",
+        "engineOracleSha256": "27786e9558765185386b071ca75e62be87ed566e2bdd177770d8d8d374167e3c",
+        "readbackSha256": "fa5f7e7ee204130d9bade5604b04489bd1568cfc402c0737fe0f66d5fe43ae91",
+        "playerLogSha256": "6e8b168c7eed4e4a2281e41e9726f45aee446c6bc2f4cb588a11a24a0f80f39c"
+      }
+    ]
+  },
+  "generatedHostSha256": "90fa87a9197fa2617c06bade3166c5a3cf100093edfa64dedd997da9ee6f8e6a",
+  "regression": {
+    "passed": 501,
+    "skipped": 1,
+    "subtestsPassed": 265
+  }
+}

@@ -6,6 +6,7 @@ serialization belongs to the entry point.
 
 import argparse
 import json
+import textwrap
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
@@ -16,6 +17,7 @@ class CommandResult:
     value: Any = None
     exit_code: int = 0
     diagnostics: str = ""
+    error: dict[str, Any] | None = None
 
 
 def structured(operation):
@@ -178,6 +180,20 @@ def parameters(parser):
     return rows
 
 
+HELP_SECTIONS = {
+    "conditions": "Conditions",
+    "inputs": "Input artifacts",
+    "effects": "Side effects",
+    "nextSteps": "Next steps",
+}
+
+
+def command_help(parser, *, conditions=(), inputs=(), effects=(), next_steps=()):
+    """Attach optional guidance to a shared parameter declaration."""
+    notes = dict(conditions=conditions, inputs=inputs, effects=effects, nextSteps=next_steps)
+    parser.command_help = {key: entries for key, entries in notes.items() if entries}
+
+
 @dataclass
 class Command:
     module: str
@@ -186,11 +202,14 @@ class Command:
     parser: argparse.ArgumentParser
     defaults: dict
     description: str
-    handler: Callable[[argparse.Namespace, list[str], argparse.ArgumentParser], CommandResult]
+    handler: Callable[[argparse.Namespace, list[str], argparse.ArgumentParser], CommandResult] | None = None
     schema: dict | None = None
+    # A core operation is executed by the interface layer's dispatcher; features only declare it.
+    operation: str | None = None
 
     def __post_init__(self):
         self.parser.prog = f"grea {self.module} {self.name}"
+        self.parser.description = self.description
         # Register the standard spelling on this parser only. Old stage
         # parsers are constructed separately and retain their original flags.
         if "--out" in self.parser._option_string_actions and "--output" not in self.parser._option_string_actions:
@@ -198,6 +217,17 @@ class Command:
             self.parser._option_string_actions["--output"] = action
             action.option_strings.insert(0, "--output")
         self.parser.allow_abbrev = False
+
+    def format_help(self):
+        text = self.parser.format_help()
+        for key, entries in getattr(self.parser, "command_help", {}).items():
+            text += f"\n{HELP_SECTIONS[key]}:\n"
+            for entry in entries:
+                text += textwrap.fill(
+                    entry, initial_indent="  - ", subsequent_indent="    ",
+                    break_on_hyphens=False, break_long_words=False,
+                ) + "\n"
+        return text
 
     def describe(self):
         groups = [
@@ -219,4 +249,6 @@ class Command:
         )
         if self.schema is not None:
             row["requestSchema"] = self.schema
+        for key, entries in getattr(self.parser, "command_help", {}).items():
+            row[key] = list(entries)
         return row

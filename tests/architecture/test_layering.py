@@ -22,10 +22,11 @@ ALLOWLIST = Path(__file__).with_name("layering-allowlist.json")
 CORE = {
     "artifacts", "authoring_output", "brand_assets", "case_hashing", "case_revisions", "cases",
     "unity_generation", "unity_projects", "workflows", "providers", "registry",
+    "runner", "unity_framework_audit", "unity_project_files", "case_store",
 }
-INTERFACE = {"cli", "mcp_server", "application", "runner", "commands", "interface"}
+INTERFACE = {"cli", "mcp_server", "application", "commands", "interface"}
 COMPAT = {"compat", "tools", "integrations", "modules", "binary_provider"}
-KERNEL = {"kernel", "host", "safe_paths", "data_io", "common"}
+KERNEL = {"kernel", "host", "common"}
 
 # layer -> layers it may import (besides itself)
 ALLOWED = {
@@ -144,6 +145,19 @@ class LayeringTests(unittest.TestCase):
         allowed = {tuple(edge) for edge in self.allow["privateImports"]}
         self.assertEqual(sorted(actual - allowed), [], "New cross-package private import")
         self.assertEqual(sorted(allowed - actual), [], "Fixed private import still allowlisted; remove it")
+
+    def test_core_root_modules_have_no_import_cycles(self):
+        """Deferred imports included: a cycle among core root modules is a design smell, not a workaround."""
+        edges = {}
+        for importer, imported in imports():
+            a, b = importer.split("."), imported.split(".")
+            if len(a) == 2 and len(b) >= 2 and a[1] in CORE and b[1] in CORE and a[1] != b[1]:
+                edges.setdefault(a[1], set()).add(b[1])
+
+        def reaches(start, goal, seen=()):
+            return any(n == goal or (n not in seen and reaches(n, goal, (*seen, n))) for n in edges.get(start, ()))
+
+        self.assertEqual(sorted(m for m in edges if reaches(m, m)), [])
 
     def test_every_module_has_a_layer(self):
         for path in (SOURCE / "grea").rglob("*.py"):

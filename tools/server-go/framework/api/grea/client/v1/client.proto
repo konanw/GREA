@@ -1,0 +1,174 @@
+// Client contract between a game client (Unity, Cocos) and the gateway.
+//
+// Protobuf is the only message standard. Transports:
+//   - HTTP: POST /grea.client.v1.Client/<Method>, body and reply are the
+//     canonical ProtoJSON of the request/response message
+//     (Content-Type: application/json). 64-bit integers are decimal strings,
+//     timestamps RFC 3339, Any values carry "@type".
+//     Errors reply with a non-2xx status and an Error message as ProtoJSON.
+//   - WebSocket (default): GET /grea.client.v1.Client/Connect, one binary
+//     protobuf message per WebSocket message.
+//   - TCP: four-byte unsigned big-endian message length, then that many
+//     protobuf bytes. The length excludes the prefix.
+//
+// Both long-connection transports carry ClientFrame (client → server) and
+// ServerFrame (server → client).
+//
+// The session token travels in "Authorization: Bearer <access_token>" on HTTP
+// and in the first ClientFrame (Hello) on WebSocket or TCP; never in a URL.
+syntax = "proto3";
+
+package grea.client.v1;
+
+option go_package = "grea.dev/server/api/clientv1;clientv1";
+option csharp_namespace = "Grea.Client.V1";
+
+import "google/protobuf/any.proto";
+import "google/protobuf/timestamp.proto";
+import "grea/server/v1/server.proto";
+
+message SignInRequest {
+  string provider = 1;
+  // Provider credential (platform token, companion secret). Opaque.
+  string credential = 2;
+  // Provider-defined account key (for providers that need one).
+  string account = 3;
+}
+
+// Creates an account with a provider that keeps its own accounts ("password":
+// account name and password) and signs it in. The reply is a SignInReply.
+message RegisterRequest {
+  string provider = 1;
+  string account = 2;
+  string credential = 3;
+}
+
+message SignInReply {
+  string account_id = 1;
+  string session_id = 2;
+  string access_token = 3;
+  string refresh_token = 4;
+  google.protobuf.Timestamp expires_at = 5;
+  // Existing player of the account in this realm, empty if none.
+  string player_id = 6;
+  string realm_id = 7;
+  string config_version = 8;
+}
+
+message RefreshRequest {
+  string refresh_token = 1;
+}
+
+message SignOutRequest {}
+message SignOutReply {}
+
+message ExecuteRequest {
+  // A new player id (32 lowercase hex, chosen by the client) creates the
+  // player on its first command when the account has none yet.
+  string player_id = 1;
+  grea.server.v1.Command command = 2;
+}
+
+message ReadRequest {
+  string player_id = 1;
+  string kind = 2;
+  google.protobuf.Any payload = 3;
+}
+
+message CreateOrderRequest {
+  string player_id = 1;
+  string intent_id = 2;
+  string sku = 3;
+}
+
+message QueryOrderRequest {
+  string player_id = 1;
+  string order_id = 2;
+}
+
+message ChatSendRequest {
+  string player_id = 1;
+  string channel_id = 2;
+  string message_id = 3;
+  string text = 4;
+}
+
+message ChatHistoryRequest {
+  string player_id = 1;
+  string channel_id = 2;
+  uint64 after_sequence = 3;
+  uint32 limit = 4;
+}
+
+// Error is the body of every non-2xx HTTP reply and of ServerFrame.error.
+message Error {
+  // gRPC status name: INVALID_ARGUMENT, UNAUTHENTICATED, PERMISSION_DENIED,
+  // NOT_FOUND, ABORTED, FAILED_PRECONDITION, RESOURCE_EXHAUSTED,
+  // UNAVAILABLE (retry with the same ids), UNKNOWN (outcome unknown: query or
+  // retry with the same ids), INTERNAL, DEADLINE_EXCEEDED.
+  string code = 1;
+  string message = 2;
+  string request_id = 3;
+}
+
+service Client {
+  rpc SignIn(SignInRequest) returns (SignInReply);
+  rpc Register(RegisterRequest) returns (SignInReply);
+  rpc Refresh(RefreshRequest) returns (SignInReply);
+  rpc SignOut(SignOutRequest) returns (SignOutReply);
+  rpc Execute(ExecuteRequest) returns (grea.server.v1.CommandResult);
+  rpc Read(ReadRequest) returns (grea.server.v1.ReadReply);
+  rpc CreateOrder(CreateOrderRequest) returns (grea.server.v1.Order);
+  rpc QueryOrder(QueryOrderRequest) returns (grea.server.v1.Order);
+  rpc ChatSend(ChatSendRequest) returns (grea.server.v1.ChatMessage);
+  rpc ChatHistory(ChatHistoryRequest) returns (grea.server.v1.ChatHistoryReply);
+}
+
+// ---------- Long-connection frames ----------
+
+message Hello {
+  string access_token = 1;
+  string player_id = 2;
+  // Topics to receive pushes for; empty means all topics of the player.
+  repeated string topics = 3;
+}
+
+message ClientFrame {
+  // Client-chosen correlation number, echoed in the reply frame.
+  uint64 seq = 1;
+  oneof body {
+    Hello hello = 2;
+    ExecuteRequest execute = 3;
+    ReadRequest read = 4;
+    ChatSendRequest chat_send = 5;
+    Ping ping = 6;
+  }
+}
+
+message Ping {}
+message Pong {}
+
+message Welcome {
+  string session_id = 1;
+  string player_id = 2;
+  google.protobuf.Timestamp server_time = 3;
+}
+
+message Push {
+  string topic = 1;
+  google.protobuf.Any payload = 2;
+}
+
+message ServerFrame {
+  // Echo of ClientFrame.seq; 0 for pushes.
+  uint64 seq = 1;
+  oneof body {
+    Welcome welcome = 2;
+    grea.server.v1.CommandResult result = 3;
+    grea.server.v1.ReadReply read = 4;
+    grea.server.v1.ChatMessage chat = 5;
+    Push push = 6;
+    Error error = 7;
+    Pong pong = 8;
+  }
+}

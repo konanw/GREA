@@ -465,7 +465,7 @@ def launch(editor,project,stage,job,timeout):
     from .native_environment import editor_environment
     env=editor_environment('GREA_DEVELOPMENT_BATCH_JOB',stage/'native-job.json')
     started=time.monotonic()
-    with (stage/'console.log').open('w') as stream:
+    with (stage/'console.log').open('w', newline="\n") as stream:
         proc=subprocess.Popen(args,cwd=project,env=env,stdout=stream,stderr=subprocess.STDOUT)
         process_record=dict(pid=proc.pid,owned=True,executable=str(editor),launchArguments=args,startedUtc=datetime.now(timezone.utc).isoformat())
         write_json(stage/'process.json',dict(process_record,exited=False))

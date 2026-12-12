@@ -1,9 +1,11 @@
 """Persistent PPtr storage types for source-to-native visual asset handoff."""
 from pathlib import PurePosixPath
+import re
 
 
 _NATIVE = {'.asset', '.mat', '.anim', '.controller', '.overridecontroller', '.spriteatlas', '.shadervariants', '.unity'}
 _IMPORTED = {'.shader', '.png', '.tga', '.jpg', '.jpeg', '.exr', '.hdr', '.ttf', '.otf', '.fbx', '.cs', '.dll', '.prefab'}
+POINTER = re.compile(rb'\{fileID:[ \t]*(-?\d+),[ \t]*guid:[ \t]*([a-f0-9]{32}),[ \t]*type:[ \t]*(\d+)\}')
 
 
 def reference_type(target_path):
@@ -22,24 +24,24 @@ def reference_type(target_path):
     raise ValueError(f'Unknown native reference storage: {target_path}')
 
 
-def remap_pointers(raw, targets):
+def remap_pointers(raw, targets, *, main_only=False):
     """Replace provider main-object references with verified native object identities.
 
     targets maps provider GUID to (provider main fileID, native GUID, native
     local fileID, native asset path). Unknown GUIDs are left for the caller's
     dependency gate; known same-file subobjects retain their original local ID.
+    Set main_only when moving an asset with a single verified main object.
     """
-    import re
-    pattern = re.compile(rb'\{fileID: (-?\d+), guid: ([a-f0-9]{32}), type: (\d+)\}')
-
     def remap(match):
         target = targets.get(match[2].decode())
         if target is None:
             return match[0]
         original, guid, local, path = target
+        if main_only and int(match[1]) != original:
+            return match[0]
         if not re.fullmatch('[a-f0-9]{32}', guid) or not local:
             raise ValueError('Native GUID/local ID required for reference remapping')
         file_id = local if int(match[1]) == original else int(match[1])
         return f'{{fileID: {file_id}, guid: {guid}, type: {reference_type(path)}}}'.encode()
 
-    return pattern.sub(remap, raw)
+    return POINTER.sub(remap, raw)

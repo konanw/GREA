@@ -187,7 +187,7 @@
    "predefined assembly compiled with -unsafe"
   ],
   "loadedAssemblies": {
-   "Game.Recovered": "types=25018 methods=99052 monoBehaviours=3",
+   "SampleGame.Recovered": "types=25018 methods=99052 monoBehaviours=3",
    "Assembly-CSharp": "types=275 methods=1713 monoBehaviours=76",
    "GameLogic": "types=10803 methods=78957 monoBehaviours=20",
    "GameProto": "types=6540 methods=25266 monoBehaviours=0",

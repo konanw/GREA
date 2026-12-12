@@ -29,7 +29,7 @@ public static class UnityPreviewState
     }
     static readonly HashSet<string> StaticLayoutHelpers = new HashSet<string>(StringComparer.Ordinal)
     {
-        "NativeRectConstraints", "NativeTextLineBox", "IntrinsicGridLayoutGroup", "NativeLinearLayoutGroup", "NativeHorizontalProgressFill", "NativeInputBlocker", "NativeInputBlockerSurface", "NativeStaticTextOutline", "GreaRecovery.Targets.Spine.UnitySpineGraphicMaterialPresentation"
+        "NativeRectConstraints", "NativeTextLineBox", "IntrinsicGridLayoutGroup", "NativeLinearLayoutGroup", "NativeHorizontalProgressFill", "NativeInputBlocker", "NativeInputBlockerSurface", "NativeStaticTextOutline", "Grea.Targets.Spine.UnitySpineGraphicMaterialPresentation"
     };
     [Serializable] public sealed class EvidenceSpec { public string id, path, sha256; }
     [Serializable] public sealed class OperationSpec

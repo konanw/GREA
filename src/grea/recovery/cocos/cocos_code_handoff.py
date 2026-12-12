@@ -46,7 +46,7 @@ def enrich(candidate,output,expected_manifest=None,apply=False,reuse_facts=None,
         else:
             token,cs,ts=drafts(updated,m['sourceId']);body=cs
             name=Path(m['sourceEvidence']).stem;relative=Path('SourceRecovery/CodeDrafts/NamedCSharp')/(name+'-'+sha(m['sourceId'].encode())[:12]+'.cs')
-        target=out/relative;target.parent.mkdir(parents=True,exist_ok=True);target.write_text(body)
+        target=out/relative;target.parent.mkdir(parents=True,exist_ok=True);target.write_text(body, newline="\n")
         emitted.append(relative.as_posix());entries.append(dict(sourceId=m['sourceId'],name=m.get('name'),rf=m.get('rf',[]),dependencies=m.get('dependencies',[]),sourceFile=m.get('sourceFile'),sourceFileBytes=m.get('source_bytes'),memberByteBasis='module-relative-UTF8',original=m['sourceEvidence'],originalSha256=m['sha256'],draft=relative.as_posix(),members=record['members'],methodsImplemented=0,compiled=False))
     report=dict(schemaVersion=1,toolVersion=__version__,sourceManifestSha256=identity,modules=len(entries),namedMembers=sum(len(e['members']['methods'])for e in entries),fieldDeclarations=sum(len(e['members']['fields'])for e in entries),methodsImplemented=0,sourceExecuted=False,entries=entries)
     (out/'Analysis').mkdir(exist_ok=True)
@@ -67,7 +67,7 @@ Types/alias ownership and all unimplemented bodies remain explicit TODOs. Named 
 Legacy uniform Invoke drafts are historical only; do not treat their module count as recovered code.
 Use native import/readback receipts for actual Prefab/Scene/resource coverage; business and Player are separate gates.
 '''
-    p=out/('Docs/CODE-STATUS.md' if current else 'Docs/AI-ENTRY.md');p.parent.mkdir(exist_ok=True);p.write_text(text);emitted.append(p.relative_to(out).as_posix())
+    p=out/('Docs/CODE-STATUS.md' if current else 'Docs/AI-ENTRY.md');p.parent.mkdir(exist_ok=True);p.write_text(text, newline="\n");emitted.append(p.relative_to(out).as_posix())
     if any(sha(read(Path(r['path'])))!=r['sha256'] for r in job):fail('CODE_HANDOFF_SOURCE_CHANGED',str(root),'Module changed during static analysis')
     if apply:
         existing={r['path']:r for r in manifest['files']}

@@ -1,6 +1,14 @@
 # 数据契约与能力目录
 
-本目录全部 JSON 由 `scripts/generate_contracts.py` 从 `src/grea/contracts/__init__.py` 、`src/grea/contracts/unity_project.py` 、`src/grea/contracts/cocos.py` 、`src/grea/contracts/native_exit.py` 、`src/grea/contracts/authoring.py` 、`src/grea/contracts/change.py` 和 `src/grea/contracts/evidence.py` 生成。修改源码定义，再生成；CI 用 `--check` 防止漂移。不要手工改 JSON 来绕过运行时校验。
+| 文件范围 | 定义与生成入口 |
+| --- | --- |
+| `operations.json`、`result.schema.json`、`unity-capabilities.json` 及各领域导出的 Schema | `src/grea/contracts/` 保存源码定义，`scripts/generate_contracts.py` 的 `outputs` 和 `skill_assets` 列出完整导出集合与技能副本。 |
+| `commands.json`、技能内的 `GREA命令参考.md` | 各模块声明及共用参数解析器提供目录、字段帮助与操作条件。运行 `scripts/generate_command_reference.py`。 |
+| `tool-platform-matrix.json` | `registry.json` 提供工具、别名和平台声明。运行 `scripts/generate_platform_matrix.py`。矩阵记录静态声明。 |
+| `development/additive-intake-{2,3,4,5}.schema.json` | 历史 Schema 保留各版本的本地结构。`$defs.packageScript` 由 `src/grea/contracts/intake_packages.py` 定义，生成器覆盖并检查这个片段。 |
+| `development/`、`recovery/` 其余未登记为导出物的 Schema | 对应开发事务或恢复流程维护本地合同及消费者测试。`document-path-map.json` 和 `document-current-path-map.json` 由文档维护流程管理，记录迁移路径。 |
+
+先改定义，再运行相应生成器。三个生成器都支持只读的 `--check`，检查其负责的导出物。`commands.json` 中的 `conditions`、`inputs`、`effects`、`nextSteps` 为可选说明字段，旧调用方可按需读取已知字段；条件必填规则仍由动作执行时校验。
 
 | 文件 | 类型 | 用途与消费者 |
 | --- | --- | --- |
@@ -17,11 +25,14 @@
 | [unity-report.schema.json](unity-report.schema.json) | JSON Schema | 静态检查结果；通过不等于已运行 Unity |
 | [unity-capabilities.json](unity-capabilities.json) | 能力目录 | 声明支持组合与具名参考工程证据；不是 JSON Schema，也不把参考工程结果套到任意项目 |
 
-运行时导入 Python 定义；这些导出文件用于外部集成和人工查阅。各 Schema 和目录均保留稳定文件名。JSON 结构兼容性与文档命名是不同事项，不能因整理研发阶段而合并不同语义的计划。
+运行时导入 Python 定义。导出文件供外部集成和人工查阅，各 Schema 和目录均保留稳定文件名与各自的计划语义。
 
 ```sh
-python3 scripts/generate_contracts.py
 python3 scripts/generate_contracts.py --check
+python3 scripts/generate_command_reference.py --check
+python3 scripts/generate_platform_matrix.py --check
+python3 scripts/check_skill_closure.py
+python3 scripts/check_docs.py
 ```
 
 实际调用从 [使用指南](../docs/使用指南.md) 开始。项目输入示例见 [静态配置](../tests/fixtures/unity-project-v1.json) 和 [生成配置](../tests/fixtures/unity-generation-v1.json)；先核对各自支持范围。

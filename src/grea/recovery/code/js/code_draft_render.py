@@ -10,12 +10,43 @@ import json
 import hashlib
 import re
 from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Any
 from grea.recovery.code.js.code_draft_completion import normal_completion, has_body_omission
 
 MAX_NODES = 100_000
+MAX_PACKAGE_NODES = 1_000_000
 MAX_DEPTH = 192
 MAX_RAW_COMMENT = 320
+
+# A verified package factory can contain a whole physics or geometry library in one
+# expression. Keep its lexical prepass and its emission under the same bounded budget.
+_package_node_limit = ContextVar("creator_package_node_limit", default=None)
+
+
+# Calls whose receiver the source proves an instance of a registered component class, keyed by the byte offset of
+# the called member's name: {offset: {"uuid", "name"}}. Each renders as a marked InvokeMember, which the native
+# lowering turns into a call on the component once its class has left the host.
+_component_calls = ContextVar("creator_component_calls", default=None)
+
+
+@contextmanager
+def component_calls(calls):
+    token = _component_calls.set(calls or None)
+    try:
+        yield
+    finally:
+        _component_calls.reset(token)
+
+
+@contextmanager
+def full_factory_budget():
+    token = _package_node_limit.set(MAX_PACKAGE_NODES)
+    try:
+        yield
+    finally:
+        _package_node_limit.reset(token)
+
 
 _CSHARP_KEYWORDS = set("""abstract as base bool break byte case catch char checked class const continue decimal default delegate do double dynamic else enum event explicit extern false finally fixed float for foreach goto if implicit in int interface internal is lock long namespace new null object operator out override params private protected public readonly ref return sbyte sealed short sizeof stackalloc static string struct switch this throw true try typeof uint ulong unchecked unsafe ushort using virtual void volatile while var""".split())
 _BINARY = {"===": "==", "!==": "!=", "==": "==", "!=": "!=", "<": "<", "<=": "<=", ">": ">", ">=": ">=", "+": "+", "-": "-", "*": "*", "/": "/", "%": "%", "|": "|", "&": "&", "^": "^", "<<": "<<", ">>": ">>", "in": "in", "instanceof": "is"}
@@ -66,8 +97,19 @@ def _is_unambiguous_global_identifier(node: Any) -> bool:
             and not node.get("_draftIdentifierTarget"))
 
 
+class _Rendered:
+    """A phase returned from the split function: `value` is what the function returns."""
+    __slots__ = ('value',)
+
+    def __init__(self, value):
+        self.value = value
+
+
 class _Renderer:
     def __init__(self, method: dict[str, Any], ast: dict[str, Any], raw: bytes, class_name: str | None):
+        # A pinned module initializer can embed an entire source library in one
+        # expression. Its lexical prepass and renderer share the package bound.
+        self.node_limit = _package_node_limit.get() or (MAX_PACKAGE_NODES if method.get('sourceValueEnvironment') else MAX_NODES)
         self.method = method
         self.ast = ast
         self.raw = raw
@@ -95,6 +137,8 @@ class _Renderer:
         self.switch_depth = 0
         self.loop_depth = 0
         self._switch_targets = []
+        # Diagnostics inside function values, which throw at their own omission sites.
+        self._contained_diagnostics: set[int] = set()
         # Bindings declared by the script itself, outside every function.
         self.program_bindings = frozenset(b for b in (method.get('programBindings') or ()) if isinstance(b, str))
         # Source labels become unique CLR labels reached with goto.
@@ -230,10 +274,13 @@ class _Renderer:
             body_node = node.get('body', {})
             statements = (self.function_body(body_node, 1) if body_node.get('type') == 'BlockStatement'
                           else ['return '+self.expr(body_node)+';'])
-            if has_body_omission(self.diagnostics[before:]):
+            nested = [d for d in self.diagnostics[before:] if id(d) not in self._contained_diagnostics]
+            if has_body_omission(nested):
                 statements.append('throw new System.NotImplementedException("Source callback contains unresolved statements");')
             else:
                 statements.append('return '+self.undefined_value+';')
+            # This function value answers for its own omissions: an enclosing body need not.
+            self._contained_diagnostics.update(id(d) for d in self.diagnostics[before:])
             body = '\n'.join(bindings + statements)
         finally:
             if not lexical:
@@ -243,6 +290,10 @@ class _Renderer:
         self.diagnose(node, 'source_function_value_adapter', 'Ordinary function has its own receiver, argument array and stable callable identity; lexical locals are shared CLR captures', 'missing arguments/undefined and non-strict global this still require separate value/global contracts; native delegate API adaptation is separate')
         return (self._embed_marker(node) + f'((dynamic)new {self.semantic_runtime}Function({len(node.get("params", []))}, '
                 f'(dynamic {receiver}, object[] {arguments}, {self.semantic_runtime}Function {self_name}) => {{\n{body}\n}}, {str(not lexical).lower()}))')
+
+    def own_diagnostics(self) -> list[dict[str, Any]]:
+        """Diagnostics of this body itself, excluding those inside nested function values."""
+        return [d for d in self.diagnostics if id(d) not in self._contained_diagnostics]
 
     def _binding_identity(self, value: Any) -> str | None:
         if isinstance(value, str) and value:
@@ -268,7 +319,7 @@ class _Renderer:
         stack = [(root, None, None)]
         seen: set[int] = set()
         visited = 0
-        while stack and visited < MAX_NODES:
+        while stack and visited < self.node_limit:
             node, parent, key = stack.pop()
             if not isinstance(node, (dict, list)) or id(node) in seen:
                 continue
@@ -306,7 +357,7 @@ class _Renderer:
         identifiers, complete = self._identifier_nodes(ast)
         if not complete:
             self.diagnose(ast, "identifier_binding_scan_budget_exceeded",
-                          f"Lexical binding prepass stopped at MAX_NODES={MAX_NODES}; automatic binding renames were skipped",
+                          f"Lexical binding prepass stopped at node limit {self.node_limit}; automatic binding renames were skipped",
                           "explicit per-node _draftIdentifierTarget annotations remain in effect")
             return
         has_ast_parameters = False
@@ -412,6 +463,9 @@ class _Renderer:
         for node in unbound:
             spelling = node.get("name")
             target = self._safe_target(node.get("_draftIdentifierTarget"))
+            if self.semantic_runtime and target is None and _is_unambiguous_global_identifier(node):
+                # Rendered as a lookup on the source global object, never as a CLR identifier.
+                continue
             base = target or _identifier(spelling)
             collision_records.setdefault(base, []).append({"identity": None, "base": base, "spelling": {spelling},
                                                            "fixed": True, "conflict": False, "node": node})
@@ -484,7 +538,7 @@ class _Renderer:
         stack = [node]
         seen: set[int] = set()
         visited = 0
-        while stack and visited < MAX_NODES:
+        while stack and visited < self.node_limit:
             current = stack.pop()
             if not isinstance(current, (dict, list)) or id(current) in seen:
                 continue
@@ -513,7 +567,7 @@ class _Renderer:
 
     def _is_provably_empty_body(self, statements: list[Any]) -> bool:
         """Prove a body is only blocks/empty statements within renderer budgets."""
-        if len(statements) > MAX_NODES:
+        if len(statements) > self.node_limit:
             return False
         stack = [(node, 1) for node in reversed(statements)]
         seen: set[int] = set()
@@ -526,7 +580,7 @@ class _Renderer:
                 return False
             seen.add(id(node))
             visited += 1
-            if visited > MAX_NODES:
+            if visited > self.node_limit:
                 return False
             kind = node.get("type")
             if kind == "EmptyStatement":
@@ -534,7 +588,7 @@ class _Renderer:
             if kind != "BlockStatement" or not isinstance(node.get("body"), list):
                 return False
             children = node["body"]
-            if visited + len(stack) + len(children) > MAX_NODES:
+            if visited + len(stack) + len(children) > self.node_limit:
                 return False
             stack.extend((child, depth + 1) for child in reversed(children))
         return True
@@ -593,557 +647,22 @@ class _Renderer:
         self.nodes += 1
         if not isinstance(node, dict):
             return "null"
-        if depth > MAX_DEPTH or self.nodes > MAX_NODES:
+        if depth > MAX_DEPTH or self.nodes > self.node_limit:
             return self._unknown_expression(node, "renderer depth/node budget exceeded")
         kind = node.get("type")
         try:
-            if kind == 'SourceModuleFunctionReference':
-                target = self.method.get('moduleReferences', {}).get(node.get('moduleFunctionId'), {})
-                cls = _qualified_identifier(target.get('targetClass'))
-                parent = _qualified_identifier(target.get('parentEnvironment'))
-                if not self.semantic_runtime or not cls or not parent:
-                    return self._unknown_expression(node, 'Module closure environment is unresolved')
-                return '((dynamic)' + cls + '.Create(' + parent + '))'
-            if kind == "Identifier":
-                name = node.get("name")
-                for binding, target in reversed(self._source_self):
-                    if binding is not None and binding == self._binding_identity(node.get('bindingId')):
-                        return '((dynamic)' + target + ')'
-                if node.get('bindingId') in self.environment_bindings:
-                    return self.environment_bindings[node['bindingId']]
-                if name == 'arguments' and not node.get('bindingId') and self._source_arguments:
-                    return ('((dynamic)' + self._source_arguments[-1] + ')' if self._source_arguments[-1]
-                            else self._unknown_expression(node, 'Own arguments frame is unresolved for this function form'))
-                raw_target = node.get("_draftIdentifierTarget")
-                target = _identifier(raw_target) if isinstance(raw_target, str) and re.fullmatch(r"[A-Za-z_$][A-Za-z0-9_$]*", raw_target) else None
-                if target:
-                    return target
-                if raw_target is not None:
-                    self.diagnose(node, "invalid_identifier_target", "Injected identifier target is not a safe C# symbol path; source name is retained", "identifier target mapping ignored")
-                if self.semantic_runtime and node.get("bindingId") in self.program_bindings and isinstance(name, str):
-                    # A script-level declaration is a property of the global object.
-                    return self._global_reference(node, name)
-                has_binding = node.get("bindingId") is not None or bool(node.get("bindingAmbiguous"))
-                if name == "undefined" and not has_binding:
-                    if self.semantic_runtime:
-                        self.diagnose(node, 'source_undefined_value', 'Undefined has a stable identity distinct from null', 'arithmetic/object coercion contracts remain separately verified')
-                        return self.undefined_value
-                    self.diagnose(node, "undefined_approximation", "JavaScript undefined is approximated as C# null", "undefined-to-null")
-                    return "null"
-                if name == "NaN" and not has_binding:
-                    return "double.NaN"
-                if name == "Infinity" and not has_binding:
-                    return "double.PositiveInfinity"
-                if name == 'Object' and not has_binding and self.semantic_runtime:
-                    self.diagnose(node,'source_object_intrinsic','Object is a shared callable with own-property, descriptor and prototype operations',
-                                  'native/exotic objects, symbols and rejected non-strict writes require separate contracts')
-                    return self.semantic_runtime+'.ObjectConstructor'
-                if not isinstance(name, str):
-                    return self._unknown_expression(node, "identifier has no name")
-                if self.semantic_runtime and not has_binding:
-                    return self._global_reference(node, name)
-                return self._identifier_name(node, name)
-            if kind == "ThisExpression":
-                if self._source_receivers:
-                    return (self._source_receivers[-1] if self._source_receivers[-1]
-                            else self._unknown_expression(node, 'Own receiver frame is unresolved for this function form'))
-                static_owner = _qualified_identifier(node.get("_draftStaticThisOwner"))
-                if static_owner:
-                    return static_owner
-                if node.get("_draftStaticThisOwner") is not None:
-                    self.diagnose(node, "invalid_static_this_owner", "Injected static-this owner is not a safe qualified C# name; source this is retained", "static receiver may still be invalid in this context")
-                return "this"
-            if kind == "Literal":
-                value = node.get("value")
-                pattern = node.get('regex')
-                if isinstance(pattern, dict) and isinstance(pattern.get('pattern'), str) and self.semantic_runtime:
-                    self.diagnose(node, 'source_pattern_literal', 'Pattern literal creates a fresh pattern object with source flags',
-                                  'pattern syntax is translated to the CLR engine; sticky matching and lookbehind differences remain separate contracts')
-                    return (self.semantic_runtime + '.RegExp(' + json.dumps(pattern['pattern'], ensure_ascii=True) + ', '
-                            + json.dumps(pattern.get('flags') or '', ensure_ascii=True) + ')')
-                if value is None:
-                    return "null"
-                if value is True:
-                    return "true"
-                if value is False:
-                    return "false"
-                if isinstance(value, str):
-                    return json.dumps(value, ensure_ascii=True)
-                if isinstance(value, (int, float)) and not isinstance(value, bool):
-                    if isinstance(value, float) and (value != value or value in (float("inf"), float("-inf"))):
-                        return "double.NaN" if value != value else ("double.NegativeInfinity" if value < 0 else "double.PositiveInfinity")
-                    if self.semantic_runtime and isinstance(value, int) and not -2147483648 <= value <= 2147483647:
-                        # Source numbers are binary64; a CLR integer literal of this size would not be.
-                        return repr(float(value))
-                    return repr(value)
-                return self._unknown_expression(node, "literal kind is unsupported")
-            if kind == "ArrayExpression":
-                self.uses_generic = True
-                values = []
-                for element in node.get("elements", []):
-                    if element is None:
-                        if self.semantic_runtime:
-                            values.append(self.semantic_runtime + "Array.Hole")
-                        else:
-                            values.append("null")
-                            self.diagnose(node, "array_hole_approximation", "Sparse array hole is represented as an explicit empty value", "sparse-array-hole-to-null")
-                    elif element.get("type") == "SpreadElement":
-                        values.append(self._unknown_expression(element, "spread element is not expanded"))
-                    else:
-                        values.append(self.expr(element, depth + 1))
-                if self.semantic_runtime:
-                    # Static element types keep the initializer bound to List.Add
-                    # instead of the array's own dynamic member lookup.
-                    return "((dynamic)new " + self.semantic_runtime + "Array { " + ", ".join("(object)(" + value + ")" for value in values) + " })"
-                return "new System.Collections.Generic.List<dynamic> { " + ", ".join(values) + " }"
-            if kind == "ObjectExpression":
-                self.uses_generic = True
-                pairs = []
-                for prop in node.get("properties", []):
-                    if self.semantic_runtime and prop.get("type") in ("SpreadElement", "Property"):
-                        # Accessors, computed keys and spreads are own-property
-                        # definitions in source order, like ordinary entries.
-                        member = self.semantic_runtime + 'Member.'
-                        if prop["type"] == "SpreadElement":
-                            pairs.append('{ ' + member + 'Spread, (object)(' + self.expr(prop.get("argument"), depth + 1) + ') }')
-                            continue
-                        key_node = prop.get("key", {})
-                        if prop.get("computed"):
-                            quoted = '(object)(' + self.expr(key_node, depth + 1) + ')'
-                        else:
-                            key = key_node.get("name") if key_node.get("type") == "Identifier" else key_node.get("value")
-                            if isinstance(key, bool) or key is None:
-                                key = 'null' if key is None else str(key).lower()
-                            elif isinstance(key, float) and key == int(key) and abs(key) < 1e21:
-                                key = str(int(key))
-                            quoted = json.dumps(key if isinstance(key, str) else str(key), ensure_ascii=True)
-                        value = self.expr(prop.get("value"), depth + 1)
-                        kind_name = prop.get("kind", "init")
-                        if kind_name in ("get", "set"):
-                            pairs.append('{ ' + member + ('Get' if kind_name == 'get' else 'Set') + ', ' + quoted + ', (object)(' + value + ') }')
-                        else:
-                            pairs.append('{ ' + quoted + ', (object)(' + value + ') }')
-                        continue
-                    if prop.get("type") != "Property" or prop.get("kind", "init") != "init" or prop.get("method") or prop.get("computed"):
-                        self.diagnose(prop, "object_member_approximation", "Computed, accessor, spread, or method property is retained only as a localized placeholder", "object entries include only ordinary key/value pairs")
-                        continue
-                    key_node = prop.get("key", {})
-                    key = key_node.get("name") if key_node.get("type") == "Identifier" else key_node.get("value")
-                    if not isinstance(key, str):
-                        key = str(key)
-                    value = self.expr(prop.get("value"), depth + 1)
-                    quoted = json.dumps(key, ensure_ascii=True)
-                    pairs.append(('{ ' + quoted + ', (object)(' + value + ') }') if self.semantic_runtime
-                                 else ('[' + quoted + '] = ' + value))
-                if self.semantic_runtime:
-                    self.diagnose(node, 'source_record_adapter', 'Own data properties share named/indexed storage and ordinary function calls receive the source object', 'prototype inheritance, descriptors and unsupported object entries remain separate contracts')
-                    # Collection Add defines own data properties; an index setter
-                    # would incorrectly invoke a setter on Object.prototype.
-                    return '((dynamic)new ' + self.semantic_runtime + 'Object { ' + ', '.join(pairs) + ' })'
-                return "new System.Collections.Generic.Dictionary<string, dynamic> { " + ", ".join(pairs) + " }"
-            if kind == "MemberExpression":
-                if (self.semantic_runtime and id(node) not in self._write_targets and not node.get('_draftMember')
-                        and ((not node.get('computed') and node.get('property', {}).get('name') == 'length')
-                             or (node.get('computed') and node.get('property', {}).get('type') == 'Literal' and node['property'].get('value') == 'length'))):
-                    return f'{self.semantic_runtime}.Length((object)({self.expr(node.get("object"), depth+1)}))'
-                if (self._source_arguments and _is_unambiguous_global_identifier(node.get('object', {}))
-                        and node['object'].get('name') == 'arguments'):
-                    self.diagnose(node, 'source_arguments_object', 'Arguments has indexed own properties and a non-enumerable length; missing indices use the shared undefined value', 'non-strict parameter aliasing and callee/caller contracts remain unverified')
-                    if not node.get('computed') and node.get('property', {}).get('name') in ('callee', 'caller'):
-                        return self._unknown_expression(node, 'Strictness-sensitive arguments callee/caller contract is unresolved')
-                mapping = node.get("_draftMember")
-                unresolved = node.get("_draftUnresolvedMember")
-                prop = node.get("property", {})
-                if isinstance(mapping, dict):
-                    if mapping.get('receiver') == 'source_record':
-                        obj = self.expr(node.get('object'), depth + 1)
-                        if node.get('computed'):
-                            return f'({obj})[{self.expr(prop, depth + 1)}]'
-                        return f'({obj}).{_identifier(mapping["name"])}'
-                    target_name = _target_identifier({}, mapping.get("name")) if isinstance(mapping.get("name"), str) and re.fullmatch(r"[A-Za-z_$][A-Za-z0-9_$]*", mapping.get("name")) else None
-                    receiver = mapping.get("receiver")
-                    if target_name and receiver == "static_owner":
-                        owner = _qualified_identifier(mapping.get("ownerClass"))
-                        if owner:
-                            return owner + "." + target_name
-                    elif target_name and receiver == "source":
-                        return f"({self.expr(node.get('object'), depth + 1)}).{target_name}"
-                    self.diagnose(node, "invalid_member_mapping", "Injected member mapping is incomplete or unsafe; source receiver/member is retained", "member target mapping ignored")
-                if unresolved is not None:
-                    reason = unresolved.get("reason") if isinstance(unresolved, dict) else str(unresolved)
-                    self.diagnose(node, "unresolved_member_mapping", f"Member mapping unresolved: {reason or 'unspecified'}; original receiver and member are retained", "source-shaped member may not exist in target")
-                obj = self.expr(node.get("object"), depth + 1)
-                if obj == "null":
-                    obj = "(dynamic)null"  # A literal null receiver fails when evaluated, as in source.
-                if node.get("computed"):
-                    if isinstance(mapping, dict):
-                        target_name = _target_identifier({}, mapping.get("name")) if isinstance(mapping.get("name"), str) and re.fullmatch(r"[A-Za-z_$][A-Za-z0-9_$]*", mapping.get("name")) else None
-                        receiver = mapping.get("receiver")
-                        if target_name and receiver == "source":
-                            return f"({obj}).{target_name}"
-                        if target_name and receiver == "static_owner":
-                            owner = _qualified_identifier(mapping.get("ownerClass"))
-                            if owner:
-                                return owner + "." + target_name
-                    if self.semantic_runtime and id(node) not in self._write_targets:
-                        return f"{self.semantic_runtime}.Index((object)({obj}), (object)({self.expr(prop, depth + 1)}))"
-                    return f"({obj})[{self.expr(prop, depth + 1)}]"
-                name = prop.get("name") if isinstance(prop, dict) else None
-                if not isinstance(name, str):
-                    return self._unknown_expression(node, "member name is not static")
-                original_object = node.get("object")
-                static_this_owner = (_qualified_identifier(original_object.get("_draftStaticThisOwner"))
-                                     if isinstance(original_object, dict) and original_object.get("type") == "ThisExpression"
-                                     else None)
-                if unresolved is not None and static_this_owner and not node.get("computed"):
-                    return static_this_owner + "." + _identifier(name)
-                obj_node = node.get("object", {})
-                is_global_obj = _is_unambiguous_global_identifier(obj_node)
-                type_receiver = _qualified_identifier(node.get("_draftTypeReceiver"))
-                if type_receiver:
-                    return type_receiver + "." + _identifier(name)
-                if (self.semantic_runtime and is_global_obj and obj_node.get("name") == "globalThis"
-                        and _identifier(name).lstrip('@') != name):
-                    return f'({obj})[{json.dumps(name, ensure_ascii=True)}]'
-                if not self.semantic_runtime and is_global_obj and obj_node.get("name") == "Math":
-                    return "System.Math." + _MATH.get(name, _identifier(name))
-                if not self.semantic_runtime and is_global_obj and obj_node.get("name") == "cc":
-                    return "cc." + _identifier(name)
-                return f"({obj}).{_identifier(name)}"
-            if kind == "CallExpression":
-                callee = node.get("callee", {})
-                args = [self.expr(arg, depth + 1) if arg.get("type") != "SpreadElement" else self._unknown_expression(arg, "spread call argument") for arg in node.get("arguments", [])]
-                if (self.semantic_runtime and callee.get('type') == 'MemberExpression' and callee.get('computed')
-                        and callee.get('_draftMember', {}).get('receiver') == 'source_record'):
-                    return (f'{self.semantic_runtime}.InvokeKey((object)({self.expr(callee["object"], depth+1)}), '
-                            f'{self.expr(callee["property"], depth+1)}, ' + self._argument_array(args) + ')')
-                target = node.get('_draftCallTarget')
-                if isinstance(target, dict):
-                    owner = _qualified_identifier(target.get('ownerClass'))
-                    method = self._safe_target(target.get('name'))
-                    if owner and method:
-                        arguments = self._argument_array(args) if self.semantic_runtime and target.get('argumentArray') else ', '.join(args)
-                        return owner + '.' + method + '(' + arguments + ')'
-                root_binding = self._binding_identity((self.ast.get('id') or {}).get('bindingId'))
-                if (self.argument_frame and root_binding and callee.get('type') == 'Identifier'
-                        and self._binding_identity(callee.get('bindingId')) == root_binding):
-                    return self.expr(callee, depth + 1) + '(' + self._argument_array(args) + ')'
-                if node.get('draftBoundLiteralCall') and callee.get('type') == 'MemberExpression' and callee.get('object', {}).get('type') in ('FunctionExpression', 'ArrowFunctionExpression'):
-                    if self._can_adapt_function(callee['object']):
-                        return ('((' + self.semantic_runtime + 'Function)(' + self.expr(callee['object'], depth + 1) + ')).InvokeArray((object)(' + args[0] + '), new object[] {' + ', '.join(args[1:]) + '})')
-                    self.diagnose(node, 'literal_callback_receiver', 'Literal callback .call(this) keeps the proven enclosing receiver and exact argument count', 'receiver is captured by the generated C# delegate')
-                    return self.expr(callee['object'], depth + 1) + '(' + ', '.join(args[1:]) + ')'
-                if callee.get("type") == "MemberExpression" and not callee.get("computed") and not callee.get("_draftMember") and not callee.get("_draftUnresolvedMember"):
-                    obj = callee.get("object", {})
-                    prop = callee.get("property", {}).get("name")
-                    obj_unbound = _is_unambiguous_global_identifier(obj)
-                    if obj_unbound and obj.get('name') in ('cc', 'console'):
-                        mapped = {'log': 'Log', 'warn': 'LogWarning', 'error': 'LogError'}
-                        if obj.get('name') == 'console':
-                            mapped.update(info='Log', debug='Log')
-                        if prop in mapped:
-                            # Fully qualified adapter calls need no namespace import;
-                            # adding UnityEngine would make source Object/Random ambiguous.
-                            values = self._temporary_name('__draftLogArgs')
-                            self.diagnose(node, 'platform_log_arguments_approximation',
-                                          'All source log arguments are evaluated once in order before a single Unity log call',
-                                          'Multiple values use space-separated .NET formatting, not browser printf/object inspection; legacy calls without the shared adapter retain a null result')
-                            return ('((global::System.Func<dynamic>)(() => { object[] ' + values
-                                    + ' = new object[] { ' + ', '.join(args) + ' }; '
-                                    + 'global::UnityEngine.Debug.' + mapped[prop] + '(' + values
-                                    + '.Length == 1 ? ' + values + '[0] : (object)global::System.String.Join(" ", ' + values
-                                    + ')); return '+self.undefined_value+'; }))()')
-                    if not self.semantic_runtime and obj_unbound and obj.get("name") == "Math" and isinstance(prop, str):
-                        if prop == "random":
-                            self.uses_unity = True
-                            self.diagnose(node, "math_random_approximation", "Math.random maps to UnityEngine.Random.value", "Unity random source differs from JavaScript Math.random")
-                            return "UnityEngine.Random.value"
-                        if prop in _MATH:
-                            return "System.Math." + _MATH[prop] + "(" + ", ".join(args) + ")"
-                    if not self.semantic_runtime and obj_unbound and obj.get("name") == "cc" and isinstance(prop, str):
-                        if prop == "isValid" and args:
-                            self.diagnose(node, "cc_is_valid_approximation", "cc.isValid is approximated by a null check", "Unity destroyed-object semantics are not included")
-                            return "(" + args[0] + " != null)"
-                        if prop in ("v2", "v3"):
-                            self.uses_unity = True
-                            target = "Vector2" if prop == "v2" else "Vector3"
-                            if self.semantic_runtime and len(args) == (2 if prop == 'v2' else 3):
-                                self.diagnose(node, 'unity_vector_numeric_arguments', 'Source numeric arguments are evaluated once in order and narrowed explicitly to Unity vector float components', 'Copy/default overloads and nonprimitive coercion remain separate contracts; Unity components use float precision')
-                                args = [f'(float){self.semantic_runtime}.PrimitiveNumber((object)({arg}))' for arg in args]
-                            return "new UnityEngine." + target + "(" + ", ".join(args) + ")"
-                        self.diagnose(node, "unmapped_cc_api", f"cc.{prop} has no approved Unity API mapping", "retained as a source-shaped call; target API may be missing")
-                if self.semantic_runtime and callee.get('_draftMember', {}).get('argumentArray'):
-                    return self.expr(callee, depth + 1) + '(' + self._argument_array(args) + ')'
-                if (self.semantic_runtime and callee.get("type") == "MemberExpression" and not callee.get("computed")
-                        and not callee.get("_draftMember") and not callee.get("_draftTypeReceiver")
-                        and callee.get("property", {}).get("name") in _PRIMITIVE_METHODS
-                        and callee.get("object", {}).get("type") not in ("ThisExpression", "Super")):
-                    return (f'{self.semantic_runtime}.InvokeMember((object)({self.expr(callee["object"], depth + 1)}), '
-                            + json.dumps(callee["property"]["name"]) + ', ' + self._argument_array(args) + ')')
-                return self.expr(callee, depth + 1) + "(" + ", ".join(args) + ")"
-            if kind == "NewExpression":
-                callee = node.get("callee", {})
-                arguments = node.get("arguments", [])
-                if self.semantic_runtime and (node.get('_draftValueConstruction') or self._can_adapt_function(callee)
-                        or _is_unambiguous_global_identifier(callee) and callee.get('name') == 'Object'
-                        or callee.get('type') in ('SourceModuleFunctionReference','ThisExpression','CallExpression','ConditionalExpression','SequenceExpression')):
-                    self.diagnose(node, 'source_constructor_value', 'Generated CLR constructor callable creates a fresh receiver and preserves source argument, initializer and returned-object order', 'prototype descriptors, native engine inheritance and unresolved callees remain separate contracts')
-                    return (f'{self.semantic_runtime}.Construct((object)({self.expr(callee, depth+1)}), '
-                            + self._argument_array([self.expr(arg, depth+1) for arg in arguments]) + ')')
-                # A callee already recovered as a CLR type keeps native construction.
-                member = callee.get('_draftMember')
-                recovered_type = (callee.get('_draftIdentifierTarget') if callee.get('type') == 'Identifier'
-                                  else callee.get('_draftTypeReceiver')
-                                  or isinstance(member, dict) and member.get('receiver') == 'static_owner')
-                if self.semantic_runtime and not recovered_type:
-                    self.diagnose(node, 'source_constructor_value', 'Construction goes through the shared constructor adapter with source argument order', 'host constructors require a registered constructor contract')
-                    return (f'{self.semantic_runtime}.Construct((object)({self.expr(callee, depth+1)}), '
-                            + self._argument_array([self.expr(arg, depth+1) if arg.get("type") != "SpreadElement" else self._unknown_expression(arg, "spread constructor argument") for arg in arguments]) + ')')
-                collection = callee.get("name") if _is_unambiguous_global_identifier(callee) else None
-                if collection in ("Array", "Map", "Set"):
-                    self.uses_generic = True
-                    spread = any(isinstance(arg, dict) and arg.get("type") == "SpreadElement" for arg in arguments)
-                    if spread or (collection in ("Map", "Set") and len(arguments) > 1):
-                        evaluated = []
-                        for arg in arguments:
-                            if isinstance(arg, dict) and arg.get("type") == "SpreadElement":
-                                self.diagnose(arg, "collection_spread_approximation", f"Spread argument to {collection} is evaluated but not expanded", "collection constructor throws after all arguments are evaluated")
-                                evaluated.append(self.expr(arg.get("argument"), depth + 1))
-                            else:
-                                evaluated.append(self.expr(arg, depth + 1))
-                        self.diagnose(node, "unknown_collection_constructor_shape", f"JavaScript {collection} constructor shape is not modeled; every argument is evaluated before an explicit throw", "collection construction omitted after preserving argument evaluation")
-                        prelude = " ".join(f"dynamic __draftArg{i} = {value};" for i, value in enumerate(evaluated))
-                        return f"((System.Func<dynamic>)(() => {{ {prelude} throw new System.NotImplementedException(\"Unsupported {collection} constructor shape\"); }}))()"
-                    args = [self.expr(arg, depth + 1) for arg in arguments]
-                    self.diagnose(node, "collection_constructor_approximation", f"JavaScript {collection} is lowered to a .NET generic collection with argument evaluation retained", "iteration, ordering, equality, coercion, or size limits may differ")
-                    if collection == "Array":
-                        if not args:
-                            return "new System.Collections.Generic.List<dynamic>()"
-                        if len(args) > 1:
-                            return "new System.Collections.Generic.List<dynamic> { " + ", ".join(args) + " }"
-                        self.uses_linq = True
-                        return (
-                            "((System.Func<dynamic>)(() => { dynamic __draftArrayArg = " + args[0] + "; "
-                            "if (__draftArrayArg is byte || __draftArrayArg is sbyte || __draftArrayArg is short || __draftArrayArg is ushort || __draftArrayArg is int || __draftArrayArg is uint || __draftArrayArg is long || __draftArrayArg is ulong || __draftArrayArg is float || __draftArrayArg is double || __draftArrayArg is decimal) { "
-                            "double __draftArrayLength = System.Convert.ToDouble(__draftArrayArg); "
-                            "if (__draftArrayLength < 0 || __draftArrayLength > 1000000 || System.Math.Truncate(__draftArrayLength) != __draftArrayLength) throw new System.ArgumentOutOfRangeException(\"Array length\"); "
-                            "return System.Linq.Enumerable.Repeat<dynamic>(null, (int)__draftArrayLength).ToList(); } "
-                            "return new System.Collections.Generic.List<dynamic> { __draftArrayArg }; }))()"
-                        )
-                    if collection == "Map":
-                        if not args:
-                            return "new System.Collections.Generic.Dictionary<dynamic, dynamic>()"
-                        return (
-                            "((System.Func<dynamic>)(() => { dynamic __draftMapSource = " + args[0] + "; "
-                            "var __draftMap = new System.Collections.Generic.Dictionary<dynamic, dynamic>(); "
-                            "if (__draftMapSource == null) return __draftMap; "
-                            "foreach (dynamic __draftPair in (System.Collections.IEnumerable)__draftMapSource) __draftMap[__draftPair[0]] = __draftPair[1]; "
-                            "return __draftMap; }))()"
-                        )
-                    if not args:
-                        return "new System.Collections.Generic.HashSet<dynamic>()"
-                    return (
-                        "((System.Func<dynamic>)(() => { dynamic __draftSetSource = " + args[0] + "; "
-                        "var __draftSet = new System.Collections.Generic.HashSet<dynamic>(); "
-                            "if (__draftSetSource == null) return __draftSet; "
-                        "foreach (dynamic __draftSetItem in (System.Collections.IEnumerable)__draftSetSource) __draftSet.Add(__draftSetItem); "
-                        "return __draftSet; }))()"
-                    )
-                args = [self.expr(arg, depth + 1) for arg in arguments]
-                return "new " + self.expr(callee, depth + 1) + "(" + ", ".join(args) + ")"
-            if kind == "BinaryExpression":
-                op = node.get("operator")
-                left_node, right_node = node.get("left"), node.get("right")
-                left, right = self.expr(left_node, depth + 1), self.expr(right_node, depth + 1)
-                if op == "/" and self._is_plain_int32_literal(left_node) and self._is_plain_int32_literal(right_node):
-                    left = "((double)(" + left + "))"
-                if op == "**":
-                    return f"System.Math.Pow({left}, {right})"
-                if self.semantic_runtime and op in ('&', '|', '^', '<<', '>>', '>>>'):
-                    self.diagnose(node, 'source_numeric_bitwise', 'Primitive operands use source modulo-32-bit conversion and masked shift counts', 'BigInt and object coercion remain explicit unsupported contracts')
-                    return f'{self.semantic_runtime}.Bitwise((object)({left}), (object)({right}), {json.dumps(op)})'
-                if op == "instanceof":
-                    if self.semantic_runtime and (node.get('_draftValueInstanceOf')
-                            or right_node.get('type') == 'Identifier' and not right_node.get('_draftIdentifierTarget')
-                            or right_node.get('type') in ('CallExpression','ConditionalExpression','SequenceExpression','MemberExpression','ThisExpression')):
-                        return f'{self.semantic_runtime}.InstanceOf((object)({left}), (object)({right}))'
-                    self.diagnose(node, "instanceof_approximation", "JavaScript instanceof is represented by C# pattern matching", "prototype chain semantics differ")
-                    leaf = right_node
-                    while (isinstance(leaf, dict) and leaf.get("type") == "MemberExpression"
-                           and not leaf.get("computed")
-                           and leaf.get("property", {}).get("type") == "Identifier"):
-                        leaf = leaf.get("object")
-                    if isinstance(leaf, dict) and leaf.get("type") == "Identifier":
-                        # Type syntax cannot contain value-receiver parentheses.
-                        # Keep computed/call receivers untouched: they need runtime
-                        # constructor semantics, not a guessed qualified type.
-                        previous = None
-                        while previous != right:
-                            previous = right
-                            right = re.sub(r"\(([@A-Za-z_][\w@]*(?:\.[@A-Za-z_][\w@]*)*)\)\.", r"\1.", right)
-                    return f"({left} is {right})"
-                if op == "in":
-                    if self.semantic_runtime:
-                        self.diagnose(node, 'source_property_membership', 'Membership follows the recovered own/prototype data-property chain', 'unrecovered native object and descriptor contracts remain explicit')
-                        return f'{self.semantic_runtime}.HasProperty((object)({right}), (object)({left}))'
-                    self.diagnose(node, "in_approximation", "JavaScript property membership is represented by IDictionary.ContainsKey", "prototype-chain membership is not represented")
-                    return f"(({right}) is System.Collections.IDictionary __draftDict && __draftDict.Contains({left}))"
-                if op in ('==', '!=') and self.semantic_runtime:
-                    self.diagnose(node, 'source_primitive_equality', 'Nullish, boolean and primitive numeric/string equality is shared', 'object-to-primitive and radix string coercions remain explicit unsupported contracts')
-                    return ('!' if op == '!=' else '') + f'{self.semantic_runtime}.LooseEqual((object)({left}), (object)({right}))'
-                if op in ("===", "!=="):
-                    if self.semantic_runtime:
-                        self.diagnose(node, 'source_strict_equality', 'Primitive strict equality and object identity avoid CLR overloads and mixed-number representation differences', 'object-to-primitive coercion belongs to loose equality, not strict equality')
-                        return ('!' if op == '!==' else '') + f'{self.semantic_runtime}.StrictEqual((object)({left}), (object)({right}))'
-                    self.diagnose(node, "strict_equality_approximation", f"JavaScript {op} maps to C# { _BINARY[op] }", "dynamic binder/type coercion may differ")
-                if op not in _BINARY:
-                    return self._unknown_expression(node, f"binary operator {op!r} has no renderer")
-                # Two literal operands keep the CLR operator only where it cannot overflow.
-                if self.semantic_runtime and op in _RUNTIME_BINARY and not (
-                        op not in ('+', '-', '*')
-                        and self._is_plain_int32_literal(left_node) and self._is_plain_int32_literal(right_node)):
-                    return f"{self.semantic_runtime}.{_RUNTIME_BINARY[op]}((object)({left}), (object)({right}))"
-                return f"({left} {_BINARY[op]} {right})"
-            if kind == "LogicalExpression":
-                op = node.get("operator")
-                if op not in ("&&", "||", "??"):
-                    return self._unknown_expression(node, f"logical operator {op!r} has no renderer")
-                if self.semantic_runtime:
-                    left, right = self.expr(node.get('left'), depth + 1), self.expr(node.get('right'), depth + 1)
-                    temporary = self._temporary_name('__draftLogicalLeft')
-                    test = (f'!{self.semantic_runtime}.IsNullish({temporary})' if op == '??'
-                            else f'{self.semantic_runtime}.Truth({temporary})')
-                    yes, no = (right, temporary) if op == '&&' else (temporary, right)
-                    self.diagnose(node, 'source_short_circuit_value', 'Both operand values and lazy right-side evaluation are preserved by the shared expression adapter', 'unresolved native operands remain separate contracts')
-                    # A pattern temporary evaluates the left once and keeps an
-                    # awaited right expression in its original async context.
-                    return f'(((object)({left}) is var {temporary} && {test}) ? (dynamic)({yes}) : (dynamic)({no}))'
-                if op == "??":
-                    self.diagnose(node, "nullish_approximation", "Nullish coalescing is represented by C# null-coalescing", "JavaScript undefined and null are both represented as null")
-                    op = "??"
-                else:
-                    self.diagnose(node, "truthiness_approximation", f"JavaScript {op} is represented by C# boolean short-circuit", "JavaScript truthiness conversion is not inserted")
-                return f"({self.expr(node.get('left'), depth + 1)} {op} {self.expr(node.get('right'), depth + 1)})"
-            if kind == "AssignmentExpression":
-                op = node.get("operator", "=")
-                if op not in ("=", "+=", "-=", "*=", "/=", "%=", "|=", "&=", "^=", "<<=", ">>=", "||=", "&&=", "??="):
-                    return self._unknown_expression(node, f"assignment operator {op!r} has no renderer")
-                if op in ("||=", "&&=", "??="):
-                    self.diagnose(node, "logical_assignment_approximation", f"JavaScript {op} maps to C# short-circuit assignment", "truthiness and undefined behavior differ")
-                left = self.expr(node.get("left"), depth + 1)
-                self.members.add(left)
-                if op in ("||=", "&&=", "??="):
-                    logical = {"||=": "||", "&&=": "&&", "??=": "??"}[op]
-                    return f"({left} = ({left} {logical} {self.expr(node.get('right'), depth + 1)}))"
-                return f"({left} {op} {self.expr(node.get('right'), depth + 1)})"
-            if kind == "UpdateExpression":
-                arg = self.expr(node.get("argument"), depth + 1)
-                self.members.add(arg)
-                return f"({node.get('operator', '++')}{arg})" if node.get("prefix") else f"({arg}{node.get('operator', '++')})"
-            if kind == "UnaryExpression":
-                op = node.get("operator")
-                argument = node.get("argument")
-                if op == "!" and self._is_plain_int32_literal(argument) and argument.get("value") in (0, 1):
-                    return "true" if argument["value"] == 0 else "false"
-                arg = self.expr(argument, depth + 1)
-                if self.semantic_runtime and op == '~':
-                    self.diagnose(node, 'source_numeric_bitwise', 'Primitive bitwise NOT converts through signed 32-bit source semantics', 'BigInt and object coercion remain explicit unsupported contracts')
-                    return f'{self.semantic_runtime}.BitwiseNot((object)({arg}))'
-                if op in ("!", "+", "-", "~"):
-                    if self.semantic_runtime and op in ('+', '-'):
-                        self.diagnose(node, 'source_numeric_unary', 'Primitive numeric coercion uses binary64 and preserves negative zero', 'Object coercion and unverified radix/overflow contracts remain explicit')
-                        return f'({op}{self.semantic_runtime}.PrimitiveNumber((object)({arg})))'
-                    if op == "!":
-                        if self.semantic_runtime:
-                            return f'(!{self.semantic_runtime}.Truth((object)({arg})))'
-                        self.diagnose(node, "truthiness_approximation", "JavaScript unary ! maps to C# boolean negation", "dynamic truthiness conversion is not inserted")
-                    return f"({op}{arg})"
-                if op == "typeof":
-                    if self.semantic_runtime:
-                        self.diagnose(node, 'source_typeof', 'Source primitive/function type tags evaluate the operand once', 'BigInt providers remain a separate contract')
-                        operand = node.get("argument", {})
-                        if (_is_unambiguous_global_identifier(operand) and isinstance(operand.get("name"), str)
-                                and operand["name"] not in ("undefined", "NaN", "Infinity", "Object", "arguments")):
-                            return f'{self.semantic_runtime}.TypeOfGlobal({json.dumps(operand["name"], ensure_ascii=True)})'
-                        return f'{self.semantic_runtime}.TypeOf((object)({arg}))'
-                    self.diagnose(node, "typeof_approximation", "typeof is approximated by the runtime CLR type name", "JavaScript type strings are not preserved")
-                    return f"((object)({arg}) == null ? \"undefined\" : ((object)({arg})).GetType().Name)"
-                if op == "void":
-                    if self.semantic_runtime:
-                        return f"((System.Func<dynamic>)(() => {{ {self._discard_local(arg)} return {self.undefined_value}; }}))()"
-                    self.diagnose(node, "void_approximation", "void expression evaluates its operand then produces null", "comma-expression helper is not required for common expression statements")
-                    return f"((System.Func<dynamic>)(() => {{ {self._discard_local(arg)} return null; }}))()"
-                if op == "delete":
-                    target = node.get("argument", {})
-                    if self.semantic_runtime and target.get("type") == "MemberExpression" and not target.get("_draftMember"):
-                        key = (self.expr(target.get("property"), depth + 1) if target.get("computed")
-                               else json.dumps(target.get("property", {}).get("name"), ensure_ascii=True))
-                        if key != "null":
-                            return f'{self.semantic_runtime}.DeleteProperty((object)({self.expr(target.get("object"), depth + 1)}), (object)({key}))'
-                    return self._unknown_expression(node, "delete mutates dynamic object shape and has no generic C# form")
-                return self._unknown_expression(node, f"unary operator {op!r} has no renderer")
-            if kind == "ConditionalExpression":
-                if not self.semantic_runtime:
-                    self.diagnose(node, "conditional_truthiness_approximation", "Conditional test uses C# bool conversion", "JavaScript truthiness is not inserted")
-                if self.semantic_runtime:
-                    return f"({self.condition(node.get('test'), depth + 1)} ? (dynamic)({self.expr(node.get('consequent'), depth + 1)}) : (dynamic)({self.expr(node.get('alternate'), depth + 1)}))"
-                return f"({self.condition(node.get('test'), depth + 1)} ? {self.expr(node.get('consequent'), depth + 1)} : {self.expr(node.get('alternate'), depth + 1)})"
-            if kind == "SequenceExpression":
-                expressions = node.get("expressions", [])
-                if not expressions:
-                    return "null"
-                rendered = [self.expr(item, depth + 1) for item in expressions]
-                self.diagnose(node, "sequence_expression_approximation", "Comma expression is lowered to an immediately invoked lambda", "dynamic evaluation order is retained but debugger shape differs")
-                prelude = " ".join(self._discard_local(item) for item in rendered[:-1])
-                return f"((System.Func<dynamic>)(() => {{ {prelude} return {rendered[-1]}; }}))()"
-            if kind in ("ArrowFunctionExpression", "FunctionExpression"):
-                if self._can_adapt_function(node):
-                    return self._function_value(node)
-                params, init = self.parameters(node.get("params", []), node)
-                body = node.get("body")
-                async_flag = bool(node.get("async"))
-                with self._unadapted_frame(node):
-                    if body and body.get("type") == "BlockStatement":
-                        statements = self.function_body(body, 1)
-                        # The value can be exact while the delegate's invocation
-                        # and frame contract remain unresolved.
-                        statements.append("return "+self.undefined_value+";")
-                        self.diagnose(node, "callback_frame_unverified" if self.semantic_runtime else "callback_undefined_return_approximation", "Callback fallthrough uses the shared undefined value when available", "delegate call/this/default argument semantics remain unverified")
-                        body_text = "{\n" + "\n".join(init + statements) + "\n}"
-                    else:
-                        body_text = self.expr(body, depth + 1)
-                if init:
-                    self.diagnose(node, "destructured_callback_parameter", "Destructured callback argument uses generated dynamic placeholder", "binding shape is not reconstructed")
-                lambda_text = ("async " if async_flag else "") + "(" + ", ".join(p.removeprefix("params ") for p in params) + ") => " + body_text
-                if len(params) > 16 or node.get("generator"):
-                    self.diagnose(node, "callback_delegate_unresolved", "Callback arity/generator cannot use a standard Func delegate", "callback requires a typed target adapter")
-                    return self._embed_marker(node) + "(" + lambda_text + ")"
-                return_type = "System.Threading.Tasks.Task<dynamic>" if async_flag else "dynamic"
-                delegate_types = ["dynamic[]" if p.startswith("params ") else "dynamic" for p in params] + [return_type]
-                self.diagnose(node, "callback_delegate_approximation", "Callback has an explicit Func delegate for C# value/dynamic call contexts", "JavaScript callable identity, this binding and arity remain unverified")
-                return self._embed_marker(node) + "((System.Func<" + ", ".join(delegate_types) + ">)(" + lambda_text + "))"
-            if kind == "AwaitExpression":
-                self.uses_tasks = True
-                self.diagnose(node, "await_approximation", "await is emitted in a Task<dynamic> draft method", "Unity synchronization context and promise semantics are unverified")
-                return "await " + self.expr(node.get("argument"), depth + 1)
-            if kind == "TemplateLiteral":
-                chunks = []
-                quasis = node.get("quasis", [])
-                exprs = node.get("expressions", [])
-                for index, quasi in enumerate(quasis):
-                    raw = quasi.get("value", {}).get("cooked")
-                    if raw is None:
-                        raw = quasi.get("value", {}).get("raw", "")
-                    text = str(raw).replace("\\", "\\\\").replace('"', '\\"').replace("{", "{{").replace("}", "}}")
-                    chunks.append(text)
-                    if index < len(exprs):
-                        chunks.append("{" + self.expr(exprs[index], depth + 1) + "}")
-                return '$"' + "".join(chunks) + '"'
-            if kind == "ChainExpression":
-                self.diagnose(node, "optional_chain_approximation", "Optional-chain wrapper is removed", "null short-circuit behavior may differ")
-                return self.expr(node.get("expression"), depth + 1)
-            if kind in ("SpreadElement", "RestElement", "AssignmentPattern", "ObjectPattern", "ArrayPattern", "MetaProperty", "ImportExpression", "Super"):
-                return self._unknown_expression(node, f"AST node {kind} is not representable in this method subset")
+            step_result = self._expr_atom(node, depth, kind)
+            if step_result is not None:
+                return step_result.value
+            step_result = self._expr_access(node, depth, kind)
+            if step_result is not None:
+                return step_result.value
+            step_result = self._expr_operator(node, depth, kind)
+            if step_result is not None:
+                return step_result.value
+            step_result = self._expr_other(node, depth, kind)
+            if step_result is not None:
+                return step_result.value
             return self._unknown_expression(node, f"AST node {kind!r} is not supported")
         except (KeyError, TypeError, ValueError, RecursionError):
             return self._unknown_expression(node, "malformed or over-nested AST node")
@@ -1227,7 +746,7 @@ class _Renderer:
         while stack:
             node, parent = stack.pop()
             visited += 1
-            if visited > MAX_NODES:
+            if visited > self.node_limit:
                 declarations = []
                 break
             if not isinstance(node, dict):
@@ -1287,9 +806,17 @@ class _Renderer:
         label, self._loop_label = self._loop_label, None
         return label
 
+    def _embedded_statement(self, node: Any, level: int, depth: int) -> list[str]:
+        # A single JavaScript var statement may emit several hoisted assignments
+        # or none. C# requires one statement after if, else, while, do and for.
+        if isinstance(node, dict) and node.get('type') in ('VariableDeclaration', 'FunctionDeclaration'):
+            pad = '    ' * max(1, min(level, 32))
+            return [pad + '{', *self.stmt(node, level + 1, depth + 1), pad + '}']
+        return self.stmt(node, level, depth + 1)
+
     def _loop_body(self, body: Any, level: int, depth: int, label: dict[str, Any] | None) -> list[str]:
         """Render a loop body; a used labelled continue lands on its last statement."""
-        lines = self.stmt(body, level, depth + 1)
+        lines = self._embedded_statement(body, level, depth)
         if label is None or not label['continueUsed']:
             return lines
         pad = "    " * max(1, min(level, 32))
@@ -1305,9 +832,89 @@ class _Renderer:
             return rendered
         return f'{self.semantic_runtime}.Discard((object)({rendered}))'
 
+    def _assignment_target(self, target: dict[str, Any], depth: int):
+        """Capture a member's receiver and key before a getter or RHS can rebind either."""
+        mapping = target.get('_draftMember') or {}
+        if (target.get("type") != "MemberExpression" or (mapping and mapping.get('receiver') != 'source_record')
+                or target.get("_draftTypeReceiver")):
+            text = self.expr(target, depth + 1)
+            return "", text, text
+        computed = bool(target.get("computed"))
+        obj, prop = target.get("object"), target.get("property", {})
+        if obj.get("type") in ("ThisExpression", "Super") and (not computed or prop.get("type") == "Literal"):
+            text = self.expr(target, depth + 1)
+            return "", text, text
+        holder = self._temporary_name("__sourceTarget")
+        prelude = f"dynamic {holder} = {self.expr(obj, depth + 1)}; "
+        if computed:
+            key = self._temporary_name("__sourceKey")
+            prelude += f"object {key} = {self.expr(prop, depth + 1)}; "
+            text = f"{holder}[{key}]"
+        else:
+            name = mapping.get('name', prop.get('name'))
+            if self.semantic_runtime and isinstance(name, str) and _identifier(name).lstrip('@') != name:
+                text = f'{holder}[{json.dumps(name, ensure_ascii=True)}]'
+            else:
+                text = f"{holder}.{_identifier(name)}"
+        return prelude, text, text
+
+    _COMPOUND = {"+=": "Add", "-=": "Subtract", "*=": "Multiply", "/=": "Divide", "%=": "Modulo"}
+
+    def _source_compound_assignment(self, node: dict[str, Any], depth: int) -> str:
+        op = node.get("operator")
+        rt = self.semantic_runtime
+        target = node.get("left", {})
+        prelude, read, write = self._assignment_target(target, depth)
+        self.members.add(write)
+        right = self.expr(node.get("right"), depth + 1)
+        if op in self._COMPOUND:
+            value = f"{rt}.{self._COMPOUND[op]}((object)({read}), (object)({right}))"
+        elif op in ("|=", "&=", "^=", "<<=", ">>=", ">>>="):
+            value = f"{rt}.Bitwise((object)({read}), (object)({right}), {json.dumps(op[:-1])})"
+        elif op == "**=":
+            value = f"{rt}.Exponent((object)({read}), (object)({right}))"
+        elif op in ("||=", "&&=", "??="):
+            current = self._temporary_name("__sourceCurrent")
+            test = f"!{rt}.IsNullish({current})" if op == "??=" else f"{rt}.Truth({current})"
+            assign = f"({write} = {right})"
+            yes, no = (current, assign) if op != "&&=" else (assign, current)
+            self.diagnose(node, "source_logical_assignment", "Logical assignment reads the target once and assigns only when the source condition requires it",
+                          "accessor setters run only on assignment, as in the source")
+            body = f"object {current} = {read}; return ({test}) ? (dynamic)({yes}) : (dynamic)({no});"
+            return f"((System.Func<dynamic>)(() => {{ {prelude}{body} }}))()"
+        else:
+            return self._unknown_expression(node, f"assignment operator {op!r} has no renderer")
+        self.diagnose(node, "source_compound_assignment", "Compound assignment uses source operator semantics and evaluates its target once",
+                      "a target split into temporaries is read through the shared member adapter")
+        if not prelude:
+            return f"({write} = {value})"
+        return f"((System.Func<dynamic>)(() => {{ {prelude}return {write} = {value}; }}))()"
+
+    def _source_update(self, node: dict[str, Any], depth: int, value_used: bool) -> str:
+        rt = self.semantic_runtime
+        delta = "1" if node.get("operator", "++") == "++" else "-1"
+        prelude, read, write = self._assignment_target(node.get("argument", {}), depth)
+        self.members.add(write)
+        self.diagnose(node, "source_update", "Increment and decrement convert to a number and use binary64 arithmetic",
+                      "postfix results are the converted old value, as in the source")
+        if node.get("prefix") or not value_used:
+            if not prelude:
+                return f"({write} = {rt}.Increment((object)({read}), {delta}))"
+            return f"((System.Func<dynamic>)(() => {{ {prelude}return {write} = {rt}.Increment((object)({read}), {delta}); }}))()"
+        old = self._temporary_name("__sourceOld")
+        return (f"((System.Func<dynamic>)(() => {{ {prelude}object {old} = {rt}.NumericValue((object)({read})); "
+                f"{write} = {rt}.Increment({old}, {delta}); return {old}; }}))()")
+
     def effect_expr(self, node: dict[str, Any]) -> str:
+        if self.semantic_runtime and isinstance(node, dict) and node.get("type") == "UpdateExpression":
+            # The value of a statement-level update is unused: the prefix form needs no closure.
+            rendered = self._source_update(node, 0, value_used=False)
+            return rendered[1:-1] if rendered.startswith("(") and rendered.endswith(")") and not rendered.startswith("((System") else rendered
         rendered = self.expr(node)
-        if node.get("type") in ("AssignmentExpression", "UpdateExpression") and rendered.startswith("(") and rendered.endswith(")"):
+        # Only a single parenthesized assignment may drop its parentheses; an invoked
+        # closure "((Func)(...))()" is already a statement expression.
+        if (node.get("type") in ("AssignmentExpression", "UpdateExpression") and rendered.startswith("(")
+                and rendered.endswith(")") and not rendered.startswith("((System.Func")):
             return rendered[1:-1]
         return rendered
 
@@ -1323,7 +930,7 @@ class _Renderer:
         if not isinstance(node, dict):
             return []
         pad = "    " * max(1, min(level, 32))
-        if depth > MAX_DEPTH or self.nodes > MAX_NODES:
+        if depth > MAX_DEPTH or self.nodes > self.node_limit:
             kind = node.get("type", "unknown")
             self.diagnose(node, "renderer_budget_omission", f"{kind} omitted after method renderer budget; sibling statements continue", "local source comment only")
             return [pad + "// Draft omission after renderer budget: " + self._comment(self.snippet(node))]
@@ -1361,10 +968,10 @@ class _Renderer:
                 if not self.semantic_runtime:
                     self.diagnose(node, "truthiness_approximation", "if test uses C# dynamic-to-bool conversion", "JavaScript truthiness conversion is not inserted")
                 lines = [pad + "if (" + self.condition(node.get("test"), depth + 1) + ")"]
-                lines.extend(self.stmt(node.get("consequent"), level, depth + 1))
+                lines.extend(self._embedded_statement(node.get("consequent"), level, depth))
                 if node.get("alternate"):
                     lines.append(pad + "else")
-                    lines.extend(self.stmt(node["alternate"], level, depth + 1))
+                    lines.extend(self._embedded_statement(node["alternate"], level, depth))
                 return lines
             if kind == "SwitchStatement":
                 if self.semantic_runtime:
@@ -1452,9 +1059,10 @@ class _Renderer:
                     variable = self.expr(left, depth + 1)
                 right = self.expr(node.get("right"), depth + 1)
                 if kind == "ForInStatement":
-                    right = (f'{self.semantic_runtime}.EnumerableKeys((object)({right}))' if self.semantic_runtime
+                    right = (f'{self.semantic_runtime}.ForInKeys((object)({right}))' if self.semantic_runtime
                              else "(" + right + ").Keys")
-                    self.diagnose(node, "for_in_approximation", "for-in enumerates IDictionary.Keys", "JavaScript prototype enumeration is not represented")
+                    if not self.semantic_runtime:
+                        self.diagnose(node, "for_in_approximation", "for-in enumerates IDictionary.Keys", "JavaScript prototype enumeration is not represented")
                 else:
                     if self.semantic_runtime:
                         right = f'{self.semantic_runtime}.Iterate((object)({right}))'
@@ -1661,12 +1269,12 @@ class _Renderer:
             emitted_body.append("        throw new System.NotImplementedException(\"No source statement was renderable\");")
         elif (has_source_block and not source_empty and meaningful
               and not function.get('generator') and not self.method.get('generator')
-              and not has_body_omission(self.diagnostics) and normal_completion(body)):
+              and not has_body_omission(self.own_diagnostics()) and normal_completion(body)):
             self.diagnose(body, 'source_normal_completion_undefined',
                           'Structured source control flow can finish normally; all emitted effects remain before its implicit undefined result',
                           'Not a recovered business success value; legacy calls without the adapter retain their null approximation')
             emitted_body.append('        return '+self.undefined_value+'; // Source normal completion: undefined.')
-        elif has_source_block and not source_empty and meaningful and self.semantic_runtime and has_body_omission(self.diagnostics):
+        elif has_source_block and not source_empty and meaningful and self.semantic_runtime and has_body_omission(self.own_diagnostics()):
             # An omitted statement means normal completion is not recovered:
             # reaching the end is an explicit failure, never an implied result.
             emitted_body.append('        throw new System.NotImplementedException("Source body contains unrendered statements; its completion value is not recovered");')
@@ -1707,6 +1315,631 @@ class _Renderer:
         if isinstance(node, list):
             return any(self._has_unmapped_this(value) for value in node)
         return False
+
+    def _expr_atom(self, node, depth, kind):
+        """Module function references, identifiers, this, literals, array and object expressions."""
+        if kind == 'SourceModuleFunctionReference':
+            target = self.method.get('moduleReferences', {}).get(node.get('moduleFunctionId'), {})
+            cls = _qualified_identifier(target.get('targetClass'))
+            parent = _qualified_identifier(target.get('parentEnvironment'))
+            if not self.semantic_runtime or not cls or not parent:
+                return _Rendered(self._unknown_expression(node, 'Module closure environment is unresolved'))
+            return _Rendered('((dynamic)' + cls + '.Create(' + parent + '))')
+        if kind == "Identifier":
+            name = node.get("name")
+            for binding, target in reversed(self._source_self):
+                if binding is not None and binding == self._binding_identity(node.get('bindingId')):
+                    return _Rendered('((dynamic)' + target + ')')
+            if node.get('bindingId') in self.environment_bindings:
+                return _Rendered(self.environment_bindings[node['bindingId']])
+            if name == 'arguments' and not node.get('bindingId') and self._source_arguments:
+                return (_Rendered('((dynamic)' + self._source_arguments[-1] + ')' if self._source_arguments[-1]
+                        else self._unknown_expression(node, 'Own arguments frame is unresolved for this function form')))
+            raw_target = node.get("_draftIdentifierTarget")
+            target = _identifier(raw_target) if isinstance(raw_target, str) and re.fullmatch(r"[A-Za-z_$][A-Za-z0-9_$]*", raw_target) else None
+            if target:
+                return _Rendered(target)
+            if raw_target is not None:
+                self.diagnose(node, "invalid_identifier_target", "Injected identifier target is not a safe C# symbol path; source name is retained", "identifier target mapping ignored")
+            if self.semantic_runtime and node.get("bindingId") in self.program_bindings and isinstance(name, str):
+                # A script-level declaration is a property of the global object.
+                return _Rendered(self._global_reference(node, name))
+            has_binding = node.get("bindingId") is not None or bool(node.get("bindingAmbiguous"))
+            if name == "undefined" and not has_binding:
+                if self.semantic_runtime:
+                    self.diagnose(node, 'source_undefined_value', 'Undefined has a stable identity distinct from null', 'arithmetic/object coercion contracts remain separately verified')
+                    return _Rendered(self.undefined_value)
+                self.diagnose(node, "undefined_approximation", "JavaScript undefined is approximated as C# null", "undefined-to-null")
+                return _Rendered("null")
+            if name == "NaN" and not has_binding:
+                return _Rendered("double.NaN")
+            if name == "Infinity" and not has_binding:
+                return _Rendered("double.PositiveInfinity")
+            if name == 'Object' and not has_binding and self.semantic_runtime:
+                self.diagnose(node,'source_object_intrinsic','Object is a shared callable with own-property, descriptor and prototype operations',
+                              'native/exotic objects, symbols and rejected non-strict writes require separate contracts')
+                return _Rendered(self.semantic_runtime+'.ObjectConstructor')
+            if not isinstance(name, str):
+                return _Rendered(self._unknown_expression(node, "identifier has no name"))
+            if self.semantic_runtime and not has_binding:
+                return _Rendered(self._global_reference(node, name))
+            return _Rendered(self._identifier_name(node, name))
+        if kind == "ThisExpression":
+            if self._source_receivers:
+                return (_Rendered(self._source_receivers[-1] if self._source_receivers[-1]
+                        else self._unknown_expression(node, 'Own receiver frame is unresolved for this function form')))
+            static_owner = _qualified_identifier(node.get("_draftStaticThisOwner"))
+            if static_owner:
+                return _Rendered(static_owner)
+            if node.get("_draftStaticThisOwner") is not None:
+                self.diagnose(node, "invalid_static_this_owner", "Injected static-this owner is not a safe qualified C# name; source this is retained", "static receiver may still be invalid in this context")
+            return _Rendered("this")
+        if kind == "Literal":
+            value = node.get("value")
+            pattern = node.get('regex')
+            if isinstance(pattern, dict) and isinstance(pattern.get('pattern'), str) and self.semantic_runtime:
+                self.diagnose(node, 'source_pattern_literal', 'Pattern literal creates a fresh pattern object with source flags',
+                              'pattern syntax is translated to the CLR engine; sticky matching and lookbehind differences remain separate contracts')
+                return (_Rendered(self.semantic_runtime + '.RegExp(' + json.dumps(pattern['pattern'], ensure_ascii=True) + ', '
+                        + json.dumps(pattern.get('flags') or '', ensure_ascii=True) + ')'))
+            if value is None:
+                return _Rendered("null")
+            if value is True:
+                return _Rendered("true")
+            if value is False:
+                return _Rendered("false")
+            if isinstance(value, str):
+                return _Rendered(json.dumps(value, ensure_ascii=True))
+            if isinstance(value, (int, float)) and not isinstance(value, bool):
+                if isinstance(value, float) and (value != value or value in (float("inf"), float("-inf"))):
+                    return _Rendered("double.NaN" if value != value else ("double.NegativeInfinity" if value < 0 else "double.PositiveInfinity"))
+                if self.semantic_runtime and isinstance(value, int) and not -2147483648 <= value <= 2147483647:
+                    # Source numbers are binary64; a CLR integer literal of this size would not be.
+                    return _Rendered(repr(float(value)))
+                return _Rendered(repr(value))
+            return _Rendered(self._unknown_expression(node, "literal kind is unsupported"))
+        if kind == "ArrayExpression":
+            self.uses_generic = True
+            values = []
+            for element in node.get("elements", []):
+                if element is None:
+                    if self.semantic_runtime:
+                        values.append(self.semantic_runtime + "Array.Hole")
+                    else:
+                        values.append("null")
+                        self.diagnose(node, "array_hole_approximation", "Sparse array hole is represented as an explicit empty value", "sparse-array-hole-to-null")
+                elif element.get("type") == "SpreadElement":
+                    values.append(self._unknown_expression(element, "spread element is not expanded"))
+                else:
+                    values.append(self.expr(element, depth + 1))
+            if self.semantic_runtime:
+                # Static element types keep the initializer bound to List.Add
+                # instead of the array's own dynamic member lookup.
+                return _Rendered("((dynamic)new " + self.semantic_runtime + "Array { " + ", ".join("(object)(" + value + ")" for value in values) + " })")
+            return _Rendered("new System.Collections.Generic.List<dynamic> { " + ", ".join(values) + " }")
+        if kind == "ObjectExpression":
+            self.uses_generic = True
+            pairs = []
+            for prop in node.get("properties", []):
+                if self.semantic_runtime and prop.get("type") in ("SpreadElement", "Property"):
+                    # Accessors, computed keys and spreads are own-property
+                    # definitions in source order, like ordinary entries.
+                    member = self.semantic_runtime + 'Member.'
+                    if prop["type"] == "SpreadElement":
+                        pairs.append('{ ' + member + 'Spread, (object)(' + self.expr(prop.get("argument"), depth + 1) + ') }')
+                        continue
+                    key_node = prop.get("key", {})
+                    if prop.get("computed"):
+                        quoted = '(object)(' + self.expr(key_node, depth + 1) + ')'
+                    else:
+                        key = key_node.get("name") if key_node.get("type") == "Identifier" else key_node.get("value")
+                        if isinstance(key, bool) or key is None:
+                            key = 'null' if key is None else str(key).lower()
+                        elif isinstance(key, float) and key == int(key) and abs(key) < 1e21:
+                            key = str(int(key))
+                        quoted = json.dumps(key if isinstance(key, str) else str(key), ensure_ascii=True)
+                    value = self.expr(prop.get("value"), depth + 1)
+                    kind_name = prop.get("kind", "init")
+                    if kind_name in ("get", "set"):
+                        pairs.append('{ ' + member + ('Get' if kind_name == 'get' else 'Set') + ', ' + quoted + ', (object)(' + value + ') }')
+                    else:
+                        pairs.append('{ ' + quoted + ', (object)(' + value + ') }')
+                    continue
+                if prop.get("type") != "Property" or prop.get("kind", "init") != "init" or prop.get("method") or prop.get("computed"):
+                    self.diagnose(prop, "object_member_approximation", "Computed, accessor, spread, or method property is retained only as a localized placeholder", "object entries include only ordinary key/value pairs")
+                    continue
+                key_node = prop.get("key", {})
+                key = key_node.get("name") if key_node.get("type") == "Identifier" else key_node.get("value")
+                if not isinstance(key, str):
+                    key = str(key)
+                value = self.expr(prop.get("value"), depth + 1)
+                quoted = json.dumps(key, ensure_ascii=True)
+                pairs.append(('{ ' + quoted + ', (object)(' + value + ') }') if self.semantic_runtime
+                             else ('[' + quoted + '] = ' + value))
+            if self.semantic_runtime:
+                self.diagnose(node, 'source_record_adapter', 'Own data properties share named/indexed storage and ordinary function calls receive the source object', 'prototype inheritance, descriptors and unsupported object entries remain separate contracts')
+                # Collection Add defines own data properties; an index setter
+                # would incorrectly invoke a setter on Object.prototype.
+                return _Rendered('((dynamic)new ' + self.semantic_runtime + 'Object { ' + ', '.join(pairs) + ' })')
+            return _Rendered("new System.Collections.Generic.Dictionary<string, dynamic> { " + ", ".join(pairs) + " }")
+
+    def _expr_access(self, node, depth, kind):
+        """Member, call and new expressions."""
+        if kind == "MemberExpression":
+            if (self.semantic_runtime and id(node) not in self._write_targets and not node.get('_draftMember')
+                    and ((not node.get('computed') and node.get('property', {}).get('name') == 'length')
+                         or (node.get('computed') and node.get('property', {}).get('type') == 'Literal' and node['property'].get('value') == 'length'))):
+                return _Rendered(f'{self.semantic_runtime}.Length((object)({self.expr(node.get("object"), depth+1)}))')
+            if (self._source_arguments and _is_unambiguous_global_identifier(node.get('object', {}))
+                    and node['object'].get('name') == 'arguments'):
+                self.diagnose(node, 'source_arguments_object', 'Arguments has indexed own properties and a non-enumerable length; missing indices use the shared undefined value', 'non-strict parameter aliasing and callee/caller contracts remain unverified')
+                if not node.get('computed') and node.get('property', {}).get('name') in ('callee', 'caller'):
+                    return _Rendered(self._unknown_expression(node, 'Strictness-sensitive arguments callee/caller contract is unresolved'))
+            mapping = node.get("_draftMember")
+            unresolved = node.get("_draftUnresolvedMember")
+            prop = node.get("property", {})
+            if isinstance(mapping, dict):
+                if mapping.get('receiver') == 'source_record':
+                    obj = self.expr(node.get('object'), depth + 1)
+                    if node.get('computed'):
+                        return _Rendered(f'({obj})[{self.expr(prop, depth + 1)}]')
+                    name = mapping['name']
+                    if self.semantic_runtime and id(node) not in self._write_targets and name in _PRIMITIVE_METHODS:
+                        return _Rendered(f'{self.semantic_runtime}.GetNamed((object)({obj}), {json.dumps(name, ensure_ascii=True)})')
+                    if self.semantic_runtime and _identifier(name).lstrip('@') != name:
+                        key = json.dumps(name, ensure_ascii=True)
+                        if id(node) in self._write_targets:
+                            return _Rendered(f'({obj})[{key}]')
+                        return _Rendered(f'{self.semantic_runtime}.Index((object)({obj}), (object)({key}))')
+                    return _Rendered(f'({obj}).{_identifier(mapping["name"])}')
+                target_name = _target_identifier({}, mapping.get("name")) if isinstance(mapping.get("name"), str) and re.fullmatch(r"[A-Za-z_$][A-Za-z0-9_$]*", mapping.get("name")) else None
+                receiver = mapping.get("receiver")
+                if target_name and receiver == "static_owner":
+                    owner = _qualified_identifier(mapping.get("ownerClass"))
+                    if owner:
+                        return _Rendered(owner + "." + target_name)
+                elif target_name and receiver == "source":
+                    return _Rendered(f"({self.expr(node.get('object'), depth + 1)}).{target_name}")
+                self.diagnose(node, "invalid_member_mapping", "Injected member mapping is incomplete or unsafe; source receiver/member is retained", "member target mapping ignored")
+            if unresolved is not None:
+                reason = unresolved.get("reason") if isinstance(unresolved, dict) else str(unresolved)
+                self.diagnose(node, "unresolved_member_mapping", f"Member mapping unresolved: {reason or 'unspecified'}; original receiver and member are retained", "source-shaped member may not exist in target")
+            obj = self.expr(node.get("object"), depth + 1)
+            if obj == "null":
+                obj = "(dynamic)null"  # A literal null receiver fails when evaluated, as in source.
+            if node.get("computed"):
+                if isinstance(mapping, dict):
+                    target_name = _target_identifier({}, mapping.get("name")) if isinstance(mapping.get("name"), str) and re.fullmatch(r"[A-Za-z_$][A-Za-z0-9_$]*", mapping.get("name")) else None
+                    receiver = mapping.get("receiver")
+                    if target_name and receiver == "source":
+                        return _Rendered(f"({obj}).{target_name}")
+                    if target_name and receiver == "static_owner":
+                        owner = _qualified_identifier(mapping.get("ownerClass"))
+                        if owner:
+                            return _Rendered(owner + "." + target_name)
+                if self.semantic_runtime and id(node) not in self._write_targets:
+                    return _Rendered(f"{self.semantic_runtime}.Index((object)({obj}), (object)({self.expr(prop, depth + 1)}))")
+                return _Rendered(f"({obj})[{self.expr(prop, depth + 1)}]")
+            name = prop.get("name") if isinstance(prop, dict) else None
+            if not isinstance(name, str):
+                return _Rendered(self._unknown_expression(node, "member name is not static"))
+            original_object = node.get("object")
+            static_this_owner = (_qualified_identifier(original_object.get("_draftStaticThisOwner"))
+                                 if isinstance(original_object, dict) and original_object.get("type") == "ThisExpression"
+                                 else None)
+            if unresolved is not None and static_this_owner and not node.get("computed"):
+                return _Rendered(static_this_owner + "." + _identifier(name))
+            obj_node = node.get("object", {})
+            is_global_obj = _is_unambiguous_global_identifier(obj_node)
+            type_receiver = _qualified_identifier(node.get("_draftTypeReceiver"))
+            if type_receiver:
+                return _Rendered(type_receiver + "." + _identifier(name))
+            if self.semantic_runtime and name == "constructor" and id(node) not in self._write_targets:
+                return _Rendered(f'{self.semantic_runtime}.ConstructorOf((object)({obj}))')
+            if (self.semantic_runtime and id(node) not in self._write_targets
+                    and (name in _PRIMITIVE_METHODS
+                         or (obj_node.get('type') == 'Literal' and not obj_node.get('regex')))):
+                # Values may be CLR primitives even when the source receiver is a
+                # variable. Preserve extracted prototype functions and missing
+                # properties without asking the C# binder for e.g. string.split.
+                return _Rendered(f'{self.semantic_runtime}.GetNamed((object)({obj}), {json.dumps(name, ensure_ascii=True)})')
+            if (self.semantic_runtime and is_global_obj and obj_node.get("name") == "globalThis"
+                    and _identifier(name).lstrip('@') != name):
+                return _Rendered(f'({obj})[{json.dumps(name, ensure_ascii=True)}]')
+            if self.semantic_runtime and _identifier(name).lstrip('@') != name:
+                key = json.dumps(name, ensure_ascii=True)
+                if id(node) in self._write_targets:
+                    return _Rendered(f'({obj})[{key}]')
+                return _Rendered(f'{self.semantic_runtime}.Index((object)({obj}), (object)({key}))')
+            if not self.semantic_runtime and is_global_obj and obj_node.get("name") == "Math":
+                return _Rendered("System.Math." + _MATH.get(name, _identifier(name)))
+            if not self.semantic_runtime and is_global_obj and obj_node.get("name") == "cc":
+                return _Rendered("cc." + _identifier(name))
+            return _Rendered(f"({obj}).{_identifier(name)}")
+        if kind == "CallExpression":
+            callee = node.get("callee", {})
+            args = [self.expr(arg, depth + 1) if arg.get("type") != "SpreadElement" else self._unknown_expression(arg, "spread call argument") for arg in node.get("arguments", [])]
+            target = node.get('_draftCallTarget')
+            if isinstance(target, dict):
+                owner = _qualified_identifier(target.get('ownerClass'))
+                method = self._safe_target(target.get('name'))
+                if owner and method:
+                    arguments = self._argument_array(args) if self.semantic_runtime and target.get('argumentArray') else ', '.join(args)
+                    return _Rendered(owner + '.' + method + '(' + arguments + ')')
+            typed = _component_calls.get()
+            member = callee.get('property', {}) if callee.get('type') == 'MemberExpression' and not callee.get('computed') else {}
+            call = typed.get(member.get('start')) if typed and self.semantic_runtime else None
+            mapping = callee.get('_draftMember')
+            if (call and call['name'] == member.get('name') and _identifier(call['name']).lstrip('@') == call['name']
+                    and not callee.get('_draftTypeReceiver') and not node.get('optional')
+                    and (not isinstance(mapping, dict) or not mapping or mapping.get('receiver') == 'source_record')
+                    and all(arg.get('type') != 'SpreadElement' for arg in node.get('arguments', []))):
+                # The JavaScript member call, marked with the component class the receiver is proven to be.
+                return (_Rendered(f'/* source-call:{call["uuid"]}.{call["name"]}@{member["start"]} */'
+                        f'{self.semantic_runtime}.InvokeMember((object)({self.expr(callee["object"], depth + 1)}), '
+                        f'{json.dumps(call["name"])}, {self._argument_array(args)})'))
+            if (self.semantic_runtime and callee.get('type') == 'MemberExpression' and not callee.get('computed')
+                    and not callee.get('_draftTypeReceiver')
+                    and (not isinstance(callee.get('_draftMember'), dict) or not callee['_draftMember']
+                         or callee['_draftMember'].get('receiver') == 'source_record')):
+                mapping = callee.get('_draftMember') if isinstance(callee.get('_draftMember'), dict) else {}
+                name = mapping.get('name', callee.get('property', {}).get('name'))
+                if isinstance(name, str) and _identifier(name).lstrip('@') != name:
+                    receiver = self._temporary_name('__sourceMemberReceiver')
+                    function = self._temporary_name('__sourceMemberFunction')
+                    obj = self.expr(callee['object'], depth + 1)
+                    key = json.dumps(name, ensure_ascii=True)
+                    return (_Rendered(f'((System.Func<dynamic>)(() => {{ dynamic {receiver} = {obj}; '
+                            f'object {function} = {self.semantic_runtime}.Index((object)({receiver}), (object)({key})); '
+                            f'return {self.semantic_runtime}.CallFunction({function}, (object)({receiver}), {self._argument_array(args)}); }}))()'))
+            if self.semantic_runtime and callee.get('type') == 'MemberExpression' and callee.get('computed'):
+                return (_Rendered(f'{self.semantic_runtime}.InvokeKey((object)({self.expr(callee["object"], depth+1)}), '
+                        f'(object)({self.expr(callee["property"], depth+1)}), ' + self._argument_array(args) + ')'))
+            if (self.semantic_runtime and callee.get('type') == 'MemberExpression' and not callee.get('computed')
+                    and isinstance(callee.get('_draftMember'), dict)
+                    and callee['_draftMember'].get('receiver') == 'source_record'
+                    and callee['_draftMember'].get('name') in _PRIMITIVE_METHODS):
+                return (_Rendered(f'{self.semantic_runtime}.InvokeMember((object)({self.expr(callee["object"], depth + 1)}), '
+                        + json.dumps(callee['_draftMember']['name']) + ', ' + self._argument_array(args) + ')'))
+            root_binding = self._binding_identity((self.ast.get('id') or {}).get('bindingId'))
+            if (self.argument_frame and root_binding and callee.get('type') == 'Identifier'
+                    and self._binding_identity(callee.get('bindingId')) == root_binding):
+                return _Rendered(self.expr(callee, depth + 1) + '(' + self._argument_array(args) + ')')
+            if node.get('draftBoundLiteralCall') and callee.get('type') == 'MemberExpression' and callee.get('object', {}).get('type') in ('FunctionExpression', 'ArrowFunctionExpression'):
+                if self._can_adapt_function(callee['object']):
+                    return (_Rendered('((' + self.semantic_runtime + 'Function)(' + self.expr(callee['object'], depth + 1) + ')).InvokeArray((object)(' + args[0] + '), new object[] {' + ', '.join(args[1:]) + '})'))
+                self.diagnose(node, 'literal_callback_receiver', 'Literal callback .call(this) keeps the proven enclosing receiver and exact argument count', 'receiver is captured by the generated C# delegate')
+                return _Rendered(self.expr(callee['object'], depth + 1) + '(' + ', '.join(args[1:]) + ')')
+            if callee.get("type") == "MemberExpression" and not callee.get("computed") and not callee.get("_draftMember") and not callee.get("_draftUnresolvedMember"):
+                obj = callee.get("object", {})
+                prop = callee.get("property", {}).get("name")
+                obj_unbound = _is_unambiguous_global_identifier(obj)
+                # With the shared runtime, console is part of the language library and
+                # engine log calls belong to the host: both resolve on the global object.
+                if not self.semantic_runtime and obj_unbound and obj.get('name') in ('cc', 'console'):
+                    mapped = {'log': 'Log', 'warn': 'LogWarning', 'error': 'LogError'}
+                    if obj.get('name') == 'console':
+                        mapped.update(info='Log', debug='Log')
+                    if prop in mapped:
+                        # Fully qualified adapter calls need no namespace import;
+                        # adding UnityEngine would make source Object/Random ambiguous.
+                        values = self._temporary_name('__draftLogArgs')
+                        self.diagnose(node, 'platform_log_arguments_approximation',
+                                      'All source log arguments are evaluated once in order before a single Unity log call',
+                                      'Multiple values use space-separated .NET formatting, not browser printf/object inspection; legacy calls without the shared adapter retain a null result')
+                        return (_Rendered('((global::System.Func<dynamic>)(() => { object[] ' + values
+                                + ' = new object[] { ' + ', '.join(args) + ' }; '
+                                + 'global::UnityEngine.Debug.' + mapped[prop] + '(' + values
+                                + '.Length == 1 ? ' + values + '[0] : (object)global::System.String.Join(" ", ' + values
+                                + ')); return '+self.undefined_value+'; }))()'))
+                if not self.semantic_runtime and obj_unbound and obj.get("name") == "Math" and isinstance(prop, str):
+                    if prop == "random":
+                        self.uses_unity = True
+                        self.diagnose(node, "math_random_approximation", "Math.random maps to UnityEngine.Random.value", "Unity random source differs from JavaScript Math.random")
+                        return _Rendered("UnityEngine.Random.value")
+                    if prop in _MATH:
+                        return _Rendered("System.Math." + _MATH[prop] + "(" + ", ".join(args) + ")")
+                if not self.semantic_runtime and obj_unbound and obj.get("name") == "cc" and isinstance(prop, str):
+                    if prop == "isValid" and args:
+                        self.diagnose(node, "cc_is_valid_approximation", "cc.isValid is approximated by a null check", "Unity destroyed-object semantics are not included")
+                        return _Rendered("(" + args[0] + " != null)")
+                    if prop in ("v2", "v3"):
+                        self.uses_unity = True
+                        target = "Vector2" if prop == "v2" else "Vector3"
+                        if self.semantic_runtime and len(args) == (2 if prop == 'v2' else 3):
+                            self.diagnose(node, 'unity_vector_numeric_arguments', 'Source numeric arguments are evaluated once in order and narrowed explicitly to Unity vector float components', 'Copy/default overloads and nonprimitive coercion remain separate contracts; Unity components use float precision')
+                            args = [f'(float){self.semantic_runtime}.PrimitiveNumber((object)({arg}))' for arg in args]
+                        return _Rendered("new UnityEngine." + target + "(" + ", ".join(args) + ")")
+                    self.diagnose(node, "unmapped_cc_api", f"cc.{prop} has no approved Unity API mapping", "retained as a source-shaped call; target API may be missing")
+            if self.semantic_runtime and callee.get('_draftMember', {}).get('argumentArray'):
+                return _Rendered(self.expr(callee, depth + 1) + '(' + self._argument_array(args) + ')')
+            if (self.semantic_runtime and callee.get("type") == "MemberExpression" and not callee.get("computed")
+                    and not callee.get("_draftMember") and not callee.get("_draftTypeReceiver")
+                    and callee.get("object", {}).get("type") != "Super"
+                    and (callee.get("property", {}).get("name") == "length"
+                         or (callee.get("object", {}).get("type") != "ThisExpression"
+                             and (callee.get("property", {}).get("name") in _PRIMITIVE_METHODS
+                                  or callee.get("property", {}).get("name") == "constructor")))):
+                return (_Rendered(f'{self.semantic_runtime}.InvokeMember((object)({self.expr(callee["object"], depth + 1)}), '
+                        + json.dumps(callee["property"]["name"]) + ', ' + self._argument_array(args) + ')'))
+            return _Rendered(self.expr(callee, depth + 1) + "(" + ", ".join(args) + ")")
+        if kind == "NewExpression":
+            callee = node.get("callee", {})
+            arguments = node.get("arguments", [])
+            if self.semantic_runtime and (node.get('_draftValueConstruction') or self._can_adapt_function(callee)
+                    or _is_unambiguous_global_identifier(callee) and callee.get('name') == 'Object'
+                    or callee.get('type') in ('SourceModuleFunctionReference','ThisExpression','CallExpression','ConditionalExpression','SequenceExpression')):
+                self.diagnose(node, 'source_constructor_value', 'Generated CLR constructor callable creates a fresh receiver and preserves source argument, initializer and returned-object order', 'prototype descriptors, native engine inheritance and unresolved callees remain separate contracts')
+                return (_Rendered(f'{self.semantic_runtime}.Construct((object)({self.expr(callee, depth+1)}), '
+                        + self._argument_array([self.expr(arg, depth+1) for arg in arguments]) + ')'))
+            # A callee already recovered as a CLR type keeps native construction.
+            member = callee.get('_draftMember')
+            recovered_type = (callee.get('_draftIdentifierTarget') if callee.get('type') == 'Identifier'
+                              else callee.get('_draftTypeReceiver')
+                              or isinstance(member, dict) and member.get('receiver') == 'static_owner')
+            if self.semantic_runtime and not recovered_type:
+                self.diagnose(node, 'source_constructor_value', 'Construction goes through the shared constructor adapter with source argument order', 'host constructors require a registered constructor contract')
+                return (_Rendered(f'{self.semantic_runtime}.Construct((object)({self.expr(callee, depth+1)}), '
+                        + self._argument_array([self.expr(arg, depth+1) if arg.get("type") != "SpreadElement" else self._unknown_expression(arg, "spread constructor argument") for arg in arguments]) + ')'))
+            collection = callee.get("name") if _is_unambiguous_global_identifier(callee) else None
+            if collection in ("Array", "Map", "Set"):
+                self.uses_generic = True
+                spread = any(isinstance(arg, dict) and arg.get("type") == "SpreadElement" for arg in arguments)
+                if spread or (collection in ("Map", "Set") and len(arguments) > 1):
+                    evaluated = []
+                    for arg in arguments:
+                        if isinstance(arg, dict) and arg.get("type") == "SpreadElement":
+                            self.diagnose(arg, "collection_spread_approximation", f"Spread argument to {collection} is evaluated but not expanded", "collection constructor throws after all arguments are evaluated")
+                            evaluated.append(self.expr(arg.get("argument"), depth + 1))
+                        else:
+                            evaluated.append(self.expr(arg, depth + 1))
+                    self.diagnose(node, "unknown_collection_constructor_shape", f"JavaScript {collection} constructor shape is not modeled; every argument is evaluated before an explicit throw", "collection construction omitted after preserving argument evaluation")
+                    prelude = " ".join(f"dynamic __draftArg{i} = {value};" for i, value in enumerate(evaluated))
+                    return _Rendered(f"((System.Func<dynamic>)(() => {{ {prelude} throw new System.NotImplementedException(\"Unsupported {collection} constructor shape\"); }}))()")
+                args = [self.expr(arg, depth + 1) for arg in arguments]
+                self.diagnose(node, "collection_constructor_approximation", f"JavaScript {collection} is lowered to a .NET generic collection with argument evaluation retained", "iteration, ordering, equality, coercion, or size limits may differ")
+                if collection == "Array":
+                    if not args:
+                        return _Rendered("new System.Collections.Generic.List<dynamic>()")
+                    if len(args) > 1:
+                        return _Rendered("new System.Collections.Generic.List<dynamic> { " + ", ".join(args) + " }")
+                    self.uses_linq = True
+                    return (
+                        _Rendered("((System.Func<dynamic>)(() => { dynamic __draftArrayArg = " + args[0] + "; "
+                        "if (__draftArrayArg is byte || __draftArrayArg is sbyte || __draftArrayArg is short || __draftArrayArg is ushort || __draftArrayArg is int || __draftArrayArg is uint || __draftArrayArg is long || __draftArrayArg is ulong || __draftArrayArg is float || __draftArrayArg is double || __draftArrayArg is decimal) { "
+                        "double __draftArrayLength = System.Convert.ToDouble(__draftArrayArg); "
+                        "if (__draftArrayLength < 0 || __draftArrayLength > 1000000 || System.Math.Truncate(__draftArrayLength) != __draftArrayLength) throw new System.ArgumentOutOfRangeException(\"Array length\"); "
+                        "return System.Linq.Enumerable.Repeat<dynamic>(null, (int)__draftArrayLength).ToList(); } "
+                        "return new System.Collections.Generic.List<dynamic> { __draftArrayArg }; }))()")
+                    )
+                if collection == "Map":
+                    if not args:
+                        return _Rendered("new System.Collections.Generic.Dictionary<dynamic, dynamic>()")
+                    return (
+                        _Rendered("((System.Func<dynamic>)(() => { dynamic __draftMapSource = " + args[0] + "; "
+                        "var __draftMap = new System.Collections.Generic.Dictionary<dynamic, dynamic>(); "
+                        "if (__draftMapSource == null) return __draftMap; "
+                        "foreach (dynamic __draftPair in (System.Collections.IEnumerable)__draftMapSource) __draftMap[__draftPair[0]] = __draftPair[1]; "
+                        "return __draftMap; }))()")
+                    )
+                if not args:
+                    return _Rendered("new System.Collections.Generic.HashSet<dynamic>()")
+                return (
+                    _Rendered("((System.Func<dynamic>)(() => { dynamic __draftSetSource = " + args[0] + "; "
+                    "var __draftSet = new System.Collections.Generic.HashSet<dynamic>(); "
+                        "if (__draftSetSource == null) return __draftSet; "
+                    "foreach (dynamic __draftSetItem in (System.Collections.IEnumerable)__draftSetSource) __draftSet.Add(__draftSetItem); "
+                    "return __draftSet; }))()")
+                )
+            args = [self.expr(arg, depth + 1) for arg in arguments]
+            return _Rendered("new " + self.expr(callee, depth + 1) + "(" + ", ".join(args) + ")")
+
+    def _expr_operator(self, node, depth, kind):
+        """Binary, logical, assignment, update, unary, conditional and sequence expressions."""
+        if kind == "BinaryExpression":
+            op = node.get("operator")
+            left_node, right_node = node.get("left"), node.get("right")
+            left, right = self.expr(left_node, depth + 1), self.expr(right_node, depth + 1)
+            if op == "/" and self._is_plain_int32_literal(left_node) and self._is_plain_int32_literal(right_node):
+                left = "((double)(" + left + "))"
+            if op == "**":
+                if self.semantic_runtime:
+                    return _Rendered(f"{self.semantic_runtime}.Exponent((object)({left}), (object)({right}))")
+                return _Rendered(f"System.Math.Pow({left}, {right})")
+            if self.semantic_runtime and op in ('&', '|', '^', '<<', '>>', '>>>'):
+                self.diagnose(node, 'source_numeric_bitwise', 'Primitive operands use source modulo-32-bit conversion and masked shift counts', 'BigInt and object coercion remain explicit unsupported contracts')
+                return _Rendered(f'{self.semantic_runtime}.Bitwise((object)({left}), (object)({right}), {json.dumps(op)})')
+            if op == "instanceof":
+                if self.semantic_runtime and (node.get('_draftValueInstanceOf')
+                        or right_node.get('type') == 'Identifier' and not right_node.get('_draftIdentifierTarget')
+                        or right_node.get('type') in ('CallExpression','ConditionalExpression','SequenceExpression','MemberExpression','ThisExpression')):
+                    return _Rendered(f'{self.semantic_runtime}.InstanceOf((object)({left}), (object)({right}))')
+                self.diagnose(node, "instanceof_approximation", "JavaScript instanceof is represented by C# pattern matching", "prototype chain semantics differ")
+                leaf = right_node
+                while (isinstance(leaf, dict) and leaf.get("type") == "MemberExpression"
+                       and not leaf.get("computed")
+                       and leaf.get("property", {}).get("type") == "Identifier"):
+                    leaf = leaf.get("object")
+                if isinstance(leaf, dict) and leaf.get("type") == "Identifier":
+                    # Type syntax cannot contain value-receiver parentheses.
+                    # Keep computed/call receivers untouched: they need runtime
+                    # constructor semantics, not a guessed qualified type.
+                    previous = None
+                    while previous != right:
+                        previous = right
+                        right = re.sub(r"\(([@A-Za-z_][\w@]*(?:\.[@A-Za-z_][\w@]*)*)\)\.", r"\1.", right)
+                return _Rendered(f"({left} is {right})")
+            if op == "in":
+                if self.semantic_runtime:
+                    self.diagnose(node, 'source_property_membership', 'Membership follows the recovered own/prototype data-property chain', 'unrecovered native object and descriptor contracts remain explicit')
+                    return _Rendered(f'{self.semantic_runtime}.HasProperty((object)({right}), (object)({left}))')
+                self.diagnose(node, "in_approximation", "JavaScript property membership is represented by IDictionary.ContainsKey", "prototype-chain membership is not represented")
+                return _Rendered(f"(({right}) is System.Collections.IDictionary __draftDict && __draftDict.Contains({left}))")
+            if op in ('==', '!=') and self.semantic_runtime:
+                self.diagnose(node, 'source_primitive_equality', 'Nullish, boolean and primitive numeric/string equality is shared', 'object-to-primitive and radix string coercions remain explicit unsupported contracts')
+                return _Rendered(('!' if op == '!=' else '') + f'{self.semantic_runtime}.LooseEqual((object)({left}), (object)({right}))')
+            if op in ("===", "!=="):
+                if self.semantic_runtime:
+                    self.diagnose(node, 'source_strict_equality', 'Primitive strict equality and object identity avoid CLR overloads and mixed-number representation differences', 'object-to-primitive coercion belongs to loose equality, not strict equality')
+                    return _Rendered(('!' if op == '!==' else '') + f'{self.semantic_runtime}.StrictEqual((object)({left}), (object)({right}))')
+                self.diagnose(node, "strict_equality_approximation", f"JavaScript {op} maps to C# { _BINARY[op] }", "dynamic binder/type coercion may differ")
+            if op not in _BINARY:
+                return _Rendered(self._unknown_expression(node, f"binary operator {op!r} has no renderer"))
+            # Two literal operands keep the CLR operator only where it cannot overflow.
+            if self.semantic_runtime and op in _RUNTIME_BINARY and not (
+                    op not in ('+', '-', '*')
+                    and self._is_plain_int32_literal(left_node) and self._is_plain_int32_literal(right_node)):
+                return _Rendered(f"{self.semantic_runtime}.{_RUNTIME_BINARY[op]}((object)({left}), (object)({right}))")
+            return _Rendered(f"({left} {_BINARY[op]} {right})")
+        if kind == "LogicalExpression":
+            op = node.get("operator")
+            if op not in ("&&", "||", "??"):
+                return _Rendered(self._unknown_expression(node, f"logical operator {op!r} has no renderer"))
+            if self.semantic_runtime:
+                left, right = self.expr(node.get('left'), depth + 1), self.expr(node.get('right'), depth + 1)
+                temporary = self._temporary_name('__draftLogicalLeft')
+                test = (f'!{self.semantic_runtime}.IsNullish({temporary})' if op == '??'
+                        else f'{self.semantic_runtime}.Truth({temporary})')
+                yes, no = (right, temporary) if op == '&&' else (temporary, right)
+                self.diagnose(node, 'source_short_circuit_value', 'Both operand values and lazy right-side evaluation are preserved by the shared expression adapter', 'unresolved native operands remain separate contracts')
+                # A pattern temporary evaluates the left once and keeps an
+                # awaited right expression in its original async context.
+                return _Rendered(f'(((object)({left}) is var {temporary} && {test}) ? (dynamic)({yes}) : (dynamic)({no}))')
+            if op == "??":
+                self.diagnose(node, "nullish_approximation", "Nullish coalescing is represented by C# null-coalescing", "JavaScript undefined and null are both represented as null")
+                op = "??"
+            else:
+                self.diagnose(node, "truthiness_approximation", f"JavaScript {op} is represented by C# boolean short-circuit", "JavaScript truthiness conversion is not inserted")
+            return _Rendered(f"({self.expr(node.get('left'), depth + 1)} {op} {self.expr(node.get('right'), depth + 1)})")
+        if kind == "AssignmentExpression" and self.semantic_runtime and node.get("operator", "=") != "=":
+            return _Rendered(self._source_compound_assignment(node, depth))
+        if kind == "UpdateExpression" and self.semantic_runtime:
+            return _Rendered(self._source_update(node, depth, value_used=True))
+        if kind == "AssignmentExpression":
+            op = node.get("operator", "=")
+            if op not in ("=", "+=", "-=", "*=", "/=", "%=", "|=", "&=", "^=", "<<=", ">>=", "||=", "&&=", "??="):
+                return _Rendered(self._unknown_expression(node, f"assignment operator {op!r} has no renderer"))
+            if op in ("||=", "&&=", "??="):
+                self.diagnose(node, "logical_assignment_approximation", f"JavaScript {op} maps to C# short-circuit assignment", "truthiness and undefined behavior differ")
+            left = self.expr(node.get("left"), depth + 1)
+            self.members.add(left)
+            if op in ("||=", "&&=", "??="):
+                logical = {"||=": "||", "&&=": "&&", "??=": "??"}[op]
+                return _Rendered(f"({left} = ({left} {logical} {self.expr(node.get('right'), depth + 1)}))")
+            return _Rendered(f"({left} {op} {self.expr(node.get('right'), depth + 1)})")
+        if kind == "UpdateExpression":
+            arg = self.expr(node.get("argument"), depth + 1)
+            self.members.add(arg)
+            return _Rendered(f"({node.get('operator', '++')}{arg})" if node.get("prefix") else f"({arg}{node.get('operator', '++')})")
+        if kind == "UnaryExpression":
+            op = node.get("operator")
+            argument = node.get("argument")
+            if op == "!" and self._is_plain_int32_literal(argument) and argument.get("value") in (0, 1):
+                return _Rendered("true" if argument["value"] == 0 else "false")
+            arg = self.expr(argument, depth + 1)
+            if self.semantic_runtime and op == '~':
+                self.diagnose(node, 'source_numeric_bitwise', 'Primitive bitwise NOT converts through signed 32-bit source semantics', 'BigInt and object coercion remain explicit unsupported contracts')
+                return _Rendered(f'{self.semantic_runtime}.BitwiseNot((object)({arg}))')
+            if op in ("!", "+", "-", "~"):
+                if self.semantic_runtime and op in ('+', '-'):
+                    self.diagnose(node, 'source_numeric_unary', 'Primitive numeric coercion uses binary64 and preserves negative zero', 'Object coercion and unverified radix/overflow contracts remain explicit')
+                    return _Rendered(f'({op}{self.semantic_runtime}.PrimitiveNumber((object)({arg})))')
+                if op == "!":
+                    if self.semantic_runtime:
+                        return _Rendered(f'(!{self.semantic_runtime}.Truth((object)({arg})))')
+                    self.diagnose(node, "truthiness_approximation", "JavaScript unary ! maps to C# boolean negation", "dynamic truthiness conversion is not inserted")
+                return _Rendered(f"({op}{arg})")
+            if op == "typeof":
+                if self.semantic_runtime:
+                    self.diagnose(node, 'source_typeof', 'Source primitive/function type tags evaluate the operand once', 'BigInt providers remain a separate contract')
+                    operand = node.get("argument", {})
+                    if (_is_unambiguous_global_identifier(operand) and isinstance(operand.get("name"), str)
+                            and operand["name"] not in ("undefined", "NaN", "Infinity", "Object", "arguments")):
+                        return _Rendered(f'{self.semantic_runtime}.TypeOfGlobal({json.dumps(operand["name"], ensure_ascii=True)})')
+                    return _Rendered(f'{self.semantic_runtime}.TypeOf((object)({arg}))')
+                self.diagnose(node, "typeof_approximation", "typeof is approximated by the runtime CLR type name", "JavaScript type strings are not preserved")
+                return _Rendered(f"((object)({arg}) == null ? \"undefined\" : ((object)({arg})).GetType().Name)")
+            if op == "void":
+                if self.semantic_runtime:
+                    return _Rendered(f"((System.Func<dynamic>)(() => {{ {self._discard_local(arg)} return {self.undefined_value}; }}))()")
+                self.diagnose(node, "void_approximation", "void expression evaluates its operand then produces null", "comma-expression helper is not required for common expression statements")
+                return _Rendered(f"((System.Func<dynamic>)(() => {{ {self._discard_local(arg)} return null; }}))()")
+            if op == "delete":
+                target = node.get("argument", {})
+                mapping = target.get("_draftMember") or {}
+                if (self.semantic_runtime and target.get("type") == "MemberExpression"
+                        and mapping.get("receiver") in (None, "source_record")):
+                    key = (self.expr(target.get("property"), depth + 1) if target.get("computed")
+                           else json.dumps(target.get("property", {}).get("name"), ensure_ascii=True))
+                    if key != "null":
+                        return _Rendered(f'{self.semantic_runtime}.DeleteProperty((object)({self.expr(target.get("object"), depth + 1)}), (object)({key}))')
+                return _Rendered(self._unknown_expression(node, "delete mutates dynamic object shape and has no generic C# form"))
+            return _Rendered(self._unknown_expression(node, f"unary operator {op!r} has no renderer"))
+        if kind == "ConditionalExpression":
+            if not self.semantic_runtime:
+                self.diagnose(node, "conditional_truthiness_approximation", "Conditional test uses C# bool conversion", "JavaScript truthiness is not inserted")
+            if self.semantic_runtime:
+                return _Rendered(f"({self.condition(node.get('test'), depth + 1)} ? (dynamic)({self.expr(node.get('consequent'), depth + 1)}) : (dynamic)({self.expr(node.get('alternate'), depth + 1)}))")
+            return _Rendered(f"({self.condition(node.get('test'), depth + 1)} ? {self.expr(node.get('consequent'), depth + 1)} : {self.expr(node.get('alternate'), depth + 1)})")
+        if kind == "SequenceExpression":
+            expressions = node.get("expressions", [])
+            if not expressions:
+                return _Rendered("null")
+            rendered = [self.expr(item, depth + 1) for item in expressions]
+            self.diagnose(node, "sequence_expression_approximation", "Comma expression is lowered to an immediately invoked lambda", "dynamic evaluation order is retained but debugger shape differs")
+            prelude = " ".join(self._discard_local(item) for item in rendered[:-1])
+            return _Rendered(f"((System.Func<dynamic>)(() => {{ {prelude} return {rendered[-1]}; }}))()")
+
+    def _expr_other(self, node, depth, kind):
+        """Function and arrow expressions, await, template literals, optional chains and patterns."""
+        if kind in ("ArrowFunctionExpression", "FunctionExpression"):
+            if self._can_adapt_function(node):
+                return _Rendered(self._function_value(node))
+            params, init = self.parameters(node.get("params", []), node)
+            body = node.get("body")
+            async_flag = bool(node.get("async"))
+            with self._unadapted_frame(node):
+                if body and body.get("type") == "BlockStatement":
+                    statements = self.function_body(body, 1)
+                    # The value can be exact while the delegate's invocation
+                    # and frame contract remain unresolved.
+                    statements.append("return "+self.undefined_value+";")
+                    self.diagnose(node, "callback_frame_unverified" if self.semantic_runtime else "callback_undefined_return_approximation", "Callback fallthrough uses the shared undefined value when available", "delegate call/this/default argument semantics remain unverified")
+                    body_text = "{\n" + "\n".join(init + statements) + "\n}"
+                else:
+                    body_text = self.expr(body, depth + 1)
+            if init:
+                self.diagnose(node, "destructured_callback_parameter", "Destructured callback argument uses generated dynamic placeholder", "binding shape is not reconstructed")
+            lambda_text = ("async " if async_flag else "") + "(" + ", ".join(p.removeprefix("params ") for p in params) + ") => " + body_text
+            if len(params) > 16 or node.get("generator"):
+                self.diagnose(node, "callback_delegate_unresolved", "Callback arity/generator cannot use a standard Func delegate", "callback requires a typed target adapter")
+                return _Rendered(self._embed_marker(node) + "(" + lambda_text + ")")
+            return_type = "System.Threading.Tasks.Task<dynamic>" if async_flag else "dynamic"
+            delegate_types = ["dynamic[]" if p.startswith("params ") else "dynamic" for p in params] + [return_type]
+            self.diagnose(node, "callback_delegate_approximation", "Callback has an explicit Func delegate for C# value/dynamic call contexts", "JavaScript callable identity, this binding and arity remain unverified")
+            return _Rendered(self._embed_marker(node) + "((System.Func<" + ", ".join(delegate_types) + ">)(" + lambda_text + "))")
+        if kind == "AwaitExpression":
+            self.uses_tasks = True
+            self.diagnose(node, "await_approximation", "await is emitted in a Task<dynamic> draft method", "Unity synchronization context and promise semantics are unverified")
+            return _Rendered("await " + self.expr(node.get("argument"), depth + 1))
+        if kind == "TemplateLiteral":
+            chunks = []
+            quasis = node.get("quasis", [])
+            exprs = node.get("expressions", [])
+            for index, quasi in enumerate(quasis):
+                raw = quasi.get("value", {}).get("cooked")
+                if raw is None:
+                    raw = quasi.get("value", {}).get("raw", "")
+                text = str(raw).replace("\\", "\\\\").replace('"', '\\"').replace("{", "{{").replace("}", "}}")
+                chunks.append(text)
+                if index < len(exprs):
+                    chunks.append("{" + self.expr(exprs[index], depth + 1) + "}")
+            return _Rendered('$"' + "".join(chunks) + '"')
+        if kind == "ChainExpression":
+            self.diagnose(node, "optional_chain_approximation", "Optional-chain wrapper is removed", "null short-circuit behavior may differ")
+            return _Rendered(self.expr(node.get("expression"), depth + 1))
+        if kind in ("SpreadElement", "RestElement", "AssignmentPattern", "ObjectPattern", "ArrayPattern", "MetaProperty", "ImportExpression", "Super"):
+            return _Rendered(self._unknown_expression(node, f"AST node {kind} is not representable in this method subset"))
 
 
 def render_method(method: dict[str, Any], ast: dict[str, Any], source_bytes: bytes, *, class_name: str | None = None) -> dict[str, Any]:

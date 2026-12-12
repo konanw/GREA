@@ -5,12 +5,10 @@ all type arguments behave alike. Native constraints and behavior need validation
 """
 import re
 
+DECLARATION = re.compile(r'// RVA: (0x[\dA-Fa-f]+|-1)[^\n]*\n\s*([^\n]+)')
 
-def bind(dump, metadata, selected, requests):
-    if not isinstance(requests, list) or len(requests) > 4096:
-        raise ValueError('Expected bounded generic instance selections')
-    if not requests:
-        return {}
+
+def owner_blocks(dump, selected):
     blocks = {}
     for block in re.split(r'^// Namespace: ', dump, flags=re.M)[1:]:
         match = re.search(r'^.*// TypeDefIndex: (\d+)\s*$', block, re.M)
@@ -19,6 +17,26 @@ def bind(dump, metadata, selected, requests):
             if index in blocks:
                 raise ValueError('Duplicate generic source type')
             blocks[index] = block
+    return blocks
+
+
+def instance_pairs(block, declarations, ordinal):
+    end = declarations[ordinal+1].start() if ordinal+1 < len(declarations) else len(block)
+    suffix = block[declarations[ordinal].end():end]
+    comments = re.findall(r'/\* GenericInstMethod\s*:(.*?)\*/', suffix, re.S)
+    if len(comments) != 1:
+        raise ValueError('Missing or ambiguous generic instance evidence')
+    return [(int(m[1],16),m[4].strip()) for m in re.finditer(
+        r'^\s*\|-RVA: (0x[\dA-Fa-f]+) Offset: (0x[\dA-Fa-f]+) VA: (0x[\dA-Fa-f]+)\s*\n\s*\|-([^\n]+)',
+        comments[0], re.M) if int(m[1],16) == int(m[2],16) == int(m[3],16)]
+
+
+def bind(dump, metadata, selected, requests):
+    if not isinstance(requests, list) or len(requests) > 4096:
+        raise ValueError('Expected bounded generic instance selections')
+    if not requests:
+        return {}
+    blocks = owner_blocks(dump, selected)
     result = {}
     seen = set()
     for request in requests:
@@ -38,18 +56,11 @@ def bind(dump, metadata, selected, requests):
                 or method['genericContainerIndex'] < 0 and owner['genericContainerIndex'] < 0):
             raise ValueError('Selected declaration is not a concrete generic method')
         block = blocks.get(index, '')
-        declarations = list(re.finditer(r'// RVA: (0x[\dA-Fa-f]+|-1)[^\n]*\n\s*([^\n]+)', block))
+        declarations = list(DECLARATION.finditer(block))
         if len(declarations) != owner['methodCount'] or declarations[ordinal][1] != '-1':
             raise ValueError('Generic declaration order or address differs')
         declaration = declarations[ordinal]
-        end = declarations[ordinal+1].start() if ordinal+1 < len(declarations) else len(block)
-        suffix = block[declaration.end():end]
-        comments = re.findall(r'/\* GenericInstMethod\s*:(.*?)\*/', suffix, re.S)
-        if len(comments) != 1:
-            raise ValueError('Missing or ambiguous generic instance evidence')
-        pairs = [(int(m[1],16),m[4].strip()) for m in re.finditer(
-            r'^\s*\|-RVA: (0x[\dA-Fa-f]+) Offset: (0x[\dA-Fa-f]+) VA: (0x[\dA-Fa-f]+)\s*\n\s*\|-([^\n]+)', comments[0], re.M)
-            if int(m[1],16) == int(m[2],16) == int(m[3],16)]
+        pairs = instance_pairs(block, declarations, ordinal)
         if not isinstance(instance, str) or len(instance) > 2048 or pairs.count((slot,instance)) != 1:
             raise ValueError('Generic slot and instance do not belong to this declaration')
         namespace, name = selected[index]

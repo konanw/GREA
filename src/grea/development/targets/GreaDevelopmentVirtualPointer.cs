@@ -687,9 +687,16 @@ namespace GreaDevelopment.VirtualPointer
             catch (RequestException e) { activeErrorCode = e.Code; eventSteps.Enqueue(State(devicePosition, isDown, Vector2.zero)); return; }
             if (routes.Count == 0 && activeOperation != "release" && activeOperation != "stop")
             {
-                activeErrorCode = "UI_ROUTE_UNAVAILABLE";
-                eventSteps.Enqueue(State(devicePosition, isDown, Vector2.zero));
-                return;
+                // An asset-bundle UI can create the EventSystem after sceneLoaded.
+                // Bind its live module before sending the first virtual event.
+                try { BindRoutes(); }
+                catch { routeRestoreFailed = true; Shutdown("ui_route_restore_failed"); return; }
+                if (routes.Count == 0)
+                {
+                    activeErrorCode = "UI_ROUTE_UNAVAILABLE";
+                    eventSteps.Enqueue(State(devicePosition, isDown, Vector2.zero));
+                    return;
+                }
             }
             switch (activeOperation)
             {

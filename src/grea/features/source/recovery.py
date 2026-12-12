@@ -12,17 +12,66 @@ from grea.recovery.pipeline import incremental
 from pathlib import Path
 
 from grea.providers import provider_path, unity_editor
-from grea.contracts.command import StageActions
+from grea.contracts.command import StageActions, command_help
+from grea.contracts.project_layout import VERSION as LAYOUT_VERSION
 from grea.kernel.legacy_names import DEFAULT_NAMESPACE
 
 actions = StageActions("recovery")
+
+
+def _source_profile(value):
+    from grea.recovery.sources.creator_versions import BUNDLE
+
+    if value in (PROJECT_PROFILE, "cocos-2.1.2-resource", "generic-image-resources-v1", "egret-custom-resource-plist-v1") or BUNDLE.fullmatch(value):
+        return value
+    raise ValueError("Expected a Creator 2.x/3.x source profile or a supported resource profile")
+
+
+@actions.declare("plan-conversion-batches")
+def _plan_conversion_batches_parameters(sub):
+    p = sub.add_parser("plan-conversion-batches", help="Partition a pinned Unity bundle graph into bounded conversion batches")
+    p.add_argument("--manifest", required=True, help="Pinned Unity bundle conversion-plan request JSON")
+    p.add_argument("--expected-manifest", required=True, help="Exact SHA-256 of the conversion-plan request")
+    p.add_argument("--output", required=True, help="Fresh directory for the conversion batch plan and supporting receipts")
+
+
+@actions.handle("plan-conversion-batches")
+def _plan_conversion_batches(args, *, usage_parser):
+    from grea.recovery.unity.conversion_batches import plan
+
+    return plan(args.manifest, args.expected_manifest, args.output), 0
+
+
+@actions.declare("run-conversion-batches")
+def _run_conversion_batches_parameters(sub):
+    p = sub.add_parser("run-conversion-batches", help="Prepare texture caches and run or resume ordered offline Unity conversions")
+    p.add_argument("--manifest", required=True, help="Pinned Unity conversion-run request JSON")
+    p.add_argument("--expected-manifest", required=True, help="Exact SHA-256 of the conversion-run request")
+    p.add_argument("--output", required=True, help="Fresh directory for texture preparation, batch results and the run receipt")
+    p.add_argument("--provider-python", help="Override the managed UnityPy interpreter used by the batches")
+    p.add_argument("--asset-ripper", help="Explicit AssetRipper executable for the conversion batches")
+    p.add_argument("--prepare-only", action="store_true", help="Prepare texture inputs without converting batches")
+    p.add_argument("--resume", help="Prior run manifest with terminal batch records")
+    p.add_argument("--expected-resume", help="Exact SHA-256 of the prior run manifest")
+    command_help(p, conditions=("Use --resume and --expected-resume together for a prior run with verified terminal records.",),
+                 effects=("Writes an isolated batch workspace. Can launch UnityPy and AssetRipper for offline conversions.",))
+
+
+@actions.handle("run-conversion-batches")
+def _run_conversion_batches(args, *, usage_parser):
+    from grea.recovery.unity.conversion_batches import run
+
+    result = run(args.manifest, args.expected_manifest, args.output, provider_python=args.provider_python,
+                 asset_ripper=args.asset_ripper, resume=args.resume, expected_resume=args.expected_resume,
+                 prepare_only=args.prepare_only, resolve_python=lambda x: provider_path("unitypy", x))
+    return result, int(result["status"] == "partial")
 
 
 @actions.declare("convert")
 def _convert_parameters(sub):
     p = sub.add_parser(
         "convert",
-        description="Expanded input batch defaults to 2048 MiB; each package entry is limited to 128 MiB. An explicit input set can set its combined budget.",
+        description="Convert local sources into an isolated project candidate. Expanded inputs default to 2048 MiB per batch and 128 MiB per package entry. An explicit input set can set its combined budget.",
         help="Convert a source project into an isolated native project candidate",
     )
     p.add_argument(
@@ -30,25 +79,28 @@ def _convert_parameters(sub):
         choices=["coretext"],
         help="Resolve Cocos 2.4.15 system Labels on this Mac and generate required Unity SDF faces",
     )
-    p.add_argument("--source", help="Local wxapkg/APK, resource/project directory, project.json or bundle config.json")
+    p.add_argument("--source", help="Local Unity container, wxapkg/APK, resource/project directory, project.json or bundle config.json")
     p.add_argument(
         "--format",
         choices=["none", "grea"],
         default=None,
-        help="Deprecated: every output already uses grea-project-layout/2.1.0; grea is accepted as an alias.",
+        help=f"Deprecated since outputs already use {LAYOUT_VERSION}. The grea alias is accepted for fresh package/Unity conversion.",
     )
     p.add_argument(
         "--layout",
-        help="Game layout.json: module/rename/bundle-role overrides for grea-project-layout/2.1.0 paths",
+        help=f"Layout JSON with module, rename and bundle-role overrides for {LAYOUT_VERSION} paths",
     )
     p.add_argument(
         "--source-family",
         choices=["auto", "cocos", "unity", "laya", "layaair", "egret", "eraget", "custom", "other"],
         default="auto",
+        help="Choose the source adapter explicitly or detect supported Unity headers and resource input profiles (auto)",
     )
     p.add_argument("--provider-python", help="Override the managed UnityPy interpreter for Unity sources")
     p.add_argument("--asset-ripper", help="Override the managed AssetRipper 2.0.0 executable")
-    p.add_argument("--provider-budget-seconds", type=int, default=600)
+    p.add_argument("--unity-editable-shaders", action="store_true",
+                   help="Rebuild exact GLES shaders and typed material curves (requires unity-visuals)")
+    p.add_argument("--provider-budget-seconds", type=int, default=600, help="Unity export provider budget, 30..7200 seconds")
     p.add_argument(
         "--unity-object-value-limit",
         type=int,
@@ -90,7 +142,7 @@ def _convert_parameters(sub):
         help="Frozen metadata/declaration/source-code evidence manifest for a self-contained AI handoff",
     )
     p.add_argument(
-        "--unity-schema-manifest", help="Frozen bundle pool for exact missing TypeTree lookup during Unity conversion"
+        "--unity-schema-manifest", help="Frozen TypeTree donors and optional pinned IL2CPP layout sources during Unity conversion"
     )
     p.add_argument(
         "--code-source", help="Exact original JS file present by SHA/bytes in this package or frozen resource candidate"
@@ -123,39 +175,42 @@ def _convert_parameters(sub):
     )
     p.add_argument(
         "--reuse-source-stages",
-        help="Fresh package output using verified source stages; supports names-v1 metadata migration",
+        help="Reuse verified inspect and normalize stages in a fresh package. If an older checkpoint is rejected, "
+        "omit this option and recompute in a new output directory",
     )
-    p.add_argument("--input-set", help="Explicit local roots and identity/provenance manifest (schema 1)")
-    p.add_argument("--target", choices=["unity", "cocos", "unity6", "cocos38", "both", UNITY_PROFILE, cocos.PROFILE])
+    p.add_argument("--input-set", help="Explicit local root and provenance manifest (schema 1). Replaces --source for fresh package or image-resource conversion")
+    p.add_argument("--target", choices=["unity", "cocos", "unity6", "cocos38", "both", UNITY_PROFILE, cocos.PROFILE],
+                   help="Candidate engine/profile. Unity containers and image resources require a Unity 6 target")
     p.add_argument(
         "--package",
         action="store_true",
         help="Inventory all input files and generate self-contained recovery workspaces",
     )
     p.add_argument(
-        "--out", "--output", help="Fresh output directory; package targets use UnityProject/ and CocosProject/"
+        "--out", "--output", help="Fresh output directory disjoint from the inputs. Package targets use UnityProject/ and CocosProject/"
     )
     p.add_argument("--resume", help="Resume a conversion with identity/hash checks; packages also require --input-set")
     p.add_argument("--recipe", help="Reusable JSON input/selection options; combine with --out")
     p.add_argument("--offline", action="store_true", help="Explicitly generate and verify an offline candidate only")
-    p.add_argument("--namespace")
+    p.add_argument("--namespace", help="Namespace for generated code in supported Creator and image-resource routes")
     p.add_argument(
         "--source-profile",
-        choices=[PROFILE, PROJECT_PROFILE, "generic-image-resources-v1", "egret-custom-resource-plist-v1"],
+        type=_source_profile, metavar="PROFILE",
+        help="Exact Creator source profile when version evidence is missing, or explicit supported image-resource profile",
     )
     pick = p.add_mutually_exclusive_group()
-    pick.add_argument("--asset-index", type=int, action="append")
+    pick.add_argument("--asset-index", type=int, action="append", help="Select a Creator source entry. Repeat for multiple entries, or use --all-assets for the whole bundle")
     pick.add_argument(
         "--all-assets", action="store_true", help="Explicitly select every bundle entry (project default)"
     )
-    p.add_argument("--dependency-source", action="append", default=[])
-    p.add_argument("--evidence-source", action="append", default=[])
-    p.add_argument("--bindings")
-    p.add_argument("--animation", action="append")
+    p.add_argument("--dependency-source", action="append", default=[], help="Explicit Unity dependency container or Creator slice bundle. Repeat for multiple dependencies")
+    p.add_argument("--evidence-source", action="append", default=[], help="Extra Creator bundle evidence input for slice conversion. Repeat for multiple sources")
+    p.add_argument("--bindings", help="Reviewed binding JSON for Creator slice target planning")
+    p.add_argument("--animation", action="append", help="Explicit animation input for Creator slice target planning. Repeat for multiple inputs")
     p.add_argument(
         "--native",
         action="store_true",
-        help="After fresh package conversion, execute sequential bounded native imports",
+        help="After a supported fresh conversion, execute bounded native import. Cannot combine with --offline, --resume or --recipe",
     )
     p.add_argument("--native-out", help="Fresh separate native workspace; default OUTPUT-native")
     p.add_argument("--unity-editor", help="Exact installed Unity executable for --native")
@@ -173,11 +228,65 @@ def _convert_parameters(sub):
     p.add_argument("--remote-cache-root", help="Read-only root for paths in the remote manifest")
     p.add_argument("--acquisition-out", help="Fresh acquired-files workspace; default OUTPUT-acquired")
     p.add_argument("--remote-budget-seconds", type=int, default=900, help="Acquisition budget, 30..3600 seconds")
+    command_help(
+        p,
+        conditions=(
+            "For a Unity container, pass --source-family unity --source FILE --target unity6 --out NEW_DIR. With auto, a recognized Unity header selects this route. Choose --unity-dependency-manifest or repeat --dependency-source.",
+            "For a Creator package, pass --source PACKAGE --target unity6 --out NEW_DIR, or replace --source with --input-set MANIFEST. Keep slice options for the slice route.",
+            "For a Creator bundle slice, pass --source config.json --target unity --out NEW_DIR --asset-index INDEX (or --all-assets). Supply --source-profile when engineVersion is absent. An editable Creator project.json can omit the slice selection.",
+            "Image resources use --source-family other --source DIRECTORY --target unity6 --out NEW_DIR, with --input-set as an alternative to --source. Choose egret for the supported Egret resource profile.",
+            "Use --recipe RECIPE.json --out NEW_DIR without explicit source, target or slice inputs.",
+            "Use --resume RUN_DIR for a slice, or --resume RUN_DIR --input-set MANIFEST for a package. Reuse the recorded inputs and output.",
+            "To compose a frozen candidate, pass --reuse-candidate ROOT --expected-candidate SHA256 --code-source FILE with --module-contract or --module-selectors, plus --target unity6 --out NEW_DIR.",
+        ),
+        inputs=("A local container, project, bundle index or resource directory, or a pinned input set/recipe. A resume or candidate reuse requires the original frozen artifacts.",),
+        effects=(
+            "Writes the isolated candidate and recovery evidence to the output or resumed workspace. Unity conversion can start UnityPy and AssetRipper.",
+            "--native starts the applicable Editor in a separate native workspace. Eligible --remote-manifest routes can download inputs.",
+        ),
+        next_steps=("Check conversion-result.json (package/Unity) or manifest.json (slice) and review unresolved dependencies and verification status before native validation or adoption.",),
+    )
+
+
+class _ConvertLocals:
+    """Names the steps of one _convert() call share (the former locals of _convert)."""
+    __slots__ = (
+        'acquisition_out', 'typed_settings', 'unity_parse_limits',
+    )
+
+
+class _Converted:
+    """A phase returned from the split function: `value` is what the function returns."""
+    __slots__ = ('value',)
+
+    def __init__(self, value):
+        self.value = value
 
 
 @actions.handle("convert")
 def _convert(args, *, usage_parser):
-    unity_parse_limits = {
+    cv = _ConvertLocals()
+    converted = _convert_typed_settings(cv, args, usage_parser)
+    if converted is not None:
+        return converted.value
+    converted = _convert_generic_family(cv, args, usage_parser)
+    if converted is not None:
+        return converted.value
+    converted = _convert_unity_source(cv, args, usage_parser)
+    if converted is not None:
+        return converted.value
+    converted = _convert_option_checks(cv, args, usage_parser)
+    if converted is not None:
+        return converted.value
+    converted = _convert_package(cv, args, usage_parser)
+    if converted is not None:
+        return converted.value
+    return _convert_pipeline(cv, args, usage_parser)
+
+
+def _convert_typed_settings(cv, args, usage_parser):
+    """Parse limits, system font, typed numeric settings and code-language options."""
+    cv.unity_parse_limits = {
         k: v
         for k, v in [
             ("objectValues", getattr(args, "unity_object_value_limit", None)),
@@ -204,7 +313,7 @@ def _convert(args, *, usage_parser):
             args.expected_candidate,
         )
     )
-    typed_settings = None
+    cv.typed_settings = None
     if typed_requested:
         if args.target not in ("unity", "unity6", UNITY_PROFILE) or not args.out:
             usage_parser.error("Typed package modules require --target unity6 and a fresh --out")
@@ -226,7 +335,7 @@ def _convert(args, *, usage_parser):
             )
         from grea.recovery.pipeline.package_modules import settings as module_settings
 
-        typed_settings = module_settings(
+        cv.typed_settings = module_settings(
             args.code_source, args.module_contract, args.module_selectors, args.configuration_table
         )
         if args.reuse_candidate:
@@ -247,11 +356,11 @@ def _convert(args, *, usage_parser):
                 )
             from grea.recovery.pipeline.package_modules import assemble
 
-            result = assemble(args.reuse_candidate, args.expected_candidate, args.out, typed_settings)
+            result = assemble(args.reuse_candidate, args.expected_candidate, args.out, cv.typed_settings)
             drafts = result.get("codeDrafts") or {}
             draft_summary = {k: v for k, v in drafts.items() if k != "files"}
             draft_summary["generatedFiles"] = len(drafts.get("files", []))
-            return (
+            return _Converted((
                 dict(
                     status=result["status"],
                     completed=result["completed"],
@@ -261,7 +370,7 @@ def _convert(args, *, usage_parser):
                     report=str(Path(args.out).resolve() / "conversion-result.json"),
                 ),
                 1,
-            )
+            ))
         if args.expected_candidate:
             usage_parser.error("--expected-candidate requires --reuse-candidate")
         if args.source_family not in ("auto", "cocos"):
@@ -278,6 +387,11 @@ def _convert(args, *, usage_parser):
         usage_parser.error(
             "--format requires a fresh package conversion; resume/recipe retain their declared contract"
         )
+
+
+def _convert_generic_family(cv, args, usage_parser):
+    """Source family selection and conversion of a generic (non-Unity, non-package) source family."""
+    typed_settings, unity_parse_limits = cv.typed_settings, cv.unity_parse_limits
     generic_selection = None
     generic_family = (
         args.source_family
@@ -303,7 +417,7 @@ def _convert(args, *, usage_parser):
         if typed_settings:
             usage_parser.error("Typed JS modules require a Cocos package or an explicit frozen resource candidate")
         if args.target not in ("unity", "unity6", UNITY_PROFILE):
-            usage_parser.error("Non-Cocos sources target Unity 6 only")
+            usage_parser.error("Non-Cocos sources target Unity 6 only. Use --target unity6")
         if not all((args.source or args.input_set, args.target, args.out)) or (args.source and args.input_set):
             usage_parser.error(
                 "Image-resource conversion requires --source or --input-set, --target unity6 and --out"
@@ -357,14 +471,14 @@ def _convert(args, *, usage_parser):
                 )
             from grea.recovery.pipeline.acquisition import prepare
 
-            acquisition_out = (
+            cv.acquisition_out = (
                 Path(args.acquisition_out).resolve()
                 if args.acquisition_out
                 else Path(args.out).resolve().with_name(Path(args.out).resolve().name + "-acquired")
             )
             remote_settings = prepare(
                 args.remote_manifest,
-                acquisition_out,
+                cv.acquisition_out,
                 generic_selection,
                 args.remote_cache_root,
                 args.remote_budget_seconds,
@@ -384,7 +498,7 @@ def _convert(args, *, usage_parser):
             generic_selection = generic_selection or (input_set(args.input_set) if args.input_set else None)
             roots = [r["path"] for r in generic_selection["inputs"]] if generic_selection else [args.source]
             if remote_settings:
-                roots.append(acquisition_out)
+                roots.append(cv.acquisition_out)
             settings = options(
                 args.out,
                 args.target,
@@ -434,7 +548,12 @@ def _convert(args, *, usage_parser):
             from grea.recovery.editor.orchestration import run
 
             summary["nativeExecution"] = run(result, settings)
-        return (summary, 1)
+        return _Converted((summary, 1))
+
+
+def _convert_unity_source(cv, args, usage_parser):
+    """Conversion of a Unity source project."""
+    typed_settings, unity_parse_limits = cv.typed_settings, cv.unity_parse_limits
     source_file = Path(args.source) if args.source else None
     unity_source = args.source_family == "unity"
     if args.source_family == "auto" and source_file and source_file.is_file():
@@ -459,7 +578,7 @@ def _convert(args, *, usage_parser):
         ):
             usage_parser.error("native options require --native")
         if args.target not in ("unity", "unity6", UNITY_PROFILE):
-            usage_parser.error("Unity sources target Unity 6 only")
+            usage_parser.error("Unity sources target Unity 6 only. Use --target unity6")
         if not all((args.source, args.out)):
             usage_parser.error("Unity source requires --source and --out")
         args.provider_python = provider_path("unitypy", args.provider_python)
@@ -512,16 +631,16 @@ def _convert(args, *, usage_parser):
 
             if safe(args.out).exists():
                 usage_parser.error("Choose a fresh conversion output before acquisition")
-            acquisition_out = safe(args.acquisition_out or str(args.out) + "-acquired")
+            cv.acquisition_out = safe(args.acquisition_out or str(args.out) + "-acquired")
             remote_settings = prepare(
                 args.source,
-                acquisition_out,
+                cv.acquisition_out,
                 args.remote_manifest,
                 args.remote_cache_root,
                 args.remote_budget_seconds,
                 [*protected, safe(args.out)],
             )
-            protected.extend([acquisition_out, remote_settings["manifest"]])
+            protected.extend([cv.acquisition_out, remote_settings["manifest"]])
             if remote_settings["cache"]:
                 protected.append(remote_settings["cache"])
         if args.native:
@@ -566,6 +685,7 @@ def _convert(args, *, usage_parser):
             reuse_export=args.unity_reuse_provider_export,
             layout_path=args.layout,
             parse_limits=unity_parse_limits,
+            editable_shaders=args.unity_editable_shaders,
             **inputs,
         )
         if acquired:
@@ -576,7 +696,7 @@ def _convert(args, *, usage_parser):
             from grea.recovery.unity.unity_native import finish_conversion
 
             result = finish_conversion(result, native_settings, args.format or "none")
-        return (
+        return _Converted((
             dict(
                 status=result["status"],
                 completed=result["completed"],
@@ -592,7 +712,12 @@ def _convert(args, *, usage_parser):
                 report=str(Path(args.out).resolve() / "conversion-result.json"),
             ),
             1,
-        )
+        ))
+
+
+def _convert_option_checks(cv, args, usage_parser):
+    """Remote manifest, native, reuse and resume option checks; resumed input sets."""
+    unity_parse_limits = cv.unity_parse_limits
     if (
         args.unity_export_scope != "reachable"
         or args.unity_code_evidence
@@ -609,6 +734,7 @@ def _convert(args, *, usage_parser):
         or args.unity_schema_manifest
         or args.unity_dependency_manifest
         or args.unity_quarantine_invalid_textures
+        or args.unity_editable_shaders
         or (args.provider_budget_seconds != 600)
     ):
         usage_parser.error("Unity provider options require a Unity source")
@@ -653,7 +779,7 @@ def _convert(args, *, usage_parser):
         from grea.recovery.pipeline.package import resume_package
 
         result = resume_package(args.resume, args.input_set, args.offline, layout_path=args.layout)
-        return (
+        return _Converted((
             dict(
                 status=result["workflowStatus"],
                 resultKind=result["resultKind"],
@@ -662,7 +788,12 @@ def _convert(args, *, usage_parser):
                 report=str(Path(args.resume).resolve() / "conversion-result.json"),
             ),
             1,
-        )
+        ))
+
+
+def _convert_package(cv, args, usage_parser):
+    """Package-mode conversion."""
+    typed_settings = cv.typed_settings
     source_path = Path(args.source) if args.source else None
     package_mode = (
         args.input_set
@@ -691,11 +822,11 @@ def _convert(args, *, usage_parser):
                     args.evidence_source,
                     args.bindings,
                     args.animation,
-                    args.source_profile,
+                    args.source_profile and args.input_set,
                 )
             )
         ):
-            usage_parser.error("package conversion requires --source/--target/--out; slice options are unsupported")
+            usage_parser.error("package conversion requires one of --source or --input-set, plus --target and --out. Slice options are unsupported")
         from grea.recovery.pipeline.package import convert_package
 
         selection = None
@@ -705,7 +836,7 @@ def _convert(args, *, usage_parser):
             selection = input_set(args.input_set)
         acquired = None
         remote_settings = None
-        acquisition_out = (
+        cv.acquisition_out = (
             Path(args.acquisition_out).resolve()
             if args.acquisition_out
             else Path(args.out).resolve().with_name(Path(args.out).resolve().name + "-acquired")
@@ -715,7 +846,7 @@ def _convert(args, *, usage_parser):
 
             remote_settings = prepare(
                 args.remote_manifest,
-                acquisition_out,
+                cv.acquisition_out,
                 selection,
                 args.remote_cache_root,
                 args.remote_budget_seconds,
@@ -730,7 +861,7 @@ def _convert(args, *, usage_parser):
             else:
                 source_roots = [args.source]
             if remote_settings:
-                source_roots.append(acquisition_out)
+                source_roots.append(cv.acquisition_out)
             native_settings = options(
                 args.out,
                 args.target,
@@ -761,6 +892,7 @@ def _convert(args, *, usage_parser):
             cocos_code_language=args.cocos_code_language,
             layout_path=args.layout,
             typed_modules=typed_settings,
+            declared_profile=args.source_profile,
             system_fonts=bool(args.unity_system_fonts),
         )
         if acquired:
@@ -790,7 +922,12 @@ def _convert(args, *, usage_parser):
                     code="REVIEW_NATIVE_AND_SOURCE_GAPS",
                     message="Review native receipt; source/visual/business gaps remain separate",
                 )
-        return (summary, 1)
+        return _Converted((summary, 1))
+
+
+def _convert_pipeline(cv, args, usage_parser):
+    """Grea format, native and resume dispatch, then the ordinary conversion pipeline."""
+    from grea.recovery.pipeline.convert import convert, recipe, resume
     if args.format == "grea":
         usage_parser.error("--format grea requires a fresh package conversion")
     if args.native:
@@ -921,16 +1058,19 @@ def _export_unity_parameters(sub):
         "export-unity", help="Export a Unity bundle through an existing fixed AssetRipper in an isolated copy"
     )
     p.add_argument("--source", required=True)
+    p.add_argument("--dependency", action="append", default=[], help="Include a source dependency bundle in the isolated export. Repeat for each bundle")
     p.add_argument("--asset-ripper", help="Override the managed AssetRipper 2.0.0 executable")
     p.add_argument("--out", required=True)
     p.add_argument("--budget-seconds", type=int, default=600)
+    p.add_argument("--managed-layouts", action="store_true", help="Read serialized player fields using Managed declarations included in the UnityWebData snapshot")
 
 
 @actions.handle("export-unity")
 def _export_unity(args, *, usage_parser):
     from grea.recovery.providers.assetripper import export as export_unity
 
-    result = export_unity(args.source, provider_path("assetripper", args.asset_ripper), args.out, args.budget_seconds)
+    result = export_unity(args.source, provider_path("assetripper", args.asset_ripper), args.out, args.budget_seconds,
+                          dependencies=args.dependency,managed_layouts=args.managed_layouts)
     return (result, 1)
 
 
@@ -939,16 +1079,16 @@ def _inspect_unity_parameters(sub):
     p = sub.add_parser(
         "inspect-unity", help="Strict typed inspection of an explicit Unity serialized file or AssetBundle"
     )
-    p.add_argument("--source", required=True)
+    p.add_argument("--source", required=True, help="Local Unity serialized file or container to identify and inspect")
     p.add_argument(
         "--schema-manifest",
-        help="Explicit frozen bundle pool; borrow only identical version/platform/script/type hashes",
+        help="Frozen TypeTree donors matched by version, platform, script and layout hashes, plus optional pinned IL2CPP layout sources",
     )
     p.add_argument(
         "--provider-python", help="Override the managed Python with UnityPy 1.25.3"
     )
-    p.add_argument("--out", required=True)
-    p.add_argument("--budget-seconds", type=int, default=120)
+    p.add_argument("--out", required=True, help="Fresh directory for typed object evidence and the inspection receipt")
+    p.add_argument("--budget-seconds", type=int, default=120, help="Maximum provider runtime in seconds")
     p.add_argument(
         "--bundle-manifest", help="Inspect every unique container in the explicit frozen bundle pool in one worker"
     )
@@ -1003,14 +1143,14 @@ def _inspect_unity(args, *, usage_parser):
 @actions.declare("freeze-unity-handoff")
 def _freeze_unity_handoff_parameters(sub):
     p = sub.add_parser(
-        "freeze-unity-handoff", help="Freeze complete original/acquired input dispositions in a Unity-source initial"
+        "freeze-unity-handoff", help="Freeze original and acquired input dispositions in an initial Unity-source handoff"
     )
-    p.add_argument("--candidate", required=True)
-    p.add_argument("--texture-cache", required=True)
-    p.add_argument("--source-manifest", required=True)
-    p.add_argument("--source-root", required=True)
-    p.add_argument("--expected-manifest", required=True)
-    p.add_argument("--out", required=True)
+    p.add_argument("--candidate", required=True, help="Complete owned Unity recovery project to update in place")
+    p.add_argument("--texture-cache", required=True, help="Acquired texture-cache JSON manifest with file paths relative to the manifest directory")
+    p.add_argument("--source-manifest", required=True, help="Original input file inventory JSON with byte counts and SHA-256 digests")
+    p.add_argument("--source-root", required=True, help="Root directory for the original source manifest paths")
+    p.add_argument("--expected-manifest", required=True, help="Exact SHA-256 of the candidate recovery-manifest.json before freezing")
+    p.add_argument("--out", required=True, help="Separate new directory for the freeze journal and receipts, or the same directory to resume this request")
 
 
 @actions.handle("freeze-unity-handoff")
@@ -1172,13 +1312,19 @@ def _preflight(args, *, usage_parser):
 
 @actions.declare("inspect")
 def _inspect_parameters(sub):
-    p = sub.add_parser("inspect")
-    p.add_argument("--source", required=True)
-    p.add_argument("--source-profile", choices=[PROFILE, PROJECT_PROFILE], required=True)
-    p.add_argument("--evidence-source", action="append", default=[])
-    p.add_argument("--dependency-source", action="append", default=[])
-    p.add_argument("--asset-index", type=int, action="append", required=True)
-    p.add_argument("--out", required=True)
+    p = sub.add_parser("inspect", description="Inspect selected entries in a Creator editable project or serialized bundle profile.")
+    p.add_argument("--source", required=True, help="Local Creator project root or bundle config.json")
+    p.add_argument("--source-profile", type=_source_profile, required=True, help="Exact Creator editable-project or bundle profile")
+    p.add_argument("--evidence-source", action="append", default=[], help="Extra evidence input for bundle inspection. Repeat as needed")
+    p.add_argument("--dependency-source", action="append", default=[], help="Explicit dependency bundle for bundle inspection. Repeat as needed")
+    p.add_argument("--asset-index", type=int, action="append", required=True, help="Catalog entry index to inspect. Repeat for multiple entries")
+    p.add_argument("--out", required=True, help="Fresh output directory for the source and inspection manifests")
+    command_help(
+        p,
+        conditions=("Editable projects do not accept bundle dependency or evidence flags.",),
+        effects=("Writes inspection evidence to --out.",),
+        next_steps=("For general file inventory use grea research inspect-target. For an explicit Unity file use grea source inspect-unity.",),
+    )
 
 
 @actions.handle("inspect")
@@ -1188,7 +1334,7 @@ def _inspect(args, *, usage_parser):
             usage_parser.error("Editable project does not accept bundle dependencies")
         result = inspect_project(args.source, args.asset_index, args.out)
     else:
-        result = inspect(args.source, args.asset_index, args.out, args.dependency_source, args.evidence_source)
+        result = inspect(args.source, args.asset_index, args.out, args.dependency_source, args.evidence_source, source_profile=args.source_profile)
     return (
         dict(
             status=result["status"],
@@ -1328,6 +1474,7 @@ def _plan(args, *, usage_parser):
 def _export_parameters(sub):
     p = sub.add_parser("export")
     p.add_argument("--plan", required=True)
+    p.add_argument("--label-profile", help="Project-declared Creator Label subclasses, source evidence, font and locale/style mappings for Unity")
     p.add_argument("--out", required=True)
 
 
@@ -1335,7 +1482,7 @@ def _export_parameters(sub):
 def _export(args, *, usage_parser):
     from grea.recovery.targets.unity import dispatch_export
 
-    result = dispatch_export(args.plan, args.out)
+    result = dispatch_export(args.plan, args.out, label_profile=args.label_profile)
     output_path = Path(args.out).resolve()
     if output_path.is_relative_to(Path.cwd() / "outputs"):
         incremental.register(output_path, Path.cwd())
@@ -1344,6 +1491,7 @@ def _export(args, *, usage_parser):
             status=result["status"],
             assets=result.get("counts", {}).get("assets", len(result.get("assets", []))),
             spriteFrames=result.get("counts", {}).get("spriteFrames", len(result.get("spriteFrames", []))),
+            counts=result.get("counts", {}),
             diagnostics=len(result["diagnostics"]),
             report=str(args.out) + "/manifest.json",
         ),

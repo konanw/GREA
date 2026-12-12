@@ -14,15 +14,19 @@ class InputBlockerTests(unittest.TestCase):
         self.assertIn('SynchronizeSourceActivity(bool sourceEnabled, bool sourceActive)', source)
         self.assertIn('var sourceEffectiveActive = sourceEnabled && sourceActive;', source)
         self.assertIn('sourceActivityOverrideConfigured = true;', source)
-        self.assertIn('sourceActivityOverrideConfigured && !Application.isPlaying', source)
+        self.assertIn('if (sourceActivityOverrideConfigured)', source)
         self.assertIn('active = enabled && sourceEnabledAtCapture && sourceActiveAtCapture;', source)
         self.assertIn('surface.raycastTarget = active || (!ownsSurface && previousRaycast);', source)
         self.assertIn('if (ownsSurface) surface.enabled = active;', source)
 
     def test_capture_activity_override_does_not_replace_player_lifecycle_callbacks(self):
         source = (Path(__file__).parents[2] / 'src/grea/recovery/targets/NativeInputBlocker.cs').read_text()
-        apply = source[source.index('void Apply(bool active)'):source.index('public void OnPointerDown')]
-        self.assertIn('if (sourceActivityOverrideConfigured && !Application.isPlaying)', apply)
+        apply = source[source.index('void Apply(bool active)'):source.index('void ApplyRuntimeSurface')]
+        self.assertRegex(
+            apply,
+            r'if \(Application\.isPlaying\) \{\s*ApplyRuntimeSurface\(active\);\s*return;\s*\}'
+            r'\s*if \(sourceActivityOverrideConfigured\)',
+        )
         self.assertIn('active = enabled && sourceEnabledAtCapture && sourceActiveAtCapture;', apply)
         self.assertIn('surface.raycastTarget = active || (!ownsSurface && previousRaycast);', apply)
         self.assertIn('void OnEnable() { Apply(true); }', source)

@@ -26,12 +26,13 @@ def source_contracts():
         try:libraries[name]=version(name)
         except PackageNotFoundError:libraries[name]=None
     groups = {
-        'inspect': ['inputs.py','sources/bundle.py','sources/project.py','sources/compiled.py','sources/cocos34.py',
+        'inspect': ['inputs.py','sources/creator_versions.py','sources/creator38_debug_config.py','sources/bundle.py','sources/project.py','sources/compiled.py','sources/cocos34.py',
                     'sources/cocos34_graphs.py','sources/cocos38.py','sources/cocos38_graphs.py',
                     'sources/cocos38_prefabs.py','sources/cocos_legacy.py'],
-        'normalize': ['normalize.py',*[str(p.relative_to(ROOT)) for p in sorted((ROOT/'assets').glob('*.py'))],
-                      'sources/compiled.py','sources/cocos34.py','sources/cocos34_graphs.py','sources/cocos38.py',
-                      'sources/cocos38_graphs.py','sources/cocos38_prefabs.py'],
+        'normalize': ['normalize.py','names.py',*[p.relative_to(ROOT).as_posix() for p in sorted((ROOT/'assets').glob('*.py'))],
+                      'sources/compiled.py','sources/containers.py','sources/cocos34.py','sources/cocos34_graphs.py','sources/cocos38.py',
+                      'sources/cocos38_graphs.py','sources/cocos38_prefabs.py','sources/creator_component_state.py',
+                      'prefab/prefab_completeness.py','prefab/static/prefab_static_fields.py','prefab/static/prefab_static_pipeline.py'],
     }
     return {name: dict(contractVersion=2, files={p:sha((ROOT/p).read_bytes()) for p in paths},
                        core=core, libraries=libraries if name=='normalize' else {}, sha256=sha(encoded(dict(files={p:sha((ROOT/p).read_bytes()) for p in paths},core=core,libraries=libraries if name=='normalize' else {}))))

@@ -4,6 +4,7 @@ import importlib.metadata
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -94,7 +95,7 @@ def install_file(row, root):
             with tempfile.TemporaryDirectory(prefix='grea-compiler-', dir=build_parent) as build:
                 manifest = Path(build)/'pixi.toml'
                 manifest.write_text('[workspace]\nchannels=["conda-forge"]\nplatforms=["linux-aarch64"]\n'
-                                    '[dependencies]\nc-compiler="==2.0.0"\ncxx-compiler="==2.0.0"\n',encoding='utf-8')
+                                    '[dependencies]\nc-compiler="==2.0.0"\ncxx-compiler="==2.0.0"\n',encoding='utf-8', newline="\n")
                 run([resolve('pixi'), 'run', '--manifest-path', manifest, '--', *command], env=env)
         else:
             run(command, env=env)
@@ -110,7 +111,7 @@ def install_file(row, root):
                           'linux-x64':'linux-64','windows-x64':'win-64','windows-arm64':'win-arm64'}[target()]
         manifest = root / 'pixi.toml'
         manifest.write_text(f'[workspace]\nchannels = ["conda-forge"]\nplatforms = ["{conda_platform}"]\n'
-                            f'[dependencies]\n{row["package"]} = "=={row["version"]}"\n', encoding='utf-8')
+                            f'[dependencies]\n{row["package"]} = "=={row["version"]}"\n', encoding='utf-8', newline="\n")
         run([resolve('pixi'),'install','--manifest-path',manifest], cwd=root)
         prefix = root / '.pixi/envs/default'
         names = [row['binary']]
@@ -148,8 +149,30 @@ def install_file(row, root):
     raise ValueError('Unknown provider recipe: ' + kind)
 
 
-def resolve(tool_id, *, install=True):
+def _runtime_version_matches(tool_id, path):
+    if tool_id == 'node':
+        return True
+    flag = '-version' if tool_id == 'java' else '--list-sdks'
+    try:
+        result = subprocess.run([path, flag], stdin=subprocess.DEVNULL, capture_output=True,
+                                text=True, errors='replace', timeout=10, check=True)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    if tool_id == 'java':
+        match = re.search(r'version "(\d+)', result.stderr + result.stdout)
+        return bool(match and int(match[1]) >= 21)
+    major = tool_id.removeprefix('dotnet')
+    return any(line.startswith(major + '.') for line in result.stdout.splitlines())
+
+
+def resolve(tool_id, *, install=True, verify_runtime=True):
     row = catalog()[tool_id]
+    if row['kind'] == 'system':
+        binary = shutil.which(row['binary'])
+        if binary:
+            return Path(binary).resolve()
+        raise GreaError('PROVIDER_UNAVAILABLE', f"Missing {row['binary']} on PATH.",
+                        details={'tool_id': tool_id}, next_action=row['install_hint'])
     if row.get('artifacts') and target() not in row['artifacts'] and 'any' not in row['artifacts']:
         raise GreaError('UNSUPPORTED_HOST', 'No locked upstream build for this host.',
                         details={'tool_id':tool_id,'host':target(),'available':list(row['artifacts'])})
@@ -163,21 +186,11 @@ def resolve(tool_id, *, install=True):
     if cached:
         return cached
     if tool_id in ('java','node','dotnet8','dotnet10'):
-        path = shutil.which(row['binary'])
-        if path and install:
-            if tool_id.startswith('dotnet'):
-                major = tool_id.removeprefix('dotnet')
-                output = subprocess.check_output([path,'--list-sdks'], text=True)
-                if not any(line.startswith(major+'.') for line in output.splitlines()):
-                    path = None
-            elif tool_id == 'java':
-                result = subprocess.run([path,'-version'],capture_output=True,text=True)
-                import re
-                match = re.search(r'version "(\d+)',result.stderr+result.stdout)
-                if not match or int(match[1]) < 21:
-                    path = None
-            if path:
-                return Path(path)
+        binary = shutil.which(row['binary'])
+        if binary:
+            path = Path(binary).absolute()
+            if not verify_runtime or _runtime_version_matches(tool_id, path):
+                return path
     if not install:
         raise GreaError('PROVIDER_UNAVAILABLE', 'Tool can be installed on first use.', details={'tool_id': tool_id})
     root = directory(row)
@@ -192,7 +205,7 @@ def resolve(tool_id, *, install=True):
                 raise ValueError('Upstream did not supply the expected executable')
             marker = root / 'installed.tmp'
             marker.write_text(json.dumps(dict(tool_id=tool_id,version=row['version'],recipe_sha256=identity(row),
-                                              entry=installed.relative_to(root).as_posix(), bytes=installed.stat().st_size)),encoding='utf-8')
+                                              entry=installed.relative_to(root).as_posix(), bytes=installed.stat().st_size)),encoding='utf-8', newline="\n")
             marker.replace(root / 'installed.json')
         except (OSError, ValueError, subprocess.SubprocessError, KeyError) as exc:
             raise GreaError('PROVIDER_INSTALL_FAILED', str(exc), details={'tool_id':tool_id,'directory':str(root)}, retryable=True) from exc
@@ -216,9 +229,9 @@ def executable_or_install(name, tool_id=None):
     return str(candidate)
 
 
-def argv(tool_id, *, install=True):
+def argv(tool_id, *, install=True, verify_runtime=True):
     row = catalog()[tool_id]
-    path = str(resolve(tool_id, install=install))
+    path = str(resolve(tool_id, install=install, verify_runtime=verify_runtime))
     runtime = row.get('runtime')
     if tool_id == 'unitypy':
         return [path, '-c', 'from UnityPy.cli import main; main()']
@@ -228,10 +241,11 @@ def argv(tool_id, *, install=True):
     if row.get('host_runtime') and install:
         resolve(row['host_runtime'])
     if runtime in ('java','jadx'):
-        java = str(resolve('java',install=install))
+        java = str(resolve('java', install=install, verify_runtime=verify_runtime))
         return [java,'-jar',path] if runtime=='java' else [java,'-cp',path,'jadx.cli.JadxCLI']
     if runtime=='dotnet8' or row['kind']=='dotnet-project':
-        return [str(resolve('dotnet8',install=install)),'--roll-forward','Major',path]
+        dotnet = str(resolve('dotnet8', install=install, verify_runtime=verify_runtime))
+        return [dotnet,'--roll-forward','Major',path]
     return [path]
 
 
@@ -239,7 +253,7 @@ def environment(tool_id):
     env = dict(os.environ)
     providers = catalog()
     row = providers.get(tool_id, {})
-    runtime = row.get('host_runtime')
+    runtime = tool_id if tool_id in ('dotnet8', 'dotnet10') else row.get('host_runtime')
     if row.get('kind') in ('dotnet-tool', 'dotnet-project') or row.get('runtime') == 'dotnet8':
         runtime = 'dotnet8'
     if runtime:

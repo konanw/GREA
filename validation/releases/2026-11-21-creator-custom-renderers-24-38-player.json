@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 1,
+  "stage": "Source custom UI assemblers, material instances, submitted geometry and source shader readback",
+  "nativePlayer": {
+    "unity": "6000.6.2f1",
+    "graphics": "Metal",
+    "framebuffer": [
+      750,
+      1334
+    ],
+    "screenMode": "background-only offscreen",
+    "input": "process-local virtual pointer",
+    "inputFiles": 16728,
+    "inputBytes": 809934334,
+    "sourceProgramSha256": "21af08e48846f6ad1a2e0673b0c945358136723b1664f0cd1f6ec9b3df6c5cb5",
+    "exportStatus": "partial",
+    "sourceStartup": "installed",
+    "verificationSha256": "3f86fa9409930afbb70b4fb4c9cbe8943d9502f18113fa598c234c25406eae86",
+    "nativeRuns": {
+      "fresh": {
+        "homeInput": true,
+        "exitCode": 0,
+        "companionPortClosed": true,
+        "persistentStoreReadback": true,
+        "foregroundSamples": 183,
+        "becameForeground": false
+      },
+      "reopened": {
+        "homeInput": true,
+        "exitCode": 0,
+        "companionPortClosed": true,
+        "persistentStoreReadback": true,
+        "foregroundSamples": 58,
+        "becameForeground": false
+      }
+    },
+    "requestedFramebuffer": [
+      750,
+      1334
+    ],
+    "dpi": 255.0
+  },
+  "engineEvidence": [
+    "Creator 2.4.15 RenderComponent, Assembler2D, RenderFlow, MaterialVariant and gfx/texture-2d",
+    "Creator 3.8.8 UIRenderer, RenderableComponent and RenderData"
+  ],
+  "fixtures": {
+    "24": [
+      "registered custom assembler factory",
+      "deduplicated validation",
+      "per-owner material variant",
+      "submitted positions, triangle indices and vertex color",
+      "disable clears draw"
+    ],
+    "38": [
+      "shared and per-owner material",
+      "source render data chunk upload",
+      "submitted positions, triangle indices and vertex color",
+      "disable clears draw"
+    ]
+  },
+  "sourceEffect": {
+    "materialPassesPublished": 4,
+    "materialPassesPending": 32,
+    "trianglesPerBox": 50
+  },
+  "pixels": {
+    "frameCount": 8,
+    "differentPixels": [
+      117810,
+      117815,
+      119761,
+      119724,
+      128171,
+      114701,
+      122416,
+      113263
+    ],
+    "maximumMovingPixelsOverStableBackground": 2358,
+    "readbackSha256": "6e8cedabb30051667d5cafe99e26b5fca5a1b4590763398db04acfce1891e77d",
+    "comparisonSha256": "ab7205c1bded81d138d10953866360e131e09f341c1a4ebd7ac99e0f15f2acba"
+  }
+}

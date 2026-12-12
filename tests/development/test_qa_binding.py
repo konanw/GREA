@@ -12,6 +12,7 @@ from grea.kernel.io import encoded, sha, write_json
 from grea.kernel.output_limits import digest_file
 
 
+@unittest.skipUnless(os.name == 'posix', 'macOS native binding uses the POSIX QA app and private control files')
 class QaBindingTests(unittest.TestCase):
     def setUp(self):
         self.f=fixtures.QaRuntimePrepareTests();self.f.setUp();self.root=self.f.root

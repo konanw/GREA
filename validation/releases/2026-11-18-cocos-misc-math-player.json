@@ -1,0 +1,225 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-11-18",
+  "toolVersion": "1.2.4",
+  "inputSetSha256": "0f029f6a75a30517bf85e2a355b61bed10d280e9ed5cf9b0911eb6de3513c46c",
+  "originalArchives": [
+    "6fe7dcabf014f80ad33112896ea8b509990a9fd8064b1ff5a21ac1a099955ae0",
+    "cc49deb3b93feecb1fda70a4be255b2516ace4c6a45c5db35a11db30ef9a1f50"
+  ],
+  "inventorySha256": "fb2a9bec0a0bc98714b25f9e5a9051158e022890301ba8093487e31b8528cde0",
+  "inputFiles": 16726,
+  "inputBytes": 809922038,
+  "sourceSha256": "21af08e48846f6ad1a2e0673b0c945358136723b1664f0cd1f6ec9b3df6c5cb5",
+  "factorySourceId": "function@1029",
+  "entrySpan": {
+    "end": 7147888,
+    "start": 7147853
+  },
+  "entryCallSha256": "82576d8a057cf48251727a52a25ab946c9d7f3eaa37e776ccc71e82d897c3790",
+  "sourceFunctions": 36515,
+  "sourceScopeExclusions": 0,
+  "wholeProjectManifestSha256": "e9a004680a82fd55f27f014245d5b253603fbdc543d0eb1775fa3d4e0167beaa",
+  "wholeImportPlanSha256": "19b4851e042685935cbd3f035b7495acce7d55eb86d18c69d784120cae4bdf49",
+  "defaultScene": {
+    "guid": "e7d25473176a55aea10eb3ae4d07e35f",
+    "savedAndReopened": true,
+    "nodes": 32,
+    "unityBuildIndex": 0,
+    "deliveredProjectReopenLogSha256": "f9b0fb78de548317813aff991f7d20e6b770b96dc386ebd6656a3bb3142efd1b"
+  },
+  "nativeScope": "Configured source scene and referenced assets inside the regular whole export",
+  "generatedCSharpFiles": 274,
+  "playerAssemblySha256": "3302b3703ed45a9dc3b5ce2932a84db7df44265f83497384518e3e35dfafcf3a",
+  "playerBuildGuid": "d4b0b6fc7ebe484a9c3344191a72a59e",
+  "unity": "6000.6.2f1",
+  "platform": "macOS Standalone Mono",
+  "graphics": "Metal",
+  "existingStoreSha256": "bbfe3f8199d02372d4759b13a633eb9522bee0fc2902f20c99e23acbfeb8d13f",
+  "coldStarts": [
+    {
+      "store": "fresh",
+      "processId": 30219,
+      "defaultEntryInvocations": 1,
+      "registeredClasses": 209,
+      "sourceOutcome": "HostNotBoundError: Host member 'cc.tween' is not bound",
+      "logSha256": "8ada7f2e0d40fb04099e6e2dd38e6abcf6a31149721d362212e5be80c533efb8",
+      "completedBeforeSceneListeners": 1,
+      "initializationReturned": false
+    },
+    {
+      "store": "returning",
+      "processId": 30333,
+      "defaultEntryInvocations": 1,
+      "registeredClasses": 209,
+      "sourceOutcome": "HostNotBoundError: Host member 'cc.tween' is not bound",
+      "logSha256": "d1c6e2cfa46c20e7762c80d31e65582c0fc5163509f8d623d0735ffe5dcfbc80",
+      "completedBeforeSceneListeners": 0,
+      "initializationReturned": false
+    }
+  ],
+  "scope": "Regular full offline export. Two windowed default Player cold starts. Source math and registered method readback in a separate windowed Player.",
+  "exportStatus": "partial",
+  "engineSha256": "6ff7859cfe0694f863a46ae8bc5050bcaa45854ba6dfd7a567480ba0069d7d57",
+  "sourceByteRanges": {
+    "clampf": {
+      "start": 1049568,
+      "end": 1049631,
+      "sha256": "274d3d0330c64c3e63211f817a9d8607c3f6af288721577eddbf0d923a004757"
+    },
+    "lerp": {
+      "start": 1049684,
+      "end": 1049718,
+      "sha256": "45949146997257f7879ac2ba53bf78bda2e4e70e107ad49b15f579c460626d31"
+    },
+    "touch": {
+      "start": 2074145,
+      "end": 2074377,
+      "sha256": "ec8c1f34512e9414b83858182c4dc07c966a417b7b9b10522ed7bcfda0d7d0ae"
+    },
+    "rotate": {
+      "start": 3219615,
+      "end": 3219796,
+      "sha256": "291978ab4cbaa5e625366b820b4b1d2885bd1baf6da5ad06dd2f04f44ff5d504"
+    },
+    "packageAdjacentRead": {
+      "start": 3158033,
+      "end": 3158081,
+      "sha256": "b818f8a9096d684a74e533d07e5baac6d5a1ff61ca6553e729cb7c9e49189a12"
+    }
+  },
+  "previousColdStartReceipt": "2026-11-18-cocos-canvas-player.json",
+  "defaultPlayerMode": "Windowed, no scene or entry override, 750x1334 requested",
+  "generatedHostSha256": "ff5b2621b9ee3ed55431f5dc327289845de00f0d81ecff0051e8c00ff9c53100",
+  "nextHost": {
+    "path": "cc.tween",
+    "propertyRead": {
+      "start": 3175930,
+      "end": 3175955,
+      "sha256": "4d21d4c955097aac48032a2cfcd1fb0a1c422791dafb4dcb9ea8905d4d9512c6"
+    },
+    "sourceConsumer": {
+      "start": 3176120,
+      "end": 3176166,
+      "sha256": "e43ce2f044402f31a3e87ed5f1091f201d6f23d011d2c4e12f7f1ceb4f483177"
+    },
+    "sourceConsumerDurationSeconds": 0.3,
+    "sourceProperty": "fillRange"
+  },
+  "sourceToPlayerComparison": {
+    "scope": "Compared the original engine and package JavaScript against a separate Unity Player using the default source assembly. Invoked the registered touch method with controlled input. The rotation class lies past the startup stop: exercised its unchanged exported C# expression in isolation with its original math and vector captures.",
+    "isolatedRotation": {
+      "originalSourceMethodId": "method@3219596",
+      "sourceBody": {
+        "start": 3219615,
+        "end": 3219796,
+        "sha256": "291978ab4cbaa5e625366b820b4b1d2885bd1baf6da5ad06dd2f04f44ff5d504"
+      },
+      "generatedModuleSha256": "476b378e16729f082e3570752ebc0b3aec949bf25c9102e0aca47e4b75ce9d7e",
+      "generatedMethodExpressionSha256": "81561f3bffa21014a3cff0f836c109d8709bcaccf369b22bcdd6c1b6b5010fe6",
+      "sameGeneratedExpressionInCheck": true,
+      "suppliedCapturedValues": [
+        "cc.misc.lerp",
+        "cc.Vec3"
+      ]
+    },
+    "sourcePackageAssemblyMatchesDefault": true,
+    "baselineSourceSha256": "21af08e48846f6ad1a2e0673b0c945358136723b1664f0cd1f6ec9b3df6c5cb5",
+    "samples": {
+      "clampResults": [
+        0,
+        4.5,
+        10,
+        10
+      ],
+      "lerpResults": [
+        5,
+        25,
+        17.5
+      ],
+      "stringLerp": "22",
+      "lexicalClamp": "2",
+      "noUpper": "undefined",
+      "preservesIdentity": true,
+      "missingFactor": true,
+      "positions": [
+        10,
+        0,
+        4.5
+      ],
+      "guideCalls": 3,
+      "angle": 25
+    },
+    "runs": [
+      {
+        "store": "fresh",
+        "processId": 31657,
+        "logSha256": "86c7092c8222818e92d04e5104c127b4f19ec34d7c196a1454903346397744de",
+        "readbackSha256": "eb7bee93830b8f448d95bae1dcf641937946475d960f68a9e43b862e50792ea4",
+        "screen": [
+          750,
+          1334
+        ],
+        "dpi": 255,
+        "safeArea": "(x:0.00, y:0.00, width:750.00, height:1334.00)",
+        "graphics": "Metal",
+        "registeredClasses": 209,
+        "framePushes": 211,
+        "framePops": 210,
+        "activeSourceFrameId": "ade4eWPcYhHOouYJRlbWxoG",
+        "touchMethodRegistered": true,
+        "rotationMethodRegistered": false,
+        "rotationMethodExercisedInIsolation": true,
+        "samplesMatched": [
+          "clampResults",
+          "lerpResults",
+          "stringLerp",
+          "lexicalClamp",
+          "noUpper",
+          "preservesIdentity",
+          "missingFactor",
+          "positions",
+          "guideCalls",
+          "angle"
+        ]
+      },
+      {
+        "store": "returning",
+        "processId": 31730,
+        "logSha256": "06f41d687397cd9b807dbab4a47a0a5e97a38ab4bb7370de4444c3d3a562a645",
+        "readbackSha256": "eb7bee93830b8f448d95bae1dcf641937946475d960f68a9e43b862e50792ea4",
+        "screen": [
+          750,
+          1334
+        ],
+        "dpi": 255,
+        "safeArea": "(x:0.00, y:0.00, width:750.00, height:1334.00)",
+        "graphics": "Metal",
+        "registeredClasses": 209,
+        "framePushes": 211,
+        "framePops": 210,
+        "activeSourceFrameId": "ade4eWPcYhHOouYJRlbWxoG",
+        "touchMethodRegistered": true,
+        "rotationMethodRegistered": false,
+        "rotationMethodExercisedInIsolation": true,
+        "samplesMatched": [
+          "clampResults",
+          "lerpResults",
+          "stringLerp",
+          "lexicalClamp",
+          "noUpper",
+          "preservesIdentity",
+          "missingFactor",
+          "positions",
+          "guideCalls",
+          "angle"
+        ]
+      }
+    ]
+  },
+  "regression": {
+    "passed": 500,
+    "skipped": 1,
+    "subtestsPassed": 265
+  }
+}

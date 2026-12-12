@@ -246,20 +246,20 @@ def prepare(audit_directory,output,previous_execution=None):
     # Retire only the known legacy type before compiling this independent candidate.
     # The Editor patch removes only its exactly audited missing slots; no source layout code executes.
     if not prior:flow.unlink();Path(str(flow)+'.meta').unlink()
-    (archive/'README.md').write_text('Frozen dev3 runtime layout source and attribution retained verbatim. Production replacement uses Unity layout components. The shared Linear notification parent is retained in the production subset; broader Linear migration is outside this fix. No legal conclusion is made.\n')
+    (archive/'README.md').write_text('Frozen dev3 runtime layout source and attribution retained verbatim. Production replacement uses Unity layout components. The shared Linear notification parent is retained in the production subset; broader Linear migration is outside this fix. No legal conclusion is made.\n', newline="\n")
     changed={c['sourceId']:c for c in report['cases']}
     for c in plan['components']:
         if c['sourceId']in changed:
             choice=changed[c['sourceId']];c.update(nativeLayoutMode=choice['mode'],nativeCellSize=choice['cellSize']or[],presentationPolicy='unity-layout-components-v2')
             if choice['sourceCellSize']is not None:c['cellSize']=choice['sourceCellSize']
     write_json(inside(project,paths['plan']),plan)
-    for name,relative in [('UnityImporter.cs',Path(paths['plan']).parent/'GreaRecoveryImporter.cs'),('UnityButtonAnimations.cs',Path(paths['plan']).parent/'NativeButtonAnimations.cs'),('UnityDynamicUi.cs','Assets/GreaRecovery/Editor/UnityDynamicUi.cs')]:
+    for name,relative in [('UnityImporter.cs',Path(paths['plan']).parent/'GreaRecoveryImporter.cs'),('UnityRuntimeComponentReferences.cs',Path(paths['plan']).parent/'UnityRuntimeComponentReferences.cs'),('UnityButtonAnimations.cs',Path(paths['plan']).parent/'NativeButtonAnimations.cs'),('UnityDynamicUi.cs','Assets/GreaRecovery/Editor/UnityDynamicUi.cs')]:
         inside(project,str(relative)).write_bytes(read(Path(__file__).parents[1]/'targets'/name))
     intrinsic=next(r['path']for r in load(read(root/'manifest.json',max_bytes=LIMIT),max_nodes=16_000_000,max_depth=128)['files']if r['path'].endswith('/IntrinsicGridLayoutGroup.cs'))
     inside(project,intrinsic).write_bytes(read(Path(__file__).parents[1]/'targets/IntrinsicGridLayoutGroup.cs'))
     helper=Path(__file__).parents[1]/'targets/UnityLayoutPatch.cs';helper_target=inside(project,(Path(paths['plan']).parent/'UnityLayoutPatch.cs').as_posix());helper_target.write_bytes(read(helper))
     import uuid
-    Path(str(helper_target)+'.meta').write_text('fileFormatVersion: 2\nguid: '+uuid.uuid5(uuid.NAMESPACE_URL,f'{IDENTITY_SALT}/native-layout-patch/editor-v1').hex+'\n')
+    Path(str(helper_target)+'.meta').write_text('fileFormatVersion: 2\nguid: '+uuid.uuid5(uuid.NAMESPACE_URL,f'{IDENTITY_SALT}/native-layout-patch/editor-v1').hex+'\n', newline="\n")
     patch_plan=dict(schemaVersion=1,source=str(root),sourceManifestSha256=report['sourceManifestSha256'],auditSha256=fingerprint(report_path),targetImportPlanSha256=fingerprint(inside(project,paths['plan'])),flowScriptGuid=report['flowScriptGuid'],targets=targets,deadlineUtc='set-at-execution',budgetSeconds=900)
     if prior:patch_plan.update(priorReadbackPath=previous_readback.relative_to(project).as_posix(),priorReadbackSha256=sha(prior['readback']),reusedAssets=prior['assets'])
     write_json(find_analysis(project,'layout-patch-plan.json'),patch_plan)
@@ -408,10 +408,10 @@ def finish(execution,output):
     for target in source_targets:
         modes='; '.join(c['sourceId'].split('#')[-1]+' → '+c['mode']+(' (disabled; authored rectangles retained)'if not c['enabled']else'')for c in target['cases'])
         text.append('|'+target['path']+'|'+target['guid']+'|'+modes+'|')
-    (root/'Docs/NATIVE-LAYOUT-PATCH.md').write_text('\n'.join(text)+'\n')
+    (root/'Docs/NATIVE-LAYOUT-PATCH.md').write_text('\n'.join(text)+'\n', newline="\n")
     structure=root/'Docs/PROJECT-STRUCTURE.md'
-    structure.write_text(structure.read_text()+'\n## Native layout exception register\n\nIntrinsicGridLayoutGroup inherits Unity GridLayoutGroup: priority 1 prevents background Image metrics overriding content; empty vertical metrics collapse to padding. Plain GridLayoutGroup plus ContentSizeFitter was rejected for these two observed behaviors; HorizontalLayoutGroup covers the fixed heterogeneous row but cannot represent its uniform wrapping neighbors. No placement algorithm or source graph exists in this component. NativeLinearLayoutGroup and its notification base remain a separately scoped legacy dependency; this patch does not claim their migration. See NATIVE-LAYOUT-PATCH.md.\n')
-    start=root/'Docs/START-HERE.md';start.write_text('Current incremental native layout layer: [NATIVE-LAYOUT-PATCH.md](NATIVE-LAYOUT-PATCH.md). Editor subset verified; Player/business/pixel parity not_run. Original dev3 reports remain historical.\n\n'+start.read_text())
+    structure.write_text(structure.read_text()+'\n## Native layout exception register\n\nIntrinsicGridLayoutGroup inherits Unity GridLayoutGroup: priority 1 prevents background Image metrics overriding content; empty vertical metrics collapse to padding. Plain GridLayoutGroup plus ContentSizeFitter was rejected for these two observed behaviors; HorizontalLayoutGroup covers the fixed heterogeneous row but cannot represent its uniform wrapping neighbors. No placement algorithm or source graph exists in this component. NativeLinearLayoutGroup and its notification base remain a separately scoped legacy dependency; this patch does not claim their migration. See NATIVE-LAYOUT-PATCH.md.\n', newline="\n")
+    start=root/'Docs/START-HERE.md';start.write_text('Current incremental native layout layer: [NATIVE-LAYOUT-PATCH.md](NATIVE-LAYOUT-PATCH.md). Editor subset verified; Player/business/pixel parity not_run. Original dev3 reports remain historical.\n\n'+start.read_text(), newline="\n")
     files=[]
     for directory in ['Assets','Packages','ProjectSettings','Analysis','Docs','SourceRecovery']:
         for file in sorted((root/directory).rglob('*')):
@@ -467,7 +467,7 @@ def bundle(delta_directory,output):
         guards=['Resolve exact existing asset GUIDs and old hashes; changed/manual content requires merge','Preserve all existing asset meta GUIDs and unrelated native component/object local IDs','Verify all legacy script GUID references and C# type users in the actual game before deleting the retired source/meta','Apply all coupled Prefabs and the IntrinsicGridLayoutGroup adapter together, then perform the game owner native compile/readback','This package contains no Library, original media pool or full project reimport; no game was modified'],
         limitations=delta.get('probeLimitations',[]),player='not_run',business='not_run',pixelParity='not_run')
     write_json(out/'adoption-manifest.json',package)
-    (out/'README.md').write_text('Verified native layout delta; not applied to any game.\n\n50 Prefabs + one runtime adapter, with two retired source/meta deletion instructions. Preserve existing meta GUIDs. Check each old SHA and all actual game references/type users before adoption; merge manual changes. Do not copy conversion helpers or warm caches into the game. SourceAttribution retains original code/license. Evidence is limited to native layout/identity and six representative Editor probes; source Label text/Player/business/pixel parity limits remain explicit. See adoption-manifest.json for exact paths, old/new hashes, actual component identity mappings and requirements.\n')
+    (out/'README.md').write_text('Verified native layout delta; not applied to any game.\n\n50 Prefabs + one runtime adapter, with two retired source/meta deletion instructions. Preserve existing meta GUIDs. Check each old SHA and all actual game references/type users before adoption; merge manual changes. Do not copy conversion helpers or warm caches into the game. SourceAttribution retains original code/license. Evidence is limited to native layout/identity and six representative Editor probes; source Label text/Player/business/pixel parity limits remain explicit. See adoption-manifest.json for exact paths, old/new hashes, actual component identity mappings and requirements.\n', newline="\n")
     archive=out/'grea-recovery-native-layout-delta.zip'
     with zipfile.ZipFile(archive,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=6)as zipped:
         for file in sorted(payload.rglob('*')):

@@ -7,10 +7,12 @@ names under Scripts/, and Plugins/TextMesh Pro stay where Unity expects them. Un
 """
 import re
 import shutil
+from collections import defaultdict
 from pathlib import Path,PurePosixPath
-from grea.recovery.io import read, load, write_json
+from grea.recovery.io import read, load, sha, write_json
 from grea.recovery.layout import LayoutPlanner, casing
 from grea.recovery.layout import standard
+from grea.recovery.unity.unity_payloads import local_container_members
 
 TYPE_ROOTS={'texture2d','sprite','material','monobehaviour','textasset','animationclip','animatorcontroller','animatoroverridecontroller','shader',
     'font','mesh','audioclip','physicmaterial','physicsmaterial2d','cubemap','rendertexture','spriteatlas','videoclip','avatar','prefabinstance',
@@ -104,11 +106,27 @@ def _meta(relative):
     return dict(bundle='',logicalPath='/'.join(parts))
 
 
-def plan(project,overrides=None):
+def resource_text_origins(document, container_sha256):
+    """Identify byte-exact UTF-8 TextAssets in the original Resources namespace."""
+    for logical, serialized, source in local_container_members(document):
+        lowered = logical.casefold()
+        if (source.get('classId') != 49 or not lowered.startswith('assets/') or
+                'resources' not in lowered.split('/')[1:-1] or not lowered.endswith('.bytes') or
+                lowered.endswith('.dll.bytes')):
+            continue
+        payload = source.get('data', {}).get('m_Script')
+        if isinstance(payload, str) and '\x00' not in payload:
+            yield lowered, container_sha256, serialized, source['pathId'], sha(payload.encode('utf-8'))
+
+
+def plan(project,overrides=None,*,resource_text=()):
     """Moves for the provider export. Pure: reads files, writes nothing."""
     project=Path(project);assets=project/'Assets'
     files=sorted(p.relative_to(project).as_posix() for p in assets.rglob('*') if p.is_file() and p.suffix!='.meta')
     referenced=referenced_guids(assets);planner=LayoutPlanner('unity',overrides=overrides or {})
+    text_origins = defaultdict(set)
+    for logical, *origin in resource_text:
+        text_origins[logical].add(tuple(origin))
     moves=[];claimed=set();content=standard.ROOTS['unity']['content']
     for relative in files:
         if relative.startswith(KEEP_ROOTS):planner.claim(relative)
@@ -131,16 +149,24 @@ def plan(project,overrides=None):
         if parts[1]=='Editor':
             move(relative,standard.RECOVERY['source']+'/Provider/'+'/'.join(parts[1:]),'evidence','provider-editor-code');continue
         kind=kind_of(path,relative);guid=_meta_guid(path)
-        if path.suffix.lower()=='.bytes' and guid not in referenced and path.stem.lower() not in PACKAGE_RESOURCES:
-            section=standard.RECOVERY['source']+'/Provider' if path.stem.lower().endswith('.dll') else standard.RECOVERY['config']
-            move(relative,section+'/'+casing.safe_path('/'.join(parts[1:])),'evidence','unreferenced-raw-table');continue
         lowered=[p.lower() for p in parts]
+        resource_text_match = False
+        unreferenced_table = (path.suffix.lower() == '.bytes' and guid not in referenced and
+                              path.stem.lower() not in PACKAGE_RESOURCES)
+        if unreferenced_table:
+            origins = text_origins.get(relative.casefold(), ())
+            resource_text_match = (len(origins) == 1 and 'resources' in lowered[1:-1] and guid is not None and
+                                   sha(read(path, max_bytes=128*1024**2)) == next(iter(origins))[-1])
+            if not resource_text_match:
+                section=standard.RECOVERY['source']+'/Provider' if path.stem.lower().endswith('.dll') else standard.RECOVERY['config']
+                move(relative,section+'/'+casing.safe_path('/'.join(parts[1:])),'evidence','unreferenced-raw-table');continue
         if 'resources' in lowered[1:-1]:
             # Resources.Load keys survive: exact relative key below a typed Resources folder (GREA STR rule).
             at=lowered.index('resources',1);key='/'.join(parts[at+1:])
             typ=planner.types.get({'native':'sfx','font-asset':'font','controller':'animation','scene':'data'}.get(kind,kind)) or planner.types['data']
             if kind=='sprite' and path.suffix.lower()=='.asset':typ=planner.types['standalone_sprite']
-            move(relative,content+'/'+typ+'/Resources/'+key,kind,'resources-key-kept');continue
+            reason = 'source-text-resources-key-kept' if resource_text_match else 'resources-key-kept'
+            move(relative,content+'/'+typ+'/Resources/'+key,kind,reason);continue
         requests.append((relative,kind,path.suffix,'',_meta(relative),None))
     planner.reserve(requests)
     for relative,kind,suffix,variant,metadata,_ in requests:
@@ -181,7 +207,7 @@ def update_receipts(project,moves):
     return changed
 
 
-def relocate(project,overrides=None):
-    planned=plan(project,overrides);moved=apply(project,planned)
+def relocate(project,overrides=None,*,resource_text=()):
+    planned=plan(project,overrides,resource_text=resource_text);moved=apply(project,planned)
     write_json(Path(project)/standard.analysis('unity-relocation.json'),dict(planned,moved=moved))
     return dict(moved=moved,layout=standard.VERSION,report='Analysis/Mappings/unity-relocation.json')

@@ -38,7 +38,7 @@ def render(expression,language,depth=0):
     fail('CODE_MATH_EXPRESSION',str(kind),'Unsupported expression; no raw source interpolation')
 
 
-def emit(source,model_path,helper,dependencies,output,selected,language='ts',namespace=DEFAULT_NAMESPACE,context=None,typeof_source=None,root_namespace='Game'):
+def emit(source,model_path,helper,dependencies,output,selected,language='ts',namespace=DEFAULT_NAMESPACE,context=None,typeof_source=None,root_namespace='Grea'):
     from grea.recovery.code.js.code_model import inspect
     from grea.recovery.targets.unity import guid
     from grea.recovery.targets.cocos import identity, meta
@@ -114,7 +114,7 @@ def emit(source,model_path,helper,dependencies,output,selected,language='ts',nam
     return contract
 
 
-def prepare(recovered,spec,namespace,output,root_namespace='Game'):
+def prepare(recovered,spec,namespace,output,root_namespace='Grea'):
     """Called with fresh static module-index records from the explicit input set."""
     from grea.recovery.code.js.code_model import inspect
     data=spec['data']

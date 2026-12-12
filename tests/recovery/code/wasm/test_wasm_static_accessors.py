@@ -57,6 +57,20 @@ def test_readonly_fields_require_their_own_constructor_and_interface_needs_ances
     assert 'this.@Value ='in lower(body,{8:f},[],void,**opts,constructor_kind='.ctor')['source']
     for extra in [dict(),dict(constructor_kind='.cctor'),dict(constructor_kind='.ctor',owner_index=8)]:
         with pytest.raises(ValueError,match='readonly field store'):lower(body,{8:f},[],void,**(opts|extra))
+    # The constructor keeps its receiver in another local; the store still has to name `this`.
+    copy=bytes.fromhex('01017f 2000 2101 2001 4101 360208 0b')
+    for extra in (dict(),dict(force_definition_webs=True)):
+        kept=lower(copy,{8:f},[],void,**opts,constructor_kind='.ctor',**extra)
+        assert 'this.@Value =' in kept['source']
+        assert [op['metadataFieldIndex'] for op in kept['stateIR']['operations']
+                if op['kind']=='readonly-store-through-receiver-copy']==[f.get('metadataFieldIndex')]
+        for wrong in (dict(),dict(constructor_kind='.cctor'),dict(constructor_kind='.ctor',owner_index=8)):
+            with pytest.raises(ValueError,match='readonly field store'):lower(copy,{8:f},[],void,**(opts|extra|wrong))
+    # A local that holds another object of the owner's type is not the receiver.
+    other=dict(name='other',identity='owner',storage='reference',type='Probe',typeDefinitionIndex=7)
+    foreign=bytes.fromhex('01017f 2001 2103 2003 4101 360208 0b')
+    with pytest.raises(ValueError,match='readonly field store'):
+        lower(foreign,{8:f},[other],void,**opts,constructor_kind='.ctor')
     target=dict(identity='interface:9',storage='reference',type='ISink',interface=True,typeDefinitionIndex=9)
     for name in ['string','Widget']:
         with pytest.raises(ValueError,match='identities differ'):
@@ -68,6 +82,25 @@ def test_float_constant_declarations_retain_csharp_literal_type():
     source,_=render_owner('public class Probe','','public const float Rate = 1E-05;\nprivate const float Step = 0.15;\npublic const string Label = "0.15";',[],{})
     assert 'float Rate = 1E-05f;'in source and 'float Step = 0.15f;'in source
     assert 'string Label = "0.15";'in source
+
+
+def test_enclosing_static_field_read_write_requires_lexical_source_identity(tmp_path):
+    from recovery.code.wasm.test_erased_receiver import run_managed
+    entry=dict(field('int','int','hidden','int'),sourceFieldVisibility=1,declaringTypeIndex=7,
+               metadataFieldIndex=34,lexicalStaticAccess=9)
+    body=bytes.fromhex('0041e40028020028025c410736020841e40028020028025c2802080b')
+    def recover(owner,entry):
+        return lower(body,{},[],dict(identity='int',storage='int',type='int'),object_abi=True,static=True,
+                     static_fields={7:dict(type='Outer',fields={8:entry})},resolve_usage=resolve,owner_index=owner)
+    r=recover(9,entry)
+    assert [(e['metadataFieldIndex'],e['store']) for e in r['stateIR']['operations']
+            if e['kind']=='enclosing-static-field']==[(34,True),(34,False)]
+    run_managed(tmp_path,'class Outer { private static int hidden; class Inner { public static int Run() { '+
+                r['source']+' } } static int Main() { return Inner.Run()==7 && hidden==7 ? 0 : 1; } }')
+    with pytest.raises(ValueError,match='proven original accessor'):
+        recover(10,entry)
+    with pytest.raises(ValueError,match='readonly'):
+        recover(9,dict(entry,sourceFieldReadonly=True))
 
 
 def test_generated_capture_fields_use_identity_and_unknown_names_stay_unrepresentable():
@@ -89,3 +122,23 @@ def test_select_preserves_closed_generic_identity_for_reference_conversion():
     assert seen and 'closed-reference-conversion'in str(result['stateIR'])
     with pytest.raises(ValueError,match='identities differ'):
         lower(bytes.fromhex('002001410041011b0b'),{},[source],target,object_abi=True,reference_assignable=lambda a,b:False)
+
+
+def test_static_getter_may_run_the_reviewed_owner_class_initializer_before_copying():
+    # get_zero() of a value type with a static constructor: class init on the owner, then the copy.
+    plain=getter(2,0)
+    load=bytes.fromhex('41')+leb(100)+bytes.fromhex('28020028025c2101')
+    init=bytes.fromhex('41')+leb(100)+bytes.fromhex('28020041')+leb(55)+bytes.fromhex('110000')
+    body=plain.replace(load,init+load,1)
+    helper=dict(functionIndex=55,sha256='c'*64)
+    options=dict(size=8,type_index=7,resolve_usage=resolve,initializer=dict(kind='direct',index=9))
+    seen=[]
+    assert copied_static_offset(body,class_initializers={('indirect',55,0):dict(allowedTypes=[7],sourceHelper=helper)},initialization=seen,**options)==0
+    assert seen==[helper]
+    with pytest.raises(ValueError,match='non-owner initializer'):
+        copied_static_offset(body,**options)
+    with pytest.raises(ValueError,match='non-owner initializer'):
+        copied_static_offset(body,class_initializers={('indirect',55,0):dict(allowedTypes=[8],sourceHelper=helper)},**options)
+    late=plain[:-1]+bytes.fromhex('41')+leb(100)+bytes.fromhex('28020041')+leb(55)+bytes.fromhex('1100000b')
+    with pytest.raises(ValueError,match='initializes after copying'):
+        copied_static_offset(late,class_initializers={('indirect',55,0):dict(allowedTypes=[7],sourceHelper=helper)},**options)

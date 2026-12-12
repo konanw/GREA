@@ -112,7 +112,7 @@ def _gate(stage, plan, journal, editor, mode, budget):
     interrupted=[];handlers={};process=None
     native_lock(safe(plan['targetRoot']))
     try:
-        with (stage/('intake-'+mode+'-console.log')).open('w') as stream:
+        with (stage/('intake-'+mode+'-console.log')).open('w', newline="\n") as stream:
             process=subprocess.Popen(args,env=editor_environment('GREA_DEVELOPMENT_INTAKE_JOB',path),cwd=plan['targetRoot'],stdout=stream,stderr=subprocess.STDOUT)
             journal.update(state='native-'+mode,pid=process.pid,processExited=False);write_json(stage/'journal.json',journal)
             for number in (signal.SIGINT,signal.SIGTERM): handlers[number]=signal.signal(number,lambda n,f:interrupted.append(n))

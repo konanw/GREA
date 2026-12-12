@@ -85,7 +85,7 @@ def copy_inputs(project, target):
 
 
 def freeze_expectations(project, rows, output):
-    with (output/"roots.tsv").open("x",encoding="utf-8") as roots, (output/"references.tsv").open("x",encoding="utf-8") as refs:
+    with (output/"roots.tsv").open("x",encoding="utf-8", newline="\n") as roots, (output/"references.tsv").open("x",encoding="utf-8", newline="\n") as refs:
         for row in rows:
             path = project/row["assetPath"]
             raw = path.read_bytes()
@@ -192,7 +192,7 @@ def run(args):
             raise ValueError(f"{phase}: Unity exited {proc.returncode}; see {output}/{phase}.log")
         receipts[phase] = phase_results(output,phase,rows,version[1])
     failed = 0
-    with (output/"results.jsonl").open("x",encoding="utf-8") as dest:
+    with (output/"results.jsonl").open("x",encoding="utf-8", newline="\n") as dest:
         for row in rows:
             observed = [receipts[p][row["guid"]] for p in ("save","cold","repeat")]
             errors = {r["error"] for r in observed if r["error"]}
@@ -207,7 +207,7 @@ def run(args):
                    verified=len(rows)-failed,partial=failed,phases=list(receipts),nativeProbeSha256=hash_file(template)["sha256"],
                    captureProbeSha256=hash_file(scripts/"StaticSetCapture.cs")["sha256"],
                    captures=sum(bool(r.get("capture")) for r in rows),gameplay="not_run",adoption="not_run")
-    (output/"summary.json").write_text(json.dumps(summary,indent=2)+"\n",encoding="utf-8")
+    (output/"summary.json").write_text(json.dumps(summary,indent=2)+"\n",encoding="utf-8", newline="\n")
     print(json.dumps(summary))
     return int(bool(failed))
 

@@ -1,0 +1,53 @@
+#!/bin/sh
+# Development stack: ./stack.sh single|distributed up|down|purge|restart|probe|ps|logs
+#   up     build the image if missing, prepare private secrets once, start MySQL and Redis,
+#          apply migrations explicitly, start the servers and wait for the gateway
+#   down   stop and keep the MySQL volume; purge also deletes it
+#   probe  distributed only: from chat's identity, every other role's internal listener must refuse
+#          plaintext, a client without a certificate and a method chat may not call
+set -eu
+cd "$(dirname "$0")"
+profile="${1:?usage: stack.sh single|distributed up|down|purge|ps|logs}"
+action="${2:-up}"
+case "$profile" in single|distributed) ;; *) echo "profile is single or distributed" >&2; exit 2 ;; esac
+dc() { docker compose --env-file ".local/$profile/compose.env" -f "compose.$profile.yaml" "$@"; }
+# The published port accepts connections before the server listens (curl then sees an empty reply,
+# which --retry does not cover), so poll explicitly.
+wait_gateway() {
+    for _ in $(seq 60); do
+        curl --fail --silent --max-time 2 "http://127.0.0.1:$port/healthz" >/dev/null 2>&1 && return 0
+        sleep 1
+    done
+    echo "gateway on port $port did not become healthy" >&2
+    return 1
+}
+port=__PORT_SINGLE__
+[ "$profile" = distributed ] && port=__PORT_DISTRIBUTED__
+case "$action" in
+up)
+    image="${__ENV___IMAGE:-__GAME__-server:local}"
+    sh ./build_image.sh "$image"   # always rebuild: a stale image must never be served silently
+    [ -d ".local/$profile" ] || python3 -I ./prepare_local.py "$profile" --image "$image"
+    dc up -d --wait mysql redis
+    if [ "$profile" = single ]; then
+        dc run --rm --no-deps server migrate -config /app/__OUT__/configs/single.json
+    else
+        for owner in __OWNERS__; do
+            dc run --rm --no-deps "$owner" migrate -config "/app/__OUT__/configs/distributed/$owner.json"
+        done
+    fi
+    dc up -d --wait
+    wait_gateway
+    echo "ready: http://127.0.0.1:$port  (devtoken allowlist: $(pwd)/.local/$profile/login/devtokens)"
+    ;;
+down) dc down ;;
+purge) dc down -v ;;
+restart) shift 2; dc restart "$@"; wait_gateway ;;
+probe)
+    [ "$profile" = distributed ] || { echo "probe checks the distributed profile's mutual TLS" >&2; exit 2; }
+    for role in gateway login world game billing; do
+        dc run --rm --no-deps chat probe -config /app/__OUT__/configs/distributed/chat.json -target "$role"
+    done
+    ;;
+*) shift 2 2>/dev/null || true; dc "$action" "$@" ;;
+esac

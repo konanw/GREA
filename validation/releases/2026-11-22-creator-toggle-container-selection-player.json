@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "scope": "Serialized ToggleContainer selection events in a Unity whole-package Player",
+  "sourceSemantics": {
+    "creator24": "Creator 2.4.15 uses direct child Toggles and invokes checkEvents when a toggle becomes selected.",
+    "creator38": "Creator 3.8.8 resolves enabled Toggles on direct children and retains the selected Toggle and custom event data in checkEvents."
+  },
+  "editor": {
+    "engine": "Unity 6000.6.2f1 macOS",
+    "rebuiltSourceGraphs": 5,
+    "sourceSceneImported": true,
+    "signedPlayerBuilt": true,
+    "graphReceiptSha256": "a96c24a692353fb2d288b320d1ecf386d94057e2af343bf9d17e01bc20d440c7",
+    "buildLogSha256": "872697ca92264629a6fb1ce75fc1d8059e6c992b54d410a06e99295a1e6126f0"
+  },
+  "player": {
+    "sourceBaseline": "24",
+    "graphics": "Metal",
+    "viewport": [
+      750,
+      1334
+    ],
+    "checks": [
+      "Cold start an existing save and open its original collection window.",
+      "A virtual pointer selects a direct child Toggle and visibly changes the selected tab.",
+      "The restored source callback refreshes the selected category.",
+      "Close the window and return to its original scene.",
+      "Shut down the Player and local authority and reopen the database with the same board, revision, and guide."
+    ],
+    "foregroundSamples": 85,
+    "playerBecameForeground": false,
+    "receiptSha256": "b49bda3c2ef757b08786df65f89d19d72bed8b784aa6df0409a024bf28324b6f",
+    "selectedFrameSha256": "41d71a20c1daf11a917fa20bf6196b8d2a38e06644b8104056df768a9791afa2"
+  },
+  "pytest": {
+    "passed": 37,
+    "subtestsPassed": 222
+  },
+  "remainingValidation": "The collection's virtual list still has clipped content. Creator 38 native Player behavior was not exercised by this run."
+}

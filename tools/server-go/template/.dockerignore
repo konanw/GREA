@@ -1,6 +1,0 @@
-*
-!Dockerfile
-!bin/
-!bin/role
-!config/
-!config/**

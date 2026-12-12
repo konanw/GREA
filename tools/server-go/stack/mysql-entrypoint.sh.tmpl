@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+# MySQL drops privileges before initialization. Stage only its own files in tmpfs.
+install -d -m 0700 -o mysql -g mysql /run/__GAME__-mysql
+for file in /run/mysql-input/*; do
+    install -m 0600 -o mysql -g mysql "$file" /run/__GAME__-mysql/
+done
+# The official entrypoint sources non-executable init scripts. Set the mode
+# inside the container because bind-mounted file modes vary by platform.
+install -m 0644 /opt/__GAME__/mysql-init.sh /docker-entrypoint-initdb.d/01-__GAME__.sh
+export MYSQL_ROOT_PASSWORD_FILE=/run/__GAME__-mysql/root.password
+exec /usr/local/bin/docker-entrypoint.sh "$@"

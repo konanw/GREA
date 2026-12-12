@@ -8,7 +8,7 @@ from grea.features.asset import resource_backend as rb
 
 def sha(p): return hashlib.sha256(p.read_bytes()).hexdigest()
 def put(p, value):
-    p.parent.mkdir(parents=True, exist_ok=True); p.write_text(value); return p
+    p.parent.mkdir(parents=True, exist_ok=True); p.write_text(value, newline="\n"); return p
 
 
 def fixture(tmp_path):
@@ -16,7 +16,9 @@ def fixture(tmp_path):
     path=put(project/asset,'source-image');meta=put(Path(str(path)+'.meta'),'guid: '+'a'*32+'\n')
     manifest=put(project/'Packages/manifest.json',json.dumps({'dependencies':{rb.PACKAGE:rb.SOURCE}}))
     lock=put(project/'Packages/packages-lock.json',json.dumps({'dependencies':{rb.PACKAGE:{'source':'git','version':rb.SOURCE,'hash':rb.REVISION}}}))
-    binding=put(project/rb.BINDING_RUNTIME,Path(rb.__file__).with_name('GreaAssetBinding.cs.txt').read_text())
+    binding=project/rb.BINDING_RUNTIME
+    binding.parent.mkdir(parents=True,exist_ok=True)
+    binding.write_bytes(Path(rb.__file__).with_name('GreaAssetBinding.cs.txt').read_bytes())
     assembly=put(project/rb.BINDING_ASSEMBLY,json.dumps({'name':'Grea.ResourceBindings','references':[],'autoReferenced':False}))
     evidence=put(tmp_path/'evidence.json','{}')
     spec=dict(schemaVersion=1,provider='yooasset-3.0.6',packageName='Recovered',dependencies={'manifest.json':sha(manifest),'packages-lock.json':sha(lock)},

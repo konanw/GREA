@@ -50,8 +50,13 @@ def normal_completion(body):
     return 'normal' in result and 'unknown' not in result
 
 
+# Naming notes that keep every statement: the source spelling is retained, nothing is dropped.
+NAMING_NOTES = frozenset(('identifier_collision_missing_binding_id',))
+
+
 def has_body_omission(diagnostics):
     """Never turn partially omitted or failed rendering into normal success."""
+    diagnostics = [row for row in diagnostics if row.get('code') not in NAMING_NOTES]
     return any(
         any(token in row.get('code', '') for token in ('unsupported', 'omitted', 'omission', 'recovery', 'missing', 'invalid_'))
         or 'omitted' in row.get('approximation', '')

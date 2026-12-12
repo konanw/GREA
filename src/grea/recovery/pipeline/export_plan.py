@@ -5,10 +5,10 @@ import re
 import tempfile
 from pathlib import Path
 
-from grea.recovery.byte_budgets import UNITY_INSTRUCTION, enforce
+from grea.recovery.byte_budgets import GENERATED_DOCUMENT_NODES, UNITY_INSTRUCTION, enforce
 from grea.recovery.io import fail, inside, load, read, safe, sha, new_output
 
-DOCUMENT_NODES = 16_000_000
+DOCUMENT_NODES = GENERATED_DOCUMENT_NODES
 DOCUMENT_LIMIT = 256 * 1024**2
 CHUNK = 4 * 1024**2
 MAX_FILES = 200_000

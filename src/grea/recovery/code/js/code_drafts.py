@@ -201,14 +201,34 @@ def _signature():
     root = Path(__file__).parents[2]
     parts = ("code/js/code_drafts.py", "code/js/code_draft_scope.py", "code/js/code_graph.py", "code-graph.cjs", "code/js/code_draft_render.py", "code/js/code_draft_parameters.py", "code/js/code_draft_completion.py", "code/js/code_regeneration.py",
              "code/js/code_draft_structure.py", "code/js/code_draft_values.py", "code/js/code_draft_objects.py", "code/js/code_draft_lexical.py", "code/js/code_draft_environment.py", "sources/module-structure.cjs", "sources/constructor-contract.cjs",
-             "io.py", "layout/casing.py", "sources/source-offsets.cjs", "sources/callback-receivers.cjs", "sources/acorn.cjs")
+             "io.py", "layout/casing.py", "sources/source-offsets.cjs", "sources/callback-receivers.cjs", "sources/acorn.cjs",
+             "code/js/class_shapes.py", "sources/class-shapes.cjs", "sources/component-calls.cjs", "sources/component-receivers.cjs",
+             "sources/source-bindings.cjs")
+    parts += ("code/js/code_draft_globals.py", "code/js/code_draft_library.py", "code/js/code_draft_host.py",
+              "code/js/code_draft_hosting.py", "code/js/code_host_cocos24.py", "code/js/code_host_storage.py", "code/js/code_host_canvas.py",
+              "code/js/code_host_tween.py", "code/js/code_host_tween24.py", "code/js/code_host_tween_easing.py")
     if (root / "code/js/code_draft_symbols.py").is_file():
         parts += ("code/js/code_draft_symbols.py",)
     return sha(encoded({name: sha(read(root / name)) for name in parts}))
 
 
-def prepare(source, expected_source_sha256=None, *, scope_manifest=None):
-    """Prepare all function drafts with bounded, one-row-at-a-time AST memory."""
+def prepare(source, expected_source_sha256=None, *, scope_manifest=None, host_profile=None, shared_runtime=None):
+    """Prepare all function drafts with bounded, one-row-at-a-time AST memory.
+
+    Member calls whose receiver the source proves an instance of a registered component class are marked, so the
+    native lowering can call the component once its class has left the host.
+    """
+    from grea.recovery.code.js.class_shapes import component_calls as typed_calls
+    from grea.recovery.code.js.code_draft_render import component_calls
+    with component_calls(typed_calls(safe(Path(source)))):
+        return _prepare(source, expected_source_sha256, scope_manifest=scope_manifest, host_profile=host_profile,
+                        shared_runtime=shared_runtime)
+
+
+def _prepare(source, expected_source_sha256=None, *, scope_manifest=None, host_profile=None, shared_runtime=None):
+    from grea.recovery.code.js import code_host_cocos24
+    if host_profile not in (None, code_host_cocos24.PROFILE_NAME):
+        fail("CODE_DRAFT_HOST_PROFILE", "host_profile", "Unknown script-registration profile")
     source = safe(Path(source))
     raw = read(source)
     source_sha = sha(raw)
@@ -228,8 +248,12 @@ def prepare(source, expected_source_sha256=None, *, scope_manifest=None):
     classes = class_by_binding = class_names = {}
     buckets, bucket_names, bucket_paths, bucket_module_ids, bucket_groups = set(), {}, {}, {}, {}
     grouped, used_names, field_name_sources = {}, {}, {}
-    namespace = "GreaRecovery.Generated.Drafts.Source" + digest
+    namespace = "Grea.Generated.Drafts.Source" + digest
     value_adapter = 'GreaJsValues_' + digest
+    if shared_runtime is not None:
+        # A projected engine module uses the same JavaScript objects and globals as the game.
+        namespace = shared_runtime['namespace'] + '.Engine' + digest
+        value_adapter = shared_runtime['valueAdapter']
     indexed_emitted = auxiliary_emitted = 0
     auxiliary_extracted = auxiliary_embedded = auxiliary_with_captures = 0
     symbol_planner = None
@@ -270,7 +294,8 @@ def prepare(source, expected_source_sha256=None, *, scope_manifest=None):
     from grea.recovery.code.js.code_draft_structure import ModuleStructure
     scope = DraftScope(raw, scope_manifest)
     structure = ModuleStructure(raw, scope)
-    for row in scope.records(draft_records(source)):
+    records = draft_records(source, package_factories=True) if host_profile else draft_records(source)
+    for row in scope.records(records):
         kind = row.get("record")
         if kind == 'structure':
             structure.accept(row)
@@ -822,13 +847,29 @@ def prepare(source, expected_source_sha256=None, *, scope_manifest=None):
     dependencies = _dependencies(function_meta, classes, class_by_binding, bucket_module_ids)
     requests, owners, code_module_ids = [], {}, []
     from grea.recovery.code.js.code_draft_values import source as value_adapter_source
+    from grea.recovery.code.js.code_draft_host import surface as host_surface_of, summary as host_summary
+    host_surface = host_surface_of(header.get('hostReferences'), scope.ranges)
     adapter_path = f'{draft_root}/Support/{value_adapter}.cs'
     adapter_id = _module_id(adapter_path)
-    if buckets or environment_files:
+    host_binding = None
+    if buckets or environment_files or host_profile:
         files[adapter_path] = value_adapter_source(namespace, value_adapter)
-        owners[adapter_path] = adapter_id
-        requests.append(dict(id=adapter_id, sourceFingerprint=sha(files[adapter_path]), dependencies=[],
-                             targetPaths=[adapter_path], sourceMethodMappings=[]))
+        support_paths = [adapter_path]
+        fingerprint = sha(files[adapter_path])
+        if host_profile:
+            profile_class = value_adapter + 'Cocos24Registration'
+            profile_path = f'{draft_root}/Support/{profile_class}.cs'
+            files[profile_path] = code_host_cocos24.source(namespace, value_adapter, host_surface)
+            support_paths.append(profile_path)
+            fingerprint = sha(encoded({p: sha(files[p]) for p in support_paths}))
+            host_binding = dict(name=host_profile, path=profile_path, sha256=sha(files[profile_path]),
+                                targetClass=profile_class, namespace=namespace, valueAdapter=value_adapter,
+                                entry=header.get('packageEntry'), boundPaths=list(code_host_cocos24.BOUND_PATHS),
+                                rootFactories=[dict(packageId=m['packageId'], sourceId=m['sourceId'], targetClass=m['targetClass'])
+                                               for m in module_environments if m.get('packageId')])
+        owners.update({p: adapter_id for p in support_paths})
+        requests.append(dict(id=adapter_id, sourceFingerprint=fingerprint, dependencies=[],
+                             targetPaths=support_paths, sourceMethodMappings=[]))
         code_module_ids.append(adapter_id)
     for bucket in sorted(buckets):
         path, module_id = bucket_paths[bucket], bucket_module_ids[bucket]
@@ -1002,6 +1043,8 @@ def prepare(source, expected_source_sha256=None, *, scope_manifest=None):
             sourceSha256=module['sourceSha256'],targetPath=module['targetPath'],targetPaths=module['targetPaths'],
             parentModuleId=module['parentModuleId'],bindings=len(module['bindings']),parts=len(module['parts']),
             exclusions=len(module['excluded']),blocked=len(module['blocked']),diagnostics=len(module['diagnostics'])))
+    host_surface_path = f"Analysis/Code/Drafts/{digest}/host-surface.json"
+    files[host_surface_path] = json.dumps(host_surface, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode()
     report = {"schemaVersion": 1, "status": "full_source_csharp_drafts; compile_excluded",
         "source": {"sha256": source_sha, "bytes": len(raw)}, "sourcePath": source_path,
         "draftRoot": draft_root, "reportPath": report_path, "documentationPath": docs_path,
@@ -1015,7 +1058,7 @@ def prepare(source, expected_source_sha256=None, *, scope_manifest=None):
         "draftSymbols": symbol_planner.summary() if symbol_planner else None,
         "moduleRecoveryPlan": structure_reference,
         "moduleEnvironments": environment_refs,
-        "expressionAdapters": ([dict(path=adapter_path, kind='CLR_source_truthiness_and_short_circuit', recoveredSourceFunctions=0)] if buckets or environment_files else []),
+        "expressionAdapters": ([dict(path=adapter_path, kind='CLR_source_truthiness_and_short_circuit', recoveredSourceFunctions=0)] if adapter_path in files else []),
         "details": detail_paths,
         "modules": [{"id": row["id"], "targetPaths": row["targetPaths"],
             "dependencies": row["dependencies"], "methodIds": [item.get("sourceMethodId") for item in row["sourceMethodMappings"]]}
@@ -1023,6 +1066,7 @@ def prepare(source, expected_source_sha256=None, *, scope_manifest=None):
         "properties": property_reports,
         "constructors": constructor_reports,
         "callbackReceiverContracts": header.get('draftReceiverContracts', []),
+        "hostSurface": dict(host_summary(host_surface), path=host_surface_path, sha256=sha(files[host_surface_path])),
         "functions": sorted(function_index, key=lambda item: (item.get("sourceBytes", {}).get("start", 0), item.get("methodId", ""))),
         "diagnostics": {"count": sum(diagnostic_counts.values()), "countsByCode": diagnostic_counts,
             "examples": diagnostic_examples},
@@ -1031,6 +1075,8 @@ def prepare(source, expected_source_sha256=None, *, scope_manifest=None):
             "Dynamic and unsupported semantics are approximate and have source-linked diagnostics.",
             "Business/SDK classification is unknown unless supported by separate evidence.",
             "This output does not execute source code or introduce a JavaScript runtime."]}
+    if host_binding is not None:
+        report["hostProfile"] = host_binding
     if scope.report is not None:
         report["scope"] = scope.report
         coverage["indexedMethodsInScope"] = coverage["indexedMethodsInSource"]
@@ -1054,6 +1100,7 @@ def prepare(source, expected_source_sha256=None, *, scope_manifest=None):
     evidence_paths.extend(environment_detail_paths)
     if structure_reference:
         evidence_paths.append(structure_reference['path'])
+    evidence_paths.append(host_surface_path)
     owners.update({path: evidence_id for path in evidence_paths})
     evidence_fingerprint = sha(encoded({"sourceSha256": source_sha, "reportSha256": sha(files[report_path]),
         "docsSha256": sha(doc), "detailShards": {row["path"]: sha(files[row["path"]]) for row in detail_paths},
@@ -1066,11 +1113,11 @@ def prepare(source, expected_source_sha256=None, *, scope_manifest=None):
         "reportPath": report_path, "documentationPath": docs_path, "sourceSha256": source_sha,
         "sourceBytes": len(raw)}
 
-def emit(source, out, expected_source_sha256=None, *, reuse_from=None, expected_manifest_sha256=None, scope_manifest=None):
+def emit(source, out, expected_source_sha256=None, *, reuse_from=None, expected_manifest_sha256=None, scope_manifest=None, host_profile=None):
     """Write one fresh owned draft candidate, optionally reusing verified files."""
     import copy
     from grea.recovery.output_limits import WHOLE_BYTES, WHOLE_FILES
-    prepared = prepare(source, expected_source_sha256, scope_manifest=scope_manifest)
+    prepared = prepare(source, expected_source_sha256, scope_manifest=scope_manifest, host_profile=host_profile)
     if bool(reuse_from) != bool(expected_manifest_sha256):
         fail("CODE_DRAFT_REUSE_IDENTITY", "$", "Reuse requires candidate path and exact manifest SHA-256")
     # Keep source call dependencies in report/manifest for review, but omit them

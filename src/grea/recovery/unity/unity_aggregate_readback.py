@@ -19,7 +19,7 @@ FINAL_FIELDS = {'staticPreview', 'staticPreviews', 'nativeFiles', 'staticSpineRe
 
 # Public fields emitted by the Unity Readback DTO for this pinned format.
 FIELDS = FINAL_FIELDS | set('''components sceneComponents sceneComponentContract sceneComponentPhase
-    staticPresentationValidation materialBinding prefabInstances candidatePrefabInstances nativeScope
+    launchScene staticPresentationValidation materialBinding prefabInstances candidatePrefabInstances nativeScope
     sourceGraphVerification gallery numericCodeBindings numericCodeExercise status unityVersion prefabGuid
     sceneGuid importPlanSha256 sourceManifestSha256 spriteCount nodeCount missingScripts editableRoundtrip
     sceneReopened previewPath previewSha256 previewError colorSpace staticRetainedAssetReadback dynamicUiProbes
@@ -87,16 +87,12 @@ def parse_field(data, start, end):
     return rows
 
 
-def prefab_rows(root, data, bounds, instruction, plan_sha):
-    start, end = bounds
-    cursor = start
+def independent_prefabs(root, instruction, plan_sha):
     directory = inside(root, 'Analysis/Readback/Prefabs')
     files = {p.name for p in directory.iterdir()}
     specs = instruction['sourcePrefabs']
     require(0 < len(specs) == len(files) <= 25_000, 'Independent receipt count differs')
-    rows = []
-    sequence = hashlib.sha256()
-    for index, spec in enumerate(specs):
+    for spec in specs:
         path = spec['path']
         meta = inside(root, path+'.meta')
         ids = re.findall(rb'(?m)^guid: ([a-f0-9]{32})$', read(meta, max_bytes=MIB))
@@ -112,14 +108,68 @@ def prefab_rows(root, data, bounds, instruction, plan_sha):
                 and row.get('sourceManifestSha256') == instruction['sourceManifestSha256']
                 and row.get('prefabSha256') == fingerprint(inside(root, path))
                 and row.get('prefabMetaSha256') == fingerprint(meta), 'Prefab receipt identity differs: '+path)
+        yield spec, row, raw
+    require(not files, 'Extra independent Prefab receipts')
+
+
+def prefab_rows(root, data, bounds, instruction, plan_sha):
+    start, end = bounds
+    cursor = start
+    rows = []
+    sequence = hashlib.sha256()
+    for index, (spec, row, raw) in enumerate(independent_prefabs(root, instruction, plan_sha)):
         embedded = (b'[\n        ' if index == 0 else b',\n        ') + raw.replace(b'\n', b'\n        ')
         require(cursor+len(embedded) <= end and data[cursor:cursor+len(embedded)] == embedded,
-                'Aggregate Prefab order or content differs: '+path)
+                'Aggregate Prefab order or content differs: '+spec['path'])
         cursor += len(embedded)
         rows.append(row)
         sequence.update(hashlib.sha256(raw).digest())
-    require(end-cursor == 6 and data[cursor:end] == b'\n    ]' and not files, 'Extra or missing Prefab data')
+    require(end-cursor == 6 and data[cursor:end] == b'\n    ]', 'Extra or missing Prefab data')
     return rows, sequence.hexdigest()
+
+
+def saved_prefab_files(root, instruction, plan_sha):
+    """Read bounded receipts against the completed Editor plan and current native assets."""
+    progress = load(read(inside(root, 'Analysis/Readback/native-progress.json'), max_bytes=65536))
+    require(progress.get('status') in ('completed', 'completed_partial') and progress.get('phase') == 'complete'
+            and progress.get('planSha256') == plan_sha, 'Expected completed Editor readback of this instruction')
+    for spec, row, raw in independent_prefabs(root, instruction, plan_sha):
+        ids = [node['sourceId'] for node in row.get('nodes', [])]
+        require(row.get('savedReloaded') is True and row.get('missingScripts') == 0
+                and len(ids) == row.get('nodeCount') == spec['nodeCount']
+                and len(set(ids)) == len(ids) and set(ids) == set(spec['nodes']),
+                'Saved Prefab hierarchy or scripts differ: '+spec['path'])
+        yield dict(sourceId=spec['sourceId'], path=spec['path'], nodes=len(ids),
+                   guid=row['guid'], prefabSha256=row['prefabSha256'], prefabMetaSha256=row['prefabMetaSha256'],
+                   receiptSha256=hashlib.sha256(raw).hexdigest(), referencesVerified=row.get('referencesVerified') is True)
+
+
+def verify_prefab_files(root, output, instruction, plan_sha, target_profile, *, additional_diagnostics=(), identity_replay=None):
+    """Verify each native save independently when its combined readback exceeds the decoder budget."""
+    from grea.recovery import __version__
+    from grea.recovery.io import diagnostic, finish, new_output, write_json
+
+    proof = list(saved_prefab_files(root, instruction, plan_sha))
+    expected = {row['sourceId']: row.get('guid') for row in instruction['sourcePrefabs']}
+    expected.update({key: row['guid'] for key, row in (identity_replay or {}).items()})
+    for row in proof:
+        guid = expected[row['sourceId']]
+        require(not guid or guid == row['guid'], 'Saved Prefab GUID differs: '+row['path'])
+    issue = diagnostic('NATIVE_AGGREGATE_READBACK_LIMIT', 'Analysis/Readback/editor-readback.json',
+                       'Full aggregate exceeds the decoder limit. Independent Prefab save/reopen identities, nodes and file hashes were verified.')
+    out = new_output(output, [root])
+    write_json(out/'prefab-files.json', dict(importPlanSha256=plan_sha,
+               sourceManifestSha256=instruction['sourceManifestSha256'], prefabs=proof))
+    result = dict(schemaVersion=1, toolVersion=__version__, targetProfile=target_profile,
+                  candidateManifestSha256=fingerprint(inside(root,'manifest.json')),
+                  level='editor', editorValidation='partial', staticValidation='not_run',
+                  nativeStaticValidation='partial', staticPresentationValidation='not_run',
+                  verificationScope='independent-saved-source-prefabs', aggregateValidation='not_run',
+                  visualValidation='not_run', businessValidation='not_run', diagnostics=[issue, *additional_diagnostics],
+                  verifiedPrefabSet=dict(count=len(proof), nodes=sum(row['nodes'] for row in proof),
+                      referencesVerified=sum(row['referencesVerified'] for row in proof), report='prefab-files.json'))
+    write_json(out/'verification.json', result)
+    return finish(out, result, blocking_diagnostics=[issue])
 
 
 def read_pair(root, instruction, plan_sha, editor_pin, source_pin):

@@ -106,7 +106,7 @@ def prepare(inspections, destination, occupied):
     if not assets:
         raise ValueError('No static FBX roots in verified input')
     (out/'BundleModelRecovery.cs').write_bytes(Path(__file__).with_name('BundleModelRecovery.cs.txt').read_bytes())
-    (out/'job.json').write_text(json.dumps(dict(bundles=bundles),ensure_ascii=False))
+    (out/'job.json').write_text(json.dumps(dict(bundles=bundles),ensure_ascii=False), newline="\n")
     return dict(bundles=len(bundles),models=sum(len(b['models']) for b in bundles),assets=len(assets),output=str(out),nativeMethod='Grea.VisualRecovery.BundleModels.Run',nativeScript=str(out/'BundleModelRecovery.cs'),nativeReadback='not_run')
 
 

@@ -1,0 +1,313 @@
+{
+  "scope": "Ordinary whole-package Creator animation playback and cold standalone Player observations",
+  "unity": "Unity 6000.6.2f1, macOS Metal",
+  "docs": [
+    "https://docs.cocos.com/creator/2.4/api/en/classes/Animation.html",
+    "https://docs.cocos.com/creator/3.8/api/en/class/Animation"
+  ],
+  "installedLtsSourceSha256": {
+    "creator24": {
+      "cocos2d/core/components/CCAnimation.js": "1c13347919ec0d50d9bad91eaf8dc0a05830be3799331b1725d0d9b556e73618",
+      "cocos2d/animation/animation-animator.js": "1cc90ea89f6bfaad56547303d8853fde74ed35af329a77a9bb0ed3448900c1f5",
+      "cocos2d/animation/animation-state.js": "534e8f59ed07e98998e1606e53682d1be139286083a7771f766ac3f2c52ffa06",
+      "cocos2d/animation/playable.js": "c145e3ff9d3e1c36f1938466a029ac6db904f6ed78b4815138c0b00c30a8460f"
+    },
+    "creator38": {
+      "cocos/animation/animation-component.ts": "e8442e8c8c81f8dc6fbad2ab3c10885277a5a0517faf608b57b174b5720479b4",
+      "cocos/animation/cross-fade.ts": "df1b3b9fee919c007ec64250c21bf57965ed5634c114d5609930f2c8e32fbe65",
+      "cocos/animation/animation-state.ts": "0997d4d6b614aae6fa605a0e305a485bdcbaa0e06250ff45e2f5feb23b5dc237",
+      "cocos/animation/playable.ts": "2388d898225a8046500d6a8f104b9c14477951a2a855f46dd10e13b6fa3733e4",
+      "cocos/serialization/ccon.ts": "53063374cb83af35dc946e9079b7a72cae79cf4fdd37c1099727f841ce53116b",
+      "cocos/core/curves/curve.ts": "e573bcb7e3e77a836bf276fc17e03647bdd59bf384b50cd4473ffc5efe77472f"
+    }
+  },
+  "sampleGame24": {
+    "originalInputFiles": 16728,
+    "originalInputBytes": 809934334,
+    "inventorySha256": "811287e58a9b82065b5a5f8e8b4f0add1d354a6aef3f1aec34e667a6b988f764",
+    "source": "main/subpackages/main/game.js",
+    "sourceSha256": "21af08e48846f6ad1a2e0673b0c945358136723b1664f0cd1f6ec9b3df6c5cb5",
+    "conversion": "partial",
+    "sourceStages": "fresh inspection and normalization",
+    "playback": {
+      "baseline": "24",
+      "compiledSources": 4,
+      "provider": "Unity AnimationClip"
+    },
+    "assemblySha256": {
+      "GreaRecovery.SourcePackage": "351cd12471d8b9dc89f3b63d7fb9b24c49be960b96535a4ed2e1eea6ea5c3f81",
+      "Assembly-CSharp": "5fed07ad9a77219ea302d1806d826f10baec5aa8cd9dfe5fea47ffd5bd5cc1d5"
+    },
+    "unityBuildLogSha256": "801794cd02c86418839073dd6306aa8dca93277f516cef5db72a27461cce603a",
+    "packageStageSha256": "46e6b010eb73bb83351a3c1a6ba59957e0ce1f0a15b82968ea44438fab10861c",
+    "comparedToLocationCheckpoint": {
+      "filesCompared": 16728,
+      "changedInputPaths": [
+        "remote/.DS_Store"
+      ]
+    },
+    "launchScene": {
+      "savedReopened": true,
+      "nodes": 32
+    },
+    "routes": [
+      {
+        "standaloneWindow": {
+          "pid": 65842,
+          "windowPoints": [
+            375,
+            699
+          ],
+          "rasterPixels": [
+            750,
+            1398
+          ],
+          "sha256": "129f770346188bd722a56dfd8e8588b4f7e6f30593bfd7fb0444949be52f4971",
+          "visibleLoadingLabel": "[INIT] FAILED",
+          "progress": "0%"
+        },
+        "route": "fresh",
+        "stockPid": 65842,
+        "observerPid": 66450,
+        "prelaunchStorageSha256": null,
+        "beforeLaunchCallbacks": 1,
+        "reached": [
+          "i18n",
+          "GameConfig.init"
+        ],
+        "sourceFailure": [
+          "HostNotBoundError: Host member 'cc.Node.prototype.addComponent.Component' is not bound"
+        ],
+        "asyncGaps": [
+          "Unhandled promise rejection: TypeError: Cannot perform runtime binding on a null reference"
+        ],
+        "naturalObservationSeconds": 60,
+        "observation": [
+          "activeHomeRootsPeak=0",
+          "visibleHomeGraphicsPeak=0",
+          "framebuffer=750x1334",
+          "startup text=[INIT] FAILED | 0%",
+          "serialized source Animation view",
+          "original component identity",
+          "original Loading.reset started loading_iconjump",
+          "2.4 AnimationAnimator created",
+          "default native clip identity",
+          "named pause",
+          "source flag at frame 2=-4.0000",
+          "source flag at frame 7=18.0000",
+          "source icon scale at frame 7=1.1600",
+          "source pause/resume callbacks",
+          "simultaneous additive playback",
+          "exclusive play stops other states",
+          "unmodified initial flag y=-3.200597"
+        ],
+        "stockLogSha256": "d1d24266faf29cc1fac07c883353b8ed6bdc8bc582e536dc6d67b078164bb4b6",
+        "readbackSha256": "74f51b18e31a351ea8eb32c54529a0e8c65f2c456f68a22ba4fd89569467b2b1",
+        "framebufferSha256": "c23fce44ccce4480ce902b400eadc86576e5784dc842e4942bb84709e6a8c449"
+      },
+      {
+        "standaloneWindow": {
+          "pid": 66144,
+          "windowPoints": [
+            375,
+            699
+          ],
+          "rasterPixels": [
+            750,
+            1398
+          ],
+          "sha256": "129f770346188bd722a56dfd8e8588b4f7e6f30593bfd7fb0444949be52f4971",
+          "visibleLoadingLabel": "[INIT] FAILED",
+          "progress": "0%"
+        },
+        "route": "returning",
+        "stockPid": 66144,
+        "observerPid": 66780,
+        "prelaunchStorageSha256": "bbfe3f8199d02372d4759b13a633eb9522bee0fc2902f20c99e23acbfeb8d13f",
+        "beforeLaunchCallbacks": 0,
+        "reached": [
+          "i18n",
+          "GameConfig.init"
+        ],
+        "sourceFailure": [
+          "HostNotBoundError: Host member 'cc.Node.prototype.addComponent.Component' is not bound"
+        ],
+        "asyncGaps": [
+          "Unhandled promise rejection: TypeError: Cannot perform runtime binding on a null reference"
+        ],
+        "naturalObservationSeconds": 60,
+        "observation": [
+          "activeHomeRootsPeak=0",
+          "visibleHomeGraphicsPeak=0",
+          "framebuffer=750x1334",
+          "startup text=[INIT] FAILED | 0%",
+          "serialized source Animation view",
+          "original component identity",
+          "original Loading.reset started loading_iconjump",
+          "2.4 AnimationAnimator created",
+          "default native clip identity",
+          "named pause",
+          "source flag at frame 2=-4.0000",
+          "source flag at frame 7=18.0000",
+          "source icon scale at frame 7=1.1600",
+          "source pause/resume callbacks",
+          "simultaneous additive playback",
+          "exclusive play stops other states",
+          "unmodified initial flag y=-0.198337"
+        ],
+        "stockLogSha256": "693b7dd044debd82df98b7536d7bad57b5adc2a31f87d25b14f75a3513b8e46b",
+        "readbackSha256": "9b139e1342a08b5d29638549cbc0917847e5fd439f5aafbfce42a27163b91af5",
+        "framebufferSha256": "f765d40c39ff8c9b329faba71cf21d4bf4924333271b495f7c6f01cb06d31d32"
+      }
+    ],
+    "downstreamDiagnostic": {
+      "sourceSha256": "21af08e48846f6ad1a2e0673b0c945358136723b1664f0cd1f6ec9b3df6c5cb5",
+      "method": "separate diagnostic Player with constructor metadata and caught managed stack",
+      "routes": [
+        {
+          "route": "fresh",
+          "logSha256": "9271068e98945716fdb5b3abe532b555c2b094689e709b0173f2f4e13e8bcae0"
+        },
+        {
+          "route": "returning",
+          "logSha256": "79b7827887f5249d9b1269aba16b4bab5b0c8c50c54c0001e7a1b33d6b970d99"
+        }
+      ],
+      "dynamicComponent": {
+        "caller": "Main.onLoad",
+        "registeredBeforeFailure": [
+          "Keyboard",
+          "PackableManager",
+          "GuideController"
+        ],
+        "failedSymbol": "Pi",
+        "extends": "cc.Component",
+        "methods": [
+          "onLoad",
+          "update",
+          "retriveScheduler"
+        ],
+        "calls": {
+          "startByte": 3580342,
+          "endByteExclusive": 3580449,
+          "sha256": "d5a4705800e77c7240db195fb3f0b99f7dfd63f80f93139756ecd062392cf442"
+        },
+        "definition": {
+          "startByte": 128074,
+          "endByteExclusive": 128114,
+          "sha256": "6870c1fb4ab59db7f26ab4f56ba2596b474cb195563e3863db08607b7ef30250"
+        }
+      },
+      "loadingBackground": {
+        "caller": "Loading.updateBg",
+        "source": {
+          "startByte": 3623311,
+          "endByteExclusive": 3623361,
+          "sha256": "ddbb7478b242407eb9f50d5f95a78322a7638f52fbb0bea11cc933507ecdd4d8"
+        },
+        "nullReceiver": "cc.Canvas.instance",
+        "access": "node",
+        "generatedMethod": "SourceModule_d78532d5e2a8/<>c__DisplayClass1647_29.<Initialize_1647_0>b__155",
+        "ilOffset": "0x020c"
+      }
+    },
+    "sourceClip": {
+      "sourceId": "main:1fc1e1d2-4289-4624-9e77-4f40e1f1b563@main:b1eeaece-beb2-4d2e-b441-39185ba6268b#7/components/0",
+      "name": "loading_iconjump",
+      "fps": 30,
+      "duration": 0.6666666666666666,
+      "partial": true,
+      "channels": [
+        "position.y",
+        "scale.x",
+        "scale.y",
+        "scale.z"
+      ]
+    }
+  },
+  "publishedScene38": {
+    "originalInputFiles": 74,
+    "originalInputBytes": 15618969,
+    "inventorySha256": "34e09f9174daec1fabd3e051c09a4535b1f79bcc34a6d2a190eeae1cb9a2aaa7",
+    "source": null,
+    "sourceSha256": null,
+    "conversion": "partial",
+    "sourceStages": "fresh inspection and normalization",
+    "playback": {
+      "baseline": "38",
+      "compiledSources": 4,
+      "provider": "Unity AnimationClip"
+    },
+    "assemblySha256": {
+      "GreaRecovery.SourcePackage": "3fbb42a6e1bb2ef9d6cbba83e3077176cff93dad74c271678454001d72ce3e66",
+      "Assembly-CSharp": "600c2a19baec9cd00ba7a4fa7b8dd0fbc980e5971581749cb40beddc6af55d9b"
+    },
+    "unityBuildLogSha256": "3514f24f11b744a9fda120dafb603dab9df463418aa7d527b914ab49a6ff4ccf",
+    "packageStageSha256": "46e6b010eb73bb83351a3c1a6ba59957e0ce1f0a15b82968ea44438fab10861c",
+    "originalEditor": "Cocos Creator 3.8.8",
+    "sourceBuild": "web-mobile",
+    "sourceFiles": {
+      "imported": 2,
+      "pending": {
+        "main:aade09ee-8f9d-413c-a9e8-8c686ea5e160@73b7f": "unsupported clip content or playback timing",
+        "main:e3553cad-2f15-4293-859a-8f43c780f289@73b7f": "unsupported clip content or playback timing"
+      }
+    },
+    "scene": "main",
+    "node": "MotionTarget",
+    "observation": [
+      "two serialized CCON clips on the original MotionTarget",
+      "source clips=MotionA,MotionB native length=3 rate=30",
+      "original clip names, 30 Hz, 3 s",
+      "Bundle.load and scene default clip share identity",
+      "original resource UUID",
+      "3.8 named state identity",
+      "first native curve=2.0000",
+      "3.8 halfway blended pose=6.0000",
+      "cross-fade paused",
+      "paused blended pose=6.0000",
+      "3.8 completed cross-fade=10.0000",
+      "remove named state",
+      "original play event delivered"
+    ],
+    "readbackSha256": "5827cc12fa7715c94bfac1883e9651b54aa54c8fb0c5dd60fbd772768def32be",
+    "clips": [
+      {
+        "sourceId": "resources:0a5bc26e-ecaa-542d-ad8b-5c861b13b6f6",
+        "cconSha256": "e164255002258030cc60a2481809c0c40788fad217bbc28d865173e07cffd268",
+        "unityClip": "Assets/Game/Content/Animations/Creator38/8966a3f24d925dab4e36a69f42c55e8a/MotionB.creatorclip"
+      },
+      {
+        "sourceId": "resources:fd20b70f-20ef-5ff6-81fe-1f398682a115",
+        "cconSha256": "d8e4621937f63dfb498c463e58cfb556ed30d3852a74ca2661c35f992d4e77c7",
+        "unityClip": "Assets/Game/Content/Animations/Creator38/c91edbfe46f3643c40ce875a5f1038d4/MotionA.creatorclip"
+      }
+    ],
+    "pendingClipEvidence": [
+      {
+        "sourceId": "main:aade09ee-8f9d-413c-a9e8-8c686ea5e160@73b7f",
+        "cconSha256": "ddd101a6d394474182f3554e48d9361d99900b70c3401d597fb410522b2ab0a5",
+        "name": "Take 001",
+        "trackType": "cc.animation.ExoticAnimation"
+      },
+      {
+        "sourceId": "main:e3553cad-2f15-4293-859a-8f43c780f289@73b7f",
+        "cconSha256": "c08cbd8eebe924d4c0264261554eca6bdfb8ce4d963dbb21a8b92704c0bcdcd1",
+        "name": "Take 001",
+        "trackType": "cc.animation.ExoticAnimation"
+      }
+    ]
+  },
+  "regression": [
+    {
+      "tests": 177,
+      "subtests": 233,
+      "sha256": "93d439e119b4309a63360e34bc41008503b05cba28d7bccb48cbeb54defa9e7a"
+    },
+    {
+      "tests": 35,
+      "subtests": 4,
+      "sha256": "033feacfa8d9da68f9dbfe7ba5aa33a07424946be1e92326a8e8d6ec891fd957"
+    }
+  ]
+}

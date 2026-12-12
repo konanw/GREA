@@ -1,4 +1,6 @@
 import hashlib
+import os
+import signal
 import subprocess
 import tempfile
 import unittest
@@ -111,11 +113,15 @@ class AudioDecoderTests(unittest.TestCase):
                     'path': '/verified/ffmpeg', 'version': 'ffmpeg version fixture',
                     'sha256': 'a' * 64, 'bytes': 1}), \
                  patch('grea.recovery.assets.audio.subprocess.Popen', return_value=child), \
-                 patch('grea.recovery.assets.audio.os.killpg') as kill_group:
+                 patch('grea.recovery.assets.audio.os.killpg', create=True) as kill_group:
                 with self.assertRaises(AudioDecodeError) as error:
                     decode_m4a(b'bounded', timeout_seconds=0.01)
         self.assertEqual(error.exception.code, 'AUDIO_DECODE_TIMEOUT')
-        kill_group.assert_called_once()
+        if os.name == 'posix':
+            kill_group.assert_called_once_with(child.pid, signal.SIGKILL)
+        else:
+            kill_group.assert_not_called()
+            child.kill.assert_called_once_with()
 
     def test_keyboard_interrupt_reaps_the_owned_child(self):
         child = MagicMock()
@@ -126,11 +132,15 @@ class AudioDecoderTests(unittest.TestCase):
                     'path': '/verified/ffmpeg', 'version': 'ffmpeg version fixture',
                     'sha256': 'a' * 64, 'bytes': 1}), \
              patch('grea.recovery.assets.audio.subprocess.Popen', return_value=child), \
-             patch('grea.recovery.assets.audio.os.killpg') as kill_group, \
+             patch('grea.recovery.assets.audio.os.killpg', create=True) as kill_group, \
              patch('grea.recovery.assets.audio.time.sleep', side_effect=KeyboardInterrupt):
             with self.assertRaises(KeyboardInterrupt):
                 decode_m4a(b'bounded')
-        kill_group.assert_called_once()
+        if os.name == 'posix':
+            kill_group.assert_called_once_with(child.pid, signal.SIGKILL)
+        else:
+            kill_group.assert_not_called()
+            child.kill.assert_called_once_with()
         child.wait.assert_called_once_with(timeout=2)
 
     @classmethod

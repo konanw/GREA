@@ -128,7 +128,7 @@ def test_adapter_expands_arguments_before_shared_callee_selection(tmp_path,ambig
     (tmp_path/'metadata').write_bytes(raw);spec['metadata']['sha256']=hashlib.sha256(raw).hexdigest()
     dump=(tmp_path/'dump').read_text().replace('// RVA: -1\npublic static int Other<T>', '// RVA: 0x1\npublic static int Other')
     if not ambiguous:dump=dump.replace('Other(int value, bool enabled)','Other(int value, Example.Host enabled)')
-    (tmp_path/'dump').write_text(dump);spec['dump']['sha256']=hashlib.sha256(dump.encode()).hexdigest()
+    (tmp_path/'dump').write_text(dump, newline="\n");spec['dump']['sha256']=hashlib.sha256(dump.encode()).hexdigest()
     p.write_text(json.dumps(spec));args.expected_manifest=hashlib.sha256(p.read_bytes()).hexdigest()
     r=json.loads(Path(prepare(args)['report']).read_text())
     if ambiguous:

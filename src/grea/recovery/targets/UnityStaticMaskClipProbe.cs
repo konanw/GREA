@@ -10,7 +10,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
-using GreaRecovery.StaticMaskSort;
+using Grea.StaticMaskSort;
 
 public static partial class GreaRecoveryImporter
 {
@@ -198,10 +198,14 @@ public static partial class GreaRecoveryImporter
         input=null;diagnostic=null;
         if(spec.maskType!=2||String.IsNullOrEmpty(spec.spriteFrameUuid)||sourceImage==null||sourceImage.sprite==null)
         {diagnostic="image-mask-source-sprite-absent";return false;}
-        var sourceSeparator=(spec.sourceId??String.Empty).IndexOf(':');
-        if(sourceSeparator<=0||sourceSeparator==spec.sourceId.Length-1||spec.spriteFrameUuid.Contains(":"))
+        var origin=String.IsNullOrEmpty(spec.sourceOriginId)?spec.sourceId:spec.sourceOriginId;
+        var sourceSeparator=(origin??String.Empty).IndexOf(':');
+        if(sourceSeparator<=0||sourceSeparator==origin.Length-1||spec.spriteFrameUuid.Contains(":"))
         {diagnostic="image-mask-source-and-sprite-bundle-identity-invalid";return false;}
-        var textureId=spec.sourceId.Substring(0,sourceSeparator)+":"+spec.spriteFrameUuid;
+        var textureId=String.IsNullOrEmpty(spec.resolvedSpriteFrameId)?origin.Substring(0,sourceSeparator)+":"+spec.spriteFrameUuid:spec.resolvedSpriteFrameId;
+        var frameSeparator=textureId.IndexOf(':');
+        if(frameSeparator<=0||textureId.Substring(frameSeparator+1)!=spec.spriteFrameUuid)
+        {diagnostic="image-mask-redirected-sprite-identity-invalid";return false;}
         var textureRows=(plan.textures??Array.Empty<TextureSpec>()).Where(row=>row!=null&&row.id==textureId).ToArray();
         if(textureRows.Length!=1)
         {diagnostic="image-mask-source-texture-id-absent-or-ambiguous";return false;}
@@ -393,7 +397,7 @@ public static partial class GreaRecoveryImporter
                 result.sourceAlphaThreshold=spec.alphaThreshold;result.sourceTextureAlphaVerified=true;result.sourceMaskMaterialVerified=true;
             }
             var sourceTypedReadback=UnityStaticMaskSort.ReadStaticMask(spec,loadedSource,
-                id=>imageInput!=null&&id==spec.spriteFrameUuid?imageInput.sprite:null);
+                id=>imageInput!=null&&id==spec.SpriteReference?imageInput.sprite:null);
             if(identity.sourceId!=spec.sourceId||identity.nativeId!=spec.nativeId||sourceMask.enabled!=spec.enabled||
                 sourceMask.showMaskGraphic||sourceGraphic==null||sourceImage==null||
                 sourceGraphic.enabled!=spec.enabled||sourceGraphic.raycastTarget||!sourceTypedReadback.verified)

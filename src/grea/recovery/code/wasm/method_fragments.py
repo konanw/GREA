@@ -73,6 +73,7 @@ def prepare(args):
         from grea.recovery.code.wasm.state_fragments import prepare as prepare_state
         return prepare_state(args,spec)
     if 'profile' in spec: raise ValueError('Unknown method fragment profile')
+    if 'unityEventCalls' in spec: raise ValueError('unityEventCalls requires the instance-state-v1 profile')
     selections = spec.get('methods', [])
     if spec.get('schemaVersion')!=1 or not 1<=len(selections)<=1024:
         raise ValueError('Expected 1..1024 explicit method selections')
@@ -110,7 +111,7 @@ def prepare(args):
     probe.append('}')
     out=new_output(args.output,[manifest])
     for name,content in sources.items():
-        path=out/name;path.parent.mkdir(parents=True,exist_ok=True);path.write_text(content,encoding='utf-8')
-    (out/'GreaRecoveredMethodBodies.cs').write_text('\n'.join(probe)+'\n',encoding='utf-8')
+        path=out/name;path.parent.mkdir(parents=True,exist_ok=True);path.write_text(content,encoding='utf-8', newline="\n")
+    (out/'GreaRecoveredMethodBodies.cs').write_text('\n'.join(probe)+'\n',encoding='utf-8', newline="\n")
     write_json(out/'method-fragments.json',dict(schemaVersion=1,source={k:spec[k]for k in ('metadata','dump','segments')},methods=rows,native='not_run',originalTypesEmitted=False,projectChanged=False,limitations=['Member fragments and isolated verifier only; no replacement owner types, inheritance, interfaces or business integration claimed.','Original optional defaults remain in evidence; emitted members require explicit arguments.']))
     return dict(status='prepared',methods=len(rows),sourceTypes=len(indices),report=str(out/'method-fragments.json'),native='not_run',projectChanged=False,originalTypesEmitted=False)

@@ -1,7 +1,7 @@
 import json,tempfile,unittest
 from pathlib import Path
 from grea.recovery.io import write_json,sha,read
-from grea.recovery.unity.unity_code_model import model, field_type, identifier
+from grea.recovery.unity.unity_code_model import model, field_type, identifier, merged_alias_fields
 from grea.recovery.sources.compiled import ParseError
 
 
@@ -48,6 +48,17 @@ class UnityCodeSchemaTests(unittest.TestCase):
             with self.assertRaises(ParseError):model(source,root/'different-bytes',True)
             objects[-1]['rawSha256']='b'*64;data['embeddedSchemas']['other']=dict(children=[dict(name='m_GameObject',type='PPtr<GameObject>'),dict(name='gain',type='int')]);objects[-2]['embeddedSchemaId']='other';save()
             with self.assertRaises(ParseError):model(source,root/'different-fields',True)
+
+    def test_bulk_alias_accepts_il2cpp_bool_spelled_uint8_in_embedded_type_tree_only(self):
+        il2cpp=[dict(name='m_duration',csName='m_duration',csType='float',sourceType='float'),dict(name='IsRemoveAllTween',csName='IsRemoveAllTween',csType='bool',sourceType='bool')]
+        embedded=[il2cpp[0],dict(name='IsRemoveAllTween',csName='IsRemoveAllTween',csType='byte',sourceType='UInt8')]
+        self.assertEqual(merged_alias_fields(il2cpp,['il2cpp-field-metadata'],embedded,'embedded'),il2cpp)
+        self.assertEqual(merged_alias_fields(embedded,['embedded'],il2cpp,'il2cpp-field-metadata'),il2cpp)
+        # Both spellings from embedded type trees, or a different field, stay a collision.
+        self.assertIsNone(merged_alias_fields(il2cpp,['embedded'],embedded,'embedded'))
+        self.assertIsNone(merged_alias_fields(il2cpp,['il2cpp-field-metadata'],[il2cpp[0],dict(embedded[1],name='Other',csName='Other')],'embedded'))
+        self.assertIsNone(merged_alias_fields(il2cpp,['il2cpp-field-metadata'],[il2cpp[0],dict(embedded[1],sourceType='SInt8',csType='sbyte')],'embedded'))
+        self.assertIsNone(merged_alias_fields(il2cpp,['il2cpp-field-metadata'],embedded[:1],'embedded'))
 
     def test_borrowed_fields_resolve_exact_external_file_and_do_not_shadow_native_or_invent_asset_base(self):
         with tempfile.TemporaryDirectory()as t:

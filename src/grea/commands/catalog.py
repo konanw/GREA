@@ -13,7 +13,7 @@ def collect(providers):
             key = command.module, command.name
             if command.module != module or module not in MODULES or key in result:
                 raise ValueError(f"Invalid or duplicate GREA command: {command.module} {command.name}")
-            if not callable(command.handler):
+            if not callable(command.handler) and not command.operation:
                 raise ValueError(f"Missing command handler: {command.module} {command.name}")
             result[key] = command
     return result

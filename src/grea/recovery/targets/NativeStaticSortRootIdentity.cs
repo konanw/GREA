@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace GreaRecovery.StaticSortQueueProxy
+namespace Grea.StaticSortQueueProxy
 {
     [AddComponentMenu("")]
     public sealed class NativeStaticSortRootIdentity : MonoBehaviour

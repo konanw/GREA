@@ -70,7 +70,7 @@ def tool(tool_id):
         if entry['id']==tool_id:return entry
     raise GreaError('UNKNOWN_TOOL','No such tool ID.',details={'tool_id':tool_id},next_action='Use list_tools or describe_tool; do not guess aliases.')
 
-def command(entry,probe=False, *, install=True):
+def command(entry,probe=False, *, install=True, verify_runtime=True):
     check_host(entry)
     missing=[expand(p) for p in entry.get('required_files',[]) or [] if not Path(expand(p)).is_file()]
     if missing:raise GreaError('PROVIDER_UNAVAILABLE','Optional provider files are not installed.',details={'tool_id':entry['id'],'missing':missing},next_action='Read THIRD_PARTY.md and configure a licensed local provider; public source does not bundle dependencies.')
@@ -84,8 +84,8 @@ def command(entry,probe=False, *, install=True):
             if found:
                 return [found, *raw[1:]]
         if raw[0] == '{provider-python}':
-            return [str(resolve(tool_id, install=install)), *raw[1:]]
-        return [*provider_argv(tool_id, install=install), *raw[1:]]
+            return [str(resolve(tool_id, install=install, verify_runtime=verify_runtime)), *raw[1:]]
+        return [*provider_argv(tool_id, install=install, verify_runtime=verify_runtime), *raw[1:]]
 
     if not raw:raise GreaError('UNSUPPORTED_OPERATION','This entry is inventory-only or has no generic CLI adapter.',details={'tool_id':entry['id']},next_action='Read its usage and use the documented Editor/provider interface.')
     argv=[expand(x) for x in raw]
@@ -97,7 +97,7 @@ def command(entry,probe=False, *, install=True):
 
 def presence(entry):
     try:
-        argv=command(entry,probe=not bool(entry.get('execution')),install=False)
+        argv=command(entry,probe=not bool(entry.get('execution')),install=False,verify_runtime=False)
         # Interpreter availability alone does not establish that its script/dll exists.
         missing=[x for x in argv[1:] if Path(x).is_absolute() and x.endswith(('.py','.dll','.mjs','.js')) and not Path(x).is_file()]
         if missing:return {'state':'unavailable','level':'presence','missing':missing,'runtime':'not_checked'}

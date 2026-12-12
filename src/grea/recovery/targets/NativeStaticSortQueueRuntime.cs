@@ -5,7 +5,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace GreaRecovery.StaticSortQueueProxy
+namespace Grea.StaticSortQueueProxy
 {
     /// <summary>
     /// Play-mode presentation of native Image, RawImage and TMP properties in the
@@ -26,12 +26,7 @@ namespace GreaRecovery.StaticSortQueueProxy
         readonly List<Entry> entries = new List<Entry>();
         readonly List<NativeStaticSortInputSurface> inputSources = new List<NativeStaticSortInputSurface>();
         readonly HashSet<Graphic> prepared = new HashSet<Graphic>();
-        readonly List<Vector3> vertices = new List<Vector3>();
-        readonly List<Vector3> normals = new List<Vector3>();
-        readonly List<Vector4> tangents = new List<Vector4>();
-        readonly List<Vector4> uv = new List<Vector4>();
-        readonly List<Color32> colors = new List<Color32>();
-        readonly Vector3[] corners = new Vector3[4];
+        readonly NativeSortQueueGeometry geometry = new NativeSortQueueGeometry();
         bool refreshing;
 
         public NativeStaticSortQueueRuntime(NativeStaticSortQueueProxyPresenter owner)
@@ -68,7 +63,7 @@ namespace GreaRecovery.StaticSortQueueProxy
             if (presenter.sourceRoot == null) return;
             var lastInputByDisplay = new Dictionary<NativeStaticSortQueueProxyGraphic, Transform>();
             foreach (var retained in presenter.sourceRoot.GetComponentsInChildren<MonoBehaviour>(true)
-                .OfType<GreaRecovery.NativeUiContracts.INativeStaticButtonTarget>())
+                .OfType<Grea.NativeUiContracts.INativeStaticButtonTarget>())
             {
                 var button = (retained as Component)?.GetComponent<Button>();
                 if (button == null || button.targetGraphic == null || button.GetComponent<Graphic>() != null ||
@@ -211,15 +206,49 @@ namespace GreaRecovery.StaticSortQueueProxy
             {
                 // A conservative hit rect encloses the projected source rectangle;
                 // the raycaster subsequently checks the exact original rect/filter.
-                UpdateHitRect(source.rectTransform, proxy.rectTransform);
-                CopyMesh(mesh, source.transform, proxy.transform, entry.mesh);
+                geometry.UpdateHitRect(source.rectTransform, proxy.rectTransform);
+                geometry.CopyMesh(mesh, source.transform, proxy.transform, entry.mesh);
             }
             proxy.ApplyRuntime(entry.mesh, texture, material, visible,
                 source == null ? Color.clear : source.canvasRenderer.GetColor(),
                 source == null ? 0 : source.canvasRenderer.GetInheritedAlpha());
         }
 
-        void UpdateHitRect(RectTransform source, RectTransform target)
+        public void Dispose()
+        {
+            NativeStaticSortQueueProxyRaycaster.Unregister(presenter);
+            foreach (var entry in entries)
+            {
+                if (entry.proxy != null)
+                {
+                    // Disabling presentation restores the original source draw;
+                    // leaving a baked proxy enabled would draw the same UI twice.
+                    entry.proxy.ClearRuntime(); entry.proxy.enabled = false;
+                    if (entry.created) UnityEngine.Object.Destroy(entry.proxy.gameObject);
+                }
+                if (entry.mesh != null) UnityEngine.Object.Destroy(entry.mesh);
+            }
+            entries.Clear();
+            foreach (var surface in inputSources)
+                if (surface != null)
+                {
+                    surface.enabled = false; surface.raycastTarget = false;
+                    UnityEngine.Object.Destroy(surface.gameObject);
+                }
+            inputSources.Clear();
+        }
+    }
+
+    internal sealed class NativeSortQueueGeometry
+    {
+        readonly List<Vector3> vertices = new List<Vector3>();
+        readonly List<Vector3> normals = new List<Vector3>();
+        readonly List<Vector4> tangents = new List<Vector4>();
+        readonly List<Vector4> uv = new List<Vector4>();
+        readonly List<Color32> colors = new List<Color32>();
+        readonly Vector3[] corners = new Vector3[4];
+
+        internal void UpdateHitRect(RectTransform source, RectTransform target)
         {
             source.GetWorldCorners(corners);
             var parent = target.parent as RectTransform;
@@ -238,7 +267,7 @@ namespace GreaRecovery.StaticSortQueueProxy
             target.localPosition = (min + max) * .5f;
         }
 
-        void CopyMesh(Mesh source, Transform sourceTransform, Transform targetTransform, Mesh target)
+        internal void CopyMesh(Mesh source, Transform sourceTransform, Transform targetTransform, Mesh target)
         {
             target.Clear();
             if (source == null || source.vertexCount == 0) return;
@@ -270,28 +299,5 @@ namespace GreaRecovery.StaticSortQueueProxy
             target.RecalculateBounds();
         }
 
-        public void Dispose()
-        {
-            NativeStaticSortQueueProxyRaycaster.Unregister(presenter);
-            foreach (var entry in entries)
-            {
-                if (entry.proxy != null)
-                {
-                    // Disabling presentation restores the original source draw;
-                    // leaving a baked proxy enabled would draw the same UI twice.
-                    entry.proxy.ClearRuntime(); entry.proxy.enabled = false;
-                    if (entry.created) UnityEngine.Object.Destroy(entry.proxy.gameObject);
-                }
-                if (entry.mesh != null) UnityEngine.Object.Destroy(entry.mesh);
-            }
-            entries.Clear();
-            foreach (var surface in inputSources)
-                if (surface != null)
-                {
-                    surface.enabled = false; surface.raycastTarget = false;
-                    UnityEngine.Object.Destroy(surface.gameObject);
-                }
-            inputSources.Clear();
-        }
     }
 }

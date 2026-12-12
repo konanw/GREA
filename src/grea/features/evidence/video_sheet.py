@@ -1,8 +1,7 @@
-"""Create a labelled contact sheet; optionally preserve every decoded source frame PTS.
+"""Create a labelled contact sheet with nominal samples or decoded source timestamps.
 
-Nominal mode samples at a fixed rate and labels approximate positions. Source-frame
-mode labels presentation timestamps and writes their exact integer/time-base pairs;
-a presentation timestamp is not proof of the time an input action occurred.
+Nominal mode labels approximate positions at a fixed rate. Source-frame and
+checkpoint modes record decoded presentation times as integer PTS and a time base.
 """
 import argparse
 from decimal import Decimal, InvalidOperation
@@ -32,21 +31,21 @@ def build_parser():
     mode = p.add_mutually_exclusive_group()
     mode.add_argument('--fps', type=float, help='Nominal samples per second (default 8)')
     mode.add_argument('--source-frames', action='store_true', help='Preserve every decoded frame and its source PTS')
-    p.add_argument('--timestamps-output', type=Path, help='Required new JSON manifest in source-frame mode')
+    mode.add_argument('--at', nargs='+', type=float, metavar='SECONDS',
+                      help='First source frame at or after each offset from the container start, in argument order')
+    p.add_argument('--timestamps-output', type=Path, help='Required new JSON manifest for --source-frames or --at')
     p.add_argument('--max-frames', type=int, default=240, help='Source-frame limit; exceeding it fails without output')
     p.add_argument('--crop', nargs=4, type=int, metavar=('LEFT', 'TOP', 'RIGHT', 'BOTTOM'))
     p.add_argument('--columns', type=int, default=4)
     p.add_argument('--width', type=int, default=300)
     p.add_argument('--ffmpeg', default='ffmpeg')
-    p.add_argument('--ffprobe', default='ffprobe', help='Probe used only in source-frame mode')
+    p.add_argument('--ffprobe', default='ffprobe', help='Probe used when recording source timestamps')
     p.add_argument('--timeout', type=float, default=300, help='Per media subprocess timeout in seconds')
     return p
 
 
-def source_frames(a, tmp):
-    """Extract a bounded sequence without resampling and return exact source PTS."""
-    initial = a.source.stat()
-    source_hash = digest(a.source)
+def source_timing(a):
+    """Resolve the container origin against exact stream timestamps before seeking."""
     probe = subprocess.run([a.ffprobe, '-v', 'error',
                             '-show_entries', 'format=start_time:stream=codec_type,time_base,start_pts,width,height',
                             '-of', 'json', str(a.source)], capture_output=True, text=True,
@@ -82,45 +81,59 @@ def source_frames(a, tmp):
     # real first frame. Use the exact stream PTS when it agrees with that start.
     if not origins or abs(min(origins)-Fraction(origin)) > Fraction(1, 1_000_000):
         raise ValueError('Exact container start is not supported by the stream timestamps')
-    exact_origin = min(origins)
-    first = exact_origin + Fraction(str(a.start))
-    last = first + Fraction(str(a.duration))
-    if last <= 0:
-        raise ValueError('Source-frame interval must end at a positive source timestamp')
-    first_pts, end_pts = math.ceil(first/stream_base), math.ceil(last/stream_base)
-    if not (-(2**63) <= first_pts < end_pts <= 2**63-1):
-        raise ValueError('Requested source frame interval cannot be represented')
-    # Downscale each temporary frame during decoding; retaining hundreds of
-    # full-resolution PNGs can otherwise exhaust the user's disk.
-    # Output-side -to may round to a frame after the requested end. Trim in
-    # source PTS before showinfo so every reported record is exactly one tile.
-    video_filter = f'trim=start_pts={first_pts}:end_pts={end_pts},showinfo,format=rgb24'
+    return origin, min(origins), stream_base, source_width, source_height
+
+
+def tile_filter(a, source_width, source_height, frame_budget):
+    filters = 'format=rgb24'
     if a.crop:
         left, top, right, bottom = a.crop
         if not (0 <= left < right and 0 <= top < bottom):
             raise ValueError('Crop must have nonnegative origin and positive dimensions')
-        video_filter += f',crop={right-left}:{bottom-top}:{left}:{top}:exact=1'
+        filters += f',crop={right-left}:{bottom-top}:{left}:{top}:exact=1'
         ratio = (bottom-top)/(right-left)
     else:
         # The decoded image may be autorotated by the container metadata.
         ratio = max(source_width/source_height, source_height/source_width)
-    if a.width * math.ceil(a.width * ratio) * (a.max_frames+1) > 100_000_000:
+    if a.width * math.ceil(a.width * ratio) * frame_budget > 100_000_000:
         raise ValueError('Temporary frame budget exceeded; reduce --width or --max-frames')
-    video_filter += f',scale={a.width}:-1:flags=lanczos'
+    return filters + f',scale={a.width}:-1:flags=lanczos'
+
+
+def decode_frames(a, directory, offset, exact_origin, stream_base, filters, checkpoint):
+    first = exact_origin + Fraction(str(offset))
+    first_pts = math.ceil(first / stream_base)
+    if not -(2**63) <= first_pts < 2**63-1:
+        raise ValueError('Requested source frame timestamp cannot be represented')
+    trim = f'trim=start_pts={first_pts}'
+    end_pts = None
+    limit = 1 if checkpoint else a.max_frames + 1
+    if checkpoint:
+        # A separate trim counts frames *after* the timestamp selection. Restrict
+        # showinfo too, since the encoder may otherwise read past its output limit.
+        trim += ',trim=end_frame=1'
+    else:
+        last = first + Fraction(str(a.duration))
+        if last <= 0:
+            raise ValueError('Source-frame interval must end at a positive source timestamp')
+        end_pts = math.ceil(last / stream_base)
+        if not first_pts < end_pts <= 2**63-1:
+            raise ValueError('Requested source frame interval cannot be represented')
+        trim += f':end_pts={end_pts}'
     command = [a.ffmpeg, '-nostdin', '-hide_banner', '-loglevel', 'info']
     # Seek before the requested boundary so microsecond seek rounding cannot
     # discard the first frame; trim below performs the exact PTS selection.
-    if a.start > 1:
-        command += ['-ss', str(Decimal(str(a.start))-Decimal(1))]
+    if offset > 1:
+        command += ['-ss', str(Decimal(str(offset))-Decimal(1))]
     command += ['-copyts', '-i', str(a.source), '-map', '0:v:0',
-               '-vf', video_filter, '-fps_mode', 'passthrough', '-frames:v', str(a.max_frames + 1),
-               '-start_number', '0', str(Path(tmp) / '%06d.png')]
+                '-vf', f'{trim},showinfo,{filters}', '-fps_mode', 'passthrough', '-frames:v', str(limit),
+                '-start_number', '0', str(directory / '%06d.png')]
     result = subprocess.run(command, capture_output=True, text=True, timeout=a.timeout, check=True)
-    frames = sorted(Path(tmp).glob('*.png'))
+    frames = sorted(directory.glob('*.png'))
     if len(frames) > a.max_frames:
         raise ValueError(f'Selected interval exceeds --max-frames ({a.max_frames})')
     if not frames:
-        raise ValueError('No frames decoded in the selected interval')
+        raise ValueError(f'No frames decoded for the selection starting at {offset:g}s')
     timebases = _SHOWINFO_TIMEBASE.findall(result.stderr)
     records = _SHOWINFO_FRAME.findall(result.stderr)
     if len(timebases) != 1 or len(records) != len(frames):
@@ -139,24 +152,55 @@ def source_frames(a, tmp):
     pts = [int(row[1]) for row in records]
     if any(a > b for a, b in zip(pts, pts[1:])):
         raise ValueError('Source presentation timestamps are not monotonic')
-    if any(not first <= value * base < last for value in pts):
+    if any(value < first_pts or (end_pts is not None and value >= end_pts) for value in pts):
         raise ValueError('A decoded frame fell outside the requested source interval')
+    return frames, pts, dimensions[0]
+
+
+def source_frames(a, tmp):
+    """Hash and probe once for the whole sheet; each checkpoint seeks independently."""
+    initial = a.source.stat()
+    origin, exact_origin, base, source_width, source_height = source_timing(a)
+    checkpoint = a.at is not None
+    offsets = a.at if checkpoint else [a.start]
+    filters = tile_filter(a, source_width, source_height, len(offsets) if checkpoint else a.max_frames + 1)
+    source_hash = digest(a.source)
+    frames, rows, labels = [], [], []
+    source_size = None
+    for index, offset in enumerate(offsets):
+        directory = Path(tmp) / str(index)
+        directory.mkdir()
+        files, pts, dimensions = decode_frames(a, directory, offset, exact_origin, base, filters, checkpoint)
+        if source_size is not None and dimensions != source_size:
+            raise ValueError('Recording dimensions changed between selected frames')
+        source_size = dimensions
+        frames.extend(files)
+        for value in pts:
+            row = {'tile': len(rows), 'pts': value}
+            if checkpoint:
+                row['requestedSeconds'] = offset
+            rows.append(row)
+            labels.append(f'PTS {float(value * base):.3f}s')
     after = a.source.stat()
     if (initial.st_dev, initial.st_ino, initial.st_size, initial.st_mtime_ns) != (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns):
         raise ValueError('Source changed during extraction')
+    selection = {'sourceDimensions': list(source_size), 'crop': list(a.crop) if a.crop else None,
+                 'tileWidth': a.width, 'maxFrames': a.max_frames}
+    if checkpoint:
+        selection['mode'] = 'first_frame_at_or_after_each_offset'
+    else:
+        selection.update(startSecondsFromContainerStart=a.start, durationSeconds=a.duration)
     data = {
         'schemaVersion': 1,
         'source': {'path': str(a.source.resolve()), 'sha256': source_hash, 'bytes': initial.st_size,
                    'containerStartSeconds': str(origin),
                    'containerStartRational': f'{exact_origin.numerator}/{exact_origin.denominator}'},
-        'selection': {'startSecondsFromContainerStart': a.start, 'durationSeconds': a.duration,
-                      'sourceDimensions': list(dimensions[0]), 'crop': list(a.crop) if a.crop else None,
-                      'tileWidth': a.width, 'maxFrames': a.max_frames},
+        'selection': selection,
         'timestampMeaning': 'decoded source presentation timestamps, not input action timestamps',
         'timeBase': str(base.numerator) + '/' + str(base.denominator),
-        'frames': [{'tile': i, 'pts': value} for i, value in enumerate(pts)],
+        'frames': rows,
     }
-    return frames, [f'PTS {float(value * base):.3f}s' for value in pts], data
+    return frames, labels, data
 
 
 def main(argv=None):
@@ -166,11 +210,17 @@ def main(argv=None):
     rate = 8 if a.fps is None else a.fps
     if not all(math.isfinite(v) for v in (a.start, a.duration, rate, a.timeout)) or min(a.duration, rate, a.columns, a.width, a.timeout) <= 0 or a.start < 0:
         p.error('Dimensions, rate, timeout and duration must be positive and finite; start must be nonnegative')
-    if a.source_frames != bool(a.timestamps_output):
-        p.error('--source-frames requires --timestamps-output, which is only valid in that mode')
+    exact = a.source_frames or a.at is not None
+    if exact != bool(a.timestamps_output):
+        p.error('--source-frames and --at require --timestamps-output, which is only valid in those modes')
     if not 1 <= a.max_frames <= 5000:
         p.error('--max-frames must be between 1 and 5000')
-    if not a.source.is_file() or (a.source_frames and a.source.is_symlink()):
+    if a.at is not None:
+        if len(a.at) > a.max_frames or not all(math.isfinite(s) and s >= 0 for s in a.at):
+            p.error('--at requires finite nonnegative seconds within the --max-frames limit')
+        if a.start != 0 or a.duration != 2:
+            p.error('--at uses offsets from container start and cannot use a separate interval')
+    if not a.source.is_file() or (exact and a.source.is_symlink()):
         p.error('Source must be an existing regular file; source-frame evidence must not be a symlink')
     if a.columns > 256 or a.width > 8192:
         p.error('Columns or tile width exceed the supported limit')
@@ -184,9 +234,9 @@ def main(argv=None):
             manifest = None
             if a.ffmpeg == 'ffmpeg':
                 a.ffmpeg = executable_or_install('ffmpeg')
-            if a.source_frames and a.ffprobe == 'ffprobe':
+            if exact and a.ffprobe == 'ffprobe':
                 a.ffprobe = executable_or_install('ffprobe')
-            if a.source_frames:
+            if exact:
                 frames, labels, manifest = source_frames(a, tmp)
             else:
                 subprocess.run([a.ffmpeg, '-nostdin', '-v', 'error', '-ss', str(a.start), '-i', str(a.source),
@@ -198,7 +248,7 @@ def main(argv=None):
                 p.error('No frames decoded')
             with Image.open(frames[0]) as source:
                 source_size = source.size
-            if a.crop and not a.source_frames:
+            if a.crop and not exact:
                 l, t, r, b = a.crop
                 if not (0 <= l < r <= source_size[0] and 0 <= t < b <= source_size[1]):
                     p.error('Crop exceeds recording bounds')
@@ -214,7 +264,7 @@ def main(argv=None):
             for i, (frame, label) in enumerate(zip(frames, labels)):
                 with Image.open(frame) as source:
                     im = source.convert('RGB')
-                if a.crop and not a.source_frames:
+                if a.crop and not exact:
                     if a.crop[2] > im.width or a.crop[3] > im.height:
                         p.error('Crop exceeds recording bounds')
                     im = im.crop(a.crop)
@@ -234,7 +284,7 @@ def main(argv=None):
                     created.append(a.output)
                     sheet.save(output, format=Image.registered_extensions().get(a.output.suffix.lower()))
                 if manifest is not None:
-                    with a.timestamps_output.open('x', encoding='utf-8') as output:
+                    with a.timestamps_output.open('x', encoding='utf-8', newline="\n") as output:
                         created.append(a.timestamps_output)
                         json.dump(manifest, output, ensure_ascii=False, indent=2, allow_nan=False)
                         output.write('\n')

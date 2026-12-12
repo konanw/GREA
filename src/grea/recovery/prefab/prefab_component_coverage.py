@@ -1628,6 +1628,18 @@ def _is_source_visible(component: dict, node_map: dict[str, dict],
     return True
 
 
+class _AssessLocals:
+    """Names the steps of one assess() call share (the former locals of assess)."""
+    __slots__ = (
+        'component_observations', 'components', 'creator_presentation_evidence', 'creator_presentation_incomplete',
+        'diagnostics', 'diagnostics_by_source', 'disabled_by_id', 'identity_invalid_sources', 'missing_by_id',
+        'native_by_id', 'node_map', 'owner_observations', 'presentation_expected', 'presentation_incomplete',
+        'presentation_verified', 'readback_available', 'retained_by_id', 'retention_expected', 'retention_verified',
+        'source_by_id', 'source_diagnostics', 'source_rows', 'spine_ids', 'static_fields_by_id',
+        'unsupported_by_id', 'verified_spine_render_ids', 'visible_rows',
+    )
+
+
 def assess(plan: dict, readback: dict, engine: str) -> dict:
     """Assess every planned source component against explicit native evidence.
 
@@ -1638,77 +1650,94 @@ def assess(plan: dict, readback: dict, engine: str) -> dict:
     and ``staticPresentationValidation.components``. No field is inferred from
     ``convertible`` alone.
     """
+    ca = _AssessLocals()
+    _index_components(ca, plan, readback, engine)
+    _classify_observations(ca, plan, readback, engine)
+    _visibility_expectations(ca, plan, readback, engine)
+    _assess_sources(ca, readback, engine)
+    return _coverage_report(ca, engine)
+
+
+def _index_components(ca, plan, readback, engine):
+    """Validate the inputs, collect source diagnostics and index the planned components by source id; Unity
+    identity checks."""
     if not isinstance(plan, dict) or not isinstance(readback, dict) or engine not in ("unity", "creator"):
         raise ValueError("PREFAB_COMPONENT_COVERAGE_INPUT_INVALID")
-    source_rows = plan.get("components")
-    if not isinstance(source_rows, list):
-        source_rows = []
-    source_diagnostics, diagnostics_by_source = _source_diagnostics(plan, readback)
-    diagnostics = list(source_diagnostics)
-    creator_presentation_evidence = None
-    creator_presentation_incomplete = False
+    ca.source_rows = plan.get("components")
+    if not isinstance(ca.source_rows, list):
+        ca.source_rows = []
+    ca.source_diagnostics, ca.diagnostics_by_source = _source_diagnostics(plan, readback)
+    ca.diagnostics = list(ca.source_diagnostics)
+    ca.creator_presentation_evidence = None
+    ca.creator_presentation_incomplete = False
     if engine == "creator":
         from grea.recovery.cocos.creator_presentation_evidence import validate_readback
-        creator_presentation_evidence = validate_readback(plan, readback)
-        creator_presentation_gaps = creator_presentation_evidence.get("gaps", [])
-        creator_presentation_incomplete = bool(creator_presentation_gaps)
+        ca.creator_presentation_evidence = validate_readback(plan, readback)
+        creator_presentation_gaps = ca.creator_presentation_evidence.get("gaps", [])
+        ca.creator_presentation_incomplete = bool(creator_presentation_gaps)
         for gap in creator_presentation_gaps:
             if isinstance(gap, dict):
-                diagnostics.append(diagnostic(gap.get("code", "CREATOR_PRESENTATION_EVIDENCE_GAP"),
+                ca.diagnostics.append(diagnostic(gap.get("code", "CREATOR_PRESENTATION_EVIDENCE_GAP"),
                     gap.get("sourceId") or "readback/staticPresentationValidation",
                     str(gap.get("reason") or gap.get("sourceIds") or "Creator saved presentation proof is incomplete"),
                     gap.get("sourceId")))
-    readback_available = any(key in readback for key in (
+    ca.readback_available = any(key in readback for key in (
         "components", "sourceComponentCoverage", "sourcePrefabs", "retainedComponents",
         "prefabInstances", "candidatePrefabInstances", "disabledComponents", "staticFieldBindings",
         "staticPresentationValidation", "staticSpineRendering", "staticProgressFields", "componentPeerDuplicates",
         "sceneComponents"))
 
-    source_by_id: dict[str, list[dict]] = defaultdict(list)
-    components = []
-    for index, component in enumerate(source_rows):
+    ca.source_by_id: dict[str, list[dict]] = defaultdict(list)
+    ca.components = []
+    for index, component in enumerate(ca.source_rows):
         if not isinstance(component, dict):
-            diagnostics.append(diagnostic("SOURCE_COMPONENT_ROW_INVALID", f"components/{index}", "Source component row is not an object"))
-            components.append({"sourceIndex": index, "sourceId": None, "disposition": "missing",
+            ca.diagnostics.append(diagnostic("SOURCE_COMPONENT_ROW_INVALID", f"components/{index}", "Source component row is not an object"))
+            ca.components.append({"sourceIndex": index, "sourceId": None, "disposition": "missing",
                                "nativeStatus": "missing", "retentionStatus": "not_applicable",
                                "staticPresentationStatus": "not_applicable", "playerStatus": "not_run"})
             continue
         source_id = component.get("sourceId")
         if not isinstance(source_id, str) or not source_id:
-            diagnostics.append(diagnostic("SOURCE_COMPONENT_ID_MISSING", f"components/{index}", "Source component has no stable sourceId"))
-            components.append({"sourceIndex": index, "sourceId": source_id, "sourceType": component.get("type"),
+            ca.diagnostics.append(diagnostic("SOURCE_COMPONENT_ID_MISSING", f"components/{index}", "Source component has no stable sourceId"))
+            ca.components.append({"sourceIndex": index, "sourceId": source_id, "sourceType": component.get("type"),
                                "disposition": "missing", "nativeStatus": "missing", "retentionStatus": "not_applicable",
                                "staticPresentationStatus": "not_applicable", "playerStatus": "not_run"})
             continue
-        source_by_id[source_id].append(component)
+        ca.source_by_id[source_id].append(component)
 
-    identity_invalid_sources: set[str] = set()
+    ca.identity_invalid_sources: set[str] = set()
     if engine == "unity":
-        owner_observations, identity_diagnostics, identity_invalid_sources = _strict_unity_component_join(plan, readback)
-        diagnostics.extend(identity_diagnostics)
+        ca.owner_observations, identity_diagnostics, ca.identity_invalid_sources = _strict_unity_component_join(plan, readback)
+        ca.diagnostics.extend(identity_diagnostics)
         scene_observations, scene_diagnostics, scene_invalid = _strict_unity_scene_component_join(
-            plan, readback, owner_observations)
-        diagnostics.extend(scene_diagnostics)
-        identity_invalid_sources.update(scene_invalid)
-        component_observations = scene_observations if isinstance(readback.get("sceneComponents"), list) else owner_observations
+            plan, readback, ca.owner_observations)
+        ca.diagnostics.extend(scene_diagnostics)
+        ca.identity_invalid_sources.update(scene_invalid)
+        ca.component_observations = scene_observations if isinstance(readback.get("sceneComponents"), list) else ca.owner_observations
         inventory_diagnostics, inventory_invalid_sources = _validate_unity_physical_inventory(plan, readback,
-            owner_observations, scene_observations if isinstance(readback.get("sceneComponents"), list) else None)
-        diagnostics.extend(inventory_diagnostics)
-        identity_invalid_sources.update(inventory_invalid_sources)
-        alias_sources, alias_diagnostics = _duplicate_physical_identities(component_observations,
-            {sid: rows for sid, rows in source_by_id.items()}, engine)
-        identity_invalid_sources.update(alias_sources)
-        diagnostics.extend(alias_diagnostics)
+            ca.owner_observations, scene_observations if isinstance(readback.get("sceneComponents"), list) else None)
+        ca.diagnostics.extend(inventory_diagnostics)
+        ca.identity_invalid_sources.update(inventory_invalid_sources)
+        alias_sources, alias_diagnostics = _duplicate_physical_identities(ca.component_observations,
+            {sid: rows for sid, rows in ca.source_by_id.items()}, engine)
+        ca.identity_invalid_sources.update(alias_sources)
+        ca.diagnostics.extend(alias_diagnostics)
         if alias_sources:
-            component_observations = [row for row in component_observations if _identity(row) not in alias_sources]
+            ca.component_observations = [row for row in ca.component_observations if _identity(row) not in alias_sources]
     else:
-        component_observations = _component_observations(readback, engine)
-        alias_sources, alias_diagnostics = _duplicate_physical_identities(component_observations,
-            {sid: rows for sid, rows in source_by_id.items()}, engine)
-        identity_invalid_sources.update(alias_sources)
-        diagnostics.extend(alias_diagnostics)
+        ca.component_observations = _component_observations(readback, engine)
+        alias_sources, alias_diagnostics = _duplicate_physical_identities(ca.component_observations,
+            {sid: rows for sid, rows in ca.source_by_id.items()}, engine)
+        ca.identity_invalid_sources.update(alias_sources)
+        ca.diagnostics.extend(alias_diagnostics)
         if alias_sources:
-            component_observations = [row for row in component_observations if _identity(row) not in alias_sources]
+            ca.component_observations = [row for row in ca.component_observations if _identity(row) not in alias_sources]
+
+
+def _classify_observations(ca, plan, readback, engine):
+    """Classify native observations (retained, disabled, unsupported, missing), peer duplicates and static
+    field readbacks by source id."""
+    component_observations, diagnostics, identity_invalid_sources, source_by_id = ca.component_observations, ca.diagnostics, ca.identity_invalid_sources, ca.source_by_id
     native_rows = []
     retained_observations = []
     disabled_observations = []
@@ -1737,7 +1766,7 @@ def assess(plan: dict, readback: dict, engine: str) -> dict:
         else:
             native_rows.append(row)
     if engine == "unity":
-        for row in owner_observations:
+        for row in ca.owner_observations:
             role, mismatch = _component_role(row)
             if role == "retained-carrier":
                 retained_observations.append(row)
@@ -1764,11 +1793,11 @@ def assess(plan: dict, readback: dict, engine: str) -> dict:
             # A matching row is a duplicate projection of the physical row
             # already admitted above, not a second component observation.
             continue
-    native_by_id: dict[str, list[dict]] = defaultdict(list)
+    ca.native_by_id: dict[str, list[dict]] = defaultdict(list)
     for row in native_rows:
         sid = _identity(row)
         if sid:
-            native_by_id[sid].append(row)
+            ca.native_by_id[sid].append(row)
     if engine == "creator":
         owner_claims = defaultdict(list)
         for owner in _rows(readback, "sourcePrefabs"):
@@ -1789,32 +1818,32 @@ def assess(plan: dict, readback: dict, engine: str) -> dict:
                 diagnostics.append(diagnostic("CREATOR_COMPONENT_OWNER_IDENTITY_INVALID", sid,
                     "Creator target component must join one frozen sourcePrefab owner by source ID", sid))
                 identity_invalid_sources.add(sid)
-                native_by_id[sid] = []
-        unknown_native_ids = set(native_by_id) - set(source_by_id)
+                ca.native_by_id[sid] = []
+        unknown_native_ids = set(ca.native_by_id) - set(source_by_id)
         for sid in sorted(unknown_native_ids):
             diagnostics.append(diagnostic("COMPONENT_UNKNOWN_TARGET_SOURCE_ID", sid,
                 "Creator saved native component ID is absent from the frozen source denominator", sid))
             identity_invalid_sources.add(sid)
-    retained_by_id: dict[str, list[dict]] = defaultdict(list)
+    ca.retained_by_id: dict[str, list[dict]] = defaultdict(list)
     for row in retained_observations:
         sid = _identity(row)
         if sid:
-            retained_by_id[sid].append(row)
-    disabled_by_id: dict[str, list[dict]] = defaultdict(list)
+            ca.retained_by_id[sid].append(row)
+    ca.disabled_by_id: dict[str, list[dict]] = defaultdict(list)
     for row in disabled_observations:
         sid = _identity(row)
         if sid:
-            disabled_by_id[sid].append(row)
-    unsupported_by_id: dict[str, list[dict]] = defaultdict(list)
+            ca.disabled_by_id[sid].append(row)
+    ca.unsupported_by_id: dict[str, list[dict]] = defaultdict(list)
     for row in unsupported_observations:
         sid = _identity(row)
         if sid:
-            unsupported_by_id[sid].append(row)
-    missing_by_id: dict[str, list[dict]] = defaultdict(list)
+            ca.unsupported_by_id[sid].append(row)
+    ca.missing_by_id: dict[str, list[dict]] = defaultdict(list)
     for row in missing_observations:
         sid = _identity(row)
         if sid:
-            missing_by_id[sid].append(row)
+            ca.missing_by_id[sid].append(row)
     # Normalizers may have to coalesce cross-scope mirrors while retaining a
     # compact record of duplicates inside one peer collection. Feed those
     # records into the same role-specific ambiguity paths as raw duplicate
@@ -1843,25 +1872,25 @@ def assess(plan: dict, readback: dict, engine: str) -> dict:
             marker.update(status="native", representation="native-component",
                           nativeType="Spine.Unity.SkeletonGraphic" if role == "native-renderer" else None,
                           coverageRole=role)
-            native_by_id[sid].extend(dict(marker) for _ in range(extra_count))
+            ca.native_by_id[sid].extend(dict(marker) for _ in range(extra_count))
             diagnostics.append(diagnostic("NATIVE_COMPONENT_READBACK_AMBIGUOUS", sid,
                 "Normalizer preserved duplicate native peer observations in componentPeerDuplicates", sid))
         elif role == "retained-carrier":
             marker.update(status="retained", representation="disabled-source-data-carrier",
                           nativeType="NativeStaticSpineReference", coverageRole=role)
-            retained_by_id[sid].extend(dict(marker) for _ in range(extra_count))
+            ca.retained_by_id[sid].extend(dict(marker) for _ in range(extra_count))
             diagnostics.append(diagnostic("STATIC_RETENTION_READBACK_AMBIGUOUS", sid,
                 "Normalizer preserved duplicate retained peer observations in componentPeerDuplicates", sid))
         elif role == "disabled-component":
             marker.update(status="disabled", representation="native-component", coverageRole=role)
-            disabled_by_id[sid].extend(dict(marker) for _ in range(extra_count))
+            ca.disabled_by_id[sid].extend(dict(marker) for _ in range(extra_count))
         elif role == "unsupported-component":
             marker.update(status="unsupported", representation="unsupported", coverageRole=role)
-            unsupported_by_id[sid].extend(dict(marker) for _ in range(extra_count))
+            ca.unsupported_by_id[sid].extend(dict(marker) for _ in range(extra_count))
         else:
             marker.update(status="missing", representation="missing", coverageRole=role)
-            missing_by_id[sid].extend(dict(marker) for _ in range(extra_count))
-    static_fields_by_id: dict[str, list[dict]] = defaultdict(list)
+            ca.missing_by_id[sid].extend(dict(marker) for _ in range(extra_count))
+    ca.static_fields_by_id: dict[str, list[dict]] = defaultdict(list)
     seen_field_readbacks = set()
     for row in _static_field_rows(readback):
         sid = _identity(row)
@@ -1870,68 +1899,73 @@ def assess(plan: dict, readback: dict, engine: str) -> dict:
             if (sid, signature) in seen_field_readbacks:
                 continue
             seen_field_readbacks.add((sid, signature))
-            static_fields_by_id[sid].append(row)
+            ca.static_fields_by_id[sid].append(row)
 
     duplicate_source_ids = {sid for sid, rows in source_by_id.items() if len(rows) != 1}
     for sid in sorted(duplicate_source_ids):
         diagnostics.append(diagnostic("SOURCE_COMPONENT_ID_DUPLICATE", sid,
                                       "Source component ID occurs more than once in the full plan denominator", sid))
 
-    visible_rows = {}
+
+def _visibility_expectations(ca, plan, readback, engine):
+    """Static presentation and visible rows, Spine rendering, and the retention and presentation expectations
+    of each source component."""
+    creator_presentation_incomplete, diagnostics, identity_invalid_sources, source_by_id, source_rows = ca.creator_presentation_incomplete, ca.diagnostics, ca.identity_invalid_sources, ca.source_by_id, ca.source_rows
+    ca.visible_rows = {}
     presentation = readback.get("staticPresentationValidation")
-    presentation_incomplete = (isinstance(presentation, dict) and presentation.get("status") in ("partial", "fail")) or creator_presentation_incomplete
-    if presentation_incomplete:
+    ca.presentation_incomplete = (isinstance(presentation, dict) and presentation.get("status") in ("partial", "fail")) or creator_presentation_incomplete
+    if ca.presentation_incomplete:
         diagnostics.append(diagnostic("STATIC_PRESENTATION_NATIVE_INCOMPLETE", "readback/staticPresentationValidation",
                                       "Native presentation inventory reports incomplete source static semantics"))
     if isinstance(presentation, dict) and isinstance(presentation.get("components"), list):
         for row in presentation["components"]:
             if isinstance(row, dict) and isinstance(row.get("sourceId"), str):
-                visible_rows.setdefault(row["sourceId"], []).append(row)
-    for source_id in sorted(set(visible_rows) - set(source_by_id)):
+                ca.visible_rows.setdefault(row["sourceId"], []).append(row)
+    for source_id in sorted(set(ca.visible_rows) - set(source_by_id)):
         diagnostics.append(diagnostic("STATIC_PRESENTATION_UNKNOWN_SOURCE_ID", source_id,
             "Presentation evidence names a source component absent from the frozen source denominator", source_id))
-        presentation_incomplete = True
-    for source_id, rows in visible_rows.items():
+        ca.presentation_incomplete = True
+    for source_id, rows in ca.visible_rows.items():
         if len(rows) > 1:
             diagnostics.append(diagnostic("STATIC_PRESENTATION_SOURCE_ID_AMBIGUOUS", source_id,
                 "Multiple presentation proof rows claim one source component", source_id))
             identity_invalid_sources.add(source_id)
-            presentation_incomplete = True
+            ca.presentation_incomplete = True
     # A pinned static Spine continuation proves only disabled retained source
     # data. Its contract explicitly states non_rendering and cannot satisfy
     # visual/static presentation coverage.
     spine_fragment = plan.get("staticSpineContinuation")
-    spine_ids = set()
+    ca.spine_ids = set()
     if isinstance(spine_fragment, dict):
-        spine_ids = {row.get("sourceComponentId") for row in spine_fragment.get("components", [])
+        ca.spine_ids = {row.get("sourceComponentId") for row in spine_fragment.get("components", [])
                      if isinstance(row, dict) and isinstance(row.get("sourceComponentId"), str)}
     spine_rendering = readback.get("staticSpineRendering")
     reported_spine_render_ids = set(spine_rendering.get("sourceComponentIds", [])) if (
         isinstance(spine_rendering, dict) and spine_rendering.get("status") == "verified" and
         isinstance(spine_rendering.get("sourceComponentIds"), list)) else set()
-    unknown_spine_render_ids = reported_spine_render_ids - spine_ids
+    unknown_spine_render_ids = reported_spine_render_ids - ca.spine_ids
     if unknown_spine_render_ids:
         diagnostics.append(diagnostic("STATIC_SPINE_RENDERING_ID_UNKNOWN", "readback/staticSpineRendering",
             "Renderer readback contains source IDs absent from the pinned Spine continuation: " +
             ",".join(sorted(str(value) for value in unknown_spine_render_ids))))
         identity_invalid_sources.update(unknown_spine_render_ids)
-    verified_spine_render_ids = reported_spine_render_ids & spine_ids
+    ca.verified_spine_render_ids = reported_spine_render_ids & ca.spine_ids
 
-    retention_expected = set()
-    retention_verified = set()
-    presentation_expected = set()
-    presentation_verified = set()
-    node_map = {row.get("sourceId"): row for row in plan.get("nodes", [])
+    ca.retention_expected = set()
+    ca.retention_verified = set()
+    ca.presentation_expected = set()
+    ca.presentation_verified = set()
+    ca.node_map = {row.get("sourceId"): row for row in plan.get("nodes", [])
                 if isinstance(row, dict) and isinstance(row.get("sourceId"), str)}
     spine_fragment = plan.get("staticSpineContinuation")
     if isinstance(spine_fragment, dict):
-        retention_expected.update(row.get("sourceComponentId") for row in spine_fragment.get("components", [])
+        ca.retention_expected.update(row.get("sourceComponentId") for row in spine_fragment.get("components", [])
                                   if isinstance(row, dict) and isinstance(row.get("sourceComponentId"), str))
     for row in plan.get("staticComponentRetentions", []):
         if isinstance(row, dict):
             sid = row.get("sourceComponentId") or row.get("sourceId")
             if isinstance(sid, str) and sid:
-                retention_expected.add(sid)
+                ca.retention_expected.add(sid)
     for row in source_rows:
         # The pinned Unity producer creates UnityStaticProgress only for its
         # fallback profile. Native Slider+driver mappings retain their own
@@ -1940,7 +1974,15 @@ def assess(plan: dict, readback: dict, engine: str) -> dict:
                 and not(engine=='unity' and row.get('convertible')is True)):
             sid = row.get("sourceId")
             if isinstance(sid, str) and sid:
-                retention_expected.add(sid)
+                ca.retention_expected.add(sid)
+
+
+def _assess_sources(ca, readback, engine):
+    """Assess every source component against its native evidence."""
+    components, creator_presentation_evidence, diagnostics, diagnostics_by_source, disabled_by_id, identity_invalid_sources = ca.components, ca.creator_presentation_evidence, ca.diagnostics, ca.diagnostics_by_source, ca.disabled_by_id, ca.identity_invalid_sources
+    missing_by_id, native_by_id, node_map, presentation_expected, presentation_verified, readback_available = ca.missing_by_id, ca.native_by_id, ca.node_map, ca.presentation_expected, ca.presentation_verified, ca.readback_available
+    retained_by_id, retention_expected, retention_verified, source_by_id, source_rows, spine_ids = ca.retained_by_id, ca.retention_expected, ca.retention_verified, ca.source_by_id, ca.source_rows, ca.spine_ids
+    static_fields_by_id, unsupported_by_id, verified_spine_render_ids, visible_rows = ca.static_fields_by_id, ca.unsupported_by_id, ca.verified_spine_render_ids, ca.visible_rows
     for source_id, rows in source_by_id.items():
         if len(rows) != 1:
             components.append({"sourceId": source_id, "sourceType": None,
@@ -2208,6 +2250,11 @@ def assess(plan: dict, readback: dict, engine: str) -> dict:
             "playerStatus": "not_run",
         })
 
+
+def _coverage_report(ca, engine):
+    """Attach diagnostics, order the components as planned and build the coverage report."""
+    components, diagnostics, identity_invalid_sources, presentation_expected, presentation_incomplete, presentation_verified = ca.components, ca.diagnostics, ca.identity_invalid_sources, ca.presentation_expected, ca.presentation_incomplete, ca.presentation_verified
+    readback_available, retention_expected, retention_verified, source_by_id, source_diagnostics, source_rows = ca.readback_available, ca.retention_expected, ca.retention_verified, ca.source_by_id, ca.source_diagnostics, ca.source_rows
     coverage_by_source = {row.get("sourceId"): row for row in components if isinstance(row.get("sourceId"), str)}
     for item in diagnostics:
         if item.get("code") != "COMPONENT_NOT_IMPORTED":
@@ -2316,3 +2363,5 @@ def assess(plan: dict, readback: dict, engine: str) -> dict:
         "runtimeCheck": "not_run",
         "playerValidation": "not_run",
     }
+
+

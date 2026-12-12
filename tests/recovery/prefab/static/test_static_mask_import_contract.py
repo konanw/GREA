@@ -1,5 +1,6 @@
 """Typed saved-instruction admission is distinct from original-byte export proof."""
 import copy
+from pathlib import Path
 import unittest
 
 from recovery.prefab.static import test_prefab_static_mask_export_contract as export_fixture
@@ -7,6 +8,15 @@ from grea.recovery.prefab.static.prefab_static_mask_continuation import StaticMa
 
 
 class StaticMaskImportContractTests(unittest.TestCase):
+    def test_import_registers_the_graphic_for_runtime_mask_toggles(self):
+        targets = Path(__file__).resolve().parents[4] / 'src/grea/recovery/targets'
+        importer = (targets / 'UnityStaticMaskSort.cs').read_text()
+        runtime = (targets / 'CreatorStencilMask.cs').read_text()
+        self.assertLess(importer.index('mask.SetStencilGraphic(shape)'), importer.index('mask.SetClippingEnabled(spec.enabled)'))
+        self.assertIn('if (StencilOnlyGraphic() is Graphic writer && writer) writer.enabled = active;', runtime)
+        self.assertIn('!image.GetComponent<CreatorSpriteMesh>()', runtime)
+        self.assertIn('StencilOp.Keep, CompareFunction.Always, 0, 0, 0', runtime)
+
     def fixture(self):
         case = export_fixture.StaticMaskExportContractTests()
         plan, _ = case.fixture()

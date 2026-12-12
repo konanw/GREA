@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "scope": "Creator 24 and 38 grid layout and Creator 24 virtual list interaction in a whole-package Unity Player",
+  "creatorVersions": [
+    "2.4.15",
+    "3.8.8"
+  ],
+  "sourceSemantics": {
+    "layout24": "The source sizes the cross axis using the furthest positioned edge and wraps active children by available space.",
+    "layout38": "The source measures line extents and also accepts fixed row and column constraints.",
+    "pointer": "The native transparent pointer surface participates in input with Unity layout participation disabled.",
+    "clock": "The source host provides performance.now in monotonic milliseconds and a stable performance.timeOrigin."
+  },
+  "sourceGraphRecovery": {
+    "graphsChecked": 1699,
+    "graphsWithLayouts": 281,
+    "rebuiltGraphs": 56,
+    "rebuiltComponentRecords": 102
+  },
+  "editor": {
+    "unity": "6000.6.2f1 macOS",
+    "matchingOracleVectors": [
+      "Creator 24 width-driven horizontal wrap with an ignored input surface",
+      "Creator 24 right-to-left vertical grid with mixed pivots and scale",
+      "Creator 38 fixed columns with mixed pivots",
+      "Creator 38 fixed rows with rescaled children"
+    ],
+    "repetitionsPerVector": 3,
+    "oracleVectorsSha256": "e9417597a21d28555ad70779136bc0a71e9dd333790f4eddfcb4730387cf1221",
+    "logSha256": "f3ac110efd308de355d47c9f9e6673fe4bc29f9b3cc3827051eac142f518ae0f",
+    "playerBuildLogSha256": "047bf040b2930e428f4cb3f67a08a2aee33bde9360734affef7479d5a0f63316"
+  },
+  "player": {
+    "sourceBaseline": "24",
+    "viewport": [
+      750,
+      1334
+    ],
+    "graphics": "Metal",
+    "openedPopulatedGrid": true,
+    "tabsSelected": 3,
+    "virtualDragMovedItemOutOfViewport": true,
+    "changedViewportPixelsAfterDrag": 249331,
+    "returnedToOriginalScene": true,
+    "savedProgressIdentical": true,
+    "closedWithExitCode": 0,
+    "localAuthorityListenerClosed": true,
+    "foregroundSamples": 96,
+    "playerBecameForeground": false,
+    "receiptSha256": "76a8fbd1d9533ea8c3f1218af7b18a321112ba96bfae746fa294da543452c4b4",
+    "postDragFrameSha256": "2598868ec13af33e1e4a66febafb556245e46b06af391618afcb151414d85883"
+  },
+  "pytest": {
+    "passed": 59,
+    "subtestsPassed": 225
+  }
+}

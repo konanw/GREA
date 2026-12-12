@@ -3,19 +3,19 @@
   "operations": [
     {
       "name": "command_catalog",
-      "description": "List GREA commands and their parser-derived parameters; optionally select a module and action.",
+      "description": "Discover GREA commands and their parser-derived parameters. Provide module and action for an exact query, or action alone to search all modules by exact action name.",
       "inputSchema": {
         "type": "object",
         "properties": {
           "module": {
             "type": "string",
             "minLength": 1,
-            "description": ""
+            "description": "Module ID, for example prefab. Omit to search across modules."
           },
           "action": {
             "type": "string",
             "minLength": 1,
-            "description": ""
+            "description": "Exact action name, for example intake-plan. Omit to list all actions in scope."
           }
         },
         "required": [],
@@ -279,7 +279,7 @@
           "category": {
             "type": "string",
             "minLength": 1,
-            "description": ""
+            "description": "Filter by exact registry category. Omit to list all registered tools."
           }
         },
         "required": [],
@@ -548,11 +548,13 @@
               "type": "string",
               "minLength": 1,
               "description": "Exact tool ID from list_tools; no implicit provider substitution."
-            }
+            },
+            "description": "Tool IDs to inspect. Required when probe is true."
           },
           "probe": {
             "type": "boolean",
-            "default": false
+            "default": false,
+            "description": "Run the selected tools’ version/help probes. The default only checks presence."
           }
         },
         "required": [],
@@ -692,13 +694,15 @@
             "type": "integer",
             "minimum": 1,
             "default": 1000,
-            "maximum": 100000
+            "maximum": 100000,
+            "description": "Maximum number of files to inventory."
           },
           "max_bytes": {
             "type": "integer",
             "minimum": 1,
             "default": 268435456,
-            "maximum": 17179869184
+            "maximum": 17179869184,
+            "description": "Total byte budget for content hashing."
           }
         },
         "required": [
@@ -834,7 +838,7 @@
           "mode": {
             "type": "string",
             "minLength": 1,
-            "description": "",
+            "description": "Task intent used to select the workflow and its required evidence.",
             "enum": [
               "recover",
               "port",
@@ -857,7 +861,7 @@
           "source_engine": {
             "type": "string",
             "minLength": 1,
-            "description": "",
+            "description": "Engine of the supplied source. Use unknown until established.",
             "enum": [
               "unknown",
               "unity",
@@ -869,22 +873,22 @@
           "engine_version": {
             "type": "string",
             "minLength": 1,
-            "description": ""
+            "description": "Observed source engine version, when known."
           },
           "source_format": {
             "type": "string",
             "minLength": 1,
-            "description": ""
+            "description": "Source artifact format, such as apk, xapk or il2cpp."
           },
           "target_platform": {
             "type": "string",
             "minLength": 1,
-            "description": ""
+            "description": "Requested delivery platform, such as Android or Windows."
           },
           "acceptance_profile": {
             "type": "string",
             "minLength": 1,
-            "description": "",
+            "description": "Acceptance scope for the task and the evidence it must produce.",
             "enum": [
               "scoped",
               "migration_no_regression",
@@ -894,7 +898,7 @@
           "target_engine": {
             "type": "string",
             "minLength": 1,
-            "description": "",
+            "description": "Requested client engine. Use none for a backend-only target.",
             "enum": [
               "unity",
               "cocos",
@@ -905,17 +909,22 @@
           "backend": {
             "type": "string",
             "minLength": 1,
-            "description": "",
+            "description": "Requested backend target. Use go to include Go service work.",
             "enum": [
               "none",
               "go"
             ],
             "default": "none"
           },
+          "legacy_steps": {
+            "type": "boolean",
+            "default": false,
+            "description": "Show extraction first for package evidence plans; keep all readiness checks and conditional commands."
+          },
           "lifecycle_stage": {
             "type": "string",
             "minLength": 1,
-            "description": "",
+            "description": "Explicit lifecycle stage, when refining the stage inferred from mode.",
             "enum": [
               "research",
               "recover",
@@ -929,7 +938,7 @@
           "work_mode": {
             "type": "string",
             "minLength": 1,
-            "description": "",
+            "description": "Work mode declaring the allowed kind of change within the selected task.",
             "enum": [
               "faithful",
               "reskin",
@@ -942,7 +951,7 @@
           "delivery_level": {
             "type": "string",
             "minLength": 1,
-            "description": "",
+            "description": "Requested deliverable level for the selected stage.",
             "enum": [
               "report",
               "candidate",
@@ -1304,7 +1313,8 @@
                   "compatibility"
                 ]
               }
-            ]
+            ],
+            "description": "Explicit baseline, allowed changes and verification for a declared change workflow."
           }
         },
         "required": [
@@ -1444,7 +1454,8 @@
             "type": "array",
             "items": {
               "type": "string"
-            }
+            },
+            "description": "Ordered argv entries to append to the registered command."
           },
           "working_directory": {
             "type": "string",
@@ -1454,25 +1465,28 @@
           "run_dir": {
             "type": "string",
             "minLength": 1,
-            "description": "Explicit local path; do not substitute a historical path."
+            "description": "New directory for this attempt’s logs and receipt. Its parent must already exist."
           },
           "timeout_seconds": {
             "type": "integer",
             "minimum": 1,
             "default": 120,
-            "maximum": 3600
+            "maximum": 3600,
+            "description": "Maximum process runtime in seconds."
           },
           "max_output_bytes": {
             "type": "integer",
             "minimum": 1024,
             "default": 16777216,
-            "maximum": 1073741824
+            "maximum": 1073741824,
+            "description": "Combined stdout and stderr byte limit for the process."
           },
           "max_inline_bytes": {
             "type": "integer",
             "minimum": 256,
             "default": 32768,
-            "maximum": 1048576
+            "maximum": 1048576,
+            "description": "Maximum bytes inlined per captured stream in the receipt."
           }
         },
         "required": [
@@ -1622,7 +1636,7 @@
           "mode": {
             "type": "string",
             "minLength": 1,
-            "description": "",
+            "description": "Task intent used to select the workflow and its required evidence.",
             "enum": [
               "recover",
               "port",
@@ -1657,12 +1671,13 @@
                 "platform",
                 "native"
               ]
-            }
+            },
+            "description": "Acceptance dimensions required by this case."
           },
           "source_engine": {
             "type": "string",
             "minLength": 1,
-            "description": "",
+            "description": "Engine of the supplied source. Use unknown until established.",
             "enum": [
               "unknown",
               "unity",
@@ -1674,22 +1689,22 @@
           "engine_version": {
             "type": "string",
             "minLength": 1,
-            "description": ""
+            "description": "Observed source engine version, when known."
           },
           "source_format": {
             "type": "string",
             "minLength": 1,
-            "description": ""
+            "description": "Source artifact format, such as apk, xapk or il2cpp."
           },
           "target_platform": {
             "type": "string",
             "minLength": 1,
-            "description": ""
+            "description": "Requested delivery platform, such as Android or Windows."
           },
           "acceptance_profile": {
             "type": "string",
             "minLength": 1,
-            "description": "",
+            "description": "Acceptance scope for the task and the evidence it must produce.",
             "enum": [
               "scoped",
               "migration_no_regression",
@@ -1699,7 +1714,7 @@
           "target_engine": {
             "type": "string",
             "minLength": 1,
-            "description": "",
+            "description": "Requested client engine. Use none for a backend-only target.",
             "enum": [
               "unity",
               "cocos",
@@ -1710,7 +1725,7 @@
           "backend": {
             "type": "string",
             "minLength": 1,
-            "description": "",
+            "description": "Requested backend target. Use go to include Go service work.",
             "enum": [
               "none",
               "go"
@@ -1720,7 +1735,7 @@
           "lifecycle_stage": {
             "type": "string",
             "minLength": 1,
-            "description": "",
+            "description": "Explicit lifecycle stage, when refining the stage inferred from mode.",
             "enum": [
               "research",
               "recover",
@@ -1734,7 +1749,7 @@
           "work_mode": {
             "type": "string",
             "minLength": 1,
-            "description": "",
+            "description": "Work mode declaring the allowed kind of change within the selected task.",
             "enum": [
               "faithful",
               "reskin",
@@ -1747,7 +1762,7 @@
           "delivery_level": {
             "type": "string",
             "minLength": 1,
-            "description": "",
+            "description": "Requested deliverable level for the selected stage.",
             "enum": [
               "report",
               "candidate",
@@ -2109,7 +2124,8 @@
                   "compatibility"
                 ]
               }
-            ]
+            ],
+            "description": "Explicit baseline, allowed changes and verification for a declared change workflow."
           }
         },
         "required": [
@@ -2252,7 +2268,7 @@
           "kind": {
             "type": "string",
             "minLength": 1,
-            "description": "",
+            "description": "Evidence role assigned by the caller.",
             "enum": [
               "original_static",
               "original_runtime",
@@ -2270,17 +2286,17 @@
           "description": {
             "type": "string",
             "minLength": 1,
-            "description": ""
+            "description": "What the artifact records and how it supports the case."
           },
           "revision_id": {
             "type": "string",
             "minLength": 1,
-            "description": ""
+            "description": "Exact case revision ID. Omit to use the current revision."
           },
           "run_instance": {
             "type": "string",
             "minLength": 1,
-            "description": ""
+            "description": "Caller-provided identity of the run that produced the artifact."
           }
         },
         "required": [
@@ -2425,7 +2441,7 @@
           "dimension": {
             "type": "string",
             "minLength": 1,
-            "description": "",
+            "description": "Acceptance dimension being reviewed.",
             "enum": [
               "rules",
               "runtime",
@@ -2439,7 +2455,7 @@
           "status": {
             "type": "string",
             "minLength": 1,
-            "description": "",
+            "description": "Reviewer verdict for this dimension.",
             "enum": [
               "passed",
               "failed",
@@ -2453,17 +2469,18 @@
               "type": "string",
               "minLength": 1,
               "description": ""
-            }
+            },
+            "description": "Unique IDs of existing evidence records in this case."
           },
           "note": {
             "type": "string",
             "minLength": 1,
-            "description": ""
+            "description": "Reviewer’s rationale for the verdict."
           },
           "revision_id": {
             "type": "string",
             "minLength": 1,
-            "description": ""
+            "description": "Exact case revision ID. Omit to use the current revision."
           }
         },
         "required": [
@@ -2608,12 +2625,13 @@
           "revision_id": {
             "type": "string",
             "minLength": 1,
-            "description": ""
+            "description": "Exact case revision ID. Omit to use the current revision."
           },
           "max_hash_bytes": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 68719476736
+            "maximum": 68719476736,
+            "description": "Total byte budget for rehashing artifacts during the integrity check."
           }
         },
         "required": [
@@ -2763,6 +2781,7 @@
               "minLength": 1,
               "description": "Explicit local path; do not substitute a historical path."
             },
+            "description": "File or directory selections relative to candidate_root.",
             "minItems": 1,
             "maxItems": 1000,
             "uniqueItems": true
@@ -2770,22 +2789,22 @@
           "platform": {
             "type": "string",
             "minLength": 1,
-            "description": ""
+            "description": "Target platform this candidate revision represents."
           },
           "qa_profile": {
             "type": "string",
             "minLength": 1,
-            "description": ""
+            "description": "QA profile identifier to bind to the revision."
           },
           "build_manifest": {
             "type": "string",
             "minLength": 1,
-            "description": "Explicit local path; do not substitute a historical path."
+            "description": "Build manifest file. Supply together with build_id."
           },
           "build_id": {
             "type": "string",
             "minLength": 1,
-            "description": ""
+            "description": "Build identifier. Supply together with build_manifest."
           },
           "source": {
             "type": "string",
@@ -2795,7 +2814,7 @@
           "mode": {
             "type": "string",
             "minLength": 1,
-            "description": "",
+            "description": "Workflow intent for the revision. Omit to retain the case intent.",
             "enum": [
               "recover",
               "port",
@@ -2831,13 +2850,14 @@
                 "native"
               ]
             },
+            "description": "Explicit acceptance dimensions for this revision, subject to mandatory dimensions.",
             "minItems": 1,
             "uniqueItems": true
           },
           "lifecycle_stage": {
             "type": "string",
             "minLength": 1,
-            "description": "",
+            "description": "Explicit lifecycle stage, when refining the stage inferred from mode.",
             "enum": [
               "research",
               "recover",
@@ -2851,7 +2871,7 @@
           "work_mode": {
             "type": "string",
             "minLength": 1,
-            "description": "",
+            "description": "Work mode declaring the allowed kind of change within the selected task.",
             "enum": [
               "faithful",
               "reskin",
@@ -2864,7 +2884,7 @@
           "delivery_level": {
             "type": "string",
             "minLength": 1,
-            "description": "",
+            "description": "Requested deliverable level for the selected stage.",
             "enum": [
               "report",
               "candidate",
@@ -3226,7 +3246,8 @@
                   "compatibility"
                 ]
               }
-            ]
+            ],
+            "description": "Explicit baseline, allowed changes and verification for a declared change workflow."
           }
         },
         "required": [
@@ -3367,25 +3388,28 @@
           "run_dir": {
             "type": "string",
             "minLength": 1,
-            "description": "Explicit local path; do not substitute a historical path."
+            "description": "New directory for this attempt’s logs and receipt. Its parent must already exist."
           },
           "timeout_seconds": {
             "type": "integer",
             "minimum": 1,
             "default": 120,
-            "maximum": 3600
+            "maximum": 3600,
+            "description": "Maximum process runtime in seconds."
           },
           "max_output_bytes": {
             "type": "integer",
             "minimum": 1024,
             "default": 16777216,
-            "maximum": 1073741824
+            "maximum": 1073741824,
+            "description": "Combined stdout and stderr byte limit for the process."
           },
           "max_inline_bytes": {
             "type": "integer",
             "minimum": 256,
             "default": 32768,
-            "maximum": 1048576
+            "maximum": 1048576,
+            "description": "Maximum bytes inlined per captured stream in the receipt."
           },
           "assets": {
             "type": "string",
@@ -3399,6 +3423,7 @@
               "minLength": 1,
               "description": ""
             },
+            "description": "Root asset paths relative to Assets, where dependency traversal starts.",
             "minItems": 1
           },
           "output": {
@@ -3545,25 +3570,28 @@
           "run_dir": {
             "type": "string",
             "minLength": 1,
-            "description": "Explicit local path; do not substitute a historical path."
+            "description": "New directory for this attempt’s logs and receipt. Its parent must already exist."
           },
           "timeout_seconds": {
             "type": "integer",
             "minimum": 1,
             "default": 120,
-            "maximum": 3600
+            "maximum": 3600,
+            "description": "Maximum process runtime in seconds."
           },
           "max_output_bytes": {
             "type": "integer",
             "minimum": 1024,
             "default": 16777216,
-            "maximum": 1073741824
+            "maximum": 1073741824,
+            "description": "Combined stdout and stderr byte limit for the process."
           },
           "max_inline_bytes": {
             "type": "integer",
             "minimum": 256,
             "default": 32768,
-            "maximum": 1048576
+            "maximum": 1048576,
+            "description": "Maximum bytes inlined per captured stream in the receipt."
           },
           "assets": {
             "type": "string",
@@ -3713,25 +3741,28 @@
           "run_dir": {
             "type": "string",
             "minLength": 1,
-            "description": "Explicit local path; do not substitute a historical path."
+            "description": "New directory for this attempt’s logs and receipt. Its parent must already exist."
           },
           "timeout_seconds": {
             "type": "integer",
             "minimum": 1,
             "default": 120,
-            "maximum": 3600
+            "maximum": 3600,
+            "description": "Maximum process runtime in seconds."
           },
           "max_output_bytes": {
             "type": "integer",
             "minimum": 1024,
             "default": 16777216,
-            "maximum": 1073741824
+            "maximum": 1073741824,
+            "description": "Combined stdout and stderr byte limit for the process."
           },
           "max_inline_bytes": {
             "type": "integer",
             "minimum": 256,
             "default": 32768,
-            "maximum": 1048576
+            "maximum": 1048576,
+            "description": "Maximum bytes inlined per captured stream in the receipt."
           },
           "before": {
             "type": "string",
@@ -3748,6 +3779,7 @@
             "items": {
               "type": "string"
             },
+            "description": "JSON Pointers to compare in each ordered record.",
             "minItems": 1
           }
         },
@@ -3889,25 +3921,28 @@
           "run_dir": {
             "type": "string",
             "minLength": 1,
-            "description": "Explicit local path; do not substitute a historical path."
+            "description": "New directory for this attempt’s logs and receipt. Its parent must already exist."
           },
           "timeout_seconds": {
             "type": "integer",
             "minimum": 1,
             "default": 120,
-            "maximum": 3600
+            "maximum": 3600,
+            "description": "Maximum process runtime in seconds."
           },
           "max_output_bytes": {
             "type": "integer",
             "minimum": 1024,
             "default": 16777216,
-            "maximum": 1073741824
+            "maximum": 1073741824,
+            "description": "Combined stdout and stderr byte limit for the process."
           },
           "max_inline_bytes": {
             "type": "integer",
             "minimum": 256,
             "default": 32768,
-            "maximum": 1048576
+            "maximum": 1048576,
+            "description": "Maximum bytes inlined per captured stream in the receipt."
           },
           "source": {
             "type": "string",
@@ -3917,23 +3952,26 @@
           "width": {
             "type": "integer",
             "minimum": 1,
-            "default": 1
+            "default": 1,
+            "description": "Raw texture width in pixels."
           },
           "height": {
             "type": "integer",
             "minimum": 1,
-            "default": 1
+            "default": 1,
+            "description": "Raw texture height in pixels."
           },
           "channels": {
             "type": "integer",
             "minimum": 1,
             "default": 4,
-            "maximum": 4
+            "maximum": 4,
+            "description": "Number of interleaved channels per pixel."
           },
           "dtype": {
             "type": "string",
             "minLength": 1,
-            "description": "",
+            "description": "Floating-point encoding of each channel.",
             "enum": [
               "f16",
               "f32"
@@ -3942,7 +3980,7 @@
           "endian": {
             "type": "string",
             "minLength": 1,
-            "description": "",
+            "description": "Byte order of each floating-point sample.",
             "enum": [
               "little",
               "big"
@@ -4106,7 +4144,7 @@
           "mode": {
             "type": "string",
             "minLength": 1,
-            "description": "",
+            "description": "Project workflow to validate or plan.",
             "enum": [
               "new",
               "adopt",
@@ -4121,6 +4159,7 @@
               "minLength": 1,
               "description": ""
             },
+            "description": "Non-overlapping Unity-relative paths under Assets, Packages or ProjectSettings. Required for refactor.",
             "minItems": 1,
             "maxItems": 100,
             "uniqueItems": true
@@ -4134,13 +4173,15 @@
             "type": "integer",
             "minimum": 1,
             "default": 2000,
-            "maximum": 100000
+            "maximum": 100000,
+            "description": "File count budget for static project inspection."
           },
           "max_bytes": {
             "type": "integer",
             "minimum": 1,
             "default": 67108864,
-            "maximum": 1073741824
+            "maximum": 1073741824,
+            "description": "Byte budget for static project inspection."
           }
         },
         "required": [
@@ -4287,7 +4328,7 @@
           "mode": {
             "type": "string",
             "minLength": 1,
-            "description": "",
+            "description": "Project workflow to validate or plan.",
             "enum": [
               "new",
               "adopt",
@@ -4302,6 +4343,7 @@
               "minLength": 1,
               "description": ""
             },
+            "description": "Non-overlapping Unity-relative paths under Assets, Packages or ProjectSettings. Required for refactor.",
             "minItems": 1,
             "maxItems": 100,
             "uniqueItems": true
@@ -4315,17 +4357,20 @@
             "type": "integer",
             "minimum": 1,
             "default": 2000,
-            "maximum": 100000
+            "maximum": 100000,
+            "description": "File count budget for static project inspection."
           },
           "max_bytes": {
             "type": "integer",
             "minimum": 1,
             "default": 67108864,
-            "maximum": 1073741824
+            "maximum": 1073741824,
+            "description": "Byte budget for static project inspection."
           },
           "expected_plan_id": {
             "type": "string",
-            "pattern": "^[0-9a-f]{64}$"
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "Expected planId from a prior design plan, checked for drift."
           }
         },
         "required": [
@@ -4466,13 +4511,13 @@
           "profile": {
             "type": "string",
             "minLength": 1,
-            "description": "Explicit local path; do not substitute a historical path.",
+            "description": "Project-root-relative profile JSON path; absolute paths are rejected.",
             "default": "grea-project.json"
           },
           "mode": {
             "type": "string",
             "minLength": 1,
-            "description": "",
+            "description": "Plan a new project recipe or inspect an existing project for adoption.",
             "enum": [
               "new",
               "adopt"
@@ -4618,7 +4663,7 @@
           "profile": {
             "type": "string",
             "minLength": 1,
-            "description": "Explicit local path; do not substitute a historical path.",
+            "description": "Project-root-relative profile JSON path; absolute paths are rejected.",
             "default": "grea-project.json"
           },
           "run_dir": {
@@ -4630,23 +4675,27 @@
             "type": "integer",
             "minimum": 1,
             "default": 240,
-            "maximum": 3600
+            "maximum": 3600,
+            "description": "Maximum Unity Editor process runtime in seconds."
           },
           "max_output_bytes": {
             "type": "integer",
             "minimum": 1024,
             "default": 16777216,
-            "maximum": 1073741824
+            "maximum": 1073741824,
+            "description": "Combined stdout and stderr byte limit for the process."
           },
           "max_inline_bytes": {
             "type": "integer",
             "minimum": 256,
             "default": 32768,
-            "maximum": 1048576
+            "maximum": 1048576,
+            "description": "Maximum bytes inlined per captured stream in the receipt."
           },
           "plan_id": {
             "type": "string",
-            "pattern": "^[0-9a-f]{64}$"
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "Exact planId from plan_unity_generation for these project inputs."
           }
         },
         "required": [
@@ -4791,7 +4840,7 @@
           "profile": {
             "type": "string",
             "minLength": 1,
-            "description": "Explicit local path; do not substitute a historical path.",
+            "description": "Project-root-relative profile JSON path; absolute paths are rejected.",
             "default": "grea-project.json"
           },
           "run_dir": {
@@ -4803,19 +4852,22 @@
             "type": "integer",
             "minimum": 1,
             "default": 240,
-            "maximum": 3600
+            "maximum": 3600,
+            "description": "Maximum Unity Editor process runtime in seconds."
           },
           "max_output_bytes": {
             "type": "integer",
             "minimum": 1024,
             "default": 16777216,
-            "maximum": 1073741824
+            "maximum": 1073741824,
+            "description": "Combined stdout and stderr byte limit for the process."
           },
           "max_inline_bytes": {
             "type": "integer",
             "minimum": 256,
             "default": 32768,
-            "maximum": 1048576
+            "maximum": 1048576,
+            "description": "Maximum bytes inlined per captured stream in the receipt."
           }
         },
         "required": [
@@ -4946,5 +4998,5 @@
       }
     }
   ],
-  "sha256": "e6a5c9407feafd4bff197a74352269deb307b8b68a8f8bed9a24c4f984e5be64"
+  "sha256": "3030575976e86ee5705ba3649aa599c081d834ff28d6620016af3bed634c3b54"
 }

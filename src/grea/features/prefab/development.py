@@ -5,7 +5,7 @@ Algorithms and transaction guards remain in grea.development.
 
 from grea.kernel.errors import fail
 
-from grea.contracts.command import StageActions
+from grea.contracts.command import StageActions, command_help
 
 actions = StageActions("development")
 
@@ -52,14 +52,20 @@ def _intake_parameters(sub, *, include_intake_plan):
         intake_plan_parameters(intake.add_parser("plan"))
     binding_spec.add_argument("--package-evidence")
     binding_spec.add_argument("--expected-package-evidence")
-    intake_apply = intake.add_parser("apply")
-    for option in ("plan", "expected-plan", "out", "editor-path"):
-        intake_apply.add_argument("--" + option, required=True)
-    intake_apply.add_argument("--timeout", type=int, default=600)
-    intake_rollback = intake.add_parser("rollback")
-    for option in ("transaction", "expected-plan", "editor-path"):
-        intake_rollback.add_argument("--" + option, required=True)
-    intake_rollback.add_argument("--timeout", type=int, default=600)
+    intake_apply = intake.add_parser("apply", description="Apply a reviewed additive intake plan to the existing Unity project.")
+    intake_apply.add_argument("--plan", required=True, help="Reviewed plan JSON and sibling identity from prefab intake-plan")
+    intake_apply.add_argument("--expected-plan", required=True, help="Exact SHA-256 of the reviewed intake plan")
+    intake_apply.add_argument("--out", required=True, help="Fresh directory for the transaction journal and native readback")
+    intake_apply.add_argument("--editor-path", required=True, help="Installed Unity Editor executable matching the target project")
+    intake_apply.add_argument("--timeout", type=int, default=600, help="Native operation budget in seconds")
+    command_help(intake_apply, effects=("Writes target project and transaction files and launches Unity for native import and readback.",),
+                 next_steps=("Check the native receipt and journal before continuing development or choosing intake-rollback.",))
+    intake_rollback = intake.add_parser("rollback", description="Roll back the owned changes in a recorded additive intake transaction.")
+    intake_rollback.add_argument("--transaction", required=True, help="Existing intake-apply transaction directory containing the journal")
+    intake_rollback.add_argument("--expected-plan", required=True, help="Exact SHA-256 of the plan bound to the transaction")
+    intake_rollback.add_argument("--editor-path", required=True, help="Installed Unity Editor executable for native rollback verification")
+    intake_rollback.add_argument("--timeout", type=int, default=600, help="Native rollback budget in seconds")
+    command_help(intake_rollback, effects=("May restore target project files, update the transaction and launch Unity.",))
 
 
 @actions.handle("intake")

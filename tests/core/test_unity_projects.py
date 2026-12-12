@@ -139,7 +139,7 @@ class UnityProjectTests(unittest.TestCase):
 
     def test_unsupported_combination_template_and_framework(self):
         self.profile['toolchain']['ui']='uitk';self.profile['template']['id']='unknown'
-        self.profile['frameworkPackages']=[{'name':'com.grea.foundation','version':'1.0.0','sha256':'0'*64}];self.save_profile()
+        self.profile['frameworkPackages']=[{'name':'com.grea.framework','version':'1.0.0','sha256':'0'*64}];self.save_profile()
         result=self.call('plan_unity_project')
         self.assertEqual(self.finding_codes(result),{'UNKNOWN_TEMPLATE','UNSUPPORTED_COMBINATION','FRAMEWORK_OVERRIDE_UNSUPPORTED'})
         self.assertEqual(result['result']['items'],[])

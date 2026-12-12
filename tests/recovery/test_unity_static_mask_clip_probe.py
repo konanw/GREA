@@ -93,8 +93,8 @@ class StaticMaskClipProbeContractTests(unittest.TestCase):
         self.assertIn("clip-probe-supports-only-noninverted-rect-or-pinned-image-alpha-mask", self.source)
         self.assertIn("spec.maskType!=2", self.source)
         self.assertIn("UnityStaticMaskSort.ReadStaticMask(spec,loadedSource", self.source)
-        self.assertIn("id==spec.spriteFrameUuid?imageInput.sprite:null", self.source)
-        self.assertIn("sourceId.Substring(0,sourceSeparator)+\":\"+spec.spriteFrameUuid", self.source)
+        self.assertIn("id==spec.SpriteReference?imageInput.sprite:null", self.source)
+        self.assertIn("origin.Substring(0,sourceSeparator)+\":\"+spec.spriteFrameUuid:spec.resolvedSpriteFrameId", self.source)
         self.assertIn("spec.spriteFrameUuid.Contains(\":\")", self.source)
         self.assertIn("unsupported-mask-clipping-semantics", self.source)
 

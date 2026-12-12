@@ -13,6 +13,25 @@ CHUNK_ELEMENTS=8192
 MAX_PAYLOAD_BYTES=256*1024**2
 
 
+def local_container_members(document):
+    """Resolve exact local m_Container entries without following external PPtrs."""
+    files = {entry['id']: entry['name'] for entry in document['files']}
+    objects = {(o['file'], o['pathId']): o for o in document['objects']}
+    for bundle in document['objects']:
+        if bundle['type'] != 'AssetBundle' or bundle['status'] != 'parsed':
+            continue
+        for entry in bundle['data'].get('m_Container', []):
+            if not isinstance(entry, list) or len(entry) != 2 or not isinstance(entry[0], str):
+                continue
+            logical, location = entry
+            pointer = location.get('asset', {}) if isinstance(location, dict) else {}
+            if pointer.get('$type') != 'UnityPPtr' or pointer.get('fileId') != '0':
+                continue
+            source = objects.get((bundle['file'], pointer.get('pathId')))
+            if source and source['status'] == 'parsed':
+                yield logical, files[bundle['file']], source
+
+
 @dataclass
 class StreamedArray:
     descriptor: dict

@@ -52,7 +52,8 @@ def test_wrong_type_width_initialization_and_local_abi_stay_blocked():
     with pytest.raises(ValueError,match='local ABI'):direct_static_read(aliased.replace(b'\1\1\x7f',b'\1\1\x7e',1),1,(0x28,2),usage)
 
 
-def fixture(root,*,kind='int',property_=False,private=False,ambiguous=False,wrong_offset=False,wrong_type=False,wrong_abi=False):
+def fixture(root,*,kind='int',property_=False,private=False,ambiguous=False,wrong_offset=False,wrong_type=False,wrong_abi=False,
+            base_getter=False, unrelated=False, narrow_result=False, internal=False, different_assembly=False):
     strings=bytearray();names={}
     def name(s):
         if s not in names:names[s]=len(strings);strings.extend(s.encode()+b'\0')
@@ -60,10 +61,13 @@ def fixture(root,*,kind='int',property_=False,private=False,ambiguous=False,wron
     ctype='Host'if kind=='reference'else kind
     ts=[]
     for i,(n,fs,fc,ms,mc,pc)in enumerate([('Host',0,0,0,1,0),('Store',0,1,1,2 if ambiguous else 1,int(property_)),('Object',1,0,3 if ambiguous else 2,0,0)]):
-        ts.append(struct.pack('<IIiiiiiIiiiiiiiiHHHHHHHHII',name(n),name('Example'if i<2 else'System'),i,-1,2 if i<2 else-1,-1,-1,1,fs,ms,0,0,0,-1,0,0,mc,pc,fc,0,0,0,0,0,0,0x02000001+i))
+        parent = 1 if i==0 and base_getter and not unrelated else 2 if i<2 else -1
+        ts.append(struct.pack('<IIiiiiiIiiiiiiiiHHHHHHHHII',name(n),name('Example'if i<2 else'System'),i,-1,parent,-1,-1,1,fs,ms,0,0,0,-1,0,0,mc,pc,fc,0,0,0,0,0,0,0x02000001+i))
     methods=[]
+    visibility, access = (1,'private') if private else (3,'internal') if internal else (6,'public')
     for i,n in enumerate(['Run','get_Value'if property_ else'Read']+(['Other']if ambiguous else[])):
-        methods.append(struct.pack('<IiiiiIHHHH',name(n),0 if i==0 else 1,5 if i>0 and wrong_type else 3,0,-1,0x06000001+i,0x10|(1 if i>0 and private else 6),0,65535,0))
+        ret = 1 if base_getter and (i>0 or not narrow_result) else 5 if i>0 and wrong_type else 3
+        methods.append(struct.pack('<IiiiiIHHHH',name(n),0 if i==0 else 1,ret,0,-1,0x06000001+i,0x10|(visibility if i>0 else 6),0,65535,0))
     fields=struct.pack('<IiI',name('hidden'),4,0x04000001)
     props=struct.pack('<IiiII',name('Value'),0,-1,0,0x17000001)if property_ else b''
     raw=bytearray(8+31*8);pairs=[(len(raw),0)]*31
@@ -102,7 +106,14 @@ EXTRA
 public class Object // TypeDefIndex: 2
 {
 }
-'''.replace('TYPE',ctype).replace('PROP','public static '+ctype+' Value { get; }'if property_ else'').replace('VIS','private'if private else'public').replace('RET','uint'if wrong_type else ctype).replace('READ','get_Value'if property_ else'Read').replace('EXTRA','// RVA: 0x2\npublic static '+ctype+' Other() { }'if ambiguous else'')
+'''.replace('TYPE',ctype).replace('PROP',access+' static '+ctype+' Value { get; }'if property_ else'').replace('VIS',access).replace('RET','uint'if wrong_type else ctype).replace('READ','get_Value'if property_ else'Read').replace('EXTRA','// RVA: 0x2\npublic static '+ctype+' Other() { }'if ambiguous else'')
+    if different_assembly:
+        dump = dump.replace('// Image 0: Game.dll - 0\n', '// Image 0: Game.dll - 0\n// Image 1: Other.dll - 1\n')
+    if base_getter:
+        assert kind=='reference' and property_
+        if not unrelated:dump=dump.replace('class Host //','class Host : Store //')
+        if not narrow_result:dump=dump.replace('Host Run()', 'Store Run()')
+        dump=dump.replace('Host Value {','Store Value {').replace('Host get_Value()', 'Store get_Value()')
     def pin(n,data):
         p=root/n;p.write_bytes(data);return dict(path=str(p),sha256=hashlib.sha256(data).hexdigest())
     q=dict(schemaVersion=1,profile='instance-state-v1',metadata=pin('metadata',raw),dump=pin('dump',dump.encode()),segments=[pin('module',wasm)],metadataRegistrationAddress=32,methods=[0,1])
@@ -122,6 +133,32 @@ def test_raw_static_accessors_keep_original_type_and_field_identity(tmp_path,kin
 @pytest.mark.parametrize('bad',['private','ambiguous','wrong_offset','wrong_type','wrong_abi'])
 def test_unproved_original_static_accessor_never_opens_field(tmp_path,bad):
     r=json.loads(Path(prepare(fixture(tmp_path,**{bad:True}))['report']).read_text());assert not any(m['metadataMethodIndex']==0 for m in r['methods'])
+
+
+@pytest.mark.parametrize('different_assembly', [False, True])
+def test_internal_static_getter_requires_a_caller_in_its_source_assembly(tmp_path,different_assembly):
+    report = prepare(fixture(tmp_path,property_=True,internal=True,different_assembly=different_assembly))
+    methods = json.loads(Path(report['report']).read_text())['methods']
+    caller = next((row for row in methods if row['metadataMethodIndex']==0),None)
+    if different_assembly:
+        assert caller is None
+    else:
+        assert 'Example.Store.@Value' in caller['source']
+        proof, = [op for op in caller['stateIR']['operations'] if op['kind']=='inlined-static-getter']
+        assert proof['metadataMethodIndex']==1 and proof['sourceFieldIndex']==0
+
+
+@pytest.mark.parametrize(('unrelated','narrow'), [(False,False), (True,False), (False,True)])
+def test_static_getter_can_expose_its_exact_field_under_a_managed_base_type(tmp_path,unrelated,narrow):
+    args = fixture(tmp_path,kind='reference',property_=True,base_getter=True,unrelated=unrelated,narrow_result=narrow)
+    rows = json.loads(Path(prepare(args)['report']).read_text())['methods']
+    caller = next((r for r in rows if r['metadataMethodIndex']==0),None)
+    if unrelated or narrow:
+        assert caller is None
+    else:
+        assert 'Example.Store.@Value' in caller['source']
+        proof, = [op for op in caller['stateIR']['operations'] if op['kind']=='inlined-static-getter']
+        assert proof['exposedReference']['typeDefinitionIndex']==1 and proof['sourceFieldIndex']==0
 
 
 def test_native_static_reads_keep_identity_bits_initialization_and_failure(tmp_path):

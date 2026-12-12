@@ -126,11 +126,11 @@ UnityPy 用 surrogateescape 表示非 UTF-8 TextAsset 字节时，导出器按�
 | Spine 运行时 | 骨骼动画运行时 | <https://github.com/EsotericSoftware/spine-runtimes> |
 | UnityPy | Unity 序列化读取（Python） | <https://github.com/K0lb3/UnityPy> |
 
-GREA 仓库脚本（[konanw/GREA](https://github.com/konanw/GREA)，`v1.0.0` 版本）：
+GREA 仓库脚本（[konanw/GREA](https://github.com/konanw/GREA)，`v2.0.0` 版本）：
 
-- [`scripts/testing/build-framework-sample.py`](https://github.com/konanw/GREA/blob/v1.0.0/scripts/testing/build-framework-sample.py)
-- [`scripts/testing/prepare-unity-framework.py`](https://github.com/konanw/GREA/blob/v1.0.0/scripts/testing/prepare-unity-framework.py)
-- [`tools/unity/audit/NativeAssetImport.cs`](https://github.com/konanw/GREA/blob/v1.0.0/tools/unity/audit/NativeAssetImport.cs)
+- [`scripts/testing/build-framework-sample.py`](https://github.com/konanw/GREA/blob/v2.0.0/scripts/testing/build-framework-sample.py)
+- [`scripts/testing/prepare-unity-framework.py`](https://github.com/konanw/GREA/blob/v2.0.0/scripts/testing/prepare-unity-framework.py)
+- [`tools/unity/audit/NativeAssetImport.cs`](https://github.com/konanw/GREA/blob/v2.0.0/tools/unity/audit/NativeAssetImport.cs)
 
 外部程序的固定版本、许可与安装方式见[外部工具与第三方依赖](../../grea/references/外部工具与第三方依赖.md)。
 

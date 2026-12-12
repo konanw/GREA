@@ -27,6 +27,17 @@ class EngineVersionTests(unittest.TestCase):
             p.write_text('cc.ENGINE_VERSION="2.1.2";window._CCSettings={value:doNotCall()};')
             with self.assertRaises(ValueError):inspect(p,True)
 
+    def test_large_minified_package_still_resolves_masks_and_launch_settings(self):
+        with tempfile.TemporaryDirectory() as temp:
+            p = Path(temp).resolve()/'game.js'
+            registration = b'registerNode({type:"node",position:{x:0,y:0},visible:true});'
+            mask = b'function marker(){cc.Class({name:"cc.Mask"});}'
+            settings = b'window._CCSettings={launchScene:"db://assets/main.fire"};'
+            p.write_bytes(registration * 120_000 + mask + settings)
+            result = inspect(p, include_settings=True, include_masks=True)
+            self.assertEqual(result['maskFactories'][0]['sha256'], sha(mask))
+            self.assertEqual(result['settings'][0]['sha256'], sha(settings[:-1]))
+
     def test_version_evidence_is_consumed_by_auto_package_source_profile(self):
         with tempfile.TemporaryDirectory()as t:
             root=Path(t).resolve();config=fixture(root/'source');data=load(read(config));data.pop('engineVersion');write_json(config,data)

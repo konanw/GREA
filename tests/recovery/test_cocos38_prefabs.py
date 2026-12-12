@@ -27,6 +27,47 @@ def host():
 
 
 class PrefabResolutionTests(unittest.TestCase):
+    def test_instanced_ui_transform_identity_and_component_order_are_local_to_each_copy(self):
+        from grea.recovery.sources.cocos34_graphs import resolved_graph
+        template=leaf()
+        template['document']['instances'][1]['_components'].append(dict(__type__='cc.UITransform',node=ref(1)))
+        outer=host()
+        nodes,_,_,_=resolved_graph(outer,Resolver([outer,template],'cocos-3.4.1-bundle'))
+        copies=[n for n in nodes if n['name'] in ('Left','Template') and n.get('sourceUITransformComponent')]
+        self.assertEqual(len(copies),2)
+        self.assertNotEqual(copies[0]['sourceUITransformComponent'],copies[1]['sourceUITransformComponent'])
+        for node in copies:
+            self.assertEqual(node['sourceComponentOrder'][1],node['sourceUITransformComponent'])
+            self.assertEqual(node['sourceComponentOrder'][0],node['components'][0])
+
+    def test_source_script_fields_keep_each_override_and_reference_its_own_native_sibling(self):
+        from grea.recovery.sources.cocos38_graphs import resolved_graph
+        from grea.recovery.sources.cocos34_graphs import resolved_graph as resolved_graph34
+        template = leaf()
+        objects = template['document']['instances']
+        script = objects[1]['_components'][0]
+        script.update(control=ref(3), template={'__uuid__':'leaf'}, literal='main:leaf#3')
+        objects[2]['_components'] = [ref(3)]
+        objects.append(dict(__type__='cc.Button', node=ref(2)))
+        outer = host()
+        nodes, components, _, _ = resolved_graph(outer, Resolver([outer, template]))
+        buttons = {c['node']:c['sourceId'] for c in components if c['type']=='cc.Button'}
+        children = {n['parent']:n['sourceId'] for n in nodes if n['sourceId'] in buttons}
+        states = [c for c in components if c['type']=='DomainState']
+        self.assertEqual(len(states), 2)
+        _, earlier, _, _ = resolved_graph34(outer, Resolver([outer, template], 'cocos-3.4.1-bundle'))
+        self.assertEqual([c['staticFieldSnapshot'] for c in earlier if c['type']=='DomainState'],
+                         [c['staticFieldSnapshot'] for c in states])
+        for state in states:
+            fields = {f['name']:(f['kind'], f['value']) for f in state['staticFieldSnapshot']['fields']}
+            child = children[state['node']]
+            self.assertEqual(fields['control'], ('component_ref', buttons[child]))
+            self.assertEqual(fields['selected'], ('node_ref', child))
+            self.assertEqual(fields['template'], ('asset_ref', 'main:leaf'))
+            self.assertEqual(fields['literal'], ('string', 'main:leaf#3'))
+            self.assertNotIn('__prefab', fields)
+            self.assertEqual([v['value'] for v in fields['items'][1]], [1,9] if state['node']=='main:host#2' else [1,2,3])
+
     def test_341_inline_child_has_stable_identity_and_does_not_mutate_source(self):
         from grea.recovery.sources.cocos34_graphs import resolved_graph
         a=prefab('inline',[dict(__type__='cc.Node',_name='Parent',_children=[dict(__type__='cc.Node',_name='Inline',_parent=ref(1),_prefab=info('inline'))])]);before=copy.deepcopy(a)
@@ -56,10 +97,19 @@ class PrefabResolutionTests(unittest.TestCase):
             ns,cs,gaps,resolved=resolved_graph(source,resolver);nodes+=ns;components+=cs;links+=resolved['prefabInstances']
         ir=dict(nodes=nodes,components=components,prefabInstances=links);plans,_=plan_prefabs(ir,components);ordered,instances=native_relationships(ir,plans)
         mounted=next(x for x in instances if x['root']=='main:host#2');self.assertEqual(mounted['mountedChildren'][0]['nodes'],['main:host#4']);self.assertEqual(len(mounted['mountedComponents']),1)
+        self.assertEqual(mounted['mountedComponents'][0]['sourceFileId'],'added-widget')
         proof=[dict(root=x['root'],templateSourceId=x['template'],templatePath=next(p['path']for p in plans if p['sourceId']==x['template']),templateGuid='g',templateRootFileId=1,nodeCount=len(x['nodes']),nativeInstance=True,correspondingSourceVerified=True,nodeCorrespondenceVerified=True,templateUnchanged=True)for x in instances]
         self.assertTrue(any(g['code']=='NATIVE_PREFAB_MOUNTED_CHILDREN_NOT_VERIFIED'for g in verify_native_relationships(instances,plans,proof,'saved')))
         for row in proof:row.update(mountedChildrenVerified=True,mountedComponentsVerified=True,mountedRootCount=int(row['root']=='main:host#2'),mountedNodeCount=int(row['root']=='main:host#2'),mountedComponentCount=int(row['root']=='main:host#2'))
         self.assertEqual(verify_native_relationships(instances,plans,proof,'saved'),[])
+        unavailable=[dict(c,convertible=False) for c in components]
+        with self.assertRaisesRegex(ParseError,'PREFAB_MOUNTED_COMPONENT_UNSUPPORTED'):
+            native_relationships(ir,plans,unavailable)
+        diagnostics=[]
+        kept,linked=native_relationships(ir,plans,unavailable,flattened_gaps=diagnostics)
+        self.assertEqual({p['sourceId'] for p in kept},{'main:host','main:leaf'})
+        self.assertEqual([i['root'] for i in linked],['main:host#3'])
+        self.assertEqual(diagnostics[0]['unsupportedComponents'],[mounted['mountedComponents'][0]['component']])
 
     def test_two_instances_keep_template_identity_isolation_and_internal_references(self):
         template=leaf();parent=host();before=copy.deepcopy([template,parent]);resolver=Resolver([template,parent]);result=resolver.resolve(parent)

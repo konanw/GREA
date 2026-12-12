@@ -5,6 +5,7 @@ MIB = 1024**2
 BATCH_INPUT = 2048 * MIB
 PACKAGE_FILE = 128 * MIB
 UNITY_INSTRUCTION = 256 * MIB
+GENERATED_DOCUMENT_NODES = 20_000_000
 
 
 def record(kind, limit, measured=None, *, basis=None):

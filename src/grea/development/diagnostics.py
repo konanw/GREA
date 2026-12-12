@@ -274,6 +274,6 @@ def summarize(inputs, output=None, max_items=100):
         out.parent.mkdir(parents=True,exist_ok=True);out.mkdir(exist_ok=False)
         dest=out/"diagnostics.json"
         fd=__import__("os").open(dest,__import__("os").O_WRONLY|__import__("os").O_CREAT|__import__("os").O_EXCL,0o600)
-        with __import__("os").fdopen(fd,"w",encoding="utf-8") as stream: json.dump(result,stream,ensure_ascii=False,indent=2);stream.write("\n")
+        with __import__("os").fdopen(fd,"w",encoding="utf-8", newline="\n") as stream: json.dump(result,stream,ensure_ascii=False,indent=2);stream.write("\n")
         return {"path":str(dest),"report":result}
     return result

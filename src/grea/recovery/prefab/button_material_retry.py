@@ -164,7 +164,7 @@ def prepare(candidate, expected_manifest, plan_path, ir_path, output):
         emit(owned_payloads,temp,derived)
         refresh_save_helpers(derived,importer,owned)
         inside(derived,importer).write_bytes(importer_raw)
-        inside(derived,adapter_path).write_text(adapter.replace('__GREA_RECOVERY_PROJECTION_SHA256__',sha(raw)))
+        inside(derived,adapter_path).write_text(adapter.replace('__GREA_RECOVERY_PROJECTION_SHA256__',sha(raw)), newline='\n')
         inside(derived,SIDECAR).write_bytes(raw)
         for name in [importer,*additions]:
             p=inside(derived,name)

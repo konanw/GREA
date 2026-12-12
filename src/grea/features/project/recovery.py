@@ -12,6 +12,26 @@ from grea.contracts.command import StageActions
 actions = StageActions("recovery")
 
 
+@actions.declare("merge-conversion")
+def _merge_conversion_parameters(sub):
+    p = sub.add_parser("merge-conversion", help="Merge converted assets into a fresh Unity project copy with GUID and MonoScript rebinding")
+    p.add_argument("--manifest", required=True)
+    p.add_argument("--expected-manifest", required=True)
+    p.add_argument("--output", required=True)
+
+
+@actions.handle("merge-conversion")
+def _merge_conversion(args, *, usage_parser):
+    from grea.development.conversion_merge import merge
+    from .third_party_scripts import ugui_catalog
+
+    def package_scripts(project):
+        return {name: guid for assembly in ugui_catalog(project).values() for name, guid in assembly.items()}
+
+    result = merge(args.manifest, args.expected_manifest, args.output, package_scripts)
+    return result, int(result["status"] == "partial")
+
+
 @actions.declare("adopt", route=None)
 def _adopt_parameters(sub):
     p = sub.add_parser("adopt", help="Legacy three-way asset adoption; new transactions use grea develop adopt")
@@ -178,6 +198,8 @@ def _native_import_parameters(sub):
     p.add_argument(
         "--render-preview", action="store_true", help="Unity: use a real graphics device for diagnostic previews"
     )
+    p.add_argument("--prefab-identity-baseline", help="Unity: preserve shared Prefab object IDs from a frozen native resource candidate")
+    p.add_argument("--expected-prefab-identity-baseline", help="SHA-256 of the frozen Prefab identity baseline manifest")
 
 
 @actions.handle("native-import")
@@ -194,6 +216,8 @@ def _native_import(args, *, usage_parser):
         args.window_end_utc,
         args.execute,
         render_preview=args.render_preview,
+        prefab_identity_baseline=args.prefab_identity_baseline,
+        expected_prefab_identity_baseline=args.expected_prefab_identity_baseline,
     )
     return (
         {k: result.get(k) for k in ("status", "processStarted", "processExited", "pid", "reason", "report")},
@@ -250,6 +274,56 @@ def _restore_unity_plan(args, *, usage_parser):
     from grea.recovery.pipeline.export_plan import restore
 
     return (restore(args.index, args.expected_index, args.out), 0)
+
+
+@actions.declare("assemble-unity-runtime")
+def _assemble_runtime_parameters(sub):
+    p = sub.add_parser("assemble-unity-runtime", help="Assemble a closed WASM replay into a frozen Unity project and verify original scene bindings in the Editor")
+    p.add_argument("--request", required=True, help="Pinned project, replay, assembly roots and original script bindings")
+    p.add_argument("--expected-request", required=True, help="SHA-256 of the reviewed assembly request")
+    p.add_argument("--editor", required=True, help="Exact target Unity Editor executable")
+    p.add_argument("--budget-seconds", type=int, default=1200)
+    p.add_argument("--out", required=True, help="New independent export directory")
+
+
+@actions.handle("assemble-unity-runtime")
+def _assemble_runtime(args, *, usage_parser):
+    from grea.features.project.runtime_assembly import assemble
+
+    return (assemble(args.request, args.expected_request, args.editor, args.out, args.budget_seconds), 0)
+
+
+@actions.declare("assemble-unity-sources")
+def _assemble_sources_parameters(sub):
+    p = sub.add_parser("assemble-unity-sources", help="Project every assembly of a closed WASM replay as sources into a converted Unity project at the original script slots; optionally import and compile it in the Editor")
+    p.add_argument("--request", required=True, help="Pinned converted project, replay, scripts root, provider references and superseded roots")
+    p.add_argument("--expected-request", required=True, help="SHA-256 of the reviewed source assembly request")
+    p.add_argument("--editor", help="Exact target Unity Editor executable; imports a disposable copy and reports the compile result")
+    p.add_argument("--budget-seconds", type=int, default=3600)
+    p.add_argument("--out", required=True, help="New independent export directory")
+
+
+@actions.handle("assemble-unity-sources")
+def _assemble_sources(args, *, usage_parser):
+    from grea.features.project.source_assembly import assemble_sources
+
+    result = assemble_sources(args.request, args.expected_request, args.out, args.editor, args.budget_seconds)
+    return (result, 0 if result['editor'] in ('not_run', 'compiled') else 1)
+
+
+@actions.declare("forecast-unity-gaps")
+def _forecast_gaps_parameters(sub):
+    p = sub.add_parser("forecast-unity-gaps", help="List the recovery gaps an imported assemble-unity-sources project will reach (load, lifecycle, per-frame, focus) from its compiled IL")
+    p.add_argument("--project", required=True, help="Assembled project already imported in Unity (Library/ScriptAssemblies present)")
+    p.add_argument("--focus", help="Optional JSON [{label, type, method}] of business entry methods")
+    p.add_argument("--out", required=True, help="New independent report directory")
+
+
+@actions.handle("forecast-unity-gaps")
+def _forecast_gaps(args, *, usage_parser):
+    from grea.features.project.gap_forecast import forecast
+
+    return (forecast(args.project, args.out, args.focus), 0)
 
 
 @actions.declare("freeze-native-selection")

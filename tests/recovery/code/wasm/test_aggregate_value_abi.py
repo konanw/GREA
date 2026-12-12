@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from grea.recovery.code.wasm.method_fragments import prepare
 from grea.recovery.code.wasm.wasm_state_ir import lower
-from grea.recovery.code.wasm.wasm_value_abi import record_components, record_initializer
+from grea.recovery.code.wasm.wasm_value_abi import record_components, record_initializer, supports_generic_value_copy
 from recovery.code.wasm.test_scalar_value_abi import fixture as scalar_fixture, LONG, RECORD
 from recovery.test_wasm_code_sources import section, uleb
 
@@ -16,6 +16,83 @@ def components():
     return record_components({0:a,8:dict(a,target='Y')},2,False,lambda d:d)
 
 PAIR=dict(identity='17:2',storage='struct',type='Pair',components=components())
+
+
+def test_generic_byref_value_uses_the_registered_extent_without_copying_it():
+    from grea.recovery.code.wasm.state_fragment_layouts import LayoutMethods
+
+    class Metadata(LayoutMethods):
+        open_method_arguments = {}
+        closed_primitives = {'int'}
+        md = dict(types=[dict(byvalTypeIndex=4)])
+
+        def value_type_definition(self, index):
+            return index == 0
+
+        def descriptor(self, index, owner):
+            assert index == 4
+            return dict(PAIR, typeDefinitionIndex=0)
+
+        def compact_value_size(self, index):
+            return 16 if index == 0 else None
+
+    metadata = Metadata()
+    operand = dict(typeKind=17, typeDefinitionIndex=0, name='Pair')
+    assert metadata.closed_descriptor(operand, 1, False, by_ref='ref')['payloadBytes'] == 16
+    assert metadata.closed_descriptor(operand, 1, False, by_ref='out')['closedValueReference']
+    with pytest.raises(ValueError, match='separate lowering'):
+        metadata.closed_descriptor(operand, 1, False)
+    with pytest.raises(ValueError, match='separate lowering'):
+        metadata.closed_descriptor(dict(operand, pinned=True), 1, False, by_ref='ref')
+
+
+def test_direct_value_copy_wrapper_reaches_exact_spec_and_preserves_ref_identity():
+    from grea.recovery.code.wasm.state_fragment_types import TypeMethods
+
+    # Receiver, ref argument and MethodInfo go through unchanged. Only the
+    # eight-byte by-value argument is copied to the private frame.
+    frame = '01017f230041106b22042400'
+    copy = '20042002290300370300'
+    dispatch = '20002001200420031007'
+    restore = '200441106a24000b'
+    abi = dict(params=[127]*4, results=[])
+    parameters = [dict(PAIR, byRef='ref', typeDefinitionIndex=0), dict(PAIR, typeDefinitionIndex=0)]
+
+    class Metadata(TypeMethods):
+        def payload_size(self, index):
+            return 8 if index == 0 else None
+
+    def bind(code, parameters=parameters, spec=9, stack='__stack_pointer'):
+        data = bytes.fromhex(code)
+        metadata = Metadata()
+        metadata.module_bytes = {'source': data}
+        metadata.modules = {'source': {7: dict(typeSignature=abi, sha256='callee')}}
+        metadata.generic_specs = {('source', 7): [9]}
+        metadata.binding_imports = {'source': dict(globals=[dict(module='env', name=stack, type=127, mutable=1)])}
+        return metadata.generic_value_copy_target('source', dict(typeSignature=abi, offset=0, bytes=len(data)),
+                                                  abi, parameters, 1, dict(methodSpecIndex=spec))
+
+    body = frame+copy+dispatch+restore
+    assert bind(body)['copies'] == [dict(leadIndex=2, sourceParameter=2, bytes=8)]
+    assert bind(body, spec=10) is None
+    assert bind(body, stack='other') is None
+    assert bind(body, [parameters[0], dict(parameters[1], byRef='ref')]) is None
+    assert bind(frame+copy.replace('290300', '290304')+dispatch+restore) is None
+    assert bind(frame+copy+dispatch.replace('2003', '4100')+restore) is None
+    assert bind(frame+copy+dispatch+restore.replace('4110', '4120')) is None
+
+
+def test_generic_value_copy_checks_all_registered_bytes_and_writable_fields():
+    field = dict(storage='float',sourceFieldVisibility=6)
+    coordinates = {0:field,4:field,8:field}
+    assert supports_generic_value_copy(coordinates,12,0x08)
+    assert supports_generic_value_copy(PAIR['components'],16,0x08)
+    for layout,size,flags in ((coordinates,16,0x08),(coordinates,12,0x10),({0:field,8:field},12,0x08),
+                              ({0:field,2:field},8,0x08),({},0,0x08)):
+        assert not supports_generic_value_copy(layout,size,flags)
+    for change in (dict(storage='reference'),dict(sourceFieldReadonly=True),dict(sourceFieldVisibility=1),
+                   dict(sourceExplicitLayout=True),dict(targetApiAdapter='property')):
+        assert not supports_generic_value_copy({**coordinates,4:dict(field,**change)},12,0x08)
 
 
 def test_nested_layout_keeps_each_path_and_exact_width():
@@ -57,7 +134,7 @@ def fixture(root):
     at,size=struct.unpack_from('<II',raw,8+11*8);fields=raw[at:at+size]+struct.pack('<IiI',extra,3,0x04000002);struct.pack_into('<II',raw,8+11*8,len(raw),len(fields));raw.extend(fields)
     at=struct.unpack_from('<I',raw,8+19*8)[0];struct.pack_into('<H',raw,at+88+68,2)
     (root/'metadata').write_bytes(raw);q['metadata']['sha256']=hashlib.sha256(raw).hexdigest()
-    dump=(root/'dump').read_text().replace('long Bits; // 0x0','long Bits; // 0x0\npublic long Extra; // 0x8');(root/'dump').write_text(dump);q['dump']['sha256']=hashlib.sha256(dump.encode()).hexdigest()
+    dump=(root/'dump').read_text().replace('long Bits; // 0x0','long Bits; // 0x0\npublic long Extra; // 0x8');(root/'dump').write_text(dump, newline="\n");q['dump']['sha256']=hashlib.sha256(dump.encode()).hexdigest()
     wasm=(root/'module').read_bytes();pos=8;rebuilt=bytearray(wasm[:8])
     def read():
         nonlocal pos
@@ -140,7 +217,7 @@ def test_value_instance_receiver_uses_unboxed_offset_from_raw_registration(tmp_p
     at,size=struct.unpack_from('<II',raw,8+2*8);strings=raw[at:at+size];name=len(strings);strings+=b'ValueType\0';struct.pack_into('<II',raw,8+2*8,len(raw),len(strings));raw.extend(strings)
     at=struct.unpack_from('<I',raw,8+19*8)[0];struct.pack_into('<I',raw,at+88,name);struct.pack_into('<i',raw,at+16,4);struct.pack_into('<i',raw,at+88+8,4)
     (tmp_path/'metadata').write_bytes(raw);q['metadata']['sha256']=hashlib.sha256(raw).hexdigest()
-    dump=(tmp_path/'dump').read_text().replace('public class Node','public struct Node').replace('public class Object','public class ValueType').replace('// 0x8','// 0x0').replace('object','long');(tmp_path/'dump').write_text(dump);q['dump']['sha256']=hashlib.sha256(dump.encode()).hexdigest()
+    dump=(tmp_path/'dump').read_text().replace('public class Node','public struct Node').replace('public class Object','public class ValueType').replace('// 0x8','// 0x0').replace('object','long');(tmp_path/'dump').write_text(dump, newline="\n");q['dump']['sha256']=hashlib.sha256(dump.encode()).hexdigest()
     wasm=(tmp_path/'module').read_bytes();pos=8;rebuilt=bytearray(wasm[:8])
     def read():
         nonlocal pos

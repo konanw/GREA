@@ -7,13 +7,13 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Globalization;
 using TMPro;
-using GreaRecovery.StaticMaskSort;
+using Grea.StaticMaskSort;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.UI;
 
-namespace GreaRecovery.StaticSortQueueProxy
+namespace Grea.StaticSortQueueProxy
 {
     /// <summary>A live, non-serialized binding to one exact TMP material slot.</summary>
     public sealed class TextSlotBinding

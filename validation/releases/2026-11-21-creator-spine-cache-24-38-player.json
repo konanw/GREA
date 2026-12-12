@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "stage": "Spine cache mode, animation sampling, invalidation and per-instance replay",
+  "sourcePackage": {
+    "rawFileCount": 16728,
+    "rawBytes": 809934334,
+    "inventorySha256": "811287e58a9b82065b5a5f8e8b4f0add1d354a6aef3f1aec34e667a6b988f764",
+    "startupSha256": "21af08e48846f6ad1a2e0673b0c945358136723b1664f0cd1f6ec9b3df6c5cb5",
+    "exportStatus": "partial",
+    "sourceStartup": "installed",
+    "editor": "Unity 6000.6.2f1 macOS arm64",
+    "gameVerificationSha256": "b869974e980488d29149098c57af42c5daed868e71d8681fa952c598c038989a",
+    "framebuffer": [
+      750,
+      1334
+    ],
+    "dpi": 255.0,
+    "graphics": "Metal",
+    "launchSceneReadbackSha256": "676801e265abf6483f58b8cc046d0b406704e2d28118bea77848c2b96bdaaec5"
+  },
+  "sources": {
+    "24": "2.4.15 extensions/spine/Skeleton.js and skeleton-cache.js",
+    "38": "3.8.8 cocos/spine/skeleton.ts and skeleton-cache.ts"
+  },
+  "nativeFixture": {
+    "playerLogSha256": {
+      "24": "addbb8f31a171db538f8d19f3c853dc4f64a05408d8019354e1c51db4ab5aad8",
+      "38": "2aeb5dcb0afd84f2c8696ba53e97830379f952e52f857749bb03f0afeb472605"
+    },
+    "framesPerSecond": 60,
+    "samplesPerClip": [
+      120,
+      180
+    ],
+    "timedBoneRotationsDegrees": [
+      7.75,
+      0.25
+    ],
+    "checks": [
+      "Constructor enum and instance mode before data assignment",
+      "Shared samples, separate actor clocks, private invalidation isolation",
+      "Single-animation and all-known-animation prewarm",
+      "Start, complete and end callbacks, queue delay and return to realtime tracks"
+    ]
+  },
+  "dotnetProbe": "Spine 3.8 and Unity CoreModule, sampled rotation, slot alpha, draw order and skin identity",
+  "observedActors": [
+    {
+      "mode": 1,
+      "slots": 32,
+      "rendererMeshes": 1
+    },
+    {
+      "mode": 1,
+      "slots": 70,
+      "rendererMeshes": 1
+    }
+  ],
+  "observerReceiptSha256": "830dda4ec345a809d067d0a595dbc337871ac0bd79082b84ee9d49130dfa25b8",
+  "originalFlow": {
+    "fresh": {
+      "homeInputPassed": true,
+      "normalExit": true,
+      "authorityClosed": true,
+      "sqliteReadback": "passed",
+      "becameForeground": false
+    },
+    "reopened": {
+      "homeInputPassed": true,
+      "normalExit": true,
+      "authorityClosed": true,
+      "sqliteReadback": "passed",
+      "becameForeground": false
+    }
+  },
+  "scope": "The native frame sampler targets 3.8 Spine assets imported by the installed provider."
+}

@@ -7,8 +7,8 @@ using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
-using GreaRecovery.StaticSortQueueProxy;
-using GreaRecovery.Targets.Spine;
+using Grea.StaticSortQueueProxy;
+using Grea.Targets.Spine;
 
 internal static class StaticSpineCanvasScaleHarness
 {

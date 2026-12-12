@@ -3,6 +3,7 @@ import hashlib
 import json
 from pathlib import Path
 from .sources.compiled import budget, fail
+from .byte_budgets import GENERATED_DOCUMENT_NODES, UNITY_INSTRUCTION
 
 MAX_BYTES = 32 * 1024 * 1024
 
@@ -53,8 +54,14 @@ def load(raw, max_nodes=3_000_000, max_depth=96):
 
 
 def encoded(value):
-    return (json.dumps(value, ensure_ascii=False, sort_keys=True, indent=2,
-                       allow_nan=False) + '\n').encode('utf-8')
+    options = dict(ensure_ascii=False, sort_keys=True, allow_nan=False)
+    # Large catalogs repeat deeply nested object and component layouts. Keep
+    # their exact JSON values and ordering without spending stage limits on indent.
+    large_catalog = isinstance(value, dict) and any(
+        isinstance(table, (dict, list)) and len(table) >= 8192 for table in value.values())
+    if large_catalog:
+        return (json.dumps(value, separators=(',', ':'), **options) + '\n').encode('utf-8')
+    return (json.dumps(value, indent=2, **options) + '\n').encode('utf-8')
 
 
 def write_json(path, value):
@@ -64,22 +71,23 @@ def write_json(path, value):
 def stage_bytes(path):
     """Larger generated documents still require an owning manifest and bounded bytes."""
     path=safe(path)
-    manifest=load(read(path.parent/'manifest.json',max_bytes=128*1024*1024),max_nodes=8_000_000)
+    limit=UNITY_INSTRUCTION if path.name=='plan.json' else 128*1024*1024
+    manifest=load(read(path.parent/'manifest.json',max_bytes=limit),max_nodes=GENERATED_DOCUMENT_NODES)
     entry=next((f for f in manifest.get('files',[]) if f['path']==path.name),{})
-    if not entry or entry.get('bytes',0)>128*1024*1024:fail('STAGE_DOCUMENT_BUDGET',str(path),'Missing or oversized generated document')
-    raw=read(path,max_bytes=128*1024*1024)
+    if not entry or entry.get('bytes',0)>limit:fail('STAGE_DOCUMENT_BUDGET',str(path),'Missing or oversized generated document')
+    raw=read(path,max_bytes=limit)
     if entry.get('sha256')!=sha(raw) or entry.get('bytes')!=len(raw):
         fail('STAGE_DOCUMENT_CHANGED',str(path),'Document differs from its owning stage manifest')
     return raw
 
 
 def stage_manifest(directory):
-    return load(read(safe(directory)/'manifest.json',max_bytes=128*1024*1024),max_nodes=8_000_000)
+    return load(read(safe(directory)/'manifest.json',max_bytes=128*1024*1024),max_nodes=GENERATED_DOCUMENT_NODES)
 
 
 def stage_document(path):
     """Verify the generated document against its owning stage manifest."""
-    return load(stage_bytes(path),max_nodes=8_000_000)
+    return load(stage_bytes(path),max_nodes=GENERATED_DOCUMENT_NODES)
 
 
 def new_output(path, inputs=()):

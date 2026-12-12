@@ -135,7 +135,7 @@ CSV 输入使用规范列 `frame,phase,focused,valid,frame_ms`，bool 必须为�
 <!-- grea:tool config_preflight -->
 <!-- grea:tool presentation_audit -->
 <!-- grea:tool performance_compare -->
-<!-- grea:path tools/unity/framework/packages/com.grea.editor/Editor/PresentationSampler.cs -->
+<!-- grea:path tools/unity/framework/packages/com.grea.framework/Editor/PresentationSampler.cs -->
 
 ## 外部依赖与链接
 
@@ -147,10 +147,10 @@ CSV 输入使用规范列 `frame,phase,focused,valid,frame_ms`，bool 必须为�
 | Unity Memory Profiler | 内存分析 | <https://docs.unity3d.com/Packages/com.unity.memoryprofiler@latest> |
 | pngquant | PNG 量化 | <https://pngquant.org/> |
 
-GREA 仓库脚本（[konanw/GREA](https://github.com/konanw/GREA)，`v1.0.0` 版本）：
+GREA 仓库脚本（[konanw/GREA](https://github.com/konanw/GREA)，`v2.0.0` 版本）：
 
-- [`tools/unity/framework/packages/com.grea.editor/Editor/PresentationSampler.cs`](https://github.com/konanw/GREA/blob/v1.0.0/tools/unity/framework/packages/com.grea.editor/Editor/PresentationSampler.cs)
-- [`tools/unity/packages/P1MemoryProfilerInstaller.cs`](https://github.com/konanw/GREA/blob/v1.0.0/tools/unity/packages/P1MemoryProfilerInstaller.cs)
+- [`tools/unity/framework/packages/com.grea.editor/Editor/PresentationSampler.cs`](https://github.com/konanw/GREA/blob/v2.0.0/tools/unity/framework/packages/com.grea.editor/Editor/PresentationSampler.cs)
+- [`tools/unity/packages/P1MemoryProfilerInstaller.cs`](https://github.com/konanw/GREA/blob/v2.0.0/tools/unity/packages/P1MemoryProfilerInstaller.cs)
 
 外部程序的固定版本、许可与安装方式见[外部工具与第三方依赖](../../grea/references/外部工具与第三方依赖.md)。
 

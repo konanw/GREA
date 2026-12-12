@@ -63,8 +63,11 @@ def _csharp_tokens(source):
                 break
         if prefix is not None:
             if prefix == '"""':
-                delim = '"""'
-                end = source.find(delim, i + len(delim))
+                opening = i
+                while i < n and source[i] == '"':
+                    i += 1
+                delim = source[opening:i]
+                end = source.find(delim, i)
                 i = n if end < 0 else end + len(delim)
                 tokens.append(("opaque", source[start:i], start, i))
                 continue

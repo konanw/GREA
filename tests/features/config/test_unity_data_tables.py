@@ -3,7 +3,7 @@ from types import SimpleNamespace as Node
 import pytest
 from grea.features.config.unity_data import TypedData
 from grea.features.config.table_runtime import runtime_schema
-from grea.development.configuration_v3 import generate_sources,_check_schema
+from grea.development.configuration_v3 import generate_sources,check_schema
 
 
 def node(typ,name,children=()):
@@ -23,7 +23,7 @@ def test_embedded_array_and_fixed_point_roundtrip_without_precision_loss():
     assert payload['points'][0]['_serializedValue']=='4294967297'
     assert m.restore(json.loads(json.dumps(payload)),data)==data
     assert len(m.definitions)==1
-    s=runtime_schema(dict(format='unity-typetree-json',jsonSchema=dict(row=m.row,definitions=m.definitions)),'Motion');_check_schema(s)
+    s=runtime_schema(dict(format='unity-typetree-json',jsonSchema=dict(row=m.row,definitions=m.definitions)),'Motion');check_schema(s)
     generated=generate_sources(s)
     # Repeated source structs use one DTO definition in both supported generators.
     assert generated['ConfigurationDtos.g.cs'].count('public sealed class Definition_')==1
@@ -49,7 +49,7 @@ def test_definition_names_that_sanitize_identically_do_not_collide():
         'A-B':dict(type='object',properties={'x':dict(type='integer')},required=['x']),
         'A_B':dict(type='object',properties={'text':dict(type='string')},required=['text'])},
         root=dict(type='object',properties={'left':{'$ref':'#/definitions/A-B'},'right':{'$ref':'#/definitions/A_B'}},required=['left','right']))
-    _check_schema(s);g=generate_sources(s)
+    check_schema(s);g=generate_sources(s)
     assert g['ConfigurationDtos.g.cs'].count('public sealed class Definition_')==2
     assert g['ConfigurationTypes.go'].count('type Definition_')==2
 
@@ -58,7 +58,7 @@ def test_reference_sibling_layout_overrides_do_not_reuse_wrong_dto():
     base=dict(type='object',properties={'x':dict(type='integer')},required=['x'])
     changed={'$ref':'#/definitions/Entry','properties':{'text':{'type':'string'}},'required':['text']}
     s=dict(schemaVersion=2,rootName='Root',namespace='Test',definitions={'Entry':base},root=dict(type='object',properties={'first':{'$ref':'#/definitions/Entry'},'second':changed},required=['first','second']))
-    _check_schema(s);g=generate_sources(s)
+    check_schema(s);g=generate_sources(s)
     assert g['ConfigurationDtos.g.cs'].count('public sealed class Definition_')==2
     assert 'public string Text ' in g['ConfigurationDtos.g.cs']
     assert g['ConfigurationTypes.go'].count('type Definition_')==2

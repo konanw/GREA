@@ -46,6 +46,17 @@ var alias=Ctor;var a=new alias(2);var b=new Ctor(3);return [a.add(4),b.add(1),a.
     ('''function create(box){box.value+=2;throw "stop";box.value+=100;}''',
      'const box={value:1};try{create(box);}catch(e){}return box.value;',
      'dynamic box=new ValuesObject { ["value"]=1 };try{ModuleBody.Invoke(Values.Undefined,new object[]{box});}catch(System.Exception){}return box.value;'),
+    ('''function create(){var vector={x:7,length:function(){return this.x;},read:function(){return this.length();}};
+return [vector.length(),vector["length"](),vector.read(),[2,3].length,"food".length];}''',
+     'return create();',
+     'return ModuleBody.Invoke(Values.Undefined,System.Array.Empty<object>());'),
+    pytest.param('''function create(){var reads=0,keys=0;var Ctor=(function(){function List(){this.pending=true;this.extra=3;}
+List.prototype.resume=function(){Object.defineProperty(this,"pending",{get:function(){reads++;return true;},configurable:true});
+var removed=delete this.pending,computed=delete this[(keys++,"extra")];
+return [removed,computed,"pending" in this,"extra" in this,reads,keys];};return List;})();var list=new Ctor();return list.resume();}''',
+     'return create();',
+     'return ModuleBody.Invoke(Values.Undefined,System.Array.Empty<object>());',
+     id='delete-source-owned-properties'),
 ])
 def test_module_parts_preserve_state_order_frames_and_independent_invocations(tmp_path,source,js_check,cs_check):
     module=module_for(tmp_path,source)
@@ -118,6 +129,25 @@ def compile_check(tmp_path, files, namespace, expression):
     return json.loads(ran.stdout)
 
 
+def test_package_initializer_preserves_colliding_bindings_above_ordinary_scan_budget(tmp_path, monkeypatch):
+    from grea.recovery.code.js import code_draft_render
+
+    # A package initializer may contain a whole nested library in one source
+    # expression. Simulate the ordinary budget boundary without a giant test.
+    monkeypatch.setattr(code_draft_render, 'MAX_NODES', 100)
+    increments=''.join('count+=1;' for _ in range(40))
+    source=('function create(){var result=(function(){var $=1,_=2,e$=3,e_=4,count=0;'
+            + increments + 'return [$,_,e$,e_,count];})();return result;}')
+    module=module_for(tmp_path,source)
+    assert not any(row['code']=='identifier_binding_scan_budget_exceeded' for row in module['diagnostics'])
+    generated=('\n'.join('using '+u+';' for u in module['usings'])+
+               '\nnamespace Tests.Modules {\n'+module['source']+'\n}').encode()
+    files={'Module.cs':generated,'Values.cs':value_source('Tests.Modules','GreaJsValuesTest')}
+    actual=compile_check(tmp_path,files,'Tests.Modules','ModuleBody.Invoke(null,System.Array.Empty<object>())')
+    expected=json.loads(subprocess.check_output(['node','-e',source+'console.log(JSON.stringify(create()));'],text=True))
+    assert actual==expected==[1,2,3,4,40]
+
+
 def test_selected_parent_child_modules_compile_as_complete_unique_closures(tmp_path,monkeypatch):
     from grea.recovery.code.js import code_drafts
     from grea.recovery.io import sha
@@ -165,6 +195,43 @@ def test_module_scope_splits_sequential_exclusions_and_keeps_business_order(tmp_
     assert b'excluded()' not in b'\n'.join(files.values())
 
 
+def test_package_instance_call_keeps_source_member_names_and_arguments(tmp_path):
+    from grea.recovery.code.js.code_drafts import prepare
+
+    source = tmp_path / 'boot.js'
+    source.write_text('''define("boot.js",function(require,module){
+        var Connector=(function(){
+            function Transport(){this.headers=[];}
+            Transport.prototype.setRequestHeader=function(key,value){this.headers.push([key,value]);};
+            Transport.prototype.send=function(first,second){return [this.headers,first,second];};
+            return Transport;
+        })();
+        var Bootstrap=(function(){
+            function Startup(){}
+            Startup.prototype.connect=function(){
+                var transport=new Connector();
+                transport.setRequestHeader("Demo",2);
+                return transport.send(7,8);
+            };
+            return Startup;
+        })();
+        module.exports=new Bootstrap().connect();
+    });require("boot.js");''')
+    draft = prepare(source, host_profile='cocos-2.4-registration')
+    host = draft['report']['hostProfile']
+    factory, = host['rootFactories']
+    check = f'''using {host['namespace']};
+    public static class SourceInstanceCalls {{
+        public static object Run() {{
+            {host['targetClass']}.InstallForSource();
+            {host['valueAdapter']}.DefineModule("boot.js",{factory['targetClass']}.Create());
+            return {host['valueAdapter']}.RequireModule("boot.js",null);
+        }}
+    }}'''
+    assert compile_check(tmp_path, {**draft['files'], 'SourceInstanceCalls.cs': check.encode()},
+                         host['namespace'], 'SourceInstanceCalls.Run()') == [[['Demo', 2]], 7, 8]
+
+
 def test_module_constructor_values_keep_fields_and_complete_owned_inventory(tmp_path,monkeypatch):
     from grea.recovery.code.js import code_drafts
     from grea.recovery.code.js.code_draft_audit import audit
@@ -198,3 +265,28 @@ var Alias=C;var a=new Alias(4);return [a.read(),C.total,Alias===C];}'''
     assert checked['compiler']['sourceEmission']['uniqueAndComplete'],checked['compiler']['sourceEmission']
     assert checked['compiler']['sourceEmission']['factoryDefinitions']==1
     assert checked['compiler']['summary']['totalErrors']==0
+
+
+def test_a_call_on_a_proven_component_receiver_is_a_marked_member_call(tmp_path):
+    from grea.recovery.code.js.code_draft_render import component_calls
+    source = 'function create(start){var o={n:start,ping:function(k){return this.n+k;}};return o.ping(2);}'
+    at = len(source[:source.index('ping(2)')].encode())
+    with component_calls({at: dict(uuid='u1', name='ping')}):
+        module = module_for(tmp_path, source)
+    # The JavaScript member call, marked with the class the receiver is proven to be; the lowering retargets it.
+    assert f'/* source-call:u1.ping@{at} */GreaJsValuesTest.InvokeMember((object)(' in module['source']
+    path = tmp_path / 'Module.cs'
+    path.write_text('\n'.join('using ' + u + ';' for u in module['usings']) + '\nnamespace Tests.Modules {\n' + module['source'] + '\n}')
+    support = tmp_path / 'Values.cs'; support.write_bytes(value_source('Tests.Modules', 'GreaJsValuesTest'))
+    harness = tmp_path / 'Check.cs'
+    harness.write_text('using Tests.Modules;using Values=Tests.Modules.GreaJsValuesTest;class Check {static void Main(){'
+                       'System.Console.WriteLine(System.Text.Json.JsonSerializer.Serialize((object)ModuleBody.Invoke(Values.Undefined,new object[]{5})));}}')
+    tools, refs = toolchain(); target = tmp_path / 'Check.dll'; rsp = tmp_path / 'compile.rsp'
+    rsp.write_text('\n'.join(['-nologo', '-target:exe', '-out:"' + str(target) + '"', *['-r:"' + r + '"' for r in refs],
+                              *['"' + str(p) + '"' for p in [path, support, harness]]]))
+    compiled = subprocess.run([tools['dotnet'], tools['compiler'], '@' + str(rsp)], capture_output=True, text=True, timeout=60)
+    assert compiled.returncode == 0, compiled.stdout + compiled.stderr
+    (tmp_path / 'Check.runtimeconfig.json').write_text(json.dumps(dict(runtimeOptions=dict(tfm='net8.0', framework=dict(name='Microsoft.NETCore.App', version='8.0.0')))))
+    ran = subprocess.run([tools['dotnet'], str(target)], capture_output=True, text=True, timeout=30)
+    assert ran.returncode == 0, ran.stdout + ran.stderr
+    assert json.loads(ran.stdout) == 7

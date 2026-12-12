@@ -12,7 +12,7 @@ function walk(root, visit) {
   const pending = [[root, [], 0]]; let count = 0;
   while (pending.length) {
     const [node, parents, depth] = pending.pop();
-    if (++count > 3000000 || depth > 512) fail('BUDGET_EXCEEDED', '$.ast', 'AST budget exceeded');
+    if (++count > 4000000 || depth > 512) fail('BUDGET_EXCEEDED', '$.ast', 'AST budget exceeded');
     visit(node, parents);
     const next = [...parents, node];
     for (const [key, value] of Object.entries(node)) {
@@ -48,14 +48,14 @@ function syntaxFacts(factory, source, byteRange) {
   const members=require('../code-handoff-facts.cjs')(factory,source,byteRange,sha);
   return {members,confidence:'literal_syntax_only',exports:list(exports),classes:list(classes),propertyKeys:list(properties),events:list(events),dynamicKeys:list(dynamicKeys),truncated:[exports,classes,properties,events,dynamicKeys].some(s=>s.size>2048)};
 }
-function index(raw, adapter) {
+function index(raw, adapter, scopeOnly = false) {
   if (acorn.version !== '8.15.0') fail('DEPENDENCY_VERSION', '$', 'Pinned acorn 8.15.0 required');
   let source;
   try {source = new TextDecoder('utf-8', {fatal:true, ignoreBOM:true}).decode(raw);} catch {fail('INVALID_UTF8', '$', 'Source must be valid UTF-8');}
   if (!['browserify-table-v1','define-browserify-v1','define-factory-candidates-v1','define-multi-factory-candidates-v1','rf-regions-v1','system-register-v1'].includes(adapter)) fail('UNSUPPORTED_ADAPTER', '$', 'Select an explicit wrapper adapter');
   let ast;
   try {ast = acorn.parse(source, {ecmaVersion:2020, sourceType:'script'});} catch (e) {fail('INVALID_JAVASCRIPT', '$.ast', e.message);}
-  if(adapter==='system-register-v1') return systemIndex(raw,source,ast);
+  if(adapter==='system-register-v1') return systemIndex(raw, source, ast, scopeOnly);
   if(adapter==='rf-regions-v1') return rfIndex(raw,source,ast);
   const isDefine = n => n.type === 'CallExpression' && n.callee.type === 'Identifier' && n.callee.name === 'define' && n.arguments.length >= 2 && literal(n.arguments[0]) && n.arguments[1].type === 'FunctionExpression';
   const tables = []; const multiMode=adapter==='define-multi-factory-candidates-v1';
@@ -163,12 +163,32 @@ function rfIndex(raw,source,ast) {
   return {schema_version:1,status:'partial',source_format:'rf-regions-v1',source:{sha256:sha(raw),bytes:raw.length},modules,issues,
     scope:'Static RF region candidates only; enclosing imports, module boundaries and execution are unresolved'};
 }
-function systemIndex(raw, source, ast) {
-  const modules=[], names=new Set();
+function systemIndex(raw, source, ast, scopeOnly) {
+  const modules=[], names=new Set(), imports=[];
   const positions=require('./source-offsets.cjs')(source);
   const range=n=>({start:positions[n.start],end:positions[n.end]});
-  walk(ast,node=>{
-    if(node.type!=='CallExpression' || property(node.callee)!=='register' || node.callee.object.type!=='Identifier' || node.callee.object.name!=='System') return;
+  function scope(parents) {
+    let ix = parents.length - 1;
+    while (ix >= 0 && !['FunctionExpression','FunctionDeclaration','ArrowFunctionExpression'].includes(parents[ix].type)) ix--;
+    if (ix < 0) return {kind:'outside-function'};
+    const container = parents[ix - 1], factory = parents[ix];
+    const argument = container?.arguments?.[0];
+    if (container?.type === 'CallExpression' && container.callee.type === 'Identifier' &&
+        container.callee.name === 'define' && container.arguments[1] === factory &&
+        literal(argument) && typeof argument.value === 'string') {
+      return {kind:'literal-define-factory', wrapperId:argument.value, source_bytes:range(container)};
+    }
+    return {kind:'nested-function', source_bytes:range(factory)};
+  }
+  walk(ast,(node, parents)=>{
+    if(node.type!=='CallExpression' || !property(node.callee) || node.callee.object.type!=='Identifier' || node.callee.object.name!=='System') return;
+    const method=property(node.callee);
+    if (scopeOnly && method==='import') {
+      const argument = node.arguments[0];
+      imports.push({specifier:literal(argument) && typeof argument.value==='string' ? argument.value : null,
+                    source_bytes:range(node), scope:scope(parents)});
+    }
+    if(method!=='register') return;
     const args=node.arguments, named=args.length===3;
     if(!named && args.length!==2) fail('UNSUPPORTED_MODULE','$','Expected System.register with two or three arguments');
     const name=named && literal(args[0]) && typeof args[0].value==='string'?args[0].value:null;
@@ -176,7 +196,7 @@ function systemIndex(raw, source, ast) {
     if(factory.type!=='FunctionExpression') fail('UNSUPPORTED_MODULE','$','Only literal System.register factories are supported');
     if(named && name===null) unresolved.push({kind:'module_name',source_bytes:range(args[0])});
     if(!named) unresolved.push({kind:'anonymous_module_identity',source_bytes:range(node)});
-    if(name!==null && names.has(name)) fail('DUPLICATE_MODULE','$','Duplicate System.register identity');
+    if(!scopeOnly && name!==null && names.has(name)) fail('DUPLICATE_MODULE','$','Duplicate System.register identity');
     if(name!==null) names.add(name);
     if(deps.type!=='ArrayExpression') unresolved.push({kind:'dependency_expression',source_bytes:range(deps)});
     else deps.elements.forEach((d,i)=>{
@@ -184,15 +204,26 @@ function systemIndex(raw, source, ast) {
       else unresolved.push({kind:'dependency_expression',source_bytes:range(d||deps)});
     });
     const r=range(factory), bytes=raw.subarray(r.start,r.end), id=name===null?'candidate@'+node.start:name;
-    modules.push({name,confidence:'literal_syntax_only',candidate_id:name===null?id:null,filename:'module-'+sha(Buffer.from(id))+'.js',source_bytes:r,sha256:sha(bytes),dependencies,rf:[],syntax:syntaxFacts(factory,source,range),unresolved,source:bytes.toString('utf8')});
+    if (scopeOnly) {
+      modules.push({name, source_bytes:r, sha256:sha(bytes), dependencies, unresolved,
+                    registration:range(node), scope:scope(parents)});
+    } else {
+      modules.push({name,confidence:'literal_syntax_only',candidate_id:name===null?id:null,filename:'module-'+sha(Buffer.from(id))+'.js',source_bytes:r,sha256:sha(bytes),dependencies,rf:[],syntax:syntaxFacts(factory,source,range),unresolved,source:bytes.toString('utf8')});
+    }
   });
-  if(!modules.length) fail('UNSUPPORTED_WRAPPER','$','No literal System.register calls');
+  if(!modules.length && !(scopeOnly && imports.length)) {
+    fail('UNSUPPORTED_WRAPPER','$',scopeOnly ? 'No literal System module call sites' : 'No literal System.register calls');
+  }
+  if (scopeOnly) {
+    return {schema_version:1, tool:'cocos_modules', source_format:'system-register-v1', source:{sha256:sha(raw),bytes:raw.length},
+            status:'indexed', modules, imports, scope:'lexical-registration-sites', runtime_validation:'not_run'};
+  }
   return {schema_version:1,tool:'cocos_modules',implementation_version:'0.2.0',source_format:'system-register-v1',selection:{adapter:'system-register-v1'},status:modules.some(m=>m.unresolved.length)?'partial':'complete',source:{sha256:sha(raw),bytes:raw.length},modules,issues:[],errors:[],unsupported:[],scope:'Static call syntax only; System binding, execution, imports, and engine version are not proven',effects:['filesystem_read','create_only_candidate']};
 }
 try {
   const raw=fs.readFileSync(0);
   if (raw.length > 32*1024*1024) fail('BUDGET_EXCEEDED', '$', 'Source exceeds 32 MiB');
-  process.stdout.write(JSON.stringify(index(raw,process.argv[2])));
+  process.stdout.write(JSON.stringify(index(raw,process.argv[2],process.argv[3]==='--scope-only')));
 } catch (error) {
   process.stdout.write(JSON.stringify({error:{code:error.code || 'PARSE_ERROR',location:error.location || '$',message:error.message}}));
   process.exitCode=1;

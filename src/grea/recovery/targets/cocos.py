@@ -371,7 +371,7 @@ def export(plan_path,output):
             'Copying assets alone does not transfer project settings. A development-project consumer must '
             'review and explicitly merge this requirement, preserving its other engine settings. '
             'Do not overwrite a development project settings file or assume asset adoption applies the macro. '
-            'Preview/build/Player validation is separate from the Editor allocation proof.\n',encoding='utf-8')
+            'Preview/build/Player validation is separate from the Editor allocation proof.\n',encoding='utf-8', newline='\n')
     ext=out/'extensions/grea-recovery-import'
     for name in ['main.js','scene.js']:(ext/name).write_bytes(files('grea.recovery.targets').joinpath('Creator'+('Main.js' if name=='main.js' else 'Scene.js')).read_bytes())
     (ext/'execution.js').write_bytes(files('grea.recovery.targets').joinpath('CreatorExecution.js').read_bytes())
@@ -465,7 +465,7 @@ def export(plan_path,output):
     write_json(find_analysis(out,'handoff.json'),dict(schemaVersion=1,tasks=handoff_tasks,
         verification=dict(static='pending',editor='not_run',visual='not_run',business='not_run')))
     if p['bindings']:write_json(find_analysis(out,'font-bindings.json'),p['bindings'])
-    (out/'README.md').write_text('Creator 3.8.8 isolated candidate. Layout '+VERSION+' (grea-recovery docs/PROJECT-SPEC.md).\nOpen only in an authorized resource window.\nRun GreaRecovery/Import isolated candidate once after assets import. Existing outputs are refused.\nNative scene and child UUIDs require Editor; no source engine interpreter ships.\n')
+    (out/'README.md').write_text('Creator 3.8.8 isolated candidate. Layout '+VERSION+' (grea-recovery docs/PROJECT-SPEC.md).\nOpen only in an authorized resource window.\nRun GreaRecovery/Import isolated candidate once after assets import. Existing outputs are refused.\nNative scene and child UUIDs require Editor; no source engine interpreter ships.\n', newline='\n')
     write_json(find_analysis(out,'name-map.json'),p.get('naming',{}))
     report=dict(schemaVersion=1,toolVersion=__version__,targetProfile=PROFILE,namespace=p['namespace'],projectUuid=project_id,projectLayout=VERSION,
         scopeMode=p.get('scopeMode','asset-selection'),rendererBudget=p.get('rendererBudget'),

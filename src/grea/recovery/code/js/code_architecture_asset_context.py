@@ -76,7 +76,7 @@ def _write_cache(cache_file, value):
     sidecar = cache_file.with_suffix(cache_file.suffix + '.sha256')
     sidecar = inside(cache_file.parent, sidecar.name)
     temp_sidecar = inside(cache_file.parent, sidecar.name + '.tmp')
-    temp_sidecar.write_text(sha(raw) + '\n', encoding='ascii')
+    temp_sidecar.write_text(sha(raw) + '\n', encoding='ascii', newline="\n")
     temp_sidecar.replace(sidecar)
 
 

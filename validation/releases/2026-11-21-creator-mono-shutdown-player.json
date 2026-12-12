@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "stage": "Drain managed finalizers after source component teardown on Mono Player exit",
+  "previousObservation": "During native Unity shutdown the finalizer timed out and the main thread waited inside mono_domain_lock while freeing a collectible dynamic method. The process did not exit.",
+  "nativePlayer": {
+    "unity": "6000.6.2f1",
+    "graphics": "Metal",
+    "framebuffer": [
+      750,
+      1334
+    ],
+    "screenMode": "background-only offscreen",
+    "input": "process-local virtual pointer",
+    "inputFiles": 16728,
+    "inputBytes": 809934334,
+    "sourceProgramSha256": "21af08e48846f6ad1a2e0673b0c945358136723b1664f0cd1f6ec9b3df6c5cb5",
+    "exportStatus": "partial",
+    "sourceStartup": "installed",
+    "verificationSha256": "ec034ff591e489fd332991879be27524f24091ffb3b402286fe911cf5ac2800c",
+    "nativeRuns": {
+      "fresh": {
+        "homeInput": true,
+        "exitCode": 0,
+        "companionPortClosed": true,
+        "persistentStoreReadback": true,
+        "foregroundSamples": 181,
+        "becameForeground": false
+      },
+      "reopened": {
+        "homeInput": true,
+        "exitCode": 0,
+        "companionPortClosed": true,
+        "persistentStoreReadback": true,
+        "foregroundSamples": 63,
+        "becameForeground": false
+      }
+    }
+  }
+}

@@ -1,0 +1,1053 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-11-19",
+  "toolVersion": "1.2.4",
+  "inputSetSha256": "0f029f6a75a30517bf85e2a355b61bed10d280e9ed5cf9b0911eb6de3513c46c",
+  "originalArchives": [
+    "6fe7dcabf014f80ad33112896ea8b509990a9fd8064b1ff5a21ac1a099955ae0",
+    "cc49deb3b93feecb1fda70a4be255b2516ace4c6a45c5db35a11db30ef9a1f50"
+  ],
+  "inventorySha256": "fb2a9bec0a0bc98714b25f9e5a9051158e022890301ba8093487e31b8528cde0",
+  "inputFiles": 16726,
+  "inputBytes": 809922038,
+  "sourceSha256": "21af08e48846f6ad1a2e0673b0c945358136723b1664f0cd1f6ec9b3df6c5cb5",
+  "factorySourceId": "function@1029",
+  "entrySpan": {
+    "end": 7147888,
+    "start": 7147853
+  },
+  "entryCallSha256": "82576d8a057cf48251727a52a25ab946c9d7f3eaa37e776ccc71e82d897c3790",
+  "sourceFunctions": 36515,
+  "sourceScopeExclusions": 0,
+  "wholeProjectManifestSha256": "d082ecd2ad6cc87fdf803f4bea5b870ee2f62d9c90c1e8f19b1388935480dce7",
+  "wholeImportPlanSha256": "4d5f2ec58f6fa88fe96b19cae9da200f839ba4ef261e851a4c0c9554dd0793e4",
+  "defaultScene": {
+    "guid": "e7d25473176a55aea10eb3ae4d07e35f",
+    "savedAndReopened": true,
+    "nodes": 32,
+    "unityBuildIndex": 0,
+    "serializedSha256": "e5b576e9fbbdda031a176499138b375572f5bfbea096c9397619628ae87ed66b",
+    "reopenLogSha256": "081350f0cd94fa84df4481387b3e1214b4c63c3ecd5132b45f0e1eca83e91243"
+  },
+  "nativeScope": "Configured source scene and referenced assets inside the regular whole export",
+  "generatedCSharpFiles": 274,
+  "playerAssemblySha256": "0bf62d1ab54765f8c60c385ccde64db942db9ed3b77ead30e849092b09da0c1d",
+  "playerBuildGuid": "282ad93ed1704504b3df7954f63ee9a7",
+  "unity": "6000.6.2f1",
+  "platform": "macOS Standalone Mono",
+  "graphics": "Metal",
+  "existingStoreSha256": "bbfe3f8199d02372d4759b13a633eb9522bee0fc2902f20c99e23acbfeb8d13f",
+  "coldStarts": [
+    {
+      "store": "fresh",
+      "processId": 19005,
+      "defaultEntryInvocations": 1,
+      "registeredClasses": 910,
+      "sourceOutcome": "returned",
+      "logSha256": "a6d85a03525d96a783618f5b475b5632dd4ba0a32c8d595a5eddf85372cd23d8",
+      "initializationReturned": true,
+      "completedBeforeSceneListeners": 1
+    },
+    {
+      "store": "returning",
+      "processId": 19079,
+      "defaultEntryInvocations": 1,
+      "registeredClasses": 910,
+      "sourceOutcome": "returned",
+      "logSha256": "eecc392aac698bce8031f7e7c2a581f11b95924cf0672c1368177c457c8d02ad",
+      "initializationReturned": true,
+      "completedBeforeSceneListeners": 0
+    }
+  ],
+  "scope": "Original-input whole export, source-engine module compilation, default Unity launch and independent native readbacks. Business gameplay and GPU rendering of the custom meshes have separate acceptance criteria.",
+  "previousReceipt": "2026-11-19-cocos-touch-coordinates-player.json",
+  "exportStatus": "partial",
+  "sourceStages": [
+    {
+      "sourceSha256": "6ff7859cfe0694f863a46ae8bc5050bcaa45854ba6dfd7a567480ba0069d7d57",
+      "stage": {
+        "mode": "fresh_static_parse",
+        "parserExecuted": true
+      }
+    },
+    {
+      "sourceSha256": "e49c7b6efd7e7d01462212944d0308a27ec38cbab9a025cca8991dea289c2cc6",
+      "stage": {
+        "mode": "fresh_static_parse",
+        "parserExecuted": true
+      }
+    },
+    {
+      "sourceSha256": "21af08e48846f6ad1a2e0673b0c945358136723b1664f0cd1f6ec9b3df6c5cb5",
+      "stage": {
+        "mode": "fresh_static_parse",
+        "parserExecuted": true
+      }
+    }
+  ],
+  "engineSha256": "6ff7859cfe0694f863a46ae8bc5050bcaa45854ba6dfd7a567480ba0069d7d57",
+  "wholePackageConversion": {
+    "byConversion": {
+      "dynamic_key": 13,
+      "engine_namespace": 1,
+      "host_profile": 102,
+      "no_static_provider": 83,
+      "platform_binding": 8,
+      "provider_requires_runtime": 1731,
+      "return_value": 3,
+      "source_definition": 278,
+      "source_member_projection": 77,
+      "source_module_lookup": 31,
+      "unity_binding": 11
+    },
+    "compiledFactories": 485,
+    "engineFactories": 485,
+    "engineTables": 2,
+    "linkedNamespaces": [
+      "cc.AffineTransform",
+      "cc.FlexBuffer",
+      "cc.Graphics.earcut",
+      "cc.gfx",
+      "cc.macro.DOWNLOAD_MAX_CONCURRENT",
+      "cc.pool"
+    ],
+    "memberExpressions": 2338,
+    "path": "Analysis/Code/Creator/package-members.json",
+    "possibleMemberExpressions": 4370,
+    "possibleReferences": 10012,
+    "projectedMembers": 302,
+    "references": 32645,
+    "scannedSources": 3,
+    "sourceFiles": 3,
+    "uniqueSources": 3,
+    "indexSha256": "d6ef22675201d3d4823dd7692b4fa91c4b73398462ccffaa8a61c984fdb2b8ae",
+    "originalSourceMaps": [
+      {
+        "ambiguousBindings": 561,
+        "bytes": 7147892,
+        "entry": true,
+        "paths": [
+          "main/subpackages/main/game.js"
+        ],
+        "pathsObserved": 1107,
+        "possibleMemberExpressions": 3944,
+        "sha256": "21af08e48846f6ad1a2e0673b0c945358136723b1664f0cd1f6ec9b3df6c5cb5",
+        "sourceMap": "Analysis/Code/Creator/Sources/21af08e48846f6ad1a2e0673b0c945358136723b1664f0cd1f6ec9b3df6c5cb5.json",
+        "sourceMapSha256": "709690f685bde94f164eb2dc8d89f7473a5ddb54ee8ad1816d397cf776661bad",
+        "status": "scanned",
+        "uses": 26971
+      },
+      {
+        "ambiguousBindings": 228,
+        "bytes": 2125306,
+        "entry": false,
+        "paths": [
+          "app/game.js"
+        ],
+        "pathsObserved": 1572,
+        "possibleMemberExpressions": 544,
+        "sha256": "6ff7859cfe0694f863a46ae8bc5050bcaa45854ba6dfd7a567480ba0069d7d57",
+        "sourceMap": "Analysis/Code/Creator/Sources/6ff7859cfe0694f863a46ae8bc5050bcaa45854ba6dfd7a567480ba0069d7d57.json",
+        "sourceMapSha256": "69469465dd85ea56914a0fe87c89258215a91553f3a532d19a3ae8062391364b",
+        "status": "scanned",
+        "uses": 5674
+      },
+      {
+        "ambiguousBindings": 0,
+        "bytes": 85189,
+        "entry": false,
+        "paths": [
+          "app/subContext.js"
+        ],
+        "pathsObserved": 0,
+        "possibleMemberExpressions": 0,
+        "sha256": "e49c7b6efd7e7d01462212944d0308a27ec38cbab9a025cca8991dea289c2cc6",
+        "sourceMap": "Analysis/Code/Creator/Sources/e49c7b6efd7e7d01462212944d0308a27ec38cbab9a025cca8991dea289c2cc6.json",
+        "sourceMapSha256": "efa76605a268b81d3907d5c3f6f9b50f21b72a53d7cb0042de8eb36e960833c5",
+        "status": "scanned",
+        "uses": 0
+      }
+    ],
+    "legacyDirectMainPackage": {
+      "definitions": 157,
+      "inventoriedPaths": 482,
+      "observedByConversion": {
+        "host_profile": 50,
+        "platform_binding": 7,
+        "requires_adapter": 268,
+        "source_definition": 129,
+        "source_member_projection": 22,
+        "source_module_lookup": 2,
+        "unity_binding": 4
+      },
+      "path": "Analysis/Code/creator-engine-api.json",
+      "sourcePaths": 482,
+      "sourceReferences": 13443,
+      "unityInputViewport": true
+    },
+    "legacyIndexSha256": "5472ac4761df03cb723dd15c028796e74aa5b69c4456e5eef0cfc4b1c840514f",
+    "moduleGraphSha256": "6ae002b02c20a4cf4b98cd605c739d44082fcd2e1d17ef8fbf4f452dd96eabf4",
+    "tables": [
+      {
+        "role": "package_extension",
+        "sourceSha256": "6ff7859cfe0694f863a46ae8bc5050bcaa45854ba6dfd7a567480ba0069d7d57",
+        "table": {
+          "end": 172357,
+          "sha256": "118efa7cb1673f373c85d86fd2ebdeb2dd11d5e2455294c781232ed23cd28783",
+          "start": 2176
+        },
+        "loader": {
+          "end": 2175,
+          "sha256": "8312ec01ffd3a25b090c518a7f95261b7f18eb4608f2d6e2fb55b759ae1858df",
+          "start": 1547
+        },
+        "originalEntries": [
+          22
+        ],
+        "compiledFactories": 59,
+        "csharpFiles": 17,
+        "status": "compiled",
+        "projectedMembers": 18,
+        "publicationsByStatus": {
+          "compiled_provider": 4,
+          "linked_namespace": 1
+        }
+      },
+      {
+        "role": "engine",
+        "sourceSha256": "6ff7859cfe0694f863a46ae8bc5050bcaa45854ba6dfd7a567480ba0069d7d57",
+        "table": {
+          "end": 1878327,
+          "sha256": "9d80ba403e2b79f6cccbf2469200d556cbb63be57e310c2fa01d1e5ac04f27c2",
+          "start": 176294
+        },
+        "loader": {
+          "end": 176292,
+          "sha256": "1b3a53db145f73f40172d8f6987e13feff847dd7bf7048c046b8b1aac13fb84c",
+          "start": 176092
+        },
+        "originalEntries": [
+          418
+        ],
+        "compiledFactories": 426,
+        "csharpFiles": 100,
+        "status": "compiled",
+        "projectedMembers": 284,
+        "publicationsByStatus": {
+          "compiled_provider": 405,
+          "linked_namespace": 5
+        }
+      }
+    ],
+    "compiledLibraryCSharpFiles": 117,
+    "compiledLibraryCSharpBytes": 17722501,
+    "compiledLibrarySourceSetSha256": "84e3267a77f36ba5b51251b048d7f8f7650d4bd1fad162c1a2a8fee9f7e7c129",
+    "semantics": "Member expressions are static source evidence. A compiled factory preserves its original code and dependencies. A provider requiring runtime context may have an existing host, a conditional write, dependencies, or a platform service. Neither category counts calls observed in gameplay.",
+    "providerRequirements": {
+      "conditional_engine_write": 294,
+      "existing_runtime_binding": 1091,
+      "requires_engine_state": 288,
+      "multiple_writers": 5,
+      "external_environment": 52,
+      "shared_mutation_or_dynamic_import": 1
+    },
+    "examples": [
+      {
+        "access": {
+          "alias": 6
+        },
+        "conversion": "source_module_lookup",
+        "factories": [
+          "378"
+        ],
+        "operations": {
+          "new": 5,
+          "read": 1
+        },
+        "path": "cc.gfx.VertexFormat",
+        "provider": "cc.gfx",
+        "sources": {
+          "21af08e48846f6ad1a2e0673b0c945358136723b1664f0cd1f6ec9b3df6c5cb5": 5,
+          "6ff7859cfe0694f863a46ae8bc5050bcaa45854ba6dfd7a567480ba0069d7d57": 1
+        },
+        "uses": 6
+      },
+      {
+        "access": {
+          "direct": 13
+        },
+        "conversion": "source_definition",
+        "definition": "cc.Color",
+        "operations": {
+          "call": 13
+        },
+        "path": "cc.color().fromHEX",
+        "resolvedMember": "cc.Color.prototype.fromHEX",
+        "sources": {
+          "21af08e48846f6ad1a2e0673b0c945358136723b1664f0cd1f6ec9b3df6c5cb5": 12,
+          "6ff7859cfe0694f863a46ae8bc5050bcaa45854ba6dfd7a567480ba0069d7d57": 1
+        },
+        "uses": 13
+      },
+      {
+        "access": {
+          "direct": 7
+        },
+        "conversion": "source_definition",
+        "definition": "cc.Director.EVENT_BEFORE_SCENE_LAUNCH",
+        "operations": {
+          "read": 6,
+          "write": 1
+        },
+        "path": "cc.Director.EVENT_BEFORE_SCENE_LAUNCH",
+        "sources": {
+          "21af08e48846f6ad1a2e0673b0c945358136723b1664f0cd1f6ec9b3df6c5cb5": 2,
+          "6ff7859cfe0694f863a46ae8bc5050bcaa45854ba6dfd7a567480ba0069d7d57": 5
+        },
+        "uses": 7
+      }
+    ]
+  },
+  "originalComparison": {
+    "engineSha256": "6ff7859cfe0694f863a46ae8bc5050bcaa45854ba6dfd7a567480ba0069d7d57",
+    "mainSourceSha256": "21af08e48846f6ad1a2e0673b0c945358136723b1664f0cd1f6ec9b3df6c5cb5",
+    "sampleCodeSha256": "5f9434e8242e63244193367f9d196cc209a3f66712ea83830e9c21219e2774d2",
+    "oracleFileSha256": "b65e2fab0b7698260b562c12dc0e946458cb85239c232127bd4b2558e4b61787",
+    "managedReadbackSha256": "68dc8edb6683989e2526933b46860932ab904e6b67ad3bfc48a3220d38595804",
+    "gfxExportsCompared": 170,
+    "gfxExportNamesTypesAndScalarsSha256": "aadd865d999d35f4caee68d13c2e2d4cb91bb7d86971015827309a6866a22c9a",
+    "attributeTypeWidths": [
+      1,
+      1,
+      2,
+      2,
+      4,
+      4,
+      4
+    ],
+    "mainPackageLayoutConstructors": [
+      {
+        "source": {
+          "start": 1025229,
+          "end": 1025352,
+          "sha256": "9071baf41841c946ee2420c079e4301530f0f6141e3b84c136ae6598652d8401"
+        },
+        "stride": 16,
+        "layoutHash": 1000001920,
+        "fields": [
+          {
+            "attribute": "a_position",
+            "byteOffset": 0,
+            "byteStride": 16,
+            "type": 5126,
+            "elements": 2,
+            "normalized": false
+          },
+          {
+            "attribute": "a_texcoord",
+            "byteOffset": 8,
+            "byteStride": 16,
+            "type": 5126,
+            "elements": 2,
+            "normalized": false
+          }
+        ]
+      },
+      {
+        "source": {
+          "start": 4437353,
+          "end": 4437605,
+          "sha256": "731773af3ee7fc2f080a7a9e75b1a0348df7d17613a4c549bbeb5673b8328d4b"
+        },
+        "stride": 24,
+        "layoutHash": 22880314,
+        "fields": [
+          {
+            "attribute": "a_position",
+            "byteOffset": 0,
+            "byteStride": 24,
+            "type": 5126,
+            "elements": 2,
+            "normalized": false
+          },
+          {
+            "attribute": "a_uv0",
+            "byteOffset": 8,
+            "byteStride": 24,
+            "type": 5126,
+            "elements": 2,
+            "normalized": false
+          },
+          {
+            "attribute": "a_color",
+            "byteOffset": 16,
+            "byteStride": 24,
+            "type": 5121,
+            "elements": 4,
+            "normalized": true
+          },
+          {
+            "attribute": "a_isFront",
+            "byteOffset": 20,
+            "byteStride": 24,
+            "type": 5126,
+            "elements": 1,
+            "normalized": false
+          }
+        ]
+      },
+      {
+        "source": {
+          "start": 4442987,
+          "end": 4443239,
+          "sha256": "697256fa589bcbaa657d3056c99985311d7a1a3d47edc2c49f4f2e8baf15c934"
+        },
+        "stride": 24,
+        "layoutHash": 22880314,
+        "fields": [
+          {
+            "attribute": "a_position",
+            "byteOffset": 0,
+            "byteStride": 24,
+            "type": 5126,
+            "elements": 2,
+            "normalized": false
+          },
+          {
+            "attribute": "a_uv0",
+            "byteOffset": 8,
+            "byteStride": 24,
+            "type": 5126,
+            "elements": 2,
+            "normalized": false
+          },
+          {
+            "attribute": "a_color",
+            "byteOffset": 16,
+            "byteStride": 24,
+            "type": 5121,
+            "elements": 4,
+            "normalized": true
+          },
+          {
+            "attribute": "a_isFront",
+            "byteOffset": 20,
+            "byteStride": 24,
+            "type": 5126,
+            "elements": 1,
+            "normalized": false
+          }
+        ]
+      },
+      {
+        "source": {
+          "start": 4563103,
+          "end": 4563303,
+          "sha256": "117cf3bac9db94a4e566f8c8f7fa5de238ab6c60897d9b18eb1decb5dad02331"
+        },
+        "stride": 20,
+        "layoutHash": 3805442869,
+        "fields": [
+          {
+            "attribute": "a_position",
+            "byteOffset": 0,
+            "byteStride": 20,
+            "type": 5126,
+            "elements": 2,
+            "normalized": false
+          },
+          {
+            "attribute": "a_uv0",
+            "byteOffset": 8,
+            "byteStride": 20,
+            "type": 5126,
+            "elements": 2,
+            "normalized": false
+          },
+          {
+            "attribute": "a_color",
+            "byteOffset": 16,
+            "byteStride": 20,
+            "type": 5121,
+            "elements": 4,
+            "normalized": true
+          }
+        ]
+      }
+    ],
+    "extraLayouts": [
+      [
+        0,
+        3759697297
+      ],
+      [
+        10,
+        2603973755
+      ]
+    ],
+    "affineTransformReadbacks": [
+      {
+        "a": 0.5,
+        "b": 0,
+        "c": 0,
+        "d": 0.3333333333333333,
+        "tx": -2.5,
+        "ty": -2
+      },
+      {
+        "a": 1,
+        "b": 0,
+        "c": 0,
+        "d": 1,
+        "tx": 0,
+        "ty": 0
+      },
+      {
+        "x": 7,
+        "y": 12
+      }
+    ],
+    "triangulationReadbacks": [
+      [
+        2,
+        3,
+        0,
+        0,
+        1,
+        2
+      ],
+      0
+    ],
+    "originalFamilyMemberSpans": {
+      "cc.Event.prototype.reuse": {
+        "start": 720829,
+        "end": 720881,
+        "sha256": "8fbdaa5b78467e0d68f0e5e83208136693778089868cd272cdf9d0de72627caf"
+      },
+      "cc.Event.prototype.isStopped": {
+        "start": 721065,
+        "end": 721154,
+        "sha256": "fbe122d1c17f1eedf14f5381e4bddd4e5980161d4e07e5fe4c855a5081f330a1"
+      },
+      "cc.Event.prototype.stopPropagation": {
+        "start": 720898,
+        "end": 720954,
+        "sha256": "2b072eebe733538fc718ee61eccdd3d683b635c2af558c564656773b6aae9c52"
+      },
+      "cc.Event.prototype.stopPropagationImmediate": {
+        "start": 720980,
+        "end": 721054,
+        "sha256": "c7312af048e578b514b2d70f8809e6714d1372d61674c70e377a07e430b47925"
+      },
+      "cc.ActionManager.prototype.getNumberOfRunningActionsInTarget": {
+        "start": 227993,
+        "end": 228110,
+        "sha256": "8db300c69c92f8a60f90833be773a1b6ce318af997ab5c98d0c232028e0fedc2"
+      },
+      "cc.ActionManager.prototype.pauseTarget": {
+        "start": 228123,
+        "end": 228196,
+        "sha256": "d8bc534ed9de4563ae8dbc816c3c3d49bfd3be3d196ef78f6fe9072d3a04781a"
+      },
+      "cc.ActionManager.prototype.resumeTarget": {
+        "start": 228210,
+        "end": 228284,
+        "sha256": "33833c091409d53af23d50438016cbba97e060d78a8a42c53c8b57519cca95d9"
+      },
+      "cc.BitmapFont.FontAtlas.prototype.addLetterDefinitions": {
+        "start": 473481,
+        "end": 473546,
+        "sha256": "32ffe79ea720e80799cc0c8af5a8e5845d79f981fef945cc0bd1e9ba0a317e4a"
+      },
+      "cc.BitmapFont.FontAtlas.prototype.getLetter": {
+        "start": 473790,
+        "end": 473847,
+        "sha256": "0664eabc544e19f6f91a15ddaa90378998d091ad48a5467445cbfa2164cb5907"
+      },
+      "cc.BitmapFont.FontAtlas.prototype.clear": {
+        "start": 474025,
+        "end": 474070,
+        "sha256": "46ba9415b73e83cb64a8820cb60f7083f6cf5132428d6c445bbc02d2828dfff3"
+      },
+      "cc.path.join": {
+        "start": 1029677,
+        "end": 1029807,
+        "sha256": "a95fc9e79a081cd7395954fb707f200aa0a1d26eb2bb431a700766950bb88faa"
+      },
+      "cc.path.mainFileName": {
+        "start": 1029884,
+        "end": 1029985,
+        "sha256": "d645630f32392c26ca4cf7bb36014dfb32179bdd7983720815df865d70f1226c"
+      },
+      "cc.path.stripSep": {
+        "start": 1030928,
+        "end": 1030981,
+        "sha256": "552a75ce74599ebe6200ae0db460cfdc68b8d9f64333c69675156717e03aa5c6"
+      },
+      "cc.js.array.copy": {
+        "start": 905751,
+        "end": 905837,
+        "sha256": "8b031caaa2af36ceb36e5863fcf134acb2bffff77f5e5b7b5da4958f4f065e1a"
+      },
+      "cc.js.array.contains": {
+        "start": 905385,
+        "end": 905432,
+        "sha256": "22efb295f9c8b2f9d94650891a43dea401ff29ed4cf0f44c35f0eb92bf5dc0d6"
+      },
+      "cc.js.array.fastRemoveAt": {
+        "start": 905294,
+        "end": 905375,
+        "sha256": "bd483dbfd535a93bafb0193749c15bfdf683159a9cb1f5b880de2e63ee2ce021"
+      }
+    },
+    "familyReadbacks": {
+      "event": [
+        "tap",
+        null,
+        true,
+        true
+      ],
+      "actions": [
+        true,
+        false,
+        2
+      ],
+      "atlas": [
+        true,
+        true
+      ],
+      "path": [
+        "ui/badges/new",
+        "ui/badge.sprite",
+        "textures"
+      ],
+      "array": [
+        [
+          5,
+          4
+        ],
+        [
+          3,
+          4,
+          5
+        ],
+        true
+      ]
+    },
+    "scope": "Original package loader and engine JavaScript compared with generated C# and the native verification Player for the listed readbacks. Four layout constructions are taken from exact main-package byte intervals. The reference uses a controlled environment for the published members. GPU draw submission is outside these layout tests."
+  },
+  "nativeReadback": {
+    "sameSourceAssembly": true,
+    "runs": [
+      {
+        "store": "fresh",
+        "pid": 19278,
+        "facts": "GREA package scan checked scripts=910 graphics=Metal size=750x1334 dpi=255",
+        "callbacks": 1,
+        "layouts": [
+          "bezier-render Slot_Bte_9e35c506 24 22880314",
+          "bezier-render Slot_jte_9f91bf32 24 22880314",
+          "bezier-render Slot_Fne_ca6c78e5 20 3805442869",
+          "verlet-render Slot_Bte_9e35c506 24 22880314",
+          "verlet-render Slot_jte_9f91bf32 24 22880314",
+          "verlet-render Slot_Fne_ca6c78e5 20 3805442869"
+        ],
+        "logSha256": "9b53fa6e62d8b7ef565a52225e2dbe065544abfbd2f580b38d19e02da9b82395",
+        "observationsSha256": "4ef38cdede4291c8358f2976ebf213d2f4ce3a9b445fabffd12f3385ad2b1b78",
+        "startupStackSha256": null
+      },
+      {
+        "store": "returning",
+        "pid": 19399,
+        "facts": "GREA package scan checked scripts=910 graphics=Metal size=750x1334 dpi=255",
+        "callbacks": 0,
+        "layouts": [
+          "bezier-render Slot_Bte_9e35c506 24 22880314",
+          "bezier-render Slot_jte_9f91bf32 24 22880314",
+          "bezier-render Slot_Fne_ca6c78e5 20 3805442869",
+          "verlet-render Slot_Bte_9e35c506 24 22880314",
+          "verlet-render Slot_jte_9f91bf32 24 22880314",
+          "verlet-render Slot_Fne_ca6c78e5 20 3805442869"
+        ],
+        "logSha256": "0f0a1c9035e26fc2cb727bf4d8f68b83dc324983252e803c349d1fb79c4882c5",
+        "observationsSha256": "4ef38cdede4291c8358f2976ebf213d2f4ce3a9b445fabffd12f3385ad2b1b78",
+        "startupStackSha256": null
+      }
+    ],
+    "scope": "Original registered renderer classes provide three live vertex-format fields through their source factory closures. The independent native observer also runs the raw-expression and source-method comparison on the same source assembly as the default Player."
+  },
+  "sceneComponents": {
+    "planComponents": 76,
+    "sourceBehaviorInstances": 17,
+    "readbacks": [
+      {
+        "store": "fresh",
+        "componentReadbackSha256": "68668bf4ac8bd9c4e77b1f34dcb9f8f01dc2c7ec8aaae1e490ab233790eedd2b",
+        "holders": 17,
+        "uniqueSourceTypes": 12,
+        "registeredClassMatches": 17,
+        "disabledFieldHolders": 17,
+        "instancesWithLifecycleMethod": 15,
+        "sourceScripts": [
+          {
+            "type": "0ffbcbl89xEj5yYYH4SQgf+",
+            "name": "i18nSprite",
+            "registered": 1,
+            "availableMethods": [
+              "start",
+              "onDestroy"
+            ]
+          },
+          {
+            "type": "2eefbS8zTpBNZYpxty4if5/",
+            "name": "RenderTextureCapture",
+            "registered": 1,
+            "availableMethods": [
+              "onLoad",
+              "onEnable",
+              "onDisable"
+            ]
+          },
+          {
+            "type": "3c76a9SWFNL/Z+nz3Y9+08C",
+            "name": "VersionUpdater",
+            "registered": 1,
+            "availableMethods": []
+          },
+          {
+            "type": "3ca6anTVSlER7viw7MWOXD3",
+            "name": "VersionLabel",
+            "registered": 1,
+            "availableMethods": [
+              "onLoad"
+            ]
+          },
+          {
+            "type": "4c8fdkfUhhCoJbdU7itxQOW",
+            "name": "AppEngine",
+            "registered": 1,
+            "availableMethods": [
+              "update"
+            ]
+          },
+          {
+            "type": "709baQWkM1I/5dWullRnBk6",
+            "name": "i18nLabelAlign",
+            "registered": 1,
+            "availableMethods": [
+              "onLoad",
+              "onEnable",
+              "start",
+              "onDisable"
+            ]
+          },
+          {
+            "type": "7b9aca4pZxBhJQKMDSzgcy+",
+            "name": "IdLabel",
+            "registered": 1,
+            "availableMethods": [
+              "onLoad",
+              "onEnable",
+              "onDisable"
+            ]
+          },
+          {
+            "type": "7cb026VxvpIdpRWAkYCZrGe",
+            "name": "NotchFixer",
+            "registered": 1,
+            "availableMethods": [
+              "onLoad"
+            ]
+          },
+          {
+            "type": "8a173di4UZBz45alSnHURqI",
+            "name": "Main",
+            "registered": 1,
+            "availableMethods": [
+              "onLoad",
+              "onEnable",
+              "update",
+              "onDisable"
+            ]
+          },
+          {
+            "type": "96fc3ecL6pFK5FOi/ucLO4U",
+            "name": "Hotupdate",
+            "registered": 1,
+            "availableMethods": []
+          },
+          {
+            "type": "c6efbthbX9LO5JQHoGzoyzD",
+            "name": "Loading",
+            "registered": 1,
+            "availableMethods": [
+              "onLoad",
+              "update"
+            ]
+          },
+          {
+            "type": "e417br2VJpHPYYlMRpkkqYZ",
+            "name": "DualBlur",
+            "registered": 1,
+            "availableMethods": [
+              "onLoad",
+              "onDestroy"
+            ]
+          }
+        ]
+      },
+      {
+        "store": "returning",
+        "componentReadbackSha256": "68668bf4ac8bd9c4e77b1f34dcb9f8f01dc2c7ec8aaae1e490ab233790eedd2b",
+        "holders": 17,
+        "uniqueSourceTypes": 12,
+        "registeredClassMatches": 17,
+        "disabledFieldHolders": 17,
+        "instancesWithLifecycleMethod": 15,
+        "sourceScripts": [
+          {
+            "type": "0ffbcbl89xEj5yYYH4SQgf+",
+            "name": "i18nSprite",
+            "registered": 1,
+            "availableMethods": [
+              "start",
+              "onDestroy"
+            ]
+          },
+          {
+            "type": "2eefbS8zTpBNZYpxty4if5/",
+            "name": "RenderTextureCapture",
+            "registered": 1,
+            "availableMethods": [
+              "onLoad",
+              "onEnable",
+              "onDisable"
+            ]
+          },
+          {
+            "type": "3c76a9SWFNL/Z+nz3Y9+08C",
+            "name": "VersionUpdater",
+            "registered": 1,
+            "availableMethods": []
+          },
+          {
+            "type": "3ca6anTVSlER7viw7MWOXD3",
+            "name": "VersionLabel",
+            "registered": 1,
+            "availableMethods": [
+              "onLoad"
+            ]
+          },
+          {
+            "type": "4c8fdkfUhhCoJbdU7itxQOW",
+            "name": "AppEngine",
+            "registered": 1,
+            "availableMethods": [
+              "update"
+            ]
+          },
+          {
+            "type": "709baQWkM1I/5dWullRnBk6",
+            "name": "i18nLabelAlign",
+            "registered": 1,
+            "availableMethods": [
+              "onLoad",
+              "onEnable",
+              "start",
+              "onDisable"
+            ]
+          },
+          {
+            "type": "7b9aca4pZxBhJQKMDSzgcy+",
+            "name": "IdLabel",
+            "registered": 1,
+            "availableMethods": [
+              "onLoad",
+              "onEnable",
+              "onDisable"
+            ]
+          },
+          {
+            "type": "7cb026VxvpIdpRWAkYCZrGe",
+            "name": "NotchFixer",
+            "registered": 1,
+            "availableMethods": [
+              "onLoad"
+            ]
+          },
+          {
+            "type": "8a173di4UZBz45alSnHURqI",
+            "name": "Main",
+            "registered": 1,
+            "availableMethods": [
+              "onLoad",
+              "onEnable",
+              "update",
+              "onDisable"
+            ]
+          },
+          {
+            "type": "96fc3ecL6pFK5FOi/ucLO4U",
+            "name": "Hotupdate",
+            "registered": 1,
+            "availableMethods": []
+          },
+          {
+            "type": "c6efbthbX9LO5JQHoGzoyzD",
+            "name": "Loading",
+            "registered": 1,
+            "availableMethods": [
+              "onLoad",
+              "update"
+            ]
+          },
+          {
+            "type": "e417br2VJpHPYYlMRpkkqYZ",
+            "name": "DualBlur",
+            "registered": 1,
+            "availableMethods": [
+              "onLoad",
+              "onDestroy"
+            ]
+          }
+        ]
+      }
+    ],
+    "scope": "Native observer matches serialized field carriers to the original registration UUID and reads lifecycle method availability. The carriers in this export preserve fields and do not dispatch source lifecycle callbacks.",
+    "originalRegistrations": [
+      {
+        "type": "0ffbcbl89xEj5yYYH4SQgf+",
+        "script": "i18nSprite",
+        "source": {
+          "start": 4294613,
+          "end": 4294677,
+          "sha256": "a3fc69870217578a38d9eeca1391b5074016dcc0cfd77c26d101f8e1bd88f0c1"
+        }
+      },
+      {
+        "type": "2eefbS8zTpBNZYpxty4if5/",
+        "script": "RenderTextureCapture",
+        "source": {
+          "start": 3633369,
+          "end": 3633443,
+          "sha256": "e5fe9c19598f63130f9db2dc036d2143e2eb4b2dd18a46257a514f5bf37ef9a5"
+        }
+      },
+      {
+        "type": "3c76a9SWFNL/Z+nz3Y9+08C",
+        "script": "VersionUpdater",
+        "source": {
+          "start": 3922690,
+          "end": 3922758,
+          "sha256": "d0f9b83911b81ea4b827b2c3640850e4a3a11e00cde0c8f87c43826b4e684981"
+        }
+      },
+      {
+        "type": "3ca6anTVSlER7viw7MWOXD3",
+        "script": "VersionLabel",
+        "source": {
+          "start": 4236620,
+          "end": 4236686,
+          "sha256": "8c0e875aefb7ae1011ccc8a4158cc4d087dd04d0d86e2958a68979d4daa269e8"
+        }
+      },
+      {
+        "type": "4c8fdkfUhhCoJbdU7itxQOW",
+        "script": "AppEngine",
+        "source": {
+          "start": 56930,
+          "end": 56993,
+          "sha256": "ed6de7f9241efc857e4286671a9061758d9175b63ff7a82556d7d3e2b0153b10"
+        }
+      },
+      {
+        "type": "709baQWkM1I/5dWullRnBk6",
+        "script": "i18nLabelAlign",
+        "source": {
+          "start": 4291279,
+          "end": 4291347,
+          "sha256": "6e23553aa072a8e0bce38b392e11f311ef876f12e7e47cb5292723477f485fc2"
+        }
+      },
+      {
+        "type": "7b9aca4pZxBhJQKMDSzgcy+",
+        "script": "IdLabel",
+        "source": {
+          "start": 4374392,
+          "end": 4374453,
+          "sha256": "d8de72553afa67340be4142f7476bb54a46a31f9e90960299c455ce8bd6847d0"
+        }
+      },
+      {
+        "type": "7cb026VxvpIdpRWAkYCZrGe",
+        "script": "NotchFixer",
+        "source": {
+          "start": 4264031,
+          "end": 4264095,
+          "sha256": "b3b6eb9ae50fdd51c53936169c6bd182c406139924f3a572ef9a4e35a764b518"
+        }
+      },
+      {
+        "type": "8a173di4UZBz45alSnHURqI",
+        "script": "Main",
+        "source": {
+          "start": 3794602,
+          "end": 3794660,
+          "sha256": "a74913af67cb782df68d003dbcad4edee282e38b7bfac83896df57eeacc44415"
+        }
+      },
+      {
+        "type": "96fc3ecL6pFK5FOi/ucLO4U",
+        "script": "Hotupdate",
+        "source": {
+          "start": 348609,
+          "end": 348672,
+          "sha256": "37bddad2495d0c77eb4428ea38616dd04d3aab5e0f25f4b249a274174770b568"
+        }
+      },
+      {
+        "type": "c6efbthbX9LO5JQHoGzoyzD",
+        "script": "Loading",
+        "source": {
+          "start": 3614327,
+          "end": 3614388,
+          "sha256": "735412c32a08258d25c3abd8221534ccc3cf557c66e2cde347475ec277ad79c8"
+        }
+      },
+      {
+        "type": "e417br2VJpHPYYlMRpkkqYZ",
+        "script": "DualBlur",
+        "source": {
+          "start": 3629191,
+          "end": 3629253,
+          "sha256": "d4863d1dcbed55a4afed0c088e8b1e2666b04227078afd22b25120ecda5e56ea"
+        }
+      }
+    ]
+  },
+  "regression": {
+    "passed": 558,
+    "skipped": 1,
+    "subtestsPassed": 278,
+    "suites": [
+      "recovery/code/js",
+      "recovery/pipeline",
+      "recovery/cocos",
+      "architecture",
+      "recovery/test_engine_version.py"
+    ],
+    "logSha256": "59c49ab16b0583030aa64c4dacf4a5e1e860dc8a93688842b5fc84a394d700f8"
+  },
+  "skillClosure": {
+    "ok": true,
+    "skills": 5,
+    "markdown_files": 53,
+    "local_links": 701
+  },
+  "largeScriptParser": {
+    "originalMainBytes": 7147892,
+    "preFixFailure": "V8 fatal heap exhaustion during engine-fact scan with a 256 MiB old-space limit; the structural stage returned no launch plan.",
+    "currentRun": "Fresh original inputs, no prior conversion-stage reuse; engine evidence, masks, launch scene and whole member index emitted together.",
+    "structuredStatus": "partial"
+  }
+}

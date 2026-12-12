@@ -84,11 +84,11 @@ def convert(source,output,source_version,asset_map=None):
                 for component in [dict(__type__='cc.UITransform',_enabled=True,node={'__id__':i},_contentSize=dict(__type__='cc.Size',width=size['width'],height=size['height']),_anchorPoint=dict(__type__='cc.Vec2',x=anchor['x'],y=anchor['y'])),*([dict(__type__='cc.UIOpacity',_enabled=True,node={'__id__':i},_opacity=opacity)] if opacity!=255 else [])]:
                     obj.setdefault('_components',[]).append({'__id__':len(out)});out.append(component)
         name='Converted.prefab' if source.suffix=='.prefab' else 'Converted.scene'
-        p=output/name;p.write_text(json.dumps(out,indent=2)+'\n');(output/(name+'.meta')).write_text(json.dumps(meta(None,'prefab' if source.suffix=='.prefab' else 'scene',identity(result['source_sha256'])),indent=2))
+        p=output/name;p.write_text(json.dumps(out,indent=2)+'\n', newline="\n");(output/(name+'.meta')).write_text(json.dumps(meta(None,'prefab' if source.suffix=='.prefab' else 'scene',identity(result['source_sha256'])),indent=2), newline="\n")
         for row,p in assets:
-            dest=output/row['target'];dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(p.read_bytes());(output/(row['target']+'.meta')).write_text(json.dumps(meta(None,'json' if p.suffix=='.json' else 'audio-clip' if p.suffix in ('.mp3','.wav','.ogg') else 'text',row['target_uuid']),indent=2))
+            dest=output/row['target'];dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(p.read_bytes());(output/(row['target']+'.meta')).write_text(json.dumps(meta(None,'json' if p.suffix=='.json' else 'audio-clip' if p.suffix in ('.mp3','.wav','.ogg') else 'text',row['target_uuid']),indent=2), newline="\n")
         result['output']=name
-    (output/'conversion.json').write_text(json.dumps(result,indent=2)+'\n');return result
+    (output/'conversion.json').write_text(json.dumps(result,indent=2)+'\n', newline="\n");return result
 
 def build_parser():
     p=argparse.ArgumentParser(description=__doc__)

@@ -47,5 +47,13 @@ class WorkflowProfiles(unittest.TestCase):
         self.assertIn('native', self.plan('refactor', 'laya')['required_dimensions'])
         self.assertEqual(self.plan('fix', 'unity')['required_dimensions'], ['rules', 'runtime'])
 
+    def test_unity_refactor_routes_retirement_after_smoke_and_tool_promotion(self):
+        workflow = self.plan('refactor', 'cocos')['refactor_workflow']
+        self.assertFalse(workflow['executed'])
+        self.assertEqual([row['stage'] for row in workflow['stages']],
+                         ['whole_project_refactor', 'player_smoke_and_repairs',
+                          'promote_reusable_tools', 'retire_intermediate_inputs'])
+        self.assertIn('grea code inspect',workflow['stages'][0]['commands'])
+
 
 if __name__ == '__main__': unittest.main()

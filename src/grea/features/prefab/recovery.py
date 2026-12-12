@@ -11,6 +11,27 @@ from grea.contracts.command import StageActions
 actions = StageActions("recovery")
 
 
+@actions.declare("compare-native-identities")
+def _compare_native_identities_parameters(sub):
+    p = sub.add_parser("compare-native-identities", help="Compare saved Prefab GUIDs and source-node Transform local IDs without adoption")
+    p.add_argument("--fixed-assets", action="store_true",
+                   help="Compare cold-read adopted fields, editable Prefab GUIDs and all serialized component/object IDs")
+    for name in ("before", "expected-before", "after", "expected-after", "out"):
+        p.add_argument("--" + name, required=True)
+
+
+@actions.handle("compare-native-identities")
+def _compare_native_identities(args, *, usage_parser):
+    if args.fixed_assets:
+        from grea.recovery.unity.unity_fixed_asset_identity import compare as compare_fields
+
+        report = compare_fields(args.before, args.expected_before, args.after, args.expected_after, args.out)
+        return report, 0 if report["status"] == "matched" else 1
+    from grea.recovery.unity.unity_prefab_identity_compare import compare
+
+    return (compare(args.before, args.expected_before, args.after, args.expected_after, args.out), 0)
+
+
 @actions.declare("select-prefab-presentation", route="select-presentation")
 def _select_prefab_presentation_parameters(sub):
     p = sub.add_parser("select-prefab-presentation", help="Freeze a representative Cocos UI Prefab sample")
@@ -283,6 +304,44 @@ def _freeze_unity_prefabs(args, *, usage_parser):
         result = freeze(args.native_output, args.expected_execution, args.out)
     return (result, 1 if result["status"] == "needs_action" else 0)
 
+
+
+@actions.declare("link-runtime-references", route="link-runtime-references")
+def _link_runtime_references_parameters(sub):
+    p = sub.add_parser("link-runtime-references",
+                       help="Fill empty business references to runtime-bound components (Spine, Animation, label renderers) in saved prefabs")
+    p.add_argument("--project", required=True, help="Unity project exported by GREA (keeps Assets/Game/Editor/Conversion)")
+    p.add_argument("--plan", required=True, help="The export plan.json the project was imported from")
+    p.add_argument("--editor", required=True, help="Unity Editor executable")
+    p.add_argument("--out", required=True, help="New directory for the request, receipt and Unity log")
+    p.add_argument("--dry-run", action="store_true", help="Report the links without saving prefabs")
+
+
+@actions.handle("link-runtime-references")
+def _link_runtime_references(args, *, usage_parser):
+    from grea.recovery.unity.runtime_component_references import link
+
+    result = link(args.project, args.plan, args.editor, args.out, dry_run=args.dry_run)
+    return (result, 0 if result["status"] == "ok" else 1)
+
+
+@actions.declare("apply-layout-scale", route="apply-layout-scale")
+def _apply_layout_scale_parameters(sub):
+    p = sub.add_parser("apply-layout-scale",
+                       help="Turn on scale-aware sizing for saved linear layouts whose source set affectedByScale (older plans dropped it)")
+    p.add_argument("--project", required=True, help="Unity project exported by GREA (keeps Assets/Game/Editor/Conversion)")
+    p.add_argument("--plan", required=True, help="The export plan.json the project was imported from")
+    p.add_argument("--editor", required=True, help="Unity Editor executable")
+    p.add_argument("--out", required=True, help="New directory for the request, receipt and Unity log")
+    p.add_argument("--dry-run", action="store_true", help="Report the layouts without saving prefabs")
+
+
+@actions.handle("apply-layout-scale")
+def _apply_layout_scale(args, *, usage_parser):
+    from grea.recovery.unity.runtime_component_references import link
+
+    result = link(args.project, args.plan, args.editor, args.out, dry_run=args.dry_run, pass_="layout-scale")
+    return (result, 0 if result["status"] == "ok" else 1)
 
 ROUTES = actions.routes
 register = actions.register

@@ -28,7 +28,7 @@ def lock(project):
     state.mkdir(exist_ok=True)
     path = inside(state, "operation.lock")
     try:
-        with path.open("x") as stream:
+        with path.open("x", newline="\n") as stream:
             stream.write(str(os.getpid()))
     except FileExistsError:
         fail("PROJECT_LOCKED", str(path), "Inspect the existing operation journal before recovery")

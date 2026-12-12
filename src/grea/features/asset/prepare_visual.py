@@ -85,5 +85,5 @@ def prepare(args):
     result = dict(plans={name: hash_file(path) for name, path in files.items()},
                   nativeScripts=[str(out / (name + '.cs')) for name in helpers],
                   output=str(out), targets=len(targets), nativeReadback='not_run')
-    (out / 'handoff.json').write_text(json.dumps(result, indent=2))
+    (out / 'handoff.json').write_text(json.dumps(result, indent=2), newline="\n")
     return result

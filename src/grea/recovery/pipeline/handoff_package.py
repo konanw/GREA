@@ -3,6 +3,7 @@ import re
 from pathlib import Path
 from grea.recovery.io import stage_document, read, load, write_json, sha
 from grea.recovery.layout.standard import find_analysis, analysis
+from grea.recovery.pipeline import creator_native_components
 
 
 def script_identity(value):
@@ -28,12 +29,14 @@ def _structured(out):
 
 
 def _input_rows(out,inspected,rows):
-    """Inspected asset -> its input ledger rows (import document and native payload)."""
+    """Link each inspected asset to its import document, sidecar and native payload."""
     by_tree={r['inputRoot']+'/'+r['localPath']:r for r in rows};result={}
     for asset in inspected['assets']:
         prefix=Path(inspected['sourceRoots'][asset.get('bundle',inspected['bundle'])]).relative_to(Path(out).resolve()/'InputTree').as_posix()
         prefix=''if prefix=='.'else prefix+'/'
         result[asset['sourceId']]={k:by_tree.get(prefix+asset[k]) for k in ('importPath','native') if asset.get(k)}
+        if asset.get('ccon'):
+            result[asset['sourceId']]['cconChunk'] = by_tree[prefix + asset['ccon']['chunk']['path']]
     return result
 
 
@@ -51,33 +54,64 @@ def consumed_inputs(out,rows):
     return {row['sourceId'] for sid in carried for key,row in files.get(sid,{}).items() if key=='native' and row}
 
 
-def bound_pages(out,modules):
-    """Module sourceId -> source pages whose components name exactly that script identity."""
-    ir,_=_structured(out);lookup={};pages={}
-    for mod in modules:
-        for rf in mod.get('rf',[]):lookup.setdefault(script_identity(rf.get('identity')),[]).append(mod['sourceId'])
-    for c in (ir or {}).get('components',[]):
-        matches=sorted(set(lookup.get(script_identity(c['type']),[])))
-        if len(matches)==1:pages.setdefault(matches[0],set()).add(c['sourceId'].split('#')[0])
+def component_registration_index(modules):
+    lookup = {}
+    for module in modules:
+        for registration in module.get('rf', []):
+            identity = script_identity(registration.get('identity'))
+            if identity:
+                lookup.setdefault(identity, set()).add(module['sourceId'])
+    return lookup
+
+
+def component_bindings(ir, modules):
+    lookup = component_registration_index(modules)
+    bindings, unresolved = [], []
+    seen = set()
+    for component in (ir or {}).get('components', []):
+        identity = component['sourceId']
+        if identity in seen:
+            raise ValueError('Duplicate normalized component identity: ' + identity)
+        seen.add(identity)
+        row = dict(sourceComponent=identity, sourceNode=component.get('node'),
+                   sourceAsset=identity.split('#')[0])
+        matches = sorted(lookup.get(script_identity(component['type']), ()))
+        if len(matches) == 1:
+            bindings.append(dict(row, codeRegion=matches[0], evidence='exact_literal_script_identity',
+                                 nativeComponent='not_implemented'))
+        else:
+            unresolved.append(dict(row, sourceType=component['type'], candidates=matches,
+                                   reason='ambiguous_registration' if matches else 'no_literal_registration'))
+    return dict(schemaVersion=1, scope='normalized_source_components',
+                inventoryAvailable=ir is not None, componentCount=len(seen) if ir is not None else None,
+                bindings=bindings, unmatched=unresolved)
+
+
+def bound_pages(out, modules):
+    ir, _ = _structured(out)
+    pages = {}
+    for row in component_bindings(ir, modules)['bindings']:
+        pages.setdefault(row['codeRegion'], set()).add(row['sourceAsset'])
     return pages
 
 
 def enrich(project,out,rows,code_index,tasks):
     project=Path(project).resolve();out=Path(out).resolve()
     ir,inspected=_structured(out)
-    lookup={};by_code={m['sourceId']:m for m in code_index if m.get('entryType')=='module_candidate'}
-    for mod in by_code.values():
-        for rf in mod.get('rf',[]):lookup.setdefault(script_identity(rf.get('identity')),[]).append(mod['sourceId'])
-    bindings=[];groups={};assigned=set()
-    if ir:
-        for c in ir['components']:
-            matches=sorted(set(lookup.get(script_identity(c['type']),[])))
-            if len(matches)!=1:continue
-            module=matches[0];page=c['sourceId'].split('#')[0];assigned.add(module)
-            binding=dict(sourceComponent=c['sourceId'],sourceNode=c.get('node'),sourceAsset=page,
-                         codeRegion=module,evidence='exact_literal_script_identity',nativeComponent='not_implemented')
-            bindings.append(binding);groups.setdefault(page,[]).append(binding)
-        for mod in by_code.values():mod['targetBindings']=[b for b in bindings if b['codeRegion']==mod['sourceId']]
+    regions = [row for row in code_index if row.get('entryType') == 'module_candidate']
+    by_code = {row['sourceId']: row for row in regions}
+    if len(by_code) != len(regions):
+        raise ValueError('Duplicate source code region identity')
+    catalog = component_bindings(ir, regions)
+    bindings = catalog['bindings']
+    groups, by_region = {}, {}
+    for row in bindings:
+        groups.setdefault(row['sourceAsset'], []).append(row)
+        by_region.setdefault(row['codeRegion'], []).append(row)
+    if ir is not None:
+        for region in regions:
+            region['targetBindings'] = by_region.get(region['sourceId'], [])
+    assigned = set(by_region)
     aggregates=[]
     for page,links in sorted(groups.items()):
         regions=sorted({b['codeRegion'] for b in links})
@@ -96,7 +130,7 @@ def enrich(project,out,rows,code_index,tasks):
     write_json(find_analysis(project,'agent-work.json'),dict(schemaVersion=1,tasks=aggregates,
                detailIndex='Analysis/Tasks/agent-work-details.json',dispatchPolicy='coherent_module_batches_no_automatic_agents'))
     write_json(find_analysis(project,'code-index.json'),dict(schemaVersion=1,modules=code_index))
-    write_json(find_analysis(project,'component-code-bindings.json'),dict(schemaVersion=1,bindings=bindings))
+    write_json(find_analysis(project,'component-code-bindings.json'),catalog)
     from grea.recovery.names import Names, source_names
     naming=Names(source_names(inspected)) if inspected else Names()
     objects=[];files=_input_rows(out,inspected,rows) if inspected else {}
@@ -114,7 +148,10 @@ def enrich(project,out,rows,code_index,tasks):
             if asset.get('document'):
                 relative=naming.path(asset['sourceId'],'.json',analysis('Decoded'))
                 dest=project/relative;dest.parent.mkdir(parents=True,exist_ok=True)
-                write_json(dest,dict(schemaVersion=1,sourceId=asset['sourceId'],kind=asset.get('kind'),document=asset['document']))
+                evidence=dict(schemaVersion=1,sourceId=asset['sourceId'],kind=asset.get('kind'),document=asset['document'])
+                if asset.get('ccon'):
+                    evidence['ccon'] = asset['ccon']
+                write_json(dest,evidence)
                 record['decodedEvidence']=relative
             if ir:
                 if asset['sourceId'] in frames:record['state']='normalized_sprite_frame'
@@ -125,5 +162,11 @@ def enrich(project,out,rows,code_index,tasks):
             objects.append(record)
     write_json(find_analysis(project,'decoded-name-map.json'),naming.report())
     write_json(find_analysis(project,'structured-objects.json'),dict(schemaVersion=1,objects=objects))
-    return dict(codeRegionDetails=len(by_code),componentBindings=len(bindings),viewBatches=len(groups),unclassifiedRegions=len(pool),
-                aggregateTasks=len(aggregates),structuredObjects=len(objects))
+    summary = dict(codeRegionDetails=len(by_code),componentBindings=len(bindings),viewBatches=len(groups),unclassifiedRegions=len(pool),
+                   aggregateTasks=len(aggregates),structuredObjects=len(objects))
+    usage = creator_native_components.inventory(inspected) if inspected else None
+    if usage is not None:
+        write_json(project / creator_native_components.INDEX, usage)
+        summary['nativeComponentUsage'] = dict(path=creator_native_components.INDEX, types=usage['sdkComponentTypes'],
+                                               instances=usage['sdkComponentInstances'])
+    return summary

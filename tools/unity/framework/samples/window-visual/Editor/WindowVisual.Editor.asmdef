@@ -1,0 +1,6 @@
+{
+  "name": "WindowVisual.Editor",
+  "references": ["WindowVisual"],
+  "includePlatforms": ["Editor"],
+  "autoReferenced": false
+}

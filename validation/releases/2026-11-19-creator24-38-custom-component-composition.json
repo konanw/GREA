@@ -1,0 +1,226 @@
+{
+  "schemaVersion": 1,
+  "scope": "Preserve source script fields, native base classes and intra-prefab component references in the regular Creator to Unity package exporter. The original application uses Creator 2.4.15. The independent 3.8 sample uses compiled Creator serialization and registered source modules.",
+  "nativeComponentBaselineCommit": "b48a83125be693173cb8380c4fb41641a96e0016",
+  "source24": {
+    "profile": {
+      "baseline": "2.4",
+      "baselineId": "24",
+      "declaredProfile": "cocos-2.4.15-bundle",
+      "serializationProfile": "cocos-2.4.15-bundle",
+      "sourceVersion": "2.4.15"
+    },
+    "inputSetSha256": "0f029f6a75a30517bf85e2a355b61bed10d280e9ed5cf9b0911eb6de3513c46c",
+    "inventorySha256": "811287e58a9b82065b5a5f8e8b4f0add1d354a6aef3f1aec34e667a6b988f764",
+    "files": 16728,
+    "bytes": 809934334,
+    "freshDecode": true,
+    "sourceStageReuse": false,
+    "fullPackageSha256": "8dd59e4f3db415870c3b5c6daed4d41f6e49c63f83ce732a1cf2f65446903cf3",
+    "exportStatus": "partial",
+    "sourceModuleSha256": "21af08e48846f6ad1a2e0673b0c945358136723b1664f0cd1f6ec9b3df6c5cb5",
+    "componentKinds": 29,
+    "originalOccurrences": 21725,
+    "sameOwnerAndType": 21725,
+    "graphs": 1699,
+    "additionalNestedPrefabCopies": 3137,
+    "sourceAttachmentVerificationSha256": "f928387ebb3e47427945758c4d5afbb47c27e8274f624a3f052ff98c1482cce6",
+    "finalNormalizerAgreement": {
+      "files": 17331,
+      "sha256": {
+        "ir.json": "cbe8a165cfbc5fda02d507ba5ff38b8c3157611890e762ba1c44cf40994f9bd5",
+        "prefab-static-fields.json": "cf8c3728fc455483ec2cd9bce0a12c77f7d55af2049e2e8ff2cbaddea4690458",
+        "prefab-completeness.json": "2e147b8d080ceaa71ad58a4b277ab5148d0afdd553417d19c6d305e5dd240750"
+      }
+    }
+  },
+  "nativeUnity": {
+    "editor": "6000.6.2f1",
+    "graphics": "Metal",
+    "savedReopenedLaunchScene": true,
+    "sourceSceneNodes": 32,
+    "sceneReadbackSha256": "2d0bdad70d9eb0a9263c3de9ff1f2b0f43def546173e6a0d540bb6593b209a42",
+    "prefabTypesSavedReopened": 29,
+    "prefabReadbackSha256": "7ac186a8dae741db703d128f19814a651b32c55c4a6344a87b967c35011a7647",
+    "playerTypesWithExistingAndDynamicNativeBehavior": 29,
+    "playerReadbackSha256": "20d7a8f93eac8faa5b789d01d4aa1ead6d1ab8ff89e5b4cbcdf9637b26b3dded",
+    "spine": {
+      "listed": 1776,
+      "loaded": 1776,
+      "animations": 7303,
+      "invalid": []
+    },
+    "cleanProjectReopenLogSha256": "93a1755efe7686ed7bd94c96398dd503095e6ce9b601ad8e94b6c1403feb3497"
+  },
+  "sourceCustom24": {
+    "prefab": "gameAsset:d21656c4-b96d-44b4-a63f-e79fd62d395d",
+    "prefabName": "MainUi",
+    "originalNumberLabelNode": "#112",
+    "afterSaveUnloadReopen": {
+      "storedText": "100",
+      "fontSize": 26.0
+    },
+    "persistedComponentReferences": [
+      "TopBarView.label_energy=NumberLabel",
+      "MergeBoardEntrance.button=Button",
+      "MergeBoardEntrance.labelDay=Label"
+    ],
+    "playerResults": [
+      "TopBarView.label_energy resolves to the exact NumberLabel returned by source lookup. The existing and dynamically added NumberLabel both returned 37 from getValue() and displayed 37 after setValue(37,0,\"{0}\",0). The original instance initially displayed the authored string 100.",
+      "MergeBoardEntrance.button and labelDay resolve to the original native Button and Label on their respective nodes. Setting the source fields updated the native button interactability and visible text.",
+      "The original i18nLabelAlign.getLabel() returned its sibling cc.Label. A dynamically configured Unity button dispatched onClick to the original updateLabel, producing right alignment."
+    ],
+    "sourceSubclassSavedReadbackSha256": "911db6b13bb80596567cefdc4292678fb52e40bada729c38b6bb81bf41f8879d",
+    "savedReferenceReadbackSha256": "0c4273af7f86e93199dc799b3ce43f91a55be13e1a453e0b9a603d416b5fe06d",
+    "authoredNativeFieldCoverage": {
+      "scope": "Resolved serialized fields and array/record leaves in the original normalized graphs. Dynamic get/add, inheritance and source-method calls are outside this count.",
+      "directNativeComponentReferences": 4077,
+      "distinctSourceTargetPairs": 4053,
+      "referringScriptAttachments": 1498,
+      "referringScriptTypes": 498,
+      "nativeTargetTypes": 23,
+      "byNativeTarget": {
+        "cc.Label": 1719,
+        "cc.Sprite": 1114,
+        "sp.Skeleton": 415,
+        "cc.Animation": 286,
+        "cc.AudioSource": 119,
+        "cc.ProgressBar": 106,
+        "cc.Button": 70,
+        "cc.Layout": 49,
+        "cc.ScrollView": 40,
+        "cc.Widget": 28,
+        "cc.PhysicsPolygonCollider": 23,
+        "cc.RichText": 22,
+        "cc.RigidBody": 15,
+        "cc.Camera": 14,
+        "cc.LabelOutline": 13,
+        "cc.Graphics": 10,
+        "cc.Toggle": 9,
+        "cc.EditBox": 7,
+        "cc.PhysicsBoxCollider": 5,
+        "cc.ToggleContainer": 4,
+        "cc.Slider": 4,
+        "cc.Mask": 3,
+        "cc.MeshRenderer": 2
+      },
+      "sourceAssetsCheckedInUnity": 468,
+      "importerReadback": "All 1,699 graphs were force-reimported. For each original scalar or array slot, Unity read the stored object from the authored script carrier and compared its identity with the expected native component of the same source graph.",
+      "scalarSlots": 3502,
+      "arraySlots": 575,
+      "readbackMatched": 4077,
+      "readbackMismatches": 0,
+      "inputEdgesSha256": "cfbf1afbd48c21496954585cb1f8c3270fc80d1e6f70f89e064c4439351c1c1f",
+      "unityReadbackSha256": "fed6415c511c1390f31254d33eb5cb76eb520e24d812a343056fcc2f561653a2"
+    }
+  },
+  "source38": {
+    "profile": {
+      "baseline": "3.8",
+      "baselineId": "38",
+      "declaredProfile": null,
+      "serializationProfile": "cocos-3.8.7-bundle",
+      "sourceVersion": "3.8.8"
+    },
+    "fixture": "Creator 3.8.8 package with an authored compiled Prefab and two source System.register modules, NativeComposite38 and NativeDerivedLabel38.",
+    "sourceModuleSha256": "2c829f555f3d922f45d4f915a280b60e7a15eb3d9214ae4b6d680cac1c6c9c0e",
+    "compiledPrefabSha256": "f947630084052ac614c9c52a99af8ef756e4165bdf485dba9b019676b4ea75d1",
+    "fullPackageSha256": "68da6f823e6e762d0654689db904de010ee557741bce2c84e65ad89d87a4a442",
+    "saveReopen": {
+      "inheritedText": "saved module text",
+      "inheritedFontSize": 23,
+      "componentReferences": [
+        "labelRef",
+        "buttonRef",
+        "controls[0]",
+        "controls[1]"
+      ],
+      "readbackSha256": "26c73cd1a3cbdc2683c006a0fad0c0a7f2d7cbd38d3fbca19fa55551ed273ec2"
+    },
+    "player": "The original prefab and dynamically created source classes both updated the corresponding Unity controls. Direct fields and both array entries resolved to the same objects as source component lookup.",
+    "nativeFixtureContainsSpineData": false,
+    "playerReadbackSha256": "4b12cc7d874334cc73ed968262783b6b7b1642f652f6f23d0ff0b4f7de36f71f",
+    "supplementarySpineAsset": "The same source fixture was additionally exercised with one original SampleGame Spine 3.8 skeleton, atlas and texture. All 29 version-mapped roles passed constructor, add/get and representative native behavior, including timed Spine mesh playback.",
+    "supplementaryPlayerReadbackSha256": "33cbd7b54430f334009514183688dc4d4ab7a420b171daa48c6f9b9c1661449a",
+    "distinct38EngineTypes": 28
+  },
+  "coldStarts": {
+    "requestedViewportPixels": [
+      750,
+      1334
+    ],
+    "observationSeconds": 45,
+    "sourceAssemblySameInDefaultAndObserver": true,
+    "stockSourceAssemblySha256": "5315e020ad6188801c69d813fd11a29ad9ce2716ee5ee198fc3ed990d5406fe0",
+    "stockExecutableSha256": "83a5dfab9b282fb4ffbcf6b60168612a2bd8951de788e053dc1cebe7c5505e79",
+    "runs": [
+      {
+        "route": "fresh",
+        "stockPid": 50574,
+        "observedPid": 52370,
+        "registeredModules": 910,
+        "beforeSceneLaunchCallbacks": 1,
+        "gameConfigInitialized": true,
+        "enteredUserManagerLogin": true,
+        "errors": [
+          "Unhandled promise rejection: Error: Source property is not a recovered callable: delay",
+          "Unhandled promise rejection: Error: Source property is not a recovered callable: isNode"
+        ],
+        "effectLoadFallback": true,
+        "visibility": {
+          "frames": 2624,
+          "activeHome": 0,
+          "visibleGraphics": 0,
+          "width": 750,
+          "height": 1334,
+          "dpi": 217.0,
+          "screens": []
+        },
+        "windowPoints": [
+          375,
+          699
+        ],
+        "stockLogSha256": "56eb062e0a5da499fff7a65e66fb24ea8a6c85c044798f8ebcf53a420be69951",
+        "observationLogSha256": "229313ca1f4fb89a9f29c1b2aa98a02558bb9c31a94e1384a31df0c3738d9ad2",
+        "stockWindowCaptureSha256": "80a685b136e078e98093670ef0e64371eb0403c9da58766008aa7d7ded27c97d"
+      },
+      {
+        "route": "returning",
+        "stockPid": 51364,
+        "observedPid": 52425,
+        "registeredModules": 910,
+        "beforeSceneLaunchCallbacks": 0,
+        "gameConfigInitialized": true,
+        "enteredUserManagerLogin": true,
+        "errors": [
+          "Unhandled promise rejection: Error: Source property is not a recovered callable: delay",
+          "Unhandled promise rejection: Error: Source property is not a recovered callable: isNode"
+        ],
+        "effectLoadFallback": true,
+        "visibility": {
+          "frames": 2623,
+          "activeHome": 0,
+          "visibleGraphics": 0,
+          "width": 750,
+          "height": 1334,
+          "dpi": 217.0,
+          "screens": []
+        },
+        "windowPoints": [
+          375,
+          699
+        ],
+        "stockLogSha256": "ddcbe4c4cc4b013fb9530157e9772d2d2721d58edbdda8167b550565f4ff6f6f",
+        "observationLogSha256": "00029bd194e4e74486d98a1be26a5845978d036d35123a15d47bf9ae6156ec09",
+        "stockWindowCaptureSha256": "80a685b136e078e98093670ef0e64371eb0403c9da58766008aa7d7ded27c97d",
+        "savedStorageSha256": "bbfe3f8199d02372d4759b13a633eb9522bee0fc2902f20c99e23acbfeb8d13f"
+      }
+    ]
+  },
+  "regression": "1255 passed, 13 skipped, 465 subtests passed in 90.74s (0:01:30)",
+  "skillClosure": true,
+  "minorVersionRegression": {
+    "2.4.11": "An offline regular package export preserved a custom scalar and Label reference and emitted the typed Unity script. Restoring fields to older normalized data matched the fresh field snapshot.",
+    "3.4.1": "Two nested instances retained their own overridden values and resolved their own native Button and Node references, matching the 3.8 script snapshots."
+  }
+}

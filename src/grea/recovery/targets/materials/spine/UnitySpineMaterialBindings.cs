@@ -2,7 +2,7 @@ using System;
 using System.Reflection;
 using UnityEngine;
 
-namespace GreaRecovery.Targets.SpineMaterials
+namespace Grea.Targets.SpineMaterials
 {
     /// <summary>
     /// Applies an exact one-color Cocos Spine blend profile to already-created

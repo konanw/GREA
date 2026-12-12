@@ -130,7 +130,7 @@ class GenerationTests(unittest.TestCase):
     def test_generated_package_meta_and_missing_manifest_conflicts(self):
         with patch.object(g.runner,'execute',side_effect=self.fake_editor):self.generate()
         target=self.root/'UnityProject'
-        for name in ['Assets/GreaGenerated/UIHost.prefab','Assets/GreaGenerated/UIHost.prefab.meta','Packages/com.grea.foundation/package.json',g.MANIFEST]:
+        for name in ['Assets/GreaGenerated/UIHost.prefab','Assets/GreaGenerated/UIHost.prefab.meta','Packages/com.grea.framework/package.json',g.MANIFEST]:
             p=target/name; original=p.read_bytes();p.unlink()
             with self.assertRaises(GreaError):self.plan()
             p.write_bytes(original)

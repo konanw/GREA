@@ -130,6 +130,8 @@ def test_metadata_and_original_helper_bind_a_fixed_interface_call(tmp_path,indir
     proof=next(o for o in m['stateIR']['operations']if o['kind']=='fixed-interface-slot')
     assert proof['slot']==8 and proof['metadataMethodIndex']==1 and proof['source']['functionIndex']==1
     assert proof['source']['sha256']==hashlib.sha256(helper()).hexdigest()
+    call, = (o for o in m['stateIR']['operations'] if o['kind']=='call')
+    assert call['receiverParameterIndex']==0
 
 
 @pytest.mark.parametrize('option',[
@@ -149,6 +151,31 @@ def test_dispatch_cache_does_not_reuse_another_helpers_byte_evidence(tmp_path):
     assert [o['source']['functionIndex']for o in fixed]==[1,4]
     calls=[o for o in ops if o['kind']=='call']
     assert [o['source']['functionIndex']for o in calls]==[1,4]
+
+
+def test_ordinary_reference_argument_retains_the_source_call_that_produced_it():
+    node = dict(identity='18:3',storage='reference',type='Example.Node',typeDefinitionIndex=3)
+    void = dict(identity='void',storage='void',type='void')
+    factory = dict(metadataMethodIndex=17,static=True,result=node,parameters=[],owner='Example.Factory',name='Make',
+                   evidence=dict(methodSpecIndex=7,methodInfoAddress=40))
+    consumer = dict(metadataMethodIndex=21,static=True,result=void,parameters=[node],owner='Example.Host',name='Use',evidence={})
+    def arguments(code, parameters):
+        r=lower(bytes.fromhex(code),{},parameters,void,static=True,object_abi=True,
+                calls={('direct',5,0):factory,('direct',6,0):consumer})
+        return r['stateIR']['operations'][-1].get('referenceArguments',[])
+    assert arguments('0041001005410010060b',[])==[dict(parameterIndex=0,producerInstruction=2,typeIndex=3)]
+    assert not arguments('002000410010060b',[dict(node,name='existing')])
+
+
+def test_ambiguous_null_keeps_the_parameter_of_the_source_method():
+    void = dict(identity='void',storage='void',type='void')
+    obj = dict(identity='18:3',storage='reference',type='Example.Entry',typeDefinitionIndex=3)
+    def invocation(param):
+        target = dict(metadataMethodIndex=4,static=True,result=void,parameters=[param],owner='Example.Host',name='Use',evidence={})
+        return lower(bytes.fromhex('004100410010060b'),{},[],void,static=True,object_abi=True,
+                     calls={('direct',6,0):target})['source']
+    assert 'Use(default(Example.Entry))' in invocation(dict(obj,qualifiedNull=True))
+    assert 'Use(null)' in invocation(obj)
 
 
 def ordered_call():

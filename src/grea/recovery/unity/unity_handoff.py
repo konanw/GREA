@@ -3,7 +3,7 @@ import collections
 import re
 from pathlib import Path
 from grea.recovery.io import read, load, sha, write_json
-from grea.recovery.layout.standard import find_analysis
+from grea.recovery.layout.standard import VERSION, find_analysis
 from grea.recovery.unity.unity_payloads import load_typed
 
 
@@ -17,13 +17,23 @@ def reference_gaps(project):
                 guid=match[1].decode()
                 if excluded:quarantined[guid]=path.relative_to(project).as_posix()
                 else:available.add(guid)
+    package_scripts = set()
+    manifest = project/'Packages/manifest.json'
+    if manifest.is_file():
+        from grea.recovery.unity.unity_field_scripts import CATALOG
+        catalog = load(read(CATALOG))
+        if load(read(manifest)).get('dependencies', {}).get(catalog['package']) == catalog['version']:
+            package_scripts = {value for assembly in catalog['assemblies'].values() for value in assembly.values()}
     missing=collections.defaultdict(collections.Counter)
     for path in assets.rglob('*'):
-        if not path.is_file() or path.suffix not in ('.prefab','.unity','.asset','.mat','.controller','.overridecontroller','.anim','.mixer','.shadervariants'):continue
+        if not path.is_file() or path.suffix.lower() not in ('.prefab','.unity','.asset','.mat','.controller','.overridecontroller','.anim','.mixer','.shadervariants'):continue
         raw=read(path,max_bytes=128*1024**2)
         if not raw.startswith(b'%YAML'):continue
-        for guid in re.findall(rb'\bguid: ([0-9a-f]{32})\b',raw):
-            guid=guid.decode()
+        for match in re.finditer(rb'\bguid: ([0-9a-f]{32})\b',raw):
+            guid=match[1].decode()
+            if (guid in package_scripts and raw[max(0, match.start()-19):match.start()].endswith(b'fileID: 11500000, ')
+                    and raw[match.end():match.end()+10].startswith(b', type: 3}')):
+                continue
             if guid in available or guid=='0'*32 or re.fullmatch(r'0{16}[ef]0{15}',guid):continue
             missing[guid][path.relative_to(project).as_posix()]+=1
     return [dict(guid=g,references=sum(paths.values()),paths=[dict(path=p,references=n) for p,n in sorted(paths.items())],
@@ -80,19 +90,19 @@ def inventory(project,inspections,exported,relocation=None):
                 sourceObjectCountIsNotNativeAssetCount=True)
     write_json(find_analysis(project,'full-resource-handoff.json'),report)
     start=project/'Docs/START-HERE.md'
-    start.write_text('''# AI development handoff
+    start.write_text(f'''# AI development handoff
 
 This is a bulk Unity 6 editable resource candidate. Open ProjectSettings/ProjectVersion.txt's exact Editor version.
 Read Analysis/Tasks/full-resource-handoff.json first: actual native files/GUIDs, original logical assets and unmapped items are separate.
 SourceRecovery/Original retains every unique explicitly supplied container. Lookup/schema copies are evidence, not extra native assets.
 Analysis/Evidence/all-typed-objects.json (when present) preserves exact source file/pathID, references and parsed fields across the full input set.
 Analysis/Code/unity-code-model.json contains proven named field classes; SourceRecovery/Code/Source and Code/Drafts retain original code and metadata signatures/TODOs.
-Analysis/Mappings/unity-relocation.json maps every provider export path to its grea-project-layout/2.2.0 location with the same GUID.
+Analysis/Mappings/unity-relocation.json maps every provider export path to its {VERSION} location with the same GUID.
 Metadata-only declarations do not contain recovered business logic; uncompiled drafts remain outside Assets. Do not count empty or unsupported methods as working behavior.
 Repair missing script/package/Shader/Spine dependencies using their exact source identities. Never resolve collisions by first matching name or replace unknown logic with fake rewards.
 Shader-related nativeFiles have content-based shaderEvidence and a hold/review runtimeDisposition. Platform binaries and recovered dumps are source evidence, not approved runtime Shader source. Even source-text is not_run for native compilation. Use the consumer build filter and native dependencies before adopting runtime assets; do not delete referenced evidence blindly.
 Native import/compile, Editor save/reload, Player and gameplay are separate gates; current native state is not_run unless an independent receipt says otherwise.
-''')
+''', newline="\n")
     return dict(nativeFiles=len(native),uniqueNativeGuids=len(guids),nativeCounts=counts,sourceObjects=objects,
                 originalContainerEntries=len(roots),uniqueOriginalContainerReferences=len(unique_roots),mappedOriginalEntries=sum(r['target']is not None for r in roots),
                 duplicateNativeGuids=len(duplicates),unresolvedAssetGuids=len(missing),unresolvedAssetReferences=sum(r['references'] for r in missing),

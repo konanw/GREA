@@ -1,4 +1,5 @@
 import importlib.util
+import json
 import subprocess
 import tempfile
 import unittest
@@ -33,6 +34,20 @@ class PublicTreeTests(unittest.TestCase):
             self.assertTrue(public_tree.audit(root)['ok'])
             git('add', 'safe.txt')
             self.assertFalse(public_tree.audit(root)['ok'])
+
+    def test_third_party_notice_names_server_dependencies(self):
+        notice = (ROOT / 'THIRD_PARTY.md').read_text(encoding='utf-8')
+        gomod = (ROOT / 'tools/server-go/framework/go.mod').read_text(encoding='utf-8')
+        direct = [line.split()[0] for line in gomod.splitlines()
+                  if line.startswith('\t') and '// indirect' not in line and len(line.split()) == 2]
+        self.assertTrue(direct)
+        self.assertEqual([m for m in direct if m not in notice], [])
+        lock = json.loads((ROOT / 'providers.lock.json').read_text(encoding='utf-8'))
+        nuget = [p for p in lock['providers'] if 'nuget.org' in json.dumps(p.get('artifacts', {}))]
+        self.assertTrue(nuget)
+        for p in nuget:
+            self.assertTrue(p.get('license'), p['tool_id'])
+            self.assertIn(p['upstream'].rstrip('/').split('/')[-2] + ' ' + p['version'], notice)
 
     def test_safe_documentation_and_loopback(self):
         self.assertEqual(public_tree.inspect('README.md', b'https://github.com/example/tool 127.0.0.1:5000 Python 3.10.2'), [])

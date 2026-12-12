@@ -24,6 +24,20 @@ def fixture38(root):
 
 
 class Creator38Tests(unittest.TestCase):
+    def test_unbound_render_data_types_are_declared_and_reported_without_claiming_rendering(self):
+        with tempfile.TemporaryDirectory() as t:
+            root=Path(t).resolve();config=fixture38(root/'source')
+            engine=config.parent/'cocos-js/engine.js';engine.parent.mkdir()
+            engine.write_text('System.register("engine",[],function(e){return {execute:function(){}};});')
+            (config.parent/'entry.js').write_text('System.register("entry",["cc"],function(e){return {setters:[function(v){}],execute:function(){}};});System.import("entry");')
+            report=convert_package(config.parent,'unity6',root/'out')
+            self.assertEqual(report['sourceStartup']['declaredOnlyEngineTypes'],['cc.MeshRenderData','cc.RenderData'])
+            self.assertEqual(report['sourceStartup']['runtimeValidation'],'not_run')
+            startup=(root/'out/UnityProject/Assets/Game/Scripts/SourcePackage/Unity/Creator38Startup.cs').read_text()
+            self.assertIn('V.DeclareHostPath("cc.MeshRenderData");',startup)
+            self.assertIn('V.DeclareHostPath("cc.RenderData");',startup)
+            self.assertIn('V.DeclareHostPath("cc.RenderData.add", true);',startup)
+
     def test_auto_versioned_resource_export_preserves_subasset_and_exact_texture_image_chain(self):
         with tempfile.TemporaryDirectory()as t:
             root=Path(t).resolve();config=fixture38(root/'source')

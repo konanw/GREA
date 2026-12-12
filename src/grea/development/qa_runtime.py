@@ -54,8 +54,11 @@ def _load_spec(spec_path, expected_spec_sha256):
         fail("QA_SPEC_DRIFT", str(path), "Explicit expected spec SHA256 does not match")
     doc = load(raw, max_nodes=50000)
     required = {"schemaVersion", "contract", "projectId", "buildId", "artifactManifest", "artifactManifestSha256", "profileId", "profileSeed", "configInputs", "environmentBindings", "testMode", "arguments"}
-    if not isinstance(doc, dict) or set(doc) != required or type(doc.get("schemaVersion")) is not int or doc.get("schemaVersion") != SCHEMA_VERSION or doc.get("contract") != CONTRACT:
+    if (not isinstance(doc, dict) or set(doc) - {"playerScope"} != required
+            or type(doc.get("schemaVersion")) is not int or doc.get("schemaVersion") != SCHEMA_VERSION or doc.get("contract") != CONTRACT):
         fail("QA_SPEC", str(path), "Expected the closed grea-development-unity-qa/1 specification")
+    if doc.get("playerScope", "container") not in ("container", "app"):
+        fail("QA_PLAYER_SCOPE", "playerScope", "Expected container or app")
     _id(doc["projectId"], "projectId"); _id(doc["buildId"], "buildId"); _id(doc["profileId"], "profileId")
     _hash(doc["artifactManifestSha256"], "artifactManifestSha256")
     if doc["testMode"] not in ("normal", "denyDocuments"):
@@ -97,6 +100,8 @@ def _load_spec(spec_path, expected_spec_sha256):
 
 
 def _home_root():
+    if os.name == "nt":
+        fail("QA_RUNTIME_UNSUPPORTED_HOST", CONTRACT, "QA app runtime requires macOS bundle and POSIX control files")
     return Path.home() / "Library" / "Application Support" / "grea-development" / "unity-qa"
 
 
@@ -151,7 +156,7 @@ def _write_control_text(path, text, create=False):
             fail("QA_CONTROL_FILE", str(path), "Expected an independent regular control file")
         os.fchmod(fd, 0o600)
         if not create: os.ftruncate(fd, 0)
-        with os.fdopen(fd, "w", encoding="utf-8", closefd=False) as stream:
+        with os.fdopen(fd, "w", encoding="utf-8", closefd=False, newline="\n") as stream:
             stream.write(text); stream.flush(); os.fsync(fd)
     finally: os.close(fd)
 
@@ -360,15 +365,19 @@ def _prepare_locked(spec_path, expected_spec_sha256, out=None):
     """Prepare hash-bound app/config/profile roots. This function never launches."""
     spec_path, doc, spec_sha = _load_spec(spec_path, expected_spec_sha256)
     manifest_path = safe(doc["artifactManifest"])
-    if digest_file(manifest_path) != doc["artifactManifestSha256"]:
+    artifact_doc, rows, manifest_sha = payload_manifest(manifest_path, allow_links=True, artifact=True)
+    if manifest_sha != doc["artifactManifestSha256"]:
         fail("QA_MANIFEST_DRIFT", str(manifest_path), "Artifact manifest SHA256 differs from spec")
     manifest_root = manifest_path.parent
-    verified = verify_manifest(manifest_root, manifest_path, scope="player", allow_links=True, artifact=True)
-    artifact_doc = load(read(manifest_path, 128 * 1024 * 1024), max_nodes=8_000_000)
-    rows = {row["path"]: row for row in artifact_doc["files"]}
-    apps = list((manifest_root / "player").glob("*.app"))
+    player = _guard_root(manifest_root / "player")
+    apps = list(player.glob("*.app"))
     if len(apps) != 1: fail("QA_APP_COUNT", str(manifest_root), "Artifact must contain exactly one player/*.app bundle")
-    source_app = apps[0]
+    source_app = _guard_root(apps[0])
+    player_scope = doc.get("playerScope", "container")
+    scope = source_app.relative_to(manifest_root).as_posix() if player_scope == "app" else "player"
+    source_before = verify_manifest(manifest_root, manifest_path, scope=scope, allow_links=True, artifact=True)
+    if source_before["manifestSha256"] != manifest_sha:
+        fail("QA_MANIFEST_DRIFT", str(manifest_path), "Artifact manifest changed before preparation")
     executable = _app_executable(source_app)
     bundle_identifier = _bundle_identifier(source_app)
     if executable.relative_to(manifest_root).as_posix() not in rows:
@@ -389,7 +398,6 @@ def _prepare_locked(spec_path, expected_spec_sha256, out=None):
     configs_final = data_root / "configs" / doc["buildId"]
     if configs_final.exists(): fail("QA_CONFIG_EXISTS", str(configs_final), "Build config identity already exists")
     # Validate every input before creating roots, owner records, or profile data.
-    source_before = verify_manifest(manifest_root, manifest_path, scope="player", allow_links=True, artifact=True)
     seed_preflight = None
     if doc["profileSeed"] is not None:
         seed_preflight = safe(doc["profileSeed"]["manifest"])
@@ -442,7 +450,7 @@ def _prepare_locked(spec_path, expected_spec_sha256, out=None):
             seed_record = {"status": "existing-profile-preserved", "seedApplied": False}
         bundle_identity = _hash_tree(stage / "App.app", max_file_bytes=artifact_max_file_bytes, max_total_bytes=WHOLE_BYTES, max_files=WHOLE_FILES)
         bundle_record = {"path": str(build_root / "App.app"), "treeSha256": bundle_identity, "sourceManifestSha256": source_before["manifestSha256"]}
-        source_after = verify_manifest(manifest_root, manifest_path, scope="player", allow_links=True, artifact=True)
+        source_after = verify_manifest(manifest_root, manifest_path, scope=scope, allow_links=True, artifact=True)
         if source_before["manifestSha256"] != source_after["manifestSha256"]: fail("QA_SOURCE_AFTER_DRIFT", str(manifest_path), "Source manifest changed during prepare")
         for key, item in doc["configInputs"].items():
             if digest_file(item["path"]) != item["sha256"]: fail("QA_INPUT_AFTER_DRIFT", key, "Config source changed after copy")
@@ -467,6 +475,7 @@ def _prepare_locked(spec_path, expected_spec_sha256, out=None):
     _write_control_json(receipt_path, receipt)
     report = {"schemaVersion": 1, "contract": "grea-development-unity-qa-prepare/1", "status": "prepared", "runId": prep_run_id, "projectId": doc["projectId"], "buildId": doc["buildId"], "profileId": doc["profileId"], "ownerSha256": owner_sha, "artifactPolicy": owner["artifactPolicy"], "artifactMaxFileBytes": owner["artifactMaxFileBytes"], "artifactMaxTotalBytes": owner["artifactMaxTotalBytes"], "artifactMaxFiles": owner["artifactMaxFiles"], "specPath": str(spec_path), "specSha256": spec_sha, "artifactManifest": str(manifest_path), "artifactManifestSha256": doc["artifactManifestSha256"], "sourceSha256": artifact_doc["sourceSha256"], "sourceVerificationBefore": source_before, "sourceVerificationAfter": source_after, "bundle": bundle_record, "signature": {"source": source_signature, "copy": copied_signature}, "profileRoot": str(profile_root), "profileOwner": profile_identity, "profileSeed": seed_record, "configInputs": config_records, "testMode": doc["testMode"], "launchPerformed": False, "profileIsolation": "only explicitly declared profile-directory environment bindings; HOME and Unity persistentDataPath are unchanged and not claimed isolated", "limitations": ["No app process launched; no runtime file-access syscall evidence produced", "Existing signature was read-only verified; no signing operation performed", "The consuming app must use a declared profile binding for save isolation; Unity PlayerPrefs and ordinary AppData are not redirected"]}
     report["prepareReceipt"] = str(receipt_path)
+    report["playerScope"] = player_scope
     if report_dir is not None: report_dir.mkdir(parents=True, exist_ok=False)
     _write_control_json(report_path, report, create=True)
     return dict(status="prepared", runId=report["runId"], projectId=doc["projectId"], buildId=doc["buildId"], profileId=doc["profileId"], report=str(report_path), receipt=str(receipt_path), owner=owner, ownerSha256=owner_sha, bundle=bundle_record, profileRoot=str(profile_root), configInputs=config_records, sourceVerificationBefore=source_before, sourceVerificationAfter=source_after)

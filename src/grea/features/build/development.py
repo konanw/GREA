@@ -5,7 +5,7 @@ Algorithms and transaction guards remain in grea.development.
 
 from grea.development.reporting import p0_report, publish_inspection
 
-from grea.contracts.command import StageActions
+from grea.contracts.command import StageActions, command_help
 
 actions = StageActions("development")
 
@@ -13,23 +13,28 @@ actions = StageActions("development")
 @actions.declare("payload")
 def _payload_parameters(sub):
     payload = sub.add_parser("payload").add_subparsers(dest="action", required=True)
-    payload_verify = payload.add_parser("verify")
-    payload_verify.add_argument("--root", required=True)
-    payload_verify.add_argument("--manifest", required=True)
-    payload_verify.add_argument("--scope")
-    payload_verify.add_argument("--allow-unlisted", action="store_true")
-    payload_verify.add_argument("--unity-artifact", action="store_true")
-    payload_plan = payload.add_parser("plan")
-    payload_plan.add_argument("--root", required=True)
-    payload_plan.add_argument("--manifest", required=True)
-    payload_plan.add_argument("--target", required=True)
-    payload_plan.add_argument("--out", required=True)
-    payload_plan.add_argument("--overrides")
-    payload_plan.add_argument("--override-root")
-    payload_apply = payload.add_parser("apply")
-    payload_apply.add_argument("--plan", required=True)
-    payload_apply.add_argument("--expected-plan", required=True)
-    payload_apply.add_argument("--out", required=True)
+    payload_verify = payload.add_parser("verify", description="Read and verify payload files against a frozen manifest.")
+    payload_verify.add_argument("--root", required=True, help="Existing root containing the payload files")
+    payload_verify.add_argument("--manifest", required=True, help="Payload manifest with relative file paths, byte counts and SHA-256")
+    payload_verify.add_argument("--scope", help="Limit verification to a manifest-relative subtree")
+    payload_verify.add_argument("--allow-unlisted", action="store_true", help="Allow extra files outside the manifest's declared set")
+    payload_verify.add_argument("--unity-artifact", action="store_true", help="Verify a Unity Player artifact using the artifact manifest contract")
+    payload_plan = payload.add_parser("plan", description="Plan independent copies of a verified generic payload, with optional declared overrides.")
+    payload_plan.add_argument("--root", required=True, help="Existing root containing the frozen baseline payload")
+    payload_plan.add_argument("--manifest", required=True, help="Baseline payload manifest with exact file identities")
+    payload_plan.add_argument("--target", required=True, help="Fresh promotion destination under an existing parent, disjoint from source and override inputs")
+    payload_plan.add_argument("--out", required=True, help="Separate fresh directory for payload-plan.json and plan-identity.json")
+    payload_plan.add_argument("--overrides", help="Optional version-1 replacement manifest. Requires --override-root")
+    payload_plan.add_argument("--override-root", help="Root containing replacement bytes named by --overrides")
+    command_help(payload_plan, effects=("Reads payload bytes and writes only the plan directory.",),
+                 next_steps=("Review payload-plan.json and use planSha256 with grea build payload-apply.",))
+    payload_apply = payload.add_parser("apply", description="Materialize and verify the reviewed payload in its fresh destination.")
+    payload_apply.add_argument("--plan", required=True, help="payload-plan.json with sibling plan-identity.json from payload-plan")
+    payload_apply.add_argument("--expected-plan", required=True, help="Exact planSha256 from the reviewed payload-plan receipt")
+    payload_apply.add_argument("--out", required=True, help="Fresh transaction directory for the journal and verification receipts")
+    command_help(payload_apply, conditions=("The pinned source and overrides must still match. The planned destination must remain absent.",),
+                 effects=("Writes the transaction directory and promotes verified copies to the planned destination without replacing an existing payload.",),
+                 next_steps=("Use grea build payload-verify with the promoted destination and emitted payload-manifest.json.",))
 
 
 @actions.handle("payload")

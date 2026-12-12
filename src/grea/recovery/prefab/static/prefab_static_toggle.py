@@ -182,6 +182,18 @@ def prepare(source_manifest_path, plan, target, output):
         raise StaticToggleError("frozen source manifest hash differs from target plan")
     if not isinstance(manifest, Mapping) or not isinstance(manifest.get("assets"), list):
         raise StaticToggleError("frozen source manifest has no assets array")
+    modern = manifest.get("sourceProfile") in {"cocos-3.4.1-bundle", "cocos-3.8.7-bundle"}
+    version = ("3.4.1" if manifest.get("sourceProfile") == "cocos-3.4.1-bundle" else "3.8.7") if modern else "2.4.15"
+    checked_keys = ("_isChecked", "isChecked") if modern else _CHECKED_KEYS
+    interactable_keys = ("_interactable", "interactable") if modern else _INTERACTABLE_KEYS
+    target_keys = ("_target", "target") if modern else _TARGET_KEYS
+    transition_keys = ("_transition", "transition") if modern else _TRANSITION_KEYS
+    normal_color_keys = ("_normalColor", "normalColor") if modern else _NORMAL_COLOR_KEYS
+    zoom_scale_keys = ("_zoomScale", "zoomScale") if modern else _ZOOM_SCALE_KEYS
+    check_mark_keys = ("_checkMark", "checkMark") if modern else ("checkMark",)
+    toggle_mapped = _TOGGLE_MAPPED | ({"__prefab", "_isChecked", "_interactable", "_target", "_transition",
+                                     "_normalColor", "_zoomScale", "_checkMark"} if modern else set())
+    container_mapped = _CONTAINER_MAPPED | ({"__prefab"} if modern else set())
     plan_nodes = plan.get("nodes")
     plan_components = plan.get("components")
     if not isinstance(plan_nodes, list) or not isinstance(plan_components, list):
@@ -207,26 +219,27 @@ def prepare(source_manifest_path, plan, target, output):
         asset = next(row for row in manifest["assets"] if row.get("sourceId") == asset_id)
         objects = asset["document"]["instances"]
         if typ == "cc.Toggle":
-            checked_present, checked, checked_key = _pick(raw, _CHECKED_KEYS, "Toggle.checked")
-            interactable_present, interactable, interactable_key = _pick(raw, _INTERACTABLE_KEYS, "Toggle.interactable")
+            checked_present, checked, checked_key = _pick(raw, checked_keys, "Toggle.checked")
+            interactable_present, interactable, interactable_key = _pick(raw, interactable_keys, "Toggle.interactable")
             if checked_present and type(checked) is not bool:
                 raise StaticToggleError(f"Toggle checked field must be bool: {source_id}")
             if interactable_present and type(interactable) is not bool:
                 raise StaticToggleError(f"Toggle interactable field must be bool: {source_id}")
-            check_mark = _component_ref(raw.get("checkMark"), asset_id, objects, component_ids, "cc.Sprite", "Toggle.checkMark")
-            target_present, target_value, _ = _pick(raw, _TARGET_KEYS, "Toggle.target")
+            check_mark_present, check_mark_raw, _ = _pick(raw, check_mark_keys, "Toggle.checkMark")
+            check_mark = _component_ref(check_mark_raw, asset_id, objects, component_ids, "cc.Sprite", "Toggle.checkMark")
+            target_present, target_value, _ = _pick(raw, target_keys, "Toggle.target")
             target_node_id = _node_ref(target_value, asset_id, objects, "Toggle.target") if target_present else None
             target_renderer_ids = _source_node_renderers(target_node_id, asset_id, objects) if target_node_id else []
             source_toggle_enabled = raw.get("_enabled", True)
             if type(source_toggle_enabled) is not bool:
                 raise StaticToggleError(f"Toggle source enabled state must be bool: {source_id}")
             explicit_group = raw.get("toggleGroup")
-            transition_present, transition, _ = _pick(raw, _TRANSITION_KEYS, "Toggle.transition")
+            transition_present, transition, _ = _pick(raw, transition_keys, "Toggle.transition")
             if transition_present and type(transition) is not int:
                 raise StaticToggleError(f"Toggle transition must be an integer: {source_id}")
-            color_present, color_raw, _ = _pick(raw, _NORMAL_COLOR_KEYS, "Toggle.normalColor")
+            color_present, color_raw, _ = _pick(raw, normal_color_keys, "Toggle.normalColor")
             color_value = _color(color_raw, "Toggle.normalColor") if color_present else {"r": 255, "g": 255, "b": 255, "a": 255, "packed": 0xFFFFFFFF}
-            zoom_scale_present, zoom_scale_raw, _ = _pick(raw, _ZOOM_SCALE_KEYS, "Toggle.zoomScale")
+            zoom_scale_present, zoom_scale_raw, _ = _pick(raw, zoom_scale_keys, "Toggle.zoomScale")
             zoom_scale = zoom_scale_raw if zoom_scale_present else 1.2
             if type(zoom_scale) not in (int, float) or not math.isfinite(zoom_scale):
                 raise StaticToggleError(f"Toggle zoomScale must be a finite number: {source_id}")
@@ -240,7 +253,7 @@ def prepare(source_manifest_path, plan, target, output):
             if not interactable_present:
                 interactable = True
             if transition not in (0, 1, 2, 3):
-                gaps.append("transition_value_unknown_to_cocos_2_4_15")
+                gaps.append("transition_value_unknown_to_cocos_" + version.replace(".", "_"))
             if target_node_id is not None and target_node_id not in nodes:
                 raise StaticToggleError(f"Toggle target is absent from plan nodes: {target_node_id}")
             if event_keys:
@@ -251,7 +264,15 @@ def prepare(source_manifest_path, plan, target, output):
             # bind the fallback container when a non-null explicit group wins.
             if explicit_group is not None:
                 gaps.append("explicit_toggle_group_reference_unsupported")
-            unmapped = sorted(set(raw) - _TOGGLE_MAPPED)
+            blocked = []
+            if target == "unity":
+                if check_mark and components[check_mark].get("convertible") is False:
+                    blocked.append("native_checkmark_dependency_unavailable:" + check_mark)
+                for renderer_id in target_renderer_ids:
+                    if renderer_id in components and components[renderer_id].get("convertible") is False:
+                        blocked.append("native_target_renderer_unavailable:" + renderer_id)
+                gaps.extend(blocked)
+            unmapped = sorted(set(raw) - toggle_mapped)
             if unmapped:
                 gaps.append("source_fields_preserved_not_native_mapped:" + ",".join(unmapped))
             binding = {"kind": typ, "sourceId": source_id, "nodeSourceId": node_id,
@@ -260,8 +281,8 @@ def prepare(source_manifest_path, plan, target, output):
                        "interactablePresent": interactable_present,
                        "interactableValue": interactable,
                        "interactableSourceDefaultVerified": not interactable_present,
-                       "checkMarkPresent": "checkMark" in raw, "checkMarkSourceId": check_mark,
-                       "checkMarkSourceDefaultVerified": "checkMark" not in raw,
+                       "checkMarkPresent": check_mark_present, "checkMarkSourceId": check_mark,
+                       "checkMarkSourceDefaultVerified": not check_mark_present,
                        "targetPresent": target_present, "targetSourceId": target_node_id,
                        "targetHasSourceRenderer": bool(target_renderer_ids),
                        "targetRendererSourceIds": target_renderer_ids,
@@ -276,7 +297,7 @@ def prepare(source_manifest_path, plan, target, output):
                        "zoomScalePresent": zoom_scale_present, "zoomScaleValue": zoom_scale,
                        "zoomScaleSourceDefaultVerified": not zoom_scale_present,
                        "sourceTransitionName": {0: "NONE", 1: "COLOR", 2: "SPRITE", 3: "SCALE"}.get(transition),
-                       "sourceDefaultsEvidence": {"version": "2.4.15", "CCToggle.js": "_N$isChecked default true",
+                       "sourceDefaultsEvidence": {"version": version, "CCToggle.js": ("_isChecked default true" if modern else "_N$isChecked default true"),
                            "CCButton.js": "interactable default true; transition NONE; normalColor WHITE; target null; duration 0.1",
                            "CCButton.zoomScale": "inherited Toggle.zoomScale; default 1.2",
                            "CCToggleContainer.js": "allowSwitchOff default false"},
@@ -284,7 +305,7 @@ def prepare(source_manifest_path, plan, target, output):
                        "explicitToggleGroupPresent": explicit_group is not None,
                        "dynamicEventsJson": _json(dynamic_events),
                        "sourceFieldsJson": _json(raw), "gaps": gaps,
-                       "enabled": False, "dynamicBehaviorComplete": False}
+                       "enabled": False, "nativeBindingBlocked": bool(blocked), "dynamicBehaviorComplete": False}
             binding["staticGaps"] = [gap for gap in gaps if not gap.startswith("dynamic_")]
             binding["staticComplete"] = not binding["staticGaps"]
             toggle_rows.append(binding)
@@ -302,7 +323,7 @@ def prepare(source_manifest_path, plan, target, output):
             gaps = []
             if event_keys:
                 gaps.append("dynamic_toggle_container_events_not_executed")
-            unmapped = sorted(set(raw) - _CONTAINER_MAPPED)
+            unmapped = sorted(set(raw) - container_mapped)
             if unmapped:
                 gaps.append("source_fields_preserved_not_native_mapped:" + ",".join(unmapped))
             binding = {"kind": typ, "sourceId": source_id, "nodeSourceId": node_id,
@@ -371,13 +392,19 @@ def prepare(source_manifest_path, plan, target, output):
             raise StaticToggleError(f"multiple source Toggles on one node are ambiguous for native readback: {node_id}")
 
     bindings = {row["sourceId"]: row for row in toggle_rows}
-    spec = {"schemaVersion": 1, "target": target, "sourceManifestSha256": manifest_sha,
-            "sourceEngineContract": {"name": "Cocos Creator", "version": "2.4.15",
+    engine_contract = {"name": "Cocos Creator", "version": "2.4.15",
                 "sources": {"toggle": "https://github.com/cocos/cocos-engine/blob/v2.4.15/cocos2d/core/components/CCToggle.js",
                             "button": "https://github.com/cocos/cocos-engine/blob/v2.4.15/cocos2d/core/components/CCButton.js",
                             "toggleContainer": "https://github.com/cocos/cocos-engine/blob/v2.4.15/cocos2d/core/components/CCToggleContainer.js",
                             "color": "https://github.com/cocos/cocos-engine/blob/v2.4.15/cocos2d/core/value-types/color.ts"},
-            "groupResolution": "Cocos 2.4.15 cc.Toggle prefers explicit toggleGroup; otherwise its _toggleContainer fallback queries the direct parent for cc.ToggleContainer. Non-null explicit ToggleGroup references are preserved but not statically mapped."},
+            "groupResolution": "Cocos 2.4.15 cc.Toggle prefers explicit toggleGroup; otherwise its _toggleContainer fallback queries the direct parent for cc.ToggleContainer. Non-null explicit ToggleGroup references are preserved but not statically mapped."}
+    if modern:
+        engine_contract = {"name": "Cocos Creator", "version": version,
+                           "sources": {"toggle": "cocos/ui/toggle.ts", "button": "cocos/ui/button.ts",
+                                       "toggleContainer": "cocos/ui/toggle-container.ts"},
+                           "groupResolution": "cc.Toggle resolves cc.ToggleContainer on its direct parent."}
+    spec = {"schemaVersion": 1, "target": target, "sourceManifestSha256": manifest_sha,
+            "sourceEngineContract": engine_contract,
             "sourceProfile": manifest.get("sourceProfile"), "sourceVersion": manifest.get("sourceVersion"),
             "bindings": bindings, "diagnostics": [
                 {"code": "DYNAMIC_TOGGLE_GAP" if gap.startswith("dynamic_") else "STATIC_TOGGLE_GAP",

@@ -1,0 +1,27 @@
+using System;
+using System.IO;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace Grea.Editable {
+    public sealed class @TYPE@ : MonoBehaviour {
+        [Serializable] private sealed class Row { public long @KEY@; public string @TEXT@; }
+        [Serializable] private sealed class Table { public Row[] rows; }
+        public TextAsset table;
+        public long rowId;
+        public Text target;
+
+        public void Refresh() {
+            if (!table || !target) throw new InvalidDataException("Table or source text component is missing");
+            var document = JsonUtility.FromJson<Table>(table.text);
+            string found = null;
+            foreach (var row in document.rows) {
+                if (row.@KEY@ != rowId) continue;
+                if (found != null || row.@TEXT@ == null) throw new InvalidDataException("Duplicate or null table value");
+                found = row.@TEXT@;
+            }
+            target.text = found ?? throw new InvalidDataException("Missing configured row " + rowId);
+        }
+        void OnEnable() { Refresh(); }
+    }
+}

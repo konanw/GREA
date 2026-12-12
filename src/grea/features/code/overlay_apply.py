@@ -9,7 +9,7 @@ import json
 import re
 from pathlib import Path
 
-from grea.recovery.code.wasm.unity_method_overlay import digest, native_signature, owner_names, pinned, source_evidence, translate_method, validate_reviewed_corrections
+from grea.recovery.code.wasm.unity_method_overlay import decode_dump, digest, native_signature, owner_names, pinned, source_evidence, translate_method, validate_reviewed_corrections
 from grea.recovery.unity.unity_visual_repair import replace_file, write_owned
 
 
@@ -62,7 +62,7 @@ def apply(project, manifest, *, native_signatures=False):
     support_types = [t for row in spec.get('companions', []) for t in row.get('sourceTypes', [])]
     indices = {t['typeIndex'] for t in support_types} | {row['typeIndex']for row in spec['scripts']} | {method.get('typeIndex',row['typeIndex']) for row in spec['scripts'] for method in row['methods']}
     metadata, declared, fields, functions = source_evidence(base, spec, indices)
-    declaration_dump = pinned(base / spec['dump']['path'], spec['dump']['sha256']).decode('utf-8-sig')
+    declaration_dump = decode_dump(pinned(base / spec['dump']['path'], spec['dump']['sha256']))
     changes = {}
     creation_meta = {}
     for row in spec['scripts']:
@@ -91,7 +91,7 @@ def apply(project, manifest, *, native_signatures=False):
             if not target.is_file():
                 raise ValueError('Existing source script is absent; explicit creation is required')
             meta = meta_path.read_text()
-        if not re.fullmatch(r'[0-9a-f]{32}',row['guid']) or not re.search(r'^guid: '+re.escape(row['guid'])+r'$', meta, re.M):
+        if not re.fullmatch(r'[0-9a-f]{32}',row['guid']) or not re.search(r'^guid: '+re.escape(row['guid'])+r'\r?$', meta, re.M):
             raise ValueError(f'Component GUID mismatch: {target}')
         replacement = pinned(base / row['translation'], row.get('templateSha256',row['after']))
         before = digest(target.read_bytes()) if target.exists() else None
@@ -126,7 +126,7 @@ def apply(project, manifest, *, native_signatures=False):
     from grea.recovery.code.wasm.method_assemblies import validate as validate_assemblies
     assembly_changes, assembly_meta = validate_assemblies(
         project, base, spec.get('assemblyDefinitions', []), assembly_owners,
-        pinned(base / spec['dump']['path'], spec['dump']['sha256']).decode('utf-8-sig'))
+        declaration_dump)
     creation_meta.update(assembly_meta)
     if creation_meta:
         owners = {}

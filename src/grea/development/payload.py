@@ -215,7 +215,11 @@ def promote(stage,target):
         function.argtypes=[ctypes.c_int,ctypes.c_char_p,ctypes.c_int,ctypes.c_char_p,ctypes.c_uint];function.restype=ctypes.c_int
         code=function(-100,os.fsencode(stage),-100,os.fsencode(target),1)
     elif os.name=='nt':
-        os.rename(stage,target);return
+        try:
+            os.rename(stage, target)
+        except FileExistsError:
+            fail('PAYLOAD_TARGET_EXISTS', str(target), 'Concurrent destination preserved; staging retained')
+        return
     else:fail('PAYLOAD_PROMOTION_UNAVAILABLE',str(target),'Unsupported atomic promotion backend')
     if code!=0:
         number=ctypes.get_errno()

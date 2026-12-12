@@ -34,7 +34,7 @@ def prepare(args):
     out = new_output(args.output, [source, receipt, ffmpeg]); project = out/'Unity'
     (project/'Packages').mkdir(parents=True); (project/'ProjectSettings').mkdir()
     write_json(project/'Packages/manifest.json', {'dependencies':{'com.unity.modules.audio':'1.0.0'}})
-    (project/'ProjectSettings/ProjectVersion.txt').write_text('m_EditorVersion: '+args.editor_version+'\n')
+    (project/'ProjectSettings/ProjectVersion.txt').write_text('m_EditorVersion: '+args.editor_version+'\n', newline="\n")
     planner = LayoutPlanner('unity'); results = []; total = 0
     for row in rows:
         path = safe(source/row['target'])

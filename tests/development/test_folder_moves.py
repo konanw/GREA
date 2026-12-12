@@ -7,6 +7,7 @@ from unittest.mock import patch
 from grea.kernel.errors import DevelopmentError
 from grea.kernel.io import encoded, load, read, sha, write_json
 from grea.development.unity import apply, plan, validate_spec
+from grea.development.unity_move_inspection import inspect_move
 from .test_adoption import candidate
 
 
@@ -125,6 +126,46 @@ class FolderMoveTests(unittest.TestCase):
             self.assertEqual(observed,[('apply','before-images-complete','source-bytes-verified'),
                                        ('verify','native-apply-complete-pending-reopen','source-bytes-verified')])
             self.assertEqual(applied['status'],'verified')
+            inspection = inspect_move(applied['transaction'], result['planSha256'])
+            self.assertEqual(inspection['classification'], 'matches_completed_move')
+
+    def test_interrupted_move_inspects_verified_images_before_replan(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            project = unity_project(root / 'Unity')
+            source = 'Assets/Game/Content/Data/Test/A.txt'
+            target = 'Assets/Game/Scripts/A.txt'
+            spec = root / 'move.json'
+            write_json(spec, dict(schemaVersion=1, operation='assets.move',
+                                  moves=[dict(source=source, target=target)]))
+            planned = plan(project, spec, root / 'preview')
+            transaction = root / 'transaction'
+            with patch('grea.development.unity.editor_path', return_value=root / 'UnityEditor'), \
+                 patch('grea.development.unity.native_lock'), \
+                 patch('grea.development.unity.run', side_effect=RuntimeError('interrupted before moving')):
+                with self.assertRaisesRegex(RuntimeError, 'interrupted'):
+                    apply(planned['report'], transaction, root / 'UnityEditor', planned['planSha256'])
+
+            journal = (transaction / 'journal.json').read_bytes()
+            report = inspect_move(transaction, planned['planSha256'])
+            self.assertEqual(report['classification'], 'safe_to_replan')
+            self.assertEqual(report['beforeImageCount'], 2)
+            self.assertEqual((transaction / 'journal.json').read_bytes(), journal)
+            self.assertFalse((project / target).exists())
+
+            (project / target).parent.mkdir(exist_ok=True)
+            (project / source).rename(project / target)
+            report = inspect_move(transaction, planned['planSha256'])
+            self.assertEqual(report['classification'], 'review_required')
+            self.assertEqual(report['changedPaths'], [source, target])
+            self.assertTrue((project / (source + '.meta')).is_file())
+
+            (transaction / 'before' / (source + '.meta')).write_text('changed')
+            report = inspect_move(transaction, planned['planSha256'])
+            self.assertEqual(report['invalidBeforeImages'], [source + '.meta'])
+            with self.assertRaises(DevelopmentError) as error:
+                inspect_move(transaction, '0' * 64)
+            self.assertEqual(error.exception.code, 'UNITY_MOVE_INSPECTION_PLAN')
 
 
 if __name__=='__main__':unittest.main()

@@ -5,9 +5,45 @@ cocos/core/assets/{texture-2d,image-asset}.ts. Graphs need their own version aud
 """
 import copy
 import re
+from ..io import sha
 from .compiled import asset_key,fail
 
 PROFILE='cocos-3.4.1-bundle'
+
+
+def read_ccon_json(value, read_chunk):
+    """Read a CCON v1 object table and verify its single byte-oriented sidecar."""
+    if not isinstance(value, dict) or set(value) != {'version', 'document', 'chunks'}:
+        fail('UNSUPPORTED_FORMAT', '$', 'Expected CCON JSON, not CCONB or a compiled pack')
+    if type(value['version']) is not int or value['version'] != 1:
+        fail('UNSUPPORTED_VERSION', '$.version', 'Only CCON JSON v1 is supported')
+    document = value['document']
+    if not isinstance(document, list) or not document:
+        fail('INVALID_SHAPE', '$.document', 'Expected a nonempty object table')
+    if value['chunks'] != ['.bin']:
+        fail('UNSUPPORTED_CHUNKS', '$.chunks', 'Only the observed single .bin sidecar is supported')
+
+    path, raw = read_chunk()
+    chunk = memoryview(raw)
+    references, pending = [], [('$', document)]
+    while pending:
+        location, node = pending.pop()
+        if isinstance(node, dict):
+            if '__id__' in node:
+                index = node['__id__']
+                if set(node) != {'__id__'} or type(index) is not int or not 0 <= index < len(document):
+                    fail('INDEX_OUT_OF_RANGE', location, 'Object table reference is invalid')
+            if node.get('__type__') == 'TypedArrayRef':
+                if set(node) != {'__type__', 'ctor', 'offset', 'length'} or node['ctor'] != 'Uint8Array':
+                    fail('UNSUPPORTED_TYPED_ARRAY', location, 'Only Uint8Array byte references are supported')
+                offset, length = node['offset'], node['length']
+                if type(offset) is not int or type(length) is not int or min(offset, length) < 0 or offset + length > len(chunk):
+                    fail('INDEX_OUT_OF_RANGE', location, 'Typed array exceeds its chunk')
+                references.append(dict(location=location, offset=offset, length=length, sha256=sha(chunk[offset:offset+length])))
+            pending.extend((location+'.'+key, item) for key, item in node.items())
+        elif isinstance(node, list):
+            pending.extend((f'{location}[{i}]', item) for i, item in enumerate(node))
+    return dict(document=document, chunk=dict(path=path, bytes=len(chunk), sha256=sha(chunk)), references=references)
 
 
 def image_formats(value,location):
@@ -42,17 +78,24 @@ def texture_sections(raw,ordinal=None):
     return result
 
 
-def frame(asset,by_id,resolve):
-    value=asset['document']['instances'][asset['document']['root']]
-    payload=copy.deepcopy(value.get('data',{}));tx=value.get('_textureSource',{}).get('__uuid__')
-    if not tx:fail('COCOS34_TEXTURE_EDGE',asset['sourceId'],'Missing explicit SpriteFrame texture source')
-    texture_id=resolve(asset['bundle']+':'+tx);source_texture=by_id.get(texture_id,{})
+def texture_image(texture_id,by_id,resolve):
+    source_texture=by_id.get(texture_id,{})
     doc=source_texture.get('document')
     if source_texture.get('kind')!='cc.Texture2D' or not doc:
         fail('COCOS34_TEXTURE_EDGE',texture_id,'Exact supplied Texture2D metadata unavailable')
     sampler,image=texture(doc['instances'][doc['root']].get('data'),texture_id)
     image_id=resolve(source_texture['bundle']+':'+image);source=by_id.get(image_id,{})
     if source.get('kind')!='cc.ImageAsset':fail('COCOS34_IMAGE_EDGE',image_id,'Exact source ImageAsset identity unavailable')
+    return source,sampler
+
+
+def frame(asset,by_id,resolve):
+    value=asset['document']['instances'][asset['document']['root']]
+    payload=copy.deepcopy(value.get('data',{}));tx=value.get('_textureSource',{}).get('__uuid__')
+    if not tx:fail('COCOS34_TEXTURE_EDGE',asset['sourceId'],'Missing explicit SpriteFrame texture source')
+    texture_id=resolve(asset['bundle']+':'+tx)
+    source,sampler=texture_image(texture_id,by_id,resolve)
+    image_id=source['sourceId']
     if payload.get('vertices'):
         fail('COCOS34_CUSTOM_MESH',asset['sourceId'],'Source polygon mesh needs a dedicated adapter')
     for field,keys in [('rect',('x','y','width','height')),('offset',('x','y')),('originalSize',('width','height'))]:

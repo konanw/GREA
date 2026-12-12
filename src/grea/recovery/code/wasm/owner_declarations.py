@@ -5,8 +5,7 @@ These are candidate declarations, never proof of a method implementation.
 import re
 import struct
 from grea.recovery.code.wasm.generic_declarations import method_parameters, type_parameters
-from grea.recovery.code.wasm.state_fragments import split_arguments
-from grea.recovery.code.wasm.source_signatures import required_signature
+from grea.recovery.code.wasm.source_signatures import required_signature, split_arguments
 
 
 def qualify_object_types(raw, metadata, owner, block, methods, resolve_type):
@@ -220,10 +219,11 @@ def event_contracts(raw, owner, methods):
     to,_=struct.unpack_from('<II',raw,8+19*8);start=struct.unpack_from('<i',raw,to+owner['index']*88+40)[0];count=struct.unpack_from('<H',raw,to+owner['index']*88+70)[0]
     eo,size=struct.unpack_from('<II',raw,8+3*8);so,ss=struct.unpack_from('<II',raw,8+2*8)
     if size%24 or eo+size>len(raw)or so+ss>len(raw)or count and(start<0 or(start+count)*24>size):raise ValueError('Event metadata outside source bounds')
-    result={};used=set()
+    result={};used=set();tokens=set()
     for index in range(start,start+count):
         ni,ti,add,remove,raise_index,token=struct.unpack_from('<IiiiiI',raw,eo+index*24)
-        if ni>=ss or token>>24!=0x14 or add==remove or min(add,remove)<0 or raise_index!=-1:raise ValueError('Unsupported source event identity')
+        if ni>=ss or token>>24!=0x14 or not token&0xffffff or token in tokens or add==remove or min(add,remove)<0 or raise_index!=-1:raise ValueError('Unsupported source event identity')
+        tokens.add(token)
         end=raw.find(b'\0',so+ni,so+ss)
         if end<0:raise ValueError('Unterminated event name')
         name=raw[so+ni:end].decode('utf-8')
@@ -248,3 +248,47 @@ def event_backing_fields(raw,metadata,owner,block,resolve_type):
         if event and resolve_type(f['typeIndex'])==resolve_type(event['sourceTypeIndex']):
             result[f['index']]=dict(target='recoveredEvent_'+f['name'],sourceEventIndex=event['eventIndex'],sourceEventToken=event['token'])
     return result
+
+
+def event_accessor_reader(raw, metadata, blocks, registered_type, is_delegate):
+    """Bind a call to its EventDef and both original accessor signatures."""
+    from functools import lru_cache
+    from .wasm_generic_facts import type_key
+
+    parameters, size = struct.unpack_from('<II', raw, 8 + 10 * 8)
+
+    @lru_cache(maxsize=512)
+    def owner_events(index):
+        owner = metadata['types'][index]
+        return event_contracts(raw, owner, method_rows(metadata, owner, blocks[index]))
+
+    @lru_cache(maxsize=2048)
+    def read(index):
+        method = metadata['methods'][index]
+        owner = method['declaringType']
+        operation, _, name = method['name'].partition('_')
+        event = owner_events(owner).get(name)
+        if not event or event['accessors'].get(operation) != index:
+            raise ValueError('Event accessor does not match its declaring EventDef')
+        handler = registered_type(event['sourceTypeIndex'])
+        definition = handler.get('definition', handler)
+        if (handler.get('byRef') or handler.get('pinned') or definition.get('typeKind') != 18
+                or not is_delegate(definition['typeDefinitionIndex'])):
+            raise ValueError('Event handler is not a managed delegate')
+        for kind, mi in event['accessors'].items():
+            accessor = metadata['methods'][mi]
+            param = accessor['parameterStart']
+            if (accessor['declaringType'] != owner or accessor['name'] != kind + '_' + name
+                    or not accessor['flags'] & 0x800 or (accessor['flags'] ^ method['flags']) & 0x17
+                    or accessor['genericContainerIndex'] >= 0 or accessor['parameterCount'] != 1
+                    or param < 0 or (param + 1) * 12 > size):
+                raise ValueError('Event accessor signatures differ from the declaring event')
+            result = registered_type(accessor['returnTypeIndex'])
+            param_type, = struct.unpack_from('<i', raw, parameters + 12 * param + 8)
+            if (result.get('typeKind') != 1 or result.get('byRef') or result.get('pinned')
+                    or type_key(registered_type(param_type)) != type_key(handler)):
+                raise ValueError('Event accessor must take the declared delegate and return void')
+        return dict(event, name=name, operation=operation, declaringTypeIndex=owner, static=bool(method['flags'] & 0x10),
+                    declaringValueType=registered_type(metadata['types'][owner]['byvalTypeIndex'])['typeKind'] == 17)
+
+    return read

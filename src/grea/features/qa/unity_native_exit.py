@@ -114,7 +114,7 @@ def main(argv=None):
         if output.exists():raise ValueError('Report already exists')
         if a.policy.stat().st_size>1024*1024:raise ValueError('Policy exceeds 1 MiB')
         report=inspect(a.project,a.root,json.loads(a.policy.read_bytes()))
-        with output.open('x') as stream:json.dump(report,stream,ensure_ascii=False,indent=2);stream.write('\n')
+        with output.open('x', newline="\n") as stream:json.dump(report,stream,ensure_ascii=False,indent=2);stream.write('\n')
         print(json.dumps(dict(status=report['status'],report=str(output),native_exit_passed=False)));return 1
     except (ValueError,OSError) as error:
         print(json.dumps(dict(schema_version=1,tool='unity_native_exit',status='error',errors=[dict(code='INVALID_INPUT',message=str(error))])));return 2

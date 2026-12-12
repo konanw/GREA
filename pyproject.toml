@@ -4,13 +4,22 @@ build-backend = "hatchling.build"
 
 [project]
 name = "grea"
-version = "1.0.0"
+version = "2.0.0"
 description = "GREA: game research, source recovery and native project development"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE", "licenses/*"]
 requires-python = ">=3.10"
-dependencies = ["mcp==2.3.0", "jsonschema==4.26.0", "pillow==12.2.0", "pypinyin==0.55.0"]
+dependencies = [
+    "mcp==2.3.0",
+    "jsonschema==4.26.0",
+    "pillow==12.2.0",
+    "pypinyin==0.55.0",
+    "msgpack==1.1.2",
+    "capstone==5.0.9",
+    "pyelftools==0.33",
+    "tzdata==2026.6 ; sys_platform == 'win32'",
+]
 
 [project.optional-dependencies]
 # Retain the previous installer option for pinned environments.

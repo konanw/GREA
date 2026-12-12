@@ -84,6 +84,21 @@ def _references(a):
     )
 
 
+@actions.declare("stage-native-references")
+def _stage_native_references_parameters(sub):
+    refs = sub.add_parser("stage-native-references", help="Stage exact Unity YAML reference substitutions from an Editor object map")
+    refs.add_argument("--project", required=True)
+    refs.add_argument("--spec", required=True)
+    refs.add_argument("--out", required=True)
+
+
+@actions.handle("stage-native-references")
+def _stage_native_references(a):
+    from grea.development.native_reference_stage import stage
+
+    return stage(a.project, a.spec, a.out)
+
+
 ROUTES = actions.routes
 register = actions.register
 dispatch = actions.dispatch

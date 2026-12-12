@@ -11,7 +11,7 @@ using TMPro;
 using UnityEditor;
 using UnityEngine;
 
-namespace GreaRecovery.NativeEditor
+namespace Grea.NativeEditor
 {
     public static class UnityStaticFontCompletion
     {

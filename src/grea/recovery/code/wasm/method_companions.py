@@ -19,8 +19,8 @@ def validate(project, base, rows, reserved=()):
     for row in rows:
         relative = Path(row['asset'])
         target = project / relative
-        if (relative.is_absolute() or '..' in relative.parts or not str(relative).startswith('Assets/')
-                or '\\' in str(relative) or target.suffix not in ('.cs', '.txt')
+        if (relative.is_absolute() or '..' in relative.parts or not relative.as_posix().startswith('Assets/')
+                or '\\' in row['asset'] or target.suffix not in ('.cs', '.txt')
                 or any(p.is_symlink() for p in (target, *target.parents))
                 or target in reserved or target in files):
             raise ValueError('Invalid runtime support target')
@@ -40,7 +40,7 @@ def validate(project, base, rows, reserved=()):
             key = row['builtin']
             if (not isinstance(key, str) or key not in BUILTIN_SOURCES
                     or 'translation' in row or row['role'] != 'reviewed-runtime-support'
-                    or not str(relative).startswith('Assets/Game/Scripts/')
+                    or not relative.as_posix().startswith('Assets/Game/Scripts/')
                     or target.name != BUILTIN_SOURCES[key].name):
                 raise ValueError('Invalid built-in runtime support selection')
             # Pin the installed tool implementation as well: upgrading the tool

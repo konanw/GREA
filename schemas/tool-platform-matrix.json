@@ -98,6 +98,30 @@
       }
     },
     {
+      "id": "anim",
+      "canonical_id": "anim",
+      "platforms": {
+        "Darwin": {
+          "adapter": "implemented",
+          "requires_provider": false,
+          "native_validation": "not_run_per_tool",
+          "verification_scope": "See run-specific native CI and business reports; declarations are not proof."
+        },
+        "Windows": {
+          "adapter": "implemented",
+          "requires_provider": false,
+          "native_validation": "not_run_per_tool",
+          "verification_scope": "See run-specific native CI and business reports; declarations are not proof."
+        },
+        "Linux": {
+          "adapter": "implemented",
+          "requires_provider": false,
+          "native_validation": "not_run_per_tool",
+          "verification_scope": "See run-specific native CI and business reports; declarations are not proof."
+        }
+      }
+    },
+    {
       "id": "apktool",
       "canonical_id": "apktool",
       "platforms": {
@@ -332,6 +356,30 @@
         "Linux": {
           "adapter": "implemented",
           "requires_provider": false,
+          "native_validation": "not_run_per_tool",
+          "verification_scope": "See run-specific native CI and business reports; declarations are not proof."
+        }
+      }
+    },
+    {
+      "id": "clang",
+      "canonical_id": "clang",
+      "platforms": {
+        "Darwin": {
+          "adapter": "implemented",
+          "requires_provider": true,
+          "native_validation": "not_run_per_tool",
+          "verification_scope": "See run-specific native CI and business reports; declarations are not proof."
+        },
+        "Windows": {
+          "adapter": "unsupported",
+          "requires_provider": true,
+          "native_validation": "not_run_per_tool",
+          "verification_scope": "See run-specific native CI and business reports; declarations are not proof."
+        },
+        "Linux": {
+          "adapter": "implemented",
+          "requires_provider": true,
           "native_validation": "not_run_per_tool",
           "verification_scope": "See run-specific native CI and business reports; declarations are not proof."
         }
@@ -1802,6 +1850,30 @@
       }
     },
     {
+      "id": "unicorn",
+      "canonical_id": "unicorn",
+      "platforms": {
+        "Darwin": {
+          "adapter": "implemented",
+          "requires_provider": true,
+          "native_validation": "not_run_per_tool",
+          "verification_scope": "See run-specific native CI and business reports; declarations are not proof."
+        },
+        "Windows": {
+          "adapter": "implemented",
+          "requires_provider": true,
+          "native_validation": "not_run_per_tool",
+          "verification_scope": "See run-specific native CI and business reports; declarations are not proof."
+        },
+        "Linux": {
+          "adapter": "implemented",
+          "requires_provider": true,
+          "native_validation": "not_run_per_tool",
+          "verification_scope": "See run-specific native CI and business reports; declarations are not proof."
+        }
+      }
+    },
+    {
       "id": "unity-export-assets",
       "canonical_id": "unity-export-assets",
       "platforms": {
@@ -2258,6 +2330,30 @@
       }
     },
     {
+      "id": "wabt",
+      "canonical_id": "wabt",
+      "platforms": {
+        "Darwin": {
+          "adapter": "implemented",
+          "requires_provider": true,
+          "native_validation": "not_run_per_tool",
+          "verification_scope": "See run-specific native CI and business reports; declarations are not proof."
+        },
+        "Windows": {
+          "adapter": "implemented",
+          "requires_provider": true,
+          "native_validation": "not_run_per_tool",
+          "verification_scope": "See run-specific native CI and business reports; declarations are not proof."
+        },
+        "Linux": {
+          "adapter": "implemented",
+          "requires_provider": true,
+          "native_validation": "not_run_per_tool",
+          "verification_scope": "See run-specific native CI and business reports; declarations are not proof."
+        }
+      }
+    },
+    {
       "id": "webgl-xxtea-decrypt",
       "canonical_id": "webgl-xxtea-decrypt",
       "platforms": {
@@ -2354,6 +2450,6 @@
       }
     }
   ],
-  "count": 98,
+  "count": 102,
   "scope": "Static routing declarations, no probes or native/business success inference."
 }

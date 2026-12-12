@@ -196,6 +196,7 @@ def translate_program(raw):
     helpers = {}
     attributes = []
     varyings = []
+    fragment_inputs = []
     has_front_face = 'gl_FrontFacing' in frag
     for i, source in enumerate((vertex, frag)):
         # GLES2 uses attribute/varying instead of GLES3 in/out declarations.
@@ -211,7 +212,8 @@ def translate_program(raw):
             translated = re.sub(r'\b(?:highp|mediump|lowp)\s+', '', translated)
             helpers[helper.split('{', 1)[0]] = translated
         body = body[body.index('{') + 1:body.rindex('}')]
-        body = re.sub(r'\btexture(?:2D|Cube)LodEXT\b', 'textureLod', body)
+        # GLES2 vertex stages use texture2DLod; fragment stages use the EXT form.
+        body = re.sub(r'\btexture(?:2D|Cube)Lod(?:EXT)?\b', 'textureLod', body)
         body = body.replace('return;', 'return result;' if i else 'return o;')
         temporaries = re.findall('^(?:(?:highp|mediump|lowp)\\s+)?(?:vec[234]|[bui]vec[234]|float|int|uint|bool)\\s+\\w+(?:\\[[0-9]+\\])?;', before, re.M)
         body = '\n'.join(temporaries) + '\n' + body
@@ -264,6 +266,8 @@ def translate_program(raw):
             elif kind == 'in':
                 if i == 0:
                     attributes.append(f'{VECTOR_TYPES.get(type_name, type_name)} {n} : {n[3:]};')
+                else:
+                    fragment_inputs.append(f'{VECTOR_TYPES.get(type_name, type_name)} {n} : {n[3:]};')
                 body = re.sub('\\b' + n + '\\b', ('v.' if i == 0 else 'i.') + n, body)
             elif kind == 'out':
                 if i == 0:
@@ -291,6 +295,9 @@ def translate_program(raw):
                         ('GreaCubeLod(', '#define GreaCubeLod(s,uv,lod) texCUBElod(s,float4(uv,lod))')]:
         if any(text in block for block in parts):
             uniforms[text] = macro
+    # A fragment input the source vertex stage never writes keeps the
+    # zero-initialized varying instead of failing native compilation.
+    varyings += [v for v in fragment_inputs if v.split()[1] not in {w.split()[1] for w in varyings}]
     return '\n'.join([*uniforms.values(), *helpers.values()]) + '\nstruct Attributes {\n' + '\n'.join(attributes) + '\n};\nstruct Varyings {float4 pos:SV_POSITION;\n' + '\n'.join(varyings) + '\n};\n' + '\n'.join(parts)
 
 def tags(tag):
@@ -318,12 +325,52 @@ def prop(p):
     t = p['m_Type']
     v = [float(p[f'm_DefValue[{i}]']) for i in range(4)]
     attr = ''.join(('[' + a + '] ' for a in p['m_Attributes']))
-    type_name = ['Color', 'Vector', 'Float', f'Range({v[1]},{v[2]})', '2D', 'Int'][t]
-    default = '(' + ','.join(map(str, v)) + ')' if t in (0, 1) else '"' + p['m_DefTexture']['m_DefaultName'] + '" {}' if t == 4 else str(v[0])
+    types = {0: 'Color', 1: 'Vector', 2: 'Float', 3: f'Range({v[1]},{v[2]})', 5: 'Integer'}
+    if t == 4:
+        texture = p['m_DefTexture']
+        type_name = {2: '2D', 3: '3D', 4: 'Cube', 5: '2DArray', 6: 'CubeArray'}.get(texture['m_TexDim'])
+        if type_name is None:
+            raise ValueError(f"Unsupported texture dimension for {p['m_Name']}")
+        default = '"' + texture['m_DefaultName'] + '" {}'
+    else:
+        type_name = types.get(t)
+        if type_name is None or (t == 5 and not v[0].is_integer()):
+            raise ValueError(f"Invalid serialized property type or value for {p['m_Name']}")
+        default = '(' + ','.join(map(str, v)) + ')' if t in (0, 1) else str(int(v[0]) if t == 5 else v[0])
     return f'''{attr}{p['m_Name']} ("{p['m_Description']}", {type_name}) = {default}'''
 
+def exclusive_keyword_groups(keywords, variants, limit=16):
+    """Disjoint keyword groups, largest first, with exactly one member in every variant."""
+    from itertools import combinations
+    remaining, groups = set(keywords), []
+    if len(remaining) > limit:
+        raise ValueError(f'Too many variant keywords in one pass ({len(remaining)} > {limit})')
+    while len(remaining) > 1:
+        found = next((set(combo) for size in range(len(remaining), 1, -1)
+                      for combo in combinations(sorted(remaining), size)
+                      if all(len(set(combo) & set(keys)) == 1 for keys in variants)), None)
+        if not found:
+            break
+        groups.append(found)
+        remaining -= found
+    return groups
+
+
+def program_path(source, index, gpu):
+    """``<index>.glsl`` holds the primary GLES programs; ``gles2/`` holds GLES2 ones
+    only when a form also references GLES3 programs (indices are per platform)."""
+    source = Path(source)
+    if gpu == 5 and (source / 'gles2').is_dir():
+        return source / 'gles2' / f'{index}.glsl'
+    return source / f'{index}.glsl'
+
+
 def shaderlab(t, read_program):
-    """Use the serialized pass states, properties and non-instanced keyword variants."""
+    """Use the serialized pass states, properties and non-instanced keyword variants.
+
+    ``read_program(blob_index, gpu_program_type)`` returns combined GLES source;
+    a pass without GLES3 (4) programs uses its GLES2 (5) programs.
+    """
     name = t['m_Name']
     lines = ['Shader "' + name + '" {', 'Properties {', *[prop(p) for p in t['m_PropInfo']['m_Props']], '}']
     variant_counts = []
@@ -356,14 +403,16 @@ def shaderlab(t, read_program):
                     keys = tuple(sorted((t['m_KeywordNames'][k] for k in v['m_KeywordIndices'])))
                     if 'INSTANCING_ON' in keys:
                         continue
-                    code = translate_program(read_program(v['m_BlobIndex']))
+                    code = translate_program(read_program(v['m_BlobIndex'], gpu_type))
                     if code:
                         variants[keys] = code
             if not variants:
                 raise ValueError('No non-instanced GLES program for ' + name)
             keywords = sorted(set.union(*(set(ks) for ks in variants)) - set.intersection(*(set(ks) for ks in variants)))
             lines += ['Pass {', *(['Name "' + shader_pass['m_State']['m_Name'] + '"'] if shader_pass['m_State']['m_Name'] else []), *renderstate(shader_pass['m_State']), 'HLSLPROGRAM', '#pragma target 3.5', '#pragma vertex vert', '#pragma fragment frag']
-            shadowcaster = dict(shader_pass['m_State']['m_Tags']['tags']).get('LightMode') == 'ShadowCaster'
+            # Serialized forms may store built-in tag names and values upper-cased.
+            pass_tags = {k.lower(): v.lower() for k, v in shader_pass['m_State']['m_Tags']['tags']}
+            shadowcaster = pass_tags.get('lightmode') == 'shadowcaster'
             shadow_keys = {'SHADOWS_DEPTH', 'SHADOWS_CUBE'} if shadowcaster else set()
             if set(keywords) & shadow_keys:
                 lines += ['#pragma multi_compile_shadowcaster']
@@ -371,11 +420,25 @@ def shaderlab(t, read_program):
             # A pass with exactly one of these keywords for every serialized program
             # has no keyword-free variant. Preserve that axis for native compilation.
             axes = [set(keywords), {'DIRECTIONAL', 'DIRECTIONAL_COOKIE', 'POINT', 'POINT_COOKIE', 'SPOT'}]
+            for off in keywords:
+                if not off.endswith('_OFF'):
+                    continue
+                on = off[:-4] + '_ON'
+                if on in keywords:
+                    pair = {off, on}
+                    masks = [{frozenset(keys) - pair for keys in variants if flag in keys} for flag in (off, on)]
+                    if masks[0] == masks[1]:
+                        axes.append(pair)
             for axis in axes:
                 group = (axis & set(keywords)) - exclusive - shadow_keys
                 if len(group)>1 and all(len(group & set(ks))==1 for ks in variants):
                     lines.append('#pragma multi_compile_local ' + ' '.join(sorted(group)))
                     exclusive.update(group)
+            # Any other keyword set of which every serialized program has exactly one member
+            # is also an axis with no keyword-free variant.
+            for group in exclusive_keyword_groups(set(keywords) - exclusive - shadow_keys, variants):
+                lines.append('#pragma multi_compile_local ' + ' '.join(sorted(group)))
+                exclusive.update(group)
             for k in keywords:
                 if k not in exclusive and k not in shadow_keys:
                     lines += ['#pragma shader_feature_local __ ' + k]
@@ -396,10 +459,10 @@ def main():
     parser.add_argument('output', type=Path)
     args = parser.parse_args()
     form = json.loads((args.source / 'form.json').read_text())
-    shader, variants = shaderlab(form, lambda i: (args.source / f'{i}.glsl').read_text())
+    shader, variants = shaderlab(form, lambda i, gpu: program_path(args.source, i, gpu).read_text())
     if args.output.exists() and args.output.read_text() != shader:
         raise ValueError(f'Output already exists with different contents: {args.output}')
-    args.output.write_text(shader)
+    args.output.write_text(shader, newline="\n")
     print(json.dumps(dict(shader=form['m_Name'], nonInstancedVariantsPerPass=variants)))
 
 
@@ -431,51 +494,3 @@ def stage_shader_includes(source_shader, target_shader):
 
 if __name__ == '__main__':
     main()
-
-
-def extract_programs(shader, form):
-    """Read only referenced GLES subprograms from Unity 2021 segmented blobs.
-
-    Some entry zero records are sentinels, not GLSL. Reading arbitrary table
-    entries can consume subsequent records and manufacture corrupt programs.
-    """
-    import struct
-    from UnityPy.helpers import CompressionHelper
-    from UnityPy.streams import EndianBinaryReader
-    from UnityPy.export.ShaderConverter import ShaderSubProgram
-
-    platforms = [int(p) for p in shader.platforms]
-    platform = 9 if 9 in platforms else 5
-    if platform not in platforms:
-        raise ValueError('No GLES source platform in serialized shader')
-    index = platforms.index(platform)
-    gpu = 4 if platform == 9 else 5
-    segments = [CompressionHelper.decompress_lz4(
-        bytes(shader.compressedBlob[start:start + length]), size)
-        for start, length, size in zip(shader.offsets[index],
-                                      shader.compressedLengths[index],
-                                      shader.decompressedLengths[index], strict=True)]
-    if not segments or len(segments[0]) < 4:
-        raise ValueError('Missing GLES subprogram table')
-    table = segments[0]
-    count = struct.unpack_from('<I', table)[0]
-    if 4 + count * 12 > len(table):
-        raise ValueError('Truncated GLES subprogram table')
-    wanted = {v['m_BlobIndex'] for sub in form['m_SubShaders']
-              for shader_pass in sub['m_Passes']
-              for group in shader_pass['progVertex']['m_PlayerSubPrograms']
-              for v in group if v['m_GpuProgramType'] == gpu}
-    result = {}
-    for index in sorted(wanted):
-        if not 0 <= index < count:
-            raise ValueError('GLES program index outside source table')
-        offset, length, segment = struct.unpack_from('<III', table, 4 + index * 12)
-        if segment >= len(segments) or offset + length > len(segments[segment]):
-            raise ValueError('GLES subprogram outside source segment')
-        reader = EndianBinaryReader(segments[segment][offset:offset + length], endian='<')
-        program = ShaderSubProgram(reader)
-        code = bytes(program.m_ProgramCode).decode('utf8').rstrip('\x00')
-        if '#ifdef VERTEX' not in code or '#ifdef FRAGMENT' not in code:
-            raise ValueError('Referenced subprogram lacks combined GLES source')
-        result[index] = code
-    return result

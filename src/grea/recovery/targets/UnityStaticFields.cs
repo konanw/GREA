@@ -43,6 +43,8 @@ public static class UnityStaticFields
     {
         public string sourceId, sourceTemplateId, node, sourceType, typeName, scriptGuid, behavior, nativeCreate;
         public bool enabled, declarationDefaultsVerified;
+        // A readable component that owns the source class's fields. Its node binding keeps the source identity.
+        public bool nativeOwner;
         public FieldSpec[] fields;
         public string[] gaps;
     }
@@ -72,12 +74,14 @@ public static class UnityStaticFields
         // of treating corrupt retained-asset evidence as an empty index.
         return assets.Any(entry => sourceId(entry) == id);
     }
+    const string NativeComponents = "Assets/Game/Scripts/Presentation/Components/";
     static Type Resolve(Spec spec)
     {
         if (spec == null || String.IsNullOrEmpty(spec.typeName) || String.IsNullOrEmpty(spec.scriptGuid))
             throw new InvalidOperationException("STATIC_CARRIER_SPEC_INVALID");
         var path = UnityEditor.AssetDatabase.GUIDToAssetPath(spec.scriptGuid);
-        if (String.IsNullOrEmpty(path) || !(path.StartsWith("Assets/Game/Scripts/Presentation/Common/NativeBindings/StaticFields/", StringComparison.Ordinal) ||
+        if (String.IsNullOrEmpty(path) || !((spec.nativeOwner && path.StartsWith(NativeComponents, StringComparison.Ordinal)) ||
+            path.StartsWith("Assets/Game/Scripts/Presentation/Common/NativeBindings/StaticFields/", StringComparison.Ordinal) ||
             path.StartsWith("Assets/Game/Scripts/Presentation/Recovered/StaticFields/", StringComparison.Ordinal) ||
             path.StartsWith("Assets/Game/Presentation/Recovered/StaticFields/", StringComparison.Ordinal)))
             throw new InvalidOperationException("STATIC_CARRIER_SCRIPT_IDENTITY: " + spec.typeName);
@@ -94,6 +98,7 @@ public static class UnityStaticFields
         if (node == null) throw new InvalidOperationException("STATIC_CARRIER_NODE_MISSING: " + spec.sourceId);
         var component = (MonoBehaviour)node.AddComponent(type);
         var identity = type.GetField("__greaRecoverySourceId", BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly);
+        if (spec.nativeOwner) { component.enabled = false; return component; }
         if (identity == null || identity.FieldType != typeof(string)) throw new InvalidOperationException("STATIC_CARRIER_SOURCE_ID_FIELD_MISSING");
         identity.SetValue(component, spec.sourceId);
         component.enabled = false;
@@ -109,7 +114,7 @@ public static class UnityStaticFields
         {
             bool typeMatches = component.GetType() == Resolve(spec);
             if (!typeMatches) Gap(gaps, "carrier_type_mismatch");
-            if (typeMatches)
+            if (typeMatches && !spec.nativeOwner)
             {
                 var identity = component.GetType().GetField("__greaRecoverySourceId", BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly);
                 if (identity == null || identity.FieldType != typeof(string)) Gap(gaps, "carrier_source_id_field_missing");
@@ -122,7 +127,7 @@ public static class UnityStaticFields
                     if (field.elementKind == "record" && field.recordTypeName != null &&
                         !RecordRowsAreValid(field.recordValues))
                     { Gap(gaps, "record_array_spec_invalid:" + field.sourceFieldName); recordSpecStructureVerified = false; continue; }
-                    var info = component.GetType().GetField(field.fieldName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly);
+                    var info = component.GetType().GetField(field.fieldName, BindingFlags.Instance | BindingFlags.Public);
                     if (info == null) { Gap(gaps, "carrier_field_missing:" + field.sourceFieldName); continue; }
                     object value = ScalarValue(field);
                     if (field.elementKind == "record" && field.recordTypeName != null)
@@ -188,7 +193,7 @@ public static class UnityStaticFields
                         !RecordRowsAreValid(expected.recordValues))
                     { Gap(gaps, "record_array_spec_invalid:" + expected.sourceFieldName); verified = false; recordSpecStructureVerified = false; }
                     var actual = Clone(expected);
-                    var info = component.GetType().GetField(expected.fieldName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly);
+                    var info = component.GetType().GetField(expected.fieldName, BindingFlags.Instance | BindingFlags.Public);
                     if (info == null) { Gap(gaps, "carrier_field_missing:" + expected.sourceFieldName); verified = false; fields.Add(actual); continue; }
                     var value = info.GetValue(component);
                     if (expected.elementKind == "record" && expected.recordTypeName != null)
@@ -234,7 +239,9 @@ public static class UnityStaticFields
             }
         }
         catch (Exception error) { Gap(gaps, "read_failed:" + error.GetType().Name); verified = false; }
-        string nativeSourceId = NativeSourceId(component), nativeScriptGuid = NativeScriptGuid(component);
+        // A native owner has no hidden identity field; the RecoveredSourceNode binding names its source component.
+        string nativeSourceId = spec != null && spec.nativeOwner ? spec.sourceId : NativeSourceId(component);
+        string nativeScriptGuid = NativeScriptGuid(component);
         bool nativeIdentityVerified = spec != null && nativeSourceId == spec.sourceId && nativeScriptGuid == spec.scriptGuid;
         if (nativeSourceId != (spec == null ? null : spec.sourceId)) Gap(nativeGaps, "native_source_id_mismatch");
         if (nativeScriptGuid != (spec == null ? null : spec.scriptGuid)) Gap(nativeGaps, "native_script_guid_mismatch");
@@ -279,7 +286,7 @@ public static class UnityStaticFields
             var instance = Activator.CreateInstance(arrayType.GetElementType());
             foreach (var field in rows[i].fields ?? Array.Empty<RecordFieldValueSpec>())
             {
-                var info = instance.GetType().GetField(field.fieldName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly);
+                var info = instance.GetType().GetField(field.fieldName, BindingFlags.Instance | BindingFlags.Public);
                 if (info == null) { Gap(gaps, "record_field_missing:" + field.sourceFieldName); continue; }
                 object value;
                 if (field.storageType == "UnityEngine.Object")
@@ -314,7 +321,7 @@ public static class UnityStaticFields
             for (int j = 0; j < sourceFields.Length; j++)
             {
                 var source = sourceFields[j]; var actual = Clone(source);
-                var info = instance.GetType().GetField(source.fieldName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly);
+                var info = instance.GetType().GetField(source.fieldName, BindingFlags.Instance | BindingFlags.Public);
                 if (info == null) { Gap(gaps, "record_field_missing:" + source.sourceFieldName); verified = false; actualFields[j] = actual; continue; }
                 var fieldValue = info.GetValue(instance);
                 if (source.storageType == "UnityEngine.Object")

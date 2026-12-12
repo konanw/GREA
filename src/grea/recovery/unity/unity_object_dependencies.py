@@ -77,7 +77,7 @@ def main():
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
     result = closure(json.loads(args.sources.read_text()))
-    args.output.write_text(json.dumps(result, sort_keys=True))
+    args.output.write_text(json.dumps(result, sort_keys=True), newline="\n")
     return int(bool(result['missing']))
 
 

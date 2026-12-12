@@ -305,5 +305,17 @@ class MaskClippingReadbackTests(unittest.TestCase):
         self.plan['textures']=[other]
         self.assertTrue(self.image_check())
 
+    def test_image_mask_from_redirected_bundle_uses_the_pinned_target(self):
+        self._image_mask_fixture(.1)
+        texture_id='art:'+self.spec['spriteFrameUuid']
+        self.plan['textures'][0]['id']=texture_id
+        self.spec['resolvedSpriteFrameId']=texture_id
+        self.probe['sourceTextureId']=texture_id
+        self.rb['sprites'][0]['id']=texture_id
+        self.sync()
+        self.assertEqual([],self.image_check())
+        self.spec['resolvedSpriteFrameId']='art:wrong'
+        self.assertTrue(self.image_check())
+
 
 if __name__=='__main__':unittest.main()

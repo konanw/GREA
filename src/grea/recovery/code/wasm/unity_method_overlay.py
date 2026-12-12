@@ -31,6 +31,11 @@ def pinned(path, expected):
     return data
 
 
+def decode_dump(data):
+    """Normalize dump text for line-based parsers after verifying the source bytes."""
+    return data.decode('utf-8-sig').replace('\r\n', '\n')
+
+
 def validate_reviewed_corrections(base, records, scripts):
     """Keep explicit translation review evidence pinned through final application."""
     if not isinstance(records, list) or len(records) > 256:
@@ -483,25 +488,33 @@ def translate_method(method, row, metadata, declared, fields, functions, replace
     return replacement.replace(token, lifted.encode())
 
 
-def source_evidence(base, spec, indices):
-    if not spec['segments']:
-        raise ValueError('Expected an ordered WASM segment list')
-    metadata = _metadata_v29(pinned(base / spec['metadata']['path'],spec['metadata']['sha256']))
+def source_declarations(metadata, dump, spec, indices):
     selected = owner_names(metadata['types'], indices)
     metadata['qualifiedNames'] = {index: '.'.join(filter(None, pieces)) for index, pieces in selected.items()}
-    dump = pinned(base / spec['dump']['path'], spec['dump']['sha256']).decode('utf-8-sig')
     declared, fields = declarations(dump, selected)
     from grea.recovery.code.wasm.generic_instantiations import bind
     declared.update(bind(dump, metadata, selected, spec.get('genericInstances', [])))
     metadata['selectedGenericInstances'] = {
         (r['typeIndex'], r['methodOrdinal']): r['instance'] for r in spec.get('genericInstances', [])}
+    return declared, fields
+
+
+def source_evidence(base, spec, indices, *, review_slots=None):
+    if not spec['segments']:
+        raise ValueError('Expected an ordered WASM segment list')
+    metadata = _metadata_v29(pinned(base / spec['metadata']['path'],spec['metadata']['sha256']))
+    dump = decode_dump(pinned(base / spec['dump']['path'], spec['dump']['sha256']))
+    declared, fields = source_declarations(metadata, dump, spec, indices)
     functions = {}
     for segment in spec['segments']:
         raw = pinned(base / segment['path'], segment['sha256'])
         bodies, _, _ = _scan_wasm(raw)
         by_index = {body['functionIndex']: body for body in bodies}
         for slot, index in function_table(raw).items():
-            functions[slot] = (by_index.get(index), raw, segment['sha256'])
+            body = by_index.get(index)
+            functions[slot] = (body, raw, segment['sha256'])
+            if review_slots is not None and slot in review_slots and body is not None:
+                review_slots[slot].append((body, segment['sha256']))
     return metadata, declared, fields, functions
 
 

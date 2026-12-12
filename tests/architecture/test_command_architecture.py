@@ -11,6 +11,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from grea.application import dispatch
 from grea.commands.catalog import collect, commands
 from grea.commands.interface import route
 from grea.contracts.command import Command, leaves, parameters, CommandResult
@@ -65,6 +66,23 @@ class ArchitectureTests(unittest.TestCase):
 
         self.assertEqual(CORE_MODULE, core_owners())
         self.assertEqual(HELPER_MODULE, helper_owners())
+
+    def test_every_catalog_module_has_a_registered_tool_contract(self):
+        modules = {cmd.module for cmd in commands().values()}
+        registry = json.loads((ROOT.parents[1] / "registry.json").read_text(encoding="utf-8"))
+        self.assertCountEqual(registry["builtin_features"], modules)
+        for module in sorted(modules):
+            with self.subTest(module=module):
+                described = dispatch("describe_tool", {"tool_id": module})
+                self.assertEqual(described["status"], "ok", described["error"])
+                entry = described["result"]["tool"]
+                argv = ["{python}", "-m", "grea.cli", module]
+                self.assertEqual(entry["id"], module)
+                self.assertEqual(entry["category"], "builtin")
+                self.assertEqual(entry["probe"], [*argv, "--help"])
+                self.assertEqual(entry["execution"]["command"], argv)
+                # Public module exit 1 is partial; 2 and 3 must remain failures for run_tool.
+                self.assertEqual(entry["execution"]["finding_exit_codes"], [1])
 
     def test_public_and_legacy_parsers_share_parameters_without_alias_leaks(self):
         from grea.compat.recover_cli import parser as recovery_parser

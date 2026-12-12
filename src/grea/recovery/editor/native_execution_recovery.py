@@ -166,7 +166,7 @@ def recover_execution(request_path, expected_request_sha256, output):
              plan.get("importPlanSha256") == pins["importPlanSha256"] and
              plan.get("toolVersion") == producer["toolVersion"] and
              plan.get("launcherSha256") == producer["launcherSha256"] and
-             plan.get("project") == "UnityProject" and plan.get("method") == "GreaRecoveryImporter.ImportBatchAsync",
+             plan.get("project") == "UnityProject" and plan.get("method") in ("GreaRecoveryImporter.ImportBatchAsync", "Grea.GreaRecoveryImporter.ImportBatchAsync"),
              "NATIVE_RECOVERY_PLAN_PRODUCER_MISMATCH", "native-plan.json", "Native plan differs from request producer pins")
     _require(journal.get("schemaVersion") == 1 and journal.get("status") == "running" and
              journal.get("processStarted") is True and journal.get("processExited") is False and

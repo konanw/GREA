@@ -9,9 +9,7 @@ from grea.kernel.io import safe, new_output, write_json, load
 from grea.recovery.code.wasm.unity_method_overlay import pinned, digest
 from .resource_bindings import asset_path, normalize_key, RUNTIME as BINDING_RUNTIME, ASSEMBLY as BINDING_ASSEMBLY
 
-PACKAGE = 'com.tuyoogame.yooasset'
-REVISION = '3b4cfb36cc2e81b9558ab74d65fee2cf2eac2804'
-SOURCE = 'https://github.com/tuyoogame/YooAsset.git?path=Assets/YooAsset#' + REVISION
+from grea.kernel.yooasset_pin import PACKAGE, PROVIDER, REVISION, SOURCE  # noqa: F401  (one pin for all GREA output)
 ROOT = 'Assets/Game/Scripts/Services/Resources/YooAsset/'
 RUNTIME = ROOT + 'GreaYooAssetBackend.cs'
 CATALOG = ROOT + 'GreaResourceLocations.cs'
@@ -21,7 +19,7 @@ TARGETS = {RUNTIME, CATALOG, ASSEMBLY}
 
 def inputs(project, manifest, expected):
     spec = load(pinned(manifest, expected))
-    if spec.get('schemaVersion') != 1 or spec.get('provider') != 'yooasset-3.0.6':
+    if spec.get('schemaVersion') != 1 or spec.get('provider') != PROVIDER:
         raise ValueError('Only the pinned YooAsset 3.0.6 provider is supported')
     if not isinstance(spec.get('packageName'), str) or not re.fullmatch(r'[A-Za-z][A-Za-z0-9_]{0,63}', spec['packageName']):
         raise ValueError('Invalid resource package name')
@@ -161,7 +159,7 @@ def apply(args):
         if before != digest(data):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(data)
-            actual.append(dict(operation='resource-backend-source', asset=str(path.relative_to(project)), before=before, after=digest(data)))
+            actual.append(dict(operation='resource-backend-source', asset=path.relative_to(project).as_posix(), before=before, after=digest(data)))
     result = dict(status='code_staged', changes=actual, native='not_run', sourceMethodsRecovered=0, businessProviderSwitched=False,
                   report=str(out/'resource-backend-sources.json'))
     write_json(out/'resource-backend-sources.json', result)

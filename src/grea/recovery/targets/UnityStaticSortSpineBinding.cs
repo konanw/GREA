@@ -7,14 +7,14 @@ using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
-using GreaRecovery.Targets.Spine;
+using Grea.Targets.Spine;
 using Spine.Unity;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UI;
-using DataAssetSpec = GreaRecovery.Targets.Spine.UnitySpineNativeFactory.DataAssetSpec;
+using DataAssetSpec = Grea.Targets.Spine.UnitySpineNativeFactory.DataAssetSpec;
 
-namespace GreaRecovery.StaticSortQueueProxy
+namespace Grea.StaticSortQueueProxy
 {
     public static partial class UnityStaticSortQueueProxy
     {

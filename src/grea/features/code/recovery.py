@@ -7,10 +7,43 @@ import zipfile
 from grea.recovery.sources.compiled import fail
 from pathlib import Path
 
-from grea.contracts.command import StageActions
 from grea.kernel.legacy_names import DEFAULT_NAMESPACE
 
-actions = StageActions("recovery")
+from .arm64_pipeline import actions
+
+
+@actions.declare("recover-arm64-methods")
+def _arm64_parameters(sub):
+    parser = sub.add_parser("recover-arm64-methods", help="Translate registered IL2CPP AArch64 ELF method bodies to C# with per-method source evidence")
+    parser.add_argument("--manifest", required=True)
+    parser.add_argument("--expected-manifest", required=True)
+    parser.add_argument("--closure", choices=("closed", "open"), default="closed",
+                        help="Require complete bodies (default) or emit explicit unresolved call stubs")
+    parser.add_argument("--diagnose-all-blockers", action="store_true",
+                        help="Continue blocker diagnostics along decoded paths without affecting generated code")
+    parser.add_argument("--out", required=True)
+
+
+@actions.handle("recover-arm64-methods")
+def _arm64_methods(args, *, usage_parser):
+    from grea.recovery.code.arm64.corpus import recover
+    result = recover(args.manifest, args.expected_manifest, args.out,
+                     diagnose_all_blockers=args.diagnose_all_blockers, closure=args.closure)
+    return result, 1 if result["blockedMethods"] else 0
+
+
+@actions.declare("recover-arm64-report")
+def _arm64_report_parameters(sub):
+    parser = sub.add_parser("recover-arm64-report", help="Summarize first blockers and compare ARM64 MethodDef ledgers")
+    parser.add_argument("--run", required=True, help="Recovery directory, recovery.json, or (optionally gzipped) methods JSONL")
+    parser.add_argument("--baseline", help="Earlier run with the same MethodDef selection")
+    parser.add_argument("--out", required=True)
+
+
+@actions.handle("recover-arm64-report")
+def _arm64_report(args, *, usage_parser):
+    from grea.recovery.code.arm64.report import report
+    return report(args.run, args.out, args.baseline), 0
 
 
 @actions.declare("static-code-bindings", route=None)
@@ -155,7 +188,7 @@ def _unity_field_plan(args, *, usage_parser):
 
 @actions.declare("unity-code-model")
 def _unity_code_model_parameters(sub):
-    p = sub.add_parser("unity-code-model", help="Recover named C# data fields from embedded Unity TypeTree evidence")
+    p = sub.add_parser("unity-code-model", help="Recover named C# fields and persistent listener slots from proven Unity TypeTrees")
     p.add_argument("--inspection", required=True)
     p.add_argument("--out", required=True)
     p.add_argument(
@@ -259,6 +292,8 @@ def _code_draft_parameters(sub):
     )
     p.add_argument("--source", required=True)
     p.add_argument("--scope-manifest", help="Exact source SHA and reviewed excludedSpans; excluded code remains source evidence only")
+    p.add_argument("--host-profile", choices=("cocos-2.4-registration",),
+                   help="Include the Cocos Creator 2.4 script-registration host with the generated C#")
     p.add_argument("--expected-source")
     p.add_argument("--out", required=True)
     p.add_argument("--reuse-from")
@@ -274,6 +309,7 @@ def _code_draft(args, *, usage_parser):
         args.out,
         expected_source_sha256=args.expected_source,
         scope_manifest=args.scope_manifest,
+        host_profile=args.host_profile,
         reuse_from=args.reuse_from,
         expected_manifest_sha256=args.expected_manifest,
     )
@@ -493,7 +529,7 @@ def _code_architecture_prepare_parameters(sub):
     p.add_argument("--candidate", required=True)
     p.add_argument("--expected-manifest", required=True)
     p.add_argument("--out", required=True)
-    p.add_argument("--namespace", default="Game")
+    p.add_argument("--namespace", default="Grea")
     p.add_argument("--codex", default="codex")
     p.add_argument("--budget-seconds", type=int, default=3600)
     p.add_argument("--idle-seconds", type=int, default=900)
@@ -848,7 +884,7 @@ def _code_types(args, *, usage_parser):
         source,
         load(read(selectors, max_bytes=64 * 1024)),
         load(read(evidence, max_bytes=128 * 1024)) if evidence else None,
-        namespace=args.namespace if evidence else args.namespace or "Game.Domain.Recovered",
+        namespace=args.namespace if evidence else args.namespace or "Grea.Domain.Recovered",
     )
     out = new_output(args.out, [source, selectors] + ([evidence] if evidence else []))
     write_json(out / "type-evidence.json", result)

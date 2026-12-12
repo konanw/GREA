@@ -1,4 +1,4 @@
-"""Bounded static projection of serialized Cocos Creator 2.4 cc.RichText.
+"""Bounded static projection of serialized Cocos Creator cc.RichText.
 
 This adapter consumes only the serialized component fields. It never imports,
 parses, or invokes a component script. Unknown rich-text tags fail closed.
@@ -108,12 +108,14 @@ def convert_static_richtext(
     source: dict[str, Any], *, source_id: str, node_id: str | None = None,
     font_binding: dict[str, Any] | None = None,
     text_override: dict[str, Any] | None = None,
+    source_profile: str | None = None,
 ) -> dict[str, Any]:
     """Return a target-neutral static descriptor for one serialized RichText.
 
     The recognized Cocos 2.4 fields are `_N$string`, `_N$fontSize`,
     `_N$lineHeight`, `_N$maxWidth`, `_N$horizontalAlign` and
-    `_N$verticalAlign`. An absent family is recorded as Creator's Arial
+    `_N$verticalAlign`. Supported Creator 3 profiles use the unprefixed
+    property names after the leading underscore. An absent family is recorded as Creator's Arial
     provenance only; this adapter never selects Arial as a target font.
     Rendering needs explicit static font binding and glyph coverage evidence.
     `img`, `on`, `outline`, and other tags are reported as gaps; no image
@@ -122,16 +124,20 @@ def convert_static_richtext(
     if source.get("__type__") != "cc.RichText":
         return {"schema": SCHEMA, "sourceId": source_id, "status": "needs_action",
                 "convertible": False, "gaps": ["source component is not cc.RichText"]}
-    serialized_text = source.get("_N$string", "")
+    creator3 = source_profile in ("cocos-3.4.1-bundle", "cocos-3.8.7-bundle")
+    prefix = "_" if creator3 else "_N$"
+    default_text = "<color=#00ff00>Rich</color><color=#0fffff>Text</color>" if creator3 else ""
+    serialized_text = source.get(prefix + "string", default_text)
     text = serialized_text
-    font_size = source.get("_N$fontSize", 40)
-    line_height = source.get("_N$lineHeight", 40)
-    max_width = source.get("_N$maxWidth", 0)
-    horizontal = source.get("_N$horizontalAlign", 0)
-    vertical = source.get("_N$verticalAlign", 0)
+    font_size = source.get(prefix + "fontSize", 40)
+    line_height = source.get(prefix + "lineHeight", 40)
+    max_width = source.get(prefix + "maxWidth", 0)
+    horizontal = source.get(prefix + "horizontalAlign", 0)
+    vertical = source.get(prefix + "verticalAlign", 0)
     state_properties: dict[str, Any] = {}
     errors: list[str] = []
-    text_evidence = {"kind": "serialized-component", "sourceId": source_id, "field": "_N$string"}
+    text_evidence = {"kind": "creator-default" if creator3 and "_string" not in source else "serialized-component",
+                     "sourceId": source_id, "field": prefix + "string"}
     if text_override is not None:
         required_evidence = ("text", "sourceId", "sourceSha256", "field", "evidenceType")
         if any(key not in text_override for key in required_evidence):
@@ -186,7 +192,7 @@ def convert_static_richtext(
         errors.append("horizontalAlign must be 0(left), 1(center), or 2(right)")
     if vertical not in (0, 1, 2) or isinstance(vertical, bool):
         errors.append("verticalAlign must be 0(top), 1(middle), or 2(bottom)")
-    family = source.get("_N$fontFamily", source.get("fontFamily"))
+    family = source.get(prefix + "fontFamily", source.get("fontFamily"))
     family_evidence = "serialized" if family is not None else "creator-label-default-Arial-provenance-only"
     if family is None:
         family = "Arial"

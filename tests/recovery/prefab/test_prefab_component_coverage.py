@@ -680,7 +680,7 @@ class ComponentCoverageTests(unittest.TestCase):
 
     def test_disabled_sort_driver_requires_binding_and_whole_queue_driver_evidence(self):
         source = "sort:asset#0/components/0"
-        marker = "GreaRecovery.StaticSortQueueProxy.NativeStaticSortOrderIdentity"
+        marker = "Grea.StaticSortQueueProxy.NativeStaticSortOrderIdentity"
         binding = {"contract": "grea-recovery-static-sort-continuation/1", "sourceComponentId": source,
                    "expectedMarkerType": marker}
         plan = {"nodes": [{"sourceId": "sort:asset#0", "parent": None, "active": True}],

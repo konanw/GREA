@@ -16,3 +16,7 @@ tests/unity/reference-project/**/*.asset text eol=lf whitespace=-blank-at-eol
 
 *.png -text
 *.svg text eol=lf
+
+# Keep the exact licensed upstream bytes used by the Test262 manifest.
+licenses/test262/LICENSE whitespace=-blank-at-eol
+tests/recovery/code/js/test262/test/**/*.js whitespace=-blank-at-eol,-blank-at-eof

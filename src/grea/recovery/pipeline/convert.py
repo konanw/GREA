@@ -1,6 +1,7 @@
 """Create-only CLI orchestration; never launches an editor or mutates a source."""
 import json
 import uuid
+from pathlib import Path
 from grea.recovery import __version__
 from grea.recovery.io import safe, new_output, read, load, write_json, finish, sha, stage_document
 from grea.recovery.sources import project, bundle
@@ -47,12 +48,15 @@ def convert(source, target, output, namespace=DEFAULT_NAMESPACE, source_profile=
             fail('UNSUPPORTED_SOURCE', str(source), 'Expected project.json or bundle config.json')
     else:
         detected = project.PROFILE if source.name == 'project.json' else bundle.PROFILE
+    from grea.recovery.sources.creator_versions import BUNDLE, VERSION
     profile = source_profile or detected
-    if profile not in (project.PROFILE, bundle.PROFILE):
-        fail('UNSUPPORTED_SOURCE', str(source), 'Unsupported source profile')
-    if profile == bundle.PROFILE and source_profile is None:
-        if load(read(source)).get('engineVersion') != '2.4.15':
+    if profile != project.PROFILE and not BUNDLE.fullmatch(profile):
+        fail('UNSUPPORTED_SOURCE', str(source), 'Unknown Creator profile')
+    if detected == bundle.PROFILE and source_profile is None:
+        version = load(read(source)).get('engineVersion')
+        if not isinstance(version, str) or not VERSION.fullmatch(version):
             fail('VERSION_EVIDENCE_REQUIRED', str(source), 'Declare --source-profile when engineVersion is absent')
+        profile = 'cocos-' + version + '-bundle'
     adapter = TARGETS[target]
     if system_fonts and (adapter != unity or profile != bundle.PROFILE):
         fail('SOURCE_FONT_PROFILE_UNSUPPORTED', str(source), 'CoreText font conversion requires a Unity target and a Cocos 2.4.15 bundle')
@@ -69,7 +73,7 @@ def convert(source, target, output, namespace=DEFAULT_NAMESPACE, source_profile=
         parsed = project.Project(source.parent)
         indices = list(selection) if selection else list(range(len(parsed.keys)))
     else:
-        parsed = bundle.Bundle(source)
+        parsed = bundle.Bundle(source,profile)
         if not selection and not all_assets:
             fail('SELECTION_REQUIRED', '$', 'Bundle input requires --asset-index or explicit --all-assets')
         indices = list(selection) if selection else list(range(len(parsed.keys)))
@@ -85,13 +89,17 @@ def convert(source, target, output, namespace=DEFAULT_NAMESPACE, source_profile=
         if profile == project.PROFILE:
             result = project.inspect(source.parent, indices, out/'inspect')
         else:
-            result = bundle.inspect(source, indices, out/'inspect', dependencies, evidence)
+            result = bundle.inspect(source, indices, out/'inspect', dependencies, evidence, source_profile=profile)
         receipt['stages'].append(dict(stage=stage, status=result['status'], report='inspect/manifest.json'))
+        engine_scripts = {f['sha256']: Path(f['path']) for f in result.get('evidenceFiles', [])
+                          if Path(f['path']).suffix == '.js'}
         def build_plan():
             args = {}
             if system_fonts:
                 from grea.recovery.cocos.source_system_font_preparation import conversion_plan_inputs
                 args = conversion_plan_inputs(out/'normalize/ir.json', out/'inspect/source-manifest.json', out/'SystemFonts')
+            if adapter == unity and profile == bundle.PROFILE:
+                args['package_engine_sources'] = engine_scripts
             return adapter.plan(out/'normalize/ir.json', namespace, out/'plan', bindings, animations, **args)
 
         for stage, run in (

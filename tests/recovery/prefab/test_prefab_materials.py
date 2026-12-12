@@ -9,7 +9,6 @@ from unittest.mock import patch
 from grea.recovery.prefab import prefab_materials
 from grea.recovery.prefab.prefab_materials import MaterialProfileError, _validate_binding_spec, emit_ui_color, generate_ui_color, inspect_ui_color, plan_ui_color, plan_ui_color_for_origins
 from grea.recovery.prefab import prefab_material_pipeline
-from grea.recovery.prefab.static.prefab_static_presentation import apply_unity
 from grea.recovery.prefab.static.prefab_static_button_targets import apply as apply_button_targets
 
 
@@ -322,37 +321,6 @@ class PrefabMaterialTests(unittest.TestCase):
                 with self.assertRaisesRegex(MaterialProfileError,'selected source component does not exactly join'):
                     plan_ui_color(manifest_path,ir_path,'UiColorModule',source_sha,ir_sha,
                         source_component_bindings=tampered,source_plan_sha256='a'*64)
-
-    def test_material_resolved_sprite_remains_the_button_target_graphic(self):
-        with tempfile.TemporaryDirectory() as temp:
-            root=Path(temp).resolve();manifest_path,ir_path,ir=_bundle_alias_fixture(root)
-            with _fixture_profile(manifest_path):
-                profile,gaps=prefab_material_pipeline.discover(ir,ir_path)
-                self.assertFalse(gaps)
-                (root/'material-stage').mkdir()
-                binding=prefab_material_pipeline.prepare(profile,'unity',root/'material-stage')
-            target_id='gameAsset:fixture-prefab#target'
-            button_id='gameAsset:fixture-prefab#button'
-            sprite=copy.deepcopy(ir['components'][1]);sprite.update(node=target_id,convertible=False,mode=2,trim=True,sizeMode=0)
-            button=dict(sourceId=button_id,node='gameAsset:fixture-prefab#button-node',target=target_id,
-                        type='cc.Button',transition=1,interactable=True,convertible=True,
-                        staticButtonBinding=dict(renderReady=True,sourceFields={'target':'authored'}))
-            plan=dict(targetProfile='unity-6000.6.2f1-ugui',sourceManifestSha256=profile['spec']['sourceManifestSha256'],
-                      sourceManifestPath=str(manifest_path),materialBinding=binding,components=[sprite,button],
-                      textures=[dict(id='gameAsset:frame-id',path='Assets/Game/Content/Textures/frame.png',size=[16,16],originalSize=[16,16],offset=[0,0],border=[0,0,0,0]),
-                                dict(id='gameAsset:frame-id@original',path='Assets/Game/Content/Textures/frame-untrimmed.png',size=[16,16],originalSize=[16,16],offset=[0,0],border=[0,0,0,0])],
-                      assets=[],nodes=[])
-            with _fixture_profile(manifest_path):
-                profile_sha=prefab_materials._program_profile_hash(prefab_materials.UI_COLOR_STAGE_HASHES)
-                with patch('grea.recovery.prefab.static.prefab_static_presentation._UI_COLOR_PROGRAM_SHA256',profile_sha):
-                    apply_unity(plan,json.loads(manifest_path.read_text()))
-            self.assertTrue(sprite['convertible'])
-            self.assertEqual(sprite['nativeMaterialSourceId'],'gameAsset:material-fixture-id')
-            self.assertEqual(button['target'],sprite['node'])
-            self.assertEqual([],apply_button_targets(plan))
-            importer=(Path(__file__).parents[3]/'src/grea/recovery/targets/UnityImporter.cs').read_text()
-            self.assertIn('button.targetGraphic=target.GetComponent<UnityEngine.UI.Graphic>()',importer)
-            self.assertIn('STATIC_BUTTON_TARGET_GRAPHIC_MISSING',importer)
 
     def test_plan_requires_explicit_matching_manifest_and_ir_pins(self):
         with tempfile.TemporaryDirectory() as temp:

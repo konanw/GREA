@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace GreaRecovery.NativeUiContracts
+namespace Grea.NativeUiContracts
 {
     /// <summary>A retained native transition target, independent of a consumer's helper namespace.</summary>
     public interface INativeStaticButtonTarget

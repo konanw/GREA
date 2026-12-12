@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "scope": "Creator 24 mixed Vec2 and Vec3 position and scale tracks through the Unity package export",
+  "sourceSemantics": "Creator 2.4.15 DynamicAnimCurve interpolates X and Y for both vector shapes. The node setters leave the current Z when the value omits it.",
+  "depth": "The mixed Z curve remains a reported gap. Unity may use its default Z on a native vector binding.",
+  "wholePackage": {
+    "completed": true,
+    "status": "partial",
+    "inputFiles": 16728,
+    "sourceStartup": "installed",
+    "previouslyOmittedClipOwnerBindings": 9,
+    "convertedClipOwnerBindings": 9
+  },
+  "editor": {
+    "engine": "Unity 6000.6.2f1 macOS",
+    "method": "Save and reload the native AnimationClip, inspect its curve bindings and sample its X/Y values",
+    "durationSeconds": 0.3333333333333333,
+    "keysPerChannel": [34, 34],
+    "maxAllowedSampleError": 0.001,
+    "logSha256": "7e979319127dc45a7bd754e83514633a8826a8c0e89486192c3fa72c919346ef"
+  },
+  "player": {
+    "method": "Load the tested Unity animation asset through a scratch bundle in the existing background Player",
+    "assetBundleSha256": "5c1c0debc518848316cd85265086dcbaf010293a1d0686e6c39b7db5d8ddb956",
+    "checks": [
+      "A clip with an empty optional slot name uses its native name",
+      "The source animation ends and enables the original control",
+      "The original control calls its serialized handler and completes a persisted business action"
+    ],
+    "playerLogSha256": "9762dceaebd4df95011b8fce5d27d132d112894b35bcb8771381bae68eb9c817",
+    "foregroundSamples": 195,
+    "playerBecameForeground": false,
+    "normalExit": true
+  },
+  "python": "43 passed and 2 subtests passed"
+}

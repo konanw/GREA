@@ -5,7 +5,7 @@ claim that the source particle simulation has been ported. No defaults are
 invented for fields absent from the serialized source.
 """
 from grea.recovery.prefab.static.prefab_static_toggle import _resolve_component
-from grea.recovery.prefab.static.prefab_static_fields import _encode, _asset_uuid_index, _EXCLUDED
+from grea.recovery.prefab.static.prefab_static_fields import _encode, asset_uuid_index, _EXCLUDED
 from grea.recovery.prefab.static.prefab_static_carriers import prepare as prepare_carriers
 from grea.recovery.io import sha
 from pathlib import Path
@@ -15,7 +15,7 @@ def prepare(plan, manifest, output):
     nodes = {n['sourceId']: n for n in plan['nodes']}
     components = {c['sourceId']: c for c in plan['components']}
     assets = {a['sourceId']: a for a in manifest['assets']}
-    uuid_index = _asset_uuid_index(manifest)
+    uuid_index = asset_uuid_index(manifest['assets'])
     origins = {r['instanceSourceId']: r['templateSourceId']
                for r in plan.get('staticAnimationComponentOrigins', [])}
     snapshots, boundary = [], []
@@ -53,7 +53,7 @@ def prepare(plan, manifest, output):
                              renderingRecovered=False, playbackExecuted=False,
                              absentSourceDefaults='not_inferred', vectorStorage='source_xy_double_array'))
     target = 'creator' if plan['targetProfile'].startswith('cocos-') else 'unity'
-    result = prepare_carriers(snapshots, target, 'GreaRecovery.StaticFields.N'+sha(plan['namespace'].encode())[:12], Path(output).resolve())
+    result = prepare_carriers(snapshots, target, ('Grea.StaticFields.N' if target == 'unity' else 'GreaRecovery.StaticFields.N')+sha(plan['namespace'].encode())[:12], Path(output).resolve())
     plan.setdefault('staticFieldScripts', []).extend(result['scripts'])
     for source_id, binding in result['bindings'].items():
         components[source_id]['staticFieldBinding'] = binding

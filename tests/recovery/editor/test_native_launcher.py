@@ -29,7 +29,7 @@ class NativeLauncherTests(unittest.TestCase):
                 self.assertEqual(code,0);result=json.loads(stdout.getvalue())
                 self.assertEqual(result['status'],'planned');self.assertFalse((out/'UnityProject').exists())
                 plan=json.loads((out/'native-plan.json').read_text());self.assertFalse(plan['quitFlag'])
-                self.assertEqual(plan['method'],'GreaRecoveryImporter.ImportBatchAsync')
+                self.assertEqual(plan['method'],'Grea.GreaRecoveryImporter.ImportBatchAsync')
                 (options['candidate']/'Docs/START-HERE.md').write_text('manual edit')
                 with self.assertRaises(ParseError) as error:native.native_import(output=out,execute=True,**options)
                 self.assertEqual(error.exception.code,'NATIVE_SOURCE_DRIFT')

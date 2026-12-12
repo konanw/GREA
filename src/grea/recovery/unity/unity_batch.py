@@ -6,6 +6,7 @@ from grea.recovery.io import safe, read, load, sha, write_json
 from grea.recovery.sources.compiled import fail
 from grea.recovery.unity.unity_parse_limits import parse_limits as resolve_limits, reader_fingerprint
 from grea.recovery.unity.unity_payloads import load_typed, validate_payloads, copy_payloads
+from grea.recovery.unity.unity_events import event_fields
 
 
 def inspect_all(rows, provider_python, output, schema_pool, budget, parse_limits=None):
@@ -48,7 +49,7 @@ def inspect_all(rows, provider_python, output, schema_pool, budget, parse_limits
 
 def merged_model_inputs(inspections, output, manifest_sha):
     """Resolve MonoScript across the entire frozen serialized-file namespace."""
-    out=safe(output);out.mkdir();files=[];objects=[];names={};embedded={};borrowed={};aliases=[];sources=[]
+    out=safe(output);out.mkdir();files=[];objects=[];names={};embedded={};borrowed={};reconstructed={};evidence={};aliases=[];sources=[]
     for index,(path,receipt)in enumerate(inspections):
         stage=out.parent/('SourceInspection'if index==0 else'DependencyInspection-'+str(index-1))
         data=load_typed(stage/'typed-objects.json')
@@ -62,20 +63,26 @@ def merged_model_inputs(inspections, output, manifest_sha):
                 if old['serializedFileSha256']!=digest:fail('UNITY_BATCH_FILE_AMBIGUOUS',name,'Same serialized name has different bytes')
                 mapping[f['id']]=old['id'];skipped.add(f['id']);aliases.append(dict(source=receipt['source']['sha256'],file=name,equivalentTo=old['id']));continue
             row=copy.deepcopy(f);row['id']=str(len(files));row['containerSha256']=receipt['source']['sha256'];mapping[f['id']]=row['id'];files.append(row);names[name]=row
+        event_cache={}
         for o in data['objects']:
             if o['file']in skipped or o['type']not in ('MonoBehaviour','MonoScript'):continue
             row=copy.deepcopy(o);row['file']=mapping[o['file']]
-            # Code declaration generation needs identity headers, not large instance value arrays.
-            # Full typed values remain frozen in all601 original resource shards.
+            # Project only identity headers and original listener slots; full values stay in the shards.
+            if o['type']=='MonoBehaviour':
+                fields=event_fields(data,o,event_cache)
+                if fields is not None:row['persistentEventFields']=fields
             wanted=('m_Script','m_GameObject')if o['type']=='MonoBehaviour'else('m_ClassName','m_Namespace','m_AssemblyName')
             if isinstance(row.get('data'),dict):row['data']={k:row['data'][k]for k in wanted if k in row['data']}
             objects.append(row)
-        for field,target in [('embeddedSchemas',embedded),('borrowedSchemas',borrowed)]:
+        for field,target in [('embeddedSchemas',embedded),('borrowedSchemas',borrowed),('reconstructedSchemas',reconstructed),('il2cppLayoutEvidence',evidence)]:
             for key,value in data.get(field,{}).items():
                 if key in target and target[key]!=value:fail('UNITY_BATCH_SCHEMA_AMBIGUOUS',key,'Schema content differs')
                 target[key]=value
     merged=dict(schemaVersion=1,sourceFamily='unity',source=dict(sha256=manifest_sha),files=files,objects=objects,
                 embeddedSchemas=embedded,borrowedSchemas=borrowed,sources=sources,aliases=aliases,sourceCodeExecuted=False)
+    if reconstructed:
+        merged['reconstructedSchemas'] = reconstructed
+        merged['il2cppLayoutEvidence'] = evidence
     write_json(out/'typed-objects.json',merged)
     write_json(out/'inspection.json',dict(typedObjectsSha256=sha(read(out/'typed-objects.json',max_bytes=128*1024**2))))
     return dict(scope='MonoBehaviour/MonoScript code subset; complete resource shards retained separately',serializedFiles=len(files),objects=len(objects),byteIdenticalFileAliases=len(aliases),containers=len(sources))
@@ -90,15 +97,18 @@ def scope_rows(source, pool):
 
 
 def inspect_set(source,manifest,provider_python,output,budget=600,schema_manifest=None,parse_limits=None):
-    from grea.recovery.unity.unity_schemas import frozen_pool
+    from grea.recovery.unity.unity_schemas import frozen_pool, input_paths
     from grea.recovery.io import new_output
     limits=resolve_limits(parse_limits)
-    pool=frozen_pool(manifest);schemas=frozen_pool(schema_manifest)if schema_manifest else pool
-    rows,aliases=scope_rows(source,pool);out=new_output(output,[source,safe(manifest),*[Path(r['path'])for r in pool['files']]])
+    pool=frozen_pool(manifest);schemas=frozen_pool(schema_manifest,with_layouts=True)if schema_manifest else pool
+    rows,aliases=scope_rows(source,pool);out=new_output(output,[source,safe(manifest),*input_paths(pool),*([safe(schema_manifest),*input_paths(schemas)] if schema_manifest else [])])
     write_json(out/'all-inputs.json',dict(schemaVersion=1,files=rows,aliases=aliases,manifestSha256=pool['sourceManifestSha256']))
     result=inspect_all(rows,provider_python,out,schemas,budget,limits)
     summary=dict(containers=len(result),parsed=sum(r['summary']['parsed']for _,r in result),unparsed=sum(r['summary']['unparsed']for _,r in result),
                  externalTextureTokens=sum(r['summary'].get('externalTextureTokens',0)for _,r in result),invalidInlineTextures=sum(r['summary'].get('invalidInlineTextures',0)for _,r in result))
+    if 'il2cppLayouts' in schemas:
+        for key in ('il2cppLayoutParsed', 'il2cppLayoutUnparsed'):
+            summary[key] = sum(r['summary'].get(key,0) for _,r in result)
     receipt=dict(schemaVersion=1,status='partial'if summary['unparsed']else'inspected',summary=summary,sourceCodeExecuted=False,native='not_run',scope='all explicitly frozen unique containers')
     write_json(out/'inspection-set.json',receipt);return receipt
 

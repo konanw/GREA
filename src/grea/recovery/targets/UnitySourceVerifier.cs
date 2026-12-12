@@ -8,7 +8,7 @@ using System.Reflection;
 using UnityEngine;
 using UnityEditor;
 
-namespace GreaRecovery.UnityRecovery {
+namespace Grea.UnityRecovery {
 public static class SourceVerifier {
     [Serializable] public class Spec { public string prefabPath; public string className; public string scriptPath; public string[] fields; public int[] expectedArrayLengths; public string deadlineUtc; public int budgetSeconds; public bool saveRoundtrip; public int expectedSpriteReferences; public bool verifySourceDescriptors; public string expectedScriptGuid; public string expectedPrefabGuid; public string expectedRootName; public Vector3 expectedPosition, expectedScale; public Quaternion expectedRotation; public bool expectedActive; public SpriteSpec[] expectedSprites; public TextureSpec[] expectedTextures; public Move[] formatMoves; }
     [Serializable] public class TextureSpec { public string path,guid,rgbaRawSha256; public int width,height; }

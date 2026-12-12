@@ -9,10 +9,11 @@ mini-game API) are not part of the language: a host registers them with
 """
 
 from grea.recovery.code.js.code_draft_library import library
+from grea.recovery.code.js.code_draft_hosting import template as hosting
 
 
 def template():
-    return (CORE + library()).replace('\r\n', '\n')
+    return (CORE + library() + hosting()).replace('\r\n', '\n')
 
 
 CORE = r'''
@@ -56,16 +57,31 @@ public sealed class CLASSNAMEArray : System.Collections.Generic.List<dynamic>, S
         System.Collections.Generic.IList<object>, System.Dynamic.IDynamicMetaObjectProvider {
     public static readonly object Hole = new CLASSNAME.UndefinedValue();
     internal CLASSNAMEObject Extra;
+    internal bool Frozen;
     public CLASSNAMEArray() { }
     public CLASSNAMEArray(int capacity) : base(capacity) { }
     public CLASSNAMEArray(System.Collections.IEnumerable items) { foreach (object item in items) Add(item); }
     internal bool HasSlot(int index) { return index >= 0 && index < Count && !object.ReferenceEquals((object)base[index], Hole); }
     public new dynamic this[int index] {
         get { return HasSlot(index) ? (object)base[index] : CLASSNAME.ReadProperty(this, index); }
-        set { base[index] = value; }
+        set { RequireMutable(); base[index] = value; }
     }
-    object System.Collections.IList.this[int index] { get { return this[index]; } set { base[index] = value; } }
-    bool System.Collections.Generic.ICollection<object>.IsReadOnly { get { return false; } }
+    internal void RequireMutable() { if (Frozen) throw CLASSNAME.ThrowError("TypeError", "Cannot modify a frozen array"); }
+    public new void Add(dynamic item) { RequireMutable(); base.Add((object)item); }
+    object System.Collections.IList.this[int index] { get { return this[index]; } set { RequireMutable(); base[index] = value; } }
+    int System.Collections.IList.Add(object value) { RequireMutable(); base.Add(value); return Count - 1; }
+    void System.Collections.IList.Insert(int index,object value) { RequireMutable(); base.Insert(index,value); }
+    void System.Collections.IList.Remove(object value) { RequireMutable(); base.Remove(value); }
+    void System.Collections.IList.RemoveAt(int index) { RequireMutable(); base.RemoveAt(index); }
+    void System.Collections.IList.Clear() { RequireMutable(); base.Clear(); }
+    bool System.Collections.IList.IsReadOnly { get { return Frozen; } }
+    bool System.Collections.Generic.ICollection<object>.IsReadOnly { get { return Frozen; } }
+    object System.Collections.Generic.IList<object>.this[int index] { get { return this[index]; } set { RequireMutable(); base[index] = value; } }
+    void System.Collections.Generic.ICollection<object>.Add(object value) { RequireMutable(); base.Add(value); }
+    void System.Collections.Generic.ICollection<object>.Clear() { RequireMutable(); base.Clear(); }
+    bool System.Collections.Generic.ICollection<object>.Remove(object value) { RequireMutable(); return base.Remove(value); }
+    void System.Collections.Generic.IList<object>.Insert(int index,object value) { RequireMutable(); base.Insert(index,value); }
+    void System.Collections.Generic.IList<object>.RemoveAt(int index) { RequireMutable(); base.RemoveAt(index); }
     public new System.Collections.Generic.IEnumerator<object> GetEnumerator() { for (int i = 0; i < Count; i++) yield return this[i]; }
     System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() { return GetEnumerator(); }
     void System.Collections.ICollection.CopyTo(System.Array array, int index) { foreach (object item in this) array.SetValue(item, index++); }
@@ -132,14 +148,19 @@ public static partial class CLASSNAME {
         if (!GlobalObject.HasProperty(name)) throw ThrowError("ReferenceError", name + " is not defined");
         return GlobalObject.ReadKey(name);
     }
-    public static string TypeOfGlobal(string name) { return GlobalObject.HasProperty(name) ? TypeOf(GlobalObject.ReadKey(name)) : "undefined"; }
+    public static string TypeOfGlobal(string name) {
+        if (!GlobalObject.HasProperty(name)) return "undefined";
+        // A host member that is declared but not bound is absent, exactly as on a host without it.
+        if (IsUnboundHostMember(GlobalObject, name)) return "undefined";
+        return TypeOf(GlobalObject.ReadKey(name));
+    }
     public static CLASSNAMEFunction HostFunction(int arity, System.Func<object, object[], object> body) { return Builtin(arity, body); }
 
     // Evaluates an expression for its effects where the CLR requires a statement.
     public static void Discard(object value) { }
 
     // ---- thrown values
-    internal static string DescribeThrown(object value) {
+    public static string DescribeThrown(object value) {
         try {
             var record = value as CLASSNAMEObject;
             if (record != null && record.HasProperty("message")) {
@@ -287,6 +308,16 @@ public static partial class CLASSNAME {
         if (left is int && right is int) { long value = (long)(int)left * (int)right; if (value != 0 && value >= int.MinValue && value <= int.MaxValue) return (int)value; }
         return NormalizeNumber(ToNumber(left) * ToNumber(right));
     }
+    public static object NumericValue(object value) { return value is int ? value : NormalizeNumber(ToNumber(value)); }
+    public static object Increment(object value, int delta) {
+        if (value is int) { long next = (long)(int)value + delta; if (next >= int.MinValue && next <= int.MaxValue) return (int)next; return (double)next; }
+        return NormalizeNumber(ToNumber(value) + delta);
+    }
+    public static dynamic Exponent(object left, object right) {
+        double b = ToNumber(left), e = ToNumber(right);
+        if (double.IsNaN(e) || (System.Math.Abs(b) == 1 && double.IsInfinity(e))) return double.NaN;
+        return NormalizeNumber(System.Math.Pow(b, e));
+    }
     public static dynamic Divide(object left, object right) { return NormalizeNumber(ToNumber(left) / ToNumber(right)); }
     public static dynamic Modulo(object left, object right) {
         double a = ToNumber(left), b = ToNumber(right);
@@ -329,7 +360,65 @@ public static partial class CLASSNAME {
         if (dictionary != null) return dictionary.Contains(key) ? dictionary[key] : (object)Undef;
         return ((dynamic)receiver)[(dynamic)key];
     }
+    public static dynamic ConstructorOf(object receiver) {
+        if (IsNullish(receiver) || IsSourceValue(receiver) || receiver is string || receiver is bool || IsNumber(receiver) || receiver is CLASSNAMESymbol)
+            return Index(receiver, "constructor");
+        return ((dynamic)receiver).constructor;
+    }
+    // Unlike a computed key, a CLR host's named member is not an indexer.
+    // Route source values through their prototype chain while preserving the
+    // same dynamic named-member lookup for non-source host objects.
+    private static readonly System.Collections.Generic.Dictionary<string, System.Runtime.CompilerServices.CallSite<System.Func<System.Runtime.CompilerServices.CallSite, object, object>>> hostGetSites = new System.Collections.Generic.Dictionary<string, System.Runtime.CompilerServices.CallSite<System.Func<System.Runtime.CompilerServices.CallSite, object, object>>>();
+    public static dynamic GetNamed(object receiver, string name) {
+        if (IsNullish(receiver) || IsSourceValue(receiver) || receiver is string || receiver is bool || IsNumber(receiver) || receiver is CLASSNAMESymbol)
+            return Index(receiver, name);
+        System.Runtime.CompilerServices.CallSite<System.Func<System.Runtime.CompilerServices.CallSite, object, object>> site;
+        lock (hostGetSites) {
+            if (!hostGetSites.TryGetValue(name, out site)) {
+                var info = new[] { Microsoft.CSharp.RuntimeBinder.CSharpArgumentInfo.Create(Microsoft.CSharp.RuntimeBinder.CSharpArgumentInfoFlags.None, null) };
+                var binder = Microsoft.CSharp.RuntimeBinder.Binder.GetMember(Microsoft.CSharp.RuntimeBinder.CSharpBinderFlags.None, name, typeof(CLASSNAME), info);
+                site = System.Runtime.CompilerServices.CallSite<System.Func<System.Runtime.CompilerServices.CallSite, object, object>>.Create(binder);
+                hostGetSites[name] = site;
+            }
+        }
+        return site.Target(site, receiver);
+    }
+    private static readonly System.Collections.Generic.Dictionary<string, System.Runtime.CompilerServices.CallSite<System.Func<System.Runtime.CompilerServices.CallSite, object, object, object>>> hostSetSites = new System.Collections.Generic.Dictionary<string, System.Runtime.CompilerServices.CallSite<System.Func<System.Runtime.CompilerServices.CallSite, object, object, object>>>();
+    public static object SetNamed(object receiver, string name, object value, bool strict) {
+        if (strict && (receiver is string || receiver is bool || IsNumber(receiver) || receiver is CLASSNAMESymbol))
+            throw ThrowError("TypeError", "Cannot assign property '" + name + "' on a primitive");
+        if (IsNullish(receiver) || IsSourceValue(receiver) || receiver is string || receiver is bool || IsNumber(receiver) || receiver is System.Collections.IDictionary || receiver is System.Collections.IList)
+            return WriteProperty(receiver, name, value);
+        System.Runtime.CompilerServices.CallSite<System.Func<System.Runtime.CompilerServices.CallSite, object, object, object>> site;
+        lock (hostSetSites) {
+            if (!hostSetSites.TryGetValue(name, out site)) {
+                var arg = Microsoft.CSharp.RuntimeBinder.CSharpArgumentInfo.Create(Microsoft.CSharp.RuntimeBinder.CSharpArgumentInfoFlags.None, null);
+                var binder = Microsoft.CSharp.RuntimeBinder.Binder.SetMember(Microsoft.CSharp.RuntimeBinder.CSharpBinderFlags.None, name, typeof(CLASSNAME), new[]{arg,arg});
+                site = System.Runtime.CompilerServices.CallSite<System.Func<System.Runtime.CompilerServices.CallSite, object, object, object>>.Create(binder);
+                hostSetSites[name] = site;
+            }
+        }
+        return site.Target(site, receiver, value);
+    }
     private static string SafeKeyText(object key) { try { return ToStringValue(key); } catch (System.Exception) { return "?"; } }
+    // JS resolves a method before evaluating call arguments. CLR method groups bind when invoked.
+    public readonly struct OperationMember {
+        readonly object receiver, callable;
+        readonly string name;
+        readonly bool source;
+        internal OperationMember(object receiver, string name) {
+            this.receiver = receiver;
+            this.name = name;
+            source = IsNullish(receiver) || IsSourceValue(receiver) || receiver is string ||
+                receiver is bool || IsNumber(receiver) || receiver is CLASSNAMESymbol;
+            callable = source ? (object)GetNamed(receiver, name) : null;
+        }
+        public object Invoke(object[] arguments) {
+            if (!source) return HostInvoke(receiver, name, arguments);
+            return CallFunction(callable, receiver, arguments);
+        }
+    }
+    public static OperationMember ResolveOperationMember(object receiver, string name) => new OperationMember(receiver, name);
     public static dynamic InvokeMember(object receiver, string name, object[] arguments) {
         if (IsNullish(receiver)) throw ThrowError("TypeError", "Cannot read properties of " + ToStringValue(receiver) + " (reading '" + name + "')");
         if (IsSourceValue(receiver) || receiver is string || receiver is bool || IsNumber(receiver) || receiver is CLASSNAMESymbol) return InvokeMemberValue(receiver, name, arguments);
@@ -358,6 +447,17 @@ public static partial class CLASSNAME {
         try { return target.DynamicInvoke(full); }
         catch (System.Reflection.TargetInvocationException error) { System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(error.InnerException ?? error).Throw(); throw; }
     }
+    private static System.Collections.Generic.IEnumerable<object> IteratorValues(object receiver, object method) {
+        object iterator = CallFunction(RequireCallable(method), receiver);
+        if (!IsObject(iterator)) throw ThrowError("TypeError", "Iterator is not an object");
+        object next = RequireCallable(ReadProperty(iterator, "next"));
+        while (true) {
+            object step = CallFunction(next, iterator);
+            if (!IsObject(step)) throw ThrowError("TypeError", "Iterator result is not an object");
+            if (Truth(ReadProperty(step, "done"))) yield break;
+            yield return ReadProperty(step, "value");
+        }
+    }
     public static System.Collections.Generic.IEnumerable<object> Iterate(object value) {
         if (value is string) {
             string text = (string)value;
@@ -372,7 +472,15 @@ public static partial class CLASSNAME {
         var record = value as CLASSNAMEObject;
         if (record != null) {
             var map = record.Slot as CLASSNAMEMap;
-            if (map != null) { foreach (object item in map.Snapshot(record.PrimitiveTag == "Set" ? 1 : 2)) yield return item; yield break; }
+            if (map != null) { foreach (object item in map.Items(record.PrimitiveTag == "Set" ? 1 : 2)) yield return item; yield break; }
+            if ((record.Prototype == collectionIteratorPrototype || record.Prototype == arrayIteratorPrototype) && record.Slot is System.Collections.Generic.IEnumerator<object> cursor) {
+                while (cursor.MoveNext()) yield return cursor.Current;
+                yield break;
+            }
+            if (record.HasProperty(CollectionIteratorKey)) {
+                foreach (object item in IteratorValues(record, record.ReadKey(CollectionIteratorKey))) yield return item;
+                yield break;
+            }
             if (record.HasProperty("length")) { int count = (int)ToInteger(record.ReadKey("length")); for (int i = 0; i < count; i++) yield return record.ReadKey(i); yield break; }
         }
         var sequence = value as System.Collections.IEnumerable;
@@ -382,7 +490,8 @@ public static partial class CLASSNAME {
 
     // ---- property model for arrays and primitives (records and functions keep their own store)
     internal static object PrimitivePrototype(object value) {
-        if (value is System.Collections.IList) return value is CLASSNAMETypedArray ? TypedArrayPrototype : ArrayPrototype;
+        if (value is CLASSNAMETypedArray typed) return typedArrayPrototypes[typed.Kind];
+        if (value is System.Collections.IList) return ArrayPrototype;
         if (value is string) return StringPrototype;
         if (value is bool) return BooleanPrototype;
         if (IsNumber(value)) return NumberPrototype;
@@ -403,14 +512,19 @@ public static partial class CLASSNAME {
             int index;
             if (key is int) index = (int)key; else if (!ArrayIndex(CLASSNAMEObject.Key(key), out index)) index = -1;
             if (index >= 0) {
-                if (typed != null) { if (index < typed.Count) typed[index] = value; return value; }
+                if (typed != null) { if (index < typed.Count) typed[index] = value; else ToNumber(value); return value; }
+                if (receiver is CLASSNAMEArray frozenArray && frozenArray.Frozen) frozenArray.RequireMutable();
                 while (list.Count < index) list.Add(list is CLASSNAMEArray ? CLASSNAMEArray.Hole : Undef);
                 if (index == list.Count) list.Add(value); else list[index] = value;
                 return value;
             }
             string name = CLASSNAMEObject.Key(key);
-            if (typed != null) return value;
+            if (typed != null) {
+                if (TypedNumericKey(name)) { ToNumber(value); return value; }
+                return typed.Properties.WriteWithReceiver(name, value, typed);
+            }
             if (name == "length") {
+                if (receiver is CLASSNAMEArray frozenArray && frozenArray.Frozen) frozenArray.RequireMutable();
                 int length = ArrayLength(value);
                 while (list.Count > length) list.RemoveAt(list.Count - 1);
                 while (list.Count < length) list.Add(list is CLASSNAMEArray ? CLASSNAMEArray.Hole : Undef);
@@ -418,6 +532,11 @@ public static partial class CLASSNAME {
             }
             var array = receiver as CLASSNAMEArray;
             if (array == null) throw new System.NotSupportedException("Named property on a CLR list requires a source array");
+            if (array.Frozen) {
+                var own = array.Extra?.Own(name);
+                if (own != null && own.Accessor && IsCallable(own.Setter)) { CallFunction(own.Setter, array, value); return value; }
+                array.RequireMutable();
+            }
             if (array.Extra == null) array.Extra = new CLASSNAMEObject(null);
             array.Extra.DefineData(name, value, true, true, true);
             return value;
@@ -441,11 +560,16 @@ public static partial class CLASSNAME {
             var array = receiver as CLASSNAMEArray;
             if (ArrayIndex(name, out index)) {
                 if (index >= list.Count) return true;
+                if (array != null && array.Frozen) return !array.HasSlot(index);
                 if (receiver is CLASSNAMETypedArray) return false;
                 list[index] = array != null ? CLASSNAMEArray.Hole : Undef;
                 return true;
             }
-            if (array != null && array.Extra != null && array.Extra.Contains(name)) array.Extra.Remove(name);
+            if (receiver is CLASSNAMETypedArray typed) return typed.Extra == null || DeleteProperty(typed.Extra, name);
+            if (array != null && array.Extra != null && array.Extra.Contains(name)) {
+                if (!array.Extra.Own(name).Configurable) return false;
+                array.Extra.Remove(name);
+            }
             return name != "length";
         }
         var dictionary = receiver as System.Collections.IDictionary;
@@ -453,7 +577,11 @@ public static partial class CLASSNAME {
         if (IsNullish(receiver)) throw ThrowError("TypeError", "Cannot convert undefined or null to object");
         return true;
     }
-    private static void DefineBuiltin(CLASSNAMEObject target, string name, int arity, System.Func<object, object[], object> body) { target.DefineHidden(name, Builtin(arity, body)); }
+    private static void DefineBuiltin(CLASSNAMEObject target, string name, int arity, System.Func<object, object[], object> body) {
+        var method = Builtin(arity, body);
+        method.Properties.DefineData("name", name, false, false, true);
+        target.DefineHidden(name, method);
+    }
     private static void DefineGetter(CLASSNAMEObject target, string name, System.Func<object, object> body) {
         target.DefineAccessor(name, Builtin(0, (receiver, args) => body(receiver)));
     }

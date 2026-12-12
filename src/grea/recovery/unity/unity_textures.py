@@ -5,10 +5,14 @@ from grea.recovery.io import safe, read, load, sha, new_output, write_json
 from grea.recovery.sources.compiled import fail
 from grea.recovery.sources.containers import relative
 
+# A WeChat texture pool holds one file per external texture key; a whole game needs thousands
+# (8,025 in one measured game). Workers index the manifest and read only the files a token matches.
+MAX_CACHE_FILES=16384
+
 
 def hydrate(source,cache_manifest,provider_python,output,budget_seconds=120,selection_manifest=None):
     source=safe(source);manifest=safe(cache_manifest);raw=read(source,max_bytes=128*1024*1024);cache_raw=read(manifest);cache=load(cache_raw)
-    if cache.get('schemaVersion')!=1 or not isinstance(cache.get('files'),list) or not 1<=len(cache['files'])<=2000:
+    if cache.get('schemaVersion')!=1 or not isinstance(cache.get('files'),list) or not 1<=len(cache['files'])<=MAX_CACHE_FILES:
         fail('UNITY_TEXTURE_CACHE_SCHEMA',str(manifest),'Expected explicit bounded cache pool manifest')
     if not 1<=budget_seconds<=1200:fail('UNITY_TEXTURE_BUDGET','$','Expected1..1200 seconds')
     from grea.recovery.unity.unity_texture_selection import cache_parts, validate_selection

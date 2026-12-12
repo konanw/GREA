@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "stage": "Canvas viewport follows authored layout movement",
+  "engine": "Unity 6000.6.2f1 macOS arm64 Metal Player",
+  "framebuffer": [
+    640,
+    480
+  ],
+  "layoutDelta": [
+    -320,
+    -240
+  ],
+  "beforeFix": {
+    "centerAfterLayout": [
+      0,
+      0
+    ],
+    "staticSprite": [
+      0,
+      0,
+      0,
+      1
+    ],
+    "dynamicSprite": [
+      0,
+      0,
+      0,
+      1
+    ],
+    "playerLogSha256": "ce08b96b3b58319ddc76d76fe7c14566dca98ab430f7a1ac808aae159c79f14e"
+  },
+  "afterFix": {
+    "centerAfterLayout": [
+      320,
+      240
+    ],
+    "staticSprite": [
+      1,
+      0,
+      0,
+      1
+    ],
+    "dynamicSprite": [
+      0,
+      1,
+      0,
+      1
+    ],
+    "playerLogSha256": "cb54f650f35b035f155a7f05e8fde9b58c9960f35ea7285df8b4a3505b6177a8"
+  },
+  "adapter": "924b1a39a33d78bd0194a968948d66cd32a9607de420225adcc5fd86842f3f38"
+}

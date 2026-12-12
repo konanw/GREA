@@ -53,7 +53,7 @@ def redact_log(path):
     if not path.exists():return None
     path.chmod(0o600);target=path.with_name(path.stem+'.redacted'+path.suffix)
     hide=False;arguments=False
-    with path.open(errors='replace') as stream,target.open('w') as output:
+    with path.open(errors='replace') as stream,target.open('w', newline="\n") as output:
         for line in stream:
             if line.startswith('COMMAND LINE ARGUMENTS:'):
                 arguments=True;output.write('COMMAND LINE ARGUMENTS: [REDACTED]\n');continue
@@ -69,10 +69,14 @@ def redact_log(path):
     target.chmod(0o600);return target.name
 
 
-def native_import(candidate,output,editor,expected_manifest,budget_seconds,deadline_utc,window_end_utc,execute=False,render_preview=False):
+def native_import(candidate,output,editor,expected_manifest,budget_seconds,deadline_utc,window_end_utc,execute=False,render_preview=False,
+                  *, prefab_identity_baseline=None, expected_prefab_identity_baseline=None):
     if type(render_preview) is not bool:raise ValueError('render_preview must be a boolean')
+    if (prefab_identity_baseline is None) != (expected_prefab_identity_baseline is None):
+        raise ValueError('Pass both the frozen Prefab identity baseline and its manifest SHA-256')
     if Path(editor).name in ('CocosCreator','CocosCreator.exe'):
         if render_preview:raise ValueError('--render-preview is currently Unity-only')
+        if prefab_identity_baseline is not None:raise ValueError('Prefab identity replay is Unity-only')
         from grea.recovery.editor.native_creator import native_import as creator_import
         return creator_import(candidate,output,editor,expected_manifest,budget_seconds,deadline_utc,window_end_utc,execute)
     if execute and threading.current_thread() is not threading.main_thread():raise ValueError('Native execution requires the CLI main thread for safe signal handling')
@@ -86,9 +90,18 @@ def native_import(candidate,output,editor,expected_manifest,budget_seconds,deadl
     root,manifest,plan_hash=source(candidate,expected_manifest)
     out=safe(output)
     spec=dict(schemaVersion=1,toolVersion=__version__,launcherSha256=fingerprint(Path(__file__)),source=str(root),sourceManifestSha256=expected_manifest,
-              importPlanSha256=plan_hash,byteBudgets=[record('unityImportInstruction', UNITY_INSTRUCTION, (root/locate(manifest,'importPlan')).stat().st_size, basis='file size')],editor=str(executable),method='GreaRecoveryImporter.ImportBatchAsync',
+              importPlanSha256=plan_hash,byteBudgets=[record('unityImportInstruction', UNITY_INSTRUCTION, (root/locate(manifest,'importPlan')).stat().st_size, basis='file size')],editor=str(executable),method=('Grea.' if manifest.get('generatedCodeRootNamespace') == 'Grea' else '') + 'GreaRecoveryImporter.ImportBatchAsync',
               budgetSeconds=budget_seconds,deadlineUtc=stamp(deadline),windowEndUtc=stamp(end),
               batchmode=True,noGraphics=not render_preview,renderPreview=render_preview,quitFlag=False,project='UnityProject',nativeResumeSupported=False)
+    identity_seed = None
+    if prefab_identity_baseline is not None:
+        from grea.recovery.unity import unity_prefab_identity_seed as identities
+        identity_seed = identities.prepare(root, manifest, plan_hash, prefab_identity_baseline, expected_prefab_identity_baseline)
+        baseline, contract, _, scripts = identity_seed
+        if out.is_relative_to(baseline) or baseline.is_relative_to(out):
+            fail('OUTPUT_OVERLAP', str(out), 'Native output must be independent from the Prefab identity baseline')
+        spec['prefabIdentity'] = dict(baseline=str(baseline), manifestSha256=expected_prefab_identity_baseline,
+                                      seedSha256=sha(contract), scriptMeta=scripts)
     if out.exists():
         files={p.relative_to(out).as_posix() for p in out.rglob('*') if p.is_file()}
         if files!={'native-plan.json','plan-identity.json'}:fail('NATIVE_WORKSPACE_EXISTS',str(out),'Only an unchanged planning-only workspace can be executed; keep partial/manual projects')
@@ -101,16 +114,21 @@ def native_import(candidate,output,editor,expected_manifest,budget_seconds,deadl
     result=dict(schemaVersion=1,status='partial',processStarted=False,processExited=True,sourceManifestSha256=expected_manifest,
                 importPlanSha256=plan_hash,project='UnityProject',nativeResumeSupported=False,startedUtc=stamp(now()))
     project=out/'UnityProject';shutil.copytree(root,project)
+    if identity_seed:
+        identities.stage(identity_seed, out/'IdentitySeed', project)
     if now()>=deadline:
         result.update(reason='NATIVE_DEADLINE_ELAPSED_BEFORE_LAUNCH');write_json(out/'execution-result.json',result)
         return dict(result,report=str(out/'execution-result.json'))
     env=dict(os.environ,GREA_RECOVERY_NATIVE_BUDGET_SECONDS=str(budget_seconds),GREA_RECOVERY_NATIVE_DEADLINE_UTC=stamp(deadline))
+    env.pop('GREA_RECOVERY_PREFAB_IDENTITY_SEED_SHA256', None)
+    if identity_seed:
+        env['GREA_RECOVERY_PREFAB_IDENTITY_SEED_SHA256'] = spec['prefabIdentity']['seedSha256']
     args=[str(executable),'-batchmode']+([] if render_preview else ['-nographics'])+['-projectPath',str(project),'-executeMethod',spec['method'],'-logFile',str(out/'import.log')]
     console=out/'console.log';console.touch(mode=0o600);(out/'import.log').touch(mode=0o600)
     process=None;stopped=None;old_handlers={};interrupted=[]
     def interrupted_handler(number,frame):interrupted.append(number)
     try:
-        with console.open('w') as stream:
+        with console.open('w', newline="\n") as stream:
             process=subprocess.Popen(args,cwd=project,env=with_legacy_environment(env),stdout=stream,stderr=subprocess.STDOUT)
             result.update(processStarted=True,processExited=False,pid=process.pid)
             write_json(out/'execution-journal.json',dict(result,status='running'))
@@ -160,8 +178,12 @@ def native_import(candidate,output,editor,expected_manifest,budget_seconds,deadl
             result.update(reason='NATIVE_EXIT_PENDING',requiresAttention=True)
         elif not stopped and result.get('processExitCode')==0 and result.get('nativeProgress',{}).get('status') in ('completed','completed_partial'):
             phase='verification'
+            if identity_seed:
+                result['prefabIdentity'] = identities.verify_replay(project, identity_seed[1])
             checked=unity.verify(project,out/'Verification','editor')
             result.update(verification=dict(editor=checked.get('editorValidation'),diagnostics=len(checked['diagnostics'])))
+            if 'verifiedPrefabSet' in checked:
+                result['verification']['verifiedPrefabSet']=checked['verifiedPrefabSet']
             if not checked['diagnostics'] and result['nativeProgress']['status']=='completed':result['status']='candidate'
             else:result['reason']='NATIVE_ACCEPTANCE_PARTIAL'
         else:result.setdefault('reason','NATIVE_STOPPED' if stopped else 'NATIVE_IMPORT_FAILED')

@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "stage": "Blank SpriteFrame and recovered Label presentation",
+  "engine": "Unity 6000.6.2f1 macOS arm64 Metal Player",
+  "authoredAtlasReadback": {
+    "fonts": 5,
+    "sha256": "41600d4add6c7fe6bd16408b6bf29ec7604e8b0695cc59f7df3db65431fcd2a4"
+  },
+  "emptySpritePixels": {
+    "rectangle": [
+      38,
+      505,
+      310,
+      770
+    ],
+    "nativeWindowFrameIncludesTitleBar": true,
+    "beforePureWhitePixels": 72080,
+    "afterPureWhitePixels": 0,
+    "beforeFrameSha256": "0cd638c22667a996df1d5c10f09b0ff0ca1919af9098b9feb04c3698d518981b",
+    "afterFrameSha256": "d351000e4d4a6a890ede69d8c8efd1709df9b876c0ebe9972e5c9df23eb2935f"
+  },
+  "coldStarts": [
+    {
+      "phase": "fresh",
+      "activeBitmapLabels": 5,
+      "homeFrameSha256": "0de8c2bc8faed37d8ccc4a63f72ab31f1eea24af24e543ab16323623a213ac2a"
+    },
+    {
+      "phase": "reopened",
+      "activeBitmapLabels": 5,
+      "homeFrameSha256": "ab7dfdacbd0d75d0cee52afce75cf81034767c34745d88de33aa8ce8a8eacec8"
+    }
+  ]
+}

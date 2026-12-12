@@ -256,7 +256,7 @@ def prepare(project, spec_path, output, toolchain=None):
         'Create result.json with exactly contract, changedPaths, limitations, behaviorEvidence. '
         'contract=grea-development-agent-rewrite-result/1; changedPaths are actual modified Assets paths; '
         'limitations is a string array; behaviorEvidence is the source-backed expectedBehavior array. '
-        'Compilation and schema compatibility do not prove visible behavior.\n', encoding='utf-8')
+        'Compilation and schema compatibility do not prove visible behavior.\n', encoding='utf-8', newline="\n")
     _check_pins(pins)
     immutable = {k: v for k, v in _tree(out).items() if not k.startswith('files/')}
     report = dict(contract=PREPARED, implementationSha256=identity(), projectRoot=str(project),
@@ -320,7 +320,7 @@ def plan(workspace, expected_workspace, output):
         before = before_bytes.decode('utf-8'); after = raw.decode('utf-8')
         patch.extend(difflib.unified_diff(before.splitlines(True), after.splitlines(True), fromfile='a/' + p, tofile='b/' + p))
         edits.append(dict(path=p, source=str(dest), sha256=sha(raw), expectedSha256=original['sha256']))
-    (out / 'changes.patch').write_text(''.join(patch), encoding='utf-8')
+    (out / 'changes.patch').write_text(''.join(patch), encoding='utf-8', newline="\n")
     write_json(out / 'compile.json', compiled)
     compile_report = dict(path=str(out / 'compile.json'), sha256=sha(read(out / 'compile.json')),
                          producerImplementationSha256=identity(),

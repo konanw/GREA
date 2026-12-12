@@ -1,7 +1,7 @@
 #if UNITY_EDITOR
 using UnityEngine;
 
-namespace GreaRecovery.Tests
+namespace Grea.Tests
 {
     public sealed class StaticSortProbeClickCounter : MonoBehaviour
     {

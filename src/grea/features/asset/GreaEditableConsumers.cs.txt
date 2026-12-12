@@ -1,0 +1,327 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using UnityEngine.TextCore.LowLevel;
+using System.Security.Cryptography;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEditor.U2D;
+#if GREA_EDITABLE_SPRITES
+using UnityEditor.U2D.Sprites;
+#endif
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.U2D;
+using UnityEngine.UI;
+using Object = UnityEngine.Object;
+
+namespace Grea.VisualRecovery {
+public static class EditableConsumers {
+    [Serializable] public sealed class Target { public string type, asset, guid, localId; }
+    [Serializable] public sealed class Slice {
+        public string name,path,rgbaSha256; public Vector2 size,pivot; public Vector4 border;
+        public float ppu; public Vector2[] points; public int[] triangles; public int filter; public bool srgb;
+        public Target original;
+    }
+    [Serializable] public sealed class Atlas { public string name,path,guid; public Slice[] members; }
+    [Serializable] public sealed class ImageRow { public Target target,original; }
+    [Serializable] public sealed class FontCache {
+        public Target target,font,material; public string pageName,pageGuid,pagePath; public int width,height,filter,wrap;
+    }
+    [Serializable] public sealed class FontRow { public Target target,font; public string text,fontSha256; }
+    [Serializable] public sealed class Script { public string type,guid,localId; }
+    [Serializable] public sealed class FloatProp { public string name; public float value; }
+    [Serializable] public sealed class ColorProp { public string name; public Color value; }
+    [Serializable] public sealed class ShaderRow { public string shader, shaderName, guid; }
+    [Serializable] public sealed class Mat { public Target target; public string shader,shaderName; public FloatProp[] floats; public ColorProp[] colors; }
+    [Serializable] public sealed class Page { public Target material,texture; public string name; }
+    [Serializable] public sealed class Rig { public Target target,data,material; public string binarySha256,animation,skin,version,curvePath,curveGuid; public bool loop; public float scale; public Page[] pages; }
+    [Serializable] public sealed class TextBinding { public Target target; public long id; public string value,readerLocalId; }
+    [Serializable] public sealed class Table { public string path,type; public TextBinding[] bindings; }
+    [Serializable] public sealed class Job {
+        public string[] scenes,sdkAssemblies; public Atlas[] atlases; public ImageRow[] images; public FontRow[] fonts;
+        public ShaderRow[] shaders; public FontCache[] fontCaches; public Mat[] materials; public Rig[] skeletons; public Script[] scripts; public Table[] tables; public string sdk;
+    }
+    [Serializable] public sealed class Report {
+        public string phase,version,jobSha256; public int pid; public List<string> observations=new List<string>(); public List<Script> scripts=new List<Script>();
+    }
+
+    static void Need(bool value,string reason) { if(!value) throw new InvalidDataException(reason); }
+    static string Hash(byte[] bytes) { using(var h=SHA256.Create()) return BitConverter.ToString(h.ComputeHash(bytes)).Replace("-","").ToLowerInvariant(); }
+    static string Id(Object obj) {
+        Need(obj && AssetDatabase.TryGetGUIDAndLocalFileIdentifier(obj,out _,out long _),"Nonpersistent or missing asset");
+        AssetDatabase.TryGetGUIDAndLocalFileIdentifier(obj,out string guid,out long local);
+        return guid+":"+local;
+    }
+    static T Asset<T>(Target t) where T:Object {
+        var obj=AssetDatabase.LoadAllAssetsAtPath(t.asset).OfType<T>().Single(x=>Id(x).StartsWith(t.guid+":",StringComparison.Ordinal) &&
+            (string.IsNullOrEmpty(t.localId) || Id(x)==t.guid+":"+t.localId));
+        return obj;
+    }
+    static void Folder(string path) {
+        string dir=Path.GetDirectoryName(path).Replace('\\','/');
+        if(AssetDatabase.IsValidFolder(dir)) return;
+        Folder(dir); AssetDatabase.CreateFolder(Path.GetDirectoryName(dir).Replace('\\','/'),Path.GetFileName(dir));
+    }
+    static T CreateNative<T>(T item,string path,string guid,long local) where T:Object {
+        Folder(path);
+        Need(!File.Exists(path) && !File.Exists(path+".meta") && string.IsNullOrEmpty(AssetDatabase.GUIDToAssetPath(guid)),
+            "Occupied native asset destination "+path);
+        File.WriteAllText(path+".meta","fileFormatVersion: 2\nguid: "+guid+"\nNativeFormatImporter:\n  externalObjects: {}\n  mainObjectFileID: "+local+"\n");
+        UnityEditorInternal.InternalEditorUtility.SaveToSerializedFileAndForget(new Object[]{item},path,true);
+        Object.DestroyImmediate(item);
+        AssetDatabase.ImportAsset(path,ImportAssetOptions.ForceSynchronousImport);
+        var stored=AssetDatabase.LoadAssetAtPath<T>(path);
+        Need(stored && AssetDatabase.AssetPathToGUID(path)==guid,"Native asset identity differs "+path);
+        return stored;
+    }
+#if GREA_EDITABLE_SPRITES
+    static void SliceImport(Slice s) {
+        var importer=(TextureImporter)AssetImporter.GetAtPath(s.path);
+        importer.textureType=TextureImporterType.Sprite; importer.textureShape=TextureImporterShape.Texture2D; importer.spriteImportMode=SpriteImportMode.Multiple;
+        importer.spritePixelsPerUnit=s.ppu; importer.mipmapEnabled=false; importer.isReadable=true; importer.sRGBTexture=s.srgb;
+        importer.alphaIsTransparency=false; importer.textureCompression=TextureImporterCompression.Uncompressed;
+        importer.npotScale=TextureImporterNPOTScale.None; importer.maxTextureSize=8192; importer.filterMode=(FilterMode)s.filter;
+        importer.wrapMode=TextureWrapMode.Clamp;
+        importer.SaveAndReimport();
+        var factories=new SpriteDataProviderFactories(); factories.Init();
+        var dp=factories.GetSpriteEditorDataProviderFromObject(importer); dp.InitSpriteEditorDataProvider();
+        var rect=new SpriteRect{name=s.name,rect=new Rect(Vector2.zero,s.size),pivot=s.pivot,border=s.border,
+            alignment=SpriteAlignment.Custom,spriteID=new GUID(s.original.guid)};
+        dp.SetSpriteRects(new[]{rect});
+        dp.GetDataProvider<ISpriteNameFileIdDataProvider>().SetNameFileIdPairs(new[]{new SpriteNameFileIdPair(s.name,rect.spriteID)});
+        var outlines=dp.GetDataProvider<ISpriteOutlineDataProvider>();
+        outlines.SetOutlines(rect.spriteID,SourceOutlines(s)); outlines.SetTessellationDetail(rect.spriteID,1);
+        dp.Apply(); importer.SaveAndReimport();
+    }
+    static List<Vector2[]> SourceOutlines(Slice s) {
+        var triangles=new List<Vector2[]>();
+        for(int i=0;i<s.triangles.Length;i+=3) {
+            var a=s.points[s.triangles[i]]; var b=s.points[s.triangles[i+1]]; var c=s.points[s.triangles[i+2]];
+            if((b.x-a.x)*(c.y-a.y)<(b.y-a.y)*(c.x-a.x)) {var temp=b;b=c;c=temp;}
+            triangles.Add(new[]{a,b,c});
+        }
+        return SpriteAtlasRecovery.Union(triangles,"pftPositive");
+    }
+    static Dictionary<string,Sprite> Atlases(Job job,bool apply,Report report) {
+        var replacements=new Dictionary<string,Sprite>();
+        foreach(var row in job.atlases) {
+            var originals=new List<Object>();
+            foreach(var m in row.members) {
+                if (apply) SliceImport(m);
+                var sprite=AssetDatabase.LoadAllAssetsAtPath(m.path).OfType<Sprite>().Single(v=>v.name==m.name);
+                Need(sprite.rect.size==m.size && Vector2.Distance(sprite.pivot,m.pivot*m.size)<.002f && sprite.border==m.border &&
+                    sprite.pixelsPerUnit==m.ppu && sprite.triangles.Length>0,"Saved source slice differs: "+m.name);
+                var outlineDrift=SpriteAtlasRecovery.CompareOutlines(SourceOutlines(m),sprite);
+                var texture=AssetDatabase.LoadAssetAtPath<Texture2D>(m.path);
+                var colors=texture.GetPixels32(); var raw=new byte[4*colors.Length];
+                for (int y=0;y<texture.height;y++) for (int x=0;x<texture.width;x++) {
+                    var c=colors[(texture.height-1-y)*texture.width+x]; int i=4*(y*texture.width+x);
+                    raw[i]=c.r;raw[i+1]=c.g;raw[i+2]=c.b;raw[i+3]=c.a;
+                }
+                Need(Hash(raw)==m.rgbaSha256,"Imported pixels differ: "+m.name);
+                originals.Add(sprite); replacements.Add(m.original.guid+":"+m.original.localId,sprite);
+                report.observations.Add("slice "+m.name+" "+Id(sprite)+" "+m.rgbaSha256+" outline drift/area="+outlineDrift);
+            }
+            var atlas=AssetDatabase.LoadAssetAtPath<SpriteAtlas>(row.path);
+            if(apply) {
+                Need(!atlas,"Occupied atlas path"); Folder(row.path);
+                atlas=CreateNative(new SpriteAtlas(),row.path,row.guid,4343727234628468602L);
+                atlas.Add(originals.ToArray()); AssetReadback.ConfigureAtlas(atlas,row.path,row.name); atlas.SetIncludeInBuild(true);
+                var settings=atlas.GetPackingSettings(); settings.enableRotation=false; settings.enableTightPacking=false; atlas.SetPackingSettings(settings);
+                EditorUtility.SetDirty(atlas); AssetDatabase.SaveAssetIfDirty(atlas);
+            }
+            Need(atlas && atlas.GetPackables().Select(Id).OrderBy(s=>s).SequenceEqual(originals.Select(Id).OrderBy(s=>s)),"Native atlas packables differ");
+            SpriteAtlasUtility.PackAtlases(new[]{atlas},EditorUserBuildSettings.activeBuildTarget);
+            foreach(Sprite s in originals) Need(atlas.CanBindTo(s),"Atlas cannot bind native Sprite "+s.name);
+            report.observations.Add("atlas "+Id(atlas)+" "+atlas.spriteCount);
+        }
+        return replacements;
+    }
+#else
+    static Dictionary<string,Sprite> Atlases(Job j,bool apply,Report r) {
+        Need(j.atlases.Length==0,"Sprite authoring package is required");
+        return new Dictionary<string,Sprite>();
+    }
+#endif
+    static void Materials(Job j,bool apply,Report r) {
+        foreach(var row in j.shaders) {
+            var program=AssetDatabase.LoadAssetAtPath<Shader>(row.shader);
+            Need(program && Id(program)==row.guid+":4800000" && program.name==row.shaderName &&
+                !ShaderUtil.ShaderHasError(program),"Target ShaderLab identity/compilation differs "+row.shader);
+            r.observations.Add("shader "+Id(program)+" "+program.name);
+        }
+        foreach(var row in j.materials) {
+            var mat=Asset<Material>(row.target);
+            var shader=AssetDatabase.LoadAssetAtPath<Shader>(row.shader);
+            Need(shader && shader.name==row.shaderName && !ShaderUtil.ShaderHasError(shader),"Target shader cannot compile "+row.shader);
+            if(apply) {
+                var so=new SerializedObject(mat);
+                so.FindProperty("m_Shader").objectReferenceValue=shader;
+                so.ApplyModifiedPropertiesWithoutUndo(); AssetDatabase.SaveAssetIfDirty(mat);
+            }
+            Need(mat.shader==shader,"Material lost target shader");
+            var saved=new SerializedObject(mat);
+            foreach(var f in row.floats) Need(Property(saved,"m_Floats",f.name).floatValue==f.value,"Original material float differs: "+f.name);
+            foreach(var c in row.colors) Need(Property(saved,"m_Colors",c.name).colorValue==c.value,"Original material color differs: "+c.name);
+            r.observations.Add("material "+Id(mat)+" "+Id(shader)+" "+row.floats.Length+" "+row.colors.Length);
+        }
+    }
+    static SerializedProperty Property(SerializedObject so,string group,string name) {
+        var items=so.FindProperty("m_SavedProperties."+group);
+        for(int i=0;i<items.arraySize;i++) {
+            var entry=items.GetArrayElementAtIndex(i);
+            if(entry.FindPropertyRelative("first").stringValue==name) return entry.FindPropertyRelative("second");
+        }
+        throw new InvalidDataException("Missing saved material property "+name);
+    }
+    static void FontCaches(Job job,bool apply,Report report) {
+        foreach(var row in job.fontCaches) {
+            var asset=Asset<TMPro.TMP_FontAsset>(row.target); var font=Asset<Font>(row.font);var mat=Asset<Material>(row.material);
+            var so=new SerializedObject(asset);
+            var pages=so.FindProperty("m_AtlasTextures");
+            Need(pages.arraySize==1 && asset.glyphTable.Count==0 && asset.characterTable.Count==0 &&
+                (int)asset.atlasPopulationMode==1 && asset.atlasWidth==row.width && asset.atlasHeight==row.height,
+                "Expected a source-empty dynamic TMP cache");
+            var page=pages.GetArrayElementAtIndex(0).objectReferenceValue as Texture2D;
+            if(apply) {
+                if(!page) {
+                    page=new Texture2D(1,1,TextureFormat.Alpha8,false,true){name=row.pageName,
+                        filterMode=(FilterMode)row.filter,wrapMode=(TextureWrapMode)row.wrap};
+                    page.LoadRawTextureData(new byte[]{0}); page.Apply(false,false);
+                    page=CreateNative(page,row.pagePath,row.pageGuid,2800000L);
+                    pages.GetArrayElementAtIndex(0).objectReferenceValue=page;
+                }
+                var source=so.FindProperty("m_SourceFontFile");
+                Need(!source.objectReferenceValue || source.objectReferenceValue==font,"Dynamic font typeface conflict");
+                source.objectReferenceValue=font;
+                so.FindProperty("m_SourceFontFileGUID").stringValue=row.font.guid;
+                var editorFont=so.FindProperty("m_SourceFontFile_EditorRef");
+                if(editorFont!=null) editorFont.objectReferenceValue=font;
+                so.ApplyModifiedPropertiesWithoutUndo();
+                Need(!mat.mainTexture || mat.mainTexture==page,"Dynamic font material contains another atlas");
+                mat.mainTexture=page; EditorUtility.SetDirty(mat); EditorUtility.SetDirty(asset);
+                AssetDatabase.SaveAssetIfDirty(asset); AssetDatabase.SaveAssetIfDirty(mat);
+            }
+            Need(page && AssetDatabase.GetAssetPath(page)==row.pagePath && Id(page).StartsWith(row.pageGuid+":",StringComparison.Ordinal) &&
+                page.width==1 && page.height==1 && page.GetRawTextureData<byte>()[0]==0 && page.format==TextureFormat.Alpha8 &&
+                asset.atlasTextures[0]==page && asset.sourceFontFile==font && mat.mainTexture==page,
+                "Saved empty glyph cache or typeface differs");
+            report.observations.Add("dynamic font "+Id(asset)+" "+Id(page)+" "+Id(font)+" source-empty 0x0 target-empty 1x1");
+        }
+    }
+    static void SkeletonData(Job j,bool apply,Report report) {
+        foreach(var rig in j.skeletons.GroupBy(x=>x.data.guid).Select(g=>g.First())) {
+            var asset=Asset<ScriptableObject>(rig.data);
+            Need(asset.GetType().Assembly.GetName().Name=="spine-unity","Expected native Spine SDK data asset");
+            var so=new SerializedObject(asset);
+            var source=(TextAsset)so.FindProperty("skeletonJSON").objectReferenceValue;
+            Need(source && Hash(source.bytes)==rig.binarySha256 && so.FindProperty("scale").floatValue==rig.scale,"Skeleton binary or scale differs");
+            foreach(var page in rig.pages) Need(Asset<Material>(page.material).mainTexture==Asset<Texture2D>(page.texture),"Atlas page texture differs "+page.name);
+            var modifiers=so.FindProperty("skeletonDataModifiers"); string path=rig.curvePath;
+            var typ=Type.GetType("Grea.Editable.GreaSpineBoneTimelines, Grea.EditableSpine",true);
+            if(apply) {
+                Need(modifiers.arraySize==0,"Unexpected existing skeleton modifiers"); Folder(path);
+                var curves=(ScriptableObject)typ.GetMethod("Capture").Invoke(null,new object[]{asset});
+                curves=CreateNative(curves,path,rig.curveGuid,11400000L);
+                modifiers.arraySize=1;modifiers.GetArrayElementAtIndex(0).objectReferenceValue=curves;
+                so.ApplyModifiedPropertiesWithoutUndo(); AssetDatabase.SaveAssetIfDirty(asset);
+            }
+            var output=AssetDatabase.LoadAssetAtPath<ScriptableObject>(path);
+            Need(output && modifiers.arraySize==1 && modifiers.GetArrayElementAtIndex(0).objectReferenceValue==output,"Animation modifier binding differs");
+            asset.GetType().GetMethod("Clear").Invoke(asset,null);
+            var data=asset.GetType().GetMethod("GetSkeletonData").Invoke(asset,new object[]{false});
+            Need(data!=null && (string.IsNullOrEmpty(rig.animation) || data.GetType().GetMethod("FindAnimation").Invoke(data,new object[]{rig.animation})!=null),"Source animation cannot be parsed");
+            var tracks=new SerializedObject(output).FindProperty("tracks");
+            int keys=0; for(int i=0;i<tracks.arraySize;i++) keys+=tracks.GetArrayElementAtIndex(i).FindPropertyRelative("keys").arraySize;
+            report.observations.Add("skeleton "+Id(asset)+" "+rig.version+" "+Id(output)+" "+tracks.arraySize+" "+keys);
+        }
+    }
+    static Type BindingType(string name) {
+        return TypeCache.GetTypesDerivedFrom<MonoBehaviour>().Single(t=>t.FullName=="Grea.Editable."+name);
+    }
+    static void SceneContents(Job j,string path,bool apply,Dictionary<string,Sprite> sprites,Report report) {
+        var scene=EditorSceneManager.OpenScene(path,OpenSceneMode.Single);
+        var guid=AssetDatabase.AssetPathToGUID(path);
+        Need(j.images.Select(x=>x.target).Concat(j.fonts.Select(x=>x.target)).Concat(j.skeletons.Select(x=>x.target))
+            .Where(x=>x.asset==path).All(x=>x.guid==guid),"Source scene GUID differs");
+        var objects=new Dictionary<string,Component>();
+        foreach(var go in scene.GetRootGameObjects()) foreach(var c in go.GetComponentsInChildren<Component>(true)) {
+            if(!c) continue;
+            objects.Add(unchecked((long)GlobalObjectId.GetGlobalObjectIdSlow(c).targetObjectId).ToString(),c);
+        }
+        foreach(var row in j.images.Where(x=>x.target.asset==path)) {
+            var image=objects[row.target.localId] as Image;
+            var old=Asset<Sprite>(row.original); var desired=sprites[Id(old)];
+            Need(image && image.sprite==(apply?old:desired),"Image does not reference expected source Sprite "+row.target.localId);
+            if(apply) image.sprite=desired;
+            report.observations.Add("image "+path+" "+row.target.localId+" "+Id(image.sprite));
+        }
+        foreach(var row in j.fonts.Where(x=>x.target.asset==path)) {
+            var t=objects[row.target.localId] as Text; var font=Asset<Font>(row.font);
+            Need(t && t.font==font && Hash(File.ReadAllBytes(row.font.asset))==row.fontSha256,"Text does not use the source typeface");
+            Need(FontEngine.LoadFontFace(font,Math.Max(1,t.fontSize))==FontEngineError.Success,"Source font face cannot open");
+            var present=new List<string>(); var missing=new List<string>();
+            string text=row.text ?? "";
+            for(int i=0;i<text.Length;i++) {
+                int code=char.ConvertToUtf32(text,i);
+                if(code>65535) i++;
+                if(char.IsWhiteSpace(char.ConvertFromUtf32(code),0)) continue;
+                var bucket=FontEngine.TryGetGlyphIndex((uint)code,out uint index) && index!=0 ? present : missing;
+                bucket.Add(code.ToString("X"));
+            }
+            report.observations.Add("font "+path+" "+row.target.localId+" "+Id(font)+" glyphs="+string.Join(",",present)+" missing="+string.Join(",",missing));
+        }
+        foreach(var rig in j.skeletons.Where(x=>x.target.asset==path)) {
+            var c=objects[rig.target.localId]; var so=new SerializedObject(c);
+            Need(c.GetType().FullName=="Spine.Unity.SkeletonGraphic" && c.GetType().Assembly.GetName().Name=="spine-unity" &&
+                so.FindProperty("skeletonDataAsset").objectReferenceValue==Asset<ScriptableObject>(rig.data) &&
+                so.FindProperty("m_Material").objectReferenceValue==Asset<Material>(rig.material) &&
+                so.FindProperty("startingAnimation").stringValue==rig.animation && so.FindProperty("initialSkinName").stringValue==rig.skin &&
+                so.FindProperty("startingLoop").boolValue==rig.loop,"Source scene skeleton consumer differs");
+            report.observations.Add("animated consumer "+path+" "+rig.target.localId+" "+rig.animation);
+        }
+        foreach(var table in j.tables) foreach(var bind in table.bindings.Where(x=>x.target.asset==path)) {
+            var text=objects[bind.target.localId] as Text;
+            var type=BindingType(table.type); var target=AssetDatabase.LoadAssetAtPath<TextAsset>(table.path);
+            var comp=objects[bind.readerLocalId];
+            Need(comp.GetType()==type && comp.gameObject==text.gameObject,"Table reader identity or owner differs");
+            var so=new SerializedObject(comp);
+            Need(so.FindProperty("table").objectReferenceValue==target && so.FindProperty("rowId").longValue==bind.id &&
+                so.FindProperty("target").objectReferenceValue==text,"Saved configuration binding differs");
+            type.GetMethod("Refresh").Invoke(comp,null); Need(text.text==bind.value,"Actual configuration value differs");
+            report.observations.Add("table "+path+" "+bind.target.localId+" "+bind.id+" "+text.text+" reader="+bind.readerLocalId);
+        }
+        if(apply) {EditorSceneManager.MarkSceneDirty(scene);Need(EditorSceneManager.SaveScene(scene),"Could not save source scene");}
+    }
+    public static void Run() {
+        string path=Environment.GetEnvironmentVariable("GREA_EDITABLE_JOB"); var bytes=File.ReadAllBytes(path);
+        var j=JsonUtility.FromJson<Job>(System.Text.Encoding.UTF8.GetString(bytes));
+        var phase=Environment.GetEnvironmentVariable("GREA_EDITABLE_PHASE");
+        var r=new Report {phase=phase,version=Application.unityVersion,pid=System.Diagnostics.Process.GetCurrentProcess().Id,jobSha256=Hash(bytes)};
+        foreach(var file in j.sdkAssemblies ?? Array.Empty<string>()) {
+            var importer=AssetImporter.GetAtPath(file) as PluginImporter;
+            Need(importer && importer.GetCompatibleWithAnyPlatform() && importer.GetCompatibleWithEditor(),
+                 "SDK has incompatible Editor or Player import settings: "+file);
+            r.observations.Add("sdk "+file+" "+AssetDatabase.AssetPathToGUID(file)+" editor+player");
+        }
+        if(phase=="discover") {
+            FontCaches(j,true,r);
+            foreach(var row in j.scripts) {
+                var script=AssetDatabase.LoadAllAssetsAtPath(j.sdk).OfType<MonoScript>().Single(s=>s.GetClass()?.FullName==row.type);
+                Need(script.GetClass().Assembly.GetName().Name=="spine-unity","Unexpected Spine SDK assembly");
+                var id=Id(script).Split(':');r.scripts.Add(new Script {type=row.type,guid=id[0],localId=id[1]});
+            }
+        } else {
+            bool apply=phase=="apply"; Need(apply || phase=="cold","Unknown native phase");
+            if(apply && j.atlases.Length>0) EditorSettings.spritePackerMode=SpritePackerMode.AlwaysOnAtlas;
+            Materials(j,apply,r); FontCaches(j,apply,r); SkeletonData(j,apply,r);
+            var sprites=Atlases(j,apply,r);
+            foreach(var scene in j.scenes) SceneContents(j,scene,apply,sprites,r);
+            r.observations.Sort(StringComparer.Ordinal);
+        }
+        File.WriteAllText(Path.Combine(Environment.GetEnvironmentVariable("GREA_EDITABLE_OUTPUT"),phase+".json"),JsonUtility.ToJson(r,true));
+    }
+}
+}

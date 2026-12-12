@@ -7,6 +7,8 @@ FRAME = '00000000-0000-0000-0000-000000000001'
 TEXTURE = '00000000-0000-0000-0000-000000000002'
 PREFAB = '00000000-0000-0000-0000-000000000003'
 FONT = '00000000-0000-0000-0000-000000000004'
+LAUNCH_SCENE = '00000000-0000-4000-8000-000000000015'
+LAUNCH_URL = 'db://assets/scenes/relay.scene'
 
 
 def custom(typ, data, deps=()):
@@ -21,6 +23,34 @@ def normal(objects):
         masks.append([i, *range(len(keys)), len(keys)+1])
         values.append([i, *[obj[k] for k in keys]])
     return [1,[],[],classes,masks,values,[],[],[],[],[]]
+
+
+def creator34_launch_fixture(root):
+    """Published JSON entry with a decoy scene and an explicitly redirected startup."""
+    test_scene = '00000000-0000-4000-8000-000000000014'
+    test_url = 'db://assets/scenes/test.scene'
+    main = root / 'assets/main'
+    launch = root / 'assets/start'
+    for bundle, identity, title, child in (
+            (main, test_scene, 'TestScene', 'Decoy'),
+            (launch, LAUNCH_SCENE, 'RelayScene', 'RelayOrigin')):
+        path = bundle / 'import' / identity[:2] / (identity + '.a.json')
+        path.parent.mkdir(parents=True)
+        write_json(path, normal([
+            {'__type__': 'cc.SceneAsset', 'scene': {'__id__': 1}},
+            {'__type__': 'cc.Scene', '_name': title, '_children': [{'__id__': 2}], '_components': []},
+            {'__type__': 'cc.Node', '_name': child, '_parent': {'__id__': 1}, '_children': [],
+             '_components': [], '_lpos': {'x': 0, 'y': 132, 'z': 0}},
+        ]))
+    write_json(main / 'config.sample.json', dict(name='main', uuids=[test_scene, LAUNCH_SCENE],
+        scenes={test_url: 0, LAUNCH_URL: 1}, deps=['start'], redirect=[1, 0],
+        versions={'import': [0, 'a']}))
+    write_json(launch / 'config.sample.json', dict(name='start', uuids=[LAUNCH_SCENE],
+        scenes={LAUNCH_URL: 0}, versions={'import': [0, 'a']}))
+    settings = root / 'src/settings.sample.json'
+    settings.parent.mkdir()
+    write_json(settings, dict(CocosEngine='3.4.1', launchScene=LAUNCH_URL))
+    return settings
 
 
 def fixture(root):

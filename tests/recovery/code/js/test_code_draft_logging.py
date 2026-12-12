@@ -1,4 +1,4 @@
-"""Logging adapter unit tests; the fake sink is not Unity acceptance."""
+"""Logging calls resolve on the source global object; the host decides where output goes."""
 import json
 import re
 import subprocess
@@ -14,23 +14,21 @@ function make(){console.info("created");return new Object();}
 function unknown(){return console.table("kept");}'''
 
 
-def test_global_logging_adapter_does_not_replace_shadowed_or_unknown_api(tmp_path):
+def test_logging_calls_are_global_lookups_and_never_name_the_engine(tmp_path):
     source=tmp_path/'input.js';source.write_text(SOURCE)
     result=prepare(source)
-    text='\n'.join(v.decode()for k,v in result['files'].items()if k.endswith('.cs'))
+    text='\n'.join(v.decode()for k,v in result['files'].items()if k.endswith('.cs') and '/Support/' not in k)
+    assert 'UnityEngine' not in text
     assert '(console).log("kept")' in text
-    # An unshadowed, unmapped console member resolves on the source global object.
-    assert '.Global.console).table("kept")' in text
-    assert 'global::UnityEngine.Debug.LogWarning' in text
-    assert 'global::UnityEngine.Debug.LogError' in text
-    assert 'new object[] { tick(1), tick(2), tick(3) }' in text
-    assert 'platform_log_arguments_approximation' in str(result['report']) or any(
-        b'platform_log_arguments_approximation' in v for k,v in result['files'].items()if k.endswith('.json'))
+    assert '.Global.console).table("kept")' in text and '.Global.cc).warn()' in text
+    host=result['report']['hostSurface']
+    assert [row['name'] for row in host['hostGlobals']] == ['cc']
+    assert {m['path'] for m in host['hostGlobals'][0]['topMembers']} == {'cc.warn', 'cc.error', 'cc.log'}
 
 
-def test_log_arguments_evaluate_once_in_order_and_keep_value_context(tmp_path):
+def test_log_arguments_evaluate_once_in_order_and_reach_the_host_sink(tmp_path):
     tools,refs=toolchain()
-    source=tmp_path/'input.js';source.write_text(SOURCE[:SOURCE.index('function unknown')])
+    source=tmp_path/'input.js';source.write_text(SOURCE)
     result=prepare(source);paths=[];classes={}
     for rel,data in result['files'].items():
         if not rel.endswith('.cs'):continue
@@ -38,26 +36,25 @@ def test_log_arguments_evaluate_once_in_order_and_keep_value_context(tmp_path):
         text=data.decode();owner_match=re.search(r'public partial class (\w+)',text)
         if owner_match is None:continue  # Shared adapters are not recovered source hosts.
         owner=owner_match[1]
-        for name in ('Logs','Nested','Single','Shadow','Make'):
+        for name in ('Logs','Nested','Single','Shadow','Make','Unknown'):
             if ' '+name+'(' in text:classes[name]=owner+'.'+name
     harness='''using System; using System.Collections.Generic; using SOURCE_NS;
-namespace UnityEngine {public class Object {} public static class Debug {
- public static List<(string,object)> Events=new List<(string,object)>();
- public static void Log(object value){Events.Add(("log",value));}
- public static void LogWarning(object value){Events.Add(("warn",value));}
- public static void LogError(object value){Events.Add(("error",value));}
-}}
 public class LocalConsole {public dynamic log(dynamic value){return value;}}
 class Check {static int Main(){
- var trace=new List<int>();Func<dynamic,dynamic> tick=x=>{if(UnityEngine.Debug.Events.Count!=0)throw new Exception("early log");trace.Add((int)x);return x;};
+ var events=new List<(string,string)>();
+ HELPER.LogSink=(level,text)=>events.Add((level,text));
+ // The engine namespace is the host's: bind its log calls to the same sink, as a host profile would.
+ var cc=new HELPERObject();
+ foreach(var level in new[]{"log","warn","error"}){var sink=level;cc.Add(level,HELPER.HostFunction(0,(r,a)=>{HELPER.Report(sink,a);return HELPER.Undefined;}));}
+ HELPER.DefineGlobal("cc",cc);
+ var trace=new List<int>();Func<dynamic,dynamic> tick=x=>{if(events.Count!=0)throw new Exception("early log");trace.Add((int)x);return x;};
  if(!HELPER.IsUndefined((object)Logs(tick)) || string.Join(",",trace)!="1,2,3")return 1;
- var e=UnityEngine.Debug.Events;
- if(e.Count!=5||e[0].Item1!="log"||!Equals(e[0].Item2,"1 2 3")||e[1].Item1!="warn"||!Equals(e[1].Item2,""))return 2;
- if(e[2].Item1!="error"||!Equals(e[2].Item2,"x")||!Equals(e[3].Item2,"i")||!Equals(e[4].Item2,"d"))return 3;
- e.Clear();if(!HELPER.IsUndefined((object)Nested())||e.Count!=2||!Equals(e[0].Item2,"inner")||!Equals(e[1].Item2,"undefined outer"))return 4;
- e.Clear();var token=new object();if(!HELPER.IsUndefined((object)Single(token))||e.Count!=1||!object.ReferenceEquals(e[0].Item2,token))return 5;
- if(Shadow(new LocalConsole())!="kept"||e.Count!=1)return 6;
- object made=Make();if(!HELPER.InstanceOf(made,(object)HELPER.ObjectConstructor)||e.Count!=2||!Equals(e[1].Item2,"created"))return 7;
+ if(events.Count!=5||events[0]!=("log","1 2 3")||events[1]!=("warn","")||events[2]!=("error","x")||events[3]!=("info","i")||events[4]!=("debug","d"))return 2;
+ events.Clear();if(!HELPER.IsUndefined((object)Nested())||events.Count!=2||events[0]!=("log","inner")||events[1]!=("log","undefined outer"))return 3;
+ events.Clear();if(!HELPER.IsUndefined((object)Single("token"))||events.Count!=1||events[0]!=("log","token"))return 4;
+ if(Shadow(new LocalConsole())!="kept"||events.Count!=1)return 5;
+ object made=Make();if(!HELPER.InstanceOf(made,(object)HELPER.ObjectConstructor)||events.Count!=2||events[1]!=("info","created"))return 6;
+ if(!HELPER.IsUndefined((object)Unknown()))return 7;
  return 0;}}
 '''.replace('SOURCE_NS',result['report']['namespace']).replace(
         'HELPER', result['report']['expressionAdapters'][0]['path'].rsplit('/',1)[-1][:-3])

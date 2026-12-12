@@ -23,8 +23,8 @@ def validate(project, base, rows, scripts, dump):
     for row in rows:
         rel = Path(row['asset'])
         target = project / rel
-        if (rel.is_absolute() or '..' in rel.parts or '\\' in str(rel)
-                or not str(rel).startswith('Assets/Game/Scripts/')
+        if (rel.is_absolute() or '..' in rel.parts or '\\' in row['asset']
+                or not rel.as_posix().startswith('Assets/Game/Scripts/')
                 or target.suffix != '.asmdef' or target in changes
                 or any(p.is_symlink() for p in (target, *target.parents))):
             raise ValueError('Invalid assembly definition target')

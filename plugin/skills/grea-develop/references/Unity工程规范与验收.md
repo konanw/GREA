@@ -161,3 +161,28 @@ A5 仅针对获准的既有工程迁移；参考工程不能代替它。无法�
 - [Unity UI 框架迁移](UnityUI框架迁移.md)
 - [游戏构建与版本发布](../../grea-release/references/游戏构建与版本发布.md)
 - [测试验收与结果交付](../../grea/references/测试验收与结果交付.md)
+
+## 用固定重放刷新已装配源码
+
+使用 `grea project refresh-unity-sources-plan` 对照已装配工程、旧重放和新重放。工程内应已有 `assemble-unity-sources` 的装配回执。两份重放须为闭合编译成功的产物，来源元数据和选取范围一致。
+
+- 请求填 `schemaVersion: 1`、`project`、`scriptsRoot`、`assemblies`、`old`、`new`。两份重放各填带 `path` 和 `sha256` 的 `receipt`、`inputs`、`methods`，以及 `candidates` 目录。对应材料是 `replay.json`、工具包的 `replay-inputs.json`、`Corpus/methods.jsonl` 和 `Corpus/Candidates`。候选树、编译闭包和回执中的精简方法台账会按重放的 SHA-256 校验。
+- 可用 `localLayer` 固定一份本地层 JSON。其 `schemaVersion` 为 1，`files` 和 `members` 均为数组。每项填相对 `scriptsRoot` 的 `path`、当前文件的 `sha256` 和保留 `reason`。成员额外填 `metadataMethodIndex` 或计划列出的精确 `member` 键。整个文件的保护优先级覆盖重放，同一路径只用一种保护粒度。
+- 计划记录源码及 `.meta` 的前后哈希、旧和新重放哈希、分类及成员决定。Roslyn 对照方法、构造函数、字段等成员的语法。两边同时编辑的成员经过唯一绑定且新台账为 `matched_*` 时采用新成员，其余保留本地并记录决定。无法绑定的显式保护、重叠增删、并发的声明结构变化及涉及预处理指令的双边源码变更会生成阻塞计划。
+- 存量脚本的 `.meta` 按原字节保留。新增脚本先找原装配使用的隔离脚本槽，槽不存在时用 `grea/unity/editable-assets/1/` 的项目相对路径 GUID。计划和应用时都会检查新增 GUID 是否与工程现有资产冲突。只改选定程序集的脚本及其同名 `.meta`。
+- 需要成员级合并或核验成员保护时，计划使用本机 .NET 8 SDK 中的 Roslyn。可先用工程已有的离线编译配置核对计划输出的 `Scripts/`。应用核对计划、当前程序集文件清单、装配回执和 `Scripts/` 的 SHA-256，在独立事务目录保留 before-image 和待写入副本，逐文件原子替换并全量复验。应用失败会尝试回滚。
+
+```sh
+grea project refresh-unity-sources-plan --request request.json --expected-request <SHA256> --out refresh-plan
+grea project refresh-unity-sources-apply --plan refresh-plan/plan.json --expected-plan <SHA256> --out refresh-transaction
+```
+
+`receipt.json` 记录实际安装的文件和成员选择。两条命令都是离线操作。Editor 导入、运行及行为验收使用工程各自的验收入口。
+
+## 裁剪不可达 C# 声明
+
+`grea code rewrite-prune` 使用 `Standalone=…` 和 `Editor=…` 两份 `rewrite-delift` 格式的编译清单分析 Unity 工程。先用 `--plan --report <文件>` 查看每个删除声明、文件和行数，再用相同的输入与 `--apply` 编译两份候选并写入。计划文件放在 Unity 工程外。源文件、编译输入、根规则或删除候选发生变化时重新生成计划。
+
+`--keep` 接收 JSON 根清单。`types` 是含 `name` 的对象数组，可提供 `assembly` 和 `members: true`。`members` 使用 `程序集|Roslyn 文档 ID`，例如 `Example|M:Sample.Controller.OnActivate`。`files` 使用 `Assets/` 下的项目相对路径，`assemblies` 使用程序集名称。
+
+`reflection` 可为已查明来源的动态查询提供保留范围。每项写明 `origin`（调用所在成员的程序集和文档 ID）、`kind`、`reason` 和 `names`，类型查询也可用 `derivedFrom` 指定基类型。计划记录应用的规则和仍未收窄的动态查询。运行时可从外部输入任意新名称的调用应使用默认保守分析。

@@ -5,6 +5,18 @@ using UnityEngine.UI;
 [RequireComponent(typeof(RectTransform), typeof(CanvasRenderer))]
 public sealed class NativeInputBlockerSurface : MaskableGraphic
 {
+    [SerializeField] private Selectable control;
+    public bool FollowsControl => !ReferenceEquals(control, null);
+
+    public void FollowControl(Selectable value)
+    {
+        control = value;
+        canvasRenderer.cullTransparentMesh = false;
+    }
+
+    public override bool Raycast(Vector2 point, Camera eventCamera) =>
+        (!FollowsControl || control && control.isActiveAndEnabled) && base.Raycast(point, eventCamera);
+
     protected override void OnPopulateMesh(VertexHelper helper)
     {
         helper.Clear();

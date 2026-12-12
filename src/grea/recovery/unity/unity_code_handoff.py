@@ -55,7 +55,7 @@ def declarations(raw, root, assemblies):
         if signatures or field_lines or re.search(r'\benum\b',declaration):
             folder=re.sub(r'[^A-Za-z0-9_.-]','_',assembly)
             dest=root/folder/(str(type_id)+'.cs.txt');dest.parent.mkdir(parents=True,exist_ok=True)
-            dest.write_text('// Metadata declaration draft; excluded from Unity compilation.\n// TODO: restore every method body from original code evidence; no business logic recovered here.\n'+block,encoding='utf-8')
+            dest.write_text('// Metadata declaration draft; excluded from Unity compilation.\n// TODO: restore every method body from original code evidence; no business logic recovered here.\n'+block,encoding='utf-8', newline="\n")
             row.update(path=dest.relative_to(root.parent.parent).as_posix(),sha256=sha(read(dest,max_bytes=128*1024**2)),status='declaration-draft')
         else:row['status']='empty-original-declaration-indexed-not-generated'
         records.append(row)

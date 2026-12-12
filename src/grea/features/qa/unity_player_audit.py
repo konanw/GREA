@@ -110,7 +110,7 @@ def main(argv=None):
         if output.exists():reject('OUTPUT_EXISTS','Output must be a new file')
         if a.policy.stat().st_size>1024*1024:reject('POLICY_BUDGET','Policy exceeds 1 MiB')
         result=audit(a.manifest,a.managed,json.loads(a.policy.read_text(encoding='utf-8')))
-        with output.open('x') as stream:json.dump(result,stream,ensure_ascii=False,indent=2);stream.write('\n')
+        with output.open('x', newline="\n") as stream:json.dump(result,stream,ensure_ascii=False,indent=2);stream.write('\n')
         print(json.dumps(dict(status=result['status'],report=str(output),findings=len(result['findings']))));return 1 if result['findings'] else 0
     except (ValueError,OSError) as error:
         code=getattr(error,'code','INVALID_INPUT');print(json.dumps(dict(schema_version=1,tool='unity_player_audit',status='unsupported' if code=='UNSUPPORTED_BACKEND' else 'error',errors=[dict(code=code,message=str(error))])));return 1 if code=='UNSUPPORTED_BACKEND' else 2

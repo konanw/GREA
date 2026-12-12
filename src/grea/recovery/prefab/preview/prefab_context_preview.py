@@ -5,6 +5,7 @@ The caller supplies the frozen source manifest and the actual generated plan.
 """
 from __future__ import annotations
 
+from grea.recovery.targets.unity_namespaces import generated_source
 from grea.recovery.prefab.prefab_sync_instances import _extract_edges
 
 
@@ -98,6 +99,8 @@ def prepare_request(project, manifest, parent_id, target_id, output):
     write_json(out/'context-preview-request.json',request)
     helper = inside(out, str(standard.unity('importer').rsplit('/',1)[0])+'/UnityContextPreview.cs')
     helper.parent.mkdir(parents=True,exist_ok=True)
-    helper.write_bytes(files('grea.recovery.targets').joinpath('UnityContextPreview.cs').read_bytes())
-    return dict(status='prepared', occurrences=len(rows), entry='GreaRecoveryImporter.CaptureContextPreview',
+    namespace = ownership.get('generatedCodeRootNamespace')
+    helper.write_bytes(generated_source(files('grea.recovery.targets').joinpath('UnityContextPreview.cs').read_bytes(), namespace))
+    entry = ('Grea.' if namespace == 'Grea' else '') + 'GreaRecoveryImporter.CaptureContextPreview'
+    return dict(status='prepared', occurrences=len(rows), entry=entry,
                 request=str(out/'context-preview-request.json'), sourceManifestSha256=proof['sourceManifestSha256'])

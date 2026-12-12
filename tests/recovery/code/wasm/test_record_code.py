@@ -128,7 +128,7 @@ def test_explicit_data_holder_emits_only_complete_constructor_class(tmp_path):
     raw=bytearray((tmp_path/'metadata').read_bytes());table=struct.unpack_from('<I',raw,8+19*8)[0]
     struct.pack_into('<i',raw,table+36,2);struct.pack_into('<H',raw,table+64,1);struct.pack_into('<H',raw,table+76,0)
     (tmp_path/'metadata').write_bytes(raw);spec['metadata']['sha256']=hashlib.sha256(raw).hexdigest()
-    dump=(tmp_path/'dump').read_text();a=dump.index('// RVA: 0x0');z=dump.index('// RVA: 0x2');dump=(dump[:a]+dump[z:]).replace('public class Row : IRecord','public class Row');(tmp_path/'dump').write_text(dump);spec['dump']['sha256']=hashlib.sha256(dump.encode()).hexdigest()
+    dump=(tmp_path/'dump').read_text();a=dump.index('// RVA: 0x0');z=dump.index('// RVA: 0x2');dump=(dump[:a]+dump[z:]).replace('public class Row : IRecord','public class Row');(tmp_path/'dump').write_text(dump, newline="\n");spec['dump']['sha256']=hashlib.sha256(dump.encode()).hexdigest()
     r=prepare(args());assert r['generatedMethods']==1 and r['generatedTypes']==1
     assert 'public class Row {'in(tmp_path/'out/templates'/spec['types'][0]['asset']).read_text()
 
@@ -143,7 +143,7 @@ def test_record_abi_and_runtime_bindings_fail_closed(tmp_path,mutation):
     spec,args=fixture(tmp_path)
     if mutation=='wrong-version-type':
         dump=(tmp_path/'dump').read_text().replace('uint version','int version')
-        (tmp_path/'dump').write_text(dump);spec['dump']['sha256']=hashlib.sha256(dump.encode()).hexdigest()
+        (tmp_path/'dump').write_text(dump, newline="\n");spec['dump']['sha256']=hashlib.sha256(dump.encode()).hexdigest()
         r=prepare(args());assert r['generatedTypes']==0
     else:
         spec['runtimeHelpers']=[dict(role='initializeMetadata',moduleSha256='0'*64 if mutation=='foreign-helper'else spec['segments'][0]['sha256'],functionIndex=3,sha256='0'*64)]

@@ -1,0 +1,689 @@
+{
+  "scope": "Creator LTS constructor identity, Widget native layout from existing and dynamically added instances, and cold default SampleGame Player",
+  "unity": "6000.6.2f1 macOS Metal",
+  "engineSources": {
+    "2.4.15": {
+      "cocos2d/core/components/CCWidget.js": "da8f324673e521bd8fcf9f98edf971e318c2428bf1ea33e97e4d8279b2a76d96",
+      "cocos2d/core/base-ui/CCWidgetManager.js": "55f66d2f34dc81d97522fbf0ccbab2d6df00f0aa951af6951f55182577aad979",
+      "cocos2d/core/utils/base-node.js": "497fc8b106c1d35e6d8c26b788a72a8c208b33e9644fd978b60efa861b7fd8e6"
+    },
+    "3.8.8": {
+      "cocos/ui/widget.ts": "de2252139a843d9cf20cb9ac474da084f793b4b1d721c84148899eabb0b7324b",
+      "cocos/ui/widget-manager.ts": "cb360c946ce5200bfe2003e5737ceced132f12a5b59c9dbe82bad333d6f35ad3",
+      "cocos/scene-graph/node.ts": "ce9d9662b77114e40f6e47e4d14126dcfb6c765573dc5e7b6a35e0bdb7053593"
+    }
+  },
+  "apiReview": {
+    "baselineCommit": "2fe132cf",
+    "entrySha256": "21af08e48846f6ad1a2e0673b0c945358136723b1664f0cd1f6ec9b3df6c5cb5",
+    "sourceExpressions": 763,
+    "originalEntryReferences": 7385,
+    "baselineInventorySha256": "d8857812d6fd26872b16166e97d519e0c10ee57842ee6e7ecaa185d6ba3a836e",
+    "newInventorySha256": "549f5628896d109ffd89e4eb1c881a72256cc95a7bbc99993b745bef1369838b",
+    "familyCount": 95,
+    "decisions": {
+      "result_type_or_receiver_state_unverified": 439,
+      "binding_overlap_exact_member_unverified": 136,
+      "exact_provider": 2,
+      "requires_engine_state": 24,
+      "exact_member_requires_live_receiver": 3,
+      "partial_children_owner_unverified": 124,
+      "multiple_writers": 5,
+      "external_environment": 12,
+      "no_static_provider": 18
+    },
+    "families": {
+      "cc": {
+        "result_type_or_receiver_state_unverified": 316,
+        "binding_overlap_exact_member_unverified": 4,
+        "exact_provider": 1,
+        "requires_engine_state": 10,
+        "exact_member_requires_live_receiver": 3
+      },
+      "cc.Animation": {
+        "partial_children_owner_unverified": 9
+      },
+      "cc.AnimationClip": {
+        "partial_children_owner_unverified": 1
+      },
+      "cc.Assembler": {
+        "partial_children_owner_unverified": 4
+      },
+      "cc.Assembler2D": {
+        "multiple_writers": 5
+      },
+      "cc.Asset": {
+        "binding_overlap_exact_member_unverified": 4
+      },
+      "cc.AssetManager": {
+        "partial_children_owner_unverified": 8,
+        "result_type_or_receiver_state_unverified": 4
+      },
+      "cc.AssetManager.CacheManager": {
+        "external_environment": 1
+      },
+      "cc.AssetManager.Downloader": {
+        "partial_children_owner_unverified": 1
+      },
+      "cc.AssetManager.PackManager": {
+        "partial_children_owner_unverified": 1
+      },
+      "cc.AssetManager.Parser": {
+        "partial_children_owner_unverified": 1
+      },
+      "cc.AudioClip": {
+        "partial_children_owner_unverified": 1
+      },
+      "cc.AudioSource": {
+        "partial_children_owner_unverified": 1
+      },
+      "cc.BitmapFont": {
+        "requires_engine_state": 1
+      },
+      "cc.BlockInputEvents": {
+        "binding_overlap_exact_member_unverified": 1
+      },
+      "cc.BufferAsset": {
+        "requires_engine_state": 1
+      },
+      "cc.Button": {
+        "partial_children_owner_unverified": 1
+      },
+      "cc.Camera": {
+        "partial_children_owner_unverified": 8,
+        "result_type_or_receiver_state_unverified": 4
+      },
+      "cc.Canvas": {
+        "partial_children_owner_unverified": 13,
+        "result_type_or_receiver_state_unverified": 5
+      },
+      "cc.Color": {
+        "binding_overlap_exact_member_unverified": 1,
+        "result_type_or_receiver_state_unverified": 10
+      },
+      "cc.Component": {
+        "binding_overlap_exact_member_unverified": 3
+      },
+      "cc.Component.EventHandler": {
+        "binding_overlap_exact_member_unverified": 5
+      },
+      "cc.Director": {
+        "partial_children_owner_unverified": 5,
+        "result_type_or_receiver_state_unverified": 14
+      },
+      "cc.DynamicAtlasManager": {
+        "binding_overlap_exact_member_unverified": 8,
+        "result_type_or_receiver_state_unverified": 4
+      },
+      "cc.Easing": {
+        "result_type_or_receiver_state_unverified": 1
+      },
+      "cc.EditBox": {
+        "binding_overlap_exact_member_unverified": 4
+      },
+      "cc.EffectAsset": {
+        "binding_overlap_exact_member_unverified": 1
+      },
+      "cc.Event.EventTouch": {
+        "partial_children_owner_unverified": 4
+      },
+      "cc.Font": {
+        "requires_engine_state": 1
+      },
+      "cc.Game": {
+        "partial_children_owner_unverified": 4
+      },
+      "cc.Graphics": {
+        "binding_overlap_exact_member_unverified": 2
+      },
+      "cc.Intersection": {
+        "requires_engine_state": 1
+      },
+      "cc.JsonAsset": {
+        "requires_engine_state": 1
+      },
+      "cc.Label": {
+        "partial_children_owner_unverified": 3
+      },
+      "cc.LabelOutline": {
+        "binding_overlap_exact_member_unverified": 1
+      },
+      "cc.Layout": {
+        "partial_children_owner_unverified": 5
+      },
+      "cc.Mask": {
+        "partial_children_owner_unverified": 1
+      },
+      "cc.Mat4": {
+        "binding_overlap_exact_member_unverified": 3
+      },
+      "cc.Material": {
+        "binding_overlap_exact_member_unverified": 4,
+        "result_type_or_receiver_state_unverified": 3
+      },
+      "cc.MaterialVariant": {
+        "binding_overlap_exact_member_unverified": 2,
+        "result_type_or_receiver_state_unverified": 2
+      },
+      "cc.MeshRenderer": {
+        "partial_children_owner_unverified": 1
+      },
+      "cc.MotionStreak": {
+        "binding_overlap_exact_member_unverified": 2
+      },
+      "cc.Node": {
+        "binding_overlap_exact_member_unverified": 15,
+        "result_type_or_receiver_state_unverified": 35
+      },
+      "cc.Object": {
+        "binding_overlap_exact_member_unverified": 4
+      },
+      "cc.ParticleSystem": {
+        "partial_children_owner_unverified": 1
+      },
+      "cc.PhysicsBoxCollider": {
+        "external_environment": 1
+      },
+      "cc.PhysicsCircleCollider": {
+        "external_environment": 1
+      },
+      "cc.PhysicsCollider": {
+        "external_environment": 1
+      },
+      "cc.PhysicsPolygonCollider": {
+        "external_environment": 1
+      },
+      "cc.PolygonCollider": {
+        "requires_engine_state": 1
+      },
+      "cc.Prefab": {
+        "partial_children_owner_unverified": 1
+      },
+      "cc.ProgressBar": {
+        "partial_children_owner_unverified": 1
+      },
+      "cc.RayCastType": {
+        "external_environment": 1
+      },
+      "cc.Rect": {
+        "result_type_or_receiver_state_unverified": 1,
+        "binding_overlap_exact_member_unverified": 1
+      },
+      "cc.RenderComponent": {
+        "binding_overlap_exact_member_unverified": 9
+      },
+      "cc.RenderData": {
+        "requires_engine_state": 1
+      },
+      "cc.RenderFlow": {
+        "external_environment": 4
+      },
+      "cc.RenderTexture": {
+        "binding_overlap_exact_member_unverified": 8
+      },
+      "cc.RichText": {
+        "partial_children_owner_unverified": 4
+      },
+      "cc.RigidBody": {
+        "binding_overlap_exact_member_unverified": 1
+      },
+      "cc.RigidBodyType": {
+        "external_environment": 2
+      },
+      "cc.Scene": {
+        "binding_overlap_exact_member_unverified": 1
+      },
+      "cc.ScrollView": {
+        "partial_children_owner_unverified": 6
+      },
+      "cc.Scrollbar": {
+        "binding_overlap_exact_member_unverified": 1
+      },
+      "cc.Size": {
+        "result_type_or_receiver_state_unverified": 3
+      },
+      "cc.Slider": {
+        "partial_children_owner_unverified": 1
+      },
+      "cc.SortOrder": {
+        "requires_engine_state": 1
+      },
+      "cc.SortRoot": {
+        "binding_overlap_exact_member_unverified": 1
+      },
+      "cc.Sprite": {
+        "partial_children_owner_unverified": 2
+      },
+      "cc.SpriteFrame": {
+        "binding_overlap_exact_member_unverified": 2,
+        "result_type_or_receiver_state_unverified": 3
+      },
+      "cc.SubContextView": {
+        "binding_overlap_exact_member_unverified": 1
+      },
+      "cc.SystemEvent": {
+        "binding_overlap_exact_member_unverified": 2
+      },
+      "cc.SystemEvent.EventType": {
+        "binding_overlap_exact_member_unverified": 2
+      },
+      "cc.TTFFont": {
+        "requires_engine_state": 1
+      },
+      "cc.Texture2D": {
+        "partial_children_owner_unverified": 11
+      },
+      "cc.Toggle": {
+        "binding_overlap_exact_member_unverified": 1
+      },
+      "cc.ToggleContainer": {
+        "binding_overlap_exact_member_unverified": 1
+      },
+      "cc.Touch": {
+        "binding_overlap_exact_member_unverified": 1
+      },
+      "cc.Vec2": {
+        "result_type_or_receiver_state_unverified": 7,
+        "binding_overlap_exact_member_unverified": 3
+      },
+      "cc.Vec3": {
+        "binding_overlap_exact_member_unverified": 15,
+        "result_type_or_receiver_state_unverified": 5
+      },
+      "cc.Vec4": {
+        "binding_overlap_exact_member_unverified": 1
+      },
+      "cc.View": {
+        "result_type_or_receiver_state_unverified": 10,
+        "partial_children_owner_unverified": 6
+      },
+      "cc.WXSubContextView": {
+        "binding_overlap_exact_member_unverified": 2
+      },
+      "cc.Widget": {
+        "exact_provider": 1
+      },
+      "cc.WrapMode": {
+        "requires_engine_state": 5
+      },
+      "cc.audioEngine": {
+        "partial_children_owner_unverified": 16
+      },
+      "cc.internal": {
+        "partial_children_owner_unverified": 1
+      },
+      "cc.js": {
+        "result_type_or_receiver_state_unverified": 1
+      },
+      "cc.loader": {
+        "no_static_provider": 3
+      },
+      "cc.macro": {
+        "partial_children_owner_unverified": 2
+      },
+      "cc.misc": {
+        "result_type_or_receiver_state_unverified": 2
+      },
+      "cc.path": {
+        "result_type_or_receiver_state_unverified": 1
+      },
+      "cc.renderer": {
+        "binding_overlap_exact_member_unverified": 16,
+        "result_type_or_receiver_state_unverified": 8
+      },
+      "cc.sys": {
+        "no_static_provider": 15
+      },
+      "cc.textUtils": {
+        "binding_overlap_exact_member_unverified": 3
+      }
+    },
+    "familyReferences": {
+      "cc": 2143,
+      "cc.Label": 918,
+      "cc.Sprite": 533,
+      "cc.Component": 439,
+      "cc.Node": 438,
+      "cc.Animation": 422,
+      "cc.Vec3": 389,
+      "cc.Vec2": 182,
+      "cc.Layout": 142,
+      "cc.SpriteFrame": 119,
+      "cc.Button": 116,
+      "cc.View": 91,
+      "cc.WrapMode": 78,
+      "cc.Prefab": 77,
+      "cc.ProgressBar": 70,
+      "cc.renderer": 65,
+      "cc.Component.EventHandler": 64,
+      "cc.Graphics": 55,
+      "cc.Canvas": 52,
+      "cc.Texture2D": 46,
+      "cc.Director": 44,
+      "cc.ScrollView": 43,
+      "cc.RenderComponent": 41,
+      "cc.RichText": 41,
+      "cc.LabelOutline": 39,
+      "cc.Toggle": 37,
+      "cc.RenderTexture": 33,
+      "cc.Widget": 33,
+      "cc.Camera": 32,
+      "cc.EditBox": 29,
+      "cc.Material": 26,
+      "cc.AssetManager": 25,
+      "cc.audioEngine": 25,
+      "cc.Color": 24,
+      "cc.Assembler2D": 23,
+      "cc.sys": 23,
+      "cc.MaterialVariant": 17,
+      "cc.Mask": 16,
+      "cc.PhysicsPolygonCollider": 16,
+      "cc.BufferAsset": 15,
+      "cc.DynamicAtlasManager": 15,
+      "cc.RenderFlow": 15,
+      "cc.Assembler": 14,
+      "cc.Size": 14,
+      "cc.SystemEvent": 14,
+      "cc.SystemEvent.EventType": 14,
+      "cc.Object": 13,
+      "cc.PhysicsCollider": 13,
+      "cc.Rect": 13,
+      "cc.BlockInputEvents": 12,
+      "cc.ParticleSystem": 12,
+      "cc.SortOrder": 12,
+      "cc.Game": 11,
+      "cc.MotionStreak": 11,
+      "cc.RigidBody": 11,
+      "cc.SortRoot": 11,
+      "cc.PhysicsBoxCollider": 10,
+      "cc.misc": 10,
+      "cc.AssetManager.CacheManager": 9,
+      "cc.Asset": 8,
+      "cc.Event.EventTouch": 8,
+      "cc.Mat4": 8,
+      "cc.AnimationClip": 7,
+      "cc.AudioClip": 7,
+      "cc.Vec4": 7,
+      "cc.Slider": 6,
+      "cc.loader": 6,
+      "cc.BitmapFont": 5,
+      "cc.Easing": 5,
+      "cc.Font": 5,
+      "cc.Scene": 5,
+      "cc.ToggleContainer": 5,
+      "cc.textUtils": 4,
+      "cc.AudioSource": 3,
+      "cc.JsonAsset": 3,
+      "cc.PolygonCollider": 3,
+      "cc.RigidBodyType": 3,
+      "cc.TTFFont": 3,
+      "cc.WXSubContextView": 3,
+      "cc.macro": 3,
+      "cc.EffectAsset": 2,
+      "cc.Intersection": 2,
+      "cc.MeshRenderer": 2,
+      "cc.PhysicsCircleCollider": 2,
+      "cc.RenderData": 2,
+      "cc.Scrollbar": 2,
+      "cc.Touch": 2,
+      "cc.js": 2,
+      "cc.AssetManager.Downloader": 1,
+      "cc.AssetManager.PackManager": 1,
+      "cc.AssetManager.Parser": 1,
+      "cc.RayCastType": 1,
+      "cc.SubContextView": 1,
+      "cc.internal": 1,
+      "cc.path": 1
+    },
+    "rootFunctions": {
+      "cc.Class": {
+        "result_type_or_receiver_state_unverified": 1
+      },
+      "cc.ENGINE_VERSION.split": {
+        "binding_overlap_exact_member_unverified": 1,
+        "result_type_or_receiver_state_unverified": 3
+      },
+      "cc.Enum": {
+        "result_type_or_receiver_state_unverified": 8
+      },
+      "cc.blink": {
+        "requires_engine_state": 1,
+        "result_type_or_receiver_state_unverified": 1
+      },
+      "cc.delayTime": {
+        "requires_engine_state": 1
+      },
+      "cc.easeSineIn": {
+        "requires_engine_state": 1
+      },
+      "cc.easeSineInOut": {
+        "requires_engine_state": 1
+      },
+      "cc.easeSineOut": {
+        "requires_engine_state": 1
+      },
+      "cc.fadeIn": {
+        "requires_engine_state": 1
+      },
+      "cc.find": {
+        "exact_provider": 1,
+        "exact_member_requires_live_receiver": 3,
+        "result_type_or_receiver_state_unverified": 3
+      },
+      "cc.instantiate": {
+        "result_type_or_receiver_state_unverified": 37
+      },
+      "cc.mat4": {
+        "binding_overlap_exact_member_unverified": 1
+      },
+      "cc.moveTo": {
+        "requires_engine_state": 1,
+        "result_type_or_receiver_state_unverified": 1
+      },
+      "cc.repeatForever": {
+        "requires_engine_state": 1
+      },
+      "cc.rotateBy": {
+        "requires_engine_state": 1,
+        "result_type_or_receiver_state_unverified": 2
+      },
+      "cc.sequence": {
+        "requires_engine_state": 1
+      },
+      "cc.tween": {
+        "result_type_or_receiver_state_unverified": 228
+      },
+      "cc.v2": {
+        "result_type_or_receiver_state_unverified": 16
+      },
+      "cc.v3": {
+        "result_type_or_receiver_state_unverified": 16
+      },
+      "cc.winSize.height": {
+        "binding_overlap_exact_member_unverified": 1
+      },
+      "cc.winSize.width": {
+        "binding_overlap_exact_member_unverified": 1
+      }
+    },
+    "exactPaths": {
+      "exact_provider": [
+        "cc.find()",
+        "cc.Widget"
+      ],
+      "exact_member_requires_live_receiver": [
+        "cc.find().getComponent",
+        "cc.find().active",
+        "cc.find().getComponentInChildren"
+      ]
+    },
+    "tabSeparatedDetailSha256": "d288251ea5e7cb33d645a9e9d68e47765e495cd31b900f97d2704822d8a67889",
+    "semantics": "Rows follow the original 763 entry expressions by exact path and source hash. Decisions describe static binding evidence. Receiver state and runtime behavior require native checks."
+  },
+  "sampleGame": {
+    "sourceSha256": "21af08e48846f6ad1a2e0673b0c945358136723b1664f0cd1f6ec9b3df6c5cb5",
+    "inventorySha256": "811287e58a9b82065b5a5f8e8b4f0add1d354a6aef3f1aec34e667a6b988f764",
+    "sourceFiles": 16728,
+    "inputBytes": 809934334,
+    "conversion": "partial",
+    "freshSourceStages": true,
+    "cleanProjectReopenLogSha256": "42eb27aa8035312f689b1026f2e5a2a929608d51e6a90b4ceccf05deefe90c41",
+    "launchSceneSavedAndReopened": true,
+    "launchNodes": 32,
+    "packageSignature": "0f7cf673a1b8c824857759b0c3d902e545b8a8e45d01e827e5a938e7a91f1945",
+    "downstreamDiagnostics": {
+      "method": "Separate diagnostic Player, replacing only the message read with the stored stack in DescribeThrown. Matched the stack frame and IL offset to the generated C# and original source.",
+      "originalSourceAssembly": "2a805e6027d365ee6bc768d2ac0ac2abf2138087be0057b1e3783ec2c987a174",
+      "diagnosticSourceAssembly": "6823ac3c16a8b2b0cff1f8511fc909d87208c99ee46cc8031963e77e97e022b8",
+      "logSha256": "956174b03108b7915db570cc8e88f720c95f02cdac634f8ae84cec3f1922b4f6",
+      "ilSha256": "975da2fc1fa0cf543a90056293c758da01f4ad9aa84dbf1ac986053bb6ba5804",
+      "beforeI18n": {
+        "frame": "Initialize_1647_0>b__155 IL_020c",
+        "source": "updateBg reads cc.Canvas.instance.node.height",
+        "nullReceiver": "cc.Canvas.instance"
+      },
+      "afterNetworkCommands": {
+        "frame": "Initialize_661_0>b__3 IL_09d2",
+        "source": "sets this.modalBlocker.active = false after S.createModaler(...) returns null",
+        "origin": "engineStart passes this.modalBlocker into S.initialize. Preconditions include successful engineStart and a resolved modalBlocker reference.",
+        "reopenedSceneSerializedField": {
+          "sourceKey": "main:64516ea1-577c-4a09-9db8-7d249bfb8bc7",
+          "nativeFileId": 0,
+          "catalogKind": "cc.Prefab",
+          "catalogPath": "Assets/Game/Content/Prefabs/Common/ModalBlocker.prefab"
+        }
+      },
+      "pilotAndFinalExportedGameCSharpFilesMatched": 1592
+    },
+    "observerSourcePackageIdenticalToDefault": true,
+    "defaultPlayerDlls": {
+      "Assembly-CSharp": "7eabf8a0ae14ebb6d65b44d24c72edf745249e8ecbe59afbdd0d3b2024108cea",
+      "GreaRecovery.SourcePackage": "feacbfaedecc1307b44715805d5b02b1a4635c91737ff0b72036e6b87485ee4b"
+    },
+    "builds": {
+      "build.log": "90a9cacdc00d04bf560b9cd74caca7213ed3cf681641fbdb0748c66fbf76e74f",
+      "observer-build.log": "d2bf625b451a3b476f6f59a4147e8bffedc31ab150989d9559afa18877c6add0"
+    },
+    "naturalObservationSecondsPerRoute": 45,
+    "routes": [
+      {
+        "save": "fresh",
+        "sourceMainPid": 95512,
+        "defaultBuild": "GREA source Player scene=Assets/Game/Scenes/Source/main.unity index=0 graphics=Metal build=7f6da55bc5df4f1586250fdb16581251",
+        "stockLogSha256": "48b063c79480e00676158cb0e6491b2e3431d1482359fe74f23ddbe28da0665a",
+        "existingSaveSha256": null,
+        "beforeLaunchCallbacks": 1,
+        "screenshotVisibleScreen": "Loading artwork offset into the lower-left of the window with dark unused area",
+        "screenshotSha256": "72d3ed1d7287a44e0886b3f5d3a9a19221d6eca2c26ecff18b406f5129183779",
+        "nativeObserverPid": 95761,
+        "observerLogSha256": "4b0fc155bfd5e73cf5bfe64eb5fc1d9a34ffbda319ab6d20d7c8608d00318e50",
+        "sourceAndGeometryReadback": [
+          "natural active HomeScreen=0 visibleGraphics=0",
+          "Widget construct and inheritance",
+          "standalone constructor default actual=1 expected=1",
+          "layout-only node has no source Widget",
+          "dynamic constructor on existing layout actual=1 expected=1",
+          "dynamic identity and node",
+          "dynamic width actual=320 expected=320",
+          "dynamic height actual=240 expected=240",
+          "dynamic x actual=-20 expected=-20",
+          "dynamic y actual=-15 expected=-15",
+          "fraction margin width actual=290 expected=290",
+          "fraction margin x actual=-5 expected=-5",
+          "restore width after stretch actual=40 expected=40",
+          "mutually exclusive center actual=12 expected=12",
+          "imported source left actual=16.75 expected=16.75",
+          "imported source top actual=79 expected=79",
+          "existing widget identity",
+          "existing x actual=-155 expected=-155",
+          "existing y actual=105 expected=105",
+          "existing width actual=70 expected=70",
+          "existing height actual=50 expected=50"
+        ],
+        "mainOnLoadErrors": [],
+        "unhandledPromises": [
+          "Unhandled promise rejection: TypeError: Cannot perform runtime binding on a null reference"
+        ],
+        "windowPoints": [
+          375,
+          699
+        ]
+      },
+      {
+        "save": "returning",
+        "sourceMainPid": 95642,
+        "defaultBuild": "GREA source Player scene=Assets/Game/Scenes/Source/main.unity index=0 graphics=Metal build=7f6da55bc5df4f1586250fdb16581251",
+        "stockLogSha256": "fba19a924b9a016b1b86c99e671c94e13ed241a5fdb8dff40a4d12e2689512bb",
+        "existingSaveSha256": "bbfe3f8199d02372d4759b13a633eb9522bee0fc2902f20c99e23acbfeb8d13f",
+        "beforeLaunchCallbacks": 0,
+        "screenshotVisibleScreen": "Loading artwork offset into the lower-left of the window with dark unused area",
+        "screenshotSha256": "7e2d9458b960aa65cd82709a1585c1ef4696f524d8b1aacf7afab53f699e29be",
+        "nativeObserverPid": 95829,
+        "observerLogSha256": "9fb94268fdfc9d15eb972f5b2896c5c5c88732a50c11e5ce48c751269119d78b",
+        "sourceAndGeometryReadback": [
+          "natural active HomeScreen=0 visibleGraphics=0",
+          "Widget construct and inheritance",
+          "standalone constructor default actual=1 expected=1",
+          "layout-only node has no source Widget",
+          "dynamic constructor on existing layout actual=1 expected=1",
+          "dynamic identity and node",
+          "dynamic width actual=320 expected=320",
+          "dynamic height actual=240 expected=240",
+          "dynamic x actual=-20 expected=-20",
+          "dynamic y actual=-15 expected=-15",
+          "fraction margin width actual=290 expected=290",
+          "fraction margin x actual=-5 expected=-5",
+          "restore width after stretch actual=40 expected=40",
+          "mutually exclusive center actual=12 expected=12",
+          "imported source left actual=16.75 expected=16.75",
+          "imported source top actual=79 expected=79",
+          "existing widget identity",
+          "existing x actual=-155 expected=-155",
+          "existing y actual=105 expected=105",
+          "existing width actual=70 expected=70",
+          "existing height actual=50 expected=50"
+        ],
+        "mainOnLoadErrors": [],
+        "unhandledPromises": [
+          "Unhandled promise rejection: TypeError: Cannot perform runtime binding on a null reference"
+        ],
+        "windowPoints": [
+          375,
+          699
+        ]
+      }
+    ]
+  },
+  "creator38": {
+    "originalInputFiles": 74,
+    "version": "3.8.8",
+    "inputDescription": "Creator editor web-mobile publication",
+    "inventorySha256": "34e09f9174daec1fabd3e051c09a4535b1f79bcc34a6d2a190eeae1cb9a2aaa7",
+    "conversion": "partial",
+    "buildLogSha256": "5a820ce3a99799c5c12b7b03c68b9a0c32f4f3667b15fd2f91a2c68ad127f9d9",
+    "playerLogSha256": "de187fd977e41afc8830df1ee1d2a27df7485d998001157d16c3ab003b8daedd",
+    "existingWidgetFixture": "native constraints on an existing RectTransform; inspected through source getComponent",
+    "widgetReadback": [
+      "Widget construct and inheritance",
+      "standalone constructor default actual=1 expected=1",
+      "layout-only node has no source Widget",
+      "dynamic constructor on existing layout actual=1 expected=1",
+      "dynamic identity and node",
+      "dynamic width actual=320 expected=320",
+      "dynamic height actual=240 expected=240",
+      "dynamic x actual=-20 expected=-20",
+      "dynamic y actual=-15 expected=-15",
+      "fraction margin width actual=290 expected=290",
+      "fraction margin x actual=-5 expected=-5",
+      "restore width after stretch actual=40 expected=40",
+      "mutually exclusive center actual=12 expected=12",
+      "existing widget identity",
+      "existing x actual=-155 expected=-155",
+      "existing y actual=105 expected=105",
+      "existing width actual=70 expected=70",
+      "existing height actual=50 expected=50"
+    ]
+  },
+  "observerSha256": "06a4e32087742ad681ce389c50d43fb4585b0ae17b25f54c508c063f3fa0fced",
+  "regression": "86 passed, 218 subtests passed in 31.06s"
+}

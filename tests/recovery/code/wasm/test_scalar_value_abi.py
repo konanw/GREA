@@ -96,6 +96,29 @@ def test_parameter_register_reuse_projects_scalar_before_branch_merge():
     assert 'Example.Number greaVar'not in r['source']
 
 
+@pytest.mark.parametrize('body_inline',[True,False])
+@pytest.mark.parametrize('native_results',[[0x7e],[0x7f],[]])
+def test_inlined_scalar_result_keeps_its_native_word(body_inline,native_results):
+    # The source getter reads a private word before the caller adds one.
+    receiver=dict(identity='18:0',storage='reference',type='Example.Host',typeDefinitionIndex=0,name='host')
+    tail=[(0x29,3,8)] if body_inline else [(0x28,2,8),(0xac,)]
+    target=dict(metadataMethodIndex=7,name='get_Number',propertyKind='get',propertyName='Number',
+                result=RECORD,parameters=[],receiverTypeIndex=0,nativeResults=native_results,
+                nodes=[(0x20,0),*tail] if body_inline else tail,evidence={})
+    options=(dict(inline_bodies=lambda ti:[target]) if body_inline else dict(inlined_methods=lambda ti,row:[target]))
+    code=bytes.fromhex('002000'+('290308' if body_inline else '280208ac')+'42017c0b')
+    def recover():
+        return lower(code,{},[receiver],LONG,static=True,object_abi=True,receiver_compatible=lambda a,b:a==b,**options)
+    if native_results != [0x7e]:
+        with pytest.raises(ValueError,match='inlined scalar result ABI differs'):
+            recover()
+    else:
+        lifted=recover()
+        assert lifted['source'].count('.@Number')==1
+        assert '.@Bits' in lifted['source'] and ' + ' in lifted['source']
+        assert any(op['kind']=='inlined-scalar-value-result' for op in lifted['stateIR']['operations'])
+
+
 @pytest.mark.parametrize('name,params,result',[
     ('op_Increment',[RECORD],RECORD),('op_True',[RECORD],dict(identity='bool',storage='bool',type='bool')),
     ('op_Multiply',[RECORD],RECORD),('op_Equality',[RECORD,RECORD],RECORD),
@@ -157,7 +180,7 @@ def test_generic_callee_uses_the_same_registered_scalar_record_abi(tmp_path):
     for table,data in [(12,struct.pack('<iIhhHH',0,tname,0,0,0,0)),(14,struct.pack('<iiii',1,1,1,0))]:struct.pack_into('<II',raw,8+table*8,len(raw),len(data));raw.extend(data)
     at=struct.unpack_from('<I',raw,8+5*8)[0]+32;struct.pack_into('<I',raw,at,echo);struct.pack_into('<i',raw,at+16,0);struct.pack_into('<H',raw,at+24,0x16)
     (tmp_path/'metadata').write_bytes(raw);q['metadata']['sha256']=hashlib.sha256(raw).hexdigest()
-    dump=(tmp_path/'dump').read_text().replace('// RVA: 0x1','// RVA: -1').replace('op_Multiply(','Echo<T>(');(tmp_path/'dump').write_text(dump);q['dump']['sha256']=hashlib.sha256(dump.encode()).hexdigest()
+    dump=(tmp_path/'dump').read_text().replace('// RVA: 0x1','// RVA: -1').replace('op_Multiply(','Echo<T>(');(tmp_path/'dump').write_text(dump, newline="\n");q['dump']['sha256']=hashlib.sha256(dump.encode()).hexdigest()
     wasm=(tmp_path/'module').read_bytes();pos=8;rebuilt=bytearray(wasm[:8])
     def read():
         nonlocal pos

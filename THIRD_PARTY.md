@@ -8,12 +8,15 @@ GREA 自有代码与文档采用 [MIT](LICENSE)。第三方依赖保留各自许
 
 通用插件使用用户环境中的 uv，由 uv.lock 锁定 Python 包。按需获取的原生工具遵循各自的许可证，版本、来源和可用制品见 [providers.lock.json](providers.lock.json)。上游归档的原始许可随安装内容保留。Unity CLI 和 Editor 遵循 Unity 条款。
 
+ARM64 方法恢复通过 uv.lock 安装 Capstone 和 pyelftools，分别用于指令解码与 ELF 解析。两者的来源与许可见 [Capstone](https://github.com/capstone-engine/capstone) 和 [pyelftools](https://github.com/eliben/pyelftools)。
+
 ## 可选提供方
 
 | 能力 | 官方来源 | 接入方式 |
 | --- | --- | --- |
 | Unity 资产提取 | [AssetRipper](https://github.com/AssetRipper/AssetRipper) | GREA 下载匹配宿主的锁定归档并校验 SHA-256 |
 | IL2CPP 分析 | [Cpp2IL](https://github.com/SamboyCoding/Cpp2IL)、[Il2CppDumper](https://github.com/Perfare/Il2CppDumper)、[Il2CppInspectorRedux](https://github.com/LukeFZ/Il2CppInspectorRedux) | 通过相应 ID 安装或按需获取，保留上游许可 |
+| ARM64 行为差分 | [Unicorn](https://github.com/unicorn-engine/unicorn) | 使用隔离的锁定 Python 包，按需安装；托管对照由 .NET 8 编译运行 |
 | 托管代码分析 | [ILSpy](https://github.com/icsharpcode/ILSpy) | 从 NuGet 安装固定版本的 ilspycmd |
 | .NET | [.NET](https://dotnet.microsoft.com/download) | 安装工具所需版本；本仓库不携带运行时 |
 | Android 取证 | [Android SDK](https://developer.android.com/tools)、[scrcpy](https://github.com/Genymobile/scrcpy)、[Frida](https://github.com/frida/frida) | 按设备与系统安装；登记版本，显式授权实际操作 |
@@ -36,6 +39,7 @@ AssemblySanitizer 使用 [Mono.Cecil 0.11.6](https://github.com/jbevain/cecil)�
 ## 可选静态解析与元数据依赖
 
 - Acorn 8.15.0，MIT；npm 固定版本及完整性见 tools/cocos/package-lock.json。来源 https://www.npmjs.com/package/acorn/v/8.15.0 。只用于 AST 解析，不执行输入 JS；node_modules 不随 Git 或 Python 核心插件分发。
+- TypeScript 编译器按 `tools/cocos/package-lock.json` 锁定为 6.0.3，使用 Apache-2.0 许可。整包导出用本机 Creator SDK 的声明文件查询成员签名、重载和位置。SDK 声明由使用者的 Creator 安装提供。[Microsoft TypeScript](https://github.com/microsoft/TypeScript)
 - Mono.Cecil 0.11.6，MIT；官方 NuGet 包元数据声明该许可，固定内容哈希见 tools/unity/assembly-audit/packages.lock.json。来源 https://www.nuget.org/packages/Mono.Cecil/0.11.6 。只读 DLL 元数据；.NET SDK、Cecil 二进制与本机构建输出不随源码分发，未来分发二进制需一并保留上游许可。
 - Cocos 引擎参考文件和原游戏代码/素材仅为私有协议研究输入，不复制进上述实现、公开 fixtures、运行时或插件。解析器为独立实现，不重新授权来源代码。
 
@@ -43,3 +47,46 @@ AssemblySanitizer 使用 [Mono.Cecil 0.11.6](https://github.com/jbevain/cecil)�
 
 
 资源制作brief/来源字段与联系表方法参考[awesome-gamedev-agent-skills](https://github.com/gamedev-skills/awesome-gamedev-agent-skills)固定commit `38a4c2500eeb5ff9ac084336b8f66108069d2f8d`，Apache-2.0。选用范围与独立改写见[来源记录](UPSTREAM.json)，保留[LICENSE](licenses/awesome-gamedev-agent-skills/LICENSE)和[NOTICE](licenses/awesome-gamedev-agent-skills/NOTICE)。没有运行其安装器或复制Python工具；GREA检查器保留自身边界及色数上限修正。
+
+
+## Go 服务器框架
+
+`tools/server-go/framework`（`grea.dev/server`）的依赖由 `go.mod`/`go.sum` 固定，构建时从 Go 模块代理获取，源码不随 Git 分发。下表列出编译进框架二进制的模块（`go list -deps ./...` 去掉测试依赖），许可证按模块缓存中的许可文件核对：
+
+| 模块 | 版本 | 许可 |
+| --- | --- | --- |
+| github.com/go-sql-driver/mysql | v1.10.0 | MPL-2.0 |
+| google.golang.org/grpc | v1.83.2 | Apache-2.0 |
+| google.golang.org/genproto/googleapis/rpc | v0.0.0-20260526163538-3dc84a4a5aaa | Apache-2.0 |
+| google.golang.org/protobuf | v1.36.12 | BSD-3-Clause |
+| modernc.org/sqlite（内含 SQLite，公有领域） | v1.62.0 | BSD-3-Clause |
+| modernc.org/libc、mathutil、memory | v1.80.1、v1.7.1、v1.12.1 | BSD-3-Clause |
+| github.com/redis/go-redis/v9 | v9.23.0 | BSD-2-Clause |
+| github.com/gorilla/websocket | v1.5.3 | BSD-2-Clause |
+| github.com/gofrs/flock | v0.13.2 | BSD-3-Clause |
+| github.com/google/uuid | v1.6.0 | BSD-3-Clause |
+| filippo.io/edwards25519 | v1.2.0 | BSD-3-Clause |
+| github.com/remyoudompheng/bigfft | v0.0.0-20230129092748-24d4a6f8daec | BSD-3-Clause |
+| golang.org/x/net、sys、text | v0.58.0、v0.49.0、v0.41.0 | BSD-3-Clause |
+| github.com/cespare/xxhash/v2 | v2.3.0 | MIT |
+| github.com/dustin/go-humanize | v1.1.0 | MIT |
+| github.com/mattn/go-isatty | v0.0.24 | MIT |
+| github.com/ncruces/go-strftime | v1.1.0 | MIT |
+| go.uber.org/atomic | v1.12.0 | MIT |
+
+游戏服务端二进制（包括随客户端打包的本地形态）由项目自行分发，分发时须附带上述许可通知；`grea server build-local` 在输出目录生成 `THIRD_PARTY_NOTICES.txt`，内容按二进制实际链接的模块逐项收录许可全文。go-sql-driver/mysql 采用 MPL-2.0，按文件生效：未修改时引用上游源码地址即可；如果修改了它的文件，须公开修改后的这些文件。协议生成工具 protoc、protoc-gen-go、protoc-gen-go-grpc 由 [providers.lock.json](providers.lock.json) 按需获取，不随仓库分发。
+
+## Unity 服务器客户端
+
+`tools/unity/server-client/com.grea.server-client` 只包含 GREA 自有源码和由 protoc 生成的消息代码。它依赖的两个库由 `grea server unity-client` 按 providers.lock.json 从 NuGet 下载、校验 SHA-256 后装入目标项目，不随 Git 分发：
+
+- [Google.Protobuf 3.34.1](https://www.nuget.org/packages/Google.Protobuf/3.34.1)，BSD-3-Clause。
+- [System.Runtime.CompilerServices.Unsafe 4.5.3](https://www.nuget.org/packages/System.Runtime.CompilerServices.Unsafe/4.5.3)，MIT（.NET Foundation）。
+
+随游戏发布时须保留这两个库的许可通知。
+
+## JavaScript 行为对照测试
+
+TC39 Test262 的测试和 harness 保留原始字节和版权声明。维护仓库的 `tests/recovery/code/js/test262/manifest.json` 记录选取文件的上游 Git 修订和 SHA-256，完整许可随插件提供。[Test262 许可](licenses/test262/LICENSE) · [上游项目](https://github.com/tc39/test262)
+
+Jint 4.18.0 采用 BSD-2-Clause 许可，通过 NuGet 按需恢复，用作独立的 .NET JavaScript 测试实现。[Jint](https://github.com/sebastienros/jint)

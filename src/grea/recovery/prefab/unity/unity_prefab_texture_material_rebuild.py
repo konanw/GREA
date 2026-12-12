@@ -38,7 +38,7 @@ def execute(request_path, expected_request, output, editor, budget_seconds=600):
     project = out / 'UnityProject'
     (project / 'Assets/Editor').mkdir(parents=True)
     (project / 'ProjectSettings').mkdir()
-    (project / 'ProjectSettings/ProjectVersion.txt').write_text('m_EditorVersion: 6000.6.2f1\n')
+    (project / 'ProjectSettings/ProjectVersion.txt').write_text('m_EditorVersion: 6000.6.2f1\n', newline='\n')
     write_json(project / 'Packages/manifest.json', dict(dependencies={}))
     helper = Path(__file__).parents[2] / 'targets/unity_source/UnityPrefabTextureMaterialAssets.cs'
     shutil.copyfile(helper, project / 'Assets/Editor/UnityPrefabTextureMaterialAssets.cs')
@@ -54,7 +54,7 @@ def execute(request_path, expected_request, output, editor, budget_seconds=600):
             fail('UNITY_PREFAB_TEXTURE_MATERIAL_SHARED_PIXELS', spec['sourceTextureId'], 'Shared source texture differs')
         dest.write_bytes(rgba)
         texture['rgbaAbsolutePath'] = str(dest)
-    kwargs = dict(method='GreaRecoveryUnitySource.UnityPrefabTextureMaterialAssets.Run',
+    kwargs = dict(method='Grea.UnitySource.UnityPrefabTextureMaterialAssets.Run',
                   plan_variable='GREA_RECOVERY_UNITY_TEXTURE_MATERIAL_PLAN', readback_variable='GREA_RECOVERY_UNITY_TEXTURE_MATERIAL_READBACK')
     first_process, first = _run(project, editor, native_plan, 'first', budget_seconds, **kwargs)
     before = _files(project, ['Assets', 'Packages', 'ProjectSettings'])

@@ -1,5 +1,5 @@
 """One source graph per native Prefab, with explicit graph and reference boundaries."""
-from collections import defaultdict
+from collections import Counter, defaultdict
 from ..io import diagnostic
 from ..sources.compiled import fail
 
@@ -7,13 +7,17 @@ from ..sources.compiled import fail
 def plan_prefabs(ir,components):
     groups=defaultdict(list)
     for node in ir['nodes']:groups[node['sourceId'].split('#')[0]].append(node)
+    by_owner=defaultdict(list)
+    for component in components:
+        if component.get('node'):
+            by_owner[component['node'].split('#',1)[0]].append(component)
     plans=[];gaps=[]
     for source,nodes in sorted(groups.items()):
         if any(n.get('sourceType')=='cc.Scene' for n in nodes):continue
         ids={n['sourceId'] for n in nodes};roots=[n for n in nodes if n['parent'] is None]
         if len(roots)!=1 or any(n['parent'] and n['parent'] not in ids for n in nodes):
             gaps.append(diagnostic('PREFAB_ROOT_BOUNDARY',source,'Source graph must have exactly one internal root',source));continue
-        crossing=[c['sourceId'] for c in components if c.get('node') in ids and
+        crossing=[c['sourceId'] for c in by_owner[source] if c.get('node') in ids and
                   any(c.get(k) and c[k] not in ids for k in ('target','content'))]
         if crossing:
             gaps.append(diagnostic('PREFAB_EXTERNAL_NODE_REFERENCE',source,'Native node references cross source graph: '+','.join(crossing),source));continue
@@ -23,10 +27,17 @@ def plan_prefabs(ir,components):
     return plans,gaps
 
 
-def native_relationships(ir,prefabs,components=None):
+def native_relationships(ir,prefabs,components=None,*,flattened_gaps=None):
     """Validate exact template/node correspondence and order assets before owners."""
     specs={p['sourceId']:p for p in prefabs};nodes={n['sourceId']:n for n in ir['nodes']};instances=[];seen=set()
     source_components={c['sourceId']:c for c in ir['components']};emitted={c['sourceId']:c for c in components}if components is not None else None
+    projected_by_node=defaultdict(list)
+    if flattened_gaps is not None:
+        for component in components:
+            script=component.get('staticFieldBinding') or {}
+            if component.get('convertible') or script:
+                kind=(component['type'],component.get('nativeType'),script.get('typeName'))
+                projected_by_node[component['node']].append((kind,component['sourceId']))
     if len(ir.get('prefabInstances',[]))>4096:fail('PREFAB_NATIVE_INSTANCE_BUDGET','$','At most4096 native instance relations per candidate')
     for link in ir.get('prefabInstances',[]):
         root=link['root'];template=link['template'];owner=root.split('#')[0]
@@ -54,19 +65,37 @@ def native_relationships(ir,prefabs,components=None):
                 if nodes.get(child,{}).get('parent')!=parent:fail('PREFAB_MOUNTED_CHILD_MAPPING',root,'Mounted root has another parent')
                 visit_child(child)
             additions[parent].extend(roots);children.append(dict(parent=parent,roots=roots,nodes=members))
-        mounted_components=[];mounted_ids=set()
+        mounted_components=[];mounted_ids=set();unsupported=[]
         for item in link.get('mountedComponents',[]):
             sid=item['component'];component=source_components.get(sid)
             if sid in mounted_ids or not component or component.get('node')!=item['node']or item['node']not in set(targets)|mounted_nodes:
                 fail('PREFAB_MOUNTED_COMPONENT_MAPPING',root,'Mounted component has no isolated source owner')
             projected=emitted.get(sid)if emitted is not None else None
-            if emitted is not None and(not projected or not projected.get('convertible')):fail('PREFAB_MOUNTED_COMPONENT_UNSUPPORTED',sid,'Mounted source component needs a real target adapter')
-            mounted_ids.add(sid);mounted_components.append(dict(node=item['node'],component=sid,sourceType=component['type'],nativeType=projected.get('nativeType')if projected else None))
+            if emitted is not None and(not projected or not projected.get('convertible')):
+                if flattened_gaps is None:
+                    fail('PREFAB_MOUNTED_COMPONENT_UNSUPPORTED',sid,'Mounted source component needs a real target adapter')
+                unsupported.append(sid)
+            mounted_ids.add(sid)
+            mount = dict(node=item['node'],component=sid,sourceType=component['type'],nativeType=projected.get('nativeType')if projected else None)
+            if item.get('sourceFileId'):
+                mount['sourceFileId'] = item['sourceFileId']
+            mounted_components.append(mount)
+        missing_inherited=[]
         for p in pairs:
             original=nodes[p['templateObject']];instance=nodes[p['instanceObject']]
             if instance['children']!=[mapping[c]for c in original['children']]+additions[p['instanceObject']]:fail('PREFAB_NATIVE_TOPOLOGY',root,'Instance children differ from the template plus declared appended mounts')
             if original['parent']and instance['parent']!=mapping[original['parent']]:fail('PREFAB_NATIVE_TOPOLOGY',root,'Template parent correspondence differs')
-        instances.append(dict(owner=owner,root=root,template=template,nodes=pairs,sourceInstanceFileId=link['sourceInstanceFileId'],mountedChildren=children,mountedComponents=mounted_components))
+            if flattened_gaps is not None:
+                available=Counter(kind for kind,_ in projected_by_node[p['instanceObject']])
+                for kind,sid in projected_by_node[p['templateObject']]:
+                    if available[kind]:available[kind]-=1
+                    else:missing_inherited.append(sid)
+        if unsupported or missing_inherited:
+            flattened_gaps.append(dict(diagnostic('PREFAB_INSTANCE_FLATTENED',root,
+                'Emitting the resolved node tree because its native components differ from the template and supported mounts',owner),
+                template=template,unsupportedComponents=unsupported,missingInheritedComponents=missing_inherited))
+        else:
+            instances.append(dict(owner=owner,root=root,template=template,nodes=pairs,sourceInstanceFileId=link['sourceInstanceFileId'],mountedChildren=children,mountedComponents=mounted_components))
     roots={x['root']for x in instances}
     for item in instances:
         parent=nodes[item['root']]['parent'];item['outermost']=True

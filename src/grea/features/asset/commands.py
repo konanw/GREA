@@ -136,6 +136,28 @@ def direct_commands():
             structured(shader_source),
         )
     )
+    from .rebuild_shaders import rebuild
+
+    def rebuild_shaders(args):
+        return development_result(args, operation=rebuild)
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--assets", required=True, help="Directory of text-serialized Shader .asset files with .meta")
+    parser.add_argument(
+        "--bundle", action="append", help="Pinned AssetBundle supplying programs for form-identical shaders; repeatable"
+    )
+    parser.add_argument("--output", required=True)
+    commands.append(
+        Command(
+            "asset",
+            "rebuild-serialized-shaders",
+            ("asset", "rebuild-serialized-shaders"),
+            parser,
+            {"command": "asset", "action": "rebuild-serialized-shaders"},
+            "Rebuild GUID-preserving ShaderLab files from serialized GLES Shader assets.",
+            structured(rebuild_shaders),
+        )
+    )
     return tuple(commands)
 
 
@@ -189,3 +211,8 @@ def declared_commands():
 
     from .resource_backend import commands as resource_backend_commands
     yield from resource_backend_commands()
+
+    from .spine_official import command as spine_official_command
+    yield spine_official_command()
+    from .spine_upgrade import command as spine_upgrade_command
+    yield spine_upgrade_command()

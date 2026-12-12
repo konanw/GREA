@@ -4,6 +4,8 @@ from grea.host.paths import Path
 from grea.kernel.data_io import load, encode, sha, read_bytes
 from grea.kernel.safe_paths import disjoint
 from grea.features.asset.cocos_assets import fail, safe_path, uuid_full, decode_document
+from grea.recovery.sources.cocos34 import read_ccon_json
+from grea.recovery.sources.compiled import ParseError as RecoveryParseError
 
 ADAPTERS = ('cocos-3.4.1-index-v1', 'cocos-3.4.1-ccon-json-v1')
 
@@ -19,42 +21,20 @@ def identity(value, location):
 def inspect_ccon(path):
     path = safe_path(path)
     value, digest = load(path, max_bytes=32*1024*1024, max_nodes=500000)
-    if not isinstance(value, dict) or set(value) != {'version', 'document', 'chunks'}:
-        fail('UNSUPPORTED_FORMAT', '$', 'Expected CCON JSON, not CCONB or a compiled pack')
-    if type(value['version']) is not int or value['version'] != 1:
-        fail('UNSUPPORTED_VERSION', '$.version', 'Only CCON JSON v1 is supported')
-    document = value['document']
-    if not isinstance(document, list) or not document:
-        fail('INVALID_SHAPE', '$.document', 'Expected a nonempty object table')
-    if value['chunks'] != ['.bin']:
-        fail('UNSUPPORTED_CHUNKS', '$.chunks', 'Only the observed single .bin sidecar is supported')
-    chunk = safe_path(path.with_suffix('.bin'))
-    if not chunk.is_file():
-        fail('MISSING_CHUNK', '$.chunks[0]', 'Declared sidecar is absent')
-    if chunk.stat().st_size > 32*1024*1024:
-        fail('BUDGET_EXCEEDED', '$.chunks[0]', 'Chunk exceeds 32 MiB')
-    raw = read_bytes(chunk,32*1024*1024)
-    refs, pending = [], [('$', document)]
-    while pending:
-        location, node = pending.pop()
-        if isinstance(node, dict):
-            if '__id__' in node:
-                index = node['__id__']
-                if set(node) != {'__id__'} or type(index) is not int or not 0 <= index < len(document):
-                    fail('INDEX_OUT_OF_RANGE', location, 'Object table reference is invalid')
-            if node.get('__type__') == 'TypedArrayRef':
-                # Uint8Array is byte-oriented and verified against actual 3.4.1 input.
-                if set(node) != {'__type__', 'ctor', 'offset', 'length'} or node['ctor'] != 'Uint8Array':
-                    fail('UNSUPPORTED_TYPED_ARRAY', location, 'Only Uint8Array byte references are supported')
-                offset, length = node['offset'], node['length']
-                if type(offset) is not int or type(length) is not int or min(offset, length) < 0 or offset+length > len(raw):
-                    fail('INDEX_OUT_OF_RANGE', location, 'Typed array exceeds its chunk')
-                refs.append(dict(location=location, offset=offset, length=length, sha256=sha(raw[offset:offset+length])))
-            pending.extend((location+'.'+k, v) for k, v in node.items())
-        elif isinstance(node, list):
-            pending.extend((f'{location}[{i}]', v) for i, v in enumerate(node))
-    return dict(source_sha256=digest, chunk=dict(path=chunk.name, bytes=len(raw), sha256=sha(raw)),
-                references=refs, document=document, interpretation='opaque_serialized_data')
+
+    def read_chunk():
+        chunk = safe_path(path.with_suffix('.bin'))
+        if not chunk.is_file():
+            fail('MISSING_CHUNK', '$.chunks[0]', 'Declared sidecar is absent')
+        if chunk.stat().st_size > 32*1024*1024:
+            fail('BUDGET_EXCEEDED', '$.chunks[0]', 'Chunk exceeds 32 MiB')
+        return chunk.name, read_bytes(chunk, 32*1024*1024)
+
+    try:
+        result = read_ccon_json(value, read_chunk)
+    except RecoveryParseError as error:
+        fail(error.code, error.location, error.message)
+    return dict(source_sha256=digest, **result, interpretation='opaque_serialized_data')
 
 
 def inspect_index(path, indices):

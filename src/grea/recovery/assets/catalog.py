@@ -4,7 +4,10 @@ Shader code from a different engine remains source, never relabelled as a compil
 target shader. Texture atlases remain complete images alongside derived SpriteFrames.
 """
 from pathlib import Path
+from io import BytesIO
 import shutil,re
+from PIL import Image
+from ..sources.compiled import ParseError
 from ..io import read,sha,write_json,inside,encoded,load
 from ..names import source_names
 from ..normalize import open_texture
@@ -23,10 +26,12 @@ def export_catalog(manifest,project,engine,namespace,cache,overrides=None):
     inputs={(i.get('bundle',manifest['bundle']),i['path']):i for i in manifest['inputs']}
     textures=[a for a in manifest['assets'] if a.get('kind') in ('cc.Texture2D','cc.ImageAsset') and a.get('native')]
     naming.reserve([(a['sourceId'],'texture','.png','',None,None) for a in textures])
-    report=dict(schemaVersion=1,textures=[],shaders=[],shaderCompilation='needs_adapter',textureImport='not_run')
+    report=dict(schemaVersion=1,textures=[],unresolvedTextures=[],shaders=[],shaderCompilation='needs_adapter',textureImport='not_run')
     def metadata(path,sid,kind):
         target=project/(path+'.meta')
-        if engine=='unity':target.write_text('fileFormatVersion: 2\nguid: '+unity.guid(namespace,sid)+'\n',encoding='utf-8')
+        if engine=='unity':
+            uid=unity.guid(namespace,sid)
+            target.write_text(unity.texture_meta(uid) if kind=='texture' else 'fileFormatVersion: 2\nguid: '+uid+'\n',encoding='utf-8', newline='\n')
         else:
             importer,ver=('image','1.0.27') if kind=='texture' else ('json','2.0.1') if kind=='json' else ('*','1.0.0')
             write_json(target,cocos.meta(cocos.identity(namespace,sid),importer,ver,dict(type='texture',fixAlphaTransparencyArtifacts=False,hasAlpha=True) if kind=='texture' else None))
@@ -37,8 +42,17 @@ def export_catalog(manifest,project,engine,namespace,cache,overrides=None):
         target=naming.path(asset['sourceId'],'texture','.png');cached=cache/(sha(raw)+'.png')
         # This cache is create-only inside the current conversion, shared by both target passes.
         if not cached.exists():
-            with open_texture(raw,Path(relative).suffix.lower()) as image:
-                image.save(cached,format='PNG')
+            try:
+                with open_texture(raw,Path(relative).suffix.lower()) as image, BytesIO() as buffer:
+                    image.save(buffer,format='PNG')
+                    payload=buffer.getvalue()
+            except (OSError,Image.DecompressionBombError,ParseError) as error:
+                if isinstance(error,ParseError) and error.code not in ('INVALID_ASTC','UNSUPPORTED_IMAGE_ENCODING'):
+                    raise
+                report['unresolvedTextures'].append(dict(sourceId=asset['sourceId'],sourcePath=relative,
+                    sourceSha256=expected['sha256'],status='decode_failed',reason=str(error)))
+                continue
+            cached.write_bytes(payload)
         digest=sha(cached.read_bytes());shared=existing.get(digest)
         if shared:
             allocated=target;target=shared

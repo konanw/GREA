@@ -61,7 +61,7 @@ def run_child(stage,plan,journal,editor,mode,budget):
     env=dict(os.environ,GREA_RECOVERY_ADOPT_JOB=str(path));args=[str(editor),'-batchmode','-nographics','-projectPath',str(target),'-executeMethod','GreaRecoveryAdoption.Run','-logFile',str(stage/(mode+'.log'))]
     interrupted=[];handlers={};process=None;end=time.monotonic()+budget+90
     try:
-        with (stage/(mode+'-console.log')).open('w') as stream:
+        with (stage/(mode+'-console.log')).open('w', newline="\n") as stream:
             process=subprocess.Popen(args,env=env,cwd=target,stdout=stream,stderr=subprocess.STDOUT)
             journal.update(state='native-'+mode,pid=process.pid,processExited=False);write_json(stage/'journal.json',journal)
             for number in (signal.SIGINT,signal.SIGTERM):handlers[number]=signal.signal(number,lambda n,f:interrupted.append(n))

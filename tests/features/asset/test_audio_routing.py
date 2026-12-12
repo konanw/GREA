@@ -9,12 +9,12 @@ from grea.features.asset import audio_routing as routing
 def fixture(tmp_path):
     p=tmp_path/'source';p.mkdir()
     def write(name,data):
-        f=p/name;f.parent.mkdir(parents=True,exist_ok=True);f.write_text(data);return f
-    clip=write('Assets/Game/Content/Audio/Sfx/clip.wav','pcm');write(str(clip.relative_to(p))+'.meta','guid: '+'1'*32)
-    mixer=write('Assets/Game/Content/Audio/Mixers/Main.mixer','native mixer');write(str(mixer.relative_to(p))+'.meta','guid: '+'2'*32)
+        f=p/name;f.parent.mkdir(parents=True,exist_ok=True);f.write_text(data, newline="\n");return f
+    clip=write('Assets/Game/Content/Audio/Sfx/clip.wav','pcm');write(clip.relative_to(p).as_posix()+'.meta','guid: '+'1'*32)
+    mixer=write('Assets/Game/Content/Audio/Mixers/Main.mixer','native mixer');write(mixer.relative_to(p).as_posix()+'.meta','guid: '+'2'*32)
     write('ProjectSettings/ProjectVersion.txt','m_EditorVersion: 6000.6.2f1\n')
-    audio=write('audio.json',json.dumps({'records':[dict(identity='cab:1',target=str(clip.relative_to(p)),sha256=routing.digest(clip))]}))
-    mix=write('mixer.json',json.dumps(dict(target=str(mixer.relative_to(p)),sha256=routing.digest(mixer),verified=dict(groups=[dict(groupId='master',name='Master',fileId=1,children=['music']),dict(groupId='music',name='Music',fileId=2,children=[])]))))
+    audio=write('audio.json',json.dumps({'records':[dict(identity='cab:1',target=clip.relative_to(p).as_posix(),sha256=routing.digest(clip))]}))
+    mix=write('mixer.json',json.dumps(dict(target=mixer.relative_to(p).as_posix(),sha256=routing.digest(mixer),verified=dict(groups=[dict(groupId='master',name='Master',fileId=1,children=['music']),dict(groupId='music',name='Music',fileId=2,children=[])]))))
     evidence=write('evidence.json','source evidence')
     setting=dict(key='music',Volume=dict(x=1,y=1),MiniGameVolume=dict(x=1,y=1),Pitch=dict(x=1,y=1),PlayMode=0,ClipPaths=[dict(Path='Media/music',Weight=1,Volume=1),dict(Path='',Weight=0,Volume=0)],MixerGroup=2,EndPauseTime=0,MaxPlayNumOnce=1,FadeOutTime=0,FadeInTime=0,AudioLevel=0)
     spec=write('spec.json',json.dumps(dict(schemaVersion=1,clips=[dict(key='Media/music',identity='cab:1')],routes=[{'enum':2,'path':'Music'}],settings=[setting],evidence=[dict(path='evidence.json',sha256=routing.digest(evidence))])))

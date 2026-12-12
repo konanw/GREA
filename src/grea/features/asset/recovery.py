@@ -54,6 +54,24 @@ def _resource_probe(args, *, usage_parser):
     return (result, 0)
 
 
+@actions.declare("audit-spine-attachments")
+def _audit_spine_arguments(sub):
+    parser = sub.add_parser("audit-spine-attachments",
+                            help="Check pinned Spine 3.8 binary attachments against exported atlas text.")
+    for option in ("candidate", "expected-manifest", "runtime", "expected-runtime", "out"):
+        parser.add_argument("--" + option, required=True)
+    parser.add_argument("--source-id", action="append", default=[])
+
+
+@actions.handle("audit-spine-attachments")
+def _audit_spine(args, *, usage_parser):
+    from grea.recovery.spine_audit import audit
+
+    result = audit(args.candidate, args.expected_manifest, args.runtime, args.expected_runtime,
+                   args.out, source_ids=args.source_id)
+    return result, int(result["status"] == "partial")
+
+
 @actions.declare("acquire-resources")
 def _acquire_resources_parameters(sub):
     p = sub.add_parser(
@@ -251,6 +269,7 @@ def _freeze_resource_candidate_parameters(sub):
     p.add_argument("--candidate", required=True)
     p.add_argument("--expected-manifest", required=True)
     p.add_argument("--expected-readback", required=True)
+    p.add_argument("--expected-source-readback")
     p.add_argument("--out", required=True)
 
 
@@ -258,7 +277,10 @@ def _freeze_resource_candidate_parameters(sub):
 def _freeze_resource_candidate(args, *, usage_parser):
     from grea.recovery.pipeline.package_modules import freeze_native_resources
 
-    result = freeze_native_resources(args.candidate, args.expected_manifest, args.expected_readback, args.out)
+    result = freeze_native_resources(
+        args.candidate, args.expected_manifest, args.expected_readback, args.out,
+        expected_source_readback_sha256=args.expected_source_readback,
+    )
     return (result, 1 if result["workflowStatus"] == "partial" else 0)
 
 
@@ -484,8 +506,115 @@ def _font_atlas_compaction(args, *, usage_parser):
     return (result, 0)
 
 
+@actions.declare("prepare-unity-startup-loader")
+def _startup_loader_parameters(sub):
+    p = sub.add_parser("prepare-unity-startup-loader", help="Bind source version, dependency and preload indexes to a callable Unity Player loader")
+    p.add_argument("--request", required=True)
+    p.add_argument("--expected-request", required=True)
+    p.add_argument("--out", required=True)
+
+
+@actions.handle("prepare-unity-startup-loader")
+def _startup_loader(args, *, usage_parser):
+    from grea.recovery.unity.unity_startup_loader import prepare
+
+    return prepare(args.request, args.expected_request, args.out), 0
+
+
+@actions.declare("prepare-unity-resource-replay")
+def _resource_replay_parameters(sub):
+    p = sub.add_parser("prepare-unity-resource-replay", help="Freeze versioned bundles, source members and external call sites for a Unity Player")
+    p.add_argument("--request", required=True)
+    p.add_argument("--expected-request", required=True)
+    p.add_argument("--out", required=True)
+    p.add_argument("--provider-python", help="Interpreter containing the pinned UnityPy provider")
+
+
+@actions.handle("prepare-unity-resource-replay")
+def _prepare_resource_replay(args, *, usage_parser):
+    from grea.recovery.unity.unity_resource_replay import prepare
+    return prepare(args.request, args.expected_request, args.out, provider_path("unitypy", args.provider_python)), 0
+
+
+@actions.declare("prepare-unity-text-carriers")
+def _text_carrier_parameters(sub):
+    p = sub.add_parser("prepare-unity-text-carriers", help="Export original text members and a build plan so a target Editor can rebuild their carriers")
+    p.add_argument("--request", required=True)
+    p.add_argument("--expected-request", required=True)
+    p.add_argument("--out", required=True)
+    p.add_argument("--provider-python", help="Interpreter containing the pinned UnityPy provider")
+
+
+@actions.handle("prepare-unity-text-carriers")
+def _prepare_text_carriers(args, *, usage_parser):
+    from grea.recovery.unity.unity_text_carriers import prepare
+    return prepare(args.request, args.expected_request, args.out, provider_path("unitypy", args.provider_python)), 0
+
+
+@actions.declare("prepare-unity-asset-carriers")
+def _asset_carrier_parameters(sub):
+    p = sub.add_parser("prepare-unity-asset-carriers", help="Stage recovered project assets and a build plan so a target Editor can rebuild the carriers of original resource keys")
+    p.add_argument("--request", required=True)
+    p.add_argument("--expected-request", required=True)
+    p.add_argument("--out", required=True)
+
+
+@actions.handle("prepare-unity-asset-carriers")
+def _prepare_asset_carriers(args, *, usage_parser):
+    from grea.recovery.unity.unity_asset_carriers import prepare
+    return prepare(args.request, args.expected_request, args.out), 0
+
+
+@actions.declare("verify-unity-resource-replay")
+def _resource_trace_parameters(sub):
+    p = sub.add_parser("verify-unity-resource-replay", help="Verify complete ordered Player reads and report the first resource failure")
+    p.add_argument("--catalog", required=True)
+    p.add_argument("--expected-catalog", required=True)
+    p.add_argument("--trace", action="append", required=True, help="One complete Player JSONL per cold run")
+    p.add_argument("--out", required=True)
+
+
+@actions.handle("verify-unity-resource-replay")
+def _verify_resource_replay(args, *, usage_parser):
+    from grea.recovery.unity.unity_resource_trace import verify
+    result = verify(args.catalog, args.expected_catalog, args.trace, args.out)
+    return result, 0 if result["status"] == "verified" else 1
+
+
+@actions.declare("recover-unity-editable-consumers")
+def _editable_consumer_parameters(sub):
+    p = sub.add_parser("recover-unity-editable-consumers", help="Restore source-bound atlas, font, Spine and table consumers in an independent Unity candidate")
+    p.add_argument("--request", required=True)
+    p.add_argument("--expected-request", required=True)
+    p.add_argument("--unity-editor", required=True)
+    p.add_argument("--out", required=True)
+    p.add_argument("--budget-seconds", type=int, default=600)
+
+
+@actions.handle("recover-unity-editable-consumers")
+def _recover_editable_consumers(args, *, usage_parser):
+    from .editable_consumers import recover
+    try:
+        return recover(args.request, args.expected_request, args.unity_editor, args.out, args.budget_seconds), 0
+    except (ValueError, KeyError, TypeError, OSError) as exc:
+        fail("UNITY_EDITABLE_CONSUMERS", args.out, str(exc))
+
+
+@actions.declare("index-native-sprite-keys")
+def _native_sprite_keys_parameters(sub):
+    p = sub.add_parser("index-native-sprite-keys", help="Resolve published Creator SpriteFrame keys through bundle redirects to adopted native sprite paths")
+    p.add_argument("--assets", required=True, help="GREA package cocos-assets.json")
+    p.add_argument("--sprites", required=True, help="Adopted native sprite records with sourceId, identity and path")
+    p.add_argument("--out", required=True)
+
+
+@actions.handle("index-native-sprite-keys")
+def _native_sprite_keys(args, *, usage_parser):
+    from grea.recovery.assets.creator_sprite_keys import export
+    result = export(args.assets, args.sprites, args.out)
+    return result, 1 if result["pending"] else 0
+
+
 ROUTES = actions.routes
 register = actions.register
 dispatch = actions.dispatch
-
-

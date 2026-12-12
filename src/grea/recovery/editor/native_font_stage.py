@@ -517,7 +517,7 @@ def stage(
         "primaryFontAssets": selected_primary,
         "nativeImport": "not_run", "saveReopenReadback": "not_run", "playerGlyphCheck": "not_run",
         "launchArguments": ["-projectPath", str(project.resolve()), "-batchmode", "-quit",
-                            "-executeMethod", "GreaRecovery.NativeEditor.UnityStaticFontCompletion.Run",
+                            "-executeMethod", "Grea.NativeEditor.UnityStaticFontCompletion.Run",
                             "-greaRecoveryFontRequest", str(request_path.resolve()),
                             "-greaRecoveryFontRequestSha256", request_sha],
     }

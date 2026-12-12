@@ -376,6 +376,14 @@
       "upstream": "https://github.com/frida/frida-tools"
     },
     {
+      "tool_id": "unicorn",
+      "version": "2.1.4",
+      "kind": "uv-tool",
+      "package": "unicorn",
+      "binary": "python",
+      "upstream": "https://github.com/unicorn-engine/unicorn"
+    },
+    {
       "tool_id": "ilspy",
       "version": "9.1.0.7988",
       "kind": "dotnet-tool",
@@ -602,6 +610,14 @@
       }
     },
     {
+      "tool_id": "clang",
+      "version": "system",
+      "kind": "system",
+      "binary": "clang",
+      "upstream": "https://clang.llvm.org/",
+      "install_hint": "Install Clang from LLVM or the host development tools (macOS: xcode-select --install)."
+    },
+    {
       "tool_id": "wabt",
       "version": "1.0.41",
       "kind": "download",
@@ -630,6 +646,39 @@
       }
     },
     {
+      "tool_id": "wasm2usharp",
+      "version": "0.2.3",
+      "kind": "download",
+      "upstream": "https://github.com/raii-x/wasm2usharp",
+      "artifacts": {
+        "darwin-arm64": {
+          "url": "https://github.com/raii-x/wasm2usharp/releases/download/v0.2.3/wasm2usharp-aarch64-apple-darwin.tar.gz",
+          "sha256": "4a1493ceee7f2c1cc207ccb3611489897b00a07de81add85ec777c314cda9c3e",
+          "entry": "wasm2usharp"
+        },
+        "darwin-x64": {
+          "url": "https://github.com/raii-x/wasm2usharp/releases/download/v0.2.3/wasm2usharp-x86_64-apple-darwin.tar.gz",
+          "sha256": "05d3a689902ec73d2bcf696a9f1f3d999e0502b62485dd27c5e4012d2ac1da34",
+          "entry": "wasm2usharp"
+        },
+        "linux-arm64": {
+          "url": "https://github.com/raii-x/wasm2usharp/releases/download/v0.2.3/wasm2usharp-aarch64-unknown-linux-gnu.tar.gz",
+          "sha256": "b2f38ddc81b6aff50f0f300bf209f884fe80ab9bb8effc86e88996090809a4da",
+          "entry": "wasm2usharp"
+        },
+        "linux-x64": {
+          "url": "https://github.com/raii-x/wasm2usharp/releases/download/v0.2.3/wasm2usharp-x86_64-unknown-linux-gnu.tar.gz",
+          "sha256": "4eba597614894bfd81b6c20816e19acc42288d8f4a46abcf2dcf7067cb9e03c6",
+          "entry": "wasm2usharp"
+        },
+        "windows-x64": {
+          "url": "https://github.com/raii-x/wasm2usharp/releases/download/v0.2.3/wasm2usharp-x86_64-pc-windows-msvc.zip",
+          "sha256": "f5b725ee70d857ddcc43ae87299775bf70ce492865257c11ba9fc08d90e28919",
+          "entry": "wasm2usharp.exe"
+        }
+      }
+    },
+    {
       "tool_id": "protoc-gen-go",
       "version": "1.36.12",
       "kind": "go-tool",
@@ -650,6 +699,42 @@
       "project": "tools/unity/assembly-audit/Grea.AssemblyAudit.csproj",
       "binary": "Grea.AssemblyAudit.dll",
       "upstream": "https://www.nuget.org/packages/Mono.Cecil/0.11.6"
+    },
+    {
+      "tool_id": "assembly-retarget",
+      "version": "0.11.6",
+      "kind": "dotnet-project",
+      "project": "tools/unity/assembly-retarget/Grea.AssemblyRetarget.csproj",
+      "binary": "Grea.AssemblyRetarget.dll",
+      "upstream": "https://www.nuget.org/packages/Mono.Cecil/0.11.6"
+    },
+    {
+      "tool_id": "google-protobuf-csharp",
+      "version": "3.34.1",
+      "kind": "download",
+      "upstream": "https://www.nuget.org/packages/Google.Protobuf/3.34.1",
+      "license": "BSD-3-Clause",
+      "artifacts": {
+        "any": {
+          "url": "https://api.nuget.org/v3-flatcontainer/google.protobuf/3.34.1/google.protobuf.3.34.1.nupkg",
+          "sha256": "34eeff7f2a4cfaf9e904b79939e4f1d96b106ce6360406b0645f764fd5993e15",
+          "entry": "lib/netstandard2.0/Google.Protobuf.dll"
+        }
+      }
+    },
+    {
+      "tool_id": "system-runtime-compilerservices-unsafe",
+      "version": "4.5.3",
+      "kind": "download",
+      "upstream": "https://www.nuget.org/packages/System.Runtime.CompilerServices.Unsafe/4.5.3",
+      "license": "MIT",
+      "artifacts": {
+        "any": {
+          "url": "https://api.nuget.org/v3-flatcontainer/system.runtime.compilerservices.unsafe/4.5.3/system.runtime.compilerservices.unsafe.4.5.3.nupkg",
+          "sha256": "96764c52a44ee1161151e48ef07489f72047a851cb55b99e9f01d6908536d1a9",
+          "entry": "lib/netstandard2.0/System.Runtime.CompilerServices.Unsafe.dll"
+        }
+      }
     }
   ]
 }

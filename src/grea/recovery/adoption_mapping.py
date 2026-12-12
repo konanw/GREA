@@ -48,7 +48,7 @@ def reconcile(project, mappings):
             actual=cache[p]
             if expected is not None:
                 status='same_bytes' if actual==expected else 'changed_bytes'
-        rows.append(dict(row, status=status, currentPaths=[str(p.relative_to(project))for p in matches],
+        rows.append(dict(row, status=status, currentPaths=[p.relative_to(project).as_posix() for p in matches],
                          currentSha256=actual, nativeValidation='not_run', semanticValidation='not_run'))
     return dict(schemaVersion=1, counts=dict(Counter(r['status']for r in rows)), mappings=rows,
                 limitations=['GUID/hash association is not runtime or semantic acceptance.',

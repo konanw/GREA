@@ -1,0 +1,322 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-11-19",
+  "feature": "Creator 2.4 registered component lifecycle in the standard Unity package export",
+  "toolVersion": "1.2.4",
+  "source": {
+    "inspectAndNormalizeReexecuted": true,
+    "originalFiles": 16726,
+    "originalBytes": 809922038,
+    "inputContainerSha256": "0f029f6a75a30517bf85e2a355b61bed10d280e9ed5cf9b0911eb6de3513c46c",
+    "inventorySha256": "fb2a9bec0a0bc98714b25f9e5a9051158e022890301ba8093487e31b8528cde0",
+    "mainScriptSha256": "21af08e48846f6ad1a2e0673b0c945358136723b1664f0cd1f6ec9b3df6c5cb5",
+    "engineSha256": "6ff7859cfe0694f863a46ae8bc5050bcaa45854ba6dfd7a567480ba0069d7d57",
+    "engineFactories": {
+      "49": {
+        "role": "director",
+        "start": 349585,
+        "end": 358666,
+        "sha256": "42b28caee52ad6ab14c9893f77bcc94e96f5bd1838a7bf4f5b1334387421ea06"
+      },
+      "53": {
+        "role": "scene activation",
+        "start": 401731,
+        "end": 402473,
+        "sha256": "8b6639d4717ce35a6f209d08572cba72ab1dd844eb2bef448d4b4fc410b882a1"
+      },
+      "54": {
+        "role": "timers",
+        "start": 402495,
+        "end": 412725,
+        "sha256": "18d6818a89f372de72f3458e13d7fad7a5baa394076d189aaacf75aded1d92d1"
+      },
+      "122": {
+        "role": "component scheduler",
+        "start": 541385,
+        "end": 546032,
+        "sha256": "57b24b96deb159eda0a8ec5e9d0dd309e64aae633bb070a54d0fa017896f6ac8"
+      },
+      "128": {
+        "role": "component base",
+        "start": 566571,
+        "end": 569586,
+        "sha256": "632d0269fcbbc5b1fe0a0a3f53336ab7dc1e6d89ef640ca8b8dc2f2ce347ebbf"
+      },
+      "191": {
+        "role": "node activation",
+        "start": 774990,
+        "end": 778187,
+        "sha256": "d4683ebe12f00fa184b8ecba87c8aedb4190e08f3d7d5a3da05fb7c158bda6b5"
+      },
+      "224": {
+        "role": "object lifetime",
+        "start": 847554,
+        "end": 849608,
+        "sha256": "822dbd31ff3ca890308e9dab396d0176041eccaa554ba41492707a6e5f42a3ff"
+      }
+    }
+  },
+  "export": {
+    "command": "grea source convert --source-family cocos --input-set <original-input-set> --target unity6 --offline --out <new-directory>",
+    "workflowStatus": "partial",
+    "completed": true,
+    "sourceStartup": "installed",
+    "lifecycle": "source-registered-creator-2.4",
+    "launchPlanSha256": "f941bb34f926ad8daee39e3c92e9f60a65bc1833629f53219518f2c80220092d",
+    "stageSignaturesSha256": "386f4df79a34efb5f8392308bb0d37ce800a66cb366c8ade120fb7ec7a8c207d",
+    "verifiedFreshNativeInputFiles": 37970,
+    "verifiedFreshExportFiles": 148466,
+    "freshProjectImportedAndBuilt": true,
+    "incrementalExportNativeDifferences": {
+      "UnityProject/Analysis/Launch/source-scene-plan.json": "provenance hashes only",
+      "UnityProject/Assets/Game/Editor/Conversion/import-plan.json": "provenance hashes only"
+    }
+  },
+  "scene": {
+    "path": "Assets/Game/Scenes/Source/main.unity",
+    "guid": "e7d25473176a55aea10eb3ae4d07e35f",
+    "sha256": "315d2eef9c6797c25e821055e0eb93329bdacb47ef2d9df5e71ebd42b1241ee7",
+    "savedReopened": true,
+    "buildSettingsSha256": "a2041ff862413744bf1ca7179d073aa63fbaf02eb84d414b5971cf0eb39db39e",
+    "sourceScriptTypes": 12,
+    "nodes": 32,
+    "components": 76,
+    "custom": 17,
+    "fields": 36,
+    "rootSavedInactive": true,
+    "references": true,
+    "buildScene": true,
+    "reopenReadbackSha256": "a3dc6efc9b6ca9a59945e217d56c4c7b156ca659731f7207d5f3f7bf685ee535",
+    "independentEmptyLibraryReadbackSha256": "a3dc6efc9b6ca9a59945e217d56c4c7b156ca659731f7207d5f3f7bf685ee535",
+    "finalEditorReopenLogSha256": "c8a840954d206be1acab0fe2ae68f3439d81bb5a6aa483b1bb9ac2b5d46945f2"
+  },
+  "player": {
+    "editor": "6000.6.2f1",
+    "target": "StandaloneOSX",
+    "backend": "Mono",
+    "graphics": "Metal",
+    "sourceAndDomainAssemblySha256": {
+      "GreaRecovery.SourcePackage": "a29e72c44eb5b30aa47e9ab71642b955072044fc40f5bdd74b6cd7a2cf99acf4",
+      "Assembly-CSharp": "384bb0be7422c483cf92e9d8be0c29f6d60f5f12502a8182e628951ba5688d21"
+    },
+    "stockBuildGuid": "d0ad7721eca744419e8b0d1831dbf49c",
+    "registeredAfterSourceEntry": 910,
+    "routes": [
+      {
+        "route": "fresh",
+        "stockProcessId": 42188,
+        "observedProcessId": 42444,
+        "beforeSceneLaunchCallbacks": 1,
+        "constructed": 17,
+        "loadedAtLaunch": 13,
+        "enabledAtLaunch": 13,
+        "stockLogSha256": "a006d59cd6096f6881e2a6a76eaf4537518eb048cebb6562cefa0a419cf3c640",
+        "observationLogSha256": "a13d57a17beb551ca5d9f91906e3a15cb6b15d78c77528b7c240e627a118848b",
+        "componentReadbackSha256": "774ed66c8c9d4f6c27d0f22fc3af7d53d57505ab44daf16311930b2155a3e03b"
+      },
+      {
+        "route": "returning",
+        "stockProcessId": 42237,
+        "observedProcessId": 42591,
+        "beforeSceneLaunchCallbacks": 0,
+        "constructed": 17,
+        "loadedAtLaunch": 13,
+        "enabledAtLaunch": 13,
+        "stockLogSha256": "b157b6892813f8befee56f879fea4a84a4f03a2fd808cf3c7892dbb673942efd",
+        "observationLogSha256": "7708f47e514aa38d62eea1b51bcc35680a93041f338e809fce184226c24f4196",
+        "componentReadbackSha256": "774ed66c8c9d4f6c27d0f22fc3af7d53d57505ab44daf16311930b2155a3e03b",
+        "existingSaveSha256": "bbfe3f8199d02372d4759b13a633eb9522bee0fc2902f20c99e23acbfeb8d13f"
+      }
+    ],
+    "observationMethod": "Two stock cold starts. Two additional cold starts in a sibling player with a separate observation assembly and byte-identical stock domain and source assemblies. Probe components were introduced only after reading the original scene."
+  },
+  "originalCallbacks": [
+    {
+      "sourceComponent": "6/components/2",
+      "method": "Main.onLoad",
+      "calls": 1
+    },
+    {
+      "sourceComponent": "35",
+      "method": "Loading.onLoad",
+      "calls": 1
+    },
+    {
+      "sourceComponent": "13/components/2",
+      "method": "i18nLabelAlign.onLoad",
+      "calls": 1
+    },
+    {
+      "sourceComponent": "9/components/2",
+      "method": "NotchFixer.onLoad",
+      "calls": 1
+    },
+    {
+      "sourceComponent": "20/components/2",
+      "method": "IdLabel.onLoad",
+      "calls": 1
+    },
+    {
+      "sourceComponent": "10/components/2",
+      "method": "VersionLabel.onLoad",
+      "calls": 1
+    },
+    {
+      "sourceComponent": "31/components/0",
+      "method": "RenderTextureCapture.onLoad",
+      "calls": 1
+    },
+    {
+      "sourceComponent": "43",
+      "method": "DualBlur.onLoad",
+      "calls": 1
+    },
+    {
+      "sourceComponent": "6/components/2",
+      "method": "Main.onEnable",
+      "calls": 1
+    },
+    {
+      "sourceComponent": "13/components/2",
+      "method": "i18nLabelAlign.onEnable",
+      "calls": 2
+    },
+    {
+      "sourceComponent": "20/components/2",
+      "method": "IdLabel.onEnable",
+      "calls": 1
+    },
+    {
+      "sourceComponent": "31/components/0",
+      "method": "RenderTextureCapture.onEnable",
+      "calls": 1
+    },
+    {
+      "sourceComponent": "13/components/2",
+      "method": "i18nLabelAlign.start",
+      "calls": 1
+    },
+    {
+      "sourceComponent": "18/components/1",
+      "method": "i18nSprite.start",
+      "calls": 1
+    },
+    {
+      "sourceComponent": "29/components/1",
+      "method": "i18nSprite.start",
+      "calls": 1
+    },
+    {
+      "sourceComponent": "34",
+      "method": "AppEngine.update",
+      "calls": 7
+    },
+    {
+      "sourceComponent": "6/components/2",
+      "method": "Main.update",
+      "calls": 7
+    },
+    {
+      "sourceComponent": "35",
+      "method": "Loading.update",
+      "calls": 7
+    },
+    {
+      "sourceComponent": "13/components/2",
+      "method": "i18nLabelAlign.onDisable",
+      "calls": 1
+    }
+  ],
+  "labelTransitions": [
+    {
+      "saved": "Version:1.0.0",
+      "player": "Version:1.9.1"
+    },
+    {
+      "saved": "77%",
+      "player": "0%"
+    }
+  ],
+  "nativeObservations": [
+    "director-native-scene",
+    "32 nodes retain active hierarchy",
+    "Main.loading and Main.engine preserve instance identity",
+    "Loading references restored",
+    "serialized Widget array resolves",
+    "capture cleared native sprite",
+    "native Version:1.9.1",
+    "native progress 77% to 0%",
+    "active NotchFixer completed",
+    "NotchFixer follows source-controlled icon activation",
+    "onEnable registered actual decorated listener",
+    "DualBlur created a camera pool",
+    "inactive sprite has no callbacks",
+    "actual listener unregistered on disable",
+    "actual listener rebound on re-enable",
+    "three original source update methods advance"
+  ],
+  "controlledComponentChecks": [
+    "detached components wait for activation",
+    "preload traversal, ordered load, enabled-only onEnable",
+    "start then update then lateUpdate in execution order",
+    "disabled component timers pause",
+    "destroy is deferred and strict validity changes immediately",
+    "single destroy and single start after reactivation",
+    "scheduled functions resumed once",
+    "teardown cancels timers and destroys descendants once"
+  ],
+  "controlledComponentDispatch": [
+    "Late.__preload",
+    "Early.__preload",
+    "Dormant.__preload",
+    "Early.onLoad",
+    "Dormant.onLoad",
+    "Late.onLoad",
+    "Early.onEnable",
+    "Late.onEnable",
+    "Early.start",
+    "Late.start",
+    "Early.update",
+    "Late.update",
+    "Early.lateUpdate",
+    "Late.lateUpdate",
+    "Late.onDisable",
+    "Early.onDisable",
+    "Early.onEnable",
+    "Late.onEnable",
+    "Dormant.onEnable",
+    "Early.onDisable",
+    "Dormant.start",
+    "Dormant.update",
+    "Late.update",
+    "Dormant.lateUpdate",
+    "Late.lateUpdate",
+    "Early.onDestroy",
+    "Late.onDisable",
+    "Dormant.onDisable",
+    "Late.onDestroy",
+    "Dormant.onDestroy"
+  ],
+  "pending": {
+    "mainOnLoad": [
+      "HostNotBoundError: Host member 'cc.view.setDesignResolutionSize' is not bound"
+    ],
+    "asyncDependencies": [
+      "Unhandled promise rejection: Error: Source property is not a recovered callable: play",
+      "Unhandled promise rejection: HostNotBoundError: Host member 'cc.assetManager.bundles' is not bound",
+      "Unhandled promise rejection: HostNotBoundError: Host member 'cc.assetManager.downloader.register' is not bound"
+    ],
+    "gameplay": "Main initialization remains incomplete. Real pointer-to-source button dispatch and completion of first-screen asset loading were not verified."
+  },
+  "regression": {
+    "jsPackageAndArchitecture": {
+      "passed": 480,
+      "skipped": 1,
+      "passedSubtests": 265
+    },
+    "pipelineAndDynamicUi": {
+      "passed": 50,
+      "passedSubtests": 4
+    }
+  }
+}

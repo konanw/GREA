@@ -11,6 +11,13 @@ function create(spec,nodes) {
         if(!spec.assetOnly&&property==='opacity'&&!nodes.get(channel.node).getComponent(cc.UIOpacity))nodes.get(channel.node).addComponent(cc.UIOpacity);
     }
     for(const group of groups.values()) {
+        if(group.property==='active') {
+            const track=new cc.animation.ObjectTrack();
+            track.path=new cc.animation.TrackPath().toHierarchy(group.path).toProperty('active');
+            track.channel.curve.assignSorted(group.channels[0].keys.map(key=>[key.time,Boolean(key.value)]));
+            clip.addTrack(track);
+            continue;
+        }
         const track=group.property==='opacity'?new cc.animation.RealTrack():new cc.animation.VectorTrack();
         track.path=new cc.animation.TrackPath().toHierarchy(group.path);
         if(group.property==='opacity')track.path.toComponent(cc.UIOpacity).toProperty('opacity');
@@ -35,6 +42,18 @@ function read(clip,spec) {
     for(const group of groups.values()) {
         const track=clip.getTrack(index++);
         for(const c of group) {
+            if(c.property==='active') {
+                const {path:p,channel:{curve}}=track;
+                if(!(track instanceof cc.animation.ObjectTrack)||p.length!==2||
+                    !p.isHierarchyAt(0)||!p.isPropertyAt(1)||p.parsePropertyAt(1)!=='active')
+                    throw Error('Unexpected native visibility binding');
+                const values=[...curve.values()];
+                if(values.some(value=>typeof value!=='boolean'))throw Error('Unexpected native visibility values');
+                channels.push({path:p.parseHierarchyAt(0),property:'active',nativeType:'Node',times:[...curve.times()],
+                    values:values.map(Number),interpolations:values.map(()=> 'step'),
+                    probeTimes:c.probes.map(p=>p.time),probeValues:c.probes.map(p=>Number(curve.evaluate(p.time)))});
+                continue;
+            }
             const axis=c.property==='opacity'?0:'xyz'.indexOf(c.property.split('.')[1]);const curve=[...track.channels()][axis].curve;
             const p=track.path;const opacity=p.length===3&&p.isComponentAt(1)&&p.parseComponentAt(1)==='cc.UIOpacity';
             if(!p.isHierarchyAt(0)||!(opacity?p.isPropertyAt(2):p.length===2&&p.isPropertyAt(1)))throw Error('Unexpected native animation binding');

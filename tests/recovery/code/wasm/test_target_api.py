@@ -39,3 +39,14 @@ def test_target_adapter_refuses_ambiguous_or_changed_contracts(tmp_path,change):
     if change=='field':spec['targetApiBindings']['fields'][0]['type']='float'
     if change=='pin':(tmp_path/'review').write_text('changed')
     with pytest.raises(ValueError):load(spec,tmp_path,raw,md,resolver)
+
+
+def test_a_call_to_a_member_the_target_lacks_is_refused_at_the_call(tmp_path):
+    integer=dict(identity='int',storage='int',type='int');boolean=dict(identity='bool',storage='bool',type='bool')
+    target=dict(metadataMethodIndex=0,name='Legacy',owner='Owner',static=False,parameters=[integer,boolean],result=integer,evidence={})
+    body=bytes.fromhex('00200041054101410010070b');reason='Target source for Vendor.Owner does not declare method Legacy'
+    lacking=lambda index:reason if index==0 else None
+    assert lower(body,{},[],integer,calls={('direct',7,0):target},target_unavailable=lambda index:None)['dependenciesNotClaimedRestored']==[0]
+    with pytest.raises(ValueError,match=reason):lower(body,{},[],integer,calls={('direct',7,0):target},target_unavailable=lacking)
+    diagnosed=lower(body,{},[],integer,calls={('direct',7,0):target},target_unavailable=lacking,diagnostic=True)
+    assert [b['reason']for b in diagnosed['blockers']]==[reason]and diagnosed['blockers'][0]['instruction']is not None

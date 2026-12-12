@@ -19,7 +19,7 @@ class StaticSortRuntimeProbeContractTests(unittest.TestCase):
         cls.code = cls.probe + DRIVER.read_text(encoding="utf-8")
 
     def test_editor_entry_runs_isolated_playmode_and_writes_requested_json(self):
-        self.assertIn("namespace GreaRecovery.Tests", self.probe)
+        self.assertIn("namespace Grea.Tests", self.probe)
         self.assertIn("public static void Run()", self.probe)
         self.assertIn('Argument("-greaRecoveryProbeOutput")', self.probe)
         self.assertIn("EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single)", self.probe)

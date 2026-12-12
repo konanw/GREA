@@ -5,8 +5,8 @@ using System.Collections.Generic;
 using UnityEditor;
 using UnityEditorInternal;
 using UnityEngine;
-using GreaRecovery.StaticMaskSort;
-using GreaRecovery.StaticSortQueueProxy;
+using Grea.StaticMaskSort;
+using Grea.StaticSortQueueProxy;
 
 public static partial class GreaRecoveryImporter
 {
@@ -76,6 +76,16 @@ public static partial class GreaRecoveryImporter
         var source=StaticMaskSourceIds(plan);var contract=plan.staticMasks;
         if(source.Any(String.IsNullOrEmpty)||source.Distinct(StringComparer.Ordinal).Count()!=source.Length)
             throw new InvalidOperationException("STATIC_MASK_SOURCE_COMPONENT_IDENTITY_INVALID");
+        if (plan.sourceProfile == "cocos-3.4.1-bundle")
+        {
+            if (plan.staticMasksPresent || HasStaticMaskContractPayload(contract))
+                throw new InvalidOperationException("CREATOR341_MASK_PROFILE_CONFLICT");
+            foreach (var c in (plan.components ?? Array.Empty<ComponentSpec>()).Where(c => c != null && c.type == "cc.Mask"))
+                if (c.convertible != (c.maskType == 0 && !c.inverted) ||
+                    (c.convertible && c.nativeType != "UnityEngine.UI.RectMask2D"))
+                    throw new InvalidOperationException("CREATOR341_MASK_SOURCE_BINDING_MISMATCH: " + c.sourceId);
+            return;
+        }
         var legacy=IsLegacyStaticMaskContract(contract);
         if(!plan.staticMasksPresent&&!legacy)
         {
@@ -192,6 +202,7 @@ public static partial class GreaRecoveryImporter
     static Sprite ResolveStaticMaskSprite(string uuid,Plan plan,Dictionary<string,Sprite> sprites)
     {
         if(String.IsNullOrEmpty(uuid))return null;
+        if(uuid.Contains(":"))return sprites.TryGetValue(uuid,out var resolved)?resolved:null;
         var ids=plan.textures.Where(t=>t.id.EndsWith(":"+uuid,StringComparison.Ordinal)).Select(t=>t.id).Distinct().ToArray();
         if(ids.Length!=1||!sprites.TryGetValue(ids[0],out var sprite))throw new InvalidOperationException("STATIC_MASK_FRAME_IDENTITY_AMBIGUOUS: "+uuid);
         return sprite;
@@ -279,7 +290,8 @@ public static partial class GreaRecoveryImporter
             if(saved==null||!AssetDatabase.TryGetGUIDAndLocalFileIdentifier(saved,out string guid,out long id)||String.IsNullOrEmpty(guid)||id==0)
                 throw new InvalidOperationException("STATIC_MASK_PERSISTENT_IDENTITY_MISSING: "+spec.sourceId);
             var row=UnityStaticMaskSort.ReadStaticMask(spec,loaded[spec.node],sid=>ResolveStaticMaskSprite(sid,plan,sprites));
-            if(!row.verified)throw new InvalidOperationException("STATIC_MASK_NATIVE_READBACK_FAILED: "+spec.sourceId);
+            if(!row.verified)throw new InvalidOperationException("STATIC_MASK_NATIVE_READBACK_FAILED: "+spec.sourceId+" on "+
+                String.Join("/",loaded[spec.node].GetComponentsInParent<Transform>(true).Reverse().Select(t=>t.name))+"; failed ["+UnityStaticMaskSort.Mismatch(spec,loaded[spec.node],sid=>ResolveStaticMaskSprite(sid,plan,sprites))+"]");
             row.persistentIdentityGuid=guid;row.persistentIdentityLocalFileId=id;row.persistentIdentityVerified=true;
             if(plan.staticMasks.contract==StaticMaskContractName) {
                 row.clipProbe=ProbeStaticMaskClipping(plan,spec,loaded[spec.node]);

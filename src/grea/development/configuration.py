@@ -118,6 +118,6 @@ VALIDATORS
     code=code.replace('@@FIELDS@@',fields).replace('@@ALLOWED@@',allowed).replace('@@VALIDATORS@@','\n'.join(validators)).replace('@@KEY@@',doc['key']).replace('@@TYPE@@','@'+name)
     out = new_output(output, [safe(schema_path)])
     p = out / (name + '.cs')
-    p.write_text(code)
+    p.write_text(code, newline="\n")
     return dict(report=str(p), sourceSchemaSha256=digest, provider='com.unity.nuget.newtonsoft-json 3.2.2',
                 generated='strict DTO and TextAsset reader only', runtimeAuthoring='JSON; no duplicated numeric table')

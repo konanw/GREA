@@ -34,6 +34,18 @@ class PrefabCompletenessTests(unittest.TestCase):
                             for c in report['components']))
         self.assertTrue(all(f['traceability'] == 'unverified' for c in report['components'] for f in c['fields']))
 
+    def test_usage_ranks_serialized_instances_and_distinct_assets_including_unmapped_types(self):
+        manifest, ir = fixture()
+        second = copy.deepcopy(manifest['assets'][0])
+        second['sourceId'] = 'main:second'
+        second['document']['instances'][1]['_components'].append({'__type__': 'Vendor.Unknown'})
+        manifest['assets'].append(second)
+        report = audit(manifest, ir, ['main:prefab', 'main:second'])
+        self.assertEqual(report['componentUsage'], [
+            dict(sourceType='Vendor.Unknown', instances=3, sourceAssets=2),
+            dict(sourceType='Vendor.Gizmo', instances=2, sourceAssets=2)])
+        self.assertEqual(sum(row['instances'] for row in report['componentUsage']), report['sourceComponents'])
+
     def test_integer_id_is_exact_and_selection_diagnostics_are_explicit(self):
         manifest, ir = fixture()
         ir['components'] = [dict(sourceId='main:prefab#2', type='Vendor.Unknown')]

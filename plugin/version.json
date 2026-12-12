@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "name": "grea",
-  "version": "1.0.0",
-  "greaVersion": "1.0.0",
+  "version": "2.0.0",
+  "greaVersion": "2.0.0",
   "requiredOperations": [
     "session",
     "describe_tool",

@@ -3,13 +3,89 @@ import hashlib,json,subprocess
 from pathlib import Path
 import pytest
 from grea.recovery.code.wasm.method_fragments import prepare
+from grea.recovery.code.wasm.wasm_call_parameters import unused_entry_parameter
 from grea.recovery.code.wasm.wasm_state_ir import lower
+from recovery.code.wasm.test_erased_receiver import run_managed
+from recovery.code.wasm.test_frame_lifetimes import address, encode, frame
 from recovery.code.wasm.test_state_fragments import fixture
 from recovery.test_wasm_code_sources import section, uleb
 
 INT=dict(identity='int',storage='int',type='int')
 REF=dict(identity='18:30',storage='reference',type='Other',typeDefinitionIndex=30)
 VOID=dict(identity='void',storage='void',type='void')
+
+
+def exact_entry_call(native, *, frame_operand=False, override=None):
+    target = dict(metadataMethodIndex=9, name='Apply', owner='Probe', static=False,
+                  receiverIdentity='owner', receiverTypeIndex=1, exactEntryArguments=True,
+                  parameters=[INT], result=INT,
+                  evidence=dict(segmentSha256='segment', functionIndex=9, sha256='body'))
+    target.update(override or {})
+    instructions = [(0x20, 0), (0x20, 1), (0x41, 0), (0x10, 9), (0x0b,)]
+    result = INT
+    if frame_operand:
+        head, tail = frame(16)
+        instructions = [*head, (0x20, 0), *address(8), (0x41, 0), (0x10, 9), (0x1a,), *tail]
+        result = VOID
+
+    def prove(segment, function, digest, index):
+        return ((segment, function, digest) == ('segment', 9, 'body')
+                and unused_entry_parameter(bytes.fromhex(native), index, branch_joins=True))
+
+    return lower(encode(instructions, int(frame_operand)), {}, [dict(REF, name='item')], result,
+                 owner_type='Probe', owner_index=1, object_abi=True, calls={('direct', 9, 0): target},
+                 unused_word_argument=prove)
+
+
+@pytest.mark.parametrize('frame_operand', [False, True])
+def test_exact_instance_entry_word_preserves_receiver_and_overload(tmp_path, frame_operand):
+    # The original callee reads its receiver and overwrites argument 1 before reading it.
+    native = '004107210120001a20010b'
+    lifted = exact_entry_call(native, frame_operand=frame_operand)
+    proof, = [p for p in lifted['stateIR']['operations'] if p['kind'] == 'unused-explicit-entry-word']
+    assert (proof['parameterIndex'], proof['wasmParameterIndex']) == (0, 1)
+    assert proof['discardedIdentity'] == ('frame' if frame_operand else REF['identity'])
+    run_managed(tmp_path, '''
+class Other {}
+class Probe {
+    int state = 4;
+    int Apply(int dead) { state += 7; return state; }
+    int Apply(object other) => -1;
+    RESULT Run(Other item) { BODY }
+    public static int Main() {
+        var probe = new Probe();
+        INVOKE
+        return probe.state == 11 ? 0 : 1;
+    }
+}'''.replace('RESULT', 'void' if frame_operand else 'int')
+       .replace('INVOKE', 'probe.Run(new Other());' if frame_operand
+                else 'if (probe.Run(new Other()) != 11) return 2;')
+       .replace('BODY', lifted['source']))
+
+
+@pytest.mark.parametrize('native,override', [
+    ('0020010b', {}),  # Reads the entry argument.
+    ('0020000440410721010b20010b', {}),  # A predecessor can bypass the overwrite.
+    ('0041070b', {'exactEntryArguments': False}),
+    ('0041070b', {'virtual': True, 'sealedDispatch': True}),
+    ('0041070b', {'parameters': [dict(INT, byRef='ref')]}),
+])
+def test_live_unbound_or_different_abi_entry_word_is_rejected(native, override):
+    with pytest.raises(ValueError):
+        exact_entry_call(native, override=override)
+
+
+def test_dead_word_can_receive_a_managed_reference_only_with_the_original_parameter_proof():
+    target=dict(metadataMethodIndex=9,name='Call',owner='Probes',static=True,parameters=[dict(identity='uint',storage='uint',type='uint')],
+                result=VOID,evidence=dict(segmentSha256='segment',functionIndex=18,sha256='function'))
+    def lift(proof):
+        return lower(bytes.fromhex('002000410010090b'),{},[dict(REF,name='arg')],VOID,static=True,object_abi=True,
+                     calls={('direct',9,0):target},unused_word_argument=proof)
+    r=lift(lambda *args:args==('segment',18,'function',0))
+    assert 'Probes.@Call(default(uint));' in r['source']
+    assert [row['wasmParameterIndex'] for row in r['stateIR']['operations'] if row['kind']=='unused-word-argument']==[0]
+    with pytest.raises(ValueError):
+        lift(lambda *_:False)
 
 
 @pytest.mark.parametrize('body,unused',[
@@ -74,7 +150,7 @@ def test_live_byref_wide_or_ambiguous_parameters_stay_gaps(options):
 def test_shared_dead_receiver_uses_only_the_existing_exact_owner(lazy,valid):
     target=dict(metadataMethodIndex=8,name='Apply',owner='Probe',static=False,parameters=[],result=VOID,evidence={},receiverTypeIndex=12,receiverIdentity='owner',receiverUnused=valid)
     factory=dict(metadataMethodIndex=6,name='Make',owner='Probe',static=True,parameters=[],result=REF,evidence={})
-    folded=dict(foldedLazy=[((8,8),12,False,0)],foldedIdentities=100,bind=lambda c:target)if lazy else dict(foldedCandidates=[target],foldedIdentities=2)
+    folded=dict(foldedLazy=[((8,8),12,False,0,False)],foldedIdentities=100,bind=lambda c:target)if lazy else dict(foldedCandidates=[target],foldedIdentities=2)
     def run():return lower(bytes.fromhex('0041001006410010080b'),{},[],VOID,object_abi=True,owner_index=12,owner_type='Probe',calls={('direct',6,0):factory,('direct',8,0):folded},receiver_compatible=lambda a,b:a==b)
     if valid:
         r=run();assert 'this.@Apply();'in r['source']and r['source'].count('.@Make()')==1

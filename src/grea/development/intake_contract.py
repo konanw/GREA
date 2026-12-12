@@ -5,6 +5,7 @@ inspect Unity projects, resolve compiler inputs, or perform filesystem writes.
 """
 
 import math
+from pathlib import PureWindowsPath
 import re
 import unicodedata
 
@@ -509,9 +510,19 @@ def validate_spec(doc):
         where = f"evidence[{index}]"
         _exact(item, {"path", "sha256"}, where)
         path = _string(item["path"], where + ".path")
-        components = path.split("/")[1:] if path.startswith("/") else []
-        if (not path.startswith("/") or path.startswith("//") or "\\" in path
-                or any(part in ("", ".", "..") for part in components)
+        windows = PureWindowsPath(path)
+        if re.fullmatch(r"[A-Za-z]:", windows.drive) and windows.is_absolute():
+            # Generated specifications use native paths. Forward slashes also
+            # preserve their meaning when a spec is inspected on another host.
+            separator = "\\" if "\\" in path else "/"
+            components = path[3:].split(separator)
+            absolute = all(not (_WIN_BAD & set(part)) and "/" not in part
+                           and not part.endswith((" ", ".")) and not _WIN_RESERVED.fullmatch(part)
+                           for part in components)
+        else:
+            components = path[1:].split("/")
+            absolute = path.startswith("/") and "\\" not in path
+        if (not absolute or any(part in ("", ".", "..") for part in components)
                 or any(ord(ch) < 32 or ord(ch) == 127 for ch in path)):
             _bad(where + ".path", "Canonical absolute evidence path required", "PATH")
         if unicodedata.normalize("NFC", path) != path:

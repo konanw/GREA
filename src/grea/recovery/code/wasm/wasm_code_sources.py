@@ -7,14 +7,17 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import queue
 import re
-import selectors
 import struct
 import subprocess
 import time
+from contextlib import suppress
 from pathlib import Path
 from typing import Any, Sequence
 
+from grea.host import interactive
 from grea.recovery.io import encoded, load, new_output, safe, write_json
 from grea.recovery.sources.compiled import fail
 
@@ -84,22 +87,26 @@ def _limits(raw: bytes, offset: int, end: int) -> int:
     return offset
 
 
-def _imports(raw: bytes, offset: int, end: int) -> list[int]:
+def _imports(raw: bytes, offset: int, end: int, names=None, binding_imports=None) -> list[int]:
     count, offset = _u32(raw, offset, end)
     functions = []
     for _ in range(count):
-        _, offset = _wasm_name(raw, offset, end)
-        _, offset = _wasm_name(raw, offset, end)
+        module, offset = _wasm_name(raw, offset, end)
+        name, offset = _wasm_name(raw, offset, end)
         if offset >= end:
             raise ValueError("truncated import kind")
         kind = raw[offset]
         offset += 1
         if kind == 0:
             type_index, offset = _u32(raw, offset, end)
+            if names is not None:
+                names.append((module, name))
             functions.append(type_index)
         elif kind == 1:
             if offset >= end:
                 raise ValueError("truncated table type")
+            if binding_imports is not None:
+                binding_imports['tables'].append(dict(module=module, name=name, elementType=raw[offset]))
             offset += 1
             offset = _limits(raw, offset, end)
         elif kind == 2:
@@ -107,6 +114,8 @@ def _imports(raw: bytes, offset: int, end: int) -> list[int]:
         elif kind == 3:
             if offset + 2 > end:
                 raise ValueError("truncated global type")
+            if binding_imports is not None:
+                binding_imports['globals'].append(dict(module=module, name=name, type=raw[offset], mutable=raw[offset+1]))
             offset += 2
         elif kind == 4:
             if offset >= end:
@@ -120,12 +129,13 @@ def _imports(raw: bytes, offset: int, end: int) -> list[int]:
     return functions
 
 
-def _scan_wasm(raw: bytes) -> tuple[list[dict[str, Any]], int, int]:
+def _scan_wasm(raw: bytes, *, function_imports=None, binding_imports=None, type_signatures=None) -> tuple[list[dict[str, Any]], int, int]:
     if raw[:8] != _WASM_HEADER:
         fail("WASM_CODE_SEGMENT_HEADER", "$", "Decoded segment is not WebAssembly v1")
     cursor = 8
     seen: set[int] = set()
     imported_function_types: list[int] = []
+    import_names = [] if function_imports is not None else None
     declared_function_types = None
     wasm_types: list[dict[str, Any]] = []
     body_rows = []
@@ -162,7 +172,7 @@ def _scan_wasm(raw: bytes) -> tuple[list[dict[str, Any]], int, int]:
                 if p != finish:
                     raise ValueError("trailing bytes in type section")
             elif section_id == 2:
-                imported_function_types = _imports(raw, payload, finish)
+                imported_function_types = _imports(raw, payload, finish, import_names, binding_imports)
             elif section_id == 3:
                 declared_count, p = _u32(raw, payload, finish)
                 declared_function_types = []
@@ -199,6 +209,13 @@ def _scan_wasm(raw: bytes) -> tuple[list[dict[str, Any]], int, int]:
         fail("WASM_CODE_SEGMENT_INVALID", "$", "Expected one bounded function and code section")
     if declared_function_types is None or len(declared_function_types) != len(body_rows):
         fail("WASM_CODE_FUNCTION_COUNT", "$", "Function and code section counts differ")
+    if function_imports is not None:
+        for i, ((module, name), ti) in enumerate(zip(import_names, imported_function_types)):
+            if ti >= len(wasm_types):
+                fail("WASM_CODE_SEGMENT_INVALID", "$", "Imported function type outside module")
+            function_imports[i] = dict(module=module, name=name, functionIndex=i, typeIndex=ti, signature=wasm_types[ti])
+    if type_signatures is not None:
+        type_signatures.update(enumerate(wasm_types))
     return body_rows, len(imported_function_types), len(body_rows)
 
 
@@ -295,7 +312,10 @@ def _brotli_provider(path: str | Path) -> tuple[Path, dict[str, Any]]:
         provider = Path(path).resolve(strict=True)
     except (OSError, RuntimeError):
         fail("WASM_CODE_BROTLI_PROVIDER", Path(path).name, "Explicit provider path cannot be resolved")
-    if not provider.is_file() or not provider.stat().st_mode & 0o111:
+    if not provider.is_file():
+        fail("WASM_CODE_BROTLI_PROVIDER", provider.name, "Expected an executable regular Brotli CLI file")
+    executable = provider.suffix.lower() in (".exe", ".com") if os.name == "nt" else provider.stat().st_mode & 0o111
+    if not executable:
         fail("WASM_CODE_BROTLI_PROVIDER", provider.name, "Expected an executable regular Brotli CLI file")
     if provider.stat().st_size > MAX_BROTLI_PROVIDER_BYTES:
         fail("WASM_CODE_BROTLI_PROVIDER", provider.name, "Provider file exceeds its byte budget")
@@ -305,63 +325,55 @@ def _brotli_provider(path: str | Path) -> tuple[Path, dict[str, Any]]:
 
 def _decode_brotli(provider: Path, source: Path, expected: bytes) -> dict[str, Any]:
     """Decode one source with a fixed CLI contract and bounded output/deadline."""
+    command = [str(provider), "-d", "-c", str(source)]
     try:
-        process = subprocess.Popen([str(provider), "-d", "-c", str(source)],
-                                   stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                   stderr=subprocess.DEVNULL, close_fds=True)
+        process = interactive.start(command, Path.cwd())
     except OSError as error:
         fail("WASM_CODE_BROTLI_START", provider.name, f"Could not start explicit Brotli provider ({type(error).__name__})")
     output = bytearray()
     deadline = time.monotonic() + MAX_BROTLI_SECONDS
-    selector = selectors.DefaultSelector()
-    assert process.stdout is not None
-    selector.register(process.stdout, selectors.EVENT_READ)
-    eof = False
     try:
-        while not eof:
-            remaining = deadline - time.monotonic()
-            if remaining <= 0:
-                fail("WASM_CODE_BROTLI_TIMEOUT", provider.name, "Brotli decode exceeded 120 seconds")
-            events = selector.select(min(remaining, 0.5))
-            if not events:
-                if process.poll() is not None:
-                    # Drain any bytes still buffered after process exit.
-                    chunk = process.stdout.read(65536)
-                    if not chunk:
-                        eof = True
-                    else:
-                        output.extend(chunk)
-                continue
-            chunk = process.stdout.read1(65536)
-            if not chunk:
-                eof = True
-                selector.unregister(process.stdout)
-                continue
-            output.extend(chunk)
-            if len(output) > len(expected):
-                fail("WASM_CODE_BROTLI_OUTPUT_BUDGET", provider.name,
-                     "Decoded output exceeded the exact expected segment byte length")
-        remaining = deadline - time.monotonic()
-        if remaining <= 0:
-            fail("WASM_CODE_BROTLI_TIMEOUT", provider.name, "Brotli provider did not exit within 120 seconds")
-        try:
-            return_code = process.wait(timeout=remaining)
-        except subprocess.TimeoutExpired:
-            fail("WASM_CODE_BROTLI_TIMEOUT", provider.name, "Brotli provider did not exit within 120 seconds")
+        with interactive.capture(process, b"") as chunks:
+            streams = 2
+            while streams:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    fail("WASM_CODE_BROTLI_TIMEOUT", provider.name, "Brotli decode exceeded 120 seconds")
+                try:
+                    name, chunk = chunks.get(timeout=remaining)
+                except queue.Empty:
+                    fail("WASM_CODE_BROTLI_TIMEOUT", provider.name, "Brotli decode exceeded 120 seconds")
+                if chunk is None:
+                    streams -= 1
+                elif isinstance(chunk, OSError):
+                    fail("WASM_CODE_BROTLI_FAILED", provider.name, "Brotli output could not be read")
+                elif name == "events":
+                    if len(output) + len(chunk) > len(expected):
+                        fail("WASM_CODE_BROTLI_OUTPUT_BUDGET", provider.name,
+                             "Decoded output exceeded the exact expected segment byte length")
+                    output.extend(chunk)
+            try:
+                return_code = process.wait(timeout=max(0, deadline - time.monotonic()))
+            except subprocess.TimeoutExpired:
+                fail("WASM_CODE_BROTLI_TIMEOUT", provider.name, "Brotli provider did not exit within 120 seconds")
         if return_code != 0:
             fail("WASM_CODE_BROTLI_FAILED", provider.name, "Brotli provider returned a nonzero exit status")
         decoded = bytes(output)
-        if len(decoded) != len(expected) or decoded != expected or _sha(decoded) != _sha(expected):
+        if len(decoded) != len(expected) or decoded != expected:
             fail("WASM_CODE_BROTLI_MISMATCH", provider.name,
                  "Decoded bytes do not exactly match the expected segment bytes and SHA-256")
         return {"status": "verified_brotli_bytes", "bytes": len(decoded), "sha256": _sha(decoded),
                 "deadlineSeconds": MAX_BROTLI_SECONDS, "outputLimitBytes": len(expected)}
     finally:
-        selector.close()
-        if process.poll() is None:
-            process.kill()
-            process.wait()
-        process.stdout.close()
+        try:
+            if process.poll() is None:
+                with suppress(OSError, subprocess.TimeoutExpired):
+                    interactive.signal_owned(process, "SIGKILL")
+                    process.wait(timeout=2)
+        finally:
+            close = getattr(process, "close", None)
+            if close is not None:
+                close()
 
 
 def inspect_wasm(source: str | Path, output: str | Path, *, expected_source_sha256: str,

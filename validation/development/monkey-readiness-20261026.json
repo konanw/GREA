@@ -32,7 +32,7 @@
   },
   "current_chat": {
     "version": "2026.10.26.dev2",
-    "package_root_suffix": "Konanw/grea/2026.10.26.dev2",
+    "package_root_suffix": "<marketplace>/grea/2026.10.26.dev2",
     "actual_mcp": true,
     "operation": "run_tool monkey_pipeline check",
     "status": "ok",

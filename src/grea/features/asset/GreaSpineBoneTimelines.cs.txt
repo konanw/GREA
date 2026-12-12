@@ -1,0 +1,87 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Security.Cryptography;
+using Spine;
+using Spine.Unity;
+using UnityEngine;
+
+namespace Grea.Editable {
+    // Values are applied to the original timelines. Spine retains interpolation, constraints, slots and events.
+    public sealed class GreaSpineBoneTimelines : SkeletonDataModifierAsset {
+        [Serializable] public struct Key { public float time, x, y; }
+        [Serializable] public sealed class Track {
+            public string animation, bone, timeline;
+            [HideInInspector] public string sourceHash;
+            public Key[] keys;
+        }
+        public Track[] tracks;
+
+        sealed class Binding {
+            public string animation, bone, kind;
+            public float duration;
+            public int stride;
+            public float[] frames;
+        }
+        static IEnumerable<Binding> Bindings(SkeletonData data) {
+            foreach (var animation in data.Animations) foreach (var timeline in animation.Timelines) {
+                var move = timeline as TranslateTimeline;
+                var rotate = timeline as RotateTimeline;
+                if (move == null && rotate == null) continue;
+                var kind = timeline.GetType().Name;
+                if (kind != "RotateTimeline" && kind != "TranslateTimeline" && kind != "ScaleTimeline" && kind != "ShearTimeline") continue;
+                int index = move != null ? move.BoneIndex : rotate.BoneIndex;
+                yield return new Binding {animation=animation.Name, duration=animation.Duration, bone=data.Bones.Items[index].Name,
+                    kind=kind, stride=move != null ? 3 : 2, frames=move != null ? move.Frames : rotate.Frames};
+            }
+        }
+        static string Digest(float[] values) {
+            var bytes = new byte[values.Length*sizeof(float)];
+            Buffer.BlockCopy(values,0,bytes,0,bytes.Length);
+            using (var hash=SHA256.Create()) return BitConverter.ToString(hash.ComputeHash(bytes));
+        }
+        static bool Finite(float v) { return !float.IsNaN(v) && !float.IsInfinity(v); }
+
+        public static GreaSpineBoneTimelines Capture(UnityEngine.Object asset) {
+            var result=CreateInstance<GreaSpineBoneTimelines>();
+            var rows=new List<Track>();
+            foreach (var b in Bindings(((SkeletonDataAsset)asset).GetSkeletonData(false))) {
+                var keys=new Key[b.frames.Length/b.stride];
+                for (int j=0;j<keys.Length;j++) {
+                    int pos=j*b.stride;
+                    keys[j]=new Key {time=b.frames[pos],x=b.frames[pos+1],y=b.stride==3 ? b.frames[pos+2] : 0};
+                }
+                rows.Add(new Track {animation=b.animation,bone=b.bone,timeline=b.kind,sourceHash=Digest(b.frames),keys=keys});
+            }
+            if (rows.Count==0) throw new InvalidDataException("No editable bone timelines in source");
+            result.tracks=rows.ToArray();
+            return result;
+        }
+
+        public override void Apply(SkeletonData data) {
+            var bindings=new List<Binding>(Bindings(data));
+            if (tracks==null || bindings.Count!=tracks.Length) throw new InvalidDataException("Skeleton track inventory changed");
+            for (int i=0;i<tracks.Length;i++) {
+                var b=bindings[i]; var t=tracks[i];
+                if (t==null || t.animation!=b.animation || t.bone!=b.bone || t.timeline!=b.kind ||
+                    t.keys==null || t.keys.Length*b.stride!=b.frames.Length || Digest(b.frames)!=t.sourceHash)
+                    throw new InvalidDataException("Source bone timeline changed at index "+i);
+                float previous=-1;
+                foreach(var k in t.keys) {
+                    if (!Finite(k.time) || !Finite(k.x) || !Finite(k.y) || k.time<0 || k.time<previous || k.time>b.duration ||
+                        (b.stride==2 && k.y!=0)) throw new InvalidDataException("Invalid bone key in "+t.animation+"/"+t.bone);
+                    previous=k.time;
+                }
+            }
+            for (int i=0;i<tracks.Length;i++) {
+                var b=bindings[i]; var keys=tracks[i].keys;
+                for(int j=0;j<keys.Length;j++) {
+                    int pos=j*b.stride;
+                    b.frames[pos]=keys[j].time;
+                    b.frames[pos+1]=keys[j].x;
+                    if (b.stride==3) b.frames[pos+2]=keys[j].y;
+                }
+            }
+        }
+    }
+}

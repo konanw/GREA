@@ -492,7 +492,7 @@ namespace UnityEngine {
 namespace UnityEngine.UI {public class Graphic:UnityEngine.Component{}public class CanvasScaler:UnityEngine.Component{public enum ScaleMode{ConstantPixelSize,ScaleWithScreenSize,ConstantPhysicalSize}public ScaleMode uiScaleMode;public float referencePixelsPerUnit,matchWidthOrHeight;public UnityEngine.Vector2 referenceResolution;}}
 namespace UnityEngine {public struct Vector2{public float x,y;public Vector2(float a,float b){x=a;y=b;}}}
 namespace Spine.Unity {public class SkeletonDataAsset:UnityEngine.Object{}public class SkeletonGraphic:UnityEngine.UI.Graphic{public SkeletonDataAsset SkeletonDataAsset;public bool enabled=true;}}
-namespace GreaRecovery.Targets.Spine {public sealed class UnitySpineSourceIdentity:global::UnityEngine.Component{public global::Spine.Unity.SkeletonGraphic renderer;public string instanceSourceComponentId,templateSourcePrefabId,templateSourceId,rendererKind;}
+namespace Grea.Targets.Spine {public sealed class UnitySpineSourceIdentity:global::UnityEngine.Component{public global::Spine.Unity.SkeletonGraphic renderer;public string instanceSourceComponentId,templateSourcePrefabId,templateSourceId,rendererKind;}
  public static class UnitySpineNativeFactory {public class DataAssetSpec{public string skeletonDataAssetPath;}public class DataAssetReadback{public float scale;}}}
 namespace UnityEditor {public static class EditorUtility{public static bool IsPersistent(UnityEngine.Object o)=>o!=null&&o.persistent;}
  public static class AssetDatabase {static readonly Dictionary<string,List<UnityEngine.Object>> Paths=new();public static void Register(UnityEngine.Object o){if(o!=null&&o.assetPath!=null){if(!Paths.TryGetValue(o.assetPath,out var rows))Paths[o.assetPath]=rows=new();if(!rows.Contains(o))rows.Add(o);}}
@@ -500,7 +500,7 @@ namespace UnityEditor {public static class EditorUtility{public static bool IsPe
  public static bool TryGetGUIDAndLocalFileIdentifier(UnityEngine.Object o,out string g,out long l){g=o==null?null:o.guid;l=o==null?0:o.localFileId;return o!=null&&!String.IsNullOrWhiteSpace(g)&&l!=0;}}
 }
 '''
-    wrapper = "using System;using System.Collections.Generic;using System.IO;using System.Linq;using System.Security.Cryptography;using System.Text;using System.Text.Json;using UnityEngine;using UnityEngine.UI;using UnityEditor;using Spine.Unity;using GreaRecovery.Targets.Spine;\n" + stubs + "\npublic static partial class Harness {\nstatic partial void RebindOptionalStaticSpineNativeInstanceContext(Plan plan,PrefabInstanceSpec instance,Dictionary<string,GameObject> nodes,Dictionary<UnityEngine.Object,UnityEngine.Object> replacements);\n" + members + "\n" + harness + "\n}"
+    wrapper = "using System;using System.Collections.Generic;using System.IO;using System.Linq;using System.Security.Cryptography;using System.Text;using System.Text.Json;using UnityEngine;using UnityEngine.UI;using UnityEditor;using Spine.Unity;using Grea.Targets.Spine;\n" + stubs + "\npublic static partial class Harness {\nstatic partial void RebindOptionalStaticSpineNativeInstanceContext(Plan plan,PrefabInstanceSpec instance,Dictionary<string,GameObject> nodes,Dictionary<UnityEngine.Object,UnityEngine.Object> replacements);\n" + members + "\n" + harness + "\n}"
     with tempfile.TemporaryDirectory(prefix="grea-recovery-owner-lifecycle-") as temporary:
         out = Path(temporary)
         (out / "Harness.cs").write_text(wrapper, encoding="utf-8")

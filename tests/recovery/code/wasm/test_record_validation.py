@@ -40,7 +40,7 @@ def complete_source(tmp_path):
     data=ms[:3*32]+extra+ms[3*32:];struct.pack_into('<II',raw,8+5*8,len(raw),len(data));raw.extend(data)
     (tmp_path/'metadata').write_bytes(raw);spec['metadata']['sha256']=hashlib.sha256(raw).hexdigest()
     dump=(tmp_path/'dump').read_text().replace('// RVA: 0x3 Offset: 0x3','// RVA: 0x5 Offset: 0x5').replace('// RVA: 0x4 Offset: 0x4','// RVA: 0x6 Offset: 0x6').replace('public void .ctor() { }','public void .ctor() { }\n// RVA: 0x3 Offset: 0x3\npublic void create() { }\n// RVA: 0x4 Offset: 0x4\npublic Code print(object output, int indent, char separator) { }')
-    (tmp_path/'dump').write_text(dump);spec['dump']['sha256']=hashlib.sha256(dump.encode()).hexdigest()
+    (tmp_path/'dump').write_text(dump, newline="\n");spec['dump']['sha256']=hashlib.sha256(dump.encode()).hexdigest()
     memory=(tmp_path/'module').read_bytes()[-1024:]
     bodies=[bytes.fromhex(h)for h in ['0020012000280208410010060b','002001200041086a410010050b','000b','000b','0041000b','0041000b','0041000b']]
     wasm=b'\0asm\1\0\0\0'+section(1,uleb(3)+bytes.fromhex('60057f7f7f7f7f017f60027f7f0060037f7f7f017f'))+section(3,bytes([7,0,0,1,1,0,2,2]))+section(4,bytes([1,0x70,0,7]))+section(5,bytes([1,0,1]))+section(9,bytes.fromhex('010041000b0700010203040506'))+section(10,uleb(7)+b''.join(uleb(len(b))+b for b in bodies))+section(11,b'\1\0\x41\0\x0b'+uleb(len(memory))+memory)

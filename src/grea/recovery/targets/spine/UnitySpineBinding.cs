@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using UnityEngine;
 
-namespace GreaRecovery.Targets.Spine
+namespace Grea.Targets.Spine
 {
     /// <summary>
     /// Applies one frozen source Spine spec to an already-created Spine Unity

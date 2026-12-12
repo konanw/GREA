@@ -1,7 +1,7 @@
 import math
 import unittest
 
-from grea.recovery.assets.animation import normalize_clip, plan_clips, _source_progress
+from grea.recovery.assets.animation import normalize_clip, plan_clips, sample, _source_progress
 
 
 def clip(prop='position',curve='sineOut',start=0.0,end=1.0):
@@ -66,18 +66,66 @@ class AnimationV070Tests(unittest.TestCase):
         self.assertEqual(len(track['keys']),2)
         self.assertNotIn('curveApproximation',track)
 
-    def test_non_monotonic_bezier_and_key_budget_fail_explicitly(self):
-        for curve,expected in [([.8,.2,.2,.8],'ANIMATION_APPROXIMATION_UNVERIFIED'),([.25,1e7,.75,-1e7],'ANIMATION_APPROXIMATION_BUDGET')]:
-            normalized,gaps=normalize_clip(clip('opacity',curve,0,255),'source:bad','fixture#instances/0')
-            self.assertFalse(normalized['tracks'])
-            self.assertIn(expected,{g['code'] for g in gaps})
+    def test_cocos_mixed_vector_keys_preserve_xy_curve_and_report_depth(self):
+        for prop in ('position','scale'):
+            with self.subTest(property=prop):
+                curve=[.22,.3,.69,.99]
+                source=clip(prop,curve)
+                source['curveData']['paths']['child']['props'][prop]=[
+                    dict(frame=0,value={'__value_type__':0,'values':[0,0]},curve=curve),
+                    dict(frame=.5,value={'__value_type__':1,'values':[1.2,1,9]}),
+                    dict(frame=1,value={'__value_type__':0,'values':[1,2]}),
+                ]
+                normalized,gaps=normalize_clip(source,'source:mixed','fixture#instances/0')
+                self.assertFalse(gaps)
+                x,y=normalized['tracks']
+                self.assertTrue(x['mixedVector'] and y['mixedVector'])
+                self.assertEqual([x['property'],y['property']],[prop+'.x',prop+'.y'])
+                self.assertEqual(x['keys'][-1]['value'],1)
+                self.assertEqual(y['keys'][-1]['value'],2)
+                self.assertEqual(x['curveApproximation']['segments'][0]['mode'],curve)
+                self.assertLessEqual(x['curveApproximation']['maxAbsoluteProbeError'],
+                                     x['curveApproximation']['tolerance'])
+
+    def test_bezier_outside_ordered_time_polygon_uses_creator_roots(self):
+        # Creator v2.4.15 bezierByTime outputs at progress 0.5.
+        for curve,expected in [([.8,.2,.2,.8],.5),([1.4,.15,-.4,.85],.8588119740405051),
+                               ([.65,.2,1.001,.7],.2454629952023944)]:
+            with self.subTest(curve=curve):
+                normalized,gaps=normalize_clip(clip('x',curve,0,100),'source:bezier','fixture#instances/0')
+                self.assertFalse(gaps)
+                track,=normalized['tracks']
+                self.assertAlmostEqual(sample(track['keys'],.5),100*expected,delta=.25)
+                self.assertEqual(sample(track['keys'],1),100)
+        normalized,gaps=normalize_clip(clip('x',[.25,1e7,.75,-1e7],0,100),'source:bad','fixture#instances/0')
+        self.assertFalse(normalized['tracks'])
+        self.assertIn('ANIMATION_APPROXIMATION_BUDGET',{g['code'] for g in gaps})
+
+    def test_creator_named_easings_overshoot_within_the_channel_tolerance(self):
+        for curve in ('backOut','cubicInOut','quadOut','expoOut','quintInOut'):
+            with self.subTest(curve=curve):
+                normalized,gaps=normalize_clip(clip('position',curve,0,100),'source:'+curve,'fixture#instances/0')
+                self.assertEqual(gaps,[])
+                track=next(t for t in normalized['tracks'] if t['property']=='position.x')
+                self.assertLessEqual(dense_error(track['keys'],curve,0,100),track['curveApproximation']['tolerance']+1e-9)
+        normalized,_=normalize_clip(clip('position','backOut',0,100),'source:back','fixture#instances/0')
+        self.assertGreater(max(k['value'] for k in normalized['tracks'][0]['keys']),100)
+        # An unbounded end slope cannot meet the tolerance within the key budget; it stays a gap.
+        normalized,gaps=normalize_clip(clip('position','circIn',0,100),'source:circ','fixture#instances/0')
+        self.assertEqual([t['property'] for t in normalized['tracks']],['position.z']);self.assertIn('ANIMATION_APPROXIMATION_BUDGET',{g['code'] for g in gaps})
 
     def test_other_properties_and_unknown_easing_are_not_smoothed(self):
+        # Single-axis transform channels share the bounded approximation.
         doc=clip('x','sineOut',0,10)
         normalized,gaps=normalize_clip(doc,'source:x','fixture#instances/0')
+        self.assertEqual(gaps,[])
+        track,=normalized['tracks']
+        self.assertLessEqual(dense_error(track['keys'],'sineOut',0,10),track['curveApproximation']['tolerance']+1e-9)
+        doc=clip('skewX','sineOut',0,10)
+        normalized,gaps=normalize_clip(doc,'source:skew','fixture#instances/0')
         self.assertFalse(normalized['tracks'])
-        self.assertIn('ANIMATION_INTERPOLATION_UNSUPPORTED',{g['code'] for g in gaps})
-        doc=clip('opacity','backOut',0,255)
+        self.assertIn('ANIMATION_PROPERTY_UNSUPPORTED',{g['code'] for g in gaps})
+        doc=clip('opacity','bounceOut',0,255)
         normalized,gaps=normalize_clip(doc,'source:unknown','fixture#instances/0')
         self.assertFalse(normalized['tracks'])
         self.assertIn('ANIMATION_INTERPOLATION_UNSUPPORTED',{g['code'] for g in gaps})

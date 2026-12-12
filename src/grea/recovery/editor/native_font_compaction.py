@@ -282,7 +282,7 @@ def prepare(request_path, expected_request, out):
     _pinned(request_path, expected_request, "compaction request")
     return dict(stage, output=str(output), projectRoot=str(staged), stageSha256=stage_sha,
                 nativeRequestPath=str(output / "native-request.json"), nativeRequestSha256=native_sha,
-                executeMethod="GreaRecovery.NativeEditor.UnityFontAtlasCompaction.Run",
+                executeMethod="Grea.NativeEditor.UnityFontAtlasCompaction.Run",
                 nativePhases=["apply", "verify"], nativeReadback="not_run")
 
 

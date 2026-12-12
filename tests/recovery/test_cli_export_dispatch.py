@@ -28,7 +28,7 @@ class ExportDispatchTests(unittest.TestCase):
             with patch('grea.recovery.targets.unity.dispatch_export', return_value={'status': 'partial', 'diagnostics': []}) as export:
                 with contextlib.redirect_stdout(io.StringIO()):
                     self.assertEqual(main(['export', '--plan', str(plan), '--out', output]), 1)
-                export.assert_called_once_with(str(plan), output)
+                export.assert_called_once_with(str(plan), output, label_profile=None)
 
 
 class TextureMaterialDispatchTests(unittest.TestCase):

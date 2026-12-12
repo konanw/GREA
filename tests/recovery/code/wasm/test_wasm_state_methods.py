@@ -67,6 +67,13 @@ def test_full_struct_copy_and_mutation_controls(words,typename,getter):
         with pytest.raises((ValueError,IndexError)):struct_accessor(b[:cut],fields,args,result)
 
 
+def test_record_copy_uses_the_complete_proved_payload_for_a_user_value_type():
+    fields={12:field('struct','17:4',type='Example.Measures')}
+    assert struct_accessor(packed(3,True),fields,[],'17:4',payload_words=3)['fields']==[12]
+    with pytest.raises(ValueError):struct_accessor(packed(2,True),fields,[],'17:4',payload_words=3)
+    with pytest.raises(ValueError):struct_accessor(packed(3,True),fields,[],'17:4')
+
+
 REPLACE=bytes.fromhex('00200028021c2102200220014704402000411c6a21002002044041072002100b200041003602000b200020013602000b0b')
 DISPOSE=bytes.fromhex('00200028021c21012001044041072001100b2000411c6a41003602000b200041053602200b')
 FIELDS={28:field(identity='request'),32:field('enum','state',name='State',type='Example.State')}
@@ -117,3 +124,44 @@ def test_proved_noop_literal_and_argument_return_do_not_ignore_extra_effects():
     assert scalar(bytes.fromhex('0020000b'),{},[dict(identity='string',name='value')],'string',static=True)['source']=='return @value;'
     for b in ['0041010b','0041001a0b','0020002802080b']:
         with pytest.raises((ValueError,IndexError)):scalar(bytes.fromhex(b),{},[],'18:7',static=True,result_storage='reference')
+
+
+def _word_getter(groups):
+    """Encode `local.get 0; local.get 1; [i32.const -k; i32.sub;] i64.load a; i64.store b` groups."""
+    def leb(value, signed=False):
+        out = bytearray()
+        while True:
+            byte = value & 0x7f
+            value >>= 7
+            done = (value == 0 and not byte & 0x40) or (value == -1 and byte & 0x40) if signed else value == 0
+            out.append(byte if done else byte | 0x80)
+            if done:
+                return bytes(out)
+    code = bytearray(b'\x00')
+    for load, store, bias in groups:
+        code += b'\x20\x00\x20\x01'
+        if bias:
+            code += b'\x41' + leb(-bias, signed=True) + b'\x6b'
+        code += b'\x29\x03' + leb(load) + b'\x37\x03' + leb(store)
+    return bytes(code + b'\x0b')
+
+
+def test_word_copy_getter_proves_a_reordered_whole_value_copy():
+    from grea.recovery.code.wasm.wasm_state_methods import word_copy_getter
+    # EntityTransform.get_position: x, z (+64 through the -64 subtraction form), y.
+    body = _word_getter([(48, 0, 0), (0, 16, 64), (56, 8, 0)])
+    assert word_copy_getter(body, 24) == 48
+    assert word_copy_getter(_word_getter([(8, 0, 0)]), 8) == 8
+
+
+@pytest.mark.parametrize('groups,size', [
+    ([(48, 0, 0), (56, 8, 0)], 24),                # one word missing
+    ([(48, 0, 0), (0, 16, 64), (64, 8, 0)], 24),   # y read from the wrong field
+    ([(48, 0, 0), (48, 0, 0), (56, 8, 0)], 24),    # one destination stored twice
+    ([(0, 0, 0)], 8),                              # object header, not an instance field
+    ([(48, 0, 0), (0, 16, 64), (56, 8, 0)], 20),   # not a whole number of words
+])
+def test_word_copy_getter_rejects_partial_or_foreign_copies(groups, size):
+    from grea.recovery.code.wasm.wasm_state_methods import word_copy_getter
+    with pytest.raises(ValueError):
+        word_copy_getter(_word_getter(groups), size)

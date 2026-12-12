@@ -33,6 +33,7 @@ class PluginClientTests(unittest.TestCase):
             self.assertNotIn('OPENAI_API_KEY', env)
             self.assertNotIn('NODE_OPTIONS', env)
             self.assertNotIn('PYTHONPATH', env)
+            self.assertEqual(Path(env['UV_CACHE_DIR']), Path(env['XDG_CACHE_HOME'])/'uv')
             for key in ('HOME','CODEX_HOME','CLAUDE_CONFIG_DIR','TMPDIR'):
                 self.assertTrue(Path(env[key]).is_relative_to(root))
             self.assertNotIn('/opt/homebrew', env['PATH'])

@@ -116,7 +116,7 @@ def main(argv=None):
         roots=[within(source,x) for x in a.root]
         report=audit(source,roots,a.max_text_mib*1024*1024)
         # Parent must exist: never create arbitrary directory trees implicitly.
-        with output.open('x',encoding='utf-8') as f:json.dump(report,f,ensure_ascii=False,indent=2)
+        with output.open('x',encoding='utf-8', newline="\n") as f:json.dump(report,f,ensure_ascii=False,indent=2)
         incomplete=bool(report['issues'] or report['unresolved_references'])
         print(json.dumps({'report':str(output),'assets':len(report['assets']), 'excluded_code':len(report['excluded_code_review_required']), 'unresolved':len(report['unresolved_references']),'issues':len(report['issues']),'status':'needs_review' if incomplete else 'static_scan_complete'}))
         return 1 if incomplete else 0

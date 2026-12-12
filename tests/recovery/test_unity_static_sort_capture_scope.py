@@ -393,9 +393,9 @@ class UnityStaticSortCaptureScopeTests(unittest.TestCase):
     def test_inactive_sprite_image_enabled_bit_tracks_exact_source_frame_binding_policy(self):
         empty = self.block("static ProxyEmptyRendererReadback ReadEmptyRenderer(", "static NativeStaticSortQueueProxyGraphic CreateProxyGraphic(")
         carrier = self.block("static bool TryCreateEmptyRendererCarrier(", "static bool GraphicsMaterialGuidsMatch(")
-        expected = "source.enabled != (spec.sourceEnabled && spec.sourceTextureBound)"
+        expected = "source.enabled != (spec.sourceEnabled && (spec.sourceTextureBound || suppressesEmptySpriteMesh))"
         self.assertIn(expected, carrier)
-        self.assertIn("image.enabled == (spec.sourceEnabled && spec.sourceTextureBound)", empty)
+        self.assertIn("image.enabled == (spec.sourceEnabled && (spec.sourceTextureBound || suppressesEmptySpriteMesh))", empty)
         self.assertIn("(image.sprite != null) == spec.sourceTextureBound", empty)
 
     def test_rect_transform_capture_path_is_emitted_as_diagnostic_not_acceptance_flag(self):

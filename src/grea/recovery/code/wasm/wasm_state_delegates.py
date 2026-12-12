@@ -29,7 +29,8 @@ def recognize(body,fields,binding,*,registrations=1):
     pos+=4
     if code[pos]!=(0x20,0)or code[pos+1][0]!=0x41:raise ValueError('Expected enum state assignment')
     enum_value=code[pos+1][1];op,align,offset=code[pos+2];state=field_at(fields,offset,op,align,store=True)
-    if state['storage']!='enum':raise ValueError('Delegate mode field must be an exact source enum')
+    if state['storage']!='enum' and state.get('enumUnderlying') not in ('byte','sbyte','short','ushort','uint'):
+        raise ValueError('Delegate mode field must be an exact i32 source enum')
     pos+=3;type_address=addresses[0];bindings=[]
     for method_address in addresses[1:]:
         expected=[(0x41,type_address),(0x28,2,0)]+call(binding['allocator'])+[(0x21,1),(0x20,1),(0x20,0),(0x41,method_address),(0x28,2,0),(0x20,0)]+call(binding['constructor'])+[(0x20,0),(0x20,1)]

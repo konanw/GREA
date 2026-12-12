@@ -40,6 +40,68 @@ def fixture():
 
 
 class StaticToggleTests(unittest.TestCase):
+    def test_creator3_uses_serialized_fields_and_preserves_unmapped_sprite(self):
+        raw, manifest, plan, ids = fixture()
+        manifest['sourceProfile'] = 'cocos-3.4.1-bundle'
+        toggle = manifest['assets'][0]['document']['instances'][5]
+        toggle['_isChecked'] = toggle.pop('_N$isChecked')
+        toggle['_interactable'] = toggle.pop('_N$interactable')
+        toggle['_target'] = toggle.pop('_N$target')
+        toggle['_checkMark'] = toggle.pop('checkMark')
+        toggle['_transition'] = toggle.pop('_N$transition')
+        toggle['_normalColor'] = toggle.pop('_N$normalColor')
+        toggle['_zoomScale'] = 0.9
+        toggle['__prefab'] = {'__type__': 'cc.CompPrefabInfo', 'fileId': 'test'}
+        toggle['_normalSprite'] = {'__uuid__': 'sprite-id'}
+        raw = json.dumps(manifest, separators=(',', ':')).encode()
+        plan['sourceManifestSha256'] = hashlib.sha256(raw).hexdigest()
+        spec, _ = self.run_prepare(raw, plan)
+        row = spec['bindings'][ids['toggle']]
+        self.assertEqual(spec['sourceEngineContract']['version'], '3.4.1')
+        self.assertEqual(row['sourceDefaultsEvidence']['version'], '3.4.1')
+        self.assertFalse(row['checkedValue'])
+        self.assertTrue(row['checkedPresent'])
+        self.assertEqual(row['checkMarkSourceId'], ids['sprite'])
+        self.assertEqual(row['targetSourceId'], ids['asset'] + '#2')
+        self.assertEqual(row['zoomScaleValue'], 0.9)
+        self.assertEqual(row['normalColorValue'], {'r': 16, 'g': 32, 'b': 64, 'a': 128, 'packed': 0x80402010})
+        self.assertEqual(row['groupSourceId'], ids['group'])
+        self.assertIn('source_fields_preserved_not_native_mapped:_normalSprite', row['staticGaps'])
+        self.assertFalse(row['staticComplete'])
+
+        toggle.pop('_isChecked')
+        toggle.pop('_checkMark')
+        raw = json.dumps(manifest, separators=(',', ':')).encode()
+        plan['sourceManifestSha256'] = hashlib.sha256(raw).hexdigest()
+        row = self.run_prepare(raw, plan)[0]['bindings'][ids['toggle']]
+        self.assertTrue(row['checkedSourceDefaultVerified'])
+        self.assertTrue(row['checkedValue'])
+        self.assertTrue(row['checkMarkSourceDefaultVerified'])
+        self.assertIsNone(row['checkMarkSourceId'])
+
+    def test_unavailable_unity_graphic_is_retained_as_a_blocked_binding(self):
+        raw, manifest, plan, ids = fixture()
+        manifest['sourceProfile'] = 'cocos-3.4.1-bundle'
+        toggle = manifest['assets'][0]['document']['instances'][5]
+        toggle['_isChecked'] = toggle.pop('_N$isChecked')
+        toggle['_target'] = toggle.pop('_N$target')
+        toggle['_checkMark'] = toggle.pop('checkMark')
+        plan['components'][-1]['convertible'] = False
+        raw = json.dumps(manifest, separators=(',', ':')).encode()
+        plan['sourceManifestSha256'] = hashlib.sha256(raw).hexdigest()
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'manifest.json'
+            path.write_bytes(raw)
+            spec = prepare(path, plan, 'unity', Path(directory) / 'out')
+        row = spec['bindings'][ids['toggle']]
+        self.assertTrue(row['nativeBindingBlocked'])
+        self.assertFalse(row['staticComplete'])
+        self.assertEqual(row['checkMarkSourceId'], ids['sprite'])
+        self.assertIn('native_checkmark_dependency_unavailable:' + ids['sprite'], row['staticGaps'])
+        self.assertIn('native_target_renderer_unavailable:' + ids['sprite'], row['staticGaps'])
+        self.assertTrue(any(x['sourceId'] == ids['toggle'] and x['code'] == 'STATIC_TOGGLE_GAP'
+                            for x in spec['diagnostics']))
+
     def test_whole_input_source_manifest_keeps_large_document_budget_and_exact_pin(self):
         raw, manifest, plan, ids = fixture()
         manifest['padding'] = 'x' * (32 * 1024 * 1024 + 1)
@@ -316,7 +378,7 @@ class StaticToggleTests(unittest.TestCase):
         self.assertNotIn("retained.SourceEnabled =", apply)
         self.assertIn("targetGraphic && toggle.targetGraphic == targetGraphic", unity)
         self.assertLess(unity.index("row.kind != \"cc.ToggleContainer\" || invalidGroupIds"),
-                        unity.index("row == null || row.kind == \"cc.ToggleContainer\") continue"))
+                        unity.index("row == null || row.kind == \"cc.ToggleContainer\" || row.nativeBindingBlocked) continue"))
         self.assertIn("toggle.group == group", unity)
         self.assertIn("node.parent === groupNode", creator)
         self.assertIn("toggle.zoomScale = row.zoomScaleValue", creator)

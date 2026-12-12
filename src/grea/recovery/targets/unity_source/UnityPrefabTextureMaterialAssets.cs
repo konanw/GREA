@@ -8,7 +8,7 @@ using System.Text;
 using UnityEditor;
 using UnityEngine;
 
-namespace GreaRecoveryUnitySource
+namespace Grea.UnitySource
 {
     [Serializable] sealed class TextureMaterialPlan { public int schemaVersion; public string contract; public AssetSpec[] assets; public bool reopenOnly; public string outputAbsolute; }
     [Serializable] sealed class AssetSpec

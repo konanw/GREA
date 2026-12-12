@@ -82,7 +82,7 @@ class StaticMathTests(unittest.TestCase):
                     self.assertEqual(m['codeEmission']['scriptPath'],script);self.assertEqual(m['codeEmission']['kind'],code_math.KIND)
                     self.assertEqual(load(read(project/'Analysis/Code/package-code.json'))['sourceBindings'],[])
                     self.assertFalse((out/'Unformatted').exists())
-                    if target=='UnityProject':self.assertIn('namespace Game.Domain.Math {',read(project/script).decode())
+                    if target=='UnityProject':self.assertIn('namespace Grea.Domain.Math {',read(project/script).decode())
                     self.assertTrue((project/'SourceRecovery/Code/Source/Emission/ReviewedTypeofHelper.js').exists())
                     work=load(read(project/'Analysis/Tasks/agent-work.json'));task=next(t for t in work['tasks']if t['taskId']=='static-numeric-utility')
                     self.assertEqual(task['pendingMethods'],['vector']);self.assertEqual(task['sourceBindings'],[])

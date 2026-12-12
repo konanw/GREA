@@ -13,7 +13,8 @@ import re
 
 VERSION = '0.1.0'
 ADAPTERS = ('cocos-2.4-compiled-v1', 'cocos-2.4-pack-v1', 'cocos-2.4-texture-pack-v1')
-_SAFE_DECLARED_SOURCE_ID = re.compile(r'^[A-Za-z0-9_-]{1,128}(?:@[0-9a-f]{5})?$')
+_SUBASSET_SUFFIX = r'[0-9a-f]{5,6}'
+_SAFE_DECLARED_SOURCE_ID = re.compile(rf'[A-Za-z0-9_-]{{1,128}}(?:@{_SUBASSET_SUFFIX}){{0,4}}')
 
 
 class ParseError(ValueError):
@@ -65,6 +66,18 @@ def budget(document, max_depth=96, max_nodes=500000):
         if depth>max_depth or count>max_nodes: fail('BUDGET_EXCEEDED','$','Depth or value budget exceeded')
         if isinstance(value,list): pending.extend((x,depth+1) for x in value)
         elif isinstance(value,dict): pending.extend((x,depth+1) for pair in value.items() for x in pair)
+    return count
+
+
+class DeclaredSourceIds(frozenset):
+    """Immutable, validated identities shared by the sections of one bundle."""
+    def __new__(cls, values):
+        if type(values) is cls:
+            return values
+        if (not isinstance(values, (list, tuple, set, frozenset)) or len(values) > 50000
+                or any(not isinstance(value, str) or not _SAFE_DECLARED_SOURCE_ID.fullmatch(value) for value in values)):
+            fail('INVALID_DECLARED_SOURCE_IDS', '$.declaredSourceIds', 'Expected at most 50,000 safe opaque source IDs')
+        return super().__new__(cls, values)
 
 
 class CompiledV1:
@@ -74,12 +87,7 @@ class CompiledV1:
         if len(d)!=11: fail('INVALID_SHAPE','$','Compiled-v1 requires eleven sections')
         self.uuids,self.strings,self.classes,self.masks,self.values,self.types,self.refs,self.owners,self.keys,self.deps = [
             [] if type(v) is int and v==0 else array(v,f'$[{i}]') for i,v in enumerate(d[1:],1)]
-        if (not isinstance(declared_source_ids, (list, tuple, set, frozenset))
-                or len(declared_source_ids) > 50000
-                or any(not isinstance(value, str) or not _SAFE_DECLARED_SOURCE_ID.fullmatch(value)
-                       for value in declared_source_ids)):
-            fail('INVALID_DECLARED_SOURCE_IDS', '$.declaredSourceIds', 'Expected at most 50,000 safe opaque source IDs')
-        self.declared_source_ids = frozenset(declared_source_ids)
+        self.declared_source_ids = DeclaredSourceIds(declared_source_ids)
         if not all(isinstance(v,str) for v in self.strings): fail('INVALID_SHAPE','$[2]','String table must contain strings')
         if len(self.owners)!=len(self.keys) or len(self.owners)!=len(self.deps): fail('INVALID_SHAPE','$[8:11]','Dependency tables have different lengths')
         self.ref_owners={}; self.dep_owners={}; self.instances=[]; self.total=0
@@ -215,10 +223,12 @@ def decode_document(document, adapter=ADAPTERS[0], max_depth=96, *, declared_sou
 
 def asset_key(value, location='$'):
     """Native texture keys may be short hex hashes; never conflate with UUIDs."""
-    if isinstance(value,str)and '@'in value:
-        match=re.fullmatch(r'([^@]+)@([0-9a-f]{5})',value)
-        if not match:fail('INVALID_UUID',location,'Unsupported subasset suffix')
-        return asset_key(match[1],location)+'@'+match[2]
+    if isinstance(value, str) and '@' in value:
+        match = re.fullmatch(rf'([^@]+)@({_SUBASSET_SUFFIX})', value)
+        if not match:
+            fail('INVALID_UUID', location, 'Unsupported subasset suffix')
+        base, suffix = match.groups()
+        return f'{asset_key(base, location)}@{suffix}'
     if isinstance(value, str) and re.fullmatch(r'[0-9a-f]{8,16}', value):
         return value
     return uuid_full(value, location)

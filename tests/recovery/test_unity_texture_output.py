@@ -43,3 +43,20 @@ class TextureOutputTests(unittest.TestCase):
             root=Path(tmp).resolve();old,meta,cache,rgba=self.fixture(root);new=old.with_suffix('.png');new.write_bytes(b'manual')
             with self.assertRaises(ParseError):lossless_textures(root)
             self.assertEqual(new.read_bytes(),b'manual');self.assertTrue(old.exists());self.assertTrue(meta.exists())
+
+    def test_keeps_existing_png_and_quarantines_competing_jpeg(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp).resolve();old,meta,_,_=self.fixture(root);old_raw=old.read_bytes()
+            new=old.with_suffix('.png')
+            Image.new('RGBA',(4,4),'red').save(new)
+            new_raw=new.read_bytes()
+            Path(str(new)+'.meta').write_text('guid: '+'2'*32+'\nTextureImporter:\n  textureType: 0\n')
+            result=lossless_textures(root)
+            self.assertEqual(result['collisions'],1)
+            self.assertEqual(new.read_bytes(),new_raw)
+            self.assertFalse(old.exists())
+            self.assertFalse(meta.exists())
+            self.assertEqual((root/'SourceRecovery/TextureCollisions'/old.relative_to(root)).read_bytes(),old_raw)
+            report=find_analysis(root,'unity-texture-normalization.json').read_text()
+            self.assertIn('UNITY_TEXTURE_OUTPUT_COLLISION',report)
+            self.assertIn('"guidPreserved": false',report)

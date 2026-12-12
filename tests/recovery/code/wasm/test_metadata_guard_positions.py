@@ -4,7 +4,7 @@ from pathlib import Path
 import hashlib
 import subprocess
 import pytest
-from grea.recovery.code.wasm.wasm_metadata_guards import rewrite
+from grea.recovery.code.wasm.wasm_metadata_guards import MAX_INITIALIZERS, rewrite
 from grea.recovery.code.wasm.wasm_state_ir import lower
 from recovery.code.wasm.test_wasm_state_methods import field, leb
 
@@ -66,16 +66,82 @@ def test_guard_rewrite_preserves_sibling_nodes_and_branch_depth():
     assert len(facts)==1
 
 
+@pytest.mark.parametrize('address,slot,handler,removes',[
+    (200,9,[(0x0C,2)],True),
+    (201,9,[(0x0C,2)],False),
+    (200,8,[(0x0C,2)],False),
+    (200,9,[(0x41,0),(0x1A,),(0x0C,2)],False),
+    # The clause keeps the caught exception for its body; the guard still only leaves.
+    (200,9,[(0x10C,0),(0x21,5),(0x0C,2)],True),
+    (201,9,[(0x10C,0),(0x21,5),(0x0C,2)],False),
+    (200,9,[(0x10C,0),(0x21,5),(0x41,0),(0x1A,),(0x0C,2)],False),
+    (200,9,[(0x10C,0),(0x0C,2)],False),
+])
+def test_protected_initializer_requires_an_already_available_metadata_slot(address,slot,handler,removes):
+    from grea.recovery.code.wasm.wasm_exception_regions import EXCEPTION_REGION, flatten
+    from grea.recovery.code.wasm.wasm_metadata_guards import redundant_protected_guards
+
+    flag = (0x41,100)
+    guard = [flag,(0x2D,0,0),(0x45,),(0x04,[
+        (EXCEPTION_REGION,0),(0x04,[(0x41,address),(0x41,slot),(0x11,0,0)],handler),
+        flag,(0x41,1),(0x3A,0,0),
+    ],[])]
+    effect = [(0x20,0),(0x41,11),(0x36,2,8)]
+    code = flatten([(0x02,guard+effect,[])])+[(0x0B,)]
+    facts = [dict(address=200,usage=dict(kind='type-info'))]
+    alias = lambda call: dict(functionIndex=9) if call['index']==9 else None
+    recovered = redundant_protected_guards(code,INIT,facts,alias,[{}])
+    if removes:
+        assert recovered == flatten([(0x02,effect,[])])+[(0x0B,)]
+        assert facts[0]['redundantProtectedGuards'][0]['sourceHelper']==dict(functionIndex=9)
+    else:
+        assert recovered is code
+        assert 'redundantProtectedGuards' not in facts[0]
+
+
+def test_initializer_table_alias_requires_the_reviewed_local_body_and_call_site_abi():
+    from grea.recovery.code.wasm.wasm_metadata_guards import equivalent_initializer
+    actual = dict(kind='indirect', index=9, typeIndex=0)
+    signature = dict(params=[127], results=[])
+    modules = {'a': {9: dict(typeSignature=signature, sha256='checked')}}
+    tables = {'a': {9: 9}}
+    types = {'a': {0: signature}}
+    alias = lambda b: equivalent_initializer('a', INIT, b, modules, tables, types)
+    proof = alias(actual)
+    assert proof == dict(segmentSha256='a', functionIndex=9, sha256='checked')
+    assert equivalent_initializer('a', actual, INIT, modules, tables, types) == proof
+    store=bytes.fromhex('20004101360208')
+    for body in (guard(indirect=True)+store,store+guard(indirect=True)):
+        result = recover(b'\0'+body+b'\x0b',initializer_alias=alias)
+        entry, = result['stateIR']['metadataInitializers']
+        assert entry['guard']['dispatch']==actual and entry['guard']['sourceHelper']==proof
+        assert 'this.@Count' in result['source']
+    assert alias(dict(actual,typeIndex=1)) is None
+    assert alias(dict(actual,index=8)) is None
+    tables['a'][9]=8
+    assert alias(actual) is None
+    tables['a'][9]=9
+    tables['b']={9:9}
+    assert alias(actual) is None
+    with pytest.raises(ValueError):
+        recover(b'\0'+store+guard(indirect=True)+b'\x0b',initializer_alias=alias)
+
+
 def test_guard_budget_applies_across_original_and_inlined_guards():
+    store = bytes.fromhex('20004101360208')
+    original = guard() * 180
+    inlined = guard() * 96
+    result = recover(b'\0' + original + store + inlined + b'\x0b')
+    assert len(result['stateIR']['metadataInitializers']) == 276
     with pytest.raises(ValueError,match='budget'):
-        recover(b'\0'+bytes.fromhex('20004101360208')+guard()*65+b'\x0b')
+        recover(b'\0' + guard() + store + guard() * MAX_INITIALIZERS + b'\x0b')
 
 
 def test_missing_source_declaration_has_an_actionable_diagnostic(tmp_path):
     from recovery.code.wasm.test_source_call_adapters import fixture
     from grea.recovery.code.wasm.method_fragments import prepare
     args=fixture(tmp_path,nongeneric=True);p=Path(args.manifest);q=json.loads(p.read_text());dump=Path(q['dump']['path'])
-    dump.write_text(dump.read_text().replace('// RVA: 0x0','// RVA: -1'))
+    dump.write_text(dump.read_text().replace('// RVA: 0x0','// RVA: -1'), newline="\n")
     q['dump']['sha256']=hashlib.sha256(dump.read_bytes()).hexdigest();p.write_text(json.dumps(q));args.expected_manifest=hashlib.sha256(p.read_bytes()).hexdigest()
     r=json.loads(Path(prepare(args)['report']).read_text())
     assert not r['methods']and 'Source method declaration has no bound function slot'in r['blockedMethods'][0]['reason']

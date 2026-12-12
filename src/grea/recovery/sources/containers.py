@@ -59,9 +59,11 @@ class Names:
         self.total += size
 
 
-def entries(source):
+def entries(source, *, directory_bytes=None):
     """Yield (relative path, bytes); whole container identity is checked by caller."""
-    source = safe(source); names = Names(MAX_EXPANDED_ROOT, scope='expandedRoot')
+    source = safe(source)
+    limit = directory_bytes if directory_bytes is not None and source.is_dir() else MAX_EXPANDED_ROOT
+    names = Names(limit, scope='expandedRoot')
     if source.is_dir():
         pending = [source]; directories=0
         while pending:

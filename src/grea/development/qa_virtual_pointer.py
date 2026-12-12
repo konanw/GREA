@@ -77,7 +77,13 @@ def _read_spec(path, expected, contract, keys, optional=()):
     return doc, sha(raw)
 
 
+def _require_private_channel_host():
+    if os.name == "nt":
+        fail("QA_VP_UNSUPPORTED_HOST", BACKEND, "Virtual pointer channels require POSIX private files and macOS QA ownership")
+
+
 def _private_root():
+    _require_private_channel_host()
     return Path.home() / "Library" / "Application Support" / "grea-development" / "virtual-pointer" / "channels"
 
 
@@ -112,6 +118,7 @@ def _write_private(path, value, create=True):
 
 
 def _read_private(path):
+    _require_private_channel_host()
     path = Path(path)
     try: fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
     except OSError as exc: fail("QA_VP_PRIVATE_FILE", path.name, f"Private file could not be opened ({type(exc).__name__})")
@@ -349,12 +356,12 @@ def prepare(spec, expected_spec, out):
     for key, low, high in (("leaseSeconds", 30, 1800), ("idleReleaseSeconds", 1, 60), ("commandMaxSeconds", 1, 30)):
         if type(doc[key]) is not int or not low <= doc[key] <= high: fail("QA_VP_CONFIG", key, "Timing value is outside its documented bounds")
     if doc["stopOnTakeover"] is not True: fail("QA_VP_CONFIG", "stopOnTakeover", "Takeover stop is mandatory")
+    private_root = _private_root()
     folder = new_output(out, [safe(spec)])
     channel_id = uuid.uuid4().hex
-    root = _secure_dir(_private_root(), create=False) if _private_root().exists() else None
-    if root is None:
-        _private_root().mkdir(mode=0o700, parents=True, exist_ok=True)
-        root = _secure_dir(_private_root())
+    if not private_root.exists():
+        private_root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    root = _secure_dir(private_root)
     channel = _secure_dir(root / channel_id, create=True)
     (channel / "receipts").mkdir(mode=0o700)
     token = os.urandom(32).hex()
@@ -818,8 +825,26 @@ def _validate_lifecycle(envelope, config, discovery):
     path = receipt_root / ("lifecycle-" + discovery["instanceId"] + ".json")
     lifecycle, lifecycle_sha = _read_private_receipt(path, receipt_root)
     expected_keys = {"schemaVersion", "contract", "status", "reason", "channelId", "instanceId", "pid", "physicalTakeover", "unityFocused", "applicationBatchMode", "osForeground", "osFrontmostAvailable", "osFrontmostPid", "screenWidth", "screenHeight", "observedScreenWidth", "observedScreenHeight", "frame", "framesQueued", "framesConsumed", "inputEventsQueued", "ackFrame", "lastEventFrame", "buttonDown", "deviceCreated", "listenerStarted", "endpointPublished", "cleanupPerformed", "actionRoutesRestored", "uiRoutesRestored", "deviceRemoved", "listenerStopped", "endpointRemoved", "backgroundRestored"}
-    if not isinstance(lifecycle, dict) or set(lifecycle) != expected_keys:
+    if not isinstance(lifecycle, dict) or not expected_keys <= set(lifecycle) or set(lifecycle) - expected_keys - {"takeoverDiagnostic"}:
         fail("QA_VP_LIFECYCLE_SCHEMA", path.name, "Lifecycle receipt does not match the archived lifecycle contract")
+    if "takeoverDiagnostic" in lifecycle:
+        diagnostic = lifecycle["takeoverDiagnostic"]
+        fields = {"contract", "policy", "origin", "changedEvents", "backgroundChangedEvents", "outsideMouseMotionEvents", "trigger", "recentEvents", "context"}
+        if (not isinstance(diagnostic, dict) or set(diagnostic) != fields
+                or diagnostic.get("contract") != "grea-development-physical-takeover-diagnostic/1"
+                or diagnostic.get("policy") != "fresh-foreground-and-mouse-viewport/2"
+                or diagnostic.get("origin") != "InputSystem state event; native device does not prove human origin"
+                or diagnostic.get("trigger") is not None):
+            fail("QA_VP_LIFECYCLE_SCHEMA", path.name, "Physical-input diagnostic is not a clean-exit record")
+        counts = ("changedEvents", "backgroundChangedEvents", "outsideMouseMotionEvents")
+        if (any(type(diagnostic.get(k)) is not int or diagnostic[k] < 0 for k in counts)
+                or diagnostic["backgroundChangedEvents"] > diagnostic["changedEvents"]
+                or diagnostic["outsideMouseMotionEvents"] > diagnostic["changedEvents"]
+                or not isinstance(diagnostic.get("recentEvents"), list) or len(diagnostic["recentEvents"]) > 4
+                or not all(isinstance(row, dict) for row in diagnostic["recentEvents"])
+                or not isinstance(diagnostic.get("context"), list) or len(diagnostic["context"]) > 8
+                or not all(isinstance(row, dict) for row in diagnostic["context"])):
+            fail("QA_VP_LIFECYCLE_SCHEMA", path.name, "Physical-input diagnostic fields are malformed")
     if (lifecycle.get("schemaVersion"), lifecycle.get("contract"), lifecycle.get("status"), lifecycle.get("reason")) != (1, "grea-development-virtual-pointer-lifecycle/1", "stopped", "application_quit"):
         fail("QA_VP_LIFECYCLE_REASON", path.name, "Only a clean application_quit lifecycle receipt can retire this channel")
     if (lifecycle.get("channelId"), lifecycle.get("instanceId"), lifecycle.get("pid"), lifecycle.get("screenWidth"), lifecycle.get("screenHeight"), lifecycle.get("observedScreenWidth"), lifecycle.get("observedScreenHeight")) != (config["channelId"], discovery["instanceId"], discovery["pid"], discovery["screenWidth"], discovery["screenHeight"], discovery["screenWidth"], discovery["screenHeight"]):

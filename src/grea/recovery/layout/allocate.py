@@ -78,7 +78,8 @@ class LayoutPlanner:
         type_dir={'controller':self.types['animation'],'font-asset':self.types['font']}.get(typ,self.types.get(typ))
         module=raw_folders if raw_folders is not None else (folders or ['Common'])
         if typ in ('font','font-asset'):
-            module=[casing.folder(stem,self.engine)]
+            family = casing.folder(stem,self.engine)
+            module = ['Common'] if family.casefold() in semantic.SOURCE_ONLY_WORDS | semantic.TRACE_WORDS else [family]
         if d['minigame']:
             game=casing.pascal(d['minigame']);module=['MiniGames',self._minigame_names.get(game.casefold(),game),*module]
         if d['locale']:module=[d['locale'],*module]

@@ -1,4 +1,4 @@
-import json,tempfile,unittest
+import json,sys,tempfile,unittest
 from pathlib import Path
 from unittest.mock import patch
 from grea.recovery.io import sha,write_json
@@ -16,7 +16,7 @@ class BulkPreparationTests(unittest.TestCase):
         cache=root/'cache.txt';cache.write_bytes(b'cached');manifest=root/'textures.json';write_json(manifest,dict(schemaVersion=1,files=[dict(path=str(cache),logicalPath='Assets/Textures/astc/32/known.hash.txt',bytes=6,sha256=sha(b'cached'))]))
         capture=root/'capture.json';write_json(capture,dict(requestedKeys=2,capturedKeys=1,poolEntries=1,failures=[dict(logicalPath='Assets/Textures/astc/32/missing.hash.txt',status='failed',reason='HTTPError: HTTP Error 404: Not Found')]))
         write_json(root/'capture-job.json',dict(inspectionManifestSha256=sha(b'{}')))
-        return dict(inspection=inspection,texture_cache=manifest,capture=capture,provider_python='/usr/bin/python3',output=root/'out',budget=30)
+        return dict(inspection=inspection,texture_cache=manifest,capture=capture,provider_python=sys.executable,output=root/'out',budget=30)
 
     def test_only_terminal_exact_404_from_same_inspection_is_quarantinable(self):
         for change in ['pending','server-error','wrong-inspection','wrong-pool']:

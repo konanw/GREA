@@ -38,9 +38,9 @@ def inspect(source, provider_python, output, budget_seconds=120, schema_manifest
     raw = read(source, max_bytes=MAX_BYTES)
     pool = None
     if schema_manifest:
-        from grea.recovery.unity.unity_schemas import frozen_pool
-        pool = frozen_pool(schema_manifest)
-    out = new_output(output, [source, python.parent, *([safe(schema_manifest), *[Path(r['path']) for r in pool['files']]] if pool else [])])
+        from grea.recovery.unity.unity_schemas import frozen_pool, input_paths
+        pool = frozen_pool(schema_manifest, with_layouts=True)
+    out = new_output(output, [source, python.parent, *([safe(schema_manifest), *input_paths(pool)] if pool else [])])
     receipt = dict(schemaVersion=1, sourceProfile=PROFILE, status='started', source=dict(path=str(source), bytes=len(raw), sha256=sha(raw)),
                    providerPythonSha256=sha(read(python,max_bytes=MAX_BYTES)), budgetSeconds=budget_seconds,
                    sourceCodeExecuted=False, editor='not_run', processExited=False)

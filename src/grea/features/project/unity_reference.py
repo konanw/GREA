@@ -81,7 +81,7 @@ def archive(output):
             info=zipfile.ZipInfo(name,(2026,10,13,0,0,0));info.create_system=3;info.external_attr=0o100644<<16;info.compress_type=zipfile.ZIP_DEFLATED
             z.writestr(info,data)
     checksum=Path(str(output)+'.sha256')
-    with checksum.open('x') as f:f.write(sha(output.read_bytes())+'  '+output.name+'\n')
+    with checksum.open('x', newline="\n") as f:f.write(sha(output.read_bytes())+'  '+output.name+'\n')
     return {'archive':str(output),'sha256':sha(output.read_bytes()),'files':len(files)}
 
 

@@ -16,7 +16,7 @@ def generate(output,name='Signal Counter',width=750,height=1334,creator_version=
     if creator_version!='3.8.8' or not name.strip() or not 240<=width<=8192 or not 240<=height<=8192:raise ValueError('Supported Creator=3.8.8; valid name and design dimensions required')
     root=publish('cocos',output,{'__WIDTH__':width,'__HEIGHT__':height})
     def write(path,value):
-        p=root/path;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(json.dumps(value,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+        p=root/path;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(json.dumps(value,ensure_ascii=False,indent=2)+'\n',encoding='utf-8', newline="\n")
     for p in sorted((root/'assets').rglob('*')):
         if p.is_file():write(str(p.relative_to(root))+'.meta',meta(p,'typescript' if p.suffix=='.ts' else 'json',identity(p.relative_to(root).as_posix())))
     script=identity('assets/scripts/bootstrap/SignalBoot.ts');start=identity('assets/scenes/Signal.scene')
@@ -24,7 +24,7 @@ def generate(output,name='Signal Counter',width=750,height=1334,creator_version=
     write('package.json',dict(name=name,version='0.1.0',creator=dict(version=creator_version),uuid=identity('project/'+name)))
     write('settings/v2/packages/project.json',dict(__version__='1.0.6',general=dict(designResolution=dict(width=width,height=height,fitWidth=True,fitHeight=True))))
     write('grea-cocos.json',dict(schema_version=1,creator=creator_version,design=[width,height],start_scene=start,browser_primary=True,funplay='optional_not_installed'))
-    (root/'.gitignore').write_text('library/\ntemp/\nlocal/\nprofiles/\nbuild/\n')
+    (root/'.gitignore').write_text('library/\ntemp/\nlocal/\nprofiles/\nbuild/\n', newline="\n")
     return receipt(root,'cocos',dict(name=name,creator=creator_version,width=width,height=height))
 def audit_layers(project):
     import re
@@ -72,7 +72,7 @@ def main(argv=None):
         if a.audit_project:
             from grea.kernel.safe_paths import disjoint
             r=audit_layers(a.audit_project);output=disjoint(a.output,a.audit_project)
-            with output.open('x',encoding='utf-8') as f:json.dump(r,f,ensure_ascii=False,indent=2)
+            with output.open('x',encoding='utf-8', newline="\n") as f:json.dump(r,f,ensure_ascii=False,indent=2)
             print(json.dumps(dict(status=r['status'],findings=len(r['findings']))));return 1 if r['findings'] else 0
         r=generate(a.output,a.name,a.width,a.height,a.creator_version);print(json.dumps(dict(status=r['status'],files=len(r['files']))));return 0
     except (ValueError,OSError) as e:print(str(e));return 2

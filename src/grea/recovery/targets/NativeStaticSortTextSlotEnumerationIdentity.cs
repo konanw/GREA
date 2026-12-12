@@ -1,7 +1,7 @@
 using TMPro;
 using UnityEngine;
 
-namespace GreaRecovery.StaticSortQueueProxy
+namespace Grea.StaticSortQueueProxy
 {
     /// <summary>Persist typed TMP slot evidence when an exact empty source label draws no proxy mesh.</summary>
     [AddComponentMenu("")]

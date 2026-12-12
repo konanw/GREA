@@ -76,7 +76,7 @@ def snapshot(projects,dest):
     items[identity]={'id':key,'name':name,'version':pkg['version'],'archive':archive.relative_to(dest).as_posix(),'sha256':sha(archive),'tree_sha256':tree,'dependencies':pkg.get('dependencies',{}),'resolved_dependencies':{n:lock[n]['version'] for n in pkg.get('dependencies',{}) if n in lock and lock[n].get('source')!='builtin'},'source_project':source_id,'source_path':path.relative_to(project).as_posix(),'file_count':len(fingerprint)}
   inventories.append(inv)
  report={'schema_version':1,'packages':list(items.values()),'projects':inventories,'missing':missing,'boundary':'Installed source archives, not game assets. Built-in modules require matching Editor.'}
- with (dest/'catalog.json').open('x') as f:json.dump(report,f,indent=2)
+ with (dest/'catalog.json').open('x', newline="\n") as f:json.dump(report,f,indent=2)
  print(json.dumps({'archives':len(items),'missing':missing}));return 1 if missing else 0
 
 def plan(backup,requested,output):
@@ -104,7 +104,7 @@ def plan(backup,requested,output):
   if backup.resolve() not in p.parents or sha(p)!=x['sha256']:raise ValueError('Archive integrity failure')
   packages.append('file:'+str(p))
  output=disjoint(output,backup)
- with output.open('x') as f:json.dump({'packages':packages,'ids':[x['id'] for x in selected.values()]},f,indent=2)
+ with output.open('x', newline="\n") as f:json.dump({'packages':packages,'ids':[x['id'] for x in selected.values()]},f,indent=2)
  print('Prepared verified plan:',output)
 
 def build_parser():

@@ -108,7 +108,7 @@ public static class AssetReadback {
        }
       }
       if(obj is Mesh mesh && save){MeshUtility.SetMeshCompression(mesh,ModelImporterMeshCompression.Off);EditorUtility.SetDirty(mesh);}
-      if(obj is Shader shader)Require(!ShaderUtil.ShaderHasError(shader),"Shader compile error");
+      if(obj is Shader shader&&ShaderUtil.ShaderHasError(shader)){var first=ShaderUtil.GetShaderMessages(shader).FirstOrDefault(m=>m.severity==UnityEditor.Rendering.ShaderCompilerMessageSeverity.Error);throw new InvalidDataException("Shader compile error"+(first.message==null?"":": "+first.message+" ("+first.platform+" line "+first.line+")"));}
       if(obj is Sprite sprite)identity.Add(ownGuid+":"+ownId+":sprite:"+sprite.rect+":"+sprite.pivot+":"+sprite.border+":"+sprite.pixelsPerUnit);
       if(obj is Texture2D texture)identity.Add(ownGuid+":"+ownId+":texture:"+texture.width+":"+texture.height+":"+texture.mipmapCount+":"+texture.wrapModeU+":"+texture.wrapModeV+":"+texture.wrapModeW+":"+texture.filterMode+":"+texture.anisoLevel);
       if(obj is SpriteAtlas atlas)identity.Add(ownGuid+":"+ownId+":atlas:"+UnityEditor.U2D.SpriteAtlasExtensions.GetPackables(atlas).Length+":"+atlas.tag);

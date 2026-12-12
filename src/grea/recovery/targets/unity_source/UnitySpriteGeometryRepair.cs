@@ -9,7 +9,7 @@ using System.Text;
 using UnityEditor;
 using UnityEngine;
 
-namespace GreaRecoveryUnitySource
+namespace Grea.UnitySource
 {
     public static class UnitySpriteGeometryRepair
     {

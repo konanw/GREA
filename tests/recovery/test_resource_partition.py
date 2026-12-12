@@ -10,6 +10,23 @@ from grea.recovery.sources.compiled import ParseError
 
 
 class ResourceLayoutTests(unittest.TestCase):
+    def test_damaged_texture_keeps_source_identity_and_other_images(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp).resolve();source=root/'input';source.mkdir()
+            good=source/'good.png';Image.new('RGBA',(32,32),(4,5,6,255)).save(good)
+            bad=source/'cut.png';bad.write_bytes(good.read_bytes()[:48])
+            items=[dict(path=p.name,sha256=sha(p.read_bytes())) for p in (bad,good)]
+            assets=[dict(sourceId=p.stem,kind='cc.ImageAsset',native=p.name,logicalPath='UI/'+p.stem) for p in (bad,good)]
+            manifest=dict(bundle='ui',sourceRoots={'ui':str(source)},inputs=items,assets=assets)
+            result=export_catalog(manifest,root/'project','unity','test',root/'cache')
+            self.assertEqual([row['sourceId'] for row in result['textures']],['good'])
+            issue,=result['unresolvedTextures']
+            self.assertEqual((issue['sourceId'],issue['sourceSha256'],issue['status']),('cut',items[0]['sha256'],'decode_failed'))
+            self.assertFalse((root/'cache'/(items[0]['sha256']+'.png')).exists())
+            bad.write_bytes(good.read_bytes())
+            with self.assertRaisesRegex(ValueError,'differs from source receipt'):
+                export_catalog(manifest,root/'another','unity','test',root/'another-cache')
+
     def test_full_texture_dedup_preserves_sprite_metadata_and_distinct_pixels(self):
         from grea.recovery.targets import cocos
         from grea.recovery.layout.standard import ROOTS

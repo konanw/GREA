@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "stage": "Creator 2.4 selected single-pass source material export and Unity GPU sampling",
+  "sourceSdk": "Creator 2.4.15 CCMaterial.onLoad",
+  "runtime": "Unity 6000.6.2f1 macOS Metal background Player",
+  "testInput": {
+    "width": 8,
+    "height": 8,
+    "filter": "point",
+    "impulse": [
+      3,
+      3
+    ],
+    "offset": 2,
+    "resolution": [
+      8,
+      8
+    ]
+  },
+  "readback": "Sorted nonzero red bytes from each 8 by 8 GPU target, checked against the independent source kernel with tolerance 1",
+  "passes": {
+    "down": {
+      "shaderSha256": "98c41d2f65d8d258db1c76be4ca672f776ca3c417545ee31d33a882ba8188f4e",
+      "sampledRed": [
+        32,
+        32,
+        32,
+        32,
+        128
+      ]
+    },
+    "up": {
+      "shaderSha256": "b842136dda9868def255d1dc82b391cbccc47b0f1724280245f55430f366647e",
+      "sampledRed": [
+        21,
+        21,
+        21,
+        21,
+        42,
+        42,
+        42,
+        42
+      ]
+    }
+  },
+  "scope": "Two unmodified source shader pairs, including technique 1 using pass data 0. Real scene presentation is checked separately."
+}

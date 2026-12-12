@@ -80,7 +80,9 @@ class FiveSkillWorkflowTests(unittest.TestCase):
                 self.assertEqual(result['primary_skill'], 'grea-recover')
                 self.assertNotIn('initial_project_pipeline', result)
                 self.assertTrue(all(s['phase'] == 'source_evidence' for s in result['steps']))
-                self.assertIn('unpack_xapk', result['steps'][0]['tool_ids'])
+                self.assertEqual(result['steps'][0]['command'], 'grea research inspect-target')
+                step = next(s for s in result['steps'] if 'unpack_xapk' in s['tool_ids'])
+                self.assertFalse(step['ready'])
                 self.assertTrue(all(not s['executed'] for s in result['steps']))
 
 

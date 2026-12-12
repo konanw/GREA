@@ -16,6 +16,18 @@ def test_exact_closed_delegate_shape_and_initializer_addresses():
     assert r['stateSource']=='this.@Value = unchecked((Mode)(3));'
 
 
+def test_byte_enum_fluent_assignment_checks_width_and_managed_identity():
+    original, fields, binding = fixture()
+    narrow = original.replace(bytes.fromhex('410336020c'), bytes.fromhex('41033a000c'))
+    fields[12] = dict(field('byte', '17:3', type='Mode'), enumUnderlying='byte')
+    assert recognize(narrow, fields, binding)['stateSource'] == 'this.@Value = unchecked((Mode)(3));'
+    with pytest.raises(ValueError):
+        recognize(original, fields, binding)
+    fields[12] = field('byte', 'byte', type='byte')
+    with pytest.raises(ValueError, match='exact i32 source enum'):
+        recognize(narrow, fields, binding)
+
+
 def test_changed_runtime_helper_foreign_receiver_or_extra_effect_is_refused():
     b,f,bind=fixture()
     for key in bind:

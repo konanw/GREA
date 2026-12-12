@@ -7,6 +7,7 @@ using System.Security.Cryptography;
 using System.Text;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.Scripting;
 using UnityEngine.UI;
 
 namespace GreaDevelopment.LegacyUiText
@@ -172,6 +173,26 @@ namespace GreaDevelopment.LegacyUiText
             receipt.status = "processed";
             receipt.errorCode = "";
             return receipt;
+        }
+
+        // Entry points for a host that binds this helper by reflection so that it still compiles without it (the
+        // play probe). The field is the InputField on `target`; every check of Process still applies, and the
+        // receipt comes back in its JsonUtility form. Key actions carry a null or empty text.
+        [Preserve]
+        public static string TargetIdentity(GameObject target)
+        {
+            return FieldIdentity(target == null ? null : target.GetComponent<InputField>());
+        }
+
+        [Preserve]
+        public static string ProcessTarget(GameObject target, string expectedEntityId, string[] operations, string[] texts)
+        {
+            var actions = new List<LegacyUiTextAction>();
+            if (operations != null && texts != null && operations.Length == texts.Length)
+                for (int i = 0; i < operations.Length; i++)
+                    actions.Add(new LegacyUiTextAction { operation = operations[i], text = String.IsNullOrEmpty(texts[i]) ? null : texts[i] });
+            var field = target == null ? null : target.GetComponent<InputField>();
+            return JsonUtility.ToJson(Process(field, expectedEntityId, actions));
         }
 
         static bool CheckCancelled(Func<bool> cancelled, Receipt receipt)

@@ -140,7 +140,7 @@ def main(argv=None):
             binary = temp / "launcher.exe"
             script = script_for(stage, files, entry.as_posix(), binary, args.title, args.machine)
             nsi = temp / "launcher.nsi"
-            nsi.write_text(script, encoding="utf-8")
+            nsi.write_text(script, encoding="utf-8", newline="\n")
             run([args.makensis, "-NOCD", "-V2", str(nsi)], args.timeout, cwd=temp)
             run([args.sevenzip, "t", str(binary)], args.timeout)
             unpacked = temp / "unpacked"

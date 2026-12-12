@@ -14,7 +14,7 @@ def _align4(value): return (value + 3) & ~3
 
 def managed_dll(name="Fixture.One", namespace="Demo", type_name="Widget", nested_type_name=None, type_visibility=1,
                 mvid="12345678-1234-5678-90ab-cdef12345678", truncate_guid_heap=False,
-                mvid_index=1,module_count=1,with_resource=False) -> bytes:
+                mvid_index=1,module_count=1,with_resource=False,method_bodies=()) -> bytes:
     """Build a small, valid PE/CLI image containing real ECMA metadata tables."""
     strings=bytearray(b"\0")
     def add_string(value):
@@ -22,18 +22,33 @@ def managed_dll(name="Fixture.One", namespace="Demo", type_name="Widget", nested
     mod_idx=add_string("Fixture.dll");type_idx=add_string(type_name);ns_idx=add_string(namespace);asm_idx=add_string(name)
     nested_idx=add_string(nested_type_name) if nested_type_name else None
     resource_idx=add_string("Fixture.Embedded.txt") if with_resource else None
-    blob=b"\0"
+    blob=bytearray(b"\0")
+    methods=[]
+    for method_name, signature, body in method_bodies:
+        assert 0 < len(signature) < 128 and 0 < len(body) < 64
+        blob_index=len(blob)
+        blob.extend(bytes([len(signature)])+signature)
+        methods.append((add_string(method_name), blob_index, body))
     # #~: Module(0), TypeDef(2), Assembly(32), one row each.
     type_count=2 if nested_type_name else 1
     valid=(1<<0)|(1<<2)|(1<<32)|((1<<40) if with_resource else 0)|((1<<41) if nested_type_name else 0)
+    if methods: valid|=1<<6
     tables=struct.pack("<IBBBBQQ",0,2,0,0,1,valid,0)
-    tables+=struct.pack("<III",module_count,type_count,1)
+    tables+=struct.pack("<II",module_count,type_count)
+    if methods: tables+=struct.pack("<I",len(methods))
+    tables+=struct.pack("<I",1)
     if with_resource: tables+=struct.pack("<I",1)
     if nested_type_name: tables+=struct.pack("<I",1)
     for _ in range(module_count): tables+=struct.pack("<HHHHH",0,mod_idx,mvid_index,0,0)
     # TypeDef row: flags, name, namespace, Extends(TypeDefOrRef), FieldList, MethodList.
     tables+=struct.pack("<IHHHHH",type_visibility,type_idx,ns_idx,0,1,1)
-    if nested_type_name: tables+=struct.pack("<IHHHHH",2,nested_idx,0,0,1,1)
+    if nested_type_name: tables+=struct.pack("<IHHHHH",2,nested_idx,0,0,1,len(methods)+1)
+    body_rva=0x2c00
+    method_code=bytearray()
+    for method_name, signature, body in methods:
+        # MethodDef: RVA, ImplFlags (IL), Flags (public static), name, signature, ParamList.
+        tables+=struct.pack("<IHHHHH",body_rva+len(method_code),0,0x16,method_name,signature,1)
+        method_code.extend(bytes([(len(body)<<2)|2])+body)
     # Assembly row: hash algorithm, version, flags, public key, name, culture.
     tables+=struct.pack("<IHHHHIHHH",0x8004,1,0,0,0,0,0,asm_idx,0)
     # ECMA-335 ManifestResource: Offset, Flags, Name, Implementation (no namespace).
@@ -66,6 +81,9 @@ def managed_dll(name="Fixture.One", namespace="Demo", type_name="Widget", nested
     sec=opt+224;image[sec:sec+5]=b".text";struct.pack_into("<IIII",image,sec+8,0x1000,0x2000,0x1000,0x200)
     struct.pack_into("<I",image,0x200,72);struct.pack_into("<HH",image,0x204,2,5)
     struct.pack_into("<II",image,0x208,0x2100,len(metadata));image[0x300:0x300+len(metadata)]=metadata
+    struct.pack_into("<I",image,0x210,1)  # COMIMAGE_FLAGS_ILONLY
+    code_start=0x200+body_rva-0x2000
+    image[code_start:code_start+len(method_code)]=method_code
     return bytes(image)
 
 
