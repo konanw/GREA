@@ -1,0 +1,27 @@
+---
+name: grea-test
+description: 游戏测试验收：制定验收范围与证据分层，编写声明式步骤场景，按清单运行存档功能套件，在后台 Player 上用虚拟指针、竖屏视口和全窗口冒烟验证，做原版画面对照并交付结果。不负责实现修复或构建发布。Keywords: QA, test, acceptance, regression, progression suite, step runner, scenario, virtual pointer, background Player, viewport, ui smoke, parity capture.
+---
+
+# GREA · 测试验收
+
+**先读**[测试验收与结果交付](references/测试验收与结果交付.md)和共用的[执行规则与术语](../grea/references/执行规则与术语.md)。本技能负责验收的设计、执行和结果交付：以真实入口、业务结果和适用的持久化/重入/冷启动判断功能是否完成，不替开发阶段改业务代码。
+
+| 任务 | 路由 |
+| --- | --- |
+| 制定验收范围、证据分层、失效与复用、交付结果 | 本技能，[测试验收与结果交付](references/测试验收与结果交付.md) |
+| 编写或运行声明式步骤场景、给项目接入通用执行器 | 本技能，[游戏内步骤执行器](references/游戏内步骤执行器.md)（`qa steps-check`、`qa steps-stage`） |
+| 新账号从头玩、推关、按解锁顺序串流程（规则驱动，不写固定步骤） | 本技能，[自动游玩](references/游戏内步骤执行器.md#自动游玩)（场景写 `autoplay`，项目扩展实现流程类型与业务读数） |
+| 每个用例独立起服务与 Player、继承存档、冷读与核账 | 本技能，[按清单运行存档功能套件](references/Player自动化验收与虚拟输入.md#按清单运行存档功能套件)（`qa progression-suite`） |
+| 失败分类、有限重跑、可控时钟，合并多份结果并统计覆盖 | 本技能，[按清单运行存档功能套件](references/Player自动化验收与虚拟输入.md#按清单运行存档功能套件)、[合并结果与覆盖统计](references/Player自动化验收与虚拟输入.md#合并结果与覆盖统计)（`qa report`） |
+| 查界面上的编号、占位符等错误文字，给每个窗口截图，比较改动前后的画面 | 本技能，[玩家不该看到的文字](references/Player自动化验收与虚拟输入.md#玩家不该看到的文字)、[窗口截图与前后对比](references/Player自动化验收与虚拟输入.md#窗口截图与前后对比)（`qa text-audit`、`qa captures-compare`） |
+| 应用内虚拟指针、后台或锁屏后继续验收、批处理 Editor 场景 | 本技能，[Player 自动化验收与虚拟输入](references/Player自动化验收与虚拟输入.md) |
+| 后台 Player 竖屏视口、界面冒烟与全窗口冒烟 | 本技能，[后台 Player 竖屏视口](references/后台Player竖屏视口.md)、[后台 Player 界面冒烟](references/后台Player界面冒烟.md)、[Unity 全窗口冒烟](references/Unity全窗口冒烟.md) |
+| 发现缺陷后修复代码、资源或配置 | [grea-develop](../grea-develop/SKILL.md)，修完回到本技能复验 |
+| 构建候选、目标 Player 验收的制品身份、封装与发布 | [grea-release](../grea-release/SKILL.md) |
+
+验收按完整功能闭环组织：真实入口、必要前置、业务结果，以及适用的持久化、重入和冷启动。自动输入走应用内虚拟指针，不占用户的系统鼠标与桌面焦点；后台 Player 离屏渲染核对画面。断言按超时轮询，失败保留首条原因、现场截图和日志，不重试到通过后隐藏首次失败。
+
+**何时停下**：工具或脚本返回成功、单元测试通过、静态检查通过，都不能单独证明目标 Player 上的功能验收通过；目标构建、服务端或存档种子缺失时标为未验证并说明缺什么，不用旁路调用业务接口或改测试数据凑出通过。
+
+命令：`grea qa` 模块的各动作，参数见[GREA 命令参考](../grea/references/GREA命令参考.md)。

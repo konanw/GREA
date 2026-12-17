@@ -83,3 +83,36 @@ def test_package_export_pins_atlas_import_and_readback(tmp_path):
     assert not verify_readback(project_root, pin)
     (project_root / INDEX).write_bytes(b'{}')
     assert verify_readback(project_root, pin)
+
+
+def test_named_atlas_type_is_installed_in_the_source_package_assembly(tmp_path):
+    # CreatorLoadedAssets (GreaRecovery.SourcePackage asmdef) reads this type; an asmdef cannot see Assembly-CSharp.
+    from grea.recovery.assets.creator_atlas import install
+    install(tmp_path, dict(atlases=[dict(path='Assets/Game/Content/Atlases/A.asset', frames=[])], gaps=[]))
+    assert (tmp_path / 'Assets/Game/Scripts/SourcePackage/Unity/CreatorNamedSpriteAtlas.cs').is_file()
+    assert not (tmp_path / 'Assets/Game/Scripts/Conversion/CreatorNamedSpriteAtlas.cs').exists()
+
+
+def test_package_atlas_rows_replace_compiled_rows_for_the_same_source(tmp_path):
+    # Two rows for one source would give the native importer the same atlas GUID twice.
+    from grea.recovery import io
+    from grea.recovery.assets.creator_atlas import install, install_package
+    compiled = dict(sourceId='b:atlas', bundle='b', key='k', path='Assets/Game/Content/NamedSpriteAtlases/x.asset', frames=[])
+    install(tmp_path, dict(atlases=[compiled, dict(compiled, sourceId='b:other', path='Assets/Game/Content/NamedSpriteAtlases/y.asset')], gaps=[]))
+    package = dict(sourceId='b:atlas', bundle='b', key='k', path='Assets/Game/Content/Atlases/B/k.asset', frames=[])
+    install_package(tmp_path, [package])
+    rows = io.load(io.read(tmp_path / INDEX))['atlases']
+    assert [r['sourceId'] for r in rows] == ['b:atlas', 'b:other']
+    assert rows[0]['path'] == package['path']
+
+
+def test_expectation_follows_the_index_after_the_package_merge(tmp_path):
+    # The manifest pins the index the importer reads; the package merge rewrites it after the Unity plan.
+    from grea.recovery import io
+    from grea.recovery.assets.creator_atlas import expectation, install, install_package
+    frame = dict(name='f', sprite='s')
+    planned = install(tmp_path, dict(atlases=[dict(sourceId='b:a', bundle='b', key='k', path='Assets/x.asset', frames=[frame])], gaps=[]))
+    install_package(tmp_path, [dict(sourceId='b:a', bundle='b', key='k', path='Assets/Game/Content/Atlases/B/k.asset', frames=[frame])])
+    pinned = expectation(tmp_path, planned)
+    assert pinned['sha256'] == io.sha(io.read(tmp_path / INDEX)) != planned['sha256']
+    assert (pinned['path'], pinned['atlases'], pinned['frames']) == (planned['path'], 1, 1)

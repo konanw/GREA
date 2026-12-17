@@ -15,10 +15,14 @@ from jsonschema import Draft202012Validator
 from grea.contracts.qa_progression import MANIFEST, RESULT_CONTRACT
 from grea.kernel.errors import fail
 from grea.kernel.io import load, new_output, read, write_json
+from . import qa_captures
+from .qa_progression_clock import shift, started as clock_started
 from .qa_progression_evidence import parse_path
 from .qa_progression_process import DEFAULT_ARGS, background_executable, command_arguments, player_arguments, run_scene
 from .qa_progression_slots import PlayerSlots
 from .qa_progression_templates import render_profile
+from .qa_text_audit import compile_rules, group, markdown
+from .qa_progression_triage import CLASSES, FAILING, classify, match, rules, signature, summary
 
 
 STATUSES = ("passed", "failed", "blocked", "timeout", "error")
@@ -158,35 +162,52 @@ def _unrun(status, message):
                 responses=[], ledger=[], cold=None, blockingLines=[])
 
 
-def _profile(profile, directory):
+def _profile(profile, directory, offset=0):
     location, template = profile
-    return render_profile(location, directory, time.time()) if template else location
+    return render_profile(location, directory, time.time() + offset) if template else location
+
+
+def _offset(config, case, upstream):
+    """Seconds this case runs off the wall clock: its own clock, the suite's for a new save, or its seed's."""
+    inherited = upstream.get("clockOffsetSeconds", 0) if upstream else 0
+    spec = case.get("clock") or (None if upstream else config.get("clock"))
+    return shift(spec, inherited, time.time(), continues=upstream is not None)
 
 
 def _refresh(config, executable, refresh, directory, cancel):
     """Rebuild an expired seed by running its producing case again, without its cold check."""
-    upstream, profile, seed = refresh
+    upstream, profile, seed, producer = refresh
     checks = {key: upstream[key] for key in ("expect", "ledger", "timeoutSeconds", "env", "prepare", "snapshot") if key in upstream}
-    result = run_scene(config, executable, directory / "seed-refresh",
-                       _profile(profile, directory / "seed-refresh-profile"), Path(upstream["scenario"]), seed,
+    offset = _offset(config, upstream, producer)
+    result = run_scene({**config, "clockOffset": offset}, executable, directory / "seed-refresh",
+                       _profile(profile, directory / "seed-refresh-profile", offset), Path(upstream["scenario"]), seed,
                        checks, cancel, bootstrap=upstream.get("role") == "bootstrap")
+    result["clockOffsetSeconds"] = offset
     summary = {key: result[key] for key in ("status", "runDir", "durationSeconds", "diagnostic") if key in result}
     return result, {"case": upstream["id"], **summary}
 
 
-def _attempt(config, executable, case, profile, seed, directory, cancel, refresh=None):
+def _attempt(config, executable, case, profile, seed, directory, cancel, refresh=None, upstream=None):
     started = time.monotonic()
     attempts = []
     refreshed = None
     if refresh is not None:
         check, refreshed = _refresh(config, executable, refresh, directory, cancel)
+        upstream = check
         if check["status"] != "passed":
             return {**_unrun("blocked", f"Seed refresh did not pass: {refreshed['case']}"),
                     "blockingLines": check.get("blockingLines", []), "seedRefresh": refreshed, "attempts": [],
                     "finishedAt": time.time(), "durationSeconds": round(time.monotonic() - started, 3)}
         seed = Path(check["runDir"]) / "server-data"
+    try:
+        offset = _offset(config, case, upstream)
+    except ValueError as error:
+        return {**_unrun("error", f"{error}"), "attempts": [], "finishedAt": time.time(),
+                "durationSeconds": round(time.monotonic() - started, 3)}
+    config = {**config, "clockOffset": offset}
+    clock = {"clockOffsetSeconds": round(offset, 3), "clockStart": clock_started(offset, time.time())} if offset else {}
     for index in range(1, int(config.get("retries", 0)) + 2):
-        scene_profile = _profile(profile, directory / f"profile-{index}")
+        scene_profile = _profile(profile, directory / f"profile-{index}", offset)
         main = run_scene(config, executable, directory / f"attempt-{index}", scene_profile, Path(case["scenario"]),
                          seed, case, cancel, bootstrap=case.get("role") == "bootstrap")
         result = {**main, "cold": None}
@@ -197,7 +218,7 @@ def _attempt(config, executable, case, profile, seed, directory, cancel, refresh
                 config, executable, run / "cold", scene_profile, Path(cold["scenario"]), run / "server-data",
                 {"expect": cold.get("expect", ()), "ledger": case.get("ledger", ()) if cold.get("ledgerUnchanged") else (),
                  **{key: case[key] for key in ("timeoutSeconds", "env", "snapshot") if key in case}},
-                cancel, unchanged=cold.get("ledgerUnchanged", False),
+                cancel, unchanged=cold.get("ledgerUnchanged", False), phase="cold",
             )
             if check["status"] != "passed":
                 lines = [{**row, "file": "cold/" + row["file"]} for row in check.get("blockingLines", ())]
@@ -209,6 +230,7 @@ def _attempt(config, executable, case, profile, seed, directory, cancel, refresh
             break
     if refreshed is not None:
         result["seedRefresh"] = refreshed
+    result.update(clock)
     result.update(attempts=attempts, finishedAt=time.time(), durationSeconds=round(time.monotonic() - started, 3))
     return result
 
@@ -247,12 +269,20 @@ def _execute(config, executable, output, cases, dependencies, order, profiles, s
 
     def refresh_for(ident):
         upstream, limit = dependencies[ident], cases[ident].get("seedMaxAgeSeconds")
-        if upstream is None or limit is None or _seed_age(results[upstream]) <= limit:
+        if upstream is None or limit is None:
+            return None
+        # The case's own clock may start later than its seed ended; the save ages by that gap too.
+        try:
+            later = _offset(config, cases[ident], results[upstream]) - results[upstream].get("clockOffsetSeconds", 0)
+        except ValueError:
+            return None
+        if _seed_age(results[upstream]) + later <= limit:
             return None
         producer = dependencies[upstream]
         if producer is not None and not _seed_available(results.get(producer, {"status": None})):
             return False
-        return cases[upstream], profiles[cases[upstream]["profile"]], seed_of(upstream)
+        return (cases[upstream], profiles[cases[upstream]["profile"]], seed_of(upstream),
+                results[producer] if producer is not None else None)
 
     try:
         while pending or active:
@@ -275,7 +305,8 @@ def _execute(config, executable, output, cases, dependencies, order, profiles, s
                     directory = output / "cases" / f"{index:04d}-{ident.rsplit('/', 1)[-1][:80]}"
                     try:
                         future = pool.submit(_attempt, config, executable, case, profiles[case["profile"]],
-                                             seed, directory, cancel, refresh)
+                                             seed, directory, cancel, refresh,
+                                             results[upstream] if upstream is not None else None)
                     except BaseException:
                         os.close(fd)
                         raise
@@ -290,49 +321,139 @@ def _execute(config, executable, output, cases, dependencies, order, profiles, s
                     results[ident] = future.result()
             elif pending:
                 cancel.wait(0.2)
-    finally:
+    except BaseException:
         cancel.set()
+        raise
+    finally:
         pool.shutdown(wait=True)
         for _, fd in active.values():
             os.close(fd)
 
 
-def _report(output, manifest_path, base, cases, dependencies, results):
-    rows = [{
-        "id": ident, "profile": case["profile"], "dependency": dependencies[ident],
-        "source": {"kind": "executed" if results[ident]["runDir"] else "unrun"},
-        **results[ident],
-    } for ident, case in cases.items() if ident in results]
+def _rerun(config, executable, output, cases, dependencies, order, profiles, executed, results, compiled, cancel):
+    """Run failed cases again after the first pass; every replaced attempt stays in the row's "reruns"."""
+    policy = config.get("rerun", {})
+    limited = {**config, "workers": {**config.get("workers", {}), "max": policy.get("workers", 1)}}
+    for index in range(1, policy.get("max", 0) + 1):
+        failing = set()
+        for ident in executed:
+            rule = match(compiled, ident, results[ident]) if results[ident]["status"] in FAILING else None
+            # A declared known failure stays as it is; rerunning it only costs time.
+            if results[ident]["status"] in FAILING and (rule is None or rule["class"] != "known"):
+                failing.add(ident)
+        if not failing or cancel.is_set():
+            return
+        again = set(failing)
+        for ident in order:
+            if ident in executed and results[ident]["status"] == "blocked" and dependencies[ident] in again:
+                again.add(ident)
+        replaced = {ident: results.pop(ident) for ident in again}
+        _execute(limited, executable, output / f"rerun-{index}", cases, dependencies, order, profiles, again, results, cancel)
+        for ident, row in replaced.items():
+            # A case blocked by its seed never ran, so it is no failed attempt of its own.
+            earlier = row.get("reruns", []) + ([] if row["status"] == "blocked" else [summary(row)])
+            if earlier:
+                results[ident] = {**results[ident], "reruns": earlier}
+
+
+def _clock_probe(config, executable, output, cases, dependencies, order, profiles, executed, results, compiled, cancel):
+    """Run each remaining unexplained failure once more at the reference time; passing there makes it clock-dependent."""
+    reference = config.get("rerun", {}).get("clockProbe")
+    if reference is None:
+        return
+    limited = {**config, "retries": 0, "workers": {**config.get("workers", {}), "max": config["rerun"].get("workers", 1)}}
+    failing = [ident for ident in order if ident in executed and results[ident]["status"] in FAILING
+               and match(compiled, ident, results[ident]) is None]
+    for ident in failing:
+        if cancel.is_set():
+            return
+        trial = dict(results)
+        del trial[ident]
+        _execute(limited, executable, output / "clock-probe", {**cases, ident: {**cases[ident], "clock": reference}},
+                 dependencies, order, profiles, {ident}, trial, cancel)
+        row = trial[ident]
+        results[ident]["clockProbe"] = {**summary(row), "clockStart": row.get("clockStart")}
+
+
+def _report(output, manifest_path, base, cases, dependencies, results, previous=None, compiled=()):
+    previous = previous or {}
+    rows = []
+    for ident, case in cases.items():
+        if ident not in results:
+            continue
+        row = {"id": ident, "profile": case["profile"], "dependency": dependencies[ident],
+               "source": {"kind": "executed" if results[ident]["runDir"] else "unrun"}, **results[ident]}
+        # A reused baseline row keeps the classification it was given when it ran.
+        if row["source"]["kind"] != "baseline" or "classification" not in row:
+            row["classification"] = classify(ident, row, row.get("reruns", ()),
+                                             previous.get(ident) if row["source"]["kind"] != "baseline" else None, compiled)
+        rows.append(row)
     counts = Counter(row["status"] for row in rows)
+    classes = Counter(row["classification"]["class"] for row in rows)
     status = "passed" if all(row["status"] == "passed" for row in rows) else "failed"
-    summary = ["# Progression suite", "", f"**{status}** · " + " · ".join(f"{key} {counts[key]}" for key in STATUSES),
-               "", "| Case | Status | Time (s) | Cold | Source |", "| --- | --- | ---: | --- | --- |"]
+    lines = ["# Progression suite", "", f"**{status}** · " + " · ".join(f"{key} {counts[key]}" for key in STATUSES)]
+    attention = [row for row in rows if row["classification"]["class"] != "passed"]
+    if attention:
+        lines += ["", "## Needs attention", "",
+                  " · ".join(f"{name} {classes[name]}" for name in CLASSES if name != "passed" and classes[name]), "",
+                  "| Case | Class | Reason | First failure |", "| --- | --- | --- | --- |"]
+        for row in attention:
+            found = row["classification"]
+            first = (row.get("reruns") or [row])[0]
+            text = ((signature(first) or {}).get("text") or first.get("diagnostic") or "").replace("|", "\\|")[:200]
+            name = found["class"] + (f" ({found['rule']})" if found.get("rule") else "")
+            lines.append(f"| `{row['id']}` | {name} | {found.get('reason') or '—'} | {text} |")
+    lines += ["", "## Cases", "", "| Case | Status | Time (s) | Cold | Source |", "| --- | --- | ---: | --- | --- |"]
     for row in rows:
         cold = (row.get("cold") or {}).get("status", "—")
-        summary.append(f"| `{row['id']}` | {row['status']} | {row['durationSeconds']:.3f} | {cold} | {row['source']['kind']} |")
+        lines.append(f"| `{row['id']}` | {row['status']} | {row['durationSeconds']:.3f} | {cold} | {row['source']['kind']} |")
+    texts = group({row["id"]: issues for row in rows
+                   if (issues := [*row.get("textIssues", ()), *(row.get("cold") or {}).get("textIssues", ())])})
+    if texts:
+        lines += ["", f"## Texts a player should not see ({len(texts)})", "", *markdown(texts, 60)]
     omitted = [ident for ident in cases if ident not in results]
     if omitted:
-        summary.extend(("", f"Outside selection: {len(omitted)} cases (listed in results.json)."))
-    summary_path = output / "summary.md"
-    summary_path.write_text("\n".join(summary) + "\n", encoding="utf-8", newline="\n")
+        lines.extend(("", f"Outside selection: {len(omitted)} cases (listed in results.json)."))
+    outcomepath = output / "summary.md"
+    outcomepath.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
     report = output / "results.json"
     pending_report = output / ".results.tmp"
     totals = {key: counts[key] for key in STATUSES}
     write_json(pending_report, dict(schemaVersion=1, contract=RESULT_CONTRACT, manifest=str(manifest_path),
                                     baseline=str(base) if base else None, status=status,
-                                    counts=totals, omitted=omitted, cases=rows))
+                                    counts=totals, classes={name: classes[name] for name in CLASSES if classes[name]},
+                                    omitted=omitted, textIssues=texts, cases=rows))
     pending_report.replace(report)
     player_started = any(
         "playerPid" in attempt for row in rows if row["source"]["kind"] == "executed" for attempt in row["attempts"]
     )
-    return dict(status=status, report=str(report), summary=str(summary_path), counts=totals, playerStarted=player_started)
+    return dict(status=status, report=str(report), summary=str(outcomepath), counts=totals,
+                classes={name: classes[name] for name in CLASSES if classes[name]}, textIssues=len(texts), playerStarted=player_started)
 
 
-def run(manifest, output, *, only=None, tags=None, baseline=None):
+def run(manifest, output, *, only=None, tags=None, baseline=None, foreground=False, workers=None, rerun=None, capture_windows=False):
+    """Run the suite; ``foreground`` launches visible Players (no -batchmode), ``workers`` caps parallel Players and
+    ``rerun`` runs failed cases again that many times after the first pass. ``capture_windows`` photographs every window
+    the selected cases open, with the settings of runner.captureWindows."""
     manifest_path = Path(manifest).resolve()
     baseline_path = Path(baseline).resolve() if baseline else None
     document = _manifest(manifest_path)
     config = document["runner"]
+    if foreground:
+        config["foreground"] = True
+    if workers is not None:
+        if workers < 1:
+            raise ValueError("--workers must be at least 1")
+        config["workers"] = {**config.get("workers", {}), "max": workers}
+    if rerun is not None:
+        if not 0 <= rerun <= 5:
+            raise ValueError("--rerun must be between 0 and 5")
+        config["rerun"] = {**config.get("rerun", {}), "max": rerun}
+    compiled = rules(config.get("failureRules"))
+    compile_rules(config.get("textAudit"))  # reject a bad pattern before any Player starts
+    clocks = [config.get("clock"), config.get("rerun", {}).get("clockProbe"), *(case.get("clock") for case in document["cases"])]
+    if any(clocks) and "clockEnv" not in config["server"]:
+        raise ValueError("A clock needs runner.server.clockEnv, the variable the server reads its shift from")
     _paths(config)
     profiles = {key: (Path(value["template"] if isinstance(value, dict) else value).resolve(), isinstance(value, dict))
                 for key, value in document["profiles"].items()}
@@ -360,9 +481,18 @@ def run(manifest, output, *, only=None, tags=None, baseline=None):
             inputs.append(Path(case["cold"]["scenario"]).resolve())
         if case["seed"].startswith("/"):
             inputs.append(Path(case["seed"]).resolve())
-    executable = background_executable(app) if selected else None
+    executable = background_executable(app, foreground) if selected else None
+    photos = qa_captures.settings(config.get("captureWindows")) if capture_windows or config.get("captureWindows", {}).get("always") else None
     root = new_output(Path(output).absolute().parent.resolve() / Path(output).name, inputs)
+    if photos and selected:
+        copies = qa_captures.plan(list(cases.values()), root / "scenarios", root / "captures", photos, selected)
+        cases = {case["id"]: case for case in copies}
     if selected:
         with _cancellation() as cancel:
             _execute(config, executable, root, cases, dependencies, order, profiles, selected, results, cancel)
-    return _report(root, manifest_path, baseline_path, cases, dependencies, results)
+            _rerun(config, executable, root, cases, dependencies, order, profiles, selected, results, compiled, cancel)
+            _clock_probe(config, executable, root, cases, dependencies, order, profiles, selected, results, compiled, cancel)
+    outcome = _report(root, manifest_path, baseline_path, cases, dependencies, results, previous, compiled)
+    if photos and selected:
+        outcome["captures"] = qa_captures.index(root, [{"id": ident, **results[ident]} for ident in cases if ident in selected], photos)
+    return outcome

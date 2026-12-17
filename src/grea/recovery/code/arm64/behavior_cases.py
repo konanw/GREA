@@ -8,12 +8,15 @@ import re
 import struct
 
 from grea.recovery.io import sha
-from .behavior_dispatch import fixture_dispatch
+from .behavior_dispatch import dispatch_witnesses, fixture_dispatch
 from .behavior_records import bank_size, record_description
+from .behavior_roots import inline_record, root_arguments, root_references
 from .address_fixtures import FIELD_PATH, abi_kind, check_closure, fixture_fields, fixture_value, object_type, register_counts
 from .behavior_references import reference_kind, reference_object, reference_value
 from .global_memory import string_literal
-from .layout import ByReference, Gap, WIDTH, method_name
+from .indirect_dispatch import object_parent
+from .layout import ByReference, ClosedReference, Gap, ReferenceVector, WIDTH, method_name
+from .registered_fields import field_parent
 
 SCALARS = {name: width for name, width in WIDTH.items() if name not in ("object", "string")}
 MAX_STEPS = 100_000
@@ -45,23 +48,41 @@ def _generated_rows(ledger):
 
 
 class Cases:
+    heap_field_snapshots = True
+    inline_heap_records = True
+    heap_payloads = True
+
     def __init__(self, layout, ledger, namespace):
         self.layout = layout
         self.rows = _generated_rows(ledger)
         self.namespace = namespace
         self.bindings = {}
+        self._replayed_guards = {}
         self.projected_fields = {index for row in self.rows.values() for index in row.get("fields", ())}
         self.address_fixtures = False
         self.boundary_mode = False
         self.enum_fields = {index for tid, definition in enumerate(layout.types) if layout.bits[tid] & 2
                             for index in range(definition["fieldStart"], definition["fieldStart"] + definition["fieldCount"])}
         self.receiver_bases = {}
+        self.inflated_bases = set()
         for row in self.rows.values():
             for child, parent in row.get("receiverBases", ()):
-                if (not layout.is_ref(child) or not layout.is_ref(parent)
-                        or layout.kind(layout.types[child]["parentTypeIndex"]) != parent
+                registered = layout.kind(layout.types[child]["parentTypeIndex"])
+                if registered == "object":
+                    registered = object_parent(layout, child)
+                if (not layout.is_ref(child) or not layout.is_ref(parent) or registered != parent
                         or self.receiver_bases.setdefault(child, parent) != parent):
                     raise ValueError("Recovery ledger does not bind to registered receiver ancestry")
+
+            if "inherited-through-generic-base" in row.get("features", ()):
+                for child, name in row.get("closedReceiverBases", ()):
+                    base = field_parent(layout, child)
+                    if (not isinstance(base, ClosedReference) or not layout.is_ref(base)
+                            or layout.type_name(base) != name
+                            or self.receiver_bases.setdefault(child, base.definition) != base.definition):
+                        raise ValueError("Recovery ledger does not bind to registered generic ancestry")
+                    if "inflated-base-field" in row["features"]:
+                        self.inflated_bases.add(base.definition)
 
     @cached_property
     def field_owners(self):
@@ -78,7 +99,26 @@ class Cases:
             if owner in owners:
                 raise ValueError("Cyclic projected receiver ancestry")
             owners.add(owner)
-        return owners
+        return {tid for tid in owners if tid == owner or tid in self.inflated_bases
+                or self.layout.types[tid]["genericContainerIndex"] < 0}
+
+    def inflated_field(self, owner, index):
+        declaring = self.field_owners[index]
+        if declaring not in self.inflated_bases or declaring not in self.receiver_owners(owner):
+            raise Gap("Unbound generic fixture ancestry")
+        base, field = self.layout.instance_layouts.field(owner, index=index)
+        if field.owner != declaring or index not in self.projected_fields:
+            raise Gap("Unbound generic fixture member")
+        return object_type(self, base), field
+
+    @cached_property
+    def unused_arguments(self):
+        from .corpus import call_targets
+        from .image import RuntimeFunctions
+        from .unused_arguments import UnusedArguments
+
+        targets, _ = call_targets(self.layout, self.layout.elf)
+        return UnusedArguments(self.layout, targets, RuntimeFunctions(self.layout.elf))
 
     def scalar(self, kind, *, result=False):
         if isinstance(kind, int) and self.layout.bits[kind] & 2:
@@ -114,19 +154,25 @@ class Cases:
         return _bits(value, "int" if kind == "ref-int" else kind)
 
     def fixture_value(self, value, kind, objects, record=None):
-        if self.address_fixtures:
+        if self.address_fixtures and kind != "record":
+            if (kind == "ref:System.Object" and isinstance(value, dict) and value.keys() == {"object"}
+                    and isinstance(value["object"], str)):
+                return reference_value(self, objects, value["object"], kind)
             return fixture_value(kind, value, objects, _bits)
         return self.boundary_value(value, kind, objects, record)
 
     def fields(self, owner, indices):
         if not indices:
             return {}
-        fields = {field.index: field for tid in self.receiver_owners(owner)
+        fields = {field.index: field for tid in self.receiver_owners(owner) if tid not in self.inflated_bases
                   for field in self.layout.field_map(tid).values() if field is not None}
         result = {}
         occupied = set()
         for index in sorted(indices):
             field = fields.get(index)
+            declaring = None
+            if self.field_owners.get(index) in self.inflated_bases:
+                declaring, field = self.inflated_field(owner, index)
             if field is None:
                 raise Gap(f"FieldDef {index} does not have an unaliased receiver instance slot")
             registered = field.kind
@@ -142,7 +188,7 @@ class Cases:
             occupied.update(addresses)
             result[str(index)] = dict(name=field.name, kind=kind, offset=field.offset)
             if field.owner != owner:
-                result[str(index)]["declaringType"] = self.type_name(field.owner)
+                result[str(index)]["declaringType"] = declaring or self.type_name(field.owner)
             if record:
                 result[str(index)]["record"] = record
             elif kind.startswith("ref:") and (isinstance(registered, int) or registered == "object"):
@@ -153,13 +199,13 @@ class Cases:
         if self.rows.get(mid, {}).get("closure") == "open" and not self.boundary_mode:
             raise ValueError(f"MethodDef {mid} requires --boundary")
         if mid not in self.bindings:
-            self.bindings[mid] = self._bind_method(mid)
+            self.bindings[mid] = self._bind_method(mid, heap=heap)
         binding = self.bindings[mid]
         if not (heap or self.address_fixtures) and "fields" not in binding:
             self._bind_fields(binding, self.rows[mid])
         return binding
 
-    def _bind_method(self, mid):
+    def _bind_method(self, mid, *, heap=False):
         if type(mid) is not int or not 0 <= mid < len(self.layout.methods) or mid not in self.rows:
             raise ValueError(f"MethodDef {mid} has no generated body in this run")
         layout = self.layout
@@ -174,33 +220,59 @@ class Cases:
                 or not noop and (row["generatedMethod"] != method_name(method) or row["generatedType"] != layout.type_name(owner))
                 or row["bodySha256"] != sha(layout.elf.data[expected[0]:sum(expected)])):
             raise ValueError(f"Recovery ledger does not bind to native MethodDef {mid}")
-        definitions = [kind for kind, _ in layout.parameters(method, layout.signature_kind)]
-        records = {str(i): record for i, kind in enumerate(definitions)
-                   if not self.address_fixtures and (record := record_description(layout, kind, namespace=self.namespace))}
-        args = ([abi_kind(self, kind) for kind in definitions] if self.address_fixtures else
-                ["record" if str(i) in records else self.operand_kind(kind) for i, kind in enumerate(definitions)])
+        from .registered_pointers import pointer_buffers
+
+        parameters = list(layout.parameters(method, layout.signature_kind))
+        buffers = pointer_buffers(layout, row, method, parameters)
+        definitions = [ReferenceVector(buffers[str(i)]["element"]) if str(i) in buffers else kind
+                       for i, (kind, _) in enumerate(parameters)]
+        records, args = {}, []
+        for i, kind in enumerate(definitions):
+            record = (inline_record(self, kind, heap=heap) if self.address_fixtures else
+                      record_description(layout, kind, namespace=self.namespace))
+            if record:
+                records[str(i)] = record
+                args.append("record")
+            else:
+                args.append(abi_kind(self, kind) if self.address_fixtures else self.operand_kind(kind))
         kind = layout.signature_kind(method["returnTypeIndex"])
-        result_record = None if self.address_fixtures else record_description(layout, kind, namespace=self.namespace)
+        if not self.address_fixtures or "shared-field-address" in row.get("features", ()):
+            result_record = record_description(layout, kind, namespace=self.namespace)
+        else:
+            result_record = inline_record(self, kind, result=True)
         if result_record is not None:
             result = "record"
-        elif kind == "string" and "metadata-string" in row.get("features", ()):
+        elif kind == "string" and {"metadata-string", "framework-string-empty"}.intersection(row.get("features", ())):
             result = "string"
         elif self.address_fixtures:
             result = abi_kind(self, kind, result=True)
         else:
             result = "void" if kind == "void" else self.operand_kind(kind)
         instance = not method["flags"] & 16
+        if instance and layout.bits[owner] & 0x10000:
+            raise Gap("Stack-only receivers cannot be boxed for reflection")
         if self.address_fixtures:
-            gp, fp = register_counts(args)
+            gp, fp = register_counts(args, records)
+            # A spilled aggregate moves entirely to the stack. Count all lanes
+            # in a spilling bank as a conservative upper bound on stack usage.
+            overflow = (fp if fp > 8 else 0) + (gp + instance if gp + instance > 8 else 0)
         else:
-            banks = [bank_size(k, records.get(str(i))) for i, k in enumerate(args)]
-            gp, fp = sum(gp for gp, _ in banks), sum(fp for _, fp in banks)
-        overflow = max(0, fp - 8) + max(0, gp + instance - 8)
-        if overflow > 64 or overflow and (records or self.address_fixtures):
+            gp, fp, overflow = int(instance), 0, 0
+            for i, arg in enumerate(args):
+                record = records.get(str(i))
+                ng, nf = bank_size(arg, record)
+                if gp + ng > 8 or fp + nf > 8:
+                    if record and record["abi"] == "indirect":
+                        raise Gap("Differential indirect argument needs an address register")
+                    overflow += (record["size"] + 7) // 8 if record else 1
+                gp, fp = min(8, gp + ng), min(8, fp + nf)
+        if overflow > 64:
             raise Gap(f"MethodDef {mid} exceeds the differential stack argument budget")
         binding = dict(method=mid, rva=address, byteLength=expected[1], bodySha256=row["bodySha256"],
                        assembly=row["assembly"], owner=owner, type=self.type_name(owner),
                        name=method_name(method), args=args, result=result, instance=instance, nativeNoop=noop)
+        if buffers:
+            binding["pointerBuffers"] = buffers
         if records:
             binding["argumentRecords"] = records
         if result_record:
@@ -258,8 +330,9 @@ class Cases:
         if not isinstance(fixture, dict) or set(fixture) != {"guardFlags", "stringSlots"}:
             raise ValueError("Expected guardFlags and stringSlots for cached strings")
         flags, slots = fixture["guardFlags"], fixture["stringSlots"]
+        # Up to 64 string pages at +0x80000, below the +0xc0000 record buffers.
         for addresses in (flags, slots):
-            if (not isinstance(addresses, list) or not 0 < len(addresses) <= 32
+            if (not isinstance(addresses, list) or not 0 < len(addresses) <= 64
                     or any(type(address) is not int or not 0 < address < 1 << 48 for address in addresses)
                     or len(set(addresses)) != len(addresses)):
                 raise ValueError("Expected distinct, bounded metadata fixture RVAs")
@@ -281,6 +354,7 @@ class Cases:
     def cached_method_specs(self, steps, *, optional=False):
         """Seed opaque contexts for proven shared bodies and intercepted calls."""
         flags, slots, seen = set(), set(), set()
+        contexts = {}
         pending = [step["method"] for step in steps]
         image = self.layout.elf
         while pending:
@@ -290,22 +364,46 @@ class Cases:
             seen.add(mid)
             row = self.rows[mid]
             pending.extend(row.get("callees", ()))
+            # Inlined generic field operations can retain a MethodSpec guard
+            # without a corresponding call. Seed only fully tagged groups.
+            features = row.get("features", ())
+            generic_fields = "closed-receiver-field" in features or "inflated-base-field" in features
+            if ("closed-generic-value-abi" in features or generic_fields and self.address_fixtures) and self.boundary_mode:
+                for flag, group in row.get("metadataGuards", {}).items():
+                    if group and all(self.layout.globals.direct_slot(slot)[1] == 6 for slot in group):
+                        flags.add(int(flag))
+                        slots.update(group)
             for call in row.get("callBindings", ()):
-                if "tailChain" not in call and not (self.boundary_mode and "methodSpec" in call and "openBoundary" in call):
+                if call.get("dispatch") == "open-vtable":
+                    continue
+                if "tailChain" not in call and "returnedField" not in call and not (
+                        self.boundary_mode and "methodSpec" in call and "openBoundary" in call):
                     continue
                 slot = call["metadataSlot"]
-                if self.layout.globals.direct_slot(slot) != (slot, 6, call["methodSpec"]):
+                source = call["methodSpec"]
+                if call.get("dispatch") == "class-rgctx":
+                    source = call["rgctxSpec"]
+                    index = call["rgctxSlot"]
+                    table = contexts.setdefault(str(slot), {})
+                    if not 0 <= index < 128 or table.setdefault(str(index), call["target"]) != call["target"]:
+                        raise Gap("Unsupported or conflicting class RGCTX fixture slot")
+                if self.layout.globals.direct_slot(slot) != (slot, 6, source):
                     raise ValueError("Cached MethodSpec differs from the native slot")
                 slots.add(slot)
                 flags.update(call.get("metadataGuardFlags", ()))
         if optional and not slots:
             return None
-        if not 0 < len(slots) <= 32 or len(flags) > 32:
+        # The isolated runner reserves 256 distinct MethodInfo pages above
+        # its heap trampoline, disjoint from strings, records and the stack.
+        if not 0 < len(slots) <= 256 or len(flags) > 256:
             raise ValueError("Expected a bounded inventory of proven shared contexts")
         if any(not image.zero_byte(flag) or any(start <= flag < end for start, end in image.relro)
                or flag // 8 * 8 in slots for flag in flags):
             raise ValueError("Cached MethodSpec guard is not isolated writable storage")
-        return dict(flags=sorted(flags), slots=sorted(slots))
+        plan = dict(flags=sorted(flags), slots=sorted(slots))
+        if contexts:
+            plan["contexts"] = contexts
+        return plan
 
     def explicit(self, suite):
         if (not isinstance(suite, dict) or not {"schemaVersion", "sequences"} <= suite.keys()
@@ -319,6 +417,10 @@ class Cases:
         for sequence in suite["sequences"]:
             required = {"objects", "steps"}
             optional = {"cachedStrings", "cachedMethodSpecs", "typedHeap"}
+            if self.boundary_mode:
+                optional.add("interfaceLookup")
+            if isinstance(sequence, dict) and sequence.get("interfaceLookup", "hit") not in ("hit", "fallback"):
+                raise ValueError("Expected an interface lookup hit or fallback")
             if not isinstance(sequence, dict) or not required <= sequence.keys() <= required | optional:
                 raise ValueError("Each sequence needs objects and steps")
             heap = sequence.get("typedHeap", False)
@@ -335,12 +437,58 @@ class Cases:
             for key, entry in declarations.items():
                 if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,63}", key):
                     raise ValueError(f"Invalid object declaration: {key}")
+                if heap and self.boundary_mode and isinstance(entry, dict) and set(entry) == {"boxedScalar", "bits"}:
+                    from .scalar_unbox import scalar_fixture
+
+                    objects[key] = scalar_fixture(self.layout, entry, _bits)
+                    continue
                 fixture = reference_object(self, entry)
                 if fixture is not None:
-                    if heap and (not self.boundary_mode or fixture["kind"] != "string"):
+                    if heap and self.boundary_mode and fixture["kind"] == "object":
+                        fixture["heapType"] = "object"
+                    elif heap and self.boundary_mode and fixture["kind"] == "vector" and self.layout.is_ref(entry["element"]):
+                        fixture["referenceElement"] = entry["element"]
+                    elif (heap and self.boundary_mode and fixture["kind"] == "vector"
+                          and entry["element"] in SCALARS and "elements" in fixture):
+                        fixture["scalarVector"] = entry["element"]
+                    elif (heap and self.boundary_mode and fixture["kind"] == "vector"
+                          and isinstance(entry["element"], int) and self.layout.bits[entry["element"]] & 3 == 1):
+                        fixture["recordElement"] = entry["element"]
+                    elif heap and (not self.boundary_mode or fixture["kind"] != "string"):
                         raise ValueError("Typed heap object declarations need a registered nominal type")
+                    if (not heap and self.boundary_mode and self.address_fixtures
+                            and fixture["kind"] == "vector" and "elements" not in fixture):
+                        element = entry["element"]
+                        if self.layout.is_ref(element):
+                            fixture["referenceItems"] = True
+                        elif isinstance(element, int) and self.layout.bits[element] & 3 == 1:
+                            from .runtime_allocations import vector_record
+
+                            try:
+                                record = vector_record(self.layout, element)
+                            except Gap:
+                                record = None
+                            # Unsupported element layouts remain read-only as before.
+                            if (record and 32 + record.size * fixture["length"] <= OBJECT_BYTES
+                                    and all(leaf.path[0].index in self.projected_fields for leaf in record.leaves)):
+                                fixture["recordItems"] = record_description(self.layout, element, in_memory=True)
                     objects[key] = fixture
                     continue
+                boxed = heap and isinstance(entry, dict) and entry.get("boxed") is True
+                if boxed:
+                    entry = dict(entry)
+                    del entry["boxed"]
+                    if self.address_fixtures or set(entry) != {"typeIndex", "fields"}:
+                        raise ValueError("Boxed fixtures require nominal value fields")
+                # A closed value wrapper may be the only registered signature
+                # that names the concrete holder of the returned field.
+                field_index = None
+                if (self.address_fixtures and not heap and isinstance(entry, dict)
+                        and "signatureTypeIndex" in entry and "signatureField" in entry):
+                    entry = entry.copy()
+                    field_index = entry.pop("signatureField")
+                    if type(field_index) is not int:
+                        raise ValueError("Invalid fixture signature field")
                 if (not isinstance(entry, dict)
                         or not {"typeIndex", "fields"} <= entry.keys() <= (
                             {"typeIndex", "fields", "signatureTypeIndex"} if self.address_fixtures or self.boundary_mode else {"typeIndex", "fields"})
@@ -351,29 +499,77 @@ class Cases:
                                     else re.fullmatch(r"0|[1-9][0-9]{0,8}", index)) for index in entry["fields"])):
                     raise ValueError(f"Invalid object declaration: {key}")
                 owner = entry["typeIndex"]
+                if boxed and self.layout.bits[owner] & 3 != 1:
+                    raise ValueError("Expected a boxed value record")
                 if self.layout.bits[owner] & 2:
                     raise ValueError("Enums are scalar values and cannot be receiver objects")
+                if self.layout.types[owner]["flags"] & 0x20:
+                    if "interfaceLookup" not in sequence or entry["fields"] or field_index is not None:
+                        raise ValueError("Interfaces have no object layout and cannot be fixture objects")
+                    objects[key] = dict(owner=owner, type=self.type_name(owner), fields={},
+                                        interfaceLookup=sequence["interfaceLookup"])
+                    if self.layout.types[owner]["genericContainerIndex"] >= 0:
+                        index = entry.get("signatureTypeIndex")
+                        if type(index) is not int or not 0 <= index < self.layout.type_count:
+                            raise ValueError("Missing closed interface signature")
+                        kind = self.layout.signature_kind(index)
+                        if isinstance(kind, ByReference):
+                            kind = kind.element
+                        if not isinstance(kind, ClosedReference) or kind.definition != owner or not self.layout.is_ref(kind):
+                            raise ValueError("Invalid closed interface fixture")
+                        objects[key].update(type=object_type(self, kind), interfaceIdentity=f"{owner}_S{index}")
+                    elif "signatureTypeIndex" in entry:
+                        raise ValueError("Unexpected closed interface signature")
+                    continue
                 name = self.type_name(owner)
+                field_owner = owner
                 if "signatureTypeIndex" in entry:
                     index = entry["signatureTypeIndex"]
                     if type(index) is not int or not 0 <= index < self.layout.type_count:
                         raise ValueError("Invalid fixture signature type index")
                     kind = self.layout.signature_kind(index)
-                    if getattr(kind, "definition", None) != owner or entry["fields"]:
-                        raise ValueError("A closed generic fixture must declare its matching definition and no fields")
+                    if isinstance(kind, ByReference):
+                        kind = kind.element
+                    if field_index is not None:
+                        record = self.layout.value_record(kind)
+                        if (len(record.leaves) != 1 or len(record.leaves[0].path) != 1
+                                or record.leaves[0].path[0].index != field_index):
+                            raise Gap("Invalid fixture signature field")
+                        kind = record.leaves[0].kind
+                    if getattr(kind, "definition", None) != owner or entry["fields"] and (not self.address_fixtures or heap):
+                        raise ValueError("Closed generic fields require a matching address fixture")
+                    field_owner = kind
                     name = object_type(self, kind)
                     if name is None:
                         raise ValueError("Unsupported closed fixture type")
-                fields = (fixture_fields(self, owner, entry["fields"], SCALARS, OBJECT_BYTES)
+                if heap and self.address_fixtures and self.boundary_mode and not self.layout.is_ref(field_owner):
+                    from .behavior_payloads import payload
+
+                    objects[key] = dict(owner=owner, type=name,
+                                        **payload(self, field_owner, entry["fields"], SCALARS, OBJECT_BYTES))
+                    continue
+                fields = (fixture_fields(self, field_owner, entry["fields"], SCALARS, OBJECT_BYTES)
                           if self.address_fixtures else self.fields(owner, map(int, entry["fields"])))
                 objects[key] = dict(owner=owner, type=name, fields=fields)
+                if self.address_fixtures and fields and not heap:
+                    from .address_fixtures import record_padding
+
+                    padding = record_padding(self.layout, field_owner, fields)
+                    if padding and padding[-1] < OBJECT_BYTES:
+                        objects[key]["padding"] = padding
+                if boxed:
+                    objects[key]["boxed"] = True
+                if heap and self.boundary_mode and "signatureTypeIndex" in entry:
+                    objects[key]["signatureTypeIndex"] = entry["signatureTypeIndex"]
             if sum(obj.get("utf16") == "" for obj in objects.values()) > 1:
                 raise ValueError("Use one fixture for the CLR empty string")
 
             for key, obj in objects.items():
                 for index, field in obj["fields"].items():
+                    if "value" in field:
+                        continue  # Zero-initialized projected payload member.
                     value = declarations[key]["fields"][index]
-                    if heap and field["kind"].startswith("ref:") and isinstance(value, dict):
+                    if heap and not self.address_fixtures and field["kind"].startswith("ref:") and isinstance(value, dict):
                         if set(value) != {"ref"} or not isinstance(value["ref"], str):
                             raise ValueError("A heap reference must name a declared receiver")
                         value = value["ref"]
@@ -381,6 +577,18 @@ class Cases:
             fixture = self.cached_strings(sequence["cachedStrings"]) if "cachedStrings" in sequence else None
             steps = []
             vtables = {}
+            witnesses = {}
+            if self.boundary_mode and not heap and all(
+                    isinstance(step, dict) and type(step.get("method")) is int and step["method"] in self.rows
+                    for step in calls):
+                from .behavior_payloads import literal_cache
+
+                # A receiver has one class for its whole lifetime, even across steps.
+                scope = {target for step in calls for target in self.reachable(step["method"])}
+                receivers = {obj["owner"] for obj in objects.values() if "owner" in obj}
+                witnesses = dispatch_witnesses(self, scope, receivers)
+                if self.address_fixtures and fixture is None:
+                    fixture = literal_cache(self, scope)
             for step in calls:
                 step_keys = {"method", "args", "receiver"} | ({"boundaryOutcomes"} if self.boundary_mode else set())
                 if (not isinstance(step, dict) or not {"method", "args"} <= step.keys() <= step_keys
@@ -389,6 +597,25 @@ class Cases:
                     raise ValueError("Invalid behavior call")
                 mid = step["method"]
                 binding = self.bind(mid, heap=heap)
+                if not heap and any({"eager-class-initialization", "closed-class-guard"}.intersection(
+                        self.rows[target].get("features", ())) for target in self.reachable(mid)):
+                    raise Gap("Class initialization requires a typed heap fixture")
+                if not heap and any("open-diagnostic-throw" in self.rows[target].get("features", ())
+                                    for target in self.reachable(mid)):
+                    raise Gap("Diagnostic throws require a typed heap fixture")
+                if not heap and any({"class-hierarchy-test", "exact-class-test", "array-store-type-check",
+                                     "open-runtime-type-test"}.intersection(self.rows[target].get("features", ()))
+                                    for target in self.reachable(mid)):
+                    raise Gap("Class identity tests require a typed heap fixture")
+                if not heap and any({"framework-intptr-zero", "scalar-box", "stack-enum-receiver", "delegate-allocation"}.intersection(
+                        self.rows[target].get("features", ())) for target in self.reachable(mid)):
+                    raise Gap("Scalar boxes, delegate allocation and native zero storage require a typed heap fixture")
+                if not heap and any("framework-empty-array" in self.rows[target].get("features", ())
+                                    for target in self.reachable(mid)):
+                    raise Gap("Framework empty arrays require a typed heap fixture")
+                if not heap and any("framework-string-empty" in self.rows[target].get("features", ())
+                                    for target in self.reachable(mid)):
+                    raise Gap("Framework empty strings require a typed heap fixture")
                 if not heap and binding["result"] == "string" and fixture is None:
                     raise ValueError(f"MethodDef {mid} needs an explicit cached string fixture")
                 receiver = step.get("receiver")
@@ -397,28 +624,29 @@ class Cases:
                         raise ValueError(f"MethodDef {mid} needs a matching receiver object")
                 elif receiver is not None:
                     raise ValueError(f"Static MethodDef {mid} takes no receiver")
-                if heap and binding.get("resultRecord"):
-                    raise Gap("Typed heap fixtures do not model record returns")
                 if not heap:
-                    scope = self.reachable(mid) if self.boundary_mode else (mid,)
+                    scope = tuple(self.reachable(mid)) if self.boundary_mode else (mid,)
                     for target in scope:
-                        fixture_dispatch(self, target, objects, vtables)
+                        fixture_dispatch(self, target, objects, vtables, witnesses)
                 if not (heap or self.address_fixtures) and self._closure_fields(mid) - {
                         index for obj in objects.values() for index in obj["fields"]}:
                     raise ValueError(f"MethodDef {mid} needs all fields accessed by its call closure")
                 if len(step["args"]) != len(binding["args"]):
                     raise ValueError(f"Wrong argument count for MethodDef {mid}")
-                args = [self.fixture_value(value, kind, objects, binding.get("argumentRecords", {}).get(str(i)))
-                        for i, (value, kind) in enumerate(zip(step["args"], binding["args"]))]
-                if self.address_fixtures and not heap:
-                    used = {arg["object"] if isinstance(arg, dict) else arg
-                            for arg, kind in zip(args, binding["args"])
-                            if isinstance(arg, dict) or isinstance(kind, str) and kind.startswith("ref:") and arg is not None}
+                args = root_arguments(self, binding, step["args"], objects)
+                for index, spec in binding.get("pointerBuffers", {}).items():
+                    obj = objects.get(args[int(index)], {})
+                    if (heap or obj.get("elements", {}).get("kind") != spec["element"]
+                            or obj["length"] < spec["length"]):
+                        raise Gap("Pointer fixture requires a sufficiently large typed vector")
+                if self.address_fixtures:
                     referenced = [arg["object"] for arg, kind in zip(args, binding["args"])
                                   if isinstance(kind, dict) and kind["abi"] == "byref"]
                     if (len(referenced) != len(set(referenced)) or receiver in referenced
                             or any(sum(arg == {"object": name} for arg in args) != 1 for name in referenced)):
                         raise ValueError("Aggregate byref fixtures require distinct storage")
+                if self.address_fixtures and not heap:
+                    used = set(root_references(args, binding))
                     if receiver is not None:
                         used.add(receiver)
                     pending = list(used)
@@ -455,6 +683,12 @@ class Cases:
                 if not objects[key]["fields"]:
                     objects[key]["noopOnly"] = True
             sequence_plan = dict(objects=objects, steps=steps)
+            if "interfaceLookup" in sequence or self.boundary_mode and self.address_fixtures and any(
+                    "concrete-interface-invocation" in self.rows[target].get("features", ())
+                    for step in steps for target in self.reachable(step["method"])):
+                # A concrete fixture keeps its own fields and CLR class. Only
+                # the boundary binder can authorize its native interface slots.
+                sequence_plan["interfaceLookup"] = sequence.get("interfaceLookup", "hit")
             if "cachedMethodSpecs" in sequence:
                 if sequence["cachedMethodSpecs"] is not True:
                     raise ValueError("cachedMethodSpecs must be true when supplied")

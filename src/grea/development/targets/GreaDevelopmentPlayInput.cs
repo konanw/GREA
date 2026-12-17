@@ -157,7 +157,15 @@ namespace GreaDevelopment.PlayProbe
         {
             if (width <= 0 || height <= 0) return null;
             var viewport = ViewportTexture();
-            if (viewport != null) return ReadViewport(viewport, width, height);
+            if (viewport != null)
+            {
+                // A batch-mode Player does not present frames, so the redirected cameras have not drawn into the
+                // viewport; render them (overlay camera last, by depth) before reading it.
+                Canvas.ForceUpdateCanvases();
+                foreach (var camera in Camera.allCameras.Where(c => c.targetTexture == viewport).OrderBy(c => c.depth))
+                    camera.Render();
+                return ReadViewport(viewport, width, height);
+            }
             var target = RenderTexture.GetTemporary(width, height, 24, RenderTextureFormat.ARGB32);
             var previous = RenderTexture.active;
             var lent = new List<(Canvas canvas, Camera camera, float plane)>();

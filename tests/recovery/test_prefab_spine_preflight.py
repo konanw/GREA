@@ -57,7 +57,7 @@ class BoundaryTests(unittest.TestCase):
             row=result['skeletons'][0];self.assertEqual(row['runtime'],'not_installed')
             self.assertTrue(all(f['path'].startswith('Assets/Game/Content/Spine/') for f in row['files']),row['files'])
             files={Path(f['path']).name:root/'out'/f['path'] for f in row['files']}
-            self.assertEqual(next(p for n,p in files.items() if n.endswith('.skel.bytes')).read_bytes(),binary);self.assertEqual(next(p for n,p in files.items() if n.endswith('.atlas.txt')).read_text(),atlas)
+            self.assertEqual(next(p for n,p in files.items() if n.endswith('.skel38.bytes')).read_bytes(),binary);self.assertEqual(next(p for n,p in files.items() if n.endswith('.atlas.bytes')).read_text(),atlas)
             inputs=[dict(path='native/s.bin',suffix='.bin',sha256=sha(binary),disposition='unconverted'),
                     dict(path='native/a.atlas',suffix='.atlas',sha256=sha(atlas.encode()),disposition='unconverted'),
                     dict(path='native/other.bin',suffix='.bin',sha256=sha(b'other'),disposition='unconverted')]
@@ -82,7 +82,7 @@ class BoundaryTests(unittest.TestCase):
             self.assertEqual(result['closed'],1);row=result['skeletons'][0]
             self.assertEqual(row['skeletonVersion'],'3.8-from-4.2.43')
             self.assertEqual(row['runtimeCompatibility'],'not_validated');self.assertIsNone(row['sourceNativeSha256'])
-            path=next(f['path'] for f in row['files'] if f['path'].endswith('.json'))
+            path=next(f['path'] for f in row['files'] if f['path'].endswith('.json38.bytes'))
             import json
             self.assertEqual(json.loads((root/'inline'/path).read_text()),inline)
             from grea.recovery.io import finish
@@ -98,7 +98,7 @@ class BoundaryTests(unittest.TestCase):
             paths=[f['path'] for f in chinese['skeletons'][0]['files']]
             from grea.recovery.layout.casing import HAN
             self.assertFalse(any(HAN.search(p) for p in paths))
-            atlas_path=next(p for p in paths if p.endswith('.atlas.txt'))
+            atlas_path=next(p for p in paths if p.endswith('.atlas.bytes'))
             atlas_text=(root/'pinyin'/atlas_path).read_text()
             self.assertIn('中文区域',atlas_text)
             self.assertEqual(atlas_pages(atlas_text),['E.png'])

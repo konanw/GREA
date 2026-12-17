@@ -194,7 +194,7 @@ def test_text_asset_reader_normalizes_unity_yaml_and_programs():
     assert programs == {4: dict(enumerate(GLES3_PROGRAMS))}
     code, counts = shaderlab(form, lambda index, gpu: programs[gpu][index])
     assert counts == [2]
-    assert '#pragma shader_feature_local __ _ALPHA' in code and 'It\'s main' in code
+    assert '#pragma multi_compile_local __ _ALPHA' in code and 'It\'s main' in code
 
 
 def test_form_identity_ignores_serializer_differences_but_not_authored_values():

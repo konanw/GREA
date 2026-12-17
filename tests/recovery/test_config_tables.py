@@ -72,7 +72,7 @@ class ConfigTests(unittest.TestCase):
         payloads={'game.js':CODEC,'a.bin':bon(data),'b.bin':bon({}), 'c.bin':bon({'x':1})+b'bad'}
         rows=[dict(path=p,suffix=Path(p).suffix,bytes=len(v),sha256=sha(v)) for p,v in payloads.items()]
         assets=[dict(sourceId=p,bundle='gameAsset',logicalKey=['Config/'+p,0],sourceType='cc.BufferAsset',sourceFiles=[p]) for p in ('a.bin','b.bin','c.bin')]
-        for engine in ('unity','creator'):
+        for engine in ('unity',):
             with self.subTest(engine=engine),tempfile.TemporaryDirectory() as temp:
                 root=Path(temp);naming=LayoutPlanner(engine)
                 result=export_tables(root,assets,rows,lambda row:payloads[row['path']],naming,'test')
@@ -81,8 +81,6 @@ class ConfigTests(unittest.TestCase):
                 self.assertEqual(len({t['path'].casefold() for t in tables}),3)
                 self.assertEqual({t['key']:json.loads((root/t['path']).read_text()) for t in tables},data)
                 self.assertTrue(all(not casing.HAN.search(t['path']) for t in tables))
-                if engine=='creator':
-                    self.assertTrue(all(json.loads((root/(t['path']+'.meta')).read_text())['ver']=='2.0.1' for t in tables))
                 self.assertEqual(result['packs'][1]['tables'],[])
                 self.assertTrue((root/'Analysis/Mappings/config.json').exists())
         with tempfile.TemporaryDirectory() as temp:

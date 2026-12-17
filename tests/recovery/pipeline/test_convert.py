@@ -13,12 +13,12 @@ from grea.recovery.sources.compiled import ParseError
 
 
 class ConvertTests(unittest.TestCase):
-    def test_one_command_both_targets_preserves_source_and_reports_gaps(self):
+    def test_one_command_unity_target_preserves_source_and_reports_gaps(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
             source = fixture(root/'source')
             before = {p: p.read_bytes() for p in source.parent.rglob('*') if p.is_file()}
-            for target in ('unity', 'cocos'):
+            for target in ('unity',):
                 stdout = io.StringIO()
                 with contextlib.redirect_stdout(stdout):
                     code = main(['convert', '--source', str(source), '--target', target,
@@ -35,11 +35,9 @@ class ConvertTests(unittest.TestCase):
                 check = resume(root/target)
                 self.assertEqual(check['resultKind'], 'candidate')
                 self.assertEqual(check['workflowStatus'], 'needs_action')
-                if target == 'cocos':
-                    self.assertIn('STATIC_PRESENTATION_NATIVE_INCOMPLETE',{d['code'] for d in receipt['diagnostics']})
                 self.assertIn('EDITOR_NOT_RUN', [d['code'] for d in check['diagnostics']])
             source.write_text('{}', encoding='utf-8')
-            with self.assertRaises(ParseError): resume(root/'cocos')
+            with self.assertRaises(ParseError): resume(root/'unity')
             source.write_bytes(before[source])
             self.assertEqual(before, {p: p.read_bytes() for p in source.parent.rglob('*') if p.is_file()})
 
@@ -72,10 +70,11 @@ class ConvertTests(unittest.TestCase):
             write_json(source/'assets/view.prefab', [
                 {'__type__':'cc.Prefab','data':{'__id__':1}},
                 {'__type__':'cc.Node','_name':'Root','_parent':None,'_children':[],'_components':[]}])
-            result = convert(source, 'cocos', root/'out')
+            result = convert(source, 'unity', root/'out')
             self.assertTrue(result['completed'])
             self.assertEqual(result['selection'], [0])
-            self.assertEqual(load(read(root/'out/project/package.json'))['version'], '3.8.8')
+            self.assertTrue((root/'out/project/manifest.json').is_file())
+            with self.assertRaisesRegex(ParseError, 'INVALID_RECIPE|UNSUPPORTED'): convert(source, 'cocos', root/'creator')
             with self.assertRaises(ParseError): convert(source, 'unity', root/'out')
             with self.assertRaises(ParseError): convert(source, 'unity', source/'output')
 
@@ -96,9 +95,9 @@ class ConvertTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve(); source = fixture(root/'source')
             config = load(read(source)); del config['engineVersion']; write_json(source, config)
-            with self.assertRaises(ParseError): convert(source, 'cocos', root/'absent', selection=[2])
+            with self.assertRaises(ParseError): convert(source, 'unity', root/'absent', selection=[2])
             self.assertFalse((root/'absent').exists())
-            write_json(root/'recipe.json', dict(source='source/config.json',target='cocos',
+            write_json(root/'recipe.json', dict(source='source/config.json',target='unity',
                                                source_profile='cocos-2.4.15-bundle',selection=[2]))
             args = recipe(root/'recipe.json')
             self.assertEqual(args['source'], str(source))

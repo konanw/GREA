@@ -21,10 +21,13 @@ from .test_methods import Layout, definition
 from .test_scalar_calls import shared_fixture
 
 
-def request_with_call(tmp_path, *, closed=False):
+def request_with_call(tmp_path, *, closed=False, indirect=False):
     binary = bytearray(elf_fixture())
     # Store the incoming int, pass it as the first static argument, then tail-call.
     struct.pack_into("<5I", binary, 0x1100, 0xB9001001, 0x2A0103E0, 0x14000006, 0xD503201F, 0xD503201F)
+    if indirect:
+        # ADR X9, 0x4120; BR X9.
+        struct.pack_into("<2I", binary, 0x1108, 0x100000C9, 0xD61F0120)
     if not closed:
         struct.pack_into("<I", binary, 0x1120, 0xD4000001)
     request, _ = make_run(tmp_path, binary)
@@ -102,11 +105,18 @@ def test_transitive_open_frontiers_cut_rejected_bodies_and_preserve_closed_cycle
     assert frontiers == {0: {Boundary(4)}, 1: {Boundary(4)}, 2: {Boundary(4)}, 6: {Boundary(5)}}
     assert set(stubs) == {4, 5}
 
+    # The immediate callee can have its own open edges, but the receiver
+    # cannot cross a stub if the callee itself disappears during linking.
+    candidates[1].call_bindings = [{"target": layout.method_address(layout.methods[2]), "requiresReceiverBody": True}]
+    candidates[6].call_bindings = [{"target": layout.method_address(layout.methods[5]), "requiresReceiverBody": True}]
+    forbidden, _, frontiers, _, _ = link(layout, candidates, dict.fromkeys(graph.keys() - {3}), {5})
+    assert 6 in forbidden and frontiers[1] == {Boundary(4)}
+
 
 @pytest.mark.skipif(os.environ.get("GREA_TEST_ARM64_HOST") != "1", reason="requires Unicorn JIT and .NET 8")
-@pytest.mark.parametrize("closed", [False, True])
-def test_call_boundary_records_arguments_field_effects_and_thrown_outcome(tmp_path, closed):
-    request, pin = request_with_call(tmp_path, closed=closed)
+@pytest.mark.parametrize("closed, indirect", [(False, False), (True, False), (False, True)])
+def test_call_boundary_records_arguments_field_effects_and_thrown_outcome(tmp_path, closed, indirect):
+    request, pin = request_with_call(tmp_path, closed=closed, indirect=indirect)
     run = tmp_path / "run"
     recover(request, pin, run, closure="open")
     sequences = []
@@ -146,3 +156,24 @@ def test_call_boundary_records_arguments_field_effects_and_thrown_outcome(tmp_pa
 
 def ledger_like(path):
     return [json.loads(line) for line in path.read_text().splitlines()]
+
+
+def test_scripted_outcomes_extend_the_default_call_budget():
+    from grea.recovery.code.arm64.behavior_boundary import MAX_OUTCOMES, OUTCOMES, BoundaryCases
+
+    cases = object.__new__(BoundaryCases)
+    cases.targets = {"MethodDef_1": dict(observe=False)}
+    cases.sites, cases.observe = {}, set()
+    cases.closure = lambda mid: {"MethodDef_1"}
+    cases.outcome = lambda target, item, objects, rng, heap=None: item
+
+    def plan(*scripted):
+        steps = [dict(method=0, **({"boundaryOutcomes": {"MethodDef_1": list(scripted)}} if scripted else {}))
+                 for _ in range(3)]
+        cases.apply([dict(objects={}, steps=steps)], 0)
+        return [len(step["boundaries"]["MethodDef_1"]) for step in steps]
+
+    assert plan() == [OUTCOMES] * 3
+    assert plan(*[{}] * 100) == [100] * 3
+    with pytest.raises(ValueError, match="bounded sequence"):
+        plan(*[{}] * (MAX_OUTCOMES + 1))

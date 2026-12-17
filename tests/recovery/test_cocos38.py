@@ -41,7 +41,7 @@ class Creator38Tests(unittest.TestCase):
     def test_auto_versioned_resource_export_preserves_subasset_and_exact_texture_image_chain(self):
         with tempfile.TemporaryDirectory()as t:
             root=Path(t).resolve();config=fixture38(root/'source')
-            report=convert_package(config.parent,'both',root/'out')
+            report=convert_package(config.parent,'unity6',root/'out')
             self.assertTrue(report['completed']);self.assertEqual(report['structuredRecovery']['sourceProfile'],'cocos-3.8.7-bundle')
             self.assertNotEqual(report['structuredRecovery']['status'],'failed',report['structuredRecovery'])
             ir=load(read(root/'out/Structured/normalize/ir.json'))
@@ -50,22 +50,22 @@ class Creator38Tests(unittest.TestCase):
             self.assertTrue(frame['sourceId'].endswith('@f9941'));self.assertTrue(frame['sourceResourceEvidence']['sourceTexture'].endswith('@6c48a'))
             self.assertEqual(frame['textureRef'],'main:'+TEXTURE)
             self.assertEqual(ir['nodes'][0]['sourceGeometryProfile'],'cocos-3.8.7-node-ui-v1')
-            for name,plan in [('UnityProject','Assets/Game/Editor/Conversion/import-plan.json'),('CocosProject','extensions/grea-recovery-import/import-plan.json')]:
-                data=load(read(root/'out'/name/plan));self.assertEqual(len(data['nodes']),1)
-                self.assertTrue((root/'out'/name/'manifest.json').exists())
+            data=load(read(root/'out/UnityProject/Assets/Game/Editor/Conversion/import-plan.json'));self.assertEqual(len(data['nodes']),1)
+            self.assertTrue((root/'out/UnityProject/manifest.json').exists())
             self.assertEqual(load(read(root/'out/Structured/inspect/source-manifest.json'))['sourceVersion'],'3.8.7')
             declaration=root/'wrong-profile.json';write_json(declaration,dict(schemaVersion=1,sourceProfile='cocos-2.4.15-bundle',inputs=[dict(id='source',path=str(config.parent))]))
-            with self.assertRaisesRegex(ParseError,'SOURCE_ENGINE_PROFILE_CONFLICT'):convert_package(None,'both',root/'wrong',input_set_path=declaration)
+            with self.assertRaisesRegex(ParseError,'SOURCE_ENGINE_PROFILE_CONFLICT'):convert_package(None,'unity6',root/'wrong',input_set_path=declaration)
 
-    def test_unsupported_v3_widget_is_retained_without_breaking_either_target_emission(self):
+    def test_unsupported_v3_widget_is_retained_without_breaking_target_emission(self):
         with tempfile.TemporaryDirectory()as t:
             root=Path(t).resolve();config=fixture38(root/'source')
             write_json(config.parent/'import'/PREFAB[:2]/(PREFAB+'.a.json'),normal([dict(__type__='cc.Prefab',data={'__id__':1}),dict(__type__='cc.Node',_components=[dict(__type__='cc.Widget',node={'__id__':1},_alignFlags=128)])]))
-            report=convert_package(config.parent,'both',root/'out')
+            report=convert_package(config.parent,'unity6',root/'out')
             self.assertNotEqual(report['structuredRecovery']['status'],'failed',report['structuredRecovery'])
-            plan=load(read(root/'out/Structured/CocosProject-plan/plan.json'))
-            self.assertFalse(plan['components'][0]['convertible']);self.assertIsNone(plan['components'][0]['nativeType'])
-            self.assertTrue((root/'out/CocosProject/extensions/grea-recovery-import/execution.js').is_file())
+            plan=load(read(root/'out/Structured/UnityProject-plan/plan.json'))
+            widget=next(c for c in plan['components'] if c['type']=='cc.Widget')
+            self.assertFalse(widget['convertible'])
+            self.assertTrue((root/'out/UnityProject/manifest.json').is_file())
 
     def test_array_texture_pack_does_not_guess_multi_image_or_strip_subassets(self):
         self.assertNotEqual(asset_key(FRAME+'@f9941'),asset_key(FRAME+'@6c48a'))
@@ -80,7 +80,7 @@ class Creator38Tests(unittest.TestCase):
         with tempfile.TemporaryDirectory()as t:
             root=Path(t).resolve();config=fixture38(root/'source');(config.parent/'settings.test.json').unlink()
             declaration=root/'inputs.json';write_json(declaration,dict(schemaVersion=1,sourceProfile='cocos-3.8.7-bundle',inputs=[dict(id='source',path=str(config.parent))]))
-            with self.assertRaisesRegex(ParseError,'VERSION_EVIDENCE_REQUIRED'):convert_package(None,'both',root/'bad',input_set_path=declaration)
+            with self.assertRaisesRegex(ParseError,'VERSION_EVIDENCE_REQUIRED'):convert_package(None,'unity6',root/'bad',input_set_path=declaration)
 
     def test_cocos3_redirect_dependency_decimal_string_is_bounded_not_treated_as_bundle_name(self):
         from grea.recovery.sources.bundle import Bundle
@@ -92,6 +92,19 @@ class Creator38Tests(unittest.TestCase):
                 with self.assertRaises(ParseError):Bundle(config,'cocos-3.8.7-bundle')
             c['redirect']=[];c['uuids'].append('01eec59a1');c['versions']['import']+=[len(c['uuids'])-1,'newver'];write_json(config,c)
             self.assertEqual(Bundle(config,'cocos-3.8.7-bundle').version('import',None,'01eec59a1'),'newver')
+
+    def test_declared_compressed_and_png_variants_select_png_not_ambiguous_file(self):
+        from grea.recovery.sources.bundle import Bundle
+        with tempfile.TemporaryDirectory()as t:
+            root=Path(t).resolve();config=fixture38(root/'source')
+            native=root/'source/native'/TEXTURE[:2]
+            (native/(TEXTURE+'.b.astc')).write_bytes(b'lossy GPU variant')
+            entry=dict(sourceId='main:'+TEXTURE,key=TEXTURE,kind='cc.ImageAsset',document=dict(root=0,instances=[dict(data=dict(fmt='7@50_0',w=6,h=6))]))
+            self.assertEqual(Bundle(config,'cocos-3.8.7-bundle').native_file(entry,'b').suffix,'.png')
+            self.assertEqual(entry['nativeVariantSelection']['declared'],['.astc','.png'])
+            # Without a format declaration two encodings remain an explicit ambiguity.
+            undeclared=dict(sourceId='main:'+TEXTURE,key=TEXTURE,kind='cc.ImageAsset',document=dict(root=0,instances=[dict(data=dict(w=6,h=6))]))
+            with self.assertRaisesRegex(ParseError,'MISSING_OR_AMBIGUOUS_FILE'):Bundle(config,'cocos-3.8.7-bundle').native_file(undeclared,'b')
 
     def test_shared_asset_pack_variants_require_equal_decoded_source_not_first_match(self):
         from grea.recovery.sources.bundle import Bundle

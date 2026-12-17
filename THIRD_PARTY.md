@@ -20,7 +20,7 @@ ARM64 方法恢复通过 uv.lock 安装 Capstone 和 pyelftools，分别用于�
 | 托管代码分析 | [ILSpy](https://github.com/icsharpcode/ILSpy) | 从 NuGet 安装固定版本的 ilspycmd |
 | .NET | [.NET](https://dotnet.microsoft.com/download) | 安装工具所需版本；本仓库不携带运行时 |
 | Android 取证 | [Android SDK](https://developer.android.com/tools)、[scrcpy](https://github.com/Genymobile/scrcpy)、[Frida](https://github.com/frida/frida) | 按设备与系统安装；登记版本，显式授权实际操作 |
-| Spine | [官方 runtimes](https://github.com/EsotericSoftware/spine-runtimes)、[许可条款](https://esotericsoftware.com/spine-runtimes-license) | 自行获取匹配源版本；本地构建说明见 [Spine 3.8](tools/unity/spine/Spine38/README.md)／[Spine 4.1](tools/unity/spine/Spine41/README.md) |
+| Spine | [官方 runtimes](https://github.com/EsotericSoftware/spine-runtimes)、[许可条款](https://esotericsoftware.com/spine-runtimes-license) | GREA 标准为 spine-unity 4.3，运行时源码由用户自行取得并放在本机 `.private/providers/spine/Spine43`（不随 Git 分发）；4.1 本地构建说明见 [Spine 4.1](tools/unity/spine/Spine41/README.md) |
 | Unity 包 | [Unity Package Manager](https://docs.unity3d.com/Manual/Packages.html) | 按目标项目 manifest/lock 解析，私人备份不公开 |
 | 系统工具 | [工具目录](plugin/skills/grea/references/外部工具与第三方依赖.md) | 使用官方安装渠道；不把某台主机的安装复制成产品默认依赖 |
 

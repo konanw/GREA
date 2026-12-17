@@ -13,7 +13,7 @@ from ..names import source_names
 from ..normalize import open_texture
 from ..layout import LayoutPlanner
 from ..layout.standard import find_analysis,ROOTS
-from ..targets import unity,cocos
+from ..targets import unity
 
 
 def export_catalog(manifest,project,engine,namespace,cache,overrides=None):
@@ -29,12 +29,8 @@ def export_catalog(manifest,project,engine,namespace,cache,overrides=None):
     report=dict(schemaVersion=1,textures=[],unresolvedTextures=[],shaders=[],shaderCompilation='needs_adapter',textureImport='not_run')
     def metadata(path,sid,kind):
         target=project/(path+'.meta')
-        if engine=='unity':
-            uid=unity.guid(namespace,sid)
-            target.write_text(unity.texture_meta(uid) if kind=='texture' else 'fileFormatVersion: 2\nguid: '+uid+'\n',encoding='utf-8', newline='\n')
-        else:
-            importer,ver=('image','1.0.27') if kind=='texture' else ('json','2.0.1') if kind=='json' else ('*','1.0.0')
-            write_json(target,cocos.meta(cocos.identity(namespace,sid),importer,ver,dict(type='texture',fixAlphaTransparencyArtifacts=False,hasAlpha=True) if kind=='texture' else None))
+        uid=unity.guid(namespace,sid)
+        target.write_text(unity.texture_meta(uid) if kind=='texture' else 'fileFormatVersion: 2\nguid: '+uid+'\n',encoding='utf-8', newline='\n')
     for asset in textures:
         bundle=asset.get('bundle',manifest['bundle']);relative=asset['native'];expected=inputs.get((bundle,relative))
         raw=read(inside(Path(manifest['sourceRoots'][bundle]),relative),max_bytes=128*1024*1024)
@@ -62,9 +58,9 @@ def export_catalog(manifest,project,engine,namespace,cache,overrides=None):
             dest=project/target;dest.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(cached,dest)
             metadata(target,'original-texture/'+asset['sourceId'],'texture');existing[digest]=target
         meta_raw=read(project/(target+'.meta'))
-        native_id=re.search(rb'^guid: ([0-9a-f]{32})',meta_raw,re.M).group(1).decode() if engine=='unity' else load(meta_raw)['uuid']
+        native_id=re.search(rb'^guid: ([0-9a-f]{32})',meta_raw,re.M).group(1).decode()
         report['textures'].append(dict(sourceId=asset['sourceId'],sourcePath=relative,sourceSha256=sha(raw),path=target,sha256=digest,
-            targetIdentity=native_id,proposedIdentity=unity.guid(namespace,'original-texture/'+asset['sourceId']) if engine=='unity' else cocos.identity(namespace,'original-texture/'+asset['sourceId']),
+            targetIdentity=native_id,proposedIdentity=unity.guid(namespace,'original-texture/'+asset['sourceId']),
             status='shared_existing_texture' if shared else 'full_texture_exported'))
     for asset in manifest['assets']:
         if asset.get('kind')!='cc.EffectAsset':continue

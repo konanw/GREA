@@ -139,35 +139,5 @@ class PrefabPreviewStateTests(unittest.TestCase):
             with self.assertRaises(PreviewStateError):
                 prepare(state_path, digest, plan, root / "duplicate-operation")
 
-    def test_creator_helper_applies_reads_and_rejects_reentry_without_business_code(self):
-        node_bin = shutil.which("node")
-        if not node_bin:
-            self.skipTest("Node.js unavailable")
-        helper = Path("src/grea/recovery/targets/CreatorPreviewState.js").resolve()
-        source = r'''const Module=require('module'),original=Module._load;
-class Component{constructor(node){this.node=node;this.enabled=true}}
-class Vec3{constructor(x=0,y=0,z=0){this.x=x;this.y=y;this.z=z}}
-class Node{constructor(){this.active=false;this.scale=new Vec3(1,1,1);this.scene={};this.children=[];this.components=[];this.isValid=true}
-add(c){this.components.push(c);return c}getComponents(){return this.components}getComponent(T){return this.components.find(c=>c instanceof T)||null}setScale(v){this.scale=v}}
-class Scene extends Node{}
-class Label extends Component{constructor(n){super(n);this.string='Before'}} class Sprite extends Component{constructor(n){super(n);this.spriteFrame=null}} class SpriteFrame{}
-const names=new Map([[Node,'cc.Node'],[Label,'cc.Label'],[Sprite,'cc.Sprite'],[SpriteFrame,'cc.SpriteFrame']]);
-Module._load=function(req){if(req==='cc')return{Node,Scene,Component,Label,Sprite,SpriteFrame,Vec3,js:{getClassName:C=>names.get(C)||C.name}};return original.apply(this,arguments)};
-const api=require(process.argv[1]),hash='a'.repeat(64),p='bundle:prefab',nodeId=p+'#2',labelId=p+'#2/components/0',spriteId=p+'#2/components/1';
-const node=new Node(),label=node.add(new Label(node)),sprite=node.add(new Sprite(node)),oldFrame=new SpriteFrame(),newFrame=new SpriteFrame();sprite.spriteFrame=oldFrame;node.parent=new Scene();
-const refs={[nodeId]:node,[labelId]:label,[spriteId]:sprite,'bundle:sprite-old':oldFrame,'bundle:sprite-new':newFrame};
-const spec={schemaVersion:1,stateId:'neutral',sourcePrefabId:p,sourceManifestSha256:hash,stateSha256:hash,sourceVersion:'source-v',referenceVersion:'reference-v',evidence:[{id:'e',path:'proof.txt',sha256:hash}],operations:[
-{kind:'node.active',sourceId:nodeId,expectedBoolValue:false,boolValue:true,evidenceId:'e'},
-{kind:'node.scale',sourceId:nodeId,expectedVectorValue:[1,1,1],vectorValue:[.75,.75,.75],evidenceId:'e'},
-{kind:'label.text',sourceId:labelId,expectedStringValue:'Before',stringValue:'Reference',evidenceId:'e'},
-{kind:'sprite.asset',sourceId:spriteId,expectedAssetId:'bundle:sprite-old',assetId:'bundle:sprite-new',sourceEnabled:true,evidenceId:'e'}]};
-const result=api.Apply(spec,id=>refs[id]);if(!result.applied||!result.verified||result.businessBehaviorComplete||!node.active||label.string!=='Reference'||sprite.spriteFrame!==newFrame)throw Error('apply/readback failed');
-label.string='unexpected';let rejected=false;try{api.Apply(spec,id=>refs[id])}catch(e){rejected=/PREVIEW_STATE_REENTRY_MISMATCH/.test(e.message)}if(!rejected||!node.active||label.string!=='unexpected')throw Error('reentry was not rejected before mutation');
-process.stdout.write('ok');'''
-        result = subprocess.run([node_bin, "-e", source, str(helper)], capture_output=True, text=True, check=False)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout, "ok")
-
-
 if __name__ == "__main__":
     unittest.main()

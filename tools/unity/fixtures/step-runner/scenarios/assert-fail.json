@@ -1,0 +1,1 @@
+{"id": "fixture-assert", "steps": [{"root": "MainWindow", "text": ["不存在的文字"], "assertSeconds": 1}]}

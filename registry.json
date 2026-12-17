@@ -1055,6 +1055,54 @@
       }
     },
     {
+      "id": "spine43",
+      "files": [
+        "{grea}/.private/providers/spine/Spine43/manifest.json"
+      ],
+      "check_level": "presence-only",
+      "formats": "Spine 4.3 runtime packages (spine-csharp / spine-unity) with a per-file SHA-256 manifest; GREA Spine standard",
+      "side_effects": "none in probe",
+      "usage": "read local README/help before executing",
+      "output_schema": "presence boolean",
+      "tested_samples": "Validate the selected provider against the current input; historical project-specific evidence is not distributed.",
+      "execution": null,
+      "category": "unity-runtime",
+      "effects": [
+        "provider_declared_effects"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": [],
+        "verification": "Routing declaration only; see validation reports for actual executed host/input/version."
+      },
+      "capability": {
+        "implementation": "dependency_library",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [
+          "Unity Editor",
+          "matching Spine runtime source"
+        ],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "provider_declared_effects"
+        ],
+        "support_formats": "source/runtime or native analysis"
+      }
+    },
+    {
       "id": "ghidra",
       "check_level": "launcher-presence",
       "formats": "source/runtime or native analysis",
@@ -4553,7 +4601,7 @@
       "check_level": "synthetic-fixtures-and-readonly-consumer-evidence",
       "formats": "research-input-v1; stage and protocol direction normalization; explicit evidence hashes",
       "side_effects": "Read explicit inputs; create new previews/incremental bundles; never mutate project from Python",
-      "usage": "See plugin/skills/grea-research/references/调研输入归一工具.md; --input JSON --output new-directory",
+      "usage": "See plugin/skills/grea-analyze/references/调研输入归一工具.md; --input JSON --output new-directory",
       "output_schema": "JSON metrics and Markdown analyst report",
       "tested_samples": "Owned evidence fixtures; no full game re-analysis",
       "execution": {
@@ -4605,134 +4653,6 @@
         "{grea}/src/grea/features/research/research_report.py"
       ],
       "module": "research"
-    },
-    {
-      "id": "cocos_project",
-      "probe": [
-        "{python}",
-        "{grea}/launch_tool.py",
-        "cocos_project",
-        "--help"
-      ],
-      "check_level": "synthetic-fixtures-and-readonly-consumer-evidence",
-      "formats": "Creator3.8.8 create-only five-layer sample",
-      "side_effects": "Read explicit inputs; create new previews/incremental bundles; never mutate project from Python",
-      "usage": "See plugin/skills/grea-develop/references/Cocos存量工程与目标工具.md",
-      "output_schema": "Versioned generation/conversion JSON manifest",
-      "tested_samples": "Owned synthetic fixtures; live runtime status separately recorded",
-      "execution": {
-        "command": [
-          "{python}",
-          "{grea}/launch_tool.py",
-          "cocos_project"
-        ]
-      },
-      "category": "helper",
-      "effects": [
-        "filesystem_read",
-        "explicit_output_write"
-      ],
-      "host_support": {
-        "systems": [
-          "Darwin",
-          "Windows",
-          "Linux"
-        ],
-        "architectures": [],
-        "verification": "Routing declaration only; see validation reports for actual executed host/input/version."
-      },
-      "capability": {
-        "implementation": "builtin",
-        "adapters": [
-          "cocos_project-v1"
-        ],
-        "format_scope": "provider_documented",
-        "provider_requirements": [
-          "python"
-        ],
-        "availability_check": "presence_only",
-        "validation": {
-          "status": "versioned_separately",
-          "evidence": [],
-          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
-        },
-        "limitations": [
-          "Presence, help and adapter availability do not establish target sample or game acceptance."
-        ],
-        "effects": [
-          "filesystem_read",
-          "explicit_output_write"
-        ],
-        "support_formats": "Creator3.8.8 create-only five-layer sample"
-      },
-      "required_files": [
-        "{grea}/src/grea/features/project/cocos_project.py"
-      ],
-      "module": "project"
-    },
-    {
-      "id": "cocos_convert",
-      "probe": [
-        "{python}",
-        "{grea}/launch_tool.py",
-        "cocos_convert",
-        "--help"
-      ],
-      "check_level": "synthetic-fixtures-and-readonly-consumer-evidence",
-      "formats": "2.4.15 and 3.8.8 bounded serialized objects, explicit UUID closure; unsupported refuses graph",
-      "side_effects": "Read explicit inputs; create new previews/incremental bundles; never mutate project from Python",
-      "usage": "See plugin/skills/grea-develop/references/Cocos存量工程与目标工具.md",
-      "output_schema": "Versioned generation/conversion JSON manifest",
-      "tested_samples": "Owned synthetic fixtures; live runtime status separately recorded",
-      "execution": {
-        "command": [
-          "{python}",
-          "{grea}/launch_tool.py",
-          "cocos_convert"
-        ]
-      },
-      "category": "helper",
-      "effects": [
-        "filesystem_read",
-        "explicit_output_write"
-      ],
-      "host_support": {
-        "systems": [
-          "Darwin",
-          "Windows",
-          "Linux"
-        ],
-        "architectures": [],
-        "verification": "Routing declaration only; see validation reports for actual executed host/input/version."
-      },
-      "capability": {
-        "implementation": "builtin",
-        "adapters": [
-          "cocos_convert-v1"
-        ],
-        "format_scope": "provider_documented",
-        "provider_requirements": [
-          "python"
-        ],
-        "availability_check": "presence_only",
-        "validation": {
-          "status": "versioned_separately",
-          "evidence": [],
-          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
-        },
-        "limitations": [
-          "Presence, help and adapter availability do not establish target sample or game acceptance."
-        ],
-        "effects": [
-          "filesystem_read",
-          "explicit_output_write"
-        ],
-        "support_formats": "2.4.15 and 3.8.8 bounded serialized objects, explicit UUID closure; unsupported refuses graph"
-      },
-      "required_files": [
-        "{grea}/src/grea/features/source/cocos_convert.py"
-      ],
-      "module": "source"
     },
     {
       "id": "server_go_project",
@@ -5704,7 +5624,7 @@
     }
   ],
   "product": "grea",
-  "product_version": "2.0.0",
+  "product_version": "2.1.0",
   "version": "0.1.1",
   "required_providers": [],
   "builtin_features": [

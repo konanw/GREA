@@ -1,0 +1,16 @@
+{
+  "id": "fixture-buy",
+  "phase": "operate",
+  "steps": [
+    {"root": "MainWindow", "label": "打开商店", "click": "@商店", "sampleClickArea": true},
+    {"root": "ShopWindow", "label": "输入搜索", "inputTarget": "SearchField", "inputText": "礼包"},
+    {"root": "ShopWindow", "label": "勾选自动", "click": "AutoToggle", "toggle": "AutoToggle", "toggleOn": true},
+    {"root": "ShopWindow", "label": "购买礼包 15", "click": "BuyButton", "within": "GoodsItem", "itemText": "礼包 15", "scroll": true},
+    {"root": "ConfirmPopup", "label": "确认", "click": "m_btnOk", "waitClosed": true},
+    {"root": "ShopWindow", "label": "已售罄（延迟出现，需轮询）", "visible": ["Status"], "text": ["已售罄：礼包 15"],
+     "active": ["GoodsList/Viewport/Content/GoodsItem(Clone)/SoldOut"], "captureViewport": true},
+    {"root": "ShopWindow", "label": "滚动列表", "scrollTarget": "GoodsList", "wheel": 3},
+    {"root": "ShopWindow", "label": "关闭商店", "click": "CloseButton", "waitClosed": true},
+    {"root": "MainWindow", "label": "回到主界面", "text": ["商店"], "absentText": ["关闭"]}
+  ]
+}

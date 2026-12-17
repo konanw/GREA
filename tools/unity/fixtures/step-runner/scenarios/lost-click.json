@@ -1,0 +1,7 @@
+{
+  "id": "fixture-lost-click",
+  "phase": "operate",
+  "steps": [
+    {"root": "MainWindow", "label": "点会滑走的按钮", "click": "SlipButton", "text": ["已点中"], "wait": 0, "assertSeconds": 0}
+  ]
+}

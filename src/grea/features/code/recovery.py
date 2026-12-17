@@ -250,16 +250,15 @@ def _code_emit_parameters(sub):
         default=[],
         help="Explicit numeric call-subdomain contract; not a global JS type inference",
     )
-    p.add_argument("--cocos-code-language", choices=["ts", "js"], default="ts")
     p.add_argument("--out", required=True)
 
 
 @actions.handle("code-emit")
 def _code_emit(args, *, usage_parser):
     if args.module_contract or args.module_profile:
-        if args.numeric_field or (args.namespace or DEFAULT_NAMESPACE) != DEFAULT_NAMESPACE or args.cocos_code_language != "ts":
+        if args.numeric_field or (args.namespace or DEFAULT_NAMESPACE) != DEFAULT_NAMESPACE:
             usage_parser.error(
-                "Module emission excludes legacy numeric/namespace/language flags; use the typed contract namespace"
+                "Module emission excludes legacy numeric/namespace flags; use the typed contract namespace"
             )
         from grea.recovery.code.js.code_modules import emit, emit_profile
 
@@ -279,7 +278,7 @@ def _code_emit(args, *, usage_parser):
         from grea.recovery.code.js.code_emit import emit
 
         result = emit(
-            args.source, args.code_model, args.out, args.numeric_field, args.cocos_code_language, args.namespace or DEFAULT_NAMESPACE
+            args.source, args.code_model, args.out, args.numeric_field, namespace=args.namespace or DEFAULT_NAMESPACE
         )
     return (result, 1)
 

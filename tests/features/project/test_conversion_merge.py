@@ -108,3 +108,29 @@ def test_uses_project_ugui_package_identity_for_unlisted_version(tmp_path):
     result = conversion_merge.merge(path, sha, tmp_path / "out", lambda _: {})
     assert result["status"] == "merged"
     assert f"guid: {D}" in (tmp_path / "out/UnityProject/Assets/Test.prefab").read_text()
+
+
+def test_merge_repairs_the_candidate_only_when_source_bundles_are_listed(tmp_path):
+    baseline, incoming, bundles = (tmp_path / n for n in ("baseline", "incoming", "bundles"))
+    project(baseline)
+    bundles.mkdir()
+    asset(incoming, "New.anim", "%YAML 1.1\nlost\n", A)
+    seen = []
+
+    def repair(candidate, directories, source):
+        seen.append((directories, source))
+        (candidate / "Assets/New.anim").write_text("%YAML 1.1\nfound\n")
+        return dict(schemaVersion=1, repairs={}), dict(status="applied", clipPaths={"pathsRebound": 1})
+
+    path, sha = spec(tmp_path, baseline, incoming)
+    result = conversion_merge.merge(path, sha, tmp_path / "plain", lambda _: {}, repair)
+    assert result["repairs"]["status"] == "not_run" and not seen
+    document = json.loads(path.read_bytes())
+    path.unlink()
+    write_json(path, dict(document, bundles=["bundles"]))
+    result = conversion_merge.merge(path, identity(path)["sha256"], tmp_path / "repaired", lambda _: {}, repair)
+    assert seen == [([bundles], baseline)]
+    assert (tmp_path / "repaired/UnityProject/Assets/New.anim").read_text().endswith("found\n")
+    assert result["repairs"]["clipPaths"] == {"pathsRebound": 1}
+    assert result["repairs"]["report"] == identity(tmp_path / "repaired/repairs.json")
+    assert (incoming / "Assets/New.anim").read_text().endswith("lost\n")

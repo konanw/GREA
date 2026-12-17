@@ -197,10 +197,10 @@ def checked_intrinsics(layout, rows):
                 raise ValueError("Interface lookup differs from pinned runtime")
             if role=="compareExchangeReference":
                 ops=[(op,s) for _,_,op,s in decoder.disasm_lite(body,addr)]
-                expected=[("mov","x8, x0"),("ldaxr","x0, [x8]"),("cmp","x0, x2"),("b.ne",f"#{addr+28:#x}"),
-                          ("stlxr","w9, x1, [x8]"),("cbnz",f"w9, #{addr+4:#x}"),("b",f"#{addr+32:#x}"),
-                          ("clrex",""),("dmb","ish"),("ret","")]
-                if len(body)!=40 or ops!=expected: raise ValueError("Unproven atomic reference compare-exchange implementation")
+                from .runtime_atomic import compare_exchange_body
+
+                if len(body) != 40 or not compare_exchange_body(addr, ops):
+                    raise ValueError("Unproven atomic reference compare-exchange implementation")
             result[role] = addr
             continue
         instructions = list(decoder.disasm_lite(body, addr))

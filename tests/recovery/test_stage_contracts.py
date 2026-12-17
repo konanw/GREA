@@ -172,10 +172,9 @@ class SourceStageReuseSignatureTests(unittest.TestCase):
             'normalize.py': {'normalize'},
             'pipeline/package.py': {'package'},
             'targets/unity.py': {'UnityProject-plan'},
-            'targets/cocos.py': {'CocosProject-plan'},
             'targets/dynamic_ui.py': {'emit'},
-            'prefab/prefab_completeness.py': {'normalize', 'package', 'UnityProject-plan', 'CocosProject-plan', 'emit'},
-            'names.py': {'normalize', 'package', 'UnityProject-plan', 'CocosProject-plan', 'emit'},
+            'prefab/prefab_completeness.py': {'normalize', 'package', 'UnityProject-plan', 'emit'},
+            'names.py': {'normalize', 'package', 'UnityProject-plan', 'emit'},
             'sources/containers.py': {'normalize', 'package'},
         }
         base = self.root / 'algorithms'

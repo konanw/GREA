@@ -1,0 +1,51 @@
+{
+  "id": "autoplay-level-timeout",
+  "phase": "play",
+  "autoplay": {
+    "stallSeconds": 30,
+    "timeoutSeconds": 90,
+    "rules": [
+      {
+        "id": "victory",
+        "when": {
+          "root": "VictoryPopup",
+          "text": [
+            "胜利"
+          ]
+        },
+        "capture": "victory",
+        "do": {
+          "root": "VictoryPopup",
+          "click": "ContinueButton",
+          "label": "继续"
+        }
+      },
+      {
+        "id": "reward",
+        "when": {
+          "root": "RewardPopup"
+        },
+        "do": {
+          "root": "RewardPopup",
+          "click": "ClaimButton",
+          "label": "领取奖励"
+        }
+      },
+      {
+        "id": "battle",
+        "when": {
+          "root": "BattleWindow"
+        },
+        "note": "战斗中（含技能弹窗）一律等待"
+      }
+    ],
+    "flows": [
+      {
+        "id": "levels",
+        "kind": "levels",
+        "target": 3,
+        "levelSeconds": 4
+      }
+    ]
+  }
+}

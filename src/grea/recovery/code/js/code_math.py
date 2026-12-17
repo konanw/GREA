@@ -41,7 +41,6 @@ def render(expression,language,depth=0):
 def emit(source,model_path,helper,dependencies,output,selected,language='ts',namespace=DEFAULT_NAMESPACE,context=None,typeof_source=None,root_namespace='Grea'):
     from grea.recovery.code.js.code_model import inspect
     from grea.recovery.targets.unity import guid
-    from grea.recovery.targets.cocos import identity, meta
     source=safe(source);helper=safe(helper);raw=read(source);helper_raw=read(helper);model_raw=read(safe(model_path));model=load(model_raw)
     if model.get('source')!={'sha256':sha(raw),'bytes':len(raw)} or model.get('sourceExecuted')is not False:fail('CODE_EMIT_SOURCE_CHANGED',str(source),'Source differs from model')
     if not isinstance(namespace,str)or not re.fullmatch(r'[A-Za-z0-9_.-]{1,80}',namespace):fail('CODE_NAMESPACE',str(namespace),'Expected bounded identity namespace')
@@ -94,12 +93,10 @@ def emit(source,model_path,helper,dependencies,output,selected,language='ts',nam
         target.append(f'    static {member}({parameters})'+(': number'if language=='ts'else'')+' { return '+render(expression,language)+'; }')
     cs += ['}','}'];target += ['}']
     if language=='js':target += [f'export {{ {class_name} }};']
-    source_id=registrations[0]['identity'];script_guid=guid(namespace,'code/'+source_id+'/'+class_name);script_uuid=identity(namespace,'code/'+source_id+'/'+class_name)
-    files={f'Unity/Assets/Game/Scripts/Domain/Math/{class_name}.cs':'\n'.join(cs)+'\n',f'Cocos/assets/Game/Domain/Math/{class_name}.{language}':'\n'.join(target)+'\n',
+    source_id=registrations[0]['identity'];script_guid=guid(namespace,'code/'+source_id+'/'+class_name)
+    files={f'Unity/Assets/Game/Scripts/Domain/Math/{class_name}.cs':'\n'.join(cs)+'\n',
            f'Unity/Assets/Game/Scripts/Domain/Math/{class_name}.cs.meta':'fileFormatVersion: 2\nguid: '+script_guid+'\n',
-           f'Cocos/assets/Game/Domain/Math/{class_name}.{language}.meta':__import__('json').dumps(meta(script_uuid,'typescript'if language=='ts'else'javascript','4.0.24'),indent=2)+'\n',
            'SourceRecovery/Code/Source/Emission/'+class_name+'.js':raw,'SourceRecovery/Code/Source/Emission/ReviewedBabelHelpers.js':helper_raw,'SourceRecovery/Code/Source/Emission/ReviewedTypeofHelper.js':typeof_source}
-    if language=='js':files['Cocos/assets/package.json']='{"type":"module"}\n'
     for path,body in files.items():
         dest=out/path;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(body if isinstance(body,bytes)else body.encode())
     pending=[m for m in model['methods']if m not in picked]
@@ -108,7 +105,7 @@ def emit(source,model_path,helper,dependencies,output,selected,language='ts',nam
                   helper=dict(sha256=sha(helper_raw),profile=profile['profile'],context=context,executed=False),sourceClass=cls,
                   callDomain=dict(kind='explicit-static-number-calls-v1',accepted='Explicit JavaScript Number/C# double arguments including signed zero, NaN and infinities; unmodified methods and Math.PI',
                                   excluded='Non-number/omitted arguments, constructors, helper side effects, mutable global intrinsics, vector/object methods',rounding='one binary64 operation per source operator; no fused contraction'),
-                  presentation=dict(kind='static-utility',sourceRegistration=registrations[0]),nativeIdentity=dict(unityScriptGuid=script_guid,creatorScriptUuid=script_uuid),
+                  presentation=dict(kind='static-utility',sourceRegistration=registrations[0]),nativeIdentity=dict(unityScriptGuid=script_guid),
                   binding='static-calls-only-no-component-binding',compiled='not_run',business='not_run',files=[dict(path=p,sha256=sha(v if isinstance(v,bytes)else v.encode()))for p,v in files.items()])
     (out/'Analysis').mkdir();write_json(find_analysis(out,'code-contract.json'),contract)
     return contract

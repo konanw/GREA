@@ -14,11 +14,51 @@
 
 ## Unity 音频载荷
 
-`grea asset extract-unity-audio` 接受 `--manifest`、`--expected-manifest` 和全新 `--output`。清单为 `schemaVersion: 1`，`files` 数组中每项包含 `path`、`sha256`、`bytes`；相对路径以清单目录为基准。需要当前 Python 已安装 UnityPy。单包上限 128 MiB，累计 1 GiB，1 至 2000 个包；清单上限 8 MiB。输入在创建输出目录前核验。
+`grea asset extract-unity-audio` 接受 `--manifest`、`--expected-manifest` 和全新 `--output`。清单为 `schemaVersion: 1`，`files` 数组中每项包含 `path`、`sha256`、`bytes`；相对路径以清单目录为基准。命令在受管 UnityPy 环境中运行，首次使用时自动安装。单包上限 128 MiB，累计 1 GiB，1 至 2000 个包；清单上限 8 MiB。输入在创建输出目录前核验。
 
 工具按 AudioClip 载荷签名识别 WAV、Ogg、FLAC、MP4/M4A 容器，不采用地址扩展名判断格式；路径由 GREA LayoutPlanner 分配，源对象 ID、哈希、采样率、声道和时长写入 `audio-extraction.json`。多流、空载荷或未知容器保留失败项，返回 partial。这是独立提取候选，Unity 导入、实际播放、Mixer 路由及触发时序均须另行验证，不可仅凭提取成功正式采用。
 
 `grea asset prepare-unity-audio` 使用 `--source` 提取目录、`--receipt`、`--expected-receipt` 固定原载荷，使用 `--ffmpeg`、`--expected-ffmpeg` 固定显式选择的本机解码器，以 `--editor-version` 指定精确 Unity 版本，在全新 `--output` 下生成独立 `Unity/` 工程和 `audio-plan.json`。M4A 在部分 Unity Editor 中只导入为 DefaultAsset，不能凭外部解码成功算 AudioClip 恢复。工具保留原载荷，生成 PCM16 WAV，核对声道、采样率和时长；每文件解码预算 120 秒，输出总量上限 8 GiB。准备回执不声称原生验证成功。
+
+`grea asset install-unity-audio` 用于保留原加载器、按 Resources 键读音频的工程。输入固定的 `--plan`/`--expected-plan`（`prepare-unity-audio` 的 `audio-plan.json`）、其 `--source`（准备输出的 `Unity/`）、目标 `--project`、`--resources-root`（`Assets/.../Resources`）和全新 `--output`。提取回执记录每个 AudioClip 的包内地址 `address`；安装把 `assets/resources/<目录>/<名>.ogg` 写成 `<resources-root>/<目录>/<片段名>.wav`，片段名与地址同名（不分大小写）时保留片段大小写。`.meta` 为 AudioImporter，沿用源 loadType、preload 与后台加载标志，GUID 由源对象身份派生，重跑不改文件。写入前核对全部载荷哈希、同键冲突和同键其他音频格式；已有不同文件一律拒绝覆盖。新建目录附带文件夹 `.meta`。回执 `audio-install.json` 列出 Resources 键、GUID 和源载荷哈希；它不代表 Unity 导入、播放或业务触发已验证，Player 运行时用 `GREA_AUDIO_TRACE` 取证。
+
+`source convert` 和 `project merge-conversion` 已自动完成下面几项修复，规则见[Unity 分批转换与资产合并](Unity分批转换与资产合并.md)。早先转换的工程先运行只读体检，再按报告逐项修复：
+
+```shell
+grea asset check-conversion --project /absolute/UnityProject --source-version 2021.3.30f1 --bundles /absolute/source-bundles --output /absolute/new-check
+```
+
+`conversion-check.json` 按 `clipPaths`、`materialCurves`、`missingReferences`、`shaderVariants`、`spineTextures`、`tmpShaders`、`layoutLimits`、`fieldDefaults`、`trimmedSprites` 给出状态、文件数、样例和对应的修复命令。这些问题在 Editor 和 Player 里都不报错。字段默认值需要 `--source-version`，图集 Sprite 需要 `--bundles`，文字 Shader 需要工程已解析 ugui 2.x，布局尺寸需要 ugui 2.6 以上；源包读不出来，或 `--bundles` 里没有图集 Sprite 可对照时，图集 Sprite 记为 `not_checked` 并写明原因，不算 `clean`；缺少条件的项目记为 `not_checked`，不算通过。全部检查通过也不代表画面正确。
+
+下面带 `--bundles` 的修复命令由受管 UnityPy 读取源包，首次使用时自动安装，GREA 自身环境不需要 UnityPy。回执的 `applied` 表示是否写入工程；有源包没读到时 `status` 为 `partial`，`unreadableBundles` 列出文件和原因，先处理这些包再采用结果。
+
+`grea asset repair-trimmed-sprites` 修复转换时被压成紧凑区域的图集 Sprite。SpriteAtlas 紧凑打包时只保留不透明的 `textureRect`，透明边记在 `textureRectOffset`，Sprite 的 `m_Rect` 仍是完整尺寸；直接指向图集纹理且 `m_Rect = textureRect` 的转换结果丢了透明边，按完整尺寸布局的 Image 会把裁剪后的像素拉满（模糊、比例失真）。命令读取 `--bundles` 目录（可重复，`--include` 按文件名筛选）里的 SpriteAtlas 渲染数据，按 Sprite 名、图集纹理名与图集内坐标匹配 `--project` 中的 Sprite 资产，只改 `m_Rect`（完整矩形放回图集坐标）、`m_Offset`、`m_Pivot` 与 `m_RD.textureRectOffset`，纹理、UV、网格、边框、PPU 与 GUID 不变。支点在图集像素上移动、完整矩形超出图集、旋转打包或匹配不唯一时跳过并计数；`--allow-beyond-atlas` 对已打包（`settingsRaw` 含打包位）的 Sprite 放开越界，这类 Sprite 按 `textureRect` 与留白绘制，不取样 `m_Rect` 位置。默认只写 `--output` 下的 `trimmed-sprites.json` 计划，`--apply` 写回并把原文件留在 `before/`。回执不代表 Editor 导入或画面已验证。
+
+`grea asset rebind-animation-paths` 修复节点改名后失效的动画路径。AnimationClip 按节点路径寻址，正式包里只剩路径的 CRC32；转换保留层级、只改节点名时，这些路径在新层级里不存在，曲线不再播放，也没有报错。导出器查不到路径时写成 `path_0x<CRC>_<后缀>`，这种占位文本即使节点没改名也绑定不到任何节点，命令同样换成真实路径。命令读取 `--bundles` 目录（可重复，`--include` 按文件名筛选）里每个 Animator、Animation 节点的原始层级，算出各 CRC 对应的位置（逐级的子节点序号），再取 `--project` 中同一位置的新路径，同时改写曲线的文本路径和绑定表的数字路径。要求两边层级形状相同、节点名去掉代码风格差异后至少一半一致，且最匹配的各个来源对位置的判断一致。多个使用者把同一节点改成不同名字时，按每个名字各写一条曲线，缺少该路径的层级不会绑定它。新路径若在任一使用者中指向别的节点则不改。未改的路径按 `no-source-hierarchy`、`absent-in-source`、`ambiguous-source`、`reaches-another-node` 记录原因。不展开嵌套 Prefab 实例，这类资产列入 `skippedAssets`。默认只写 `animation-paths.json` 预览，`--apply` 才改写片段，原文件保存在输出目录的 `before/`。只证明路径能绑定到节点，动画画面仍需在 Unity 中核对。
+
+`grea asset restore-material-curves` 修复导出时丢了属性名的材质动画曲线。片段只保存材质属性名的 CRC 和分量编号，导出器查不到名字时写成 `material.path_0x<CRC>_<后缀>`，这样的曲线绑定不到任何属性，特效停在初始画面，也没有报错。占位名里是属性编号时，命令按 `--bundles` 中 Shader 声明的属性直接改名。占位名里是节点路径的 CRC 时，同一节点的多个属性和 x、y、z、w 分量已经并成一条曲线，文本无法再拆开，命令改从源片段重新解码每条曲线的时间、值和前后斜率。源片段须同名、同长度，且每个节点的关键帧总数一致，多个来源的结果也须相同，否则按 `absent-in-source`、`source-differs`、`sources-disagree` 记录并保留原文。没有 Shader 声明的属性不写回，列入 `undeclared`。`--bundles` 应包含全部源目录，漏掉的目录会表现为 `absent-in-source`。默认只写 `material-curves.json` 预览，`--apply` 才改写片段，原文件保存在 `before/`。手动修复时依次运行 `rebind-missing-references`、本命令、`rebind-animation-paths`：控制器引用接回后才能确定片段的使用者，重建的曲线也才会一并接回节点。画面仍需在 Unity 中核对。
+
+`grea asset keep-shader-variants` 让构建保留只由代码打开的 Shader 变体。Unity 构建会剔除没有材质启用的 `shader_feature` 变体，`UNITY_UI_CLIP_RECT` 这类由 RectMask2D 或脚本在运行时打开的关键字因此失效，表现为滚动列表外的特效和图形没有被裁掉。还原的 Shader 用 `#if`、`#elif` 列出源包的全部变体。某个关键字开、关两组变体在其余关键字上完全对应时，源工程必然用 `multi_compile` 声明它，命令把这样的 `shader_feature_local` 改成 `multi_compile_local`，不会引入源包没有的组合。由渲染管线设置的光照、阴影、雾和实例化关键字不改。新导出的 Shader 已按同一规则声明，本命令用于修补早先导出的工程。默认只写 `shader-variants.json` 预览，`--apply` 才改写，原文件保存在 `before/`。变体增多会延长首次构建。
+
+`grea asset keep-spine-border-pixels` 关闭 Spine 图集页的 `alphaIsTransparency`。正式包里的贴图已是最终像素，再次导入时扩散透明边缘会写入新的颜色；Spine 按预乘 alpha 绘制，这些颜色显示为附件周围的方块和条纹。命令从 Spine Atlas 资产列出的材质找到 `_MainTex` 贴图，只改这些 `.meta` 的一个字段，其他图片保留原导入规则。默认只写 `spine-textures.json` 预览，`--apply` 才改写，原文件保存在 `before/`。
+
+`grea asset rebind-missing-references` 接回转换时丢掉的跨包引用。只转换某个包而没带上它依赖的包时，导出器会把指向外部资源的字段写成固定的占位 GUID，Unity 读出来是空，不报错，表现为图片、外观整块不显示。源包仍记着目标所在的档案名和 path ID，目标包给出类型和名称；工程里恰好只有一个同类型、同名的原生资产时，命令把字段接过去。贴图是导入文件，没有序列化名称，改按 `Resources` 以下的原路径匹配。工程改过预制体文件名时，用可重复的 `--renamed 工程后缀=源后缀` 说明，例如 `--renamed Window=UI` 让 `FooWindow.prefab` 也去找 `FooUI.prefab` 的源包；漏掉时记为 `no-source-bundle`。`--bundles` 可重复，须包含被引用的包。同名 GameObject 上的源组件对目标意见不一致、工程里有多个同名资产、引用位于嵌套字段内时只报告不改。默认只预览，加 `--apply` 才写入，原文件保留在 `before/`。从源头避免的办法是转换时把依赖包放进同一批，或在合并清单的 `bundles` 中列出全部源包目录。
+
+`grea asset use-package-tmp-shaders` 把还原的 TextMesh Pro Shader 换成工程当前 TMP 版本自带的同名 Shader。Unity 6 的 TMP（`com.unity.ugui` 2.x）把字形的 SDF 缩放从第二套 UV 的 y 挪到第一套 UV 的 w，从旧版播放器还原的 Shader 仍读旧位置，文字完全看不见且不报错。命令从包内 `TMP Essential Resources.unitypackage` 取出同名 Shader 和它需要的 include，保留原 `.meta`，材质引用不变；包里没有的 TMP 变体只报告。要求工程已由 Unity 6 解析过包。默认只预览，加 `--apply` 才写入，原文件保留在 `before/`。
+
+`grea asset keep-layout-sizes` 关闭 ugui 2.6 新增的最大布局尺寸。新版布局组把子节点尺寸之和当作自己的最大值，并据此截断同一节点上 Image、Text、LayoutElement 的首选尺寸；子节点全部隐藏时，带背景图的一行高度变成 0，多行叠在一起，没有报错。旧界面没有这个概念，命令在 `--destination`（默认 `Assets/GreaCompatibility/`）加入一个 C# 文件，启动时让所有布局元素报告“没有最大值”，恢复旧算法。回执列出受影响的 Prefab、场景和节点数。工程不是 ugui 2.6 以上、已有代码处理、有布局元素专门设置了最大值，或没有受影响的节点时不写入，并说明原因。启用后整个工程都不能使用 `maxWidth`、`maxHeight` 和 Clamped 模式。默认只预览，加 `--apply` 才写入。该文件按名称改写 ugui 的私有字段，ugui 升级后字段消失会在启动时报错；只在 Mono 的 Editor 和 macOS Player 上验证过，IL2CPP 未验证。
+
+### 引擎升级后会变的行为
+
+工程换到新版 Unity 后，下面的差异不会报错，只表现为画面不对。来源版本早于“从哪个版本起”、目标版本不早于它时才受影响：
+
+| 从哪个版本起 | 变化 | 现象 | 处理 |
+| --- | --- | --- | --- |
+| Unity 2020.1 至 6000.4，各字段不同 | 序列化格式新增字段，导出器写成 0 | 拖尾贴图被拉成一条、2D 碰撞没有回调等 | `source convert` 自动补；旧工程用 `asset plan-unity-field-defaults` |
+| ugui 2.0（Unity 6） | TMP 的 SDF 缩放换了顶点通道 | 还原 Shader 的文字完全看不见 | 合并时自动换；旧工程用 `asset use-package-tmp-shaders` |
+| ugui 2.6 | 布局组新增最大尺寸，并截断首选尺寸 | 带背景的行高度变成 0，互相重叠 | `asset keep-layout-sizes`，不自动写入 |
+
+`asset check-conversion` 一次检查这三项。清单只收在真实工程里确认过的差异，没列出的不等于没有变化：升级后仍要用[窗口截图与前后对比](../../grea-test/references/Player自动化验收与虚拟输入.md#窗口截图与前后对比)核对画面。确认新的差异后，在 `unity_conversion_check.py` 增加检查，并在本表补一行。
 
 `grea asset prepare-unity-mixer` 接受源 `--bundle`、`--expected-bundle` 和 provider 已导出的 `--asset`、`--expected-asset`，只支持无插件特效、无暴露参数、无过渡覆盖的 Mixer 子集。逐组核源 GUID、层级、静音/solo、快照音量和音高，按 `Assets/Game/Content/Audio/Mixers/<模块>/<PascalCase>.mixer` 输出原生资产及 `mixer-plan.json`。复制已核对的 provider 资产，不外部生成或修改 YAML。
 
@@ -73,7 +113,7 @@ field 使用 name、type，固定数组另加 count；支持 uint8/int8/uint16/i
 `grea code inventory-unity-methods`、`grea prefab prepare-hosts`、`grea code apply-unity-method-overlay` |
 | 产生代码候选 | `grea code unity-code-candidate`、`grea code wasm-code-candidate` |
 
-新的开发工程以 Unity 为目标。已有 Creator 模板和基本对象转换可分别通过 `grea project cocos-project` 和 `grea source cocos-convert` 查询；这两项保留既有候选的兼容处理范围与原生验证状态。
+所有开发工程以 Unity 为目标。
 
 ## Prefab 路径
 

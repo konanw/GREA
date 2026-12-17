@@ -5,7 +5,7 @@ import subprocess
 import tempfile
 import unittest
 
-from .test_unity_static_family_contract import declaration
+from .source_declaration import declaration
 
 ROOT=Path(__file__).resolve().parents[2]
 

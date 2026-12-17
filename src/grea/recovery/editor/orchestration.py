@@ -11,14 +11,16 @@ from grea.recovery.editor.native import native_import, now, stamp
 from grea.recovery.pipeline.package import TARGETS
 from grea.recovery.sources.compiled import fail
 from grea.recovery.sources.containers import fingerprint
-from grea.recovery.targets import unity, cocos
+from grea.recovery.targets import unity
 
 
-def options(output, target, native_output, unity_editor, creator_editor, budget, source_roots):
+def options(output, target, native_output, unity_editor, budget, source_roots):
     if type(budget) is not int or not 1 <= budget <= 1200:
         fail('NATIVE_METHOD_BUDGET', str(budget), 'Expected 1..1200 seconds per Editor')
-    profiles = [unity.PROFILE, cocos.PROFILE] if target == 'both' else [TARGETS[target]]
-    editors = {unity.PROFILE: unity_editor, cocos.PROFILE: creator_editor}
+    if target not in TARGETS:
+        fail('NATIVE_TARGET_UNSUPPORTED', str(target), 'Native import targets Unity 6 only')
+    profiles = [TARGETS[target]]
+    editors = {unity.PROFILE: unity_editor}
     for profile, editor in editors.items():
         if profile in profiles:
             if not editor:

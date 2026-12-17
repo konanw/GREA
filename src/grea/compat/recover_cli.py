@@ -21,6 +21,11 @@ def parser():
 
 def main(argv=None):
     raw = list(sys.argv[1:] if argv is None else argv)
+    from grea.features.unitypy_commands import delegate_stage
+
+    code = delegate_stage(raw)
+    if code is not None:
+        return code
     if raw[:1] == ["tool"]:
         from grea.features import RECOVERY_TOOLS, run_tool
 

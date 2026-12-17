@@ -39,11 +39,11 @@ class NameTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp).resolve();fixture(root/'source');declaration=root/'inputs.json'
             write_json(declaration,dict(schemaVersion=1,sourceProfile='cocos-2.4.15-bundle',inputs=[dict(id='main',path='source')]))
-            first=convert_package(None,'both',root/'first',input_set_path=declaration)
+            first=convert_package(None,'unity6',root/'first',input_set_path=declaration)
             self.assertNotEqual(first['structuredRecovery']['status'],'failed')
             original=(root/'first/Structured/normalize/ir.json').read_bytes()
             with patch('grea.recovery.structured.bundle.inspect',side_effect=AssertionError('reader re-run')),patch('grea.recovery.structured.normalize',side_effect=AssertionError('pixel decode re-run')):
-                second=convert_package(None,'both',root/'second',input_set_path=declaration,reuse_source_stages=root/'first')
+                second=convert_package(None,'unity6',root/'second',input_set_path=declaration,reuse_source_stages=root/'first')
             self.assertNotEqual(second['structuredRecovery']['status'],'failed')
             self.assertFalse(second['sourceStageReuse']['pixelDecoderExecuted'])
             self.assertEqual((root/'first/Structured/normalize/ir.json').read_bytes(),original)
@@ -51,9 +51,9 @@ class NameTests(unittest.TestCase):
             self.assertTrue(any(r['target']=='Assets/Game/Content/Images/UI/panel.png' for r in plan['records']))
             added=root/'source/new.js';added.write_text('unexecuted source change')
             with self.assertRaises(ParseError) as changed:
-                convert_package(None,'both',root/'changed',input_set_path=declaration,reuse_source_stages=root/'first')
+                convert_package(None,'unity6',root/'changed',input_set_path=declaration,reuse_source_stages=root/'first')
             self.assertEqual(changed.exception.code,'REPLAN_INPUT_CHANGED');added.unlink()
             image=next((root/'first/Structured/normalize/assets').glob('*.png'));image.write_bytes(b'manual drift')
             with self.assertRaises(ParseError) as error:
-                convert_package(None,'both',root/'third',input_set_path=declaration,reuse_source_stages=root/'first')
+                convert_package(None,'unity6',root/'third',input_set_path=declaration,reuse_source_stages=root/'first')
             self.assertEqual(error.exception.code,'REPLAN_STAGE_DRIFT')

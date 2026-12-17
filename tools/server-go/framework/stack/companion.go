@@ -11,11 +11,13 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/gofrs/flock"
 
 	"grea.dev/server/config"
 	"grea.dev/server/host"
+	"grea.dev/server/kernel"
 )
 
 // ReadyPrefix starts the single stdout line a companion prints when it
@@ -29,6 +31,9 @@ type CompanionReady struct {
 	ConfigVersion  string `json:"configVersion"`
 	Realm          string `json:"realm"`
 	CredentialFile string `json:"credentialFile"`
+	// ClockOffsetSeconds is the applied test shift (kernel.TestClockEnv), so a
+	// launcher can tell that the server really runs on the clock it asked for.
+	ClockOffsetSeconds float64 `json:"clockOffsetSeconds,omitempty"`
 }
 
 // CompanionOptions locate the packaged bundle and the writable profile.
@@ -80,6 +85,13 @@ func RunCompanion[S any](ctx context.Context, factory Factory[S], o CompanionOpt
 	if c.Profile != config.Local {
 		return errors.New("the bundled server.json must use the local profile")
 	}
+	clock, shift, err := kernel.CompanionClock()
+	if err != nil {
+		return err
+	}
+	if shift != 0 {
+		o.Log.Warn("test clock is shifted", "offset", shift.String(), "now", clock.Now().Format(time.RFC3339))
+	}
 	credential := filepath.Join(o.Data, "companion.credential")
 	if err := ensureSecret(credential); err != nil {
 		return err
@@ -106,9 +118,10 @@ func RunCompanion[S any](ctx context.Context, factory Factory[S], o CompanionOpt
 	if err != nil {
 		return err
 	}
-	return Run(ctx, c, g, Options{Log: o.Log, OnReady: func(r host.Ready) {
+	return Run(ctx, c, g, Options{Log: o.Log, Clock: clock, OnReady: func(r host.Ready) {
 		line, _ := json.Marshal(CompanionReady{URL: r.Facts["gateway.url"], TCPAddress: r.Facts["gateway.tcpAddress"],
-			ConfigVersion: g.Module.ConfigVersion(), Realm: c.Realm, CredentialFile: credential})
+			ConfigVersion: g.Module.ConfigVersion(), Realm: c.Realm, CredentialFile: credential,
+			ClockOffsetSeconds: shift.Seconds()})
 		fmt.Fprintln(o.Ready, ReadyPrefix+string(line))
 	}})
 }

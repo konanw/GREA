@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,6 +13,8 @@ import (
 	"time"
 
 	clientv1 "grea.dev/server/api/clientv1"
+	"grea.dev/server/config"
+	"grea.dev/server/kernel"
 	"grea.dev/server/testkit"
 )
 
@@ -81,6 +84,64 @@ func TestCompanionReadyLineCredentialAndSingleInstance(t *testing.T) {
 		t.Fatalf("TCP at companion ready address %q: %v", ready.TCPAddress, err)
 	}
 	defer sock.Close()
+	cancel()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	pw.Close()
+}
+
+func TestCompanionRunsOnTheTestClockAndOtherStartsRefuseIt(t *testing.T) {
+	bundle, data := t.TempDir(), t.TempDir()
+	server := `{"schemaVersion":1,"game":"sample","realm":"local","profile":"local","instance":"local-1",
+ "gateway":{"listen":"127.0.0.1:0"},"storage":{"driver":"sqlite","sqlite":{"path":"unused"}},"cache":{"driver":"memory"},
+ "login":{"providers":[{"type":"companion","credentialFile":"unused"}]},
+ "billing":{"provider":{"type":"sandbox","keyFile":"unused","options":{"autoPay":true}}}}`
+	if err := os.WriteFile(filepath.Join(bundle, "server.json"), []byte(server), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(kernel.TestClockEnv, "offset:72h")
+	if err := Run(context.Background(), &config.Config{Game: "sample"}, sample(), Options{}); err == nil ||
+		!strings.Contains(err.Error(), kernel.TestClockEnv) {
+		t.Fatalf("a start without the companion clock accepted the test clock: %v", err)
+	}
+	pr, pw := io.Pipe()
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() {
+		done <- RunCompanion(ctx, Static(sample()), CompanionOptions{Bundle: bundle, Data: data, Ready: pw,
+			Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	}()
+	line, err := bufio.NewReader(pr).ReadString('\n')
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ready CompanionReady
+	if err := json.Unmarshal([]byte(strings.TrimPrefix(line, ReadyPrefix)), &ready); err != nil {
+		t.Fatal(err)
+	}
+	if ready.ClockOffsetSeconds != (72 * time.Hour).Seconds() {
+		t.Fatalf("ready line reports a shift of %v s", ready.ClockOffsetSeconds)
+	}
+	secret, err := os.ReadFile(ready.CredentialFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, cancelCall := context.WithTimeout(context.Background(), time.Minute)
+	defer cancelCall()
+	client := testkit.NewClient(ready.URL)
+	signIn := &clientv1.SignInRequest{Provider: "companion", Credential: string(secret), Account: "me"}
+	var session clientv1.SignInReply
+	if err := client.Call(c, "SignIn", signIn, &session); err != nil {
+		t.Fatal(err)
+	}
+	if left := time.Until(session.ExpiresAt.AsTime()); left < 72*time.Hour {
+		t.Fatalf("session issued on the wall clock: expires in %s", left)
+	}
+	// A whole signed-in scenario works on shifted time.
+	if _, err := testkit.Scenario(c, ready.URL, signIn, nil); err != nil {
+		t.Fatal(err)
+	}
 	cancel()
 	if err := <-done; err != nil {
 		t.Fatal(err)

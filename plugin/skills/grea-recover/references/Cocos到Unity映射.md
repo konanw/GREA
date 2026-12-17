@@ -33,7 +33,7 @@ Creator 2.4 的独立 Prefab 资源根保存为固定中心锚点 `(0.5, 0.5)`�
 
 Creator 3.4.1 的非反相矩形遮罩可转成 Unity 的 `RectMask2D`。运行时按需加载的资源图也携带来源版本并保存相同的原生组件绑定；其他遮罩形状保留源字段和差距记录。整包中，嵌套 Prefab 若挂载了目标尚不支持的组件，导出其已解析的节点和字段，并记录具体实例、模板及挂载组件。单项严格转换会报告该挂载缺口。
 
-按资产选择转换 Sprite 或 Spine 时，GREA 会沿 `Texture2D.mipmaps` 的显式 UUID 找到原版 `ImageAsset`。可选的 Spine 3.8 Unity 运行时按清单校验，保存骨架、图集与每页图像的身份。源资源页完整、Unity 可编辑和实际播放分别核验。
+按资产选择转换 Sprite 或 Spine 时，GREA 会沿 `Texture2D.mipmaps` 的显式 UUID 找到原版 `ImageAsset`。Spine 运行时采用 GREA 标准 Spine 4.3（按清单校验的 spine-csharp / spine-unity 4.3 提供方），恢复的 3.8 骨骼在导入前升级为 4.3 数据；骨架、图集与每页图像的身份照常保存。源资源页完整、Unity 可编辑和实际播放分别核验。
 
 完整归档可用输入集的 `limits.maxDirectoryBytes` 指定单个已展开目录的字节上限，其值须在 `limits.maxInputBytes` 以内。压缩包展开和单文件仍使用各自的预算。大型生成清单通过所有权清单中的长度和 SHA-256 核对。
 
@@ -173,7 +173,25 @@ Prefab 和场景保存原生组件、类型化字段和同图引用。来源脚�
 
 2.4 来源引擎若同时定义 `cc.SortOrder`、`cc.SortRoot` 和对应的 RenderFlow，整包导出会安装这组扩展。`Analysis/Code/creator-engine-api.json` 的 `sourceNativeAdapters` 记录来源工厂的字节身份。Unity 在排序组内按数值和来源遍历顺序绘制，并把点击送回原节点。验收需覆盖运行时改值、启停、嵌套组、遮罩内外及点击命中。
 
-`sp.Skeleton` 播放 Spine 3.8 数据时可通过 `GREA_SPINE38_RUNTIME` 指定已安装的 Unity 运行时目录。目录包含 `manifest.json`、`spine-csharp.dll`、`spine-unity.dll`、`EditorRuntime/` 下的对应编辑器程序集、`Shaders/Spine-SkeletonGraphic.shader` 和 `LICENSE`。清单的 `sourceVersion` 指明 3.8 补丁版本，`files` 按相对路径记录 SHA-256。Unity 导入器据原始骨骼、图集和页纹理生成 `SkeletonDataAsset`。资源闭包也可独立导出。 缺少本机供应商时，资源装载回执的 `spine38Provider` 记录来源闭包数和待处理身份，固定骨骼字段会标出 `native_spine_provider_missing`。素材目录不能作为 Unity 运行时对象登记；目录中已有唯一的原生 SkeletonDataAsset 时可以直接使用。核对供应商清单和文件 SHA-256 后，用当前闭包的骨骼、atlas 和各页纹理重新生成描述文件，再在独立 Editor 进程回读 SkeletonGraphic 的引用及 Player 表。
+`source convert --package --native-unity-controls` 对 Creator 3.x 来源直接生成原生控件，工程不依赖来源运行时处理输入：
+
+| 来源 | 原生组件 | 说明 |
+| --- | --- | --- |
+| cc.Button、cc.Toggle、cc.ToggleContainer | Button、Toggle、ToggleGroup | 缩放过渡作用于其他节点时用 `NativeScaleTarget`；同节点的 Button 并入 Toggle |
+| cc.ScrollView、cc.PageView | ScrollRect；PageView 另加 `NativePageView` | 按拖动距离或速度翻页，`pageEvents` 写成 `onPageTurning` 持久调用；滚动轴由来源 `direction` 决定 |
+| cc.PageViewIndicator | `NativePageIndicator` | 每页一个标记，当前页不透明，其余半透明 |
+| cc.Slider、cc.ProgressBar、cc.EditBox、cc.RichText | `NativeSlider`、`NativeProgressBar`、TMP_InputField、TextMeshProUGUI | — |
+| cc.Animation | Animator 与控制器 | 每个剪辑一个状态 |
+| cc.MotionStreak | `NativeMotionStreak` | 画布网格拖尾；TrailRenderer 在 Overlay 画布上不可见 |
+| cc.Graphics | `CreatorDrawing` | 保留线宽与颜色，路径由代码绘制；只支持斜接与平头线型 |
+| cc.Camera、cc.Canvas | Camera、Canvas | 来源可见层不映射为 Unity 层，原值留在计划中 |
+| Sprite 的自定义 2D Effect | `.shader` 与 `.mat` | 见下文 |
+
+自定义 Effect 只转换标准 2D 精灵形状：顶点阶段仅放置精灵，单技术单 Pass，片元函数只用精灵纹理和材质数值。片元代码改写为 HLSL 并套上 uGUI 的模板、矩形裁剪外壳，保留来源的左上角纹理坐标、预处理条件、混合状态和材质取值。矩阵、额外纹理、`cc_time` 等引擎量会按原因记为 `CUSTOM_MATERIAL_HANDOFF`，不做近似。导入时 Unity 编译失败的着色器不会挂到图片上，记 `SPRITE_EFFECT_UNAVAILABLE`。
+
+整包转换按 `System.register` 模块中的 `_RF.push` 脚本 ID 把自定义组件绑定到来源脚本，结果在 `component-code-bindings.json`。静态解析脚本的时限随文件大小放宽；仍然超时则以 `AST_TIMEOUT` 停止转换，不会丢下该脚本的模块继续导出。
+
+`sp.Skeleton` 使用 GREA 标准 Spine 4.3 运行时。提供方由 `GREA_SPINE43_RUNTIME` 指定，未设置时取 GREA 仓库内的 `.private/providers/spine/Spine43`（不提交）。目录包含 spine-csharp 与 spine-unity 两个 UPM 包和 `manifest.json`：清单的 `sourceVersion` 为 4.3，`packages` 记录两个包的版本，`files` 按相对路径记录每个文件的 SHA-256。整包导出核对清单后把两个包作为内嵌包装入工程 `Packages/`，用无编辑器转换器把恢复的 3.8 骨骼升级为 4.3 JSON（`<名>.spine43.bytes`），再由 GREA 的 `.creatorspine` 导入器生成 `SkeletonDataAsset`；闭包里的 3.8 源文件与 atlas 改用 spine-unity 不会自动导入的扩展名（`.skel38.bytes`、`.json38.bytes`、`.atlas.bytes`）。3.8 JSON 来源暂不升级，回执记为升级失败。资源闭包也可独立导出。缺少提供方时，资源装载回执的 `spineProvider` 记录来源闭包数和待处理身份，固定骨骼字段会标出 `native_spine_provider_missing`。素材目录不能作为 Unity 运行时对象登记；目录中已有唯一的原生 SkeletonDataAsset 时可以直接使用。核对提供方清单和文件 SHA-256 后，用当前闭包重新生成描述文件，再在独立 Editor 进程回读 SkeletonGraphic 的引用及 Player 表。
 
 整包资源清单中的 `spineClosureRepresentations` 可按源字节 SHA-256 关联已导出的骨骼或图集文件；覆盖统计另列匹配的输入数与原处置类型。此关联只证明来源字节与闭包输入一致，图集输出可能因页面命名而不同；原处置状态不会被改写，Unity 原生导入和动画播放仍分别验证。
 
@@ -188,7 +206,7 @@ Creator 2.4 可用 `RenderTexture.initWithSize` 创建目标，把它赋给 `Cam
 | 名称 | 用途 | 链接 |
 | --- | --- | --- |
 | Unity 编辑器与运行时 | 目标引擎 | <https://unity.com/> |
-| Cocos Creator | 来源引擎与存量目标引擎 | <https://www.cocos.com/en/creator> |
+| Cocos Creator | 来源引擎 | <https://www.cocos.com/en/creator> |
 | Spine 运行时 | 骨骼动画运行时 | <https://github.com/EsotericSoftware/spine-runtimes> |
 | Node.js | JavaScript 静态解析运行时 | <https://nodejs.org/> |
 | YooAsset | 整包导出的运行时内容包与加载 | <https://github.com/tuyoogame/YooAsset> |

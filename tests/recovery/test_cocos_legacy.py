@@ -53,9 +53,9 @@ class LegacyResourcesTests(unittest.TestCase):
             root=Path(t).resolve();source=self.fixture(root);selected=next(source.glob('*.png'))
             stale=selected.with_name(selected.name.replace('12345.png','fffff.png'));stale.write_bytes(selected.read_bytes())
             declaration=root/'inputs.json';declaration.write_text(json.dumps(dict(schemaVersion=1,sourceProfile='cocos-2.1.2-resource',inputs=[dict(id='original',path=str(source))])))
-            result=convert_package(None,'both',root/'out',input_set_path=declaration,offline=True)
+            result=convert_package(None,'unity6',root/'out',input_set_path=declaration,offline=True)
             self.assertEqual(len(result['sourceInputExclusions']),1)
-            for target in ('UnityProject','CocosProject'):
+            for target in ('UnityProject',):
                 rows=load(read(root/'out'/target/'Analysis/Ledger/resource-ledger.json'))['files'];old=next(r for r in rows if r['localPath']==stale.name)
                 new=next(r for r in rows if r['localPath']==selected.name)
                 self.assertTrue(old['target'].startswith('SourceRecovery/Excluded/'));self.assertEqual(old['targetState'],'excluded_from_runtime')

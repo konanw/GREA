@@ -1,0 +1,100 @@
+"""Commands that need UnityPy run in the managed environment when the plugin's own environment has none."""
+import ast
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+from grea.common import GreaError
+from grea.commands.catalog import commands
+from grea.commands.interface import route
+from grea.features import unitypy_commands
+
+ROOT = Path(__file__).resolve().parents[2] / "src/grea"
+# Who runs each module that imports UnityPy. A new module must join a managed command or a provider worker.
+COMMAND_MODULES = {
+    "features/asset/rebuild_shaders.py", "features/asset/unity_audio.py", "features/asset/unity_curves.py",
+    "features/asset/unity_mixer.py", "features/asset/unity_scene_source.py", "features/asset/unity_text.py",
+    "features/config/export_config_tables.py", "features/config/unity_data.py", "features/source/mono_layouts.py",
+    "recovery/unity/unity_runtime_hosts.py", "recovery/unity/unity_visual_repair.py",
+}
+BUNDLE_READERS = {f"recovery/unity/{name}.py" for name in (
+    "unity_clip_paths", "unity_merged_curves", "unity_missing_references", "unity_shader_export", "unity_trimmed_sprites")}
+PROVIDER_WORKERS = {
+    "recovery/sources/unity_hydrate_worker.py", "recovery/sources/unity_prefab_schema_worker.py",
+    "recovery/sources/unity_typetree_envelope.py", "recovery/sources/unity_worker.py",
+    *(f"recovery/unity/{name}.py" for name in (
+        "conversion_texture_scan", "unity_export_trees", "unity_object_dependencies", "unity_payloads",
+        "unity_resource_members", "unity_serialized_shader", "unity_stripped_layouts")),
+}
+
+
+def test_every_unitypy_import_has_an_environment_that_provides_it():
+    found = set()
+    for path in ROOT.rglob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            names = [a.name for a in node.names] if isinstance(node, ast.Import) else [node.module or ""] if isinstance(node, ast.ImportFrom) else []
+            if any(name.split(".")[0] == "UnityPy" for name in names):
+                found.add(path.relative_to(ROOT).as_posix())
+    assert found == COMMAND_MODULES | BUNDLE_READERS | PROVIDER_WORKERS
+
+
+def test_declared_commands_exist():
+    assert unitypy_commands.COMMANDS <= commands().keys()
+
+
+@pytest.fixture
+def plugin_environment(monkeypatch):
+    """This process has no UnityPy; the managed interpreter is the one running the tests."""
+    pytest.importorskip("UnityPy")
+    real = unitypy_commands.importlib.util.find_spec
+    monkeypatch.setattr(unitypy_commands.importlib.util, "find_spec", lambda name, *a: None if name == "UnityPy" else real(name, *a))
+    monkeypatch.setitem(sys.modules, "UnityPy", None)
+    monkeypatch.delenv(unitypy_commands.MANAGED, raising=False)
+
+
+def unity_text_request(folder):
+    """Arguments of `asset extract-unity-text` for one file that is no AssetBundle."""
+    from hashlib import sha256
+    raw = b"not a bundle"
+    (folder / "plain.ab").write_bytes(raw)
+    manifest = folder / "manifest.json"
+    manifest.write_text(json.dumps(dict(schemaVersion=1, files=[dict(path="plain.ab", sha256=sha256(raw).hexdigest(), bytes=len(raw))])))
+    return ["--manifest", str(manifest), "--expected-manifest", sha256(manifest.read_bytes()).hexdigest(), "--output", str(folder / "out")]
+
+
+def test_a_command_keeps_its_receipt_and_exit_code_in_the_managed_environment(tmp_path, plugin_environment, monkeypatch, capfd):
+    monkeypatch.setattr("grea.providers.provider_path", lambda tool: sys.executable)
+    code = route(["asset", "extract-unity-text", *unity_text_request(tmp_path)])
+    receipt = json.loads(capfd.readouterr().out)
+    assert receipt["command"] == "asset extract-unity-text" and receipt["exit_code"] == code
+    # One file that is no bundle makes the extraction partial; the report proves that the command itself ran.
+    assert (receipt["status"], code) == ("partial", 1) and (tmp_path / "out/text-extraction.json").is_file()
+    # A request the command itself rejects is reported by the command, not as a failure of the managed run.
+    assert route(["asset", "extract-unity-text", *unity_text_request(tmp_path)]) != 0
+    assert "environment stopped" not in capfd.readouterr().out
+
+
+def test_an_unavailable_provider_is_a_structured_error(tmp_path, plugin_environment, monkeypatch, capsys):
+    def missing(tool):
+        raise GreaError("PROVIDER_OFFLINE", "The tool is not installed in this cache.")
+    monkeypatch.setattr("grea.providers.provider_path", missing)
+    assert route(["asset", "extract-unity-text", *unity_text_request(tmp_path)]) == 2
+    assert json.loads(capsys.readouterr().out)["error"]["code"] == "PROVIDER_OFFLINE"
+
+
+def test_the_older_recover_entry_uses_the_managed_environment_too(plugin_environment, monkeypatch):
+    calls = []
+    monkeypatch.setattr("grea.providers.provider_path", lambda tool: "managed-python")
+    monkeypatch.setattr(unitypy_commands.subprocess, "call", lambda argv, env: calls.append((argv, env)) or 1)
+    from grea.compat.recover_cli import main
+    assert main(["tool", "export_config_tables", "a.ab", "out"]) == 1
+    argv, env = calls[0]
+    assert argv == ["managed-python", "-B", "-m", "grea.cli", "recover", "tool", "export_config_tables", "a.ab", "out"]
+    assert env[unitypy_commands.MANAGED] == "1" and env["PYTHONPATH"].split(unitypy_commands.os.pathsep)[0] == str(ROOT.parent)
+
+
+def test_a_managed_run_never_delegates_again(plugin_environment, monkeypatch):
+    monkeypatch.setenv(unitypy_commands.MANAGED, "1")
+    assert unitypy_commands.delegate("asset", "extract-unity-text", []) is None

@@ -1,0 +1,163 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "grea-reference-audit/1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract",
+    "root",
+    "definitions",
+    "uses"
+  ],
+  "properties": {
+    "contract": {
+      "const": "grea-reference-audit/1"
+    },
+    "root": {
+      "type": "string",
+      "minLength": 1
+    },
+    "definitions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "files"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "pattern": {
+            "type": "string",
+            "minLength": 1
+          },
+          "jsonField": {
+            "type": "string",
+            "minLength": 1
+          },
+          "jsonKeys": {
+            "const": true
+          },
+          "ignore": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "reportUnused": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "pattern"
+            ]
+          },
+          {
+            "required": [
+              "jsonField"
+            ]
+          },
+          {
+            "required": [
+              "jsonKeys"
+            ]
+          }
+        ]
+      }
+    },
+    "uses": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "files",
+          "definedIn"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "pattern": {
+            "type": "string",
+            "minLength": 1
+          },
+          "jsonField": {
+            "type": "string",
+            "minLength": 1
+          },
+          "jsonKeys": {
+            "const": true
+          },
+          "ignore": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "definedIn": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "pattern"
+            ]
+          },
+          {
+            "required": [
+              "jsonField"
+            ]
+          },
+          {
+            "required": [
+              "jsonKeys"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

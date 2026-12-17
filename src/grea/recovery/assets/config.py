@@ -6,7 +6,7 @@ from . import json_frame
 from ..io import sha,encoded,write_json
 from ..layout import casing
 from ..layout.standard import find_analysis
-from ..targets import unity,cocos
+from ..targets import unity
 
 CODEC='bon-tagged-le-v1'
 
@@ -68,9 +68,8 @@ def export_tables(project,assets,rows,read_source,naming,namespace,frame=None):
     for sid,meta,value,pack,key,payload in pending:
         path=naming.path(sid,'config','.json',metadata=meta);raw=encoded(value) if payload is None else payload
         target=project/path;target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(raw)
-        uid=unity.guid(namespace,sid) if naming.engine=='unity' else cocos.identity(namespace,sid)
-        if naming.engine=='unity':Path(str(target)+'.meta').write_text('fileFormatVersion: 2\nguid: '+uid+'\n',encoding='utf-8', newline='\n')
-        else:write_json(Path(str(target)+'.meta'),cocos.meta(uid,'json','2.0.1'))
+        uid=unity.guid(namespace,sid)
+        Path(str(target)+'.meta').write_text('fileFormatVersion: 2\nguid: '+uid+'\n',encoding='utf-8', newline='\n')
         if payload is not None:
             if sha(json_frame.encode(target.read_bytes(),frame))!=pack['sourceSha256']:
                 raise ValueError('Emitted JSON does not reproduce the framed source')

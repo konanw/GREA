@@ -15,14 +15,14 @@ from grea.recovery.io import safe, read, load, sha, write_json, new_output, diag
 from grea.recovery.sources.containers import entries, fingerprint, Names, MAX_FILE
 from grea.recovery.sources.compiled import fail
 from grea.recovery.sources.code import modules, drafts
-from grea.recovery.targets import cocos, unity
+from grea.recovery.targets import unity
 from grea.recovery.layout.standard import find_analysis
 from grea.kernel.legacy_names import DEFAULT_NAMESPACE
 
 SCRIPT_SUFFIXES = {'.js', '.cjs', '.mjs', '.ts'}
 
-TARGETS = {'unity':unity.PROFILE,'unity6':unity.PROFILE,unity.PROFILE:unity.PROFILE,
-           'cocos':cocos.PROFILE,'cocos38':cocos.PROFILE,cocos.PROFILE:cocos.PROFILE}
+# Every conversion targets Unity 6.
+TARGETS = {'unity':unity.PROFILE,'unity6':unity.PROFILE,unity.PROFILE:unity.PROFILE}
 
 
 def classify(name, raw):
@@ -63,21 +63,25 @@ def classify(name, raw):
     return kinds.get(suffix,'Unknown'),suffix,'unconverted','No verified native adapter; original bytes retained'
 
 
+def _native_class_options(recovered, folder):
+    """Scan the recovered modules' class declarations for the native Unity control plan."""
+    from grea.recovery.code.js.native_unity_classes import ClassIndex, scan
+    folder.mkdir(parents=True, exist_ok=False)
+    paths=[]
+    for ordinal,mod in enumerate(m for m in recovered if m.get('entryType')=='module_candidate' and 'source' in m):
+        path=folder/f'{ordinal:05d}.js';path.write_text(mod['source'],encoding='utf-8',newline='\n');paths.append(path)
+    return ClassIndex(scan(paths)).plan_options() if paths else dict(classNames={},builtinBases={})
+
+
 def _write(root, relative, raw):
     dest=root/relative;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(raw)
 
 
 def _base(root, profile, namespace):
-    if profile==unity.PROFILE:
-        _write(root,'ProjectSettings/ProjectVersion.txt',b'm_EditorVersion: 6000.6.2f1\n')
-        (root/'Packages').mkdir(parents=True)
-        write_json(root/'Packages/manifest.json',dict(dependencies={'com.unity.ugui':'2.6.0'}))
-        (root/'Assets/Game').mkdir(parents=True)
-    else:
-        (root/'assets').mkdir(parents=True)
-        write_json(root/'package.json',dict(name='grea-recovery-recovery',version='3.8.8',
-                   uuid=cocos.identity(namespace,'project'),creator=dict(version='3.8.8')))
-        write_json(root/'tsconfig.json',dict(extends='./temp/tsconfig.cocos.json',compilerOptions=dict(strict=True)))
+    _write(root,'ProjectSettings/ProjectVersion.txt',b'm_EditorVersion: 6000.6.2f1\n')
+    (root/'Packages').mkdir(parents=True)
+    write_json(root/'Packages/manifest.json',dict(dependencies={'com.unity.ugui':'2.6.0'}))
+    (root/'Assets/Game').mkdir(parents=True)
 
 
 def _input_entries(unit):
@@ -87,7 +91,7 @@ def _input_entries(unit):
     return entries(unit['path'], directory_bytes=unit.get('maxDirectoryBytes'))
 
 
-def convert_package(source, target, output, namespace=DEFAULT_NAMESPACE,offline=False,input_set_path=None,resume_state=None,reuse_source_stages=None,format_profile='none',code_contract=None,cocos_code_language='ts',layout_path=None,typed_modules=None,system_fonts=False,declared_profile=None):
+def convert_package(source, target, output, namespace=DEFAULT_NAMESPACE,offline=False,input_set_path=None,resume_state=None,reuse_source_stages=None,format_profile='none',code_contract=None,cocos_code_language='ts',layout_path=None,typed_modules=None,system_fonts=False,declared_profile=None,native_unity_controls=False):
     if system_fonts and target not in ('unity','unity6',unity.PROFILE):
         fail('SOURCE_FONT_PROFILE_UNSUPPORTED',str(target),'CoreText font conversion requires Unity')
     if format_profile not in ('none','grea'):fail('FORMAT_PROFILE',str(format_profile),'Expected none or grea')
@@ -107,7 +111,8 @@ def convert_package(source, target, output, namespace=DEFAULT_NAMESPACE,offline=
     selection=input_set(input_set_path) if input_set_path else None
     source=safe(input_set_path or source)
     roots=selection['inputs'] if selection else [dict(id='source',path=source,config=None)]
-    profiles=[unity.PROFILE,cocos.PROFILE] if target=='both' else [TARGETS[target]]
+    if target not in TARGETS:fail('UNSUPPORTED_TARGET',str(target),'Every conversion targets Unity 6')
+    profiles=[TARGETS[target]]
     out=safe(output) if resume_state else new_output(output,[source,*[r['path'] for r in roots],*([safe(code_contract)]if code_spec else []),*([safe(layout_path)] if layout_path else []),*([v for v in typed_modules.values() if v] if typed_modules else [])]);stage='inventory'
     report=dict(schemaVersion=1,toolVersion=__version__,status='partial',workflowStatus='partial' if offline else 'needs_action',resultKind='candidate',
                 completed=False,mode='package',namespace=namespace,sourceKind='input-set' if selection else 'directory' if source.is_dir() else source.suffix.lower()[1:],
@@ -219,6 +224,9 @@ def convert_package(source, target, output, namespace=DEFAULT_NAMESPACE,offline=
                         found,error=modules(raw,spool/row['sha256'])
                     else:
                         found,error=[],dict(code='SOURCE_CODE_FORMAT_PENDING',message='Complete source retained; no verified TS/bytecode/WASM module parser')
+                    if error and error['code']=='AST_TIMEOUT':
+                        # Going on would drop every module of this script although its source is readable.
+                        fail('AST_TIMEOUT',row['path'],error['message']+'; rerun when the host is less busy')
                     if error:
                         report['diagnostics'].append(diagnostic(error['code'],row['path'],error.get('message','Unresolved source module wrapper'),row['sourceId']))
                         recovered.append(dict(sourceId=row['sourceId'],sourcePath=row['path'],entryType='unresolved_source',status='unresolved',reason=error))
@@ -308,11 +316,19 @@ def convert_package(source, target, output, namespace=DEFAULT_NAMESPACE,offline=
         if source_profile == 'cocos-3.4.1-bundle':
             engine_sources = {row['sha256']: spool / row['sha256'] for row in cocos_evidence
                               if row['kind'] == 'creator-published-settings'}
-        structured=recover(tree,roots,configs,source_profile,out,profiles,namespace,code_emission=code_emission,layout=(overrides,overrides_sha),system_fonts=system_fonts,engine_sources=engine_sources,engine_route=route,
+        native_controls=None
+        if native_unity_controls:
+            stage='native-class-scan'
+            native_controls=_native_class_options(recovered,out/'NativeClassScan')
+            from grea.recovery.pipeline.creator_spine43 import provider as spine_provider
+            native_controls['spineRuntime']=spine_provider() is not None
+            report['nativeUnityControls']=dict(policy='native-unity-controls-v1',classNames=len(native_controls['classNames']),
+                builtinBases=len(native_controls['builtinBases']),runtime='evaluation-only; native controls and the source runtime both handle input')
+        structured=recover(tree,roots,configs,source_profile,out,profiles,namespace,code_emission=code_emission,layout=(overrides,overrides_sha),system_fonts=system_fonts,engine_sources=engine_sources,engine_route=route,native_controls=native_controls,
                            closure_bytes=selection['maxInputBytes'] if directory_override else None)
         report['structuredRecovery']=structured
         full_drafts=[]
-        if target in ('unity','unity6','unity-6000.6.2f1-ugui','both'):
+        if target in ('unity','unity6','unity-6000.6.2f1-ugui'):
             stage='full-csharp-drafts'
             from grea.recovery.pipeline.package_modules import prepare_drafts, cached_drafts
             from grea.recovery.pipeline import package_startup
@@ -361,7 +377,7 @@ def convert_package(source, target, output, namespace=DEFAULT_NAMESPACE,offline=
         from grea.recovery.layout import LayoutPlanner, casing
         from grea.recovery.layout import standard as layout_standard
         from grea.recovery.layout.code import CodeLayout, class_name
-        from grea.recovery.pipeline.handoff_package import consumed_inputs, bound_pages, structured_names
+        from grea.recovery.pipeline.handoff_package import consumed_inputs, bound_pages, structured_names, alternate_native_inputs
         row_by_path={r['path']:r for r in rows};file_metadata={}
         for indexed in sorted(asset_index,key=lambda a:(a['bundle'],str(a.get('logicalKey')),a['sourceId'])):
             logical=indexed.get('logicalKey')
@@ -371,6 +387,7 @@ def convert_package(source, target, output, namespace=DEFAULT_NAMESPACE,offline=
                 if source_row['category'] in ('Images','Fonts','Audio','Spine'):
                     file_metadata.setdefault(source_row['sha256'],dict(bundle=indexed['bundle'],logicalPath=logical[0],sourceType=indexed.get('sourceType')))
         consumed=consumed_inputs(out,rows);pages=bound_pages(out,recovered);page_names=structured_names(out)
+        alternates=alternate_native_inputs(out,rows)
         kinds={'Images':'native','Audio':'native','Fonts':'cc.TTFFont'}
         def evidence_path(record):
             # Raw inputs keep their source layout as byte-exact evidence (PROJECT-SPEC 6.3).
@@ -382,8 +399,8 @@ def convert_package(source, target, output, namespace=DEFAULT_NAMESPACE,offline=
             if engine=='unity':return next((l[6:] for l in meta.read_text(encoding='utf-8').splitlines() if l.startswith('guid: ')),None)
             return load(read(meta)).get('uuid')
         for profile in profiles:
-            engine='unity' if profile==unity.PROFILE else 'creator'
-            project=out/('UnityProject' if profile==unity.PROFILE else 'CocosProject')
+            engine='unity'
+            project=out/'UnityProject'
             native_manifest=stage_manifest(project) if (project/'manifest.json').exists() else {}
             if not project.exists():
                 project.mkdir();_base(project,profile,namespace)
@@ -397,6 +414,10 @@ def convert_package(source, target, output, namespace=DEFAULT_NAMESPACE,offline=
                 if sha(raw)!=digest:fail('SOURCE_CHANGED',row['path'],'Inventory cache changed')
                 excluded=excluded_names.get(Path(row['localPath']).name)
                 if excluded:record.update(disposition='filtered',reason=excluded['message'],sourceSelection='excluded-version-mismatch')
+                alternate=alternates.get(row['sourceId'])
+                if alternate and record['disposition']=='unconverted':
+                    record.update(disposition='filtered',reason='Unselected declared encoding of a source image; the selected variant carries its pixels',
+                                  sourceSelection='alternate-native-encoding',selectedVariant=alternate['selected'],sourceImage=alternate['sourceImage'])
                 if record['disposition']=='copied' and row['sourceId'] in consumed and (category!='Audio' or digest in structured_content):
                     record.update(disposition='unconverted',reason='Payload carried by a normalized native object; raw input retained as evidence')
                 metadata=file_metadata.get(digest) or dict(bundle=row['inputRoot'],logicalPath=row['localPath'],nameProvenance='input-relative-path')
@@ -428,15 +449,8 @@ def convert_package(source, target, output, namespace=DEFAULT_NAMESPACE,offline=
                     if sha(raw)!=digest:fail('SOURCE_CHANGED',row['path'],'Inventory cache changed')
                     seen[dest]=row['sourceId'];_write(project,dest,raw)
                     if direct:
-                        uid=unity.guid(namespace,row['sourceId']) if profile==unity.PROFILE else cocos.identity(namespace,row['sourceId'])
-                        if profile==unity.PROFILE:
-                            _write(project,dest+'.meta',('fileFormatVersion: 2\nguid: '+uid+'\n').encode())
-                        else:
-                            if category in ('Images','Fonts'):
-                                importer,version={'Images':('image','1.0.27'),'Fonts':('ttf-font','1.0.1')}[category]
-                                write_json(project/(dest+'.meta'),cocos.meta(uid,importer,version))
-                            else:
-                                uid=None  # Audio meta/schema and final UUID need native importer readback.
+                        uid=unity.guid(namespace,row['sourceId'])
+                        _write(project,dest+'.meta',('fileFormatVersion: 2\nguid: '+uid+'\n').encode())
                         targets[dest]=uid
                 record.update(target=dest,targetId=targets.get(dest),targetState='pending_native_import' if direct else 'excluded_from_runtime')
                 dispositions.append(record)
@@ -642,7 +656,7 @@ Neither target requires grea-recovery, Python, the source tree, the other target
                         project, source_manifest, rows, spool, configs,
                         fragment_origins=selection['fragmentTextureOrigins'] if selection else None)
                 elif coverage.get('spineClosures',{}).get('closed'):
-                    from grea.recovery.pipeline.creator_spine38 import install as install_spine_assets
+                    from grea.recovery.pipeline.creator_spine43 import install as install_spine_assets
                     coverage['spineClosures']['nativeDescriptors']=len(install_spine_assets(project))
                 if catalog is not None and route and route['baselineId']=='38' and runtime_present:
                     from grea.recovery.pipeline.creator_loadable_assets import link_input_evidence
@@ -658,6 +672,11 @@ Neither target requires grea-recovery, Python, the source tree, the other target
                 # Creator content is loaded by asset path from the content package, never from a Resources folder.
                 from grea.recovery.pipeline.content_package import assert_no_resources
                 assert_no_resources(project)
+            if native_manifest.get('namedSpriteAtlases'):
+                # The package's loadable assets merge their atlas rows into the index after the Unity plan
+                # wrote it; the readback check pins the index as the importer will read it.
+                from grea.recovery.assets.creator_atlas import expectation
+                native_manifest['namedSpriteAtlases']=expectation(project,native_manifest['namedSpriteAtlases'])
             files=[dict(path=p.relative_to(project).as_posix(),sha256=fingerprint(p),bytes=p.stat().st_size,owner='generated')
                    for p in sorted(project.rglob('*')) if p.is_file() and p!=project/'manifest.json']
             from grea.recovery.identities import assigned
@@ -704,7 +723,7 @@ def resume_package(output,input_set_path,offline=False,layout_path=None):
         saved=read(candidate_base/'conversion-result.json')
         if sha(saved)!=journal.get('priorReceiptSha256'):
             fail('RESUME_MISMATCH',str(out),'Interrupted-run receipt differs from recorded checkpoint')
-        for name in ('UnityProject','CocosProject'):
+        for name in ('UnityProject',):
             root=out/name
             if not root.exists():continue
             manifest=stage_manifest(root)
@@ -725,7 +744,7 @@ def resume_package(output,input_set_path,offline=False,layout_path=None):
         saved_signatures=load(read(signature_file));current=phase_signatures()
         if saved_signatures.get('package')!=current['package']:
             fail('RESUME_ALGORITHM_CHANGED','package','Package inventory/source-recovery algorithm changed; use a fresh output')
-        for phase in ('inspect','normalize','UnityProject-plan','CocosProject-plan'):
+        for phase in ('inspect','normalize','UnityProject-plan'):
             if (out/'Structured'/phase/'manifest.json').exists() and saved_signatures.get(phase)!=current[phase]:
                 fail('RESUME_ALGORITHM_CHANGED',phase,'Checkpoint algorithm changed; candidate retained, use a fresh output')
     checked=[]
@@ -778,7 +797,9 @@ def resume_package(output,input_set_path,offline=False,layout_path=None):
         import shutil
         for root in checked:shutil.copytree(root,backup/root.name)
 
-    target='both' if len(checked)==2 else prior['projects'][0]['targetProfile']
+    if len(checked)!=1 or prior['projects'][0]['targetProfile'] not in TARGETS:
+        fail('UNSUPPORTED_TARGET','resume','Only Unity 6 package checkpoints can be resumed')
+    target=prior['projects'][0]['targetProfile']
     state=dict(rows=rows,configs=configs,recovered=recovered,report=prior,receiptSha256=sha(raw_receipt),backup=str(backup.relative_to(out)))
     result=convert_package(None,target,out,namespace,offline,input_set_path,state,layout_path=layout_path,system_fonts=state['report'].get('unitySystemFonts')=='coretext')
     write_json(out/'resume-journal.json',dict(schemaVersion=1,status='completed',priorReceiptSha256=sha(raw_receipt),backup=state['backup']))

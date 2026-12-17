@@ -230,3 +230,53 @@ def test_report_emits_per_method_continued_reasons_and_rankings(tmp_path):
     assert profile["twoReasonCombinationsWithoutRecordedLimits"] == [{"reasonCodes": pair, "methods": 1}]
     assert profile["topCombinations"][0] == {"reasonCodes": pair, "methods": 3}
     assert profile["methodsWithoutRecordedLimits"] == 2
+
+
+def _scan_flags(hex_code):
+    from capstone import CS_ARCH_ARM64, CS_MODE_LITTLE_ENDIAN, Cs
+
+    from grea.recovery.code.arm64.blocker_scan import BlockerScan
+
+    decoder = Cs(CS_ARCH_ARM64, CS_MODE_LITTLE_ENDIAN)
+    decoder.detail = True
+    decoded = list(decoder.disasm(bytes.fromhex(hex_code + " c0035fd6"), 0x1000))
+    code = [(inst.address, inst.mnemonic, inst.op_str) for inst in decoded]
+    scan = BlockerScan(Layout(), 0, definition(), code, {}, (), decoded=decoded)
+    scan.collect()
+    return scan
+
+
+def test_failed_comparison_chain_only_explains_its_own_dependent_reads():
+    # ADC is unsupported. CMP on the missing w1 feeds CCMP and CSET, and
+    # the invalidated CSET destination must not become a known return value.
+    scan = _scan_flags("0100001a 3f000071 24a8407a e0179f1a")
+    assert [site["mnemonic"] for site in scan.blockers] == ["adc"]
+    assert {"unproven-comparison-inputs", "unproven-state-after-blocker"} <= scan.limits
+    # A call kills NZCV even if a rejected producer precedes it.
+    call = _scan_flags("0100001a 3f000071 00040094 e0179f1a")
+    assert any(site["reasonCode"] == "unbound-conditional-select-flags" for site in call.blockers)
+    assert "unproven-comparison-inputs" not in call.limits
+
+
+def test_failed_flags_must_have_the_same_producer_on_every_edge():
+    # ADC / CMP / CBZ / NOP or FCMP / CSET. Only the NOP preserves the unique CMP.
+    same = _scan_flags("0100001a 3f000071 40000034 1f2003d5 e0179f1a")
+    assert [site["mnemonic"] for site in same.blockers] == ["adc"]
+    assert "unproven-comparison-inputs" in same.limits
+    mixed = _scan_flags("0100001a 3f000071 40000034 0820201e e0179f1a")
+    assert any(site["mnemonic"] == "cset" for site in mixed.blockers)
+    assert "unproven-comparison-inputs" not in mixed.limits
+
+
+def test_forward_probe_joins_keep_independent_failures_without_expanding_diamonds():
+    # Rejected ADC, then repeated CBZ / ADD diamonds, then unsupported SBC.
+    scan = _scan_flags("0100001a " + "40000034 00040011 " * 24 + "0000005a")
+    assert [site["mnemonic"] for site in scan.blockers] == ["adc", "sbc"]
+    assert scan.steps == len(scan.code)
+    assert not {"branch-depth", "control-flow-expansion-limit"} & scan.limits
+
+
+def test_probe_keeps_distinct_flags_when_a_join_uses_them():
+    # ADC fails. Only one successor defines NZCV. Both reach CSET.
+    scan = _scan_flags("0100001a 40000034 1f000071 e0179f1a")
+    assert [site["mnemonic"] for site in scan.blockers] == ["adc", "cset"]

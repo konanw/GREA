@@ -15,6 +15,8 @@ import tempfile
 import threading
 import time
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from launch import SYNC
 from plugin_bundle import encoded, sha256, verify_archive
 from product_projection import runtime_file
 
@@ -350,8 +352,8 @@ def client_acceptance(name, binary, bundle_root, base, expected_skills, expected
             deny_runtime_checkout(env)
             # Prime only public Python dependencies. GREA first runs from the client's installed cache.
             setup_env = dict(env, UV_PROJECT_ENVIRONMENT=str(base/name/'dependency-setup'))
-            checked_command(['uv', 'sync', '--project', str(bundle_root), '--frozen', '--no-dev',
-                             '--no-install-project', '--python', '3.12'], setup_env, base, 300)
+            # The offline start needs exactly what the launcher installs.
+            checked_command(['uv', 'sync', '--project', str(bundle_root), *SYNC], setup_env, base, 300)
         else:
             warm, _ = client_command(bundle_root, 'codex')
             checked_command([*warm[:-1], '--version'], env, base, 300)

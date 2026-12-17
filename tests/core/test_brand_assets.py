@@ -19,7 +19,7 @@ def png():
 
 
 class BrandTests(unittest.TestCase):
-    def test_five_skill_icon_closures_use_exact_brand_assets(self):
+    def test_skill_icon_closures_use_exact_brand_assets(self):
         self.assertEqual(validate_skill_interfaces(lambda name:(ROOT/name).read_bytes()),list(SKILLS))
 
     def test_skill_icon_escape_missing_or_changed_asset_refused(self):

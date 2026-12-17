@@ -86,12 +86,8 @@ _CURRENT_TEMPLATE_DEPENDENCIES = {
     "NativeTextLineBox.cs": (),
     "NativeStaticLabelStyle.cs": (),
     "NativeStaticAnimationBinding.cs": (),
-    "NativeStaticSpineReference.cs": ("NativeStaticSpineData.cs", "NativeRetainedMaterial.cs"),
-    "NativeStaticSpineData.cs": (),
     "NativeRetainedMaterial.cs": (),
     "NativeHorizontalProgressFill.cs": (),
-    "UnitySpineGraphicMaterialPresentation.cs": ("NativeStaticMaskIdentity.cs",),
-    "UnitySpineSourceIdentity.cs": (),
     "NativeStaticMaskIdentity.cs": (),
 }
 
@@ -105,8 +101,6 @@ def _template_profile(path, digest):
     if dependencies is None:
         return None
     template_root = Path(__file__).parents[1] / "targets"
-    if name in {"UnitySpineGraphicMaterialPresentation.cs", "UnitySpineSourceIdentity.cs"}:
-        template_root = template_root / "spine"
     template = template_root / name
     if not template.is_file() or sha(read(template, max_bytes=16 * 1024 * 1024)) != digest:
         return None
@@ -522,19 +516,6 @@ def freeze(candidate, prefabs, output, expected_manifest, expected_readback):
                 included.add(folder_meta)
             parent = parent.parent
 
-    spine_runtime_evidence = None
-    spine_related = bool(included & {
-        "Assets/Game/Scripts/Presentation/Recovered/Spine/UnitySpineGraphicMaterialPresentation.cs",
-        "Assets/Game/Scripts/Presentation/Recovered/Spine/UnitySpineSourceIdentity.cs",
-        "Assets/Game/Scripts/Presentation/Common/NativeBindings/Spine/UnitySpineGraphicMaterialPresentation.cs",
-        "Assets/Game/Scripts/Presentation/Common/NativeBindings/Spine/UnitySpineSourceIdentity.cs",
-    }) or any(path.startswith("Assets/Plugins/Spine38/") for path in included)
-    if spine_related:
-        from grea.recovery.editor.native_code_dependencies import spine_runtime_closure
-        spine_runtime_evidence = spine_runtime_closure(root, rows, native, manifest, included)
-        if spine_runtime_evidence:
-            included.update(row["path"] for row in spine_runtime_evidence["files"])
-
     by_name = {}
     for path in rows:
         by_name.setdefault(PurePosixPath(path).name, []).append(path)
@@ -669,12 +650,10 @@ def freeze(candidate, prefabs, output, expected_manifest, expected_readback):
         packageDependencyPins=dependency_pins,
         supplementalFileAuthorities=supplemental,
         normalizedNativeFiles=normalized_native_files,
-        spineRuntimeClosure=spine_runtime_evidence,
         adoptionDependencies=dict(schemaVersion=1, coverage="producer-declared", edges=sorted(code_edges, key=lambda x:x["path"])),
         codeDependencyAnalysis=dict(schemaVersion=1, coverage="exact-producer-proofs",
-            scripts=sorted(code_analysis, key=lambda x:x["path"]), carrierPlanEvidence=carrier_evidence,
-            spineRuntimeClosure=spine_runtime_evidence),
-        coverageBoundary="Unity YAML GUID references are resolved. C# dependencies are producer-declared only for exact bundled templates, exact regenerated disabled carriers, and the manifest-pinned Spine runtime stage; other scripts remain explicitly unanalyzed.",
+            scripts=sorted(code_analysis, key=lambda x:x["path"]), carrierPlanEvidence=carrier_evidence),
+        coverageBoundary="Unity YAML GUID references are resolved. C# dependencies are producer-declared only for exact bundled templates, exact regenerated disabled carriers; other scripts remain explicitly unanalyzed.",
         diagnostics=sorted(diagnostics, key=lambda d:(d.get('path', ''), d.get('code', ''))),
         files=files,
     )

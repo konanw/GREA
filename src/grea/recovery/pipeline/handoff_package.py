@@ -40,6 +40,24 @@ def _input_rows(out,inspected,rows):
     return result
 
 
+def alternate_native_inputs(out,rows):
+    """Unselected declared encodings of one source image, keyed by input row identity."""
+    _,inspected=_structured(out)
+    if not inspected:return {}
+    by_tree={r['inputRoot']+'/'+r['localPath']:r for r in rows};result={}
+    for asset in inspected['assets']:
+        selection=asset.get('nativeVariantSelection')
+        if not selection:continue
+        prefix=Path(inspected['sourceRoots'][asset.get('bundle',inspected['bundle'])]).relative_to(Path(out).resolve()/'InputTree').as_posix()
+        prefix=''if prefix=='.'else prefix+'/'
+        selected=by_tree.get(prefix+selection['selected'])
+        for path in selection['available']:
+            row=by_tree.get(prefix+path)
+            if row and selected and row is not selected:
+                result[row['sourceId']]=dict(sourceImage=asset['sourceId'],selected=selected['path'],policy=selection['policy'])
+    return result
+
+
 def structured_names(out):
     ir,_=_structured(out)
     return (ir or {}).get('sourceNames',{})

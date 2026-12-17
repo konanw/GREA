@@ -3,7 +3,6 @@ import unittest
 from pathlib import PurePosixPath
 from grea.recovery.layout import LayoutPlanner
 from grea.recovery.sources.unity_worker import component_prefix
-from grea.recovery.cocos.creator_geometry import tiled_vertices, renderer_budget, verify_tiled_readback
 
 
 class ResourceCorrectnessTests(unittest.TestCase):
@@ -30,44 +29,6 @@ class ResourceCorrectnessTests(unittest.TestCase):
                 if sid=='short':self.assertEqual(target,owner[:-len('.controller')]+'_'+state+'.anim')
             self.assertNotEqual(*paths)
         targets=[r['target'].casefold() for r in naming.records];self.assertEqual(len(targets),len(set(targets)))
-
-    def test_native_tiled_budget_uses_border_repeat_geometry_and_uint16_bound(self):
-        self.assertEqual(tiled_vertices([690,1180],[32,32],[8,8,8,8]),13500)
-        self.assertEqual(tiled_vertices([0,0],[2,2],[0,0,0,0]),0)
-        nodes=[dict(sourceId='node',size=[690,1180])]
-        assets=[dict(sourceId='frame',size=[32,32],originalSize=[32,32],border=[8,8,8,8])]
-        c=dict(sourceId='sprite',node='node',type='cc.Sprite',mode=2,convertible=True,spriteFrame='frame',nativeSizeMode=0)
-        budget,gaps=renderer_budget(nodes,[c],assets)
-        self.assertFalse(gaps);self.assertGreater(budget['macroConfig']['BATCHER2D_MEM_INCREMENT'],144)
-        self.assertGreaterEqual(budget['vertexCapacity'],13500);self.assertLess(budget['vertexCapacity'],65536)
-        # RAW sizing uses the actual frame original size, not the earlier authored node size.
-        c['nativeSizeMode']=2;budget,gaps=renderer_budget(nodes,[c],assets)
-        self.assertEqual(budget['macroConfig']['BATCHER2D_MEM_INCREMENT'],144)
-        c['nativeSizeMode']=0;nodes[0]['size']=[1e9,1e9];budget,gaps=renderer_budget(nodes,[c],assets)
-        self.assertFalse(c['convertible']);self.assertEqual(len(gaps),1)
-        self.assertEqual(budget['maxTiledVertices'],0)
-
-    def test_invalid_tiled_insets_do_not_become_guessed_geometry(self):
-        for size,rect,border in [([1,1],[2,2],[2,0,2,0]),([1,float('inf')],[2,2],[0,0,0,0])]:
-            with self.assertRaises(ValueError):tiled_vertices(size,rect,border)
-
-    def test_tiled_readback_rejects_invisible_geometry_missing_allocation_and_wrong_frame(self):
-        import copy
-        c=dict(sourceId='sprite',node='node',type='cc.Sprite',mode=2,convertible=True,spriteFrame='frame',nativeSizeMode=0)
-        frames=[dict(sourceId='frame',size=[2,2],border=[0,0,0,0])]
-        budget,_=renderer_budget([dict(sourceId='node',size=[4,2])],[c],frames)
-        plan=dict(rendererBudget=budget,components=[c],assets=frames)
-        rb=dict(nodes=[dict(sourceId='node',size=[4,2])],assets=[dict(sourceId='frame',spriteFrameUuid='native-frame')],
-                tiledRenderer=dict(profile=budget['profile'],macroKiB=144,sprites=[dict(sourceId='sprite',vertexCount=8,indexCount=12,allocated=True,spriteFrameUuid='native-frame')]))
-        self.assertTrue(verify_tiled_readback(plan,rb))
-        for field,value in [('vertexCount',0),('vertexCount',True),('indexCount',6),('allocated',False),('spriteFrameUuid','other')]:
-            wrong=copy.deepcopy(rb);wrong['tiledRenderer']['sprites'][0][field]=value
-            self.assertFalse(verify_tiled_readback(plan,wrong),field)
-        wrong=copy.deepcopy(rb);wrong['tiledRenderer']['sprites']*=2
-        self.assertFalse(verify_tiled_readback(plan,wrong))
-        # Genuine zero-size source geometry is allowed, unlike a missing positive mesh.
-        rb['nodes'][0]['size']=[0,0];rb['tiledRenderer']['sprites'][0].update(vertexCount=0,indexCount=0)
-        self.assertTrue(verify_tiled_readback(plan,rb))
 
     def test_tight_mesh_retains_concave_topology_and_exact_uv_not_a_rectangular_hull(self):
         import base64,copy,struct

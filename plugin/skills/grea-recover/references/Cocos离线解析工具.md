@@ -108,6 +108,10 @@ JSON
 
 以 `cocos-3.4.1-bundle` 执行 `grea source convert --package` 时，standalone `cc.AnimationClip` 也走相同的 CCON 检查。解码证据保留版本化 JSON、同名 BIN 与每个已引用区间的哈希。嵌套 Prefab 的 RichText 使用已应用实例覆盖的序列化字段。若发布数据的 `_lrot` 为四个 `null`，3.4.1 静态几何按原引擎局部变换矩阵映射为单位旋转，IR 保留原四元数并记录逐节点诊断。
 
+Creator 3.x 的 `cc.ImageAsset` 以 `fmt` 声明多种编码时（如 `7@50_0` 表示 ASTC 与 PNG），整包转换优先读取 PNG/JPEG，其像素即原作图片；只有未提供无损编码时才解码 ASTC。选择记录在 `nativeVariantSelection`，策略为 `authored-encoding-first-available-v1`。未选用的编码在资源账本中为 `filtered`，`sourceSelection=alternate-native-encoding`，并写明 `selectedVariant` 与 `sourceImage`。没有 `fmt` 声明却同时存在多种编码时仍报 `MISSING_OR_AMBIGUOUS_FILE`。
+
+3.x 预制体里的 `cc.Button`、`cc.BlockInputEvents`、`cc.ScrollView`、`cc.ProgressBar` 及 3.4.1 的 `cc.LabelOutline` 按 3.x 序列化字段投影到组件 IR。省略字段使用引擎声明的默认值，如按钮悬停色 211 灰、进度 0.1、描边黑色宽 2，并逐字段记入 `sourceControlProfile.defaults`。字段依据 3.4.1 发布引擎的装饰器初始值和 3.8.8 TypeScript 源码，两者一致。3.8 起 `LabelOutline` 不再自带序列化字段，因此 3.8 来源仍走交接。空对象 `{}` 引用视为未导出资源，记为缺口，不使整份预制体失败。默认的 Unity 转换把这些组件作交接处理，诊断写明 `not yet verified as native Unity controls`，因为来源运行时自己处理输入。整包转换加 `--native-unity-controls` 时，先对恢复出的模块做类继承扫描，再把 3.x 控件和继承内置组件的脚本组件规划为原生 uGUI/TMP 组件，序列化点击事件在导出时写成持久调用，回执记 `nativeUnityControls`。该选项供原生代码路线评估：来源运行时仍会同时处理输入，Player 行为未验证。
+
 ### `cocos_modules`：System.register
 
 ```sh
@@ -135,7 +139,7 @@ grea source cocos-modules --input /absolute/file.js --expected-sha SHA256 --adap
 | 名称 | 用途 | 链接 |
 | --- | --- | --- |
 | Unity 编辑器与运行时 | 目标引擎 | <https://unity.com/> |
-| Cocos Creator | 来源引擎与存量目标引擎 | <https://www.cocos.com/en/creator> |
+| Cocos Creator | 来源引擎 | <https://www.cocos.com/en/creator> |
 | Acorn | JavaScript 语法解析 | <https://github.com/acornjs/acorn> |
 | Node.js | JavaScript 静态解析运行时 | <https://nodejs.org/> |
 

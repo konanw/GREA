@@ -10,6 +10,12 @@ from ..io import sha
 from .compiled import fail
 
 
+def parser_timeout(size):
+    """Seconds one static parser run may take: an 11 MiB script needs about 10 s of CPU, and a busy host
+    can stretch that several times, so the wall-clock limit only catches a parser that hangs."""
+    return 120 + 30 * (size // 1024 ** 2 + 1)
+
+
 def system_registration_scopes(raw):
     """Parse and bind lexical System call sites without emitting module bodies."""
     node = node_executable()
@@ -22,9 +28,9 @@ def system_registration_scopes(raw):
         stream.seek(0)
         try:
             run = subprocess.run([node, '--max-old-space-size=512', str(parser), 'system-register-v1', '--scope-only'],
-                                 stdin=stream, capture_output=True, timeout=30, env=env)
+                                 stdin=stream, capture_output=True, timeout=parser_timeout(len(raw)), env=env)
         except subprocess.TimeoutExpired:
-            fail('AST_UNAVAILABLE', '$', 'Static module scope inspection timed out')
+            fail('AST_TIMEOUT', '$', 'Static module scope inspection timed out')
     if not run.stdout:
         fail('AST_UNAVAILABLE', '$', 'Static parser returned no module scope evidence')
     report = json.loads(run.stdout)
@@ -60,13 +66,15 @@ def modules(raw, source_path=None):
             with open(source_path,'rb') if source_path else tempfile.TemporaryFile() as stream:
                 if not source_path: stream.write(raw);stream.seek(0)
                 run = subprocess.run([node,'--max-old-space-size=512',str(parser),attempt],stdin=stream,
-                                     capture_output=True,timeout=30,env=env)
+                                     capture_output=True,timeout=parser_timeout(len(raw)),env=env)
             if not run.stdout:
                 oom=b'heap out of memory' in run.stderr
                 return [],dict(code='AST_MEMORY_BUDGET' if oom else 'AST_PROCESS_FAILED',
                                message='Static parser exceeded the 512 MiB heap budget' if oom else 'Static parser exited without JSON',returncode=run.returncode)
             report = json.loads(run.stdout)
-        except (OSError,ValueError,subprocess.TimeoutExpired) as error:
+        except subprocess.TimeoutExpired as error:
+            return [],dict(code='AST_TIMEOUT',message=f'Static parser did not finish within {error.timeout} s')
+        except (OSError,ValueError) as error:
             return [],dict(code='AST_UNAVAILABLE',message=str(error))
         if 'error' in report:
             if report['error']['code'] in ('UNSUPPORTED_WRAPPER','EMPTY_INPUT','AMBIGUOUS_WRAPPER'): continue

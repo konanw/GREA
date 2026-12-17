@@ -18,7 +18,6 @@ class WorkflowTransportTests(unittest.IsolatedAsyncioTestCase):
         cli = [sys.executable, '-m', 'grea.cli']
         server = StdioServerParameters(command=cli[0], args=[*cli[1:], 'mcp'], cwd=root, env=env)
         cases = (
-            {'mode': 'recover', 'source_engine': 'cocos', 'source_format': 'wxapkg', 'target_engine': 'cocos'},
             {'mode': 'refactor', 'target_platform': 'Windows'},
             {'mode': 'deliver', 'target_engine': 'none', 'backend': 'go'},
             {'mode': 'deliver', 'target_engine': 'unity', 'backend': 'go'},

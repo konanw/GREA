@@ -7,8 +7,10 @@ import json
 
 from capstone import Cs, CS_ARCH_ARM64, CS_MODE_LITTLE_ENDIAN
 
+from .closed_values import closed_value, inflated_fields
 from .components import cs_name, encoded_slot, exact_body, qualified, storage_name
-from .layout import ByReference, ClosedReference, Gap, WIDTH
+from .layout import ByReference, Gap, Pointer, WIDTH
+from .padded_words import padded_transfer
 from .player_calls import Operand, number, packed_color32
 from .record_lanes import leaf_width, mark_lane, resolve_reference_field
 
@@ -45,69 +47,91 @@ class ValueRecord:
         return None
 
     def chunks(self):
-        """Only complete little-endian chunks have a proven managed representation."""
+        """Group complete fields per word. Consumers must check each field at its actual bit offset."""
         end = 0
         chunks = [[] for _ in range((self.size + 7) // 8)]
         for leaf in self.leaves:
-            if leaf.offset != end or leaf.offset % 8 + leaf.size > 8:
+            if (leaf.offset < end or leaf.offset != end and not self.register_layout or leaf.offset % 8 + leaf.size > 8
+                    or leaf.offset + leaf.size > self.size):
                 raise Gap("aggregate register contains unproven padding")
             chunks[leaf.offset // 8].append(leaf)
-            end += leaf.size
-        # A typed final lane may leave high register bits unspecified. Its
-        # fields still occupy complete consecutive low bits of that register.
-        if end != self.size and (not self.typed_lanes or not chunks[-1]):
+            end = leaf.offset + leaf.size
+        if (any(not chunk or chunk[0].offset % 8 for chunk in chunks)
+                or end != self.size and not (self.register_layout or self.typed_lanes)):
             raise Gap("aggregate register contains unproven padding")
         return chunks
 
 
 def registered_value_record(layout, kind, active=()):
     """Check complete unboxed field intervals against IL2CPP's registered size."""
-    if (not isinstance(kind, int) or layout.bits[kind] & 3 != 1 or kind in active or len(active) >= 8
-            or layout.types[kind]["genericContainerIndex"] >= 0):
+    closed = closed_value(layout, kind)
+    owner = kind.definition if closed else kind
+    if (not isinstance(owner, int) or layout.bits[owner] & 3 != 1 or kind in active or len(active) >= 8
+            or not closed and layout.types[owner]["genericContainerIndex"] >= 0):
         raise Gap("non-scalar value layout")
-    flags = layout.types[kind]["flags"] & 0x18
+    flags = layout.types[owner]["flags"] & 0x18
     explicit = flags == 0x10
-    default_packing = bool(layout.bits[kind] & 0x400)
+    if explicit:
+        from .explicit_words import explicit_word
+
+        word = explicit_word(layout, owner)
+        if word:
+            # Take one snapshot of the shared bytes. Overlapping leaves
+            # would duplicate both ABI inputs and differential writes.
+            size = WIDTH[word.kind]
+            return ValueRecord(size, size, (RecordLeaf(0, (word,), size),), True, False)
+    default_packing = bool(layout.bits[owner] & 0x400)
     register_layout = flags == 8 and default_packing
-    address = layout.elf.pointer(layout.size_ptrs + 8 * kind)
+    address = layout.elf.pointer(layout.size_ptrs + 8 * owner)
     if not address:
         raise Gap("unregistered value size")
     size = struct.unpack_from("<I", layout.elf.data, layout.elf.offset(address, 4))[0] - 16
-    if not 0 < size <= 4096:
+    if not (closed and size == -16) and not 0 < size <= 4096:
         raise Gap("value size outside aggregate profile")
     leaves, alignment, end, typed_lanes = [], 1, 0, False
-    for field in sorted(layout.instance_fields(kind), key=lambda f: f.offset):
-        field = resolve_reference_field(layout, field)
+    fields = inflated_fields(layout, kind) if closed else sorted(layout.instance_fields(kind), key=lambda f: f.offset)
+    for field in fields:
+        field = resolve_reference_field(layout, field, include_values=True)
         width = leaf_width(layout, field.kind)
         if width is not None:
             align = width
             members = (RecordLeaf(0, (), width),)
-            typed_lanes |= layout.is_ref(field.kind) or isinstance(field.kind, int)
-        elif isinstance(field.kind, int) and layout.bits[field.kind] & 3 == 1:
+            typed_lanes |= layout.is_ref(field.kind) or isinstance(field.kind, int) or field.kind in ("nint", "nuint")
+        elif closed_value(layout, field.kind) or isinstance(field.kind, int) and layout.bits[field.kind] & 3 == 1:
             nested = registered_value_record(layout, field.kind, (*active, kind))
             width, align, members = nested.size, nested.alignment, nested.leaves
             register_layout &= nested.register_layout
             typed_lanes |= nested.typed_lanes
         else:
             raise Gap("non-scalar value layout")
+        natural = (end + align - 1) & -align
+        if closed:
+            if field.offset not in (-16, natural) or not register_layout:
+                raise Gap("unproven closed generic value ABI")
+            field = replace(field, offset=natural)
         if field.offset < end:
             raise Gap("explicit layout may alias fields" if explicit else "overlapping value fields")
-        if field.offset + width > size:
+        if field.offset + width > (4096 if closed else size):
             raise Gap("value field exceeds registered size")
-        if field.offset != ((end + align - 1) & -align):
+        if field.offset != natural:
             register_layout = False
         leaves.extend(RecordLeaf(field.offset + member.offset, (field, *member.path), member.size) for member in members)
         alignment = max(alignment, align)
         end = field.offset + width
     if not leaves:
         raise Gap("value layout has no proven fields")
-    register_layout &= size == ((end + alignment - 1) & -alignment)
+    expected = (end + alignment - 1) & -alignment
+    if closed:
+        if size not in (-16, expected):
+            raise Gap("unproven closed generic value ABI")
+        size = expected
+    register_layout &= size == expected
     return ValueRecord(size, alignment, tuple(leaves), register_layout, typed_lanes)
 
 
 def abi_record(lowerer, kind):
-    if isinstance(kind, ClosedReference) and not lowerer.layout.is_ref(kind):
-        raise Gap("unproven closed generic value ABI")
+    if closed_value(lowerer.layout, kind):
+        return lowerer.layout.value_record(kind)
     if not isinstance(kind, int) or lowerer.layout.bits[kind] & 3 != 1:
         return None
     try:
@@ -126,7 +150,7 @@ def abi_registers(lowerer, kind, gp, fp, record):
         bank = "s" if record.hfa == "float" else "d"
         end = fp + len(record.leaves)
         regs, fp = [bank + str(i) for i in range(fp, end)], end
-    elif record or isinstance(kind, ByReference):
+    elif record or isinstance(kind, (ByReference, Pointer)):
         count = (record.size + 7) // 8 if record and record.size <= 16 else 1
         regs, gp = ["x" + str(i) for i in range(gp, gp + count)], gp + count
     else:
@@ -146,8 +170,11 @@ def abi_inputs(lowerer, kind, expression, record):
     from .lowering import ManagedAddress, Value
 
     if not record:
+        if isinstance(kind, Pointer):
+            lowerer.features.add("registered-pointer")
+            return [Value(kind, expression, 64)]
         if isinstance(kind, ByReference):
-            if isinstance(kind.element, int):
+            if isinstance(kind.element, int) and lowerer.layout.bits[kind.element] & 3 == 1:
                 use_record(lowerer, lowerer.layout.value_record(kind.element))
             lowerer.features.add("managed-byref")
             return [Value(ManagedAddress(kind.element, kind.direction), expression, 64)]
@@ -157,6 +184,8 @@ def abi_inputs(lowerer, kind, expression, record):
         storage = WIDTH.get(val.kind, 8) * 8
         return [replace(val, high_unknown=val.width < 64, defined_low=storage if storage < 32 else 0)]
     use_record(lowerer, record)
+    if closed_value(lowerer.layout, kind):
+        lowerer.features.add("closed-generic-value-abi")
     if record.hfa:
         lowerer.features.add("homogeneous-float-aggregate")
         return [Value(leaf.kind, leaf.access(expression), leaf.size * 8) for leaf in record.leaves]
@@ -170,30 +199,36 @@ def abi_inputs(lowerer, kind, expression, record):
 def pack_word(lowerer, leaves, expressions):
     from .lowering import Value, unsigned
 
+    mask = booleans = 0
     parts = []
     for leaf, expression in zip(leaves, expressions, strict=True):
         mark_lane(lowerer, leaf)
         if lowerer.layout.is_ref(leaf.kind):
             if len(leaves) != 1 or leaf.offset % 8:
                 raise Gap("managed reference does not occupy a full register lane")
-            return Value(leaf.kind, expression, 64)
+            return Value(leaf.kind, expression, 64, reference_lane=True)
         val = lowerer.unbox(leaf.kind, expression)
         if leaf.kind in ("float", "double"):
             val = lowerer.bitcast(val, "w0" if leaf.size == 4 else "x0")
         unsigned_kind = {1: "byte", 2: "ushort", 4: "uint", 8: "ulong"}[leaf.size]
         bits = f"(ulong)({unsigned_kind})({unsigned(val, 64)})"
         shift = (leaf.offset - leaves[0].offset) * 8
+        mask |= ((1 << (8 * leaf.size)) - 1) << shift
+        if leaf.kind == "bool":
+            booleans |= 1 << shift
         parts.append(f"({bits} << {shift})" if shift else bits)
-    width = sum(leaf.size for leaf in leaves) * 8
-    return Value("ulong", "(" + " | ".join(parts) + ")", 64, defined_low=width if width < 64 else 0)
+    # Ordinary arithmetic can only rely on the consecutive low bits. An
+    # explicit bit selection or a typed consumer can also read higher islands.
+    low = (mask ^ (mask + 1)).bit_length() - 1
+    return Value("ulong", "(" + " | ".join(parts) + ")", 64, defined_low=low if low < 64 else 0,
+                 aggregate_mask=mask if mask >> low else 0, boolean_bytes=booleans)
 
 
-def unpack_word(lowerer, value, leaf, offset):
+def unpack_word(lowerer, value, leaf, offset, *, storage=False):
     from .lowering import Value, unsigned
 
     shift = (leaf.offset - offset) * 8
-    extent = shift + leaf.size * 8
-    if extent > value.width or value.defined_low and extent > value.defined_low:
+    if shift < 0 or not value.covers(((1 << (8 * leaf.size)) - 1) << shift):
         raise Gap("unproven aggregate result bits")
     mark_lane(lowerer, leaf)
     if lowerer.layout.is_ref(leaf.kind):
@@ -203,11 +238,22 @@ def unpack_word(lowerer, value, leaf, offset):
     bits = unsigned(replace(value, defined_low=0), value.width)
     if shift:
         bits = f"({bits} >> {shift})"
+    if leaf.kind == "bool":
+        if value.immediate is not None and (value.immediate >> shift) & 255 in (0, 1):
+            return "true" if (value.immediate >> shift) & 1 else "false"
+        if value.boolean_bytes & (1 << shift):
+            return f"((byte)({bits}) != 0)"
+        raise Gap("unproven packed boolean byte")
     width = 32 if leaf.size < 8 else 64
     kind = "uint" if width == 32 else "ulong"
     raw = Value(kind, f"({kind})({bits})", width)
     if leaf.kind in ("float", "double"):
-        raw = lowerer.bitcast(raw, "s0" if leaf.size == 4 else "d0")
+        if storage:
+            from .player_blocks_support import scalar_field_bitcast
+
+            raw = scalar_field_bitcast(lowerer, raw, leaf.size, True)
+        else:
+            raw = lowerer.bitcast(raw, "s0" if leaf.size == 4 else "d0")
     return lowerer.convert(raw, leaf.kind)
 
 
@@ -221,6 +267,10 @@ def record_expression(lowerer, kind, record, values):
         expressions = [lowerer.convert(val, leaf.kind) for leaf, val in zip(record.leaves, values, strict=True)]
     else:
         expressions = [unpack_word(lowerer, values[leaf.offset // 8], leaf, leaf.offset & -8) for leaf in record.leaves]
+    return record_initializer(lowerer, kind, record, expressions)
+
+
+def record_initializer(lowerer, kind, record, expressions):
     initializer = {}
     for leaf, expression in zip(record.leaves, expressions, strict=True):
         node = initializer
@@ -248,7 +298,7 @@ def abi_expression(lowerer, kind, record, names, regs):
 
     if record and not record.hfa:
         # A short final chunk does not require unspecified upper bits.
-        names = ["w" + name[1:] if sum(leaf.size for leaf in chunk) <= 4 else name
+        names = ["w" + name[1:] if chunk[-1].offset % 8 + chunk[-1].size <= 4 else name
                  for name, chunk in zip(names, record.chunks(), strict=True)]
     values = [read_reg(regs, name) for name in names]
     return record_expression(lowerer, kind, record, values) if record else lowerer.convert(values[0], kind)
@@ -261,12 +311,52 @@ def record_storage(lowerer, op, reg, receiver, offset, regs, lines, writes):
     record = lowerer.layout.value_record(address.element)
     store = op.startswith("st")
     if address.mode == "byval" and store:
-        raise Gap("write to indirect by-value argument")
+        from .address_arguments import private_parameter
+
+        if not private_parameter(lowerer, receiver) or record.size <= 16 or record.hfa or not record.register_layout:
+            raise Gap("write to indirect by-value argument")
+        lowerer.features.add("mutable-indirect-parameter")
     if address.mode == "in" and store:
         raise Gap("write to read-only managed address")
     checked = address.mode in ("out", "result")
     width = 16 if reg.startswith("q") else storage_width(op, reg)
     leaves = [leaf for leaf in record.leaves if offset <= leaf.offset < offset + width]
+    owner = getattr(address.element, "definition", address.element)
+    if checked and store:
+        from .explicit_words import explicit_word
+
+        if explicit_word(lowerer.layout, owner):
+            # C# definite assignment tracks every alias. Set the whole
+            # out value at the exact native write, never zero it on entry.
+            if offset or width != record.size:
+                raise Gap("aggregate access includes padding or a partial field")
+            lowerer.access_storage(op, reg, owner, receiver.text, regs, lines)
+            writes.add((receiver.text, 0))
+            return
+        # The x8 local starts at default. An out parameter, in contrast,
+        # still requires definite assignment of all its overlapping views.
+        if address.mode == "out" and any(
+                len(leaf.path) > 1 and explicit_word(lowerer.layout, leaf.path[-1].owner) for leaf in leaves):
+            raise Gap("explicit layout may alias fields")
+    if (checked and store and record.register_layout and not lowerer.layout.bits[owner] & 0x10000
+            and 0 <= offset <= record.size - width and sum(leaf.size for leaf in leaves) < width
+            and not any(leaf.offset < offset < leaf.offset + leaf.size for leaf in record.leaves)
+            and all(leaf.offset + leaf.size <= offset + width for leaf in leaves)):
+        from .padded_words import clear_result
+
+        # Padding of the zeroed x8 local has no member to write. Other outputs
+        # must not drop a store that defines nothing.
+        if (leaves or address.mode == "result") and clear_result(lowerer, reg, receiver.text, leaves, regs, lines):
+            writes.update((receiver.text, leaf.offset) for leaf in leaves)
+            return
+    if (record.register_layout and not lowerer.layout.bits[owner] & 0x10000
+            and 0 <= offset <= record.size - width
+            and sum(leaf.size for leaf in leaves) < width
+            and (not checked or store or all((receiver.text, leaf.offset) in writes for leaf in leaves))
+            and padded_transfer(lowerer, op, reg, receiver.text, offset, width, leaves, regs, lines, live=True)):
+        if checked and store:
+            writes.update((receiver.text, leaf.offset) for leaf in leaves)
+        return
     end = offset
     for leaf in leaves:
         if leaf.offset != end or end + leaf.size > offset + width:
@@ -283,17 +373,24 @@ def record_storage(lowerer, op, reg, receiver, offset, regs, lines, writes):
     else:
         transfer_record_words(lowerer, op, reg, receiver.text, offset, width, leaves, regs, lines)
         lowerer.features.add("packed-value-memory-transfer")
+    # Nested lanes name every containing member, so each must be declared.
+    lowerer.fields.update(field for leaf in leaves for field in leaf.path)
     if checked and store:
         writes.update((receiver.text, leaf.offset) for leaf in leaves)
 
 
 def transfer_record_words(lowerer, op, reg, base, offset, width, leaves, regs, lines):
-    from .lowering import Value, read_reg, reg_key
+    from .lowering import Value, integer, read_reg, reg_key
+    from .player_blocks_support import scalar_field_bitcast
 
-    if op not in ("ldr", "ldur", "str", "stur") or reg[0] not in "wxq" or any(leaf.kind == "bool" for leaf in leaves):
+    if op not in ("ldr", "ldur", "str", "stur", "strh", "ldrh") or reg[0] not in "wxsdq":
         raise Gap("unsupported packed aggregate access")
-    if any(lowerer.layout.is_ref(leaf.kind) for leaf in leaves):
-        raise Gap("packed aggregate access crosses a managed reference lane")
+    references = [leaf for leaf in leaves if lowerer.layout.is_ref(leaf.kind)]
+    if references:
+        if (width != 16 or reg[0] != "q" or offset % 8
+                or any(leaf.size != 8 or leaf.offset % 8 for leaf in references)):
+            raise Gap("packed aggregate access crosses a managed reference lane")
+        lowerer.features.add("managed-vector-snapshot")
     chunks = [[leaf for leaf in leaves if start <= leaf.offset < start + 8] for start in range(offset, offset + width, 8)]
     if any(sum(leaf.size for leaf in chunk) != min(width, 8) for chunk in chunks):
         raise Gap("packed aggregate leaf crosses a word boundary")
@@ -306,23 +403,39 @@ def transfer_record_words(lowerer, op, reg, base, offset, width, leaves, regs, l
             lines.append(f"var {name} = {value.text};")
             values.append(replace(value, text=name))
         if width == 16:
-            val = Value("vector-bits", "", 128, parts=tuple(values))
-        elif width == 4:
+            # Reference snapshots may only be copied as complete typed words.
+            # Keep them out of scalar bitcasts and SIMD permutations.
+            val = Value("vector-refs" if references else "vector-bits", "", 128, parts=tuple(values))
+        elif width <= 4:
             val = Value("uint", f"(uint){values[0].text}", 32)
         else:
             val = values[0]
+        if reg[0] in "sd":
+            val = scalar_field_bitcast(lowerer, val, width, True)
         regs[reg_key(reg)] = val
         return
     if width == 16:
         source = regs.get(reg_key(reg))
-        if source is None or source.kind != "vector-bits":
+        if (source is None or source.kind not in ("vector-bits", "simd-immediate", "vector-refs")
+                or source.width != 128 or len(source.parts) != 2):
             raise Gap("unbound aggregate vector copy")
         values = source.parts
     else:
-        values = (read_reg(regs, reg),)
+        value = read_reg(regs, reg)
+        if reg[0] in "sd":
+            value = scalar_field_bitcast(lowerer, value, width, False)
+        values = (value,)
     for chunk, value in zip(chunks, values, strict=True):
+        if lowerer.layout.is_ref(value.kind) and not lowerer.layout.is_ref(chunk[0].kind):
+            raise Gap("managed reference lane cannot supply scalar bits")
         for leaf in chunk:
-            expression = unpack_word(lowerer, value, leaf, chunk[0].offset)
+            if leaf.kind == "bool":
+                if value.immediate is None:
+                    raise Gap("unproven packed boolean byte")
+                byte = value.immediate >> (8 * (leaf.offset - chunk[0].offset)) & 255
+                expression = lowerer.convert(integer(byte, 32), "bool")
+            else:
+                expression = unpack_word(lowerer, value, leaf, chunk[0].offset, storage=True)
             lines.append(f"{leaf.access(base)} = {expression};")
 
 
@@ -338,8 +451,10 @@ def field_path(lowerer, owner, offset):
                     mark_lane(lowerer, leaf)
                     if len(leaf.path) > 1:
                         lowerer.features.add("nested-value-field")
+                        if any(closed_value(lowerer.layout, field.kind) for field in leaf.path):
+                            lowerer.features.add("closed-generic-value-abi")
                     if lowerer.layout.types[owner]["flags"] & 0x18 == 0x10:
-                        lowerer.features.add("disjoint-explicit-layout")
+                        lowerer.features.add("explicit-word" if record.register_layout else "disjoint-explicit-layout")
                     return leaf.path
     fields = lowerer.layout.field_map(owner)
     field = fields.get(offset)
@@ -355,7 +470,20 @@ def field_path(lowerer, owner, offset):
             pass
     start = max((at for at in fields if at <= offset), default=None)
     outer = fields.get(start)
-    if outer and isinstance(outer.kind, int) and lowerer.layout.bits[outer.kind] & 3 == 1:
+    if outer and outer.kind is None and lowerer.layout.is_ref(owner):
+        outer = resolve_reference_field(lowerer.layout, outer, include_values=True)
+        if closed_value(lowerer.layout, outer.kind):
+            from .packed_fields import instance_leaves
+
+            record = lowerer.layout.value_record(outer.kind)
+            if start % record.alignment or not start <= offset < start + record.size:
+                raise Gap("field layout or field type")
+            # Recheck all preceding and following extents before projecting a
+            # concretely inflated field into the containing class.
+            instance_leaves(lowerer.layout, owner, start, start + record.size)
+            lowerer.features.add("closed-generic-value-abi")
+    if outer and (closed_value(lowerer.layout, outer.kind)
+                  or isinstance(outer.kind, int) and lowerer.layout.bits[outer.kind] & 3 == 1):
         record = lowerer.layout.value_record(outer.kind)
         for leaf in record.leaves:
             if start + leaf.offset == offset:

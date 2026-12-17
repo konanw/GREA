@@ -10,7 +10,7 @@ class UnityRouteTests(unittest.TestCase):
     def test_non_cocos_targets_and_unsupported_native_options_reject_before_output(self):
         with tempfile.TemporaryDirectory() as t:
             root=Path(t).resolve();source=root/'game.ab';source.write_bytes(b'UnityFS\0dummy')
-            for args in [ ['--target','both'], ['--target','unity6','--provider-python','missing','--asset-ripper','missing','--creator-editor','irrelevant','--native'] ]:
+            for args in [ ['--target','cocos38'], ['--target','both'], ['--target','unity6','--provider-python','missing','--asset-ripper','missing','--creator-editor','irrelevant','--native'] ]:
                 with contextlib.redirect_stderr(io.StringIO()),self.assertRaises(SystemExit)as e:
                     main(['convert','--source',str(source),'--out',str(root/'out'),*args])
                 self.assertEqual(e.exception.code,2);self.assertFalse((root/'out').exists())
@@ -86,7 +86,7 @@ class UnityRouteTests(unittest.TestCase):
 
         def inspect(source, python, output, *args, **kwargs):
             output.mkdir()
-            write_json(output / "typed-objects.json", {"files": [], "objects": []})
+            write_json(output / "typed-objects.json", {"files": [{"id": "0", "name": "CAB-test", "unityVersion": "2021.3.30f1"}], "objects": []})
             return dict(status="inspected", sourceUnchanged=True, processExited=True,
                         source={"sha256": sha(source.read_bytes())}, summary={"unparsed": 0})
 
@@ -104,6 +104,8 @@ class UnityRouteTests(unittest.TestCase):
             project = output / "exported"
             (project / "Packages").mkdir(parents=True)
             (project / "Assets").mkdir()
+            (project / "Assets/Trail.prefab").write_text(
+                "%YAML 1.1\n--- !u!96 &9600000\nTrailRenderer:\n  m_Parameters:\n    textureScale: {x: 0, y: 0}\n")
             write_json(project / "Packages/manifest.json", {"dependencies": {}})
             return dict(status="exported_partial", processExited=True, sourceUnchanged=True,
                         project="exported")
@@ -125,6 +127,13 @@ class UnityRouteTests(unittest.TestCase):
 
             self.assertTrue(result["completed"])
             project = output / "UnityProject"
+            # The converted copy gets the engine default; the frozen provider export keeps what it wrote.
+            self.assertEqual(result["fieldDefaults"]["fields"], {"TrailRenderer.m_Parameters.textureScale": 1})
+            trail, = (project / "Assets").rglob("Trail.prefab")
+            self.assertIn("textureScale: {x: 1, y: 1}", trail.read_text())
+            self.assertIn("{x: 0, y: 0}", next((output / "ProviderExport").rglob("Trail.prefab")).read_text())
+            self.assertEqual(result["exportRepairs"]["spineTextures"], {"atlasMaterials": 0, "pages": 0, "changed": 0})
+            self.assertTrue((project / standard.analysis("unity-export-repairs.json")).is_file())
             for path in (project / "recovery-manifest.json", project / standard.analysis("layout-check.json")):
                 self.assertEqual(VERSION, json.loads(path.read_text(encoding="utf-8"))["projectLayout"])
             self.assertIn(VERSION, (output / "README.md").read_text(encoding="utf-8"))

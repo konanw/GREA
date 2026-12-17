@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Grea;
 using UnityEditor;
 using UnityEngine;
 
@@ -64,11 +65,10 @@ public static partial class GreaRecoveryImporter
     static string NodePath(Transform node) {
         var names=new List<string>();for(var t=node;t;t=t.parent)names.Insert(0,t.name);return string.Join("/",names);
     }
+    // Source runtime markers exist only in package exports; SourceComponentImporter implements the hook there.
+    static partial void DescribeSourceRuntimeBindings(GameObject node,ref string bindings);
     static string TemplateBindings(GameObject node) {
-        var marker=node.GetComponent<RecoveredSourceNode>();
-        if(marker==null)return "no marker";
-        return string.Join(", ",(marker.components??new RecoveredSourceNode.Binding[0]).Where(b=>b!=null)
-            .Select(b=>b.type+"->"+(b.native?b.native.GetType().Name:"none")));
+        string bindings="no marker";DescribeSourceRuntimeBindings(node,ref bindings);return bindings;
     }
     static string MissingCounterpart(Component component,GameObject target,Plan plan,NodeSpec source) =>
         "Native template component has no supported instance counterpart: "+component.GetType().Name+

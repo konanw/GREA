@@ -16,7 +16,7 @@
         "阻塞所有独立静态任务"
       ],
       "primary_references": [
-        "plugin/skills/grea-research/references/原版运行与内容取证.md",
+        "plugin/skills/grea-analyze/references/原版运行与内容取证.md",
         "plugin/skills/grea-recover/references/Unity来源工程重建.md",
         "plugin/skills/grea-develop/references/已采用工程接续与三方合并.md",
         "plugin/skills/grea-recover/references/Unity来源工程重建.md"
@@ -37,7 +37,7 @@
       ],
       "primary_references": [
         "plugin/skills/grea-develop/references/Unity界面还原与输入交互.md",
-        "plugin/skills/grea/references/测试验收与结果交付.md"
+        "plugin/skills/grea-test/references/测试验收与结果交付.md"
       ]
     },
     {
@@ -56,7 +56,7 @@
       "primary_references": [
         "plugin/skills/grea-develop/references/换皮美术与主题资源.md",
         "plugin/skills/grea-develop/references/Unity界面还原与输入交互.md",
-        "plugin/skills/grea/references/测试验收与结果交付.md"
+        "plugin/skills/grea-test/references/测试验收与结果交付.md"
       ]
     },
     {
@@ -93,7 +93,7 @@
       "primary_references": [
         "plugin/skills/grea-develop/references/Unity重构与资源迁移.md",
         "plugin/skills/grea-develop/references/Unity工程规范与验收.md",
-        "plugin/skills/grea/references/测试验收与结果交付.md"
+        "plugin/skills/grea-test/references/测试验收与结果交付.md"
       ]
     },
     {
@@ -147,7 +147,7 @@
       ],
       "primary_references": [
         "plugin/skills/grea-release/references/游戏构建与版本发布.md",
-        "plugin/skills/grea/references/测试验收与结果交付.md"
+        "plugin/skills/grea-test/references/测试验收与结果交付.md"
       ]
     },
     {
@@ -182,7 +182,7 @@
         "将已承诺视觉改为不适用"
       ],
       "primary_references": [
-        "plugin/skills/grea/references/测试验收与结果交付.md",
+        "plugin/skills/grea-test/references/测试验收与结果交付.md",
         "plugin/skills/grea/references/开发计划与进度管理.md"
       ]
     },
@@ -314,8 +314,8 @@
         "把未检索到当成永久不可达或已体验"
       ],
       "primary_references": [
-        "plugin/skills/grea-research/references/原版运行与内容取证.md",
-        "plugin/skills/grea/references/测试验收与结果交付.md"
+        "plugin/skills/grea-analyze/references/原版运行与内容取证.md",
+        "plugin/skills/grea-test/references/测试验收与结果交付.md"
       ]
     },
     {
@@ -335,7 +335,7 @@
       "primary_references": [
         "plugin/skills/grea-recover/references/跨引擎原生转换规范.md",
         "plugin/skills/grea-develop/references/Unity界面还原与输入交互.md",
-        "plugin/skills/grea/references/测试验收与结果交付.md",
+        "plugin/skills/grea-test/references/测试验收与结果交付.md",
         "plugin/skills/grea-develop/references/Unity代码分层与生成契约.md"
       ]
     },
@@ -354,7 +354,7 @@
       ],
       "primary_references": [
         "plugin/skills/grea-develop/references/Unity界面还原与输入交互.md",
-        "plugin/skills/grea/references/测试验收与结果交付.md"
+        "plugin/skills/grea-test/references/测试验收与结果交付.md"
       ]
     },
     {
@@ -372,7 +372,7 @@
       ],
       "primary_references": [
         "plugin/skills/grea-recover/references/跨引擎原生转换规范.md",
-        "plugin/skills/grea/references/测试验收与结果交付.md"
+        "plugin/skills/grea-test/references/测试验收与结果交付.md"
       ]
     },
     {
@@ -389,7 +389,7 @@
         "让普通包默认加载测试资源"
       ],
       "primary_references": [
-        "plugin/skills/grea/references/测试验收与结果交付.md",
+        "plugin/skills/grea-test/references/测试验收与结果交付.md",
         "plugin/skills/grea-release/references/游戏构建与版本发布.md"
       ]
     },
@@ -425,8 +425,8 @@
       ],
       "primary_references": [
         "plugin/skills/grea-release/references/游戏构建与版本发布.md",
-        "plugin/skills/grea-research/references/原版运行与内容取证.md",
-        "plugin/skills/grea/references/测试验收与结果交付.md"
+        "plugin/skills/grea-analyze/references/原版运行与内容取证.md",
+        "plugin/skills/grea-test/references/测试验收与结果交付.md"
       ]
     },
     {
@@ -498,7 +498,7 @@
       ],
       "primary_references": [
         "plugin/skills/grea-develop/references/Unity工程规范与验收.md",
-        "plugin/skills/grea/references/测试验收与结果交付.md"
+        "plugin/skills/grea-test/references/测试验收与结果交付.md"
       ]
     },
     {
@@ -534,7 +534,7 @@
       ],
       "primary_references": [
         "plugin/skills/grea-recover/references/跨引擎原生转换规范.md",
-        "plugin/skills/grea/references/测试验收与结果交付.md"
+        "plugin/skills/grea-test/references/测试验收与结果交付.md"
       ]
     },
     {
@@ -554,7 +554,7 @@
       ],
       "primary_references": [
         "plugin/skills/grea-recover/references/跨引擎原生转换规范.md",
-        "plugin/skills/grea/references/测试验收与结果交付.md"
+        "plugin/skills/grea-test/references/测试验收与结果交付.md"
       ]
     },
     {
@@ -571,7 +571,7 @@
       ],
       "primary_references": [
         "plugin/skills/grea-recover/references/跨引擎原生转换规范.md",
-        "plugin/skills/grea/references/测试验收与结果交付.md"
+        "plugin/skills/grea-test/references/测试验收与结果交付.md"
       ]
     },
     {
@@ -587,7 +587,7 @@
       ],
       "primary_references": [
         "plugin/skills/grea-recover/references/跨引擎原生转换规范.md",
-        "plugin/skills/grea/references/测试验收与结果交付.md",
+        "plugin/skills/grea-test/references/测试验收与结果交付.md",
         "plugin/skills/grea/references/开发计划与进度管理.md",
         "plugin/skills/grea-release/references/游戏构建与版本发布.md"
       ]

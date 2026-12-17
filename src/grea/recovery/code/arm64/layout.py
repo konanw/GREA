@@ -17,9 +17,9 @@ class Gap(ValueError):
 
 PRIMITIVE = {1: "void", 2: "bool", 3: "char", 4: "sbyte", 5: "byte", 6: "short", 7: "ushort",
              8: "int", 9: "uint", 10: "long", 11: "ulong", 12: "float", 13: "double",
-             14: "string", 28: "object"}
+             14: "string", 24: "nint", 25: "nuint", 28: "object"}
 WIDTH = dict(bool=1, char=2, sbyte=1, byte=1, short=2, ushort=2, int=4, uint=4,
-             long=8, ulong=8, float=4, double=8, string=8, object=8)
+             long=8, ulong=8, nint=8, nuint=8, float=4, double=8, string=8, object=8)
 VECTOR_ELEMENTS = frozenset(("object","bool","byte","int","uint","long","ulong","float","double","char","string"))
 VECTOR_TYPES = frozenset(k+"[]" for k in VECTOR_ELEMENTS)
 MATRIX_TYPES = frozenset(k+"[,]" for k in VECTOR_ELEMENTS)
@@ -61,6 +61,11 @@ class ValueVector:
 class ReferenceVector:
     element: object
     rank: int = 1
+
+
+@dataclass(frozen=True)
+class Pointer:
+    element: str
 
 
 @dataclass(frozen=True)
@@ -194,6 +199,8 @@ class Layout:
     def type_name(self, kind):
         if isinstance(kind, str):
             return kind
+        if isinstance(kind, Pointer):
+            return kind.element + "*"
         if isinstance(kind, ByReference):
             return kind.direction + " " + self.type_name(kind.element)
         if isinstance(kind, ReferenceVector):
@@ -207,6 +214,12 @@ class Layout:
         from .player_registration import PlayerRegistration
 
         return PlayerRegistration(self)
+
+    @cached_property
+    def instance_layouts(self):
+        from .inflated_bases import InstanceLayouts
+
+        return InstanceLayouts(self)
 
     def signature_kind(self, idx):
         from .player_specializations import projected_signature_kind
@@ -262,6 +275,12 @@ class Layout:
         """A single scalar in an unboxed, exactly-sized value type occupies the corresponding ABI register."""
         if not isinstance(kind, int) or not self.bits[kind] & 1:
             return None
+        if self.types[kind]["flags"] & 0x18 == 0x10:
+            from .explicit_words import explicit_word
+
+            word = explicit_word(self, kind)
+            if word:
+                return word
         values = self.field_map(kind)
         field = values.get(0)
         if len(values) != 1 or not field or field.kind not in WIDTH or self.is_ref(field.kind):

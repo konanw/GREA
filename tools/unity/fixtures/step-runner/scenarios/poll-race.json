@@ -1,0 +1,5 @@
+{"id": "fixture-race-poll", "steps": [
+  {"root": "MainWindow", "click": "@商店"},
+  {"root": "ShopWindow", "click": "BuyButton", "within": "GoodsItem", "itemText": "礼包 2"},
+  {"root": "ConfirmPopup", "click": "m_btnOk", "waitClosed": true, "wait": 0},
+  {"root": "ShopWindow", "wait": 0, "text": ["已售罄：礼包 2"]}]}

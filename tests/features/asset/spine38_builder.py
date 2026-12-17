@@ -5,7 +5,7 @@ the input dictionary uses the same shape ``spine_binary38.read_skeleton`` return
 """
 import struct
 
-from grea.features.asset.spine_binary38 import (ATTACHMENT_TYPES, BLEND_MODES, BONE_TIMELINES, PATH_TIMELINES,
+from grea.recovery.assets.spine_format.binary38 import (ATTACHMENT_TYPES, BLEND_MODES, BONE_TIMELINES, PATH_TIMELINES,
                                                  POSITION_MODES, ROTATE_MODES, SLOT_TIMELINES, SPACING_MODES,
                                                  TRANSFORM_MODES)
 

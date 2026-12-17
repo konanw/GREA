@@ -2,6 +2,7 @@
 #nullable enable
 
 using System.Globalization;
+using System.Reflection;
 using System.Text.Json;
 
 static partial class Trace
@@ -15,8 +16,30 @@ static partial class Trace
     static Dictionary<string, TestObject> boundaryObjects = null!;
     static Dictionary<object, string> boundaryIdentities = null!;
     static readonly Dictionary<object, string> boundaryAllocated = new(ReferenceEqualityComparer.Instance);
+    static readonly Dictionary<Exception, string> boundaryExceptions = new(ReferenceEqualityComparer.Instance);
     static readonly List<BoundaryEvent> boundaryEvents = [];
     static readonly Dictionary<string, int> boundaryCounts = [];
+
+    static readonly Dictionary<string, BoundaryOutcome> classInitializations = [];
+
+    internal static bool ClassReady(string key)
+    {
+        var identity = Text(boundaryTargets.GetProperty(key), "classIdentity");
+        return classInitializations.TryGetValue(identity, out var outcome)
+            && outcome.Values.GetProperty("exception").ValueKind == JsonValueKind.Null;
+    }
+
+    internal static void EnsureClassInitialized(string key)
+    {
+        // Replay failures as well as success without repeating the writes.
+        var identity = Text(boundaryTargets.GetProperty(key), "classIdentity");
+        if (!classInitializations.TryGetValue(identity, out var outcome))
+        {
+            outcome = BeginBoundary(key, []);
+            classInitializations.Add(identity, outcome);
+        }
+        EndBoundary(outcome);
+    }
 
     static void StartBoundary(JsonElement targets, JsonElement step,
                               Dictionary<string, TestObject> objects, Dictionary<object, string> identities)
@@ -25,17 +48,31 @@ static partial class Trace
         if (targets.ValueKind == JsonValueKind.Undefined)
             return;
         boundaryOutcomes = step.GetProperty("boundaries");
+        if (!ReferenceEquals(boundaryObjects, objects))
+            classInitializations.Clear();
         boundaryObjects = objects;
         boundaryIdentities = identities;
         boundaryAllocated.Clear();
+        boundaryExceptions.Clear();
         boundaryEvents.Clear();
         boundaryCounts.Clear();
     }
+
+    // Native runtime throws have no scripted boundary outcome. Retain
+    // the original event identity when the object came from a script.
+    internal static void RecordCaught(Exception error) =>
+        boundaryExceptions.TryAdd(error, $"exception:{boundaryEvents.Count}:{error.GetType().Name}");
+
+    internal static void RecordCleanup() => boundaryEvents.Add(new BoundaryEvent("Finally", []));
 
     static string BoundaryReference(object value)
     {
         if (boundaryIdentities.TryGetValue(value, out var name))
             return name;
+        if (value is Exception exception && boundaryExceptions.TryGetValue(exception, out var origin))
+            return origin;
+        if (value is Type type)
+            return "type:" + type.FullName;
         if (value is string text)
             return "literal:" + Bits(text);
         if (!boundaryAllocated.TryGetValue(value, out name))
@@ -43,11 +80,13 @@ static partial class Trace
             name = $"~{boundaryAllocated.Count}";
             boundaryAllocated.Add(value, name);
         }
-        return name;
+        return value.GetType().IsValueType ? $"{name}:{HeapType(value.GetType())}:{BoxBits(value)}" : name;
     }
 
     static object? BoundaryBits(JsonElement shape, object? value)
     {
+        if (shape.TryGetProperty("unobservable", out var unused) && unused.GetBoolean())
+            return "unobservable";
         if (value is null)
             return null;
         var kind = Text(shape, "kind");
@@ -77,6 +116,19 @@ static partial class Trace
         var values = boundaryOutcomes.GetProperty(key)[index];
         foreach (var write in values.GetProperty("writes").EnumerateArray())
         {
+            if (write.TryGetProperty("staticOwner", out var owner))
+            {
+                var member = write.GetProperty("shape");
+                var type = member.TryGetProperty("managedOwner", out var closed)
+                    ? ResolveType(closed.GetString()!)
+                    : typeof(Trace).Assembly.GetType(owner.GetString()!, throwOnError: true)!;
+                if (HeapType(type) != owner.GetString())
+                    throw new InvalidOperationException("Static write resolved to a different class");
+                var storage = HeapField(type, member, BindingFlags.Static);
+                member.TryGetProperty("record", out var layout);
+                storage.SetValue(null, ReadOperand(storage.FieldType, write.GetProperty("value"), boundaryObjects, layout));
+                continue;
+            }
             var target = boundaryObjects[Text(write, "object")];
             var field = target.Fields[Text(write, "field")];
             var spec = boundaryDeclarations.GetProperty(Text(write, "object")).GetProperty("fields")
@@ -124,7 +176,24 @@ static partial class Trace
     {
         var exception = result.Values.GetProperty("exception");
         if (exception.ValueKind != JsonValueKind.Null)
-            throw new BoundaryThrown(exception.GetString()!);
+        {
+            Exception error = exception.GetString() switch
+            {
+                "IOException" => new System.IO.IOException(),
+                "ObjectDisposedException" => new ObjectDisposedException(null),
+                "SocketException" => new System.Net.Sockets.SocketException(0),
+                "SecurityException" => new System.Security.SecurityException(),
+                "CryptographicException" => new System.Security.Cryptography.CryptographicException(),
+                "UnauthorizedAccessException" => new UnauthorizedAccessException(),
+                "InvalidOperationException" => new InvalidOperationException(),
+                "NullReferenceException" => new NullReferenceException(),
+                "IndexOutOfRangeException" => new IndexOutOfRangeException(),
+                _ => new BoundaryThrown(exception.GetString()!)
+            };
+            var kind = error is BoundaryThrown scripted ? scripted.Kind : error.GetType().Name;
+            boundaryExceptions.Add(error, $"exception:{boundaryEvents.Count}:{kind}");
+            throw error;
+        }
     }
 
     internal static T EndBoundary<T>(BoundaryOutcome result)

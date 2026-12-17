@@ -108,7 +108,7 @@ def prepare(profile,target,output):
 def emit(binding,plan_root,output):
     if not binding:return
     for target,row in binding['spec'].get('nativeBindingHelpers',{}).items():
-        basename={'unity':'UnityMaterialBindings.cs','creator38':'CreatorMaterialBindings.js'}.get(target)
+        basename={'unity':'UnityMaterialBindings.cs'}.get(target)
         if not basename:fail('MATERIAL_HELPER_PATH',target,'Unsupported helper')
         raw=files('grea.recovery.targets').joinpath('materials/ui_color/'+basename).read_bytes()
         if sha(raw)!=row['sha256']:fail('MATERIAL_HELPER_CHANGED',basename,'Regenerate the plan for current native helper code')

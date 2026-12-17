@@ -2,7 +2,7 @@
 from pathlib import Path,PurePosixPath
 from grea.recovery.io import safe, read, load, sha, new_output, write_json, stage_manifest, inside
 from grea.recovery.sources.compiled import fail
-from grea.recovery.targets import unity, cocos
+from grea.recovery.targets import unity
 
 PATH_FIELDS={'assets':('path','fontAssetPath'),'textures':('path',),'bitmapFonts':('path','fontPath'),
              'animations':('path',),'sourcePrefabs':('path',)}
@@ -30,13 +30,13 @@ def replace_slots(document,slots,changes):
         for part in pointer[:-1]:parent=parent[part]
         if parent[pointer[-1]]!=slot['path']:fail('PROJECT_SLOT_STALE',str(pointer),'Path differs from frozen slot')
         if slot['path'] in changes:
-            profile=unity.PROFILE if slot['path'].startswith('Assets/') else cocos.PROFILE
+            profile=unity.PROFILE
             parent[pointer[-1]]=asset_path(changes[slot['path']],profile)
     return result
 
 
 def import_plan_model(document,profile):
-    if profile not in (unity.PROFILE,cocos.PROFILE):fail('PROJECT_PROFILE',profile,'Unsupported native target')
+    if profile!=unity.PROFILE:fail('PROJECT_PROFILE',profile,'Unsupported native target')
     slots=[];assets=[]
     for collection,fields in PATH_FIELDS.items():
         for index,item in enumerate(document.get(collection,[])):
@@ -57,7 +57,7 @@ def import_plan_model(document,profile):
 
 def inspect(candidate,output):
     candidate=safe(candidate);m=stage_manifest(candidate);profile=m.get('targetProfile')
-    if profile not in (unity.PROFILE,cocos.PROFILE):fail('PROJECT_PROFILE',str(candidate),'Expected known target candidate')
+    if profile!=unity.PROFILE:fail('PROJECT_PROFILE',str(candidate),'Expected known target candidate')
     from grea.recovery.layout import locate
     path=(locate(m,'importPlan') if profile==unity.PROFILE
           else 'extensions/grea-recovery-import/import-plan.json')

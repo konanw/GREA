@@ -10,17 +10,16 @@ class RetiredFormatTests(unittest.TestCase):
     def test_grea_alias_produces_the_same_canonical_projects_as_none(self):
         with tempfile.TemporaryDirectory()as temp:
             root=Path(temp).resolve();source=fixture(root/'source').parent
-            none=convert_package(source,'both',root/'none');grea=convert_package(source,'both',root/'grea',format_profile='grea')
+            none=convert_package(source,'unity6',root/'none');grea=convert_package(source,'unity6',root/'grea',format_profile='grea')
             self.assertEqual(none['format']['status'],'not_requested');self.assertEqual(grea['format']['status'],'retired')
             self.assertTrue(any(d['code']=='FORMAT_PROFILE_RETIRED' for d in grea['diagnostics']))
             self.assertFalse(any(d['code']=='FORMAT_PROFILE_RETIRED' for d in none['diagnostics']))
-            for name in ['UnityProject','CocosProject']:
+            for name in ['UnityProject']:
                 plain=load(read(root/'none'/name/'manifest.json'));alias=load(read(root/'grea'/name/'manifest.json'))
                 self.assertEqual(plain['projectLayout'],'grea-project-layout/2.3.0');self.assertEqual(alias['projectLayout'],plain['projectLayout'])
                 # Absolute output roots change the inspected source receipt hash. Confirm each
                 # plan pins its own real manifest and compare all other project content.
-                plans = {"UnityProject":"Assets/Game/Editor/Conversion/import-plan.json",
-                         "CocosProject":"extensions/grea-recovery-import/import-plan.json"}
+                plans = {"UnityProject":"Assets/Game/Editor/Conversion/import-plan.json"}
                 def content(manifest, output):
                     import hashlib
                     files = {row["path"]:row["sha256"] for row in manifest["files"] if not row["path"].startswith("Analysis/")}
@@ -37,7 +36,7 @@ class RetiredFormatTests(unittest.TestCase):
     def test_json_payload_bytes_are_relocated_not_rewritten(self):
         with tempfile.TemporaryDirectory()as temp:
             root=Path(temp).resolve();source=fixture(root/'source').parent
-            convert_package(source,'both',root/'out')
+            convert_package(source,'unity6',root/'out')
             ir=load(read(root/'out/Structured/normalize/ir.json'))
             for asset in [a for a in ir['assets'] if a['kind']=='cc.JsonAsset']:
                 raw=read(root/'out/Structured/normalize'/asset['path'])

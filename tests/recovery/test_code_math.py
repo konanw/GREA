@@ -42,7 +42,7 @@ class StaticMathTests(unittest.TestCase):
                 result=code_math.emit(source,root/'facts/code-model.json',helper,[dict(key='0',module='./rollupPluginModLoBabelHelpers.js'),dict(key='1',module='cc')],root/'out',['mix','degrees'],context=context,typeof_source=body)
             self.assertEqual(result['implementedMethods'],2);self.assertEqual(len(result['pendingMethods']),1);self.assertFalse(result['sourceExecuted']);self.assertTrue(context['processExited'])
             code=(root/'out/Unity/Assets/Game/Scripts/Domain/Math/Curve.cs').read_text();self.assertIn('NoInlining',code);self.assertIn('_grea_recovery_add(a, _grea_recovery_mul(_grea_recovery_sub(b, a), t))',code);self.assertNotIn('classCallCheck',code)
-            ts=(root/'out/Cocos/assets/Game/Domain/Math/Curve.ts').read_text();self.assertIn('static mix(a: number, b: number, t: number): number',ts);self.assertNotIn('vector(',ts)
+            self.assertFalse((root/'out/Cocos').exists())
 
     def test_modified_helper_context_and_unrecognized_review_are_blocked(self):
         with tempfile.TemporaryDirectory()as t:
@@ -75,9 +75,9 @@ class StaticMathTests(unittest.TestCase):
             for language in ['ts','js']:
                 out=root/('out-'+language)
                 with patch.dict(code_math.HELPER_PROFILES,{sha(HELPER.encode()):profile}):
-                    result=convert_package(config.parent,'both',out,code_contract=contract,format_profile='grea',cocos_code_language=language)
+                    result=convert_package(config.parent,'unity6',out,code_contract=contract,format_profile='grea',cocos_code_language=language)
                 self.assertTrue(result['completed']);self.assertEqual(result['codeEmission']['implementedMethods'],2);self.assertEqual(result['format']['status'],'retired');self.assertTrue(any(d['code']=='FORMAT_PROFILE_RETIRED' for d in result['diagnostics']))
-                for target,script in [('UnityProject','Assets/Game/Scripts/Domain/Math/Curve.cs'),('CocosProject','assets/Game/Domain/Math/Curve.'+language)]:
+                for target,script in [('UnityProject','Assets/Game/Scripts/Domain/Math/Curve.cs')]:
                     project=out/target;self.assertTrue((project/script).is_file());m=load(read(project/'manifest.json'))
                     self.assertEqual(m['codeEmission']['scriptPath'],script);self.assertEqual(m['codeEmission']['kind'],code_math.KIND)
                     self.assertEqual(load(read(project/'Analysis/Code/package-code.json'))['sourceBindings'],[])

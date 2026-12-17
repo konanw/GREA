@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 
-ASSETS = Path(__file__).resolve().parents[1] / 'plugin/skills/grea-develop/assets/unity-ui-scenarios'
+ASSETS = Path(__file__).resolve().parents[1] / 'plugin/skills/grea-test/assets/unity-ui-scenarios'
 
 
 def load(name):

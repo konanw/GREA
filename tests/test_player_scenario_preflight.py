@@ -3,7 +3,7 @@ import importlib.util
 from pathlib import Path
 import pytest
 
-PATH = Path(__file__).resolve().parents[1] / 'plugin/skills/grea-develop/assets/unity-ui-scenarios/validate_scenario.py'
+PATH = Path(__file__).resolve().parents[1] / 'plugin/skills/grea-test/assets/unity-ui-scenarios/validate_scenario.py'
 spec = importlib.util.spec_from_file_location('scenario_preflight', PATH)
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)

@@ -152,50 +152,6 @@ class StaticAssetCompletionTests(unittest.TestCase):
             self.assertIn("alphaIsTransparency: 0", texture_meta.read_text())
             self.assertEqual("payloads/", prepared["plan"]["sourceResourceCompletion"]["payloadPrefix"])
 
-    def test_creator_target_descriptors_and_emit_copy_exact_png_meta_without_double_suffix(self):
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            plan, manifest, _, _, _, _ = self._fixture(root, "cocos-3.8.8")
-            prepared = prepare_for_target(plan, manifest, root / "creator-completion")
-            from grea.recovery.targets.cocos import identity
-            frame = next(row for row in prepared["plan"]["assets"] if row["sourceId"] == "gameAsset:" + FRAME)
-            self.assertEqual("sprite", frame["kind"])
-            self.assertEqual(identity(prepared["plan"]["namespace"], frame["sourceId"]), frame["uuid"])
-            creator_meta_path = Path(prepared["output"]) / next(row["source"] for row in prepared["contract"]["payloads"]
-                if row["kind"] == "creator-sprite-meta")
-            creator_meta = json.loads(creator_meta_path.read_text())
-            self.assertEqual(frame["uuid"], creator_meta["uuid"])
-            self.assertEqual("sprite-frame", creator_meta["userData"]["type"])
-            self.assertFalse(any(row["importer"] == "sprite-frame" for row in creator_meta["subMetas"].values()))
-            self.assertIsNone(frame["spriteFrameUuid"])
-            self.assertEqual("creator-native-importer-assigned-v1", frame["spriteFrameUuidPolicy"])
-            self.assertEqual("gameAsset:" + FRAME + "@original",
-                             next(row["sourceId"] for row in prepared["plan"]["assets"] if row["sourceId"].endswith("@original")))
-            texture_asset = prepared["plan"]["sourceResourceCompletion"]["targetAssets"]["creatorTexture2D"][0]
-            self.assertEqual("cc.Texture2D", texture_asset["kind"])
-            from grea.recovery.layout.verify import scan
-            self.assertEqual([], scan([texture_asset["path"]]))
-            self.assertEqual(identity(prepared["plan"]["namespace"], texture_asset["sourceId"]), texture_asset["uuid"])
-            texture_meta_path = Path(prepared["output"]) / next(row["source"] for row in prepared["contract"]["payloads"]
-                if row["kind"] == "creator-texture-meta")
-            texture_meta = json.loads(texture_meta_path.read_text())
-            texture_submeta = next(row for row in texture_meta["subMetas"].values() if row["importer"] == "texture")
-            self.assertEqual(texture_asset["uuid"], texture_meta["uuid"])
-            self.assertEqual(texture_asset["textureUuid"], texture_submeta["uuid"])
-            candidate = root / "creator-candidate"
-            candidate.mkdir()
-            self._write_json(candidate / "manifest.json", {"scopeMode": "asset-selection", "files": []})
-            emitted = emit(prepared["plan"], prepared["output"], candidate, "creator")
-            self.assertEqual(6, len(emitted["files"]))
-            self.assertTrue(emitted["outputManifestSha256"])
-            self.assertTrue(all(not row["path"].endswith(".meta.meta") for row in emitted["files"]))
-            self.assertTrue((candidate / frame["path"]).is_file())
-            self.assertTrue((candidate / (frame["path"] + ".meta")).is_file())
-            candidate_manifest = json.loads((candidate / "manifest.json").read_text())
-            self.assertEqual(6, len(candidate_manifest["files"]))
-            with self.assertRaisesRegex(ValueError, "already owned|filename collision"):
-                emit(prepared["plan"], prepared["output"], candidate, "creator")
-
     def test_emit_rejects_preexisting_target_filename_collision(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

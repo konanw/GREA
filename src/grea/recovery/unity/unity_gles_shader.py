@@ -10,6 +10,8 @@ import json
 from pathlib import Path
 import re
 
+from grea.recovery.unity.unity_shader_variants import keep_runtime_variants
+
 VECTOR_TYPES = {'vec2': 'float2', 'vec3': 'float3', 'vec4': 'float4', 'ivec2': 'int2', 'ivec3': 'int3', 'ivec4': 'int4', 'uvec2': 'uint2', 'uvec3': 'uint3', 'uvec4': 'uint4', 'bvec2': 'bool2', 'bvec3': 'bool3', 'bvec4': 'bool4'}
 MATRIX_UNIFORMS = {'hlslcc_mtx4x4unity_ObjectToWorld': 'unity_ObjectToWorld', 'hlslcc_mtx4x4unity_MatrixVP': 'UNITY_MATRIX_VP', 'hlslcc_mtx4x4unity_WorldToObject': 'unity_WorldToObject', 'hlslcc_mtx4x4glstate_matrix_projection': 'UNITY_MATRIX_P', 'hlslcc_mtx4x4_cylinderMatrix': '_cylinderMatrix'}
 # Unity 6 Built-in renderer declarations from UnityShaderVariables.cginc.
@@ -451,7 +453,7 @@ def shaderlab(t, read_program):
     if not supported_subshaders:
         raise ValueError('No source GLES subshader in ' + name)
     lines += ['}']
-    return ('\n'.join(lines), variant_counts)
+    return (keep_runtime_variants('\n'.join(lines))[0], variant_counts)
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)

@@ -12,6 +12,7 @@ from grea.recovery.sources.compiled import fail
 from grea.recovery.sources.unity_serialized import inspect as inspect_unity, container_kind
 from grea.recovery.providers.assetripper import export as export_unity, fingerprint, TARGET_VERSION
 from grea.recovery.unity.unity_animation_guids import animation_origins, stabilize_animation_guids
+from grea.recovery.unity.unity_field_defaults import fill_candidate
 from grea.recovery.unity.unity_layout import relocate, resource_text_origins
 from grea.recovery.unity.unity_code_model import model as code_model
 from grea.recovery.unity.unity_schemas import frozen_pool, input_paths, layout_pins
@@ -245,13 +246,22 @@ def convert(source,output,provider_python,asset_ripper,budget_seconds=600,depend
     for index,(_,extra) in enumerate(inspections[1:]):shutil.copy2(out/('DependencyInspection-'+str(index))/'typed-objects.json',analysis('dependency-typed-'+str(index)+'.json'))
     animation_sources = []
     resource_text = []
+    source_versions = set()
     for index, (_, receipt) in enumerate(inspections):
         stage=out/('SourceInspection' if index==0 else 'DependencyInspection-'+str(index-1))
         typed = load_typed(stage/'typed-objects.json')
         copy_payloads(stage,analysis('unity-typed-objects.json').parent,typed)
+        source_versions.update(row.get('unityVersion') for row in typed['files'])
         animation_sources.extend(animation_origins(typed, receipt['source']['sha256']))
         resource_text.extend(resource_text_origins(typed, receipt['source']['sha256']))
     del typed
+    field_defaults = fill_candidate(project, source_versions)
+    report['fieldDefaults'] = dict(status=field_defaults['status'], sourceVersions=field_defaults['sourceVersions'],
+                                   files=len(field_defaults['files']), fields=field_defaults['fields'])
+    write_json(analysis('unity-field-defaults.json'), field_defaults)
+    if field_defaults['status'] != 'applied':
+        report['diagnostics'].append(dict(code='UNITY_FIELD_DEFAULTS_SKIPPED', sourceVersions=field_defaults['sourceVersions'],
+            message='A source file has no readable Unity version. Fields newer than the source keep the exporter value 0.'))
     if consumed:
         from grea.recovery.io import inside
         pool=load(read(safe(texture_cache)));cache_rows={r['logicalPath']:r for r in pool['files']}
@@ -312,13 +322,21 @@ def convert(source,output,provider_python,asset_ripper,budget_seconds=600,depend
                                        referencesRewritten=animation_guids['referencesRewritten'])
     write_json(analysis('unity-animation-guids.json'), animation_guids)
     if editable_shaders:
+        from grea.recovery.unity.unity_bundle_provider import bundle_reader
         from grea.recovery.unity.unity_shader_export import promote
-        shaders = promote(project, [(path, receipt['source']['sha256']) for path, receipt in inspections])
+        with bundle_reader(requested_python) as call:
+            shaders = call(promote, project, [(path, receipt['source']['sha256']) for path, receipt in inspections])
         shader_receipt = analysis('unity-shader-export.json')
         write_json(shader_receipt, shaders)
         report['shaderExport'] = dict(receipt=shader_receipt.relative_to(project).as_posix(),
                                       rebuilt=len(shaders['shaders']), failed=len(shaders['failed']),
                                       changedClips=len(shaders['materialCurves']))
+    from grea.recovery.unity.unity_export_repairs import repair_export
+    repairs, report['exportRepairs'] = repair_export(project, [path for path, _ in inspections], requested_python)
+    write_json(analysis('unity-export-repairs.json'), repairs)
+    if repairs['status'] != 'applied':
+        report['diagnostics'].append(dict(code='UNITY_EXPORT_REPAIRS_PARTIAL',
+            message='Some repairs did not run (UnityPy is missing, a source bundle could not be read or a repair failed). Run asset check-conversion and the repairs it names.'))
     # Move provider files with their .meta so every GUID and reference survives.
     from grea.recovery.layout import load_overrides
     overrides,overrides_sha=load_overrides(safe(layout_path) if layout_path else None)

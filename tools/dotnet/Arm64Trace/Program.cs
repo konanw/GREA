@@ -1,9 +1,9 @@
 #nullable enable
 
 using System.Globalization;
+using System.Linq.Expressions;
 using System.Reflection;
 using System.Runtime.CompilerServices;
-using System.Text;
 using System.Text.Json;
 
 static partial class Trace
@@ -21,6 +21,8 @@ static partial class Trace
             TypeCode.Int32 => "int", TypeCode.UInt32 => "uint",
             TypeCode.Int64 => "long", TypeCode.UInt64 => "ulong",
             TypeCode.Single => "float", TypeCode.Double => "double", TypeCode.String => "string",
+            _ when IntPtr.Size == 8 && type == typeof(nint) => "nint",
+            _ when IntPtr.Size == 8 && type == typeof(nuint) => "nuint",
             _ when type == typeof(void) => "void",
             _ => throw new InvalidOperationException($"Unsupported managed scalar {type}"),
         };
@@ -36,6 +38,7 @@ static partial class Trace
             "short" => unchecked((short)bits), "ushort" => (ushort)bits,
             "int" => unchecked((int)bits), "uint" => (uint)bits,
             "long" => unchecked((long)bits), "ulong" => bits,
+            "nint" => unchecked((nint)bits), "nuint" => unchecked((nuint)bits),
             "float" => BitConverter.Int32BitsToSingle(unchecked((int)bits)),
             "double" => BitConverter.Int64BitsToDouble(unchecked((long)bits)),
             _ => throw new InvalidOperationException($"Unsupported parameter type {type}"),
@@ -46,7 +49,8 @@ static partial class Trace
     static string Bits(object value)
     {
         if (value is string text)
-            return Convert.ToHexString(Encoding.Unicode.GetBytes(text)).ToLowerInvariant();
+            // Encode raw UTF-16 code units, including unpaired surrogates.
+            return Convert.ToHexString(System.Runtime.InteropServices.MemoryMarshal.AsBytes(text.AsSpan())).ToLowerInvariant();
         var type = value.GetType();
         if (type.IsEnum)
             value = Convert.ChangeType(value, Enum.GetUnderlyingType(type), CultureInfo.InvariantCulture);
@@ -57,6 +61,7 @@ static partial class Trace
             short v => unchecked((ushort)v), ushort v => v,
             int v => unchecked((uint)v), uint v => v,
             long v => unchecked((ulong)v), ulong v => v,
+            nint v => unchecked((ulong)v), nuint v => v,
             float v => unchecked((uint)BitConverter.SingleToInt32Bits(v)),
             double v => unchecked((ulong)BitConverter.DoubleToInt64Bits(v)),
             _ => throw new InvalidOperationException($"Unsupported managed value {value.GetType()}"),
@@ -68,8 +73,13 @@ static partial class Trace
 
     static string TypeName(Type type)
     {
+        if (type == typeof(object)) return "object";
+        if (type == typeof(string)) return "string";
+        // Vector fixture names use the CLR element name even inside a generic argument.
+        if (type.IsSZArray)
+            return type.FullName!;
         if (!type.IsGenericType)
-            return type.Assembly == typeof(Trace).Assembly ? type.FullName! : Kind(type);
+            return type.IsSZArray || type.Assembly == typeof(Trace).Assembly ? type.FullName! : Kind(type);
         var name = type.GetGenericTypeDefinition().FullName!.Split('`')[0];
         return $"{name}<{string.Join(",", type.GetGenericArguments().Select(TypeName))}>";
     }
@@ -82,9 +92,10 @@ static partial class Trace
         if (start < 0)
             return name switch
             {
-                "string" => typeof(string), "bool" => typeof(bool), "char" => typeof(char),
+                "object" => typeof(object), "string" => typeof(string), "bool" => typeof(bool), "char" => typeof(char),
                 "sbyte" => typeof(sbyte), "byte" => typeof(byte), "short" => typeof(short),
                 "ushort" => typeof(ushort), "int" => typeof(int), "uint" => typeof(uint),
+                "nint" => typeof(nint), "nuint" => typeof(nuint),
                 "long" => typeof(long), "ulong" => typeof(ulong), "float" => typeof(float), "double" => typeof(double),
                 _ => Type.GetType(name) ?? typeof(Trace).Assembly.GetType(name, throwOnError: true)!,
             };
@@ -108,7 +119,7 @@ static partial class Trace
     {
         if (shape.ValueKind != JsonValueKind.Object)
             return MatchesOperand(type, shape.GetString()!);
-        bool byref = Text(shape, "abi") == "byref";
+        bool byref = Text(shape, "abi") is "byref" or "slot";
         return type.IsByRef == byref && TypeName(byref ? type.GetElementType()! : type) == Text(shape, "type");
     }
 
@@ -146,6 +157,8 @@ static partial class Trace
                 SetRecordField(result, leaf.GetProperty("path"), 0, leaf, value.GetProperty(Text(leaf, "key")), objects);
             return result;
         }
+        if (type.IsByRef && value.ValueKind == JsonValueKind.Object && value.TryGetProperty("slot", out _))
+            return ReadOperand(type.GetElementType()!, value.GetProperty("value"), objects);
         return value.ValueKind == JsonValueKind.Object ? objects[Text(value, "object")].Value
             : type == typeof(int).MakeByRefType() ? FromBits(typeof(int), value.GetString()!)
             : type.IsValueType ? FromBits(type, value.GetString()!)
@@ -196,6 +209,10 @@ static partial class Trace
     static TestObject CreateObject(JsonElement spec)
     {
         var fields = new Dictionary<string, FieldInfo[]>();
+        if (spec.TryGetProperty("boxedScalar", out var scalar))
+            return new TestObject(FromBits(ResolveType(scalar.GetString()!), Text(spec, "bits")), fields);
+        if (spec.TryGetProperty("kind", out var kind) && kind.GetString() == "object")
+            return new TestObject(new object(), fields);
         if (spec.TryGetProperty("utf16", out var utf16))
         {
             var bytes = Convert.FromHexString(utf16.GetString()!);
@@ -207,7 +224,14 @@ static partial class Trace
         if (spec.TryGetProperty("length", out var length))
         {
             var element = ResolveType(Text(spec, "type")).GetElementType()!;
-            return new TestObject(Array.CreateInstance(element, length.GetInt32()), fields);
+            var array = Array.CreateInstance(element, length.GetInt32());
+            if (spec.TryGetProperty("elements", out var elements))
+            {
+                var index = 0;
+                foreach (var bits in elements.GetProperty("data").EnumerateArray())
+                    array.SetValue(FromBits(element, bits.GetString()!), index++);
+            }
+            return new TestObject(array, fields);
         }
         var nameOfType = Text(spec, "type");
         // An exact native no-op may have no projected declaration in the source tree.
@@ -263,15 +287,96 @@ static partial class Trace
             return Bits(value);
         }).ToArray();
 
+    // MethodInfo.Invoke copies ref/out arguments back only on normal return.
+    // Use typed locals and a finally block to observe writes preceding a throw.
+    static Func<object?, object?[], object?> ByRefInvoker(MethodInfo method, int[] aliases)
+    {
+        var receiver = Expression.Parameter(typeof(object));
+        var arguments = Expression.Parameter(typeof(object[]));
+        var locals = new List<ParameterExpression>();
+        var setup = new List<Expression>();
+        var writeback = new List<Expression>();
+        var operands = new List<Expression>();
+        foreach (var parameter in method.GetParameters())
+        {
+            var slot = Expression.ArrayAccess(arguments, Expression.Constant(parameter.Position));
+            var type = parameter.ParameterType;
+            if (!type.IsByRef)
+            {
+                operands.Add(Expression.Convert(slot, type));
+                continue;
+            }
+            var first = aliases[parameter.Position];
+            ParameterExpression local;
+            if (first == parameter.Position)
+            {
+                local = Expression.Variable(type.GetElementType()!);
+                locals.Add(local);
+                setup.Add(Expression.Assign(local, Expression.Convert(slot, local.Type)));
+            }
+            else
+                local = (ParameterExpression)operands[first];
+            operands.Add(local);
+            writeback.Add(Expression.Assign(slot, Expression.Convert(local, typeof(object))));
+        }
+        var owner = method.DeclaringType!;
+        Expression? target = method.IsStatic ? null : owner.IsValueType
+            ? Expression.Unbox(receiver, owner) : Expression.Convert(receiver, owner);
+        var call = Expression.Call(target, method, operands);
+        Expression result = method.ReturnType == typeof(void)
+            ? Expression.Block(call, Expression.Constant(null, typeof(object)))
+            : Expression.Convert(call, typeof(object));
+        setup.Add(Expression.TryFinally(result, Expression.Block(writeback)));
+        return Expression.Lambda<Func<object?, object?[], object?>>(
+            Expression.Block(locals, setup), receiver, arguments).Compile();
+    }
+
     static void Main(string[] args)
     {
         using var document = JsonDocument.Parse(File.ReadAllBytes(args[0]));
         var root = document.RootElement;
-        var methods = root.GetProperty("methods").EnumerateObject().ToDictionary(
-            item => int.Parse(item.Name, CultureInfo.InvariantCulture),
-            item => (method: item.Value.GetProperty("nativeNoop").GetBoolean() ? null : BindMethod(item.Value), resultShape: item.Value.GetProperty("result")));
         using var output = new StreamWriter(args[1]) { NewLine = "\n" };
+        var index = -1;
         foreach (var sequence in root.GetProperty("sequences").EnumerateArray())
+        {
+            ++index;
+            try
+            {
+                if (!sequence.TryGetProperty("isolateStatics", out var isolated) || !isolated.GetBoolean())
+                    RunSequence(root, sequence, output);
+                else
+                {
+                    // The same verified DLL, with its own static constructor state.
+                    var context = new System.Runtime.Loader.AssemblyLoadContext(null, isCollectible: true);
+                    try
+                    {
+                        var assembly = context.LoadFromAssemblyPath(typeof(Trace).Assembly.Location);
+                        var entry = assembly.GetType(typeof(Trace).FullName!, throwOnError: true)!
+                            .GetMethod(nameof(RunSequence), BindingFlags.Static | BindingFlags.NonPublic)!;
+                        entry.Invoke(null, new object[] { root, sequence, output });
+                    }
+                    finally { context.Unload(); }
+                }
+            }
+            catch (Exception)
+            {
+                Console.Error.WriteLine($"Managed sequence {index} failed");
+                throw;
+            }
+        }
+    }
+
+    static void RunSequence(JsonElement root, JsonElement sequence, TextWriter output)
+    {
+        var selected = sequence.GetProperty("steps").EnumerateArray()
+            .Select(step => step.GetProperty("method").GetRawText()).Distinct();
+        var methods = selected.ToDictionary(id => int.Parse(id, CultureInfo.InvariantCulture), id =>
+        {
+            var item = root.GetProperty("methods").GetProperty(id);
+            return (method: item.GetProperty("nativeNoop").GetBoolean() ? null : BindMethod(item),
+                    resultShape: item.GetProperty("result"));
+        });
+        var invokers = new Dictionary<(MethodInfo, string), Func<object?, object?[], object?>>();
         {
             var declarations = sequence.GetProperty("objects");
             boundaryDeclarations = declarations;
@@ -300,7 +405,7 @@ static partial class Trace
                 var spec = root.GetProperty("methods").GetProperty(id.GetRawText());
                 object? result = null;
                 string? exception = null;
-                string[] byref = [];
+                var byref = new List<(object? Value, bool Reference)>();
                 if (method is not null)
                 {
                     var receiver = method.IsStatic ? null : objects[Text(step, "receiver")].Value;
@@ -317,35 +422,48 @@ static partial class Trace
                         .ToArray();
                     try
                     {
-                        result = method.Invoke(receiver, arguments);
+                        if (parameters.Any(p => p.ParameterType.IsByRef))
+                        {
+                            var aliases = argsSpec.Select((arg, i) => arg.ValueKind == JsonValueKind.Object
+                                && arg.TryGetProperty("slot", out var slot) ? slot.GetInt32() : i).ToArray();
+                            var key = (method, string.Join(",", aliases));
+                            if (!invokers.TryGetValue(key, out var invoke))
+                                invokers.Add(key, invoke = ByRefInvoker(method, aliases));
+                            try { result = invoke(receiver, arguments); }
+                            catch (Exception error) { throw new TargetInvocationException(error); }
+                        }
+                        else
+                            result = method.Invoke(receiver, arguments);
                     }
                     catch (TargetInvocationException error) when (error.InnerException is BoundaryThrown scripted)
                     {
                         exception = scripted.Kind;
                     }
-                    catch (TargetInvocationException error) when (error.InnerException is NullReferenceException or IndexOutOfRangeException)
+                    catch (TargetInvocationException error) when (error.InnerException is NullReferenceException or IndexOutOfRangeException or ArrayTypeMismatchException or System.IO.IOException
+                        or OverflowException or ObjectDisposedException or System.Net.Sockets.SocketException or System.Security.SecurityException
+                        or System.Security.Cryptography.CryptographicException or UnauthorizedAccessException
+                        || error.InnerException is InvalidOperationException scriptedError && boundaryExceptions.ContainsKey(scriptedError))
                     {
                         exception = error.InnerException.GetType().Name;
                     }
-                    var byrefBits = new List<string>();
                     for (int i = 0; i < parameters.Length; i++)
                     {
                         if (!parameters[i].ParameterType.IsByRef)
                             continue;
-                        if (argsSpec[i].ValueKind == JsonValueKind.Object)
+                        if (argsSpec[i].ValueKind == JsonValueKind.Object && argsSpec[i].TryGetProperty("object", out _))
                         {
                             var name = Text(argsSpec[i], "object");
                             objects[name] = objects[name] with { Value = arguments[i]! };
                         }
                         else
-                            byrefBits.Add(Bits(arguments[i]!));
+                            byref.Add((arguments[i], !parameters[i].ParameterType.GetElementType()!.IsValueType));
                     }
-                    byref = byrefBits.ToArray();
                 }
                 if (useHeap)
                 {
-                    var snapshot = HeapSnapshot(result, resultShape, objects, heap);
-                    AddCallEffects(snapshot, exception, byref);
+                    spec.TryGetProperty("resultRecord", out var resultRecord);
+                    var snapshot = HeapSnapshot(result, resultShape, objects, heap, resultRecord, byref, identities);
+                    AddCallEffects(snapshot, exception);
                     output.WriteLine(JsonSerializer.Serialize(snapshot));
                     continue;
                 }
@@ -357,26 +475,45 @@ static partial class Trace
                     return value is null ? null : path[^1].FieldType.IsValueType ? Bits(value) : ReferenceBits(value, identities);
                 }
                 var states = objects.ToDictionary(item => item.Key, item =>
-                    item.Value.Fields.ToDictionary(f => f.Key, f => FieldBits(f.Value, item.Value.Value,
-                        declarations.GetProperty(item.Key).GetProperty("fields").GetProperty(f.Key))));
+                {
+                    var state = item.Value.Fields.ToDictionary(f => f.Key, f => FieldBits(f.Value, item.Value.Value,
+                        declarations.GetProperty(item.Key).GetProperty("fields").GetProperty(f.Key)));
+                    if (item.Value.Value is string text)
+                        state["utf16"] = Bits(text);
+                    // Vector fixtures report every element after the call.
+                    if (item.Value.Value is Array array)
+                    {
+                        var spec = declarations.GetProperty(item.Key);
+                        var indices = Enumerable.Range(0, array.Length);
+                        if (spec.TryGetProperty("referenceItems", out _))
+                            state["elements"] = indices.Select(i => array.GetValue(i) is object value
+                                ? ReferenceBits(value, identities) : null).ToArray();
+                        else if (spec.TryGetProperty("recordItems", out var record))
+                            state["elements"] = indices.Select(i => EncodeRecord(array.GetValue(i)!, record, identities)).ToArray();
+                        else if (spec.TryGetProperty("elements", out _))
+                            state["elements"] = indices.Select(i => Bits(array.GetValue(i)!)).ToArray();
+                    }
+                    return state;
+                });
                 var resultKind = resultShape.ValueKind == JsonValueKind.String ? resultShape.GetString()! : "";
                 object? bits = result is null ? null : resultShape.ValueKind == JsonValueKind.Object
                     ? TraceRecord(result, resultShape) : resultKind == "record"
                     ? EncodeRecord(result, spec.GetProperty("resultRecord"), identities)
                     : resultKind.StartsWith("ref:", StringComparison.Ordinal) ? ReferenceBits(result, identities) : Bits(result);
                 var trace = new Dictionary<string, object?> { ["result"] = bits, ["objects"] = states };
-                AddCallEffects(trace, exception, byref);
+                if (byref.Count != 0)
+                    trace["byref"] = byref.Select(slot => slot.Value is null ? null
+                        : slot.Reference ? ReferenceBits(slot.Value, identities) : Bits(slot.Value)).ToArray();
+                AddCallEffects(trace, exception);
                 output.WriteLine(JsonSerializer.Serialize(trace));
             }
         }
     }
 
-    static void AddCallEffects(Dictionary<string, object?> trace, string? exception, string[] byref)
+    static void AddCallEffects(Dictionary<string, object?> trace, string? exception)
     {
         AddBoundaryEffects(trace);
         if (exception is not null)
             trace["exception"] = exception;
-        if (byref.Length != 0)
-            trace["byref"] = byref;
     }
 }

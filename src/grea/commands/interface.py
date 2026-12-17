@@ -9,6 +9,7 @@ import tempfile
 from pathlib import Path
 
 from grea import __version__
+from grea.common import GreaError
 from .catalog import commands
 from grea.contracts.command import nonfinite, parameters
 from grea.features.catalog import MODULES
@@ -167,7 +168,9 @@ def run_declared(command, args, raw):
 
         value = dispatch(command.operation, vars(args))
         return CommandResult(value, {"ok": 0, "partial": 1, "error": 2}[value["status"]])
-    return command.handler(args, raw, command.parser)
+    from grea.features.unitypy_commands import delegate
+
+    return delegate(command.module, command.name, raw) or command.handler(args, raw, command.parser)
 
 
 def run_command(module, action, raw, request_file=None):
@@ -219,9 +222,11 @@ def run_command(module, action, raw, request_file=None):
             code = error.code if isinstance(error.code, int) else int(error.code is not None)
             if isinstance(error.code, str):
                 errors.write(error.code)
-        except (OSError, ValueError, RuntimeError) as error:
+        except (OSError, ValueError, RuntimeError, GreaError) as error:
             errors.write(str(error))
             code = 2
+            if isinstance(error, GreaError):
+                structured_error = error.as_dict()
         errors.seek(0)
         diagnostics = errors.read().strip()
     status = {0: "ok", 1: "partial", 2: "error", 3: "blocked"}.get(code, "error")

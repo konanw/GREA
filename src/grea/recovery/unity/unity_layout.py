@@ -22,7 +22,7 @@ YAML_SUFFIXES={'.prefab','.unity','.asset','.mat','.controller','.overridecontro
 CLASS_KINDS={'213':'sprite','43':'model','48':'shader','49':'data','687078895':'atlas','74':'animation','91':'controller','221':'controller','134':'data','62':'data'}
 # Package runtime files found by Resources name (TextMesh Pro); never treated as game tables.
 PACKAGE_RESOURCES={'tmp settings','linebreaking leading characters','linebreaking following characters'}
-SPINE_TAILS=('_SkeletonData.asset','_Atlas.asset','.skel.bytes','.skel','.json','.atlas.txt','.atlas.bytes','.atlas','_Material.mat','_Controller.controller')
+SPINE_TAILS=('_SkeletonData.asset','_Atlas.asset','.skel.bytes','.skel38.bytes','.json38.bytes','.spine43.bytes','.creatorspine','.skel','.json','.atlas.txt','.atlas.bytes','.atlas','_Material.mat','_Controller.controller')
 _GUID=re.compile(rb'guid: ([0-9a-f]{32})')
 
 

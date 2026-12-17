@@ -77,7 +77,7 @@ def discover(root,output):
                 for p in sorted(children):
                     if p.is_dir() and not p.is_symlink() and p.name.startswith(('extraction-','source-work-','static-','source')):
                         case['sourceEvidence'].append(dict(path=p.relative_to(folder).as_posix(),kind='declared_analysis_directory',parsedBody=False))
-        if case['engineHint']['family']=='cocos':case['targets']=['unity6','cocos38']
+        if case['engineHint']['family']=='cocos':case['targets']=['unity6']
         body_evidence=[x for x in case['sourceEvidence'] if x['kind']!='identity_metadata']
         case['availability']='inspectable_evidence' if body_evidence else 'declared_reference_only' if case.get('declaredSourceReference') else 'blocked_source'
         if case['engineHint']['family']=='unknown':case['diagnostics'].append(dict(code='SOURCE_PROFILE_UNKNOWN',message='Source body must be inspected; no fallback reader'))

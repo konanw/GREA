@@ -410,56 +410,8 @@
       }
     },
     {
-      "id": "cocos_convert",
-      "canonical_id": "cocos_convert",
-      "platforms": {
-        "Darwin": {
-          "adapter": "implemented",
-          "requires_provider": false,
-          "native_validation": "not_run_per_tool",
-          "verification_scope": "See run-specific native CI and business reports; declarations are not proof."
-        },
-        "Windows": {
-          "adapter": "implemented",
-          "requires_provider": false,
-          "native_validation": "not_run_per_tool",
-          "verification_scope": "See run-specific native CI and business reports; declarations are not proof."
-        },
-        "Linux": {
-          "adapter": "implemented",
-          "requires_provider": false,
-          "native_validation": "not_run_per_tool",
-          "verification_scope": "See run-specific native CI and business reports; declarations are not proof."
-        }
-      }
-    },
-    {
       "id": "cocos_modules",
       "canonical_id": "cocos_modules",
-      "platforms": {
-        "Darwin": {
-          "adapter": "implemented",
-          "requires_provider": false,
-          "native_validation": "not_run_per_tool",
-          "verification_scope": "See run-specific native CI and business reports; declarations are not proof."
-        },
-        "Windows": {
-          "adapter": "implemented",
-          "requires_provider": false,
-          "native_validation": "not_run_per_tool",
-          "verification_scope": "See run-specific native CI and business reports; declarations are not proof."
-        },
-        "Linux": {
-          "adapter": "implemented",
-          "requires_provider": false,
-          "native_validation": "not_run_per_tool",
-          "verification_scope": "See run-specific native CI and business reports; declarations are not proof."
-        }
-      }
-    },
-    {
-      "id": "cocos_project",
-      "canonical_id": "cocos_project",
       "platforms": {
         "Darwin": {
           "adapter": "implemented",
@@ -1658,6 +1610,30 @@
       }
     },
     {
+      "id": "spine43",
+      "canonical_id": "spine43",
+      "platforms": {
+        "Darwin": {
+          "adapter": "implemented",
+          "requires_provider": false,
+          "native_validation": "not_run_per_tool",
+          "verification_scope": "See run-specific native CI and business reports; declarations are not proof."
+        },
+        "Windows": {
+          "adapter": "implemented",
+          "requires_provider": false,
+          "native_validation": "not_run_per_tool",
+          "verification_scope": "See run-specific native CI and business reports; declarations are not proof."
+        },
+        "Linux": {
+          "adapter": "implemented",
+          "requires_provider": false,
+          "native_validation": "not_run_per_tool",
+          "verification_scope": "See run-specific native CI and business reports; declarations are not proof."
+        }
+      }
+    },
+    {
       "id": "spirv-cross",
       "canonical_id": "spirv-cross",
       "platforms": {
@@ -2450,6 +2426,6 @@
       }
     }
   ],
-  "count": 102,
+  "count": 101,
   "scope": "Static routing declarations, no probes or native/business success inference."
 }

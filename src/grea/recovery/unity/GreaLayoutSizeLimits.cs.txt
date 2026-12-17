@@ -1,0 +1,34 @@
+using System;
+using System.Reflection;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace Grea.Compatibility
+{
+    /// <summary>
+    /// Turns off the maximum size that ugui 2.6 added to layout elements. A layout group reports the sum of its children
+    /// as its maximum, and that cuts the preferred size of an Image on the same object: a row whose children are all
+    /// hidden collapses to height 0. This project's interface was laid out by an older ugui and sets no maximum, so every
+    /// element reports "no maximum" here. Remove this file before using maxWidth, maxHeight or the Clamped fit mode.
+    /// </summary>
+    internal static class GreaLayoutSizeLimits
+    {
+        // Before any UI is built: the JIT may keep the current value of a static readonly field in the methods that read it.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+#if UNITY_EDITOR
+        [UnityEditor.InitializeOnLoadMethod]
+#endif
+        private static void Apply()
+        {
+            Func<ILayoutElement, float> none = _ => -1f;
+            foreach (var name in new[] { "k_GetMaxWidth", "k_GetMaxHeight" })
+            {
+                var field = typeof(LayoutUtility).GetField(name, BindingFlags.Static | BindingFlags.NonPublic);
+                if (field == null)
+                    Debug.LogError("LayoutUtility." + name + " is gone; check how this ugui version limits preferred sizes");
+                else
+                    field.SetValue(null, none);
+            }
+        }
+    }
+}

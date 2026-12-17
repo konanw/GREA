@@ -63,6 +63,10 @@
               "type": "number",
               "exclusiveMinimum": 0,
               "default": 30
+            },
+            "clockEnv": {
+              "type": "string",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
             }
           }
         },
@@ -82,6 +86,14 @@
               "items": {
                 "type": "string",
                 "pattern": "^[^\\x00]*$"
+              }
+            },
+            "launcher": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[^\\x00]+$"
               }
             },
             "timeoutSeconds": {
@@ -191,6 +203,332 @@
           "minimum": 0,
           "maximum": 1,
           "default": 0
+        },
+        "beforePlayer": {
+          "type": "object",
+          "required": [
+            "command"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "command": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[^\\x00]+$"
+              },
+              "minItems": 1
+            },
+            "timeoutSeconds": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "default": 60
+            }
+          }
+        },
+        "driver": {
+          "type": "object",
+          "required": [
+            "command"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "command": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[^\\x00]+$"
+              },
+              "minItems": 1
+            },
+            "timeoutSeconds": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "default": 600
+            },
+            "closeSeconds": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "default": 30
+            }
+          }
+        },
+        "rerun": {
+          "type": "object",
+          "required": [
+            "max"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "max": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 5
+            },
+            "workers": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            },
+            "clockProbe": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "required": [
+                    "timeOfDay"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "timeOfDay": {
+                      "type": "string",
+                      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d(:[0-5]\\d)?$"
+                    },
+                    "utcOffset": {
+                      "type": "string",
+                      "pattern": "^[+-](0\\d|1[0-4]):[0-5]\\d$",
+                      "default": "+00:00"
+                    },
+                    "weekdays": {
+                      "type": "array",
+                      "items": {
+                        "enum": [
+                          "mon",
+                          "tue",
+                          "wed",
+                          "thu",
+                          "fri",
+                          "sat",
+                          "sun"
+                        ]
+                      },
+                      "minItems": 1,
+                      "uniqueItems": true
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "at"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "at": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "offsetSeconds"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "offsetSeconds": {
+                      "type": "number",
+                      "minimum": -31622400,
+                      "maximum": 31622400
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "clock": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": [
+                "timeOfDay"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "timeOfDay": {
+                  "type": "string",
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d(:[0-5]\\d)?$"
+                },
+                "utcOffset": {
+                  "type": "string",
+                  "pattern": "^[+-](0\\d|1[0-4]):[0-5]\\d$",
+                  "default": "+00:00"
+                },
+                "weekdays": {
+                  "type": "array",
+                  "items": {
+                    "enum": [
+                      "mon",
+                      "tue",
+                      "wed",
+                      "thu",
+                      "fri",
+                      "sat",
+                      "sun"
+                    ]
+                  },
+                  "minItems": 1,
+                  "uniqueItems": true
+                }
+              }
+            },
+            {
+              "type": "object",
+              "required": [
+                "at"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "required": [
+                "offsetSeconds"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "offsetSeconds": {
+                  "type": "number",
+                  "minimum": -31622400,
+                  "maximum": 31622400
+                }
+              }
+            }
+          ]
+        },
+        "textAudit": {
+          "type": "object",
+          "required": [],
+          "additionalProperties": false,
+          "properties": {
+            "mode": {
+              "enum": [
+                "report",
+                "fail"
+              ],
+              "default": "report"
+            },
+            "ignore": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[^\\x00]+$"
+              },
+              "uniqueItems": true
+            },
+            "patterns": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "id",
+                  "pattern"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-][A-Za-z0-9_.-]*(/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$"
+                  },
+                  "pattern": {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "^[^\\x00]+$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "captureWindows": {
+          "type": "object",
+          "required": [],
+          "additionalProperties": false,
+          "properties": {
+            "always": {
+              "type": "boolean",
+              "default": false
+            },
+            "perWindow": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10,
+              "default": 2
+            },
+            "window": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[^\\x00]+$"
+            },
+            "skip": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[^\\x00]+$"
+              },
+              "uniqueItems": true
+            },
+            "settleSeconds": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 30,
+              "default": 2
+            }
+          }
+        },
+        "failureRules": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "class",
+              "pattern"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-][A-Za-z0-9_.-]*(/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$"
+              },
+              "pattern": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[^\\x00]+$"
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[^\\x00]+$"
+              },
+              "cases": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "^[^\\x00]+$"
+                },
+                "uniqueItems": true
+              },
+              "class": {
+                "enum": [
+                  "environment",
+                  "known",
+                  "clock"
+                ]
+              }
+            }
+          }
         }
       }
     },
@@ -278,6 +616,71 @@
           "seedMaxAgeSeconds": {
             "type": "number",
             "exclusiveMinimum": 0
+          },
+          "clock": {
+            "oneOf": [
+              {
+                "type": "object",
+                "required": [
+                  "timeOfDay"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "timeOfDay": {
+                    "type": "string",
+                    "pattern": "^([01]\\d|2[0-3]):[0-5]\\d(:[0-5]\\d)?$"
+                  },
+                  "utcOffset": {
+                    "type": "string",
+                    "pattern": "^[+-](0\\d|1[0-4]):[0-5]\\d$",
+                    "default": "+00:00"
+                  },
+                  "weekdays": {
+                    "type": "array",
+                    "items": {
+                      "enum": [
+                        "mon",
+                        "tue",
+                        "wed",
+                        "thu",
+                        "fri",
+                        "sat",
+                        "sun"
+                      ]
+                    },
+                    "minItems": 1,
+                    "uniqueItems": true
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "required": [
+                  "at"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "required": [
+                  "offsetSeconds"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "offsetSeconds": {
+                    "type": "number",
+                    "minimum": -31622400,
+                    "maximum": 31622400
+                  }
+                }
+              }
+            ]
           },
           "prepare": {
             "type": "object",

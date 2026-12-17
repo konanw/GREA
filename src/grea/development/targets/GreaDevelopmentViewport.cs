@@ -1,6 +1,8 @@
 using System;
 using UnityEngine;
 
+[assembly: UnityEngine.Scripting.AlwaysLinkAssembly]
+
 namespace GreaDevelopment.Tools {
     /// <summary>
     /// Emulated screen for background QA Players. A batch-mode Player reports a fixed 640x480 Screen whatever size
@@ -82,6 +84,17 @@ namespace GreaDevelopment.Tools {
         }
 
         void LateUpdate() => Redirect();
+
+        /// <summary>A visible (non-batch) Player shows the viewport letterboxed in its window, so a foreground run
+        /// can be watched while layout and captures stay at the requested size.</summary>
+        void OnGUI() {
+            if (Application.isBatchMode || Texture == null || Event.current.type != EventType.Repaint) return;
+            GL.Clear(true, true, Color.black);
+            var scale = Mathf.Min((float)Screen.width / Texture.width, (float)Screen.height / Texture.height);
+            float w = Texture.width * scale, h = Texture.height * scale;
+            GUI.DrawTexture(new Rect((Screen.width - w) * 0.5f, (Screen.height - h) * 0.5f, w, h), Texture,
+                ScaleMode.StretchToFill, false);
+        }
 
         void Redirect() {
             if (Texture == null) return;

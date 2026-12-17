@@ -23,12 +23,22 @@ def _merge_conversion_parameters(sub):
 @actions.handle("merge-conversion")
 def _merge_conversion(args, *, usage_parser):
     from grea.development.conversion_merge import merge
+    from grea.common import GreaError
+    from grea.providers import unitypy_python
+    from grea.recovery.unity.unity_export_repairs import repair_merged
     from .third_party_scripts import ugui_catalog
 
     def package_scripts(project):
         return {name: guid for assembly in ugui_catalog(project).values() for name, guid in assembly.items()}
 
-    result = merge(args.manifest, args.expected_manifest, args.output, package_scripts)
+    def repair(candidate, directories, baseline):
+        try:
+            python = unitypy_python()
+        except GreaError:  # the merged project is kept; its receipt reports every bundle as unreadable
+            python = None
+        return repair_merged(candidate, directories, baseline, python=python)
+
+    result = merge(args.manifest, args.expected_manifest, args.output, package_scripts, repair)
     return result, int(result["status"] == "partial")
 
 

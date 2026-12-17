@@ -1,4 +1,5 @@
 """Application bindings shared by the installer and the recovery feature commands."""
+import importlib.util
 import json
 import os
 import subprocess
@@ -35,6 +36,13 @@ def provider_path(tool_id, supplied=None):
     if entry.get('configuration_source'):
         return command(entry)[0]
     return str(resolve(tool_id))
+
+
+def unitypy_python():
+    """Interpreter of the managed UnityPy, or None when this environment already has UnityPy."""
+    if importlib.util.find_spec('UnityPy'):
+        return None
+    return provider_path('unitypy')
 
 
 def unity_editor(version='6000.6.2f1'):

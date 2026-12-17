@@ -163,9 +163,14 @@ def normalize(manifest_path, output, *, audio_provider=None):
             cocos38=m.get('sourceProfile')=='cocos-3.8.7-bundle'
             cocos34=m.get('sourceProfile')=='cocos-3.4.1-bundle'
             cocos3=cocos38 or cocos34
+            # Kinds another package stage converts from the decoded record; the graph keeps only the original.
+            staged={'cc.Asset':'a Spine closure reads atlas text','sp.SkeletonData':'the Spine closure stage converts it',
+                    'cc.SpriteAtlas':'the named atlas index carries it','cc.AnimationClip':'the animation stage converts it',
+                    'cc.BufferAsset':'the loadable asset index carries its bytes','cc.Material':'native mode translates the 2D effects sprites use',
+                    'cc.EffectAsset':'native mode translates the 2D effects sprites use'}
             if cocos34 and kind not in ('cc.SpriteFrame','cc.Texture2D','cc.ImageAsset','cc.TTFFont','cc.AudioClip','cc.JsonAsset','cc.Prefab','cc.Scene','cc.SceneAsset','cc.BitmapFont','redirect','native'):
                 result['quarantinedAssets'].append(dict(sourceId=sid,kind=kind,reason='COCOS34_RESOURCE_PROFILE_ONLY'))
-                diagnostics.append(diagnostic('COCOS34_RESOURCE_PROFILE_ONLY',asset.get('importPath',sid),'3.4.1 '+str(kind)+' semantics need a dedicated adapter; original retained',sid));continue
+                diagnostics.append(diagnostic('COCOS34_RESOURCE_PROFILE_ONLY',asset.get('importPath',sid),'3.4.1 '+str(kind)+' is outside the normalized graph; original retained'+('; '+staged[kind] if kind in staged else ', no stage converts it'),sid));continue
             if m.get('sourceProfile')=='cocos-2.1.2-resource' and kind not in ('cc.SpriteFrame','cc.Texture2D','cc.TTFFont','cc.AudioClip'):
                 result['quarantinedAssets'].append(dict(sourceId=sid,kind=kind,reason='LEGACY_RESOURCE_ONLY'))
                 diagnostics.append(diagnostic('LEGACY_RESOURCE_ONLY',asset.get('importPath',sid),'2.1.2 graph, clip and other semantics require a dedicated adapter',sid));continue
@@ -482,6 +487,41 @@ def node_ir(namespace, index, obj):
                 size=size, anchor=anchor,
                 active=obj.get('_active',True), color=color,
                 opacity=obj.get('_opacity',255), components=[ref(v,namespace) for v in obj.get('_components',[])]), gaps
+
+
+def project_label_base(entry):
+    """Project a 3.x script component whose class extends cc.Label onto the shared Label IR.
+
+    Returns ``(projected, gaps)``. The projection keeps the serialized font
+    reference unresolved; callers resolve it in their own identity space.
+    Fields the subclass declares surface as ``unknown component field`` gaps.
+    """
+    import copy
+    from .sources import creator3_controls
+    record = entry.get('sourceData') or {}
+    namespace, _, index = entry['sourceId'].partition('#')
+    value = copy.deepcopy(record)
+    value['__type__'] = 'cc.Label'
+    for field in ('__prefab', '_color', '_customMaterial'):
+        value.pop(field, None)
+    value['_materials'] = [record['_customMaterial']] if record.get('_customMaterial') else []
+    gaps = creator3_controls.label_value(value, record)
+    projected, missing = component_ir(namespace, index, value)
+    projected.update(sourceId=entry['sourceId'], node=entry['node'], type='cc.Label', sourceScriptType=entry['type'])
+    return projected, gaps + missing
+
+
+def system_font_labels(ir, label_types=()):
+    """Return ``(system, explicit)`` Label records, including projected Label subclasses of ``label_types``."""
+    labels = []
+    for component in ir.get('components', []):
+        if component.get('type') == 'cc.Label':
+            labels.append(component)
+        elif component.get('type') in label_types and isinstance(component.get('sourceData'), dict):
+            labels.append(project_label_base(component)[0])
+    system = [c for c in labels if c.get('supported') is not False and c.get('systemFont') is True and c.get('font') is None]
+    explicit = [c for c in labels if c.get('font') is not None]
+    return system, explicit
 
 
 def component_ir(namespace, index, obj, *, source_profile=None, source_objects=()):

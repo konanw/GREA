@@ -48,6 +48,7 @@ RUN["oneOf"] = [{"required": ["plan"]}, {"required": ["batches"]}]
 MERGE = _request(dict(
     project=_PATH,
     batches=_array(_object(dict(project=_PATH, receipt=_FILE), ("project",)), 1),
+    bundles=_array(_PATH, 1),
 ), ("project", "batches"))
 
 

@@ -18,7 +18,7 @@ import subprocess
 from typing import Any
 
 from grea.recovery import io
-from grea.recovery.prefab.prefab_font_binding import resolve_ir_macos_system_font_files
+from grea.recovery.prefab.prefab_font_binding import resolve_ir_macos_system_font_files, source_font_defaults
 from grea.recovery.prefab.prefab_system_fonts import prepare as prepare_unity_system_fonts
 from grea.recovery.prefab.prefab_system_fonts import prepare_static_coretext_sdf_plan, prepare_static_inputs
 from grea.recovery.sources.compiled import fail
@@ -157,10 +157,14 @@ def prepare(
 
     ir = _json(ir_raw, str(ir_path))
     source_manifest = _json(manifest_raw, str(manifest_path))
-    if (ir.get("sourceProfile") != "cocos-2.4.15-bundle"
-            or source_manifest.get("sourceProfile") != "cocos-2.4.15-bundle"
-            or source_manifest.get("sourceVersion") != "2.4.15"):
-        _request_error("SOURCE_FONT_PROFILE_UNSUPPORTED", str(ir_path), "Inputs must declare Cocos Creator 2.4.15 bundle profile")
+    defaults = source_font_defaults(source_manifest.get("sourceProfile"))
+    if (defaults is None or ir.get("sourceProfile") != defaults["sourceProfile"]
+            or source_manifest.get("sourceVersion") != defaults["sourceVersion"]):
+        _request_error("SOURCE_FONT_PROFILE_UNSUPPORTED", str(ir_path),
+                       "Inputs must declare a Cocos bundle profile with pinned Label system-font defaults")
+    label_types = request.get("labelTypes", [])
+    if not isinstance(label_types, list) or not all(isinstance(t, str) and t for t in label_types):
+        _request_error("SOURCE_FONT_REQUEST_SCHEMA", str(request_file), "labelTypes must list script component types")
     if ir.get("sourceManifestSha256") != manifest_sha:
         _request_error("SOURCE_FONT_SOURCE_MANIFEST_MISMATCH", str(ir_path), "IR does not pin the exact source-manifest bytes")
 
@@ -172,7 +176,7 @@ def prepare(
 
     # CoreText is a read-only query of this macOS host. Its own receipt freezes
     # the input hashes; these additional reads detect changes across the call.
-    resolved = resolve_ir_macos_system_font_files(ir_path, manifest_path)
+    resolved = resolve_ir_macos_system_font_files(ir_path, manifest_path, label_types)
     raw_resolution_path = out / "coretext-resolution.json"
     io.write_json(raw_resolution_path, resolved.record)
     raw_resolution = io.read(raw_resolution_path, max_bytes=INPUT_MAX_BYTES)
@@ -286,8 +290,8 @@ def prepare(
         "status": status,
         "requestSha256": request_sha,
         "inputs": inputs,
-        "sourceVersion": "2.4.15",
-        "sourceProfile": "cocos-2.4.15-bundle",
+        "sourceVersion": defaults["sourceVersion"],
+        "sourceProfile": defaults["sourceProfile"],
         "sourceOSIdentityVerified": False,
         "visualEquivalent": False,
         "resolutionStatus": resolved.status,
@@ -628,14 +632,19 @@ def _generation_failure(preparation_path: Path, preparation_sha: str, prep: dict
     }
 
 
-def conversion_plan_inputs(ir_path, source_manifest, output):
-    """Prepare verified Unity plan arguments for an explicit CoreText conversion."""
+def conversion_plan_inputs(ir_path, source_manifest, output, label_types=()):
+    """Prepare verified Unity plan arguments for an explicit CoreText conversion.
+
+    ``label_types`` lists script component types whose class extends cc.Label (native-control
+    conversion projects their base fields); they are pinned in the request.
+    """
     from grea.recovery.sources.containers import fingerprint
     output = io.new_output(output, [ir_path, source_manifest])
     request = output / "request.json"
     io.write_json(request, {
         "schema": SCHEMA, "schemaVersion": SCHEMA_VERSION,
         "unityPopulationPolicy": "coretext-static-fallbacks-v1",
+        **({"labelTypes": sorted(label_types)} if label_types else {}),
         "ir": {"path": str(ir_path), "sha256": fingerprint(ir_path)},
         "sourceManifest": {"path": str(source_manifest), "sha256": fingerprint(source_manifest)},
     })

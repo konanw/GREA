@@ -16,7 +16,7 @@ def uleb(data, offset, end):
     raise Gap("invalid unwind-table integer")
 
 
-def protected_sites(elf, entry, size):
+def protected_sites(elf, entry, size, *, include_empty=False):
     if entry not in elf.exception_tables:
         return []
     addr = elf.exception_tables[entry]
@@ -45,8 +45,8 @@ def protected_sites(elf, entry, size):
         if not previous <= begin <= size-count or pad>=size:
             raise Gap("invalid exception call-site range")
         previous = begin+count
-        if pad:
-            sites.append((entry+begin,entry+begin+count,entry+pad,action))
+        if pad or include_empty:
+            sites.append((entry+begin,entry+begin+count,entry+pad if pad else 0,action))
     return sites
 
 
@@ -303,7 +303,7 @@ def captured_catch_continuation(flow, site):
     return pad + 60, {reg_key(register)}, reg_key(captured[1]), flow.registration.kind(type_index)
 
 
-def managed_rethrow_wrapper(flow, address, rtti_page, rtti_add):
+def managed_rethrow_wrapper(flow, address, rtti_page, rtti_add, *, require_no_handlers=False):
     """Verify a nonreturning wrapper that throws its input managed exception."""
     from capstone import Cs, CS_ARCH_ARM64, CS_MODE_LITTLE_ENDIAN
     from .components import exact_body, immediate
@@ -313,7 +313,7 @@ def managed_rethrow_wrapper(flow, address, rtti_page, rtti_add):
 
     def operations(entry, size):
         extent = layout.elf.extents.get(entry)
-        if extent is None or extent[1] != size:
+        if extent is None or extent[1] != size or (require_no_handlers and entry in layout.elf.exception_tables):
             return []
         return [(op, args) for _, _, op, args in decoder.disasm_lite(exact_body(layout, entry), entry)]
 

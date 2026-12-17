@@ -337,18 +337,10 @@ class PrefabMaterialTests(unittest.TestCase):
     def test_binding_helpers_use_native_asset_creation_and_persisted_readback_apis(self):
         target = Path(__file__).parents[3] / "src/grea/recovery/targets/materials/ui_color"
         unity = (target / "UnityMaterialBindings.cs").read_text()
-        creator = (target / "CreatorMaterialBindings.js").read_text()
         self.assertIn("AssetDatabase.CreateAsset(material, spec.materialPath)", unity)
         self.assertIn("AssetDatabase.TryGetGUIDAndLocalFileIdentifier", unity)
         self.assertIn("EnsurePlannedMaterialMeta(spec)", unity)
         self.assertIn("ShaderUtil.ShaderHasError(shader)", unity)
-        self.assertIn("EditorExtends.serialize(material)", creator)
-        self.assertIn("saveAndReload({ assetPath: spec.creator.materialPath", creator)
-        self.assertIn("record.metaContents", creator)
-        self.assertIn("record.metaPath !== spec.creator.materialMetaPath", creator)
-        self.assertIn("meta.uuid !== spec.creator.materialUuid", creator)
-        self.assertIn("sprite.customMaterial = savedMaterial", creator)
-        self.assertIn("MATERIAL_PROFILE_UNSUPPORTED", creator)
 
 
 if __name__ == "__main__":

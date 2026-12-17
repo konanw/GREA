@@ -15,7 +15,7 @@ from grea.recovery.inputs import input_set
 from grea.recovery.io import write_json,sha
 from grea.recovery.sources.containers import fingerprint
 from grea.recovery.sources.compiled import ParseError
-from grea.recovery.targets import cocos,unity
+from grea.recovery.targets import unity
 
 
 class Response(io.BytesIO):
@@ -162,13 +162,13 @@ class AcquisitionTests(unittest.TestCase):
                 if not data.isascii():self.assertEqual(encoding,'utf-8','Unicode output must not depend on the host locale')
                 return original_write_text(path,data,*args,**kwargs)
             with contextlib.redirect_stdout(stream),patch.object(Path,'write_text',portable_write_text),patch.object(acquisition,'build_opener',return_value=Opener()),patch.object(orchestration,'native_import',side_effect=native):
-                code=main(['convert','--input-set',str(selection['path']),'--remote-manifest',str(manifest),'--target','both','--out',str(root/'candidate'),
-                           '--native','--unity-editor',editors[0],'--creator-editor',editors[1]])
-            result=json.loads(stream.getvalue());self.assertEqual(code,1);self.assertEqual(len(seen),2)
+                code=main(['convert','--input-set',str(selection['path']),'--remote-manifest',str(manifest),'--target','unity6','--out',str(root/'candidate'),
+                           '--native','--unity-editor',editors[0]])
+            result=json.loads(stream.getvalue());self.assertEqual(code,1);self.assertEqual(len(seen),1)
             self.assertEqual(result['remoteAcquisition']['downloadedFiles'],1)
             self.assertEqual(result['nativeExecution']['status'],'completed_native_stages')
             self.assertEqual(unity.verify(root/'candidate/UnityProject',root/'unity-check')['staticValidation'],'pass')
-            self.assertEqual(cocos.verify(root/'candidate/CocosProject',root/'cocos-check')['staticValidation'],'pass')
+            self.assertFalse((root/'candidate/CocosProject').exists())
 
     def test_attachment_accepts_large_generated_manifest_but_still_checks_owned_bytes(self):
         with tempfile.TemporaryDirectory() as temp:

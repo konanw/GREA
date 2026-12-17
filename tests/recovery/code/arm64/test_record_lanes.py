@@ -52,7 +52,9 @@ def test_enum_leaves_are_addressable_inside_nested_instance_values():
 
 def test_typed_lanes_reject_internal_padding_and_pointer_arithmetic():
     layout = registered_layout()
-    with pytest.raises(Gap, match="padding"):
-        lower(layout, 0, 14, (14,), "d65f03c0")
+    _, body = lower(layout, 0, 14, (14,), "d65f03c0")
+    assert "@Value = @p0.@Value" in body[-1]
+    with pytest.raises(Gap, match="unspecified argument extension"):
+        lower(layout, 0, "ulong", (14,), "d65f03c0")
     with pytest.raises(Gap, match="non-integer"):
         lower(layout, 0, 13, (13,), "91000400 d65f03c0")

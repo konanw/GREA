@@ -2,12 +2,14 @@
 import re
 
 from .layout import Gap
+from .stack_fragments import preserved_slots
 
 
 class Frame:
     def __init__(self):
         self.sp = 0
         self.stack_epoch = 0
+        self.guard = None
         self.slots = {}
         self.incoming = {}
         self.initialized = frozenset()
@@ -18,6 +20,7 @@ class Frame:
         other = Frame()
         other.sp, other.slots = self.sp, self.slots.copy()
         other.stack_epoch = self.stack_epoch
+        other.guard = self.guard
         other.incoming = self.incoming
         other.initialized = self.initialized
         other.writes = self.writes.copy()
@@ -34,8 +37,8 @@ class Frame:
             self.stack_epoch += 1
         self.sp = new
 
-    def access(self, op, text, regs, key, width, read=None):
-        match = re.fullmatch(r"([wxsd]\d+)(?:, ([wxsd]\d+))?, \[sp(?:, #(-?(?:0x[0-9a-f]+|\d+)))?\](!)?(?:, #(-?(?:0x[0-9a-f]+|\d+)))?", text)
+    def access(self, op, text, regs, key, width, read=None, *, vector=None, load=None):
+        match = re.fullmatch(r"([wxsdq]\d+)(?:, ([wxsdq]\d+))?, \[sp(?:, #(-?(?:0x[0-9a-f]+|\d+)))?\](!)?(?:, #(-?(?:0x[0-9a-f]+|\d+)))?", text)
         if not match:
             raise Gap("unsupported stack access")
         first, second, immediate, pre, post = match.groups()
@@ -46,6 +49,13 @@ class Frame:
             self.adjust(disp)
         addr = self.sp if pre else self.sp + disp
         for reg in [first] + ([second] if second else []):
+            self.check_guard(addr, 16 if reg.startswith("q") else width(reg) // 8)
+            if reg.startswith("q"):
+                if vector is None:
+                    raise Gap("unsupported stack access")
+                vector(self, op, addr, regs, key(reg))
+                addr += 16
+                continue
             n = width(reg) // 8
             if op.startswith("st"):
                 value = regs.get(key(reg))
@@ -57,7 +67,7 @@ class Frame:
                         raise Gap("stack spill width")
                 self.store_slot(addr, n, value)
             else:
-                value = self.load_slot(addr, n)
+                value = load(self, addr, n, reg) if load else self.load_slot(addr, n)
                 if value is None:
                     regs.pop(key(reg), None)
                 else:
@@ -66,13 +76,19 @@ class Frame:
         if post:
             self.adjust(int(post, 0))
 
+    def check_guard(self, address, size):
+        if self.guard and any(address < slot + 8 and slot < address + size for slot in self.guard.slots):
+            raise Gap("private stack access overlaps stack protector")
+
     def store_slot(self, address, size, value):
+        self.check_guard(address, size)
         if not self.sp <= address <= -size:
             raise Gap("stack access outside private frame")
-        self.slots = {k: v for k, v in self.slots.items() if k[0] + k[1] <= address or k[0] >= address + size}
+        self.slots = preserved_slots(self.slots, address, address + size)
         self.slots[address, size] = value
 
     def load_slot(self, address, size):
+        self.check_guard(address, size)
         slot = (address, size)
         if slot in self.incoming:
             return self.incoming[slot]

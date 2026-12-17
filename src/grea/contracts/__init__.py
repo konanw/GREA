@@ -1,7 +1,7 @@
 """Canonical CLI/MCP contracts. Catalogs and advertised schemas derive from here."""
 from grea import __version__
 
-MODES = ('recover', 'port', 'fix', 'reskin', 'evolve', 'refactor', 'performance', 'deliver', 'maintain', 'assess', 'evidence', 'research', 'feature', 'tuning', 'prototype', 'operate')
+MODES = ('recover', 'port', 'fix', 'reskin', 'evolve', 'refactor', 'performance', 'deliver', 'maintain', 'assess', 'evidence', 'research', 'feature', 'tuning', 'prototype', 'operate', 'test')
 DIMENSIONS = ('rules', 'runtime', 'visual', 'identity', 'performance', 'platform', 'native')
 KINDS = ('original_static', 'original_runtime', 'candidate_runtime', 'approved_design', 'test_report', 'build_manifest')
 
@@ -130,7 +130,7 @@ CONTRACTS['start_case_revision'] = (
 for operation in ('plan_workflow','init_case'):
     CONTRACTS[operation][1]['properties'].update(
         target_engine=dict(string('Requested client engine. Use none for a backend-only target.',
-                                  enum=('unity','cocos','none')), default='unity'),
+                                  enum=('unity','none')), default='unity'),
         backend=dict(string('Requested backend target. Use go to include Go service work.',
                             enum=('none','go')), default='none'),
     )

@@ -507,6 +507,9 @@ namespace Grea
                 if (!generator.Populate(text.text, text.GetGenerationSettings(new Vector2(width, 0)))) return;
                 lines = generator.lineCount;
             } else if (state.Native is TMP_Text label && label.font && label.fontSize > 0) {
+                // A label in a Prefab being built has not run Awake and has no mesh; GetTextInfo would
+                // dereference it. Keep the authored size; the label refits once it is enabled.
+                if (label.mesh == null) return;
                 label.textWrappingMode = limit > 0 ? TextWrappingModes.Normal : TextWrappingModes.NoWrap;
                 var face = label.font.faceInfo;
                 if (face.pointSize > 0)

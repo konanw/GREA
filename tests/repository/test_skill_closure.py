@@ -63,7 +63,7 @@ class SkillClosureTests(unittest.TestCase):
             self.assertTrue((installed / 'grea-develop/assets/art-ledger.example.json').is_file())
 
     def test_authored_input_schemas_are_identical_to_runtime_and_examples_validate(self):
-        for name, skill in [('research-input.schema.json', 'grea-research'),
+        for name, skill in [('research-input.schema.json', 'grea-analyze'),
                             ('change-contract.schema.json', 'grea-develop'),
                             ('theme-map.schema.json', 'grea-develop'),
                             ('art-ledger.schema.json', 'grea-develop')]:
@@ -75,7 +75,7 @@ class SkillClosureTests(unittest.TestCase):
         for name in ('theme-map', 'art-ledger'):
             Draft202012Validator(json.loads((assets / f'{name}.schema.json').read_text())).validate(
                 json.loads((assets / f'{name}.example.json').read_text()))
-        schema = ROOT / 'plugin/skills/grea-research/assets/research-input.schema.json'
+        schema = ROOT / 'plugin/skills/grea-analyze/assets/research-input.schema.json'
         Draft202012Validator(json.loads(schema.read_text())).validate(
             {'schema_version': 1, 'game': 'owned fixture', 'sources': [], 'items': [], 'protocols': []})
 

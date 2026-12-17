@@ -17,15 +17,15 @@
 ## 当前维护边界
 
 GREA 为唯一维护仓库。恢复实现位于 `src/grea/recovery/`，工程事务位于 `src/grea/development/`，功能模块声明与调用编排归入 `src/grea/features/<模块>/`。每个模块的 `commands.py` 拥有动作声明，`recovery.py` / `development.py` 共享公开与旧入口的参数及实现。`src/grea/commands/` 只做中立目录、输入校验和结构化回执，不新增阶段/后端分派；纯数据合同在 `src/grea/contracts/`，领域中立基础在 `src/grea/kernel/`，旧阶段 CLI 在 `src/grea/compat/`。修改操作时同步验证参数文档、技能闭包、实际执行与旧调用；架构约束见 `tests/architecture/test_command_architecture.py` 与分层规则 `tests/architecture/test_layering.py`。恢复检查点签名所覆盖的文件见 `tests/architecture/recovery-signature-files.json`，改动会使已保存阶段失效。
-本仓库为 GREA 开源发布版本。游戏资源、导出产物、凭据不提交；提交推送按维护者授权执行。公开插件投影与编译分发保持原范围。
+公开仓库 `konanw/GREA` 是 GREA 唯一的维护仓库，`main` 是当前版本（2.1.0），新功能从 `main` 开出分支并合回。推送到该仓库的内容都会公开：提交前运行 `scripts/audit_public_tree.py`，不得包含本机路径、账号与公司信息、游戏项目名称、游戏资源、导出产物或凭据；含内部历史的旧分支只留在本机，不推送，也不合并进 `main`。提交推送按维护者授权执行。公开插件投影与编译分发保持原范围。
 
 ## 通用性与命名
 
 GREA 是通用工具，不包含任何具体游戏项目的实现、数据、路径、类型名或任务；项目专用的代码配置、探针、行为目录与验收测试放在该项目自己的 `Tools/`（代码配置扩展经 `GREA_CODE_EXTENSIONS` 显式加载），项目任务由项目自行维护。已并入 GREA 的旧仓库不再以名称出现：实现按 `recovery`、`development` 等模块归类，新产物使用 `grea-recovery-*`、`grea-development-*` 等模块名；读取早期版本产物所需的旧拼写只允许出现在 `src/grea/kernel/legacy_names.py`（含保持资产 GUID 稳定的身份盐）。`tests/architecture/test_neutral_names.py` 对当前文件强制检查，冻结历史（validation/、docs/history/）与许可证原文除外。
 
-## 五技能阶段架构
+## 六模块架构
 
-安装仅包含 grea、grea-research、grea-recover、grea-develop、grea-release。换皮、Go服务端、Unity/Cocos开发与原版差异修复是开发阶段专题；技术取证归恢复，原版体验归调研，普通Editor操作归开发。保留旧工具ID、工作流mode与CLI/MCP输入；旧技能名称只维护迁移表，不生成重复技能目录。同步升级需移除安装记录中的旧托管技能、保留无关用户技能；构建和隔离验证核对五入口及参考闭包。
+安装六个技能，对应六大模块：grea（GREA 总入口）、grea-analyze（分析，原“调研”/grea-research）、grea-recover（恢复）、grea-develop（开发）、grea-test（测试）、grea-release（发布）。换皮、Go服务端、Unity开发与原版差异修复是开发模块专题（目标引擎只有 Unity）；技术取证归恢复，原版体验归分析，普通Editor操作归开发；验收范围与证据分层、步骤执行器、存档功能套件、后台 Player 冒烟与虚拟指针归测试，构建制品与发布归发布。保留旧工具ID、工作流mode（含 `research`/`assess`）、CLI 模块名（如 `research`、`qa`）与CLI/MCP输入；旧技能名称（含 grea-research）只维护迁移表，不生成重复技能目录。同步升级需移除安装记录中的旧托管技能、保留无关用户技能；构建和隔离验证核对六入口及参考闭包。
 
 ## 上下文压缩后接续
 

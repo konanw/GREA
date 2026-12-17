@@ -7,7 +7,6 @@ from grea.recovery.sources.bundle import inspect, PROFILE
 from grea.recovery.sources.project import inspect as inspect_project, catalog, PROFILE as PROJECT_PROFILE
 from grea.recovery.normalize import normalize
 from grea.recovery.targets.unity import plan, verify, handoff, PROFILE as UNITY_PROFILE
-from grea.recovery.targets import cocos
 from grea.recovery.pipeline import incremental
 from pathlib import Path
 
@@ -79,6 +78,12 @@ def _convert_parameters(sub):
         choices=["coretext"],
         help="Resolve Cocos 2.4.15 system Labels on this Mac and generate required Unity SDF faces",
     )
+    p.add_argument(
+        "--native-unity-controls",
+        action="store_true",
+        help="Plan Creator 3.x controls and script subclasses of built-in components as native uGUI/TMP components "
+        "with persistent calls (native code route evaluation; the source runtime also handles input)",
+    )
     p.add_argument("--source", help="Local Unity container, wxapkg/APK, resource/project directory, project.json or bundle config.json")
     p.add_argument(
         "--format",
@@ -99,7 +104,7 @@ def _convert_parameters(sub):
     p.add_argument("--provider-python", help="Override the managed UnityPy interpreter for Unity sources")
     p.add_argument("--asset-ripper", help="Override the managed AssetRipper 2.0.0 executable")
     p.add_argument("--unity-editable-shaders", action="store_true",
-                   help="Rebuild exact GLES shaders and typed material curves (requires unity-visuals)")
+                   help="Rebuild exact GLES shaders and typed material curves in the managed UnityPy environment")
     p.add_argument("--provider-budget-seconds", type=int, default=600, help="Unity export provider budget, 30..7200 seconds")
     p.add_argument(
         "--unity-object-value-limit",
@@ -168,26 +173,20 @@ def _convert_parameters(sub):
         help="Explicit source identity and numeric Label-field or reviewed static Number-method contract; fresh package conversion only",
     )
     p.add_argument(
-        "--cocos-code-language",
-        choices=["ts", "js"],
-        default="ts",
-        help="Cocos code output; TypeScript first; JS uses an explicit ESM package boundary",
-    )
-    p.add_argument(
         "--reuse-source-stages",
         help="Reuse verified inspect and normalize stages in a fresh package. If an older checkpoint is rejected, "
         "omit this option and recompute in a new output directory",
     )
     p.add_argument("--input-set", help="Explicit local root and provenance manifest (schema 1). Replaces --source for fresh package or image-resource conversion")
-    p.add_argument("--target", choices=["unity", "cocos", "unity6", "cocos38", "both", UNITY_PROFILE, cocos.PROFILE],
-                   help="Candidate engine/profile. Unity containers and image resources require a Unity 6 target")
+    p.add_argument("--target", choices=["unity", "unity6", UNITY_PROFILE],
+                   help="Candidate engine/profile; every conversion targets Unity 6")
     p.add_argument(
         "--package",
         action="store_true",
         help="Inventory all input files and generate self-contained recovery workspaces",
     )
     p.add_argument(
-        "--out", "--output", help="Fresh output directory disjoint from the inputs. Package targets use UnityProject/ and CocosProject/"
+        "--out", "--output", help="Fresh output directory disjoint from the inputs. Package targets use UnityProject/"
     )
     p.add_argument("--resume", help="Resume a conversion with identity/hash checks; packages also require --input-set")
     p.add_argument("--recipe", help="Reusable JSON input/selection options; combine with --out")
@@ -214,7 +213,6 @@ def _convert_parameters(sub):
     )
     p.add_argument("--native-out", help="Fresh separate native workspace; default OUTPUT-native")
     p.add_argument("--unity-editor", help="Exact installed Unity executable for --native")
-    p.add_argument("--creator-editor", help="Exact installed CocosCreator executable for --native")
     p.add_argument(
         "--native-budget-seconds",
         type=int,
@@ -381,8 +379,6 @@ def _convert_typed_settings(cv, args, usage_parser):
         (args.resume, args.recipe, args.reuse_source_stages, args.asset_index, args.bindings, args.animation)
     ):
         usage_parser.error("--numeric-code-contract requires fresh package source stages")
-    if args.cocos_code_language != "ts" and (not args.numeric_code_contract):
-        usage_parser.error("--cocos-code-language requires --numeric-code-contract")
     if args.format is not None and (args.resume or args.recipe):
         usage_parser.error(
             "--format requires a fresh package conversion; resume/recipe retain their declared contract"
@@ -414,6 +410,8 @@ def _convert_generic_family(cv, args, usage_parser):
     if generic_family:
         if args.unity_system_fonts:
             usage_parser.error("CoreText system fonts require a Cocos bundle")
+        if args.native_unity_controls:
+            usage_parser.error("--native-unity-controls requires a Cocos package conversion")
         if typed_settings:
             usage_parser.error("Typed JS modules require a Cocos package or an explicit frozen resource candidate")
         if args.target not in ("unity", "unity6", UNITY_PROFILE):
@@ -445,7 +443,6 @@ def _convert_generic_family(cv, args, usage_parser):
                 args.animation,
                 args.dependency_source,
                 args.evidence_source,
-                args.cocos_code_language != "ts",
                 args.provider_budget_seconds != 600,
             )
         ):
@@ -487,7 +484,7 @@ def _convert_generic_family(cv, args, usage_parser):
         if args.native and args.offline:
             usage_parser.error("--native cannot combine with --offline")
         if not args.native and any(
-            (args.native_out, args.unity_editor, args.creator_editor, args.native_budget_seconds != 1200)
+            (args.native_out, args.unity_editor, args.native_budget_seconds != 1200)
         ):
             usage_parser.error("native options require --native")
         settings = None
@@ -504,7 +501,6 @@ def _convert_generic_family(cv, args, usage_parser):
                 args.target,
                 args.native_out,
                 args.unity_editor,
-                args.creator_editor,
                 args.native_budget_seconds,
                 roots,
             )
@@ -565,16 +561,16 @@ def _convert_unity_source(cv, args, usage_parser):
     if unity_source:
         if args.unity_system_fonts:
             usage_parser.error("CoreText system fonts require a Cocos bundle")
+        if args.native_unity_controls:
+            usage_parser.error("--native-unity-controls requires a Cocos package conversion")
         if typed_settings:
             usage_parser.error("Reuse the frozen Unity resource candidate for source-bound module assembly")
-        if args.numeric_code_contract or args.cocos_code_language != "ts":
-            usage_parser.error("Numeric JS code contracts/language selection require Cocos package sources")
+        if args.numeric_code_contract:
+            usage_parser.error("Numeric JS code contracts require Cocos package sources")
         if args.native and args.offline:
             usage_parser.error("--native cannot combine with --offline")
-        if args.native and args.creator_editor:
-            usage_parser.error("Unity source --native requires only --unity-editor")
         if not args.native and any(
-            (args.native_out, args.unity_editor, args.creator_editor, args.native_budget_seconds != 1200)
+            (args.native_out, args.unity_editor, args.native_budget_seconds != 1200)
         ):
             usage_parser.error("native options require --native")
         if args.target not in ("unity", "unity6", UNITY_PROFILE):
@@ -651,7 +647,6 @@ def _convert_unity_source(cv, args, usage_parser):
                 args.target,
                 args.native_out,
                 args.unity_editor,
-                args.creator_editor,
                 args.native_budget_seconds,
                 protected,
             )
@@ -747,7 +742,7 @@ def _convert_option_checks(cv, args, usage_parser):
     if args.remote_manifest and (not args.input_set or args.resume):
         usage_parser.error("--remote-manifest requires a fresh conversion with explicit --input-set")
     if not args.native and any(
-        (args.native_out, args.unity_editor, args.creator_editor, args.native_budget_seconds != 1200)
+        (args.native_out, args.unity_editor, args.native_budget_seconds != 1200)
     ):
         usage_parser.error("native options require --native")
     if args.native and (args.offline or args.resume or args.recipe):
@@ -798,7 +793,7 @@ def _convert_package(cv, args, usage_parser):
     package_mode = (
         args.input_set
         or args.package
-        or args.target in ("both", "unity6", "cocos38")
+        or args.target == "unity6"
         or (
             source_path is not None
             and (
@@ -867,7 +862,6 @@ def _convert_package(cv, args, usage_parser):
                 args.target,
                 args.native_out,
                 args.unity_editor,
-                args.creator_editor,
                 args.native_budget_seconds,
                 source_roots,
             )
@@ -889,11 +883,11 @@ def _convert_package(cv, args, usage_parser):
             reuse_source_stages=args.reuse_source_stages,
             format_profile=args.format or "none",
             code_contract=args.numeric_code_contract,
-            cocos_code_language=args.cocos_code_language,
             layout_path=args.layout,
             typed_modules=typed_settings,
             declared_profile=args.source_profile,
             system_fonts=bool(args.unity_system_fonts),
+            native_unity_controls=args.native_unity_controls,
         )
         if acquired:
             from grea.recovery.pipeline.acquisition import attach
@@ -931,7 +925,9 @@ def _convert_pipeline(cv, args, usage_parser):
     if args.format == "grea":
         usage_parser.error("--format grea requires a fresh package conversion")
     if args.native:
-        usage_parser.error("--native requires package conversion (use --target unity6/cocos38/both or --package)")
+        usage_parser.error("--native requires package conversion (use --target unity6 or --package)")
+    if args.native_unity_controls:
+        usage_parser.error("--native-unity-controls requires a Cocos package conversion")
     if args.resume:
         if any(
             (
@@ -1406,58 +1402,30 @@ def _plan_parameters(sub):
         "--static-font-generation", help="Pinned generated CoreText SDF receipt for an explicitly resolved static face"
     )
     p.add_argument("--expected-static-font-generation", help="Expected generated SDF receipt SHA-256")
-    p.add_argument("--spine-bindings", help="Pinned source component and resource emission receipt for Creator")
-    p.add_argument("--expected-spine-bindings", help="Expected Spine emission receipt SHA-256")
-    p.add_argument("--spine-resources", help="Frozen Creator Spine resource candidate")
     p.add_argument("--namespace", required=True)
     p.add_argument("--bindings")
     p.add_argument(
         "--animation", action="append", help="Select a source AnimationClip ID; default all normalized clips"
     )
-    p.add_argument("--target-profile", choices=[UNITY_PROFILE, cocos.PROFILE], required=True)
+    p.add_argument("--target-profile", choices=[UNITY_PROFILE], required=True)
     p.add_argument("--out", required=True)
 
 
 @actions.handle("plan")
 def _plan(args, *, usage_parser):
-    if args.target_profile == cocos.PROFILE:
-        if (
-            args.system_font_resolution
-            or args.expected_system_font_resolution
-            or args.static_font_generation
-            or args.expected_static_font_generation
-        ):
-            usage_parser.error("Explicit TMP system-font resolution applies only to Unity")
-        result = cocos.plan(
-            args.ir,
-            args.namespace,
-            args.out,
-            args.bindings,
-            args.animation,
-            spine_bindings=args.spine_bindings,
-            expected_spine_bindings=args.expected_spine_bindings,
-            spine_resources=args.spine_resources,
-            static_source_bundle=args.static_source_bundle,
-            expected_static_source_bundle=args.expected_static_source_bundle,
-        )
-    else:
-        if args.spine_bindings or args.expected_spine_bindings or args.spine_resources:
-            usage_parser.error(
-                "Spine component receipt currently requires Creator; Unity runtime binding is pending"
-            )
-        result = plan(
-            args.ir,
-            args.namespace,
-            args.out,
-            args.bindings,
-            args.animation,
-            system_font_resolution=args.system_font_resolution,
-            expected_system_font_resolution=args.expected_system_font_resolution,
-            static_font_generation=args.static_font_generation,
-            expected_static_font_generation=args.expected_static_font_generation,
-            static_source_bundle=args.static_source_bundle,
-            expected_static_source_bundle=args.expected_static_source_bundle,
-        )
+    result = plan(
+        args.ir,
+        args.namespace,
+        args.out,
+        args.bindings,
+        args.animation,
+        system_font_resolution=args.system_font_resolution,
+        expected_system_font_resolution=args.expected_system_font_resolution,
+        static_font_generation=args.static_font_generation,
+        expected_static_font_generation=args.expected_static_font_generation,
+        static_source_bundle=args.static_source_bundle,
+        expected_static_source_bundle=args.expected_static_source_bundle,
+    )
     return (
         dict(
             status=result["status"],
@@ -1524,7 +1492,9 @@ def _verify(args, *, usage_parser):
             raise ValueError("Paired native receipt pins require Unity verify --level editor")
         result = verify(args.candidate, args.out, args.level, readback_pins=pins)
     else:
-        result = (cocos.verify if profile == cocos.PROFILE else verify)(args.candidate, args.out, args.level)
+        if profile != UNITY_PROFILE:
+            raise ValueError("Only Unity candidates are supported")
+        result = verify(args.candidate, args.out, args.level)
     return (
         dict(
             status=result["status"],

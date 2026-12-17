@@ -12,7 +12,9 @@ import subprocess
 import time
 
 from grea.kernel.io import read, write_json
+from .qa_progression_clock import confirmed, environment_value
 from .qa_progression_evidence import copy_seed, decode_json, has_role, ledger, responses, snapshot
+from .qa_text_audit import audit_log, compile_rules
 
 
 DEFAULT_ARGS = (
@@ -22,6 +24,7 @@ DEFAULT_ARGS = (
 TEMPLATE = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*)\}")
 DIAGNOSTIC = re.compile(r"error|fatal|exception|block|timeout|timed.out|fail", re.IGNORECASE)
 POLL_SECONDS = 0.05
+SCREEN_TEXT = "GREA_STEPS_SCREEN_TEXT"  # GreaStepRunner.ScreenTextEnv
 
 
 class Stopped(Exception):
@@ -31,7 +34,8 @@ class Stopped(Exception):
         self.line = line
 
 
-def background_executable(app):
+def background_executable(app, foreground=False):
+    """Bundle executable of a background Player, or of a visible one when ``foreground`` is set."""
     if os.name == "nt":
         raise ValueError("Progression suite execution requires a macOS Player and POSIX process groups")
     try:
@@ -40,8 +44,9 @@ def background_executable(app):
         raise ValueError(f"Invalid Player Info.plist: {app}") from error
     name = info.get("CFBundleExecutable") if isinstance(info, dict) else None
     if (app.suffix != ".app" or not isinstance(name, str) or name in {"", ".", ".."}
-            or Path(name).name != name or info.get("LSBackgroundOnly") is not True):
-        raise ValueError(f"Expected a macOS .app with LSBackgroundOnly=true and a bundle executable: {app}")
+            or Path(name).name != name or (info.get("LSBackgroundOnly") is True) is foreground):
+        expected = "without LSBackgroundOnly" if foreground else "with LSBackgroundOnly=true"
+        raise ValueError(f"Expected a macOS .app {expected} and a bundle executable: {app}")
     executable = app / "Contents/MacOS" / name
     if not executable.is_file() or not executable.resolve().is_relative_to(app) or not os.access(executable, os.X_OK):
         raise ValueError(f"Player executable is unavailable inside the bundle: {executable}")
@@ -58,8 +63,10 @@ def command_arguments(args, **paths):
     return [TEMPLATE.sub(substitute, word) for word in args]
 
 
-def player_arguments(args, **paths):
+def player_arguments(args, foreground=False, **paths):
     words = command_arguments(args, **paths)
+    if foreground:
+        words = [word for word in words if word.casefold() != "-batchmode"]
     log_path = str(paths["run"] / "player.log")
     positions = [index for index, word in enumerate(words) if word.casefold() == "-logfile"]
     if positions:
@@ -67,7 +74,7 @@ def player_arguments(args, **paths):
             raise ValueError("Player -logFile must point to {run}/player.log")
     else:
         words.extend(("-logFile", log_path))
-    if not any(word.casefold() == "-batchmode" for word in words):
+    if not foreground and not any(word.casefold() == "-batchmode" for word in words):
         words.insert(0, "-batchmode")
     return words
 
@@ -81,9 +88,16 @@ def _signal_group(process, sig):
         except ProcessLookupError:
             return False
         except PermissionError:
-            # macOS can report EPERM while the final group member is exiting.
+            # macOS can report EPERM while the final group member is exiting, and a visible
+            # (foreground) Player's group can keep reporting it. Fall back to the leader we own.
             if time.monotonic() >= deadline:
-                raise
+                if process.poll() is not None:
+                    return False
+                if sig == 0:
+                    return True
+                with suppress(ProcessLookupError):
+                    process.send_signal(sig)
+                return process.poll() is None
             time.sleep(0.02)
 
 
@@ -198,7 +212,7 @@ def _wait_for_player(player, server, run, settings, cancel):
 def _blocking_lines(run, patterns=()):
     if patterns:
         found = []
-        for name in ("player.log", "player-stdout.log", "server.log", "prepare.log"):
+        for name in ("player.log", "player-stdout.log", "server.log", "prepare.log", "before-player.log", "driver.log"):
             path = run / name
             if not path.is_file():
                 continue
@@ -212,7 +226,7 @@ def _blocking_lines(run, patterns=()):
         if found:
             return found
     matches, tails = deque(maxlen=8), deque(maxlen=8)
-    for name in ("prepare.log", "server.log", "player-stdout.log", "player.log"):
+    for name in ("prepare.log", "server.log", "before-player.log", "player-stdout.log", "player.log", "driver.log"):
         path = run / name
         if not path.is_file():
             continue
@@ -227,29 +241,110 @@ def _blocking_lines(run, patterns=()):
     return list(matches or tails)
 
 
-def _launch(config, executable, run, profile, scenario, cancel, result):
+def _environment(values, paths):
+    """Project variables may name the scene's own paths with the command placeholders."""
+    return {name: command_arguments([value], **paths)[0] for name, value in values.items()}
+
+
+def _clock(env, config):
+    """Give every process of the scene the case's clock shift, and none an inherited one."""
+    if variable := config["server"].get("clockEnv"):
+        env.pop(variable, None)
+        if offset := config.get("clockOffset", 0):
+            env[variable] = environment_value(offset)
+    return env
+
+
+def _hook(settings, *, run, env, log, cancel, label):
+    timeout = settings.get("timeoutSeconds", 60)
+    deadline = time.monotonic() + timeout
+    with _owned(settings["command"], run=run, env=env, log=log) as process:
+        while (code := process.poll()) is None:
+            _check_cancel(cancel)
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise Stopped("timeout", f"{label} exceeded {timeout:g} seconds")
+            cancel.wait(min(POLL_SECONDS, remaining))
+    if code != 0:
+        raise Stopped("error", f"{label} exited with code {code}")
+
+
+def _drive(settings, driver, player, server, run, player_settings, cancel):
+    """Wait for the host driver; the Player stays up until the driver has finished with it."""
+    timeout = settings.get("timeoutSeconds", 600)
+    deadline = time.monotonic() + timeout
+    patterns = [pattern.encode() for pattern in player_settings.get("failFastPatterns", [])]
+    logs = [_LiveLog(run / name) for name in ("player.log", "player-stdout.log")] if patterns else []
+    while True:
+        _check_cancel(cancel)
+        if server.poll() is not None:
+            raise Stopped("error", f"Server exited during the scene (exit {server.returncode})")
+        for stream in logs:
+            lines, _ = stream.read()
+            for line in lines:
+                if any(pattern in line for pattern in patterns):
+                    match = {"file": stream.path.name, "text": line.decode(errors="replace")[:1000]}
+                    raise Stopped("failed", "Player emitted a configured blocking line", match)
+        player.poll()  # reap an exited Player so the driver sees its PID disappear
+        code = driver.poll()
+        if code is not None:
+            break
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise Stopped("timeout", f"Driver exceeded {timeout:g} seconds")
+        cancel.wait(min(POLL_SECONDS, remaining))
+    close = settings.get("closeSeconds", 30)
+    closing = time.monotonic() + close
+    while player.poll() is None:
+        _check_cancel(cancel)
+        if time.monotonic() >= closing:
+            raise Stopped("failed", f"Player was still running {close:g} seconds after the driver finished")
+        cancel.wait(POLL_SECONDS)
+    return code, player.returncode
+
+
+def _launch(config, executable, run, profile, scenario, cancel, result, phase="main"):
     data = run / "server-data"
     home = run / "player-home"
     home.mkdir()
-    paths = dict(run=run, profile=profile, data=data, scenario=scenario)
+    paths = dict(run=run, profile=profile, data=data, scenario=scenario, phase=phase)
     server = config["server"]
     player = config["player"]
     command = command_arguments(server["command"], **paths)
-    args = player_arguments(player.get("args", DEFAULT_ARGS), **paths)
-    env = {**os.environ, **config.get("env", {}), player["scenarioEnv"]: str(scenario)}
+    foreground = config.get("foreground", False)
+    args = player_arguments(player.get("args", DEFAULT_ARGS), foreground, **paths)
+    launcher = command_arguments(player.get("launcher", ()), **paths)
+    env = {**os.environ, **_environment(config.get("env", {}), paths), player["scenarioEnv"]: str(scenario),
+           "GREA_PROGRESSION_RUN": str(run), "GREA_PROGRESSION_PHASE": phase}
     env.pop(server["readyEnv"], None)
+    _clock(env, config)
     server_log = run / "server.log"
     _check_cancel(cancel)
     with _owned(command, run=run, env=env, log=server_log, server=True) as local_server:
         result["serverPid"] = local_server.pid
         payload = _readiness(local_server, server_log, server, cancel)
         _check_cancel(cancel)
+        if (offset := config.get("clockOffset", 0)) and not confirmed(decode_json(payload), offset):
+            raise Stopped("error", f"Server did not confirm the {offset:.0f} s clock shift in its ready line "
+                                   f"(clockOffsetSeconds); it would test the wrong time")
         if local_server.poll() is not None:
             raise Stopped("error", f"Server exited after readiness (exit {local_server.returncode})")
         env.update({server["readyEnv"]: payload, "CFFIXED_USER_HOME": str(home)})
-        with _owned([str(executable), *args], run=run, env=env, log=run / "player-stdout.log") as player_process:
+        if "beforePlayer" in config:
+            hook = config["beforePlayer"]
+            _hook({**hook, "command": command_arguments(hook["command"], **paths)}, run=run, env=env,
+                  log=run / "before-player.log", cancel=cancel, label="Before-Player hook")
+        with _owned([*launcher, str(executable), *args], run=run, env=env, log=run / "player-stdout.log") as player_process:
             result["playerPid"] = player_process.pid
-            result["playerExit"] = _wait_for_player(player_process, local_server, run, player, cancel)
+            if "driver" not in config:
+                result["playerExit"] = _wait_for_player(player_process, local_server, run, player, cancel)
+                return
+            driver = config["driver"]
+            driver_env = {**env, "GREA_PROGRESSION_PLAYER_PID": str(player_process.pid)}
+            with _owned(command_arguments(driver["command"], **paths), run=run, env=driver_env,
+                        log=run / "driver.log") as driver_process:
+                result["driverExit"], result["playerExit"] = _drive(
+                    driver, driver_process, player_process, local_server, run, player, cancel)
 
 
 def _prepare(config, settings, run, profile, cancel):
@@ -258,6 +353,7 @@ def _prepare(config, settings, run, profile, cancel):
     command = command_arguments(settings["command"], run=run, profile=profile, data=data)
     env = {**os.environ, **config.get("env", {})}
     env.pop(config["server"]["readyEnv"], None)
+    _clock(env, config)
     timeout = settings.get("timeoutSeconds", 300)
     deadline = time.monotonic() + timeout
     with _owned(command, run=run, env=env, log=run / "prepare.log") as process:
@@ -290,6 +386,11 @@ def _verdict(result, after, bootstrap, snapshot_settings):
         if not result["roleCreated"]:
             result.update(status="failed", diagnostic="Bootstrap did not persist a role")
             return
+    elif result.get("driverExit", 0) != 0:
+        detail = (result.get("driver") or {}).get("error")
+        result.update(status="failed", diagnostic=f"Driver exited with code {result['driverExit']}"
+                      + (f": {str(detail)[:500]}" if detail else ""))
+        return
     elif result["playerExit"] != 0:
         result.update(status="failed", diagnostic=f"Player exited with code {result['playerExit']}")
         return
@@ -297,14 +398,20 @@ def _verdict(result, after, bootstrap, snapshot_settings):
         result.update(status="failed", diagnostic="Gateway or ledger assertions failed")
 
 
-def run_scene(config, executable, run, profile, scenario, seed, checks, cancel, *, bootstrap=False, unchanged=False):
+def run_scene(config, executable, run, profile, scenario, seed, checks, cancel, *, bootstrap=False, unchanged=False,
+              phase="main"):
     started = time.monotonic()
     if "timeoutSeconds" in checks:
         config = {**config, "player": {**config["player"], "timeoutSeconds": checks["timeoutSeconds"]}}
+        if "driver" in config:
+            config["driver"] = {**config["driver"], "timeoutSeconds": checks["timeoutSeconds"]}
     if "env" in checks:
         config = {**config, "env": {**config.get("env", {}), **checks["env"]}}
     if "snapshot" in checks:
         config = {**config, "snapshot": {**config["snapshot"], **checks["snapshot"]}}
+    audit = config.get("textAudit")
+    if audit is not None:
+        config = {**config, "env": {SCREEN_TEXT: "1", **config.get("env", {})}}
     run.mkdir(parents=True)
     gateway_path = Path(config["gateway"])
     gateway = run / gateway_path
@@ -322,7 +429,7 @@ def run_scene(config, executable, run, profile, scenario, seed, checks, cancel, 
             seed = _prepare(config, checks["prepare"], run, profile, cancel)
         copy_seed(seed, run / "server-data", gateway_path)
         before = snapshot(run, "before", config["snapshot"])
-        _launch(config, executable, run, profile, scenario, cancel, result)
+        _launch(config, executable, run, profile, scenario, cancel, result, phase)
     except Stopped as error:
         result.update(status=error.status, diagnostic=str(error))
         if error.line:
@@ -351,6 +458,15 @@ def run_scene(config, executable, run, profile, scenario, seed, checks, cancel, 
     except (OSError, ValueError) as error:
         evidence_errors["gateway"] = str(error)
 
+    report = run / "driver-result.json"
+    if "driver" in config and report.is_file():
+        try:
+            document = decode_json(report.read_bytes().decode("utf-8"))
+            if not isinstance(document, dict):
+                raise ValueError("driver-result.json must hold a JSON object")
+            result["driver"] = document
+        except (OSError, ValueError, UnicodeError) as error:
+            evidence_errors["driverResult"] = str(error)
     if evidence_errors:
         result["evidenceErrors"] = evidence_errors
     try:
@@ -358,6 +474,12 @@ def run_scene(config, executable, run, profile, scenario, seed, checks, cancel, 
     except ValueError as error:
         result.update(status="error", diagnostic=str(error))
 
+    if audit is not None and (issues := audit_log(run / "player.log", compile_rules(audit))):
+        result["textIssues"] = issues
+        if audit.get("mode") == "fail" and result["status"] == "passed":
+            first = issues[0]
+            result.update(status="failed", diagnostic=f"Text audit: {len(issues)} texts a player should not see",
+                          blockingLines=[{"file": "player.log", "text": f"{first['rule']} in {first['root']}: {first['text']}"}])
     if result["status"] != "passed" and "blockingLines" not in result:
         result["blockingLines"] = _blocking_lines(run, config["player"].get("diagnosticPatterns", ()))
     result["durationSeconds"] = round(time.monotonic() - started, 3)

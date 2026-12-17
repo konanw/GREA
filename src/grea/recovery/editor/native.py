@@ -75,10 +75,7 @@ def native_import(candidate,output,editor,expected_manifest,budget_seconds,deadl
     if (prefab_identity_baseline is None) != (expected_prefab_identity_baseline is None):
         raise ValueError('Pass both the frozen Prefab identity baseline and its manifest SHA-256')
     if Path(editor).name in ('CocosCreator','CocosCreator.exe'):
-        if render_preview:raise ValueError('--render-preview is currently Unity-only')
-        if prefab_identity_baseline is not None:raise ValueError('Prefab identity replay is Unity-only')
-        from grea.recovery.editor.native_creator import native_import as creator_import
-        return creator_import(candidate,output,editor,expected_manifest,budget_seconds,deadline_utc,window_end_utc,execute)
+        raise ValueError('Native import targets Unity 6 only')
     if execute and threading.current_thread() is not threading.main_thread():raise ValueError('Native execution requires the CLI main thread for safe signal handling')
     deadline,end=utc(deadline_utc),utc(window_end_utc)
     if type(budget_seconds) is not int or not 1<=budget_seconds<=3600:raise ValueError('Method budget must be 1..3600 seconds')

@@ -10,7 +10,6 @@
 
 | 入口 | 类型 | 说明 |
 | --- | --- | --- |
-| `grea asset audit-spine-attachments` | 模块命令 | Check pinned Spine 3.8 binary attachments against exported atlas text. |
 | `grea asset prepare-bundle-models` | 模块命令 | Prepare pinned static models for native Unity recovery. |
 | `grea asset prepare-visual-assets` | 模块命令 | Pin source-derived texture, atlas and dynamic font plans for Unity. |
 | `grea asset prepare-sprite-geometry-repair` | 模块命令 | Prepare source-proven logical/trim geometry repair for pinned adopted Sprites; no Editor or project write |
@@ -48,7 +47,7 @@
 
 完整静态界面达到有据可用状态后，再将现有 Presenter/接口/服务命令绑定到原生完整组件。原奖励槽、排行行、卡片等可由运行时数据动态生成；用户明确的业务规则改变也不授权自由改 UI，必要差异最小化并单列。对象通过序列化引用接线，不把源 ID/节点路径变成 Player 运行时解释器。
 
-四类结果分别记录：纯转换静态恢复、工程采用与保存重开、同版本画面/屏幕适配/正常输入、现有业务接线。构建成功或无 Missing Script 不能替代视觉对照。业务代码和契约未变的已通过结果直接引用；只复验改动影响的 UI、资源和绑定，新绑定确实影响状态/命令时只验受影响路径，不重新练号或全链重跑，测试数据按[运行验收](../../grea/references/测试验收与结果交付.md#运行验收)。共享 Editor/桌面按实际资源所有者与用户优先规则操作；离线恢复不等待无依赖的打包或其他产品开发。
+四类结果分别记录：纯转换静态恢复、工程采用与保存重开、同版本画面/屏幕适配/正常输入、现有业务接线。构建成功或无 Missing Script 不能替代视觉对照。业务代码和契约未变的已通过结果直接引用；只复验改动影响的 UI、资源和绑定，新绑定确实影响状态/命令时只验受影响路径，不重新练号或全链重跑，测试数据按[运行验收](../../grea-test/references/测试验收与结果交付.md#运行验收)。共享 Editor/桌面按实际资源所有者与用户优先规则操作；离线恢复不等待无依赖的打包或其他产品开发。
 
 结束须有整批转换与采用身份、通用缺陷的公开入口消除证据、完整静态界面和实际 UI 对照、正常业务接线，以及替代作者不再覆盖成果。工具和项目各自更新既有[权威任务源](../../grea/references/开发计划与进度管理.md#权威任务源与派生记录)，不新建按页竞争台账；总体验收由本次指定负责人完成。工具或规范修正后按[规则与版本分发](../../grea/references/候选采用与工程事务.md#规则与版本分发)核实际消费入口。
 
@@ -75,16 +74,9 @@
 
 所有入口的参数由[命令索引](../../grea/references/GREA命令参考.md)生成。准备结果中的 `nativeReadback=not_run` 表示尚未执行 Unity。
 
-### Spine 附件检查
+### Spine
 
-对已有冻结闭包的 Creator 候选，在启动 Unity 前使用本机 .NET 8 SDK 及已取得的 Spine 3.8 运行时检查：
-
-```sh
-grea asset audit-spine-attachments --candidate /absolute/UnityProject --expected-manifest CANDIDATE_SHA256 --runtime /absolute/UnityRuntime --expected-runtime RUNTIME_SHA256 --out /absolute/new-audit
-grea system diagnose --source /absolute/new-audit --out /absolute/new-diagnostics
-```
-
-两个 SHA-256 分别固定候选与 SDK 目录内的 `manifest.json`。命令复核归属清单上的闭包、骨架二进制和 Atlas 文本，以及 SDK 清单中的 `spine-csharp.dll`。默认检查清单上的全部闭包，可重复传入 `--source-id` 只检查指定项。报告记录每项状态及读取失败时遇到的第一个缺失区域和附件名称。任何项阻断或无法检查时返回 `partial` 和退出码 1，保留 `spine-attachment-audit.json`。此检查只解析骨架和 Atlas 文本，Unity 中的图页、材质与实际播放需要另行验收。
+Creator 工程中的 Spine 不再走 Prefab 静态阶段：整包转换把 3.8 二进制骨架升级为 4.3 数据，并接入 GREA 集成的 spine-unity 4.3 运行时。旧的 3.8 静态阶段（`spineNativeStage`、`staticSpineRendering`、`staticSpineContinuation`，以及 `audit-spine-attachments`、`refresh-static-spine-helpers`、`complete-static-spine-defaults`）已退役，含这些字段的计划在导出时以 `SPINE_38_STAGE_RETIRED` 拒绝。转换方案与运行时来源见[Spine 数据升级与运行时许可](../../grea-develop/references/Spine数据升级与运行时许可.md)。
 
 ### 从场景消费者恢复可编辑资产
 
@@ -220,7 +212,7 @@ Shader 验证包括实际源关键词变体，而不仅默认 Pass。源矩阵�
 - [Unity 工程目录与资产归类](../../grea-develop/references/Unity工程目录与资产归类.md)
 - [故障排查与重试规则](../../grea/references/故障排查与重试规则.md)
 - [Unity 代码分层与生成契约](../../grea-develop/references/Unity代码分层与生成契约.md)
-- [测试验收与结果交付](../../grea/references/测试验收与结果交付.md)
+- [测试验收与结果交付](../../grea-test/references/测试验收与结果交付.md)
 - [开发计划与进度管理](../../grea/references/开发计划与进度管理.md)
 - [候选采用与工程事务](../../grea/references/候选采用与工程事务.md)
 - [GREA 命令参考](../../grea/references/GREA命令参考.md)

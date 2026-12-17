@@ -180,6 +180,25 @@ function systemIndex(raw, source, ast, scopeOnly) {
     }
     return {kind:'nested-function', source_bytes:range(factory)};
   }
+  // Creator 3.x brackets each script with `<cclegacy alias>._RF.push({}, "<script id>", "<class>", ...)`.
+  const scripts=new Map(), issues=[];
+  function registrations(factory, module, unresolved) {
+    const found=[];
+    walk(factory,node=>{
+      if(node.type!=='CallExpression' || property(node.callee)!=='push') return;
+      const owner=node.callee.object;
+      if(property(owner)!=='_RF' || owner.object.type!=='Identifier') return;
+      const args=node.arguments, resolved=[1,2].every(i=>args[i] && literal(args[i]) && typeof args[i].value==='string');
+      const record={status:resolved?'literal_syntax':'unresolved',source_bytes:range(node)};
+      if(resolved) {
+        record.identity=args[1].value; record.class_name=args[2].value;
+        if(scripts.has(record.identity)) issues.push({code:'DUPLICATE_RF_IDENTITY',identity:record.identity,modules:[scripts.get(record.identity),module]});
+        else scripts.set(record.identity,module);
+      } else unresolved.push({kind:'rf',source_bytes:range(node)});
+      found.push(record);
+    });
+    return found;
+  }
   walk(ast,(node, parents)=>{
     if(node.type!=='CallExpression' || !property(node.callee) || node.callee.object.type!=='Identifier' || node.callee.object.name!=='System') return;
     const method=property(node.callee);
@@ -208,7 +227,7 @@ function systemIndex(raw, source, ast, scopeOnly) {
       modules.push({name, source_bytes:r, sha256:sha(bytes), dependencies, unresolved,
                     registration:range(node), scope:scope(parents)});
     } else {
-      modules.push({name,confidence:'literal_syntax_only',candidate_id:name===null?id:null,filename:'module-'+sha(Buffer.from(id))+'.js',source_bytes:r,sha256:sha(bytes),dependencies,rf:[],syntax:syntaxFacts(factory,source,range),unresolved,source:bytes.toString('utf8')});
+      modules.push({name,confidence:'literal_syntax_only',candidate_id:name===null?id:null,filename:'module-'+sha(Buffer.from(id))+'.js',source_bytes:r,sha256:sha(bytes),dependencies,rf:registrations(factory,id,unresolved),syntax:syntaxFacts(factory,source,range),unresolved,source:bytes.toString('utf8')});
     }
   });
   if(!modules.length && !(scopeOnly && imports.length)) {
@@ -218,7 +237,7 @@ function systemIndex(raw, source, ast, scopeOnly) {
     return {schema_version:1, tool:'cocos_modules', source_format:'system-register-v1', source:{sha256:sha(raw),bytes:raw.length},
             status:'indexed', modules, imports, scope:'lexical-registration-sites', runtime_validation:'not_run'};
   }
-  return {schema_version:1,tool:'cocos_modules',implementation_version:'0.2.0',source_format:'system-register-v1',selection:{adapter:'system-register-v1'},status:modules.some(m=>m.unresolved.length)?'partial':'complete',source:{sha256:sha(raw),bytes:raw.length},modules,issues:[],errors:[],unsupported:[],scope:'Static call syntax only; System binding, execution, imports, and engine version are not proven',effects:['filesystem_read','create_only_candidate']};
+  return {schema_version:1,tool:'cocos_modules',implementation_version:'0.2.0',source_format:'system-register-v1',selection:{adapter:'system-register-v1'},status:issues.length || modules.some(m=>m.unresolved.length)?'partial':'complete',source:{sha256:sha(raw),bytes:raw.length},modules,issues,errors:[],unsupported:[],scope:'Static call syntax only; System binding, execution, imports, and engine version are not proven',effects:['filesystem_read','create_only_candidate']};
 }
 try {
   const raw=fs.readFileSync(0);

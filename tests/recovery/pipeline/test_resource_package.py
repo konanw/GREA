@@ -23,9 +23,6 @@ class GenericImageTests(unittest.TestCase):
             self.assertTrue(plan['galleryOnly']);self.assertEqual(plan['nodes'],[])
             # Gallery sprites have no trim=false Sprite, so no untrimmed duplicate is planned.
             self.assertEqual(len(plan['textures']),1);self.assertFalse(any(t['id'].endswith('@original') for t in plan['textures']))
-            from grea.recovery.targets import cocos
-            with self.assertRaises(ParseError):cocos.plan(root/'out/Structured/normalize/ir.json','same',root/'forbidden')
-            self.assertFalse((root/'forbidden').exists())
 
     def test_creator_target_rejects_before_writing(self):
         with tempfile.TemporaryDirectory()as t:

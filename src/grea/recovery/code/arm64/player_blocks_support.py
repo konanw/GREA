@@ -211,8 +211,8 @@ def condition(flow, flags, cond):
 
 
 def scalar_movi(text):
-    """Decode MOVI's low 64 bits. Scalar consumers only observe those bits."""
-    from .lowering import Value
+    """Keep both words of a full-width broadcast and the scalar low word."""
+    from .lowering import Value, integer
 
     match = re.fullmatch(
         r"(?:d\d+|v\d+\.(?:8b|16b|4h|8h|2s|4s|2d)), #(0x[0-9a-f]+|\d+)"
@@ -230,8 +230,10 @@ def scalar_movi(text):
     value <<= shift
     if shift_kind == "msl":
         value |= (1 << shift) - 1
-    return "v" + dest[1:].split(".")[0], Value(
-        "simd-immediate", "", 64, sum(value << i for i in range(0, 64, lane)))
+    bits = sum(value << i for i in range(0, 64, lane))
+    wide = dest.endswith((".16b", ".8h", ".4s", ".2d"))
+    parts = (integer(bits, 64),) * 2 if wide else ()
+    return "v" + dest[1:].split(".")[0], Value("simd-immediate", "", 128 if wide else 64, bits, parts=parts)
 
 
 def scalar_simd_copy(regs, text):
@@ -271,7 +273,12 @@ def scalar_extension(regs, operand_text, extension, width):
     expression = f"(({kind})({numeric_type})({bits}))"
     if shift:
         expression = f"({expression} << {shift})"
-    return Value(kind, expression, width)
+    unchanged_word = size == 32 and not shift
+    return Value(kind, expression, width, ext32=unchanged_word and width == 64,
+                 at_most_length=value.at_most_length if unchanged_word else None,
+                 below=value.below if unchanged_word else None, induced_index=unchanged_word and value.induced_index,
+                 prior_bounds=value.prior_bounds if unchanged_word else frozenset(),
+                 extended_word=bits if unchanged_word and width == 64 else None)
 
 
 def scalar_tst(regs, args):
@@ -281,9 +288,11 @@ def scalar_tst(regs, args):
         raise Gap("unsupported bit test operands")
     width = reg_width(args[0])
     left, right = read_reg(regs, args[0]), operand(regs, args[1], width)
-    if len(args) == 2 and left.defined_low and right.immediate is not None and right.immediate < 1 << left.defined_low:
+    if len(args) == 2 and left.defined_low and (
+            scalar_is_one_bit(right) or right.immediate is not None and right.immediate < 1 << left.defined_low):
         left = replace(left, defined_low=0)
-    if len(args) == 2 and right.defined_low and left.immediate is not None and left.immediate < 1 << right.defined_low:
+    if len(args) == 2 and right.defined_low and (
+            scalar_is_one_bit(left) or left.immediate is not None and left.immediate < 1 << right.defined_low):
         right = replace(right, defined_low=0)
     kind = "uint" if width == 32 else "ulong"
     rhs = unsigned(right, width)
@@ -298,14 +307,23 @@ def scalar_tst(regs, args):
             rhs = f"({kind})(({signed})({rhs}) >> {amount})"
         else:
             rhs = f"({rhs} {'<<' if shift[1] == 'lsl' else '>>'} {amount})"
-    masked = Value(kind, f"({unsigned(left, width)} & {rhs})", width)
+    one_bit = scalar_is_one_bit(left) or len(args) == 2 and scalar_is_one_bit(right)
+    masked = Value(kind, f"({unsigned(left, width)} & {rhs})", width, one_bit=one_bit)
     return masked, integer(0, width), width, "tst"
 
 
 def scalar_condition(flags, cond, layout):
     from .lowering import comparison
 
+    if cond in ("al", "nv"):
+        return "true"
     left, right, width = flags[:3]
+    if len(flags) == 5:
+        from .scalar_instructions import constant_condition
+
+        test = comparison(left, right, cond, width, layout)
+        fallback = "true" if constant_condition(flags[4], cond) else "false"
+        return f"({flags[3]} ? {test} : {fallback})"
     if len(flags) == 4 and flags[3] != "tst":
         from .scalar_instructions import integer_condition
 
@@ -327,10 +345,10 @@ def scalar_is_one_bit(value):
             or not (value.defined_low or value.high_unknown) and (value.kind == "bool" or value.one_bit))
 
 
-def scalar_stack_access(frame, op, text, regs):
+def scalar_stack_access(frame, op, text, regs, *, lower=None):
     """Reuse private-frame addressing while treating ZR as constant/discard."""
-    from .lowering import integer, reg_key, reg_width
-    from .scalar_stack import narrow_stack_access
+    from .lowering import integer, read_reg, reg_key, reg_width
+    from .scalar_stack import narrow_stack_access, scalar_stack_load, spill_value, vector_stack_access
 
     if op in ("strb", "strh", "ldrb", "ldrh", "ldrsb", "ldrsh", "ldrsw"):
         narrow_stack_access(frame, op, text, regs)
@@ -344,27 +362,33 @@ def scalar_stack_access(frame, op, text, regs):
     scratch = {"wzr": "w32", "xzr": "x32"}
     zero = next((register for register in registers if register in scratch), None)
     if zero is None:
-        frame.access(op, text, regs, reg_key, reg_width)
+        frame.access(op, text, regs, reg_key, reg_width, lambda reg: spill_value(lower, regs, reg),
+                     vector=vector_stack_access, load=lambda *args: scalar_stack_load(*args, lower=lower))
         return False
     regs["g32"] = integer(0, reg_width(zero))
     try:
         registers = [scratch.get(register, register) for register in registers]
-        frame.access(op, ", ".join(registers) + ", [sp" + address, regs, reg_key, reg_width)
+        frame.access(op, ", ".join(registers) + ", [sp" + address, regs, reg_key, reg_width,
+                     lambda reg: read_reg(regs, reg))
     finally:
         regs.pop("g32", None)
     return True
 
 
 def scalar_branch_test(regs, flags, op, args, layout):
-    from .lowering import comparison, integer, read_reg, reg_width, unsigned
+    from .lowering import comparison, integer, read_reg, reg_width
+    from .scalar_instructions import masked_register
 
     if op in ("cbz", "cbnz"):
         width = reg_width(args[0])
         return comparison(read_reg(regs, args[0]), integer(0, width), "eq" if op == "cbz" else "ne", width, layout)
     if op in ("tbz", "tbnz"):
         width = reg_width(args[0])
-        mask = integer(1 << int(args[1][1:], 0), width)
-        value = unsigned(read_reg(regs, args[0]), width)
+        bit = int(args[1][1:], 0)
+        if not 0 <= bit < width:
+            raise Gap("invalid bit test position")
+        mask = integer(1 << bit, width)
+        value = masked_register(regs, args[0], width, mask.immediate)
         return f"(({value} & {mask.text}) {'==' if op == 'tbz' else '!='} 0)"
     if flags:
         return scalar_condition(flags, op[2:], layout)

@@ -3,7 +3,7 @@ from pathlib import Path
 from .fixtures import fixture
 from grea.recovery.sources.bundle import inspect
 from grea.recovery.normalize import normalize
-from grea.recovery.targets import unity,cocos
+from grea.recovery.targets import unity
 from grea.recovery import io
 
 class StaticScrollBindingTests(unittest.TestCase):
@@ -18,7 +18,7 @@ class StaticScrollBindingTests(unittest.TestCase):
                 sid=root['sourceId']+'/scroll';root.setdefault('components',[]).append(sid)
                 d['components'].append(dict(sourceId=sid,node=root['sourceId'],type='cc.ScrollView',enabled=True,materials=[],horizontal=True,vertical=True,content='absent'if missing else content['sourceId']))
                 io.write_json(p,d);io.finish(p.parent,d)
-                for name,target in [('unity',unity),('creator',cocos)]:
+                for name,target in [('unity',unity)]:
                     planned=target.plan(p,'neutral',r/name)
                     c=next(x for x in planned['components']if x['sourceId']==sid)
                     self.assertEqual(c['convertible'],not missing)

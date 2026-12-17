@@ -101,6 +101,15 @@ def test_compare_only_resolves_reobserved_findings(tmp_path):
     assert [item["window"] for item in diff["notReobserved"]] == ["Absent", "NoCoverage", "Unavailable"]
 
 
+def test_text_findings_need_a_driver_that_records_texts():
+    shown = ["/Title|<color=#fff>1038900017</color>", "/Price|980", "/Draw|draw {0} times"]
+    now = {"Shop": row("Shop", texts=shown), "Clean": row("Clean", texts=["/Title|Shop"]), "Old": row("Old")}
+    result = summarize(now.keys(), now)
+    assert result["findings"] == {"Shop": ["text"]}
+    assert [(i["rule"], i["path"]) for i in result["textIssues"]["Shop"]] == [("raw-id", "/Title"), ("placeholder", "/Draw")]
+    assert "text" in result["coverage"]["Clean"] and "text" not in result["coverage"]["Old"]
+
+
 def test_report_cli_format_and_legacy(tmp_path):
     source = tmp_path / "windows.jsonl"
     source.write_text(json.dumps(dict(window="WindowA", opened=True, emptyImages=1,

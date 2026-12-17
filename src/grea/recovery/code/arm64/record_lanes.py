@@ -2,16 +2,16 @@
 
 from dataclasses import replace
 
-from .layout import Gap, WIDTH
+from .layout import ClosedReference, Gap, WIDTH
 
 
-def resolve_reference_field(layout, field):
+def resolve_reference_field(layout, field, *, include_values=False):
     if field.kind is None:
         try:
             kind = layout.signature_kind(layout.fields[field.index]["typeIndex"])
         except Gap:
             return field
-        if layout.is_ref(kind):
+        if layout.is_ref(kind) or include_values and isinstance(kind, ClosedReference):
             return replace(field, kind=kind)
     return field
 

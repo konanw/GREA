@@ -29,13 +29,15 @@ public static partial class GreaRecoveryImporter
 
     const string RuntimeReferenceRequestVariable = "GREA_RUNTIME_REFERENCE_REQUEST";
 
+    // Source runtime markers exist only in package exports; SourceComponentImporter implements the hook there.
+    static partial void FindSourceRuntimeNative(GameObject node, string id, ref UnityEngine.Object native);
+
     static UnityEngine.Object RuntimeBoundNative(Plan plan, Dictionary<string,GameObject> nodes, string id, Type fieldType)
     {
         var target = plan.FindComponent(id);
         if (target == null || !nodes.TryGetValue(target.node, out var node) || !node) return null;
-        var marker = node.GetComponent<RecoveredSourceNode>();
-        var binding = marker == null ? null : (marker.components ?? Array.Empty<RecoveredSourceNode.Binding>()).FirstOrDefault(b => b != null && b.id == id);
-        var native = binding?.native;
+        UnityEngine.Object native = null;
+        FindSourceRuntimeNative(node, id, ref native);
         return native && fieldType.IsInstanceOfType(native) ? native : null;
     }
 

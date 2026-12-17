@@ -30,5 +30,7 @@ def declared_commands():
     from .organize_tables import command as organize_tables_command
     yield organize_tables_command()
 
+    from .reference_audit import command as reference_audit_command
+    yield reference_audit_command()
     from .unity_data import command as unity_data_command
     yield unity_data_command()

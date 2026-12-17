@@ -128,12 +128,8 @@ class NativeProgressTests(unittest.TestCase):
         from pathlib import Path
         targets=Path(__file__).resolve().parents[2]/'src/grea/recovery/targets'
         unity=(targets/'UnityStaticProgress.cs').read_text()
-        creator=(targets/'CreatorStaticProgress.js').read_text()
         self.assertIn('Image barSprite;',unity)
         self.assertIn('SerializeField] float progress',unity)
-        self.assertIn('component._barSprite = sprite;',creator)
-        self.assertIn('component._progress = spec.progress;',creator)
-        self.assertIn('component.enabled = false;',creator)
 
     def test_public_cli_inspects_and_exports_typed_progress_references(self):
         from grea.compat.recover_cli import main
@@ -162,15 +158,9 @@ class NativeProgressTests(unittest.TestCase):
             self.assertTrue(progress['convertible']);self.assertEqual(progress['totalLength'],360)
             self.assertEqual(progress['barNode'],'synthetic:'+PREFAB+'#2')
             self.assertTrue((root/'Candidate/Assets/Game/Scripts/Presentation/Common/Layout/NativeHorizontalProgressFill.cs').is_file())
-            for command in [
-                ['plan','--ir',str(root/'IR/ir.json'),'--namespace','progress-test','--target-profile','cocos-3.8.8','--out',str(root/'CreatorPlan')],
-                ['export','--plan',str(root/'CreatorPlan/plan.json'),'--out',str(root/'CreatorCandidate')]]:
-                with contextlib.redirect_stdout(io.StringIO()):self.assertEqual(main(command),0)
-            creator=json.loads((root/'CreatorPlan/plan.json').read_text())
-            progress=next(c for c in creator['components']if c['type']=='cc.ProgressBar')
-            self.assertTrue(progress['convertible']);self.assertEqual(progress['nativeType'],'cc.ProgressBar')
-            self.assertEqual(progress['barNode'],'synthetic:'+PREFAB+'#2')
-            self.assertTrue((root/'CreatorCandidate/extensions/grea-recovery-import/progress.js').is_file())
+            with contextlib.redirect_stderr(io.StringIO()),self.assertRaises(SystemExit):
+                main(['plan','--ir',str(root/'IR/ir.json'),'--namespace','progress-test','--target-profile','cocos-3.8.8','--out',str(root/'CreatorPlan')])
+            self.assertFalse((root/'CreatorPlan').exists())
 
 
 if __name__=='__main__':unittest.main()

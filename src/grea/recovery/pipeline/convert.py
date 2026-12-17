@@ -7,10 +7,10 @@ from grea.recovery.io import safe, new_output, read, load, write_json, finish, s
 from grea.recovery.sources import project, bundle
 from grea.recovery.sources.compiled import fail
 from grea.recovery.normalize import normalize
-from grea.recovery.targets import unity, cocos
+from grea.recovery.targets import unity
 from grea.kernel.legacy_names import DEFAULT_NAMESPACE
 
-TARGETS = {'unity': unity, 'cocos': cocos, unity.PROFILE: unity, cocos.PROFILE: cocos}
+TARGETS = {'unity': unity, unity.PROFILE: unity}
 
 
 def recipe(path):
@@ -57,6 +57,7 @@ def convert(source, target, output, namespace=DEFAULT_NAMESPACE, source_profile=
         if not isinstance(version, str) or not VERSION.fullmatch(version):
             fail('VERSION_EVIDENCE_REQUIRED', str(source), 'Declare --source-profile when engineVersion is absent')
         profile = 'cocos-' + version + '-bundle'
+    if target not in TARGETS: fail('UNSUPPORTED_TARGET', str(target), 'Every conversion targets Unity 6')
     adapter = TARGETS[target]
     if system_fonts and (adapter != unity or profile != bundle.PROFILE):
         fail('SOURCE_FONT_PROFILE_UNSUPPORTED', str(source), 'CoreText font conversion requires a Unity target and a Cocos 2.4.15 bundle')

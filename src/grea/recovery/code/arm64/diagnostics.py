@@ -8,6 +8,15 @@ from .lowering import Lowerer
 
 
 def reason_code(reason):
+    # Preserve the ledger family when the field resolver can narrow the cause.
+    if reason.startswith("global load outside immutable scalar data ("):
+        return "global-load-outside-immutable-scalar-data"
+    if reason.startswith("unsupported registered signature type ("):
+        return "unsupported-registered-signature-type"
+    if reason.startswith("field layout or field type ("):
+        return "field-layout-or-field-type"
+    if reason.startswith("unbound or shared direct call ("):
+        return "unbound-or-shared-direct-call"
     if reason.startswith("instruction "):
         return "instruction." + reason.removeprefix("instruction ")
     return re.sub(r"[^a-z0-9]+", "-", reason.casefold()).strip("-")
@@ -61,6 +70,12 @@ class DiagnosticLowerer(Lowerer):
         self.blockers = []
         self.call_sites = {}
 
+    def lower(self):
+        lines = super().lower()
+        if self.probes is not None:
+            self.probes.drain(self)
+        return lines
+
     def path(self, pos, regs, flags, depth, frame, *, stop=None):
         if stop is not None:
             # A loop body must produce its latch state or reject the enclosing path.
@@ -72,6 +87,12 @@ class DiagnosticLowerer(Lowerer):
             if not frames:
                 raise
             site = self.failure_site(gap, frames[-1]["pos"])
+            if not self.blockers:
+                # Only once the result is irrevocably rejected. The first
+                # failure and every successful lowering retain DFS order.
+                from .branch_probes import ProbeJoins
+
+                self.probes = ProbeJoins(self)
             if site not in self.blockers:
                 self.blockers.append(site)
             return []

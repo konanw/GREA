@@ -17,3 +17,11 @@ def test_exports_embed_the_framework_packages_with_their_meta_files(tmp_path):
     assert sorted(p.name for p in (tmp_path / 'Packages').iterdir() if p.is_dir()) == ['com.grea.framework']
     editor = json.loads((tmp_path / 'Packages/com.grea.framework/Editor/Grea.Editor.asmdef').read_text())
     assert 'GREA_URP' in editor['defineConstraints'] and editor['versionDefines'][0]['define'] == 'GREA_URP'
+
+
+def test_exports_leave_out_the_framework_test_assemblies(tmp_path):
+    # Game projects have no Unity Test Framework; NUnit-based framework tests would stop script compilation.
+    unity.embed_framework(tmp_path)
+    package = tmp_path / 'Packages/com.grea.framework'
+    assert not (package / 'Tests').exists() and not (package / 'Tests.meta').exists()
+    assert not [p for p in package.rglob('*.asmdef') if 'TestAssemblies' in p.read_text()]

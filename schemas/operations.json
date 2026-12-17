@@ -855,7 +855,8 @@
               "feature",
               "tuning",
               "prototype",
-              "operate"
+              "operate",
+              "test"
             ]
           },
           "source_engine": {
@@ -901,7 +902,6 @@
             "description": "Requested client engine. Use none for a backend-only target.",
             "enum": [
               "unity",
-              "cocos",
               "none"
             ],
             "default": "unity"
@@ -931,6 +931,7 @@
               "reskin",
               "develop",
               "iterate",
+              "test",
               "release",
               "operate"
             ]
@@ -1653,7 +1654,8 @@
               "feature",
               "tuning",
               "prototype",
-              "operate"
+              "operate",
+              "test"
             ]
           },
           "required_dimensions": {
@@ -1717,7 +1719,6 @@
             "description": "Requested client engine. Use none for a backend-only target.",
             "enum": [
               "unity",
-              "cocos",
               "none"
             ],
             "default": "unity"
@@ -1742,6 +1743,7 @@
               "reskin",
               "develop",
               "iterate",
+              "test",
               "release",
               "operate"
             ]
@@ -2831,7 +2833,8 @@
               "feature",
               "tuning",
               "prototype",
-              "operate"
+              "operate",
+              "test"
             ]
           },
           "required_dimensions_override": {
@@ -2864,6 +2867,7 @@
               "reskin",
               "develop",
               "iterate",
+              "test",
               "release",
               "operate"
             ]
@@ -4998,5 +5002,5 @@
       }
     }
   ],
-  "sha256": "3030575976e86ee5705ba3649aa599c081d834ff28d6620016af3bed634c3b54"
+  "sha256": "e57d7de49b94c3cbe9930c97d1f87aff2d2f90a00751dfba21a31dd4776eb691"
 }

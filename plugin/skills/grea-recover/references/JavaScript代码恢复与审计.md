@@ -243,9 +243,9 @@ Creator 2.4 的 `cc.director.getCollisionManager()` 使用 Unity Collider2D 计�
 
 Creator 2.4 的 `cc.audioEngine` 用 Unity AudioSource 播放恢复的音频资产。宿主提供音乐和音效的音量、暂停与继续、循环、跳转播放位置、结束回调和资源实例上限。Creator 3.8 通过该版本的 `AudioSource` 组件接入。
 
-使用 Spine 3.8 原生提供方时，两个版本的 `sp.Skeleton` 都从加载的骨骼资源查询动画名称和时长。`findAnimation` 和播放轨道引用同一个动画对象，`setMix` 的过渡时长仅作用于当前骨骼实例。
+使用 Spine 4.3 运行时提供方时，两个版本的 `sp.Skeleton` 都从加载的骨骼资源查询动画名称和时长。spine-unity 4.3 把渲染（`SkeletonGraphic`）和动画（`SkeletonAnimation`）拆成两个组件，驱动在同一节点上配套创建，源码时钟通过手动更新推进。`findAnimation` 和播放轨道引用同一个动画对象，`setMix` 的过渡时长仅作用于当前骨骼实例。
 
-整包导入的 Spine 骨骼按 `SkeletonGraphic` 的 Canvas 像素单位转换。默认 Canvas 的每单位参考像素是 100，导入比例为 0.01。已有 `.creatorspine` 资产在导入器版本更新后自动重导。画面验收记录实际网格尺寸和 Player 帧。[Spine 3.8 SkeletonGraphic 实现](https://raw.githubusercontent.com/EsotericSoftware/spine-runtimes/3.8/spine-unity/Assets/Spine/Runtime/spine-unity/Components/SkeletonGraphic.cs)
+整包导入的 Spine 骨骼按 `SkeletonGraphic` 的 Canvas 像素单位转换。默认 Canvas 的每单位参考像素是 100，导入比例为 0.01。已有 `.creatorspine` 资产在导入器版本更新后自动重导。画面验收记录实际网格尺寸和 Player 帧。[Spine 4.3 SkeletonGraphic 实现](https://github.com/EsotericSoftware/spine-runtimes/blob/4.3/spine-unity/Assets/Spine/Runtime/spine-unity/Components/SkeletonGraphic.cs)
 
 来源 `sp.Skeleton.premultipliedAlpha` 为 `false` 时，运行端选择直通 Alpha 贴图的材质变体。该材质在混合前乘入贴图 Alpha，并让 CanvasGroup 的透明度同时作用于颜色。整包导入保存可供 Player 构建收集的材质引用。[Spine CanvasGroup 材质与顶点颜色](https://esotericsoftware.com/spine-unity-main-components#CanvasGroup-alpha)
 

@@ -6,7 +6,8 @@ import hashlib
 import json
 import struct
 
-from .layout import Field, Gap, WIDTH, identifier
+from .layout import Field, Gap, identifier
+from .static_records import static_extent
 
 
 USAGES = {1: "typeInfo", 2: "typeHandle", 3: "methodDef", 4: "fieldInfo",
@@ -35,6 +36,12 @@ class GlobalIndex:
         self.static_layout = lru_cache(maxsize=None)(self.static_layout)
         self.observed_slots = set()
         self.initializers = {}
+
+    @cached_property
+    def eager_initializers(self):
+        from .eager_statics import discover
+
+        return discover(self.layout)
 
     @cached_property
     def runtime(self):
@@ -124,37 +131,58 @@ class GlobalIndex:
                     fields.append((offset, field, attrs))
         return size, fields
 
-    def scalar_static_field(self, owner, offset, *, initialization_proven=False):
+    def static_field(self, owner, offset, *, initialization_proven=False, own_initializer=False, read=False):
+        """Find the containing member and exclude overlap across its entire registered extent."""
         layout = self.layout
         definition = layout.types[owner]
         if definition["genericContainerIndex"] >= 0 or layout.bits[owner] & 2:
             raise Gap("static storage requires a concrete nongeneric class")
         first = definition["methodStart"]
-        if not initialization_proven and any(
-                m["name"] == ".cctor" for m in layout.methods[first:first + definition["methodCount"]]):
+        if not (initialization_proven or own_initializer) and (layout.bits[owner] & 8 or any(
+                m["name"] == ".cctor" for m in layout.methods[first:first + definition["methodCount"]])):
             raise Gap("static field requires managed class initialization")
         size, members = self.static_layout(owner)
-        matches = [(field, attrs) for start, field, attrs in members if start == offset]
+        base = max((start for start, _, _ in members if start <= offset), default=None)
+        matches = [(field, attrs) for start, field, attrs in members if start == base]
         if len(matches) != 1 or definition["flags"] & 0x18 == 0x10:
             raise Gap("unproven static field layout")
         field, attrs = matches[0]
-        # IL2CPP allocates ordinary statics zeroed. RVA and initial-only storage
-        # need separate initialization and may not be represented by this field.
-        kind = layout.kind(field["typeIndex"])
-        if attrs & 0x120 or kind not in WIDTH or layout.is_ref(kind) or offset + WIDTH[kind] > size:
+        # A guarded read observes the current field, including during
+        # recursive initialization. Never fold initonly into a constant.
+        # Unguarded reads need either a proven startup initializer or
+        # a class with no declared initializer.
+        if attrs & 0x100 or attrs & 0x20 and not (own_initializer or read):
             raise Gap("unsupported registered static field storage")
+        try:
+            kind = layout.kind(field["typeIndex"])
+        except Gap:
+            kind = layout.signature_kind(field["typeIndex"])
+            if not layout.is_ref(kind):
+                raise
+        width = static_extent(layout, kind)
+        if width is None or base + width > size or layout.is_ref(kind) and base % 8:
+            raise Gap("unsupported registered static field storage")
+        if offset != base and (offset >= base + width or not isinstance(kind, int) or layout.bits[kind] & 3 != 1):
+            raise Gap("unproven static field layout")
         for start, other, _ in members:
-            if other is field:
+            if other is field or start >= base + width:
                 continue
-            other_kind = layout.kind(other["typeIndex"])
-            if other_kind not in WIDTH or start < offset + WIDTH[kind] and offset < start + WIDTH[other_kind]:
+            other_kind = layout.signature_kind(other["typeIndex"])
+            other_width = static_extent(layout, other_kind)
+            if other_width is None or base < start + other_width:
                 raise Gap("static field may alias another member")
         names = {identifier(f["name"]) for f in layout.fields[definition["fieldStart"]:
                                                 definition["fieldStart"] + definition["fieldCount"]]}
         name = f"__GreaStatic_{field['index']}"
         while name in names:
             name += "_"
-        return Field(field["index"], owner, name, kind, offset, static=True)
+        return Field(field["index"], owner, name, kind, base, static=True)
+
+    def scalar_static_field(self, owner, offset, **options):
+        field = self.static_field(owner, offset, **options)
+        if isinstance(field.kind, int) and self.layout.bits[field.kind] & 3 == 1:
+            raise Gap("unsupported registered static field storage")
+        return field
 
     def instance(self, index):
         count, table = self.generic_instances

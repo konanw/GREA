@@ -1,5 +1,7 @@
 import json
 
+import pytest
+
 from grea.recovery.pipeline.creator_asset_graphs import _source_hierarchy, link_authored_assets
 from grea.recovery.pipeline.creator_component_types import ROOT, authored_template, bindings, registrations, supported
 from grea.recovery.sources.creator_component_state import authored_fields
@@ -143,15 +145,29 @@ def test_prefab_dependencies_follow_bundle_redirects_and_never_guess_ambiguous_u
         dict(id='scene:frame',kind='cc.SpriteFrame',path='image.png',border=[])]
 
 
-def test_spine_38_curve_import_preserves_source_and_both_control_points(tmp_path):
-    from grea.recovery.pipeline.creator_spine38 import skeleton_input
-    source = tmp_path / 'pose.json'
-    original = {'animations':{'move':{'bones':{'joint':{'rotate':[{'curve':[0.25,0,0.8,1]}]}}}}}
-    source.write_text(json.dumps(original))
-    converted = skeleton_input(tmp_path,source.relative_to(tmp_path))
-    frame = json.loads((tmp_path/converted).read_bytes())['animations']['move']['bones']['joint']['rotate'][0]
-    assert frame == {'curve':0.25,'c2':0,'c3':0.8,'c4':1}
-    assert json.loads(source.read_text()) == original
+def test_spine_skeletons_are_upgraded_to_the_4_3_standard_for_the_runtime(tmp_path):
+    # Recovered 3.8 binaries become 4.3 JSON next to them; the 3.8 source and atlas keep names
+    # spine-unity 4.3 does not auto-import.
+    from grea.recovery.pipeline.creator_spine43 import UPGRADED_SUFFIX, upgrade_skeleton
+    from tests.features.asset.spine38_builder import build
+    from tests.features.asset.spine38_sample import sample
+    folder = tmp_path / 'Assets/Game/Content/Spine/Actor'
+    folder.mkdir(parents=True)
+    (folder / 'actor.skel38.bytes').write_bytes(build(sample()))
+    record = dict(sourceId='ui:actor', skeletonPath='Assets/Game/Content/Spine/Actor/actor.skel38.bytes',
+                  skeletonSource='native-binary')
+    target = upgrade_skeleton(tmp_path, record)
+    assert target.name == 'actor' + UPGRADED_SUFFIX and '.skel' not in target.stem
+    data = json.loads((tmp_path / target).read_text())
+    assert data['skeleton']['spine'].startswith('4.3.') and 'constraints' in data
+    # An inline JSON skeleton of the same model gives the same data.
+    from tests.features.asset import spine38_json
+    (folder / 'inline.json38.bytes').write_text(json.dumps(spine38_json.build(sample())))
+    inline = upgrade_skeleton(tmp_path, dict(record, skeletonPath='Assets/Game/Content/Spine/Actor/inline.json38.bytes',
+                                             skeletonSource='inline-json'))
+    assert inline.name == 'inline' + UPGRADED_SUFFIX and json.loads((tmp_path / inline).read_text()) == data
+    with pytest.raises(ValueError):
+        upgrade_skeleton(tmp_path, dict(record, skeletonSource='unknown'))
 
 
 def test_creator341_graph_retains_source_profile_and_mask_mapping(tmp_path):

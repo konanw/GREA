@@ -174,7 +174,7 @@ def test_production_export_preserves_optional_mask_presence(tmp_path, state):
     import json
     from grea.recovery.io import encoded, sha, write_json
     from grea.recovery.targets import unity
-    from .test_unity_export_optional_spine_source_sets import _write_plan_stage
+    from .test_unity_export_source_sets import _write_plan_stage
 
     plan_path = _write_plan_stage(tmp_path, scenario="OptionalMaskPresence")
     plan = json.loads(plan_path.read_text())

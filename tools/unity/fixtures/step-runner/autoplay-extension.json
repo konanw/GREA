@@ -1,0 +1,9 @@
+{
+  "contract": "grea-steps-extension/1",
+  "flowKinds": [
+    "levels"
+  ],
+  "checks": [
+    "won-at-least"
+  ]
+}

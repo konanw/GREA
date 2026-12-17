@@ -240,7 +240,8 @@ def _copy_assets(incoming, selected, destination, known, bindings, remaps):
                 guidFiles=guid_files, guidReferences=guid_refs)
 
 
-def merge(manifest_path, expected, output, package_scripts):
+def merge(manifest_path, expected, output, package_scripts, repair=None):
+    """`repair(candidate, bundle directories, baseline)` returns (receipt, summary) and runs once every batch is in place."""
     path, spec = manifest(manifest_path, expected)
     validate(spec, MERGE)
     project = local_path(path.parent, spec["project"])
@@ -259,7 +260,8 @@ def merge(manifest_path, expected, output, package_scripts):
         seen.add(batch)
         batches.append(batch)
 
-    out = new_output(output, [path, project, *batches])
+    directories = [local_path(path.parent, folder) for folder in spec.get("bundles", ())]
+    out = new_output(output, [path, project, *batches, *directories])
     candidate = out / ".UnityProject.incomplete"
     for root, files in projects.items():
         (candidate / root).mkdir(parents=True)
@@ -288,6 +290,11 @@ def merge(manifest_path, expected, output, package_scripts):
                                      guidRemaps={k.decode(): v.decode() for k, v in remaps.items()},
                                      diagnostics=diagnostics))
         records.append(dict(record, report=identity(batch_report)))
+    repairs = dict(repairs=dict(status="not_run", reason="The request lists no bundles"))
+    if directories and repair:
+        receipt, summary = repair(candidate, directories, project)
+        write_json(out / "repairs.json", receipt)
+        repairs = dict(repairs=dict(summary, report=identity(out / "repairs.json")))
     status = "partial" if any(row["unresolvedScripts"] for row in records) else "merged"
     candidate = candidate.rename(out / "UnityProject")
     report = out / "manifest.json"
@@ -295,6 +302,6 @@ def merge(manifest_path, expected, output, package_scripts):
               ("copied", "skippedShaders", "scriptBindings", "scriptFiles", "scriptReferences",
                "guidConflicts", "guidFiles", "guidReferences")}
     write_json(report, dict(schemaVersion=1, kind="unity-conversion-merge", status=status, inputSha256=expected,
-                            baseline=str(project), project=str(candidate), batches=records, totals=totals, native="not_run"))
+                            baseline=str(project), project=str(candidate), batches=records, totals=totals, **repairs, native="not_run"))
     return dict(status=status, project=str(candidate), report=str(report), manifestSha256=identity(report)["sha256"],
-                batches=len(records), counts=totals, native="not_run")
+                batches=len(records), counts=totals, **repairs, native="not_run")

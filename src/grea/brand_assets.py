@@ -8,12 +8,12 @@ import xml.etree.ElementTree as ET
 import zlib
 
 SIZES=(24,32,64,128,512)
-SKILLS=('grea','grea-research','grea-recover','grea-develop','grea-release')
+SKILLS=('grea','grea-analyze','grea-recover','grea-develop','grea-test','grea-release')
 
 
 def validate_asset(name,data):
     if len(data)>2*1024*1024:raise ValueError('Brand asset budget exceeded')
-    skill_asset=re.fullmatch(r'plugin/skills/(grea(?:-research|-recover|-develop|-release)?)/assets/(icon_64\.png|logo_light\.svg)',name)
+    skill_asset=re.fullmatch(r'plugin/skills/(grea(?:-analyze|-recover|-develop|-test|-release)?)/assets/(icon_64\.png|logo_light\.svg)',name)
     if skill_asset:name='plugin/assets/'+skill_asset[2]
     match=re.fullmatch(r'plugin/assets/(icon|logo_light|logo_dark)(?:_(24|32|64|128|512))?\.(png|svg)',name)
     if not match:raise ValueError('Not an approved brand asset path')

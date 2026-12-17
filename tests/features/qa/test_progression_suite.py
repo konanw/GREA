@@ -8,6 +8,7 @@ import subprocess
 import sys
 import time
 
+from PIL import Image
 import pytest
 
 from grea.host.interactive import probe_pid
@@ -31,7 +32,11 @@ if scene.get("ready") == "never":
     print("BLOCK waiting for listener", flush=True)
 else:
     prefix = os.environ.get("SUITE_PREFIX", "SUITE_READY ")
-    print(prefix + json.dumps({"data": str(data), "profile": str(profile)}), flush=True)
+    payload = {"data": str(data), "profile": str(profile)}
+    clock = os.environ.get("SUITE_CLOCK", "")
+    if clock and not scene.get("ignoresClock"):
+        payload["clockOffsetSeconds"] = float(clock.removeprefix("offset:").removesuffix("s"))
+    print(prefix + json.dumps(payload), flush=True)
     if scene.get("serverCrash"):
         time.sleep(0.3)
         sys.exit("ERROR lost listener")
@@ -56,12 +61,19 @@ ready = json.loads(os.environ["SUITE_READY_JSON"])
 assert Path(ready["profile"]).is_dir()
 if "profileNow" in scene:
     rendered = json.loads((Path(ready["profile"]) / "server.json").read_text())
-    assert abs(rendered["at"] - (time.time() + scene["profileNow"])) < 30, rendered
+    assert abs(rendered["at"] - (time.time() + ready.get("clockOffsetSeconds", 0) + scene["profileNow"])) < 30, rendered
     assert rendered["second"] == rendered["at"] % 86400 and rendered["day"] in range(7), rendered
     assert rendered["label"] == f"open at {rendered['at']}" and rendered["keep"] == "{{later}}", rendered
+offset = ready.get("clockOffsetSeconds", 0)
+Path("clock.json").write_text(json.dumps(offset))
+if "openHours" in scene:
+    hour = time.gmtime(time.time() + offset).tm_hour
+    if not scene["openHours"][0] <= hour < scene["openHours"][1]:
+        Path(sys.argv[sys.argv.index("-logFile") + 1]).write_text(f"BLOCK closed at {hour}\n")
+        sys.exit(3)
 data = Path(ready["data"])
 assert Path(os.environ["CFFIXED_USER_HOME"]) == data.parent / "player-home"
-assert "-batchmode" in sys.argv and data == Path.cwd() / "server-data"
+assert ("-batchmode" in sys.argv) == (os.environ.get("SUITE_BATCH", "1") == "1") and data == Path.cwd() / "server-data"
 assert os.environ.get("SUITE_ACCOUNT", "main") == scene.get("account", "main")
 assert not (data / "stale.lock").exists()
 assert not (data / "requests.jsonl").exists()
@@ -69,6 +81,17 @@ gateway = data / "gateway.jsonl"
 assert not gateway.exists()
 logging = Path(sys.argv[sys.argv.index("-logFile") + 1])
 trace("start")
+if os.environ.get("SUITE_ROUTE"):
+    assert json.loads(Path(os.environ["SUITE_ROUTE"]).read_text())["ready"]["data"] == str(data)
+if scene.get("launched"):
+    assert os.environ.get("SUITE_LAUNCHED") == "1"
+if scene.get("awaitQuit"):
+    deadline = time.monotonic() + 20
+    while not Path("quit").exists() and time.monotonic() < deadline:
+        time.sleep(0.05)
+    if scene["awaitQuit"] == "ignore":
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
+        time.sleep(90)
 if scene.get("child"):
     child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(90)"])
     Path("player-child.pid").write_text(str(child.pid))
@@ -77,6 +100,14 @@ if scene.get("hang") or (scene.get("retry") and Path.cwd().name == "attempt-1"):
     signal.signal(signal.SIGTERM, signal.SIG_IGN)
     time.sleep(90)
 time.sleep(scene.get("sleep", 0))
+if "failTimes" in scene:
+    # Fail the first N launches of this scene, whichever run directory they use.
+    counter = Path(str(scene_path) + ".count")
+    count = int(counter.read_text()) if counter.exists() else 0
+    counter.write_text(str(count + 1))
+    if count < scene["failTimes"]:
+        logging.write_text(f"BLOCK {scene.get('failLine', 'entry did not open')} attempt {count}\n")
+        sys.exit(3)
 with sqlite3.connect(data / "save.sqlite") as db:
     db.execute("CREATE TABLE IF NOT EXISTS saves (kind, content)")
     row = db.execute("SELECT content FROM saves").fetchone()
@@ -101,7 +132,16 @@ if scene.get("hangAfterSave"):
 for event in scene.get("events", ()):
     with gateway.open("a") as stream:
         stream.write(json.dumps(event) + "\n")
-logging.write_text("".join(line + "\n" for line in scene.get("log", ())) + "scene done\n")
+lines = list(scene.get("log", ()))
+if "screenText" in scene and os.environ.get("GREA_STEPS_SCREEN_TEXT") == "1":
+    lines.append("GREA-STEPS now scene main screen text=" + scene["screenText"])
+for index, step in enumerate(scene.get("steps", ())):
+    if step.get("captureViewport"):
+        picture = Path(os.environ["GREA_STEPS_CAPTURE_DIR"]) / f"step-{index:02d}.png"
+        picture.parent.mkdir(parents=True, exist_ok=True)
+        picture.write_bytes(bytes.fromhex(os.environ["SUITE_PNG"]))
+        lines.append(f"GREA-STEPS now {scene['id']} main capture step={index} size=2x2 path={picture}")
+logging.write_text("".join(line + "\n" for line in lines) + "scene done\n")
 trace("end")
 sys.exit(scene.get("exit", 0))
 """
@@ -434,11 +474,15 @@ def test_public_cli_and_sigterm_cleanup(suite, tmp_path):
     manifest["runner"]["workers"]["max"] = 1
     case("hanging", scenario=scene("hanging", child=True, hang=True, serverChild=True))
     output = tmp_path.resolve() / "cli"
-    process = subprocess.Popen([sys.executable, "-m", "grea.cli", "qa", "progression-suite", "--manifest",
+    # The public entry point with this test's slots: the machine-wide ones may be held by a real suite run.
+    launcher = ("import sys; from pathlib import Path; from grea.development import qa_progression_slots as slots; "
+                "slots.SLOT_DIRECTORY = Path(sys.argv.pop(1)); from grea.cli import main; sys.exit(main())")
+    process = subprocess.Popen([sys.executable, "-c", launcher, str(qa_progression_slots.SLOT_DIRECTORY),
+                                "qa", "progression-suite", "--manifest",
                                 str(write()), "--out", str(output), "--only", "hanging"],
                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     try:
-        deadline = time.monotonic() + 12
+        deadline = time.monotonic() + 30
         while not list(output.glob("cases/*/*/player-child.pid")) and process.poll() is None:
             if time.monotonic() > deadline:
                 pytest.fail("Public command failed to start fake Player")
@@ -465,7 +509,8 @@ def test_public_cli_and_sigterm_cleanup(suite, tmp_path):
 @requires_posix_processes
 def test_bootstrap_that_outlives_its_timeout_passes_once_the_role_is_saved(suite):
     manifest, scene, case, execute, _, _ = suite
-    manifest["runner"]["player"]["timeoutSeconds"] = 0.8
+    # Long enough for the fake Player to start and save on a busy host; it then hangs until the timeout.
+    manifest["runner"]["player"]["timeoutSeconds"] = 4
     case("bootstrap", role="bootstrap", scenario=scene("busy", bootstrap=True, hangAfterSave=True))
     case("depends", seed="case:bootstrap", scenario=scene("depends", before=10, after=11))
     rows = execute()
@@ -631,3 +676,306 @@ def test_prepare_requires_a_fresh_seed(suite):
     with pytest.raises(ValueError, match="prepared seed replaces a fresh save"):
         execute()
     assert not events()
+
+
+def test_player_arguments_drop_batchmode_only_in_the_foreground():
+    paths = {name: Path("/") / name for name in ("run", "profile", "data", "scenario")}
+    background = qa_progression.player_arguments(["-force-metal"], **paths)
+    foreground = qa_progression.player_arguments(["-batchmode", "-force-metal"], True, **paths)
+    assert background[0] == "-batchmode" and "-force-metal" in background
+    assert "-batchmode" not in foreground and foreground[-2:] == ["-logFile", "/run/player.log"]
+
+
+@requires_posix_processes
+def test_foreground_run_needs_a_visible_player_and_caps_workers(suite, tmp_path):
+    manifest, _, case, execute, events, write = suite
+    case("visible")
+    app = Path(manifest["runner"]["app"])
+    with pytest.raises(ValueError, match="without LSBackgroundOnly"):
+        qa_progression.run(write(), tmp_path / "rejected", foreground=True)
+    (app / "Contents/Info.plist").write_bytes(plistlib.dumps(dict(CFBundleExecutable="Fixture", LSBackgroundOnly=False)))
+    with pytest.raises(ValueError, match="with LSBackgroundOnly=true"):
+        qa_progression.run(write(), tmp_path / "background")
+    manifest["runner"]["env"]["SUITE_BATCH"] = "0"
+    with pytest.raises(ValueError, match="at least 1"):
+        qa_progression.run(write(), tmp_path / "zero", foreground=True, workers=0)
+    results = execute("visible-run", foreground=True, workers=1)
+    assert results["visible"]["status"] == "passed", results["visible"]
+
+
+def test_persistent_group_eperm_falls_back_to_the_owned_leader(monkeypatch):
+    from grea.development import qa_progression_process as process_module
+
+    class Leader:
+        pid = 4242
+
+        def __init__(self, alive):
+            self.alive, self.sent = alive, []
+
+        def poll(self):
+            return None if self.alive else 0
+
+        def send_signal(self, sig):
+            self.sent.append(sig)
+            if sig == signal.SIGKILL:
+                self.alive = False
+
+    def denied(pid, sig):
+        raise PermissionError(1, "Operation not permitted")
+
+    monkeypatch.setattr(process_module.os, "killpg", denied)
+    monkeypatch.setattr(process_module.time, "sleep", lambda seconds: None)
+    clock = iter(range(0, 1000))
+    monkeypatch.setattr(process_module.time, "monotonic", lambda: next(clock))
+    alive = Leader(True)
+    assert process_module._signal_group(alive, 0) is True
+    assert process_module._signal_group(alive, signal.SIGKILL) is False and alive.sent == [signal.SIGKILL]
+    gone = Leader(False)
+    assert process_module._signal_group(gone, signal.SIGTERM) is False and gone.sent == []
+
+
+DRIVER = r"""
+import json, os, sys, time
+from pathlib import Path
+
+run = Path(os.environ["GREA_PROGRESSION_RUN"])
+scene = json.loads(Path(sys.argv[1]).read_text())
+assert os.environ["GREA_PROGRESSION_PLAYER_PID"].isdigit()
+time.sleep(scene.get("driverSleep", 0))
+(run / "driver-result.json").write_text(json.dumps({"phase": os.environ["GREA_PROGRESSION_PHASE"],
+                                                     "error": scene.get("driverError")}))
+(run / "quit").write_text("")
+sys.exit(scene.get("driverExit", 0))
+"""
+
+HOOK = r"""
+import json, os, sys
+from pathlib import Path
+
+Path(sys.argv[1]).write_text(json.dumps({"ready": json.loads(os.environ["SUITE_READY_JSON"]),
+                                         "phase": os.environ["GREA_PROGRESSION_PHASE"]}))
+"""
+
+
+@pytest.fixture
+def driven(suite, tmp_path):
+    manifest = suite[0]
+    driver, hook = tmp_path.resolve() / "driver.py", tmp_path.resolve() / "hook.py"
+    _script(driver, DRIVER)
+    _script(hook, HOOK)
+    runner = manifest["runner"]
+    runner["beforePlayer"] = {"command": [str(hook), "{run}/route.json"]}
+    runner["driver"] = {"command": [str(driver), "{scenario}"], "closeSeconds": 2}
+    runner["env"]["SUITE_ROUTE"] = "{run}/route.json"
+    return suite
+
+
+@requires_posix_processes
+def test_host_driver_decides_main_and_cold_verdicts(driven):
+    manifest, scene, case, execute, _, _ = driven
+    manifest["runner"]["player"]["launcher"] = ["/usr/bin/env", "SUITE_LAUNCHED=1"]
+    case("driven", scenario=scene("driven", awaitQuit="exit", bootstrap=True, launched=True),
+         cold={"scenario": scene("driven-cold", awaitQuit="exit", launched=True)})
+    case("refused", scenario=scene("refused", awaitQuit="exit", driverExit=3, driverError="board stayed hidden"))
+    rows = execute()
+    row = rows["driven"]
+    assert row["status"] == "passed", row
+    assert row["driverExit"] == 0 and row["playerExit"] == 0 and row["driver"]["phase"] == "main"
+    assert row["cold"]["status"] == "passed" and row["cold"]["driver"]["phase"] == "cold"
+    route = json.loads((Path(row["runDir"]) / "route.json").read_text())
+    assert route["phase"] == "main" and route["ready"]["data"] == row["runDir"] + "/server-data"
+    refused = rows["refused"]
+    assert refused["status"] == "failed" and refused["driverExit"] == 3
+    assert refused["diagnostic"] == "Driver exited with code 3: board stayed hidden"
+
+
+@requires_posix_processes
+def test_host_driver_fails_a_player_that_outlives_it_and_times_out(driven):
+    manifest, scene, case, execute, _, _ = driven
+    case("lingering", scenario=scene("lingering", awaitQuit="ignore"))
+    case("slow", scenario=scene("slow", awaitQuit="exit", driverSleep=5), timeoutSeconds=1)
+    rows = execute()
+    assert rows["lingering"]["status"] == "failed"
+    assert rows["lingering"]["diagnostic"] == "Player was still running 2 seconds after the driver finished"
+    _assert_stopped(rows["lingering"]["playerPid"])
+    assert rows["slow"]["status"] == "timeout" and rows["slow"]["diagnostic"] == "Driver exceeded 1 seconds"
+
+
+@requires_posix_processes
+def test_failed_before_player_hook_stops_the_scene_before_launch(driven, tmp_path):
+    manifest, scene, case, execute, events, _ = driven
+    manifest["runner"]["beforePlayer"] = {"command": ["/usr/bin/false"]}
+    case("blocked", scenario=scene("blocked", awaitQuit="exit"))
+    rows = execute()
+    assert rows["blocked"]["status"] == "error"
+    assert rows["blocked"]["diagnostic"] == "Before-Player hook exited with code 1"
+    assert "playerPid" not in rows["blocked"] and events() == []
+
+
+@requires_posix_processes
+def test_unknown_environment_placeholder_is_rejected(suite):
+    manifest, scene, case, execute, _, _ = suite
+    manifest["runner"]["env"]["SUITE_BAD"] = "{nowhere}/x"
+    case("bad")
+    rows = execute()
+    assert rows["bad"]["status"] == "error" and "Unknown command placeholder {nowhere}" in rows["bad"]["diagnostic"]
+
+
+@requires_posix_processes
+def test_reruns_separate_flakes_from_defects_and_unblock_dependents(suite):
+    manifest, scene, case, execute, _, _ = suite
+    manifest["runner"]["rerun"] = {"max": 2}
+    manifest["runner"]["player"]["diagnosticPatterns"] = ["BLOCK"]
+    manifest["runner"]["failureRules"] = [
+        {"id": "no-gear", "class": "known", "pattern": "no equipment", "reason": "new accounts own none"}]
+    case("flaky", scenario=scene("flaky", failTimes=1))
+    case("after", seed="case:flaky")
+    case("broken", scenario=scene("broken", failTimes=9))
+    case("known", scenario=scene("known", failTimes=9, failLine="no equipment to wear"))
+    case("fine")
+    rows = execute()
+    found = {ident: row["classification"]["class"] for ident, row in rows.items()}
+    assert found == {"flaky": "flaky", "after": "passed", "broken": "consistent", "known": "known", "fine": "passed"}
+    assert rows["flaky"]["status"] == "passed" and rows["after"]["status"] == "passed"
+    assert [item["status"] for item in rows["flaky"]["reruns"]] == ["failed"]
+    assert len(rows["broken"]["reruns"]) == 2 and rows["broken"]["classification"]["reason"] == "same failure in 3 attempts"
+    assert "reruns" not in rows["known"] and rows["known"]["classification"]["rule"] == "no-gear"
+    assert "reruns" not in rows["fine"] and "reruns" not in rows["after"]
+    assert Path(rows["flaky"]["runDir"]).parts[-4] == "rerun-1" and Path(rows["flaky"]["reruns"][0]["runDir"]).is_dir()
+
+
+@requires_posix_processes
+def test_baseline_tells_regressions_from_existing_failures(suite):
+    manifest, scene, case, execute, _, write = suite
+    manifest["runner"]["player"]["diagnosticPatterns"] = ["BLOCK"]
+    case("old", scenario=scene("old", failTimes=9))
+    case("new", scenario=scene("new"))
+    execute("first")
+    baseline = write().parent / "first/results.json"
+    Path(scene("new", failTimes=9))
+    rows = execute("second", baseline=baseline, only=["old", "new"])
+    assert rows["old"]["classification"]["class"] == "existing"
+    assert rows["new"]["classification"]["class"] == "regression"
+    summary = (write().parent / "second/summary.md").read_text()
+    assert "## Needs attention" in summary and "existing 1" in summary and "regression 1" in summary
+
+
+def test_invalid_failure_rule_is_rejected_before_launch(suite):
+    manifest, _, case, execute, events, _ = suite
+    manifest["runner"]["failureRules"] = [{"id": "bad", "class": "known", "pattern": "("}]
+    case("one")
+    with pytest.raises(ValueError, match="Invalid failure rule pattern bad"):
+        execute()
+    assert not events()
+
+
+def _closed_now():
+    """An opening hour window that does not contain the current UTC hour, and a time of day inside it."""
+    start = (time.gmtime().tm_hour + 6) % 22
+    return [start, start + 2], f"{start:02d}:30"
+
+
+@requires_posix_processes
+def test_case_clock_is_shared_by_cold_restarts_and_dependents(suite, tmp_path):
+    manifest, scene, case, execute, _, _ = suite
+    template = tmp_path.resolve() / "template"
+    template.mkdir()
+    (template / "server.json").write_text(json.dumps({"at": "{{now}}", "second": "{{now|secondOfDayUtc}}",
+                                                       "day": "{{now|weekdayUtc}}", "label": "open at {{now}}", "keep": "{{later}}"}))
+    manifest["runner"]["server"]["clockEnv"] = "SUITE_CLOCK"
+    hours, moment = _closed_now()
+    manifest["profiles"]["timed"] = {"template": str(template)}
+    # Profile templates render in the case's shifted time, too.
+    case("open", scenario=scene("open", openHours=hours, bootstrap=True, profileNow=0), clock={"timeOfDay": moment},
+         cold={"scenario": scene("open-cold", openHours=hours, profileNow=0)})["profile"] = "timed"
+    case("inherits", scenario=scene("inherits", openHours=hours), seed="case:open")
+    case("next-day", scenario=scene("next-day", openHours=hours), seed="case:open", clock={"offsetSeconds": 86400})
+    case("backwards", seed="case:open", clock={"offsetSeconds": -60})
+    case("wall")
+    rows = execute()
+    assert {ident: rows[ident]["status"] for ident in rows} == {
+        "open": "passed", "inherits": "passed", "next-day": "passed", "backwards": "error", "wall": "passed"}
+    offset = rows["open"]["clockOffsetSeconds"]
+    assert 0 < offset <= 86400 and rows["open"]["clockStart"][11:16] == moment
+    assert json.loads((Path(rows["open"]["runDir"]) / "cold/clock.json").read_text()) == offset
+    assert rows["inherits"]["clockOffsetSeconds"] == offset
+    assert rows["next-day"]["clockOffsetSeconds"] == pytest.approx(offset + 86400, abs=0.01)
+    assert "backwards against the save" in rows["backwards"]["diagnostic"]
+    assert "clockOffsetSeconds" not in rows["wall"]
+
+
+@requires_posix_processes
+def test_a_server_that_ignores_the_clock_is_an_error_not_a_result(suite, monkeypatch):
+    manifest, scene, case, execute, events, _ = suite
+    manifest["runner"]["server"]["clockEnv"] = "SUITE_CLOCK"
+    manifest["runner"]["clock"] = {"offsetSeconds": 7200}
+    case("deaf", scenario=scene("deaf", ignoresClock=True))
+    case("suite-wide")
+    monkeypatch.setenv("SUITE_CLOCK", "offset:99s")
+    rows = execute()
+    assert rows["deaf"]["status"] == "error" and "did not confirm the 7200 s clock shift" in rows["deaf"]["diagnostic"]
+    assert rows["suite-wide"]["status"] == "passed" and rows["suite-wide"]["clockOffsetSeconds"] == 7200
+    assert [name for name, event, _ in events() if event == "start"] == ["suite-wide"]
+
+
+@requires_posix_processes
+def test_clock_probe_tells_time_of_day_failures_from_defects(suite):
+    manifest, scene, case, execute, _, _ = suite
+    hours, moment = _closed_now()
+    manifest["runner"]["server"]["clockEnv"] = "SUITE_CLOCK"
+    manifest["runner"]["player"]["diagnosticPatterns"] = ["BLOCK"]
+    manifest["runner"]["rerun"] = {"max": 1, "clockProbe": {"timeOfDay": moment}}
+    case("late", scenario=scene("late", openHours=hours))
+    case("broken", scenario=scene("broken", failTimes=9))
+    rows = execute()
+    late, broken = rows["late"], rows["broken"]
+    assert late["status"] == "failed" and late["classification"]["class"] == "clock"
+    assert late["clockProbe"]["status"] == "passed" and late["clockProbe"]["clockStart"][11:16] == moment
+    assert broken["classification"]["class"] == "consistent" and broken["clockProbe"]["status"] == "failed"
+
+
+def test_clock_needs_a_declared_server_variable(suite):
+    manifest, _, case, execute, events, _ = suite
+    case("one", clock={"timeOfDay": "10:00"})
+    with pytest.raises(ValueError, match="runner.server.clockEnv"):
+        execute()
+    assert not events()
+
+
+@requires_posix_processes
+def test_text_audit_reports_or_fails_a_passing_case(suite):
+    manifest, scene, case, execute, _, _ = suite
+    title = scene("title", screenText="Start|1038900017")
+    case("title", scenario=title, cold={"scenario": title})
+    case("clean", scenario=scene("clean", screenText="Start|99"))
+    assert "textIssues" not in execute("off")["title"]
+    manifest["runner"]["textAudit"] = {}
+    rows = execute("report")
+    assert rows["title"]["status"] == "passed" and "textIssues" not in rows["clean"]
+    assert rows["title"]["textIssues"] == [dict(rule="raw-id", text="1038900017", root="screen", step=0)]
+    assert rows["title"]["cold"]["textIssues"]
+    manifest["runner"]["textAudit"] = {"mode": "fail"}
+    rows = execute("fail")
+    assert rows["title"]["status"] == "failed" and "1038900017" in rows["title"]["blockingLines"][0]["text"]
+    assert rows["clean"]["status"] == "passed"
+    manifest["runner"]["textAudit"] = {"mode": "fail", "ignore": ["^1038900017$"]}
+    assert execute("ignored")["title"]["status"] == "passed"
+
+
+@requires_posix_processes
+def test_capture_windows_photographs_the_selected_cases_and_indexes_them(suite, tmp_path):
+    manifest, scene, case, execute, _, write = suite
+    picture = tmp_path / "pixel.png"
+    Image.new("RGB", (2, 2)).save(picture)
+    manifest["runner"]["env"]["SUITE_PNG"] = picture.read_bytes().hex()
+    path = scene("shop", id="shop", steps=[{"root": "main", "click": "@Shop", "observe": "shop"},
+                                           {"root": "shop", "text": ["Gold"]}, {"root": "/shop/item", "click": "@Buy"}])
+    case("shop", scenario=path)
+    case("idle", scenario=scene("idle", id="idle", steps=[{"root": "lobby"}]))
+    before = Path(path).read_bytes()
+    rows = execute("photos", capture_windows=True, only=["shop"])
+    assert Path(path).read_bytes() == before and rows["shop"]["scenario"] != path
+    index = json.loads((tmp_path / "photos/captures/index.json").read_bytes())
+    assert index["counts"] == dict(pictures=2, windows=2, windowsWithPicture=2, missing={})
+    assert {row["window"]: row["file"] for row in index["pictures"]} == {"main": "shop/step-00.png", "shop": "shop/step-02.png"}
+    assert (tmp_path / "photos/captures/shop/step-00.png").is_file()

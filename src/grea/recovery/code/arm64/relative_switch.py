@@ -4,6 +4,7 @@ from dataclasses import dataclass, replace
 import re
 
 from .layout import Gap
+from .scalar_control_flow import cannot_reenter
 from .lowering import Value, read_reg, reg_key, unsigned
 
 
@@ -30,10 +31,23 @@ class TableBranch:
 def upper_bound(flags):
     if flags is not None and len(flags) == 3:
         selector, constant, width = flags
-        if (selector.kind in ("int", "uint", "long", "ulong") and not selector.defined_low
-                and constant.immediate is not None and 0 <= constant.immediate <= 255):
-            return TableIndex(replace(selector, high_unknown=False, max_unsigned=None), width, constant.immediate)
+        if (selector.kind in ("byte", "sbyte", "short", "ushort", "char", "int", "uint", "long", "ulong") and not selector.defined_low
+                and constant.immediate is not None and 0 <= constant.immediate <= 511):
+            return TableIndex(replace(selector, high_unknown=False, max_unsigned=None, word_max=None), width, constant.immediate)
     return None
+
+
+def masked_index(args, bound):
+    """Canonicalize an X mask that depends only on W, preserving zero extension."""
+    if (bound.width == 32 and len(args) == 3 and args[0].startswith("x")
+            and args[1].startswith("x") and args[2].startswith("#")):
+        mask = int(args[2][1:], 0)
+        words = ["w" + name[1:] for name in args[:2]]
+        if mask == 0xffffffff:
+            return "mov", words
+        if 0 < mask < 0xffffffff:
+            return "and", [*words, args[2]]
+    return "and", args
 
 
 def load_delta(elf, op, text, regs, bound):
@@ -58,7 +72,7 @@ def load_delta(elf, op, text, regs, bound):
             raise Gap("jump table index upper bits are unproven")
         index = "w" + index[1:]
     if (bound.width != (32 if index.startswith("w") else 64)
-            or replace(read_reg(regs, index), high_unknown=False, max_unsigned=None) != bound.selector):
+            or replace(read_reg(regs, index), high_unknown=False, max_unsigned=None, word_max=None) != bound.selector):
         raise Gap("jump table index differs from the bounded value")
     entries = tuple(elf.scalar_data(table.address + i * entry_width, entry_width)
                     for i in range(bound.maximum + 1))
@@ -83,7 +97,7 @@ def add_delta(op, args, regs):
     return True
 
 
-def emit_switch(lowerer, pos, register, regs, flags, depth, frame):
+def emit_switch(lowerer, pos, register, regs, flags, depth, frame, *, scope=None):
     value = regs.get(reg_key(register))
     if value is None or not isinstance(value.kind, TableBranch) or not register.startswith("x"):
         return None
@@ -92,7 +106,11 @@ def emit_switch(lowerer, pos, register, regs, flags, depth, frame):
     cases = {}
     for index, entry in enumerate(delta.entries):
         destination = lowerer.pc.get(branch.base + 4 * entry)
-        if destination is None or destination <= pos:
+        if scope is not None and (destination is None or not pos < destination <= scope.latch
+                                  or any(pos < head <= destination for head in lowerer.loops)):
+            raise Gap("jump table does not target a forward instruction")
+        if destination is None or (destination <= pos and not cannot_reenter(
+                lowerer.code, lowerer.pc, destination, pos)):
             raise Gap("jump table does not target a forward instruction")
         cases.setdefault(destination, []).append(index)
     lowerer.features.add(f"relative-switch-{delta.entry_width * 8}")
@@ -101,7 +119,7 @@ def emit_switch(lowerer, pos, register, regs, flags, depth, frame):
     suffix = "u" if width == 32 else "UL"
     for destination, indices in cases.items():
         lines.extend(f"    case {index}{suffix}:" for index in indices)
-        body = lowerer.path(destination, regs.copy(), flags, depth + 1, frame.copy())
+        body = lowerer.path(destination, regs.copy(), flags, depth + 1, frame.copy(), stop=scope)
         lines.extend("        " + line for line in body)
     lines.extend(["    default: throw new System.InvalidOperationException();", "}"])
     return lines

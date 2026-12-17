@@ -117,7 +117,7 @@ def recover_closures(manifest,destination,previous=None,engine='unity',namespace
                 image_raw,image_path=resource(image_asset)
                 prior=old_rows.get(asset['sourceId'])
                 if prior and prior['status']=='closure_recovered':
-                    atlas_file=next((f for f in prior['files'] if f['path'].endswith(('.atlas','.atlas.txt'))),None)
+                    atlas_file=next((f for f in prior['files'] if f['path'].endswith(('.atlas','.atlas.txt','.atlas.bytes'))),None)
                     dependency=next((d for d in prior['dependencies'] if d['page']==name),None)
                     page_name=dependency.get('targetPage',name) if dependency else name
                     page=next((f for f in prior['files'] if f['path'].endswith('/'+page_name)),None)
@@ -149,28 +149,22 @@ def recover_closures(manifest,destination,previous=None,engine='unity',namespace
                     lines[index]=page_map[name]+line[len(name):]
             files['source.atlas']=''.join(lines).encode('utf-8')
             compatible=bool(re.fullmatch(r'3\.8\.\d+',str(version)))
-            skeleton_suffix=('.skel' if engine=='creator' else '.skel.bytes') if skeleton_name.endswith('.bin') else ('.json' if engine=='unity' or compatible else '.json.txt')
-            atlas_name=stem+('.atlas' if engine=='creator' else '.atlas.txt')
+            # Names spine-unity 4.3 does not auto-import: the 3.8 source and atlas stay plain TextAssets, and the
+            # 4.3 runtime reads the upgraded skeleton through GREA's descriptor (pipeline/creator_spine43.py).
+            skeleton_suffix='.skel38.bytes' if skeleton_name.endswith('.bin') else '.json38.bytes'
+            atlas_name=stem+'.atlas.bytes'
             files={(stem+skeleton_suffix if name==skeleton_name else atlas_name if name=='source.atlas' else page_map[name]):data for name,data in files.items()}
-            from ..targets import cocos,unity
-            atlas_uuid=cocos.identity(namespace,asset['sourceId']+'/atlas')
+            from ..targets import unity
             for dependency in dependencies:dependency['targetPage']=page_map[dependency['page']]
             for name,data in files.items():
                 path=inside(destination/folder,name);path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(data)
                 row['files'].append(dict(path=folder+'/'+name,sha256=sha(data),bytes=len(data)))
                 identity=asset['sourceId']+('/atlas' if name==atlas_name else '/skeleton' if name==stem+skeleton_suffix else '/page/'+name)
-                if engine=='unity':
-                    Path(str(path)+'.meta').write_text('fileFormatVersion: 2\nguid: '+unity.guid(namespace,identity)+'\n',encoding='utf-8', newline='\n')
-                else:
-                    uid=cocos.identity(namespace,identity)
-                    if name==stem+skeleton_suffix and compatible:meta=cocos.meta(uid,'spine-data','1.2.7',dict(atlasUuid=atlas_uuid))
-                    elif name.endswith('.png'):meta=cocos.meta(uid,'image','1.0.27',dict(type='texture',fixAlphaTransparencyArtifacts=False,hasAlpha=True))
-                    else:meta=cocos.meta(uid,'*','1.0.0')
-                    write_json(Path(str(path)+'.meta'),meta)
+                Path(str(path)+'.meta').write_text('fileFormatVersion: 2\nguid: '+unity.guid(namespace,identity)+'\n',encoding='utf-8', newline='\n')
             row.update(status='closure_recovered',dependencies=dependencies,sourceSkeletonSha256=sha(raw),sourceAtlasSha256=sha(atlas.encode('utf-8')),
-                       nativeImportCandidate=engine=='creator' and compatible,
+                       nativeImportCandidate=False,
                        skeletonPath=folder+'/'+stem+skeleton_suffix,atlasPath=folder+'/'+atlas_name,
-                       runtime='creator-builtin-3.8' if engine=='creator' and compatible else 'not_installed' if engine=='unity' else 'source_version_requires_adapter',
+                       runtime='not_installed',
                        remaining='File export only; native importer identity and playback require separate verification')
         except (ParseError,ValueError,OSError,KeyError,TypeError,StopIteration) as error:
             row.update(reason=getattr(error,'code','SPINE_SOURCE_UNSUPPORTED'),message=str(error))

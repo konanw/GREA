@@ -84,13 +84,13 @@ class PackageTests(unittest.TestCase):
             (source/'View.ts').write_text('export class View {}')
             stdout=io.StringIO()
             with contextlib.redirect_stdout(stdout):
-                result=main(['convert','--source',str(source),'--target','cocos','--out',str(root/'out')])
+                result=main(['convert','--source',str(source),'--target','unity6','--out',str(root/'out')])
             self.assertEqual(result,1)
-            ledger=load(read(root/'out/CocosProject/Analysis/Ledger/resource-ledger.json'))
+            ledger=load(read(root/'out/UnityProject/Analysis/Ledger/resource-ledger.json'))
             self.assertEqual(ledger['coverage']['inputFiles'],2)
-            code=load(read(root/'out/CocosProject/Analysis/Code/code-index.json'))['modules'][0]
+            code=load(read(root/'out/UnityProject/Analysis/Code/code-index.json'))['modules'][0]
             self.assertEqual(code['reason']['code'],'SOURCE_CODE_FORMAT_PENDING')
-            self.assertTrue((root/'out/CocosProject'/code['sourceEvidence']).exists())
+            self.assertTrue((root/'out/UnityProject'/code['sourceEvidence']).exists())
 
     def test_rf_regions_are_candidates_with_preserved_unmatched_evidence(self):
         raw=b'''define("a",function(require,module,exports){
@@ -111,10 +111,10 @@ class PackageTests(unittest.TestCase):
             root=Path(temp).resolve();source=root/'game.wxapkg';source.write_bytes(wxpackage(files()))
             before=source.read_bytes();stdout=io.StringIO()
             with contextlib.redirect_stdout(stdout):
-                code=main(['convert','--source',str(source),'--target','both','--out',str(root/'out')])
+                code=main(['convert','--source',str(source),'--target','unity6','--out',str(root/'out')])
             summary=json.loads(stdout.getvalue());self.assertEqual(code,1)
             self.assertEqual(summary['status'],'needs_action');self.assertEqual(summary['inputFiles'],5)
-            for project in (root/'out/UnityProject',root/'out/CocosProject'):
+            for project in (root/'out/UnityProject',):
                 ledger=load(read(project/'Analysis/Ledger/resource-ledger.json'))
                 self.assertEqual(ledger['coverage']['inputBytes'],ledger['coverage']['accountedBytes'])
                 self.assertEqual(ledger['coverage']['accountedFiles'],5)
@@ -155,7 +155,7 @@ class PackageTests(unittest.TestCase):
             self.assertEqual(result['projects'][0]['coverage']['dispositions']['filtered'],1)
             bad=root/'other.apk'
             with zipfile.ZipFile(bad,'w') as z: z.writestr('classes.dex',b'dex\n035\x00')
-            with self.assertRaises(ParseError): convert_package(bad,'cocos38',root/'bad')
+            with self.assertRaises(ParseError): convert_package(bad,'unity6',root/'bad')
             receipt=load(read(root/'bad/conversion-result.json'))
             self.assertEqual(receipt['error']['code'],'NON_COCOS_INPUT')
 
@@ -182,7 +182,7 @@ class PackageTests(unittest.TestCase):
             for name,data in files().items():
                 p=source/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(data)
             (source/'link').symlink_to(source/'assets/game.js')
-            with self.assertRaises(ParseError): convert_package(source,'both',root/'links')
+            with self.assertRaises(ParseError): convert_package(source,'unity6',root/'links')
             (source/'link').unlink()
             conflict=json.loads(files()['assets/config.json']);conflict['engineVersion']='3.8.8'
             (source/'other.json').write_text(json.dumps(conflict))

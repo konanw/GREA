@@ -184,6 +184,10 @@ func Run[S any](ctx context.Context, c *config.Config, g Game[S], o Options) err
 		o.Log = slog.Default()
 	}
 	if o.Clock == nil {
+		// A test clock asked for but not applied would pass tests on the wrong time.
+		if err := kernel.RejectTestClock(); err != nil {
+			return err
+		}
 		o.Clock = kernel.SystemClock
 	}
 	network, err := rpc.NewNetwork(c)

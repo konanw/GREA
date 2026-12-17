@@ -1,10 +1,11 @@
 """Version-proven Creator 3.8.7 static node/UI geometry, never a runtime shim.
 
 Omitted defaults follow cocos-engine v3.8.7 Node/UITransform/UIOpacity/UIRenderer/
-Label/Sprite. Nested Prefab instances/overrides require a separate adapter.
+Label/Sprite; audited UI controls are projected by creator3_controls. Nested Prefab instances/overrides require a separate adapter.
 """
 import copy
 from .creator_component_state import TYPES38, authored_fields
+from . import creator3_controls
 from .compiled import fail
 from grea.recovery.prefab.static.prefab_static_fields import asset_uuid_index, serialized_fields
 
@@ -36,8 +37,10 @@ def resolved_graph(asset,resolver,*,profile=PROFILE,version='3.8.7'):
             if key in node:node[key]=source_id(node[key])
         for key in ('children','components','sourceGeometryComponents','sourceComponentOrder'):node[key]=[source_id(x)for x in node[key]]
     for component in components:
-        for key in ('sourceId','node','target','content'):
+        for key in ('sourceId','node','target','content','barSprite'):
             if key in component:component[key]=source_id(component[key])
+        for event in component.get('events',[]):
+            if 'target' in event:event['target']=source_id(event['target'])
     for gap in gaps:gap['sourceId']=source_id(gap['sourceId'])
     _script_fields(resolved, local_nodes, local_components, resolver.asset_uuids, gaps)
     live={n['sourceId']for n in nodes}
@@ -177,6 +180,12 @@ def _graph(asset,instances_resolved,*,profile=PROFILE,version='3.8.7'):
             if not rectangle:
                 gap(index, 'Creator 3.4.1 non-rectangular or inverted mask requires a stencil adapter')
             continue
+        if creator3_controls.supported(typ,version):
+            component,missing=creator3_controls.project(namespace,index,obj,version)
+            component.update(sourceGeometryProfile=profile,nativeSourceFields=authored_fields(obj,namespace,objects))
+            components.append(component)
+            for message in missing:gap(index,message)
+            continue
         if typ not in ('cc.Sprite','cc.Label','cc.Widget','cc.Layout'):
             components.append(dict(sourceId=sid,type=typ,node=ref(obj.get('node'),namespace),enabled=obj.get('_enabled',True),materials=[],supported=False,sourceData=copy.deepcopy(obj)))
             if typ in TYPES38:
@@ -187,14 +196,7 @@ def _graph(asset,instances_resolved,*,profile=PROFILE,version='3.8.7'):
         value['_materials']=[obj['_customMaterial']]if obj.get('_customMaterial')else []
         value.pop('_customMaterial',None)
         if typ=='cc.Label':
-            value['_N$file']=value.pop('_font',None)
-            value['_string']=value.get('_string','label')
-            value['_horizontalAlign']=value.get('_horizontalAlign',1);value['_verticalAlign']=value.get('_verticalAlign',1)
-            value['_styleFlags']=sum(bit for field,bit in (('_isBold',1),('_isItalic',2),('_isUnderline',4))if value.pop(field,False))
-            for field in ('_actualFontSize','_enableOutline','_outlineWidth','_outlineColor','_underlineHeight'):
-                value.pop(field,None)
-            if obj.get('_enableShadow'):gap(index,'Label shadow requires a separate adapter')
-            for field in ('_enableShadow','_shadowColor','_shadowOffset','_shadowBlur'):value.pop(field,None)
+            for message in creator3_controls.label_value(value,obj):gap(index,message)
         elif typ=='cc.Sprite':
             value['_sizeMode']=value.get('_sizeMode',1)
             if obj.get('_useGrayscale'):gap(index,'Sprite grayscale shader requires a separate adapter')

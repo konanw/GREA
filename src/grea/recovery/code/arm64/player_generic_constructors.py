@@ -71,9 +71,14 @@ def reference_fields(registration, owner, *, through=None):
         hierarchy.append(current)
         current=registration.generic_type(layout.types[current.definition]["parentTypeIndex"],current)
     if current!="object": raise Gap("unproven generic constructor hierarchy")
-    offset=16
+    return reference_prefix(registration, reversed(hierarchy), 16, through)
+
+
+def reference_prefix(registration, classes, offset, through, *, resolve=None):
+    """Lay out classes in base-first order after a proven instance prefix."""
+    layout = registration.layout
     fields={}
-    for current in reversed(hierarchy):
+    for current in classes:
         t=layout.types[current.definition]
         if t["flags"]&0x18: raise Gap("explicit or sequential generic class layout")
         for field in layout.fields[t["fieldStart"]:t["fieldStart"]+t["fieldCount"]]:
@@ -81,7 +86,7 @@ def reference_fields(registration, owner, *, through=None):
                 return fields
             _,attributes=layout.descriptor(field["typeIndex"])
             if attributes&0x50: continue
-            kind=registration.generic_type(field["typeIndex"],current)
+            kind = (resolve or registration.generic_type)(field["typeIndex"], current)
             if layout.is_ref(kind):
                 width = alignment = 8
             else:

@@ -134,7 +134,7 @@ IL2CPP 静态分析先用 metadata/类型/方法地址限定范围，再追字�
 
 ### Shader 与 Spine 接入回读
 
-- Unity 来源的 `source convert --unity-editable-shaders` 使用 `unity-visuals` 依赖，在候选内将有可读 GLES 程序的 Shader YAML 转为 ShaderLab，并按新存储类型重绑引用。分批转换同一源路径时，使用原属性、渲染状态与程序证据生成稳定 GUID。若着色器本身缺程序，仅可使用原始输入中完整 authored form 相同且程序一致的对象。共享 Shader 所在 bundle 必须属于待转换输入。
+- Unity 来源的 `source convert --unity-editable-shaders` 在受管 UnityPy 环境中重建，在候选内将有可读 GLES 程序的 Shader YAML 转为 ShaderLab，并按新存储类型重绑引用。分批转换同一源路径时，使用原属性、渲染状态与程序证据生成稳定 GUID。若着色器本身缺程序，仅可使用原始输入中完整 authored form 相同且程序一致的对象。共享 Shader 所在 bundle 必须属于待转换输入。
 - 同一选项用原始 Shader 属性类型和 Renderer 曲线的打包绑定恢复可编辑属性名，保留关键帧和数值绑定 ID。核对 `unity-shader-export.json` 内成功与拒绝项，再用目标 Editor 检查 Shader 导入、材质引用和动画采样。已采用工程中的旧 GUID 应以源对象和目标程序证据对应后迁移。
 
 - 遇到 DummyShaderTextExporter 等占位导出，先恢复匹配渲染管线的正式 Shader。先检查 Shader 是否定义目标属性，再改颜色；对没有 `_Color` 的 Shader 反复设颜色不能修引用问题。

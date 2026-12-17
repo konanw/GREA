@@ -33,7 +33,7 @@ class StructuredTests(unittest.TestCase):
             write_json(declaration,dict(schemaVersion=1,sourceProfile='cocos-2.4.15-bundle',game=dict(gameId='synthetic'),
                  inputs=[dict(id='main',path='main',config='config.json'),dict(id='textures',path='external',config='config.json')]))
             before={p:p.read_bytes() for folder in (main.parent,external) for p in folder.rglob('*') if p.is_file()}
-            result=convert_package(None,'both',root/'out',input_set_path=declaration,format_profile='grea')
+            result=convert_package(None,'unity6',root/'out',input_set_path=declaration,format_profile='grea')
             recovery=result['structuredRecovery'];self.assertNotEqual(recovery['status'],'failed',recovery)
             self.assertEqual(recovery['normalized']['spriteFrames'],1)
             self.assertEqual(recovery['normalized']['jsonAssets'],1)
@@ -41,7 +41,7 @@ class StructuredTests(unittest.TestCase):
             inspect=load(read(root/'out/Structured/inspect/source-manifest.json'))
             alias=next(a for a in inspect['assets'] if a.get('sourceId')=='synthetic:'+TEXTURE)
             self.assertEqual(alias['redirectTarget'],'textures:'+TEXTURE)
-            for name in ('UnityProject','CocosProject'):
+            for name in ('UnityProject',):
                 project=root/'out'/name;m=load(read(project/'manifest.json'))
                 self.assertEqual(m['projectLayout'],'grea-project-layout/2.3.0')
                 self.assertFalse([d for d in (m.get('diagnostics') or []) if d['code']=='LAYOUT_FORBIDDEN_NAME'])
@@ -70,7 +70,7 @@ class StructuredTests(unittest.TestCase):
             declaration=root/'inputs.json'
             write_json(declaration,dict(schemaVersion=1,sourceProfile='cocos-2.4.15-bundle',inputs=[
                 dict(id='cache',path='cache'),dict(id='source',path='source')]))
-            result=convert_package(None,'both',root/'out',input_set_path=declaration)
+            result=convert_package(None,'unity6',root/'out',input_set_path=declaration)
             recovery=result['structuredRecovery']
             self.assertNotEqual(recovery['status'],'failed',recovery)
             self.assertEqual(recovery['normalized']['spriteFrames'],1)
@@ -123,7 +123,7 @@ class StructuredTests(unittest.TestCase):
             data=dict(schemaVersion=1,sourceProfile='cocos-2.4.15-bundle',inputs=[
                 dict(id='main',path='a',identity=dict(appId='first')),dict(id='dep',path='b',identity=dict(appId='second'))])
             write_json(manifest,data)
-            with self.assertRaises(ParseError):convert_package(None,'both',root/'out',input_set_path=manifest)
+            with self.assertRaises(ParseError):convert_package(None,'unity6',root/'out',input_set_path=manifest)
             self.assertFalse((root/'out').exists())
             data['inputs'][1]=dict(id='MAIN',path='b');write_json(manifest,data)
             with self.assertRaises(ParseError):input_set(manifest)

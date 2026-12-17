@@ -71,7 +71,8 @@ def install(root, catalog):
     root = Path(root)
     (root / INDEX).parent.mkdir(parents=True, exist_ok=True)
     (root / INDEX).write_bytes(raw)
-    for name, folder in [('CreatorNamedSpriteAtlas.cs', 'Assets/Game/Scripts/Conversion'),
+    # The loaded-asset service in the source-package assembly reads this type, so it must live in that assembly.
+    for name, folder in [('CreatorNamedSpriteAtlas.cs', 'Assets/Game/Scripts/SourcePackage/Unity'),
                          ('UnityNamedSpriteAtlasImporter.cs', 'Assets/Game/Editor/Conversion')]:
         path = root / folder / name
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -86,8 +87,13 @@ def install_package(root, atlases):
     root = Path(root)
     target = root / INDEX
     plan = io.load(io.read(target)) if target.is_file() else dict(schemaVersion=1, atlases=[], gaps=[])
+    # The importer derives each atlas GUID from its source ID, so one source atlas must have one row. The
+    # package row carries the path the runtime asset index loads; it replaces an earlier compiled-route row.
+    by_source = {row['sourceId']: row for row in atlases}
     known = {row['path'] for row in plan['atlases']}
-    plan['atlases'].extend(row for row in atlases if row['path'] not in known)
+    merged = [by_source.pop(row['sourceId'], row) for row in plan['atlases']]
+    merged.extend(row for row in by_source.values() if row['path'] not in known)
+    plan['atlases'] = merged
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(io.encoded(plan))
     # The atlas type itself ships with the content services (creator_loadable_assets), which load it at runtime.
@@ -95,6 +101,13 @@ def install_package(root, atlases):
     importer.parent.mkdir(parents=True, exist_ok=True)
     importer.write_bytes(files('grea.recovery.targets').joinpath(importer.name).read_bytes())
     return INDEX
+
+
+def expectation(root, expected):
+    """The readback expectation of the index as it is now on disk."""
+    raw = io.read(Path(root) / INDEX)
+    rows = io.load(raw)['atlases']
+    return dict(expected, sha256=io.sha(raw), atlases=len(rows), frames=sum(len(row['frames']) for row in rows))
 
 
 def verify_readback(root, expected):

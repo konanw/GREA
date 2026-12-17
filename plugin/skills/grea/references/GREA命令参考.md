@@ -54,9 +54,8 @@
 | 动作 | 必需参数 | 可选参数 |
 |---|---|---|
 | `catalog` | `--source` `--source-profile` `--output` | — |
-| `cocos-convert` | `--input` `--output` `--source-version` | `--asset-map` |
 | `cocos-modules` | `--input` `--output` `--adapter` | `--scope-only` `--expected-sha` |
-| `convert` | — | `--unity-system-fonts` `--source` `--format` `--layout` `--source-family` `--provider-python` `--asset-ripper` `--unity-editable-shaders` `--provider-budget-seconds` `--unity-object-value-limit` `--unity-container-value-limit` `--unity-texture-cache` `--unity-quarantine-invalid-textures` `--unity-dependency-manifest` `--unity-export-scope` `--unity-prepared-textures` `--unity-reuse-provider-export` `--unity-reuse-inspection` `--unity-code-evidence` `--unity-schema-manifest` `--code-source` `--module-contract` `--module-selectors` `--configuration-table` `--reuse-candidate` `--expected-candidate` `--numeric-code-contract` `--cocos-code-language` `--reuse-source-stages` `--input-set` `--target` `--package` `--out` `--resume` `--recipe` `--offline` `--namespace` `--source-profile` `--asset-index…` `--all-assets` `--dependency-source…` `--evidence-source…` `--bindings` `--animation…` `--native` `--native-out` `--unity-editor` `--creator-editor` `--native-budget-seconds` `--remote-manifest` `--remote-cache-root` `--acquisition-out` `--remote-budget-seconds` |
+| `convert` | — | `--unity-system-fonts` `--native-unity-controls` `--source` `--format` `--layout` `--source-family` `--provider-python` `--asset-ripper` `--unity-editable-shaders` `--provider-budget-seconds` `--unity-object-value-limit` `--unity-container-value-limit` `--unity-texture-cache` `--unity-quarantine-invalid-textures` `--unity-dependency-manifest` `--unity-export-scope` `--unity-prepared-textures` `--unity-reuse-provider-export` `--unity-reuse-inspection` `--unity-code-evidence` `--unity-schema-manifest` `--code-source` `--module-contract` `--module-selectors` `--configuration-table` `--reuse-candidate` `--expected-candidate` `--numeric-code-contract` `--reuse-source-stages` `--input-set` `--target` `--package` `--out` `--resume` `--recipe` `--offline` `--namespace` `--source-profile` `--asset-index…` `--all-assets` `--dependency-source…` `--evidence-source…` `--bindings` `--animation…` `--native` `--native-out` `--unity-editor` `--native-budget-seconds` `--remote-manifest` `--remote-cache-root` `--acquisition-out` `--remote-budget-seconds` |
 | `decode-mono-layouts` | `--manifest` `--expected-manifest` `--output` | — |
 | `decrypt-v1mmwx-wxapkg` | `appid` `input` `output` | — |
 | `diff` | `--before` `--after` `--output` | — |
@@ -73,7 +72,7 @@
 | `inspect-unity` | `--source` `--output` | `--schema-manifest` `--provider-python` `--budget-seconds` `--bundle-manifest` `--unity-object-value-limit` `--unity-container-value-limit` |
 | `laya-contract-audit` | `--converter` `--mesh…` | `--global-skin` `--particles` |
 | `normalize` | `--manifest` `--output` | — |
-| `plan` | `--ir` `--namespace` `--target-profile` `--output` | `--static-source-bundle` `--expected-static-source-bundle` `--system-font-resolution` `--expected-system-font-resolution` `--static-font-generation` `--expected-static-font-generation` `--spine-bindings` `--expected-spine-bindings` `--spine-resources` `--bindings` `--animation…` |
+| `plan` | `--ir` `--namespace` `--target-profile` `--output` | `--static-source-bundle` `--expected-static-source-bundle` `--system-font-resolution` `--expected-system-font-resolution` `--static-font-generation` `--expected-static-font-generation` `--bindings` `--animation…` |
 | `plan-conversion-batches` | `--manifest` `--expected-manifest` `--output` | — |
 | `preflight` | `--candidate` `--output` | `--log` `--progress` |
 | `prepare-unity-bulk` | `--inspection` `--texture-cache` `--capture` `--output` | `--provider-python` `--budget-seconds` `--resume` |
@@ -152,7 +151,6 @@ Prepare texture caches and run or resume ordered offline Unity conversions
 | `batch-apply` | `--plan` `--expected-plan` `--output` `--editor-path` | `--timeout` |
 | `batch-plan` | `--project` `--spec` `--output` | — |
 | `batch-recover` | `--transaction` `--output` `--editor-path` | `--timeout` `--expected-journal` |
-| `cocos-project` | `--output` | `--name` `--width` `--height` `--creator-version` `--audit-project` |
 | `forecast-unity-gaps` | `--project` `--output` | `--focus` |
 | `freeze-native-selection` | `--candidate` `--prefab…` `--expected-manifest` `--expected-readback` `--output` | — |
 | `generate-unity-project` | `--project-root` `--run-dir` `--plan-id` | `--profile` `--timeout-seconds` `--max-output-bytes` `--max-inline-bytes` |
@@ -404,13 +402,12 @@ Roll back the owned changes in a recorded additive intake transaction.
 | `apply-resource-backend` | `--project` `--manifest` `--expected-manifest` `--output` | — |
 | `apply-resource-binding-sources` | `--project` `--manifest` `--expected-manifest` `--output` | — |
 | `audit-numeric-texture` | `source` `--width` `--height` `--channels` `--dtype` | `--endian` `--candidate` `--output` |
-| `audit-spine-attachments` | `--candidate` `--expected-manifest` `--runtime` `--expected-runtime` `--output` | `--source-id…` |
 | `audit-unity-dependencies` | `--run-dir` `--assets` `--roots…` `--output` | `--timeout-seconds` `--max-output-bytes` `--max-inline-bytes` |
+| `check-conversion` | `--project` `--output` | `--source-version…` `--bundles…` `--jobs` |
 | `classify-unity-shaders` | `--project` `--manifest` `--expected-manifest` `--output` | `--source-mapping` `--expected-source-mapping` |
 | `cocos-assets` | `--output` 任选一项 `--input` / `--config` | `--input` `--config` `--asset-index…` `--inventory` `--alias-root` `--pack-adapter` `--adapter` `--max-bytes` `--max-output-bytes` |
 | `collect-recovered-layout` | `--project` `--output` `--unity-editor` | `--budget-seconds` |
 | `complete-native-font` | `--request` `--expected-request` `--output` | — |
-| `complete-static-spine-defaults` | `--request` `--expected-request` `--output` | — |
 | `export-unity-textures` | `--source` `--derivative` `--hydration-report` `--expected-hydration-sha256` `--selection-manifest` `--output` | `--provider-python` `--budget-seconds` |
 | `extract-unity-audio` | `--manifest` `--expected-manifest` `--output` | — |
 | `extract-unity-text` | `--manifest` `--expected-manifest` `--output` | — |
@@ -425,6 +422,11 @@ Roll back the owned changes in a recorded additive intake transaction.
 | `index-native-sprite-keys` | `--assets` `--sprites` `--output` | — |
 | `inspect-aliases` | `--source` `--expected-sha` `--output` | `--member` `--limit` `--alias` `--content-source` `--content-prefix` |
 | `inspect-numeric-texture` | `--run-dir` `--source` `--width` `--height` `--channels` `--dtype` | `--timeout-seconds` `--max-output-bytes` `--max-inline-bytes` `--endian` `--candidate` |
+| `install-unity-audio` | `--plan` `--expected-plan` `--source` `--project` `--resources-root` `--output` | — |
+| `keep-layout-sizes` | `--project` `--output` | `--destination` `--apply` |
+| `keep-shader-variants` | `--project` `--output` | `--apply` |
+| `keep-spine-border-pixels` | `--project` `--output` | `--apply` |
+| `plan-unity-field-defaults` | `--project` `--source-version…` `--output` | `--folder…` `--field…` |
 | `prepare-audio-routing` | `--project` `--audio-plan` `--expected-audio-plan` `--mixer-plan` `--expected-mixer-plan` `--spec` `--expected-spec` `--output` | — |
 | `prepare-bundle-models` | `--inspections` `--occupied` `--output` | — |
 | `prepare-button-material-retry` | `--candidate` `--expected-manifest` `--plan` `--ir` `--output` | — |
@@ -442,21 +444,24 @@ Roll back the owned changes in a recorded additive intake transaction.
 | `prepare-unity-startup-loader` | `--request` `--expected-request` `--output` | — |
 | `prepare-unity-text-carriers` | `--request` `--expected-request` `--output` | `--provider-python` |
 | `prepare-visual-assets` | `--texture-plan` `--atlas-plan` `--output` | `--font-plan` `--binding-plan` `--packable-sprites` |
+| `rebind-animation-paths` | `--project` `--bundles…` `--output` | `--include` `--jobs` `--apply` |
+| `rebind-missing-references` | `--project` `--bundles…` `--output` | `--include` `--jobs` `--renamed…` `--apply` |
 | `rebuild-serialized-shaders` | `--assets` `--output` | `--bundle…` |
 | `reconstruct-gles-shader` | `--source` `--output` | — |
 | `recover-unity-editable-consumers` | `--request` `--expected-request` `--unity-editor` `--output` | `--budget-seconds` |
 | `recover-unity-scenes` | `--project` `--plan` `--expected-plan` `--unity-editor` `--output` `--phase` | `--budget-seconds` |
 | `references` | `--project` `--output` | `--cache` `--text-budget-gib` |
-| `refresh-static-spine-helpers` | `--request` `--expected-request` `--output` | — |
+| `repair-trimmed-sprites` | `--project` `--bundles…` `--output` | `--include` `--jobs` `--allow-beyond-atlas` `--apply` |
 | `repair-unity-visuals` | `--project` `--sources` `--pool` | `--fetch-base` |
 | `resource-image-inspect` | `--input` | — |
 | `resource-image-produce` | `--input` `--output` `--policy` `--expected-source` | — |
-| `resource-probe` | `--candidate` `--expected-manifest` `--output` 任选一项 `--spine…` / `--shader` | `--spine…` `--shader` |
+| `resource-probe` | `--candidate` `--expected-manifest` `--shader` `--output` | — |
 | `resource-validate-step` | `--project` `--spec` | — |
+| `restore-material-curves` | `--project` `--bundles…` `--output` | `--include` `--jobs` `--apply` |
 | `shader-probe` | `source` `--output` | — |
 | `snapshot-unity-assets` | `--run-dir` `--assets` `--output` | `--timeout-seconds` `--max-output-bytes` `--max-inline-bytes` |
 | `spine-upgrade` | `--input` `--output` | `--format` `--list` `--target-version` |
-| `spine-upgrade-official` | `--editor` `--input` `--output` | `--from` `--to` `--format` `--jobs` `--list` `--timeout` `--keep-work` |
+| `spine-upgrade-official` | `--editor` `--input` `--output` | `--from` `--to` `--format` `--jobs` `--batch` `--list` `--timeout` `--keep-work` |
 | `stage-native-font` | `--candidate` `--expected-manifest` `--completion` `--expected-completion` `--output` | — |
 | `stage-native-references` | `--project` `--spec` `--output` | — |
 | `stage-recovered-layout` | `--project` `--inventory` `--output` | `--addresses` |
@@ -469,6 +474,7 @@ Roll back the owned changes in a recorded additive intake transaction.
 | `unity-dependency-audit` | `--assets` `--root…` `--output` | `--max-text-mib` |
 | `unity-native-assets-prepare` | `--recipe` `--output` | — |
 | `unity-native-assets-spine-check` | `--skeleton` `--atlas` `--runtime-line` | — |
+| `use-package-tmp-shaders` | `--project` `--output` | `--apply` |
 | `verify-audio-routing` | `--project` `--plan` `--expected-plan` `--unity-editor` `--output` `--phase` | `--budget-seconds` |
 | `verify-curve-data` | `--project` `--plan` `--expected-plan` `--unity-editor` `--output` `--phase` | `--budget-seconds` |
 | `verify-recovered-layout` | `--project` `--inventory` `--output` `--before` `--ledger` | — |
@@ -518,7 +524,7 @@ Roll back the owned changes in a recorded additive intake transaction.
 | `csharp-rewrite-prepare` | `--project` `--spec` `--output` | `--toolchain` |
 | `csharp-rewrite-recover` | `--transaction` `--output` `--editor-path` | `--timeout` |
 | `draft` | `--source` `--output` | `--scope-manifest` `--host-profile` `--expected-source` `--reuse-from` `--expected-manifest` |
-| `emit` | `--source` `--output` 任选一项 `--code-model` / `--module-contract` / `--module-profile` | `--code-model` `--module-contract` `--module-profile` `--reuse-from` `--expected-manifest` `--configuration-table` `--namespace` `--numeric-field…` `--cocos-code-language` |
+| `emit` | `--source` `--output` 任选一项 `--code-model` / `--module-contract` / `--module-profile` | `--code-model` `--module-contract` `--module-profile` `--reuse-from` `--expected-manifest` `--configuration-table` `--namespace` `--numeric-field…` |
 | `export-candidate-corpus` | `--manifest` `--expected-manifest` `--output` | `--resume` `--jobs` |
 | `export-refactor-project` | `--candidate` `--expected-candidate` `--output` `--purpose` 任选一项 `--scaffold-only` / `--runtime-project` | `--scaffold-only` `--runtime-project` |
 | `export-scoped-corpus` | `--manifest` `--expected-manifest` `--output` `--type-index…` | `--drop-reviews` `--jobs` |
@@ -698,6 +704,7 @@ Re-check one item after a manual fix and merge it when every check passes.
 | `organize-tables` | `--manifest` `--expected-manifest` `--output` | `--max-file-mib` `--max-keys-per-file` |
 | `prepare-table-runtime` | `--source` `--receipt` `--expected-receipt` `--editor-version` `--output` | `--catalog-name` `--catalog-namespace` `--catalog-asset` |
 | `query-tables` | `--output` `--manifest` `--expected-manifest-sha` | `--source` `--member` `--expected-sha` `--limit` `--contains` `--extract` |
+| `reference-audit` | `--request` `--output` | — |
 | `schema-compare` | `--before-schema` `--after-schema` | `--before-input` `--after-input` |
 | `schema-generate` | `--schema` `--output` | — |
 | `schema-validate` | `--schema` `--input` | `--tables` `--project` |
@@ -776,6 +783,7 @@ Re-check one item after a manual fix and merge it when every check passes.
 | 动作 | 必需参数 | 可选参数 |
 |---|---|---|
 | `bind` | `--project` `--build` `--profile` `--expected-owner` `--run` `--output` | `--backend` `--window` |
+| `captures-compare` | `--old` `--new` `--output` | `--per-window` `--limit` `--minimum` |
 | `collect` | `--project` `--build` `--profile` `--expected-owner` | `--run` `--output` |
 | `debug-inspect` | `--session` | — |
 | `debug-screenshot` | `--session` `--input` `--expected` | — |
@@ -793,10 +801,14 @@ Re-check one item after a manual fix and merge it when every check passes.
 | `play-run` | `--project` `--editor` `--scenario…` `--scenario-sha256…` `--output` | `--scene` `--viewport` `--server-binary` `--server-bundle` `--route` `--idle-seconds` |
 | `player-run` | `--manifest` `--output` `--expected-manifest` | `--duration` `--headless` `--smoke` `--attempts` |
 | `prepare` | `--spec` `--expected-spec` | `--output` |
-| `progression-suite` | `--manifest` `--output` | `--only…` `--tag…` `--baseline` |
+| `progression-suite` | `--manifest` `--output` | `--only…` `--tag…` `--baseline` `--foreground` `--workers` `--rerun` `--capture-windows` |
+| `report` | `--input…` `--output` | `--inventory` `--previous` |
 | `smoke-prepare` | `--manifest` `--expected-manifest` `--output` | — |
 | `smoke-report` | `--manifest` `--expected-manifest` `--output` | — |
-| `ui-smoke-report` | `--input` `--output` | `--baseline` |
+| `steps-check` | `--scenarios…` | `--extension` `--output` |
+| `steps-stage` | `--project` `--output` | `--directory` `--replace` |
+| `text-audit` | `--results…` `--output` | `--pattern…` `--ignore…` |
+| `ui-smoke-report` | `--input` `--output` | `--baseline` `--text-pattern…` `--text-ignore…` |
 | `ui-smoke-run` | `--app` `--config` `--output` | `--duration` `--attempts` `--idle-timeout` `--cases-per-process` `--server-bin` `--server-arg…` `--server-ready-prefix` `--server-ready-env` `--server-ready-timeout` |
 | `ui-smoke-stage` | `--project` `--config` `--output` | `--replace-driver` `--overlay` |
 | `unity-native-exit` | `--project` `--root…` `--policy` `--output` | — |

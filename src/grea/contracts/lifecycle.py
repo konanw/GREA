@@ -1,9 +1,9 @@
 """Explicit lifecycle metadata; stage selection is not execution permission."""
 from grea.common import GreaError
-STAGES=('research','recover','reskin','develop','iterate','release','operate')
+STAGES=('research','recover','reskin','develop','iterate','test','release','operate')
 WORK_MODES=('faithful','reskin','feature','tuning','prototype','operate')
 DELIVERY=('report','candidate','native_project','playable','release_candidate','operations_preview')
-DEFAULTS={'research':('research','faithful'),'assess':('research','faithful'),'evidence':('recover','faithful'),'recover':('recover','faithful'),'port':('recover','faithful'),'fix':('iterate','faithful'),'reskin':('reskin','reskin'),'evolve':('iterate','tuning'),'feature':('develop','feature'),'tuning':('iterate','tuning'),'prototype':('develop','prototype'),'operate':('operate','operate'),'deliver':('release','faithful'),'refactor':('iterate','faithful'),'performance':('iterate','tuning'),'maintain':('iterate','faithful')}
+DEFAULTS={'research':('research','faithful'),'assess':('research','faithful'),'evidence':('recover','faithful'),'recover':('recover','faithful'),'port':('recover','faithful'),'fix':('iterate','faithful'),'reskin':('reskin','reskin'),'evolve':('iterate','tuning'),'feature':('develop','feature'),'tuning':('iterate','tuning'),'prototype':('develop','prototype'),'operate':('operate','operate'),'deliver':('release','faithful'),'refactor':('iterate','faithful'),'performance':('iterate','tuning'),'maintain':('iterate','faithful'),'test':('test','faithful')}
 CHANGE_MODES=('reskin','evolve','feature','tuning','prototype')
 
 def metadata(mode,lifecycle_stage=None,work_mode=None,delivery_level=None):

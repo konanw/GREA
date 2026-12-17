@@ -1,6 +1,7 @@
 """Run selected generated bodies against an isolated AArch64 execution oracle."""
 
 from collections import Counter
+from dataclasses import dataclass
 from itertools import zip_longest
 import json
 from pathlib import Path
@@ -14,7 +15,7 @@ from elftools.common.exceptions import ELFError
 from grea.common import package_root
 from grea.host import provider_tools
 from grea.host.roslyn import resolve_toolchain
-from grea.recovery.io import load, new_output, safe, sha, write_json
+from grea.recovery.io import load, new_output, safe, write_json
 from grea.recovery.output_limits import digest_file
 from .android_inputs import BINARY_LIMIT, METADATA_LIMIT, pinned_bytes
 from .behavior_cases import Cases, SCALARS
@@ -61,9 +62,16 @@ def _native_throws(image, rows, selected):
         row = rows[mid]
         pending.extend(row.get("callees", ()))
         for binding in row.get("callBindings", ()):
+            if "returnedField" in binding:
+                helper = binding["nullHelper"]
+                if runtime.role(helper) != "NullReferenceException":
+                    raise ValueError("Unverified shared getter null helper")
+                targets[helper] = "NullReferenceException"
             role = binding.get("runtime")
+            if role not in ("NullReferenceException", "IndexOutOfRangeException"):
+                continue
             address = binding["target"]
-            if role not in ("NullReferenceException", "IndexOutOfRangeException") or address in targets:
+            if address in targets:
                 continue
             if runtime.role(address) != role and not (
                     role == "NullReferenceException" and scalar_null_helper(image, decoder, address)):
@@ -72,11 +80,15 @@ def _native_throws(image, rows, selected):
     return targets
 
 
-def verify(manifest, expected_manifest, run, output, *, suite=None, expected_suite=None, assemblies=None, boundary=False):
-    if bool(suite) == bool(assemblies) or bool(suite) != bool(expected_suite):
-        raise ValueError("Use a pinned --suite or one or more --assembly selections")
-    if boundary and not suite:
-        raise ValueError("Call-boundary verification requires a pinned --suite")
+@dataclass
+class _Inputs:
+    report: dict
+    cases: Cases
+    bundles: dict
+    paths: list[Path]
+
+
+def _load_inputs(manifest, expected_manifest, run):
     manifest, run = safe(manifest), safe(run)
     request = load(pinned_bytes(manifest, expected_manifest, 1024**2))
     if (not isinstance(request, dict) or request.get("schemaVersion") != 1
@@ -94,12 +106,21 @@ def verify(manifest, expected_manifest, run, output, *, suite=None, expected_sui
     except (ELFError, struct.error, OverflowError) as error:
         raise ValueError(f"Invalid ELF or registration evidence: {error}") from error
     cases = Cases(layout, ledger, report["namespace"])
+    return _Inputs(report, cases, bundles, [run, path, meta_path, manifest])
+
+
+def _plan(source, *, suite, expected_suite, assemblies, boundary, relocation_hash=None):
+    from copy import copy
+
+    # Share the verified ledger and registration, never suite-dependent bindings.
+    cases = copy(source.cases)
+    cases.bindings = {}
+    layout, report = cases.layout, source.report
+    image = layout.elf
     cases.boundary_mode = boundary
-    inputs = [run, path, meta_path, manifest]
     skipped = {}
     if suite:
         suite = safe(suite)
-        inputs.append(suite)
         selection = load(pinned_bytes(suite, expected_suite, 32 * 1024**2))
         sequences = cases.explicit(selection)
     else:
@@ -110,29 +131,59 @@ def verify(manifest, expected_manifest, run, output, *, suite=None, expected_sui
     image_end = max(max(end for _, end, _, _ in image.segments),
                     max((end for _, _, end in image.writable), default=0))
     plan = dict(schemaVersion=1, binarySha256=report["binarySha256"], segments=image.segments, imageEnd=image_end,
-                relocations=sorted(image.relocations.items()), widths=SCALARS,
+                widths=SCALARS,
                 methods=methods, sequences=sequences,
                 throws=_native_throws(image, cases.rows, selected))
+    if relocation_hash is None:
+        plan["relocations"] = sorted(image.relocations.items())
+    else:
+        plan["relocationsSha256"] = relocation_hash
+    from .record_copy import copy_sites
+    from .scalar_eh import native_handlers
+
+    plan["handlers"] = native_handlers(layout, cases, selected)
+    plan["recordCopies"] = copy_sites(cases, selected)
     if boundary:
-        from .behavior_boundary import BoundaryCases, instrument
+        from .behavior_boundary import BoundaryCases
 
         boundary_cases = BoundaryCases(cases, selection.get("observeCallees", ()))
         plan["boundary"] = boundary_cases.apply(sequences, int(expected_suite, 16))
-        bundles = instrument(bundles, plan["boundary"]["targets"])
-    out = new_output(output, inputs)
-    plan_file = out / "plan.json"
-    write_json(plan_file, plan)
     result = dict(schemaVersion=1, status="execution_failed", methods=len(selected),
                   cases=len(calls), sequences=len(sequences),
                   byAssembly=dict(Counter(method["assembly"] for method in methods.values())),
-                  skipped=skipped, suiteSha256=expected_suite, planSha256=digest_file(plan_file),
-                  manifestSha256=expected_manifest, binarySha256=report["binarySha256"],
+                  skipped=skipped, suiteSha256=expected_suite,
+                  manifestSha256=report["manifestSha256"], metadataSha256=report["metadataSha256"],
+                  binarySha256=report["binarySha256"],
                   methodsLedgerSha256=report["methodsLedgerSha256"], sourceTreeSha256=report["sourceTreeSha256"],
                   nativeMethods={str(mid): {key: method[key] for key in ("rva", "byteLength", "bodySha256")}
                                  for mid, method in sorted(cases.bindings.items()) if suite or mid in methods})
+    if boundary:
+        result["mode"] = "boundary"
+        result["boundaryTargets"] = len(plan["boundary"]["targets"])
+    return plan, result, calls
+
+
+@dataclass
+class _Host:
+    build: Path
+    dotnet: dict
+    python: Path
+    env: dict
+    unsafe: bool = False
+
+    @property
+    def dll(self):
+        return self.build / "bin/Release/net8.0/Arm64Trace.dll"
+
+    def compiler(self):
+        return [self.dotnet["dotnet"], "build", "Arm64Trace.csproj", "-c", "Release",
+                "--nologo", "--disable-build-servers", f"-p:PathMap={self.build}=/_/",
+                *(["-p:AllowUnsafeBlocks=true"] if self.unsafe else [])]
+
+
+def _prepare_build(build, bundles):
     dotnet = resolve_toolchain()
     python = provider_tools.resolve("unicorn")
-    build = out / "managed"
     build.mkdir()
     harness = package_root() / "tools/dotnet/Arm64Trace"
     for name in ("Arm64Trace.csproj", "Program.cs", "HeapTrace.cs", "BoundaryTrace.cs"):
@@ -147,25 +198,40 @@ def verify(manifest, expected_manifest, run, output, *, suite=None, expected_sui
         (sources / name).write_bytes(content)
     env = dict(provider_tools.environment("dotnet8"), DOTNET_CLI_HOME=str(build),
                NUGET_PACKAGES=str(build / "packages"), DOTNET_NOLOGO="1", DOTNET_CLI_TELEMETRY_OPTOUT="1")
+    # Only registered pointer signatures need unsafe code.
+    return _Host(build, dotnet, python, env, any(b" unsafe " in content for content in bundles.values()))
+
+
+def _execute(source, prepared, host, out, *, assembly_hash=None, relocations=None):
+    plan, result, calls = prepared
+    boundary = "boundary" in plan
+    selected = plan["methods"]
+    plan_file = out / "plan.json"
+    write_json(plan_file, plan)
+    result.update(planSha256=digest_file(plan_file), dotnetSdk=host.dotnet["sdkVersion"])
     native, managed = out / "arm64.jsonl", out / "dotnet.jsonl"
-    sdk = dotnet["dotnet"]
-    dll = build / "bin/Release/net8.0/Arm64Trace.dll"
-    stages = (
-        ("unicorn", [python, "-I", "-X", "faulthandler", Path(__file__).with_name("unicorn_trace.py"), plan_file, path, native], 600),
-        ("dotnet-build", [sdk, "build", "Arm64Trace.csproj", "-c", "Release", "--nologo", "--disable-build-servers"], 300),
-        ("dotnet-run", [sdk, dll, plan_file, managed], 300),
-    )
-    result["dotnetSdk"] = dotnet["sdkVersion"]
-    if boundary:
-        result["mode"] = "boundary"
-        result["boundaryTargets"] = len(plan["boundary"]["targets"])
+    runner = [host.python, "-I", "-X", "faulthandler", Path(__file__).with_name("unicorn_trace.py"),
+              plan_file, source.paths[1], native]
+    if relocations is not None:
+        runner.append(relocations)
+    stages = [("unicorn", runner, 600)]
+    if assembly_hash is None:
+        stages.append(("dotnet-build", host.compiler(), 300))
+    stages.append(("dotnet-run", [host.dotnet["dotnet"], host.dll, plan_file, managed], 300))
     for stage, command, timeout in stages:
+        if stage == "dotnet-run" and assembly_hash and digest_file(host.dll) != assembly_hash:
+            raise ValueError("Shared managed assembly changed before execution")
         log = out / f"{stage}.log"
-        code = _process(command, log, env=env, cwd=build, timeout=timeout)
+        code = _process(command, log, env=host.env, cwd=host.build, timeout=timeout)
         if code != 0:
             result.update(failedStage=stage, exitCode=code, log=log.name)
             break
     else:
+        if digest_file(plan_file) != result["planSha256"]:
+            raise ValueError("Behavior plan changed during execution")
+        actual_hash = digest_file(host.dll)
+        if assembly_hash and actual_hash != assembly_hash:
+            raise ValueError("Shared managed assembly changed during execution")
         info = load((out / "unicorn.log").read_bytes())
         version = provider_tools.catalog()["unicorn"]["version"]
         if "heapCalls" in info:
@@ -184,7 +250,7 @@ def verify(manifest, expected_manifest, run, output, *, suite=None, expected_sui
                       hosts=["unicorn-aarch64", "dotnet"], unicornVersion=version,
                       nativeTopLevelCalls=info["calls"], nativeTraceSha256=digest_file(native),
                       managedTraceSha256=digest_file(managed),
-                      managedAssemblySha256=digest_file(dll))
+                      managedAssemblySha256=actual_hash)
         if mismatch is not None:
             at = mismatch.get("call")
             if at is not None and at < len(calls):
@@ -192,3 +258,24 @@ def verify(manifest, expected_manifest, run, output, *, suite=None, expected_sui
             result["firstMismatch"] = mismatch
     write_json(out / "behavior.json", result)
     return result
+
+
+def verify(manifest, expected_manifest, run, output, *, suite=None, expected_suite=None, assemblies=None, boundary=False):
+    if bool(suite) == bool(assemblies) or bool(suite) != bool(expected_suite):
+        raise ValueError("Use a pinned --suite or one or more --assembly selections")
+    if boundary and not suite:
+        raise ValueError("Call-boundary verification requires a pinned --suite")
+    source = _load_inputs(manifest, expected_manifest, run)
+    prepared = _plan(source, suite=suite, expected_suite=expected_suite, assemblies=assemblies, boundary=boundary)
+    bundles = source.bundles
+    if boundary:
+        from .behavior_boundary import instrument
+
+        bindings = prepared[0]["boundary"]
+        bundles = instrument(bundles, bindings["targets"], fixture_types=bindings["fixtureTypes"])
+    from .stack_fixtures import reflection_adapters
+
+    reflection_adapters(source.cases.layout, bundles, prepared[0])
+    out = new_output(output, [*source.paths, *([suite] if suite else [])])
+    host = _prepare_build(out / "managed", bundles)
+    return _execute(source, prepared, host, out)

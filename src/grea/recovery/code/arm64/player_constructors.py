@@ -390,18 +390,23 @@ def shared_delegate_constructor(flow,target):
     return delegate_call(flow,method,target,closed,spec)
 
 
-def unread_delegate_context(layout, target, nonnull_receiver):
+def unread_delegate_context(layout, target, nonnull_receiver, *, strict=False):
     """Prove the fourth GPR unused through a runtime constructor and its direct callees."""
     decoder=Cs(CS_ARCH_ARM64,CS_MODE_LITTLE_ENDIAN)
     decoder.detail=True
     budget=8192
+    # A safe callee can still return the original x3. Only stop tracing at
+    # BL when every reachable normal exit has already defined it.
+    overwritten=object()
     def prove(address,nonnull,chain):
         nonlocal budget
         if address in chain or len(chain)>=12 or address not in layout.elf.extents: return False
+        if strict and address in layout.elf.exception_tables: return False
         raw=exact_body(layout,address)
         if not raw or len(raw)>budget*4: return False
         ins={i.address:i for i in decoder.disasm(raw,address)}
         if len(ins)*4!=len(raw): return False
+        live_return=False
         pending=[(address,nonnull)]
         seen=set()
         while pending:
@@ -412,11 +417,20 @@ def unread_delegate_context(layout, target, nonnull_receiver):
             i=ins.get(pc)
             if i is None or budget<0: return False
             op,s=i.mnemonic,i.op_str
+            # Standalone boundaries must also exclude unmodelled transfers
+            # and partial definitions before discarding the incoming context.
+            if strict and not (op.startswith("b.") or op in (
+                    "ret", "tst", "ldrb", "and", "csel", "mvn", "orr", "ldr", "ldp", "add", "b", "cbz",
+                    "cset", "bl", "tbnz", "cmp", "cbnz", "tbz", "stp", "adrp", "mov", "str")):
+                return False
             reads,writes=i.regs_access()
             if any(i.reg_name(v) in ("x3","w3") for v in reads) or (op in ("cmp","cmn","tst") and re.search(r"\b[wx]3\b",s)):
                 return False
             written={i.reg_name(v).replace("w","x",1) for v in writes}
-            if "x3" in written or op=="ret": continue
+            if "x3" in written: continue
+            if op=="ret":
+                live_return=True
+                continue
             after=known-written
             if op=="mov" and (move:=re.fullmatch(r"(x\d+), (x\d+)",s)) and move[2] in known:
                 after=after|{move[1]}
@@ -427,15 +441,20 @@ def unread_delegate_context(layout, target, nonnull_receiver):
                     pending.append((dest if op=="cbnz" else pc+4,after))
                     continue
                 if op=="bl" or dest not in ins:
-                    if not prove(dest,after,chain+(address,)): return False
+                    result=prove(dest,after,chain+(address,))
+                    if not result: return False
+                    if op=="bl":
+                        if result is overwritten: continue
+                    elif result is not overwritten:
+                        live_return=True
                     after=after-{f"x{j}" for j in range(19)}
                 else: pending.append((dest,after))
                 if op=="b": continue
             pending.append((pc+4,after))
-        return True
+        return overwritten if strict and not live_return else True
     known={"x0","x2"}
     if nonnull_receiver: known.add("x1")
-    return prove(target,frozenset(known),())
+    return bool(prove(target,frozenset(known),()))
 
 
 def delegate_call(flow, method, target, closed=None, registered_spec=None, context=None):

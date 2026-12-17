@@ -152,9 +152,9 @@ def creator34_atlas_members(body):
 
 def install(project, source, rows, spool, configs, *, fragment_origins=None):
     project = Path(project)
-    from .creator_spine38 import install as spine38_assets
+    from .creator_spine43 import install as spine_assets
     spine_receipt={}
-    skeleton_paths=spine38_assets(project, receipt=spine_receipt)
+    skeleton_paths=spine_assets(project, receipt=spine_receipt)
     def document(path):
         target = project/path
         if not target.is_file():
@@ -487,7 +487,7 @@ def install(project, source, rows, spool, configs, *, fragment_origins=None):
     write_json(index,dict(entries=entries, redirects=[dict(source=k,target=v) for k,v in sorted(redirects.items())]))
     names = ['CreatorContent.cs','CreatorAssetIndex.cs']
     # The loaded-asset service reads native atlases; a compiled-atlas export may already carry the type.
-    if not (project/'Assets/Game/Scripts/Conversion/CreatorNamedSpriteAtlas.cs').is_file():
+    if not (project/'Assets/Game/Scripts/SourcePackage/Unity/CreatorNamedSpriteAtlas.cs').is_file():
         names.append('CreatorNamedSpriteAtlas.cs')
     for name in names:
         dest=project/'Assets/Game/Scripts/SourcePackage/Unity'/name
@@ -516,9 +516,9 @@ def install(project, source, rows, spool, configs, *, fragment_origins=None):
     if pending_textures:report['pendingTextures34']=pending_textures
     if translated34:
         report['creator34MaterialShaders']=dict(translated=translated34,runtimeBinding='not_run',nativeBinding='not_run')
-    if spine_receipt:report['spine38Provider']=spine_receipt
+    if spine_receipt:report['spineProvider']=spine_receipt
     if skeleton_paths:
-        report['spine38DataAssets'] = len(skeleton_paths)
+        report['spineDataAssets'] = len(skeleton_paths)
     if source_curves:
         curves = project/ROOT/CURVES
         write_json(curves, curve_document(source_curves))

@@ -3,6 +3,9 @@ import io
 import tempfile
 import unittest
 from pathlib import Path
+
+import pytest
+
 from .fixtures import fixture, normal, FRAME, PREFAB, FONT
 from grea.recovery.io import write_json,load,read,sha
 from grea.recovery.sources.code import modules
@@ -36,28 +39,15 @@ def numeric_fixture(root, extra=None):
 
 
 class PackageCodeTests(unittest.TestCase):
-    def test_js_public_export_keeps_esm_boundary_and_formats_actual_script(self):
+    def test_one_public_command_discovers_emits_binds_and_formats_the_unity_target(self):
         with tempfile.TemporaryDirectory()as tmp:
             root=Path(tmp).resolve();source,contract=numeric_fixture(root)
             with contextlib.redirect_stdout(io.StringIO()):
-                main(['convert','--source',str(source),'--target','cocos38','--numeric-code-contract',str(contract),'--cocos-code-language','js','--format','grea','--out',str(root/'out')])
-            project=root/'out/CocosProject';manifest=load(read(project/'manifest.json'))
-            self.assertEqual(manifest['codeEmission']['language'],'js')
-            self.assertEqual(manifest['codeEmission']['scriptPath'],'assets/Game/Presentation/UI/Meter.js')
-            self.assertEqual(load(read(project/'assets/package.json')),{'type':'module'})
-            meta=load(read(project/'assets/Game/Presentation/UI/Meter.js.meta'))
-            self.assertEqual((meta['importer'],meta['ver']),('javascript','4.0.24'))
-            self.assertEqual(meta['uuid'],manifest['codeEmission']['scriptUuid'])
-
-    def test_one_public_command_discovers_emits_binds_and_formats_both_targets(self):
-        with tempfile.TemporaryDirectory()as tmp:
-            root=Path(tmp).resolve();source,contract=numeric_fixture(root)
-            with contextlib.redirect_stdout(io.StringIO()):
-                result=main(['convert','--source',str(source),'--target','both','--numeric-code-contract',str(contract),'--format','grea','--out',str(root/'out')])
+                result=main(['convert','--source',str(source),'--target','unity6','--numeric-code-contract',str(contract),'--format','grea','--out',str(root/'out')])
             self.assertEqual(result,1)
             report=load(read(root/'out/conversion-result.json'));self.assertTrue(report['completed'])
             self.assertEqual((report['codeEmission']['implementedMethods'],report['codeEmission']['pendingMethods']),(2,1))
-            for target,plan_rel,code_rel in [('UnityProject','Assets/Game/Editor/Conversion/import-plan.json','Assets/Game/Scripts/Presentation/UI/Meter.cs'),('CocosProject','extensions/grea-recovery-import/import-plan.json','assets/Game/Presentation/UI/Meter.ts')]:
+            for target,plan_rel,code_rel in [('UnityProject','Assets/Game/Editor/Conversion/import-plan.json','Assets/Game/Scripts/Presentation/UI/Meter.cs')]:
                 project=root/'out'/target;plan=load(read(project/plan_rel));manifest=load(read(project/'manifest.json'))
                 bound=[c for c in plan['components']if c.get('codeClassName')]
                 self.assertEqual(len(bound),1);self.assertTrue(bound[0]['convertible'])
@@ -89,9 +79,31 @@ class PackageCodeTests(unittest.TestCase):
     def test_unknown_serialized_business_field_stops_declared_binding_not_baseline_success(self):
         with tempfile.TemporaryDirectory()as tmp:
             root=Path(tmp).resolve();source,contract=numeric_fixture(root,dict(unmodeledBusiness=42))
-            with self.assertRaises(ParseError):convert_package(source,'both',root/'out',code_contract=contract)
+            with self.assertRaises(ParseError):convert_package(source,'unity6',root/'out',code_contract=contract)
             result=load(read(root/'out/conversion-result.json'));self.assertFalse(result['completed']);self.assertEqual(result['workflowStatus'],'failed')
             self.assertEqual(result['structuredRecovery']['reason'],'CODE_LABEL_CUSTOM_FIELDS')
 
 
 if __name__=='__main__':unittest.main()
+
+
+def test_a_parser_timeout_stops_the_package_instead_of_dropping_its_modules(tmp_path, monkeypatch):
+    import subprocess
+
+    from grea.recovery.sources import code
+    from grea.recovery.sources.compiled import ParseError
+    from .test_package import wxpackage, files
+
+    assert code.parser_timeout(11 * 1024 ** 2) >= 400
+    limits = []
+
+    def hang(command, **options):
+        limits.append(options['timeout'])
+        raise subprocess.TimeoutExpired(command, options['timeout'])
+    monkeypatch.setattr(code.subprocess, 'run', hang)
+    found, error = code.modules(SCRIPT)
+    assert (found, error['code'], limits) == ([], 'AST_TIMEOUT', [code.parser_timeout(len(SCRIPT))])
+    source = tmp_path / 'game.wxapkg'
+    source.write_bytes(wxpackage(files()))
+    with pytest.raises(ParseError, match='AST_TIMEOUT'):
+        convert_package(source, 'unity6', tmp_path / 'out', offline=True)

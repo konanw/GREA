@@ -6,7 +6,7 @@ import sys
 
 import pytest
 
-from ..test_unity_static_family_contract import declaration
+from ..source_declaration import declaration
 
 
 TARGETS = Path(__file__).resolve().parents[3] / 'src/grea/recovery/targets'

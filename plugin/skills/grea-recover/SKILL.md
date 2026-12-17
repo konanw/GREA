@@ -13,13 +13,12 @@ description: 游戏恢复阶段：在授权范围内识别和提取原包证据�
 
 | 任务 | 参考 |
 | --- | --- |
-| Unity 来源的包体、资源与引用提取；Unity 原包 → Unity 候选 | [Unity 来源工程重建](references/Unity来源工程重建.md)（IL2CPP/DummyDLL/真实源码的可信度分别记录）；补原版体验读[原版运行与内容取证](../grea-research/references/原版运行与内容取证.md) |
+| Unity 来源的包体、资源与引用提取；Unity 原包 → Unity 候选 | [Unity 来源工程重建](references/Unity来源工程重建.md)（IL2CPP/DummyDLL/真实源码的可信度分别记录）；补原版体验读[原版运行与内容取证](../grea-analyze/references/原版运行与内容取证.md) |
 | 从原包完整恢复 Prefab、追查源组件/字段/事件遗漏 | [独立对照与源分母](references/恢复流程与初版交接.md#prefab完整恢复的独立对照)；已维护 Prefab 的迭代转开发阶段 |
 | 成组页面/Prefab 批量恢复；模型、纹理、图集、Shader、字体、动画可编辑恢复 | [Prefab 与视觉资产恢复](references/Prefab与视觉资产恢复.md)（GREA 的 `prefab` 模块，先静态完整再接业务） |
 | 非 Unity 来源 → 原生 Unity | [跨引擎原生转换规范](references/跨引擎原生转换规范.md)（先用一个代表节点验证目标原生能力，见[目标能力选型与批量映射](references/跨引擎原生转换规范.md#目标能力选型与批量映射)）；Cocos 来源另读[Cocos Creator 到 Unity 映射](references/Cocos到Unity映射.md) |
 | JS 全量代码恢复 | [JavaScript 代码恢复与审计](references/JavaScript代码恢复与审计.md)：全量导出、按唯一源方法汇总问题、集中修复后全量复验 |
 | 按批转换完整 Unity 资源与合并工程副本 | [Unity 分批转换与资产合并](references/Unity分批转换与资产合并.md) |
-| 既有 Cocos 目标的兼容契约 | [恢复流程与初版交接：Cocos 目标](references/恢复流程与初版交接.md#cocos目标) |
 | Cocos 结构、序列化（含 CCON）与源码证据 | [Cocos 离线解析工具](references/Cocos离线解析工具.md) |
 | Android IL2CPP 独立代码恢复与行为差分 | [ARM64 方法体转 C#](references/IL2CPP方法体转CSharp.md) |
 | IL2CPP 辅助解析、Frida、ARM32 旧模拟器、Shader 检查 | [逆向分析辅助工具](references/逆向分析辅助工具.md)（按需使用） |

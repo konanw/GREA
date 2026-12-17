@@ -546,7 +546,7 @@ for(const lts of ['24','38']){
 
 
 def test_spine_closure_directory_never_becomes_a_native_asset(tmp_path, monkeypatch):
-    from grea.recovery.pipeline import creator_spine38
+    from grea.recovery.pipeline import creator_spine43
     from grea.recovery.pipeline.creator_asset_graphs import link_authored_assets
     from grea.recovery.io import write_json
 
@@ -560,14 +560,14 @@ def test_spine_closure_directory_never_becomes_a_native_asset(tmp_path, monkeypa
         'sourceId':sid,'status':'closure_recovered','skeletonVersion':'3.8.99'}]})
     write_json(project/'Analysis/Mappings/resource-paths.json', {'assets':[
         {'sourceId':sid,'type':'spine','path':art}]})
-    monkeypatch.delenv('GREA_SPINE38_RUNTIME',raising=False)
-    monkeypatch.setattr(creator_spine38,'__file__',str(tmp_path/'isolated/src/grea/recovery/pipeline/creator_spine38.py'))
+    monkeypatch.delenv('GREA_SPINE43_RUNTIME',raising=False)
+    monkeypatch.setattr(creator_spine43,'__file__',str(tmp_path/'isolated/src/grea/recovery/pipeline/creator_spine43.py'))
     source={'conversionBaseline':'2.4','assets':[dict(kind='sp.SkeletonData',sourceId=sid,bundle='ui',key='skeleton')]}
     report=creator_loadable_assets.install(project,source,[],tmp_path,[])
     assert json.loads((project/report['index']).read_bytes())['entries']==[]
     assert report['pending']=={'sp.SkeletonData':1}
-    assert report['spine38Provider']['pending']==[sid]
-    assert report['spine38Provider']['status']=='provider_missing'
+    assert report['spineProvider']['pending']==[sid]
+    assert report['spineProvider']['status']=='provider_missing'
     graph=project/'owner.creatorgraph'
     graph.write_text(json.dumps({'components':[dict(sourceId='node#1',nativeSourceFields=json.dumps(
         {'v_skeletonData':{'assetId':'scene:forward'}}))]}))
@@ -580,4 +580,4 @@ def test_spine_closure_directory_never_becomes_a_native_asset(tmp_path, monkeypa
     report=creator_loadable_assets.install(project,source,[],tmp_path,[])
     row,=json.loads((project/report['index']).read_bytes())['entries']
     assert row['path']==art+'/Actor_SkeletonData.asset' and row['storage']=='native'
-    assert report['spine38Provider']['pending']==[] and report['spine38Provider']['existingNativeAssets']==1
+    assert report['spineProvider']['pending']==[] and report['spineProvider']['existingNativeAssets']==1

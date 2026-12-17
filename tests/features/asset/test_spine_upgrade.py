@@ -8,8 +8,8 @@ import struct
 import pytest
 
 from grea.commands.interface import route
-from grea.features.asset.spine_binary38 import SpineFormatError, read_skeleton
-from grea.features.asset.spine_json42 import convert, natural_key, unwrap_rotation
+from grea.recovery.assets.spine_format.binary38 import SpineFormatError, read_skeleton
+from grea.recovery.assets.spine_format.json42 import convert, natural_key, unwrap_rotation
 
 from .spine38_builder import build
 from .spine38_sample import EASE, WHITE, bone, keys, sample, slot
@@ -235,11 +235,21 @@ def test_command_converts_a_directory_and_reports_failures(tmp_path):
     data = receipt["result"]["data"]
     assert code == 1 and (data["sources"], data["converted"], data["failed"]) == (3, 2, 1)
     hero = json.loads((out / "fx" / "hero.json").read_text(encoding="utf-8"))
-    assert hero == json.loads(json.dumps(convert(read_skeleton(build(sample())))))
+    # Spine 4.3 is the standard target; 4.2 stays available by version.
+    from grea.recovery.assets.spine_format import json43 as spine_json43
+    assert hero == json.loads(json.dumps(spine_json43.convert(read_skeleton(build(sample())))))
+    assert hero["skeleton"]["spine"].startswith("4.3.")
     assert json.loads((out / "fx" / "tiny.json").read_text())["bones"] == [dict(name="root")]
     report = json.loads((out / "spine-upgrade.json").read_text())
     assert report["failures"][0]["path"] == "fx/broken.skel"
     assert report["totals"]["attachment:linkedmesh"] == 2
     code, receipt = run(["asset", "spine-upgrade", "--input", str(tmp_path / "source"), "--output",
                          str(tmp_path / "source" / "out")])
+    assert code == 2
+    legacy = tmp_path / "legacy"
+    code, receipt = run(["asset", "spine-upgrade", "--input", str(tmp_path / "source"), "--output", str(legacy),
+                         "--target-version", "4.2.43"])
+    assert json.loads((legacy / "fx" / "hero.json").read_text()) == json.loads(json.dumps(convert(read_skeleton(build(sample())))))
+    code, receipt = run(["asset", "spine-upgrade", "--input", str(tmp_path / "source"), "--output", str(tmp_path / "v"),
+                         "--target-version", "4.1.20"])
     assert code == 2

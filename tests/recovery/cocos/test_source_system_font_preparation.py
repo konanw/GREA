@@ -156,10 +156,41 @@ class SourceSystemFontPreparationTests(unittest.TestCase):
                 prepare(self.request_path, self.request_sha, self.root / "bad-profile")
         resolver.assert_not_called()
 
+    def test_creator3_profile_pins_label_types_for_the_resolver(self):
+        profile = "cocos-3.4.1-bundle"
+        self.manifest_raw = encoded({"sourceProfile": profile, "sourceVersion": "3.4.1"})
+        self.manifest_path.write_bytes(self.manifest_raw)
+        doc = json.loads(self.ir_raw)
+        doc["sourceManifestSha256"] = hashlib.sha256(self.manifest_raw).hexdigest()
+        self.ir_raw = encoded(doc)
+        self.ir_path.write_bytes(self.ir_raw)
+        self._write_request(profile=profile)
+        request = json.loads(self.request_path.read_bytes())
+        request["labelTypes"] = ["LabelSubclass"]
+        self.request_path.write_bytes(encoded(request))
+        request_sha = hashlib.sha256(self.request_path.read_bytes()).hexdigest()
+        resolution = self._resolution()
+        resolution.record["sourceDefaultEvidence"] = {"sourceProfile": profile, "sourceVersion": "3.4.1"}
+        with patch("grea.recovery.cocos.source_system_font_preparation.resolve_ir_macos_system_font_files",
+                   return_value=resolution) as resolver, \
+                patch("grea.recovery.cocos.source_system_font_preparation.prepare_unity_system_fonts", return_value=self._binding()):
+            result = prepare(self.request_path, request_sha, self.root / "creator3")
+        self.assertEqual(result.status, "prepared")
+        self.assertEqual(resolver.call_args.args[2], ["LabelSubclass"])
+        manifest = json.loads((self.root / "creator3" / "manifest.json").read_text())
+        self.assertEqual((manifest["sourceProfile"], manifest["sourceVersion"]), (profile, "3.4.1"))
+
+    def test_label_types_must_be_a_list_of_names(self):
+        request = json.loads(self.request_path.read_bytes())
+        request["labelTypes"] = "LabelSubclass"
+        self.request_path.write_bytes(encoded(request))
+        with self.assertRaises(ParseError):
+            prepare(self.request_path, hashlib.sha256(self.request_path.read_bytes()).hexdigest(), self.root / "bad-types")
+
     def test_input_mutation_during_resolver_is_reported_and_receipt_retained(self):
         out = self.root / "out-mutated"
 
-        def mutate_and_resolve(ir_path, manifest_path):
+        def mutate_and_resolve(ir_path, manifest_path, label_types=()):
             self.ir_path.write_bytes(self.ir_raw + b" ")
             return self._resolution()
 

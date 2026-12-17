@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "grea-steps-extension/1",
+  "type": "object",
+  "properties": {
+    "contract": {
+      "const": "grea-steps-extension/1"
+    },
+    "scenarioKeys": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z][A-Za-z0-9_]*$",
+        "maxLength": 80
+      },
+      "uniqueItems": true,
+      "maxItems": 200
+    },
+    "stepKeys": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z][A-Za-z0-9_]*$",
+        "maxLength": 80
+      },
+      "uniqueItems": true,
+      "maxItems": 400
+    },
+    "phases": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+      },
+      "uniqueItems": true,
+      "maxItems": 100
+    },
+    "flowKinds": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z][A-Za-z0-9_.-]*$",
+        "maxLength": 80
+      },
+      "uniqueItems": true,
+      "maxItems": 100
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z][A-Za-z0-9_.-]*$",
+        "maxLength": 80
+      },
+      "uniqueItems": true,
+      "maxItems": 400
+    }
+  },
+  "required": [
+    "contract"
+  ],
+  "additionalProperties": false
+}

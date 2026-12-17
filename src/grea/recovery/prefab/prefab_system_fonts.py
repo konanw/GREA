@@ -127,11 +127,12 @@ def prepare(
     source_defaults = receipt.get("sourceDefaultEvidence", {})
     if not isinstance(source_defaults, dict):
         return _needs_action("resolution receipt is missing source default evidence", receipt_sha256=receipt_sha256)
-    if (source_defaults.get("sourceProfile") != "cocos-2.4.15-bundle"
-            or source_defaults.get("sourceVersion") != "2.4.15"
-            or source_defaults.get("sourceFontFamilyDefault") != "Arial"
-            or source_defaults.get("sourceSystemFontDefault") is not True):
-        return _needs_action("resolution receipt does not carry the pinned Cocos 2.4.15 system-font defaults", receipt_sha256=receipt_sha256)
+    from grea.recovery.prefab.prefab_font_binding import source_font_defaults
+    pinned_defaults = source_font_defaults(source_defaults.get("sourceProfile"))
+    if (pinned_defaults is None
+            or any(source_defaults.get(key) != pinned_defaults[key]
+                   for key in ("sourceVersion", "sourceFontFamilyDefault", "sourceSystemFontDefault"))):
+        return _needs_action("resolution receipt does not carry the pinned Cocos Label system-font defaults", receipt_sha256=receipt_sha256)
     if (source_sample.get("sourceProfile") != source_defaults.get("sourceProfile")
             or source_sample.get("sourceVersion") != source_defaults.get("sourceVersion")):
         return _needs_action("resolution receipt source version/profile drifted from its default evidence", receipt_sha256=receipt_sha256)
@@ -151,12 +152,11 @@ def prepare(
     if not isinstance(ir.get("components"), list):
         return _needs_action("IR does not contain a components array", receipt_sha256=receipt_sha256)
 
-    system_labels = [component for component in ir["components"]
-                     if component.get("type") == "cc.Label" and component.get("supported") is not False
-                     and component.get("systemFont") is True
-                     and component.get("font") is None]
-    explicit_labels = [component for component in ir["components"]
-                       if component.get("type") == "cc.Label" and component.get("font") is not None]
+    label_types = source_sample.get("labelTypes", [])
+    if not isinstance(label_types, list) or not all(isinstance(t, str) and t for t in label_types):
+        return _needs_action("resolution receipt labelTypes must be a list of script component types", receipt_sha256=receipt_sha256)
+    from grea.recovery.normalize import system_font_labels
+    system_labels, explicit_labels = system_font_labels(ir, tuple(label_types))
     expected_by_id: dict[str, dict[str, Any]] = {}
     for index, label in enumerate(system_labels):
         label_id = label.get("sourceId")
@@ -361,6 +361,7 @@ def prepare(
         "fonts": finalized_fonts,
         "explicitFontLabelsReplaced": [],
         "explicitFontLabelCountExcluded": len(explicit_labels),
+        "labelTypes": sorted(label_types),
     }
     return SystemFontPreparation("prepared", {
         "schema": SCHEMA,

@@ -573,10 +573,8 @@ def prepare_for_target(plan: dict, source_manifest: str | Path, out_stage: str |
     profile = plan.get("targetProfile") if isinstance(plan, dict) else None
     if isinstance(profile, str) and profile.startswith("unity-"):
         target = "unity"
-    elif isinstance(profile, str) and profile.startswith("cocos-3.8.8"):
-        target = "creator"
     else:
-        raise StaticAssetCompletionError("plan targetProfile must identify Unity or Creator 3.8.8")
+        raise StaticAssetCompletionError("plan targetProfile must identify a Unity target")
     result = apply(plan, source_manifest, out_stage)
     updated = result["plan"]
     contract = result["contract"]
@@ -616,55 +614,6 @@ def prepare_for_target(plan: dict, source_manifest: str | Path, out_stage: str |
         _append_descriptor(updated.setdefault("assets", []), "id", asset_row,
                            "Unity Texture2D source asset descriptor conflicts with the frozen plan")
         target_assets["unity"].append(asset_row)
-
-    else:
-        from grea.recovery.targets.cocos import identity as creator_identity
-
-        creator_rows = []
-        for identity in (frame_asset["sourceId"], frame_asset["sourceId"] + "@original"):
-            binding = bindings.get(identity)
-            if not isinstance(binding, dict):
-                raise StaticAssetCompletionError("Creator SpriteFrame texture binding is missing: " + identity)
-            image_uuid = creator_identity(updated["namespace"], identity)
-            if binding.get("creatorImageUuid") != image_uuid:
-                raise StaticAssetCompletionError("Creator image UUID differs from native target identity rule")
-            if identity.endswith("@original"):
-                creator_path = next((p.get("target") for p in contract["payloads"]
-                                     if p.get("kind") == "creator-original-sprite-png"), None)
-                creator_sha = next((p.get("sha256") for p in contract["payloads"]
-                                    if p.get("kind") == "creator-original-sprite-png"), None)
-                size = binding["size"]
-                trim_origin = [0, 0]
-            else:
-                creator_path = frame_asset["creator"]["path"]
-                creator_sha = next((p.get("sha256") for p in contract["payloads"]
-                                    if p.get("kind") == "creator-sprite-png"), None)
-                size = binding["size"]
-                trim_origin = frame_asset["sourceGeometry"]["trimOrigin"]
-            if not creator_path or not creator_sha:
-                raise StaticAssetCompletionError("Creator PNG payload mapping is missing")
-            row = {"sourceId": identity, "uuid": image_uuid, "spriteFrameUuid": binding["creatorSpriteFrameUuid"],
-                   "spriteFrameUuidPolicy": binding["creatorSpriteFrameUuidPolicy"],
-                   "textureUuid": image_uuid + "@6c48a", "path": creator_path, "kind": "sprite",
-                   "sha256": creator_sha, "size": size, "trimOrigin": trim_origin,
-                   "originalSize": binding["originalSize"], "offset": binding["offset"],
-                   "border": frame_asset["sourceGeometry"]["capInsets"], "subresource": "spriteFrame"}
-            _append_descriptor(updated.setdefault("assets", []), "sourceId", row,
-                               "Creator SpriteFrame descriptor conflicts with the frozen plan")
-            creator_rows.append(row)
-            texture_row = next((item for item in updated.get("textures", []) if item.get("id") == identity), None)
-            if texture_row is not None:
-                texture_row["path"] = creator_path
-                texture_row.pop("guid", None)
-        creator_texture = texture_asset["creator"]
-        creator_texture_asset = {"sourceId": texture_asset["sourceId"], "uuid": creator_texture["imageUuid"],
-            "textureUuid": creator_texture["textureUuid"], "path": creator_texture["path"],
-            "sha256": next((p["sha256"] for p in contract["payloads"] if p.get("kind") == "creator-source-texture-png"), None),
-            "kind": "cc.Texture2D", "sourceIdentityEncoding": texture_asset["sourceIdentityEncoding"]}
-        if creator_texture_asset["uuid"] != creator_identity(updated["namespace"], texture_asset["sourceId"]):
-            raise StaticAssetCompletionError("Creator Texture2D image UUID differs from target identity rule")
-        target_assets["creator"] = creator_rows
-        target_assets["creatorTexture2D"] = [creator_texture_asset]
 
     completion["targetAssets"] = target_assets
     updated["sourceResourceCompletion"] = completion

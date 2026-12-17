@@ -163,6 +163,26 @@ def _qa_parameters(sub):
     suite.add_argument("--only", nargs="+", metavar="ID", help="Run the specified case IDs")
     suite.add_argument("--tag", action="append", help="Run cases with any of these tags (repeatable)")
     suite.add_argument("--baseline", help="Previous results.json to reuse")
+    suite.add_argument("--foreground", action="store_true",
+                       help="Launch visible Players (app without LSBackgroundOnly, no -batchmode) to watch the run")
+    suite.add_argument("--workers", type=int, help="Maximum parallel Players for this run")
+    suite.add_argument("--rerun", type=int, metavar="N",
+                       help="Run failed cases again up to N times (0-5) after the first pass, overriding runner.rerun.max")
+    suite.add_argument("--capture-windows", action="store_true",
+                       help="Photograph every window the selected cases open, using runner.captureWindows or its defaults")
+    audit = qa.add_parser("text-audit", help="Find raw text IDs, unfilled placeholders and program values shown to the player")
+    audit.add_argument("--results", required=True, action="append", help="Suite results.json or its directory (repeatable)")
+    audit.add_argument("--pattern", action="append", default=[], metavar="ID=REGEX",
+                       help="Extra text a player should never see, e.g. missing-text='not in text table' (repeatable)")
+    audit.add_argument("--ignore", action="append", default=[], metavar="REGEX", help="Displayed text to accept (repeatable)")
+    audit.add_argument("--out", required=True, help="New directory for text-audit.json and text-audit.md")
+    captures = qa.add_parser("captures-compare", help="Pair the pictures of two suite runs and rank them by change")
+    captures.add_argument("--old", required=True, help="Earlier suite results.json or its directory")
+    captures.add_argument("--new", required=True, help="Later suite results.json or its directory")
+    captures.add_argument("--per-window", type=int, default=2, help="Most changed pairs shown for one window (default 2)")
+    captures.add_argument("--limit", type=int, default=200, help="Pairs on the page (default 200)")
+    captures.add_argument("--minimum", type=float, default=0.0, help="Hide pairs with a smaller changed share (0-1)")
+    captures.add_argument("--out", required=True, help="New directory for index.html and captures-compare.json")
     for action in ("virtual-input", "virtual-status", "virtual-stop"):
         qv = qa.add_parser(action)
         for field in ("session", "expected-session", "out"):
@@ -177,7 +197,16 @@ def _qa(a):
     if a.action == "progression-suite":
         from grea.development.qa_progression import run
 
-        return run(a.manifest, a.out, only=a.only, tags=a.tag, baseline=a.baseline)
+        return run(a.manifest, a.out, only=a.only, tags=a.tag, baseline=a.baseline, foreground=a.foreground,
+                   workers=a.workers, rerun=a.rerun, capture_windows=a.capture_windows)
+    if a.action == "text-audit":
+        from grea.development.qa_text_audit import audit
+
+        return audit(a.results, a.out, a.pattern, a.ignore)
+    if a.action == "captures-compare":
+        from grea.development.qa_captures_compare import compare
+
+        return compare(a.old, a.new, a.out, per_window=a.per_window, limit=a.limit, minimum=a.minimum)
     if a.action.startswith("play-"):
         from grea.development import play_probe as play
 
@@ -251,6 +280,9 @@ def _ui_smoke_parameters(sub):
     report = smoke.add_parser("report", help="Summarize window results and compare prior observations")
     report.add_argument("--input", required=True, help="Run directory or legacy windows.jsonl")
     report.add_argument("--baseline", help="Previous report.json, run directory or legacy windows.jsonl")
+    report.add_argument("--text-pattern", action="append", default=[], metavar="ID=REGEX",
+                        help="Extra text a player should never see (repeatable)")
+    report.add_argument("--text-ignore", action="append", default=[], metavar="REGEX", help="Displayed text to accept (repeatable)")
     report.add_argument("--out", required=True)
 
 
@@ -263,10 +295,51 @@ def _ui_smoke(a):
     if a.action == "report":
         from grea.development.ui_smoke_report import report
 
-        return report(a.input, a.baseline, a.out)
+        return report(a.input, a.baseline, a.out, patterns=a.text_pattern, ignore=a.text_ignore)
     from grea.development.ui_smoke_run import run
 
     return run(a)
+
+
+@actions.declare("report")
+def _report_parameters(sub):
+    p = sub.add_parser("report", help="Merge QA results into one report with failure classes and coverage")
+    p.add_argument("--input", required=True, action="append",
+                   help="Repeatable results.json / report.json / GREA_STEPS_RESULT file, or the directory holding one")
+    p.add_argument("--inventory", help="Project inventory (grea-qa-inventory/1) of windows, protocol commands and tags")
+    p.add_argument("--previous", help="Earlier report.json built from the same inputs in the same order, for comparison")
+    p.add_argument("--out", required=True, help="Fresh directory for report.json and report.md")
+
+
+@actions.handle("report")
+def _report(a):
+    from grea.development import qa_report
+
+    return qa_report.report(a.input, a.out, a.inventory, a.previous)
+
+
+@actions.declare("steps")
+def _steps_parameters(sub):
+    steps = sub.add_parser("steps").add_subparsers(dest="action", required=True)
+    check = steps.add_parser("check", help="Validate UI step scenarios against the GreaStepRunner rules")
+    check.add_argument("--scenarios", required=True, action="append",
+                       help="Repeatable scenario file or directory (searched for *.json)")
+    check.add_argument("--extension", help="Project extension declaration (grea-steps-extension/1)")
+    check.add_argument("--out", help="Fresh directory for report.json")
+    stage = steps.add_parser("stage", help="Stage the GreaStepRunner Player runtime into a source overlay")
+    stage.add_argument("--project", required=True, help="Unity project root (contains Assets and ProjectSettings)")
+    stage.add_argument("--out", required=True, help="Fresh overlay directory for the runtime and apply.json")
+    stage.add_argument("--directory", default="Assets/GreaSteps", help="Assets directory for the runtime")
+    stage.add_argument("--replace", action="store_true", help="Replace an existing staged runtime")
+
+
+@actions.handle("steps")
+def _steps(a):
+    from grea.development import qa_steps
+
+    if a.action == "check":
+        return qa_steps.check(a.scenarios, a.extension, a.out)
+    return qa_steps.stage(a.project, a.out, a.directory, a.replace)
 
 
 @actions.declare("viewport")

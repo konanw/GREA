@@ -33,6 +33,9 @@ def embed_framework(out):
         for path in sorted((source / name).rglob('*')):
             if path.is_symlink():
                 raise ValueError('Framework package contains a symlink: ' + str(path))
+            # The framework's own test assemblies need the Unity Test Framework, which game projects do not install.
+            if path.relative_to(source / name).parts[0] in ('Tests', 'Tests.meta'):
+                continue
             if path.is_file():
                 target = out / 'Packages' / name / path.relative_to(source / name)
                 target.parent.mkdir(parents=True, exist_ok=True)
@@ -133,7 +136,8 @@ def untrimmed_frames(ir):
     return {resolve(c['spriteFrame']) for c in ir['components'] if c['type']=='cc.Sprite' and c.get('spriteFrame') and c.get('trim',True) is False}
 
 
-def plan(ir_path, namespace, output, bindings_path=None,animation_selection=None,layout=None,system_font_resolution=None,expected_system_font_resolution=None,static_font_generation=None,expected_static_font_generation=None,static_source_bundle=None,expected_static_source_bundle=None,*,package_engine_sources=None):
+def plan(ir_path, namespace, output, bindings_path=None,animation_selection=None,layout=None,system_font_resolution=None,expected_system_font_resolution=None,static_font_generation=None,expected_static_font_generation=None,static_source_bundle=None,expected_static_source_bundle=None,*,package_engine_sources=None,native_controls=None):
+    """``native_controls`` (a dict, optional ``classNames``/``builtinBases``) plans Creator 3.x controls for a project without the source runtime; see native_controls."""
     ir_path = safe(ir_path)
     ir = stage_document(ir_path)
     if ir.get('schemaVersion') != 1 or ir.get('sourceProfile') not in ('cocos-2.4.15-bundle','cocos-2.4.15-project','cocos-3.8.7-bundle','cocos-3.4.1-bundle','cocos-2.4.11-bundle','cocos-2.1.2-resource','generic-image-resources-v1','egret-custom-resource-plist-v1'):
@@ -233,6 +237,10 @@ def plan(ir_path, namespace, output, bindings_path=None,animation_selection=None
         if prepared.status!='prepared':fail('SYSTEM_FONT_BINDING_NOT_READY',str(system_font_resolution),prepared.record.get('reason','Invalid font receipt'))
         system_font_binding=prepared.record
         system_label_bindings={b['sourceLabelId']:b for b in prepared.record['labelBindings']}
+        # Projected Label subclasses exist only in native-control mode, from the same class scan.
+        native_label_types={t for t,base in ((native_controls or {}).get('builtinBases') or {}).items() if base=='cc.Label'}
+        if not set(prepared.record['systemFonts'].get('labelTypes',[]))<=native_label_types:
+            fail('SYSTEM_FONT_LABEL_TYPES_MISMATCH',str(system_font_resolution),'Font receipt counts Label subclasses this plan does not project')
         if set(system_label_bindings)&set(label_bindings):fail('SYSTEM_FONT_BINDING_CONFLICT',str(ir_path),'Multiple font policies target the same Label')
         resource_ids.update(f['assetId']for f in prepared.record['systemFonts']['fonts'])
     sprite_ids = {s['id'] for s in textures}
@@ -270,9 +278,25 @@ def plan(ir_path, namespace, output, bindings_path=None,animation_selection=None
             if value in seen:fail('REDIRECT_CYCLE',value,'IR alias cycle')
             seen.add(value);value=ir['aliases'][value]
         return value
+    native=None
+    if native_controls is not None:
+        from . import native_controls as native_plan
+        native=native_plan.Context(ir,node_ids,sprite_ids,resource_ids,assets,resolve_id,native_controls)
+    sprite_effects,effect_gaps={},{}
+    if native:
+        # Native mode has no source renderer: translate the 2D effects the sprites use.
+        custom={resolve_id(m) for c in ir['components'] if c['type']=='cc.Sprite' for m in c.get('materials',[])}-native_materials
+        if custom and ir.get('sourceManifestPath'):
+            from ..shader import creator3_sprite_effects
+            source_assets=load(stage_bytes(Path(ir['sourceManifestPath'])),max_nodes=8_000_000)['assets']
+            sprite_effects,effect_gaps=creator3_sprite_effects.plan(source_assets,custom,namespace)
     components=[]
     for c in ir['components']:
         entry=dict(c)
+        if native and c['type'] in native.builtin_bases:
+            # The script class extends a built-in: its serialized base fields become the native component.
+            entry,base_gaps=native_plan.project_builtin_base(c,native.builtin_bases[c['type']],native)
+            for message in base_gaps:diagnostics.append(diagnostic('NATIVE_CONTROL_GAP',c['sourceId'],message,c['sourceId']))
         if c['sourceId'] in system_label_bindings:
             bind=system_label_bindings[c['sourceId']]
             entry.update(sourceFont=c.get('font'),font=bind['nativeFontAssetId'],nativeSystemFontBinding=bind)
@@ -298,9 +322,16 @@ def plan(ir_path, namespace, output, bindings_path=None,animation_selection=None
                          convertible=c['node'] in node_ids and not c.get('materials'))
             diagnostics.append(diagnostic('BEHAVIOR_RUNTIME_UNVERIFIED',c['sourceId'],'Source-bound native script/fields; behavioral gaps and runtime checks remain',c['sourceId']))
             components.append(entry);continue
-        if c.get('supported') is False:
+        if native and native_plan.plan(entry,native,diagnostics):
+            components.append(entry);continue
+        if c.get('supported') is False and not (native and c.get('sourceScriptType')):
             entry['convertible']=False
             diagnostics.append(diagnostic('SOURCE_COMPONENT_PROFILE_HANDOFF',c['sourceId'],'Source component semantics are not implemented for this profile',c['sourceId']))
+            components.append(entry);continue
+        if c.get('sourceControlProfile') and not native:
+            # Default (source-runtime) mode: native uGUI controls would duplicate the source runtime's input handling.
+            entry['convertible']=False
+            diagnostics.append(diagnostic('SOURCE_COMPONENT_PROFILE_HANDOFF',c['sourceId'],'Creator 3.x control projection is not yet verified as native Unity controls',c['sourceId']))
             components.append(entry);continue
         if automatic_masks and c['type'] == 'cc.Mask':
             # Package preflight has already proved this mask's shape and source material.
@@ -315,9 +346,12 @@ def plan(ir_path, namespace, output, bindings_path=None,animation_selection=None
               and c['materials'][0] in identity_label_materials):
             entry['nativeTextMaterialIdentitySourceId']=resolve_id(c['materials'][0])
             entry['nativeTextMaterialPolicy']='source-proven-identity-default-only'
+        elif c['type']=='cc.Sprite' and len(c.get('materials',[]))==1 and resolve_id(c['materials'][0]) in sprite_effects:
+            entry['spriteMaterialPath']=sprite_effects[resolve_id(c['materials'][0])]['materialPath']
         elif any(resolve_id(mat) not in native_materials for mat in c.get('materials',[])):
             entry['convertible']=False
-            diagnostics.append(diagnostic('CUSTOM_MATERIAL_HANDOFF',c['sourceId'],'Material is not recognized standard UI texture',c['sourceId']))
+            reasons=sorted({effect_gaps[resolve_id(mat)] for mat in c['materials'] if resolve_id(mat) in effect_gaps})
+            diagnostics.append(diagnostic('CUSTOM_MATERIAL_HANDOFF',c['sourceId'],'Material is not recognized standard UI texture'+(': '+'; '.join(reasons) if reasons else ''),c['sourceId']))
         if c['type']=='cc.Sprite':
             frame=next((t for t in textures if t['id']==c.get('spriteFrame')),None)
             # Zero fill draws no pixels. Nonempty fills require identical source and packed bounds.
@@ -418,7 +452,7 @@ def plan(ir_path, namespace, output, bindings_path=None,animation_selection=None
             if c['events']:
                 diagnostics.append(diagnostic('BUTTON_BUSINESS_UNBOUND',c['sourceId'],'Native Button generated; original handlers remain AI work: '+','.join(e.get('handler') or '?' for e in c['events']),c['sourceId']))
         elif c['type']=='cc.LabelOutline':
-            label=next((x for x in ir['components'] if x['node']==c['node'] and x['type']=='cc.Label'),None)
+            label=next((x for x in ir['components'] if x['node']==c['node'] and (x['type']=='cc.Label' or native and native.builtin_bases.get(x['type'])=='cc.Label')),None)
             if not label:entry['convertible']=False
             diagnostics.append(diagnostic('OUTLINE_METRICS_NOT_VERIFIED',c['sourceId'],'Bitmap outline is baked; TTF outline width needs actual pixel comparison',c['sourceId']))
         if not entry['convertible']:
@@ -434,12 +468,18 @@ def plan(ir_path, namespace, output, bindings_path=None,animation_selection=None
         logical=meta.get('logicalPath') or '';parent,_,owner=logical.rpartition('/')
         meta.update(sourceId=component['sourceId'],logicalPath=(parent+'/' if parent else '')+str(by_node.get(component['node'],{}).get('name') or 'node')+tail)
         return meta,owner or None
-    native_assets=[(c,'controller','.controller','_button') if c['type']=='cc.Button' else (c,'material','.mat','_outline') for c in components
-                   if c['convertible'] and (c['type']=='cc.Button' and c.get('transition')==3 or c['type']=='cc.LabelOutline')]
+    if native:native_plan.settle_shared_selectables(components,diagnostics)
+    native_assets=[(c,'controller','.controller','_button') if c['type'] in ('cc.Button','cc.Toggle')
+                   else (c,'controller','.controller','_animation') if c['type']=='cc.Animation' else (c,'material','.mat','_outline') for c in components
+                   if c['convertible'] and (c['type']=='cc.Button' and c.get('transition')==3
+                                            and not (c.get('nativeControl') or {}).get('scaleTarget')
+                                            or native and c['type']=='cc.Toggle' and c.get('transition')==3
+                                            and not (c.get('nativeControl') or {}).get('scaleTarget') or c['type']=='cc.LabelOutline'
+                                            or native and c['type']=='cc.Animation' and (c.get('nativeControl') or {}).get('kind')=='animation')]
     naming.reserve([(c['sourceId'],kind,suffix,'',*owned(c,tail)) for c,kind,suffix,tail in native_assets])
     for c,kind,suffix,tail in native_assets:
         c['controllerPath' if kind=='controller' else 'materialPath']=naming.path(c['sourceId'],kind,suffix,metadata=owned(c,tail)[0])
-        if kind=='controller':
+        if kind=='controller' and c['type']!='cc.Animation':
             for state in ('normal','pressed'):
                 c[state+'ClipPath']=naming.derived_path(c['sourceId']+'@'+state,c['controllerPath'],'_'+state,'.anim')
     from .common import reject_layout_conflicts
@@ -498,6 +538,7 @@ def plan(ir_path, namespace, output, bindings_path=None,animation_selection=None
     for c in components:
         if c['sourceId'] in static_fields['bindings']:c['staticFieldBinding']=static_fields['bindings'][c['sourceId']]
 
+    if native:native_plan.settle_shared_nodes(components,diagnostics)
     material_binding=material_pipeline.prepare(material_profile,'unity',out)
     if material_binding:
         material_binding['spec']['spriteBindings']=[dict(sourceId=c['sourceId'])for c in components if c.get('convertible')and c.get('nativeMaterialSourceId')]
@@ -509,7 +550,9 @@ def plan(ir_path, namespace, output, bindings_path=None,animation_selection=None
                 sourceRoots=ir.get('sourceRoots',{}),sourceLocations=ir.get('sourceLocations',{}),designSize=[750,1334],pixelsPerUnit=100,
                 textures=textures,assets=assets,bitmapFonts=bitmap_fonts,animations=animations,bindings=binding_receipt,nodes=nodes,components=components,copies=copies,
                 diagnostics=diagnostics,galleryOnly=not bool(nodes),editorValidation='not_run')
-    if any(c['type']in('cc.Toggle','cc.ToggleContainer')for c in components):
+    if native:result['nativeControls']=native_plan.summary(components)
+    if sprite_effects:result['spriteEffects']=[sprite_effects[k] for k in sorted(sprite_effects)]
+    if any(c['type']in('cc.Toggle','cc.ToggleContainer') and not c.get('nativeControl') for c in components):
         from grea.recovery.prefab.static.prefab_static_toggle import prepare as prepare_toggle
         toggle=prepare_toggle(ir['sourceManifestPath'],result,'unity',out/'toggle-source')
         result['toggleBinding']={**toggle,'bindings':list(toggle['bindings'].values())}
@@ -572,40 +615,15 @@ def plan(ir_path, namespace, output, bindings_path=None,animation_selection=None
     return finish(out,result)
 
 
+# The Spine 3.8 static Prefab stages are retired: Spine uses the 4.3 runtime of the package conversion.
+RETIRED_SPINE_STAGES=('spineNativeStage','staticSpineRendering','staticSpineContinuation')
+
+
 def _native_source_evidence(plan):
     """Carry source pins for every consuming module, independently of peers."""
-    if not any(plan.get(key)for key in ('spineNativeStage','spriteOutlineBinding',
-                                      'staticSpineRendering','staticSpineContinuation')):
+    if not plan.get('spriteOutlineBinding'):
         return {}
-    evidence={key:plan.get(key)for key in ('spineNativeStage','sourceManifestPath',
-                                        'sourceManifestSha256','sourceIrSha256')}
-    rendering=plan.get('staticSpineRendering')
-    if isinstance(rendering,dict)and evidence['sourceManifestSha256']is None:
-        evidence['sourceManifestSha256']=rendering.get('sourceManifestSha256')
-    return evidence
-
-
-def _requires_cocos_static_spine_adapter(plan):
-    """Select the SDK bridge only for an explicit static Spine rendering module.
-
-    The ordinary importer/sort helpers remain SDK-independent. The rendering
-    module owns its real SDK/factory closure; an invalid declaration is refused
-    instead of being interpreted as an absent optional feature.
-    """
-    fragment=plan.get('staticSpineRendering')
-    if fragment is None:return False
-    if (not isinstance(fragment,dict) or type(fragment.get('schemaVersion'))is not int or fragment.get('schemaVersion')!=1 or
-            fragment.get('contract')!='grea-recovery-static-spine-rendering/1' or
-            not isinstance(fragment.get('components'),list) or not fragment['components'] or
-            not isinstance(fragment.get('dataAssets'),list) or not fragment['dataAssets'] or
-            not isinstance(fragment.get('sourceManifestSha256'),str) or
-            re.fullmatch(r'[0-9a-f]{64}',fragment['sourceManifestSha256'])is None or
-            (plan.get('sourceManifestSha256')is not None and
-             fragment['sourceManifestSha256']!=plan['sourceManifestSha256']) or
-            any(not isinstance(row,dict) for row in fragment['components']+fragment['dataAssets'])):
-        fail('STATIC_SPINE_ADAPTER_CONTRACT_INVALID','staticSpineRendering',
-             'Optional SDK adapter requires the complete declared static Spine rendering contract')
-    return True
+    return {key:plan.get(key)for key in ('sourceManifestPath','sourceManifestSha256','sourceIrSha256')}
 
 
 def export(plan_path, output):
@@ -617,23 +635,19 @@ def export(plan_path, output):
 
 def dispatch_export(plan_path, output, *, label_profile=None):
     from grea.recovery.pipeline.export_plan import open_plan
-    from . import cocos
     plan_path = safe(plan_path)
     plan, entries, _ = open_plan(plan_path)
-    if plan.get('targetProfile') == cocos.PROFILE:
-        if label_profile is not None:
-            raise ValueError("Derived label profiles require a Unity target")
-        del plan, entries
-        return cocos.export(plan_path, output)
+    if plan.get('targetProfile') != PROFILE:
+        raise ValueError("Only Unity plans can be exported")
     return _export_verified(plan_path, output, plan, entries[plan_path.name]['sha256'], label_profile)
 
 
 def _export_verified(plan_path, output, p, plan_hash, label_profile=None):
     if p.get('targetProfile')!=PROFILE or p.get('schemaVersion')!=1:
         fail('UNSUPPORTED_PLAN','$','Expected Unity plan schema 1')
-    if p.get('staticSpineContinuation') and p.get('spineNativeStage'):
-        fail('STATIC_SPINE_CONTINUATION_STAGE_CONFLICT','spineNativeStage','Rendering and non-rendering Spine stages cannot share importer hooks')
-    requires_static_spine_adapter=_requires_cocos_static_spine_adapter(p)
+    for key in RETIRED_SPINE_STAGES:
+        if p.get(key):
+            fail('SPINE_38_STAGE_RETIRED',key,'The Spine 3.8 static stage is retired; Spine uses the 4.3 runtime of the package conversion')
     from grea.recovery.prefab.static.prefab_static_mask_continuation import validate_export_contract, StaticMaskContinuationError
     try:validate_export_contract(p)
     except StaticMaskContinuationError as error:
@@ -720,7 +734,6 @@ def _export_verified(plan_path, output, p, plan_hash, label_profile=None):
             ('CreatorSpriteMesh.cs',standard.UNITY_LAYOUT_DIR+'/CreatorSpriteMesh.cs','native-ui/CreatorSpriteMesh.cs'),
             ('UnityStaticLayoutCompletionIntegration.cs',str(Path(standard.unity('importer')).with_name('UnityStaticLayoutCompletionIntegration.cs')),'static-layout-editor'),
             ('UnityStaticTextMetrics.cs',str(Path(standard.unity('importer')).with_name('UnityStaticTextMetrics.cs')),'static-text-metrics-editor'),
-            ('UnityStaticSortSpineBinding.cs',str(Path(standard.unity('importer')).with_name('UnityStaticSortSpineBinding.cs')),'static-sort-spine-binding-editor'),
             ('NativeStaticLayoutCompletion.cs','Assets/Game/Scripts/Presentation/StaticLayout/NativeStaticLayoutCompletion.cs','static-layout-runtime'),
             ('UnityStaticAnimationIntegration.cs',str(Path(standard.unity('importer')).with_name('UnityStaticAnimationIntegration.cs')),'static-animation-integration'),
             ('UnityStaticAnimationBindings.cs',str(Path(standard.unity('importer')).with_name('UnityStaticAnimationBindings.cs')),'static-animation-editor'),
@@ -737,36 +750,31 @@ def _export_verified(plan_path, output, p, plan_hash, label_profile=None):
             ('UnityContextPreview.cs',str(Path(standard.unity('importer')).with_name('UnityContextPreview.cs')),'context-preview-editor'),
             ('UnityStaticRichText.cs',str(Path(standard.unity('importer')).with_name('UnityStaticRichText.cs')),'static-richtext-editor'),
             ('UnityStaticToggle.cs',str(Path(standard.unity('importer')).with_name('UnityStaticToggle.cs')),'static-toggle-editor'),
+            ('UnityNativeControls.cs',str(Path(standard.unity('importer')).with_name('UnityNativeControls.cs')),'native-controls-editor'),
             ('UnitySystemFonts.cs',str(Path(standard.unity('importer')).with_name('UnitySystemFonts.cs')),'system-fonts-editor'),
             ('UnityPrefabInstances.cs',standard.unity('prefabInstances'),'prefab-instances-editor'),
             *([('UnityLaunchScene.cs',str(Path(standard.unity('importer')).with_name('UnityLaunchScene.cs')),'launch-scene-editor'),
                ('RecoveredSourceScene.cs',standard.ROOTS['unity']['game']+'/Scripts/Domain/RecoveredSourceScene.cs','launch-scene-binding')]
               if p.get('launchScene') else []),
-            *[(name,standard.UNITY_LAYOUT_DIR+'/'+name,'native-ui/'+name) for name in ('NativeLinearLayoutGroup.cs','NativeRectConstraints.cs','NativeTextLineBox.cs','NativeHorizontalProgressFill.cs','UnityStaticProgress.cs','NativeStaticAnimationBinding.cs','NativeStaticEditBox.cs','NativeStaticGraphics.cs','NativeRetainedMaterial.cs','NativeStaticLabelStyle.cs','NativeInputBlocker.cs','NativeInputBlockerSurface.cs','NativeStaticButtonTarget.cs','NativeStaticButtonTargetContract.cs','NativeStaticTextOutline.cs','CreatorLabelOutline.cs','CreatorOutlineText.cs')],
+            *[(name,standard.UNITY_LAYOUT_DIR+'/'+name,'native-ui/'+name) for name in ('NativeLinearLayoutGroup.cs','NativeRectConstraints.cs','NativeTextLineBox.cs','NativeHorizontalProgressFill.cs','UnityStaticProgress.cs','NativeStaticAnimationBinding.cs','NativeStaticEditBox.cs','NativeStaticGraphics.cs','NativeRetainedMaterial.cs','NativeStaticLabelStyle.cs','NativeInputBlocker.cs','NativeInputBlockerSurface.cs','NativeStaticButtonTarget.cs','NativeStaticButtonTargetContract.cs','NativeStaticTextOutline.cs','CreatorLabelOutline.cs','CreatorOutlineText.cs','NativeProgressBar.cs','NativeSlider.cs','NativeScaleTarget.cs','NativePageView.cs','NativePageIndicator.cs','NativeMotionStreak.cs')],
             ('UnityDynamicUi.cs',standard.unity('dynamicUi'),'native-ui/UnityDynamicUi.cs'),
             ('UnityButtonAnimations.cs',Path(standard.unity('importer')).with_name('NativeButtonAnimations.cs').as_posix(),'button-animations-editor'),
+            ('UnityNativeAnimations.cs',Path(standard.unity('importer')).with_name('NativeAnimations.cs').as_posix(),'native-animations-editor'),
             ('UnityDerivedLabels.cs',str(Path(standard.unity('importer')).with_name('UnityDerivedLabels.cs')),'derived-label-editor'),
             ('UnityPrefabIdentitySeed.cs',str(Path(standard.unity('importer')).with_name('UnityPrefabIdentitySeed.cs')),'prefab-identity-editor'),
             ('UnityImporter.cs',standard.unity('importer'),'editor-adapter')]:
-        if template=='UnityStaticSortSpineBinding.cs' and not requires_static_spine_adapter:continue
         dest=out/relative;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(files('grea.recovery.targets').joinpath(template).read_bytes())
         Path(str(dest)+'.meta').write_text('fileFormatVersion: 2\nguid: '+guid(p['namespace'],key)+'\n', newline='\n')
     from grea.recovery.prefab.prefab_target_behaviors import emit as emit_behaviors
     emit_behaviors(p,plan_path.parent,'unity',out)
-    if p.get('spineNativeStage'):
-        from grea.recovery.prefab.spine.prefab_spine_native_stage import emit_unity_stage
-        emit_unity_stage(p['spineNativeStage'],plan_path.parent,out)
-    if p.get('staticSpineContinuation'):
-        from grea.recovery.prefab.static.prefab_static_spine_continuation import emit as emit_static_spine
-        emit_static_spine(p,plan_path.parent,out)
-    if p.get('staticSpineRendering'):
-        from grea.recovery.prefab.static.prefab_static_spine_rendering import emit as emit_static_spine_rendering
-        emit_static_spine_rendering(p,plan_path.parent,out)
     from grea.recovery.prefab.static.prefab_static_carriers import emit as emit_static
     emit_static(p,plan_path.parent,'unity',out)
     if p.get('spriteOutlineBinding'):
         from grea.recovery.prefab.prefab_sprite_outline_pipeline import emit_attached
         emit_attached(plan_path.parent,plan_path.parent,out)
+    if p.get('spriteEffects'):
+        from ..shader.creator3_sprite_effects import emit as emit_effects
+        emit_effects(p['spriteEffects'],out)
     from grea.recovery.prefab.prefab_material_pipeline import emit as emit_material
     emit_material(p.get('materialBinding'),plan_path.parent,out)
     if p.get('staticTimeMaterials'):
@@ -788,8 +796,6 @@ def _export_verified(plan_path, output, p, plan_hash, label_profile=None):
         instruction['launchScene'] = p['launchScene']
     instruction['staticCompletionEnabled']=bool(p.get('staticCompletion'))
     instruction['staticAnimationBindingsEnabled']=bool(p.get('staticAnimationBindingsEnabled'))
-    instruction['staticSpineContinuationJson']=encoded(p['staticSpineContinuation']).decode('utf-8') if p.get('staticSpineContinuation') else None
-    instruction['staticSpineRenderingJson']=encoded(p['staticSpineRendering']).decode('utf-8') if p.get('staticSpineRendering') else None
     instruction['staticRetainedAssets']=p.get('staticRetainedAssets')
     instruction['staticPresentation']=p.get('staticPresentation')
     instruction['layoutCompletion']=p.get('layoutCompletion')
@@ -1028,21 +1034,6 @@ def gallery_readback(instruction,readback):
     return []if valid else[diagnostic('NATIVE_GALLERY_READBACK','Analysis/Readback/editor-readback.json','Resource-only preview must prove exact sprite identities/rects without claiming source graph restoration')]
 
 
-def _static_sort_spine_bindings(plan, root):
-    """Load measured-map input only from the frozen candidate binding-plan pin."""
-    from grea.recovery.prefab.spine.prefab_spine_unity_readback import _relative_file, _sha
-    stage = plan.get('spineNativeStage')
-    if not isinstance(stage, dict):
-        if plan.get('staticSpineRenderingJson'):
-            path=inside(Path(root).resolve(),'Assets/Game/Editor/Conversion/spine-static-rendering.json')
-            return read(path,max_bytes=32*1024*1024) if path.is_file() else None
-        return None
-    path = _relative_file(Path(root).resolve(), stage.get('nativeBindingPlanPath'))
-    if path is None or _sha(path) != stage.get('nativeBindingPlanSha256'):
-        return None
-    return read(path, max_bytes=128 * 1024 * 1024)
-
-
 def launch_scene_readback(instruction, readback, root):
     spec = instruction.get('launchScene')
     if not spec:
@@ -1074,8 +1065,8 @@ def verify(candidate, output, level='static', *, readback_pins=None):
         from grea.recovery.prefab.button_material_retry import projected_instruction
         instruction = projected_instruction(root,m,instruction,instruction_sha)
     from ..sources.containers import fingerprint
-    native={};editor='not_run';rb=None;coverage={};raw_native_diagnostics=[];spine_coverage=None;text_family_proofs={}
-    rendering_fragment=None;rendering_receipt=None;saved_meta_observations=[]
+    native={};editor='not_run';rb=None;coverage={};raw_native_diagnostics=[];text_family_proofs={}
+    saved_meta_observations=[]
     aggregate_proof = None
     if level=='editor':
         from ..assets.creator_atlas import verify_readback as verify_named_atlases
@@ -1122,41 +1113,10 @@ def verify(candidate, output, level='static', *, readback_pins=None):
                     diagnostics.append(diagnostic('NATIVE_FILE_CHANGED',relative,'Native file differs from saved readback'))
             diagnostics.extend(gallery_readback(instruction,rb))
             diagnostics.extend(launch_scene_readback(instruction,rb,root))
-            spine_receipts_bound=True;pending_rendering_receipt=None
-            if instruction.get('staticSpineRenderingJson'):
-                rendering_fragment=load(instruction['staticSpineRenderingJson'].encode('utf-8'))
-                from grea.recovery.unity.unity_spine_rendering_coverage import load_bound_receipt
-                try:pending_rendering_receipt=load_bound_receipt(root,rb)
-                except (OSError,ValueError,KeyError,TypeError) as error:
-                    spine_receipts_bound=False
-                    diagnostics.append(diagnostic('STATIC_SPINE_READBACK_BINDING_INVALID',
-                        'Analysis/Readback',str(error)))
-            if instruction.get('staticSpineContinuationJson') and spine_receipts_bound:
-                from grea.recovery.prefab.static.prefab_static_spine_continuation import verify as verify_static_spine
-                spine_diagnostics=verify_static_spine(load(instruction['staticSpineContinuationJson'].encode('utf-8')),root,rb,
-                                                      meta_observations=saved_meta_observations)
-                diagnostics.extend(spine_diagnostics)
-                if not spine_diagnostics:
-                    sidecar=load(read(root/'Analysis/Readback/spine-static-continuation.json'))
-                    spine_coverage={'status':'verified','sourceComponentIds':[row['sourceComponentId']for row in sidecar['components']]}
-            if rendering_fragment is not None and spine_receipts_bound:
-                from grea.recovery.prefab.static.prefab_static_spine_rendering import verify as verify_static_spine_rendering
-                try:
-                    rendering_gaps=verify_static_spine_rendering({'staticSpineRendering':rendering_fragment},root)
-                    for gap in rendering_gaps:
-                        normalized=diagnostic(gap['code'],gap.get('location','Analysis/Readback/SpineRendering'),
-                                              gap.get('message')or encoded(gap).decode('utf-8'),gap.get('sourceId'))
-                        normalized.update(gap);diagnostics.append(normalized)
-                    if not rendering_gaps:rendering_receipt=pending_rendering_receipt
-                except (OSError,ValueError,KeyError,TypeError) as error:
-                    diagnostics.append(diagnostic('STATIC_SPINE_RENDERING_READBACK_INVALID','Analysis/Readback/SpineRendering',str(error)))
-            from grea.recovery.prefab.spine.prefab_spine_unity_readback import verify as verify_spine_saved
-            diagnostics.extend(verify_spine_saved(instruction,root,rb))
             from grea.recovery.prefab.static.prefab_static_completion_readback import verify_assets as verify_retained
             diagnostics.extend(verify_retained(instruction,rb.get('staticRetainedAssetReadback'),'unity'))
             from grea.recovery.prefab.static.prefab_static_sort_readback import verify as verify_static_sort
-            sort_gaps=verify_static_sort(instruction,rb,
-                spine_native_bindings=_static_sort_spine_bindings(instruction, root))
+            sort_gaps=verify_static_sort(instruction,rb,spine_native_bindings=None)
             diagnostics.extend(sort_gaps)
             if instruction.get('staticTextContinuationJson'):
                 from grea.recovery.prefab.static.prefab_static_text_continuation import verify as verify_static_text
@@ -1372,21 +1332,12 @@ def verify(candidate, output, level='static', *, readback_pins=None):
         from grea.recovery.prefab.prefab_component_coverage import assess
         source_diagnostics=instruction.get('sourceDiagnostics',m.get('diagnostics',[]))
         coverage_plan=dict(instruction,diagnostics=source_diagnostics)
-        if instruction.get('staticSpineContinuationJson'):
-            coverage_plan['staticSpineContinuation']=load(instruction['staticSpineContinuationJson'].encode('utf-8'))
-        normalized_readback=coverage_readback(rb,spine_coverage)
+        normalized_readback=coverage_readback(rb,None)
         from grea.recovery.unity.unity_static_family_coverage import merge_sort, gate_layout
         try:normalized_readback=merge_sort(normalized_readback,instruction,rb,queue_verified=not sort_gaps)
         except ValueError as error:diagnostics.append(diagnostic('STATIC_SORT_COVERAGE_INVALID','staticSortQueue',str(error)))
         normalized_readback,family_proofs=gate_layout(normalized_readback,instruction,rb)
         family_proofs.update(text_family_proofs)
-        if rendering_fragment is not None:
-            coverage_plan['staticSpineRendering']=rendering_fragment
-        if rendering_receipt is not None:
-            from grea.recovery.unity.unity_spine_rendering_coverage import merge as merge_rendering
-            try:normalized_readback=merge_rendering(normalized_readback,rendering_fragment,rendering_receipt)
-            except ValueError as error:
-                diagnostics.append(diagnostic('STATIC_SPINE_RENDERING_COVERAGE_INVALID','Analysis/Readback/SpineRendering',str(error)))
         coverage=assess(coverage_plan,normalized_readback,'unity')
         from grea.recovery.unity.unity_scroll_evidence import verify as verify_scroll_static
         scroll_static=verify_scroll_static(instruction,rb,coverage)

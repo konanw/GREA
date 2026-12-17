@@ -36,40 +36,35 @@ def _resource_probe_parameters(sub):
     )
     p.add_argument("--candidate", required=True)
     p.add_argument("--expected-manifest", required=True)
-    resource = p.add_mutually_exclusive_group(required=True)
-    resource.add_argument("--spine", action="append")
-    resource.add_argument("--shader")
+    p.add_argument("--shader", required=True, help="Exact preserved EffectAsset source ID from the frozen candidate catalog")
     p.add_argument("--out", required=True)
 
 
 @actions.handle("resource-probe")
 def _resource_probe(args, *, usage_parser):
-    from grea.recovery.editor.resource_probe import prepare, prepare_shader
+    from grea.recovery.editor.resource_probe import prepare_shader
 
-    result = (
-        prepare_shader(args.candidate, args.expected_manifest, args.shader, args.out)
-        if args.shader
-        else prepare(args.candidate, args.expected_manifest, args.spine, args.out)
-    )
-    return (result, 0)
+    return (prepare_shader(args.candidate, args.expected_manifest, args.shader, args.out), 0)
 
 
-@actions.declare("audit-spine-attachments")
-def _audit_spine_arguments(sub):
-    parser = sub.add_parser("audit-spine-attachments",
-                            help="Check pinned Spine 3.8 binary attachments against exported atlas text.")
-    for option in ("candidate", "expected-manifest", "runtime", "expected-runtime", "out"):
-        parser.add_argument("--" + option, required=True)
-    parser.add_argument("--source-id", action="append", default=[])
+@actions.declare("plan-unity-field-defaults")
+def _plan_field_defaults_arguments(sub):
+    parser = sub.add_parser("plan-unity-field-defaults",
+                            help="为旧转换工程生成新版 Unity 字段默认值的预览计划和覆盖文件，不写工程。")
+    parser.add_argument("--project", required=True, help="已转换的 Unity 工程根目录，只读")
+    parser.add_argument("--source-version", action="append", required=True,
+                        help="原始资源的完整 Unity 版本，如 2021.3.30f1；来源有多个版本时重复传入")
+    parser.add_argument("--folder", action="append", default=[], help="只处理 Assets 下的此目录，可重复；默认整个 Assets")
+    parser.add_argument("--field", action="append", default=[],
+                        help="只处理此字段，如 TrailRenderer.m_Parameters.textureScale，可重复；默认全部适用字段")
+    parser.add_argument("--out", required=True, help="新的输出目录，写入 plan.json 和 Overlay")
 
 
-@actions.handle("audit-spine-attachments")
-def _audit_spine(args, *, usage_parser):
-    from grea.recovery.spine_audit import audit
+@actions.handle("plan-unity-field-defaults")
+def _plan_field_defaults(args, *, usage_parser):
+    from grea.recovery.unity.unity_field_defaults import plan
 
-    result = audit(args.candidate, args.expected_manifest, args.runtime, args.expected_runtime,
-                   args.out, source_ids=args.source_id)
-    return result, int(result["status"] == "partial")
+    return plan(args.project, args.source_version, args.out, folders=args.folder, fields=args.field), 0
 
 
 @actions.declare("acquire-resources")
@@ -282,50 +277,6 @@ def _freeze_resource_candidate(args, *, usage_parser):
         expected_source_readback_sha256=args.expected_source_readback,
     )
     return (result, 1 if result["workflowStatus"] == "partial" else 0)
-
-
-@actions.declare("refresh-static-spine-helpers")
-def _refresh_static_spine_helpers_parameters(sub):
-    p = sub.add_parser(
-        "refresh-static-spine-helpers",
-        help="Refresh pinned native helpers and Atlas mapping in a fresh stage while reusing decoded texture bytes",
-    )
-    p.add_argument("--request", required=True)
-    p.add_argument("--expected-request", required=True)
-    p.add_argument("--out", required=True)
-
-
-@actions.handle("refresh-static-spine-helpers")
-def _refresh_static_spine_helpers(args, *, usage_parser):
-    from grea.recovery.prefab.static.prefab_static_spine_refresh import prepare
-
-    result = prepare(args.request, args.expected_request, args.out)
-    return (
-        {k: result[k] for k in ("preparationStatus", "planPath", "native", "visual")},
-        0 if result["preparationStatus"] == "prepared" else 1,
-    )
-
-
-@actions.declare("complete-static-spine-defaults")
-def _complete_static_spine_defaults_parameters(sub):
-    p = sub.add_parser(
-        "complete-static-spine-defaults",
-        help="Apply pinned source-version defaults and reuse decoded Spine pages in a fresh stage",
-    )
-    p.add_argument("--request", required=True)
-    p.add_argument("--expected-request", required=True)
-    p.add_argument("--out", required=True)
-
-
-@actions.handle("complete-static-spine-defaults")
-def _complete_static_spine_defaults(args, *, usage_parser):
-    from grea.recovery.prefab.static.prefab_static_spine_defaults import prepare
-
-    result = prepare(args.request, args.expected_request, args.out)
-    return (
-        {k: result[k] for k in ("status", "planPath", "rendering", "native", "visual")},
-        0 if result["status"] == "prepared" else 1,
-    )
 
 
 @actions.declare("prepare-button-material-retry")

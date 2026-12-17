@@ -108,7 +108,7 @@ class WorkflowReadinessTests(unittest.TestCase):
 
     def test_legacy_evidence_order_only_moves_blocked_extraction(self):
         cases = (('xapk', 'unpack_xapk'), ('apk', 'unpack_xapk'), ('wxapkg', 'wxapkg-unpack'))
-        for target in ('unity', 'cocos', 'none'):
+        for target in ('unity', 'none'):
             for source_format, tool in cases:
                 with self.subTest(target=target, source_format=source_format):
                     request = dict(mode='evidence', target_engine=target, backend='go', source_format=source_format)
@@ -208,13 +208,10 @@ class WorkflowReadinessTests(unittest.TestCase):
                     self.assertNotIn('reviewed_payload_plan_and_sha256', materialize['preparation']['preconditions'])
                     self.assertIn('grea qa player-run', stages['run']['commands_when_ready'])
 
-    def test_cocos_compatibility_only_marks_explicit_cocos_target(self):
-        legacy = self.plan(mode='recover', source_engine='cocos', target_engine='cocos')
-        self.assertEqual(legacy['target_scope'], 'existing_cocos_targets_only')
-        compatibility = next(s for s in legacy['steps'] if s.get('kind') == 'legacy_target_compatibility')
-        self.assertEqual(compatibility['tool_ids'], ['cocos_project'])
-        self.assertFalse(compatibility['ready'])
-        self.assertEqual(dispatch('describe_tool', {'tool_id': 'cocos_project'})['status'], 'ok')
+    def test_cocos_target_engine_is_rejected_and_unity_is_the_only_client_target(self):
+        rejected = dispatch('plan_workflow', dict(mode='recover', source_engine='cocos', target_engine='cocos'))
+        self.assertNotEqual(rejected['status'], 'ok')
+        self.assertNotEqual(dispatch('describe_tool', {'tool_id': 'cocos_project'})['status'], 'ok')
         unity = self.plan(mode='recover', source_engine='cocos', target_engine='unity')
         self.assertNotIn('target_scope', unity)
 

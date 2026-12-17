@@ -5,13 +5,12 @@ from pathlib import Path
 from grea.recovery.io import inside, read, sha, write_json
 from grea.recovery.sources.compiled import fail
 
-PREFIX = {'unity': 'Assets/Game/Scripts/Presentation/Recovered/',
-          'creator': 'assets/Game/Scripts/Presentation/Recovered/'}
+PREFIX = {'unity': 'Assets/Game/Scripts/Presentation/Recovered/'}
 
 
 def identity(namespace, target, path):
-    from grea.recovery.targets import unity, cocos
-    return (unity.guid if target == 'unity' else cocos.identity)(namespace, 'prefab-behavior/' + path)
+    from grea.recovery.targets import unity
+    return unity.guid(namespace, 'prefab-behavior/' + path)
 
 
 def binding(component, target, namespace):
@@ -61,7 +60,6 @@ def prepare(ir, ir_root, target, namespace, output):
 
 
 def emit(plan, plan_root, target, output):
-    from grea.recovery.targets.cocos import meta
     for item in plan.get('behaviorScripts', []):
         raw = read(inside(plan_root, item['source']))
         if sha(raw) != item['sha256'] or not item['target'].startswith(PREFIX[target]):
@@ -71,10 +69,7 @@ def emit(plan, plan_root, target, output):
             fail('BEHAVIOR_SCRIPT_COLLISION', item['target'], 'Refuse to replace an asset')
         dest.parent.mkdir(parents=True, exist_ok=True); dest.write_bytes(raw)
         metadata = Path(str(dest) + '.meta')
-        if target == 'unity':
-            metadata.write_text('fileFormatVersion: 2\nguid: ' + item['identity'] + '\n', newline='\n')
-        else:
-            write_json(metadata, meta(item['identity'], 'typescript', '4.0.24'))
+        metadata.write_text('fileFormatVersion: 2\nguid: ' + item['identity'] + '\n', newline='\n')
 
 
 def verify_bindings(components, rows, asset_identity, target, owner):

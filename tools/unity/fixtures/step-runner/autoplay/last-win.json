@@ -1,0 +1,75 @@
+{
+  "id": "autoplay-last-win",
+  "phase": "play",
+  "autoplay": {
+    "stallSeconds": 8,
+    "timeoutSeconds": 60,
+    "closeUnknown": [
+      "m_btnClose",
+      "m_btnConfirm"
+    ],
+    "rules": [
+      {
+        "id": "skill",
+        "when": {
+          "root": "SkillPopup"
+        },
+        "do": {
+          "root": "SkillPopup",
+          "click": "@攻击",
+          "label": "选技能"
+        },
+        "capture": "skill",
+        "captureAfter": [
+          1
+        ]
+      },
+      {
+        "id": "victory",
+        "when": {
+          "root": "VictoryPopup",
+          "text": [
+            "胜利"
+          ]
+        },
+        "capture": "victory",
+        "do": {
+          "root": "VictoryPopup",
+          "click": "ContinueButton",
+          "label": "继续"
+        },
+        "captureEach": true,
+        "holdFor": 0.3
+      },
+      {
+        "id": "reward",
+        "when": {
+          "root": "RewardPopup"
+        },
+        "do": {
+          "root": "RewardPopup",
+          "click": "ClaimButton",
+          "label": "领取奖励"
+        }
+      },
+      {
+        "id": "battle",
+        "when": {
+          "root": "BattleWindow",
+          "notRoot": [
+            "SkillPopup",
+            "VictoryPopup"
+          ]
+        },
+        "note": "战斗进行中，等待"
+      }
+    ],
+    "flows": [
+      {
+        "id": "levels",
+        "kind": "levels",
+        "target": 1
+      }
+    ]
+  }
+}

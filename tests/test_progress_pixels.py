@@ -7,7 +7,7 @@ import unittest
 from PIL import Image
 
 
-path = Path(__file__).resolve().parents[1]/'plugin/skills/grea-develop/assets/unity-ui-scenarios/verify_progress_pixels.py'
+path = Path(__file__).resolve().parents[1]/'plugin/skills/grea-test/assets/unity-ui-scenarios/verify_progress_pixels.py'
 spec = importlib.util.spec_from_file_location('verify_progress_pixels', path)
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)

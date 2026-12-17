@@ -1575,15 +1575,53 @@ class ScalarCallBindings:
             return Value("method-spec", "", 64, address=slot, method_spec=(spec, slot))
         return None
 
-    def emit(self, lower, pc, target, regs, lines):
+    def emit(self, lower, pc, target, regs, lines, frame=None):
         """Return None for an unknown target, or whether the binding ends this path."""
         role = self.runtime.role(target)
+        if role == "compareExchangeReference":
+            from .runtime_atomic import emit_compare_exchange
+
+            emit_compare_exchange(lower, pc, target, regs, lines)
+            return False
+        if role == "box":
+            from .runtime_boxing import emit_box
+
+            emit_box(lower, pc, target, regs, lines, frame)
+            return False
         if role is not None:
-            return self.emit_runtime(lower, pc, target, role, regs, lines)
+            terminal = self.emit_runtime(lower, pc, target, role, regs, lines)
+            if role == "objectNew" and frame is not None:
+                from .runtime_class_init import ready_key
+
+                # The normal edge of a bound allocation includes Runtime::ClassInit.
+                site = lower.call_bindings[-1]
+                if "initializer" in site:
+                    frame.initialized |= {ready_key(site["typeIndex"])}
+            return terminal
+        if self.open_closure:
+            from .raise_boundary import emit_raise, raise_dispatch
+
+            dispatch = raise_dispatch(self.runtime, target)
+            if dispatch is not None:
+                return emit_raise(lower, pc, target, dispatch, regs, lines)
+            from .runtime_throws import emit_throw, throw_kind
+
+            if kind := throw_kind(self.runtime, target):
+                return emit_throw(lower, pc, target, kind, regs, lines, frame)
+            from .runtime_math import emit_math, math_import
+
+            if symbol := math_import(lower.layout.elf, target):
+                emit_math(lower, pc, target, symbol, regs, lines, frame)
+                return False
+            from .runtime_type_test import emit_type_test, type_test_entry
+
+            if (entry := type_test_entry(self.runtime, target)) is not None:
+                emit_type_test(lower, pc, target, entry, regs, lines, frame)
+                return False
         contexts = [(i, *value.method_spec) for i in range(8)
                     if (value := regs.get(f"g{i}")) is not None and value.address is None and value.method_spec is not None]
         if contexts:
-            self.shared.emit(lower, pc, target, contexts, regs, lines)
+            self.shared.emit(lower, pc, target, contexts, regs, lines, frame=frame)
             return False
         return None
 
@@ -1596,8 +1634,9 @@ class ScalarCallBindings:
         if role == "memoryBarrier":
             lines.append("global::System.Threading.Thread.MemoryBarrier();")
         elif role in ("NullReferenceException", "IndexOutOfRangeException"):
-            if lower.code[0][0] in lower.layout.elf.exception_tables:
-                raise Gap("runtime throw has a native exception landing pad")
+            from .scalar_eh import check_escape
+
+            check_escape(lower, pc, "runtime throw has a native exception landing pad")
             lines.append(f"throw new global::System.{role}();")
         else:
             raise Gap(f"runtime helper {role} requires typed VM operands")

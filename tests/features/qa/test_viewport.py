@@ -44,9 +44,24 @@ def test_stage_writes_runtime_assembly_and_receipt(tmp_path):
     receipt = json.loads((out / "apply.json").read_text())
     assert receipt == {k: v for k, v in result.items() if k != "report"}
     assert {row["path"] for row in receipt["files"]} == {
-        "Assets/GreaViewport/GreaDevelopmentViewport.cs", "Assets/GreaViewport/GreaViewport.asmdef"}
+        "Assets/GreaViewport/GreaDevelopmentViewport.cs", "Assets/GreaViewport/GreaViewport.asmdef",
+        "Assets/GreaViewport/GreaDevelopmentAudioTrace.cs"}
     assert all(row["oldSha256"] is None for row in receipt["files"])
     assert receipt["environment"] == {"GREA_VIEWPORT": "750x1334"}
+
+
+def test_code_for_optional_unity_modules_compiles_only_where_they_are_resolved(tmp_path):
+    # Projects that GREA converts do not enable the Screen Capture module.
+    viewport.stage(project(tmp_path), tmp_path / "out")
+    folder = tmp_path / "out/Assets/GreaViewport"
+    defines = {row["define"]: row["name"] for row in json.loads((folder / "GreaViewport.asmdef").read_text())["versionDefines"]}
+    assert defines == {"GREA_HAS_AUDIO": "com.unity.modules.audio", "GREA_HAS_SCREENCAPTURE": "com.unity.modules.screencapture"}
+    trace = (folder / "GreaDevelopmentAudioTrace.cs").read_text()
+    assert trace.startswith("#if GREA_HAS_AUDIO\n") and trace.endswith("#endif\n")
+    uses = trace.index("ScreenCapture.")
+    assert trace.rindex("#if ", 0, uses) == trace.index("#if GREA_HAS_SCREENCAPTURE")
+    assert uses < trace.index("#else") and trace.count("ScreenCapture.") == 1
+    assert "ScreenCapture." not in (folder / "GreaDevelopmentViewport.cs").read_text()
 
 
 def test_stage_accepts_identical_and_rejects_different_existing_files(tmp_path):

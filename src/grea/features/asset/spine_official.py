@@ -1,10 +1,12 @@
 """Batch Spine skeleton upgrades through the user's own licensed Spine editor command line.
 
 Each source skeleton is imported into a project with the editor version that
-exported it, then exported as JSON and/or binary with the target editor
-version.  Every file runs in its own working directory (the editor treats an
-``-e`` argument that names an existing directory as a settings path), results
-are appended to ``results.jsonl`` and finished files are skipped on rerun.
+exported it, then exported as JSON and/or binary with the target editor version
+(GREA's standard is Spine 4.3; a 3.8 project exports directly to 4.3).  Files
+run in batches, one editor process per step and batch; every file keeps its own
+numbered directory (the editor treats an ``-e`` argument that names an existing
+directory as a settings path), results are appended to ``results.jsonl`` and
+finished files are skipped on rerun.
 No project path is built in; the editor executable is always supplied.
 """
 
@@ -12,6 +14,7 @@ import argparse
 import json
 import os
 import shutil
+import signal
 import subprocess
 import threading
 import time
@@ -21,6 +24,9 @@ from pathlib import Path
 SUFFIXES = (".skel.bytes", ".skel")
 FORMATS = dict(json=("json", ".json"), binary=("binary", ".skel"))
 RESULTS = "results.jsonl"
+# GREA's Spine standard: data and runtime are Spine 4.3 (spine-unity 4.3 builds on Unity 6000.6; 4.2 does not).
+STANDARD_VERSION = "4.3.26"
+FILE_SECONDS = 60  # editor step allowance per file of a batch, on top of --timeout
 RECEIPT = "spine-upgrade-official.json"
 
 
@@ -32,13 +38,17 @@ def source_stem(path):
     return None
 
 
-def discover(root, listing=None):
-    """Return sorted (relative directory, stem, source path) for binary skeleton sources."""
+def discover(root, listing=None, named_stem=source_stem):
+    """Return sorted (relative directory, stem, source path) for skeleton sources.
+
+    A directory scan takes binary skeletons only; ``named_stem`` decides which files named one by one
+    (as the input or in the listing) are accepted.
+    """
     root = Path(root).resolve()
     if root.is_file():
-        stem = source_stem(root)
+        stem = named_stem(root)
         if stem is None:
-            raise ValueError(f"Not a Spine binary skeleton (.skel or .skel.bytes): {root}")
+            raise ValueError(f"Not a Spine skeleton (.skel or .skel.bytes): {root}")
         return [(Path("."), stem, root)]
     if not root.is_dir():
         raise ValueError(f"Input does not exist: {root}")
@@ -54,9 +64,9 @@ def discover(root, listing=None):
         candidates = sorted(p for p in root.rglob("*") if p.is_file() and source_stem(p))
     items, seen = [], set()
     for path in candidates:
-        stem = source_stem(path)
+        stem = named_stem(path)
         if stem is None:
-            raise ValueError(f"Not a Spine binary skeleton: {path}")
+            raise ValueError(f"Not a Spine skeleton: {path}")
         rel_dir = path.parent.relative_to(root)
         key = (rel_dir.as_posix(), stem.casefold())
         if key in seen:
@@ -86,56 +96,94 @@ def completed(output):
 def run_step(command, cwd, log, timeout):
     log.write(("$ " + " ".join(command) + "\n").encode("utf-8"))
     log.flush()
+    # The launcher starts the versioned editor as a child process; on timeout the whole group is stopped so
+    # no editor is left running.
+    group = os.name != "nt"
+    proc = subprocess.Popen(command, cwd=cwd, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                            start_new_session=group)
     try:
-        proc = subprocess.run(command, cwd=cwd, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
-                              timeout=timeout)
+        return proc.wait(timeout=timeout)
     except subprocess.TimeoutExpired:
+        try:
+            if group:
+                os.killpg(proc.pid, signal.SIGKILL)
+            else:
+                proc.kill()
+        except OSError:
+            pass
+        proc.wait()
         return "timeout"
-    return proc.returncode
 
 
-def convert_one(editor, args, output, rel_dir, stem, source, formats):
-    rel = (rel_dir / source.name).as_posix()
-    work = output / "work" / rel_dir / stem
+def batch_timeout(step_seconds, files):
+    """One editor step for a batch: the editor start budget plus a minute per file, so a hung start
+    (seen with older editor versions under translation) fails the batch in minutes, not hours."""
+    return step_seconds + FILE_SECONDS * files
+
+
+def convert_batch(editor, args, output, batch_index, items, formats):
+    """Import then export one batch of skeletons with one editor process per step.
+
+    The editor runs each ``-i/-o`` pair of one command line in turn, so a batch costs one editor start per
+    step instead of one per file. Every file keeps its own numbered directory under the batch's work
+    directory (an ``-e`` argument naming a directory of the working directory is read as a settings path).
+    """
+    work = output / "work" / f"batch-{batch_index:05d}"
     if work.exists():
         shutil.rmtree(work)
     work.mkdir(parents=True)
-    log_path = output / "logs" / rel_dir / (stem + ".log")
+    log_path = output / "logs" / f"batch-{batch_index:05d}.log"
     log_path.parent.mkdir(parents=True, exist_ok=True)
     started = time.monotonic()
-    row = dict(path=rel, source=str(source), stem=stem)
-    with log_path.open("wb") as log:
-        skel = work / (stem + ".skel")
+    entries = []
+    for ordinal, (rel_dir, stem, source) in enumerate(items):
+        folder = work / f"{ordinal:04d}"
+        folder.mkdir()
+        skel = folder / (stem + ".skel")
         shutil.copyfile(source, skel)
-        project = work / (stem + ".spine")
-        code = run_step([str(editor), "-u", args.from_version, "-i", str(skel), "-o", str(project), "-r"],
-                        work, log, args.timeout)
-        row["import"] = code
-        if code != 0 or not project.is_file():
-            row.update(status="failed", reason="import failed" if code != "timeout" else "import timed out")
-        else:
-            row["exports"] = {}
-            for fmt in formats:
-                staging = work / ("export-" + fmt)
-                staging.mkdir()
-                code = run_step([str(editor), "-u", args.to_version, "-i", str(project), "-o", str(staging),
-                                 "-e", FORMATS[fmt][0]], work, log, args.timeout)
-                produced = staging / (stem + FORMATS[fmt][1])
-                if code != 0 or not produced.is_file():
-                    row["exports"][fmt] = code
-                    row.update(status="failed", reason=f"{fmt} export failed" + (" (timeout)" if code == "timeout" else ""))
-                    break
-                target = output_files(output, rel_dir, stem, [fmt])[fmt]
+        entries.append(dict(rel_dir=rel_dir, stem=stem, source=source, folder=folder, skel=skel,
+                            project=folder / (stem + ".spine"),
+                            row=dict(path=(rel_dir / source.name).as_posix(), source=str(source), stem=stem,
+                                     log=str(log_path))))
+    with log_path.open("wb") as log:
+        command = [str(editor), "-u", args.from_version]
+        for e in entries:
+            command += ["-i", str(e["skel"]), "-o", str(e["project"]), "-r"]
+        code = run_step(command, work, log, batch_timeout(args.timeout, len(entries)))
+        for e in entries:
+            e["row"]["import"] = code
+            if not e["project"].is_file():
+                e["row"].update(status="failed", reason="import timed out" if code == "timeout" else "import failed")
+        for fmt in formats:
+            ready = [e for e in entries if "status" not in e["row"]]
+            if not ready:
+                break
+            command = [str(editor), "-u", args.to_version]
+            for e in ready:
+                e["staging"] = e["folder"] / ("export-" + fmt)
+                e["staging"].mkdir()
+                command += ["-i", str(e["project"]), "-o", str(e["staging"]), "-e", FORMATS[fmt][0]]
+            code = run_step(command, work, log, batch_timeout(args.timeout, len(ready)))
+            for e in ready:
+                produced = e["staging"] / (e["stem"] + FORMATS[fmt][1])
+                exports = e["row"].setdefault("exports", {})
+                if not produced.is_file():
+                    exports[fmt] = code
+                    e["row"].update(status="failed", reason=f"{fmt} export failed" + (" (timeout)" if code == "timeout" else ""))
+                    continue
+                target = output_files(output, e["rel_dir"], e["stem"], [fmt])[fmt]
                 target.parent.mkdir(parents=True, exist_ok=True)
                 os.replace(produced, target)
-                row["exports"][fmt] = 0
-            else:
-                row["status"] = "ok"
-    row["seconds"] = round(time.monotonic() - started, 1)
-    row["log"] = str(log_path)
-    if row["status"] == "ok" and not args.keep_work:
+                exports[fmt] = 0
+    seconds = round((time.monotonic() - started) / max(1, len(entries)), 1)
+    rows = []
+    for e in entries:
+        e["row"].setdefault("status", "ok")
+        e["row"]["seconds"] = seconds
+        rows.append(e["row"])
+    if all(r["status"] == "ok" for r in rows) and not args.keep_work:
         shutil.rmtree(work, ignore_errors=True)
-    return row
+    return rows
 
 
 def upgrade(args):
@@ -144,6 +192,8 @@ def upgrade(args):
         raise ValueError(f"Spine editor executable not found: {editor}")
     if not 1 <= args.jobs <= 32:
         raise ValueError("--jobs must be 1..32")
+    if not 1 <= args.batch <= 256:
+        raise ValueError("--batch must be 1..256")
     formats = ["json", "binary"] if args.format == "both" else [args.format]
     source_root = Path(args.input).resolve()
     output = Path(args.output).resolve()
@@ -165,26 +215,30 @@ def upgrade(args):
     rows = []
     started = time.monotonic()
 
-    def task(item):
+    def task(numbered):
+        batch_index, batch = numbered
         try:
-            row = convert_one(editor, args, output, *item, formats)
+            produced = convert_batch(editor, args, output, batch_index, batch, formats)
         except OSError as error:
-            row = dict(path=(item[0] / item[2].name).as_posix(), status="failed", reason=f"{type(error).__name__}: {error}")
+            produced = [dict(path=(rel_dir / source.name).as_posix(), status="failed",
+                             reason=f"{type(error).__name__}: {error}") for rel_dir, _, source in batch]
         with lock:
             with (output / RESULTS).open("a", encoding="utf-8", newline="\n") as stream:
-                stream.write(json.dumps(row, ensure_ascii=False) + "\n")
-            rows.append(row)
-        return row
+                for row in produced:
+                    stream.write(json.dumps(row, ensure_ascii=False) + "\n")
+            rows.extend(produced)
+        return produced
 
+    batches = [pending[i:i + args.batch] for i in range(0, len(pending), args.batch)]
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:
-        list(pool.map(task, pending))
+        list(pool.map(task, enumerate(batches)))
     failed = [r for r in rows if r.get("status") != "ok"]
     final = completed(output)
     ok_total = sum(1 for rel_dir, stem, source in items
                    if final.get((rel_dir / source.name).as_posix(), {}).get("status") == "ok")
     receipt = dict(schemaVersion=1, operation="asset.spine-upgrade-official", editor=str(editor),
                    fromVersion=args.from_version, toVersion=args.to_version, formats=formats,
-                   input=str(source_root), output=str(output), jobs=args.jobs, sources=len(items),
+                   input=str(source_root), output=str(output), jobs=args.jobs, batch=args.batch, sources=len(items),
                    skipped=skipped, attempted=len(rows), succeeded=len(rows) - len(failed), failed=len(failed),
                    completeTotal=ok_total, seconds=round(time.monotonic() - started, 1),
                    failures=[dict(path=r["path"], reason=r.get("reason"), log=r.get("log")) for r in failed],
@@ -202,13 +256,17 @@ def build_parser():
     p.add_argument("--editor", required=True, help="Spine launcher executable (supports -u <version>)")
     p.add_argument("--from", dest="from_version", default="3.8.99",
                    help="Editor version that exported the source binaries (import must use it)")
-    p.add_argument("--to", dest="to_version", default="4.2.43", help="Editor version used for export")
+    p.add_argument("--to", dest="to_version", default=STANDARD_VERSION,
+                   help="Editor version used for export (GREA standard: Spine " + STANDARD_VERSION + ")")
     p.add_argument("--input", required=True, help="Source .skel/.skel.bytes file or directory (searched recursively)")
     p.add_argument("--output", required=True, help="Output directory; reruns skip files already exported")
     p.add_argument("--format", choices=("json", "binary", "both"), default="both")
     p.add_argument("--jobs", type=int, default=4, help="Parallel editor processes (1..32)")
+    p.add_argument("--batch", type=int, default=16,
+                   help="Skeletons per editor process (1..256); one editor start per step and batch")
     p.add_argument("--list", help="UTF-8 file of source paths relative to --input to process instead of a full scan")
-    p.add_argument("--timeout", type=int, default=600, help="Seconds allowed for each editor step")
+    p.add_argument("--timeout", type=int, default=600,
+                   help="Seconds allowed for one editor step, plus 60 per file in its batch")
     p.add_argument("--keep-work", action="store_true", help="Keep per-file work directories of successful files")
     return p
 

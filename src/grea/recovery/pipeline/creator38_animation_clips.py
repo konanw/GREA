@@ -10,6 +10,9 @@ import msgpack
 from grea.recovery.io import sha, write_json
 
 
+CLIP_INDEX = 'Assets/Game/Editor/Conversion/creator38-clips.json'
+
+
 def ccon(data):
     if len(data) < 16:
         raise ValueError('truncated CCON')
@@ -231,4 +234,6 @@ def install(project, assets, rows, spool, configs, *, input_rows=None):
     if found:
         name='Creator38ClipImporter.cs'
         (project/'Assets/Game/Editor/Conversion'/name).write_bytes((Path(__file__).parents[1]/'targets'/name).read_bytes())
+        # Native-control plans bind cc.Animation clips by source id through this index.
+        write_json(project/CLIP_INDEX,dict(schemaVersion=1,clips=[dict(sourceId=k,path=v['path']) for k,v in sorted(found.items())]))
     return found,pending

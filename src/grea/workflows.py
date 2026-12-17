@@ -1,4 +1,4 @@
-"""Five-stage Skill routing with compatible workflow modes; plans are not execution."""
+"""Six-module Skill routing with compatible workflow modes; plans are not execution."""
 from .common import package_root
 from . import __version__
 from grea.contracts.lifecycle import metadata, check_change, CHANGE_MODES
@@ -14,6 +14,7 @@ WORKFLOWS = {
  'refactor': {'title':'结构重构/UI迁移','baseline':'当前工程行为、GUID/fileID、动态加载键','dimensions':['identity','runtime'], 'steps':[('unity_project_structure', 'Unity工程规范与验收.md#工程结构与开发规范',['unity_asset_ledger']),('unity_asset_migration', 'Unity重构与资源迁移.md',['unity_dependency_audit']),('unity_ui_framework_migration', 'UnityUI框架迁移.md',[]),('acceptance_review', '测试验收与结果交付.md#验收分层与结果交付',[])], 'boundary':'UI框架迁移仅在本次要求时进行；不凭未引用列表删除资产。'},
  'performance': {'title':'性能优化','baseline':'同设备、场景、输入、随机和负载的前后结果','dimensions':['performance','rules','runtime'], 'steps':[('performance_baseline_comparison', 'Unity性能分析与配置表现预检.md#性能分析与优化验证',[]),('acceptance_review', '测试验收与结果交付.md#验收分层与结果交付',[])], 'boundary':'不通过改变随机、限帧或画质制造收益；不冒称已验证目标渠道。'},
  'deliver': {'title':'构建/预览/发布','baseline':'源码/资产/构建ID与目标平台','dimensions':['identity','platform'], 'steps':[('release_contract', '游戏构建与版本发布.md',['verify_payload_tree']),('acceptance_review', '测试验收与结果交付.md#验收分层与结果交付',[])], 'boundary':'默认Mac；只进入本次已授权的预览、安装或发布环节。'},
+ 'test': {'title':'测试验收','baseline':'绑定构建身份的目标 Player、服务端与存档种子，以及已批准的验收范围','dimensions':['identity','runtime'], 'steps':[('acceptance_scope', '测试验收与结果交付.md#验收分层与结果交付',[]),('step_scenarios', '游戏内步骤执行器.md',[]),('progression_suite', 'Player自动化验收与虚拟输入.md#按清单运行存档功能套件',[])], 'boundary':'只设计、执行与交付验收；缺陷修复转 grea-develop，构建与发布转 grea-release。'},
  'maintain': {'title':'工具/技能/复盘维护','baseline':'调用契约、文档、兼容入口与必要测试','dimensions':['identity'], 'steps':[('tool_contract_review', '工具调用与证据契约.md#模块与工具的选择',['check_grea_skill']),('retrospective_review', '复盘规范与工具晋升.md#开发复盘与规范更新',[])], 'boundary':'不启动无关游戏、收费服务或Git推送。'},
 }
 
@@ -50,8 +51,8 @@ for intent in ('assess', 'evidence', 'research'):
     }
 
 SKILL_ROUTES = {
-    'research': ('grea-research', 'research'),
-    'assess': ('grea-research', 'research'),
+    'research': ('grea-analyze', 'analyze'),
+    'assess': ('grea-analyze', 'analyze'),
     'evidence': ('grea-recover', 'recover'),
     'recover': ('grea-recover', 'recover'),
     'port': ('grea-recover', 'recover'),
@@ -64,6 +65,7 @@ SKILL_ROUTES = {
     'tuning': ('grea-develop', 'develop'),
     'prototype': ('grea-develop', 'develop'),
     'operate': ('grea-develop', 'develop'),
+    'test': ('grea-test', 'test'),
     'deliver': ('grea-release', 'release'),
     'maintain': ('grea', 'orchestration'),
 }
@@ -224,8 +226,6 @@ def delivery_steps(target_engine, backend, target_platform):
                     'isolated_output', 'build_authority')
     if target_engine != 'unity':
         guide = RELEASE + '#非Unity目标交付'
-    if target_engine == 'cocos':
-        build_inputs += ('existing_cocos_replay_contract',)
     payload = RELEASE + '#运行载荷与精简构建'
     steps = [
         workflow_step('client_build', guide, 'verification', build_inputs,
@@ -412,12 +412,6 @@ def explicit_target_steps(mode, target_engine, backend):
         return [workflow_step('research_assessment', '调研流程与成本判断.md', 'research',
                               ('scoped_research_evidence', 'isolated_output'),
                               ('research_report',), tool_ids=('research_report',))]
-    if target_engine == 'cocos':
-        steps.append(workflow_step('legacy_target_compatibility',
-                                   'Cocos存量工程与目标工具.md#存量工程与迁移边界', 'implementation',
-                                   ('existing_cocos_project_or_historical_contract', 'creator_version'),
-                                   ('compatibility_scope_and_known_gaps',), kind='legacy_target_compatibility',
-                                   tool_ids=('cocos_project',) if mode in ('recover', 'port') else ()))
     if backend == 'go':
         steps.append(workflow_step('server_inventory', 'Go服务端六服框架.md#六服职责与事务', 'implementation',
                                    ('go_project_path',),
@@ -491,12 +485,9 @@ def plan(mode, source_engine='unknown', engine_version=None, source_format=None,
                 limitations=['Source identity is caller-declared; parser support must be checked against its adapter catalog.']),mode)
     if explicit:
         result['limitations'] = ['Plan and research recommendation do not authorize game development. '
-                                 'Creator/Go tools have finite support; live runtime acceptance is separate.']
+                                 'Go tools have finite support; live runtime acceptance is separate.']
     else:
         result.update(baseline=value['baseline'], boundary=value['boundary'], source_engine=source_engine)
-    if target_engine == 'cocos':
-        result['target_scope'] = 'existing_cocos_targets_only'
-        result['limitations'].append('Explicit Cocos/Creator targets are supported for existing compatibility and historical replay only.')
     if mode in ('reskin','evolve') and (not change_contract or change_contract['schema_version']==1):
         result['reskin_sequence']=[dict(id=stage,stage=stage,outcome=outcome,executed=False)
                                    for stage,outcome in RESKIN_SEQUENCE]

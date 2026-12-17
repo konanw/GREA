@@ -190,7 +190,7 @@ grea anim compare --reference <参考目录>/anim-reference.json --test <采集�
 - 每个修复的表现有触发事件、开始/中段/结束三处画面证据，与原版同状态录像对照。
 - 事件时序（命中、移除、完成、奖励）与原版轨迹一致，或差异登记为缺口。
 - 复用、暂停、切关、销毁后无残留和重复结算。
-- 结果按 [分层验收](../../grea/references/测试验收与结果交付.md) 记录；跨引擎项目同时通过 [原生可维护门](../../grea/references/测试验收与结果交付.md#原生可维护性跨引擎转换)。
+- 结果按 [分层验收](../../grea-test/references/测试验收与结果交付.md) 记录；跨引擎项目同时通过 [原生可维护门](../../grea-test/references/测试验收与结果交付.md#原生可维护性跨引擎转换)。
 
 ## 外部依赖与链接
 
@@ -207,4 +207,4 @@ grea anim compare --reference <参考目录>/anim-reference.json --test <采集�
 - [Cocos Creator 到 Unity 映射](../../grea-recover/references/Cocos到Unity映射.md)
 - [开发模式与实施流程](开发模式与实施流程.md)
 - [跨引擎原生转换规范](../../grea-recover/references/跨引擎原生转换规范.md)
-- [测试验收与结果交付](../../grea/references/测试验收与结果交付.md)
+- [测试验收与结果交付](../../grea-test/references/测试验收与结果交付.md)

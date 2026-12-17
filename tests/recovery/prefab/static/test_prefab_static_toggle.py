@@ -341,20 +341,17 @@ class StaticToggleTests(unittest.TestCase):
     def test_native_helpers_are_static_disabled_and_expose_readback(self):
         base = Path(__file__).resolve().parents[4]
         unity = (base / "src/grea/recovery/targets/UnityStaticToggle.cs").read_text()
-        creator = (base / "src/grea/recovery/targets/CreatorStaticToggle.js").read_text()
-        for text in (unity, creator):
+        for text in (unity,):
             self.assertIn("dynamicBehaviorComplete", text)
             self.assertIn("Read(", text)
             self.assertIn("enabled = false", text)
             self.assertNotIn("onValueChanged.AddListener", text)
             self.assertNotIn("checkEvents", text)
         self.assertIn("SetIsOnWithoutNotify", unity)
-        self.assertIn("setIsCheckedWithoutNotify", creator)
 
     def test_unity_toggle_requires_graphic_for_source_renderer_and_retains_nonrender_target(self):
         base = Path(__file__).resolve().parents[4]
         unity = (base / "src/grea/recovery/targets/UnityStaticToggle.cs").read_text()
-        creator = (base / "src/grea/recovery/targets/CreatorStaticToggle.js").read_text()
         marker = (base / "src/grea/recovery/targets/NativeStaticButtonTarget.cs").read_text()
         apply = unity.split("public static Readback Read(", 1)[0]
         self.assertLess(apply.index("toggle.graphic = image"), apply.index("toggle.SetIsOnWithoutNotify"))
@@ -380,9 +377,6 @@ class StaticToggleTests(unittest.TestCase):
         self.assertLess(unity.index("row.kind != \"cc.ToggleContainer\" || invalidGroupIds"),
                         unity.index("row == null || row.kind == \"cc.ToggleContainer\" || row.nativeBindingBlocked) continue"))
         self.assertIn("toggle.group == group", unity)
-        self.assertIn("node.parent === groupNode", creator)
-        self.assertIn("toggle.zoomScale = row.zoomScaleValue", creator)
-        self.assertIn("toggle.zoomScale === row.zoomScaleValue", creator)
 
 
 if __name__ == "__main__":

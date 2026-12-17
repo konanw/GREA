@@ -95,7 +95,14 @@ class PluginBundleTests(unittest.TestCase):
         claude=json.loads((ROOT/'plugin/.claude-plugin/plugin.json').read_text())
         self.assertEqual(codex['mcpServers'], './.mcp.json')
         self.assertIn('${CLAUDE_PLUGIN_ROOT}', ' '.join(claude['mcpServers']['grea']['args']))
-        self.assertEqual(json.loads((ROOT/'plugin/.mcp.json').read_text())['mcpServers']['grea']['cwd'], '.')
+        server=json.loads((ROOT/'plugin/.mcp.json').read_text())['mcpServers']['grea']
+        self.assertEqual(server['cwd'], '.')
+        from plugin_targets import client_launch
+        self.assertEqual(server, client_launch('codex'))
+        # The client must outwait the longest budget run_tool accepts, or it cancels a run that is still allowed.
+        from grea.contracts import CONTRACTS
+        budget=CONTRACTS['run_tool'][1]['properties']['timeout_seconds']['maximum']
+        self.assertGreater(server['tool_timeout_sec'], budget)
 
     def test_private_source_install_and_first_launch_keep_only_the_pinned_commit(self):
         spec = importlib.util.spec_from_file_location('grea_bootstrap', ROOT/'launch.py')
@@ -159,6 +166,34 @@ class PluginBundleTests(unittest.TestCase):
                 for kind in ('worktree-preview', 'commit'):
                     manifest = {'source_kind': kind, 'runtime': 'bundled'}
                     self.assertEqual(launcher.source_root(manifest, root/'empty cache'), root)
+
+    def test_plugin_environment_decodes_astc_and_is_rebuilt_when_its_extras_change(self):
+        import hashlib
+        spec = importlib.util.spec_from_file_location('grea_bootstrap', ROOT/'launch.py')
+        launcher = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(launcher)
+        calls = []
+        with tempfile.TemporaryDirectory() as directory:
+            root, home = Path(directory).resolve()/'plugin', Path(directory).resolve()/'home'
+            (root/'src/grea/features/system').mkdir(parents=True)
+            (root/'src/grea/features/system/commands.py').touch()
+            (root/'plugin-manifest.json').write_text('{"runtime": "bundled"}')
+            (root/'uv.lock').write_bytes(b'lock')
+            earlier = home/'environments'/hashlib.sha256(b'lock').hexdigest()[:24]
+            (earlier/'bin').mkdir(parents=True)
+            (earlier/'bin/python').touch()
+            (earlier/'.grea-ready').touch()
+            def provision(argv, env, **_):
+                calls.append(argv)
+                Path(env['UV_PROJECT_ENVIRONMENT']).mkdir(parents=True)
+            with patch.object(launcher, 'ROOT', root), patch.dict(os.environ, GREA_TOOLS_HOME=str(home)), \
+                    patch.object(sys, 'argv', ['launch.py', '--version']), patch.object(launcher.shutil, 'which', return_value='uv'), \
+                    patch.object(launcher.subprocess, 'run', side_effect=provision), \
+                    patch.object(launcher.subprocess, 'call', return_value=0), patch.object(launcher.os, 'execve'):
+                launcher.main()
+        # An environment made before the decoder was included must not be reused.
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0][calls[0].index('--extra')+1], 'astc')
 
     def test_verifier_resolves_both_client_paths_without_checkout(self):
         self.assertTrue((ROOT/'scripts/verify_plugin.py').is_file(), 'Clean installation verifier is missing')

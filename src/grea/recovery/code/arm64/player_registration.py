@@ -677,15 +677,19 @@ class PlayerRegistration:
             result[tid]=target["index"]
         return result
 
-    def virtual_method(self, owner, slot, ancestors=(), *, constant_closed_base=False):
+    def virtual_word(self, owner, slot):
         l = self.layout
-        if owner in ancestors: raise Gap("cyclic virtual method ancestry")
         start,_ = l.tables[19]
         row = struct.unpack_from("<16i8HII",l.raw,start+88*owner)
         first,size = l.tables[17]
         if not 0<=slot<row[21] or not 0<=row[14]+slot<size//4:
             raise Gap("virtual method slot outside metadata vtable")
-        word = struct.unpack_from("<I",l.raw,first+4*(row[14]+slot))[0]
+        return struct.unpack_from("<I",l.raw,first+4*(row[14]+slot))[0]
+
+    def virtual_method(self, owner, slot, ancestors=(), *, constant_closed_base=False):
+        l = self.layout
+        if owner in ancestors: raise Gap("cyclic virtual method ancestry")
+        word = self.virtual_word(owner, slot)
         if word==1 and l.types[owner]["flags"]&128:
             t=l.types[owner]
             abstract=[m for m in l.methods[t["methodStart"]:t["methodStart"]+t["methodCount"]]

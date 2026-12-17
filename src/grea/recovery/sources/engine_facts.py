@@ -3,6 +3,7 @@ from grea.host.provider_tools import node_executable
 import os,subprocess
 from pathlib import Path
 from ..io import safe,read,sha,load
+from .code import parser_timeout
 from .compiled import fail
 
 
@@ -16,7 +17,11 @@ def inspect(source,include_settings=False,*,include_masks=False):
     heap_mib = max(256, min(2048, 96 * source_mib))
     with source.open('rb')as stream:
         flags = (['--settings'] if include_settings else []) + (['--mask-factories'] if include_masks else [])
-        run=subprocess.run([node,f'--max-old-space-size={heap_mib}',str(Path(__file__).with_name('engine-facts.cjs')),*flags],stdin=stream,capture_output=True,timeout=30,env=env)
+        try:
+            run=subprocess.run([node,f'--max-old-space-size={heap_mib}',str(Path(__file__).with_name('engine-facts.cjs')),*flags],
+                               stdin=stream,capture_output=True,timeout=parser_timeout(len(raw)),env=env)
+        except subprocess.TimeoutExpired as error:
+            fail('AST_TIMEOUT',str(source),f'Static engine parser did not finish within {error.timeout} s')
     if run.returncode:
         message = ('Static engine parser exceeded its memory budget' if b'heap out of memory' in run.stderr.lower()
                    else 'Engine declarations could not be statically parsed')

@@ -1,7 +1,7 @@
 {
   "name": "grea",
-  "version": "2.0.0",
-  "description": "GREA game research, source recovery, native project development and release, with five Skills and a shared CLI/MCP command catalog.",
+  "version": "2.1.0",
+  "description": "GREA game analysis, source recovery, native project development, testing and release, with six Skills and a shared CLI/MCP command catalog.",
   "author": {
     "name": "GREA contributors",
     "url": "https://github.com/konanw/GREA"

@@ -1,9 +1,10 @@
-"""Convert Spine 3.8 binary skeleton data to Spine 4.2 JSON without the Spine editor (clean room).
+"""Convert Spine 3.8 binary or JSON skeleton data to Spine 4.3 JSON without the Spine editor (clean room).
 
-The reader (``spine_binary38``) and writer (``spine_json42``) were implemented only
-from Esoteric Software's public data format documentation and by structural
-comparison with data exported by a licensed Spine 4.2 editor.  The Spine Runtimes
-source code was not read, copied or adapted.
+Spine 4.3 is GREA's Spine standard; ``--target-version 4.2.x`` still writes 4.2 JSON.
+The readers (``binary38``, ``json38``) and the writers (``json42``, ``json43``)
+were implemented only from Esoteric Software's public data format documentation and
+by structural comparison with data exported by licensed Spine 4.2 and 4.3 editors.
+The Spine Runtimes source code was not read, copied or adapted.
 
 References:
 - https://esotericsoftware.com/spine-binary-format (3.8 revision:
@@ -22,11 +23,16 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from .spine_binary38 import SpineFormatError, read_skeleton
-from .spine_json42 import TARGET_VERSION, convert
-from .spine_official import discover
+from grea.recovery.assets.spine_format.binary38 import SpineFormatError, read_skeleton
+from grea.recovery.assets.spine_format import json38 as spine_json38, json42 as spine_json42, json43 as spine_json43
+from .spine_official import STANDARD_VERSION, discover, source_stem
 
 RECEIPT = "spine-upgrade.json"
+
+
+def skeleton_stem(path):
+    """Binary skeletons, and JSON files the caller names explicitly (a directory holds other JSON too)."""
+    return source_stem(path) or (path.stem if path.suffix == ".json" else None)
 
 
 def inventory(skeleton):
@@ -49,14 +55,16 @@ def inventory(skeleton):
 
 
 def upgrade(args):
-    if not args.target_version.startswith("4.2."):
-        raise ValueError("--target-version must be a 4.2 version such as 4.2.43")
+    writers = {"4.3.": spine_json43.convert, "4.2.": spine_json42.convert}
+    convert = next((w for prefix, w in writers.items() if args.target_version.startswith(prefix)), None)
+    if convert is None:
+        raise ValueError("--target-version must be a 4.3 version such as " + STANDARD_VERSION + " (or 4.2.x)")
     source_root = Path(args.input).resolve()
     output = Path(args.output).resolve()
     root_dir = source_root if source_root.is_dir() else source_root.parent
     if output == root_dir or output.is_relative_to(root_dir) or root_dir.is_relative_to(output):
         raise ValueError("Output directory must be outside the input directory")
-    items = discover(source_root, args.list)
+    items = discover(source_root, args.list, skeleton_stem)
     output.mkdir(parents=True, exist_ok=True)
     started = time.monotonic()
     rows, totals = [], Counter()
@@ -66,7 +74,8 @@ def upgrade(args):
         raw = source.read_bytes()
         row = dict(path=rel, sourceSha256=hashlib.sha256(raw).hexdigest())
         try:
-            skeleton = read_skeleton(raw)
+            skeleton = (spine_json38.read_skeleton(json.loads(raw)) if source.suffix == ".json"
+                        else read_skeleton(raw))
             data = convert(skeleton, args.target_version)
         except (SpineFormatError, ValueError, KeyError, IndexError) as error:
             row.update(status="failed", reason=f"{type(error).__name__}: {error}")
@@ -81,7 +90,8 @@ def upgrade(args):
                    outputSha256=hashlib.sha256(text.encode("utf-8")).hexdigest(), counts=dict(counts))
         rows.append(row)
     failed = [r for r in rows if r["status"] != "ok"]
-    receipt = dict(schemaVersion=1, operation="asset.spine-upgrade", converter="grea clean-room 3.8 binary to 4.2 JSON",
+    receipt = dict(schemaVersion=1, operation="asset.spine-upgrade",
+                   converter="grea clean-room 3.8 to " + args.target_version[:3] + " JSON",
                    targetVersion=args.target_version, input=str(source_root), output=str(output),
                    sources=len(items), converted=len(rows) - len(failed), failed=len(failed),
                    seconds=round(time.monotonic() - started, 2), totals=dict(sorted(totals.items())),
@@ -95,13 +105,13 @@ def upgrade(args):
 
 
 def build_parser():
-    p = argparse.ArgumentParser(description="Convert Spine 3.8 binary skeletons to Spine 4.2 JSON (no editor needed)")
-    p.add_argument("--input", required=True, help="Source .skel/.skel.bytes file or directory (searched recursively)")
+    p = argparse.ArgumentParser(description="Convert Spine 3.8 skeletons to Spine 4.3 JSON (no editor needed)")
+    p.add_argument("--input", required=True, help="Source .skel/.skel.bytes/.json file, or a directory searched for .skel/.skel.bytes")
     p.add_argument("--output", required=True, help="Output directory for <relative path>/<name>.json")
-    p.add_argument("--format", choices=("json",), default="json", help="Output format (4.2 JSON)")
-    p.add_argument("--list", help="UTF-8 file of source paths relative to --input to convert instead of a full scan")
-    p.add_argument("--target-version", default=TARGET_VERSION,
-                   help="Value written to skeleton.spine (a 4.2 version; runtimes check major.minor)")
+    p.add_argument("--format", choices=("json",), default="json", help="Output format (JSON)")
+    p.add_argument("--list", help="UTF-8 file of source paths (.json allowed) relative to --input to convert instead of a full scan")
+    p.add_argument("--target-version", default=STANDARD_VERSION,
+                   help="Value written to skeleton.spine: a 4.3 version (GREA standard) or 4.2.x; runtimes check major.minor")
     return p
 
 
@@ -110,5 +120,5 @@ def command():
     from grea.development.result import development_result
 
     return Command("asset", "spine-upgrade", (), build_parser(), {"command": "asset", "action": "spine-upgrade"},
-                   "Convert Spine 3.8 binary skeleton data to Spine 4.2 JSON with the clean-room converter.",
+                   "Convert Spine 3.8 binary or JSON skeleton data to Spine 4.3 JSON with the clean-room converter.",
                    structured(lambda args: development_result(args, operation=upgrade)))

@@ -36,6 +36,9 @@ public static partial class GreaRecoveryImporter
         var c=plan.FindComponent(id);
         if(c!=null&&nodes.TryGetValue(c.node,out node)) {
             if(c.staticFieldBinding!=null&&!string.IsNullOrEmpty(c.staticFieldBinding.typeName))return StaticComponent(plan,c,node);
+            // A planned native control is the component's counterpart; a
+            // source-runtime carrier beside it is not.
+            if(c.convertible&&c.nativeControl!=null&&!string.IsNullOrEmpty(c.nativeControl.kind)&&c.nativeControl.kind!="richText")return GreaNativeControls.Find(c.nativeControl,node);
             if(c.type=="cc.Graphics"&&plan.staticControlBindings!=null)return node.GetComponent<NativeStaticGraphics>();
             if(c.type=="cc.EditBox"&&plan.staticControlBindings!=null)return node.GetComponent<NativeStaticEditBox>();
             if(c.type=="cc.Animation"&&(plan.staticCompletionEnabled||plan.staticAnimationBindingsEnabled))return node.GetComponent<NativeStaticAnimationBinding>();
@@ -97,9 +100,11 @@ public static partial class GreaRecoveryImporter
     }
     static bool HasStaticToggles(Plan plan) {
         // Keep legacy plans with source Toggles strict, while ignoring the
-        // phantom empty Spec that JsonUtility creates for a JSON null.
+        // phantom empty Spec that JsonUtility creates for a JSON null. Native
+        // Toggles (native-control mode) are read back as native controls instead.
         return plan.toggleBindingPresent || (plan.components != null &&
-            plan.components.Any(c=>c.type=="cc.Toggle"||c.type=="cc.ToggleContainer"));
+            plan.components.Any(c=>(c.type=="cc.Toggle"||c.type=="cc.ToggleContainer")&&
+                (c.nativeControl==null||string.IsNullOrEmpty(c.nativeControl.kind))));
     }
     static UnityStaticToggle.Readback ReadStaticToggles(Plan plan,Dictionary<string,GameObject> nodes) {
         if(!HasStaticToggles(plan))return null;

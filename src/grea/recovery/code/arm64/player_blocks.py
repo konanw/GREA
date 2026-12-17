@@ -975,110 +975,447 @@ class Blocks(FloatSteps, CompareSteps, ExitSteps, ValueSteps):
 
 
 _SCALAR_LOOP_WRITES = frozenset({
-    "mov", "movk", "add", "sub", "mul", "and", "orr", "eor", "lsl", "lsr", "asr",
+    "mov", "movk", "bfi", "bfxil", "add", "sub", "mul", "and", "orr", "eor", "lsl", "lsr", "asr",
+    "adds", "subs", "ands", "bics", "bic", "negs", "cinc", "ubfx", "sdiv", "udiv", "madd", "msub", "ldp",
+    "fmov", "fadd", "fsub", "fmul", "fdiv", "fcsel", "scvtf", "ucvtf", "fcvt", "adr", "adrp", "smull",
+    "csetm", "csinc", "csneg", "csinv", "cneg", "cinv", "mvn", "neg", "orn", "eon", "ror",
+    "umull", "smaddl", "umaddl", "smulh", "umulh", "sbfx", "ubfiz", "sbfiz", "extr",
+    "fcvtzs", "fcvtzu", "fcvtps", "fcvtpu", "fcvtms", "fcvtmu", "frintm", "frintp",
+    "fabd", "fabs", "fneg", "fsqrt", "fmin", "fmax", "fminnm", "fmaxnm", "fnmul",
     "cset", "csel", "sxtb", "sxth", "sxtw", "uxtb", "uxth", "uxtw",
     "ldr", "ldur", "ldrb", "ldrh", "ldrsb", "ldrsh", "ldrsw",
 })
-_SCALAR_LOOP_READS = frozenset({"str", "stur", "strb", "strh", "cmp", "tst", "nop"})
+_SCALAR_LOOP_READS = frozenset({"stp", "str", "stur", "strb", "strh", "cmp", "cmn", "fcmp", "ccmp", "fccmp", "tst", "nop"})
 
 
-def scalar_loops(code, positions):
-    """Index single-entry, straight-line loop bodies with one conditional latch."""
-    edges = []
+def scalar_loops(lower):
+    """Index loops inside out, excluding proven exception exits."""
+    from .scalar_control_flow import cannot_reenter, loop_registers, throw_target
+
+    code, positions = lower.code, lower.pc
+    edges = {}
     backedges = {}
     for index, (_, op, operand) in enumerate(code):
         if op == "b" or op.startswith("b.") or op in ("cbz", "cbnz", "tbz", "tbnz"):
             target = positions.get(immediate(operand.split(", ")[-1]))
             if target is not None:
-                edges.append((index, target))
-                if op != "b" and target < index:
+                edges[index] = target
+                if target < index and not throw_target(lower, target):
                     backedges.setdefault(target, []).append(index)
+    detached = set()
+    if backedges and not any(op == "br" for _, op, _ in code):
+        # Landing pads and cold blocks after terminal transfers can branch
+        # into a normal loop. Only direct normal-flow predecessors count
+        # here. Actual calls still require their independent EH proof.
+        pending, reachable = [0], set()
+        while pending:
+            at = pending.pop()
+            if at in reachable or at >= len(code):
+                continue
+            reachable.add(at)
+            if at in edges:
+                pending.append(edges[at])
+            if code[at][1] not in ("b", "ret") and not throw_target(lower, at):
+                pending.append(at + 1)
+        # Keep all competing latches of a reachable head. In particular
+        # an unconditional latch still needs a distinct following arm.
+        backedges = {head: sites for head, sites in backedges.items() if any(i in reachable for i in sites)}
+        detached = {i for i, dst in edges.items() if i not in reachable and dst not in backedges}
+        edges = {i: dst for i, dst in edges.items() if i not in detached}
     loops = {}
-    for head, latches in backedges.items():
-        if len(latches) != 1:
+    for head in sorted(backedges, reverse=True):
+        # A shared tail can have several predecessors with different address
+        # inputs. Do not invent a loop phi if none can return to its branch.
+        if all(cannot_reenter(code, positions, head, site, lower=lower) for site in backedges[head]):
             continue
-        latch = latches[0]
-        if any(head < target <= latch and not head <= source < latch for source, target in edges):
-            continue
-        written, live = set(), set()
-        for _, op, args in code[head:latch]:
-            if op not in _SCALAR_LOOP_WRITES | _SCALAR_LOOP_READS or re.search(r"\bsp\b", args):
-                break
-            registers = ["g" + reg[1:] for reg in re.findall(r"\b[wx]\d+\b", args)]
-            if op in _SCALAR_LOOP_WRITES:
-                if not re.fullmatch(r"[wx]\d+", args.split(",", 1)[0]):
-                    break
-                dest = registers[0]
-                live.update(reg for reg in registers[1:] if reg not in written)
-                if op == "movk" and dest not in written:
-                    live.add(dest)
-                written.add(dest)
-            else:
-                live.update(reg for reg in registers if reg not in written)
-        else:
-            loops[head] = latch, sorted(live & written)
+        loop = loop_registers(lower, head, backedges[head], _SCALAR_LOOP_WRITES, _SCALAR_LOOP_READS, edges, loops, detached)
+        if loop is not None:
+            loops[head] = loop
     return loops
 
 
-def scalar_loop(lower, head, regs, depth, frame):
+def scalar_loop(lower, head, regs, depth, frame, *, join=False, parent=None):
     """Lift one loop with typed loop-carried locals and a parallel backedge assignment."""
-    from .lowering import Value, unsigned
+    from .array_elements import check_matching_indices, counted_array_bound, guarded_data_read, matching_indices
+    from .lowering import Value, read_reg, unsigned
     from .player_blocks_support import scalar_branch_test
     from .player_flow import scalar_mark_nonnull, scalar_refine_nonnull
+    from .scalar_addressing import refine_array_bound
+    from .scalar_control_flow import (LoopScope, bind_loop_slots, loop_reference, suggest_loop_registers,
+                                      suggest_loop_slots, unused_loop_input)
 
-    latch, carried = lower.loops[head]
+    from .loop_values import narrow_word, symbolic_address, widen_reference, zero_entry
+
+    loop = lower.loops[head]
+    latch = loop.latch
+    optional = {key for key in loop.optional if (value := regs.get(key)) and not value.defined_low
+                and (lower.layout.is_ref(value.kind) or value.kind in ("float", "double", "int", "uint", "long", "ulong"))}
+    facts = lower.loop_register_facts
+    optional = {key for key in optional if (head, key, "forget") not in facts}
+    carried = (*loop.carried, *sorted(optional))
+    from .array_elements import (biased_counter, check_offsets, check_successors, equality_limit, paired_offsets,
+                                 successor_pairs, unequal_latch_bound)
+    from .array_indices import check_lengths, pair_lengths
+    from .record_cursor import RecordCursor, bind_cursors, check_cursors
+
     _, op, text = lower.code[latch]
     args = text.split(", ")
     initial, bindings = [], {}
-    regs = regs.copy()
+    invariant_addresses = {}
+    # Exit paths and implicit call arguments can read a register before
+    # its first explicit use. Never reuse a killed preheader value there.
+    regs = {key: value for key, value in regs.items() if key not in loop.killed or key in optional}
+    # AAPCS64 preserves only the low D lane of V8..V15. A snapshot
+    # taken before a call cannot supply its high lane on the next trip.
+    if any(ins in ("bl", "blr") for _, ins, _ in lower.code[head:loop.extent]):
+        for index in range(8, 16):
+            key = f"v{index}"
+            if key in regs and regs[key].width > 64:
+                del regs[key]
+    # Forget exact private spills before lowering any arm. A load or a
+    # ref call on a path bypassing the store must prove its input afresh.
+    scratch = {(frame.sp + offset, size) for offset, size in loop.spills}
+    for slot in scratch - lower.loop_slot_types.get(head, {}).keys():
+        old = frame.slots.pop(slot, None)
+        if (old and slot[1] in (4, 8) and (old.kind in ("int", "uint", "long", "ulong", "float", "double")
+                                         or lower.layout.is_ref(old.kind))):
+            lower.loop_spill_candidates.setdefault(head, {})[slot] = old.kind
+    slot_locals = bind_loop_slots(lower, head, frame, initial)
+    for at, key, action in facts:
+        if (head == at and isinstance(key, tuple) and action == "forget" and key not in slot_locals
+                and key in frame.slots):
+            del frame.slots[key]
+            lower.features.add("loop-dead-spill")
+    entry = frame.copy()
+    frame.switch_bound = None
+    linear = not loop.branched and not any(
+        ins in ("blr", "ldp") for _, ins, _ in lower.code[head:latch])
+    offsets = paired_offsets(lower.code, head, latch, carried, regs)
+    from .array_store_checks import loop_checks
+
+    checked_arrays, exact_items = loop_checks(lower, head, latch, regs)
+    pairs = successor_pairs(lower.code, head, latch, carried, regs)
+    matching = matching_indices(lower.code, head, latch, carried, regs)
+    extended = _sign_extended_carries(lower.code, head, latch, carried)
+    inputs = regs.copy()
     for register in carried:
         value = regs.get(register)
-        if value is None or value.defined_low:
+        if ((value is None or value.defined_low or (head, register, "forget") in facts)
+                and unused_loop_input(lower, loop, register)):
+            regs.pop(register, None)
+            continue
+        if value and isinstance(value.kind, RecordCursor):
+            continue  # Derived from the checked X local, never materialize a pointer.
+        value = zero_entry(lower, head, register, value)
+        partial = narrow_word(lower, head, register, value) if value else None
+        if value is None or value.defined_low and partial is None:
             raise Gap("unproven loop-carried register")
-        if lower.layout.is_ref(value.kind):
+        # A temporary reuse of the register need not change the symbolic
+        # address. Keep the proof object, never cast it to a C# integer.
+        if symbolic_address(value, frame):
+            invariant_addresses[register] = value
+            continue
+        if partial is not None:
+            typed, kind, expression = partial, partial.kind, partial.text
+        elif lower.layout.is_ref(value.kind):
             if not value.text or value.width != 64:
                 raise Gap("unproven loop-carried reference")
-            kind, expression = lower.layout.type_name(value.kind), value.text
-            # Assume the preheader proof and check it on the backedge below.
-            typed = replace(value, receiver=False, nonnull=value.receiver or value.nonnull)
+            typed = loop_reference(lower, register, value, latch)
+            typed = widen_reference(lower, head, register, typed)
+            if register in checked_arrays or (head, register, "nullable") in facts:
+                # A field reload on the backedge can be null. Re-test on each trip.
+                typed = replace(typed, nonnull=False)
+            if register in exact_items and typed.kind == value.kind:
+                typed = replace(typed, exact_loop_class=value.kind)
+            kind, expression = lower.layout.type_name(typed.kind), typed.text
+        elif value.kind in ("float", "double"):
+            kind, expression = value.kind, value.text
+            typed = Value(kind, expression, value.width)
         else:
+            widen = (head, register, "widen") in facts and value.width == 32 and not value.high_unknown
+            biased = biased_counter(lower.code, head, latch, register, value, widen=widen)
+            if biased or register in offsets:
+                from .lowering import integer
+
+                value = integer(value.immediate, 64)
+            elif widen:
+                value = read_reg(regs, "x" + register[1:])
             kind = "uint" if value.width == 32 else "ulong"
             expression = unsigned(value, value.width)
-            typed = Value(kind, expression, value.width, high_unknown=value.high_unknown)
+            # The backedge rewrites this register with SXTW, so it stays the
+            # sign extension of its low word if the preheader value is one.
+            ext32 = register in extended and (value.ext32 or value.immediate is not None
+                                              and (value.immediate < 1 << 31 or value.immediate >= (1 << 64) - (1 << 31)))
+            # Retain a preheader array bound only for an unsigned latch
+            # that can re-establish it. Check the actual operands below.
+            below = value.below if op in ("b.lo", "b.cc", "b.hi") else None
+            unequal = unequal_latch_bound(lower.code, head, latch, register, value, regs) if linear else None
+            below = below or unequal
+            counted = None if below or (head, register, "uncounted") in facts else counted_array_bound(lower.code, head, latch, regs, register, value)
+            limit = equality_limit(lower.code, head, latch, register, value, regs)
+            typed = Value(kind, expression, value.width, high_unknown=value.high_unknown,
+                          ext32=ext32 or counted is not None or limit is not None and value.width == 64,
+                          below=below or counted, induced_index=bool(unequal or counted), at_most_length=limit,
+                          counter_max=0xffffffff if biased else None)
+            # A length used as W or zero extended to X must be reloaded
+            # from the same immutable array snapshot at the latch.
+            # The new X proof may also reach stores after the loop. Exclude
+            # methods with potential reference writes until ordinary indexed
+            # stores independently prove the runtime array element type.
+            if value.length_of and (value.width == 32 or not any(
+                    ins.startswith("st") and operands.startswith("x") and "[sp" not in operands
+                    for _, ins, operands in lower.code)):
+                typed = replace(typed, length_of=value.length_of)
+            elif value.length_of and guarded_data_read(lower.code, head, latch, register, value, regs):
+                # This loop also writes X words. Enforce independent runtime
+                # element-type checks on reference stores from here onward.
+                lower.features.add("loop-data-length")
+                typed = replace(typed, length_of=value.length_of)
         lower.locals += 1
         name = f"{lower.local_prefix}{lower.locals}"
         initial.append(f"{kind} {name} = {expression};")
+        if value.kind == "ulong" and value.immediate == 0 and value.width == 64 and not value.high_unknown:
+            lower.loop_zero_inputs[name] = head, register
         regs[register] = bindings[register] = replace(typed, text=name)
-    body, out, flags = lower.path(head, regs, None, depth, frame, stop=latch)
-    predicate = scalar_branch_test(out, flags, op, args, lower.layout)
-    taken_regs, fall_regs = out.copy(), out.copy()
-    refine = scalar_refine_nonnull(lower.layout, out, flags, op, args)
-    if refine is not None:
-        value, on_taken = refine
-        scalar_mark_nonnull(taken_regs if on_taken else fall_regs, None, value)
+    for index, successor in pairs.items():
+        regs[index] = replace(regs[index], word_delta=(bindings[successor].text, -1))
+    matching = {x: w for x, w in matching.items() if bindings[x].ext32 and bindings[w].width == 32}
+    for x, w in matching.items():
+        regs[x] = replace(regs[x], extended_word=bindings[w].text, induced_index=True)
+        lower.features.add("paired-array-index")
+    cursors = bind_cursors(lower, head, carried, inputs, bindings, regs)
+    lengths = pair_lengths(lower, inputs, bindings, regs)
+    bindings.update(slot_locals)
+    for register, (index, stride, bias) in offsets.items():
+        regs[index] = replace(regs[index], loop_delta=(bindings[index].text, 0))
+        regs[register] = replace(regs[register], loop_delta=(bindings[register].text, 0),
+                                 array_offset=(bindings[index].text, stride, bias))
+    stop = latch if loop.first_test is None else loop.first_test
+    done = {}
+    exit_frame = None
+
+    # A continue in an inner loop cannot name its parent. Use labels
+    # only when the enclosing latch can be reached from that inner body.
+    labelled = loop.branched and not join and any(
+        head < nested <= loop.extent and nested not in loop.rejoins for nested in lower.loops)
+
+    def finish(at, out, flags, depth, frame, *, inner=None):
+        nonlocal exit_frame
+        _, branch, text = lower.code[latch if loop.first_test is not None else at]
+        args = text.split(", ")
+        if loop.first_test is not None:
+            if not flags or flags[0].kind not in ("float", "double"):
+                raise Gap("unproven floating loop condition")
+            first = scalar_branch_test(out, flags, "b.gt", [], lower.layout)
+            extra, out, flags = lower.path(loop.first_test + 1, out, flags, depth, frame, stop=latch)
+            if extra:
+                raise Gap("side effect in short-circuit loop condition")
+            lower.features.add("short-circuit-loop")
+        # A fresh out/x8 buffer absent at the header cannot supply an
+        # input there. Forget it on the backedge only. An overlapping
+        # write that killed an entry slot still fails the key check.
+        retained = {k: v for k, v in frame.slots.items() if k in entry.slots}
+        if ((frame.sp, frame.stack_epoch) != (entry.sp, entry.stack_epoch)
+                or not entry.initialized <= frame.initialized or not entry.writes <= frame.writes):
+            raise Gap("unstable loop stack slots")
+        if (retained.keys() != entry.slots.keys()
+                or any(v != entry.slots[k] for k, v in retained.items() if k not in slot_locals)):
+            suggest_loop_slots(lower, head, entry, frame.slots)
+            raise Gap("unstable loop stack slots")
+        predicate = None if branch == "b" else scalar_branch_test(out, flags, branch, args, lower.layout)
+        if loop.first_test is not None:
+            predicate = f"({first} || {predicate})"
+        taken_regs, fall_regs = out.copy(), out.copy()
+        refine_array_bound(branch, flags, taken_regs, fall_regs)
+        refine = scalar_refine_nonnull(lower.layout, out, flags, branch, args)
+        if refine is not None:
+            value, on_taken = refine
+            scalar_mark_nonnull(taken_regs if on_taken else fall_regs, None, value)
+        if predicate is not None and not join and loop.first_test is None and "empty-shared-cleanup" in lower.features:
+            from .unwind_regions import selector_taken
+
+            if selector_taken(out, flags, branch, args):
+                # The only reachable successor is this loop's header.
+                # Still validate every piece of the backedge state.
+                predicate = None
+                lower.features.add("constant-cleanup-exit")
+        # Stack and register inputs must be evaluated simultaneously.
+        for slot in slot_locals:
+            taken_regs[slot] = retained[slot]
+        check_cursors(cursors, taken_regs)
+        check_lengths(lengths, taken_regs)
+        check_offsets(offsets, bindings, taken_regs)
+        check_successors(pairs, taken_regs)
+        check_matching_indices(matching, taken_regs)
+        if invariant_addresses:
+            if any(taken_regs.get(key) != value for key, value in invariant_addresses.items()):
+                raise Gap("unstable loop address identity")
+            lower.features.add("loop-invariant-address")
+        try:
+            assignments = _loop_assignments(lower, bindings, lengths, taken_regs, head=head)
+        except Gap:
+            suggest_loop_registers(lower, head, bindings, optional, taken_regs)
+            raise
+        loop_body = []
+        if at in loop.early_latches:
+            lower.features.add("multiple-loop-latches")
+        if predicate is not None:
+            if join:
+                if exit_frame is None:
+                    exit_frame = frame.copy()
+                    done.update(fall_regs)
+                else:
+                    if exit_frame.slots != frame.slots:
+                        raise Gap("incompatible guarded loop stack states")
+                    exit_frame.initialized &= frame.initialized
+                    exit_frame.writes &= frame.writes
+                    from .branch_join import common_snapshot
+
+                    for key in tuple(done):
+                        shared = common_snapshot(lower.layout, done[key], fall_regs.get(key))
+                        if shared is None:
+                            del done[key]
+                        else:
+                            done[key] = shared
+                continuation = ["break;"]
+            elif inner is not None:
+                lower.features.add("nested-loop-continue")
+                continuation = lower.path(at + 1, fall_regs, flags, depth + 1, frame.copy(), stop=inner)
+            elif at in loop.early_latches:
+                continuation = lower.path(at + 1, fall_regs, flags, depth + 1, frame.copy(), stop=scope)
+            else:
+                continuation = lower.path(latch + 1, fall_regs, flags, depth + 1, frame.copy(), stop=parent)
+            loop_body = [f"if (!({predicate}))", "{", *("    " + line for line in continuation), "}"]
+        loop_body.extend(assignments)
+        # An inner latch can be emitted inside the fallthrough arm of
+        # an outer continue. It must not fall into the outer assignments.
+        if loop.branched or parent is not None:
+            loop_body.append(f"goto {label};" if labelled else "continue;")
+        return loop_body
+
+    if labelled:
+        lower.locals += 1
+        label = f"{lower.local_prefix}Loop{lower.locals}"
+    if loop.branched or parent is not None:
+        scope = LoopScope(head, stop, loop.early_latches, finish, parent, loop.extent, loop.rejoins)
+        from .loop_joins import crossing_joins
+
+        scope.joins = crossing_joins(lower, scope)
+        body = lower.path(head, regs, None, depth + 1, frame, stop=scope)
+        if scope.joins is not None:
+            body = scope.joins.finish(lower, scope, body, depth + 1)
+        if parent is not None:
+            lower.features.add("nested-loop")
+    else:
+        lowered = lower.path(head, regs, None, depth, frame, stop=stop)
+        if not isinstance(lowered, tuple):
+            if join:
+                raise Gap("loop body leaves before its latch")
+            # The normal path terminated (e.g. a proven throwing helper).
+            return [*initial, *lowered]
+        body, out, flags = lowered
+        body.extend(finish(stop, out, flags, depth, frame))
+    lower.features.add("structured-loop")
+    if loop.branched:
+        lower.features.add("branched-loop")
+    if join:
+        if exit_frame is None:
+            raise Gap("loop body leaves before its latch")
+        frame.slots = exit_frame.slots
+        frame.initialized, frame.writes = exit_frame.initialized, exit_frame.writes
+    header = f"{label}:" if labelled else "while (true)"
+    lines = [*initial, header, "{", *("    " + line for line in body), "}"]
+    return (lines, done) if join else lines
+
+
+def _loop_assignments(lower, bindings, lengths, taken_regs, *, head=None):
+    """Validate each phi input before emitting the parallel assignment."""
+    from .lowering import read_reg, unsigned
+
+    from .loop_values import low_bits, scalar_lane, spill_bits
+
     updates = []
     for register, local in bindings.items():
         value = taken_regs.get(register)
-        if value is None or value.width != local.width or value.high_unknown and not local.high_unknown:
+        if local.defined_low:
+            updates.append((local.text, low_bits(value, local.defined_low)))
+            continue
+        if isinstance(register, tuple):
+            value = spill_bits(lower, local, value)
+        elif register.startswith("v"):
+            value = scalar_lane(register, local, value)
+        # A full W definition clears the upper word. Never truncate an X
+        # input, or treat an ABI result with unknown high bits as zero.
+        if (isinstance(register, str) and local.kind == "ulong" and value and value.width == 32
+                and value.kind in ("int", "uint") and not value.defined_low and not value.high_unknown):
+            value = read_reg(taken_regs, "x" + register[1:])
+        if value is None or value.defined_low or value.width != local.width or value.high_unknown and not local.high_unknown:
             raise Gap("unstable loop-carried register width")
-        if lower.layout.is_ref(local.kind):
-            if value.kind != local.kind or local.nonnull and not (value.receiver or value.nonnull):
+        if local.kind == "bool" and isinstance(register, tuple) and register[1] == 1:
+            rhs = lower.convert(value, "bool")
+        elif lower.layout.is_ref(local.kind):
+            mixed = (local.kind == value.kind == "string" and local.literal_slot is not None
+                     and local.literal_slot < 0 and (head, register, "mixed-string") in lower.loop_register_facts)
+            if (not value.text or value.literal_slot != local.literal_slot and not mixed
+                    or value.kind != local.kind and (local.exact_loop_class is not None
+                                                    or local.literal_slot is not None
+                                                    or not lower.layout.is_ref(value.kind) and value.immediate != 0)
+                    or local.nonnull and not (value.receiver or value.nonnull)):
                 raise Gap("unstable loop-carried reference")
+            if local.exact_loop_class is not None:
+                from .array_store_checks import exact_instance
+
+                if not exact_instance(lower, value):
+                    raise Gap("unstable loop-carried element class")
+            rhs = value.text if value.kind == local.kind else lower.convert(value, local.kind)
+        elif local.kind in ("float", "double"):
+            if value.kind != local.kind:
+                raise Gap("unstable loop-carried floating type")
             rhs = value.text
         else:
+            if local.below and local.below != value.below:
+                raise Gap("unstable loop-carried array bound")
+            if local.length_of and register not in lengths and value.length_of != local.length_of:
+                raise Gap("unstable loop array length")
+            if local.at_most_length and local.at_most_length != value.at_most_length:
+                raise Gap("unproven array equality bound on backedge")
+            if local.counter_max is not None and (value.counter_max is None or value.counter_max > local.counter_max):
+                raise Gap("unproven biased array counter on backedge")
+            if local.ext32 and not value.ext32:
+                raise Gap("unstable loop-carried sign extension")
             rhs = unsigned(value, local.width)
         if rhs != local.text:
             updates.append((local.text, rhs))
-    continuation = lower.path(latch + 1, fall_regs, flags, depth + 1, frame.copy())
-    loop_body = [*body, f"if (!({predicate}))", "{", *("    " + line for line in continuation), "}"]
-    if len(updates) == 1:
-        lhs, rhs = updates[0]
-        loop_body.append(f"{lhs} = {rhs};")
-    elif updates:
-        lhs, rhs = (", ".join(column) for column in zip(*updates))
-        loop_body.append(f"({lhs}) = ({rhs});")
-    lower.features.add("structured-loop")
-    return [*initial, "while (true)", "{", *("    " + line for line in loop_body), "}"]
+    if not updates:
+        return []
+    lhs, rhs = (", ".join(column) for column in zip(*updates))
+    return [f"{lhs} = {rhs};" if len(updates) == 1 else f"({lhs}) = ({rhs});"]
+
+
+def _sign_extended_carries(code, head, latch, carried):
+    """Carried X registers that each iteration rewrites as the extension of a low word.
+
+    Either the last write is an SXTW, or it adds a small constant to the same
+    register after the body compares that register's W view (a bounds check).
+    The backedge verifies the assumption on the lowered values.
+    """
+    last, compared = {}, set()
+    for _, op, args in code[head:latch]:
+        dest = args.split(", ", 1)[0] if args else ""
+        if op == "cmp" and re.fullmatch(r"w\d+", dest):
+            compared.add("g" + dest[1:])
+        if re.fullmatch(r"[wx]\d+", dest) and op in _SCALAR_LOOP_WRITES:
+            last["g" + dest[1:]] = (op, dest, args)
+    result = set()
+    for register in carried:
+        op, dest, args = last.get(register, ("", "", ""))
+        if not dest.startswith("x"):
+            continue
+        parts = args.split(", ")
+        if op == "sxtw" or (op == "add" and len(parts) == 3 and parts[1] == dest and parts[2].startswith("#")
+                            and register in compared):
+            result.add(register)
+    return result
 
 
 def scalar_backward_return(code, target, origin):

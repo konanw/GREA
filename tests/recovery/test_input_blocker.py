@@ -5,7 +5,7 @@ from .fixtures import fixture, normal, PREFAB
 from grea.recovery.io import write_json, read, load
 from grea.recovery.sources.bundle import inspect
 from grea.recovery.normalize import normalize
-from grea.recovery.targets import unity, cocos
+from grea.recovery.targets import unity
 
 
 class InputBlockerTests(unittest.TestCase):
@@ -47,7 +47,7 @@ class InputBlockerTests(unittest.TestCase):
             ir = load(read(root / 'normalized/ir.json'))
             self.assertEqual(ir['prefabCompleteness']['sourceComponents'], 1)
             self.assertFalse(ir['prefabCompleteness']['complete'])
-            for adapter, name in [(unity, 'unity'), (cocos, 'creator')]:
+            for adapter, name in [(unity, 'unity')]:
                 plan = adapter.plan(root / 'normalized/ir.json', 'input-shield', root / (name + '-plan'))
                 component = plan['components'][0]
                 self.assertEqual(component['type'], 'cc.BlockInputEvents')

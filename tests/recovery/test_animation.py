@@ -8,7 +8,7 @@ import math
 from grea.recovery.assets.animation import CHANNEL_TOLERANCE,module_report,normalize_clip,plan_clips,sample,verify_native
 from grea.recovery.io import write_json,read,load,finish
 from grea.recovery.sources.compiled import ParseError
-from grea.recovery.targets import unity,cocos
+from grea.recovery.targets import unity
 
 
 def base():
@@ -124,12 +124,11 @@ class AnimationTests(unittest.TestCase):
             self.assertEqual((scalar['nativeType'], scalar['nativeProperty']), ('RectTransform', 'm_AnchoredPosition.y'))
 
     def test_real_semantic_intervals_scale_step_opacity_units_and_event_contract(self):
-        ir=ir_for(base());a,_=plan_clips(ir,'fixture',unity.PROFILE);b,_=plan_clips(ir,'fixture',cocos.PROFILE)
+        ir=ir_for(base());a,_=plan_clips(ir,'fixture',unity.PROFILE)
         self.assertEqual(len(a[0]['tracks']),5)
         x=next(t for t in a[0]['tracks'] if t['property']=='position.x');self.assertEqual(sample(x['keys'],.25),15)
         scale=next(t for t in a[0]['tracks'] if t['property']=='scale.x');self.assertEqual(sample(scale['keys'],.999),1);self.assertEqual(sample(scale['keys'],1),2)
         alpha=next(t for t in a[0]['tracks'] if t['property']=='opacity');self.assertEqual(alpha['keys'][-1]['value'],1)
-        self.assertEqual(next(t for t in b[0]['tracks'] if t['property']=='opacity')['keys'][-1]['value'],255)
         self.assertFalse(a[0]['autoPlay']);self.assertEqual(a[0]['events'][0]['binding'],'manual-only');self.assertFalse(a[0]['events'][0]['executed'])
 
     def test_unknown_easing_loop_keytime_and_property_never_silently_linearized(self):
@@ -148,8 +147,7 @@ class AnimationTests(unittest.TestCase):
         child['active']=[dict(frame=.25,value=False),dict(frame=.5,value=True),dict(frame=.75,value=False)]
         ir=ir_for(doc)
         u,_=plan_clips(ir,'fixture',unity.PROFILE)
-        c,_=plan_clips(ir,'fixture',cocos.PROFILE)
-        for plan,kind,prop in ((u,'GameObject','m_IsActive'),(c,'Node','active')):
+        for plan,kind,prop in ((u,'GameObject','m_IsActive'),):
             track=next(t for t in plan[0]['tracks'] if t['property']=='active')
             self.assertEqual((track['nativeType'],track['nativeProperty']),(kind,prop))
             self.assertEqual([sample(track['keys'],t) for t in (0,.49,.5,.6,.75,1)],[0,0,1,1,0,0])
@@ -468,8 +466,8 @@ class AnimationTests(unittest.TestCase):
     def test_shared_ir_dual_export_no_native_files_or_callback_stubs_and_create_only(self):
         with tempfile.TemporaryDirectory() as temp:
             r=Path(temp).resolve();source_clip=base();ir=ir_for(source_clip);ir_path=write_ir_fixture(r,ir,source_clip)
-            for target in [unity,cocos]:
-                prefix='unity' if target is unity else 'creator'
+            for target in [unity]:
+                prefix='unity'
                 target.plan(ir_path,'fixture',r/(prefix+'-plan'));target.export(r/(prefix+'-plan/plan.json'),r/prefix)
                 if target is unity:
                     from grea.recovery.layout import standard

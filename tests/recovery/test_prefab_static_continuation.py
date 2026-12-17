@@ -138,11 +138,15 @@ class StaticContinuationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'STATIC_CONTINUATION_INPUT_CHANGED'):self.run_prepare()
         self.assertFalse((self.root/'new/manifest.json').exists())
 
-    def test_runtime_requires_explicit_absolute_root(self):
-        self.spec['families']=['spine']
+    def test_spine_family_and_keys_are_retired(self):
         sdk=self.root/'sdk.json';io.write_json(sdk,{})
-        self.spec['spineRuntime']={'manifest':self.pin(sdk),'assetsRoot':None};self.write_request()
-        with self.assertRaisesRegex(ValueError,'STATIC_CONTINUATION_RUNTIME_INVALID'):self.run_prepare()
+        for change in ({'families':['materials','spine']},{'spineRuntime':{'manifest':self.pin(sdk),'assetsRoot':None}},
+                       {'spineRendering':False},{'retainUnassignedSpine':False}):
+            spec=dict(self.spec,**change);self.spec,saved=spec,self.spec;self.write_request()
+            with self.assertRaisesRegex(ValueError,'SPINE_38_STAGE_RETIRED'):self.run_prepare()
+            self.spec=saved
+        self.write_request()
+        self.assertFalse((self.root/'new').exists())
 
     def test_layout_dispatch_requires_pinned_engine_inputs_even_without_matching_components(self):
         self.spec['families']=['layout'];self.write_request()
@@ -165,13 +169,6 @@ class StaticContinuationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'INPUT_CHANGED'):self.run_prepare()
         self.assertFalse((self.root/'new').exists())
 
-    def test_rendering_requires_explicit_spine_family_and_pinned_runtime(self):
-        for value in ('true', 1, None, True):
-            self.spec['spineRendering']=value;self.write_request()
-            with self.assertRaisesRegex(ValueError,'STATIC_CONTINUATION_RENDERING_INVALID'):self.run_prepare()
-        self.spec['families']=['spine'];self.spec['spineRendering']=True;self.write_request()
-        with self.assertRaisesRegex(ValueError,'STATIC_CONTINUATION_RENDERING_INVALID'):self.run_prepare()
-
     def test_owned_manifest_change_cannot_redefine_frozen_payloads(self):
         (self.plan.parent/'unchanged.png').write_bytes(b'edited')
         manifest=io.stage_manifest(self.plan.parent)
@@ -182,49 +179,13 @@ class StaticContinuationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'STATIC_CONTINUATION_INPUT_CHANGED'):self.run_prepare()
         self.assertFalse((self.root/'new').exists())
 
-    def test_all_families_allow_a_source_without_spine_without_sdk(self):
-        self.spec['families']=['materials','animation','spine'];self.write_request()
+    def test_material_and_animation_families_export_without_spine(self):
+        self.spec['families']=['materials','animation'];self.write_request()
         result=self.run_prepare()
         from grea.recovery.targets.unity import export
         export(Path(result['planPath']),self.root/'export')
         self.assertEqual(result['preparationStatus'],'prepared')
         self.assertTrue((Path(result['planPath']).parent/'unchanged.png').is_file())
-
-    def test_full_shared_facade_exports_spine_and_retained_material_once(self):
-        from recovery.prefab.static.test_prefab_static_spine_continuation import _minimal_full_fixture
-        from grea.recovery.targets.unity import export
-        from grea.recovery.layout import standard
-        fixture=self.root/'spine-fixture';fixture.mkdir()
-        plan,ir,manifest,source,_,material_id=_minimal_full_fixture(fixture)
-        manifest['sourceProfile']='cocos-2.4.15-bundle';io.write_json(source,manifest)
-        manifest_sha=self.pin(source)['sha256']
-        ir.update(sourceProfile=manifest['sourceProfile'],sourceManifestSha256=manifest_sha)
-        self.ir=self.root/'spine-ir/ir.json';self.ir.parent.mkdir()
-        io.write_json(self.ir,ir);io.finish(self.ir.parent,ir)
-        plan.update(schemaVersion=1,targetProfile='unity-6000.6.2f1-ugui',
-                    sourceProfile=manifest['sourceProfile'],sourceManifestSha256=manifest_sha,
-                    sourceIrSha256=self.pin(self.ir)['sha256'],copies=[],animations=[],assets=[],
-                    textures=[],bitmapFonts=[],diagnostics=[],galleryOnly=False,
-                    nodes=[{'sourceId':c['node'],'name':'Neutral'+str(i),'parent':None}
-                           for i,c in enumerate(plan['components'])])
-        self.plan=self.root/'spine-plan/plan.json';self.plan.parent.mkdir()
-        (self.plan.parent/'unchanged.bin').write_bytes(b'frozen older payload')
-        io.write_json(self.plan,plan);io.finish(self.plan.parent,plan)
-        self.spec.update(plan=self.pin(self.plan),planManifest=self.pin(self.plan.parent/'manifest.json'),
-                         ir=self.pin(self.ir),sourceManifest=self.pin(source),families=['materials','animation','spine'])
-        self.write_request();result=self.run_prepare()
-        continued=io.stage_document(Path(result['planPath']))
-        self.assertEqual(continued['staticSpineContinuation']['summary']['sourceSpineComponentCount'],2)
-        self.assertTrue((Path(result['planPath']).parent/'unchanged.bin').is_file())
-        self.assertEqual(continued['components'],plan['components'])
-        export(Path(result['planPath']),self.root/'export')
-        instruction=io.load((self.root/'export'/standard.unity('importPlan')).read_bytes())
-        self.assertTrue(instruction['staticSpineContinuationJson'])
-        retained=instruction['staticRetainedAssets']
-        self.assertEqual([a['sourceId']for a in retained['assets']],[material_id])
-        for row in retained['payloads']:
-            if row['target'].startswith('Assets/Game/Content/'):
-                self.assertEqual(io.sha((self.root/'export'/row['target']).read_bytes()),row['sha256'])
 
     def test_public_cli_prepares_new_plan(self):
         from grea.compat.recover_cli import main

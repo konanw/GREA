@@ -91,11 +91,12 @@ public static partial class GreaRecoveryImporter
     }
     [Serializable] public class NumericMethodsSpec { public string setter,getter; }
     [Serializable] public class ComponentSpec {
-        public string[] materials; public string untrimmedGeometryPolicy, nativeSourceFields;
+        public string[] materials; public string untrimmedGeometryPolicy, nativeSourceFields, spriteMaterialPath;
         public string[] clips; public string defaultClip,animationTemplateComponentId; public bool defaultClipKnown,playOnLoad;
         public StaticButtonColors staticButtonBinding; public StaticProgressSpec staticProgressBinding;
         public string nativeStaticTimeMaterialSourceId,nativeStaticTimeSourceComponentId;
         public GreaRecoveryBehaviorBindings.Spec behaviorBinding; public UnityStaticFields.Spec staticFieldBinding; public UnityStaticRichText.Spec staticRichText;
+        public GreaNativeControls.Spec nativeControl; public GreaNativeControls.Call[] persistentCalls;
         public string codeClassName,codeNamespace,codeScriptGuid,sourceScriptIdentity; public NumericMethodsSpec numericMethods;
         public string sourceId, type, node, spriteFrame, font, text, nativeType, nativeLayoutMode,staticPresentationPolicy;
         public string bitmapMissingGlyphPolicy,bitmapMissingGlyphDisplayText;
@@ -900,6 +901,12 @@ public static partial class GreaRecoveryImporter
                         image.fillAmount = spec.fillRange;
                     }
                 }
+                if (!string.IsNullOrEmpty(spec.spriteMaterialPath)) {
+                    // A translated 2D effect; a shader this Unity version refuses leaves the default UI material.
+                    var effect = AssetDatabase.LoadAssetAtPath<Material>(spec.spriteMaterialPath);
+                    if (effect != null && effect.shader != null && !ShaderUtil.ShaderHasError(effect.shader)) image.material = effect;
+                    else diagnostics.Add("SPRITE_EFFECT_UNAVAILABLE: " + spec.sourceId + " " + spec.spriteMaterialPath);
+                }
                 image.enabled = spec.enabled;
             }
             else if(spec.type=="cc.RichText") {
@@ -946,8 +953,20 @@ public static partial class GreaRecoveryImporter
             });
             GreaRecoveryUnityMaterialBindings.Bind(plan.materialBinding,recoveredMaterial.asset,materialComponents);
         }
+        var nativeControls=new Dictionary<string,Component>();
         foreach(var spec in plan.components.Where(c=>c.convertible)) {
             var go=nodeMap[spec.node];var rect=(RectTransform)go.transform;
+            if(IsNativeControl(spec)) {
+                // Native mode: the plan decided the UGUI/TMP component; see targets/native_controls.py.
+                if(spec.nativeControl.kind=="animation") {
+                    var nativeAnimator=ConfigureNativeAnimation(go,spec,diagnostics);if(nativeAnimator)nativeControls[spec.sourceId]=nativeAnimator;
+                    continue;
+                }
+                var control=GreaNativeControls.Apply(spec.nativeControl,spec.enabled,go,nodeMap,spriteMap,diagnostics,spec.sourceId);
+                if(control is UnityEngine.UI.Selectable scaled&&spec.nativeControl.transition==3&&!GreaNativeControls.ConfigureScaleTarget(spec.nativeControl,go,nodeMap,diagnostics,spec.sourceId))ConfigureScaleButton(go,scaled,spec);
+                if(control!=null)nativeControls[spec.sourceId]=control;
+                continue;
+            }
             if(spec.behaviorBinding!=null&&!string.IsNullOrEmpty(spec.behaviorBinding.typeName))GreaRecoveryBehaviorBindings.Bind(spec.behaviorBinding,go,spec.enabled);
             else if(spec.type=="cc.Widget")ConfigureWidget(go,spec);
             else if(spec.type=="cc.BlockInputEvents") {
@@ -1027,6 +1046,12 @@ public static partial class GreaRecoveryImporter
                 nativeOutline.ConfigurePaired(label,spec.width,new Color(spec.outlineColor[0]/255f,spec.outlineColor[1]/255f,spec.outlineColor[2]/255f,spec.outlineColor[3]/255f),spec.sourceId);
             }
         }
+        GreaNativeControls.JoinGroups(plan.components.Where(c=>c.convertible&&IsNativeControl(c)&&c.nativeControl.kind=="toggle")
+            .Select(c=>new KeyValuePair<string,GreaNativeControls.Spec>(c.sourceId,c.nativeControl)),nativeControls);
+        GreaNativeControls.JoinIndicators(plan.components.Where(c=>c.convertible&&IsNativeControl(c)&&c.nativeControl.kind=="pageView")
+            .Select(c=>new KeyValuePair<string,GreaNativeControls.Spec>(c.sourceId,c.nativeControl)),nativeControls,nodeMap,diagnostics);
+        foreach(var spec in plan.components.Where(c=>c.convertible&&IsNativeControl(c)&&c.persistentCalls!=null&&c.persistentCalls.Length>0))
+            GreaNativeControls.BindPersistentCalls(nativeControls.TryGetValue(spec.sourceId,out var owner)?owner:null,spec.persistentCalls,nodeMap,diagnostics,spec.sourceId);
         foreach(var spec in plan.components.Where(c=>c.convertible&&c.type=="cc.Button"&&c.staticButtonBinding!=null&&c.staticButtonBinding.renderReady)) {
             var button=nodeMap[spec.node].GetComponent<UnityEngine.UI.Button>();
             var target=string.IsNullOrEmpty(spec.target)?nodeMap[spec.node]:nodeMap[spec.target];
@@ -1095,7 +1120,7 @@ public static partial class GreaRecoveryImporter
         var events=new GameObject("EventSystem",typeof(UnityEngine.EventSystems.EventSystem),typeof(UnityEngine.EventSystems.StandaloneInputModule));
         SceneManager.MoveGameObjectToScene(events,scene);
         var sourcePrefabResults=new List<SourcePrefabResult>();
-        sourcePrefabReceipts.Clear();
+        sourcePrefabReceipts.Clear();sourcePrefabReceiptAssets.Clear();
         prefabTemplateHashes=new Dictionary<string,string>();
         foreach(var spec in plan.sourcePrefabs ?? new SourcePrefabSpec[0]) {
             if(string.IsNullOrEmpty(spec.path) || !spec.path.StartsWith(Paths.sourcePrefabsRoot+"/",StringComparison.Ordinal) || spec.path.Contains(".."))
@@ -1208,7 +1233,8 @@ public static partial class GreaRecoveryImporter
                                 valid=valid&&style!=null&&!style.enabled&&style.Target==label&&style.SourceBold==c.sourceBold&&style.SourceItalic==c.italic&&style.SourceUnderline==c.underline&&style.Policy=="cocos24-bitmap-styles-not-rendered-v1";
                             }
                         }
-                    } else if(c.type=="cc.Button") {
+                    } else if(IsNativeControl(c))valid=GreaNativeControls.Readback(c.nativeControl,go,c.enabled);
+                    else if(c.type=="cc.Button") {
                         var button=go.GetComponent<UnityEngine.UI.Button>();
                         if(c.staticButtonBinding!=null&&c.staticButtonBinding.renderReady) {
                             // Selectable.Awake fills a null targetGraphic from its
@@ -1275,6 +1301,7 @@ public static partial class GreaRecoveryImporter
                     receipt.Write(JsonUtility.ToJson(measured,true));
                 File.Move(pendingReceipt,receiptPath);
                 sourcePrefabReceipts.Add(receiptPath);
+                sourcePrefabReceiptAssets.Add(spec.path);
             } finally {
                 if(uiContext!=null){ReleasePrefabUiContext(uiContext);contents.transform.SetParent(null,false);UnityEngine.Object.DestroyImmediate(uiContext);}
                 PrefabUtility.UnloadPrefabContents(contents);
@@ -1430,6 +1457,7 @@ public static partial class GreaRecoveryImporter
         derivedLabels?.Finish();
         StampButtonMaterialProjection(readback);
         MaterializeNativeAssetFields();
+        RefreshPrefabReceiptHashes();
         WriteAggregateReadback("Analysis/Readback/editor-readback.json",readback);
         nativeProgress.phase="complete";nativeProgress.processed=1;nativeProgress.total=1;WriteNativeProgress(readback.status=="imported"?"completed":"completed_partial");
         Debug.Log("GreaRecovery native import: "+readback.status+"; readback Analysis/Readback/editor-readback.json");
@@ -1439,6 +1467,20 @@ public static partial class GreaRecoveryImporter
     }
     // Saved Prefab receipts, in import order; the aggregate embeds them instead of serializing the rows again.
     static readonly List<string> sourcePrefabReceipts=new List<string>();
+    static readonly List<string> sourcePrefabReceiptAssets=new List<string>();
+    // Fixed-asset adoption saves Prefabs after their receipts; the receipt pins the Prefab as it is left.
+    static void RefreshPrefabReceiptHashes() {
+        for(int i=0;i<sourcePrefabReceipts.Count;i++) {
+            var receiptPath=sourcePrefabReceipts[i];var text=File.ReadAllText(receiptPath);
+            var pinned=Regex.Match(text,"\"prefabSha256\": \"([0-9a-f]{64})\"");
+            if(!pinned.Success)throw new InvalidOperationException("Prefab receipt has no Prefab hash: "+receiptPath);
+            var current=Hash(sourcePrefabReceiptAssets[i]);
+            if(pinned.Groups[1].Value==current)continue;
+            var pending=receiptPath+".tmp";
+            File.WriteAllText(pending,text.Substring(0,pinned.Groups[1].Index)+current+text.Substring(pinned.Groups[1].Index+64));
+            File.Delete(receiptPath);File.Move(pending,receiptPath);
+        }
+    }
     // A whole-package aggregate can exceed the largest string .NET can hold, so it is written as a stream: the
     // other fields as JsonUtility writes them, and each Prefab row copied from its receipt with the same indentation.
     static void WriteAggregateReadback(string path,Readback readback) {
@@ -1594,7 +1636,9 @@ public static partial class GreaRecoveryImporter
             Canvas.ForceUpdateCanvases();
         }
     }
-    static void ConfigureScaleButton(GameObject go,UnityEngine.UI.Button button,ComponentSpec spec) {
+    // JsonUtility fills absent serializable fields with empty instances, so the kind marks a native-mode control.
+    static bool IsNativeControl(ComponentSpec spec)=>spec.nativeControl!=null&&!string.IsNullOrEmpty(spec.nativeControl.kind)&&spec.nativeControl.kind!="richText";
+    static void ConfigureScaleButton(GameObject go,UnityEngine.UI.Selectable button,ComponentSpec spec) {
         var planned=!string.IsNullOrEmpty(spec.controllerPath);
         var path=planned?spec.controllerPath.Substring(0,spec.controllerPath.Length-".controller".Length):Paths.controllersRoot+"/"+spec.nativeId;
         var separator=planned?"_":"-";
@@ -1603,7 +1647,6 @@ public static partial class GreaRecoveryImporter
         var controller=CreateScaleButtonController(path+".controller",normalPath,pressedPath,go.transform.localScale,spec.zoomScale,spec.duration);
         var animator=go.AddComponent<Animator>();animator.runtimeAnimatorController=controller;
         button.transition=UnityEngine.UI.Selectable.Transition.Animation;
-        EditorUtility.SetDirty(controller);AssetDatabase.SaveAssetIfDirty(controller);
     }
     static NodeResult DescribeNode(NodeSpec source,RectTransform rect,SourceComponentCoverage[] identitySources=null,GameObject physicalNode=null,bool savedReadback=false) {
         float opacity=255f;float[] color=null;

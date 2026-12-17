@@ -36,6 +36,12 @@ from grea.contracts.qa_progression import documents as qa_progression_documents
 outputs.update(qa_progression_documents())
 from grea.contracts.ui_smoke import documents as ui_smoke_documents
 outputs.update(ui_smoke_documents())
+from grea.contracts.qa_steps import documents as qa_steps_documents
+outputs.update(qa_steps_documents())
+from grea.contracts.reference_audit import documents as reference_audit_documents
+outputs.update(reference_audit_documents())
+from grea.contracts.qa_report import documents as qa_report_documents
+outputs.update(qa_report_documents())
 from grea.contracts.lifecycle_data import documents as lifecycle_data_documents
 outputs.update(lifecycle_data_documents())
 from grea.contracts.reviewed_bodies import documents as reviewed_body_documents
@@ -50,11 +56,14 @@ outputs['unity-capabilities.json']=capability_matrix()
 # Input documents authored from Skills ship the same generated schema bytes.
 # Runtime contracts remain canonical here, never manually copied into references.
 skill_assets={
- 'research-input.schema.json':'grea-research',
+ 'research-input.schema.json':'grea-analyze',
  'change-contract.schema.json':'grea-develop',
  'theme-map.schema.json':'grea-develop',
  'art-ledger.schema.json':'grea-develop',
- 'qa-progression-suite.schema.json':'grea-develop',
+ 'qa-progression-suite.schema.json':'grea-test',
+ 'qa-steps-scenario.schema.json':'grea-test',
+ 'qa-steps-extension.schema.json':'grea-test',
+ 'qa-inventory.schema.json':'grea-test',
  'development/unity-reference-repair-request.schema.json':'grea-develop',
 }
 paths={str(Path('schemas')/name):value for name,value in outputs.items()}

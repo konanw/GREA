@@ -21,6 +21,11 @@ from grea.kernel.io import inside, new_output, read, safe, sha, write_json
 CONTRACT = "grea-development-viewport/v1"
 TARGETS = Path(__file__).with_name("targets")
 RUNTIME = "GreaDevelopmentViewport.cs"
+# Optional QA evidence that ships in the same runtime assembly (enabled by its own environment variable).
+COMPANIONS = ("GreaDevelopmentAudioTrace.cs",)
+# Built-in Unity modules the runtime can use. A project may leave them out, so the code that needs one compiles only
+# where the package is resolved.
+MODULES = {"com.unity.modules.audio": "GREA_HAS_AUDIO", "com.unity.modules.screencapture": "GREA_HAS_SCREENCAPTURE"}
 FOLDER = "Assets/GreaViewport"
 ASSEMBLY = "GreaViewport"
 SHIM_TYPE = "GreaDevelopment.Tools.GreaViewportScreen"
@@ -34,7 +39,9 @@ EXCLUDED = re.compile(r"^(UnityEngine|Unity\.|System|mscorlib|Mono\.|netstandard
 
 def asmdef():
     return (json.dumps({"name": ASSEMBLY, "references": [], "autoReferenced": True,
-                        "noEngineReferences": False}, indent=2) + "\n").encode()
+                        "noEngineReferences": False,
+                        "versionDefines": [{"name": name, "expression": "1.0.0", "define": define}
+                                           for name, define in MODULES.items()]}, indent=2) + "\n").encode()
 
 
 def size(value):
@@ -52,6 +59,7 @@ def stage(project, output):
     sources = {
         f"{FOLDER}/{RUNTIME}": read(TARGETS / RUNTIME),
         f"{FOLDER}/{ASSEMBLY}.asmdef": asmdef(),
+        **{f"{FOLDER}/{name}": read(TARGETS / name) for name in COMPANIONS},
     }
     records = []
     for relative, raw in sorted(sources.items()):

@@ -47,6 +47,14 @@
         "additionalProperties": false
       },
       "minItems": 1
+    },
+    "bundles": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 1
     }
   },
   "required": [

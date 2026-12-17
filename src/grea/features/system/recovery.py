@@ -9,7 +9,6 @@ from grea.recovery.sources.bundle import PROFILE
 from grea.recovery.sources.project import PROFILE as PROJECT_PROFILE
 from grea.recovery.targets.unity import PROFILE as UNITY_PROFILE
 from grea.recovery.byte_budgets import defaults as default_byte_budgets
-from grea.recovery.targets import cocos
 
 from grea.contracts.command import StageActions
 
@@ -42,9 +41,8 @@ def _capabilities(args, *, usage_parser):
                 "generic-image-resources-v1",
                 "egret-custom-resource-plist-v1",
             ],
-            targetProfiles=[UNITY_PROFILE, cocos.PROFILE],
+            targetProfiles=[UNITY_PROFILE],
             activeTargetProfiles=[UNITY_PROFILE],
-            pausedCompatibilityTargetProfiles=[cocos.PROFILE],
             ownership=dict(product="GREA", recoveryCommand="grea recover", developmentCommand="grea develop"),
             unityPrefabRecovery=dict(
                 command="recover-unity-prefabs",
@@ -271,9 +269,6 @@ def _capabilities(args, *, usage_parser):
             planned=[],
             targetValidation={
                 UNITY_PROFILE: dict(
-                    static="implemented", editor="representative-subset-verified", visual="not_run"
-                ),
-                cocos.PROFILE: dict(
                     static="implemented", editor="representative-subset-verified", visual="not_run"
                 ),
             },

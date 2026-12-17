@@ -913,15 +913,11 @@ def plan_ui_color(source_manifest: str | Path, normalized_ir: str | Path, module
                                 "sourcePrefabId": row["prefabSourceId"],
                                 "spriteFrameUuid": row.get("spriteFrameUuid")}
                                for row in source["source"]["prefabOccurrences"]],
-            "nativeMaterialCreation": {"unity": "Create AssetDatabase metadata with planned GUID, then AssetDatabase.CreateAsset(new Material(importedShader), materialPath)",
-                                       "creator38": "cc.Material.initialize + EditorExtends.serialize + host assetdb save/reimport callback returning exact path, asset UUID and metadata UUID"},
+            "nativeMaterialCreation": {"unity": "Create AssetDatabase metadata with planned GUID, then AssetDatabase.CreateAsset(new Material(importedShader), materialPath)"},
             "nativeBindingHelpers": {
                 "unity": {"sourcePath": "src/grea/recovery/targets/materials/ui_color/UnityMaterialBindings.cs",
-                          "sha256": _sha(read(_TARGET_DIR / "UnityMaterialBindings.cs"))},
-                "creator38": {"sourcePath": "src/grea/recovery/targets/materials/ui_color/CreatorMaterialBindings.js",
-                              "sha256": _sha(read(_TARGET_DIR / "CreatorMaterialBindings.js"))}},
-            "readback": {"unity": "AssetDatabase GUID/localFileId, Shader GUID and all source properties",
-                         "creator38": "reloaded cc.Material UUID, EffectAsset UUID, technique and source properties"}}
+                          "sha256": _sha(read(_TARGET_DIR / "UnityMaterialBindings.cs"))}},
+            "readback": {"unity": "AssetDatabase GUID/localFileId, Shader GUID and all source properties"}}
     _validate_binding_spec(spec)
     return {"schema": "grea-recovery-prefab-material-plan-fragment/1", "spec": spec, "ownedFiles": files}
 
@@ -1001,6 +997,5 @@ def emit_ui_color(plan: dict, plan_root: str | Path, output_root: str | Path) ->
         emitted.append({"path": target, "sha256": _sha(raw), "byteLength": len(raw)})
     return {"schema": "grea-recovery-prefab-material-emission/1", "status": "owned-files-emitted-native-assets-pending",
             "spec": spec, "ownedFiles": emitted,
-            "nativeAssets": {"unity": "created by UnityMaterialBindings.cs through AssetDatabase",
-                             "creator38": "created by CreatorMaterialBindings.js through native serializer/assetdb callback"},
+            "nativeAssets": {"unity": "created by UnityMaterialBindings.cs through AssetDatabase"},
             "nativeCompilation": "not_run", "renderValidation": "not_run"}

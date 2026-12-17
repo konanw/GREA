@@ -1,5 +1,5 @@
 {
-  "version": "2.0.0",
+  "version": "2.1.0",
   "modules": {
     "system": "版本、能力、工具发现和环境诊断",
     "workflow": "工作流、案例和验收范围",
@@ -1011,88 +1011,6 @@
     },
     {
       "module": "asset",
-      "action": "audit-spine-attachments",
-      "usage": "usage: grea asset audit-spine-attachments [-h] --candidate CANDIDATE --expected-manifest EXPECTED_MANIFEST --runtime RUNTIME --expected-runtime EXPECTED_RUNTIME --output OUT [--source-id SOURCE_ID]",
-      "description": "Check pinned Spine 3.8 binary attachments against exported atlas text.",
-      "parameters": [
-        {
-          "name": "candidate",
-          "flags": [
-            "--candidate"
-          ],
-          "dest": "candidate",
-          "type": "str",
-          "required": true,
-          "nargs": null,
-          "repeatable": false,
-          "default": null
-        },
-        {
-          "name": "expected-manifest",
-          "flags": [
-            "--expected-manifest"
-          ],
-          "dest": "expected_manifest",
-          "type": "str",
-          "required": true,
-          "nargs": null,
-          "repeatable": false,
-          "default": null
-        },
-        {
-          "name": "runtime",
-          "flags": [
-            "--runtime"
-          ],
-          "dest": "runtime",
-          "type": "str",
-          "required": true,
-          "nargs": null,
-          "repeatable": false,
-          "default": null
-        },
-        {
-          "name": "expected-runtime",
-          "flags": [
-            "--expected-runtime"
-          ],
-          "dest": "expected_runtime",
-          "type": "str",
-          "required": true,
-          "nargs": null,
-          "repeatable": false,
-          "default": null
-        },
-        {
-          "name": "output",
-          "flags": [
-            "--output",
-            "--out"
-          ],
-          "dest": "out",
-          "type": "str",
-          "required": true,
-          "nargs": null,
-          "repeatable": false,
-          "default": null
-        },
-        {
-          "name": "source-id",
-          "flags": [
-            "--source-id"
-          ],
-          "dest": "source_id",
-          "type": "str",
-          "required": false,
-          "nargs": null,
-          "repeatable": true,
-          "default": []
-        }
-      ],
-      "exclusiveGroups": []
-    },
-    {
-      "module": "asset",
       "action": "audit-unity-dependencies",
       "usage": "usage: grea asset audit-unity-dependencies [-h] --run-dir RUN_DIR [--timeout-seconds TIMEOUT_SECONDS] [--max-output-bytes MAX_OUTPUT_BYTES] [--max-inline-bytes MAX_INLINE_BYTES] --assets ASSETS --roots ROOTS --output OUTPUT",
       "description": "Audit a Unity Assets text-GUID dependency closure from explicit root assets. Dynamic references still require Editor verification.",
@@ -1241,6 +1159,80 @@
         ],
         "additionalProperties": false
       }
+    },
+    {
+      "module": "asset",
+      "action": "check-conversion",
+      "usage": "usage: grea asset check-conversion [-h] --project PROJECT [--source-version SOURCE_VERSION] [--bundles BUNDLES] [--jobs JOBS] --output OUTPUT",
+      "description": "Find silent conversion defects in a Unity project and name the command that repairs each.",
+      "parameters": [
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Converted Unity project; it is only read"
+        },
+        {
+          "name": "source-version",
+          "flags": [
+            "--source-version"
+          ],
+          "dest": "source_version",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": [],
+          "help": "Full Unity version of the source, e.g. 2021.3.30f1; also checks exporter zeros (repeatable)"
+        },
+        {
+          "name": "bundles",
+          "flags": [
+            "--bundles"
+          ],
+          "dest": "bundles",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": [],
+          "help": "Directory of source AssetBundles; also checks flattened atlas Sprites (repeatable)"
+        },
+        {
+          "name": "jobs",
+          "flags": [
+            "--jobs"
+          ],
+          "dest": "jobs",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 4,
+          "help": "Processes that read bundles"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for conversion-check.json"
+        }
+      ],
+      "exclusiveGroups": []
     },
     {
       "module": "asset",
@@ -1540,52 +1532,6 @@
       "action": "complete-native-font",
       "usage": "usage: grea asset complete-native-font [-h] --request REQUEST --expected-request EXPECTED_REQUEST --output OUT",
       "description": "Append an explicitly pinned consumer text corpus using the same static font face and preserved glyphs",
-      "parameters": [
-        {
-          "name": "request",
-          "flags": [
-            "--request"
-          ],
-          "dest": "request",
-          "type": "str",
-          "required": true,
-          "nargs": null,
-          "repeatable": false,
-          "default": null
-        },
-        {
-          "name": "expected-request",
-          "flags": [
-            "--expected-request"
-          ],
-          "dest": "expected_request",
-          "type": "str",
-          "required": true,
-          "nargs": null,
-          "repeatable": false,
-          "default": null
-        },
-        {
-          "name": "output",
-          "flags": [
-            "--output",
-            "--out"
-          ],
-          "dest": "out",
-          "type": "str",
-          "required": true,
-          "nargs": null,
-          "repeatable": false,
-          "default": null
-        }
-      ],
-      "exclusiveGroups": []
-    },
-    {
-      "module": "asset",
-      "action": "complete-static-spine-defaults",
-      "usage": "usage: grea asset complete-static-spine-defaults [-h] --request REQUEST --expected-request EXPECTED_REQUEST --output OUT",
-      "description": "Apply pinned source-version defaults and reuse decoded Spine pages in a fresh stage",
       "parameters": [
         {
           "name": "request",
@@ -2731,6 +2677,325 @@
     },
     {
       "module": "asset",
+      "action": "install-unity-audio",
+      "usage": "usage: grea asset install-unity-audio [-h] --plan PLAN --expected-plan EXPECTED_PLAN --source SOURCE --project PROJECT --resources-root RESOURCES_ROOT --output OUTPUT",
+      "description": "Install prepared audio into a project's Resources at the addresses of its source bundles.",
+      "parameters": [
+        {
+          "name": "plan",
+          "flags": [
+            "--plan"
+          ],
+          "dest": "plan",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "audio-plan.json written by prepare-unity-audio"
+        },
+        {
+          "name": "expected-plan",
+          "flags": [
+            "--expected-plan"
+          ],
+          "dest": "expected_plan",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "SHA-256 of that plan"
+        },
+        {
+          "name": "source",
+          "flags": [
+            "--source"
+          ],
+          "dest": "source",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "The prepared Unity/ folder the plan's targets are relative to"
+        },
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Game Unity project to install into"
+        },
+        {
+          "name": "resources-root",
+          "flags": [
+            "--resources-root"
+          ],
+          "dest": "resources_root",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Project-relative Assets/.../Resources folder the original addresses map to"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for audio-install.json"
+        }
+      ],
+      "exclusiveGroups": []
+    },
+    {
+      "module": "asset",
+      "action": "keep-layout-sizes",
+      "usage": "usage: grea asset keep-layout-sizes [-h] --project PROJECT [--destination DESTINATION] --output OUTPUT [--apply]",
+      "description": "Turn off the maximum layout size of ugui 2.6, which collapses interfaces made for an older ugui.",
+      "parameters": [
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Converted Unity project to check"
+        },
+        {
+          "name": "destination",
+          "flags": [
+            "--destination"
+          ],
+          "dest": "destination",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": "Assets/GreaCompatibility/GreaLayoutSizeLimits.cs",
+          "help": "Project path of the C# file to add (default: %(default)s)"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for layout-sizes.json and the original files"
+        },
+        {
+          "name": "apply",
+          "flags": [
+            "--apply"
+          ],
+          "dest": "apply",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Write the project (originals kept under before/)"
+        }
+      ],
+      "exclusiveGroups": []
+    },
+    {
+      "module": "asset",
+      "action": "keep-shader-variants",
+      "usage": "usage: grea asset keep-shader-variants [-h] --project PROJECT --output OUTPUT [--apply]",
+      "description": "Keep Shader variants that only code enables at run time, such as UI rect clipping.",
+      "parameters": [
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Converted Unity project to check"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for shader-variants.json and the original files"
+        },
+        {
+          "name": "apply",
+          "flags": [
+            "--apply"
+          ],
+          "dest": "apply",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Write the project (originals kept under before/)"
+        }
+      ],
+      "exclusiveGroups": []
+    },
+    {
+      "module": "asset",
+      "action": "keep-spine-border-pixels",
+      "usage": "usage: grea asset keep-spine-border-pixels [-h] --project PROJECT --output OUTPUT [--apply]",
+      "description": "Stop Unity from spreading colour into the transparent border of Spine atlas pages.",
+      "parameters": [
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Converted Unity project to check"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for spine-textures.json and the original files"
+        },
+        {
+          "name": "apply",
+          "flags": [
+            "--apply"
+          ],
+          "dest": "apply",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Write the project (originals kept under before/)"
+        }
+      ],
+      "exclusiveGroups": []
+    },
+    {
+      "module": "asset",
+      "action": "plan-unity-field-defaults",
+      "usage": "usage: grea asset plan-unity-field-defaults [-h] --project PROJECT --source-version SOURCE_VERSION [--folder FOLDER] [--field FIELD] --output OUT",
+      "description": "为旧转换工程生成新版 Unity 字段默认值的预览计划和覆盖文件，不写工程。",
+      "parameters": [
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "已转换的 Unity 工程根目录，只读"
+        },
+        {
+          "name": "source-version",
+          "flags": [
+            "--source-version"
+          ],
+          "dest": "source_version",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "原始资源的完整 Unity 版本，如 2021.3.30f1；来源有多个版本时重复传入"
+        },
+        {
+          "name": "folder",
+          "flags": [
+            "--folder"
+          ],
+          "dest": "folder",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": [],
+          "help": "只处理 Assets 下的此目录，可重复；默认整个 Assets"
+        },
+        {
+          "name": "field",
+          "flags": [
+            "--field"
+          ],
+          "dest": "field",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": [],
+          "help": "只处理此字段，如 TrailRenderer.m_Parameters.textureScale，可重复；默认全部适用字段"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "新的输出目录，写入 plan.json 和 Overlay"
+        }
+      ],
+      "exclusiveGroups": []
+    },
+    {
+      "module": "asset",
       "action": "prepare-audio-routing",
       "usage": "usage: grea asset prepare-audio-routing [-h] --project PROJECT --audio-plan AUDIO_PLAN --expected-audio-plan EXPECTED_AUDIO_PLAN --mixer-plan MIXER_PLAN --expected-mixer-plan EXPECTED_MIXER_PLAN --spec SPEC --expected-spec EXPECTED_SPEC --output OUTPUT",
       "description": "Prepare or verify source-pinned JSON audio settings and native clip/Mixer routing.",
@@ -3773,6 +4038,193 @@
     },
     {
       "module": "asset",
+      "action": "rebind-animation-paths",
+      "usage": "usage: grea asset rebind-animation-paths [-h] --project PROJECT --bundles BUNDLES [--include INCLUDE] [--jobs JOBS] --output OUTPUT [--apply]",
+      "description": "Reconnect AnimationClip paths that a conversion lost or whose nodes it renamed.",
+      "parameters": [
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Converted Unity project to check"
+        },
+        {
+          "name": "bundles",
+          "flags": [
+            "--bundles"
+          ],
+          "dest": "bundles",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "Directory of the source AssetBundles the project was converted from (repeatable)"
+        },
+        {
+          "name": "include",
+          "flags": [
+            "--include"
+          ],
+          "dest": "include",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": "*",
+          "help": "File name pattern of the bundles to read (default: all)"
+        },
+        {
+          "name": "jobs",
+          "flags": [
+            "--jobs"
+          ],
+          "dest": "jobs",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 4,
+          "help": "Processes that read bundles"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for animation-paths.json and the original files"
+        },
+        {
+          "name": "apply",
+          "flags": [
+            "--apply"
+          ],
+          "dest": "apply",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Write the project (originals kept under before/)"
+        }
+      ],
+      "exclusiveGroups": []
+    },
+    {
+      "module": "asset",
+      "action": "rebind-missing-references",
+      "usage": "usage: grea asset rebind-missing-references [-h] --project PROJECT --bundles BUNDLES [--include INCLUDE] [--jobs JOBS] [--renamed PROJECT=SOURCE] --output OUTPUT [--apply]",
+      "description": "Reconnect references a conversion lost because the target bundle was not converted with it.",
+      "parameters": [
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Converted Unity project to check"
+        },
+        {
+          "name": "bundles",
+          "flags": [
+            "--bundles"
+          ],
+          "dest": "bundles",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "Directory of the source AssetBundles the project was converted from (repeatable)"
+        },
+        {
+          "name": "include",
+          "flags": [
+            "--include"
+          ],
+          "dest": "include",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": "*",
+          "help": "File name pattern of the bundles to read (default: all)"
+        },
+        {
+          "name": "jobs",
+          "flags": [
+            "--jobs"
+          ],
+          "dest": "jobs",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 4,
+          "help": "Processes that read bundles"
+        },
+        {
+          "name": "renamed",
+          "flags": [
+            "--renamed"
+          ],
+          "dest": "renamed",
+          "type": "_renamed",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": [],
+          "help": "File name suffix the project changed, e.g. Window=UI for FooWindow.prefab made from FooUI.prefab (repeatable)"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for missing-references.json and the original files"
+        },
+        {
+          "name": "apply",
+          "flags": [
+            "--apply"
+          ],
+          "dest": "apply",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Write the project (originals kept under before/)"
+        }
+      ],
+      "exclusiveGroups": []
+    },
+    {
+      "module": "asset",
       "action": "rebuild-serialized-shaders",
       "usage": "usage: grea asset rebuild-serialized-shaders [-h] --assets ASSETS [--bundle BUNDLE] --output OUTPUT",
       "description": "Rebuild GUID-preserving ShaderLab files from serialized GLES Shader assets.",
@@ -4080,46 +4532,100 @@
     },
     {
       "module": "asset",
-      "action": "refresh-static-spine-helpers",
-      "usage": "usage: grea asset refresh-static-spine-helpers [-h] --request REQUEST --expected-request EXPECTED_REQUEST --output OUT",
-      "description": "Refresh pinned native helpers and Atlas mapping in a fresh stage while reusing decoded texture bytes",
+      "action": "repair-trimmed-sprites",
+      "usage": "usage: grea asset repair-trimmed-sprites [-h] --project PROJECT --bundles BUNDLES [--include INCLUDE] [--jobs JOBS] [--allow-beyond-atlas] --output OUTPUT [--apply]",
+      "description": "Restore full rects of tight-packed atlas Sprites flattened to their trimmed region.",
       "parameters": [
         {
-          "name": "request",
+          "name": "project",
           "flags": [
-            "--request"
+            "--project"
           ],
-          "dest": "request",
+          "dest": "project",
           "type": "str",
           "required": true,
           "nargs": null,
           "repeatable": false,
-          "default": null
+          "default": null,
+          "help": "Converted Unity project to check"
         },
         {
-          "name": "expected-request",
+          "name": "bundles",
           "flags": [
-            "--expected-request"
+            "--bundles"
           ],
-          "dest": "expected_request",
+          "dest": "bundles",
           "type": "str",
           "required": true,
           "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "Directory of the source AssetBundles the project was converted from (repeatable)"
+        },
+        {
+          "name": "include",
+          "flags": [
+            "--include"
+          ],
+          "dest": "include",
+          "type": "str",
+          "required": false,
+          "nargs": null,
           "repeatable": false,
-          "default": null
+          "default": "*",
+          "help": "File name pattern of the bundles to read (default: all)"
+        },
+        {
+          "name": "jobs",
+          "flags": [
+            "--jobs"
+          ],
+          "dest": "jobs",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 4,
+          "help": "Processes that read bundles"
+        },
+        {
+          "name": "allow-beyond-atlas",
+          "flags": [
+            "--allow-beyond-atlas"
+          ],
+          "dest": "allow_beyond_atlas",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Also repair packed Sprites whose full rect crosses the atlas edge"
         },
         {
           "name": "output",
           "flags": [
-            "--output",
-            "--out"
+            "--output"
           ],
-          "dest": "out",
+          "dest": "output",
           "type": "str",
           "required": true,
           "nargs": null,
           "repeatable": false,
-          "default": null
+          "default": null,
+          "help": "New directory for trimmed-sprites.json and the original files"
+        },
+        {
+          "name": "apply",
+          "flags": [
+            "--apply"
+          ],
+          "dest": "apply",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Write the project (originals kept under before/)"
         }
       ],
       "exclusiveGroups": []
@@ -4264,7 +4770,7 @@
     {
       "module": "asset",
       "action": "resource-probe",
-      "usage": "usage: grea asset resource-probe [-h] --candidate CANDIDATE --expected-manifest EXPECTED_MANIFEST (--spine SPINE | --shader SHADER) --output OUT",
+      "usage": "usage: grea asset resource-probe [-h] --candidate CANDIDATE --expected-manifest EXPECTED_MANIFEST --shader SHADER --output OUT",
       "description": "Prepare a minimal native resource probe from exact frozen candidate closures",
       "parameters": [
         {
@@ -4292,28 +4798,17 @@
           "default": null
         },
         {
-          "name": "spine",
-          "flags": [
-            "--spine"
-          ],
-          "dest": "spine",
-          "type": "str",
-          "required": false,
-          "nargs": null,
-          "repeatable": true,
-          "default": null
-        },
-        {
           "name": "shader",
           "flags": [
             "--shader"
           ],
           "dest": "shader",
           "type": "str",
-          "required": false,
+          "required": true,
           "nargs": null,
           "repeatable": false,
-          "default": null
+          "default": null,
+          "help": "Exact preserved EffectAsset source ID from the frozen candidate catalog"
         },
         {
           "name": "output",
@@ -4329,15 +4824,7 @@
           "default": null
         }
       ],
-      "exclusiveGroups": [
-        {
-          "required": true,
-          "options": [
-            "spine",
-            "shader"
-          ]
-        }
-      ]
+      "exclusiveGroups": []
     },
     {
       "module": "asset",
@@ -4368,6 +4855,93 @@
           "nargs": null,
           "repeatable": false,
           "default": null
+        }
+      ],
+      "exclusiveGroups": []
+    },
+    {
+      "module": "asset",
+      "action": "restore-material-curves",
+      "usage": "usage: grea asset restore-material-curves [-h] --project PROJECT --bundles BUNDLES [--include INCLUDE] [--jobs JOBS] --output OUTPUT [--apply]",
+      "description": "Rebuild material property curves that an export merged under a placeholder name.",
+      "parameters": [
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Converted Unity project to check"
+        },
+        {
+          "name": "bundles",
+          "flags": [
+            "--bundles"
+          ],
+          "dest": "bundles",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "Directory of the source AssetBundles the project was converted from (repeatable)"
+        },
+        {
+          "name": "include",
+          "flags": [
+            "--include"
+          ],
+          "dest": "include",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": "*",
+          "help": "File name pattern of the bundles to read (default: all)"
+        },
+        {
+          "name": "jobs",
+          "flags": [
+            "--jobs"
+          ],
+          "dest": "jobs",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 4,
+          "help": "Processes that read bundles"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for material-curves.json and the original files"
+        },
+        {
+          "name": "apply",
+          "flags": [
+            "--apply"
+          ],
+          "dest": "apply",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Write the project (originals kept under before/)"
         }
       ],
       "exclusiveGroups": []
@@ -4535,7 +5109,7 @@
       "module": "asset",
       "action": "spine-upgrade",
       "usage": "usage: grea asset spine-upgrade [-h] --input INPUT --output OUTPUT [--format {json}] [--list LIST] [--target-version TARGET_VERSION]",
-      "description": "Convert Spine 3.8 binary skeleton data to Spine 4.2 JSON with the clean-room converter.",
+      "description": "Convert Spine 3.8 binary or JSON skeleton data to Spine 4.3 JSON with the clean-room converter.",
       "parameters": [
         {
           "name": "input",
@@ -4548,7 +5122,7 @@
           "nargs": null,
           "repeatable": false,
           "default": null,
-          "help": "Source .skel/.skel.bytes file or directory (searched recursively)"
+          "help": "Source .skel/.skel.bytes/.json file, or a directory searched for .skel/.skel.bytes"
         },
         {
           "name": "output",
@@ -4577,7 +5151,7 @@
             "json"
           ],
           "default": "json",
-          "help": "Output format (4.2 JSON)"
+          "help": "Output format (JSON)"
         },
         {
           "name": "list",
@@ -4590,7 +5164,7 @@
           "nargs": null,
           "repeatable": false,
           "default": null,
-          "help": "UTF-8 file of source paths relative to --input to convert instead of a full scan"
+          "help": "UTF-8 file of source paths (.json allowed) relative to --input to convert instead of a full scan"
         },
         {
           "name": "target-version",
@@ -4602,8 +5176,8 @@
           "required": false,
           "nargs": null,
           "repeatable": false,
-          "default": "4.2.43",
-          "help": "Value written to skeleton.spine (a 4.2 version; runtimes check major.minor)"
+          "default": "4.3.26",
+          "help": "Value written to skeleton.spine: a 4.3 version (GREA standard) or 4.2.x; runtimes check major.minor"
         }
       ],
       "exclusiveGroups": []
@@ -4611,7 +5185,7 @@
     {
       "module": "asset",
       "action": "spine-upgrade-official",
-      "usage": "usage: grea asset spine-upgrade-official [-h] --editor EDITOR [--from FROM_VERSION] [--to TO_VERSION] --input INPUT --output OUTPUT [--format {json,binary,both}] [--jobs JOBS] [--list LIST] [--timeout TIMEOUT] [--keep-work]",
+      "usage": "usage: grea asset spine-upgrade-official [-h] --editor EDITOR [--from FROM_VERSION] [--to TO_VERSION] --input INPUT --output OUTPUT [--format {json,binary,both}] [--jobs JOBS] [--batch BATCH] [--list LIST] [--timeout TIMEOUT] [--keep-work]",
       "description": "Upgrade Spine binary skeletons by importing and re-exporting them with the user's Spine editor.",
       "parameters": [
         {
@@ -4650,8 +5224,8 @@
           "required": false,
           "nargs": null,
           "repeatable": false,
-          "default": "4.2.43",
-          "help": "Editor version used for export"
+          "default": "4.3.26",
+          "help": "Editor version used for export (GREA standard: Spine 4.3.26)"
         },
         {
           "name": "input",
@@ -4710,6 +5284,19 @@
           "help": "Parallel editor processes (1..32)"
         },
         {
+          "name": "batch",
+          "flags": [
+            "--batch"
+          ],
+          "dest": "batch",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 16,
+          "help": "Skeletons per editor process (1..256); one editor start per step and batch"
+        },
+        {
           "name": "list",
           "flags": [
             "--list"
@@ -4733,7 +5320,7 @@
           "nargs": null,
           "repeatable": false,
           "default": 600,
-          "help": "Seconds allowed for each editor step"
+          "help": "Seconds allowed for one editor step, plus 60 per file in its batch"
         },
         {
           "name": "keep-work",
@@ -5337,6 +5924,54 @@
           "nargs": null,
           "repeatable": false,
           "default": null
+        }
+      ],
+      "exclusiveGroups": []
+    },
+    {
+      "module": "asset",
+      "action": "use-package-tmp-shaders",
+      "usage": "usage: grea asset use-package-tmp-shaders [-h] --project PROJECT --output OUTPUT [--apply]",
+      "description": "Replace recovered TextMesh Pro Shaders whose mesh layout the installed package no longer writes.",
+      "parameters": [
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Converted Unity project to check"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for tmp-shaders.json and the original files"
+        },
+        {
+          "name": "apply",
+          "flags": [
+            "--apply"
+          ],
+          "dest": "apply",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Write the project (originals kept under before/)"
         }
       ],
       "exclusiveGroups": []
@@ -8660,7 +9295,7 @@
     {
       "module": "code",
       "action": "emit",
-      "usage": "usage: grea code emit [-h] --source SOURCE (--code-model CODE_MODEL | --module-contract MODULE_CONTRACT | --module-profile MODULE_PROFILE) [--reuse-from REUSE_FROM] [--expected-manifest EXPECTED_MANIFEST] [--configuration-table CONFIGURATION_TABLE] [--namespace NAMESPACE] [--numeric-field NUMERIC_FIELD] [--cocos-code-language {ts,js}] --output OUT",
+      "usage": "usage: grea code emit [-h] --source SOURCE (--code-model CODE_MODEL | --module-contract MODULE_CONTRACT | --module-profile MODULE_PROFILE) [--reuse-from REUSE_FROM] [--expected-manifest EXPECTED_MANIFEST] [--configuration-table CONFIGURATION_TABLE] [--namespace NAMESPACE] [--numeric-field NUMERIC_FIELD] --output OUT",
       "description": "Emit source-bound typed C# modules or legacy numeric field methods; unknown methods stay excluded",
       "parameters": [
         {
@@ -8775,22 +9410,6 @@
           "repeatable": true,
           "default": [],
           "help": "Explicit numeric call-subdomain contract; not a global JS type inference"
-        },
-        {
-          "name": "cocos-code-language",
-          "flags": [
-            "--cocos-code-language"
-          ],
-          "dest": "cocos_code_language",
-          "type": "str",
-          "required": false,
-          "nargs": null,
-          "repeatable": false,
-          "choices": [
-            "ts",
-            "js"
-          ],
-          "default": "ts"
         },
         {
           "name": "output",
@@ -16621,6 +17240,42 @@
     },
     {
       "module": "config",
+      "action": "reference-audit",
+      "usage": "usage: grea config reference-audit [-h] --request REQUEST --output OUT",
+      "description": "List text IDs, error codes and other identifiers that code, tables or the server use but no table defines.",
+      "parameters": [
+        {
+          "name": "request",
+          "flags": [
+            "--request"
+          ],
+          "dest": "request",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "grea-reference-audit/1 JSON: where identifiers are defined and used"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for reference-audit.json and reference-audit.md"
+        }
+      ],
+      "exclusiveGroups": []
+    },
+    {
+      "module": "config",
       "action": "schema-compare",
       "usage": "usage: grea config schema-compare [-h] --before-schema BEFORE_SCHEMA --after-schema AFTER_SCHEMA [--before-input BEFORE_INPUT] [--after-input AFTER_INPUT]",
       "description": "",
@@ -20362,87 +21017,6 @@
     },
     {
       "module": "project",
-      "action": "cocos-project",
-      "usage": "usage: grea project cocos-project [-h] --output OUTPUT [--name NAME] [--width WIDTH] [--height HEIGHT] [--creator-version CREATOR_VERSION] [--audit-project AUDIT_PROJECT]",
-      "description": "Generate a create-only Creator 3.8.8 five-layer Signal Counter project.",
-      "parameters": [
-        {
-          "name": "output",
-          "flags": [
-            "--output"
-          ],
-          "dest": "output",
-          "type": "Path",
-          "required": true,
-          "nargs": null,
-          "repeatable": false,
-          "default": null
-        },
-        {
-          "name": "name",
-          "flags": [
-            "--name"
-          ],
-          "dest": "name",
-          "type": "str",
-          "required": false,
-          "nargs": null,
-          "repeatable": false,
-          "default": "Signal Counter"
-        },
-        {
-          "name": "width",
-          "flags": [
-            "--width"
-          ],
-          "dest": "width",
-          "type": "int",
-          "required": false,
-          "nargs": null,
-          "repeatable": false,
-          "default": 750
-        },
-        {
-          "name": "height",
-          "flags": [
-            "--height"
-          ],
-          "dest": "height",
-          "type": "int",
-          "required": false,
-          "nargs": null,
-          "repeatable": false,
-          "default": 1334
-        },
-        {
-          "name": "creator-version",
-          "flags": [
-            "--creator-version"
-          ],
-          "dest": "creator_version",
-          "type": "str",
-          "required": false,
-          "nargs": null,
-          "repeatable": false,
-          "default": "3.8.8"
-        },
-        {
-          "name": "audit-project",
-          "flags": [
-            "--audit-project"
-          ],
-          "dest": "audit_project",
-          "type": "Path",
-          "required": false,
-          "nargs": null,
-          "repeatable": false,
-          "default": null
-        }
-      ],
-      "exclusiveGroups": []
-    },
-    {
-      "module": "project",
       "action": "forecast-unity-gaps",
       "usage": "usage: grea project forecast-unity-gaps [-h] --project PROJECT [--focus FOCUS] --output OUT",
       "description": "List the recovery gaps an imported assemble-unity-sources project will reach (load, lifecycle, per-frame, focus) from its compiled IL",
@@ -23415,6 +23989,94 @@
     },
     {
       "module": "qa",
+      "action": "captures-compare",
+      "usage": "usage: grea qa captures-compare [-h] --old OLD --new NEW [--per-window PER_WINDOW] [--limit LIMIT] [--minimum MINIMUM] --output OUT",
+      "description": "Pair the pictures of two suite runs and rank them by change",
+      "parameters": [
+        {
+          "name": "old",
+          "flags": [
+            "--old"
+          ],
+          "dest": "old",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Earlier suite results.json or its directory"
+        },
+        {
+          "name": "new",
+          "flags": [
+            "--new"
+          ],
+          "dest": "new",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Later suite results.json or its directory"
+        },
+        {
+          "name": "per-window",
+          "flags": [
+            "--per-window"
+          ],
+          "dest": "per_window",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 2,
+          "help": "Most changed pairs shown for one window (default 2)"
+        },
+        {
+          "name": "limit",
+          "flags": [
+            "--limit"
+          ],
+          "dest": "limit",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 200,
+          "help": "Pairs on the page (default 200)"
+        },
+        {
+          "name": "minimum",
+          "flags": [
+            "--minimum"
+          ],
+          "dest": "minimum",
+          "type": "float",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 0.0,
+          "help": "Hide pairs with a smaller changed share (0-1)"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for index.html and captures-compare.json"
+        }
+      ],
+      "exclusiveGroups": []
+    },
+    {
+      "module": "qa",
       "action": "collect",
       "usage": "usage: grea qa collect [-h] --project PROJECT --build BUILD --profile PROFILE --expected-owner EXPECTED_OWNER [--run RUN] [--output OUT]",
       "description": "",
@@ -24489,7 +25151,7 @@
     {
       "module": "qa",
       "action": "progression-suite",
-      "usage": "usage: grea qa progression-suite [-h] --manifest MANIFEST --output OUT [--only ID [ID ...]] [--tag TAG] [--baseline BASELINE]",
+      "usage": "usage: grea qa progression-suite [-h] --manifest MANIFEST --output OUT [--only ID [ID ...]] [--tag TAG] [--baseline BASELINE] [--foreground] [--workers WORKERS] [--rerun N] [--capture-windows]",
       "description": "Run a background Player progression suite with isolated saves and cold readbacks",
       "parameters": [
         {
@@ -24557,6 +25219,120 @@
           "repeatable": false,
           "default": null,
           "help": "Previous results.json to reuse"
+        },
+        {
+          "name": "foreground",
+          "flags": [
+            "--foreground"
+          ],
+          "dest": "foreground",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Launch visible Players (app without LSBackgroundOnly, no -batchmode) to watch the run"
+        },
+        {
+          "name": "workers",
+          "flags": [
+            "--workers"
+          ],
+          "dest": "workers",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Maximum parallel Players for this run"
+        },
+        {
+          "name": "rerun",
+          "flags": [
+            "--rerun"
+          ],
+          "dest": "rerun",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Run failed cases again up to N times (0-5) after the first pass, overriding runner.rerun.max"
+        },
+        {
+          "name": "capture-windows",
+          "flags": [
+            "--capture-windows"
+          ],
+          "dest": "capture_windows",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Photograph every window the selected cases open, using runner.captureWindows or its defaults"
+        }
+      ],
+      "exclusiveGroups": []
+    },
+    {
+      "module": "qa",
+      "action": "report",
+      "usage": "usage: grea qa report [-h] --input INPUT [--inventory INVENTORY] [--previous PREVIOUS] --output OUT",
+      "description": "Merge QA results into one report with failure classes and coverage",
+      "parameters": [
+        {
+          "name": "input",
+          "flags": [
+            "--input"
+          ],
+          "dest": "input",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "Repeatable results.json / report.json / GREA_STEPS_RESULT file, or the directory holding one"
+        },
+        {
+          "name": "inventory",
+          "flags": [
+            "--inventory"
+          ],
+          "dest": "inventory",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Project inventory (grea-qa-inventory/1) of windows, protocol commands and tags"
+        },
+        {
+          "name": "previous",
+          "flags": [
+            "--previous"
+          ],
+          "dest": "previous",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Earlier report.json built from the same inputs in the same order, for comparison"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Fresh directory for report.json and report.md"
         }
       ],
       "exclusiveGroups": []
@@ -24655,8 +25431,181 @@
     },
     {
       "module": "qa",
+      "action": "steps-check",
+      "usage": "usage: grea qa steps-check [-h] --scenarios SCENARIOS [--extension EXTENSION] [--output OUT]",
+      "description": "Validate UI step scenarios against the GreaStepRunner rules",
+      "parameters": [
+        {
+          "name": "scenarios",
+          "flags": [
+            "--scenarios"
+          ],
+          "dest": "scenarios",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "Repeatable scenario file or directory (searched for *.json)"
+        },
+        {
+          "name": "extension",
+          "flags": [
+            "--extension"
+          ],
+          "dest": "extension",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Project extension declaration (grea-steps-extension/1)"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Fresh directory for report.json"
+        }
+      ],
+      "exclusiveGroups": []
+    },
+    {
+      "module": "qa",
+      "action": "steps-stage",
+      "usage": "usage: grea qa steps-stage [-h] --project PROJECT --output OUT [--directory DIRECTORY] [--replace]",
+      "description": "Stage the GreaStepRunner Player runtime into a source overlay",
+      "parameters": [
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Unity project root (contains Assets and ProjectSettings)"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Fresh overlay directory for the runtime and apply.json"
+        },
+        {
+          "name": "directory",
+          "flags": [
+            "--directory"
+          ],
+          "dest": "directory",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": "Assets/GreaSteps",
+          "help": "Assets directory for the runtime"
+        },
+        {
+          "name": "replace",
+          "flags": [
+            "--replace"
+          ],
+          "dest": "replace",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Replace an existing staged runtime"
+        }
+      ],
+      "exclusiveGroups": []
+    },
+    {
+      "module": "qa",
+      "action": "text-audit",
+      "usage": "usage: grea qa text-audit [-h] --results RESULTS [--pattern ID=REGEX] [--ignore REGEX] --output OUT",
+      "description": "Find raw text IDs, unfilled placeholders and program values shown to the player",
+      "parameters": [
+        {
+          "name": "results",
+          "flags": [
+            "--results"
+          ],
+          "dest": "results",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "Suite results.json or its directory (repeatable)"
+        },
+        {
+          "name": "pattern",
+          "flags": [
+            "--pattern"
+          ],
+          "dest": "pattern",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": [],
+          "help": "Extra text a player should never see, e.g. missing-text='not in text table' (repeatable)"
+        },
+        {
+          "name": "ignore",
+          "flags": [
+            "--ignore"
+          ],
+          "dest": "ignore",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": [],
+          "help": "Displayed text to accept (repeatable)"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for text-audit.json and text-audit.md"
+        }
+      ],
+      "exclusiveGroups": []
+    },
+    {
+      "module": "qa",
       "action": "ui-smoke-report",
-      "usage": "usage: grea qa ui-smoke-report [-h] --input INPUT [--baseline BASELINE] --output OUT",
+      "usage": "usage: grea qa ui-smoke-report [-h] --input INPUT [--baseline BASELINE] [--text-pattern ID=REGEX] [--text-ignore REGEX] --output OUT",
       "description": "Summarize window results and compare prior observations",
       "parameters": [
         {
@@ -24684,6 +25633,32 @@
           "repeatable": false,
           "default": null,
           "help": "Previous report.json, run directory or legacy windows.jsonl"
+        },
+        {
+          "name": "text-pattern",
+          "flags": [
+            "--text-pattern"
+          ],
+          "dest": "text_pattern",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": [],
+          "help": "Extra text a player should never see (repeatable)"
+        },
+        {
+          "name": "text-ignore",
+          "flags": [
+            "--text-ignore"
+          ],
+          "dest": "text_ignore",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": [],
+          "help": "Displayed text to accept (repeatable)"
         },
         {
           "name": "output",
@@ -27067,63 +28042,6 @@
     },
     {
       "module": "source",
-      "action": "cocos-convert",
-      "usage": "usage: grea source cocos-convert [-h] --input INPUT --output OUTPUT --source-version SOURCE_VERSION [--asset-map ASSET_MAP]",
-      "description": "Finite Creator 2.4 serialized Node/Scene/Prefab to 3.8 candidate conversion.\n\nNot a generic engine/runtime converter. Unsupported data prevents target graph publication.",
-      "parameters": [
-        {
-          "name": "input",
-          "flags": [
-            "--input"
-          ],
-          "dest": "input",
-          "type": "Path",
-          "required": true,
-          "nargs": null,
-          "repeatable": false,
-          "default": null
-        },
-        {
-          "name": "output",
-          "flags": [
-            "--output"
-          ],
-          "dest": "output",
-          "type": "Path",
-          "required": true,
-          "nargs": null,
-          "repeatable": false,
-          "default": null
-        },
-        {
-          "name": "source-version",
-          "flags": [
-            "--source-version"
-          ],
-          "dest": "source_version",
-          "type": "str",
-          "required": true,
-          "nargs": null,
-          "repeatable": false,
-          "default": null
-        },
-        {
-          "name": "asset-map",
-          "flags": [
-            "--asset-map"
-          ],
-          "dest": "asset_map",
-          "type": "Path",
-          "required": false,
-          "nargs": null,
-          "repeatable": false,
-          "default": null
-        }
-      ],
-      "exclusiveGroups": []
-    },
-    {
-      "module": "source",
       "action": "cocos-modules",
       "usage": "usage: grea source cocos-modules [-h] --input INPUT --output OUTPUT --adapter {browserify-table-v1,define-browserify-v1,define-factory-candidates-v1,system-register-v1} [--scope-only] [--expected-sha EXPECTED_SHA]",
       "description": "AST-only module/RF evidence. Requires Node and the separately pinned Acorn provider.",
@@ -27202,7 +28120,7 @@
     {
       "module": "source",
       "action": "convert",
-      "usage": "usage: grea source convert [-h] [--unity-system-fonts {coretext}] [--source SOURCE] [--format {none,grea}] [--layout LAYOUT] [--source-family {auto,cocos,unity,laya,layaair,egret,eraget,custom,other}] [--provider-python PROVIDER_PYTHON] [--asset-ripper ASSET_RIPPER] [--unity-editable-shaders] [--provider-budget-seconds PROVIDER_BUDGET_SECONDS] [--unity-object-value-limit UNITY_OBJECT_VALUE_LIMIT] [--unity-container-value-limit UNITY_CONTAINER_VALUE_LIMIT] [--unity-texture-cache UNITY_TEXTURE_CACHE] [--unity-quarantine-invalid-textures] [--unity-dependency-manifest UNITY_DEPENDENCY_MANIFEST] [--unity-export-scope {reachable,all}] [--unity-prepared-textures UNITY_PREPARED_TEXTURES] [--unity-reuse-provider-export UNITY_REUSE_PROVIDER_EXPORT] [--unity-reuse-inspection UNITY_REUSE_INSPECTION] [--unity-code-evidence UNITY_CODE_EVIDENCE] [--unity-schema-manifest UNITY_SCHEMA_MANIFEST] [--code-source CODE_SOURCE] [--module-contract MODULE_CONTRACT] [--module-selectors MODULE_SELECTORS] [--configuration-table CONFIGURATION_TABLE] [--reuse-candidate REUSE_CANDIDATE] [--expected-candidate EXPECTED_CANDIDATE] [--numeric-code-contract NUMERIC_CODE_CONTRACT] [--cocos-code-language {ts,js}] [--reuse-source-stages REUSE_SOURCE_STAGES] [--input-set INPUT_SET] [--target {unity,cocos,unity6,cocos38,both,unity-6000.6.2f1-ugui,cocos-3.8.8}] [--package] [--out OUT] [--resume RESUME] [--recipe RECIPE] [--offline] [--namespace NAMESPACE] [--source-profile PROFILE] [--asset-index ASSET_INDEX | --all-assets] [--dependency-source DEPENDENCY_SOURCE] [--evidence-source EVIDENCE_SOURCE] [--bindings BINDINGS] [--animation ANIMATION] [--native] [--native-out NATIVE_OUT] [--unity-editor UNITY_EDITOR] [--creator-editor CREATOR_EDITOR] [--native-budget-seconds NATIVE_BUDGET_SECONDS] [--remote-manifest REMOTE_MANIFEST] [--remote-cache-root REMOTE_CACHE_ROOT] [--acquisition-out ACQUISITION_OUT] [--remote-budget-seconds REMOTE_BUDGET_SECONDS]",
+      "usage": "usage: grea source convert [-h] [--unity-system-fonts {coretext}] [--native-unity-controls] [--source SOURCE] [--format {none,grea}] [--layout LAYOUT] [--source-family {auto,cocos,unity,laya,layaair,egret,eraget,custom,other}] [--provider-python PROVIDER_PYTHON] [--asset-ripper ASSET_RIPPER] [--unity-editable-shaders] [--provider-budget-seconds PROVIDER_BUDGET_SECONDS] [--unity-object-value-limit UNITY_OBJECT_VALUE_LIMIT] [--unity-container-value-limit UNITY_CONTAINER_VALUE_LIMIT] [--unity-texture-cache UNITY_TEXTURE_CACHE] [--unity-quarantine-invalid-textures] [--unity-dependency-manifest UNITY_DEPENDENCY_MANIFEST] [--unity-export-scope {reachable,all}] [--unity-prepared-textures UNITY_PREPARED_TEXTURES] [--unity-reuse-provider-export UNITY_REUSE_PROVIDER_EXPORT] [--unity-reuse-inspection UNITY_REUSE_INSPECTION] [--unity-code-evidence UNITY_CODE_EVIDENCE] [--unity-schema-manifest UNITY_SCHEMA_MANIFEST] [--code-source CODE_SOURCE] [--module-contract MODULE_CONTRACT] [--module-selectors MODULE_SELECTORS] [--configuration-table CONFIGURATION_TABLE] [--reuse-candidate REUSE_CANDIDATE] [--expected-candidate EXPECTED_CANDIDATE] [--numeric-code-contract NUMERIC_CODE_CONTRACT] [--reuse-source-stages REUSE_SOURCE_STAGES] [--input-set INPUT_SET] [--target {unity,unity6,unity-6000.6.2f1-ugui}] [--package] [--out OUT] [--resume RESUME] [--recipe RECIPE] [--offline] [--namespace NAMESPACE] [--source-profile PROFILE] [--asset-index ASSET_INDEX | --all-assets] [--dependency-source DEPENDENCY_SOURCE] [--evidence-source EVIDENCE_SOURCE] [--bindings BINDINGS] [--animation ANIMATION] [--native] [--native-out NATIVE_OUT] [--unity-editor UNITY_EDITOR] [--native-budget-seconds NATIVE_BUDGET_SECONDS] [--remote-manifest REMOTE_MANIFEST] [--remote-cache-root REMOTE_CACHE_ROOT] [--acquisition-out ACQUISITION_OUT] [--remote-budget-seconds REMOTE_BUDGET_SECONDS]",
       "description": "Convert local sources into an isolated project candidate. Expanded inputs default to 2048 MiB per batch and 128 MiB per package entry. An explicit input set can set its combined budget.",
       "parameters": [
         {
@@ -27220,6 +28138,19 @@
           ],
           "default": null,
           "help": "Resolve Cocos 2.4.15 system Labels on this Mac and generate required Unity SDF faces"
+        },
+        {
+          "name": "native-unity-controls",
+          "flags": [
+            "--native-unity-controls"
+          ],
+          "dest": "native_unity_controls",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Plan Creator 3.x controls and script subclasses of built-in components as native uGUI/TMP components with persistent calls (native code route evaluation; the source runtime also handles input)"
         },
         {
           "name": "source",
@@ -27325,7 +28256,7 @@
           "nargs": 0,
           "repeatable": false,
           "default": false,
-          "help": "Rebuild exact GLES shaders and typed material curves (requires unity-visuals)"
+          "help": "Rebuild exact GLES shaders and typed material curves in the managed UnityPy environment"
         },
         {
           "name": "provider-budget-seconds",
@@ -27579,23 +28510,6 @@
           "help": "Explicit source identity and numeric Label-field or reviewed static Number-method contract; fresh package conversion only"
         },
         {
-          "name": "cocos-code-language",
-          "flags": [
-            "--cocos-code-language"
-          ],
-          "dest": "cocos_code_language",
-          "type": "str",
-          "required": false,
-          "nargs": null,
-          "repeatable": false,
-          "choices": [
-            "ts",
-            "js"
-          ],
-          "default": "ts",
-          "help": "Cocos code output; TypeScript first; JS uses an explicit ESM package boundary"
-        },
-        {
           "name": "reuse-source-stages",
           "flags": [
             "--reuse-source-stages"
@@ -27633,15 +28547,11 @@
           "repeatable": false,
           "choices": [
             "unity",
-            "cocos",
             "unity6",
-            "cocos38",
-            "both",
-            "unity-6000.6.2f1-ugui",
-            "cocos-3.8.8"
+            "unity-6000.6.2f1-ugui"
           ],
           "default": null,
-          "help": "Candidate engine/profile. Unity containers and image resources require a Unity 6 target"
+          "help": "Candidate engine/profile; every conversion targets Unity 6"
         },
         {
           "name": "package",
@@ -27668,7 +28578,7 @@
           "nargs": null,
           "repeatable": false,
           "default": null,
-          "help": "Fresh output directory disjoint from the inputs. Package targets use UnityProject/ and CocosProject/"
+          "help": "Fresh output directory disjoint from the inputs. Package targets use UnityProject/"
         },
         {
           "name": "resume",
@@ -27851,19 +28761,6 @@
           "repeatable": false,
           "default": null,
           "help": "Exact installed Unity executable for --native"
-        },
-        {
-          "name": "creator-editor",
-          "flags": [
-            "--creator-editor"
-          ],
-          "dest": "creator_editor",
-          "type": "str",
-          "required": false,
-          "nargs": null,
-          "repeatable": false,
-          "default": null,
-          "help": "Exact installed CocosCreator executable for --native"
         },
         {
           "name": "native-budget-seconds",
@@ -29028,7 +29925,7 @@
     {
       "module": "source",
       "action": "plan",
-      "usage": "usage: grea source plan [-h] --ir IR [--static-source-bundle STATIC_SOURCE_BUNDLE] [--expected-static-source-bundle EXPECTED_STATIC_SOURCE_BUNDLE] [--system-font-resolution SYSTEM_FONT_RESOLUTION] [--expected-system-font-resolution EXPECTED_SYSTEM_FONT_RESOLUTION] [--static-font-generation STATIC_FONT_GENERATION] [--expected-static-font-generation EXPECTED_STATIC_FONT_GENERATION] [--spine-bindings SPINE_BINDINGS] [--expected-spine-bindings EXPECTED_SPINE_BINDINGS] [--spine-resources SPINE_RESOURCES] --namespace NAMESPACE [--bindings BINDINGS] [--animation ANIMATION] --target-profile {unity-6000.6.2f1-ugui,cocos-3.8.8} --output OUT",
+      "usage": "usage: grea source plan [-h] --ir IR [--static-source-bundle STATIC_SOURCE_BUNDLE] [--expected-static-source-bundle EXPECTED_STATIC_SOURCE_BUNDLE] [--system-font-resolution SYSTEM_FONT_RESOLUTION] [--expected-system-font-resolution EXPECTED_SYSTEM_FONT_RESOLUTION] [--static-font-generation STATIC_FONT_GENERATION] [--expected-static-font-generation EXPECTED_STATIC_FONT_GENERATION] --namespace NAMESPACE [--bindings BINDINGS] [--animation ANIMATION] --target-profile {unity-6000.6.2f1-ugui} --output OUT",
       "description": "",
       "parameters": [
         {
@@ -29122,45 +30019,6 @@
           "help": "Expected generated SDF receipt SHA-256"
         },
         {
-          "name": "spine-bindings",
-          "flags": [
-            "--spine-bindings"
-          ],
-          "dest": "spine_bindings",
-          "type": "str",
-          "required": false,
-          "nargs": null,
-          "repeatable": false,
-          "default": null,
-          "help": "Pinned source component and resource emission receipt for Creator"
-        },
-        {
-          "name": "expected-spine-bindings",
-          "flags": [
-            "--expected-spine-bindings"
-          ],
-          "dest": "expected_spine_bindings",
-          "type": "str",
-          "required": false,
-          "nargs": null,
-          "repeatable": false,
-          "default": null,
-          "help": "Expected Spine emission receipt SHA-256"
-        },
-        {
-          "name": "spine-resources",
-          "flags": [
-            "--spine-resources"
-          ],
-          "dest": "spine_resources",
-          "type": "str",
-          "required": false,
-          "nargs": null,
-          "repeatable": false,
-          "default": null,
-          "help": "Frozen Creator Spine resource candidate"
-        },
-        {
           "name": "namespace",
           "flags": [
             "--namespace"
@@ -29208,8 +30066,7 @@
           "nargs": null,
           "repeatable": false,
           "choices": [
-            "unity-6000.6.2f1-ugui",
-            "cocos-3.8.8"
+            "unity-6000.6.2f1-ugui"
           ],
           "default": null
         },
@@ -31907,7 +32764,7 @@
     {
       "module": "workflow",
       "action": "init-case",
-      "usage": "usage: grea workflow init-case [-h] --project-dir PROJECT_DIR --source SOURCE --mode {recover,port,fix,reskin,evolve,refactor,performance,deliver,maintain,assess,evidence,research,feature,tuning,prototype,operate} [--required-dimensions REQUIRED_DIMENSIONS] [--source-engine {unknown,unity,cocos,laya,other}] [--engine-version ENGINE_VERSION] [--source-format SOURCE_FORMAT] [--target-platform TARGET_PLATFORM] [--acceptance-profile {scoped,migration_no_regression,final_native_exit}] [--target-engine {unity,cocos,none}] [--backend {none,go}] [--lifecycle-stage {research,recover,reskin,develop,iterate,release,operate}] [--work-mode {faithful,reskin,feature,tuning,prototype,operate}] [--delivery-level {report,candidate,native_project,playable,release_candidate,operations_preview}] [--change-contract CHANGE_CONTRACT]",
+      "usage": "usage: grea workflow init-case [-h] --project-dir PROJECT_DIR --source SOURCE --mode {recover,port,fix,reskin,evolve,refactor,performance,deliver,maintain,assess,evidence,research,feature,tuning,prototype,operate,test} [--required-dimensions REQUIRED_DIMENSIONS] [--source-engine {unknown,unity,cocos,laya,other}] [--engine-version ENGINE_VERSION] [--source-format SOURCE_FORMAT] [--target-platform TARGET_PLATFORM] [--acceptance-profile {scoped,migration_no_regression,final_native_exit}] [--target-engine {unity,none}] [--backend {none,go}] [--lifecycle-stage {research,recover,reskin,develop,iterate,test,release,operate}] [--work-mode {faithful,reskin,feature,tuning,prototype,operate}] [--delivery-level {report,candidate,native_project,playable,release_candidate,operations_preview}] [--change-contract CHANGE_CONTRACT]",
       "description": "Create a project-local immutable baseline and explicit required acceptance dimensions. Existing cases are not overwritten.",
       "parameters": [
         {
@@ -31960,7 +32817,8 @@
             "feature",
             "tuning",
             "prototype",
-            "operate"
+            "operate",
+            "test"
           ],
           "help": "Task intent used to select the workflow and its required evidence."
         },
@@ -32060,7 +32918,6 @@
           "repeatable": false,
           "choices": [
             "unity",
-            "cocos",
             "none"
           ],
           "help": "Requested client engine. Use none for a backend-only target."
@@ -32097,6 +32954,7 @@
             "reskin",
             "develop",
             "iterate",
+            "test",
             "release",
             "operate"
           ],
@@ -32189,7 +33047,8 @@
               "feature",
               "tuning",
               "prototype",
-              "operate"
+              "operate",
+              "test"
             ]
           },
           "required_dimensions": {
@@ -32253,7 +33112,6 @@
             "description": "Requested client engine. Use none for a backend-only target.",
             "enum": [
               "unity",
-              "cocos",
               "none"
             ],
             "default": "unity"
@@ -32278,6 +33136,7 @@
               "reskin",
               "develop",
               "iterate",
+              "test",
               "release",
               "operate"
             ]
@@ -32675,7 +33534,7 @@
     {
       "module": "workflow",
       "action": "plan-workflow",
-      "usage": "usage: grea workflow plan-workflow [-h] --mode {recover,port,fix,reskin,evolve,refactor,performance,deliver,maintain,assess,evidence,research,feature,tuning,prototype,operate} [--source-engine {unknown,unity,cocos,laya,other}] [--engine-version ENGINE_VERSION] [--source-format SOURCE_FORMAT] [--target-platform TARGET_PLATFORM] [--acceptance-profile {scoped,migration_no_regression,final_native_exit}] [--target-engine {unity,cocos,none}] [--backend {none,go}] [--legacy-steps | --no-legacy-steps] [--lifecycle-stage {research,recover,reskin,develop,iterate,release,operate}] [--work-mode {faithful,reskin,feature,tuning,prototype,operate}] [--delivery-level {report,candidate,native_project,playable,release_candidate,operations_preview}] [--change-contract CHANGE_CONTRACT]",
+      "usage": "usage: grea workflow plan-workflow [-h] --mode {recover,port,fix,reskin,evolve,refactor,performance,deliver,maintain,assess,evidence,research,feature,tuning,prototype,operate,test} [--source-engine {unknown,unity,cocos,laya,other}] [--engine-version ENGINE_VERSION] [--source-format SOURCE_FORMAT] [--target-platform TARGET_PLATFORM] [--acceptance-profile {scoped,migration_no_regression,final_native_exit}] [--target-engine {unity,none}] [--backend {none,go}] [--legacy-steps | --no-legacy-steps] [--lifecycle-stage {research,recover,reskin,develop,iterate,test,release,operate}] [--work-mode {faithful,reskin,feature,tuning,prototype,operate}] [--delivery-level {report,candidate,native_project,playable,release_candidate,operations_preview}] [--change-contract CHANGE_CONTRACT]",
       "description": "Select source/target-specific research, client or Go backend steps, dimensions and references; does not execute the plan.",
       "parameters": [
         {
@@ -32704,7 +33563,8 @@
             "feature",
             "tuning",
             "prototype",
-            "operate"
+            "operate",
+            "test"
           ],
           "help": "Task intent used to select the workflow and its required evidence."
         },
@@ -32792,7 +33652,6 @@
           "repeatable": false,
           "choices": [
             "unity",
-            "cocos",
             "none"
           ],
           "help": "Requested client engine. Use none for a backend-only target."
@@ -32842,6 +33701,7 @@
             "reskin",
             "develop",
             "iterate",
+            "test",
             "release",
             "operate"
           ],
@@ -32924,7 +33784,8 @@
               "feature",
               "tuning",
               "prototype",
-              "operate"
+              "operate",
+              "test"
             ]
           },
           "source_engine": {
@@ -32970,7 +33831,6 @@
             "description": "Requested client engine. Use none for a backend-only target.",
             "enum": [
               "unity",
-              "cocos",
               "none"
             ],
             "default": "unity"
@@ -33000,6 +33860,7 @@
               "reskin",
               "develop",
               "iterate",
+              "test",
               "release",
               "operate"
             ]
@@ -33395,7 +34256,7 @@
     {
       "module": "workflow",
       "action": "start-case-revision",
-      "usage": "usage: grea workflow start-case-revision [-h] --case-dir CASE_DIR --candidate-root CANDIDATE_ROOT --candidate-files CANDIDATE_FILES --platform PLATFORM --qa-profile QA_PROFILE [--build-manifest BUILD_MANIFEST] [--build-id BUILD_ID] [--source SOURCE] [--mode {recover,port,fix,reskin,evolve,refactor,performance,deliver,maintain,assess,evidence,research,feature,tuning,prototype,operate}] [--required-dimensions-override REQUIRED_DIMENSIONS_OVERRIDE] [--lifecycle-stage {research,recover,reskin,develop,iterate,release,operate}] [--work-mode {faithful,reskin,feature,tuning,prototype,operate}] [--delivery-level {report,candidate,native_project,playable,release_candidate,operations_preview}] [--change-contract CHANGE_CONTRACT]",
+      "usage": "usage: grea workflow start-case-revision [-h] --case-dir CASE_DIR --candidate-root CANDIDATE_ROOT --candidate-files CANDIDATE_FILES --platform PLATFORM --qa-profile QA_PROFILE [--build-manifest BUILD_MANIFEST] [--build-id BUILD_ID] [--source SOURCE] [--mode {recover,port,fix,reskin,evolve,refactor,performance,deliver,maintain,assess,evidence,research,feature,tuning,prototype,operate,test}] [--required-dimensions-override REQUIRED_DIMENSIONS_OVERRIDE] [--lifecycle-stage {research,recover,reskin,develop,iterate,test,release,operate}] [--work-mode {faithful,reskin,feature,tuning,prototype,operate}] [--delivery-level {report,candidate,native_project,playable,release_candidate,operations_preview}] [--change-contract CHANGE_CONTRACT]",
       "description": "Freeze an explicit candidate selection and optional build identity as a new immutable revision; preserves old records.",
       "parameters": [
         {
@@ -33520,7 +34381,8 @@
             "feature",
             "tuning",
             "prototype",
-            "operate"
+            "operate",
+            "test"
           ],
           "help": "Workflow intent for the revision. Omit to retain the case intent."
         },
@@ -33552,6 +34414,7 @@
             "reskin",
             "develop",
             "iterate",
+            "test",
             "release",
             "operate"
           ],
@@ -33681,7 +34544,8 @@
               "feature",
               "tuning",
               "prototype",
-              "operate"
+              "operate",
+              "test"
             ]
           },
           "required_dimensions_override": {
@@ -33714,6 +34578,7 @@
               "reskin",
               "develop",
               "iterate",
+              "test",
               "release",
               "operate"
             ]

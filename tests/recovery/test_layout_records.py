@@ -9,8 +9,8 @@ from grea.recovery.pipeline.package import convert_package
 class LayoutRecordTests(unittest.TestCase):
     def test_generated_docs_describe_layout_and_real_modules(self):
         with tempfile.TemporaryDirectory() as temp:
-            root=Path(temp).resolve();convert_package(fixture(root/'source').parent,'both',root/'out')
-            for name,module in [('UnityProject','UI'),('CocosProject','UI')]:
+            root=Path(temp).resolve();convert_package(fixture(root/'source').parent,'unity6',root/'out')
+            for name,module in [('UnityProject','UI')]:
                 project=root/'out'/name;structure=(project/'Docs/PROJECT-STRUCTURE.md').read_text()
                 self.assertIn('grea-project-layout/2.3.0',structure);self.assertIn('| '+module+' |',structure)
                 table=load(read(project/'Analysis/Mappings/modules.json'))['modules']
@@ -21,7 +21,7 @@ class LayoutRecordTests(unittest.TestCase):
 
     def test_layout_preview_replays_overrides_without_writing_projects(self):
         with tempfile.TemporaryDirectory() as temp:
-            root=Path(temp).resolve();convert_package(fixture(root/'source').parent,'both',root/'out')
+            root=Path(temp).resolve();convert_package(fixture(root/'source').parent,'unity6',root/'out')
             layout=root/'layout.json';write_json(layout,dict(schemaVersion=1,modules=[dict(match='UI',module='Panels')]))
             out=io.StringIO()
             with contextlib.redirect_stdout(out):main(['layout-preview','--conversion',str(root/'out'),'--layout',str(layout),'--out',str(root/'preview')])
@@ -30,8 +30,7 @@ class LayoutRecordTests(unittest.TestCase):
             sprite=next(r for r in rows if r['engine']=='unity' and r['current'].endswith('/panel.png'))
             self.assertEqual(sprite['preview'],'Assets/Game/Content/Images/Panels/panel.png')
             self.assertFalse((root/'preview/UnityProject').exists())
-            unchanged=next(r for r in rows if r['engine']=='creator' and r['current'].endswith('/panel.png'))
-            self.assertEqual(unchanged['preview'],'assets/resources/Textures/Panels/panel.png')
+            self.assertFalse([r for r in rows if r['engine']=='creator'])
 
     def test_layout_migration_pairs_old_and_new_paths_by_guid(self):
         with tempfile.TemporaryDirectory() as temp:

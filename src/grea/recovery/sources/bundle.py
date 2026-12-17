@@ -182,16 +182,20 @@ class Bundle:
     def native_file(self,entry,version):
         key=entry['key'];value=entry['document']['instances'][entry['document']['root']]if entry.get('document')else{}
         name=value.get('_native')
-        if self.source_profile=='cocos-3.4.1-bundle'and entry.get('kind')=='cc.ImageAsset':
+        data=value.get('data')
+        declares_formats=isinstance(data,str) or isinstance(data,dict) and 'fmt' in data
+        if entry.get('kind')=='cc.ImageAsset' and (self.source_profile=='cocos-3.4.1-bundle' or
+                self.source_profile.startswith('cocos-3.') and declares_formats):
             from .cocos34 import image_formats
             declared=image_formats(value.get('data'),entry['sourceId']);available=[]
-            for extension in declared:
-                if extension not in ('.astc','.png','.jpg','.jpeg'):continue
+            # The published PNG/JPEG fallback holds the authored pixels; ASTC is a lossy GPU encoding of the same image.
+            lossless=[e for e in declared if e in ('.png','.jpg','.jpeg')]
+            for extension in lossless+[e for e in declared if e=='.astc']:
                 try:available.append(self.select('native',key,version,extension))
                 except ParseError as error:
                     if error.code!='MISSING_OR_AMBIGUOUS_FILE':raise
             if not available:fail('MISSING_OR_AMBIGUOUS_FILE',entry['sourceId'],'No declared supported image encoding supplied')
-            entry['nativeVariantSelection']=dict(policy='first-declared-supported-available-v1',declared=declared,available=[p.relative_to(self.root).as_posix()for p in available],selected=available[0].relative_to(self.root).as_posix())
+            entry['nativeVariantSelection']=dict(policy='authored-encoding-first-available-v1',declared=declared,available=[p.relative_to(self.root).as_posix()for p in available],selected=available[0].relative_to(self.root).as_posix())
             return available[0]
         if name and not name.startswith('.'):
             if Path(name).name!=name:fail('UNSAFE_NATIVE_NAME',entry['sourceId'],'Native basename must not contain directories')

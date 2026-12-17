@@ -59,23 +59,6 @@ class NativeGeometryTests(unittest.TestCase):
             self.assertIn('SOURCE_PREFAB_REFERENCE_MISMATCH',codes)
             self.assertNotIn('SOURCE_PREFAB_NOT_VERIFIED',codes)
 
-    @unittest.skipUnless(shutil.which('node'),'Node unavailable')
-    def test_asset_batches_bound_concurrency_preserve_order_and_drain_on_first_error(self):
-        adapter=Path(__file__).resolve().parents[2]/'src/grea/recovery/targets/CreatorBatch.js'
-        script=r'''
-const batch=require(process.argv[1]),assert=require('assert');
-(async()=>{
-let active=0,max=0;
-const values=await batch.map([0,1,2,3,4],2,async n=>{active++;max=Math.max(max,active);await new Promise(r=>setTimeout(r,n%2?1:8));active--;return n*3;});
-assert.deepStrictEqual(values,[0,3,6,9,12]);assert.strictEqual(max,2);assert.strictEqual(active,0);
-const started=[];let drained=false,rejected=false;
-try {await batch.map([0,1,2,3],2,async n=>{started.push(n);if(n===0)throw undefined;await new Promise(r=>setImmediate(r));drained=true;});}
-catch(e){rejected=true;assert.strictEqual(e,undefined);assert.strictEqual(drained,true);}
-assert.strictEqual(rejected,true);assert.deepStrictEqual(started,[0,1]);
-})().catch(e=>{console.error(e);process.exitCode=1;});
-'''
-        subprocess.run(['node','-e',script,str(adapter)],capture_output=True,text=True,check=True)
-
     def test_native_alignment_preserves_scaled_pivot_and_rejects_individual_offsets(self):
         layout=dict(layoutType=2,padding=[0,0,0,0])
         parent=dict(size=[300,233.96],anchor=[.5,.5])
@@ -114,42 +97,3 @@ assert.strictEqual(rejected,true);assert.deepStrictEqual(started,[0,1]);
         self.assertEqual(grid_native_extent(grid,dict(size=[240,36]),[child]),(36,None))
         self.assertEqual(grid_native_extent(grid,dict(size=[240,40]),[child])[1],'GRID_CACHED_CONTAINER_HANDOFF')
         self.assertEqual(grid_native_extent(grid,dict(size=[240,36]),[dict(child,scale=[.5,.5,1])])[1],'GRID_SCALED_CHILD_HANDOFF')
-
-    @unittest.skipUnless(shutil.which('node'),'Node unavailable')
-    def test_prefab_collects_all_geometry_differences_without_claiming_verified(self):
-        adapter=Path(__file__).resolve().parents[2]/'src/grea/recovery/targets/CreatorPrefab.js'
-        script=r'''
-const Module=require('module'),load=Module._load;
-class ReadNode {
-constructor(name){this.name=name;this.children=[];this.parent=null;this.active=true;}
-get activeInHierarchy(){return this.active && !!this.parent && this.parent.activeInHierarchy;}
-addComponent(Type){if(Type===ReadUI)return new ReadUI();return new Type();}
-setPosition(){} destroy(){this.parent=null;}
-}
-class ReadScene extends ReadNode {_load(){} _activate(value){this._active=value;} get activeInHierarchy(){return this._active;}}
-class ReadUI {setContentSize(){} setAnchorPoint(){}}
-class ReadCanvas {constructor(){this.enabledInHierarchy=true;}}
-class ReadCamera {} ReadCamera.ProjectionType={ORTHO:0};
-
-Module._load=function(name,...args){const aliases={'./static-richtext.js':'CreatorStaticRichText.js','./owned-import-undo.js':'CreatorOwnedImportUndo.js','./spine-ui-transform.js':'spine/CreatorSpineUITransformBindings.js'};if(aliases[name])name=require('path').join(require('path').dirname(process.argv[1]),aliases[name]);if(name==='cc')return {instantiate:x=>x.data,UITransform:ReadUI,Widget:class {},Node:ReadNode,Scene:ReadScene,Canvas:ReadCanvas,Camera:ReadCamera,Layers:{Enum:{UI_2D:1}}};if(name==='./spine-bindings.js')name=require('path').join(require('path').dirname(process.argv[1]),'spine/creator_spine_binding.js');if(name==='./jobs.js')name=process.argv[2];if(name==='./dynamic-ui.js')name=require('path').join(require('path').dirname(process.argv[1]),'CreatorDynamicUi.js');if(name==='./prefab-instances.js')name=require('path').join(require('path').dirname(process.argv[1]),'CreatorPrefabInstances.js');return load.call(this,name,...args);};
-const adapter=require(process.argv[1]);
-const make=(name,width)=>({name,parent:null,children:[],position:{x:0,y:0,z:0},scale:{x:1,y:1,z:1},rotation:{x:0,y:0,z:0,w:1},active:true,get activeInHierarchy(){return this.active && !!this.parent && this.parent.activeInHierarchy;},
-getComponent:()=>({width,height:32,anchorX:.5,anchorY:.5}),setSiblingIndex(){},destroy(){this.parent=null;}});
-const root=make('root',100),child=make('label',85.63);root.children=[child];child.parent=root;
-const spec=(sourceId,name,size,children)=>({sourceId,name,size,children,position:[0,0,0],scale:[1,1,1],rotation:[0,0,0,1],anchor:[.5,.5],active:true});
-const plan={designSize:[100,32],nodes:[spec('root','root',[90,32],['child']),spec('child','label',[44.17,32],[])],assets:[],components:[]};
-const result=adapter.read({data:root},{root:'root',nodes:['root','child'],nodeCount:2},plan,{});
-if(result.geometryVerified!==false||result.geometryMismatches.length!==2||!result.savedReloaded)throw Error('Geometry differences hidden');
-plan.nodes[0].size=[100,32];plan.nodes[1].size=[85.63,32];
-const clean=adapter.read({data:root},{root:'root',nodes:['root','child'],nodeCount:2},plan,{});
-if(!clean.geometryVerified||clean.geometryMismatches.length)throw Error('Exact geometry rejected');
-const named={root:'root',nodes:['root','child'],nodeCount:2,path:'assets/prefabs/NativeRoot.prefab',rootNamePolicy:'creator-asset-basename-v1',sourceRootName:'root',nativeRootName:'NativeRoot'};
-root.name='NativeRoot';
-const normalized=adapter.read({data:root},named,plan,{});
-if(normalized.sourceRootName!=='root'||normalized.nativeRootName!=='NativeRoot')throw Error('Root-name evidence absent');
-child.name='tampered';let rejected=false;try{adapter.read({data:root},named,plan,{})}catch(e){rejected=/hierarchy differs: child/.test(e.message)};
-if(!rejected)throw Error('Root policy hid a child rename');child.name='label';
-process.stdout.write(JSON.stringify(result));
-'''
-        result=subprocess.run(['node','-e',script,str(adapter),str(adapter.with_name('CreatorJobs.js'))],capture_output=True,text=True,check=True)
-        self.assertEqual([v['sourceId'] for v in json.loads(result.stdout)['geometryMismatches']],['root','child'])

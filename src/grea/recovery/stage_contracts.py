@@ -28,10 +28,10 @@ def source_contracts():
     groups = {
         'inspect': ['inputs.py','sources/creator_versions.py','sources/creator38_debug_config.py','sources/bundle.py','sources/project.py','sources/compiled.py','sources/cocos34.py',
                     'sources/cocos34_graphs.py','sources/cocos38.py','sources/cocos38_graphs.py',
-                    'sources/cocos38_prefabs.py','sources/cocos_legacy.py'],
+                    'sources/cocos38_prefabs.py','sources/creator3_controls.py','sources/cocos_legacy.py'],
         'normalize': ['normalize.py','names.py',*[p.relative_to(ROOT).as_posix() for p in sorted((ROOT/'assets').glob('*.py'))],
                       'sources/compiled.py','sources/containers.py','sources/cocos34.py','sources/cocos34_graphs.py','sources/cocos38.py',
-                      'sources/cocos38_graphs.py','sources/cocos38_prefabs.py','sources/creator_component_state.py',
+                      'sources/cocos38_graphs.py','sources/cocos38_prefabs.py','sources/creator3_controls.py','sources/creator_component_state.py',
                       'prefab/prefab_completeness.py','prefab/static/prefab_static_fields.py','prefab/static/prefab_static_pipeline.py'],
     }
     return {name: dict(contractVersion=2, files={p:sha((ROOT/p).read_bytes()) for p in paths},

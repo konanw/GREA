@@ -11,14 +11,15 @@ from grea.recovery.output_limits import digest_file
 
 from .diagnostics import reason_code
 from .open_closure import coverage
+from .runtime_math import SIGNATURES as MATH_SIGNATURES
 
 BLOCKED = {"unsupported", "no-direct-body", "no-proven-extent"}
-STATUSES = BLOCKED | {"generated", "native-no-op"}
+STATUSES = BLOCKED | {"generated", "native-no-op", "runtime-provided"}
 CLOSURE = "callee-outside-generated-closure"
 UNKNOWN_ROOT = "closure-root-without-evidence"
 UNESTIMATED = {
     "legacy-reason-missing", "lowering-rejected-without-a-diagnostic", UNKNOWN_ROOT,
-    "dependency-outside-selection", "no-direct-body", "no-proven-extent",
+    "dependency-outside-selection", "no-direct-body", "no-proven-extent", "closure-excluded-runtime-provided",
 }
 
 
@@ -138,8 +139,30 @@ def read_run(path):
                     if closure == "open":
                         boundaries = row["openCallees"]
                         if not isinstance(boundaries, list) or any(
-                            not isinstance(edge, dict) or set(edge) not in ({"methodIndex"}, {"methodIndex", "methodSpec"})
-                            or any(type(value) is not int or value < 0 for value in edge.values())
+                            not isinstance(edge, dict)
+                            or set(edge) not in ({"methodIndex"}, {"methodIndex", "methodSpec"}, {"methodIndex", "virtual"},
+                                         {"methodIndex", "virtual", "objectReceiver"},
+                                         {"methodIndex", "virtual", "framework"},
+                                         {"methodIndex", "methodSpec", "virtual"}, {"methodIndex", "classInit"},
+                                         {"methodIndex", "hostConstructor"}, {"methodIndex", "stackEnum"}, {"methodIndex", "nullableReceiver"},
+                                         {"methodIndex", "framework"}, {"methodIndex", "raiseType"},
+                                         {"methodIndex", "delegateType"}, {"methodIndex", "withoutReceiver"}, {"methodIndex", "unusedReceiver"}, {"methodIndex", "delegateType", "callback"},
+                                         {"methodIndex", "delegateType", "callback", "virtual"},
+                                         {"methodIndex", "methodSpec", "rgctxSpec", "rgctxSlot"},
+                                         {"methodIndex", "interfaceType"}, {"methodIndex", "interfaceType", "interfaceSignature"},
+                                         {"methodIndex", "invalidCast"},
+                                         {"methodIndex", "notSupported"}, {"methodIndex", "throwType"},
+                                         {"methodIndex", "typeTest"}, {"methodIndex", "arrayPayload"}, {"methodIndex", "libm"})
+                            or "libm" in edge and (not isinstance(edge["libm"], str) or edge["libm"] not in MATH_SIGNATURES)
+                            or edge.get("notSupported", True) is not True
+                            or edge.get("virtual", True) is not True
+                            or edge.get("framework", True) is not True
+                            or edge.get("withoutReceiver", True) is not True
+                            or edge.get("hostConstructor", True) is not True
+                            or edge.get("nullableReceiver", True) is not True
+                            or edge.get("unusedReceiver", True) is not True
+                            or any(type(value) is not int or value < 0 for key, value in edge.items()
+                                   if key not in ("libm", "virtual", "framework", "withoutReceiver", "unusedReceiver", "nullableReceiver", "hostConstructor", "notSupported"))
                             for edge in boundaries
                         ):
                             raise ValueError("invalid open callee identity")
@@ -176,8 +199,8 @@ def repair_requirements(methods):
                 needed.add("dependency-outside-selection")
             elif target.status == "unsupported":
                 callers[callee].add(mid)
-            elif target.status == "native-no-op":
-                needed.add("closure-excluded-native-no-op")
+            elif target.status in ("native-no-op", "runtime-provided"):
+                needed.add("closure-excluded-" + target.status)
             elif target.status != "generated":
                 needed.add(target.status)
 

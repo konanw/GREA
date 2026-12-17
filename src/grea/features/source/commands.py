@@ -6,7 +6,6 @@ HELPERS = (
     "decrypt_v1mmwx_wxapkg",
     "laya_contract_audit",
     "cocos_modules",
-    "cocos_convert",
 )
 OPERATIONS = ()
 RECOVERY = "grea.features.source.recovery"

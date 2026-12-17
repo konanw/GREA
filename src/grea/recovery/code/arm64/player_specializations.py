@@ -8,27 +8,56 @@ from .player_calls import Operand, as_value, method_type, reference_argument, re
 from grea.recovery.io import sha
 
 
-def projected_signature_kind(registration, index, active=()):
+def projected_signature_kind(registration, index, active=(), *, context=None):
     """Resolve a closed signature without assuming a Player implementation or a generic value ABI."""
-    layout, elf = registration.layout, registration.elf
+    layout = registration.layout
     if index in active or len(active) == 16:
         raise Gap("recursive or excessively nested registered signature")
     datum, bits = layout.descriptor(index)
     code, modifiers = bits >> 16 & 255, bits & 0x7F000000
+    if context is not None:
+        if modifiers:
+            raise Gap("modified generic value field")
+        if code == 0x13:
+            first, names = registration.generic_parameters(context.definition)
+            if not first <= datum < first + len(names) or len(names) != len(context.arguments):
+                raise Gap("unbound generic value field")
+            return context.arguments[datum - first]
     if modifiers:
         if modifiers == 0x20000000 and bits & 3 != 3:
             from .layout import PRIMITIVE
 
             element = PRIMITIVE.get(code)
             direction = ("ref", "in", "out")[bits & 3]
-            if element in WIDTH and not layout.is_ref(element):
+            if element in WIDTH:
                 return ByReference(element, direction)
-            if (code == 0x11 and datum < len(layout.types) and layout.bits[datum] & 3 == 1
+            if (code == 0x12 and datum < len(layout.types) and layout.is_ref(datum)
                     and layout.types[datum]["genericContainerIndex"] < 0):
                 return ByReference(datum, direction)
+            if code in (0x14, 0x15, 0x1d):
+                element = _registered_shape(registration, index, active, code)
+                if layout.is_ref(element):
+                    return ByReference(element, direction)
+            if (code == 0x11 and datum < len(layout.types) and layout.bits[datum] & 1
+                    and layout.types[datum]["genericContainerIndex"] < 0):
+                if layout.bits[datum] & 2 and layout.scalar(datum) not in (
+                        "byte", "sbyte", "short", "ushort", "int", "uint", "long", "ulong"):
+                    raise Gap("unproven byref enum storage")
+                return ByReference(datum, direction)
         raise Gap("byref, pinned or modified type")
+    if code == 0x0f and not active and context is None:
+        from .registered_pointers import registered_pointer
+
+        return registered_pointer(registration, index)
     if code not in (0x14, 0x15, 0x1d):
         return layout.kind(index)
+    return _registered_shape(registration, index, active, code, context)
+
+
+def _registered_shape(registration, index, active, code, context=None):
+    layout, elf = registration.layout, registration.elf
+    from .closed_values import byref_like
+
     active = (*active, index)
     try:
         descriptor = elf.pointer(layout.type_ptrs + 8 * index)
@@ -42,8 +71,8 @@ def projected_signature_kind(registration, index, active=()):
                 if not 2 <= rank <= 32 or sizes or bounds or elf.pointer(shape + 16) or elf.pointer(shape + 24):
                     raise Gap("unsupported registered array shape")
                 element = elf.pointer(shape)
-            kind = projected_signature_kind(registration, registration.type_pointers[element], active)
-            if kind == "void" or isinstance(kind, ByReference):
+            kind = projected_signature_kind(registration, registration.type_pointers[element], active, context=context)
+            if kind == "void" or isinstance(kind, ByReference) or byref_like(layout, kind):
                 raise Gap("invalid registered array element")
             return ReferenceVector(kind, rank)
         definition = registration.type_pointers[elf.pointer(shape)]
@@ -54,9 +83,9 @@ def projected_signature_kind(registration, index, active=()):
         n, argv = elf.table(elf.pointer(shape + 8), 8)
         if n != len(registration.generic_parameters(tid)[1]):
             raise Gap("mismatched generic class arity")
-        arguments = tuple(projected_signature_kind(registration, registration.type_pointers[elf.pointer(argv + 8*i)], active)
+        arguments = tuple(projected_signature_kind(registration, registration.type_pointers[elf.pointer(argv + 8*i)], active, context=context)
                           for i in range(n))
-        if any(arg == "void" or isinstance(arg, ByReference) for arg in arguments):
+        if any(arg == "void" or isinstance(arg, ByReference) or byref_like(layout, arg) for arg in arguments):
             raise Gap("invalid registered generic argument")
         return ClosedReference(tid, arguments)
     except Gap:

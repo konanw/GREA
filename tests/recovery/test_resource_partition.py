@@ -28,7 +28,6 @@ class ResourceLayoutTests(unittest.TestCase):
                 export_catalog(manifest,root/'another','unity','test',root/'another-cache')
 
     def test_full_texture_dedup_preserves_sprite_metadata_and_distinct_pixels(self):
-        from grea.recovery.targets import cocos
         from grea.recovery.layout.standard import ROOTS
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp).resolve();source=root/'source';source.mkdir()
@@ -36,11 +35,10 @@ class ResourceLayoutTests(unittest.TestCase):
             Image.new('RGBA',(8,4),(3,2,1,255)).save(source/'different.png')
             manifest=dict(bundle='main',sourceRoots={'main':str(source)},inputs=[dict(path=p.name,sha256=sha(read(p))) for p in source.iterdir()],assets=[
                 dict(sourceId=s,kind='cc.Texture2D',native=n,logicalPath='Texture/UI/icon') for s,n in [('main:a','same.png'),('main:b','same.png'),('main:c','different.png')]])
-            for engine in ('unity','creator'):
+            for engine in ('unity',):
                 project=root/engine;relative=ROOTS[engine]['content']+('/Images' if engine=='unity' else '/Textures')+'/UI/icon.png';image=project/relative
                 image.parent.mkdir(parents=True);image.write_bytes(read(source/'same.png'));meta=Path(str(image)+'.meta')
-                if engine=='unity':meta.write_text('fileFormatVersion: 2\nguid: '+'a'*32+'\nTextureImporter:\n  spriteMode: 1\n')
-                else:write_json(meta,cocos.meta(cocos.identity('test','frame'),'image','1.0.27',dict(type='sprite-frame')))
+                meta.write_text('fileFormatVersion: 2\nguid: '+'a'*32+'\nTextureImporter:\n  spriteMode: 1\n')
                 original_meta=read(meta)
                 write_json(project/'Analysis/Mappings/name-map.json',dict(records=[dict(sourceId='frame',identity='frame',kind='sprite',type='sprite',target=relative)]))
                 report=export_catalog(manifest,project,engine,'test',root/'cache')
@@ -51,9 +49,6 @@ class ResourceLayoutTests(unittest.TestCase):
                 self.assertEqual(len(list(image.parent.glob('*.png'))),2)
                 resource_paths(project,engine);rows=load(read(project/'Analysis/Mappings/resource-paths.json'))['assets']
                 self.assertEqual({r['sourceId'] for r in rows if r['path']==relative},{'frame','main:a','main:b'})
-                if engine=='creator':
-                    self.assertTrue(next(r for r in rows if r['sourceId']=='frame')['loadKey'].endswith('/spriteFrame'))
-                    self.assertTrue(next(r for r in rows if r['sourceId']=='main:a')['loadKey'].endswith('/texture'))
 
     def test_module_spelling_is_shared_by_texture_and_audio(self):
         metadata={'t':dict(bundle='miniGameRes',logicalPath='Texture/cupmerge/Icon/pic'),
@@ -76,8 +71,8 @@ class ResourceLayoutTests(unittest.TestCase):
             native=config.parent/'native/00'/(uid+'.b.wav')
             with wave.open(str(native),'wb') as audio:
                 audio.setnchannels(1);audio.setsampwidth(2);audio.setframerate(8000);audio.writeframes(b'\0\0'*800)
-            convert_package(config.parent,'both',root/'out')
-            for name in ('UnityProject','CocosProject'):
+            convert_package(config.parent,'unity6',root/'out')
+            for name in ('UnityProject',):
                 project=root/'out'/name;manifest=load(read(project/'manifest.json'))
                 exported=[r for r in manifest['files'] if r['path'].startswith(('Assets/','assets/')) and r['path'].endswith('.wav')]
                 self.assertEqual(len(exported),1);self.assertEqual(read(project/exported[0]['path']),read(native))

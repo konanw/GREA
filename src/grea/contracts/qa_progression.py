@@ -2,6 +2,9 @@
 
 from .qa_smoke import closed, manifest
 
+TIME_OF_DAY = r"^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$"
+UTC_OFFSET = r"^[+-](0\d|1[0-4]):[0-5]\d$"
+
 CONTRACT = "grea-qa-progression-suite/1"
 RESULT_CONTRACT = "grea-qa-progression-results/1"
 SCHEMA_NAME = "qa-progression-suite.schema.json"
@@ -28,6 +31,23 @@ LEDGER = {
     "oneOf": [{"required": ["equals"]}, {"required": ["delta"]}],
 }
 
+HOOK = closed(["command"], command=array(STRING, minItems=1), timeoutSeconds={**POSITIVE, "default": 60})
+# A host driver runs beside the Player for the whole scene and decides the verdict with its exit code.
+DRIVER = closed(
+    ["command"], command=array(STRING, minItems=1),
+    timeoutSeconds={**POSITIVE, "default": 600}, closeSeconds={**POSITIVE, "default": 30},
+)
+
+WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+# When a case starts, in the server's (and through it the client's) time.
+CLOCK = {"oneOf": [
+    closed(["timeOfDay"], timeOfDay={"type": "string", "pattern": TIME_OF_DAY},
+           utcOffset={"type": "string", "pattern": UTC_OFFSET, "default": "+00:00"},
+           weekdays=array({"enum": list(WEEKDAYS)}, minItems=1, uniqueItems=True)),
+    closed(["at"], at={"type": "string", "format": "date-time"}),
+    closed(["offsetSeconds"], offsetSeconds={"type": "number", "minimum": -31622400, "maximum": 31622400}),
+]}
+
 SNAPSHOT = dict(
     sqlite={**RELATIVE, "allOf": [{"pattern": r"^server-data/[^/]+"}]},
     query=STRING, jsonColumnKey=STRING, rolePath={**STRING, "default": "role"},
@@ -41,11 +61,12 @@ MANIFEST = manifest(
         server=closed(
             ["command", "readyEnv"],
             command=array(STRING, minItems=1), readyEnv=ENV_NAME, readyPrefix=STRING,
-            readyTimeoutSeconds={**POSITIVE, "default": 30},
+            readyTimeoutSeconds={**POSITIVE, "default": 30}, clockEnv=ENV_NAME,
         ),
         player=closed(
             ["scenarioEnv"],
             scenarioEnv=ENV_NAME, args=array({"type": "string", "pattern": r"^[^\x00]*$"}),
+            launcher=array(STRING),
             timeoutSeconds={**POSITIVE, "default": 180},
             failFastPatterns=array(STRING, uniqueItems=True),
             diagnosticPatterns=array(STRING, uniqueItems=True),
@@ -63,6 +84,24 @@ MANIFEST = manifest(
             minFreeMemoryPercent={"type": "number", "minimum": 0, "maximum": 100, "default": 40},
         ),
         retries={**INTEGER, "minimum": 0, "maximum": 1, "default": 0},
+        beforePlayer=HOOK, driver=DRIVER,
+        # Failed cases run again after the first pass, by default one Player at a time so machine load cannot repeat.
+        rerun=closed(["max"], max={**INTEGER, "minimum": 0, "maximum": 5},
+                     workers={**INTEGER, "minimum": 1, "default": 1}, clockProbe=CLOCK),
+        clock=CLOCK,
+        # Texts a player should never see, read from the step runner's log. "report" lists them, "fail" fails the case.
+        textAudit=closed([], mode={"enum": ["report", "fail"], "default": "report"}, ignore=array(STRING, uniqueItems=True),
+                         patterns=array(closed(["id", "pattern"], id=CASE_ID, pattern=STRING))),
+        # How --capture-windows photographs every window the selected cases open; "always" does it without the option.
+        # "skip" names windows that fade by themselves, such as toasts.
+        captureWindows=closed([], always={"type": "boolean", "default": False}, perWindow={**INTEGER, "minimum": 1, "maximum": 10, "default": 2}, window=STRING,
+                              skip=array(STRING, uniqueItems=True),
+                              settleSeconds={"type": "number", "minimum": 0, "maximum": 30, "default": 2}),
+        failureRules=array(closed(
+            ["id", "class", "pattern"],
+            id=CASE_ID, pattern=STRING, reason=STRING, cases=array(STRING, uniqueItems=True),
+            **{"class": {"enum": ["environment", "known", "clock"]}},
+        )),
     ),
     profiles={
         "type": "object", "minProperties": 1, "propertyNames": STRING,
@@ -73,6 +112,7 @@ MANIFEST = manifest(
         id=CASE_ID, profile=STRING, scenario=ABSOLUTE,
         seed={"oneOf": [{"const": "fresh"}, {"type": "string", "pattern": "^case:" + CASE_ID["pattern"][1:]}, ABSOLUTE]},
         role={"const": "bootstrap"}, timeoutSeconds=POSITIVE, seedMaxAgeSeconds=POSITIVE,
+        clock=CLOCK,
         prepare=closed(["command"], command=array(STRING, minItems=1), timeoutSeconds={**POSITIVE, "default": 300}),
         env={
             "type": "object", "propertyNames": ENV_NAME,

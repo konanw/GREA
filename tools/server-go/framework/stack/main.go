@@ -57,6 +57,9 @@ func run[S any](factory Factory[S], args []string, stdout, stderr io.Writer) int
 	}
 	var g Game[S]
 	load := func() (*config.Config, error) {
+		if err := kernel.RejectTestClock(); err != nil {
+			return nil, err
+		}
 		if *cfgPath == "" {
 			return nil, errors.New("-config is required")
 		}

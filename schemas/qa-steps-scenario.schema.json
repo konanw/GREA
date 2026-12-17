@@ -1,0 +1,629 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "grea-steps/1",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "phase": {
+      "type": "string",
+      "maxLength": 200
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/step"
+      },
+      "maxItems": 2000
+    },
+    "startupWait": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 3600
+    },
+    "assertSeconds": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 3600
+    },
+    "stripRichText": {
+      "type": "boolean"
+    },
+    "note": {
+      "type": "string",
+      "maxLength": 4096
+    },
+    "cases": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/case"
+      },
+      "minItems": 1,
+      "maxItems": 500
+    },
+    "autoplay": {
+      "$ref": "#/$defs/autoplay"
+    }
+  },
+  "required": [
+    "id"
+  ],
+  "$defs": {
+    "step": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 4096
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 4096
+        },
+        "observe": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "click": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "clickText": {
+          "type": "string",
+          "maxLength": 4096
+        },
+        "clickHidden": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "clickGraphic": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "clickSprite": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "clickOffset": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "number",
+              "minimum": -1,
+              "maximum": 1
+            },
+            "y": {
+              "type": "number",
+              "minimum": -1,
+              "maximum": 1
+            }
+          },
+          "additionalProperties": false
+        },
+        "within": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "itemText": {
+          "type": "string",
+          "maxLength": 4096
+        },
+        "sampleClickArea": {
+          "type": "boolean"
+        },
+        "scroll": {
+          "type": "boolean"
+        },
+        "holdFrames": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "occurrence": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "clickOccurrence": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "matchIndex": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "waitClosed": {
+          "type": "boolean"
+        },
+        "scrollTarget": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "wheel": {
+          "type": "number",
+          "minimum": -1000,
+          "maximum": 1000
+        },
+        "input": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "inputTarget": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "inputText": {
+          "type": "string",
+          "maxLength": 4096
+        },
+        "waitClickRoot": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "waitClick": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "waitClickDelay": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 3600
+        },
+        "waitClickPriority": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 4096
+          },
+          "maxItems": 256
+        },
+        "dismissWaitClickRoot": {
+          "type": "boolean"
+        },
+        "wait": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 3600
+        },
+        "timeout": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 3600
+        },
+        "assertSeconds": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 3600
+        },
+        "waitForText": {
+          "type": "boolean"
+        },
+        "captureViewport": {
+          "type": "boolean"
+        },
+        "stripRichText": {
+          "type": "boolean"
+        },
+        "text": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 4096
+          },
+          "maxItems": 256
+        },
+        "absentText": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 4096
+          },
+          "maxItems": 256
+        },
+        "textPath": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "textTarget": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "visible": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "maxItems": 256
+        },
+        "hidden": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "maxItems": 256
+        },
+        "active": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "maxItems": 256
+        },
+        "subtree": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "toggle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "toggleOn": {
+          "type": "boolean"
+        },
+        "slider": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "sliderValue": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      },
+      "required": [
+        "root"
+      ]
+    },
+    "case": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "phase": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/step"
+          },
+          "maxItems": 2000
+        },
+        "startupWait": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 3600
+        },
+        "assertSeconds": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 3600
+        },
+        "stripRichText": {
+          "type": "boolean"
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 4096
+        }
+      },
+      "required": [
+        "id",
+        "steps"
+      ]
+    },
+    "condition": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024
+              },
+              "maxItems": 256,
+              "minItems": 1
+            }
+          ]
+        },
+        "notRoot": {
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024
+              },
+              "maxItems": 256,
+              "minItems": 1
+            }
+          ]
+        },
+        "check": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "args": {
+          "type": "object"
+        },
+        "text": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 4096
+          },
+          "maxItems": 256
+        },
+        "absentText": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 4096
+          },
+          "maxItems": 256
+        },
+        "visible": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "maxItems": 256
+        },
+        "hidden": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "maxItems": 256
+        },
+        "active": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "maxItems": 256
+        },
+        "subtree": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "textPath": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "textTarget": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        }
+      },
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "root"
+          ]
+        },
+        {
+          "required": [
+            "notRoot"
+          ]
+        },
+        {
+          "required": [
+            "check"
+          ]
+        }
+      ]
+    },
+    "autoplay": {
+      "type": "object",
+      "properties": {
+        "tickSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 86400
+        },
+        "stallSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 86400
+        },
+        "startupStallSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 86400
+        },
+        "timeoutSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 86400
+        },
+        "rules": {
+          "type": "array",
+          "maxItems": 500,
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "when": {
+                "$ref": "#/$defs/condition"
+              },
+              "do": {
+                "$ref": "#/$defs/step"
+              },
+              "capture": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024
+              },
+              "captureAfter": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 20,
+                "items": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 3600
+                }
+              },
+              "captureEach": {
+                "type": "boolean"
+              },
+              "holdFor": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 3600
+              },
+              "once": {
+                "type": "boolean"
+              },
+              "progress": {
+                "type": "boolean"
+              },
+              "cooldown": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 3600
+              },
+              "waitAfter": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 3600
+              },
+              "max": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000
+              },
+              "note": {
+                "type": "string",
+                "maxLength": 4096
+              }
+            },
+            "required": [
+              "id",
+              "when"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "flows": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 200,
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "kind": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024
+              },
+              "until": {
+                "$ref": "#/$defs/condition"
+              },
+              "maxSeconds": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 3600
+              },
+              "note": {
+                "type": "string",
+                "maxLength": 4096
+              }
+            },
+            "required": [
+              "id"
+            ]
+          }
+        },
+        "closeUnknown": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "maxItems": 256
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 4096
+        }
+      },
+      "required": [
+        "flows"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

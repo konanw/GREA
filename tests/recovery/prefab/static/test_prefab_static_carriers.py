@@ -108,22 +108,6 @@ class PrefabStaticCarrierTests(unittest.TestCase):
                     "sourceConstant": "cc.Color.WHITE"}]}
                 prepare([inconsistent], "creator", "Recovered", root / "inconsistent")
 
-    def test_creator_color_assign_and_read_verify_nonwhite_alpha_and_reject_wrong_type(self):
-        node = shutil.which("node")
-        if not node:
-            self.skipTest("Node.js unavailable")
-        helper = Path("src/grea/recovery/targets/CreatorStaticFields.js").resolve()
-        source = r'''const Module=require('module'),original=Module._load;
-class Component{constructor(){this.enabled=true}} class Node extends Component{addComponent(C){const c=new C();c.node=this;return c}}
-class Color{constructor(r,g,b,a){this.r=r;this.g=g;this.b=b;this.a=a}} class Carrier extends Component{constructor(){super();this.__greaRecoverySourceId='';this.white=null;this.accent=null}}
-const guid='12345678-1234-1234-1234-123456789abc',raw=guid.replace(/-/g,''),alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';let id=raw.slice(0,5);for(let i=5;i<32;i+=3){const n=parseInt(raw.slice(i,i+3),16);id+=alphabet[n>>6]+alphabet[n&63]}
-Module._load=function(req){if(req==='cc')return{Component,Node,Color,js:{getClassByName:()=>Carrier,getClassId:()=>id}};return original.apply(this,arguments)};
-const api=require(process.argv[1]),guidValue=guid,spec={sourceId:'asset:color#1/components/0',typeName:'Recovered.Carrier',scriptGuid:guidValue,declarationDefaultsVerified:true,gaps:[],fields:[{sourceFieldName:'white',fieldName:'white',kind:'object',sourceDeclaredType:'cc.Color',sourceConstant:'cc.Color.WHITE',sourceValueEncoding:'nested_static_float_channel_values/1',sourceValueEncodingJson:'{"r":{"kind":"float","value":255}}',storageType:'Color',colorR:255,colorG:255,colorB:255,colorA:255},{sourceFieldName:'accent',fieldName:'accent',kind:'object',sourceDeclaredType:'cc.Color',storageType:'Color',colorR:13,colorG:72,colorB:191,colorA:41}]};
-const node=new Node(),c=api.Create(spec,node),assigned=api.Assign(spec,c,null),read=api.Read(spec,c,null);if(!assigned.fieldsAssigned||!read.fieldsVerified||!read.nativeComplete||c.enabled||!(c.accent instanceof Color)||c.accent.r!==13||c.accent.g!==72||c.accent.b!==191||c.accent.a!==41||read.fields[1].colorA!==41||read.fields[0].sourceValueEncodingJson!==spec.fields[0].sourceValueEncodingJson)throw Error('Creator Color assign/read failed');c.accent=new Color(13,72,191,40);if(api.Read(spec,c,null).fieldsVerified)throw Error('Creator Color mismatch passed');process.stdout.write('ok');'''
-        result = subprocess.run([node, "-e", source, str(helper)], capture_output=True, text=True, check=False)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout, "ok")
-
     def test_prepare_emits_deduplicated_scripts_and_typed_binding_fields(self):
         with tempfile.TemporaryDirectory() as directory:
             directory = Path(directory).resolve()
@@ -161,27 +145,6 @@ const node=new Node(),c=api.Create(spec,node),assigned=api.Assign(spec,c,null),r
             self.assertNotIn("DisallowMultipleComponent", script)
             self.assertNotIn("void Update", script)
             self.assertNotIn("void OnEnable", script)
-
-    def test_creator_uses_serializable_typed_properties_and_renamed_source_identity(self):
-        with tempfile.TemporaryDirectory() as directory:
-            directory = Path(directory).resolve()
-            row = snapshot("renamed:prefab#1/components/2", "renamed.Widget", "renamed:asset")
-            report = prepare([row], "creator", "Game.Recovered", directory)
-            spec = report["bindings"][row["sourceId"]]
-            self.assertIn("renamed.Widget", spec["sourceType"])
-            self.assertEqual(next(f for f in spec["fields"] if f["sourceFieldName"] == "icon")["refValue"], "renamed:asset")
-            script = Path(directory, report["scripts"][0]["source"]).read_text()
-            self.assertIn("@property(CCBoolean)", script)
-            self.assertIn("@property(CCFloat)", script)
-            self.assertIn("@property([CCString])", script)
-            self.assertIn("extends Component", script)
-            self.assertIn("visible: false", script)
-            helper = Path("src/grea/recovery/targets/CreatorStaticFields.js").read_text()
-            self.assertIn("component.__greaRecoverySourceId = spec.sourceId", helper)
-            self.assertIn("native_source_id_mismatch", helper)
-            unity_helper = Path("src/grea/recovery/targets/UnityStaticFields.cs").read_text()
-            self.assertIn("nativeScriptGuid = NativeScriptGuid(component)", unity_helper)
-            self.assertIn("native_source_id_mismatch", unity_helper)
 
     def test_bad_schema_and_duplicate_field_names_are_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -229,118 +192,6 @@ const node=new Node(),c=api.Create(spec,node),assigned=api.Assign(spec,c,null),r
             self.assertIn("Component[] = []", creator_script)
             creator_fields = creator["bindings"][row["sourceId"]]["fields"]
             self.assertTrue(next(f for f in creator_fields if f["sourceFieldName"] == "optionalNode")["nullExpected"])
-
-    def test_creator_null_and_empty_reference_array_skip_resolver(self):
-        node = shutil.which("node")
-        if not node:
-            self.skipTest("Node.js unavailable")
-        helper = Path("src/grea/recovery/targets/CreatorStaticFields.js").resolve()
-        source = r'''const Module=require('module'),original=Module._load;
-class Component{constructor(){this.enabled=true}} class Node extends Component{addComponent(C){const c=new C();c.node=this;return c}}
-class Carrier extends Component{constructor(){super();this.__greaRecoverySourceId='';this.ref=null;this.items=[]}}
-const guid='12345678-1234-1234-1234-123456789abc',raw=guid.replace(/-/g,''),alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';let id=raw.slice(0,5);for(let i=5;i<32;i+=3){const n=parseInt(raw.slice(i,i+3),16);id+=alphabet[n>>6]+alphabet[n&63]}
-Module._load=function(req){if(req==='cc')return{Component,Node,Asset:class Asset{},js:{getClassByName:()=>Carrier,getClassId:()=>id}};return original.apply(this,arguments)};
-const api=require(process.argv[1]),spec={sourceId:'asset:x#1',typeName:'Recovered.Carrier',scriptGuid:guid,declarationDefaultsVerified:true,gaps:[],fields:[{sourceFieldName:'ref',fieldName:'ref',kind:'null',referenceKind:'component_ref',nullExpected:true,storageType:'UnityEngine.Object'},{sourceFieldName:'items',fieldName:'items',kind:'array',elementKind:'component_ref',refValues:[],storageType:'UnityEngine.Object[]'}]};
-const c=api.Create(spec,new Node()),a=api.Assign(spec,c,()=>{throw Error('resolver must not run for null/empty')});const r=api.Read(spec,c,()=>{throw Error('resolver must not run for null/empty')});if(c.enabled||!a.fieldsAssigned||a.fieldsVerified||!r.fieldsVerified||!r.nativeIdentityVerified||!r.fields[0].referenceVerified||!r.nativeComplete)throw Error('null/empty native preservation failed');process.stdout.write('ok');'''
-        result = subprocess.run([node, "-e", source, str(helper)], capture_output=True, text=True, check=False)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout, "ok")
-
-    def test_creator_record_array_instantiates_references_and_verifies_each_value(self):
-        node = shutil.which("node")
-        if not node:
-            self.skipTest("Node.js unavailable")
-        helper = Path("src/grea/recovery/targets/CreatorStaticFields.js").resolve()
-        source = r'''const Module=require('module'),original=Module._load;
-class Component{constructor(){this.enabled=true}} class Node extends Component{addComponent(C){const c=new C();c.node=this;return c}}
-class Asset{constructor(uuid='asset:exact-texture'){this._uuid=uuid}} class Record{constructor(){this.state=0;this.texture=null}} class Carrier extends Component{constructor(){super();this.__greaRecoverySourceId='';this.entries=[]}}
-const guid='12345678-1234-1234-1234-123456789abc',raw=guid.replace(/-/g,''),alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';let id=raw.slice(0,5);for(let i=5;i<32;i+=3){const n=parseInt(raw.slice(i,i+3),16);id+=alphabet[n>>6]+alphabet[n&63]}
-Module._load=function(req){if(req==='cc')return{Component,Node,Asset,js:{getClassByName:n=>n==='Recovered.StaticRecord'?Record:Carrier,getClassId:()=>id}};return original.apply(this,arguments)};
-const api=require(process.argv[1]),texture=new Asset(),spec={sourceId:'asset:records#1/components/0',typeName:'Recovered.Carrier',scriptGuid:guid,declarationDefaultsVerified:true,gaps:[],fields:[{sourceFieldName:'entries',fieldName:'entries',kind:'array',elementKind:'record',recordTypeName:'StaticRecord',storageType:'StaticRecord[]',recordValues:[{index:0,fields:[{sourceFieldName:'state',fieldName:'state',storageType:'double',numberValue:1},{sourceFieldName:'texture',fieldName:'texture',kind:'asset_ref',referenceKind:'asset_ref',storageType:'UnityEngine.Object',refValue:'asset:exact-texture'}]}]}]};
-const c=api.Create(spec,new Node());c.__greaRecoverySourceId='template-source-id';const a=api.Assign(spec,c,id=>id==='asset:exact-texture'?texture:null),good=api.Read(spec,c,id=>id==='asset:exact-texture'?texture:null);if(c.enabled||c.__greaRecoverySourceId!==spec.sourceId||!a.fieldsAssigned||!good.fieldsVerified||!good.nativeIdentityVerified||!good.fields[0].recordValues[0].fields[1].referenceVerified||c.entries[0].texture!==texture)throw Error('record/instance identity assign/read failed');c.entries[0].texture=new Asset('wrong-texture');const bad=api.Read(spec,c,id=>texture);if(bad.fieldsVerified||!bad.gaps.some(x=>x.includes('record_reference_readback_mismatch')))throw Error('record reference mismatch passed');const partial=api.Assign(spec,c,()=>null);if(partial.fieldsAssigned||!partial.gaps.some(x=>x.includes('reference_unresolved'))||c.entries[0].state!==1||c.__greaRecoverySourceId!==spec.sourceId)throw Error('missing record reference was not reported as partial');process.stdout.write('ok');'''
-        result = subprocess.run([node, "-e", source, str(helper)], capture_output=True, text=True, check=False)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout, "ok")
-
-    def test_creator_reference_readback_uses_uuid_class_and_exact_source_identity(self):
-        node = shutil.which("node")
-        if not node:
-            self.skipTest("Node.js unavailable")
-        helper = Path("src/grea/recovery/targets/CreatorStaticFields.js").resolve()
-        source = r'''const Module=require('module'),original=Module._load;
-class Component{constructor(uuid='component'){this.enabled=true;this.uuid=uuid}}
-class Node extends Component{constructor(uuid='node',name='same-name'){super(uuid);this.name=name}addComponent(C){return new C()}}
-class Asset{constructor(uuid='asset'){this._uuid=uuid}}
-class WrongAsset extends Asset{}
-class Record{constructor(){this.texture=null}}
-class Carrier extends Component{constructor(){super('carrier');this.__greaRecoverySourceId='';this.asset=null;this.items=[];this.entries=[];this.nodeRef=null;this.componentRef=null}}
-const guid='12345678-1234-1234-1234-123456789abc',raw=guid.replace(/-/g,''),alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';let id=raw.slice(0,5);for(let i=5;i<32;i+=3){const n=parseInt(raw.slice(i,i+3),16);id+=alphabet[n>>6]+alphabet[n&63]}
-Module._load=function(req){if(req==='cc')return{Component,Node,Asset,js:{getClassByName:n=>n==='Recovered.StaticRecord'?Record:Carrier,getClassId:()=>id}};return original.apply(this,arguments)};
-const api=require(process.argv[1]);
-const assetId='bundle:asset-1',asset2Id='bundle:asset-2',nodeId='bundle:node-1',componentId='bundle:component-1';
-const expectedAsset=new Asset('native-asset-1'),expectedAsset2=new Asset('native-asset-2');
-const expectedNode=new Node('native-node-1','same-name');
-const expectedComponent=new Component('native-component-1');expectedComponent.__greaRecoverySourceId=componentId;
-const spec={sourceId:'prefab:owner#1/components/0',typeName:'Recovered.Carrier',scriptGuid:guid,declarationDefaultsVerified:true,gaps:[],fields:[
- {sourceFieldName:'asset',fieldName:'asset',kind:'asset_ref',referenceKind:'asset_ref',storageType:'UnityEngine.Object',refValue:assetId},
- {sourceFieldName:'items',fieldName:'items',kind:'array',elementKind:'asset_ref',storageType:'UnityEngine.Object[]',refValues:[assetId,asset2Id]},
- {sourceFieldName:'entries',fieldName:'entries',kind:'array',elementKind:'record',recordTypeName:'StaticRecord',storageType:'StaticRecord[]',recordValues:[{index:0,fields:[{sourceFieldName:'texture',fieldName:'texture',kind:'asset_ref',referenceKind:'asset_ref',storageType:'UnityEngine.Object',refValue:asset2Id}]}]},
- {sourceFieldName:'nodeRef',fieldName:'nodeRef',kind:'node_ref',referenceKind:'node_ref',storageType:'UnityEngine.Object',refValue:nodeId},
- {sourceFieldName:'componentRef',fieldName:'componentRef',kind:'component_ref',referenceKind:'component_ref',storageType:'UnityEngine.Object',refValue:componentId}
-]};
-const resolve=id=>({[assetId]:expectedAsset,[asset2Id]:expectedAsset2,[nodeId]:expectedNode,[componentId]:expectedComponent})[id]||null;
-const c=api.Create(spec,new Node('carrier-node'));const assigned=api.Assign(spec,c,resolve);if(!assigned.fieldsAssigned)throw Error('reference setup failed '+JSON.stringify(assigned.gaps));
-// Simulate deserialization wrappers: identity differs, native UUID/class/source identity remains exact.
-c.asset=new Asset('native-asset-1');c.items=[new Asset('native-asset-1'),new Asset('native-asset-2')];c.entries[0].texture=new Asset('native-asset-2');c.nodeRef=new Node('native-node-1','same-name');c.componentRef=new Component('native-component-1');c.componentRef.__greaRecoverySourceId=componentId;
-const good=api.Read(spec,c,resolve);const scalarEvidence=good.fields[0].referenceEvidence,arrayEvidence=good.fields[1].referenceEvidence[0],recordEvidence=good.fields[2].recordValues[0].fields[0].referenceEvidence;if(!good.fieldsVerified||!good.fields[0].referenceVerified||!good.fields[1].referencesVerified||!good.fields[2].recordValues[0].fields[0].referenceVerified||!good.fields[3].referenceVerified||!good.fields[4].referenceVerified||scalarEvidence.actual.nativeUuid!=='native-asset-1'||scalarEvidence.expected.nativeUuid!=='native-asset-1'||scalarEvidence.actual.nativeClass!=='Asset'||scalarEvidence.expected.nativeClass!=='Asset'||!arrayEvidence.verified||!recordEvidence.verified||good.fields[4].referenceEvidence.actual.sourceIdentity!==componentId)throw Error('same UUID/type or exact source identity should pass '+JSON.stringify(good.gaps));
-c.asset=new Asset('different-native-uuid');let bad=api.Read(spec,c,resolve);if(bad.fieldsVerified||bad.fields[0].referenceEvidence.actual.nativeUuid!=='different-native-uuid'||bad.fields[0].referenceEvidence.expected.nativeUuid!=='native-asset-1')throw Error('wrong asset UUID passed or actual/expected identity was not reported');
-c.asset=new WrongAsset('native-asset-1');bad=api.Read(spec,c,resolve);if(bad.fieldsVerified||bad.fields[0].referenceEvidence.actual.nativeClass!=='WrongAsset')throw Error('wrong asset class passed or class evidence was not reported');
-c.asset=new Asset('native-asset-1');c.items[1]=new Asset('wrong-array-uuid');if(api.Read(spec,c,resolve).fieldsVerified)throw Error('wrong array UUID passed');
-c.items=[new Asset('native-asset-1'),new Asset('native-asset-2')];c.entries[0].texture=new Asset('wrong-record-uuid');if(api.Read(spec,c,resolve).fieldsVerified)throw Error('wrong record-leaf UUID passed');
-c.entries[0].texture=new Asset('native-asset-2');c.nodeRef=new Node('other-native-node','same-name');if(api.Read(spec,c,resolve).fieldsVerified)throw Error('same-name wrong node passed');
-c.nodeRef=new Node('native-node-1','same-name');c.componentRef=new Component('native-component-1');c.componentRef.__greaRecoverySourceId='other-source-id';if(api.Read(spec,c,resolve).fieldsVerified)throw Error('wrong persistent component source identity passed');
-const missing=api.Read(spec,c,()=>null);if(missing.fieldsVerified||!missing.gaps.some(x=>x.includes('reference_unresolved'))||missing.fields[0].referenceEvidence.expected!==null)throw Error('unresolved reference was hidden or marked verified');
-process.stdout.write('ok');'''
-        result = subprocess.run([node, "-e", source, str(helper)], capture_output=True, text=True, check=False)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout, "ok")
-
-    def test_creator_sync_inherited_component_source_alias_requires_origin_proof(self):
-        node = shutil.which("node")
-        if not node:
-            self.skipTest("Node.js unavailable")
-        fields_helper = Path("src/grea/recovery/targets/CreatorStaticFields.js").resolve()
-        integration_helper = Path("src/grea/recovery/targets/CreatorStaticFieldIntegration.js").resolve()
-        source = r'''const Module=require('module'),original=Module._load;
-class Component{constructor(uuid){this.uuid=uuid;this.enabled=false}}
-class Node{constructor(uuid,components=[]){this.uuid=uuid;this._components=components}getComponents(C){return this._components.filter(c=>c instanceof C)}}
-class Asset{}
-const guid='12345678-1234-1234-1234-123456789abc',raw=guid.replace(/-/g,''),alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';let classId=raw.slice(0,5);for(let i=5;i<32;i+=3){const n=parseInt(raw.slice(i,i+3),16);classId+=alphabet[n>>6]+alphabet[n&63]}
-class OwnerCarrier extends Component{constructor(){super('owner-carrier');this.__greaRecoverySourceId='owner-carrier-source';this.target=null}}
-class TargetCarrier extends Component{constructor(){super('persistent-target-component');this.__greaRecoverySourceId=''}}
-Module._load=function(req){if(req==='cc')return{Component,Node,Asset,js:{getClassByName:n=>n==='Recovered.OwnerCarrier'?OwnerCarrier:n==='Recovered.TargetCarrier'?TargetCarrier:null,getClassId:()=>classId}};if(req==='./static-fields.js')return require(process.argv[2]);return original.apply(this,arguments)};
-const integration=require(process.argv[1]),fields=require(process.argv[2]);
-const logical='gameAsset:owner#8::sync-component-copy',template='gameAsset:template#21/components/0',fieldSpec={sourceId:'owner-carrier-source',typeName:'Recovered.OwnerCarrier',scriptGuid:guid,declarationDefaultsVerified:true,gaps:[],fields:[{sourceFieldName:'target',fieldName:'target',kind:'component_ref',referenceKind:'component_ref',storageType:'UnityEngine.Object',refValue:logical}]};
-function makePlan(includeOrigin=true,originTemplate=template){return {components:[
- {sourceId:logical,node:'owner-instance-node',staticFieldBinding:{typeName:'Recovered.TargetCarrier',sourceTemplateId:template}},
- {sourceId:template,node:'template-node'}],sourcePrefabs:[{sourceId:'owner-prefab',nodes:['owner-instance-node']},{sourceId:'template-prefab',nodes:['template-node']}],
- syncPrefabBindings:includeOrigin?[{owner:'owner-prefab',template:'template-prefab',componentOrigins:[{instanceSourceId:logical,templateSourceId:originTemplate}]}]:[]}}
-function run(plan,actualIdentity=template){
- const target=new TargetCarrier();target.__greaRecoverySourceId=actualIdentity;
- const nodes=new Map([['owner-instance-node',new Node('owner-node')],['template-node',new Node('template-node')]]);nodes.get('owner-instance-node')._components.push(target);
- const resolve=integration.resolver(plan,nodes,new Map());
- const owner=new OwnerCarrier();owner.target=target;
- return {read:fields.Read(fieldSpec,owner,resolve),proof:resolve.sourceIdentityProof(logical,target,resolve(logical))};
-}
-const good=run(makePlan());if(!good.read.fieldsVerified||!good.read.fields[0].referenceVerified||!good.read.fields[0].referenceEvidence.sourceIdentityAlias||good.read.fields[0].referenceEvidence.sourceIdentityAlias.proof!=='syncPrefabBindings.componentOrigins')throw Error('verified sync source-template alias rejected '+JSON.stringify(good.read.gaps));
-const noOrigin=run(makePlan(false));if(noOrigin.read.fieldsVerified||noOrigin.proof!==null)throw Error('unproven source-template alias passed');
-const wrongOrigin=run(makePlan(true,'unrelated-template-component'));if(wrongOrigin.read.fieldsVerified||wrongOrigin.proof!==null)throw Error('mismatched origin alias passed');
-const wrongMarker=run(makePlan(),'forged-template-component');if(wrongMarker.read.fieldsVerified||wrongMarker.proof!==null)throw Error('wrong marker passed despite origin proof');
-process.stdout.write('ok');'''
-        result = subprocess.run([node, "-e", source, str(integration_helper), str(fields_helper)],
-                                capture_output=True, text=True, check=False)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout, "ok")
 
     def test_unity_assign_rewrites_cloned_template_source_identity_only_after_type_check(self):
         dotnet = shutil.which("dotnet")

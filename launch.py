@@ -11,6 +11,9 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parent
+# Options of the plugin's locked environment. Cocos packages ship ASTC textures, so the decoder is part of it. UnityPy
+# stays a managed tool with an environment of its own.
+SYNC = ('--frozen','--no-dev','--no-install-project','--extra','astc','--python','3.12')
 
 
 def cache_source(cache, revision, checkout=None):
@@ -85,7 +88,7 @@ def main():
     if not manifest and local.is_file() and sys.argv[1:2]!=['install']:
         python = local
     else:
-        key = hashlib.sha256(lock).hexdigest()[:24]
+        key = hashlib.sha256(lock+repr(SYNC).encode()).hexdigest()[:24]
         venv = cache/'environments'/key
         python = venv/python_rel
         if not python.is_file() or not (venv/'.grea-ready').is_file():
@@ -95,8 +98,7 @@ def main():
             env.update(UV_PROJECT_ENVIRONMENT=str(venv))
             if env.get('GREA_OFFLINE')=='1':
                 env['UV_OFFLINE']='1'
-            subprocess.run([uv,'sync','--project',str(source),'--frozen','--no-dev','--no-install-project',
-                            '--python','3.12'],env=env,check=True,stdout=sys.stderr)
+            subprocess.run([uv,'sync','--project',str(source),*SYNC],env=env,check=True,stdout=sys.stderr)
             (venv/'.grea-ready').touch()
     args = [str(python),'-B','-m','grea.cli',*sys.argv[1:]]
     if os.name=='nt':

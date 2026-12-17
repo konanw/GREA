@@ -113,8 +113,23 @@ def test_length_requires_a_full_width_non_null_branch(kind, offset, feature):
         Lowerer(layout, 0, caller, operations, {}, (), receivers=proof).lower()
 
 
+@pytest.mark.parametrize("first, second, helper, exceptions", [
+    (0x34000040, 0xd65f03c0, 0x2300, ()),  # CBZ W0
+    (0xb4000040, 0xf9000001, 0x2300, ()),  # store instead of RET
+    (0xb4000040, 0xd65f03c0, 0x2400, ()),
+    (0xb4000040, 0xd65f03c0, 0x2300, (0x2100,)),
+])
+def test_null_check_thunk_requires_exact_success_and_throw_paths(first, second, helper, exceptions):
+    layout, proof = evidence({0x2100: (first, second, 0xf81f0ffe, 0x9400007d)}, {},
+                             helper=helper, exceptions=exceptions)
+    with pytest.raises(Gap, match="unbound or shared"):
+        Lowerer(layout, 0, definition(inputs=(0,), result=0), [(0x1000, "b", "#0x2100")],
+                {}, (), receivers=proof).lower()
+
+
+@pytest.mark.parametrize("check", ["callee", "thunk", "repeated"])
 @pytest.mark.skipif(os.environ.get("GREA_TEST_ARM64_HOST") != "1", reason="requires Unicorn JIT and .NET 8")
-def test_nullable_native_call_matches_compiled_null_and_live_vectors(tmp_path):
+def test_nullable_native_call_matches_compiled_null_and_live_vectors(tmp_path, check):
     import json
     import shutil
 
@@ -127,8 +142,15 @@ def test_nullable_native_call_matches_compiled_null_and_live_vectors(tmp_path):
     caller = definition(inputs=(0,))
     callee = definition(5, "Get", static=False, inputs=())
     targets = {0x2000: callee}
+    callers = {
+        "callee": (0x14000400,),
+        "thunk": (0xf81f0ffe, 0x9400003f, 0xf84107fe, 0x140003fd),
+        # CBZ x0, null arm / tail Get / CBZ x0, throw / unreachable BRK / throw.
+        "repeated": (0xb4000040, 0x140003ff, 0xb4000040, 0xd4200000, 0x140004bc),
+    }
     layout, proof = evidence({
-        0x1000: (0x14000400,),  # B 0x2000
+        0x1000: callers[check],
+        0x1100: (0xb4000040, 0xd65f03c0, 0xf81f0ffe, 0x9400047d),
         0x2000: (0xb4000060, 0xb9401000, 0xd65f03c0, 0x140000bd),
         0x2300: (0xd4200000,),  # Fixture exception boundary. Unicorn observes entry.
     }, targets)
@@ -138,7 +160,11 @@ def test_nullable_native_call_matches_compiled_null_and_live_vectors(tmp_path):
     def generate(entry, method):
         code = [(entry + i * 4, op, args) for i, (op, args) in enumerate(proof.runtime.instructions(entry))]
         lower = Lowerer(layout, 0, method, code, targets, (), null_helper=throw, receivers=proof)
-        return "\n".join(lower.lower())
+        body = lower.lower()
+        if check == "thunk" and entry == 0x1000:
+            assert "null-check-thunk" in lower.features
+            assert lower.call_bindings == [dict(pc=0x1004, target=0x2300, runtime="NullReferenceException", via=0x1100)]
+        return "\n".join(body)
 
     source = (
         "public class Class_T0 { public int first;\n"
@@ -183,3 +209,74 @@ def test_nullable_native_call_matches_compiled_null_and_live_vectors(tmp_path):
     results = [json.loads(line) for line in native.read_text().splitlines()]
     assert results[0]["exception"] == "NullReferenceException"
     assert [row["result"] for row in results[1:]] == ["0", "7fffffff", "80000000", "ffffffff"]
+
+
+def test_direct_call_crosses_closed_base_only_with_exact_registered_parent():
+    from .test_registered_fields import Hierarchy
+
+    layout = Hierarchy()
+    def descriptor(index):
+        if index == 99:
+            raise Gap("closed generic descriptor")
+        return index
+
+    layout.kind = descriptor
+    layout.types[3]["parentTypeIndex"] = 0
+    layout.signature_registration.generic_type = lambda index, context: index
+    targets = {0x2000: definition(5, "Get", static=False, inputs=())}
+    _, proof = evidence({}, targets)
+    proof.layout = layout
+    caller = definition(6, "Read", static=False, inputs=()) | {"declaringType": 4}
+    code = [(0x1000, "b", "#0x2000")]
+    lift = Lowerer(layout, 4, caller, code, targets, (), receivers=proof)
+    assert lift.lower() == ["var v1 = ((Base_T0)(this)).Get_M5();", "return v1;"]
+    assert lift.receiver_bases[4].definition == 3
+    assert lift.declared_bases == {(3, 0)}
+    layout.signature_registration.generic_type = lambda index, context: 6
+    with pytest.raises(Gap, match="unproven non-null"):
+        Lowerer(layout, 4, caller, code, targets, (), receivers=proof).lower()
+
+
+def test_root_call_requires_the_registered_primitive_parent_and_unique_root():
+    base = definition(5, "Get", static=False, inputs=()) | {"declaringType": 3}
+    targets = {0x2000: base}
+    layout, proof = evidence({}, targets)
+    layout.types = [dict(entry) for entry in layout.types]
+    layout.types[3]["parentTypeIndex"] = -1
+    layout.signature_registration = SimpleNamespace(object_type=3, parent=lambda i: layout.kind(
+        layout.types[i]["parentTypeIndex"]))
+    caller = definition(6, "Read", static=False, inputs=()) | {"declaringType": 2}
+    code = [(0x1000, "b", "#0x2000")]
+    lift = Lowerer(layout, 2, caller, code, targets, (), receivers=proof)
+    assert lift.lower() == ["var v1 = ((Class_T3)(this)).Get_M5();", "return v1;"]
+    assert lift.receiver_bases == {2: 1, 1: 0, 0: 3}
+    layout.types[0]["parentTypeIndex"] = -1
+    with pytest.raises(Gap, match="unproven non-null"):
+        Lowerer(layout, 2, caller, code, targets, (), receivers=proof).lower()
+
+
+@pytest.mark.parametrize("second", ["cbz", "cbnz"])
+def test_known_null_snapshot_cannot_reach_nonnull_call(second):
+    layout, proof = evidence({}, {})
+    destination = "#0x1014" if second == "cbz" else "#0x101c"
+    code = [(0x1000, "mov", "x2, x0"), (0x1004, "cbz", "x0, #0x100c"),
+            (0x1008, "b", "#0x1014"), (0x100c, second, f"x2, {destination}"),
+            (0x1010, "b", "#0x101c" if second == "cbz" else "#0x1014"),
+            (0x1014, "mov", "w0, wzr"), (0x1018, "ret", ""), (0x101c, "bl", "#0x3000")]
+    method = definition(inputs=("string", "string"))
+    body = Lowerer(layout, 0, method, code, {}, (), receivers=proof).lower()
+    assert sum("if (" in line for line in body) == 1
+    code[0] = (0x1000, "mov", "x2, x1")
+    with pytest.raises(Gap, match="unbound or shared"):
+        Lowerer(layout, 0, method, code, {}, (), receivers=proof).lower()
+
+
+def test_signed_vector_length_reads_the_low_word_only_on_a_live_vector():
+    layout, proof = evidence({}, {})
+    code = [(0x1000, "cbz", "x0, #0x100c"), (0x1004, "ldrsw", "x0, [x0, #0x18]"),
+            (0x1008, "ret", ""), (0x100c, "mov", "x0, xzr"), (0x1010, "ret", "")]
+    method = definition(inputs=(ReferenceVector("byte"),), result="long")
+    body = Lowerer(layout, 0, method, code, {}, (), receivers=proof).lower()
+    assert "var v1 = unchecked((long)(int)(@p0).LongLength);" in body
+    with pytest.raises(Gap, match="unproven field receiver"):
+        Lowerer(layout, 0, method, code[1:], {}, (), receivers=proof).lower()

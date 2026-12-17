@@ -65,7 +65,7 @@ def project_ir(ir_path, inspected, emission, output):
         if sid not in asset_ids:continue
         for c in label_components(asset['document'],sid,contract):
             if c['sourceId']in replacements:fail('PACKAGE_CODE_BINDINGS',c['sourceId'],'Repeated source component')
-            c.update(codeClassName=contract['className'],codeNamespace=contract['codeNamespace'],codeScriptGuid=contract['nativeIdentity']['unityScriptGuid'],codeScriptUuid=contract['nativeIdentity']['creatorScriptUuid'],numericMethods=report['numericMethods'])
+            c.update(codeClassName=contract['className'],codeNamespace=contract['codeNamespace'],codeScriptGuid=contract['nativeIdentity']['unityScriptGuid'],numericMethods=report['numericMethods'])
             replacements[c['sourceId']]=c
     if set(replacements)!=expected:fail('PACKAGE_CODE_BINDINGS',identity,'Projection must cover every original matching component exactly once')
     out=new_output(output,[ir_path,emission])
@@ -104,7 +104,7 @@ def install(emission, project, profile, manifest, plan):
     shutil.copy2(emission/'OriginalContract.json',analysis_out(project,'numeric-code-declaration.json'))
     manifest['codeEmission']=dict(kind=contract.get('kind','numeric-call-subdomain-v1'),binding=contract['binding'],language='csharp'if profile==unity.PROFILE else contract.get('cocosCodeLanguage','ts'),sourceContractSha256=sha(read(contract_path)),
         scriptPath=script,scriptGuid=contract['nativeIdentity']['unityScriptGuid']if profile==unity.PROFILE else None,
-        scriptUuid=contract['nativeIdentity']['creatorScriptUuid']if profile!=unity.PROFILE else None,sourceRegistration=contract['presentation']['sourceRegistration'])
+        sourceRegistration=contract['presentation']['sourceRegistration'])
 
 
 def enrich_handoff(project):

@@ -4,7 +4,7 @@ from collections import Counter
 from .io import read,load,write_json,sha,stage_document,stage_bytes,stage_manifest,finish
 from .sources import bundle,project
 from .normalize import normalize,quarantine_graphs
-from .targets import unity,cocos
+from .targets import unity
 
 
 def validated_ir(stage):
@@ -28,7 +28,7 @@ def validated_ir(stage):
     return derived,ir
 
 
-def recover(tree, roots, configs, source_profile, out, profiles, namespace, code_emission=None, layout=None, system_fonts=False, engine_sources=None, engine_route=None, closure_bytes=None):
+def recover(tree, roots, configs, source_profile, out, profiles, namespace, code_emission=None, layout=None, system_fonts=False, engine_sources=None, engine_route=None, closure_bytes=None, native_controls=None):
     from . import __version__
     stage=out/'Structured';stage.mkdir(exist_ok=True)
     result=dict(schemaVersion=1,status='pending',sourceProfile=source_profile,stages=[],projects={})
@@ -118,7 +118,7 @@ def recover(tree, roots, configs, source_profile, out, profiles, namespace, code
              'input_not_provided' if 'MISSING' in d['code'] or 'UNRESOLVED' in d['code'] else 'semantic_gap')
             for d in inspected['diagnostics']))
         for profile in profiles:
-            adapter=unity if profile==unity.PROFILE else cocos;key='UnityProject' if profile==unity.PROFILE else 'CocosProject'
+            adapter=unity;key='UnityProject'
             plan_path=stage/(key+'-plan')/'plan.json'
             if (plan_path.parent/'manifest.json').exists():
                 check_signature(key+'-plan')
@@ -133,9 +133,14 @@ def recover(tree, roots, configs, source_profile, out, profiles, namespace, code
                 plan_inputs = {}
                 if system_fonts:
                     from grea.recovery.cocos.source_system_font_preparation import conversion_plan_inputs
-                    plan_inputs = conversion_plan_inputs(ir_path/'ir.json', stage/'inspect/source-manifest.json', stage/'SystemFonts')
+                    label_types = sorted(t for t, base in ((native_controls or {}).get('builtinBases') or {}).items()
+                                         if base == 'cc.Label')
+                    plan_inputs = conversion_plan_inputs(ir_path/'ir.json', stage/'inspect/source-manifest.json', stage/'SystemFonts',
+                                                         label_types)
                 if profile == unity.PROFILE and source_profile in ('cocos-2.4.15-bundle', 'cocos-3.4.1-bundle'):
                     plan_inputs['package_engine_sources'] = engine_sources or {}
+                if profile == unity.PROFILE and native_controls is not None:
+                    plan_inputs['native_controls'] = native_controls
                 plan=adapter.plan(ir_path/'ir.json',namespace,plan_path.parent,layout=layout,**plan_inputs)
             temporary=stage/'Emitted'/key
             if temporary.exists():

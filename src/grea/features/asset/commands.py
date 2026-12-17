@@ -193,6 +193,10 @@ def declared_commands():
     yield prepare_audio_command()
     from .verify_audio import command as verify_audio_command
     yield verify_audio_command()
+    from .install_audio import command as install_audio_command
+    yield install_audio_command()
+    from .conversion_repairs import commands as conversion_repairs
+    yield from conversion_repairs()
     from .unity_text import command as text_command
     yield text_command()
     from .unity_mixer import command as mixer_command

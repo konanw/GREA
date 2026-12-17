@@ -30,6 +30,11 @@ def extract(args):
             raise ValueError("Audio source changed during extraction")
         env = UnityPy.load(data)
         found = 0
+        addresses = {}
+        for obj in env.objects:
+            if obj.type.name == "AssetBundle":
+                for address, info in obj.read().m_Container:
+                    addresses.setdefault(info.asset.path_id, address)
         for obj in env.objects:
             if obj.type.name != "AudioClip":
                 continue
@@ -54,7 +59,9 @@ def extract(args):
                 records.append(dict(identity=identity, sourceBundleSha256=source["sha256"], sourceObjectSha256=source_sha,
                     name=clip.m_Name, target=target, sha256=hashlib.sha256(payload).hexdigest(), bytes=len(payload),
                     channels=clip.m_Channels, frequency=clip.m_Frequency, length=clip.m_Length,
-                    sourceCompression=clip.m_CompressionFormat, native="not_run", routing="not_verified"))
+                    sourceCompression=clip.m_CompressionFormat, sourceLoadType=clip.m_LoadType,
+                    preloadAudioData=bool(clip.m_PreloadAudioData), loadInBackground=bool(clip.m_LoadInBackground),
+                    address=addresses.get(obj.path_id), native="not_run", routing="not_verified"))
             except (ValueError, RuntimeError, NotImplementedError) as error:
                 failures.append(dict(identity=identity, sourceBundleSha256=source["sha256"], reason=str(error)))
         if not found:

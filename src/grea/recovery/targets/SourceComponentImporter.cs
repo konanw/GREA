@@ -13,6 +13,19 @@ public static partial class GreaRecoveryImporter
         deferred = component is RecoveredSourceNode;
     }
 
+    static partial void DescribeSourceRuntimeBindings(GameObject node,ref string bindings)
+    {
+        if (!node.TryGetComponent(out RecoveredSourceNode marker)) return;
+        bindings = string.Join(", ",(marker.components ?? Array.Empty<RecoveredSourceNode.Binding>()).Where(b=>b!=null)
+            .Select(b=>b.type+"->"+(b.native?b.native.GetType().Name:"none")));
+    }
+
+    static partial void FindSourceRuntimeNative(GameObject node,string id,ref UnityEngine.Object native)
+    {
+        if (!node.TryGetComponent(out RecoveredSourceNode marker)) return;
+        native = (marker.components ?? Array.Empty<RecoveredSourceNode.Binding>()).FirstOrDefault(b=>b!=null && b.id==id)?.native;
+    }
+
     static partial void IdentifySourceRuntimePresentation(Transform child,ref bool generated)
     {
         if (!child || child.GetComponent<RecoveredSourceNode>() || !child.parent) return;
@@ -25,9 +38,11 @@ public static partial class GreaRecoveryImporter
         }
     }
 
+    // Native-control mode: the source runtime drives a native progress bar through its own Slider carrier,
+    // which binding adds beside the NativeProgressBar.
     static bool IsBindingAttached(Component component) =>
         component is Creator24SortOrder || component is Creator24SortRoot || component is CreatorLabelOutline ||
-        component is CreatorAnimationPlayback;
+        component is CreatorAnimationPlayback || (component is Slider && component.GetComponent<NativeProgressBar>() != null);
 
     static partial void IsDeferredSourceRuntimeComponent(Component component,Plan plan,NodeSpec source,GameObject previous,ref bool deferred)
     {

@@ -163,12 +163,12 @@ def acceptance(bundle, install_providers=False):
                 check(all(Path(s['reference']).is_file() and any(os.path.samefile(root,parent) for parent in Path(s['reference']).parents if parent.is_dir()) for s in plan['result']['steps']), 'Missing workflow resource: '+json.dumps(plan['result']['steps'],ensure_ascii=True))
                 skill_routes = {}
                 if skill_layout.is_file():
-                    for intent, skill in [('recover','grea-recover'),('research','grea-research'),
+                    for intent, skill in [('recover','grea-recover'),('research','grea-analyze'),
                                           ('reskin','grea-develop'),('deliver','grea-release'),('maintain','grea')]:
                         _, routed = call('plan_workflow', {'mode':intent})
                         data = routed['result']
                         check(routed['status']=='ok' and data['primary_skill']==skill and not data['executed'],
-                              'Relocated five-Skill workflow route failed: '+intent)
+                              'Relocated Skill workflow route failed: '+intent)
                         check((root/'plugin/skills'/data['entrypoint']).is_file(), 'Missing installed Skill entrypoint')
                         skill_routes[intent] = skill
                 source = work/(client+' source'); source.mkdir()

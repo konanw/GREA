@@ -23,6 +23,39 @@ RULE_VERSION = "grea-recovery-prefab-font-binding/1"
 COCOS_2415_CC_LABEL_SOURCE = "https://github.com/cocos/cocos-engine/blob/v2.4.15/cocos2d/core/components/CCLabel.js"
 COCOS_2415_SYSTEM_FONT_FAMILY = "Arial"
 
+
+def source_font_defaults(profile: str | None) -> dict[str, Any] | None:
+    """Label system-font defaults declared by a supported Cocos bundle profile's engine, or None.
+
+    2.4.15: CCLabel.js. 3.4.1 and the 3.8 LTS baseline: cocos/2d/components/label.ts, whose
+    ``_fontFamily`` initializer is ``'Arial'`` and ``_isSystemFontUsed`` is ``true``.
+    """
+    if profile == "cocos-2.4.15-bundle":
+        return {
+            "sourceProfile": profile,
+            "sourceVersion": "2.4.15",
+            "sourceFontFamilyDefault": COCOS_2415_SYSTEM_FONT_FAMILY,
+            "sourceSystemFontDefault": True,
+            "officialSource": COCOS_2415_CC_LABEL_SOURCE + "#L274-L280",
+            "systemFontDefaultSource": COCOS_2415_CC_LABEL_SOURCE + "#L371-L372",
+            "evidence": "CCLabel.js fontFamily property defaults to Arial; _isSystemFontUsed defaults to true; fontFamily applies only when system font is used.",
+            "sourceOSIdentityVerified": False,
+        }
+    if profile in ("cocos-3.4.1-bundle", "cocos-3.8.7-bundle"):
+        version = profile.split("-")[1]
+        source = f"https://github.com/cocos/cocos-engine/blob/v{version}/cocos/2d/components/label.ts"
+        return {
+            "sourceProfile": profile,
+            "sourceVersion": version,
+            "sourceFontFamilyDefault": "Arial",
+            "sourceSystemFontDefault": True,
+            "officialSource": source,
+            "systemFontDefaultSource": source,
+            "evidence": "label.ts _fontFamily defaults to 'Arial'; _isSystemFontUsed defaults to true; fontFamily applies only when the system font is used.",
+            "sourceOSIdentityVerified": False,
+        }
+    return None
+
 _CORETEXT_SWIFT_HELPER = r'''
 import Foundation
 import CoreText
@@ -363,6 +396,7 @@ def _needs_action(reason: str) -> FontBindingReport:
 def resolve_macos_system_font_runs(
     runs: Sequence[Mapping[str, Any]],
     requested_family: str = COCOS_2415_SYSTEM_FONT_FAMILY,
+    source_defaults: Mapping[str, Any] | None = None,
 ) -> FontBindingReport:
     """Resolve installed macOS font family and CoreText fallback for label text.
 
@@ -493,16 +527,7 @@ def resolve_macos_system_font_runs(
             "perUnicodeScalar": native.get("unicodeCoverage", []),
         },
         "labels": native["labels"],
-        "sourceDefaultEvidence": {
-            "sourceProfile": "cocos-2.4.15-bundle",
-            "sourceVersion": "2.4.15",
-            "sourceFontFamilyDefault": COCOS_2415_SYSTEM_FONT_FAMILY,
-            "sourceSystemFontDefault": True,
-            "officialSource": COCOS_2415_CC_LABEL_SOURCE + "#L274-L280",
-            "systemFontDefaultSource": COCOS_2415_CC_LABEL_SOURCE + "#L371-L372",
-            "evidence": "CCLabel.js fontFamily property defaults to Arial; _isSystemFontUsed defaults to true; fontFamily applies only when system font is used.",
-            "sourceOSIdentityVerified": False,
-        },
+        "sourceDefaultEvidence": dict(source_defaults or source_font_defaults("cocos-2.4.15-bundle")),
         "resolver": {
             "framework": "CoreText",
             "apis": ["CTFontCreateWithName", "CTFontCopyFamilyName", "CTFontCopyName", "kCTFontStyleNameKey", "CTFontCopyPostScriptName",
@@ -538,15 +563,20 @@ def resolve_ir_macos_system_fonts(
     source_manifest: Mapping[str, Any],
     *,
     source_manifest_sha256: str | None = None,
+    label_types: Sequence[str] = (),
 ) -> FontBindingReport:
-    """Resolve normalized source system-font Labels using serialized/default family per Label."""
+    """Resolve normalized source system-font Labels using serialized/default family per Label.
+
+    ``label_types`` names script component types whose class extends cc.Label; their
+    serialized base fields count as Labels (native-control conversion projects them).
+    """
+    from grea.recovery.normalize import system_font_labels
     source_version = source_manifest.get("sourceVersion")
     source_profile = source_manifest.get("sourceProfile")
-    if source_version != "2.4.15" or source_profile != "cocos-2.4.15-bundle":
-        return _needs_action("source evidence does not declare the pinned Cocos 2.4.15 profile")
-    labels = [c for c in ir.get("components", [])
-              if c.get("type") == "cc.Label" and c.get("supported") is not False
-              and c.get("systemFont") is True and c.get("font") is None]
+    defaults = source_font_defaults(source_profile)
+    if defaults is None or source_version != defaults["sourceVersion"] or ir.get("sourceProfile") != source_profile:
+        return _needs_action("source evidence does not declare a Cocos profile with pinned Label system-font defaults")
+    labels, _ = system_font_labels(ir, tuple(label_types))
     if not labels:
         return _needs_action("IR contains no normalized system-font Label samples")
     runs = []
@@ -554,7 +584,7 @@ def resolve_ir_macos_system_fonts(
     for index, component in enumerate(labels):
         explicit_family = component.get("fontFamily")
         if explicit_family is None or explicit_family == "":
-            requested_family = COCOS_2415_SYSTEM_FONT_FAMILY
+            requested_family = defaults["sourceFontFamilyDefault"]
             family_source = component.get("fontFamilyDefaultSource") or "official-source-default"
         elif isinstance(explicit_family, str):
             requested_family = explicit_family
@@ -569,7 +599,7 @@ def resolve_ir_macos_system_fonts(
                      "requestedFamily": requested_family})
         family_bindings.append({"sourceLabelId": label_id, "requestedFamily": requested_family,
                                 "familyBindingSource": family_source, "fontSize": point_size})
-    report = resolve_macos_system_font_runs(runs, COCOS_2415_SYSTEM_FONT_FAMILY)
+    report = resolve_macos_system_font_runs(runs, defaults["sourceFontFamilyDefault"], defaults)
     if report.status in {"unsupported", "needs_action"}:
         return report
     report.record["sourceSample"] = {
@@ -577,6 +607,7 @@ def resolve_ir_macos_system_fonts(
         "sourceVersion": source_version,
         "sourceProfile": source_profile,
         "normalizedSystemFontLabelCount": len(labels),
+        "labelTypes": sorted(label_types),
         "sourceStaticTextLabelCount": sum(bool(run["text"]) for run in runs),
         "sourceOSIdentityVerified": False,
         "sourceManifestSha256": source_manifest_sha256 or source_manifest.get("sourceManifestSha256"),
@@ -588,6 +619,7 @@ def resolve_ir_macos_system_fonts(
 def resolve_ir_macos_system_font_files(
     ir_path: str | Path,
     source_manifest_path: str | Path,
+    label_types: Sequence[str] = (),
 ) -> FontBindingReport:
     """Resolve system-font Labels in a frozen IR, pinning the exact inspect source manifest."""
     try:
@@ -601,7 +633,8 @@ def resolve_ir_macos_system_font_files(
     ir_source_manifest_sha256 = ir.get("sourceManifestSha256")
     if ir_source_manifest_sha256 != source_manifest_sha256:
         return _needs_action("IR sourceManifestSha256 does not match the supplied inspect source-manifest bytes")
-    report = resolve_ir_macos_system_fonts(ir, manifest, source_manifest_sha256=source_manifest_sha256)
+    report = resolve_ir_macos_system_fonts(ir, manifest, source_manifest_sha256=source_manifest_sha256,
+                                           label_types=label_types)
     if report.status not in {"unsupported", "needs_action"}:
         report.record["sourceSample"]["name"] = Path(ir_path).parent.parent.name
         report.record["sourceSample"]["frozenInputs"] = {

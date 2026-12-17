@@ -8,15 +8,16 @@ import re
 from grea.contracts.ui_smoke import CONTRACT, IDENTIFIER
 from grea.kernel.errors import fail
 from grea.kernel.io import load, new_output, read, safe, write_json
+from .qa_text_audit import check, compile_rules, parse_patterns
 
 STATUSES = frozenset({
     "created", "self_closed", "callback_missing", "callback_failed", "timeout", "invoke_error",
     "baseline_window", "crashed", "process_timeout", "context_unavailable", "legacy_unopened",
 })
-LISTS = ("errors", "missing", "cleanupErrors", "emptyImagePaths")
+LISTS = ("errors", "missing", "cleanupErrors", "emptyImagePaths", "texts")
 INCOMPLETE = {"baseline_window", "crashed", "process_timeout", "context_unavailable"}
 FINDINGS = frozenset((STATUSES - {"created", "baseline_window"}) |
-                     {"errors", "missing", "cleanup", "white_blocks", "no_root", "snapshot_missing"})
+                     {"errors", "missing", "cleanup", "white_blocks", "no_root", "snapshot_missing", "text"})
 
 
 def record(path):
@@ -89,7 +90,19 @@ def _legacy(path):
     return list(rows), rows, True
 
 
-def summarize(ids, rows, *, legacy=False):
+def text_issues(row, rules):
+    """[{rule, text, path}] of the displayed texts a player should not see."""
+    found = []
+    for entry in row.get("texts", ()):
+        path, _, text = entry.partition("|")
+        if rule := check(text, rules):
+            found.append(dict(rule=rule, text=text, path=path))
+    return found
+
+
+def summarize(ids, rows, *, legacy=False, rules=None):
+    rules = rules or compile_rules()
+    texts = {name: issues for name, row in rows.items() if (issues := text_issues(row, rules))}
     findings = {}
     coverage = {}
     status = Counter()
@@ -105,6 +118,8 @@ def summarize(ids, rows, *, legacy=False):
             flags.add("missing")
         if row.get("emptyImagePaths") or row.get("emptyImages"):
             flags.add("white_blocks")
+        if name in texts:
+            flags.add("text")
         if row.get("cleanupErrors") or row.get("baselineRestored") is False and state not in INCOMPLETE:
             flags.add("cleanup")
         if state == "created" and row.get("hasRoot") is False:
@@ -119,12 +134,14 @@ def summarize(ids, rows, *, legacy=False):
                 known.update((STATUSES - INCOMPLETE - {"created", "legacy_unopened"}) | {"cleanup"})
             if state == "created":
                 known.update({"white_blocks", "no_root", "snapshot_missing"})
+                if "texts" in row:  # runs of an older driver did not record them
+                    known.add("text")
         coverage[name] = sorted(known | flags)
         if flags:
             findings[name] = sorted(flags)
     return dict(contract=CONTRACT, legacy=legacy, planned=len(ids), observed=len(rows),
                 unobserved=sorted(set(ids) - rows.keys()), counts=dict(sorted(status.items())),
-                findings=findings, coverage=coverage)
+                findings=findings, coverage=coverage, textIssues=texts)
 
 
 def compare(current, previous):
@@ -144,10 +161,10 @@ def compare(current, previous):
             for key, values in groups.items()}
 
 
-def _load_summary(path):
+def _load_summary(path, rules=None):
     if path.is_dir():
         ids, rows = journal(path)
-        return summarize(ids, rows), rows
+        return summarize(ids, rows, rules=rules), rows
     if path.suffix == ".jsonl":
         ids, rows, legacy = _legacy(path)
         return summarize(ids, rows, legacy=legacy), rows
@@ -165,11 +182,12 @@ def _load_summary(path):
     return summary, {}
 
 
-def report(input_path, baseline_path, output):
+def report(input_path, baseline_path, output, *, patterns=(), ignore=()):
+    rules = compile_rules(dict(patterns=parse_patterns(patterns), ignore=list(ignore)))
     current_path = safe(input_path)
     if not current_path.is_dir() and current_path.suffix != ".jsonl":
         fail("UI_SMOKE_REPORT", current_path, "Expected a run directory or a legacy windows.jsonl")
-    current, rows = _load_summary(current_path)
+    current, rows = _load_summary(current_path, rules)
     previous_path = safe(baseline_path) if baseline_path else None
     previous = _load_summary(previous_path)[0] if previous_path else None
     stage = new_output(output, [current_path, *([previous_path] if previous_path else [])])
@@ -190,6 +208,10 @@ def report(input_path, baseline_path, output):
     lines.extend(["## Findings", ""])
     lines.extend(f"- `{name}` · " + ", ".join(f"`{issue}`" for issue in issues)
                  for name, issues in sorted(current["findings"].items()))
+    if current["textIssues"]:
+        lines.extend(["", "## Texts a player should not see", ""])
+        lines.extend(f"- `{name}` · {item['rule']} · {item['text'][:120]} (`{item['path']}`)"
+                     for name, items in sorted(current["textIssues"].items()) for item in items)
     (stage / "report.md").write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
     return dict(status="ok", report=str(stage / "report.json"), markdown=str(stage / "report.md"),
                 observations=str(observations), planned=current["planned"], observed=current["observed"], findings=len(current["findings"]),

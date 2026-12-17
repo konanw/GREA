@@ -1,8 +1,8 @@
 # GREA
 
-GREA 用于游戏调研、原包恢复、Unity 工程开发、验证与发布。五个技能共用 Python CLI 和 MCP 接口。DOM/JavaScript 静态分析按需调用 Node.js。
+GREA 用于游戏分析、原包恢复、Unity 工程开发、测试验收与发布。总入口加五个阶段模块共六个技能，共用 Python CLI 和 MCP 接口。DOM/JavaScript 静态分析按需调用 Node.js。
 
-## 安装 v2.0.0
+## 安装 v2.1.0
 
 安装 uv，解压完整安装包，在 `grea` 目录运行以下两条命令。包内已含 GREA 运行代码，首次安装由 uv 下载 Python 依赖，安装器从公开上游下载默认工具。
 
@@ -26,9 +26,10 @@ codex plugin add grea@grea-local
 
 | 手头材料与目标 | 入口 |
 | --- | --- |
-| 录屏、截图或玩法观察，需要评估成本与可行性 | [调研](plugin/skills/grea-research/SKILL.md) |
+| 录屏、截图或玩法观察，需要评估成本与可行性 | [分析](plugin/skills/grea-analyze/SKILL.md) |
 | 原包或序列化文件，需要提取证据、恢复资源与代码 | [恢复](plugin/skills/grea-recover/SKILL.md) |
 | 恢复候选待采用，或已有可编辑工程需要开发与调优 | [开发](plugin/skills/grea-develop/SKILL.md) |
+| 功能需要验收：步骤场景、存档功能套件、后台 Player 冒烟与画面对照 | [测试](plugin/skills/grea-test/SKILL.md) |
 | 已有构建或待验收制品，需要核验与交付 | [发布](plugin/skills/grea-release/SKILL.md) |
 
 [使用指南](docs/使用指南.md) · [命令与参数](plugin/skills/grea/references/GREA命令参考.md) · [接口与证据](docs/接口与证据说明.md) · [故障排查](docs/故障排查.md) · [维护与发布](docs/维护与发布.md) · [第三方许可](THIRD_PARTY.md)

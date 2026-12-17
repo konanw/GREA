@@ -4,17 +4,19 @@ from functools import cache
 import re
 
 from .frame import Frame
-from .layout import Gap, ReferenceVector, VECTOR_TYPES
+from .layout import ClosedReference, Gap, ReferenceVector, VECTOR_TYPES
 
 
 class ReceiverEvidence:
     def __init__(self, bindings, targets, noops, null_helper, image=None):
         from .image import RuntimeFunctions
+        from .unused_arguments import UnusedArguments
 
         self.layout = bindings.registration.layout
         self.registration = bindings.registration
         self.image = bindings.runtime.image if image is None else image
         self.runtime = bindings.runtime if self.image is bindings.runtime.image else RuntimeFunctions(self.image)
+        self.unused = UnusedArguments(self.layout, targets, self.runtime)
         self.targets = targets
         self.noops = noops
         self.null_helper = null_helper
@@ -69,6 +71,28 @@ class ReceiverEvidence:
             visited.append(entry)
             entry = int(code[-1][1][1:], 0)
         return (*visited, entry)
+
+    def check_thunk(self, lower, pc, entry, regs, frame, lines):
+        """A successful CBZ/RET check preserves every input, including x0."""
+        from .lowering import read_reg
+        from .player_flow import scalar_mark_nonnull
+
+        code = self.runtime.instructions(entry, limit=16)
+        if (len(code) != 4 or code[:3] != (("cbz", f"x0, #{entry + 8:#x}"), ("ret", ""),
+                                          ("str", "x30, [sp, #-0x10]!")) or code[3][0] != "bl"):
+            return False
+        throw = self.null_target(entry)
+        if throw is None:
+            return False
+        value = read_reg(regs, "x0")
+        if not self.layout.is_ref(value.kind) or not value.text:
+            raise Gap("null check thunk requires a managed reference")
+        if not (value.receiver or value.nonnull):
+            lines.append(f"if (object.ReferenceEquals({value.text}, null)) throw new global::System.NullReferenceException();")
+            lower.call_bindings.append(dict(pc=pc, target=throw, runtime="NullReferenceException", via=entry))
+            scalar_mark_nonnull(regs, frame, value)
+        lower.features.add("null-check-thunk")
+        return True
 
     def _null_target(self, entry):
         """Follow the zero receiver through a private prologue to an exact throw."""
@@ -127,18 +151,47 @@ class ReceiverEvidence:
             pc += 1
         return None
 
+    def project_ancestor(self, lower, source, owner):
+        """Bridge closed base declarations and the primitive object descriptor."""
+        from .indirect_dispatch import object_parent
+        from .reference_projection import definition, project_upcast
+        from .registered_fields import reference_ancestry
+
+        layout = self.layout
+        if (not isinstance(source, (int, ClosedReference)) or not layout.is_ref(source)
+                or not layout.is_ref(owner) or layout.types[owner]["flags"] & 0x20
+                or layout.types[definition(source)]["flags"] & 0x20
+                or not hasattr(layout, "signature_registration")):
+            return False
+        if project_upcast(lower, source, owner):
+            return True
+        # Only a complete registered chain ending at ELEMENT_TYPE_OBJECT
+        # can inherit the stand-alone System.Object MethodDef projection.
+        last = source
+        for _, last in reference_ancestry(layout, source):
+            pass
+        try:
+            if object_parent(layout, definition(last)) != owner:
+                return False
+        except Gap:
+            return False
+        if not project_upcast(lower, source, last):
+            return False
+        lower.receiver_bases[definition(last)] = owner
+        lower.features.add("root-call-receiver")
+        return True
+
     def receiver(self, lower, value, owner, pc, entry, lines):
         if not value.text:
             raise Gap("unproven non-null call receiver")
         expression = value.text
         parents = ()
         if value.kind != owner:
-            if not isinstance(value.kind, int) or not self.layout.is_ref(value.kind):
-                raise Gap("unproven non-null call receiver")
             ancestors = self.ancestors(value.kind)
-            if owner not in ancestors:
+            if owner in ancestors:
+                parents = ancestors[:ancestors.index(owner) + 1]
+            elif not self.project_ancestor(lower, value.kind, owner):
                 raise Gap("unproven non-null call receiver")
-            parents = ancestors[:ancestors.index(owner) + 1]
             expression = f"(({self.layout.type_name(owner)})({expression}))"
         if not (value.receiver or value.nonnull):
             if not self.layout.is_ref(value.kind):
@@ -173,13 +226,21 @@ class ReceiverEvidence:
             feature = "nonnull-vector-length"
         else:
             return False
-        if op not in ("ldr", "ldur") or register.endswith("zr"):
+        signed_word = op in ("ldrsw", "ldursw") and register.startswith("x")
+        if (op not in ("ldr", "ldur") and not signed_word) or register.endswith("zr"):
             return False
         width = reg_width(register)
         lower.locals += 1
         name = f"{lower.local_prefix}{lower.locals}"
         member = "Length" if width == 32 else "LongLength"
-        lines.append(f"var {name} = ({value.text}).{member};")
-        registers[reg_key(register)] = Value("int" if width == 32 else "long", name, width)
+        length = f"({value.text}).{member}"
+        if signed_word:
+            length = f"unchecked((long)(int){length})"
+        lines.append(f"var {name} = {length};")
+        vector = (isinstance(value.kind, ReferenceVector) and value.kind.rank == 1
+                  or value.kind in VECTOR_TYPES)
+        registers[reg_key(register)] = Value("int" if width == 32 else "long", name, width,
+                                             length_of=value.text if vector else None,
+                                             ext32=signed_word, word_max=None if vector else 0x7fffffff)
         lower.features.add(feature)
         return True

@@ -147,3 +147,43 @@ def test_string_table_uses_only_initialized_relocated_literal_slots():
     assert string_slot_table(lowerer, base, "@index", "x0", 3, frame) is None
     lowerer.global_memory.index.direct_slot = lambda address: (address, 1, 1)
     assert string_slot_table(lowerer, base, "@index", "x0", 2, frame) is None
+
+
+def test_full_vector_spills_keep_both_words_and_invalidate_overlaps():
+    method = definition(inputs=(), result="ulong")
+    start = ["sub sp, sp, #32", "movi v0.16b, #0xab", "stur q0, [sp, #8]"]
+    _, body = lower([*start, "ldr x0, [sp, #16]", "add sp, sp, #32", "ret"], method=method)
+    assert body == [f"return {0xabababababababab}UL;"]
+    with pytest.raises(Gap, match="full vector"):
+        lower([start[0], "movi v0.8b, #0xab", start[2]], method=method)
+    with pytest.raises(Gap, match="uninitialized or overlapping"):
+        lower([*start, "str w1, [sp, #12]", "ldur q1, [sp, #8]"], method=method)
+    with pytest.raises(Gap, match="vector stack lanes"):
+        lower([start[0], "stp x0, xzr, [sp]", "ldr q1, [sp]"], method=definition(inputs=("object",)))
+    with pytest.raises(Gap, match="outside private frame"):
+        lower([*start, "str q0, [sp, #24]"], method=method)
+
+
+def test_word_spill_truncates_but_does_not_invent_unknown_high_bits():
+    _, body = lower(["str w0, [sp, #-16]!", "ldr w0, [sp], #16", "ret"],
+                    method=definition(inputs=("ulong",), result="uint"))
+    assert "(uint)" in body[-1]
+    with pytest.raises(Gap, match="unspecified high bits"):
+        lower(["str x0, [sp, #-16]!", "ldr x0, [sp], #16", "ret"])
+
+
+def test_partial_q_spill_exposes_only_known_lanes_and_kills_old_slots():
+    start = ["sub sp, sp, #16", "str q0, [sp]"]
+    end = ["add sp, sp, #16", "ret"]
+    scalar = definition(inputs=("float",), result="float")
+    for reload in ("ldr q0, [sp]", "ldr s0, [sp]"):
+        _, body = lower([*start, "fmov s0, wzr", reload, *end], method=scalar)
+        assert body[-1] == "return @p0;"
+    with pytest.raises(Gap, match="width mismatch"):
+        lower([*start, "ldr q0, [sp]", *end], method=definition(inputs=("float",), result="double"))
+    with pytest.raises(Gap, match="uninitialized or overlapping"):
+        lower([*start, "str wzr, [sp, #12]", "ldr q0, [sp]", *end], method=scalar)
+    with pytest.raises(Gap, match="unproven vector stack lanes"):
+        lower([start[0], "str xzr, [sp]", "str q1, [sp]", "ldr x0, [sp]", *end], method=scalar)
+    with pytest.raises(Gap, match="unbound register"):
+        lower([start[0], "str q1, [sp]", "ldr q0, [sp]", *end], method=scalar)

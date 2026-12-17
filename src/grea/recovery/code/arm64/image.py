@@ -2,6 +2,7 @@
 
 from bisect import bisect_right
 from functools import lru_cache
+from hashlib import sha256
 from io import BytesIO
 import struct
 
@@ -17,11 +18,17 @@ class Image:
         self.data = data
         self.relro = [(s["p_vaddr"],s["p_vaddr"]+s["p_filesz"]) for s in elf.iter_segments("PT_GNU_RELRO")]
         self.plt = {}
+        self.plt_range = (0, 0)
+        self.imported_functions = set()
         plt, entries, symbols = (elf.get_section_by_name(n) for n in (".plt",".rela.plt",".dynsym"))
         if plt is not None and entries is not None and symbols is not None:
+            self.plt_range = (plt["sh_addr"], plt["sh_addr"] + plt["sh_size"])
             for entry in entries.iter_relocations():
                 if entry["r_info_type"] == 1026:
-                    self.plt[entry["r_offset"]] = symbols.get_symbol(entry["r_info_sym"]).name
+                    symbol = symbols.get_symbol(entry["r_info_sym"])
+                    self.plt[entry["r_offset"]] = symbol.name
+                    if symbol["st_shndx"] == "SHN_UNDEF" and symbol["st_info"]["type"] == "STT_FUNC":
+                        self.imported_functions.add(entry["r_offset"])
         self.segments = sorted((s["p_vaddr"], s["p_vaddr"] + s["p_filesz"], s["p_offset"], s["p_flags"])
                                for s in elf.iter_segments("PT_LOAD") if s["p_filesz"])
         self.writable = [(s["p_vaddr"], s["p_vaddr"] + s["p_filesz"], s["p_vaddr"] + s["p_memsz"])
@@ -148,6 +155,27 @@ class Image:
         if load&0xffc00000!=0xf9400000 or (load&31)==31 or (load>>5&31)==31 or back!=expected_branch:
             return None
         return self.data[offset:offset+8]
+
+    def restore_displaced_loads(self, code, targets, decoder, *, decoded=None):
+        """Inline only LDR Xt,[Xn,#imm] islands that return to the next PC."""
+        evidence = []
+        if self.unread_relocations:
+            return evidence
+        for i, (pc, op, text) in enumerate(code):
+            if op != "b" or i + 1 == len(code):
+                continue
+            target = int(text[1:], 0)
+            if code[0][0] <= target <= code[-1][0] or target in targets:
+                continue
+            raw = self.displaced_load(pc, target)
+            if raw is None or any(at in self.relocations for at in range(target - 7, target + 8)):
+                continue
+            load, = decoder.disasm(raw[:4], pc)
+            code[i] = pc, load.mnemonic, load.op_str
+            if decoded is not None:
+                decoded[i] = load
+            evidence.append(dict(pc=pc, rva=target, sha256=sha256(raw).hexdigest()))
+        return evidence
 
     def constant(self, addr, width):
         if self.constants and self.constants[0] <= addr and addr + width <= self.constants[1]:
@@ -313,7 +341,11 @@ class RuntimeFunctions:
         return self.image.constant(address, len(data)) == int.from_bytes(data, "little")
 
     def role(self, address):
+        from .runtime_atomic import compare_exchange_entry
+
         code = self.instructions(address)
+        if len(code) == 10 and compare_exchange_entry(self.image, address, code):
+            return "compareExchangeReference"
         target = self.destination(code[0], "b") if len(code) == 1 else None
         if target is not None:
             code = self.instructions(target)

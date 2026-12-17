@@ -1,0 +1,1 @@
+{"id": "fixture-blocked", "steps": [{"root": "MainWindow", "click": "NoSuchButton", "timeout": 3}]}

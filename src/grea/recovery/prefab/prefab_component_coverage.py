@@ -30,6 +30,9 @@ _UNITY_NATIVE_TYPES={
     'cc.ToggleContainer':'UnityEngine.UI.ToggleGroup','cc.Widget':'NativeRectConstraints',
     'cc.Layout':'UnityEngine.UI.LayoutGroup','cc.ScrollView':'UnityEngine.UI.ScrollRect',
     'cc.Mask':'UnityEngine.UI.RectMask2D','cc.ProgressBar':'UnityEngine.UI.Slider',
+    'cc.PageView':'NativePageView','cc.PageViewIndicator':'NativePageIndicator',
+    'cc.MotionStreak':'NativeMotionStreak','cc.Graphics':'CreatorDrawing',
+    'cc.Camera':'UnityEngine.Camera','cc.Canvas':'UnityEngine.Canvas',
     'cc.BlockInputEvents':'NativeInputBlocker','sp.Skeleton':'Spine.Unity.SkeletonGraphic',
 }
 _GUID = re.compile(r"^[0-9a-fA-F]{32}$")

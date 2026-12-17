@@ -1,6 +1,6 @@
 """Command ownership for the project feature."""
 
-HELPERS = ("unity_pilot", "unity_reference", "cocos_project")
+HELPERS = ("unity_pilot", "unity_reference")
 OPERATIONS = (
     "validate_unity_project",
     "plan_unity_project",

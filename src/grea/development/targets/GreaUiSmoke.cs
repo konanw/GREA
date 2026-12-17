@@ -55,6 +55,10 @@ namespace GreaDevelopment.UiSmoke
             public int images, frontmostPid, frontmostPidAfter, captureWidth, captureHeight;
             public string[] emptyImagePaths = Array.Empty<string>(), errors = Array.Empty<string>(),
                 cleanupErrors = Array.Empty<string>(), missing = Array.Empty<string>();
+            // "path|sprite|texture|ratio|screenWxH|spriteWxH" for Simple/Filled images drawn larger than their texels.
+            public string[] magnifiedImages = Array.Empty<string>();
+            // "path|text" of the displayed texts; the report looks for raw IDs and unfilled placeholders.
+            public string[] texts = Array.Empty<string>();
         }
 
         sealed class ReferenceComparer : IEqualityComparer<object>
@@ -420,6 +424,7 @@ namespace GreaDevelopment.UiSmoke
             row.hasRoot = root != null;
             if (root == null || row.status == "self_closed") yield break;
             var empty = new List<string>();
+            var magnified = new List<string>();
             foreach (var img in root.GetComponentsInChildren<UnityEngine.UI.Image>(false))
             {
                 if (!img.enabled || img.color.a < 0.01f) continue;
@@ -427,7 +432,14 @@ namespace GreaDevelopment.UiSmoke
                 var sprite = img.overrideSprite;
                 if (IsWhiteBlock(img, sprite != null ? sprite.texture : null, sprite != null))
                     empty.Add(NodePath(img.transform, root.transform));
+                var ratio = Magnification(img, sprite, out var screen);
+                if (ratio >= MagnifiedRatio && magnified.Count < 64)
+                    magnified.Add(NodePath(img.transform, root.transform) + "|" + sprite.name + "|" + sprite.texture.name + "|" +
+                        ratio.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + "|" +
+                        Mathf.RoundToInt(screen.x) + "x" + Mathf.RoundToInt(screen.y) + "|" +
+                        Mathf.RoundToInt(sprite.rect.width) + "x" + Mathf.RoundToInt(sprite.rect.height));
             }
+            row.magnifiedImages = magnified.ToArray();
             foreach (var raw in root.GetComponentsInChildren<UnityEngine.UI.RawImage>(false))
             {
                 if (!raw.enabled || raw.color.a < 0.01f) continue;
@@ -435,6 +447,10 @@ namespace GreaDevelopment.UiSmoke
                 if (IsWhiteBlock(raw, raw.texture, false)) empty.Add(NodePath(raw.transform, root.transform));
             }
             row.emptyImagePaths = empty.ToArray();
+            row.texts = Texts(root).Take(400).ToArray();
+            // Read the emulated viewport once the frame is complete; mid-frame its contents are not guaranteed
+            // (Metal returned black captures from the coroutine body).
+            yield return new WaitForEndOfFrame();
             try
             {
                 Foreground();
@@ -451,6 +467,21 @@ namespace GreaDevelopment.UiSmoke
                 finally { Destroy(frame); }
             }
             catch (Exception error) { lock (logGate) Add(errors, "capture: " + Describe(error)); }
+        }
+
+        static IEnumerable<string> Texts(GameObject root)
+        {
+            // TextMeshPro is optional in a project, so it is bound by name.
+            var tmp = Type.GetType("TMPro.TMP_Text, Unity.TextMeshPro");
+            foreach (var item in root.GetComponentsInChildren<Behaviour>(false))
+            {
+                if (item == null || !item.isActiveAndEnabled) continue;
+                var value = item is UnityEngine.UI.Text text ? text.text :
+                    tmp != null && tmp.IsInstanceOfType(item) ? tmp.GetProperty("text")?.GetValue(item) as string : null;
+                if (string.IsNullOrWhiteSpace(value)) continue;
+                value = value.Replace('\r', ' ').Replace('\n', ' ');
+                yield return NodePath(item.transform, root.transform) + "|" + (value.Length > 200 ? value.Substring(0, 200) : value);
+            }
         }
 
         void Poll(Attempt a)
@@ -687,6 +718,32 @@ namespace GreaDevelopment.UiSmoke
             if (materialTexture != null && materialTexture != Texture2D.whiteTexture) return false;
             var color = graphic.color * renderer.GetColor();
             return hasSprite || (color.r >= 0.98f && color.g >= 0.98f && color.b >= 0.98f);
+        }
+
+        const float MagnifiedRatio = 1.5f;
+
+        /// <summary>Screen pixels per sprite texel for an Image drawn in one piece (Simple or Filled), measured in the
+        /// capture's pixels; 0 when it cannot be measured or is smaller than 16 px. Sliced and Tiled images stretch or
+        /// repeat by design and are left out.</summary>
+        static float Magnification(UnityEngine.UI.Image img, Sprite sprite, out Vector2 screen)
+        {
+            screen = default;
+            if (sprite == null || sprite.texture == null || img.type == UnityEngine.UI.Image.Type.Sliced ||
+                img.type == UnityEngine.UI.Image.Type.Tiled) return 0f;
+            var canvas = img.canvas;
+            if (canvas == null || !canvas.isActiveAndEnabled || img.canvasRenderer.cull) return 0f;
+            var camera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
+            var corners = new Vector3[4];
+            img.rectTransform.GetWorldCorners(corners);
+            var a = RectTransformUtility.WorldToScreenPoint(camera, corners[0]);
+            var b = RectTransformUtility.WorldToScreenPoint(camera, corners[2]);
+            screen = new Vector2(Mathf.Abs(b.x - a.x), Mathf.Abs(b.y - a.y));
+            var texels = sprite.rect.size;
+            if (screen.x < 16f || screen.y < 16f || texels.x < 1f || texels.y < 1f) return 0f;
+            var x = screen.x / texels.x;
+            var y = screen.y / texels.y;
+            // A preserved aspect fits the sprite inside the rect, so the smaller scale is the drawn one.
+            return img.preserveAspect ? Mathf.Min(x, y) : Mathf.Max(x, y);
         }
 
         static string NodePath(Transform node, Transform root)

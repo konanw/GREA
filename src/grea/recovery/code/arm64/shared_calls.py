@@ -5,7 +5,7 @@ from functools import lru_cache
 import re
 import struct
 
-from .layout import ByReference, ClosedReference, Gap, WIDTH
+from .layout import PRIMITIVE, ByReference, ClosedReference, Gap, RefClass, ReferenceVector, ValueVector, WIDTH
 from .player_aggregates import abi_record, abi_registers
 
 
@@ -15,23 +15,36 @@ class SharedSignature:
     parameters: tuple
     result: object
 
+    def boundary_parameters(self, layout):
+        if self.receiver is None:
+            return self.parameters
+        receiver = self.receiver if layout.is_ref(self.receiver) else ByReference(self.receiver, "ref")
+        return (receiver, *self.parameters)
+
 
 class SharedCalls:
     def __init__(self, registration, runtime):
+        from .rgctx_dispatch import resolve
+
         self.registration = registration
+        self.context_method = lru_cache(maxsize=4096)(lambda source, index: resolve(self, source, index))
         self.runtime = runtime
         self.signature = lru_cache(maxsize=8192)(self.signature)
         self.void_tail_chain = lru_cache(maxsize=1024)(self.void_tail_chain)
 
     def signature(self, target, spec):
-        from .player_calls import method_type
-
         registration = self.registration
-        layout = registration.layout
         try:
             method, owner_args, method_args = registration.generic_call(spec, target)
         except (Gap, ValueError):
             return None
+        return self.resolved_signature(method, owner_args, method_args)
+
+    def resolved_signature(self, method, owner_args, method_args):
+        from .player_calls import method_type
+
+        registration = self.registration
+        layout = registration.layout
         owner = method["declaringType"]
         if (method["flags"] & 0x2400 or method["implementationFlags"] & 3
                 or bool(owner_args) != (layout.types[owner]["genericContainerIndex"] >= 0)
@@ -39,26 +52,91 @@ class SharedCalls:
                 or not (owner_args or method_args)):
             return None
         closed = ClosedReference(owner, owner_args) if owner_args else None
-        if closed and len(registration.generic_parameters(owner)[1]) != len(owner_args):
-            raise Gap("shared call has an invalid generic owner arity")
+        if closed:
+            owner_first, names = registration.generic_parameters(owner)
+            if len(names) != len(owner_args):
+                raise Gap("shared call has an invalid generic owner arity")
         if method_args:
             start, size = layout.tables[14]
             container = method["genericContainerIndex"]
             if not 0 <= container < size // 16:
                 raise Gap("shared call lacks a registered method container")
-            definition, arity, is_method, _ = struct.unpack_from("<4i", layout.raw, start + 16 * container)
+            definition, arity, is_method, method_first = struct.unpack_from("<4i", layout.raw, start + 16 * container)
             if (definition, arity, is_method) != (method["index"], len(method_args), 1):
                 raise Gap("shared call has an invalid generic method arity")
 
         def resolve(index):
+            _, bits = layout.descriptor(index)
+            if closed and not method_args and bits & 0x7fff0000 == 0x150000:
+                # Standalone projection can prove sequential generic records
+                # beyond the framework-specific Player signature inventory.
+                from .player_specializations import projected_signature_kind
+
+                kind = projected_signature_kind(registration, index, context=closed)
+                if not layout.is_ref(kind):
+                    layout.value_record(kind)
+                    return kind
+            # A vector is one reference even when its elements are records.
+            # Follow only a registered, unmodified VAR or MVAR descriptor.
+            if bits in (0x1d0000, 0x201d0000, 0x201d0002):
+                descriptor = registration.elf.pointer(layout.type_ptrs + 8 * index)
+                element = registration.type_pointers.get(registration.elf.pointer(descriptor))
+                if element is not None and layout.descriptor(element)[1] in (0x130000, 0x1e0000):
+                    item = registration.generic_type(element, closed, resolve_method)
+                    if isinstance(item, ValueVector) or not (isinstance(item, int) or item in WIDTH or layout.is_ref(item)):
+                        raise Gap("unsupported shared vector element")
+                    vector = ReferenceVector(item)
+                    if bits & 0x20000000:
+                        return ByReference(vector, "out" if bits & 2 else "ref")
+                    return vector
             return registration.generic_type(index, closed, resolve_method)
 
         def resolve_method(index):
             return method_type(layout, method, method_args, index)
 
+        def parameter(index):
+            # Only top-level addresses have an argument lifetime proof.
+            ordinal, bits = layout.descriptor(index)
+            if bits in (0x20130000, 0x20130002) and closed:
+                arguments, first = owner_args, owner_first
+            elif bits in (0x201e0000, 0x201e0002) and method_args:
+                arguments, first = method_args, method_first
+            elif bits & 0x7f000000 == 0x20000000 and (
+                    bits >> 16 & 255 in (0x11, 0x12) or PRIMITIVE.get(bits >> 16 & 255) in WIDTH):
+                return layout.signature_kind(index)
+            else:
+                kind = resolve(index)
+                if isinstance(kind, RefClass) and layout.is_ref(kind.definition):
+                    return ByReference(kind.definition, kind.direction)
+                return kind
+            if not 0 <= first <= ordinal < first + len(arguments):
+                raise Gap("shared byref parameter outside its generic container")
+            element = arguments[ordinal - first]
+            if isinstance(element, int) and layout.bits[element] & 1:
+                if layout.bits[element] & 2:
+                    if layout.scalar(element) not in ("byte", "sbyte", "short", "ushort", "int", "uint", "long", "ulong"):
+                        raise Gap("unproven shared enum storage")
+                else:
+                    layout.value_record(element)
+            elif isinstance(element, ValueVector) or not (layout.is_ref(element) or element in WIDTH):
+                raise Gap("unsupported shared byref element")
+            return ByReference(element, "out" if bits & 2 else "ref")
+
         receiver = None if method["flags"] & 16 else closed or owner
-        return SharedSignature(receiver, tuple(kind for kind, _ in layout.parameters(method, resolve)),
-                               resolve(method["returnTypeIndex"]))
+        result = method["returnTypeIndex"]
+        if (closed and receiver is not None and not layout.is_ref(receiver) and not method_args
+                and layout.descriptor(result)[1] == 0x20130000):
+            result = parameter(result)
+        else:
+            result = resolve(result)
+        return SharedSignature(receiver, tuple(kind for kind, _ in layout.parameters(method, parameter)), result)
+
+    def needs_receiver_address(self, layout, target, signature):
+        if signature.receiver is None or layout.is_ref(signature.receiver):
+            return False
+        return (bool(signature.parameters) or signature.result != "void"
+                or self.void_tail_chain(target) != (target,)
+                or self.runtime.instructions(target, limit=4) != (("ret", ""),))
 
     def bind(self, lower, target, contexts):
         matches, unsupported = [], None
@@ -67,8 +145,21 @@ class SharedCalls:
                 signature = self.signature(target, spec)
                 if signature is None:
                     continue
-                if signature.receiver is not None and not lower.layout.is_ref(signature.receiver):
-                    raise Gap("unproven shared value-type receiver ABI")
+                if self.needs_receiver_address(lower.layout, target, signature):
+                    if not getattr(lower.bindings, "open_closure", False):
+                        raise Gap("unproven shared value-type receiver ABI")
+                    receiver = signature.receiver
+                    # A generic method can live on a non-generic struct.
+                    # Keep the registered instance as ref, never a scalar copy.
+                    if isinstance(receiver, int):
+                        if (lower.layout.bits[receiver] & 0x10003 != 1
+                                or lower.layout.types[receiver]["genericContainerIndex"] >= 0
+                                or not lower.layout.value_record(receiver).register_layout):
+                            raise Gap("unproven shared value-type receiver ABI")
+                    elif isinstance(receiver, ClosedReference):
+                        lower.layout.value_record(receiver)
+                    else:
+                        raise Gap("unproven shared value-type receiver ABI")
                 next_gp, fp = int(signature.receiver is not None), 0
                 for kind in signature.parameters:
                     _, next_gp, fp = abi_registers(lower, kind, next_gp, fp, abi_record(lower, kind))
@@ -121,11 +212,30 @@ class SharedCalls:
             raise Gap("shared callee requires RGCTX or a non-scalar leaf")
         return [(target + 4 * i, op, args) for i, (op, args) in enumerate(code)]
 
-    def emit(self, lower, pc, target, contexts, regs, lines):
+    def emit(self, lower, pc, target, contexts, regs, lines, *, frame=None):
         from .lowering import Lowerer
 
         spec, slot, gp, signature = self.bind(lower, target, contexts)
         kinds, result = signature.parameters, signature.result
+        value_this = self.needs_receiver_address(lower.layout, target, signature)
+        if value_this and isinstance(result, ByReference):
+            from .shared_records import field_result
+
+            field, helper = field_result(self, lower, pc, target, signature, regs, lines, frame=frame)
+            lower.call_bindings.append(dict(pc=pc, target=target, methodSpec=spec, metadataSlot=slot,
+                                            contextRegister=f"x{gp}", returnedField=field, nullHelper=helper))
+            if lower.global_memory and (flags := lower.global_memory.method_spec_guards.get(slot)):
+                lower.call_bindings[-1]["metadataGuardFlags"] = sorted(flags)
+            return
+        record = abi_record(lower, result) if isinstance(result, ClosedReference) else None
+        if (value_this or record and not record.hfa and record.size > 16
+                or any(isinstance(kind, ByReference) for kind in kinds)):
+            if not lower.bindings.open_closure or frame is None or isinstance(result, ByReference):
+                raise Gap("unproven shared by-reference call ABI")
+            from .open_closure import emit_shared
+
+            emit_shared(self, lower, pc, target, spec, slot, gp, signature, regs, lines, frame=frame)
+            return
         proof = dict(pc=pc, target=target, methodSpec=spec, metadataSlot=slot)
         chain = self.void_tail_chain(target) if result == "void" else ()
         # Preserve the existing straight-line scalar binding and its receipt.
@@ -145,7 +255,7 @@ class SharedCalls:
         else:
             if signature.receiver is not None:
                 kinds = (signature.receiver, *kinds)
-            if any(isinstance(kind, ByReference) for kind in (*kinds, result)):
+            if isinstance(result, ByReference):
                 raise Gap("unproven shared by-reference call ABI")
         lower.locals += 1
         prefix = f"GreaShared_{lower.locals}_"
@@ -165,7 +275,7 @@ class SharedCalls:
                 from .open_closure import emit_shared
 
                 lower.locals -= 1
-                emit_shared(self, lower, pc, target, spec, slot, gp, signature, regs, lines)
+                emit_shared(self, lower, pc, target, spec, slot, gp, signature, regs, lines, frame=frame)
                 return
             lower.fields.update(leaf.fields)
             lower.types.update(leaf.types)

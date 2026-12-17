@@ -19,7 +19,8 @@ def configure_progress(components, nodes):
             owners.setdefault(row['node'],[]).append(row)
     gaps=[]
     for row in components:
-        if row['type']!='cc.ProgressBar':continue
+        # Native-mode bars are planned by native_controls with their own fill driver.
+        if row['type']!='cc.ProgressBar' or row.get('nativeControl'):continue
         # Preserve all explicit source fields in a typed, disabled carrier even
         # where the visual horizontal-fill adapter below cannot safely run.
         # Cocos 3.8.8's enum values are HORIZONTAL=0, VERTICAL=1, FILLED=2.
