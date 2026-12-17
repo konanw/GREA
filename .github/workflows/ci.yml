@@ -162,6 +162,7 @@ jobs:
         run: uv run python scripts/verify_plugin.py --bundle dist/plugin/grea-plugin.zip --install-providers --report dist/reports/plugin-acceptance.json
       - run: uv run python -m pytest -q tests/host tests/repository/test_managed_providers.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: ${{ !cancelled() }}
         with:
           name: acceptance-${{ matrix.os }}
           path: dist/reports

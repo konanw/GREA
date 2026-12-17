@@ -31,6 +31,7 @@ jobs:
           uv run python scripts/testing/fetch-codex-client.py --out dist/test-client
           uv run python scripts/verify_plugin_clients.py --bundle dist/plugin/grea-plugin.zip --client codex --codex-bin dist/test-client/codex --allow-network --report dist/reports/client-acceptance.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: ${{ !cancelled() }}
         with:
           name: acceptance-macos-15
           path: dist/reports

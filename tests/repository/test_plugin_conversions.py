@@ -48,3 +48,10 @@ def test_a_failed_command_is_explained_by_its_own_diagnostics():
     with pytest.raises(ValueError, match="extract-unity-text failed: .*No module named 'UnityPy'") as caught:
         conversions._finished(receipt)
     assert 'producer' not in str(caught.value)
+
+
+def test_an_unfinished_conversion_names_the_stage_that_stopped(tmp_path):
+    (tmp_path / 'conversion-result.json').write_text(json.dumps(dict(diagnostics=[dict(
+        code='UNITY_PROVIDER_EXPORT_FAILED', details=dict(stage='startup'))])), encoding='utf-8')
+    with pytest.raises(ValueError, match='Unity conversion did not complete.*PROVIDER_EXPORT_FAILED.*startup'):
+        conversions._completed(dict(completed=False), tmp_path, 'Unity')

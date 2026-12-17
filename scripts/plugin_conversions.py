@@ -53,6 +53,13 @@ def _finished(receipt, accepted=('ok', 'partial')):
     return result
 
 
+def _completed(result, output, source):
+    """The conversion's own diagnostics say which stage stopped; the summary on the command line leaves them out."""
+    report = output / 'conversion-result.json'
+    reasons = _read(report).get('diagnostics') if report.is_file() else result.get('diagnostics')
+    check(result['completed'] is True, f'The {source} conversion did not complete: {json.dumps(reasons)[:3000]}')
+
+
 def _only(folder, name):
     found = sorted(folder.rglob(name))
     check(len(found) == 1, f'Expected one {name} in the converted project, found {len(found)}')
@@ -75,7 +82,7 @@ def _tone(path):
 
 def convert_cocos(run, inputs, output):
     result = _finished(run('source', 'convert', '--source', inputs / 'cocos', '--target', 'unity6', '--output', output))
-    check(result['completed'] is True, 'The Cocos conversion did not complete')
+    _completed(result, output, 'Cocos')
     normalized = _read(output / 'Structured/normalize/manifest.json')
     unresolved = _read(output / 'conversion-result.json')['projects'][0]['coverage']['resourceCatalog']['unresolvedTextures']
     check(not (normalized['diagnostics'] or normalized['quarantinedAssets'] or unresolved),
@@ -86,7 +93,7 @@ def convert_cocos(run, inputs, output):
 def convert_unity(run, inputs, output):
     result = _finished(run('source', 'convert', '--source-family', 'unity', '--source', inputs / 'bundles/sample.bundle',
                            '--target', 'unity6', '--output', output))
-    check(result['completed'] is True, 'The Unity conversion did not complete')
+    _completed(result, output, 'Unity')
     repairs = _read(output / 'conversion-result.json')['exportRepairs']
     check(repairs['status'] == 'applied', 'The repairs of the Unity conversion did not all run: ' + json.dumps(repairs))
     assets = output / 'UnityProject/Assets'
