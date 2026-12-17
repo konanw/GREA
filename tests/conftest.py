@@ -7,20 +7,31 @@ import tempfile
 import pytest
 
 TESTS = Path(__file__).parent
-# Rough seconds of the slowest files; every other file counts as one. They only balance the CI shards.
+# Rough CI seconds (Linux, Windows) of the files that take half a minute or more on either system; every other file
+# counts as DEFAULT. They only balance the shards. Source: the JUnit reports of three runs on 2026-12-17.
+DEFAULT = (1, 2)
 SLOW = {
-    'development/test_rewrite_rename.py': 156, 'recovery/code/js/test_typed_array_test262.py': 139,
-    'recovery/test_creator38_modules.py': 87, 'development/test_csharp.py': 66,
-    'recovery/code/js/test_code_draft_values.py': 55, 'repository/test_layout.py': 50,
-    'development/test_rewrite_unity_source.py': 49, 'features/code/test_reviewed_bodies.py': 39,
-    'development/test_server_go.py': 37, 'development/test_rewrite_layer_move.py': 36,
-    'recovery/code/js/test_code_draft_library.py': 31, 'recovery/test_stage_contracts.py': 24,
-    'development/test_server_stack.py': 23, 'recovery/test_package_modules.py': 22,
-    'development/test_rewrite_unity_checks.py': 20, 'core/test_unity_generation.py': 19,
-    'recovery/code/js/test_code_draft_compile.py': 19, 'development/test_rewrite_diagnostics.py': 18,
-    'features/code/test_corpus_replay.py': 18, 'development/test_source_refresh.py': 18,
-    'features/code/test_corpus_closure.py': 17, 'development/test_server_rewrite.py': 17,
-    'recovery/test_code_math.py': 15, 'recovery/code/js/test_native_methods.py': 15,
+    'development/test_rewrite_rename.py': (237, 296), 'recovery/test_creator38_modules.py': (71, 276),
+    'recovery/code/js/test_typed_array_test262.py': (212, 232), 'repository/test_layout.py': (22, 168),
+    'features/workflow/test_to_project.py': (31, 164), 'recovery/code/js/test_code_draft_values.py': (74, 104),
+    'development/test_csharp.py': (101, 100), 'development/test_rewrite_round.py': (6, 97),
+    'development/test_rewrite_unity_source.py': (75, 96), 'development/test_server_rewrite.py': (41, 91),
+    'features/code/test_reviewed_bodies.py': (65, 81), 'recovery/test_package_modules.py': (8, 80),
+    'recovery/test_stage_contracts.py': (8, 79), 'core/test_unity_generation.py': (19, 73),
+    'development/test_rewrite_layer_move.py': (56, 70), 'recovery/test_native_transaction_recovery.py': (4, 62),
+    'development/test_server_go.py': (39, 61), 'recovery/code/js/test_code_draft_library.py': (47, 61),
+    'recovery/test_code_math.py': (12, 48), 'recovery/test_cocos34.py': (3, 46),
+    'development/test_full_rewrite.py': (5, 45), 'recovery/test_structured.py': (3, 41),
+    'recovery/code/js/test_code_draft_environment.py': (17, 40),
+    'recovery/code/js/test_code_draft_compile.py': (30, 39), 'development/test_server_stack.py': (29, 37),
+    'development/test_rewrite_diagnostics.py': (27, 37), 'recovery/test_cocos38.py': (6, 37),
+    'features/code/test_corpus_replay.py': (27, 37), 'recovery/code/arm64/test_scalar_eh.py': (36, 4),
+    'repository/test_release.py': (2, 35), 'development/test_rewrite_unity_checks.py': (30, 35),
+    'recovery/test_creator_lts.py': (2, 34), 'recovery/code/js/test_code_postprocess.py': (10, 34),
+    'features/code/test_corpus_closure.py': (28, 33), 'recovery/pipeline/test_package_launch_scene.py': (5, 33),
+    'features/server/test_server_go_template.py': (33, 13), 'development/test_intake_consumer_selection.py': (5, 33),
+    'development/test_source_refresh.py': (25, 31), 'recovery/code/js/test_native_methods.py': (22, 31),
+    'recovery/code/arm64/test_class_init_boundary.py': (31, 1), 'recovery/test_orchestration.py': (2, 30),
 }
 # How skip reasons name an external tool. A job lists the tools it has installed in GREA_TEST_REQUIRED_TOOLS; a test
 # that is still skipped for nothing but those tools then fails, so a whole group cannot stop running unnoticed.
@@ -75,12 +86,14 @@ def pytest_make_collect_report(collector):
 
 def shard_files(count):
     """Every test file in exactly one of `count` shards, the slowest files spread first."""
+    def seconds(name):
+        return SLOW.get(name, DEFAULT)[os.name == 'nt']
     files = sorted(p.relative_to(TESTS).as_posix() for p in TESTS.rglob('test_*.py'))
     shards, load = [set() for _ in range(count)], [0] * count
-    for name in sorted(files, key=lambda f: (-SLOW.get(f, 1), f)):
+    for name in sorted(files, key=lambda f: (-seconds(f), f)):
         index = load.index(min(load))
         shards[index].add(name)
-        load[index] += SLOW.get(name, 1)
+        load[index] += seconds(name)
     return shards
 
 
