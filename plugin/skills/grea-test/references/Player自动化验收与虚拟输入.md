@@ -79,13 +79,24 @@ Player 内的场景执行用 GREA 通用的[游戏内步骤执行器](游戏内�
 grea qa text-audit --results /absolute/suite-out --pattern 'missing-text=项目查不到文本时的提示' --ignore '^99991111$' --out /absolute/new-audit
 ```
 
+结果先说明查到了多少，再说明有没有问题：
+
+| `outcome` | 含义 | 退出码 |
+| --- | --- | --- |
+| `clean` | 每个用例都读到文字，没有发现问题 | 0 |
+| `issues` | 发现问题文字 | 1 |
+| `partly_checked` | 读到的文字没有问题，但有用例没有文字可查 | 1 |
+| `not_checked` | 一条文字都没读到，等于没检查 | 3 |
+
+`textsRead` 是实际读到的文字条数，`casesChecked` 是读到文字的用例数，`casesTotal` 是用例总数。没查到的用例在 `text-audit.json` 的 `notChecked` 里逐条列出阶段和原因：`no-text-lines`（日志里没有步骤执行器的文字记录）、`windows-without-text`（有记录但窗口没有文字）、`not-run`（没有运行）、`not-counted`（结果里没有记录读到的条数）。只有步骤场景会写 `GREA-STEPS … observe root=… text=…`；主机驱动和自动游玩的用例没有这种记录，需要改用步骤场景，或用[全窗口冒烟](Unity全窗口冒烟.md)检查它们的窗口。
+
 随套件运行时在清单写 `runner.textAudit`：
 
 ```json
 {"mode": "report", "patterns": [{"id": "missing-text", "pattern": "not in text table"}], "ignore": ["^99991111$"]}
 ```
 
-`report` 只在 `results.json`、`summary.md` 和 `qa report` 里列出，`fail` 把出现这类文字的用例判为失败。已有项目先用 `report` 清到零，再改为 `fail`。开启后执行器还会记录全部画布的文字（`GREA_STEPS_SCREEN_TEXT=1`），观察窗口之外的标题、飘字也在检查范围内；旧执行器忽略该变量，只检查观察窗口。长数字也可能是正常数值，确认后加进 `ignore`。没有被步骤打开的窗口不在范围内，用[全窗口冒烟](Unity全窗口冒烟.md)补充；运行前可先用[编号引用的静态核对](../../grea-develop/references/服务器与客户端配置表.md#编号引用的静态核对)找出没有定义的文本编号和错误码。
+`report` 只在 `results.json`、`summary.md` 和 `qa report` 里列出，`fail` 把出现这类文字的用例判为失败。没有文字可查的用例不会因此失败，但会列在 `results.json` 的 `textAudit.notChecked`，`summary.md` 和 `qa report` 也会写明。已有项目先用 `report` 清到零，再改为 `fail`。开启后执行器还会记录全部画布的文字（`GREA_STEPS_SCREEN_TEXT=1`），观察窗口之外的标题、飘字也在检查范围内；旧执行器忽略该变量，只检查观察窗口。长数字也可能是正常数值，确认后加进 `ignore`。没有被步骤打开的窗口不在范围内，用[全窗口冒烟](Unity全窗口冒烟.md)补充；运行前可先用[编号引用的静态核对](../../grea-develop/references/服务器与客户端配置表.md#编号引用的静态核对)找出没有定义的文本编号和错误码。
 
 #### 窗口截图与前后对比
 
@@ -117,7 +128,7 @@ grea qa text-audit --results /absolute/suite-out --pattern 'missing-text=项目�
 grea qa captures-compare --old /absolute/before-out --new /absolute/after-out --out /absolute/new-compare
 ```
 
-截图按用例、阶段、窗口和步骤配对，`index.html` 左旧右新，按变化像素的占比从大到小排列，同一窗口默认最多两对。完整数据在 `captures-compare.json`，`unpaired`、`windowsOnlyInOld` 列出没配上的。两轮都要有截图，清单原有的 `captureViewport` 截图同样可用。动画、倒计时和随机内容每轮都不同，差异只说明该看哪几张，由人判断；没看过的不能报告为画面正常。
+截图按用例、阶段、窗口和步骤配对，`index.html` 左旧右新，按变化像素的占比从大到小排列，同一窗口默认最多两对。完整数据在 `captures-compare.json`，`unpaired`、`windowsOnlyInOld` 列出没配上的。两轮都要有截图，一对都配不上时返回 `not_checked`。清单原有的 `captureViewport` 截图同样可用。动画、倒计时和随机内容每轮都不同，差异只说明该看哪几张，由人判断；没看过的不能报告为画面正常。
 
 #### 合并结果与覆盖统计
 
@@ -129,6 +140,7 @@ grea qa report --input ./suite-out --input ./smoke-out --inventory ./qa-inventor
 
 - 覆盖只计入通过的证据：失败用例想打开的窗口不算覆盖。窗口取自场景步骤的 `root`、`observe`、`waitClickRoot`；自动游玩取实际触发的规则与关掉的未知窗口；冒烟取没有发现问题的窗口。协议命令取网关轨迹里的 `result` 事件，另列出只返回过错误的命令。标签取自套件清单。
 - 清单 `--inventory` 遵循 [清单 schema](../assets/qa-inventory.schema.json)（`grea-qa-inventory/1`），`groups` 下写 `windows`、`commands`、`tags`，每项是名称或 `{"id", "label", "aliases", "excluded"}`。`aliases` 收旧窗口名与 Prefab 名；`excluded` 写明不在验收范围的原因，单独列出、不算缺失。清单最好由项目脚本从窗口注册表和协议表生成，避免手工维护漏项。没有清单时只给出触达数量，不给百分比。
+- `textAudit` 汇总各套件读到多少文字、哪些用例没查；冒烟来源里没有观测到的窗口列在该来源的 `unobserved`。来源里一行结果都没有时返回 `not_checked`，不算通过。
 - `--previous` 给出上一份报告时，列出新失败、已修复、新增与移除的用例，以及覆盖率变化和不再覆盖的项；两次的 `--input` 顺序须一致。
 
 覆盖率说明走到过，不说明验证充分；某项是否验收通过仍看对应用例的断言与证据。
@@ -170,13 +182,13 @@ session.ui_text_end("<输入框层级路径>")             # 结束编辑：stat
 - **场景：** 沿用版本 1 场景格式，`target` 与条件里的路径都是层级路径（同名兄弟节点用 `名称#序号` 区分）。条件写作 `exists:`、`active:`、`text:`、`interactable:`、`topHit:` 加路径。`capture` 同时保存 PNG 与整棵可见层级的快照（路径、屏幕矩形、文本、图片名、有效透明度、可交互）。
 - **存档与重启：** 多个场景依次运行，每个场景都是新的 Editor 进程，共用一个隔离的 `persistentDataPath`；运行前原有存档移入输出目录，运行后归还。后一个场景即前一个场景存档上的冷启动。运行期间，存档目录旁的 `.grea-lock` 锁目录记录本次进程号和输出目录。进程被强制结束后，下一次运行发现锁的主人已不在，会把原有存档从上次的输出目录归还原位，把那次运行留下的存档移到其输出目录的 `storage-interrupted`，然后接管锁；锁的主人仍在运行，或锁里没有主人记录，则仍拒绝运行。
 - **本地服务端：** `--server-binary` 和 `--server-bundle` 为每个场景启动 GREA 服务端的本地形态（`companion`，读取 `GREA_SERVER_READY` 行）。`--route` 是项目提供的路由说明（凭据头名、允许的 HTTP 与 WebSocket 路径），探针在 Play Mode 中经恢复客户端的 `SetApplicationTransport` 把这些请求接到本地服务；路由之外的请求保持不连通，不访问原线上地址。
-- **对比：** `play-compare` 按相同路径配对两次运行的快照，报告可见节点增减、位移、文本与图片变化、文本与图片的多重集差异，以及像素差异比例。
+- **对比：** `play-compare` 按相同路径配对两次运行的快照，报告可见节点增减、位移、文本与图片变化、文本与图片的多重集差异，以及像素差异比例。只在其中一次运行里有的快照列在 `unpaired`、`onlyInAfter`，有这类快照就不算 `same`；一对都没有时返回 `not_checked`。
 
 探针另有只用于诊断的 `inspect`（组件与 Graphic 渲染状态）、`raycheck`（节点自身 `Raycast` 与祖先射线过滤器的结果）和 `set-active`。`set-active` 只用来验证假设，不进入录制的场景。点击无效时，先看 `pointer` 回执里落点处的射线命中顺序，再用 `raycheck` 查最上层目标为何被跳过。
 
 项目可提供 QA 钩子，让场景直接到达某个界面或准备状态，例如按窗口编号打开界面、关闭全部窗口、列出当前窗口。钩子是项目代码中的 `public static` 方法，参数全为 `string`，返回值可以是字符串、其他值或 `Task`。场景步骤 `{"action":"invoke","target":"命名空间.类型.方法","args":[...]}` 经探针 `invoke` 调用它。探针等待 `Task` 完成，回执 `result` 记在该步骤的 `result` 中；钩子抛出异常时步骤失败。参数最多 8 个，每个不超过 4096 字符。adapter 没有 `invoke` 方法时步骤失败。钩子只用于界面巡检与前置准备，不能代替真实入口：功能闭环验收仍须从真实入口点击进入。
 
-界面与原版的组件对照用探针 `inspect-tree`：`name` 给窗口根节点的完整层级路径，返回其下全部节点（含未激活）的激活状态、组件（丢失脚本记为 `(missing script)`）、文本、Image 精灵，以及转换时记录的原版组件与对应 Unity 组件。把结果交给 `grea ui source-parity --tree <节点列表> --out <目录> [--expected <原版类型→类名>]`：原版组件的 Unity 组件在运行时不存在、脚本丢失、仍由静态字段载体承担、或类名与 `--expected` 不符，记为组件错误；启用状态不同、原版为 Sprite 的活动节点没有精灵，记为警告，需结合截图判断。组件对照不证明画面正确：外观字段交给 `grea ui visual-audit`（见下文“界面视觉属性检查”），画面仍按截图与原版录屏核对。
+界面与原版的组件对照用探针 `inspect-tree`：`name` 给窗口根节点的完整层级路径，返回其下全部节点（含未激活）的激活状态、组件（丢失脚本记为 `(missing script)`）、文本、Image 精灵，以及转换时记录的原版组件与对应 Unity 组件。把结果交给 `grea ui source-parity --tree <节点列表> --out <目录> [--expected <原版类型→类名>]`：原版组件的 Unity 组件在运行时不存在、脚本丢失、仍由静态字段载体承担、或类名与 `--expected` 不符，记为组件错误；启用状态不同、原版为 Sprite 的活动节点没有精灵，记为警告，需结合截图判断。节点里没有任何原版组件记录时返回 `not_checked`。组件对照不证明画面正确：外观字段交给 `grea ui visual-audit`（见下文“界面视觉属性检查”），画面仍按截图与原版录屏核对。
 
 通用 `grea qa player-run --headless` 使用 `-nographics`，适用于有界启动检查。需要画面和输入时使用已采用并验证的图形后台入口。两种运行的适用范围见[macOS 测试运行目录](../../grea-release/references/游戏构建与版本发布.md#macos测试运行目录与文稿访问)。
 

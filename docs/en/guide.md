@@ -243,7 +243,7 @@ Step files are described in [the in-game step runner](../../plugin/skills/grea-t
 
 `--capture-windows` also takes a screenshot of every window and never changes a result. The game needs the current step runner for this: after upgrading GREA, update it with `qa steps-stage --replace` and build again.
 
-One known problem: `text-audit` also reports no problems when the log contains no text to check ([#6](https://github.com/konanw/GREA/issues/6)).
+A check that finds nothing to look at returns `not_checked`, which is not a pass. For example, `text-audit` can only read the logs of step scenarios; if some cases have no text to check, it lists them.
 
 ## Check and package deliveries
 

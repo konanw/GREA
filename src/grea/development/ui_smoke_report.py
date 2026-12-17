@@ -141,7 +141,9 @@ def summarize(ids, rows, *, legacy=False, rules=None):
             findings[name] = sorted(flags)
     return dict(contract=CONTRACT, legacy=legacy, planned=len(ids), observed=len(rows),
                 unobserved=sorted(set(ids) - rows.keys()), counts=dict(sorted(status.items())),
-                findings=findings, coverage=coverage, textIssues=texts)
+                findings=findings, coverage=coverage, textIssues=texts,
+                textsRead=sum(bool(entry.partition("|")[2].strip()) for row in rows.values() for entry in row.get("texts", ())),
+                textsNotRecorded=sorted(name for name, row in rows.items() if "texts" not in row))
 
 
 def compare(current, previous):
@@ -199,7 +201,10 @@ def report(input_path, baseline_path, output, *, patterns=(), ignore=()):
         for row in rows.values():
             stream.write(json.dumps(row, ensure_ascii=False, allow_nan=False) + "\n")
     counts = ", ".join(f"{key}={value}" for key, value in current["counts"].items()) or "none"
-    lines = ["# UI smoke", "", f"Reported {current['observed']} of {current['planned']} windows.", "", counts, ""]
+    lines = ["# UI smoke", "", f"Reported {current['observed']} of {current['planned']} windows.", "", counts, "",
+             f"Read {current['textsRead']} texts; {len(current['textsNotRecorded'])} windows recorded none.", ""]
+    if current["unobserved"]:
+        lines += [f"Never observed ({len(current['unobserved'])}): " + ", ".join(f"`{name}`" for name in current["unobserved"][:60]), ""]
     if result["comparison"] is not None:
         for group, items in result["comparison"].items():
             lines.extend([f"## {group} ({len(items)})", ""])
@@ -213,6 +218,9 @@ def report(input_path, baseline_path, output, *, patterns=(), ignore=()):
         lines.extend(f"- `{name}` · {item['rule']} · {item['text'][:120]} (`{item['path']}`)"
                      for name, items in sorted(current["textIssues"].items()) for item in items)
     (stage / "report.md").write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
-    return dict(status="ok", report=str(stage / "report.json"), markdown=str(stage / "report.md"),
-                observations=str(observations), planned=current["planned"], observed=current["observed"], findings=len(current["findings"]),
+    # Windows nobody observed are not windows without findings.
+    status = "not_checked" if not current["observed"] else "partial" if current["unobserved"] else "ok"
+    return dict(status=status, report=str(stage / "report.json"), markdown=str(stage / "report.md"),
+                observations=str(observations), planned=current["planned"], observed=current["observed"],
+                unobserved=len(current["unobserved"]), textsRead=current["textsRead"], findings=len(current["findings"]),
                 comparison={key: len(value) for key, value in (result["comparison"] or {}).items()})

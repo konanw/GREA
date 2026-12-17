@@ -56,6 +56,8 @@ grea qa ui-smoke-run --app ./BackgroundQA.app --config ./windows.json --out ./ui
 grea qa ui-smoke-report --input ./ui-smoke-run --baseline ./prior-summary/report.json --out ./ui-smoke-summary
 ```
 
+计划里有窗口没观测到时，汇总返回 `partial` 并列出这些窗口；一个都没观测到时返回 `not_checked`。`textsRead` 是读到的文字条数，`textsNotRecorded` 列出没有记录文字的窗口，它们没有文字发现不代表文字正常。
+
 Runner 使用 `LSBackgroundOnly` 构建的可执行文件，以批处理和 Metal 启动，默认请求 750 × 1334。运行时收据记录实际视口、Screen、DPI、图形设备、PID 和前台 PID；每窗记录前后采样，截图由离屏 RenderTexture 生成。运行目录包含分进程的 Unity 日志与终止原因、共享窗口计划、原子落盘的逐窗 JSON、PNG 与总体 `run.json`。可选服务器用 `--server-bin` 或 `GREA_SERVER_BIN`，逐个提供 `--server-arg`。等待就绪行时成对给出 `--server-ready-prefix` 和 `--server-ready-env`，匹配前缀后的内容仅传给 Player 环境。
 
 同一 `--out` 会跳过已有结果并校验启动身份和窗口计划。Player 在某窗口崩溃时记录 `crashed`，无进展触发 watchdog 时记录 `process_timeout`。总预算中断保留在途证据，同一窗口可以续跑。必要时用 `--attempts`、`--duration`、`--idle-timeout` 调整进程数与时长。设置 `--cases-per-process 1` 可以逐窗冷启动。

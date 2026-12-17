@@ -201,7 +201,7 @@ def check(paths, extension_path=None, out=None):
                 usage.update(step.keys())
         rows.append(dict(file=str(path), errors=[dict(path=p, message=m) for p, m in problems]))
     failed = [row for row in rows if row["errors"]]
-    report = dict(contract=CONTRACT, status="passed" if not failed else "failed", files=len(rows),
+    report = dict(contract=CONTRACT, status="failed" if failed else "passed" if rows else "not_checked", files=len(rows),
                   passed=len(rows) - len(failed), failed=len(failed),
                   extension=str(extension_path) if extension_path else None,
                   stepKeyUsage=dict(sorted(usage.items())), failures=failed)

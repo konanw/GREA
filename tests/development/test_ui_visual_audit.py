@@ -231,3 +231,8 @@ def test_command_reads_tree_object_and_writes_report(tmp_path):
     result = run(str(tree), str(tmp_path / 'out'))
     assert result['status'] == 'issues' and result['rules'] == {'white-block': 1} and result['window'] == 'W'
     assert json.loads((tmp_path / 'out' / 'ui-visual-audit.json').read_text())['findings'][0]['rule'] == 'white-block'
+
+
+def test_a_tree_without_visual_fields_is_not_checked():
+    assert audit([], SCREEN)['status'] == 'not_checked'
+    assert audit([dict(p='W/plain', c=['Transform'])], SCREEN)['status'] == 'not_checked'

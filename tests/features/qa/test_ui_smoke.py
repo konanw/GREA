@@ -107,6 +107,7 @@ def test_text_findings_need_a_driver_that_records_texts():
     result = summarize(now.keys(), now)
     assert result["findings"] == {"Shop": ["text"]}
     assert [(i["rule"], i["path"]) for i in result["textIssues"]["Shop"]] == [("raw-id", "/Title"), ("placeholder", "/Draw")]
+    assert result["textsRead"] == 4 and result["textsNotRecorded"] == ["Old"]
     assert "text" in result["coverage"]["Clean"] and "text" not in result["coverage"]["Old"]
 
 
@@ -123,6 +124,10 @@ def test_report_cli_format_and_legacy(tmp_path):
     (cases / "00000.png").touch()
     result = report(root, initial["report"], tmp_path / "next")
     assert result["comparison"]["resolved"] == 1
+    assert (initial["status"], result["status"], result["unobserved"]) == ("ok", "partial", 1)
+    (tmp_path / "unseen").mkdir()
+    (tmp_path / "unseen/plan.json").write_text('{"windows":["WindowA"]}')
+    assert report(tmp_path / "unseen", None, tmp_path / "none")["status"] == "not_checked"
     summary = json.loads((tmp_path / "next/report.json").read_text())
     assert summary["unobserved"] == ["WindowB"]
     (cases / "00000.json").write_text(json.dumps(row("WindowB")))

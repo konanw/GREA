@@ -274,3 +274,15 @@ def test_motion_alignment_keeps_shape_errors_visible(tmp_path):
     assert result['alignment']['testStart'] == 3 and result['alignment']['motionCandidates'] == 2
     assert result['status'] == 'issues' and result['summary']['worst']['maxDeviation'] > 0.1
     assert result['summary']['durationDiff'] == pytest.approx(0.3 - 0.2667, abs=0.02)
+
+
+def test_a_comparison_without_a_mapped_track_is_not_passed(tmp_path):
+    document = build(clip(), fps=30, sprite_names={'u-a': 'icon_a', 'u-b': 'icon_b'})
+    reference = tmp_path / 'ref.json'
+    reference.write_text(json.dumps(document))
+    frames = [dict(index=i, time=i / 30, unscaledTime=i / 30, nodes=[dict(p='Canvas/Other', on=True, lp=[i, 0, 0])]) for i in range(40)]
+    write_capture(tmp_path / 'other', frames, 30, 'unused')
+    (tmp_path / 'other/sequence.json').write_text(json.dumps(dict(fps=30, frames=[])))
+    result = anim_compare.compare(str(reference), str(tmp_path / 'other'), str(tmp_path / 'out'), align_mode='start', allow_unmapped=True,
+                                  plots=False)
+    assert result['summary']['passed'] == 0 and result['status'] == 'not_checked', result['summary']

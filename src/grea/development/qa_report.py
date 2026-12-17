@@ -17,7 +17,7 @@ from grea.contracts.qa_steps import AUTOPLAY_RESULT_CONTRACT as AUTOPLAY, RESULT
 from grea.kernel.errors import fail
 from grea.kernel.io import load, new_output, read, safe, write_json
 from .qa_progression_triage import classify
-from .qa_text_audit import group, markdown
+from .qa_text_audit import coverage, coverage_lines, group, markdown
 from .ui_smoke_report import CONTRACT as WINDOWS
 
 STATUSES = ("passed", "failed", "blocked", "timeout", "error", "observed")
@@ -239,11 +239,17 @@ def _markdown(report):
              "| Source | Kind | Rows | Passed |", "| --- | --- | ---: | ---: |"]
     for source in report["sources"]:
         lines.append(f"| {_cell(source['path'])} | {source['kind']} | {source['rows']} | {source['passed']} |")
+    for source in report["sources"]:
+        if source.get("unobserved"):
+            lines += ["", f"{len(source['unobserved'])} planned windows of {_cell(source['path'])} were never observed: "
+                      + ", ".join(f"`{_cell(name)}`" for name in source["unobserved"][:_LISTED])]
     attention = [row for row in report["rows"] if row["class"] != "passed"]
     if attention:
         lines += ["", "## Needs attention", "", " · ".join(f"{name} {count}" for name, count in report["classes"].items() if name != "passed"),
                   "", "| Id | Class | Reason | Detail |", "| --- | --- | --- | --- |"]
         lines += [f"| `{_cell(row['id'])}` | {row['class']} | {_cell(row['reason'])} | {_cell(row['detail'], 240)} |" for row in attention]
+    if report["textAudit"]:
+        lines += ["", *coverage_lines(report["textAudit"])]
     if report["textIssues"]:
         lines += ["", f"## Texts a player should not see ({len(report['textIssues'])})", "", *markdown(report["textIssues"], _LISTED)]
     lines += ["", "## Coverage", "", "| Group | Exercised by passing runs | Of inventory |", "| --- | ---: | ---: |"]
@@ -275,7 +281,7 @@ def _markdown(report):
 
 def report(inputs, out, inventory_path=None, previous_path=None):
     cover = {group: defaultdict(Counter) for group in GROUPS}
-    sources, rows = [], []
+    sources, rows, suites = [], [], []
     for item in inputs:
         path = safe(item)
         if path.is_dir():
@@ -292,6 +298,9 @@ def report(inputs, out, inventory_path=None, previous_path=None):
         source = len(sources)
         sources.append(dict(path=str(path), kind=kind, contract=contract, rows=len(found),
                             passed=sum(row["class"] == "passed" for row in found)))
+        if contract == WINDOWS and document.get("unobserved"):
+            sources[-1]["unobserved"] = document["unobserved"]
+        suites.extend(document["cases"] if contract == SUITE else ())
         rows.extend(dict(row, source=source) for row in found)
     inventory = _inventory(inventory_path)
     previous = None
@@ -300,10 +309,12 @@ def report(inputs, out, inventory_path=None, previous_path=None):
         if not isinstance(previous, dict) or previous.get("contract") != CONTRACT:
             fail("QA_REPORT_PREVIOUS", str(previous_path), "Expected an earlier qa report (report.json)")
     classes = Counter(row["class"] for row in rows)
-    result = dict(contract=CONTRACT, status="passed" if all(row["status"] in ("passed", "observed") for row in rows) else "failed",
+    good = all(row["status"] in ("passed", "observed") for row in rows)
+    result = dict(contract=CONTRACT, status="not_checked" if not rows else "passed" if good else "failed",
                   sources=sources, classes=dict(classes.most_common()), coverage=_coverage(cover, inventory),
                   inventory=str(inventory_path) if inventory_path else None,
-                  textIssues=group({row["id"]: row["textIssues"] for row in rows if row.get("textIssues")}), rows=rows)
+                  textIssues=group({row["id"]: row["textIssues"] for row in rows if row.get("textIssues")}),
+                  textAudit=coverage(suites) if suites else None, rows=rows)
     if previous is not None:
         # Sources are matched by position, so the same inputs must be given in the same order.
         result["comparison"] = _compare(result, previous)
@@ -312,5 +323,6 @@ def report(inputs, out, inventory_path=None, previous_path=None):
     (stage / "report.md").write_text(_markdown(result), encoding="utf-8", newline="\n")
     shares = {group: {key: result["coverage"][group].get(key) for key in ("exercised", "covered", "listed", "percent")
                       if key in result["coverage"][group]} for group in GROUPS}
-    return dict(status="ok", outcome=result["status"], report=str(stage / "report.json"), markdown=str(stage / "report.md"),
-                rows=len(rows), classes=result["classes"], textIssues=len(result["textIssues"]), coverage=shares)
+    return dict(status="ok" if rows else "not_checked", outcome=result["status"], report=str(stage / "report.json"), markdown=str(stage / "report.md"),
+                rows=len(rows), classes=result["classes"], textIssues=len(result["textIssues"]),
+                textAudit=result["textAudit"] and result["textAudit"]["status"], coverage=shares)

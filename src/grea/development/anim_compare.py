@@ -649,7 +649,8 @@ def compare(reference_path, test_path, out, mapping=None, root=None, align_mode=
                         'recorded node states. Positions are compared in node-local units (offset removed in relative mode).')
     (stage / 'anim-compare.json').write_text(json.dumps(report, ensure_ascii=False, indent=1) + '\n', encoding='utf-8', newline="\n")
     unmapped_ok = allow_unmapped or summary['unmapped'] == 0
-    status = 'passed' if summary['failed'] == 0 and unmapped_ok and summary['missing'] == 0 else 'issues'
+    good = summary['failed'] == 0 and unmapped_ok and summary['missing'] == 0
+    status = 'issues' if not good else 'passed' if compared else 'not_checked'
     return dict(status=status, summary=summary, alignment={k: v for k, v in alignment.items() if k != 'curve'},
                 report=str(stage / 'anim-compare.json'), frames=str(stage / 'frames.csv'), plots=len(plot_files),
                 unmapped=[k for k, v in resolved.items() if v[0] is None])

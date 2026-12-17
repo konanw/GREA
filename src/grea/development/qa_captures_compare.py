@@ -104,5 +104,6 @@ def compare(old, new, output, *, per_window=2, limit=200, minimum=0.0):
                   over20percent=sum(row["changed"] > .2 for row in pairs), over5percent=sum(row["changed"] > .05 for row in pairs))
     write_json(out / "captures-compare.json", dict(contract=CONTRACT, old=str(old_path), new=str(new_path), counts=counts,
                                                    pairs=pairs, unpaired=unpaired, windowsOnlyInOld=missing, visual="not_judged"))
-    return dict(status="ok", report=str(out / "captures-compare.json"), page=str(out / "index.html"), counts=counts,
+    # Two runs without a common picture say nothing about the windows.
+    return dict(status="ok" if pairs else "not_checked", report=str(out / "captures-compare.json"), page=str(out / "index.html"), counts=counts,
                 top=[{name: row[name] for name in ("window", "case", "changed")} for row in shown[:10]], visual="not_judged")

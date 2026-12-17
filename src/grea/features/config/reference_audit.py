@@ -111,12 +111,13 @@ def _collect(root, source, kind):
     if not paths:
         # A renamed folder would otherwise read as "nothing is missing".
         fail("REFERENCE_AUDIT_FILES", f"{kind}.{source['id']}", "No file matches")
-    found = defaultdict(lambda: dict(names=set(), places=[], count=0))
+    found, read_count = defaultdict(lambda: dict(names=set(), places=[], count=0)), 0
     for path in paths:
         try:
             rows = list(extract(source, path))
         except (ValueError, UnicodeError) as error:
             fail("REFERENCE_AUDIT_FILE", str(path), f"Unreadable: {error}")
+        read_count += len(rows)
         relative = path.relative_to(root).as_posix() if path.is_relative_to(root) else str(path)
         for value, name, line in rows:
             if any(pattern.search(value) for pattern in source["ignore"]):
@@ -127,7 +128,7 @@ def _collect(root, source, kind):
                 entry["names"].add(name)
             if len(entry["places"]) < LISTED:
                 entry["places"].append(f"{relative}:{line}" if line else relative)
-    return len(paths), found
+    return len(paths), found, read_count
 
 
 def _order(value):
@@ -144,14 +145,16 @@ def audit(request, output):
     for index, source in enumerate(document["definitions"]):
         if source["id"] in defined:
             fail("REFERENCE_AUDIT_REQUEST", f"definitions.{index}", "Duplicate id")
-        count, found = _collect(root, _compile(source, f"definitions.{index}"), "definitions")
+        count, found, _ = _collect(root, _compile(source, f"definitions.{index}"), "definitions")
         defined[source["id"]] = found.keys()
         tables.append(dict(id=source["id"], files=count, identifiers=len(found)))
-    checks, reached = [], defaultdict(set)
+    checks, reached, unread = [], defaultdict(set), []
     for index, source in enumerate(document["uses"]):
         if unknown := [name for name in source["definedIn"] if name not in defined]:
             fail("REFERENCE_AUDIT_REQUEST", f"uses.{index}.definedIn", f"Unknown definitions: {', '.join(unknown)}")
-        count, found = _collect(root, _compile(source, f"uses.{index}"), "uses")
+        count, found, identifiers = _collect(root, _compile(source, f"uses.{index}"), "uses")
+        if not identifiers:
+            unread.append(source["id"])  # a pattern that matches nothing would read as "nothing is missing"
         known = set().union(*(defined[name] for name in source["definedIn"]))
         for name in source["definedIn"]:
             reached[name].update(found.keys())
@@ -162,12 +165,15 @@ def audit(request, output):
               for source in document["definitions"] if source.get("reportUnused")}
     out = new_output(output, [path, root])
     total = len({(tuple(row["definedIn"]), item["value"]) for row in checks for item in row["missing"]})
-    write_json(out / "reference-audit.json", dict(contract=CONTRACT, status="issues" if total else "clean", request=str(path),
+    outcome = "issues" if total else "not_checked" if len(unread) == len(checks) else "partly_checked" if unread else "clean"
+    write_json(out / "reference-audit.json", dict(contract=CONTRACT, status=outcome, request=str(path), notChecked=unread,
                                                   definitions=tables, uses=checks, unused=unused))
     lines = ["# Reference audit", "", "| Definitions | Files | Identifiers |", "| --- | ---: | ---: |"]
     lines += [f"| {row['id']} | {row['files']} | {row['identifiers']} |" for row in tables]
     lines += ["", "| Uses | Files | Identifiers | Not defined |", "| --- | ---: | ---: | ---: |"]
     lines += [f"| {row['id']} | {row['files']} | {row['identifiers']} | {len(row['missing'])} |" for row in checks]
+    if unread:
+        lines += ["", f"Not checked, no identifier found: {', '.join(unread)}. Check the pattern or field of these uses."]
     for row in checks:
         if row["missing"]:
             groups = Counter((", ".join(item["names"][:2]), re.sub(r":\d+$", "", item["places"][0])) for item in row["missing"])
@@ -182,7 +188,7 @@ def audit(request, output):
     for name, values in unused.items():
         lines += ["", f"## {name}: defined but not used ({len(values)})", "", ", ".join(values[:200]) or "none"]
     (out / "reference-audit.md").write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
-    return dict(status="partial" if total else "ok", report=str(out / "reference-audit.json"),
+    return dict(status={"clean": "ok", "not_checked": "not_checked"}.get(outcome, "partial"), outcome=outcome, notChecked=unread, report=str(out / "reference-audit.json"),
                 markdown=str(out / "reference-audit.md"), missing={row["id"]: len(row["missing"]) for row in checks},
                 unused={name: len(values) for name, values in unused.items()})
 

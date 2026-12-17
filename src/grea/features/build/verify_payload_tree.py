@@ -28,6 +28,8 @@ def main(argv=None):
         if args.output:
             validate_output(args.output, (expected, actual))
         report = compare(inventory(expected, args.exclude), inventory(actual, args.exclude))
+        if not report["expected_files"] and not report["actual_files"]:
+            raise ValueError("Both trees have no files to compare; check the paths and --exclude")
         report.update(expected=str(expected), actual=str(actual), excluded_globs=args.exclude,
                       runtime_tested=False)
         write_report(report, args.output, (expected, actual))

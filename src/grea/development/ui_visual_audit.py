@@ -307,7 +307,7 @@ def audit(nodes, screen=None, screenshot=None, source=None, exemptions=None, thr
     counts = Counter(f['rule'] for f in kept)
     errors = sum(1 for f in kept if f['severity'] == 'error')
     visual = sum(1 for n in nodes if 'r' in n or 'img' in n or 'txt' in n)
-    return dict(contract=CONTRACT, window=window, status='issues' if kept else 'passed', screen=[width, height],
+    return dict(contract=CONTRACT, window=window, status='issues' if kept else 'passed' if visual else 'not_checked', screen=[width, height],
                 nodes=len(nodes), visualNodes=visual, screenshot=bool(shot), sourceMap=bool(source),
                 errors=errors, warnings=len(kept) - errors, rules=dict(sorted(counts.items())),
                 exempted=len(exempted), thresholds=t, findings=kept, exemptedFindings=exempted,

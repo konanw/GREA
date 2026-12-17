@@ -47,7 +47,8 @@ def audit_tree(nodes, expected=None):
             add('warning', 'empty-sprite', node)
     counts = Counter(f['rule'] for f in findings)
     errors = sum(1 for f in findings if f['severity'] == 'error')
-    return dict(status='failed' if errors else 'passed', nodes=len(nodes or ()), sourceNodes=sources,
+    # A tree without source components has nothing this check compares.
+    return dict(status='failed' if errors else 'passed' if sources else 'not_checked', nodes=len(nodes or ()), sourceNodes=sources,
                 errors=errors, warnings=len(findings) - errors, rules=dict(sorted(counts.items())), findings=findings)
 
 

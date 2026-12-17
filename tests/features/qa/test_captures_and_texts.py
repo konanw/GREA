@@ -223,3 +223,63 @@ def test_an_inserted_step_does_not_break_the_pairing(tmp_path):
     steps = [{"root": "main"}, {"root": "shop"}]
     (new / "a/a.json").write_text(json.dumps(dict(id="a", steps=steps)))
     assert compare(old, new, tmp_path / "page")["counts"]["pairs"] == 1
+
+
+def suite_of(root, logs, **cold):
+    """Suite results of one case per log; None is a case that never ran."""
+    cases = []
+    for case, log in logs.items():
+        run = root / "suite" / case
+        run.mkdir(parents=True)
+        if log is not None:
+            (run / "player.log").write_text(log, encoding="utf-8")
+        if case in cold:
+            (run / "cold").mkdir()
+            (run / "cold/player.log").write_text(cold[case], encoding="utf-8")
+        cases.append(dict(id=case, status="passed", runDir=str(run) if log is not None else None,
+                          cold=dict(status="passed") if case in cold else None))
+    (root / "suite/results.json").write_text(json.dumps(dict(schemaVersion=1, contract=RESULTS, cases=cases)), encoding="utf-8")
+    return root / "suite"
+
+
+GOOD = "GREA-STEPS t a main observe root=/UI/shop text=Shop|Gold\nGREA-STEPS t a main screen text=Shop\n"
+DRIVEN = "Player started\n[driver] tap shop\n"
+
+
+def test_logs_without_texts_are_not_checked(tmp_path):
+    result = audit([suite_of(tmp_path, dict(a=DRIVEN, b="", c="GREA-STEPS t c main observe root=/UI/art text=\n"))], tmp_path / "out")
+    document = json.loads(Path(result["report"]).read_bytes())
+    assert (result["status"], result["outcome"], document["status"]) == ("not_checked",) * 3
+    assert (result["textsRead"], result["casesChecked"], result["casesTotal"]) == (0, 0, 3)
+    assert [(row["case"], row["reason"]) for row in document["notChecked"]] == [
+        ("a", "no-text-lines"), ("b", "no-text-lines"), ("c", "windows-without-text")]
+    assert "GREA_STEPS_SCREEN_TEXT" in document["needs"] and "Not checked" in Path(result["markdown"]).read_text(encoding="utf-8")
+
+
+def test_only_texts_that_were_read_make_a_run_clean(tmp_path):
+    result = audit([suite_of(tmp_path, dict(a=GOOD, b=GOOD), b=GOOD)], tmp_path / "out")
+    assert (result["status"], result["outcome"], result["textsRead"], result["notChecked"]) == ("ok", "clean", 9, 0)
+
+
+def test_cases_without_texts_stay_visible_beside_checked_ones(tmp_path):
+    folder = suite_of(tmp_path, dict(a=GOOD, b=DRIVEN, c=GOOD, d=None), c=DRIVEN)
+    result = audit([folder], tmp_path / "out")
+    document = json.loads(Path(result["report"]).read_bytes())
+    assert (result["status"], document["status"], document["casesChecked"], document["casesTotal"]) == ("partial", "partly_checked", 2, 4)
+    assert [(row["case"], row["phase"], row["reason"]) for row in document["notChecked"]] == [
+        ("b", "main", "no-text-lines"), ("c", "cold", "no-text-lines"), ("d", "main", "not-run")]
+
+
+def test_a_missing_check_does_not_exit_with_success(tmp_path):
+    from argparse import Namespace
+    from grea.development.result import development_result
+
+    arguments = Namespace(command="qa", action="text-audit")
+    receipt, code = development_result(arguments, operation=lambda _: audit([suite_of(tmp_path, dict(a=DRIVEN))], tmp_path / "out"))
+    assert (receipt["status"], receipt["data"]["status"], code) == ("not_run", "not_checked", 3)
+
+
+def test_compare_without_pictures_is_not_checked(tmp_path):
+    folder = suite_of(tmp_path, dict(a=GOOD))
+    result = compare(folder, folder, tmp_path / "page")
+    assert (result["status"], result["counts"]["pairs"]) == ("not_checked", 0)

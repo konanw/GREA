@@ -75,6 +75,12 @@ class ArtifactTests(unittest.TestCase):
         self.assertEqual(report["excluded_globs"], ["logs/*"])
         self.cli("verify_payload_tree.py", a, b, "--exclude", "../*", expected=2)
 
+    def test_trees_without_files_are_no_equal_delivery(self):
+        a, b = self.tree("a", {}), self.tree("b", {})
+        self.cli("verify_payload_tree.py", a, b, expected=2)
+        a, b = self.tree("c", {"x": b"x"}), self.tree("d", {"x": b"y"})
+        self.cli("verify_payload_tree.py", a, b, "--exclude", "*", expected=2)
+
     def test_packager_rejects_invalid_pe_and_traversal(self):
         payload = self.tree("payload", {"game.exe": b"not a PE"})
         common = ["--payload", payload, "--title", "Test", "--output", self.root / "game.exe"]

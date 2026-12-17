@@ -14,7 +14,7 @@ import time
 from grea.kernel.io import read, write_json
 from .qa_progression_clock import confirmed, environment_value
 from .qa_progression_evidence import copy_seed, decode_json, has_role, ledger, responses, snapshot
-from .qa_text_audit import audit_log, compile_rules
+from .qa_text_audit import compile_rules, read_log
 
 
 PLAYER_SECONDS, DRIVER_SECONDS = 180, 600  # default scene timeouts
@@ -480,9 +480,13 @@ def run_scene(config, executable, run, profile, scenario, seed, checks, cancel, 
     except ValueError as error:
         result.update(status="error", diagnostic=str(error))
 
-    if audit is not None and (issues := audit_log(run / "player.log", compile_rules(audit))):
-        result["textIssues"] = issues
-        if audit.get("mode") == "fail" and result["status"] == "passed":
+    if audit is not None:
+        issues, result["textsRead"], missing = read_log(run / "player.log", compile_rules(audit))
+        if missing:
+            result["textsMissing"] = missing
+        if issues:
+            result["textIssues"] = issues
+        if issues and audit.get("mode") == "fail" and result["status"] == "passed":
             first = issues[0]
             result.update(status="failed", diagnostic=f"Text audit: {len(issues)} texts a player should not see",
                           blockingLines=[{"file": "player.log", "text": f"{first['rule']} in {first['root']}: {first['text']}"}])

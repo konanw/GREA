@@ -28,3 +28,16 @@ def test_reject_symlink_and_invalid_record(tmp_path):
     for row in [None, {}, dict(path='real/file', sha256=None)]:
         with pytest.raises(ValueError):
             verify_files(tmp_path, [row])
+
+
+def test_an_inventory_without_files_is_not_verified(tmp_path):
+    from argparse import Namespace
+    from grea.features.source.file_census import run
+    from grea.kernel.io import sha
+
+    manifest = tmp_path / 'files.json'
+    manifest.write_bytes(b'{"schemaVersion":1,"files":[]}')
+    (tmp_path / 'source').mkdir()
+    arguments = Namespace(manifest=str(manifest), expected_manifest=sha(manifest.read_bytes()), root=str(tmp_path / 'source'),
+                          output=str(tmp_path / 'out'))
+    assert run(arguments)['status'] == 'not_checked'

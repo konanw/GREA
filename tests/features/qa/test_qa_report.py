@@ -90,3 +90,21 @@ def test_report_rejects_unknown_contracts_and_ambiguous_inventories(tmp_path):
         qa_report.report([suite(tmp_path)], tmp_path / "o2", twice)
     with pytest.raises(DevelopmentError, match="earlier qa report"):
         qa_report.report([suite(tmp_path)], tmp_path / "o3", None, other)
+
+
+def test_report_says_when_nothing_was_checked(tmp_path):
+    empty = write(tmp_path / "smoke/report.json", {"contract": "grea-ui-smoke/1", "coverage": {}, "findings": {}, "unobserved": ["ui.bag"]})
+    done = qa_report.report([empty], tmp_path / "out")
+    assert (done["status"], done["outcome"], done["textAudit"]) == ("not_checked", "not_checked", None)
+    assert "never observed: `ui.bag`" in Path(done["markdown"]).read_text(encoding="utf-8")
+
+
+def test_report_shows_what_the_text_audit_read(tmp_path):
+    path = suite(tmp_path, broken=False)
+    assert qa_report.report([path], tmp_path / "old")["textAudit"] == "not_checked"  # made without runner.textAudit
+    document = json.loads(path.read_text())
+    for row in document["cases"]:
+        row["textsRead"] = 5
+    document["cases"][1].update(textsRead=0, textsMissing="no-text-lines")
+    done = qa_report.report([write(path, document)], tmp_path / "new")
+    assert done["textAudit"] == "partly_checked" and "`bag` no-text-lines" in Path(done["markdown"]).read_text(encoding="utf-8")

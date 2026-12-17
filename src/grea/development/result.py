@@ -22,6 +22,8 @@ def development_result(arguments, *, operation, parse=None):
         status = data.get("status") if data.get("status") in ("blocked","partial","failed","not_run") else "ok"
         if a.command in ('ui','anim') and data.get('status')=='issues':status='partial'
         if data.get('status') in ('identity_unknown','starting','stopping','not_available'):status='partial'
+        # A check that found nothing to look at must not exit like one that found nothing wrong.
+        if data.get('status')=='not_checked':status='not_run'
         if data.get('status')=='needs_action':status='blocked'
         if data.get('status') in ('stale_plan','migration_order_blocked','blocked_existing_output','partial_or_untracked_database'):status='blocked'
         if data.get('status')=='failed_or_needs_action':status='failed'

@@ -761,13 +761,16 @@ def compare(before, after, out, tolerance=2.0, ignore=()):
         if png_a.exists() and png_b.exists():
             entry['image'] = _image_delta(png_a, png_b)
         pairs.append(entry)
+    # A snapshot only the second run has was compared with nothing.
+    added = [path.relative_to(after).as_posix() for path in sorted(after.rglob('*.json'))
+             if 'scenario' in path.relative_to(after).parts and path.name != 'result.json' and not (before / path.relative_to(after)).exists()]
     report = dict(contract=CONTRACT + '#compare', before=str(before), after=str(after), tolerance=tolerance,
                   ignore=[p.pattern for p in ignore],
-                  snapshots=pairs, unpaired=unpaired,
-                  same=bool(pairs) and not unpaired and all(p['same'] for p in pairs))
+                  snapshots=pairs, unpaired=unpaired, onlyInAfter=added,
+                  same=bool(pairs) and not unpaired and not added and all(p['same'] for p in pairs))
     write_json(out / 'play-compare.json', report)
-    return dict(status='same' if report['same'] else 'different', report=str(out / 'play-compare.json'),
+    return dict(status='not_checked' if not pairs else 'same' if report['same'] else 'different', report=str(out / 'play-compare.json'),
                 snapshots=[dict(snapshot=p['snapshot'], same=p['same'], missing=p['missing'], added=p['added'],
                                 moved=p['moved'], text=p['textChanged'], sprite=p['spriteChanged'],
                                 image=p.get('image', {}).get('changedFraction')) for p in pairs],
-                unpaired=unpaired)
+                unpaired=unpaired, onlyInAfter=added)

@@ -26,7 +26,7 @@ def run(args):
     report = out/'file-census.json'
     write_json(report, dict(schemaVersion=1, root=str(root), manifestSha256=args.expected_manifest,
                            counts=counts, files=rows, native='not_run', semantic='not_verified'))
-    return dict(status='partial' if any(r['state'] != 'matched' for r in rows) else 'verified_bytes',
+    return dict(status='not_checked' if not rows else 'partial' if any(r['state'] != 'matched' for r in rows) else 'verified_bytes',
                 counts=counts, report=str(report), native='not_run')
 
 

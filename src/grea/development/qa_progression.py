@@ -21,7 +21,7 @@ from .qa_progression_evidence import parse_path
 from .qa_progression_process import DEFAULT_ARGS, background_executable, command_arguments, player_arguments, run_scene
 from .qa_progression_slots import PlayerSlots
 from .qa_progression_templates import render_profile
-from .qa_text_audit import compile_rules, group, markdown
+from .qa_text_audit import compile_rules, coverage, coverage_lines, group, markdown
 from .qa_progression_triage import CLASSES, FAILING, classify, match, rules, signature, summary
 
 
@@ -376,7 +376,7 @@ def _clock_probe(config, executable, output, cases, dependencies, order, profile
         results[ident]["clockProbe"] = {**summary(row), "clockStart": row.get("clockStart")}
 
 
-def _report(output, manifest_path, base, cases, dependencies, results, previous=None, compiled=()):
+def _report(output, manifest_path, base, cases, dependencies, results, previous=None, compiled=(), audited=False):
     previous = previous or {}
     rows = []
     for ident, case in cases.items():
@@ -410,6 +410,9 @@ def _report(output, manifest_path, base, cases, dependencies, results, previous=
         lines.append(f"| `{row['id']}` | {row['status']} | {row['durationSeconds']:.3f} | {cold} | {row['source']['kind']} |")
     texts = group({row["id"]: issues for row in rows
                    if (issues := [*row.get("textIssues", ()), *(row.get("cold") or {}).get("textIssues", ())])})
+    read = dict(textAudit=coverage(rows)) if audited else {}
+    if audited:
+        lines += ["", *coverage_lines(read["textAudit"])]
     if texts:
         lines += ["", f"## Texts a player should not see ({len(texts)})", "", *markdown(texts, 60)]
     omitted = [ident for ident in cases if ident not in results]
@@ -423,13 +426,15 @@ def _report(output, manifest_path, base, cases, dependencies, results, previous=
     write_json(pending_report, dict(schemaVersion=1, contract=RESULT_CONTRACT, manifest=str(manifest_path),
                                     baseline=str(base) if base else None, status=status,
                                     counts=totals, classes={name: classes[name] for name in CLASSES if classes[name]},
-                                    omitted=omitted, textIssues=texts, cases=rows))
+                                    omitted=omitted, textIssues=texts, **read, cases=rows))
     pending_report.replace(report)
     player_started = any(
         "playerPid" in attempt for row in rows if row["source"]["kind"] == "executed" for attempt in row["attempts"]
     )
     return dict(status=status, report=str(report), summary=str(outcomepath), counts=totals,
-                classes={name: classes[name] for name in CLASSES if classes[name]}, textIssues=len(texts), playerStarted=player_started)
+                classes={name: classes[name] for name in CLASSES if classes[name]}, textIssues=len(texts),
+                **(dict(textAudit=read["textAudit"]["status"], textsRead=read["textAudit"]["textsRead"]) if audited else {}),
+                playerStarted=player_started)
 
 
 def run(manifest, output, *, only=None, tags=None, baseline=None, foreground=False, workers=None, rerun=None, capture_windows=False):
@@ -493,7 +498,8 @@ def run(manifest, output, *, only=None, tags=None, baseline=None, foreground=Fal
             _execute(config, executable, root, cases, dependencies, order, profiles, selected, results, cancel)
             _rerun(config, executable, root, cases, dependencies, order, profiles, selected, results, compiled, cancel)
             _clock_probe(config, executable, root, cases, dependencies, order, profiles, selected, results, compiled, cancel)
-    outcome = _report(root, manifest_path, baseline_path, cases, dependencies, results, previous, compiled)
+    outcome = _report(root, manifest_path, baseline_path, cases, dependencies, results, previous, compiled,
+                      audited=config.get("textAudit") is not None)
     if photos and selected:
         outcome["captures"] = qa_captures.index(root, [{"id": ident, **results[ident]} for ident in cases if ident in selected], photos)
     return outcome

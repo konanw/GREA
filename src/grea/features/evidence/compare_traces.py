@@ -43,6 +43,8 @@ def main(argv=None):
         parser.error('--field requires JSON Pointer syntax, such as /board or /rng/calls')
     try:
         left, right = list(rows(args.reference)), list(rows(args.candidate))
+        if not left and not right:
+            raise ValueError('Both traces are empty; nothing was compared')
         for index, (a, b) in enumerate(zip(left, right)):
             for pointer in args.field or ['']:
                 av, bv = field(a, pointer), field(b, pointer)

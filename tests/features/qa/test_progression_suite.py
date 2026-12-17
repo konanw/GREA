@@ -1008,3 +1008,17 @@ def test_pictures_do_not_change_the_verdict_of_a_long_settlement(suite, tmp_path
     assert plain == photographed == {"won": "passed", "lost": "failed"}
     index = json.loads((tmp_path / "photos/captures/index.json").read_bytes())
     assert {"main", "settle"} == {row["window"] for row in index["pictures"]}
+
+
+@requires_posix_processes
+def test_text_audit_names_the_cases_without_texts(suite, tmp_path):
+    manifest, scene, case, execute, _, _ = suite
+    case("shown", scenario=scene("shown", screenText="Start|99"))
+    case("driven", scenario=scene("driven"), cold={"scenario": scene("driven-cold")})
+    manifest["runner"]["textAudit"] = {"mode": "fail"}
+    rows = execute("mixed")
+    assert {row["status"] for row in rows.values()} == {"passed"} and rows["shown"]["textsRead"] == 2
+    found = json.loads((tmp_path / "mixed/results.json").read_bytes())["textAudit"]
+    assert (found["status"], found["textsRead"], found["casesChecked"], found["casesTotal"]) == ("partly_checked", 2, 1, 2)
+    assert [(row["case"], row["phase"]) for row in found["notChecked"]] == [("driven", "main"), ("driven", "cold")]
+    assert "Text audit: partly_checked" in (tmp_path / "mixed/summary.md").read_text(encoding="utf-8")

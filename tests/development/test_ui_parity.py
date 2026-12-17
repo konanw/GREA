@@ -35,6 +35,10 @@ class SourceParityTests(unittest.TestCase):
             self.assertEqual((result['status'], result['errors']), ('passed', 0))
             self.assertTrue(Path(result['report']).is_file())
 
+    def test_a_tree_without_source_components_is_not_checked(self):
+        self.assertEqual(audit_tree([])['status'], 'not_checked')
+        self.assertEqual(audit_tree([dict(p='W', c=['Image'])])['status'], 'not_checked')
+
 
 if __name__ == '__main__':
     unittest.main()

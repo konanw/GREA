@@ -74,3 +74,16 @@ def test_keys_of_a_json_object(tmp_path, request_file):
     write(tmp_path / "game/server/names.json", {"100": "a", "400": "b"})
     change(uses=[{"id": "names", "files": ["server/names.json"], "jsonKeys": True, "definedIn": ["texts"]}])
     assert audit(path, tmp_path / "out")["missing"] == {"names": 1}
+
+
+def test_uses_without_an_identifier_are_not_checked(tmp_path, request_file):
+    path, document, change = request_file
+    code = {"id": "code", "files": ["code/**/*.cs"], "pattern": r"NoSuch\((\d+)\)", "definedIn": ["texts"]}
+    good = {"id": "good", "files": ["server/*.go"], "pattern": r"\.Ret = (101)", "definedIn": ["texts"]}
+    result = audit(change(uses=[code]), tmp_path / "none")
+    assert (result["status"], result["outcome"], result["notChecked"]) == ("not_checked", "not_checked", ["code"])
+    result = audit(change(uses=[code, good]), tmp_path / "some")
+    assert (result["status"], result["outcome"]) == ("partial", "partly_checked")
+    assert "Not checked" in (tmp_path / "some/reference-audit.md").read_text(encoding="utf-8")
+    # Identifiers that the request ignores were still read.
+    assert audit(change(uses=[{**good, "ignore": ["101"]}]), tmp_path / "ignored")["outcome"] == "clean"

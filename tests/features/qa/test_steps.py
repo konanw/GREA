@@ -196,3 +196,8 @@ def test_autoplay_runtime_declares_its_exit_codes_and_result():
                   "FinishAutoplay(timeout ? 5 : 4", "FinishAutoplay(5", "GreaFlowResult Timeout("):
         assert token in source
     assert not re.search(r"^using (?!System|UnityEngine)", source, re.M)
+
+
+def test_a_folder_without_scenarios_is_not_a_passed_check(tmp_path):
+    report = qa_steps.check([tmp_path])
+    assert (report["status"], report["files"]) == ("not_checked", 0)

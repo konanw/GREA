@@ -194,7 +194,7 @@ grea ui visual-audit --tree <节点列表.json> --out <输出目录> --screensho
 
 豁免文件为列表或 `{"exemptions": [...]}`，每项 `{"path": "<节点路径 glob>", "window": "<窗口名 glob>", "rules": ["white-block"], "reason": "<原因>"}`，`reason` 必填。被豁免的发现移入 `exemptedFindings`，不计入状态。
 
-结果写入 `ui-visual-audit.json`：`findings` 每项含 `rule`、`severity`、`path` 与证据（原因、屏幕面积、颜色、贴图、shader、字号、原版字号、交叠比例等）。有发现时状态为 `issues`（退出码 1），否则 `passed`。
+结果写入 `ui-visual-audit.json`：`findings` 每项含 `rule`、`severity`、`path` 与证据（原因、屏幕面积、颜色、贴图、shader、字号、原版字号、交叠比例等）。有发现时状态为 `issues`（退出码 1），否则 `passed`；节点列表里没有任何带界面字段的节点时为 `not_checked`（退出码 3），应换用带这些字段的 `inspect-tree` 结果。
 
 局限：发现是复核线索，不是结论。运行时代码可能有意改变颜色、尺寸和精灵；只有白块判定读取像素，且只在提供同帧截图时；遮罩、裁剪、旋转、粒子与 Spine 的实际像素不在字段内；`rs` 对 Text 取 `cachedTextGenerator.fontSizeUsedForBestFit` 除以 `pixelsPerUnit`，对 TMP 取当前 `fontSize`（`fs` 取 `fontSizeBase`）；与原版字号比较以节点本地单位计，前提是转换保留了节点缩放。逐窗口巡检可以把每个窗口的 `inspect-tree` 结果与 `snapshot` 截图依次交给本命令，或在 Python 中调用 `grea.development.ui_visual_audit.audit` 汇总。
 

@@ -192,6 +192,16 @@ def test_compare_reports_visible_text_and_pixel_changes(tmp_path):
     assert report['snapshots'][0]['textBag'] == {'changed': 1, 'hello': -1}
 
 
+def test_compare_does_not_call_unseen_snapshots_the_same(tmp_path):
+    snapshot(tmp_path / 'a/01-x/scenario', 'shot', 'hello', (0, 0, 0))
+    for name in ('shot', 'extra'):
+        snapshot(tmp_path / 'b/01-x/scenario', name, 'hello', (0, 0, 0))
+    result = pp.compare(tmp_path / 'a', tmp_path / 'b', tmp_path / 'more')
+    assert result['status'] == 'different' and result['onlyInAfter'] == ['01-x/scenario/extra.json']
+    (tmp_path / 'empty').mkdir()
+    assert pp.compare(tmp_path / 'empty', tmp_path / 'b', tmp_path / 'none')['status'] == 'not_checked'
+
+
 def test_compare_can_leave_out_nodes_that_change_every_run(tmp_path):
     snapshot(tmp_path / 'a/01-x/scenario', 'shot', 'hello', (0, 0, 0))
     snapshot(tmp_path / 'b/01-x/scenario', 'shot', 'other', (0, 0, 0))
