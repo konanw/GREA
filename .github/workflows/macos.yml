@@ -1,8 +1,8 @@
 name: GREA macOS
-# Separate from ci.yml because GitHub does not always supply a macOS runner; rerun this workflow when it was cancelled.
+# Runs only for version tags and by hand: GitHub often supplies no macOS runner and cancels the job after about 15 minutes.
+# A release must then be verified on a Mac with its ZIP; docs/维护与发布.md lists the commands.
 on:
   push:
-    branches: [main]
     tags: ['v[0-9]*']
   workflow_dispatch:
 concurrency:
