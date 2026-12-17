@@ -10,6 +10,7 @@ COMMON = (
         ("workflow", "to-project", "一条命令把 Cocos 原包转成能打开的 Unity 工程"),
         ("workflow", "run-resume", "从上次完成的步骤继续一个流程"),
         ("source", "unpack-wxapkg", "解开微信小游戏包"),
+        ("source", "decrypt-v1mmwx-wxapkg", "用 AppID 解密有权处理的微信加密包"),
         ("source", "unpack-xapk", "解开 APK 或 XAPK"),
         ("source", "convert", "只做转换，支持 Cocos、Unity 等来源和全部选项"),
         ("source", "inspect-unity", "查看一个 Unity 资源文件里的对象"),
@@ -51,6 +52,7 @@ COMMON = (
     )),
     ("配置和代码", (
         ("config", "schema-validate", "按格式定义检查配置表"),
+        ("config", "schema-generate", "按格式定义生成读取配置表的 C# 和 Go 代码"),
         ("config", "reference-audit", "找出没有定义的文本编号、错误码和其他编号"),
         ("code", "rewrite-plan", "计划一次工程代码重写"),
         ("code", "rewrite-run", "运行代码重写任务，可中断后继续"),
@@ -67,6 +69,7 @@ COMMON = (
     )),
     ("测试和验收", (
         ("qa", "steps-check", "检查测试步骤写得对不对"),
+        ("qa", "steps-stage", "生成在游戏内执行测试步骤的组件"),
         ("qa", "viewport-stage", "生成后台测试需要的视口组件"),
         ("qa", "viewport-player", "生成固定画面尺寸的后台测试包"),
         ("qa", "player-run", "启动构建好的游戏做冒烟测试"),
@@ -84,6 +87,7 @@ COMMON = (
     )),
     ("构建和交付", (
         ("build", "payload-verify", "按清单核对交付文件"),
+        ("build", "verify-payload-tree", "确认两个目录的文件完全一致"),
         ("build", "package-windows-portable", "把已构建的 Windows 版本封装成单个文件"),
         ("build", "package-backup-snapshot", "备份工程用到的 Unity 包，供离线安装"),
     )),

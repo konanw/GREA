@@ -19,6 +19,7 @@
 | 从原包得到 Unity 工程 | `grea workflow to-project` | 一条命令把 Cocos 原包转成能打开的 Unity 工程 |
 | 从原包得到 Unity 工程 | `grea workflow run-resume` | 从上次完成的步骤继续一个流程 |
 | 从原包得到 Unity 工程 | `grea source unpack-wxapkg` | 解开微信小游戏包 |
+| 从原包得到 Unity 工程 | `grea source decrypt-v1mmwx-wxapkg` | 用 AppID 解密有权处理的微信加密包 |
 | 从原包得到 Unity 工程 | `grea source unpack-xapk` | 解开 APK 或 XAPK |
 | 从原包得到 Unity 工程 | `grea source convert` | 只做转换，支持 Cocos、Unity 等来源和全部选项 |
 | 从原包得到 Unity 工程 | `grea source inspect-unity` | 查看一个 Unity 资源文件里的对象 |
@@ -52,6 +53,7 @@
 | 资源、界面和动画 | `grea ui frame-compare` | 逐帧比较两段画面 |
 | 资源、界面和动画 | `grea anim compare` | 逐帧比较动画与参考数据 |
 | 配置和代码 | `grea config schema-validate` | 按格式定义检查配置表 |
+| 配置和代码 | `grea config schema-generate` | 按格式定义生成读取配置表的 C# 和 Go 代码 |
 | 配置和代码 | `grea config reference-audit` | 找出没有定义的文本编号、错误码和其他编号 |
 | 配置和代码 | `grea code rewrite-plan` | 计划一次工程代码重写 |
 | 配置和代码 | `grea code rewrite-run` | 运行代码重写任务，可中断后继续 |
@@ -64,6 +66,7 @@
 | 游戏服务端 | `grea server local-bundle` | 生成随客户端发布的本地服务 |
 | 游戏服务端 | `grea server stack` | 生成开发用的部署包 |
 | 测试和验收 | `grea qa steps-check` | 检查测试步骤写得对不对 |
+| 测试和验收 | `grea qa steps-stage` | 生成在游戏内执行测试步骤的组件 |
 | 测试和验收 | `grea qa viewport-stage` | 生成后台测试需要的视口组件 |
 | 测试和验收 | `grea qa viewport-player` | 生成固定画面尺寸的后台测试包 |
 | 测试和验收 | `grea qa player-run` | 启动构建好的游戏做冒烟测试 |
@@ -79,6 +82,7 @@
 | 测试和验收 | `grea evidence record-verification` | 记录一项验收结论 |
 | 测试和验收 | `grea workflow case-status` | 查看验收结论和缺少的证据 |
 | 构建和交付 | `grea build payload-verify` | 按清单核对交付文件 |
+| 构建和交付 | `grea build verify-payload-tree` | 确认两个目录的文件完全一致 |
 | 构建和交付 | `grea build package-windows-portable` | 把已构建的 Windows 版本封装成单个文件 |
 | 构建和交付 | `grea build package-backup-snapshot` | 备份工程用到的 Unity 包，供离线安装 |
 | 环境和诊断 | `grea system session` | 查看 GREA 的版本、安装位置和能力 |
