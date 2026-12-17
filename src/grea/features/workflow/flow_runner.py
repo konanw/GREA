@@ -10,6 +10,7 @@ Layout of a run directory::
     state.json                      per-step results, updated atomically
     steps/02-convert/attempt-1/     receipt.json, stderr.log and the command's own output directory
     report.json, report.md          the last result
+    worker.log, stop.json           output of a background run, and the request to stop a run
 """
 
 import contextlib
@@ -19,6 +20,7 @@ import shlex
 import subprocess
 import sys
 import time
+import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -28,6 +30,7 @@ from jsonschema import Draft202012Validator
 from grea import __file__ as package_file
 from grea import __version__
 from grea.contracts.flow import DOCUMENT, EXIT, REPORT, STATE
+from grea.host import processes
 from grea.host.files import atomic_write, lock_descriptor
 from grea.kernel.errors import fail
 from grea.kernel.io import encoded, load, read, sha
@@ -83,32 +86,41 @@ def announce(text):
             print(text, file=sys.__stderr__, flush=True)
 
 
-def execute(argv, directory, lock=None):
-    """Run one public command and return its receipt. An interrupt reaches the child too; wait for it to clean up.
+class Stopped(Exception):
+    """The run was asked to stop while a step was running."""
 
-    The child inherits the run's lock, so a step that outlives a killed flow still keeps a second run away.
+
+def environment():
+    """What a GREA process of the same installation needs."""
+    return dict(os.environ, PYTHONPATH=str(Path(package_file).parent.parent), PYTHONUTF8="1", PYTHONIOENCODING="utf-8")
+
+
+def execute(argv, directory, lock=None, stopping=lambda: False, launched=lambda pid: None):
+    """Run one public command and return its receipt. When the run is stopped, the command may clean up first.
+
+    The child inherits the run's lock, so a step that outlives a killed flow still keeps a second run away. Windows
+    cannot pass the lock on; there the child's job ends it together with the flow.
     """
-    environment = dict(os.environ, PYTHONPATH=str(Path(package_file).parent.parent), PYTHONUTF8="1",
-                       PYTHONIOENCODING="utf-8")
     with (directory / "receipt.json").open("xb") as out, (directory / "stderr.log").open("xb") as err:
-        child = subprocess.Popen([sys.executable, "-m", "grea.cli", *argv], cwd=directory, env=environment,
-                                 stdin=subprocess.DEVNULL, stdout=out, stderr=err,
-                                 pass_fds=() if lock is None or os.name == "nt" else (lock,))
+        child = processes.Child([sys.executable, "-m", "grea.cli", *argv], directory, environment(), out, err,
+                                () if lock is None else (lock,))
         try:
-            child.wait()
+            launched(child.pid)
+            while (code := child.wait(0.5)) is None:
+                if stopping():
+                    child.interrupt(60)
+                    raise Stopped
         except KeyboardInterrupt:
-            with contextlib.suppress(subprocess.TimeoutExpired, KeyboardInterrupt):
-                child.wait(timeout=60)
-            if child.poll() is None:
-                child.terminate()
-                child.wait()
+            child.interrupt(60, signalled=True)
             raise
+        finally:
+            child.close()
     try:
         receipt = load(read(directory / "receipt.json", max_bytes=RECEIPT_BYTES))
     except (ValueError, OSError):
         receipt = None
     if not isinstance(receipt, dict):
-        receipt = dict(status="error", exit_code=child.returncode, result=None,
+        receipt = dict(status="error", exit_code=code, result=None,
                        diagnostics="The command ended without a receipt; see stderr.log.")
     return receipt
 
@@ -132,9 +144,8 @@ class Flow:
     def __init__(self, root, document, steps):
         self.root, self.document, self.steps = root, document, steps
         self.request, self.source = document["request"], document["source"]
-        path = root / "state.json"
-        self.state = load(read(path)) if path.is_file() else dict(contract=STATE, steps={}, settings={})
-        self.lock = None
+        self.state = self.stored()
+        self.lock, self.session, self.stop_signal = None, None, False
 
     # -- persistence ---------------------------------------------------------------------------------------------
 
@@ -155,22 +166,75 @@ class Flow:
             fail("FLOW_NOT_FOUND", root, "这里没有流程记录（缺 flow.json）。")
         return load(read(path))
 
-    @contextlib.contextmanager
-    def locked(self):
-        with (self.root / ".lock").open("rb") as stream:
+    def stored(self):
+        """The state on disk. Another process may be replacing the file at this moment, which Windows reports."""
+        path = self.root / "state.json"
+        for remaining in reversed(range(20)):
             try:
-                lock_descriptor(stream.fileno(), blocking=False)
+                return load(read(path)) if path.is_file() else dict(contract=STATE, steps={}, settings={})
+            except OSError:
+                if not remaining:
+                    raise
+                time.sleep(0.1)
+
+    @staticmethod
+    def busy(root):
+        """Whether a run, or a step that outlived its run, holds this directory."""
+        with (root / ".lock").open("rb") as stream:
+            try:
+                lock_descriptor(stream.fileno(), write=False, blocking=False)
             except BlockingIOError:
-                fail("FLOW_RUNNING", self.root, "这个流程正在运行，或上次启动的步骤还没有退出。")
+                return True
+        return False
+
+    @contextlib.contextmanager
+    def locked(self, token=None, detached=False):
+        """Own the run directory. The state names the owning process, so another one can watch and stop it."""
+        with (self.root / ".lock").open("rb") as stream:
+            for remaining in reversed(range(20)):
+                try:
+                    lock_descriptor(stream.fileno(), blocking=False)
+                    break
+                except BlockingIOError:  # A status query holds the lock for an instant.
+                    if not remaining:
+                        fail("FLOW_RUNNING", self.root, "这个流程正在运行，或上次启动的步骤还没有退出。"
+                             "用 run-status 查看，用 run-stop 停止。")
+                    time.sleep(0.1)
             self.lock = stream.fileno()
+            settings, self.state = self.state["settings"], self.stored()
+            self.state["settings"].update(settings)
+            self.session = self.state["session"] = dict(
+                token=token or uuid.uuid4().hex, pid=os.getpid(), started=processes.started(os.getpid()),
+                detached=detached, independent=detached and processes.independent(), startedUtc=now())
+            self.save()
             try:
                 yield
             finally:
+                self.session["endedUtc"] = now()
+                self.save()
                 self.lock = None
+
+    def stopping(self):
+        """A signal to this process, or a request that names this very run; an older request no longer counts."""
+        if self.stop_signal:
+            return True
+        try:
+            return load(read(self.root / "stop.json")).get("token") == self.session["token"]
+        except (OSError, ValueError):
+            return False
 
     def save(self):
         self.state["updatedUtc"] = now()
-        atomic_write(self.root / "state.json", encoded(self.state))
+        self.write("state.json", encoded(self.state))
+
+    def write(self, name, content):
+        for remaining in reversed(range(50)):
+            try:
+                return atomic_write(self.root / name, content)
+            except PermissionError:  # Windows refuses to replace a file while a status query reads it.
+                if os.name != "nt" or not remaining:
+                    raise
+                time.sleep(0.1)
 
     def record(self, step_id):
         return self.state["steps"].get(step_id, {})
@@ -199,10 +263,13 @@ class Flow:
                 return False
         return True
 
-    def run(self, *, stop_after=None, start=None):
+    def known_step(self, start):
         if start is not None and start not in [step.id for step in self.steps]:
             fail("FLOW_STEP", start, "步骤名应为：" + "、".join(step.id for step in self.steps))
-        with self.locked():
+
+    def run(self, *, stop_after=None, start=None, token=None, detached=False):
+        self.known_step(start)
+        with self.locked(token, detached):
             fresh = False
             for number, step in enumerate(self.steps, 2):  # Step 1 is the identification that created the run.
                 fresh = fresh or step.id == start or not self.reusable(step)
@@ -269,10 +336,14 @@ class Flow:
             announce(f"[{number}/{len(self.steps) + 1}] {step.id}：开始" + (f"（第 {row['attempts']} 次）" if row["attempts"] > 1 else ""))
             started = time.monotonic()
             try:
-                receipt = execute(argv, directory, self.lock)
-            except KeyboardInterrupt:
+                receipt = execute(argv, directory, self.lock, self.stopping, lambda pid: self.launched(row, pid))
+            except (KeyboardInterrupt, Stopped) as error:
+                if self.session["detached"] and os.name != "nt":  # A background run owns its whole process group.
+                    processes.end_all([(pid, processes.started(pid)) for pid in processes.group(os.getpgrp())
+                                       if pid != os.getpid()])
                 row.update(status="interrupted", seconds=round(row["seconds"] + time.monotonic() - started, 1))
-                row["failures"].append(issue("INTERRUPTED", "运行被中断。"))
+                row["failures"].append(issue("STOPPED", "按要求停止。") if isinstance(error, Stopped) and not self.stop_signal
+                                       else issue("INTERRUPTED", "运行被中断。"))
                 self.save()
                 return row["status"]
             row["seconds"] = round(row["seconds"] + time.monotonic() - started, 1)
@@ -282,9 +353,17 @@ class Flow:
                 break
         return row["status"]
 
+    def launched(self, row, pid):
+        """Remember the step's process: it can outlive a run that was killed."""
+        row["process"] = dict(pid=pid, started=processes.started(pid))
+        self.save()
+
     # -- result --------------------------------------------------------------------------------------------------
 
     def report(self):
+        return self.publish(self.summary())
+
+    def summary(self):
         """Summarise the state. Only the last step's success makes the product complete."""
         rows = [(step, self.record(step.id)) for step in self.steps]
         statuses = [row.get("status", "planned") for _, row in rows]
@@ -318,12 +397,12 @@ class Flow:
         if status != "ok":
             row = failed or next(row for _, row in rows if row.get("status") == "partial")
             result["reason"] = row["failures"][-1] if row.get("failures") else issue("INTERRUPTED", "运行被中断。")
-        return self.publish(result)
+        return result
 
     def publish(self, result):
         Draft202012Validator(DOCUMENT).validate(result)
-        atomic_write(self.root / "report.json", encoded(result))
-        atomic_write(self.root / "report.md", markdown(result).encode())
+        self.write("report.json", encoded(result))
+        self.write("report.md", markdown(result).encode())
         return result, EXIT[result["status"]]
 
 

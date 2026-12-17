@@ -1,0 +1,246 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "grea-flow-status/1",
+  "type": "object",
+  "required": [
+    "contract",
+    "flow",
+    "run",
+    "greaVersion",
+    "state",
+    "product",
+    "step",
+    "steps",
+    "process",
+    "updatedUtc",
+    "report",
+    "log",
+    "next"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "contract": {
+      "const": "grea-flow-status/1"
+    },
+    "flow": {
+      "type": "string"
+    },
+    "run": {
+      "type": "string"
+    },
+    "greaVersion": {
+      "type": "string"
+    },
+    "state": {
+      "enum": [
+        "running",
+        "interrupted",
+        "ok",
+        "partial",
+        "error",
+        "blocked"
+      ]
+    },
+    "product": {
+      "type": "object",
+      "required": [
+        "complete",
+        "path"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "complete": {
+          "type": "boolean"
+        },
+        "path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "step": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "required": [
+            "id",
+            "number",
+            "total",
+            "attempt",
+            "seconds"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "number": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "total": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "attempt": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "seconds": {
+              "type": "number",
+              "minimum": 0
+            },
+            "startedUtc": {
+              "type": "string"
+            },
+            "lastWriteUtc": {
+              "type": "string"
+            },
+            "directory": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "attempts",
+          "seconds"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "partial",
+              "error",
+              "blocked",
+              "planned",
+              "running",
+              "interrupted"
+            ]
+          },
+          "attempts": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "seconds": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "process": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "required": [
+            "pid",
+            "alive",
+            "detached",
+            "independent",
+            "startedUtc"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "pid": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "alive": {
+              "type": "boolean"
+            },
+            "detached": {
+              "type": "boolean"
+            },
+            "independent": {
+              "type": "boolean"
+            },
+            "startedUtc": {
+              "type": "string"
+            },
+            "leftover": {
+              "type": "boolean"
+            }
+          }
+        }
+      ]
+    },
+    "updatedUtc": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "reason": {
+      "type": "object",
+      "required": [
+        "code",
+        "message"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "details": {},
+        "command": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "report": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "log": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "next": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      ]
+    }
+  }
+}

@@ -17,7 +17,9 @@
 | 任务 | 命令 | 用途 |
 |---|---|---|
 | 从原包得到 Unity 工程 | `grea workflow to-project` | 一条命令把 Cocos 原包转成能打开的 Unity 工程 |
+| 从原包得到 Unity 工程 | `grea workflow run-status` | 查看一个流程进行到哪一步，或结果如何 |
 | 从原包得到 Unity 工程 | `grea workflow run-resume` | 从上次完成的步骤继续一个流程 |
+| 从原包得到 Unity 工程 | `grea workflow run-stop` | 停止一个流程和它启动的 Unity，之后可以继续 |
 | 从原包得到 Unity 工程 | `grea source unpack-wxapkg` | 解开微信小游戏包 |
 | 从原包得到 Unity 工程 | `grea source decrypt-v1mmwx-wxapkg` | 用 AppID 解密有权处理的微信加密包 |
 | 从原包得到 Unity 工程 | `grea source unpack-xapk` | 解开 APK 或 XAPK |
@@ -120,9 +122,11 @@
 | `case-status` | `--case-dir` | `--revision-id` `--max-hash-bytes` |
 | `init-case` | `--project-dir` `--source` `--mode` | `--required-dimensions…` `--source-engine` `--engine-version` `--source-format` `--target-platform` `--acceptance-profile` `--target-engine` `--backend` `--lifecycle-stage` `--work-mode` `--delivery-level` `--change-contract` |
 | `plan-workflow` | `--mode` | `--source-engine` `--engine-version` `--source-format` `--target-platform` `--acceptance-profile` `--target-engine` `--backend` `--legacy-steps` `--lifecycle-stage` `--work-mode` `--delivery-level` `--change-contract` |
-| `run-resume` | `--run` | `--from` `--editor-path` |
+| `run-resume` | `--run` | `--from` `--editor-path` `--detach` |
+| `run-status` | `--run` | `--wait-seconds` |
+| `run-stop` | `--run` | — |
 | `start-case-revision` | `--case-dir` `--candidate-root` `--candidate-files…` `--platform` `--qa-profile` | `--build-manifest` `--build-id` `--source` `--mode` `--required-dimensions-override…` `--lifecycle-stage` `--work-mode` `--delivery-level` `--change-contract` |
-| `to-project` | `--source` `--output` | `--source-profile` `--editor-path` `--stop-after` `--dry-run` |
+| `to-project` | `--source` `--output` | `--source-profile` `--editor-path` `--stop-after` `--detach` `--dry-run` |
 
 ### `workflow run-resume`
 
@@ -135,6 +139,36 @@ Continue a workflow run after its last verified step.
 **副作用**
 
 - Runs the remaining steps in the same directory. Earlier attempts are kept.
+
+### `workflow run-status`
+
+Show whether a workflow run is running, at which step, or how it ended.
+
+**条件**
+
+- Exit code 0 means that the status could be read. The result of the run is the field state.
+- Through MCP, set timeout_seconds of run_tool above --wait-seconds.
+
+**副作用**
+
+- Reads the run directory. Nothing is changed or started.
+
+**下一步**
+
+- state running: ask again. interrupted or error: read reason, then run the command in next.
+
+### `workflow run-stop`
+
+Stop a workflow run so that run-resume can continue it later.
+
+**条件**
+
+- May take up to two minutes while Unity closes.
+
+**副作用**
+
+- Ends the run and the programs it started, including its Unity. Other programs are not touched.
+- Finished steps are kept; the interrupted step starts again with run-resume.
 
 ### `workflow to-project`
 
@@ -152,6 +186,7 @@ Turn an original Creator package into a Unity project that opens: identify, conv
 
 - Open product.path from the receipt in Unity, and read report.md for follow-up work.
 - After a failure run grea workflow run-resume; finished steps are not repeated.
+- Use --detach when the caller limits the time of one call, for example MCP run_tool.
 
 ## research · 原版调研和来源证据
 

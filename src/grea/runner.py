@@ -45,8 +45,12 @@ def execute(tool_id,arguments,run_dir,timeout_seconds=120,max_output_bytes=16777
         from .host.provider_tools import environment as provider_environment
         environment=dict(provider_environment(entry.get('canonical_id',tool_id)) if entry.get('acquisition') and not entry.get('configuration_source') else os.environ, PYTHONUTF8='1', PYTHONIOENCODING='utf-8')
         if os.name=='nt':
+            from .host.processes import direct_interpreter
             from .host.windows_process import OwnedProcess
-            proc=OwnedProcess(argv, cwd.resolve() if cwd else out, env=environment)
+            # Everything a tool starts ends with it, except the background run that GREA's own --detach asks for.
+            detach=entry.get('configuration_source')=='grea-builtin' and '--detach' in arguments
+            started,environment=direct_interpreter(argv,environment) if detach else (argv,environment)
+            proc=OwnedProcess(started, cwd.resolve() if cwd else out, env=environment, breakaway=detach)
         else:
             proc=subprocess.Popen(argv,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.PIPE,cwd=str(cwd.resolve() if cwd else out),start_new_session=True,env=environment)
     except OSError as e:

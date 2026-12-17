@@ -1,8 +1,9 @@
 """Win32 process ownership. Create suspended, assign Job, then resume.
 
-No subprocess private attributes, shell parsing, global process-name cleanup or
-breakaway flags. A failed assignment kills the still-suspended child. Job handle
-is non-inheritable; only stdin/stdout/stderr are inherited via HANDLE_LIST.
+No subprocess private attributes, shell parsing or global process-name cleanup.
+Descendants cannot leave the Job unless the caller passes breakaway=True, and then
+only one that asks for it, as a command does that starts a background run. A failed
+assignment kills the still-suspended child. Job handle is non-inheritable; only stdin/stdout/stderr are inherited via HANDLE_LIST.
 """
 import ctypes as c
 from ctypes import wintypes as w
@@ -66,7 +67,7 @@ def api():
 
 
 class OwnedProcess:
-    def __init__(self, argv, cwd, env=None, interactive=False, text=False, capabilities=None):
+    def __init__(self, argv, cwd, env=None, interactive=False, text=False, capabilities=None, breakaway=False):
         import msvcrt
         self.returncode=None; self.args=argv
         self.k=api(); k=self.k; self.job=None; self.handle=None
@@ -81,7 +82,7 @@ class OwnedProcess:
             stage='CreateJobObjectW'
             self.job=k.CreateJobObjectW(None,None);require(self.job)
             stage='SetInformationJobObject'
-            limits=ExtendedLimits();limits.basic.flags=0x2000 # KILL_ON_JOB_CLOSE
+            limits=ExtendedLimits();limits.basic.flags=0x2000|(0x800 if breakaway else 0) # KILL_ON_JOB_CLOSE, BREAKAWAY_OK
             require(k.SetInformationJobObject(self.job,9,c.byref(limits),c.sizeof(limits)))
             stage='CreatePipe'
             security=Security(c.sizeof(Security),None,True)

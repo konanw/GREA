@@ -55,7 +55,8 @@ def test_default_listing_shows_the_flows_first_and_only_common_commands():
     lines = text().splitlines()
     shown = [line.split()[1:3] for line in lines if line.startswith("  grea ")]
     assert shown == [[module, action] for module, action, _ in ENTRIES]
-    assert shown[:2] == [["workflow", "to-project"], ["workflow", "run-resume"]]
+    assert [action for module, action in shown if module == "workflow"][:4] == ["to-project", "run-status", "run-resume", "run-stop"]
+    assert all(module == "workflow" for module, _ in shown[:4])
     tasks = [task for task, _ in COMMON]
     assert [line for line in lines if line in tasks] == tasks
     assert f"全部模块（共 {len(commands())} 个命令）" in lines

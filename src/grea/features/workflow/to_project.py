@@ -19,6 +19,7 @@ from grea.kernel.errors import fail
 from grea.kernel.io import load, read
 from grea.recovery.sources.containers import fingerprint
 
+from .background import launch
 from .flow_runner import Flow, Outcome, Step, announce, issue, receipt_failure
 from .source_identity import Stop, digest, identify
 
@@ -325,4 +326,7 @@ def run(args):
     free, likely = shutil.disk_usage(existing).free, SPACE * document["source"]["bytes"]
     if free < likely:
         announce(f"注意：剩余空间 {free / 1e9:.0f} GB，这个来源大约需要 {likely / 1e9:.0f} GB。")
-    return Flow.create(output, document, steps()).run(stop_after=args.stop_after)
+    flow = Flow.create(output, document, steps())
+    if args.detach:
+        return launch(flow, stop_after=args.stop_after), EXIT["ok"]
+    return flow.run(stop_after=args.stop_after)

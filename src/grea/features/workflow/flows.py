@@ -19,13 +19,24 @@ def module_of(name):
     fail("FLOW_UNKNOWN", name, "这个版本的 GREA 没有该流程。")
 
 
-def resume(run, start=None, editor_path=None):
+def opened(root):
     from .flow_runner import Flow
 
-    root = Path(run).expanduser().resolve()
     document = Flow.document_at(root)
-    module = module_of(document["flow"])
-    flow = Flow(root, document, module.steps())
+    return Flow(root, document, module_of(document["flow"]).steps())
+
+
+def resume(run, start=None, editor_path=None, detach=False):
+    root = Path(run).expanduser().resolve()
+    flow = opened(root)
+    module = module_of(flow.document["flow"])
+    flow.known_step(start)
     if reason := module.settle(flow, editor_path):
-        return module.blocked(reason, run=str(root), inferred=document["inferred"])
-    return flow.run(start=start)
+        return module.blocked(reason, run=str(root), inferred=flow.document["inferred"])
+    if not detach:
+        return flow.run(start=start)
+    from .background import launch
+
+    with flow.locked():  # Refuses a second run here, where the caller sees it, and keeps the new settings.
+        pass
+    return launch(flow, start=start), 0

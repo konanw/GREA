@@ -8,7 +8,9 @@ one-off migrations and repairs of one special case; a report that needs such a c
 COMMON = (
     ("从原包得到 Unity 工程", (
         ("workflow", "to-project", "一条命令把 Cocos 原包转成能打开的 Unity 工程"),
+        ("workflow", "run-status", "查看一个流程进行到哪一步，或结果如何"),
         ("workflow", "run-resume", "从上次完成的步骤继续一个流程"),
+        ("workflow", "run-stop", "停止一个流程和它启动的 Unity，之后可以继续"),
         ("source", "unpack-wxapkg", "解开微信小游戏包"),
         ("source", "decrypt-v1mmwx-wxapkg", "用 AppID 解密有权处理的微信加密包"),
         ("source", "unpack-xapk", "解开 APK 或 XAPK"),

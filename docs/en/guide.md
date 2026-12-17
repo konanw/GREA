@@ -92,6 +92,16 @@ On success `status` is `ok`, `product.path` is the project folder, and `outputs/
 uv run grea workflow run-resume --run outputs/my-game
 ```
 
+Run large projects in the background. With `--detach` the command returns at once, and closing the terminal, the conversation or the MCP server does not affect the run:
+
+```sh
+uv run grea workflow to-project --source ./MyCocosPackage --output outputs/my-game --detach
+uv run grea workflow run-status --run outputs/my-game --wait-seconds 60
+uv run grea workflow run-stop --run outputs/my-game
+```
+
+In the output of `run-status`, `state` is `running` while the run is active; any other value is its result. If the process is gone, it is `interrupted`. With `--wait-seconds` the command returns when the run reaches another step or ends. `run-stop` ends only this run and the Unity it started. Continue later with `run-resume`, which also accepts `--detach`. While the computer sleeps the run is paused, but the 60-minute limit of the Unity import keeps counting, so turn off automatic sleep before a long run.
+
 If the game has several packages, unpack each one into its own subfolder of one folder and use that folder as the source. If the package does not contain its engine version, the command stops and names the option to add.
 
 Main content of the project:

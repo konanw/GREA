@@ -34256,7 +34256,7 @@
     {
       "module": "workflow",
       "action": "run-resume",
-      "usage": "usage: grea workflow run-resume [-h] --run RUN [--from STEP] [--editor-path EDITOR_PATH]",
+      "usage": "usage: grea workflow run-resume [-h] --run RUN [--from STEP] [--editor-path EDITOR_PATH] [--detach]",
       "description": "Continue a workflow run after its last verified step.",
       "parameters": [
         {
@@ -34297,6 +34297,19 @@
           "repeatable": false,
           "default": null,
           "help": "Use this Unity Editor from now on; finished steps that do not use it are kept"
+        },
+        {
+          "name": "detach",
+          "flags": [
+            "--detach"
+          ],
+          "dest": "detach",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Run in the background and return at once; watch it with run-status and end it with run-stop"
         }
       ],
       "exclusiveGroups": [],
@@ -34305,6 +34318,80 @@
       ],
       "effects": [
         "Runs the remaining steps in the same directory. Earlier attempts are kept."
+      ]
+    },
+    {
+      "module": "workflow",
+      "action": "run-status",
+      "usage": "usage: grea workflow run-status [-h] --run RUN [--wait-seconds SECONDS]",
+      "description": "Show whether a workflow run is running, at which step, or how it ended.",
+      "parameters": [
+        {
+          "name": "run",
+          "flags": [
+            "--run"
+          ],
+          "dest": "run",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Output directory of a workflow run"
+        },
+        {
+          "name": "wait-seconds",
+          "flags": [
+            "--wait-seconds"
+          ],
+          "dest": "wait_seconds",
+          "type": "_wait_seconds",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 0,
+          "help": "Return when the run ends or reaches another step, at the latest after this time (0..3000)"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Exit code 0 means that the status could be read. The result of the run is the field state.",
+        "Through MCP, set timeout_seconds of run_tool above --wait-seconds."
+      ],
+      "effects": [
+        "Reads the run directory. Nothing is changed or started."
+      ],
+      "nextSteps": [
+        "state running: ask again. interrupted or error: read reason, then run the command in next."
+      ]
+    },
+    {
+      "module": "workflow",
+      "action": "run-stop",
+      "usage": "usage: grea workflow run-stop [-h] --run RUN",
+      "description": "Stop a workflow run so that run-resume can continue it later.",
+      "parameters": [
+        {
+          "name": "run",
+          "flags": [
+            "--run"
+          ],
+          "dest": "run",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Output directory of a workflow run"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "May take up to two minutes while Unity closes."
+      ],
+      "effects": [
+        "Ends the run and the programs it started, including its Unity. Other programs are not touched.",
+        "Finished steps are kept; the interrupted step starts again with run-resume."
       ]
     },
     {
@@ -35032,7 +35119,7 @@
     {
       "module": "workflow",
       "action": "to-project",
-      "usage": "usage: grea workflow to-project [-h] --source SOURCE --output OUTPUT [--source-profile SOURCE_PROFILE] [--editor-path EDITOR_PATH] [--stop-after {convert,import}] [--dry-run]",
+      "usage": "usage: grea workflow to-project [-h] --source SOURCE --output OUTPUT [--source-profile SOURCE_PROFILE] [--editor-path EDITOR_PATH] [--stop-after {convert,import}] [--detach | --dry-run]",
       "description": "Turn an original Creator package into a Unity project that opens: identify, convert, import, health check and one report.",
       "parameters": [
         {
@@ -35105,6 +35192,19 @@
           "help": "Stop after this step to review its result; continue with run-resume"
         },
         {
+          "name": "detach",
+          "flags": [
+            "--detach"
+          ],
+          "dest": "detach",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Run in the background and return at once; watch it with run-status and end it with run-stop"
+        },
+        {
           "name": "dry-run",
           "flags": [
             "--dry-run"
@@ -35118,7 +35218,15 @@
           "help": "Identify the source and print the planned commands without writing or starting anything"
         }
       ],
-      "exclusiveGroups": [],
+      "exclusiveGroups": [
+        {
+          "required": false,
+          "options": [
+            "detach",
+            "dry_run"
+          ]
+        }
+      ],
       "inputs": [
         "A Creator 2.x or 3.x package or directory. Other sources stop with the commands to use instead."
       ],
@@ -35127,7 +35235,8 @@
       ],
       "nextSteps": [
         "Open product.path from the receipt in Unity, and read report.md for follow-up work.",
-        "After a failure run grea workflow run-resume; finished steps are not repeated."
+        "After a failure run grea workflow run-resume; finished steps are not repeated.",
+        "Use --detach when the caller limits the time of one call, for example MCP run_tool."
       ]
     }
   ]

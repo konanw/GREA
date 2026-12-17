@@ -292,12 +292,12 @@ class Commands:
         self.calls, self.imports, self.real = [], list(imports), flow_runner.execute
         monkeypatch.setattr(flow_runner, "execute", self)
 
-    def __call__(self, argv, directory, lock=None):
+    def __call__(self, argv, directory, *run):
         self.calls.append(argv[1])
         options = parse(["grea", *argv])
         output = Path(options.output if hasattr(options, "output") else options.out)
         if argv[1] == "convert":
-            return self.real(argv, directory, lock)
+            return self.real(argv, directory, *run)
         if argv[1] == "native-import":
             result = self.imports.pop(0)
             if result == "interrupt":
