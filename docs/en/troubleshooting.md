@@ -42,7 +42,7 @@ Look at `status`, `diagnostics` and `report` in the command output first. To rep
 | A Unity package returns `failed` and the report has `provider_failed` | Read `SourceInspection/provider.log`. AssetBundles built with Unity 6000.6 cannot be read yet |
 | References are lost and the report lists missing dependencies | Add the referenced packages with `--dependency-source` |
 | Spine animations do not appear | The project has no Spine runtime. See [external tools](installation.md#external-tools) for how to provide it |
-| Saved progress from 2.0.0 cannot continue | 2.1.0 changed the recovery code. Run again in a new folder |
+| Saved progress from an earlier version cannot continue | Progress can only be continued with the version that saved it. Run again in a new folder |
 
 ## Unity
 

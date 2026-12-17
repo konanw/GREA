@@ -21,7 +21,7 @@ Detailed references linked from this page are in Chinese.
 
 ## Before you start
 
-**How commands are written.** The commands here run in the source folder and start with `uv run grea`. If you use the installation package, open its `grea` folder and replace `uv run grea` with `uv run --no-project --python 3.12 python launch.py`. The rest stays the same. The example files used here are in `examples/` in the source repository; the 2.1.0 package does not include them.
+**How commands are written.** The commands here run in the source folder and start with `uv run grea`. If you use the installation package, open its `grea` folder and replace `uv run grea` with `uv run --no-project --python 3.12 python launch.py`. The rest stays the same. The example files used here are in `examples/`, in the source repository and in the package (from 2.1.1 on).
 
 **Finding commands.** There are more than four hundred commands. Most are low-level steps; you normally only need the ones on this page.
 
