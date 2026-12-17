@@ -1,0 +1,53 @@
+# Troubleshooting
+
+English | [简体中文](../故障排查.md)
+
+Look at `status`, `diagnostics` and `report` in the command output first. To report a problem, open an [issue](https://github.com/konanw/GREA/issues) with the command, the version and the error code. Remove accounts, credentials, local paths and game content.
+
+## Installation and startup
+
+| Symptom | What to do |
+| --- | --- |
+| `Install uv on PATH` | Install uv and make sure the client can find it. A client started from the desktop may not see the PATH set in your terminal |
+| `GREA runtime source is incomplete` | The package is incomplete. Check `SHA256SUMS` and unzip the whole folder again |
+| `PROVIDER_OFFLINE` | Offline mode is on but the tool has not been downloaded. Remove `GREA_OFFLINE` and try again, or install the tool first |
+| `PROVIDER_INTEGRITY` | The download does not match its fixed checksum. Try again; if it still fails, check whether a network proxy changes downloads |
+| `PROVIDER_UNAVAILABLE` | A required tool is missing. Install it with `uv run grea install <tool>` |
+| `DEPENDENCY_MISSING` that mentions astc or UnityPy | The optional packages are missing when you run from source. Run `uv sync --frozen --extra unity-visuals` |
+| `UNSUPPORTED_HOST` | The tool does not support this system |
+| The client does not show the skills | Open a new session and check that the new version's folder is registered |
+| Codex says `grea-local` is registered from another folder | Register it again as described under upgrading in [installation](installation.md#install-the-plugin) |
+
+## Running commands
+
+| Symptom | What to do |
+| --- | --- |
+| A finished conversion returns `partial` | This is normal. Look at `completed` and the report; see the [user guide](guide.md#before-you-start) |
+| `OUTPUT_EXISTS` | Choose a new output folder. GREA never overwrites existing content, not even an empty folder |
+| `SYMLINK_PATH` | The path contains a symbolic link. Use the real path |
+| `PROJECT_UNKNOWN` | The folder is not the root of a Unity project. It should contain `Assets` and `ProjectSettings` |
+| `INVALID_JSON`, or broken non-English text | Save the request file as UTF-8. Windows paths can use forward slashes |
+| `TIMEOUT` | The task took too long. Raise the time option of the command, or split the input |
+| `OUTPUT_LIMIT` | The task was stopped because its log was too large. The saved log is in the run folder named in the report |
+| `CLEANUP_INCOMPLETE` | GREA could not confirm that a program it started has ended. Check the processes before you try again |
+| Codex cancels a task after about 300 seconds | Set the timeout of a manually registered MCP server to 3700 seconds; see [installation](installation.md#install-the-plugin) |
+
+## Conversion results
+
+| Symptom | What to do |
+| --- | --- |
+| The project has no UI | It has not been imported by Unity. Open the project in Unity and choose Tools > GreaRecovery > Import Candidate from the menu |
+| Text is missing and the report has `FONT_NOT_CONVERTIBLE` | The package uses a system font. Choose a font in Unity. Packages from Cocos 2.4.15 can also be converted again on macOS with `--unity-system-fonts coretext` |
+| Animations do not play, images are distorted or layouts collapse | Run `asset check-conversion`; see [check and repair](guide.md#check-and-repair-a-converted-project) |
+| A Unity package returns `failed` and the report has `provider_failed` | Read `SourceInspection/provider.log`. AssetBundles built with Unity 6000.6 cannot be read yet |
+| References are lost and the report lists missing dependencies | Add the referenced packages with `--dependency-source` |
+| Spine animations do not appear | The project has no Spine runtime. See [external tools](installation.md#external-tools) for how to provide it |
+| Saved progress from 2.0.0 cannot continue | 2.1.0 changed the recovery code. Run again in a new folder |
+
+## Unity
+
+| Symptom | What to do |
+| --- | --- |
+| Unity is not found | `--unity-editor` must point to the executable: `Unity.app/Contents/MacOS/Unity` on macOS, `Editor/Unity.exe` on Windows |
+| Unity exits right after it starts | Check that the Unity license is valid and that the project is not open in another Unity |
+| `NATIVE_ACCEPTANCE_PARTIAL` | The import finished, but some content differs or has not been checked. Go through `Verification/verification.json` |

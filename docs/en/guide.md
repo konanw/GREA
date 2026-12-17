@@ -1,0 +1,292 @@
+# User guide
+
+English | [简体中文](../使用指南.md)
+
+Find the section for what you want to do. If this is your first time, finish the [quick start in the README](../../README.md#quick-start) first.
+
+- [Before you start](#before-you-start)
+- [See what you have](#see-what-you-have)
+- [Convert a Cocos package to Unity](#convert-a-cocos-package-to-unity)
+- [Convert a Unity package to a project](#convert-a-unity-package-to-a-project)
+- [Recover C# code](#recover-c-code)
+- [Check and repair a converted project](#check-and-repair-a-converted-project)
+- [Manage configuration tables](#manage-configuration-tables)
+- [Replace UI artwork](#replace-ui-artwork)
+- [Test a game automatically](#test-a-game-automatically)
+- [Check and package deliveries](#check-and-package-deliveries)
+- [Set up a Go server](#set-up-a-go-server)
+- [Use with Codex or Claude](#use-with-codex-or-claude)
+
+Detailed references linked from this page are in Chinese.
+
+## Before you start
+
+**How commands are written.** The commands here run in the source folder and start with `uv run grea`. If you use the installation package, open its `grea` folder and replace `uv run grea` with `uv run --no-project --python 3.12 python launch.py`. The rest stays the same. The example files used here are in `examples/` in the source repository; the 2.1.0 package does not include them.
+
+**Finding commands.** There are more than four hundred commands. Most are low-level steps; you normally only need the ones on this page.
+
+```sh
+uv run grea commands
+uv run grea commands asset
+uv run grea commands source convert
+```
+
+These list all modules, the actions of one module, and the options, requirements and written files of one command.
+
+**Reading results.** Every command prints JSON. Look at `status` first:
+
+| `status` | Exit code | Meaning |
+| --- | --- | --- |
+| `ok` | 0 | Finished |
+| `partial` | 1 | The output was created or the check ran, but something was not covered or needs work |
+| `error` | 2 | Failed, or the check found errors |
+| `blocked` | 3 | A requirement is not met; nothing was run |
+
+Conversions often return `partial` even when they finish. Check that `completed` is `true`, then read `nextAction` and the report named in `report`. `not_run` under `verification` means that the item was not checked. It does not mean that it passed.
+
+**Output folders.** The output must be a new folder. If it exists, the command refuses to run and never overwrites it. Input files are not changed.
+
+## See what you have
+
+List a file or folder with sizes and SHA-256 checksums:
+
+```sh
+uv run grea research inspect-target --path ./MyPackage
+```
+
+Show the version and packages of a Unity project and count its assets:
+
+```sh
+uv run grea project inspect --project ./MyUnityProject --assets
+```
+
+Unpack WeChat mini-game packages and Android packages first:
+
+```sh
+uv run grea source unpack-wxapkg ./game.wxapkg outputs/unpacked
+uv run grea source unpack-xapk ./game.xapk --output outputs/unpacked-apk
+```
+
+`unpack-xapk` also accepts APK files. Mini-game packages saved by WeChat on macOS are encrypted and have to be decrypted first. Only do this with packages that you own or are allowed to use. `<AppID>` is the AppID of the mini-game and starts with `wx`:
+
+```sh
+uv run grea source decrypt-v1mmwx-wxapkg <AppID> ./encrypted.wxapkg ./game.wxapkg
+```
+
+## Convert a Cocos package to Unity
+
+This works with the published output of Cocos Creator 2.4 and 3.x: folders that contain `config.json` and the `import` and `native` folders. When you run from source, install the texture decoder first. Without it, the conversion stops with `DEPENDENCY_MISSING` at the first ASTC texture. The plugin already includes the decoder.
+
+```sh
+uv sync --frozen --extra unity-visuals
+uv run grea source convert --source ./MyCocosPackage --target unity6 --out outputs/my-game
+```
+
+The result is in `outputs/my-game/UnityProject`:
+
+| Location | Content |
+| --- | --- |
+| `Docs/CONTENT-INDEX.md` | Index of the project content |
+| `Docs/CSHARP-DRAFTS.md` | C# drafts generated from JavaScript, with notes on their quality |
+| `Analysis/Tasks/` | Content that was not converted automatically and needs manual work |
+| `Analysis/Mappings/` | Which original file became which new file |
+
+At this point there are no prefabs or scenes yet. Unity has to import the project, in one of two ways:
+
+- Open the project with Unity 6000.6.2f1 and choose **Tools > GreaRecovery > Import Candidate** from the menu.
+- Add `--native` to the conversion. GREA then starts Unity without a window, runs the import and writes a check report. This is better for large projects.
+
+```sh
+uv run grea source convert --source ./MyCocosPackage --target unity6 --out outputs/my-game --native --native-out outputs/my-game-unity --unity-editor /Applications/Unity/Hub/Editor/6000.6.2f1/Unity.app/Contents/MacOS/Unity
+```
+
+The imported project is in `outputs/my-game-unity/UnityProject/UnityProject`. `Verification/verification.json` in the folder above it lists what still differs.
+
+Useful options:
+
+- `--native-unity-controls`: turn 3.x buttons, scroll views, input fields and similar controls into Unity's own controls. Without it, code added to the project imitates how the original engine handles them. You still have to test clicking and scrolling.
+- `--unity-system-fonts coretext`: create text from system fonts. Only for macOS and Cocos 2.4.15. Use it only when the report shows `FONT_NOT_CONVERTIBLE`; it gives an error if the package has no text with a system font.
+- `--native-budget-seconds`: time limit of one Unity import. The default and the maximum are 1200 seconds. When the limit is reached, the import stops and its records are kept.
+
+## Convert a Unity package to a project
+
+This works with Unity AssetBundles and serialized asset files. The first run downloads AssetRipper.
+
+```sh
+uv run grea source convert --source ./main.bundle --dependency-source ./shared.bundle --target unity6 --out outputs/my-game
+```
+
+Add one `--dependency-source` for each package it depends on. References to missing packages are lost. For many packages, convert in batches as described in [batch conversion and merging](../../plugin/skills/grea-recover/references/Unity分批转换与资产合并.md).
+
+The samples used for checking came from Unity 2021.3. AssetBundles built with Unity 6000.6 cannot be read yet.
+
+## Recover C# code
+
+The result is C# for people to read and edit. It is not the original source. Methods that were not recovered are listed with the reason.
+
+| Source | What to do |
+| --- | --- |
+| JavaScript in Cocos packages | `source convert` already generates C# drafts |
+| Unity Mono (`Assembly-CSharp.dll`) | Open it in a decompiler such as ILSpy |
+| Unity IL2CPP, Android ARM64 | Follow the steps below; details are in [IL2CPP method bodies to C#](../../plugin/skills/grea-recover/references/IL2CPP方法体转CSharp.md) |
+| Unity IL2CPP, WebAssembly | See [full WASM candidates and compilation](../../plugin/skills/grea-recover/references/WASM全范围候选与全量编译.md) |
+
+The ARM64 steps, in order:
+
+1. `grea code extract-android-il2cpp`: take `libil2cpp.so` and the metadata out of the Android package.
+2. `grea code normalize-il2cpp-metadata`: confirm that the metadata is v29, which Unity 2021.3 uses. Other versions give an error in this step.
+3. `grea code locate-arm64-registrations`: find the type tables and write the request file for the next step.
+4. `grea code recover-arm64-methods`: generate C# and record which original method each one came from.
+5. `grea code recover-arm64-report`: measure coverage and list why methods were not recovered.
+6. `grea code verify-arm64-methods`: run the original instructions and the generated C#, and compare the results.
+
+These commands ask for the SHA-256 of their input files to make sure every step uses the same files. `research inspect-target` prints it.
+
+## Check and repair a converted project
+
+Some conversion defects give no error. Animations do not play, images are distorted or text is in the wrong place. Run a read-only check first:
+
+```sh
+uv run grea asset check-conversion --project ./MyUnityProject --output outputs/check
+```
+
+If the project came from Unity packages, add the original packages with `--bundles` and the original Unity version with `--source-version`. Otherwise atlas images and the default values of new fields are not checked. `notChecked` lists what was not checked; those items may still have problems.
+
+The report names the command that repairs each problem. Repair commands only create a preview by default. Add `--apply` to write to the project; the original files are kept in `before/` in the output folder. Commit or back up the project first anyway.
+
+| Symptom | Command |
+| --- | --- |
+| Animations do not play | `grea asset rebind-animation-paths` |
+| Material animations have no effect | `grea asset restore-material-curves` |
+| References are lost after converting in batches | `grea asset rebind-missing-references` |
+| Atlas images are squashed | `grea asset repair-trimmed-sprites` |
+| Spine edges show wrong colors | `grea asset keep-spine-border-pixels` |
+| Something only looks wrong in a build | `grea asset keep-shader-variants` |
+| Text looks wrong | `grea asset use-package-tmp-shaders` |
+| Layouts collapse after upgrading ugui | `grea asset keep-layout-sizes` |
+
+For example, preview first, then write:
+
+```sh
+uv run grea asset keep-layout-sizes --project ./MyUnityProject --output outputs/layout-preview
+uv run grea asset keep-layout-sizes --project ./MyUnityProject --output outputs/layout-apply --apply
+```
+
+The first four need the original Unity packages, given with `--bundles`.
+
+Spine 3.8 skeletons can be upgraded to 4.3 without the Spine editor:
+
+```sh
+uv run grea asset spine-upgrade --input ./hero.skel --output outputs/hero
+```
+
+## Manage configuration tables
+
+Write a schema that gives the type and range of each field; see [`shop.schema.json`](../../examples/config/shop.schema.json). Then check the data. Errors name the exact position:
+
+```sh
+uv run grea config schema-validate --schema examples/config/shop.schema.json --input examples/config/shop.json
+```
+
+Generate C# and Go types and reading code, so that both sides use the same definition:
+
+```sh
+uv run grea config schema-generate --schema examples/config/shop.schema.json --output outputs/shop-config
+```
+
+The generated C# needs Newtonsoft Json. To check that every text ID and error code used in code is defined, use `grea config reference-audit`.
+
+## Replace UI artwork
+
+`grea ui theme-assets` replaces PNG files in bulk from a mapping file, checks their sizes and records where they came from. The project only changes when you apply the result in Unity as a separate step. The mapping format is described in [reskinning and theme assets](../../plugin/skills/grea-develop/references/换皮美术与主题资源.md).
+
+GREA does not create images. Prepare the new artwork yourself and make sure you are allowed to use it.
+
+## Test a game automatically
+
+Tests simulate clicks inside the game, so they do not take your mouse or window focus. You need a Unity project that runs and uses uGUI. This has only been checked on macOS.
+
+1. **Write the steps.** Each step says which window to use, what to click and what should appear; see [`buy-item.json`](../../examples/qa/buy-item.json). Check the file first:
+
+   ```sh
+   uv run grea qa steps-check --scenarios examples/qa/buy-item.json
+   ```
+
+2. **Add the runner to your project.** Generate the scripts and copy the files from the output folder into the project, in an assembly that is only used for testing. Screenshots in the background also need the component from the second command.
+
+   ```sh
+   uv run grea qa steps-stage --project ./MyUnityProject --output outputs/steps --directory Assets/Tools/QA
+   uv run grea qa viewport-stage --project ./MyUnityProject --output outputs/viewport
+   ```
+
+3. **Build and run.** Build the game with Unity, list your cases in a manifest and pass it to `qa progression-suite`. Every case uses its own save data. The game can be started again afterwards to check what was saved.
+
+   ```sh
+   uv run grea qa progression-suite --manifest ./suite.json --output outputs/run-1 --rerun 1
+   ```
+
+   `--rerun` runs failed cases again and separates occasional failures from constant ones. `--workers` runs several games at the same time.
+
+4. **Read the results.** `grea qa report` combines several runs, `grea qa text-audit` finds untranslated IDs and placeholders, and `grea qa captures-compare` compares the screenshots of two runs.
+
+Step files are described in [the in-game step runner](../../plugin/skills/grea-test/references/游戏内步骤执行器.md), and manifests in [automated Player tests](../../plugin/skills/grea-test/references/Player自动化验收与虚拟输入.md#按清单运行存档功能套件).
+
+Two known problems: `--capture-windows` can make steps with a long wait fail by mistake ([#5](https://github.com/konanw/GREA/issues/5)), and `text-audit` also reports no problems when the log contains no text to check ([#6](https://github.com/konanw/GREA/issues/6)).
+
+## Check and package deliveries
+
+Compare file names, sizes and SHA-256 checksums of two folders to confirm that you deliver what you tested:
+
+```sh
+uv run grea build verify-payload-tree ./tested-build ./delivery
+```
+
+It returns `ok` when the folders are identical, or `partial` with a list of differences.
+
+`grea build package-windows-portable` turns a finished Windows build into a single EXE. You have to install NSIS and 7-Zip.
+
+GREA does not build mini-game, Android or iOS packages from Unity. Signing and store submission are also up to you.
+
+## Set up a Go server
+
+Create a small server that runs, with the framework, an example module and tests. Install [Go](https://go.dev/dl/) 1.26 first:
+
+```sh
+uv run grea server server-go-project --output outputs/my-server --game demo --module example.com/demo
+```
+
+The same code can run as a local service shipped with the client, as a single process or as several distributed processes. Start it as a local service first. Run this in the new folder; both paths must be absolute:
+
+```sh
+mkdir -p data
+go build -o bin/server ./cmd/server
+./bin/server companion -bundle "$PWD/configs/local" -data "$PWD/data"
+```
+
+The server is running when a line starting with `GREA_SERVER_READY` appears. The other two forms need MySQL and Redis; see the `README.md` in the new folder.
+
+The framework is in `third_party/`. Do not edit it directly. To check whether it was changed, or to update it to the current version:
+
+```sh
+uv run grea server framework-check --project outputs/my-server
+uv run grea server framework-sync --project outputs/my-server
+```
+
+Read [the Go server framework](../../plugin/skills/grea-develop/references/Go服务端六服框架.md) for development, and the [framework README](../../tools/server-go/framework/README.md) for its source code.
+
+## Use with Codex or Claude
+
+After you [install the plugin](installation.md#install-the-plugin), say what you want and the agent chooses a skill. You can also name one:
+
+| Skill | Used for |
+| --- | --- |
+| `grea` | General entry, when you are not sure which one to use |
+| `grea-analyze` | Studying gameplay and systems, estimating cost and feasibility |
+| `grea-recover` | Recovering assets and code from a package |
+| `grea-develop` | Changing Unity projects, configuration, artwork and servers |
+| `grea-test` | Writing and running automated tests |
+| `grea-release` | Checking and packaging deliveries |
+
+It helps to say where the input is, where the result should go and which files must not change. For example:
+
+> Convert `~/games/my-cocos-package` to a Unity project in `~/games/my-unity`. Do not change the original folder. When you are done, list what was not converted.
