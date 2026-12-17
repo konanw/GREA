@@ -4,7 +4,7 @@ from pathlib import Path
 from PIL import Image
 import pytest
 
-from grea.development.qa_captures import plan, settings
+from grea.development.qa_captures import index, plan, settings
 from grea.development.qa_captures_compare import compare
 from grea.development.qa_text_audit import audit, audit_log, check, compile_rules
 from grea.kernel.errors import DevelopmentError
@@ -28,7 +28,9 @@ def test_the_best_moment_is_a_step_that_already_checks_the_window(tmp_path):
     _, copies = planned(tmp_path, [dict(id="a", scenario=scenario(tmp_path, "a", steps))])
     assert [s.get("captureViewport", False) for s in copies["a"]] == [True, False, True]
     # "main" is only clicked, so a read-only step goes in front of the click.
-    assert copies["a"][0] == {"root": "main", "observe": "main", "label": "capture main", "wait": 2, "captureViewport": True}
+    assert copies["a"][0] == {"root": "main", "observe": "main", "label": "capture main", "wait": 2, "captureViewport": True,
+                                 "note": "grea:capture-before", "timeout": 80}
+    assert copies["a"][2]["note"] == "grea:capture"  # the runner must not fail the case over a picture GREA added
 
 
 def test_pictures_are_spread_over_cases_and_stay_out_of_unselected_ones(tmp_path):
@@ -51,6 +53,80 @@ def test_no_settle_time_is_added_before_a_window_that_comes_up_by_itself(tmp_pat
     _, copies = planned(tmp_path, [dict(id="a", scenario=scenario(tmp_path, "a", steps))])
     assert copies["a"][0] == steps[0] and copies["a"][1]["captureViewport"] and copies["a"][2]["captureViewport"]
     assert copies["a"][3] == steps[3]  # a picture the scenario already takes keeps its own timing
+
+
+def test_an_inserted_step_waits_as_long_as_the_step_behind_it(tmp_path):
+    steps = [{"root": "battle", "click": "Start", "observe": "battle"},
+             {"root": "settle", "click": "Continue", "timeout": 420}, {"root": "main", "click": "Bag"}]
+    _, copies = planned(tmp_path, [dict(id="a", scenario=scenario(tmp_path, "a", steps, startupWait=95))])
+    inserted = {step["root"]: step for step in copies["a"] if step.get("label", "").startswith("capture ")}
+    assert inserted["settle"]["timeout"] == 420
+    assert "timeout" not in inserted["main"]  # the step behind it has the default wait, and so has the picture
+
+
+def test_a_step_moved_off_the_first_place_keeps_the_startup_wait(tmp_path):
+    for name, extra, seconds in (("own", dict(startupWait=95), 95), ("default", {}, 80)):
+        path = scenario(tmp_path, name, [{"root": "login", "click": "Enter"}], **extra)
+        _, copies = planned(tmp_path / name, [dict(id=name, scenario=path)])
+        assert [(step["root"], step["timeout"]) for step in copies[name]] == [("login", seconds)] * 2
+
+
+def test_the_only_moment_of_a_window_is_tried_without_extra_wait(tmp_path):
+    steps = [{"root": "bag", "click": "@Upgrade", "observe": "forge", "wait": 0.15}, {"root": "done", "text": ["Upgraded"]}]
+    alone = [dict(id="a", scenario=scenario(tmp_path, "a", steps))]
+    _, copies = planned(tmp_path / "one", alone)
+    forge = next(step for step in copies["a"] if step.get("observe") == "forge")
+    assert forge["captureViewport"] and forge["wait"] == 0.15
+    # Any better moment of the suite makes the risky one unnecessary.
+    better = [*alone, dict(id="b", scenario=scenario(tmp_path, "b", [{"root": "forge", "text": ["Forge"]}]))]
+    _, copies = planned(tmp_path / "two", better)
+    assert not any(step.get("captureViewport") for step in copies["a"] if step.get("observe") == "forge")
+
+
+def test_the_window_left_after_another_one_closed_is_photographed(tmp_path):
+    steps = [{"root": "popup", "click": "Close", "waitClosed": True, "observe": "main"}]
+    _, copies = planned(tmp_path, [dict(id="a", scenario=scenario(tmp_path, "a", steps))])
+    assert copies["a"][-1]["captureViewport"]
+
+
+def photographed(tmp_path, steps, log, **config):
+    """captures/index.json and the returned counts of a one-case run that wrote these log lines."""
+    (case,), _ = planned(tmp_path, [dict(id="a", scenario=scenario(tmp_path, "a", steps))], **config)
+    run = tmp_path / "run"
+    run.mkdir()
+    (run / "player.log").write_text("".join(f"GREA-STEPS t a main {line}\n" for line in log), encoding="utf-8")
+    counts = index(tmp_path, [dict(id="a", status="passed", runDir=str(run), scenario=case["scenario"], cold=None)], settings(config))
+    return json.loads((tmp_path / "captures/index.json").read_bytes()), counts
+
+
+def test_the_index_says_why_a_window_has_no_picture(tmp_path):
+    steps = [{"root": "main", "text": ["Go"]}, {"root": "shop", "text": ["Gold"]}, {"root": "bag", "text": ["2"]},
+             {"root": "forge", "waitClickRoot": "popup", "waitClick": "Ok", "click": "@Back"}, {"root": "tip", "text": ["Done"]}]
+    document, counts = photographed(tmp_path, steps, ["capture skipped step=0 detail=no end of frame within 5 s",
+                                                      f"capture step=1 size=2x2 path={tmp_path / 'a.png'}"], skip=["tip"])
+    missing = {row["window"]: (row["reason"], row["detail"]) for row in document["missing"]}
+    assert missing["main"] == ("capture-failed", "no end of frame within 5 s")
+    assert missing["bag"][0] == "step-not-reached" and missing["tip"][0] == "skipped"
+    assert missing["forge"] == ("no-stable-moment", "popup may cover it until the step dismisses it")
+    assert counts["missing"]["capture-failed"] == 1 and counts["interrupted"] == []
+    assert "popup may cover it" in (tmp_path / "captures/index.md").read_text(encoding="utf-8")
+
+
+def test_a_case_ended_by_a_picture_in_an_older_player_is_listed(tmp_path):
+    steps = [{"root": "main", "text": ["Go"]}, {"root": "settle", "click": "Continue", "timeout": 420}]
+    document, counts = photographed(tmp_path, steps, ["blocked step=1 root=settle click= detail=root absent"])
+    assert counts["interrupted"] == ["a"] and document["interrupted"][0]["window"] == "settle"
+    # The project's own step failing at the same window is the case's own result.
+    other = tmp_path / "other"
+    other.mkdir()
+    _, counts = photographed(other, steps, ["blocked step=2 root=settle click=Continue detail=root absent"])
+    assert counts["interrupted"] == []
+
+
+def test_the_time_for_pictures_is_not_taken_from_the_case(tmp_path):
+    steps = [{"root": "main", "click": "Go", "observe": "shop", "wait": 0.5}, {"root": "shop", "text": ["Gold"]}]
+    (case,), _ = planned(tmp_path, [dict(id="a", scenario=scenario(tmp_path, "a", steps))], settleSeconds=3)
+    assert case["captureSeconds"] == 3 + 1 + 1  # settling in front of the click, and two pictures
 
 
 def test_copies_keep_the_names_that_project_hooks_read_from_the_path(tmp_path):

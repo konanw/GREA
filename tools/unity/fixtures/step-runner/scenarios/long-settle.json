@@ -1,0 +1,9 @@
+{
+  "id": "fixture-long-settle",
+  "phase": "operate",
+  "steps": [
+    {"root": "MainWindow", "label": "开战", "click": "@开战"},
+    {"root": "SettleWindow", "label": "20 秒后才出现的结算", "click": "ContinueButton", "waitClosed": true, "timeout": 60},
+    {"root": "MainWindow", "label": "回到主界面", "text": ["开战"]}
+  ]
+}

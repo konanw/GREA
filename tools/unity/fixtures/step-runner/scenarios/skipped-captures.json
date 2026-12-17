@@ -1,0 +1,11 @@
+{
+  "id": "fixture-skipped-captures",
+  "phase": "operate",
+  "steps": [
+    {"root": "MainWindow", "label": "打开商店", "click": "@商店"},
+    {"root": "AbsentWindow", "label": "拍不到的窗口", "captureViewport": true, "note": "grea:capture-before"},
+    {"root": "ShopWindow", "label": "关闭商店", "click": "CloseButton", "observe": "AbsentWindow", "timeout": 3,
+     "captureViewport": true, "note": "grea:capture"},
+    {"root": "MainWindow", "label": "回到主界面", "text": ["商店"]}
+  ]
+}

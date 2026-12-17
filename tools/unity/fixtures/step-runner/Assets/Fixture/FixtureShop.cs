@@ -7,7 +7,7 @@ using UnityEngine.UI;
 public sealed class FixtureShop : MonoBehaviour
 {
     Font font;
-    GameObject main, shop, popup;
+    GameObject main, shop, popup, settle;
     Text status, slipped;
     int pending = -1;
 
@@ -29,6 +29,9 @@ public sealed class FixtureShop : MonoBehaviour
         Button(main.transform, "SlipButton", "滑动", new Vector2(0, -400), () => slipped.text = "已点中");
         slipped = Label(main.transform, "SlipStatus", "未点中", new Vector2(0, -500), new Vector2(300, 60));
         main.transform.Find("SlipButton").gameObject.AddComponent<SlipOnce>();
+
+        // The settlement comes up long after the click, later than a step waits by default.
+        Button(main.transform, "BattleButton", "开战", new Vector2(0, 400), () => StartCoroutine(SettleLater()));
 
         shop = Panel(canvas, "ShopWindow", new Color(0.3f, 0.25f, 0.2f));
         Button(shop.transform, "CloseButton", "关闭", new Vector2(250, 600), () => shop.SetActive(false));
@@ -78,8 +81,18 @@ public sealed class FixtureShop : MonoBehaviour
 
         popup = Panel(canvas, "ConfirmPopup", new Color(0, 0, 0, 0.7f));
         Button(popup.transform, "m_btnOk", "确定", Vector2.zero, () => { popup.SetActive(false); StartCoroutine(SellLater(contentRect, pending)); });
+        settle = Panel(canvas, "SettleWindow", new Color(0.25f, 0.35f, 0.25f));
+        Button(settle.transform, "ContinueButton", "继续", Vector2.zero, () => settle.SetActive(false));
         shop.SetActive(false);
         popup.SetActive(false);
+        settle.SetActive(false);
+    }
+
+    IEnumerator SettleLater()
+    {
+        yield return new WaitForSecondsRealtime(20f);
+        settle.transform.SetAsLastSibling();
+        settle.SetActive(true);
     }
 
     // The sold-out state appears after an animation-like delay, longer than a step's default wait.

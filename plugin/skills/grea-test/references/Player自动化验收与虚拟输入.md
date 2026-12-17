@@ -89,7 +89,19 @@ grea qa text-audit --results /absolute/suite-out --pattern 'missing-text=项目�
 
 #### 窗口截图与前后对比
 
-`--capture-windows` 给所选用例打开的每个窗口至少留一张截图。命令复制场景文件，在窗口打开且断言通过的步骤上加 `captureViewport`，原文件不变；只作为点击入口出现的窗口，在点击前插入一个只读步骤。场景副本在 `scenarios/`，保留原文件名和上两级目录名，项目扩展仍可按路径取信息；截图和索引（`index.json`、`index.md`）在 `captures/`，拍不到的窗口按 `skipped`、`step-not-reached`、`no-stable-moment` 列出。`runner.captureWindows` 可选：
+`--capture-windows` 给所选用例打开的每个窗口至少留一张截图。命令复制场景文件，在窗口打开且断言通过的步骤上加 `captureViewport`，原文件不变；只作为点击入口出现的窗口，在点击前插入一个只读步骤。场景副本在 `scenarios/`，保留原文件名和上两级目录名，项目扩展仍可按路径取信息；截图和索引（`index.json`、`index.md`）在 `captures/`。
+
+截图不影响用例结论：
+
+- 插入的步骤与后面那一步用同样的等待时限，等窗口的时间算在那一步里，只有截图本身的耗时另加；场景总时限也按截图数量相应延长。
+- 命令加上的截图在场景副本的 `note` 里带 `grea:capture` 标记。拍不到时执行器只记一行 `capture skipped step=… detail=…`，继续执行；清单原有的 `captureViewport` 没有标记，失败仍计为断言失败。
+- 某个窗口在整套用例里只有一个不稳定的时机（下一步要看自动弹出的窗口）时，不加等待直接拍，图片行带 `brief: true`，画面可能还在切换。
+
+拍不到的窗口在 `missing` 里写明 `reason` 和 `detail`：`skipped`（在 `skip` 里）、`capture-failed`（执行到了但没拍成，附执行器给出的原因）、`step-not-reached`（场景提前结束）、`no-stable-moment`（没有可拍的步骤，附原因）。
+
+以上要求 Player 内是当前版本的[步骤执行器](游戏内步骤执行器.md)。旧执行器不认识标记，拍不到时仍会让用例失败；这类用例列在 `interrupted`，用 `qa steps-stage --replace` 更新执行器并重新构建 Player 后重跑，不能直接当作缺陷。
+
+`runner.captureWindows` 可选：
 
 | 字段 | 含义 |
 | --- | --- |
@@ -97,7 +109,7 @@ grea qa text-audit --results /absolute/suite-out --pattern 'missing-text=项目�
 | `perWindow` | 每个窗口最多由几个用例拍，默认 2，单个用例失败时仍有图 |
 | `window` | 哪些根名算窗口的正则，默认不含 `/`、`@` 的名字 |
 | `skip` | 自己会消失的窗口，如飘字；不拍，也不在它前一步拍，避免错过断言 |
-| `settleSeconds` | 没有内容断言的步骤截图前至少等待的秒数，默认 2；下一步要看自动弹出的窗口时不加等待，也不在该步拍 |
+| `settleSeconds` | 没有内容断言的步骤截图前至少等待的秒数，默认 2；下一步要看自动弹出的窗口时不加等待，有更好的时机就不在该步拍 |
 
 改动资源、Shader、布局或引擎版本前后各跑一轮同样的用例，再对比：
 

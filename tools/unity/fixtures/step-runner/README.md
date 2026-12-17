@@ -17,12 +17,15 @@ FIXTURE_OUT="$E/Build/Fixture.app" Unity -batchmode -quit -projectPath "$E/Proje
 plutil -replace LSBackgroundOnly -bool YES "$E/Build/Fixture.app/Contents/Info.plist"
 codesign --force --deep --sign - "$E/Build/Fixture.app"
 grea qa viewport-player --app "$E/Build/Fixture.app" --out "$E/Build/vp" --viewport 750x1334
-FIXTURE_APP=Build/vp/Fixture.app GREA_VIEWPORT=750x1334 python3 "$E/run.py" "$E" pass assert-fail blocked invalid once-race poll-race lost-click
+FIXTURE_APP=Build/vp/Fixture.app GREA_VIEWPORT=750x1334 python3 "$E/run.py" "$E" pass assert-fail blocked invalid once-race poll-race lost-click long-settle skipped-captures absent-settle
 ```
 
 Expected exit codes: `pass` 0 (with one capture of the sold-out list), `assert-fail` 4, `blocked` 3, `invalid` 2,
 `once-race` 4 (`assertSeconds: 0` checks once, before the delayed text), `poll-race` 0 (same steps, polled),
-`lost-click` 0 with one `click lost` line (the button slides away under the first press).
+`lost-click` 0 with one `click lost` line (the button slides away under the first press), `long-settle` 0 (the settlement
+comes up 20 s after the click), `skipped-captures` 0 with two `capture skipped` lines (pictures planned by the suite never
+fail a step), `absent-settle` 3 at step 2 about 5 s after step 0 (the planned picture in front of it uses the same wait).
+Run `long-settle` through `qa progression-suite` with and without `--capture-windows`: both pass.
 Without the viewport runtime a batch-mode Player is 640×480 and cannot capture; `pass` then fails at its capture step.
 
 ## Autoplay

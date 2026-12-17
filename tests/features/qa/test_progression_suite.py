@@ -135,7 +135,16 @@ for event in scene.get("events", ()):
 lines = list(scene.get("log", ()))
 if "screenText" in scene and os.environ.get("GREA_STEPS_SCREEN_TEXT") == "1":
     lines.append("GREA-STEPS now scene main screen text=" + scene["screenText"])
+now = 0
 for index, step in enumerate(scene.get("steps", ())):
+    # Like the step runner, on a simulated clock: wait for the window, act, settle, then take the picture.
+    limit = step.get("timeout") or (scene.get("startupWait", 80) if index == 0 else 12)
+    appears = scene.get("appears", {}).get(step["root"], 0)
+    if appears > now + limit:
+        lines.append(f"GREA-STEPS now {scene['id']} main blocked step={index} root={step['root']} click= detail=root absent")
+        logging.write_text("".join(line + "\n" for line in lines))
+        sys.exit(3)
+    now = max(now, appears) + step.get("wait", 0.6)
     if step.get("captureViewport"):
         picture = Path(os.environ["GREA_STEPS_CAPTURE_DIR"]) / f"step-{index:02d}.png"
         picture.parent.mkdir(parents=True, exist_ok=True)
@@ -983,3 +992,19 @@ def test_capture_windows_photographs_the_selected_cases_and_indexes_them(suite, 
     assert index["counts"] == dict(pictures=2, windows=2, windowsWithPicture=2, missing={})
     assert {row["window"]: row["file"] for row in index["pictures"]} == {"main": "shop/step-00.png", "shop": "shop/step-02.png"}
     assert (tmp_path / "photos/captures/shop/step-00.png").is_file()
+
+
+@requires_posix_processes
+def test_pictures_do_not_change_the_verdict_of_a_long_settlement(suite, tmp_path):
+    manifest, scene, case, execute, _, _ = suite
+    picture = tmp_path / "pixel.png"
+    Image.new("RGB", (2, 2)).save(picture)
+    manifest["runner"]["env"]["SUITE_PNG"] = picture.read_bytes().hex()
+    fight = [{"root": "main", "click": "Fight"}, {"root": "settle", "click": "Continue", "timeout": 420}]
+    case("won", scenario=scene("won", id="won", startupWait=200, appears={"main": 150, "settle": 460}, steps=fight))
+    case("lost", scenario=scene("lost", id="lost", appears={"settle": 9999}, steps=fight))
+    plain = {name: row["status"] for name, row in execute("plain").items()}
+    photographed = {name: row["status"] for name, row in execute("photos", capture_windows=True).items()}
+    assert plain == photographed == {"won": "passed", "lost": "failed"}
+    index = json.loads((tmp_path / "photos/captures/index.json").read_bytes())
+    assert {"main", "settle"} == {row["window"] for row in index["pictures"]}

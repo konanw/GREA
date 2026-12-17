@@ -155,6 +155,8 @@ namespace GreaDevelopment.Steps
         public string Slider;
         public float SliderValue;
         public bool HasSlider;
+        /// <summary>First word of the note: how the progression suite planned this step's picture, or null.</summary>
+        public string Planned;
         public IDictionary<string, object> Raw;
 
         public bool IsClick => !string.IsNullOrEmpty(Click);
@@ -171,6 +173,12 @@ namespace GreaDevelopment.Steps
         /// <summary>Set to 1 to log the text of every open canvas after each step, for the text audit of the suite.</summary>
         public const string ScreenTextEnv = "GREA_STEPS_SCREEN_TEXT";
         public const string ResultEnv = "GREA_STEPS_RESULT";
+        /// <summary>Marks the suite writes in a step's note. A marked picture that cannot be taken is logged as
+        /// "capture skipped" and changes neither the result nor the time of the project's steps.</summary>
+        public const string PlannedCapture = "grea:capture";
+        /// <summary>The whole step is a picture the suite put in front of the next step.</summary>
+        public const string PlannedCaptureBefore = "grea:capture-before";
+        const float CaptureSeconds = 5f;
         const float DefaultStepTimeout = 12f;
         const float DefaultFirstTimeout = 80f;
         const float DefaultWait = 0.6f;
@@ -340,6 +348,7 @@ namespace GreaDevelopment.Steps
                 Visible = Strings(raw, "visible"), Hidden = Strings(raw, "hidden"), Active = Strings(raw, "active"),
                 Subtree = Str(raw, "subtree"),
                 Toggle = Str(raw, "toggle"), ToggleOn = Bool(raw, "toggleOn"),
+                Planned = Plan(raw),
                 Slider = Str(raw, "slider"), SliderValue = Num(raw, "sliderValue", 0f), HasSlider = raw.ContainsKey("slider"),
             };
             if (raw.TryGetValue("clickOffset", out var offset))
@@ -352,6 +361,10 @@ namespace GreaDevelopment.Steps
                 throw new InvalidDataException(where + problem);
             return step;
         }
+
+        static string Plan(IDictionary<string, object> raw) =>
+            raw.TryGetValue("note", out var note) && note is string text &&
+            text.StartsWith(PlannedCapture, StringComparison.Ordinal) ? text.Split(' ')[0] : null;
 
         static string Validate(GreaStep step)
         {
@@ -518,15 +531,17 @@ namespace GreaDevelopment.Steps
         {
             scope = $"{plan.Id} {plan.Phase}";
             Log($"start view={Screen.width}x{Screen.height} steps={plan.Steps.Length}");
+            float inherited = -1f;
             for (int i = 0; i < plan.Steps.Length; i++)
             {
                 var step = plan.Steps[i];
-                float timeout = step.Timeout > 0 ? step.Timeout : DefaultStepTimeout;
-                if (step.Timeout <= 0 && i == 0)
-                    timeout = plan.StartupWait > 0 ? plan.StartupWait : DefaultFirstTimeout;
-                foreach (var extension in extensions)
-                    timeout = extension.StepTimeout(plan, step, timeout);
-                var deadline = Time.realtimeSinceStartup + timeout;
+                if (step.Planned == PlannedCaptureBefore && i + 1 < plan.Steps.Length)
+                {
+                    yield return CaptureBefore(plan, i, limit => inherited = limit);
+                    continue;
+                }
+                var deadline = inherited >= 0 ? inherited : Time.realtimeSinceStartup + TimeoutOf(plan, i);
+                inherited = -1f;
                 bool applied = false;
                 yield return Apply(step, deadline, ok => applied = ok, extended => deadline = extended);
                 if (!applied)
@@ -570,7 +585,9 @@ namespace GreaDevelopment.Steps
                     done(4);
                     yield break;
                 }
-                if (step.CaptureViewport)
+                if (step.CaptureViewport && step.Planned != null)
+                    yield return CapturePlanned(i, string.IsNullOrEmpty(step.Observe) ? step.Root : step.Observe);
+                else if (step.CaptureViewport)
                 {
                     bool captured = false;
                     yield return CaptureStep(i, ok => captured = ok);
@@ -593,6 +610,17 @@ namespace GreaDevelopment.Steps
                 }
             }
             done(0);
+        }
+
+        static float TimeoutOf(GreaStepScenario plan, int index)
+        {
+            var step = plan.Steps[index];
+            float timeout = step.Timeout > 0 ? step.Timeout : DefaultStepTimeout;
+            if (step.Timeout <= 0 && index == 0)
+                timeout = plan.StartupWait > 0 ? plan.StartupWait : DefaultFirstTimeout;
+            foreach (var extension in extensions)
+                timeout = extension.StepTimeout(plan, step, timeout);
+            return timeout;
         }
 
         void Fail(int step, string message)
@@ -1308,14 +1336,62 @@ namespace GreaDevelopment.Steps
 
         // ---------- capture and logging ----------
 
-        IEnumerator CaptureStep(int index, Action<bool> done, string name = null)
+        /// <summary>Photograph a window in front of the step that acts on it. Waiting for the window is that step's own
+        /// wait, so only the time spent on the picture is added to its deadline.</summary>
+        IEnumerator CaptureBefore(GreaStepScenario plan, int index, Action<float> next)
         {
+            var step = plan.Steps[index];
+            var deadline = Time.realtimeSinceStartup + TimeoutOf(plan, index + 1);
+            while (Root(step.Root) == null && Time.realtimeSinceStartup < deadline)
+                yield return new WaitForSecondsRealtime(0.2f);
+            var seen = Time.realtimeSinceStartup;
+            if (Root(step.Root) != null)
+            {
+                var settled = seen + (step.Wait >= 0 ? step.Wait : DefaultWait);
+                while (Root(step.Root) != null && Time.realtimeSinceStartup < settled)
+                    yield return new WaitForSecondsRealtime(0.1f);
+            }
+            yield return CapturePlanned(index, step.Root);
+            Log($"step={index} root={step.Root} label={step.Label}");
+            // The next step looks at least once, so it reports its own reason when the window never came.
+            next(Mathf.Max(deadline + Time.realtimeSinceStartup - seen, Time.realtimeSinceStartup + 0.1f));
+        }
+
+        bool captureStalled;
+
+        // A picture planned by the suite is worth having, never worth a result: every problem only becomes a log line.
+        IEnumerator CapturePlanned(int index, string window)
+        {
+            var problem = Root(window) == null ? "root absent: " + window :
+                captureStalled ? "an earlier picture did not finish" : null;
+            if (problem == null)
+            {
+                bool finished = false;
+                var work = StartCoroutine(CaptureStep(index, ok => finished = true, null, text => problem = text));
+                var limit = Time.realtimeSinceStartup + CaptureSeconds;
+                while (!finished && Time.realtimeSinceStartup < limit)
+                    yield return null;
+                if (!finished)
+                {
+                    StopCoroutine(work);
+                    captureStalled = true;
+                    problem = $"no end of frame within {CaptureSeconds} s";
+                }
+            }
+            if (problem != null)
+                Log($"capture skipped step={index} detail={problem}");
+        }
+
+        /// <summary>Photograph the current frame; a problem fails the step unless skipped receives it.</summary>
+        IEnumerator CaptureStep(int index, Action<bool> done, string name = null, Action<string> skipped = null)
+        {
+            skipped = skipped ?? (text => Fail(index, $"assertion step={index} {text}"));
             var directory = Environment.GetEnvironmentVariable(CaptureEnv);
             if (string.IsNullOrEmpty(directory))
                 directory = Environment.GetEnvironmentVariable("GREA_PROGRESSION_CAPTURE_DIR");
             if (string.IsNullOrEmpty(directory))
             {
-                Fail(index, $"assertion step={index} capture directory is missing ({CaptureEnv})");
+                skipped($"capture directory is missing ({CaptureEnv})");
                 done(false);
                 yield break;
             }
@@ -1335,7 +1411,7 @@ namespace GreaDevelopment.Steps
                     "EncodeToPNG", new[] { typeof(Texture2D) })?.Invoke(null, new object[] { frame }) as byte[];
                 if (png == null)
                 {
-                    Fail(index, $"assertion step={index} capture unavailable (frame={(frame != null)}; a batch-mode Player needs the " +
+                    skipped($"capture unavailable (frame={(frame != null)}; a batch-mode Player needs the " +
                         "GREA viewport runtime with GREA_VIEWPORT, otherwise the Screen Capture module; encoding needs Image Conversion)");
                     done(false);
                     yield break;
@@ -1349,7 +1425,7 @@ namespace GreaDevelopment.Steps
             }
             catch (Exception error)
             {
-                Fail(index, $"assertion step={index} capture failed: {error.Message}");
+                skipped($"capture failed: {error.Message}");
                 done(false);
             }
             finally

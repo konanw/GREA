@@ -17,6 +17,7 @@ from .qa_progression_evidence import copy_seed, decode_json, has_role, ledger, r
 from .qa_text_audit import audit_log, compile_rules
 
 
+PLAYER_SECONDS, DRIVER_SECONDS = 180, 600  # default scene timeouts
 DEFAULT_ARGS = (
     "-batchmode", "-force-metal", "-screen-fullscreen", "0", "-screen-width", "750",
     "-screen-height", "1334", "-job-worker-count", "4",
@@ -183,7 +184,7 @@ def _readiness(server, log, settings, cancel):
 
 
 def _wait_for_player(player, server, run, settings, cancel):
-    timeout = settings.get("timeoutSeconds", 180)
+    timeout = settings.get("timeoutSeconds", PLAYER_SECONDS)
     deadline = time.monotonic() + timeout
     patterns = [pattern.encode() for pattern in settings.get("failFastPatterns", [])]
     logs = [_LiveLog(run / name) for name in ("player.log", "player-stdout.log")] if patterns else []
@@ -236,7 +237,7 @@ def _blocking_lines(run, patterns=()):
                 if line.strip():
                     row = {"file": name, "text": line[:1000]}
                     tails.append(row)
-                    if DIAGNOSTIC.search(line):
+                    if DIAGNOSTIC.search(line) and "capture skipped step=" not in line:
                         matches.append(row)
     return list(matches or tails)
 
@@ -271,7 +272,7 @@ def _hook(settings, *, run, env, log, cancel, label):
 
 def _drive(settings, driver, player, server, run, player_settings, cancel):
     """Wait for the host driver; the Player stays up until the driver has finished with it."""
-    timeout = settings.get("timeoutSeconds", 600)
+    timeout = settings.get("timeoutSeconds", DRIVER_SECONDS)
     deadline = time.monotonic() + timeout
     patterns = [pattern.encode() for pattern in player_settings.get("failFastPatterns", [])]
     logs = [_LiveLog(run / name) for name in ("player.log", "player-stdout.log")] if patterns else []
@@ -405,6 +406,11 @@ def run_scene(config, executable, run, profile, scenario, seed, checks, cancel, 
         config = {**config, "player": {**config["player"], "timeoutSeconds": checks["timeoutSeconds"]}}
         if "driver" in config:
             config["driver"] = {**config["driver"], "timeoutSeconds": checks["timeoutSeconds"]}
+    if extra := checks.get("captureSeconds"):
+        # The time planned pictures take is not the case's, so it must not run the case into its timeout.
+        for name, default in (("player", PLAYER_SECONDS), ("driver", DRIVER_SECONDS)):
+            if name in config:
+                config = {**config, name: {**config[name], "timeoutSeconds": config[name].get("timeoutSeconds", default) + extra}}
     if "env" in checks:
         config = {**config, "env": {**config.get("env", {}), **checks["env"]}}
     if "snapshot" in checks:

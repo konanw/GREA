@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from grea.contracts.qa_steps import AUTOPLAY_KEYS, CONDITION_KEYS, FLOW_KEYS, RULE_KEYS, SCENARIO_KEYS, STEP_KEYS
-from grea.development import qa_steps
+from grea.development import qa_captures, qa_steps
 from grea.kernel.errors import DevelopmentError
 
 RUNTIME = Path(qa_steps.__file__).with_name("targets") / qa_steps.RUNTIME
@@ -40,6 +40,14 @@ def test_runtime_declares_its_activation_and_exit_codes():
         assert token in source
     # No game-specific types: the runtime compiles against UnityEngine and uGUI only.
     assert not re.search(r"^using (?!System|UnityEngine)", source, re.M)
+
+
+def test_the_runner_knows_the_marks_and_waits_the_suite_plans_with():
+    source = RUNTIME.read_text(encoding="utf-8")
+    assert f'PlannedCapture = "{qa_captures.HERE}"' in source and f'PlannedCaptureBefore = "{qa_captures.BEFORE}"' in source
+    assert all(mark.startswith(qa_captures.HERE) for mark in qa_captures.MARKS)  # the runner accepts every mark by its prefix
+    assert f"DefaultFirstTimeout = {qa_captures.FIRST_STEP_SECONDS}f" in source
+    assert f"DefaultWait = {qa_captures.STEP_WAIT_SECONDS}f" in source
 
 
 def scenario(**step):
@@ -132,7 +140,7 @@ def test_runtime_binds_optional_engine_modules_by_name():
 def test_player_fixture_scenarios_check_as_documented():
     fixture = Path(__file__).resolve().parents[3] / "tools/unity/fixtures/step-runner/scenarios"
     report = qa_steps.check([fixture])
-    assert report["files"] == 7
+    assert report["files"] == 10
     assert [Path(row["file"]).name for row in report["failures"]] == ["invalid.json"]
     fixture = fixture.parent
     report = qa_steps.check([fixture / "autoplay"], fixture / "autoplay-extension.json")

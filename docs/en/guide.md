@@ -241,7 +241,9 @@ Tests simulate clicks inside the game, so they do not take your mouse or window 
 
 Step files are described in [the in-game step runner](../../plugin/skills/grea-test/references/游戏内步骤执行器.md), and manifests in [automated Player tests](../../plugin/skills/grea-test/references/Player自动化验收与虚拟输入.md#按清单运行存档功能套件).
 
-Two known problems: `--capture-windows` can make steps with a long wait fail by mistake ([#5](https://github.com/konanw/GREA/issues/5)), and `text-audit` also reports no problems when the log contains no text to check ([#6](https://github.com/konanw/GREA/issues/6)).
+`--capture-windows` also takes a screenshot of every window and never changes a result. The game needs the current step runner for this: after upgrading GREA, update it with `qa steps-stage --replace` and build again.
+
+One known problem: `text-audit` also reports no problems when the log contains no text to check ([#6](https://github.com/konanw/GREA/issues/6)).
 
 ## Check and package deliveries
 

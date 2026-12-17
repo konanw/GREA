@@ -1,0 +1,9 @@
+{
+  "id": "fixture-absent-settle",
+  "phase": "operate",
+  "steps": [
+    {"root": "MainWindow", "label": "没有开战", "text": ["开战"]},
+    {"root": "SettleWindow", "label": "capture SettleWindow", "captureViewport": true, "note": "grea:capture-before", "timeout": 5},
+    {"root": "SettleWindow", "label": "等不到的结算", "click": "ContinueButton", "timeout": 5}
+  ]
+}

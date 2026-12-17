@@ -177,7 +177,7 @@ def _offset(config, case, upstream):
 def _refresh(config, executable, refresh, directory, cancel):
     """Rebuild an expired seed by running its producing case again, without its cold check."""
     upstream, profile, seed, producer = refresh
-    checks = {key: upstream[key] for key in ("expect", "ledger", "timeoutSeconds", "env", "prepare", "snapshot") if key in upstream}
+    checks = {key: upstream[key] for key in ("expect", "ledger", "timeoutSeconds", "env", "prepare", "snapshot", "captureSeconds") if key in upstream}
     offset = _offset(config, upstream, producer)
     result = run_scene({**config, "clockOffset": offset}, executable, directory / "seed-refresh",
                        _profile(profile, directory / "seed-refresh-profile", offset), Path(upstream["scenario"]), seed,
@@ -217,6 +217,7 @@ def _attempt(config, executable, case, profile, seed, directory, cancel, refresh
             result["cold"] = check = run_scene(
                 config, executable, run / "cold", scene_profile, Path(cold["scenario"]), run / "server-data",
                 {"expect": cold.get("expect", ()), "ledger": case.get("ledger", ()) if cold.get("ledgerUnchanged") else (),
+                 "captureSeconds": cold.get("captureSeconds", 0),
                  **{key: case[key] for key in ("timeoutSeconds", "env", "snapshot") if key in case}},
                 cancel, unchanged=cold.get("ledgerUnchanged", False), phase="cold",
             )
