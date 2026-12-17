@@ -210,7 +210,7 @@ def _execute(source, prepared, host, out, *, assembly_hash=None, relocations=Non
     write_json(plan_file, plan)
     result.update(planSha256=digest_file(plan_file), dotnetSdk=host.dotnet["sdkVersion"])
     native, managed = out / "arm64.jsonl", out / "dotnet.jsonl"
-    runner = [host.python, "-I", "-X", "faulthandler", Path(__file__).with_name("unicorn_trace.py"),
+    runner = [host.python, "-I", "-X", "utf8", "-X", "faulthandler", Path(__file__).with_name("unicorn_trace.py"),
               plan_file, source.paths[1], native]
     if relocations is not None:
         runner.append(relocations)

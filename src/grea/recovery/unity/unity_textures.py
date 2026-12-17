@@ -38,7 +38,7 @@ def hydrate(source,cache_manifest,provider_python,output,budget_seconds=120,sele
     if selection_path:receipt['selectionManifestSha256']=sha(selection_raw)
     with (out/'provider.log').open('wb')as log:
         (out/'provider.log').chmod(0o600)
-        p=subprocess.Popen([str(requested),'-I','-B',str(Path(__file__).parents[1]/'sources/unity_worker.py'),'--hydrate',str(out/'hydrate-job.json'),str(out/'hydration.json')],cwd=out,stdout=log,stderr=subprocess.STDOUT)
+        p=subprocess.Popen([str(requested),'-I','-B','-X','utf8',str(Path(__file__).parents[1]/'sources/unity_worker.py'),'--hydrate',str(out/'hydrate-job.json'),str(out/'hydration.json')],cwd=out,stdout=log,stderr=subprocess.STDOUT)
         receipt['pid']=p.pid;write_json(out/'execution.json',receipt)
         try:p.wait(timeout=budget_seconds)
         except subprocess.TimeoutExpired:

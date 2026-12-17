@@ -125,7 +125,7 @@ def prepare(request, expected, output, provider_python):
                 carriers=[dict(path=str(path), sha256=identity) for identity, path in carriers.items()], members=jobs)))
             interpreter = Path(provider_python).absolute()
             safe(interpreter.parent)
-            result = subprocess.run([str(interpreter), '-I', '-B', str(HERE / 'unity_resource_members.py'),
+            result = subprocess.run([str(interpreter), '-I', '-B', '-X', 'utf8', str(HERE / 'unity_resource_members.py'),
                                      str(request_file), str(stage / 'exported.json')], capture_output=True, timeout=600)
             request_file.unlink()
             if result.returncode:

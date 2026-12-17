@@ -192,7 +192,7 @@ def extract_builtin_schemas(
     started = time.monotonic()
     with (output / "provider.log").open("wb") as log:
         process = subprocess.Popen(
-            [str(requested_python), "-I", "-B", str(worker), "--extract-builtin-schemas", str(output / "job.json"), str(result_path)],
+            [str(requested_python), "-I", "-B", "-X", "utf8", str(worker), "--extract-builtin-schemas", str(output / "job.json"), str(result_path)],
             cwd=output,
             stdout=log,
             stderr=subprocess.STDOUT,

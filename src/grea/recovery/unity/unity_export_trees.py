@@ -135,7 +135,7 @@ def materialize(source, snapshot, expected, directory):
 
 def prepare(source, snapshot, expected, python, directory, timeout):
     directory.mkdir()
-    worker = [str(python), '-I', '-B', str(Path(__file__).resolve()), str(source), str(snapshot), expected, str(directory)]
+    worker = [str(python), '-I', '-B', '-X', 'utf8', str(Path(__file__).resolve()), str(source), str(snapshot), expected, str(directory)]
     log = directory / 'tree-provider.log'
     try:
         with log.open('w', newline="\n") as stream:

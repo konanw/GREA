@@ -55,7 +55,7 @@ def scan_with_provider(bundles, directory, python, budget):
     safe(python.parent)
     with (directory / "texture-scan.log").open("xb") as log:
         try:
-            subprocess.run([str(python), "-I", "-B", str(Path(__file__).resolve()), str(request), str(result)],
+            subprocess.run([str(python), "-I", "-B", "-X", "utf8", str(Path(__file__).resolve()), str(request), str(result)],
                            cwd=directory, stdout=log, stderr=subprocess.STDOUT, timeout=budget, check=True)
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
             fail("CONVERSION_TEXTURE_SCAN_FAILED", log.name, str(error))

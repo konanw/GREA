@@ -42,7 +42,7 @@ def doctor(output,unity_editor=None,creator_editor=None,provider_python=None):
             fail('DOCTOR_PROVIDER_PATH',str(p),'Expected an explicit installed Python executable')
         script="import json,sys;from importlib.metadata import version;print(json.dumps({'python':sys.version.split()[0],'UnityPy':version('UnityPy')}))"
         try:
-            run=subprocess.run([str(p),'-I','-B','-c',script],capture_output=True,text=True,timeout=10,check=False)
+            run=subprocess.run([str(p),'-I','-B','-X','utf8','-c',script],capture_output=True,text=True,timeout=10,check=False)
             actual=json.loads(run.stdout) if run.returncode==0 and len(run.stdout)<4096 else {}
             checks.append(dict(name='unitypy-provider',path=str(p),actual=actual,status='pass' if actual.get('UnityPy')=='1.25.3' else 'fail',
                                sourceCodeExecuted=False,action='Reuse the pinned provider; no dependency installation was attempted.'))

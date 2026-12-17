@@ -19,7 +19,7 @@ def inspect_all(rows, provider_python, output, schema_pool, budget, parse_limits
     worker=Path(__file__).parents[1]/'sources/unity_worker.py'
     result=stage/'batch.json';receipt=dict(status='started',workerSha256=reader_fingerprint(),parseLimits=limits,containers=len(rows),processExited=False)
     with (stage/'provider.log').open('wb')as log:
-        p=subprocess.Popen([str(provider_python),'-I','-B',str(worker),'--inspect-batch',str(stage/'job.json'),str(result)],cwd=stage,stdout=log,stderr=subprocess.STDOUT)
+        p=subprocess.Popen([str(provider_python),'-I','-B','-X','utf8',str(worker),'--inspect-batch',str(stage/'job.json'),str(result)],cwd=stage,stdout=log,stderr=subprocess.STDOUT)
         receipt['pid']=p.pid;write_json(stage/'execution.json',receipt)
         try:p.wait(timeout=budget)
         except subprocess.TimeoutExpired:

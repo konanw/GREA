@@ -21,7 +21,7 @@ def catalog(manifest,provider_python,output,budget_seconds=600):
     receipt=dict(schemaVersion=1,status='started',sourceManifestSha256=sha(raw),workerSha256=sha(read(Path(__file__).parents[1]/'sources/unity_worker.py')),processExited=False,budgetSeconds=budget_seconds)
     with (out/'provider.log').open('wb')as log:
         (out/'provider.log').chmod(0o600)
-        p=subprocess.Popen([str(requested),'-I','-B',str(Path(__file__).parents[1]/'sources/unity_worker.py'),'--index',str(job),str(out/'unity-index.json')],cwd=out,stdout=log,stderr=subprocess.STDOUT)
+        p=subprocess.Popen([str(requested),'-I','-B','-X','utf8',str(Path(__file__).parents[1]/'sources/unity_worker.py'),'--index',str(job),str(out/'unity-index.json')],cwd=out,stdout=log,stderr=subprocess.STDOUT)
         receipt['pid']=p.pid;write_json(out/'index.json',receipt)
         try:p.wait(timeout=budget_seconds)
         except subprocess.TimeoutExpired:

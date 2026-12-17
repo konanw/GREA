@@ -44,7 +44,7 @@ def prepare(inspection,texture_cache,capture,provider_python,output,budget=1200,
     receipt=dict(schemaVersion=1,status='started',budgetSeconds=budget,jobSha256=fingerprint(out/'prepare-job.json'),processExited=False,resume=resume)
     with (out/'provider.log').open('ab')as log:
         (out/'provider.log').chmod(0o600)
-        child=subprocess.Popen([str(requested),'-I','-B',str(worker),str(out/'prepare-job.json'),str(budget-15)],cwd=out,stdout=log,stderr=subprocess.STDOUT)
+        child=subprocess.Popen([str(requested),'-I','-B','-X','utf8',str(worker),str(out/'prepare-job.json'),str(budget-15)],cwd=out,stdout=log,stderr=subprocess.STDOUT)
         receipt['pid']=child.pid;write_json(out/'execution.json',receipt)
         try:child.wait(timeout=budget)
         except subprocess.TimeoutExpired:

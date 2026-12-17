@@ -12,7 +12,7 @@ def quarantine(source,provider_python,output,budget_seconds=120):
     write_json(out/'job.json',dict(source=str(source),sourceSha256=sha(raw)))
     receipt=dict(schemaVersion=1,status='started',sourceSha256=sha(raw),processExited=False)
     with (out/'provider.log').open('wb')as log:
-        p=subprocess.Popen([str(requested),'-I','-B',str(Path(__file__).parents[1]/'sources/unity_worker.py'),'--quarantine-invalid-textures',str(out/'job.json'),str(out/'quarantine.json')],cwd=out,stdout=log,stderr=subprocess.STDOUT)
+        p=subprocess.Popen([str(requested),'-I','-B','-X','utf8',str(Path(__file__).parents[1]/'sources/unity_worker.py'),'--quarantine-invalid-textures',str(out/'job.json'),str(out/'quarantine.json')],cwd=out,stdout=log,stderr=subprocess.STDOUT)
         receipt['pid']=p.pid;write_json(out/'execution.json',receipt)
         try:p.wait(timeout=budget_seconds)
         except subprocess.TimeoutExpired:

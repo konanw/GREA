@@ -20,6 +20,12 @@ from grea.recovery.unity.unity_schemas import frozen_pool, input_paths, layout_p
 CODE_SUFFIXES={'.cs','.dll','.js','.jsc','.wasm','.lua','.so','.dylib'}
 
 
+
+def _unread(inspection, folder):
+    return dict(code='UNITY_SOURCE_INSPECTION_FAILED', details={k: inspection.get(k) for k in ('status', 'exitCode', 'sourceUnchanged', 'processExited')},
+                message='The UnityPy process could not read the source; see '+folder+'/provider.log in the output directory')
+
+
 def convert(source,output,provider_python,asset_ripper,budget_seconds=600,dependencies=None,texture_cache=None,schema_manifest=None,quarantine_invalid_textures=False,dependency_manifest=None,export_scope="reachable",code_evidence=None,reuse_inspection=None,prepared_textures=None,reuse_export=None,layout_path=None,parse_limits=None,editable_shaders=False):
     limits=resolve_limits(parse_limits)
     if not 30<=budget_seconds<=7200:fail('UNITY_EXPORT_BUDGET','$','Expected 30..7200 seconds')
@@ -74,7 +80,7 @@ def convert(source,output,provider_python,asset_ripper,budget_seconds=600,depend
         inspected=inspect_unity(source,requested_python,out/'SourceInspection',min(budget_seconds,120),schema_manifest=schema_manifest,parse_limits=limits)
     report['sourceInspection']={k:inspected.get(k) for k in ('status','source','summary','provider','typedObjectsSha256','sourceUnchanged','processExited')}
     if not inspected.get('sourceUnchanged') or not inspected.get('processExited') or inspected['status'] not in ('inspected','partial'):
-        report['status']='failed';save();return report
+        report['status']='failed';report['diagnostics'].append(_unread(inspected,'SourceInspection'));save();return report
     report['validation']['source']='partial' if inspected['summary']['unparsed'] else 'pass';save()
     if dependency_pool and export_scope!='all':
         from grea.recovery.unity.unity_dependencies import resolve
@@ -94,7 +100,7 @@ def convert(source,output,provider_python,asset_ripper,budget_seconds=600,depend
         extra=inspect_unity(path,requested_python,out/('DependencyInspection-'+str(index)),min(budget_seconds,120),schema_manifest=schema_manifest,parse_limits=limits)
         inspections.append((path,extra))
         if extra['status'] not in ('inspected','partial') or not extra.get('sourceUnchanged') or not extra.get('processExited'):
-            report['status']='failed';save();return report
+            report['status']='failed';report['diagnostics'].append(_unread(extra,'DependencyInspection-'+str(index)));save();return report
     active=[];hydrations=[];consumed={};quarantines=[]
     prepared_rows=None
     if prepared_textures:

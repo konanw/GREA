@@ -83,7 +83,8 @@ def export(source,executable,output,budget_seconds=600,dependencies=None,bulk=Fa
             write_json(out/'version-check.json',dict(status='pending_child_exit',pid=check.pid))
             fail('UNITY_PROVIDER_PENDING_CHILD',str(check.pid),'Version query did not exit after normal TERM')
         fail('UNITY_PROVIDER_TIMEOUT',str(exe),'Version query timed out and exited after normal TERM')
-    first_line=version_raw.decode('utf-8',errors='strict').splitlines()[0] if version_raw else ''
+    # The copyright line below it uses the system code page; only the exact first line counts.
+    first_line=version_raw.decode('utf-8',errors='replace').splitlines()[0] if version_raw else ''
     write_json(out/'version-check.json',dict(exitCode=check.returncode,firstLine=first_line,outputSha256=sha(version_raw),processExited=True))
     if check.returncode or first_line!='AssetRipper.GUI.Web '+VERSION:
         fail('UNITY_PROVIDER_VERSION',str(exe),'Expected exact AssetRipper '+VERSION)

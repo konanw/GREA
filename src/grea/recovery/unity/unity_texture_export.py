@@ -24,7 +24,7 @@ def export(source,derivative,hydration_report,expected_hydration_sha256,selectio
     write_json(out/'export-job.json',job);receipt=dict(schemaVersion=1,contract=CONTRACT,status='started',processExited=False)
     with (out/'provider.log').open('wb')as stream:
         (out/'provider.log').chmod(0o600)
-        child=subprocess.Popen([str(requested),'-I','-B',str(Path(__file__).parents[1]/'sources/unity_worker.py'),'--export-selected-textures',str(out/'export-job.json'),str(out/'pixel-readback.json')],cwd=out,stdout=stream,stderr=subprocess.STDOUT)
+        child=subprocess.Popen([str(requested),'-I','-B','-X','utf8',str(Path(__file__).parents[1]/'sources/unity_worker.py'),'--export-selected-textures',str(out/'export-job.json'),str(out/'pixel-readback.json')],cwd=out,stdout=stream,stderr=subprocess.STDOUT)
         receipt['pid']=child.pid;write_json(out/'execution.json',receipt)
         try:child.wait(timeout=budget_seconds)
         except subprocess.TimeoutExpired:

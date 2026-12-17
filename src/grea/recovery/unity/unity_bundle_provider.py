@@ -28,7 +28,7 @@ def in_process(python):
 class _Worker:
     def __init__(self, python):
         # The provider's virtual environment is found through the unresolved interpreter path.
-        self.process = subprocess.Popen([str(python), "-I", "-B", str(Path(__file__).resolve())],
+        self.process = subprocess.Popen([str(python), "-I", "-B", "-X", "utf8", str(Path(__file__).resolve())],
                                         stdin=subprocess.PIPE, stdout=subprocess.PIPE)
 
     def call(self, function, args):

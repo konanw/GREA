@@ -138,7 +138,7 @@ def rule_locator(templates, carriers, provider_python):
                                              carriers=[dict(path=str(path), sha256=identity) for path, identity in carriers.values()])))
             interpreter = Path(provider_python).absolute()
             safe(interpreter.parent)
-            result = subprocess.run([str(interpreter), '-I', '-B', str(HERE/'unity_resource_members.py'), str(job), str(answer)],
+            result = subprocess.run([str(interpreter), '-I', '-B', '-X', 'utf8', str(HERE/'unity_resource_members.py'), str(job), str(answer)],
                                     capture_output=True, timeout=600)
             if result.returncode:
                 raise ValueError('UnityPy member table read failed: ' + result.stderr.decode(errors='replace')[-1000:])
@@ -396,7 +396,7 @@ def compile_routes(out, payloads, scoped, orders, inventory, include_layout, bou
         write_json(job, [dict(path=str(payloads/key), sha256=key, routes=group, includeLayout=include_layout) for key, group in groups.items()])
         interpreter = Path(provider_python).absolute()
         safe(interpreter.parent)
-        result = subprocess.run([str(interpreter), '-I', '-B', str(HERE/'unity_resource_members.py'),
+        result = subprocess.run([str(interpreter), '-I', '-B', '-X', 'utf8', str(HERE/'unity_resource_members.py'),
                                  str(job), str(out/'members.json')], capture_output=True, timeout=600)
         job.unlink()
         if result.returncode:

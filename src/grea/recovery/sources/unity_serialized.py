@@ -50,7 +50,7 @@ def inspect(source, provider_python, output, budget_seconds=120, schema_manifest
     if pool:receipt['schemaManifestSha256']=pool['sourceManifestSha256']
     arguments=['--inspect-with-schemas',str(out/'schema-job.json'),str(out/'typed-objects.json')]
     with (out/'provider.log').open('wb') as log:
-        process = subprocess.Popen([str(requested_python), '-I', '-B', str(Path(__file__).with_name('unity_worker.py')),*arguments],
+        process = subprocess.Popen([str(requested_python), '-I', '-B', '-X', 'utf8', str(Path(__file__).with_name('unity_worker.py')),*arguments],
                                    cwd=out, stdout=log, stderr=subprocess.STDOUT)
         receipt['pid'] = process.pid
         try:
