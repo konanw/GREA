@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 2,
+  "rootName": "ShopConfig",
+  "namespace": "Example.Config",
+  "root": {
+    "type": "object",
+    "required": ["items"],
+    "properties": {
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": ["id", "name", "price"],
+          "properties": {
+            "id": {"type": "integer"},
+            "name": {"type": "string"},
+            "price": {"type": "integer", "minimum": 1}
+          }
+        }
+      }
+    }
+  }
+}

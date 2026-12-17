@@ -1,0 +1,8 @@
+{
+  "id": "shop-buy",
+  "steps": [
+    {"root": "MainWindow", "click": "@商店", "label": "打开商店"},
+    {"root": "ShopWindow", "click": "BuyButton", "label": "购买"},
+    {"root": "ShopWindow", "visible": ["SoldOut"], "hidden": ["BuyButton"], "label": "核对已售罄"}
+  ]
+}

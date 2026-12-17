@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Audit staged bytes, without printing secret values or reading ignored files."""
 import argparse
+import hashlib
 import ipaddress
 import json
 import re
@@ -18,6 +19,8 @@ FORBIDDEN_PARTS = {'.private', '.git', '.venv', 'node_modules', '__pycache__',
                    '.cache', '.pytest_cache', 'snapshots', 'vendor', 'PackageCache'}
 FORBIDDEN_SUFFIXES = {'.zip', '.tgz', '.gz', '.xz', '.dll', '.exe', '.dylib',
                       '.pdb', '.log', '.pyc', '.pfx', '.p12', '.key', '.keystore'}
+# Pictures drawn for this project, pinned byte for byte. Any other picture, or a changed one, is still refused.
+SELF_MADE_IMAGES = json.loads((Path(__file__).resolve().parent / 'self-made-images.json').read_text(encoding='utf-8'))
 RULES = {
     'private_key': re.compile(r'-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----'),
     'access_token': re.compile(r'\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|AKIA[0-9A-Z]{16}|sk-[A-Za-z0-9_-]{30,})'),
@@ -48,6 +51,8 @@ def inspect(path, data, mode='100644', *, bundle_runtime=False):
         except Exception:
             return issues+[{'code':'invalid_brand_asset'}]
         if name.suffix=='.png':return issues
+    if not issues and SELF_MADE_IMAGES.get(str(name)) == hashlib.sha256(data).hexdigest():
+        return issues
     try:
         text = data.decode('utf-8')
         if '\0' in text:

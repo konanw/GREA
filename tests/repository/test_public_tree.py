@@ -21,6 +21,15 @@ class PublicTreeTests(unittest.TestCase):
         self.assertTrue(public_tree.inspect('bundle.dll', b'\0data'))
         self.assertTrue(public_tree.inspect('linked.txt', b'outside', '120000'))
 
+    def test_only_pinned_self_made_pictures_are_accepted(self):
+        self.assertTrue(public_tree.SELF_MADE_IMAGES)
+        for name in public_tree.SELF_MADE_IMAGES:
+            with self.subTest(name=name):
+                data = (ROOT / name).read_bytes()
+                self.assertEqual(public_tree.inspect(name, data), [])
+                self.assertTrue(public_tree.inspect(name, data + b'\0'))
+                self.assertTrue(public_tree.inspect('docs/images/other.png', data))
+
     def test_scans_staged_bytes_not_worktree_or_ignored_files(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
