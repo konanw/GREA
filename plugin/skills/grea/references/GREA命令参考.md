@@ -39,7 +39,38 @@
 | `case-status` | `--case-dir` | `--revision-id` `--max-hash-bytes` |
 | `init-case` | `--project-dir` `--source` `--mode` | `--required-dimensions…` `--source-engine` `--engine-version` `--source-format` `--target-platform` `--acceptance-profile` `--target-engine` `--backend` `--lifecycle-stage` `--work-mode` `--delivery-level` `--change-contract` |
 | `plan-workflow` | `--mode` | `--source-engine` `--engine-version` `--source-format` `--target-platform` `--acceptance-profile` `--target-engine` `--backend` `--legacy-steps` `--lifecycle-stage` `--work-mode` `--delivery-level` `--change-contract` |
+| `run-resume` | `--run` | `--from` `--editor-path` |
 | `start-case-revision` | `--case-dir` `--candidate-root` `--candidate-files…` `--platform` `--qa-profile` | `--build-manifest` `--build-id` `--source` `--mode` `--required-dimensions-override…` `--lifecycle-stage` `--work-mode` `--delivery-level` `--change-contract` |
+| `to-project` | `--source` `--output` | `--source-profile` `--editor-path` `--stop-after` `--dry-run` |
+
+### `workflow run-resume`
+
+Continue a workflow run after its last verified step.
+
+**条件**
+
+- A step is reused only with the same GREA version, inputs and result files.
+
+**副作用**
+
+- Runs the remaining steps in the same directory. Earlier attempts are kept.
+
+### `workflow to-project`
+
+Turn an original Creator package into a Unity project that opens: identify, convert, import, health check and one report.
+
+**输入产物**
+
+- A Creator 2.x or 3.x package or directory. Other sources stop with the commands to use instead.
+
+**副作用**
+
+- Writes the output directory and starts Unity for the import. The source and other projects are not changed.
+
+**下一步**
+
+- Open product.path from the receipt in Unity, and read report.md for follow-up work.
+- After a failure run grea workflow run-resume; finished steps are not repeated.
 
 ## research · 原版调研和来源证据
 

@@ -1,0 +1,235 @@
+"""Read-only identification of an original package before a conversion flow starts.
+
+The Creator version comes from the same evidence rules and selector as the converter, so a flow never starts a
+conversion that would skip structured recovery for lack of a version. Nothing is guessed: evidence that does not
+single out one answer stops the flow with the reason and the command to continue with.
+
+This module stays outside ``grea.recovery.sources``: every file there is part of the checkpoint signatures.
+"""
+
+import hashlib
+import json
+import os
+import re
+import struct
+import tempfile
+import zipfile
+from pathlib import Path
+
+from grea.recovery.sources.compiled import ParseError
+from grea.recovery.sources.containers import entries
+from grea.recovery.sources.creator_versions import VERSION, select
+from grea.recovery.sources.engine_facts import inspect as engine_facts
+
+HEAD = 32 * 1024 * 1024
+UNITY_MAGIC = (b"UnityFS\0", b"UnityWeb\0", b"UnityRaw\0", b"UnityWebData1.0")
+UNITY_WEB = re.compile(r"\.unityweb(\.|$)")
+CREATOR_2 = ("cocos2d-js-min.js", "cocos2d-js.js", "libcocos2djs.so")
+OTHER_ENGINES = (("laya", ("laya.core.js", "laya.core.min.js")), ("egret", ("egret.js", "egret.min.js", "egret.web.min.js")))
+ASSUMED_2 = "cocos-2.4-bundle"
+
+
+class Stop(Exception):
+    """The source cannot be converted as given; ``next`` is the command that resolves it, when one exists."""
+
+    def __init__(self, code, message, *, evidence=(), next=None):
+        super().__init__(message)
+        self.code, self.message, self.evidence, self.next = code, message, list(evidence), next
+
+
+def _wxapkg_names(source):
+    """Names declared by a plain wxapkg index; the converter's own reader validates the payloads."""
+    with source.open("rb") as stream:
+        header = stream.read(18)
+        if len(header) != 18 or header[0] != 0xBE or header[13] != 0xED:
+            return None
+        names = []
+        for _ in range(min(struct.unpack_from(">I", header, 14)[0], 50000)):
+            size = stream.read(4)
+            length = struct.unpack(">I", size)[0] if len(size) == 4 else 0
+            if not 0 < length <= 4096:
+                return names
+            names.append(stream.read(length).decode("utf-8", errors="replace").lstrip("/"))
+            stream.seek(8, 1)
+        return names
+
+
+def _directory_names(source):
+    names = []
+    for folder, _, files in os.walk(source):
+        base = Path(folder).relative_to(source)
+        names.extend((base / name).as_posix() for name in files)
+        if len(names) > 50000:
+            break
+    return sorted(names)
+
+
+def _unity_evidence(source, names):
+    found = [name for name in names if "assets/bin/Data/" in "/" + name or UNITY_WEB.search(name.lower())
+             or name.endswith(("libil2cpp.so", "libunity.so", "global-metadata.dat"))]
+    if not found and source.is_dir():
+        for name in names:
+            if Path(name).suffix.lower() in ("", ".bundle", ".unity3d", ".ab", ".assets"):
+                with (source / name).open("rb") as stream:
+                    if stream.read(16).startswith(UNITY_MAGIC):
+                        found.append(name)
+                        break
+    return found[:5]
+
+
+def _unity(evidence):
+    return Stop("SOURCE_UNITY_NOT_SUPPORTED", "这是 Unity 来源，流程命令暂时只支持 Cocos。请按 Unity 来源的步骤手动转换。",
+                evidence=evidence, next=["commands", "source", "convert"])
+
+
+def _container(source):
+    """Names inside the source, after stopping on everything that is not a Creator input."""
+    if source.is_dir():
+        if (source / "ProjectSettings/ProjectVersion.txt").is_file():
+            raise Stop("SOURCE_IS_UNITY_PROJECT", "这已经是 Unity 工程，不需要转换。",
+                       evidence=["ProjectSettings/ProjectVersion.txt"],
+                       next=["project", "inspect", "--project", str(source)])
+        names = _directory_names(source)
+        packages = [name for name in names if name.lower().endswith((".wxapkg", ".apk"))]
+        if packages and len(packages) == len(names):
+            raise Stop("SOURCE_IS_PACKAGE_FOLDER", "目录里只有安装包。请把每个包解到一个新目录下各自的子目录，再用这个新目录作为来源。",
+                       evidence=packages[:5], next=["source", "unpack-wxapkg", "包", "目录"])
+        return names
+    with source.open("rb") as stream:
+        head = stream.read(32)
+    if head.startswith(b"V1MMWX"):
+        raise Stop("SOURCE_ENCRYPTED", "这是微信加密包。确认有权处理后，用它的 AppID 解密，再以解密后的包作为来源。",
+                   evidence=["V1MMWX"], next=["source", "decrypt-v1mmwx-wxapkg", "APPID", str(source),
+                                               str(source.with_name(source.stem + "-plain.wxapkg"))])
+    if head.startswith(UNITY_MAGIC):
+        raise _unity([source.name])
+    if head.startswith(b"PK\x03\x04"):
+        with zipfile.ZipFile(source) as archive:
+            names = archive.namelist()
+        inner = [name for name in names if name.lower().endswith(".apk")]
+        if inner:
+            raise Stop("SOURCE_IS_SPLIT_PACKAGE", "这是含多个 APK 的安装包，请先解包。", evidence=inner[:5],
+                       next=["source", "unpack-xapk", str(source), "--output", "目录"])
+        suffix = ".apk"
+    else:
+        names, suffix = _wxapkg_names(source), ".wxapkg"
+        if names is None:
+            raise Stop("SOURCE_UNKNOWN", "无法识别这个文件。支持 wxapkg、APK 和解包后的目录。", evidence=[head[:16].hex()],
+                       next=["research", "inspect-target", "--path", str(source)])
+    if source.suffix.lower() != suffix:
+        raise Stop("SOURCE_SUFFIX", f"内容是 {suffix[1:]} 包，但扩展名不是 {suffix}。请复制一份并改为 {suffix}。",
+                   evidence=[source.name])
+    return names
+
+
+def _json(raw):
+    try:
+        value = json.loads(raw)
+    except (ValueError, UnicodeError, RecursionError):
+        return None
+    return value if isinstance(value, dict) else None
+
+
+def _entry_evidence(name, raw, temporary):
+    """Creator evidence of one file, under the converter's rules (``recovery.pipeline.package``)."""
+    base, found = Path(name).name, []
+    data = _json(raw) if base.endswith(".json") else None
+    if data is not None:
+        version = str(data.get("version", ""))
+        if base == "project.json" and version.startswith("2.") and VERSION.fullmatch(version):
+            found.append(dict(path=name, kind="editable-cocos-project", version=version))
+        creator = data.get("creator")
+        version = creator.get("version") if base == "package.json" and isinstance(creator, dict) else None
+        if isinstance(version, str) and version.startswith("3.") and VERSION.fullmatch(version):
+            found.append(dict(path=name, kind="editable-creator3-project", version=version))
+        if base.startswith("settings.") and VERSION.fullmatch(str(data.get("CocosEngine", ""))):
+            found.append(dict(path=name, kind="creator-published-settings", version=data["CocosEngine"]))
+        if isinstance(data.get("uuids"), list) and isinstance(data.get("name"), str):
+            found.append(dict(path=name, kind="cocos-bundle-config", version=data.get("engineVersion", "unknown")))
+    if b"cc._RF.push" in raw[:HEAD] or b"cc.Class(" in raw[:HEAD]:
+        found.append(dict(path=name, kind="cocos-script-marker", version="unknown"))
+    if base in CREATOR_2:
+        found.append(dict(path=name, kind="cocos-engine-name", version="unknown"))
+    legacy = all(key in raw for key in (b"_CCSettings", b"packedAssets", b"md5AssetsMap"))
+    if base.endswith(".js") and (legacy or b"ENGINE_VERSION" in raw):
+        script = Path(temporary) / "engine.js"
+        script.write_bytes(raw)
+        try:
+            try:
+                facts = engine_facts(script, include_settings=legacy)
+            except ValueError:
+                facts = engine_facts(script) if legacy else None
+        except ValueError:
+            facts = None  # The converter records the same script as pending evidence.
+        for settings in (facts or {}).get("settings", []):
+            value = settings["data"]
+            if (isinstance(value.get("uuids"), list) and isinstance(value.get("packedAssets"), dict)
+                    and isinstance(value.get("md5AssetsMap"), dict)):
+                found.append(dict(path=name, kind="legacy-creator-settings"))
+        found.extend(dict(path=name, kind="creator-engine-literal", version=fact["version"])
+                     for fact in (facts or {}).get("facts", []))
+    return found
+
+
+def _line(name, raw):
+    return f"{name}\0{hashlib.sha256(raw).hexdigest()}\n".encode()
+
+
+def digest(source):
+    """Content identity of a source, equal to ``identify(source)["sha256"]``."""
+    inventory = hashlib.sha256()
+    for name, raw in entries(Path(source)):
+        inventory.update(_line(name, raw))
+    return inventory.hexdigest()
+
+
+def _creator(source, names, declared):
+    evidence, inventory = [], hashlib.sha256()
+    count = size = 0
+    with tempfile.TemporaryDirectory(prefix="grea-identify-") as temporary:
+        temporary = Path(temporary).resolve()
+        for name, raw in entries(source):
+            count, size = count + 1, size + len(raw)
+            inventory.update(_line(name, raw))
+            evidence.extend(_entry_evidence(name, raw, temporary))
+    if not evidence:
+        raise Stop("SOURCE_UNKNOWN", "没有找到 Cocos、Unity 等引擎的标记，无法判断来源。", evidence=names[:5],
+                   next=["research", "inspect-target", "--path", str(source)])
+    route = select(evidence, declared)
+    profile, basis = declared, "declared" if declared else "evidence"
+    if route is None:
+        if any(Path(name).name in CREATOR_2 for name in names):
+            profile, basis = ASSUMED_2, "assumed"
+            route = select(evidence, profile)
+        else:
+            raise Stop("SOURCE_VERSION_UNKNOWN", "是 Cocos 来源，但包里没有引擎版本，也分不清 2.x 还是 3.x。"
+                       "确认是 2.x 时，加上 --source-profile cocos-2.4-bundle；3.x 需要补上含 CocosEngine 的 settings 文件。",
+                       evidence=[f"{row['kind']}: {row['path']}" for row in evidence[:5]],
+                       next=["workflow", "to-project", "--source", str(source), "--output", "目录", "--source-profile", ASSUMED_2])
+    version = route["sourceVersion"]
+    if route["baselineId"] == "38" and (version is None or all(row.get("version") != version for row in evidence)):
+        raise Stop("SOURCE_VERSION_UNKNOWN", "Cocos 3.x 必须有原始版本声明。请补上发布包里含 CocosEngine 的 settings 文件。",
+                   evidence=[f"{row['kind']}: {row['path']}" for row in evidence[:5]])
+    proof = [row for row in evidence if row.get("version") not in (None, "unknown")] or evidence
+    return dict(engine="cocos", engineVersion=version, baseline=route["baseline"], sourceProfile=profile,
+                basis=basis, evidence=[f"{row['kind']}: {row['path']}" for row in proof[:5]],
+                files=count, bytes=size, sha256=inventory.hexdigest())
+
+
+def identify(source, source_profile=None):
+    """Return the identity of a convertible source, or raise ``Stop``."""
+    source = Path(source)
+    if not source.exists():
+        raise Stop("SOURCE_MISSING", "来源不存在。", evidence=[source.name])
+    names = _container(source)
+    if unity := _unity_evidence(source, names):
+        raise _unity(unity)
+    lower = {Path(name).name.lower() for name in names}
+    for engine, markers in OTHER_ENGINES:
+        if found := [name for name in markers if name in lower]:
+            raise Stop("SOURCE_ENGINE_NOT_SUPPORTED", f"这是 {engine} 来源，流程命令暂时只支持 Cocos。",
+                       evidence=found, next=["commands", "source", "convert"])
+    try:
+        return _creator(source, names, source_profile)
+    except ParseError as error:
+        raise Stop(getattr(error, "code", "SOURCE_INVALID"), str(error)) from error

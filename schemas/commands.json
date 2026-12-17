@@ -34255,6 +34255,60 @@
     },
     {
       "module": "workflow",
+      "action": "run-resume",
+      "usage": "usage: grea workflow run-resume [-h] --run RUN [--from STEP] [--editor-path EDITOR_PATH]",
+      "description": "Continue a workflow run after its last verified step.",
+      "parameters": [
+        {
+          "name": "run",
+          "flags": [
+            "--run"
+          ],
+          "dest": "run",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Output directory of an earlier workflow run"
+        },
+        {
+          "name": "from",
+          "flags": [
+            "--from"
+          ],
+          "dest": "start",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Repeat this step and the following ones: check, convert, import"
+        },
+        {
+          "name": "editor-path",
+          "flags": [
+            "--editor-path"
+          ],
+          "dest": "editor_path",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Use this Unity Editor from now on; finished steps that do not use it are kept"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "A step is reused only with the same GREA version, inputs and result files."
+      ],
+      "effects": [
+        "Runs the remaining steps in the same directory. Earlier attempts are kept."
+      ]
+    },
+    {
+      "module": "workflow",
       "action": "start-case-revision",
       "usage": "usage: grea workflow start-case-revision [-h] --case-dir CASE_DIR --candidate-root CANDIDATE_ROOT --candidate-files CANDIDATE_FILES --platform PLATFORM --qa-profile QA_PROFILE [--build-manifest BUILD_MANIFEST] [--build-id BUILD_ID] [--source SOURCE] [--mode {recover,port,fix,reskin,evolve,refactor,performance,deliver,maintain,assess,evidence,research,feature,tuning,prototype,operate,test}] [--required-dimensions-override REQUIRED_DIMENSIONS_OVERRIDE] [--lifecycle-stage {research,recover,reskin,develop,iterate,test,release,operate}] [--work-mode {faithful,reskin,feature,tuning,prototype,operate}] [--delivery-level {report,candidate,native_project,playable,release_candidate,operations_preview}] [--change-contract CHANGE_CONTRACT]",
       "description": "Freeze an explicit candidate selection and optional build identity as a new immutable revision; preserves old records.",
@@ -34974,6 +35028,107 @@
         ],
         "additionalProperties": false
       }
+    },
+    {
+      "module": "workflow",
+      "action": "to-project",
+      "usage": "usage: grea workflow to-project [-h] --source SOURCE --output OUTPUT [--source-profile SOURCE_PROFILE] [--editor-path EDITOR_PATH] [--stop-after {convert,import}] [--dry-run]",
+      "description": "Turn an original Creator package into a Unity project that opens: identify, convert, import, health check and one report.",
+      "parameters": [
+        {
+          "name": "source",
+          "flags": [
+            "--source"
+          ],
+          "dest": "source",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Original Creator package: a plain wxapkg, an APK or an unpacked directory"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for the run; every step writes only below it"
+        },
+        {
+          "name": "source-profile",
+          "flags": [
+            "--source-profile"
+          ],
+          "dest": "source_profile",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Creator profile when the package carries no version, e.g. cocos-2.4-bundle"
+        },
+        {
+          "name": "editor-path",
+          "flags": [
+            "--editor-path"
+          ],
+          "dest": "editor_path",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Unity Editor executable; default: the installed supported version"
+        },
+        {
+          "name": "stop-after",
+          "flags": [
+            "--stop-after"
+          ],
+          "dest": "stop_after",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "choices": [
+            "convert",
+            "import"
+          ],
+          "default": null,
+          "help": "Stop after this step to review its result; continue with run-resume"
+        },
+        {
+          "name": "dry-run",
+          "flags": [
+            "--dry-run"
+          ],
+          "dest": "dry_run",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Identify the source and print the planned commands without writing or starting anything"
+        }
+      ],
+      "exclusiveGroups": [],
+      "inputs": [
+        "A Creator 2.x or 3.x package or directory. Other sources stop with the commands to use instead."
+      ],
+      "effects": [
+        "Writes the output directory and starts Unity for the import. The source and other projects are not changed."
+      ],
+      "nextSteps": [
+        "Open product.path from the receipt in Unity, and read report.md for follow-up work.",
+        "After a failure run grea workflow run-resume; finished steps are not repeated."
+      ]
     }
   ]
 }
