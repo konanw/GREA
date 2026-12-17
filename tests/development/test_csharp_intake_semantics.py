@@ -4,24 +4,14 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from grea.development.csharp import _resolve_toolchain, _run_semantic
-
-
-SDK = Path("/Applications/Unity/Hub/Editor/6000.6.2f1/Unity.app/Contents/Resources/Scripting/DotNetSdk")
+from dotnet_sdk import require_sdk
+from grea.development.csharp import _run_semantic
 
 
 class CSharpIntakeSemanticsTests(unittest.TestCase):
     def test_source_types_fields_dependencies_and_editor_domain(self):
-        if not (SDK / "dotnet").is_file():
-            self.skipTest("Unity SDK toolchain is unavailable")
-        sdk_roots = sorted((SDK / "sdk").glob("*"))
-        if not sdk_roots:
-            self.skipTest("Unity .NET SDK files are unavailable")
-        toolchain = _resolve_toolchain({"dotnet": str(SDK / "dotnet"), "sdkRoot": sdk_roots[-1]})
-        reference_roots = sorted((SDK / "packs" / "Microsoft.NETCore.App.Ref").glob("*/ref/net8.0"))
-        if not reference_roots:
-            self.skipTest(".NET 8 reference assemblies are unavailable")
-        refs = sorted(str(p) for p in reference_roots[-1].glob("*.dll"))
+        sdk = require_sdk()
+        refs = list(sdk.references)
         unity_editor_ref = Path("/Applications/Unity/Hub/Editor/6000.6.2f1/Unity.app/Contents/Resources/Scripting/Managed/UnityEngine/UnityEditor.CoreModule.dll")
         if unity_editor_ref.is_file():
             refs.append(str(unity_editor_ref))
@@ -52,7 +42,7 @@ namespace Game { public sealed class Carrier : UnityEngine.MonoBehaviour {
                  "references": refs, "projectReferences": ["UnityStubs"], "defines": ["UNITY_EDITOR"]},
             ]
             assemblies[1]["sources"].extend(str(project / name) for name in ("IslandA.cs", "IslandB.cs", "Lookups.cs"))
-            response, _ = _run_semantic(project, "inspect", assemblies, toolchain)
+            response, _ = _run_semantic(project, "inspect", assemblies, sdk.tools)
         assembly = next(row for row in response["assemblies"] if row["name"] == "Assembly-CSharp")
         rows = {row["path"]: row for row in assembly["sourceSemantics"]}
         carrier = next(row for row in rows["Carrier.cs"]["types"] if row["fullName"] == "Game.Carrier")

@@ -3,9 +3,9 @@ import hashlib
 import json
 from pathlib import Path
 import struct
-import subprocess
 from types import SimpleNamespace
 import pytest
+from dotnet_sdk import require_sdk
 from grea.recovery.code.wasm.method_fragments import prepare
 from recovery.test_wasm_code_sources import section, uleb
 from recovery.code.wasm.test_wasm_state_methods import leb
@@ -142,9 +142,7 @@ def test_adapter_expands_arguments_before_shared_callee_selection(tmp_path,ambig
 
 def test_native_generated_wrapper_keeps_fixed_arguments_result_and_exception(tmp_path):
     from recovery.code.wasm.test_wasm_call_adapters import ordered_call
-    sdk=Path('/Applications/Unity/Hub/Editor/6000.6.2f1/Unity.app/Contents/Resources/Scripting/DotNetSdk')
-    compilers=sorted((sdk/'sdk').glob('*/Roslyn/bincore/csc.dll'));refs=sorted((sdk/'packs/Microsoft.NETCore.App.Ref').glob('*/ref/net*'));runtimes=sorted((sdk/'shared/Microsoft.NETCore.App').glob('*'))
-    if not(sdk/'dotnet').is_file()or not compilers or not refs or not runtimes:pytest.skip('Installed .NET SDK unavailable')
+    sdk=require_sdk()
     a=recovered(tmp_path/'return')['methods'][0]['source'];b=recovered(tmp_path/'drop',drop=True)['methods'][0]['source'];same=recovered(tmp_path/'same',same_abi=True)['methods'][0]['source']
     source='''namespace Example { public class Host {
       public static int Calls,Order; public static bool Fail;
@@ -171,10 +169,5 @@ def test_native_generated_wrapper_keeps_fixed_arguments_result_and_exception(tmp
         return Calls==1 ? 0 : 4;
       }
     }}'''.replace('RETURN_BODY',a).replace('DROP_BODY',b).replace('SAME_BODY',same).replace('ORDERED_BODY',ordered_call()['source'])
-    probe=tmp_path/'Probe.cs';probe.write_text(source);assembly=tmp_path/'Probe.dll';rsp=tmp_path/'compile.rsp'
-    rsp.write_text('\n'.join(['-nologo','-target:exe',f'-out:"{assembly}"',*[f'-r:"{p}"'for p in sorted(refs[-1].glob('*.dll'))],f'"{probe}"']))
-    compiled=subprocess.run([str(sdk/'dotnet'),str(compilers[-1]),'@'+str(rsp)],capture_output=True,text=True,timeout=60)
-    assert compiled.returncode==0,compiled.stdout+compiled.stderr
-    (tmp_path/'Probe.runtimeconfig.json').write_text(json.dumps(dict(runtimeOptions=dict(tfm=refs[-1].name,framework=dict(name='Microsoft.NETCore.App',version=runtimes[-1].name)))))
-    ran=subprocess.run([str(sdk/'dotnet'),str(assembly)],cwd=tmp_path,capture_output=True,text=True,timeout=30)
-    assert ran.returncode==0,ran.stdout+ran.stderr
+    probe=tmp_path/'Probe.cs';probe.write_text(source)
+    sdk.run(sdk.compile(tmp_path/'Probe.dll',probe))

@@ -3,6 +3,7 @@ import hashlib,json,struct
 from pathlib import Path
 from types import SimpleNamespace
 import pytest
+from dotnet_sdk import require_sdk
 from grea.recovery.code.wasm.owner_candidates import prepare
 from recovery.test_wasm_code_sources import section, uleb
 
@@ -100,13 +101,10 @@ def test_folded_enum_parameter_uses_proven_int32_bits_in_base_initializer(tmp_pa
 
 
 def test_native_constructor_values_and_generated_delegate_invocation(tmp_path):
-    import subprocess
     from grea.recovery.code.wasm.owner_lowering import bind_method_group
     from grea.recovery.code.wasm.owner_candidates import render_owner
     from recovery.code.wasm.test_owner_lowering import delegate_fixture
-    sdk=Path('/Applications/Unity/Hub/Editor/6000.6.2f1/Unity.app/Contents/Resources/Scripting/DotNetSdk')
-    compilers=sorted((sdk/'sdk').glob('*/Roslyn/bincore/csc.dll'));refs=sorted((sdk/'packs/Microsoft.NETCore.App.Ref').glob('*/ref/net*'));runtimes=sorted((sdk/'shared/Microsoft.NETCore.App').glob('*'))
-    if not(sdk/'dotnet').is_file()or not compilers or not refs or not runtimes:pytest.skip('Installed .NET SDK unavailable')
+    sdk=require_sdk()
     r=json.loads(Path(prepare(fixture(tmp_path))['report']).read_text())
     sources=[tmp_path/'out'/o['candidate']for o in r['owners']]
     md=delegate_fixture();groups=[bind_method_group(md,0,i,lambda t:'Game.GreaSourceType'+str(t),lambda _:None,lambda vis,*_:vis==3)for i in range(2)]
@@ -125,10 +123,5 @@ public class Probe : Example.Child {
     return 0;
   }
 }'''
-    probe=tmp_path/'Probe.cs';probe.write_text(source);sources.append(probe);assembly=tmp_path/'Probe.dll';rsp=tmp_path/'compile.rsp'
-    rsp.write_text('\n'.join(['-nologo','-target:exe',f'-out:"{assembly}"',*[f'-r:"{p}"'for p in sorted(refs[-1].glob('*.dll'))],*[f'"{p}"'for p in sources]]))
-    compiled=subprocess.run([str(sdk/'dotnet'),str(compilers[-1]),'@'+str(rsp)],capture_output=True,text=True,timeout=60)
-    assert compiled.returncode==0,compiled.stdout+compiled.stderr
-    (tmp_path/'Probe.runtimeconfig.json').write_text(json.dumps(dict(runtimeOptions=dict(tfm=refs[-1].name,framework=dict(name='Microsoft.NETCore.App',version=runtimes[-1].name)))))
-    ran=subprocess.run([str(sdk/'dotnet'),str(assembly)],cwd=tmp_path,capture_output=True,text=True,timeout=30)
-    assert ran.returncode==0,ran.stdout+ran.stderr
+    probe=tmp_path/'Probe.cs';probe.write_text(source);sources.append(probe)
+    sdk.run(sdk.compile(tmp_path/'Probe.dll',*sources))

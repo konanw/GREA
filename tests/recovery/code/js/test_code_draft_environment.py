@@ -3,6 +3,7 @@ import subprocess
 
 import pytest
 
+from dotnet_sdk import run_compiler
 from grea.recovery.code.js.code_graph import draft_records
 from grea.recovery.code.js.code_draft_environment import render_module
 from grea.recovery.code.js.code_draft_symbols import DraftSymbols
@@ -67,7 +68,7 @@ def test_module_parts_preserve_state_order_frames_and_independent_invocations(tm
     harness=tmp_path/'Check.cs';harness.write_text('using Tests.Modules;using Values=Tests.Modules.GreaJsValuesTest;using ValuesObject=Tests.Modules.GreaJsValuesTestObject;class Check {static object Run(){'+cs_check+'}static void Main(){System.Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(Run()));}}')
     tools,refs=toolchain();target=tmp_path/'Check.dll';rsp=tmp_path/'compile.rsp'
     rsp.write_text('\n'.join(['-nologo','-target:exe','-out:"'+str(target)+'"',*['-r:"'+r+'"'for r in refs],*['"'+str(p)+'"' for p in [path,support,harness]]]))
-    compiled=subprocess.run([tools['dotnet'],tools['compiler'],'@'+str(rsp)],capture_output=True,text=True,timeout=60)
+    compiled=run_compiler([tools['dotnet'],tools['compiler'],'@'+str(rsp)])
     assert compiled.returncode==0,compiled.stdout+compiled.stderr
     (tmp_path/'Check.runtimeconfig.json').write_text(json.dumps(dict(runtimeOptions=dict(tfm='net8.0',framework=dict(name='Microsoft.NETCore.App',version='8.0.0')))))
     ran=subprocess.run([tools['dotnet'],str(target)],capture_output=True,text=True,timeout=30)
@@ -121,7 +122,7 @@ def compile_check(tmp_path, files, namespace, expression):
     harness=tmp_path/'Check.cs';harness.write_text('using '+namespace+';class Check {static void Main(){System.Console.WriteLine(System.Text.Json.JsonSerializer.Serialize((object)('+expression+')));}}');sources.append(harness)
     tools,refs=toolchain();target=tmp_path/'Check.dll';rsp=tmp_path/'compile.rsp'
     rsp.write_text('\n'.join(['-nologo','-target:exe','-out:"'+str(target)+'"',*['-r:"'+r+'"'for r in refs],*['"'+str(p)+'"'for p in sources]]))
-    ran=subprocess.run([tools['dotnet'],tools['compiler'],'@'+str(rsp)],capture_output=True,text=True,timeout=60)
+    ran=run_compiler([tools['dotnet'],tools['compiler'],'@'+str(rsp)])
     assert ran.returncode==0,ran.stdout+ran.stderr
     (tmp_path/'Check.runtimeconfig.json').write_text(json.dumps(dict(runtimeOptions=dict(tfm='net8.0',framework=dict(name='Microsoft.NETCore.App',version='8.0.0')))))
     ran=subprocess.run([tools['dotnet'],str(target)],capture_output=True,text=True,timeout=30)
@@ -284,7 +285,7 @@ def test_a_call_on_a_proven_component_receiver_is_a_marked_member_call(tmp_path)
     tools, refs = toolchain(); target = tmp_path / 'Check.dll'; rsp = tmp_path / 'compile.rsp'
     rsp.write_text('\n'.join(['-nologo', '-target:exe', '-out:"' + str(target) + '"', *['-r:"' + r + '"' for r in refs],
                               *['"' + str(p) + '"' for p in [path, support, harness]]]))
-    compiled = subprocess.run([tools['dotnet'], tools['compiler'], '@' + str(rsp)], capture_output=True, text=True, timeout=60)
+    compiled = run_compiler([tools['dotnet'],tools['compiler'],'@'+str(rsp)])
     assert compiled.returncode == 0, compiled.stdout + compiled.stderr
     (tmp_path / 'Check.runtimeconfig.json').write_text(json.dumps(dict(runtimeOptions=dict(tfm='net8.0', framework=dict(name='Microsoft.NETCore.App', version='8.0.0')))))
     ran = subprocess.run([tools['dotnet'], str(target)], capture_output=True, text=True, timeout=30)

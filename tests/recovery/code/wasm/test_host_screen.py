@@ -5,6 +5,7 @@ import subprocess
 
 import pytest
 
+from dotnet_sdk import require_sdk
 from grea.host.provider_tools import node_executable
 from grea.kernel.io import sha
 from grea.recovery.code.wasm import host_imports
@@ -73,12 +74,7 @@ def test_generated_screen_predicate_matches_synthetic_source_on_different_safe_a
                        capture_output=True,text=True,timeout=15,check=True)
     expected=json.loads(run.stdout)
     assert expected==[3,7,7,7,3,7]
-    sdk=Path('/Applications/Unity/Hub/Editor/6000.6.2f1/Unity.app/Contents/Resources/Scripting/DotNetSdk')
-    compilers=sorted((sdk/'sdk').glob('*/Roslyn/bincore/csc.dll'))
-    refs=sorted((sdk/'packs/Microsoft.NETCore.App.Ref').glob('*/ref/net*'))
-    runtimes=sorted((sdk/'shared/Microsoft.NETCore.App').glob('*'))
-    if not compilers or not refs or not runtimes:
-        pytest.skip('Unity .NET compiler and runtime unavailable')
+    sdk=require_sdk()
     probe=['namespace UnityEngine { public struct Rect { public float xMin,xMax,yMin,yMax; }',
            'public static class Screen { public static int height; public static Rect safeArea; } }',
            'class Probe { public static int Main(){ UnityEngine.Screen.height=120;']
@@ -93,9 +89,4 @@ def test_generated_screen_predicate_matches_synthetic_source_on_different_safe_a
     probe.append('return 0; }}')
     entry=tmp_path/'Probe.cs'
     entry.write_text('\n'.join(probe))
-    dll=tmp_path/'Probe.dll'
-    subprocess.run([sdk/'dotnet',compilers[-1],'-nologo','-target:exe','-out:'+str(dll),
-                    *['-r:'+str(p) for p in refs[-1].glob('*.dll')],src,entry],check=True,timeout=60)
-    dll.with_suffix('.runtimeconfig.json').write_text(json.dumps(dict(runtimeOptions=dict(tfm=refs[-1].name,
-        framework=dict(name='Microsoft.NETCore.App',version=runtimes[-1].name)))))
-    subprocess.run([sdk/'dotnet',dll],check=True,timeout=15)
+    sdk.run(sdk.compile(tmp_path/'Probe.dll',src,entry))

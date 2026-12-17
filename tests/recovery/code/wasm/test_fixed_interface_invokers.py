@@ -3,9 +3,9 @@ import hashlib
 import json
 from pathlib import Path
 import struct
-import subprocess
 from types import SimpleNamespace
 import pytest
+from dotnet_sdk import require_sdk
 from grea.recovery.code.wasm.method_fragments import prepare
 from grea.recovery.code.wasm.wasm_state_ir import lower
 from grea.recovery.code.wasm.wasm_virtual_dispatch import recognize
@@ -209,9 +209,7 @@ def test_fixed_slot_keeps_a_struct_return_location_before_the_receiver():
 
 
 def test_native_interface_dispatch_returns_throws_and_preserves_argument_order(tmp_path):
-    sdk=Path('/Applications/Unity/Hub/Editor/6000.6.2f1/Unity.app/Contents/Resources/Scripting/DotNetSdk')
-    compilers=sorted((sdk/'sdk').glob('*/Roslyn/bincore/csc.dll'));refs=sorted((sdk/'packs/Microsoft.NETCore.App.Ref').glob('*/ref/net*'));runtimes=sorted((sdk/'shared/Microsoft.NETCore.App').glob('*'))
-    if not(sdk/'dotnet').is_file()or not compilers or not refs or not runtimes:pytest.skip('Installed .NET SDK unavailable')
+    sdk=require_sdk()
     source=recovered(tmp_path/'fixture')['methods'][0]['source']
     code='''namespace Example {
     public interface ISink { int Use(long n, bool enabled); }
@@ -239,10 +237,6 @@ def test_native_interface_dispatch_returns_throws_and_preserves_argument_order(t
         System.Console.WriteLine("fixed-interface-ok");
       }
     }}'''.replace('ORDERED_BODY',ordered_call()['source']).replace('BODY',source)
-    p=tmp_path/'Program.cs';p.write_text(code);dll=tmp_path/'Program.dll'
-    result=subprocess.run([str(sdk/'dotnet'),str(compilers[-1]),'/nologo','/target:exe','/out:'+str(dll),*[('/r:'+str(p))for p in refs[-1].glob('*.dll')],str(p)],capture_output=True,text=True,timeout=60)
-    assert result.returncode==0,result.stdout+result.stderr
-    (tmp_path/'Program.runtimeconfig.json').write_text(json.dumps(dict(runtimeOptions=dict(tfm='net'+'.'.join(runtimes[-1].name.split('.')[:2]),framework=dict(name='Microsoft.NETCore.App',version=runtimes[-1].name)))))
-    result=subprocess.run([str(sdk/'dotnet'),str(dll)],capture_output=True,text=True,timeout=30)
-    assert result.returncode==0,result.stdout+result.stderr
+    p=tmp_path/'Program.cs';p.write_text(code)
+    result=sdk.run(sdk.compile(tmp_path/'Program.dll',p))
     assert result.stdout.strip()=='fixed-interface-ok'

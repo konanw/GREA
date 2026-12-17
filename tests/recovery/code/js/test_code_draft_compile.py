@@ -3,18 +3,15 @@ import json
 import shutil
 import subprocess
 from pathlib import Path
-import pytest
-from grea.development.csharp import _resolve_toolchain, _run_semantic
+from dotnet_sdk import require_sdk, run_compiler
+from grea.development.csharp import _run_semantic
 from grea.recovery.code.js.code_draft_render import render_method
 from recovery.code.js.test_code_draft_render import n, ident
 
 
 def toolchain():
-    if not shutil.which('dotnet'): pytest.skip('Local .NET SDK required')
-    tools = _resolve_toolchain()
-    directories = sorted((Path(tools['sdkRoot']).parents[1]/'packs/Microsoft.NETCore.App.Ref').glob('8.*/ref/net8.0'))
-    if not directories: pytest.skip('Local .NET 8 reference pack required')
-    return tools, sorted(str(p) for p in directories[-1].glob('*.dll'))
+    sdk=require_sdk()
+    return sdk.tools,sdk.references
 
 
 def test_callback_value_dynamic_dispatch_and_fallthrough_execute(tmp_path):
@@ -44,7 +41,7 @@ static int Main() {
 ''')
     target=tmp_path/'Check.dll';rsp=tmp_path/'check.rsp'
     rsp.write_text('\n'.join(['-nologo','-target:exe','-out:"'+str(target)+'"',*[ '-r:"'+p+'"' for p in refs], '"'+str(source)+'"']))
-    result=subprocess.run([tools['dotnet'],tools['compiler'],'@'+str(rsp)],capture_output=True,text=True,timeout=60)
+    result=run_compiler([tools['dotnet'],tools['compiler'],'@'+str(rsp)])
     assert result.returncode==0,result.stdout+result.stderr
     (tmp_path/'Check.runtimeconfig.json').write_text(json.dumps(dict(runtimeOptions=dict(tfm='net8.0',framework=dict(name='Microsoft.NETCore.App',version='8.0.0')))))
     result=subprocess.run([tools['dotnet'],str(target)],capture_output=True,text=True,timeout=30)
@@ -131,7 +128,7 @@ class Check {static int Main(){var r=(Rules)System.Runtime.CompilerServices.Runt
 ''');paths.append(harness)
     rsp=tmp_path/'check.rsp';target=tmp_path/'Check.dll'
     rsp.write_text('\n'.join(['-nologo','-target:exe','-out:"'+str(target)+'"',*['-r:"'+p+'"'for p in refs],*['"'+str(p)+'"'for p in paths]]))
-    compiled=subprocess.run([tools['dotnet'],tools['compiler'],'@'+str(rsp)],capture_output=True,text=True,timeout=60)
+    compiled=run_compiler([tools['dotnet'],tools['compiler'],'@'+str(rsp)])
     assert compiled.returncode==0,compiled.stdout+compiled.stderr
     (tmp_path/'Check.runtimeconfig.json').write_text(json.dumps(dict(runtimeOptions=dict(tfm='net8.0',framework=dict(name='Microsoft.NETCore.App',version='8.0.0')))))
     ran=subprocess.run([tools['dotnet'],str(target)],capture_output=True,text=True,timeout=30)
@@ -160,7 +157,7 @@ class Check {static int Main(){var r=(Rules)System.Runtime.CompilerServices.Runt
 ''');paths.append(harness)
     rsp=tmp_path/'check.rsp';target=tmp_path/'Check.dll'
     rsp.write_text('\n'.join(['-nologo','-target:exe','-out:"'+str(target)+'"',*['-r:"'+p+'"'for p in refs],*['"'+str(p)+'"'for p in paths]]))
-    compiled=subprocess.run([tools['dotnet'],tools['compiler'],'@'+str(rsp)],capture_output=True,text=True,timeout=60)
+    compiled=run_compiler([tools['dotnet'],tools['compiler'],'@'+str(rsp)])
     assert compiled.returncode==0,compiled.stdout+compiled.stderr
     (tmp_path/'Check.runtimeconfig.json').write_text(json.dumps(dict(runtimeOptions=dict(tfm='net8.0',framework=dict(name='Microsoft.NETCore.App',version='8.0.0')))))
     ran=subprocess.run([tools['dotnet'],str(target)],capture_output=True,text=True,timeout=30)
@@ -217,7 +214,7 @@ class Check {static int Main(){var r=new Rules();
 ''');paths.append(harness)
     rsp=tmp_path/'check.rsp';target=tmp_path/'Check.dll'
     rsp.write_text('\n'.join(['-nologo','-target:exe','-out:"'+str(target)+'"',*['-r:"'+p+'"'for p in refs],*['"'+str(p)+'"'for p in paths]]))
-    compiled=subprocess.run([tools['dotnet'],tools['compiler'],'@'+str(rsp)],capture_output=True,text=True,timeout=60)
+    compiled=run_compiler([tools['dotnet'],tools['compiler'],'@'+str(rsp)])
     assert compiled.returncode==0,compiled.stdout+compiled.stderr
     (tmp_path/'Check.runtimeconfig.json').write_text(json.dumps(dict(runtimeOptions=dict(tfm='net8.0',framework=dict(name='Microsoft.NETCore.App',version='8.0.0')))))
     ran=subprocess.run([tools['dotnet'],str(target)],capture_output=True,text=True,timeout=30)
@@ -265,7 +262,7 @@ class Check { static int Main(){dynamic box=new ExpandoObject(); box.value=0;
     path=tmp_path/'Check.cs';path.write_text(harness);paths.append(path)
     rsp=tmp_path/'check.rsp';target=tmp_path/'Check.dll'
     rsp.write_text('\n'.join(['-nologo','-target:exe','-out:"'+str(target)+'"',*['-r:"'+p+'"'for p in refs],*['"'+str(p)+'"'for p in paths]]))
-    compiled=subprocess.run([tools['dotnet'],tools['compiler'],'@'+str(rsp)],capture_output=True,text=True,timeout=60)
+    compiled=run_compiler([tools['dotnet'],tools['compiler'],'@'+str(rsp)])
     assert compiled.returncode==0,compiled.stdout+compiled.stderr
     (tmp_path/'Check.runtimeconfig.json').write_text(json.dumps(dict(runtimeOptions=dict(tfm='net8.0',framework=dict(name='Microsoft.NETCore.App',version='8.0.0')))))
     ran=subprocess.run([tools['dotnet'],str(target)],capture_output=True,text=True,timeout=30)

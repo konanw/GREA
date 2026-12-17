@@ -1,9 +1,9 @@
 """Delimiter-aware declarations keep defaults as evidence, not executable inputs."""
 import struct
-from pathlib import Path
 
 import pytest
 
+from dotnet_sdk import require_sdk
 from grea.recovery.code.wasm.source_signatures import required_signature, split_arguments
 from grea.recovery.code.wasm.owner_candidates import render_owner
 from grea.recovery.code.wasm.owner_declarations import delegate_source, qualify_named_types
@@ -69,11 +69,8 @@ def test_qualification_removes_defaults_before_parsing_parentheses_and_types():
 
 
 def test_native_roslyn_accepts_qualified_and_generic_delegates(tmp_path):
-    from grea.development.csharp import _resolve_toolchain, _run_semantic
-    sdk=Path('/Applications/Unity/Hub/Editor/6000.6.2f1/Unity.app/Contents/Resources/Scripting/DotNetSdk')
-    if not(sdk/'dotnet').is_file():pytest.skip('Installed Unity SDK unavailable')
-    refs=sorted((sdk/'packs/Microsoft.NETCore.App.Ref').glob('*/ref/net*/*.dll'))
-    if not refs:pytest.skip('Installed reference assemblies unavailable')
+    from grea.development.csharp import _run_semantic
+    sdk=require_sdk()
     declarations=[]
     for generic in (False,True):
         raw,md,owner,methods,resolver=delegate_fixture(generic)
@@ -87,6 +84,6 @@ def test_native_roslyn_accepts_qualified_and_generic_delegates(tmp_path):
         Factory<Value> factory = Build;
     '''+signature.replace('{ }','{ return separator; }')+' } }'
     p=tmp_path/'Delegates.cs';p.write_text(source)
-    result,_=_run_semantic(tmp_path,'syntax-audit',[dict(name='Probe',sources=[str(p)],references=[str(r)for r in refs],defines=[],languageVersion='latest')],_resolve_toolchain(dict(dotnet=str(sdk/'dotnet'),sdkRoot=sorted((sdk/'sdk').glob('*'))[-1])))
+    result,_=_run_semantic(tmp_path,'syntax-audit',[dict(name='Probe',sources=[str(p)],references=sdk.references,defines=[],languageVersion='latest')],sdk.tools)
     assert not result['semanticDiagnostics']
     assert not result['files'][0]['diagnostics']

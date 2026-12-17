@@ -4,6 +4,7 @@ import hashlib
 import struct
 from pathlib import Path
 import pytest
+from dotnet_sdk import require_sdk
 from grea.recovery.code.wasm.method_fragments import prepare
 from grea.recovery.code.wasm.wasm_state_ir import lower
 from grea.recovery.code.wasm.wasm_value_abi import record_components, record_initializer, supports_generic_value_copy
@@ -164,10 +165,7 @@ def test_raw_aggregate_signature_uses_hidden_return_and_public_fields(tmp_path):
 
 
 def test_native_aggregate_result_and_argument_copy_preserve_all_bits(tmp_path):
-    import subprocess
-    sdk=Path('/Applications/Unity/Hub/Editor/6000.6.2f1/Unity.app/Contents/Resources/Scripting/DotNetSdk')
-    compilers=sorted((sdk/'sdk').glob('*/Roslyn/bincore/csc.dll'));refs=sorted((sdk/'packs/Microsoft.NETCore.App.Ref').glob('*/ref/net*'));runtimes=sorted((sdk/'shared/Microsoft.NETCore.App').glob('*'))
-    if not(sdk/'dotnet').is_file()or not compilers or not refs or not runtimes:pytest.skip('Installed .NET SDK unavailable')
+    sdk=require_sdk()
     r=json.loads(Path(prepare(fixture(tmp_path/'source'))['report']).read_text());run,multiply=[m['source']for m in r['methods']]
     # A separate one-field value type supplies the nested-record probe.
     nested=record_components({0:dict(RECORD,type='Cell',target='X',sourceFieldVisibility=6),8:dict(RECORD,type='Cell',target='Y',sourceFieldVisibility=6)},2,False,lambda d:d)
@@ -199,13 +197,8 @@ def test_native_aggregate_result_and_argument_copy_preserve_all_bits(tmp_path):
       public static void Observe(Pair p) {Seen=p;}
       public static void Run() { SCRATCH }
     }'''.replace('MULTIPLY',multiply).replace('RUN',run).replace('SCRATCH',scratch)
-    probe=tmp_path/'Probe.cs';probe.write_text(source);assembly=tmp_path/'Probe.dll';rsp=tmp_path/'compile.rsp'
-    rsp.write_text('\n'.join(['-nologo','-target:exe',f'-out:"{assembly}"',*[f'-r:"{p}"'for p in sorted(refs[-1].glob('*.dll'))],f'"{probe}"']))
-    compiled=subprocess.run([str(sdk/'dotnet'),str(compilers[-1]),'@'+str(rsp)],capture_output=True,text=True,timeout=60)
-    assert compiled.returncode==0,compiled.stdout+compiled.stderr
-    (tmp_path/'Probe.runtimeconfig.json').write_text(json.dumps(dict(runtimeOptions=dict(tfm=refs[-1].name,framework=dict(name='Microsoft.NETCore.App',version=runtimes[-1].name)))))
-    ran=subprocess.run([str(sdk/'dotnet'),str(assembly)],cwd=tmp_path,capture_output=True,text=True,timeout=30)
-    assert ran.returncode==0,ran.stdout+ran.stderr
+    probe=tmp_path/'Probe.cs';probe.write_text(source)
+    sdk.run(sdk.compile(tmp_path/'Probe.dll',probe))
 
 
 def test_value_instance_receiver_uses_unboxed_offset_from_raw_registration(tmp_path):

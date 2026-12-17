@@ -1,8 +1,9 @@
 """A table slot may denote a function shared by original instance methods."""
-import hashlib,json,struct,subprocess
+import hashlib,json,struct
 from pathlib import Path
 from types import SimpleNamespace
 import pytest
+from dotnet_sdk import require_sdk
 from grea.recovery.code.wasm.method_fragments import prepare
 from recovery.test_wasm_code_sources import section, uleb
 
@@ -211,12 +212,9 @@ def test_direct_folded_call_still_requires_receiver_type_evidence():
 
 
 def test_native_shared_table_call_keeps_declared_receiver_arithmetic_and_null(tmp_path):
-    sdk=Path('/Applications/Unity/Hub/Editor/6000.6.2f1/Unity.app/Contents/Resources/Scripting/DotNetSdk');cs=sorted((sdk/'sdk').glob('*/Roslyn/bincore/csc.dll'));refs=sorted((sdk/'packs/Microsoft.NETCore.App.Ref').glob('*/ref/net*'));runtime=sorted((sdk/'shared/Microsoft.NETCore.App').glob('*'))
-    if not(sdk/'dotnet').is_file()or not cs or not refs or not runtime:pytest.skip('Installed .NET SDK unavailable')
+    sdk=require_sdk()
     root=tmp_path/'source';root.mkdir();r=recovered(root);bodies={m['metadataMethodIndex']:m['source']for m in r['methods']}
     code='''namespace Example {public class Actual {public int value;public int Read(int n){ACTUAL}}public class Nominal {public int other;public int Wrong(int n){NOMINAL}}public class Caller {public int Run(Actual obj,int n){CALLER}}}
 class Probe {static int Main(){var c=new Example.Caller();foreach(int a in new[]{int.MinValue,-9,0,1,int.MaxValue})foreach(int b in new[]{int.MinValue,-1,0,9,int.MaxValue})if(c.Run(new Example.Actual{value=a},b)!=unchecked(a+b))return 1;try{c.Run(null,3);return 2;}catch(System.NullReferenceException){}return 0;}}
-'''.replace('ACTUAL',bodies[1]).replace('NOMINAL',bodies[2]).replace('CALLER',bodies[0]);src=tmp_path/'Probe.cs';src.write_text(code);dll=tmp_path/'Probe.dll';rsp=tmp_path/'compile.rsp';rsp.write_text('\n'.join(['-nologo','-target:exe',f'-out:"{dll}"',*[f'-r:"{x}"'for x in sorted(refs[-1].glob('*.dll'))],f'"{src}"']))
-    p=subprocess.run([str(sdk/'dotnet'),str(cs[-1]),'@'+str(rsp)],capture_output=True,text=True,timeout=60);assert p.returncode==0,p.stdout+p.stderr
-    (tmp_path/'Probe.runtimeconfig.json').write_text(json.dumps(dict(runtimeOptions=dict(tfm=refs[-1].name,framework=dict(name='Microsoft.NETCore.App',version=runtime[-1].name)))))
-    p=subprocess.run([str(sdk/'dotnet'),str(dll)],capture_output=True,text=True,timeout=30);assert p.returncode==0,p.stdout+p.stderr
+'''.replace('ACTUAL',bodies[1]).replace('NOMINAL',bodies[2]).replace('CALLER',bodies[0]);src=tmp_path/'Probe.cs';src.write_text(code)
+    sdk.run(sdk.compile(tmp_path/'Probe.dll',src))

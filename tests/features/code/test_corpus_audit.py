@@ -6,10 +6,10 @@ from types import SimpleNamespace
 
 import pytest
 
+from dotnet_sdk import require_sdk
 from grea.kernel.errors import DevelopmentError
 from grea.features.code.corpus_audit import audit
 
-SDK = Path("/Applications/Unity/Hub/Editor/6000.6.2f1/Unity.app/Contents/Resources/Scripting/DotNetSdk")
 VALID = "namespace Game { public class Node { public int Value() { return 1; } } }\n"
 BROKEN = "namespace Game { public class Broken { public int Value( { return 1; } }\n"
 
@@ -137,16 +137,13 @@ def test_assembly_graph_rejects_missing_owners_cycles_and_unknown_dependencies(t
 
 
 def test_native_assembly_audit_preserves_same_named_types_in_different_assemblies(tmp_path,monkeypatch):
-    if not(SDK/'dotnet').is_file():pytest.skip('Unity .NET SDK unavailable')
     from grea.development import csharp
-    resolve=csharp._resolve_toolchain
-    monkeypatch.setattr(csharp,'_resolve_toolchain',lambda:resolve(dict(dotnet=str(SDK/'dotnet'),sdkRoot=sorted((SDK/'sdk').glob('*'))[-1])))
-    refs=sorted((SDK/'packs/Microsoft.NETCore.App.Ref').glob('*/ref/net*/*.dll'))
-    if not refs:pytest.skip('SDK reference assemblies unavailable')
+    sdk=require_sdk()
+    monkeypatch.setattr(csharp,'_resolve_toolchain',lambda:sdk.tools)
     args=corpus(tmp_path,broken='public class Node : System.Exception { public int Value() { return 2; } }',methods=[])
     p=tmp_path/'corpus/Candidates/Node.cs';p.write_text('public class Node { public int Value() { return 1; } }')
     owners=tmp_path/'owners.jsonl';rows=[json.loads(line)for line in owners.read_text().splitlines()];rows[0]['target']['sha256']=sha(p)
-    owners.write_text(''.join(json.dumps(r)+'\n'for r in rows));manifest=Path(args.manifest);spec=json.loads(manifest.read_text());spec['owners']['sha256']=sha(owners);spec['references']=[dict(path=str(p),sha256=sha(p))for p in refs];manifest.write_text(json.dumps(spec))
+    owners.write_text(''.join(json.dumps(r)+'\n'for r in rows));manifest=Path(args.manifest);spec=json.loads(manifest.read_text());spec['owners']['sha256']=sha(owners);spec['references']=[dict(path=str(p),sha256=sha(p))for p in map(Path,sdk.references)];manifest.write_text(json.dumps(spec))
     add_graph(args,[dict(name='First',projectReferences=[]),dict(name='Second',projectReferences=['First'])])
     result=audit(args)
     assert result['semanticCompilation']=='original_assemblies'and result['semanticErrors']=={}and result['files']==2
@@ -195,14 +192,9 @@ def test_support_source_rejects_changed_outside_or_duplicate_inputs(tmp_path, fa
 
 
 def test_native_semantic_audit_includes_throwing_gap_support(tmp_path, monkeypatch):
-    if not (SDK / 'dotnet').is_file() or not sorted((SDK / 'sdk').glob('*')):
-        pytest.skip('Unity .NET SDK toolchain is unavailable')
     from grea.development import csharp
-    resolve = csharp._resolve_toolchain
-    monkeypatch.setattr(csharp, '_resolve_toolchain', lambda: resolve({'dotnet': str(SDK / 'dotnet'), 'sdkRoot': sorted((SDK / 'sdk').glob('*'))[-1]}))
-    refs = sorted((SDK / 'packs/Microsoft.NETCore.App.Ref').glob('*/ref/net*/*.dll'))
-    if not refs:
-        pytest.skip('SDK reference assemblies unavailable')
+    sdk = require_sdk()
+    monkeypatch.setattr(csharp, '_resolve_toolchain', lambda: sdk.tools)
     from grea.recovery.code.wasm.wasm_state_ir import lower, _lower
     integer = dict(identity='int', storage='int', type='int')
     empty = dict(identity='void', storage='void', type='void')
@@ -225,19 +217,16 @@ def test_native_semantic_audit_includes_throwing_gap_support(tmp_path, monkeypat
     args = corpus(tmp_path, broken=source)
     support = tmp_path / 'corpus/Candidates/GreaGap.cs'
     support.write_bytes((Path(csharp.__file__).parents[1] / 'recovery/targets/unity_source/GreaGap.cs').read_bytes())
-    add_support(args, support, references=[dict(path=str(p), sha256=sha(p)) for p in refs])
+    add_support(args, support, references=[dict(path=str(p), sha256=sha(p)) for p in map(Path, sdk.references)])
     result = audit(args)
     assert result['semanticCompilation'] == 'aggregate_candidate'
     assert result['semanticErrors'] == {} and result['syntaxErrors'] == {}
 
 
 def test_native_roslyn_syntax_audit_counts_broken_files(tmp_path, monkeypatch):
-    if not (SDK / 'dotnet').is_file() or not sorted((SDK / 'sdk').glob('*')):
-        pytest.skip('Unity .NET SDK toolchain is unavailable')
     from grea.development import csharp
-    resolve = csharp._resolve_toolchain
-    sdk_root = sorted((SDK / 'sdk').glob('*'))[-1]
-    monkeypatch.setattr(csharp, '_resolve_toolchain', lambda: resolve({'dotnet': str(SDK / 'dotnet'), 'sdkRoot': sdk_root}))
+    sdk = require_sdk()
+    monkeypatch.setattr(csharp, '_resolve_toolchain', lambda: sdk.tools)
     result = audit(corpus(tmp_path))
     assert result['files'] == 2 and result['syntaxErrorFiles'] == 1
     assert result['typeKinds'].get('ClassDeclaration') == 2

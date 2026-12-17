@@ -2,6 +2,7 @@
 import json,hashlib,struct
 from pathlib import Path
 import pytest
+from dotnet_sdk import require_sdk
 from grea.recovery.code.wasm.wasm_generic_facts import arguments_key, class_arguments
 from grea.recovery.code.wasm.method_fragments import prepare
 from recovery.code.wasm.test_inherited_generic_accessors import fixture
@@ -112,9 +113,7 @@ def test_closed_receiver_proof_is_required_before_calling_original_parent():
 
 
 def test_native_closed_fields_and_nested_getters_preserve_targets_and_nulls(tmp_path):
-    import subprocess
-    sdk=Path('/Applications/Unity/Hub/Editor/6000.6.2f1/Unity.app/Contents/Resources/Scripting/DotNetSdk');compilers=sorted((sdk/'sdk').glob('*/Roslyn/bincore/csc.dll'));refs=sorted((sdk/'packs/Microsoft.NETCore.App.Ref').glob('*/ref/net*'));runtimes=sorted((sdk/'shared/Microsoft.NETCore.App').glob('*'))
-    if not compilers or not refs or not runtimes:pytest.skip('Installed .NET SDK unavailable')
+    sdk=require_sdk()
     a=tmp_path/'write';a.mkdir();write=json.loads(Path(prepare(field_fixture(a,store=True))['report']).read_text())['methods'][0]['source']
     a=tmp_path/'nested';a.mkdir();nested=json.loads(Path(prepare(nested_fixture(a))['report']).read_text())['methods'][0]['source']
     source='''namespace Example {
@@ -126,9 +125,8 @@ def test_native_closed_fields_and_nested_getters_preserve_targets_and_nulls(tmp_
     if(!object.ReferenceEquals(h,h.Write(x))||!object.ReferenceEquals(((Base<Host>)x).backing,h)||!object.ReferenceEquals(x.backing,other))return 1;
     var n=new NestedLeaf();n.backing=new Base<Host>();n.backing.backing=h;if(!object.ReferenceEquals(h,h.Nested(n)))return 2;
     try{h.Write(null);return 3;}catch(System.NullReferenceException){}n.backing=null;try{h.Nested(n);return 4;}catch(System.NullReferenceException){}return 0;} } }'''.replace('WRITE',write).replace('NESTED',nested)
-    p=tmp_path/'Probe.cs';p.write_text(source);dll=tmp_path/'Probe.dll';cp=subprocess.run([str(sdk/'dotnet'),str(compilers[-1]),'/nologo','/target:exe','/out:'+str(dll),*['/r:'+str(x)for x in refs[-1].glob('*.dll')],str(p)],capture_output=True,text=True,timeout=60);assert cp.returncode==0,cp.stdout+cp.stderr
-    (tmp_path/'Probe.runtimeconfig.json').write_text(json.dumps(dict(runtimeOptions=dict(tfm=refs[-1].name,framework=dict(name='Microsoft.NETCore.App',version=runtimes[-1].name)))))
-    rp=subprocess.run([str(sdk/'dotnet'),str(dll)],capture_output=True,text=True,timeout=30);assert rp.returncode==0,rp.stdout+rp.stderr
+    p=tmp_path/'Probe.cs';p.write_text(source)
+    sdk.run(sdk.compile(tmp_path/'Probe.dll',p))
 
 
 def test_definition_web_recheck_is_complete_lowering_and_rejects_unknown_calls():

@@ -1,12 +1,11 @@
 """Def/use scope, entry values and native execution of synthetic lifted methods."""
-import json
 import re
 import struct
-import subprocess
 from pathlib import Path
 
 import pytest
 
+from dotnet_sdk import require_sdk
 from grea.recovery.code.wasm.wasm_record_structures import instructions, tree
 from grea.recovery.code.wasm.wasm_state_ir import _lower, local_webs, lower
 
@@ -214,12 +213,7 @@ def test_generic_event_accessor_does_not_emit_an_illegal_method_call():
 
 
 def test_native_scope_and_entry_values_preserve_control_flow_and_call_order(tmp_path):
-    sdk=Path('/Applications/Unity/Hub/Editor/6000.6.2f1/Unity.app/Contents/Resources/Scripting/DotNetSdk')
-    compilers=sorted((sdk/'sdk').glob('*/Roslyn/bincore/csc.dll'))
-    ref_dirs=sorted((sdk/'packs/Microsoft.NETCore.App.Ref').glob('*/ref/net*'))
-    runtimes=sorted((sdk/'shared/Microsoft.NETCore.App').glob('*'))
-    if not(sdk/'dotnet').is_file()or not compilers or not ref_dirs or not runtimes:
-        pytest.skip('Installed Unity .NET SDK and runtime unavailable')
+    sdk=require_sdk()
     methods=[]
     def add(name,body,result=INT,parameters=None,signature='int n',**options):
         lifted=general(body,result,parameters,**options)
@@ -319,16 +313,8 @@ public class Probe : JoinBase {
     }
 }'''
     code=tmp_path/'Probe.cs';code.write_text(source)
-    assembly=tmp_path/'Probe.dll';rsp=tmp_path/'compile.rsp'
     gap_source=Path(__file__).resolve().parents[4]/'src/grea/recovery/targets/unity_source/GreaGap.cs'
-    rsp.write_text('\n'.join(['-nologo','-target:exe',f'-out:"{assembly}"',
-        *[f'-r:"{p}"'for p in sorted(ref_dirs[-1].glob('*.dll'))],f'"{code}"',f'"{gap_source}"']))
-    compiled=subprocess.run([str(sdk/'dotnet'),str(compilers[-1]),'@'+str(rsp)],capture_output=True,text=True,timeout=60)
-    assert compiled.returncode==0,compiled.stdout+compiled.stderr
-    (tmp_path/'Probe.runtimeconfig.json').write_text(json.dumps(dict(runtimeOptions=dict(
-        tfm=ref_dirs[-1].name,framework=dict(name='Microsoft.NETCore.App',version=runtimes[-1].name)))))
-    ran=subprocess.run([str(sdk/'dotnet'),str(assembly)],cwd=tmp_path,capture_output=True,text=True,timeout=30)
-    assert ran.returncode==0,ran.stdout+ran.stderr
+    sdk.run(sdk.compile(tmp_path/'Probe.dll',code,gap_source))
 def test_terminal_address_choice_preserves_the_instance_offset_and_static_load_on_its_own_branch():
     from grea.recovery.code.wasm.wasm_state_branches import conditional_field_load
     read,write=(0x20,4),(0x21,1)

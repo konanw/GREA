@@ -1,6 +1,7 @@
 """Metadata disposal never erases source data effects or unproved base behavior."""
 import hashlib
 import pytest
+from dotnet_sdk import require_sdk
 from grea.recovery.code.wasm.wasm_source_noops import recognize
 
 SIG=dict(params=[127,127],results=[])
@@ -153,11 +154,10 @@ def test_raw_unproved_or_inaccessible_base_is_not_an_empty_body(tmp_path,bad):
 
 
 def test_native_emitted_constructors_execute_base_and_preserve_exception(tmp_path):
-    import json,subprocess
+    import json
     from pathlib import Path
     from grea.recovery.code.wasm.owner_candidates import prepare
-    sdk=Path('/Applications/Unity/Hub/Editor/6000.6.2f1/Unity.app/Contents/Resources/Scripting/DotNetSdk');compilers=sorted((sdk/'sdk').glob('*/Roslyn/bincore/csc.dll'));refs=sorted((sdk/'packs/Microsoft.NETCore.App.Ref').glob('*/ref/net*'));runtimes=sorted((sdk/'shared/Microsoft.NETCore.App').glob('*'))
-    if not(sdk/'dotnet').is_file()or not compilers or not refs or not runtimes:pytest.skip('Installed .NET SDK unavailable')
+    sdk=require_sdk()
     root=tmp_path/'source';root.mkdir();r=json.loads(Path(prepare(raw_fixture(root))['report']).read_text());sources=[root/'out'/o['candidate']for o in r['owners']]
     # The base's body stays a dependency. Its non-returning source body cannot
     # be replaced by an empty constructor merely because the caller adds nothing.
@@ -168,10 +168,8 @@ def test_native_emitted_constructors_execute_base_and_preserve_exception(tmp_pat
     class Probe:Example.Child {public int Read(){return stored;}
     static int Main(){for(int i=0;i<20;i++)if(new Probe().Read()!=9)return 1;try{new ChildThrows();return 2;}catch(System.InvalidOperationException){}return 0;}}
     '''.replace('INITIALIZER',p['baseConstructor']['initializer']).replace('BODY',p['constructorBody'])
-    source=tmp_path/'Probe.cs';source.write_text(code);sources.append(source);assembly=tmp_path/'Probe.dll';rsp=tmp_path/'compile.rsp';rsp.write_text('\n'.join(['-nologo','-target:exe',f'-out:"{assembly}"',*[f'-r:"{x}"'for x in sorted(refs[-1].glob('*.dll'))],*[f'"{x}"'for x in sources]]))
-    compiled=subprocess.run([str(sdk/'dotnet'),str(compilers[-1]),'@'+str(rsp)],capture_output=True,text=True,timeout=60);assert compiled.returncode==0,compiled.stdout+compiled.stderr
-    (tmp_path/'Probe.runtimeconfig.json').write_text(json.dumps(dict(runtimeOptions=dict(tfm=refs[-1].name,framework=dict(name='Microsoft.NETCore.App',version=runtimes[-1].name)))))
-    run=subprocess.run([str(sdk/'dotnet'),str(assembly)],capture_output=True,text=True,timeout=30);assert run.returncode==0,run.stdout+run.stderr
+    source=tmp_path/'Probe.cs';source.write_text(code);sources.append(source)
+    sdk.run(sdk.compile(tmp_path/'Probe.dll',*sources))
 
 
 def generic_base_fixture(root,*,wrong_argument=False,wrong_method=False):

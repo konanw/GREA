@@ -3,9 +3,9 @@ import hashlib
 import json
 from pathlib import Path
 import struct
-import subprocess
 from types import SimpleNamespace
 import pytest
+from dotnet_sdk import require_sdk
 from grea.recovery.code.wasm.wasm_static_accessors import direct_static_read
 from grea.recovery.code.wasm.method_fragments import prepare
 from recovery.test_wasm_code_sources import section, uleb
@@ -162,8 +162,7 @@ def test_static_getter_can_expose_its_exact_field_under_a_managed_base_type(tmp_
 
 
 def test_native_static_reads_keep_identity_bits_initialization_and_failure(tmp_path):
-    sdk=Path('/Applications/Unity/Hub/Editor/6000.6.2f1/Unity.app/Contents/Resources/Scripting/DotNetSdk');compilers=sorted((sdk/'sdk').glob('*/Roslyn/bincore/csc.dll'));refs=sorted((sdk/'packs/Microsoft.NETCore.App.Ref').glob('*/ref/net*'));runtimes=sorted((sdk/'shared/Microsoft.NETCore.App').glob('*'))
-    if not(sdk/'dotnet').is_file()or not compilers or not refs or not runtimes:pytest.skip('Installed .NET SDK unavailable')
+    sdk=require_sdk()
     declarations=[]
     for kind in ('int','long','double','reference','bool'):
         root=tmp_path/kind;root.mkdir();r=json.loads(Path(prepare(fixture(root,kind=kind))['report']).read_text());bodies={m['metadataMethodIndex']:m['source']for m in r['methods']};ns='N'+kind;ctype='Host'if kind=='reference'else kind
@@ -177,10 +176,8 @@ def test_native_static_reads_keep_identity_bits_initialization_and_failure(tmp_p
       Nbool.Store.Set(true);if(!Nbool.Host.Run())return 6;Nbool.Store.Set(false);if(Nbool.Host.Run())return 7;
       if(Nint.Store.Starts!=1)return 8;try{Nfail.Host.Run();return 9;}catch(System.TypeInitializationException ex){if(!(ex.InnerException is System.InvalidOperationException))return 10;}return 0;
     }}'''
-    cs=tmp_path/'Probe.cs';cs.write_text(source);dll=tmp_path/'Probe.dll';rsp=tmp_path/'compile.rsp';rsp.write_text('\n'.join(['-nologo','-target:exe',f'-out:"{dll}"',*[f'-r:"{p}"'for p in sorted(refs[-1].glob('*.dll'))],f'"{cs}"']))
-    compiled=subprocess.run([str(sdk/'dotnet'),str(compilers[-1]),'@'+str(rsp)],capture_output=True,text=True,timeout=60);assert compiled.returncode==0,compiled.stdout+compiled.stderr
-    (tmp_path/'Probe.runtimeconfig.json').write_text(json.dumps(dict(runtimeOptions=dict(tfm=refs[-1].name,framework=dict(name='Microsoft.NETCore.App',version=runtimes[-1].name)))))
-    ran=subprocess.run([str(sdk/'dotnet'),str(dll)],capture_output=True,text=True,timeout=30);assert ran.returncode==0,ran.stdout+ran.stderr
+    cs=tmp_path/'Probe.cs';cs.write_text(source)
+    sdk.run(sdk.compile(tmp_path/'Probe.dll',cs))
 
 
 def test_read_proof_cannot_authorize_store_or_writable_reference():

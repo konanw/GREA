@@ -1,7 +1,8 @@
 """Sharing proofs preserve closed source identities, ABI and original bodies."""
-import hashlib,json,struct,subprocess
+import hashlib,json,struct
 from pathlib import Path
 import pytest
+from dotnet_sdk import require_sdk
 from grea.recovery.code.wasm.method_fragments import prepare
 from grea.recovery.code.wasm.wasm_generic_sharing import argument_proofs
 from recovery.code.wasm.test_source_call_adapters import fixture as wrapper_fixture
@@ -166,8 +167,7 @@ def test_nested_closed_instance_keeps_definition_and_each_argument_proof():
 
 
 def test_native_closed_enum_call_keeps_type_order_and_exception(tmp_path):
-    sdk=Path('/Applications/Unity/Hub/Editor/6000.6.2f1/Unity.app/Contents/Resources/Scripting/DotNetSdk');compilers=sorted((sdk/'sdk').glob('*/Roslyn/bincore/csc.dll'));refs=sorted((sdk/'packs/Microsoft.NETCore.App.Ref').glob('*/ref/net*'));runtime=sorted((sdk/'shared/Microsoft.NETCore.App').glob('*'))
-    if not compilers or not refs or not runtime:pytest.skip('Installed .NET SDK unavailable')
+    sdk=require_sdk()
     m=recovered(tmp_path/'source')['methods'][0];nested=recovered(tmp_path/'nested',nested=True)['methods'][0];typed=recovered(tmp_path/'typed',typed_parameter=True)['methods'][0]
     source='''namespace Example {public enum ActualCode {Zero,One}public struct Box<T>{}public class Host {
     public static int Calls;public static bool Fail;public static System.Type Expected=typeof(ActualCode);
@@ -177,7 +177,5 @@ def test_native_closed_enum_call_keeps_type_order_and_exception(tmp_path):
     public int Nested(int n){NESTED}
     public int Typed(ActualCode n){TYPED}
     public static int Main(){var h=new Host();foreach(int n in new[]{int.MinValue,-1,0,1,int.MaxValue}){Calls=0;if(h.Run(n)!=unchecked(n+1)||Calls!=1)return 1;Calls=0;if(h.Typed((ActualCode)n)!=unchecked(n+1)||Calls!=1)return 5;}Expected=typeof(Box<string>);Calls=0;if(h.Nested(13)!=14||Calls!=1)return 4;Expected=typeof(ActualCode);Fail=true;Calls=0;try{h.Run(7);return 2;}catch(System.InvalidOperationException){}return Calls==1?0:3;}}}'''.replace('BODY',m['source']).replace('NESTED',nested['source']).replace('TYPED',typed['source'])
-    p=tmp_path/'Probe.cs';p.write_text(source);dll=tmp_path/'Probe.dll';rsp=tmp_path/'compile.rsp';rsp.write_text('\n'.join(['-nologo','-target:exe',f'-out:"{dll}"',*[f'-r:"{x}"'for x in sorted(refs[-1].glob('*.dll'))],f'"{p}"']))
-    cp=subprocess.run([str(sdk/'dotnet'),str(compilers[-1]),'@'+str(rsp)],capture_output=True,text=True,timeout=60);assert cp.returncode==0,cp.stdout+cp.stderr
-    (tmp_path/'Probe.runtimeconfig.json').write_text(json.dumps(dict(runtimeOptions=dict(tfm=refs[-1].name,framework=dict(name='Microsoft.NETCore.App',version=runtime[-1].name)))))
-    cp=subprocess.run([str(sdk/'dotnet'),str(dll)],capture_output=True,text=True,timeout=30);assert cp.returncode==0,cp.stdout+cp.stderr
+    p=tmp_path/'Probe.cs';p.write_text(source)
+    sdk.run(sdk.compile(tmp_path/'Probe.dll',p))

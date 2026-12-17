@@ -1,9 +1,9 @@
 import json
 from pathlib import Path
-import subprocess
 
 import pytest
 
+from dotnet_sdk import describe, run_compiler
 from grea.kernel.io import write_json
 
 ENGINE = '''namespace UnityEngine { public class MonoBehaviour {} }'''
@@ -36,7 +36,8 @@ def compile_library(toolchain, name, source, out, references=()):
     src.write_text(source)
     args = [toolchain['dotnet'], toolchain['compiler'], '-nologo', '-target:library', '-nostdlib', '-out:' + str(out/(name + '.dll'))]
     args += ['-r:' + str(p) for p in refs[-1].glob('*.dll')] + ['-r:' + str(r) for r in references] + [str(src)]
-    subprocess.run(args, check=True, capture_output=True)
+    done = run_compiler(args)
+    assert done.returncode == 0, describe(done)
     return out/(name + '.dll')
 
 

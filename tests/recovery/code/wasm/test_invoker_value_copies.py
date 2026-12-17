@@ -1,8 +1,9 @@
 """Invoker-local byte copies must cover the exact by-value source record."""
-import hashlib,json,struct,subprocess
+import hashlib,json,struct
 from pathlib import Path
 from types import SimpleNamespace
 import pytest
+from dotnet_sdk import require_sdk
 from grea.recovery.code.wasm.wasm_virtual_dispatch import recognize
 from grea.recovery.code.wasm.method_fragments import prepare
 from recovery.test_wasm_code_sources import section, uleb
@@ -156,14 +157,11 @@ def test_callee_copy_never_relaxes_width_ref_or_abi(tmp_path,bad):
 
 
 def test_generated_interface_dispatch_copies_value_and_keeps_exceptions(tmp_path):
-    sdk=Path('/Applications/Unity/Hub/Editor/6000.6.2f1/Unity.app/Contents/Resources/Scripting/DotNetSdk');compilers=sorted((sdk/'sdk').glob('*/Roslyn/bincore/csc.dll'));refs=sorted((sdk/'packs/Microsoft.NETCore.App.Ref').glob('*/ref/net*'));runtimes=sorted((sdk/'shared/Microsoft.NETCore.App').glob('*'))
-    if not(sdk/'dotnet').is_file()or not compilers or not refs or not runtimes:pytest.skip('Installed .NET SDK unavailable')
+    sdk=require_sdk()
     r=json.loads(Path(prepare(fixture(tmp_path/'source'))['report']).read_text());body=r['methods'][0]['source']
     source='''namespace Example { public struct Vec {public float x,y,z,w;} public interface ISink {void Use(Vec v);}
     public class Sink:ISink {public int Calls;public bool Fail;public Vec Seen; public void Use(Vec v){Calls++;Seen=v;v.x=99;if(Fail)throw new System.InvalidOperationException();}}
     public class Host {public void Run(ISink sink,Vec v){ BODY }
     static int Main(){var h=new Host();var s=new Sink();var v=new Vec{x=1,y=-2,z=float.PositiveInfinity,w=float.NaN};h.Run(s,v);if(s.Calls!=1||v.x!=1||s.Seen.y!=-2||!float.IsPositiveInfinity(s.Seen.z)||!float.IsNaN(s.Seen.w))return 1;s.Fail=true;try{h.Run(s,v);return 2;}catch(System.InvalidOperationException){}try{h.Run(null,v);return 3;}catch(System.NullReferenceException){}return s.Calls==2?0:4;}}}'''.replace('BODY',body)
-    p=tmp_path/'Probe.cs';p.write_text(source);assembly=tmp_path/'Probe.dll';rsp=tmp_path/'compile.rsp';rsp.write_text('\n'.join(['-nologo','-target:exe',f'-out:"{assembly}"',*[f'-r:"{x}"'for x in sorted(refs[-1].glob('*.dll'))],f'"{p}"']))
-    c=subprocess.run([str(sdk/'dotnet'),str(compilers[-1]),'@'+str(rsp)],capture_output=True,text=True,timeout=60);assert c.returncode==0,c.stdout+c.stderr
-    (tmp_path/'Probe.runtimeconfig.json').write_text(json.dumps(dict(runtimeOptions=dict(tfm=refs[-1].name,framework=dict(name='Microsoft.NETCore.App',version=runtimes[-1].name)))))
-    ran=subprocess.run([str(sdk/'dotnet'),str(assembly)],capture_output=True,text=True,timeout=30);assert ran.returncode==0,ran.stdout+ran.stderr
+    p=tmp_path/'Probe.cs';p.write_text(source)
+    sdk.run(sdk.compile(tmp_path/'Probe.dll',p))

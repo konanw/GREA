@@ -1,5 +1,6 @@
 """Typed ref/out entry locations preserve writes, aliases and normal-return facts."""
 import pytest
+from dotnet_sdk import require_sdk
 from grea.recovery.code.wasm.wasm_state_ir import lower
 
 INT=dict(identity='int',storage='int',type='int')
@@ -308,10 +309,7 @@ def test_raw_signature_ref_modifier_and_wasm_pointer_abi(tmp_path, entry):
 
 
 def test_native_byref_aliases_snapshot_before_write_and_exception_order(tmp_path):
-    import json,subprocess
-    from pathlib import Path
-    sdk=Path('/Applications/Unity/Hub/Editor/6000.6.2f1/Unity.app/Contents/Resources/Scripting/DotNetSdk');compilers=sorted((sdk/'sdk').glob('*/Roslyn/bincore/csc.dll'));refs=sorted((sdk/'packs/Microsoft.NETCore.App.Ref').glob('*/ref/net*'));runtimes=sorted((sdk/'shared/Microsoft.NETCore.App').glob('*'))
-    if not compilers or not refs or not runtimes:pytest.skip('Installed .NET SDK unavailable')
+    sdk=require_sdk()
     # p and q can alias. The first read must be captured before q is overwritten.
     body=recover('01017f200028020021032001410936020020030b',parameters=[param(),dict(INT,name='q',byRef='ref')],result=INT)['source']
     call=dict(metadataMethodIndex=7,name='Fail',owner='Probe',static=True,parameters=[],result=VOID,evidence={})
@@ -324,9 +322,8 @@ def test_native_byref_aliases_snapshot_before_write_and_exception_order(tmp_path
     static int Main() { foreach(int n in new[]{0,1,-1,int.MinValue,123456789}) foreach(int k in new[]{int.MinValue,-65,-32,-1,0,1,31,32,33,int.MaxValue}) { int z=n;Rotate(ref z,k);if((uint)z!=System.Numerics.BitOperations.RotateLeft((uint)n,k))return 6; } int p=5; if(Alias(ref p,ref p)!=5||p!=9)return 1;
     try{WriteFail(ref p);return 2;}catch(System.InvalidOperationException){}if(p!=3)return 3;
     Fill(out p,1);if(p!=1)return 4;Fill(out p,0);return p==2?0:5; } }'''.replace('BODY',body).replace('FAIL',fail).replace('BRANCH',branch).replace('ROTATE',rotate)
-    p=tmp_path/'Probe.cs';p.write_text(source);dll=tmp_path/'Probe.dll';cp=subprocess.run([str(sdk/'dotnet'),str(compilers[-1]),'/nologo','/target:exe','/out:'+str(dll),*['/r:'+str(x)for x in refs[-1].glob('*.dll')],str(p)],capture_output=True,text=True,timeout=60);assert cp.returncode==0,cp.stdout+cp.stderr
-    (tmp_path/'Probe.runtimeconfig.json').write_text(json.dumps(dict(runtimeOptions=dict(tfm=refs[-1].name,framework=dict(name='Microsoft.NETCore.App',version=runtimes[-1].name)))))
-    rp=subprocess.run([str(sdk/'dotnet'),str(dll)],capture_output=True,text=True,timeout=30);assert rp.returncode==0,rp.stdout+rp.stderr
+    p=tmp_path/'Probe.cs';p.write_text(source)
+    sdk.run(sdk.compile(tmp_path/'Probe.dll',p))
 
 
 def test_rotate_in_byref_body_uses_portable_unsigned_shifts():

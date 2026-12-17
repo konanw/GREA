@@ -1,11 +1,10 @@
 """Symbolic addresses must retain their source location and managed root scope."""
-import json
 import re
-import subprocess
 from pathlib import Path
 
 import pytest
 
+from dotnet_sdk import require_sdk
 from grea.recovery.code.wasm.wasm_state_ir import _lower
 
 
@@ -58,12 +57,7 @@ def test_frame_select_keeps_distinct_locations_unresolved_instead_of_emitting_a_
 
 
 def test_native_address_alias_mutation_order_null_and_partial_gap(tmp_path):
-    sdk=Path('/Applications/Unity/Hub/Editor/6000.6.2f1/Unity.app/Contents/Resources/Scripting/DotNetSdk')
-    compilers=sorted((sdk/'sdk').glob('*/Roslyn/bincore/csc.dll'))
-    refs=sorted((sdk/'packs/Microsoft.NETCore.App.Ref').glob('*/ref/net*'))
-    runtimes=sorted((sdk/'shared/Microsoft.NETCore.App').glob('*'))
-    if not(sdk/'dotnet').is_file()or not compilers or not refs or not runtimes:
-        pytest.skip('Installed .NET SDK unavailable')
+    sdk=require_sdk()
     source='''using System;
 public class Payload { public int Value; }
 public class Probe {
@@ -87,13 +81,6 @@ public class Probe {
         return 0;
     }
 }'''.replace('ADDRESS',address_method()['source']).replace('FRAME',frame_select(partial=True)['source'])
-    code=tmp_path/'Probe.cs';code.write_text(source);assembly=tmp_path/'Probe.dll';rsp=tmp_path/'compile.rsp'
+    code=tmp_path/'Probe.cs';code.write_text(source)
     gap=Path(__file__).resolve().parents[4]/'src/grea/recovery/targets/unity_source/GreaGap.cs'
-    rsp.write_text('\n'.join(['-nologo','-target:exe',f'-out:"{assembly}"',
-        *[f'-r:"{p}"'for p in sorted(refs[-1].glob('*.dll'))],f'"{code}"',f'"{gap}"']))
-    compiled=subprocess.run([str(sdk/'dotnet'),str(compilers[-1]),'@'+str(rsp)],capture_output=True,text=True,timeout=60)
-    assert compiled.returncode==0,compiled.stdout+compiled.stderr
-    (tmp_path/'Probe.runtimeconfig.json').write_text(json.dumps(dict(runtimeOptions=dict(
-        tfm=refs[-1].name,framework=dict(name='Microsoft.NETCore.App',version=runtimes[-1].name)))))
-    ran=subprocess.run([str(sdk/'dotnet'),str(assembly)],cwd=tmp_path,capture_output=True,text=True,timeout=30)
-    assert ran.returncode==0,ran.stdout+ran.stderr
+    sdk.run(sdk.compile(tmp_path/'Probe.dll',code,gap))

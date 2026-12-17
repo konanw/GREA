@@ -1,10 +1,9 @@
 """Frame type identity and conservative constructor emission, with native controls."""
-import json
-import subprocess
 from pathlib import Path
 
 import pytest
 
+from dotnet_sdk import require_sdk
 from grea.recovery.code.wasm.owner_lowering import unavailable_base_initializers
 from grea.recovery.code.wasm.wasm_state_ir import lower, _lower
 from recovery.code.wasm.test_wasm_state_ir import HELPER, INT, VOID
@@ -258,9 +257,7 @@ def unavailable_partial_constructor(partial=True):
 
 
 def test_native_frame_bits_by_ref_updates_and_constructor_adapter(tmp_path):
-    sdk=Path('/Applications/Unity/Hub/Editor/6000.6.2f1/Unity.app/Contents/Resources/Scripting/DotNetSdk')
-    compilers=sorted((sdk/'sdk').glob('*/Roslyn/bincore/csc.dll'));refs=sorted((sdk/'packs/Microsoft.NETCore.App.Ref').glob('*/ref/net*'));runtimes=sorted((sdk/'shared/Microsoft.NETCore.App').glob('*'))
-    if not(sdk/'dotnet').is_file()or not compilers or not refs or not runtimes:pytest.skip('Installed .NET SDK unavailable')
+    sdk=require_sdk()
     methods=['public static int Ref(Bucket<int> value) { '+generic_frame()[0]['source']+' }',
              'public static int Out(Bucket<int> value) { '+generic_frame('out')[0]['source']+' }',
              'public static string Wide(ulong value) { '+wide_frame()['source']+' }',
@@ -294,14 +291,9 @@ public class Probe {
     return 0;
   }
 }'''
-    code=tmp_path/'Probe.cs';code.write_text(source);assembly=tmp_path/'Probe.dll';rsp=tmp_path/'compile.rsp'
+    code=tmp_path/'Probe.cs';code.write_text(source)
     gap=Path(__file__).resolve().parents[4]/'src/grea/recovery/targets/unity_source/GreaGap.cs'
-    rsp.write_text('\n'.join(['-nologo','-target:exe',f'-out:"{assembly}"',*[f'-r:"{p}"'for p in sorted(refs[-1].glob('*.dll'))],f'"{code}"',f'"{gap}"']))
-    compiled=subprocess.run([str(sdk/'dotnet'),str(compilers[-1]),'@'+str(rsp)],capture_output=True,text=True,timeout=60)
-    assert compiled.returncode==0,compiled.stdout+compiled.stderr
-    (tmp_path/'Probe.runtimeconfig.json').write_text(json.dumps(dict(runtimeOptions=dict(tfm=refs[-1].name,framework=dict(name='Microsoft.NETCore.App',version=runtimes[-1].name)))))
-    ran=subprocess.run([str(sdk/'dotnet'),str(assembly)],cwd=tmp_path,capture_output=True,text=True,timeout=30)
-    assert ran.returncode==0,ran.stdout+ran.stderr
+    sdk.run(sdk.compile(tmp_path/'Probe.dll',code,gap))
 
 
 def test_scalar_record_frame_receiver_preserves_mutation_and_raw_bits(tmp_path):

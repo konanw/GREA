@@ -1,8 +1,6 @@
 """Cached closure identity survives static layouts and register aliases."""
-import json
-import subprocess
-from pathlib import Path
 import pytest
+from dotnet_sdk import require_sdk
 from grea.recovery.code.wasm.wasm_state_ir import lower
 
 
@@ -47,9 +45,7 @@ def test_cached_receiver_cannot_substitute_this_for_direct_virtual_dispatch():
 
 
 def test_native_cached_delegate_retains_each_target_instance(tmp_path):
-    sdk=Path('/Applications/Unity/Hub/Editor/6000.6.2f1/Unity.app/Contents/Resources/Scripting/DotNetSdk')
-    compilers=sorted((sdk/'sdk').glob('*/Roslyn/bincore/csc.dll'));refs=sorted((sdk/'packs/Microsoft.NETCore.App.Ref').glob('*/ref/net*'));runtimes=sorted((sdk/'shared/Microsoft.NETCore.App').glob('*'))
-    if not(sdk/'dotnet').is_file()or not compilers or not refs or not runtimes:pytest.skip('Installed .NET SDK unavailable')
+    sdk=require_sdk()
     source='''namespace Game {
 public delegate int Callback(int n);
 public class Cache {
@@ -73,10 +69,5 @@ public class Caller {
     }
 }}
 '''.replace('STATIC_BODY',cached_delegate(static=True)['source']).replace('BODY',cached_delegate()['source'])
-    probe=tmp_path/'Probe.cs';probe.write_text(source);assembly=tmp_path/'Probe.dll';rsp=tmp_path/'compile.rsp'
-    rsp.write_text('\n'.join(['-nologo','-target:exe',f'-out:"{assembly}"',*[f'-r:"{p}"'for p in sorted(refs[-1].glob('*.dll'))],f'"{probe}"']))
-    compiled=subprocess.run([str(sdk/'dotnet'),str(compilers[-1]),'@'+str(rsp)],capture_output=True,text=True,timeout=60)
-    assert compiled.returncode==0,compiled.stdout+compiled.stderr
-    (tmp_path/'Probe.runtimeconfig.json').write_text(json.dumps(dict(runtimeOptions=dict(tfm=refs[-1].name,framework=dict(name='Microsoft.NETCore.App',version=runtimes[-1].name)))))
-    ran=subprocess.run([str(sdk/'dotnet'),str(assembly)],cwd=tmp_path,capture_output=True,text=True,timeout=30)
-    assert ran.returncode==0,ran.stdout+ran.stderr
+    probe=tmp_path/'Probe.cs';probe.write_text(source)
+    sdk.run(sdk.compile(tmp_path/'Probe.dll',probe))

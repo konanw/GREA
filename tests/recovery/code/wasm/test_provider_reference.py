@@ -7,6 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from dotnet_sdk import describe, run_compiler
 from features.code.test_corpus_closure import library, toolchain
 from grea.development.csharp import build_roslyn_tool
 from grea.recovery.code.wasm.provider_reference import ProviderReferences, TOOL, inventory
@@ -79,9 +80,9 @@ def compiled_surfaces(tmp_path_factory):
                 source_path = directory/'Provider.cs'
                 source_path.write_text('namespace Vendor { '+code+' }')
                 dll = directory/'Provider.dll'
-                subprocess.run([tools['dotnet'], tools['compiler'], '-nologo', '-target:library', '-unsafe',
-                                '-out:'+str(dll), *['-r:'+str(r) for r in references], str(source_path)],
-                               capture_output=True, check=True, timeout=120)
+                done = run_compiler([tools['dotnet'], tools['compiler'], '-nologo', '-target:library', '-unsafe',
+                                     '-out:'+str(dll), *['-r:'+str(r) for r in references], str(source_path)], timeout=120)
+                assert done.returncode == 0, describe(done)
             else:
                 dll = library(tools, references, root/name, 'Provider', 'namespace Vendor { '+code+' }')
             policy = SimpleNamespace(names={0:('Vendor','Endpoint'),1:('Vendor','Callback')},

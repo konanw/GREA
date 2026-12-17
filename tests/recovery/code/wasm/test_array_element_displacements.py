@@ -1,8 +1,6 @@
 """Typed element locations retain the array header through folded arithmetic."""
-import json
-from pathlib import Path
-import subprocess
 import pytest
+from dotnet_sdk import require_sdk
 from grea.recovery.code.wasm.wasm_state_ir import lower, ELEMENT_SIZES
 from grea.recovery.code.wasm.wasm_state_methods import MEMORY
 from recovery.code.wasm.test_wasm_forwarders import leb
@@ -84,9 +82,7 @@ def test_saved_element_address_survives_read_modify_write():
 
 
 def test_native_indexers_preserve_bits_identity_bounds_and_evaluation_order(tmp_path):
-    sdk=Path('/Applications/Unity/Hub/Editor/6000.6.2f1/Unity.app/Contents/Resources/Scripting/DotNetSdk')
-    compilers=sorted((sdk/'sdk').glob('*/Roslyn/bincore/csc.dll'));refs=sorted((sdk/'packs/Microsoft.NETCore.App.Ref').glob('*/ref/net*'));runtimes=sorted((sdk/'shared/Microsoft.NETCore.App').glob('*'))
-    if not(sdk/'dotnet').is_file()or not compilers or not refs or not runtimes:pytest.skip('Installed .NET SDK unavailable')
+    sdk=require_sdk()
     calls={('direct',1,0):dict(metadataMethodIndex=1,name='GetArray',owner='Probe',static=True,parameters=[],result=dict(identity='array:int[]',storage='reference',type='int[]'),evidence={},methodInfoUnused=True),('direct',2,0):dict(metadataMethodIndex=2,name='GetIndex',owner='Probe',static=True,parameters=[],result=INT,evidence={},methodInfoUnused=True)}
     ordered=ir(const(0)+b'\x10\x01'+const(0)+b'\x10\x02'+const(2)+b'\x74\x6a'+const(16)+b'\x6a\x28\x02\x00',calls=calls)['source']
     source='''using System; public class Probe {
@@ -108,8 +104,5 @@ def test_native_indexers_preserve_bits_identity_bounds_and_evaluation_order(tmp_
         return 0;
       }
     }'''.replace('READ',ir(address('before')+bytes.fromhex('280200'))['source']).replace('ORDERED',ordered).replace('UPDATE',update_body()['source']).replace('BYREF',ir(address()+const(0)+b'\x10\x07',result=VOID,calls={('direct',7,0):bump()})['source'])
-    probe=tmp_path/'Probe.cs';probe.write_text(source);assembly=tmp_path/'Probe.dll';rsp=tmp_path/'compile.rsp'
-    rsp.write_text('\n'.join(['-nologo','-target:exe',f'-out:"{assembly}"',*[f'-r:"{p}"'for p in sorted(refs[-1].glob('*.dll'))],f'"{probe}"']))
-    compiled=subprocess.run([str(sdk/'dotnet'),str(compilers[-1]),'@'+str(rsp)],capture_output=True,text=True,timeout=60);assert compiled.returncode==0,compiled.stdout+compiled.stderr
-    (tmp_path/'Probe.runtimeconfig.json').write_text(json.dumps(dict(runtimeOptions=dict(tfm=refs[-1].name,framework=dict(name='Microsoft.NETCore.App',version=runtimes[-1].name)))))
-    ran=subprocess.run([str(sdk/'dotnet'),str(assembly)],cwd=tmp_path,capture_output=True,text=True,timeout=30);assert ran.returncode==0,ran.stdout+ran.stderr
+    probe=tmp_path/'Probe.cs';probe.write_text(source)
+    sdk.run(sdk.compile(tmp_path/'Probe.dll',probe))

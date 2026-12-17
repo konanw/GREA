@@ -8,6 +8,7 @@ import pytest
 
 from features.code.test_corpus_closure import library, toolchain
 from recovery.code.wasm.test_candidate_corpus import corpus_request, with_method_reviews
+from grea.host.roslyn import resolve_toolchain
 from grea.features.code.corpus_closure import compiler_runner
 from grea.recovery.code.wasm.corpus_closure import assembly_graph, close
 from grea.recovery.code.wasm.corpus_replay import check_binaries, freeze, index_methods, locked_manifest, replay
@@ -23,7 +24,9 @@ def test_portable_full_export_and_private_provider_surface(tmp_path):
     args = corpus_request(original)
     with_method_reviews(args, [(0, '0020002802080b', b'return null;')])
     tools, refs = toolchain()
-    compiler = {k:tools[k] for k in ('sdkVersion','hashes')}
+    # The replay compiles with the product's own toolchain, which need not be the one that builds the fixtures.
+    frozen = resolve_toolchain()
+    compiler = {k:frozen[k] for k in ('sdkVersion','hashes')}
     api = 'class Value { public static int Read() => 41; }'
     provider = library(tools, refs, original/'sdk', 'Provider', 'namespace Vendor { internal '+api+' }')
     public = library(tools, refs, original/'old', 'Provider', 'namespace Vendor { public '+api+' }')

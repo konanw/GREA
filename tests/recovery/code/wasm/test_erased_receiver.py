@@ -2,8 +2,8 @@
 import hashlib
 import json
 from pathlib import Path
-import subprocess
 import pytest
+from dotnet_sdk import require_sdk
 from grea.recovery.code.wasm.method_fragments import prepare
 from grea.recovery.code.wasm.wasm_state_ir import lower
 from recovery.code.wasm.test_state_fragments import fixture
@@ -75,26 +75,14 @@ def test_native_dead_receiver_keeps_operand_effects_and_call_order(tmp_path):
 
 
 def run_managed(tmp_path,source,*,library_source=None):
-    sdk=Path('/Applications/Unity/Hub/Editor/6000.6.2f1/Unity.app/Contents/Resources/Scripting/DotNetSdk')
-    compilers=sorted((sdk/'sdk').glob('*/Roslyn/bincore/csc.dll'));refs=sorted((sdk/'packs/Microsoft.NETCore.App.Ref').glob('*/ref/net*'));runtimes=sorted((sdk/'shared/Microsoft.NETCore.App').glob('*'))
-    if not(sdk/'dotnet').is_file()or not compilers or not refs or not runtimes:pytest.skip('Installed .NET SDK unavailable')
-    probe=tmp_path/'Probe.cs';probe.write_text(source);assembly=tmp_path/'Probe.dll';rsp=tmp_path/'compile.rsp'
-    references=[f'-r:"{p}"' for p in sorted(refs[-1].glob('*.dll'))]
+    sdk=require_sdk()
+    probe=tmp_path/'Probe.cs';probe.write_text(source)
+    references=[]
     if library_source is not None:
-        library=tmp_path/'FixtureLibrary.dll'
         lib_source=tmp_path/'FixtureLibrary.cs'
         lib_source.write_text(library_source)
-        lib_rsp=tmp_path/'library.rsp'
-        lib_rsp.write_text('\n'.join(['-nologo','-target:library',f'-out:"{library}"',*references,f'"{lib_source}"']))
-        compiled=subprocess.run([str(sdk/'dotnet'),str(compilers[-1]),'@'+str(lib_rsp)],capture_output=True,text=True,timeout=60)
-        assert compiled.returncode==0,compiled.stdout+compiled.stderr
-        references.append(f'-r:"{library}"')
-    rsp.write_text('\n'.join(['-nologo','-target:exe',f'-out:"{assembly}"',*references,f'"{probe}"']))
-    compiled=subprocess.run([str(sdk/'dotnet'),str(compilers[-1]),'@'+str(rsp)],capture_output=True,text=True,timeout=60)
-    assert compiled.returncode==0,compiled.stdout+compiled.stderr
-    (tmp_path/'Probe.runtimeconfig.json').write_text(json.dumps(dict(runtimeOptions=dict(tfm=refs[-1].name,framework=dict(name='Microsoft.NETCore.App',version=runtimes[-1].name)))))
-    ran=subprocess.run([str(sdk/'dotnet'),str(assembly)],cwd=tmp_path,capture_output=True,text=True,timeout=30)
-    assert ran.returncode==0,ran.stdout+ran.stderr
+        references=[sdk.compile(tmp_path/'FixtureLibrary.dll',lib_source,target='library')]
+    sdk.run(sdk.compile(tmp_path/'Probe.dll',probe,references=references))
 
 
 def test_core_object_gettype_never_selects_a_hidden_interface_member(tmp_path):

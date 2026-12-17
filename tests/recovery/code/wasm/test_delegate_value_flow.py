@@ -1,8 +1,9 @@
 """Delegate facts follow exact values, retaining snapshot identity and source ABI."""
-import hashlib,json,struct,subprocess
+import hashlib,json,struct
 from pathlib import Path
 from types import SimpleNamespace
 import pytest
+from dotnet_sdk import require_sdk
 from grea.recovery.code.wasm.method_fragments import prepare
 from grea.recovery.code.wasm.wasm_state_ir import lower
 from recovery.test_wasm_code_sources import section, uleb
@@ -157,8 +158,7 @@ def test_delegate_scalar_record_return_projects_original_bits():
 
 
 def test_generated_delegate_multicast_order_null_short_circuit_and_exception(tmp_path):
-    sdk=Path('/Applications/Unity/Hub/Editor/6000.6.2f1/Unity.app/Contents/Resources/Scripting/DotNetSdk');compilers=sorted((sdk/'sdk').glob('*/Roslyn/bincore/csc.dll'));refs=sorted((sdk/'packs/Microsoft.NETCore.App.Ref').glob('*/ref/net*'));runtimes=sorted((sdk/'shared/Microsoft.NETCore.App').glob('*'))
-    if not(sdk/'dotnet').is_file()or not compilers or not refs or not runtimes:pytest.skip('Installed .NET SDK unavailable')
+    sdk=require_sdk()
     report=json.loads(Path(prepare(fixture(tmp_path/'source'))['report']).read_text());run=report['methods'][0]['source'];factory=lower(result_call_body(),{},[],LONG,static=True,object_abi=True,calls={('direct',8,0):result_target()},call_signatures={1:dict(params=[127,126,127],results=[126])})['source']
     field=json.loads(Path(prepare(fixture(tmp_path/'field',foreign_field=True))['report']).read_text())['methods'][0]['source']
     closed_field=json.loads(Path(prepare(fixture(tmp_path/'closed-field',foreign_field=True,generic=True))['report']).read_text())['methods'][0]['source']
@@ -184,10 +184,8 @@ def test_generated_delegate_multicast_order_null_short_circuit_and_exception(tmp
       try{FromField(new Holder(),null,0);return 9;}catch(System.NullReferenceException){}
       try{FromClosedField(null,null,0);return 10;}catch(System.NullReferenceException){}
       Order=0;Callback fail=v=>{Order=Order*10+3;throw new System.InvalidOperationException();};try{Run(first+fail+last,null,1);return 5;}catch(System.InvalidOperationException){}return Order==13?0:6;}}}'''.replace('RUN',run).replace('FACTORY',factory).replace('EARLY',early).replace('FIELD',field).replace('CLOSED',closed_field)
-    p=tmp_path/'Probe.cs';p.write_text(code);assembly=tmp_path/'Probe.dll';rsp=tmp_path/'compile.rsp';rsp.write_text('\n'.join(['-nologo','-target:exe',f'-out:"{assembly}"',*[f'-r:"{x}"'for x in sorted(refs[-1].glob('*.dll'))],f'"{p}"']))
-    c=subprocess.run([str(sdk/'dotnet'),str(compilers[-1]),'@'+str(rsp)],capture_output=True,text=True,timeout=60);assert c.returncode==0,c.stdout+c.stderr
-    (tmp_path/'Probe.runtimeconfig.json').write_text(json.dumps(dict(runtimeOptions=dict(tfm=refs[-1].name,framework=dict(name='Microsoft.NETCore.App',version=runtimes[-1].name)))))
-    ran=subprocess.run([str(sdk/'dotnet'),str(assembly)],capture_output=True,text=True,timeout=30);assert ran.returncode==0,ran.stdout+ran.stderr
+    p=tmp_path/'Probe.cs';p.write_text(code)
+    sdk.run(sdk.compile(tmp_path/'Probe.dll',p))
 
 
 def test_raw_closed_delegate_signature_keeps_original_generic_argument(tmp_path):

@@ -3,9 +3,9 @@ import hashlib
 import json
 from pathlib import Path
 import struct
-import subprocess
 from types import SimpleNamespace
 import pytest
+from dotnet_sdk import require_sdk
 from grea.recovery.code.wasm.method_fragments import prepare
 from grea.recovery.code.wasm.wasm_state_ir import lower
 from grea.recovery.code.wasm.wasm_value_abi import scalar_record_field, operator_contract, wasm_type
@@ -129,9 +129,7 @@ def test_non_invocable_or_mismatched_operator_shapes_are_rejected(name,params,re
 
 
 def test_native_scalar_bits_calls_order_overflow_and_exceptions(tmp_path):
-    sdk=Path('/Applications/Unity/Hub/Editor/6000.6.2f1/Unity.app/Contents/Resources/Scripting/DotNetSdk')
-    compilers=sorted((sdk/'sdk').glob('*/Roslyn/bincore/csc.dll'));refs=sorted((sdk/'packs/Microsoft.NETCore.App.Ref').glob('*/ref/net*'));runtimes=sorted((sdk/'shared/Microsoft.NETCore.App').glob('*'))
-    if not(sdk/'dotnet').is_file()or not compilers or not refs or not runtimes:pytest.skip('Installed .NET SDK unavailable')
+    sdk=require_sdk()
     r=json.loads(Path(prepare(fixture(tmp_path/'source'))['report']).read_text());run,multiply=[m['source']for m in r['methods']]
     def call(name,ps,ret):return dict(metadataMethodIndex=7,name=name,owner='Example.Number',static=True,parameters=ps,result=ret,evidence={},**operator_contract(name,0x816,ps,ret))
     unary=lower(bytes.fromhex('002000410010070b'),{},[dict(RECORD,name='a')],RECORD,static=True,object_abi=True,calls={('direct',7,0):call('op_UnaryNegation',[RECORD],RECORD)})['source']
@@ -164,13 +162,8 @@ def test_native_scalar_bits_calls_order_overflow_and_exceptions(tmp_path):
         return Order==123&&Calls==1?0:5;
       }
     }}'''.replace('MULTIPLY',multiply).replace('RUN',run).replace('UNARY',unary).replace('CONVERT',convert).replace('ORDERED',ordered)
-    probe=tmp_path/'Probe.cs';probe.write_text(source);assembly=tmp_path/'Probe.dll';rsp=tmp_path/'compile.rsp'
-    rsp.write_text('\n'.join(['-nologo','-target:exe',f'-out:"{assembly}"',*[f'-r:"{p}"'for p in sorted(refs[-1].glob('*.dll'))],f'"{probe}"']))
-    compiled=subprocess.run([str(sdk/'dotnet'),str(compilers[-1]),'@'+str(rsp)],capture_output=True,text=True,timeout=60)
-    assert compiled.returncode==0,compiled.stdout+compiled.stderr
-    (tmp_path/'Probe.runtimeconfig.json').write_text(json.dumps(dict(runtimeOptions=dict(tfm=refs[-1].name,framework=dict(name='Microsoft.NETCore.App',version=runtimes[-1].name)))))
-    ran=subprocess.run([str(sdk/'dotnet'),str(assembly)],cwd=tmp_path,capture_output=True,text=True,timeout=30)
-    assert ran.returncode==0,ran.stdout+ran.stderr
+    probe=tmp_path/'Probe.cs';probe.write_text(source)
+    sdk.run(sdk.compile(tmp_path/'Probe.dll',probe))
 
 
 def test_generic_callee_uses_the_same_registered_scalar_record_abi(tmp_path):

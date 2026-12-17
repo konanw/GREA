@@ -9,6 +9,7 @@ import subprocess
 
 import pytest
 
+from dotnet_sdk import run_compiler
 from grea.recovery.code.js.code_drafts import prepare
 from recovery.code.js.test_code_draft_compile import toolchain
 
@@ -57,7 +58,7 @@ static void Main(){
     rsp = tmp_path/'check.rsp';target = tmp_path/'Check.dll'
     rsp.write_text('\n'.join(['-nologo', '-target:exe', '-out:"'+str(target)+'"',
         *['-r:"'+r+'"' for r in refs], *['"'+str(p)+'"' for p in paths]]))
-    compiled = subprocess.run([tools['dotnet'], tools['compiler'], '@'+str(rsp)], capture_output=True, text=True, timeout=120)
+    compiled = run_compiler([tools['dotnet'],tools['compiler'],'@'+str(rsp)],timeout=120)
     assert compiled.returncode == 0, compiled.stdout+compiled.stderr
     (tmp_path/'Check.runtimeconfig.json').write_text(json.dumps(dict(runtimeOptions=dict(tfm='net8.0', framework=dict(name='Microsoft.NETCore.App', version='8.0.0')))))
     result = subprocess.run([tools['dotnet'], str(target)], capture_output=True, text=True, timeout=60)

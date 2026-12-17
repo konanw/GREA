@@ -2,8 +2,8 @@
 import json
 from pathlib import Path
 import hashlib
-import subprocess
 import pytest
+from dotnet_sdk import require_sdk
 from grea.recovery.code.wasm.wasm_metadata_guards import MAX_INITIALIZERS, rewrite
 from grea.recovery.code.wasm.wasm_state_ir import lower
 from recovery.code.wasm.test_wasm_state_methods import field, leb
@@ -148,9 +148,7 @@ def test_missing_source_declaration_has_an_actionable_diagnostic(tmp_path):
 
 
 def test_native_generated_guard_preserves_store_and_exception_order(tmp_path):
-    sdk=Path('/Applications/Unity/Hub/Editor/6000.6.2f1/Unity.app/Contents/Resources/Scripting/DotNetSdk')
-    compilers=sorted((sdk/'sdk').glob('*/Roslyn/bincore/csc.dll'));refs=sorted((sdk/'packs/Microsoft.NETCore.App.Ref').glob('*/ref/net*'));runtimes=sorted((sdk/'shared/Microsoft.NETCore.App').glob('*'))
-    if not(sdk/'dotnet').is_file()or not compilers or not refs or not runtimes:pytest.skip('Installed .NET SDK unavailable')
+    sdk=require_sdk()
     call=dict(metadataMethodIndex=7,name='Mark',owner='Example.Host',static=True,parameters=[INT],result=VOID,evidence={})
     body=recover(bytes.fromhex('0020004101360208410141001007')+guard()+bytes.fromhex('200041023602084102410010070b'),calls={('direct',7,0):call})['source']
     code='''namespace Example { public class Host { public int Count; public static int Order; public static bool Fail;
@@ -159,7 +157,5 @@ def test_native_generated_guard_preserves_store_and_exception_order(tmp_path):
     public static int Main() { var h=new Host();h.Run();if(h.Count!=2||Order!=12)return 1;
     Order=0;Fail=true;h.Count=0;try {h.Run();return 2;}catch(System.InvalidOperationException){}
     return h.Count==1&&Order==1?0:3; } }}'''.replace('BODY',body)
-    p=tmp_path/'Program.cs';p.write_text(code);dll=tmp_path/'Program.dll'
-    cp=subprocess.run([str(sdk/'dotnet'),str(compilers[-1]),'/nologo','/target:exe','/out:'+str(dll),*['/r:'+str(x)for x in refs[-1].glob('*.dll')],str(p)],capture_output=True,text=True,timeout=60);assert cp.returncode==0,cp.stdout+cp.stderr
-    (tmp_path/'Program.runtimeconfig.json').write_text(json.dumps(dict(runtimeOptions=dict(tfm=refs[-1].name,framework=dict(name='Microsoft.NETCore.App',version=runtimes[-1].name)))))
-    rp=subprocess.run([str(sdk/'dotnet'),str(dll)],capture_output=True,text=True,timeout=30);assert rp.returncode==0,rp.stdout+rp.stderr
+    p=tmp_path/'Program.cs';p.write_text(code)
+    sdk.run(sdk.compile(tmp_path/'Program.dll',p))

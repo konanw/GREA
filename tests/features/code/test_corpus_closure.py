@@ -5,13 +5,13 @@ used. The test proves the closure mechanics, not any recovered behaviour.
 """
 import hashlib
 import json
-import shutil
 import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
+from dotnet_sdk import require_sdk, run_compiler
 from grea.kernel.errors import DevelopmentError
 
 VENDOR = '''namespace Vendor {
@@ -67,22 +67,16 @@ def sha(path):
 
 
 def toolchain():
-    if not shutil.which('dotnet'):
-        pytest.skip('Local .NET SDK required')
-    from grea.development.csharp import _resolve_toolchain
-    tools = _resolve_toolchain()
-    packs = sorted((Path(tools['sdkRoot']).parents[1]/'packs/Microsoft.NETCore.App.Ref').glob('8.*/ref/net8.0'))
-    if not packs:
-        pytest.skip('Local .NET 8 reference pack required')
-    return tools, sorted(packs[-1].glob('*.dll'))
+    sdk = require_sdk()
+    return sdk.tools, [Path(p) for p in sdk.references]
 
 
 def library(tools, references, directory, name, source, extra=()):
     directory.mkdir(parents=True, exist_ok=True)
     code = directory/(name+'.cs');code.write_text(source)
     target = directory/(name+'.dll')
-    done = subprocess.run([tools['dotnet'], tools['compiler'], '-nologo', '-target:library', '-out:'+str(target),
-                           *['-r:'+str(r) for r in [*references, *extra]], str(code)], capture_output=True, text=True, timeout=120)
+    done = run_compiler([tools['dotnet'], tools['compiler'], '-nologo', '-target:library', '-out:'+str(target),
+                           *['-r:'+str(r) for r in [*references, *extra]], str(code)], timeout=120)
     assert done.returncode == 0, done.stdout+done.stderr
     return target
 
