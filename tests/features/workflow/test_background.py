@@ -16,7 +16,7 @@ import pytest
 from jsonschema import Draft202012Validator
 
 from grea.contracts.flow import PROGRESS_DOCUMENT
-from grea.features.workflow import background, flow_runner
+from grea.features.workflow import background, flow_runner, flows
 from grea.host import processes
 
 from .sample import generate
@@ -264,6 +264,21 @@ def test_status_needs_a_run_directory(tmp_path):
     for name in ("run-status", "run-stop"):
         code, receipt = cli("workflow", name, "--run", tmp_path)
         assert code == 2 and "FLOW_NOT_FOUND" in receipt["diagnostics"]
+
+
+def test_a_run_of_another_version_can_still_be_read(bench, monkeypatch):
+    start(bench)
+    importing(bench)
+    assert cli("workflow", "run-stop", "--run", bench / "run")[0] == 0
+
+    def other(flow):
+        raise KeyError("a field this version of the run does not have")
+
+    steps = flows.module_of("to-project").steps()
+    for step in steps:
+        step.inputs = other
+    monkeypatch.setattr(flows.module_of("to-project"), "steps", lambda *document: steps)
+    assert attempts(query(bench))["import"] == ("interrupted", 1)
 
 
 def test_process_identity(tmp_path):

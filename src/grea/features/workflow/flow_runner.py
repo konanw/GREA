@@ -318,7 +318,7 @@ class Flow:
         for later in self.steps[position + 1:]:
             self.state["steps"].pop(later.id, None)
         parent = self.root / "steps" / f"{number:02d}-{step.id}"
-        row = dict(status="running", key=self.key(step), outputs={}, failures=self.record(step.id).get("failures", []), seconds=0)
+        row = dict(status="running", key=self.key(step), inputs=step.inputs(self), outputs={}, failures=self.record(step.id).get("failures", []), seconds=0)
         row["attempts"] = len(list(parent.glob("attempt-*"))) if parent.is_dir() else 0
         self.state["steps"][step.id] = row
         if row["attempts"] and (failure := step.recheck(self)):
@@ -386,7 +386,7 @@ class Flow:
                 steps.append(dict(id=step.id, status="planned", attempts=0, command=[]))
                 continue
             steps.append({key: row[key] for key in ("status", "attempts", "command", "seconds", "startedUtc", "directory",
-                                                    "outputs", "failures") if key in row} | dict(id=step.id, inputs=step.inputs(self)))
+                                                    "inputs", "outputs", "failures") if key in row} | dict(id=step.id))
         resume = ["grea", "workflow", "run-resume", "--run", str(self.root)]
         result = dict(contract=REPORT, flow=self.document["flow"], status=status, greaVersion=__version__, run=str(self.root),
                       product=dict(complete=complete, path=product, facts=facts),
