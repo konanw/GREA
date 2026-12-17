@@ -61,11 +61,14 @@ def validate(args, complete, request=None):
                 raise ValueError(f"Unknown provider: {provider}") from exc
         return
     if args[0] == "commands":
-        if len(args)>1 and args[1].isascii() and args[1] != "--json" and not args[1].startswith("<"):
-            if args[1] not in MODULES:
-                raise ValueError(f"Unknown module: {args[1]}")
-            if len(args)>2 and args[2] != "--json" and (args[1],args[2]) not in commands():
-                raise ValueError(f"Unknown action: {' '.join(args[1:3])}")
+        if unknown := {word for word in args[1:] if word.startswith("--")} - {"--all", "--json", "--help"}:
+            raise ValueError(f"Unknown options for grea commands: {', '.join(sorted(unknown))}")
+        words = [word for word in args[1:] if not word.startswith("--")]
+        if words and words[0].isascii() and not words[0].startswith("<"):
+            if words[0] not in MODULES:
+                raise ValueError(f"Unknown module: {words[0]}")
+            if len(words) > 1 and tuple(words[:2]) not in commands():
+                raise ValueError(f"Unknown action: {' '.join(words[:2])}")
         return
     if args[0] in {"mcp", "--help", "--version"} or args[0].startswith("<") or not args[0].isascii():
         return

@@ -23,15 +23,16 @@ Detailed references linked from this page are in Chinese.
 
 **How commands are written.** The commands here run in the source folder and start with `uv run grea`. If you use the installation package, open its `grea` folder and replace `uv run grea` with `uv run --no-project --python 3.12 python launch.py`. The rest stays the same. The example files used here are in `examples/`, in the source repository and in the package (from 2.1.1 on).
 
-**Finding commands.** There are more than four hundred commands. Most are low-level steps; you normally only need the ones on this page.
+**Finding commands.** There are more than four hundred commands. Most are low-level steps. You normally only need the common commands and the ones on this page.
 
 ```sh
 uv run grea commands
 uv run grea commands asset
 uv run grea commands source convert
+uv run grea commands --all
 ```
 
-These list all modules, the actions of one module, and the options, requirements and written files of one command.
+These list the common commands by task with the number of commands in each module (descriptions in Chinese), all actions of one module, the options, requirements and written files of one command, and every command. Commands outside the common list work as before.
 
 **Reading results.** Every command prints JSON. Look at `status` first:
 

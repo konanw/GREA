@@ -63,7 +63,7 @@ uv run grea qa steps-check --scenarios examples/qa/buy-item.json
 uv run grea build verify-payload-tree examples/cocos-shop outputs/shop/steps/02-convert/attempt-1/output/InputTree/source
 ```
 
-运行 `uv run grea commands` 查看全部模块，`uv run grea commands source convert` 查看某个命令的参数。
+运行 `uv run grea commands` 按任务查看常用命令，加 `--all` 查看全部，`uv run grea commands source convert` 查看某个命令的参数。
 
 ## 支持的来源
 

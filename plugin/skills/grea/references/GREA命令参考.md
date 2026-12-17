@@ -10,6 +10,83 @@
 
 标准回执含 product、version、command、status、exit_code、result 和 diagnostics。result 保留操作自己的材料和原生验证结果。0 表示本次调用成功，1 表示部分完成或有检查发现，2 表示错误，3 表示阻塞；外层退出码继承实际操作。
 
+## 常用命令
+
+`grea commands` 默认列出这些命令，`grea commands --all` 列出全部。清单只影响显示，其余命令照常可用；由其他命令的报告点名的步骤按报告执行。
+
+| 任务 | 命令 | 用途 |
+|---|---|---|
+| 从原包得到 Unity 工程 | `grea workflow to-project` | 一条命令把 Cocos 原包转成能打开的 Unity 工程 |
+| 从原包得到 Unity 工程 | `grea workflow run-resume` | 从上次完成的步骤继续一个流程 |
+| 从原包得到 Unity 工程 | `grea source unpack-wxapkg` | 解开微信小游戏包 |
+| 从原包得到 Unity 工程 | `grea source unpack-xapk` | 解开 APK 或 XAPK |
+| 从原包得到 Unity 工程 | `grea source convert` | 只做转换，支持 Cocos、Unity 等来源和全部选项 |
+| 从原包得到 Unity 工程 | `grea source inspect-unity` | 查看一个 Unity 资源文件里的对象 |
+| 从原包得到 Unity 工程 | `grea project native-import` | 启动 Unity 导入转换结果并核对 |
+| 从原包得到 Unity 工程 | `grea project merge-conversion` | 把多批转换结果合并到工程副本 |
+| 从原包得到 Unity 工程 | `grea asset check-conversion` | 检查转换后的工程，并给出对应的修复命令 |
+| 从原包得到 Unity 工程 | `grea code draft` | 把来源里的 JavaScript 代码导出为 C# 草稿 |
+| 分析材料 | `grea research inspect-target` | 清点文件或目录的内容、大小和校验值 |
+| 分析材料 | `grea research research-report` | 把调研证据整理成报告 |
+| 分析材料 | `grea code query-methods` | 在来源代码里查方法 |
+| 分析材料 | `grea evidence video-manifest` | 登记录屏文件的校验值、时长和音轨 |
+| 分析材料 | `grea evidence video-sheet` | 从录屏抽取带时间的画面拼图 |
+| 接收和修改工程 | `grea project inspect` | 查看工程的引擎、版本和资源 |
+| 接收和修改工程 | `grea project validate-unity-project` | 检查工程的目录、依赖和程序集 |
+| 接收和修改工程 | `grea project adopt-plan` | 计划把转换结果并入现有工程 |
+| 接收和修改工程 | `grea project adopt-apply` | 执行并入计划，并在 Unity 中核对 |
+| 接收和修改工程 | `grea project adopt-rollback` | 撤销中断的并入 |
+| 接收和修改工程 | `grea prefab intake-plan` | 计划向现有工程新增 Prefab |
+| 接收和修改工程 | `grea prefab intake-apply` | 执行新增 Prefab 的计划 |
+| 接收和修改工程 | `grea prefab intake-rollback` | 撤销新增的 Prefab |
+| 接收和修改工程 | `grea project unity-plan` | 计划一次 Unity 操作，例如修改 Prefab、移动资源、构建 macOS 包 |
+| 接收和修改工程 | `grea project unity-apply` | 执行 Unity 操作计划 |
+| 接收和修改工程 | `grea project unity-recover` | 恢复中断的 Unity 操作 |
+| 资源、界面和动画 | `grea asset references` | 列出工程里的资源引用 |
+| 资源、界面和动画 | `grea asset image-inspect` | 查看图片信息 |
+| 资源、界面和动画 | `grea asset image-compress` | 无损压缩 PNG |
+| 资源、界面和动画 | `grea asset spine-upgrade` | 把 Spine 3.8 数据升级到 4.3 |
+| 资源、界面和动画 | `grea ui inspect` | 读取 Prefab 的界面结构 |
+| 资源、界面和动画 | `grea ui theme-assets` | 检查并打包换皮图片 |
+| 资源、界面和动画 | `grea ui visual-audit` | 检查运行画面里的白块、重叠文字和丢失图片 |
+| 资源、界面和动画 | `grea ui frame-compare` | 逐帧比较两段画面 |
+| 资源、界面和动画 | `grea anim compare` | 逐帧比较动画与参考数据 |
+| 配置和代码 | `grea config schema-validate` | 按格式定义检查配置表 |
+| 配置和代码 | `grea config reference-audit` | 找出没有定义的文本编号、错误码和其他编号 |
+| 配置和代码 | `grea code rewrite-plan` | 计划一次工程代码重写 |
+| 配置和代码 | `grea code rewrite-run` | 运行代码重写任务，可中断后继续 |
+| 配置和代码 | `grea code rewrite-status` | 查看代码重写进度 |
+| 游戏服务端 | `grea server server-go-project` | 新建 Go 游戏服务端 |
+| 游戏服务端 | `grea server framework-sync` | 更新项目里的服务端框架副本 |
+| 游戏服务端 | `grea server framework-check` | 确认框架副本没有被改动 |
+| 游戏服务端 | `grea server config-build` | 生成服务端与客户端的配置包 |
+| 游戏服务端 | `grea server check` | 检查格式、运行测试并试编译 Go 服务端 |
+| 游戏服务端 | `grea server local-bundle` | 生成随客户端发布的本地服务 |
+| 游戏服务端 | `grea server stack` | 生成开发用的部署包 |
+| 测试和验收 | `grea qa steps-check` | 检查测试步骤写得对不对 |
+| 测试和验收 | `grea qa viewport-stage` | 生成后台测试需要的视口组件 |
+| 测试和验收 | `grea qa viewport-player` | 生成固定画面尺寸的后台测试包 |
+| 测试和验收 | `grea qa player-run` | 启动构建好的游戏做冒烟测试 |
+| 测试和验收 | `grea qa progression-suite` | 按清单在后台批量运行测试 |
+| 测试和验收 | `grea qa ui-smoke-run` | 逐个打开窗口做冒烟测试 |
+| 测试和验收 | `grea qa report` | 合并测试结果并统计覆盖 |
+| 测试和验收 | `grea qa text-audit` | 找出显示给玩家的错误文字 |
+| 测试和验收 | `grea qa captures-compare` | 比较两次测试的截图 |
+| 测试和验收 | `grea qa performance-compare` | 比较两次性能测量 |
+| 测试和验收 | `grea evidence compare-traces` | 比较两份有序的事件记录 |
+| 测试和验收 | `grea workflow init-case` | 为一项任务建立验收记录 |
+| 测试和验收 | `grea evidence add-evidence` | 登记一份证据 |
+| 测试和验收 | `grea evidence record-verification` | 记录一项验收结论 |
+| 测试和验收 | `grea workflow case-status` | 查看验收结论和缺少的证据 |
+| 构建和交付 | `grea build payload-verify` | 按清单核对交付文件 |
+| 构建和交付 | `grea build package-windows-portable` | 把已构建的 Windows 版本封装成单个文件 |
+| 构建和交付 | `grea build package-backup-snapshot` | 备份工程用到的 Unity 包，供离线安装 |
+| 环境和诊断 | `grea system session` | 查看 GREA 的版本、安装位置和能力 |
+| 环境和诊断 | `grea system version` | 查看版本号 |
+| 环境和诊断 | `grea system doctor` | 检查外部工具是否已安装 |
+| 环境和诊断 | `grea system toolchain-check` | 检查恢复和开发功能能否使用 |
+| 环境和诊断 | `grea system space-preview` | 估算可以清理的磁盘空间，不删除文件 |
+
 ## system · 版本、能力、工具发现和环境诊断
 
 | 动作 | 必需参数 | 可选参数 |

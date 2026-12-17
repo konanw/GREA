@@ -7,6 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from grea.commands.interface import inventory
+from grea.features.common_commands import COMMON
 
 
 GUIDANCE_LABELS = {
@@ -40,6 +41,11 @@ def generate(root=ROOT):
         "标准回执含 product、version、command、status、exit_code、result 和 diagnostics。result 保留操作自己的材料和原生验证结果。0 表示本次调用成功，1 表示部分完成或有检查发现，2 表示错误，3 表示阻塞；外层退出码继承实际操作。",
         "",
     ]
+    lines += ["## 常用命令", "",
+              "`grea commands` 默认列出这些命令，`grea commands --all` 列出全部。清单只影响显示，其余命令照常可用；"
+              "由其他命令的报告点名的步骤按报告执行。", "", "| 任务 | 命令 | 用途 |", "|---|---|---|"]
+    lines += [f"| {task} | `grea {module} {action}` | {text} |" for task, entries in COMMON for module, action, text in entries]
+    lines.append("")
     for name, description in data["modules"].items():
         rows = [c for c in data["commands"] if c["module"] == name]
         lines += [f"## {name} · {description}", "", "| 动作 | 必需参数 | 可选参数 |",

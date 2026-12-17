@@ -13,6 +13,7 @@ from grea.common import GreaError
 from .catalog import commands
 from grea.contracts.command import nonfinite, parameters
 from grea.features.catalog import MODULES
+from grea.features.common_commands import COMMON
 
 
 def inventory(module=None, action=None):
@@ -30,13 +31,27 @@ def inventory(module=None, action=None):
     )
 
 
+def print_common():
+    """The default listing: common commands by task, then every module with its number of commands."""
+    total = sum(len(entries) for _, entries in COMMON)
+    print(f"常用命令（{total} 个）\n")
+    width = max(len(f"grea {module} {action}") for _, entries in COMMON for module, action, _ in entries)
+    for task, entries in COMMON:
+        print(task)
+        for module, action, text in entries:
+            print(f"  {f'grea {module} {action}':{width}}  {text}")
+        print()
+    print(f"全部模块（共 {len(commands())} 个命令）\n")
+
+
 def show_commands(argv):
     parser = argparse.ArgumentParser(
-        prog="grea commands", description="List commands, or inspect one command and its parameters."
+        prog="grea commands", description="List common commands by task, list modules, or inspect one command and its parameters."
     )
     parser.add_argument("module", choices=sorted(MODULES), nargs="?")
     parser.add_argument("action", nargs="?")
-    parser.add_argument("--json", action="store_true", help="Print machine-readable parameter descriptions")
+    parser.add_argument("--all", action="store_true", help="List every command instead of the common ones")
+    parser.add_argument("--json", action="store_true", help="Print machine-readable descriptions of all selected commands")
     args = parser.parse_args(argv)
     try:
         data = inventory(args.module, args.action)
@@ -50,10 +65,20 @@ def show_commands(argv):
         print(f"usage: grea {args.module} ACTION [parameters]")
         for item in data["commands"]:
             print(f"grea {item['module']} {item['action']}")
+    elif args.all:
+        for module, label in MODULES.items():
+            rows = [c for c in data["commands"] if c["module"] == module]
+            print(f"{module:10} {len(rows):3}  {label}")
+            for item in rows:
+                print(f"  grea {item['module']} {item['action']}")
     else:
+        print_common()
         for module, label in MODULES.items():
             total = sum(c["module"] == module for c in data["commands"])
             print(f"{module:10} {total:3}  {label}")
+        print("\ngrea commands 模块         列出该模块的全部命令")
+        print("grea commands 模块 动作    查看一个命令的参数")
+        print("grea commands --all        列出全部命令")
     return 0
 
 

@@ -63,7 +63,7 @@ uv run grea qa steps-check --scenarios examples/qa/buy-item.json
 uv run grea build verify-payload-tree examples/cocos-shop outputs/shop/steps/02-convert/attempt-1/output/InputTree/source
 ```
 
-Run `uv run grea commands` to list all modules (their short descriptions are in Chinese), or `uv run grea commands source convert` to see the options of one command.
+Run `uv run grea commands` to list the common commands by task (with short descriptions in Chinese), add `--all` to list every command, or run `uv run grea commands source convert` to see the options of one command.
 
 ## Supported sources
 
