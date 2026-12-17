@@ -63,7 +63,7 @@ class BundleTests(unittest.TestCase):
         with self.assertRaises(FileExistsError):release.prepare(self.tag,self.out)
 
     def test_release_notes_are_selected_from_the_committed_tag_specific_file(self):
-        note=self.root/'validation/release-notes'/f'{self.tag}.md'
+        note=self.root/'docs/release-notes'/f'{self.tag}.md'
         note.parent.mkdir(parents=True);note.write_text('Curated current changes.\n',encoding='utf-8')
         self.git('add','.');self.git('-c','commit.gpgsign=false','commit','-qm','release notes')
         release.prepare(self.tag,self.out)

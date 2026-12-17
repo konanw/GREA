@@ -1,5 +1,4 @@
-"""Keep the roadmap's resume point and the CI release policy aligned with the product."""
-import json
+"""Keep the CI release policy aligned with the product."""
 import re
 import unittest
 from fnmatch import fnmatchcase
@@ -9,12 +8,6 @@ import grea
 from conftest import SLOW, shard_files
 
 ROOT = Path(__file__).resolve().parents[2]
-
-
-def task_view():
-    text = (ROOT / 'proposals/lifecycle-roadmap.md').read_text(encoding='utf-8')
-    block = re.search(r'```manager-task-view\n(.*?)\n```', text, re.S)
-    return json.loads(block[1])
 
 
 def workflow_mapping(text):
@@ -45,25 +38,6 @@ def workflow_items(value):
     return [value]
 
 
-class RoadmapCurrentTests(unittest.TestCase):
-    def test_current_version_matches_the_product(self):
-        self.assertEqual(task_view()['currentVersion'], grea.__version__)
-
-    def assert_resume_task_exists(self, view):
-        task_id = view.get('activeImplementationTask') or view['lastCompletedImplementationTask']
-        ids = [task['id'] for task in view.get('tasks', [])]
-        self.assertEqual(ids.count(task_id), 1, task_id)
-
-    def test_resume_task_exists_exactly_once(self):
-        self.assert_resume_task_exists(task_view())
-
-    def test_without_an_active_task_the_last_completed_task_must_exist(self):
-        view = dict(task_view(), activeImplementationTask=None)
-        self.assert_resume_task_exists(view)
-        with self.assertRaises(AssertionError):
-            self.assert_resume_task_exists(dict(view, lastCompletedImplementationTask='missing-task'))
-
-
 class WorkflowCurrentTests(unittest.TestCase):
     def setUp(self):
         self.workflow = workflow_mapping((ROOT / '.github/workflows/ci.yml').read_text(encoding='utf-8'))
@@ -74,7 +48,7 @@ class WorkflowCurrentTests(unittest.TestCase):
         self.assertEqual(events['pull_request'], {})
         push = events['push']
         self.assertEqual(set(push), {'branches', 'tags'})
-        for kind, ref in (('branches', task_view()['currentBranch']), ('tags', f'v{grea.__version__}')):
+        for kind, ref in (('branches', 'main'), ('tags', f'v{grea.__version__}')):
             with self.subTest(kind=kind, ref=ref):
                 globs = workflow_items(push[kind])
                 self.assertTrue(any(fnmatchcase(ref, pattern) for pattern in globs), (ref, globs))

@@ -14,11 +14,11 @@ class TargetTests(unittest.TestCase):
    self.assertEqual(spec['args'][-1],'mcp')
 
  def test_projection_excludes_process_history_and_rewrites_external_links(self):
-  source={'README.md':(b'[report](validation/releases/report.json) [guide](docs/usage.md)',0o100644),
-          'validation/releases/report.json':(b'{}',0o100644),'docs/usage.md':(b'Guide',0o100644),
-          'proposals/design/plan.md':(b'Old process',0o100644),'tests/unity/reference-project/keep':(b'x',0o100644),'tests/test_old.py':(b'x',0o100644)}
+  source={'README.md':(b'[script](scripts/report.py) [guide](docs/usage.md)',0o100644),
+          'scripts/report.py':(b'pass',0o100644),'docs/usage.md':(b'Guide',0o100644),
+          'tests/unity/reference-project/keep':(b'x',0o100644),'tests/test_old.py':(b'x',0o100644)}
   files=product_projection.project(source,'a'*40)
-  self.assertNotIn('validation/releases/report.json',files);self.assertNotIn('proposals/design/plan.md',files)
+  self.assertNotIn('scripts/report.py',files)
   self.assertIn('tests/unity/reference-project/keep',files);self.assertNotIn('tests/test_old.py',files)
   self.assertIn(b'https://github.com/konanw/GREA/blob/'+b'a'*40,files['README.md'][0])
  def test_internal_sources_do_not_enter_a_public_projection(self):
@@ -26,7 +26,7 @@ class TargetTests(unittest.TestCase):
   from product_projection import project
   source = {'LICENSE': (b'license',0o100644)}
   private = ('src/grea/recovery/convert.py','src/grea/development/targets/Intake.cs',
-             'src/grea/features/asset/decoder.py','docs/history/recovery/old.md')
+             'src/grea/features/asset/decoder.py')
   source.update({name:(b'internal implementation',0o100644) for name in private})
   self.assertEqual(set(project(source,'a'*40)),{'LICENSE'})
   for name in private:
@@ -39,7 +39,7 @@ class TargetTests(unittest.TestCase):
   from audit_public_tree import inspect
   runtime = ('src/grea/features/asset/decoder.py', 'src/grea/recovery/targets/Editor.cs',
              'src/grea/kernel/io.py', 'src/grea/development/seed/.gitignore', 'schemas/development/spec.json')
-  omitted = ('tests/recovery/test_decoder.py', 'scripts/development/repair.py', 'docs/history/old.md')
+  omitted = ('tests/recovery/test_decoder.py', 'scripts/development/repair.py')
   source = {name: (b'sample', 0o100644) for name in (*runtime, *omitted)}
   self.assertEqual(set(product_projection.project(source, 'a'*40, bundle_runtime=True)), set(runtime))
   token = ('gh' + 'p_' + 'a'*36).encode()

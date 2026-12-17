@@ -1,4 +1,4 @@
-"""Layered import rules for src/grea (remediation plan §3.1, step A0).
+"""Layered import rules for src/grea.
 
 Every ``grea.*`` import, including imports deferred inside functions, is
 classified by the layer of the importing and the imported module.  Imports that

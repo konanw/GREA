@@ -1,9 +1,8 @@
 """GREA is project-agnostic and no longer names the repositories it absorbed.
 
-Retired repository names may appear only in frozen history, license texts and
+Retired repository names may appear only in license texts and
 ``grea.kernel.legacy_names`` (the single alias table that reads artifacts of
-earlier versions).  Game project names may not appear in any tracked file,
-frozen reports included: the public tree records evidence under neutral codes.
+earlier versions).  Game project names may not appear in any tracked file.
 """
 
 import re
@@ -16,7 +15,7 @@ from pathlib import Path
 from grea.kernel import legacy_names
 
 ROOT = Path(__file__).resolve().parents[2]
-FROZEN = ("validation/", "docs/history/", "licenses/", "src/grea/development/licenses/",
+FROZEN = ("licenses/", "src/grea/development/licenses/",
           "src/grea/kernel/legacy_names.py")
 OLD = ("bea" + "ver", "mon" + "key")
 RETIRED = re.compile(r"(?i)" + "|".join(OLD) + r"(?!patch)")
@@ -48,7 +47,7 @@ class NeutralNameTests(unittest.TestCase):
                     offenders.append(f"{name}:{number}")
         self.assertEqual(offenders[:20], [])
 
-    def test_project_names_absent_from_frozen_history_paths_too(self):
+    def test_project_names_absent_from_paths_too(self):
         self.assertEqual([n for n in tracked() if PROJECTS.search(n)], [])
 
 

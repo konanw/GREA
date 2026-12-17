@@ -3330,7 +3330,7 @@
       "side_effects": "Read-only; JSON plan to stdout.",
       "usage": "Unity generation: see docs/Unity工程生成与恢复.md.",
       "output_schema": "schemas/result.schema.json",
-      "tested_samples": "See docs/validation/2026-10-13-unity-m3.json for scoped evidence.",
+      "tested_samples": "Own generated projects in Unity 6000.6.2f1 on macOS; no other platform or existing game project.",
       "host_support": {
         "systems": [
           "Darwin",
@@ -3394,7 +3394,7 @@
       "side_effects": "Creates an isolated staged project, restores Unity dependencies and runs Editor; publishes only a new target.",
       "usage": "Unity generation: see docs/Unity工程生成与恢复.md.",
       "output_schema": "schemas/result.schema.json",
-      "tested_samples": "See docs/validation/2026-10-13-unity-m3.json for scoped evidence.",
+      "tested_samples": "Own generated projects in Unity 6000.6.2f1 on macOS; no other platform or existing game project.",
       "host_support": {
         "systems": [
           "Darwin",
@@ -3460,7 +3460,7 @@
       "side_effects": "Creates an isolated staged project, restores Unity dependencies and runs Editor; publishes only a new target.",
       "usage": "Unity generation: see docs/Unity工程生成与恢复.md.",
       "output_schema": "schemas/result.schema.json",
-      "tested_samples": "See docs/validation/2026-10-13-unity-m3.json for scoped evidence.",
+      "tested_samples": "Own generated projects in Unity 6000.6.2f1 on macOS; no other platform or existing game project.",
       "host_support": {
         "systems": [
           "Darwin",
@@ -3836,7 +3836,7 @@
       "side_effects": "Read explicit sources; create a new candidate directory only; never execute input JS or modify Unity",
       "usage": "grea run-tool with explicit --input/--output and --adapter; see plugin/skills/grea-recover/references/Cocos离线解析工具.md",
       "output_schema": "Versioned structural evidence JSON; see plugin/skills/grea-recover/references/Cocos离线解析工具.md",
-      "tested_samples": "Own synthetic success/failure inputs; private replay hashes and limitations in docs/validation/2026-10-16-project-tools.json",
+      "tested_samples": "Own synthetic success and failure inputs; other engine versions and real packages need their own check.",
       "execution": {
         "command": [
           "{python}",
@@ -3905,7 +3905,7 @@
       "side_effects": "Read explicit sources; create a new candidate directory only; never execute input JS or modify Unity",
       "usage": "grea run-tool with explicit --input/--output and --adapter; see plugin/skills/grea-recover/references/Cocos离线解析工具.md",
       "output_schema": "Versioned structural evidence JSON; see plugin/skills/grea-recover/references/Cocos离线解析工具.md",
-      "tested_samples": "Own synthetic success/failure inputs; private replay hashes and limitations in docs/validation/2026-10-16-project-tools.json",
+      "tested_samples": "Own synthetic success and failure inputs; other engine versions and real packages need their own check.",
       "execution": {
         "command": [
           "{python}",
@@ -3977,7 +3977,7 @@
       "side_effects": "Read explicitly selected source/metadata; create a new report; no inspected DLL execution or project mutation",
       "usage": "grea run-tool with explicit policy and source paths; see plugin/skills/grea-recover/references/Unity原生退出检查工具.md",
       "output_schema": "Versioned layer-separated evidence; input schemas generated under schemas/",
-      "tested_samples": "Own synthetic layouts/assemblies and isolated Editor/Mono Player; see docs/validation/2026-10-16-project-tools.json",
+      "tested_samples": "Own synthetic layouts and assemblies, plus an isolated Editor and Mono Player on macOS.",
       "execution": {
         "command": [
           "{python}",
@@ -4045,7 +4045,7 @@
       "side_effects": "Read explicitly selected source/metadata; create a new report; no inspected DLL execution or project mutation",
       "usage": "grea run-tool with explicit policy and source paths; see plugin/skills/grea-recover/references/Unity原生退出检查工具.md",
       "output_schema": "Versioned layer-separated evidence; input schemas generated under schemas/",
-      "tested_samples": "Own synthetic layouts/assemblies and isolated Editor/Mono Player; see docs/validation/2026-10-16-project-tools.json",
+      "tested_samples": "Own synthetic layouts and assemblies, plus an isolated Editor and Mono Player on macOS.",
       "execution": {
         "command": [
           "{python}",
@@ -4119,7 +4119,7 @@
       "side_effects": "Read explicit inputs; create candidate output directory, repeat identical candidates unchanged; refuse manual conflicts. Editor companion requires explicit isolated project and creates native assets.",
       "usage": "See plugin/skills/grea-develop/references/Unity工程生成与制作工具.md",
       "output_schema": "Versioned layer-separated evidence; input schemas generated under schemas/",
-      "tested_samples": "Own synthetic layouts/assemblies and isolated Editor/Mono Player; see docs/validation/2026-10-16-project-tools.json",
+      "tested_samples": "Own synthetic layouts and assemblies, plus an isolated Editor and Mono Player on macOS.",
       "execution": {
         "command": [
           "{python}",
@@ -4188,7 +4188,7 @@
       "side_effects": "Read explicit inputs; create candidate output directory, repeat identical candidates unchanged; refuse manual conflicts. Editor companion requires explicit isolated project and creates native assets.",
       "usage": "See plugin/skills/grea-develop/references/Unity工程生成与制作工具.md",
       "output_schema": "Versioned layer-separated evidence; input schemas generated under schemas/",
-      "tested_samples": "Own synthetic layouts/assemblies and isolated Editor/Mono Player; see docs/validation/2026-10-16-project-tools.json",
+      "tested_samples": "Own synthetic layouts and assemblies, plus an isolated Editor and Mono Player on macOS.",
       "execution": {
         "command": [
           "{python}",
@@ -4940,7 +4940,7 @@
       "side_effects": "Explicit receipt writes and bounded capability subprocess; no engineering writes, installation or upgrade.",
       "usage": "grea system toolchain-check --output NEW_DIRECTORY",
       "output_schema": "JSON readiness receipt; needs_action never means execution passed",
-      "tested_samples": "See validation/development/triad-skill-first-20261026.json",
+      "tested_samples": "Availability lookup only; it does not prove that a listed tool works on a given input.",
       "execution": {
         "command": [
           "{python}",

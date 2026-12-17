@@ -6,7 +6,7 @@
 | `commands.json`、技能内的 `GREA命令参考.md` | 各模块声明及共用参数解析器提供目录、字段帮助与操作条件。运行 `scripts/generate_command_reference.py`。 |
 | `tool-platform-matrix.json` | `registry.json` 提供工具、别名和平台声明。运行 `scripts/generate_platform_matrix.py`。矩阵记录静态声明。 |
 | `development/additive-intake-{2,3,4,5}.schema.json` | 历史 Schema 保留各版本的本地结构。`$defs.packageScript` 由 `src/grea/contracts/intake_packages.py` 定义，生成器覆盖并检查这个片段。 |
-| `development/`、`recovery/` 其余未登记为导出物的 Schema | 对应开发事务或恢复流程维护本地合同及消费者测试。`document-path-map.json` 和 `document-current-path-map.json` 由文档维护流程管理，记录迁移路径。 |
+| `development/`、`recovery/` 其余未登记为导出物的 Schema | 对应开发事务或恢复流程维护本地合同及消费者测试。|
 
 先改定义，再运行相应生成器。三个生成器都支持只读的 `--check`，检查其负责的导出物。`commands.json` 中的 `conditions`、`inputs`、`effects`、`nextSteps` 为可选说明字段，旧调用方可按需读取已知字段；条件必填规则仍由动作执行时校验。
 

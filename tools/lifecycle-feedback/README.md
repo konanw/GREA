@@ -54,4 +54,4 @@ bin/grea inspect-target "{\"path\":\"$grea_feedback_run/results\",\"max_files\":
 
 这些字段对应[现有交付清单](../../plugin/skills/grea-release/references/游戏构建与版本发布.md#5-清单与current晋升)，没有新建current、晋升候选或发版。清单/报告可能含本机绝对路径；外发需另作脱敏，当前不外发。
 
-LC1/LC2真实自有原生与键盘验证见[原生接续样例](../unity/lifecycle-sample/README.md)和[验收报告](../../validation/development/lifecycle-native.json)。它们与本例的模拟运营指标分开；原始provider、鼠标、正式视觉、完整游戏等价、未选平台及真实运营效果的限制继续保留。全生命周期当前状态见[唯一计划](../../proposals/lifecycle-roadmap.md)。
+LC1/LC2真实自有原生与键盘验证见[原生接续样例](../unity/lifecycle-sample/README.md)。它们与本例的模拟运营指标分开；原始provider、鼠标、正式视觉、完整游戏等价、未选平台及真实运营效果的限制继续保留。

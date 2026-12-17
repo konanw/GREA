@@ -62,7 +62,7 @@ GREA 的 `com.grea.*` 包（foundation、ui.ugui、editor）是**薄胶水**：�
 
 有限按压使用 `ButtonPressFeedback`，明确引用独立视觉子节点，点击区域保持稳定；业务仍由 Unity Button/CommandButton 拥有。退出、拖动、失焦、禁用应取消表现，其他指针不能释放当前按压；不将源引擎 Tween/输入缓存搬成通用框架。命令临时不可交互时保留原导航选择；完成不抢回用户或新弹窗已经取得的焦点。接口事件测试、操作系统键盘和鼠标分别验收，不能互相替代。
 
-基础包与两个自有不同结构消费者的当前实现和版本见 框架说明（[Unity 工程生成与制作工具](Unity工程生成与制作工具.md)），实证边界见 提炼验收（GREA 安装目录 `validation/releases/2026-10-16-unity-framework-extraction.json`）。合成战斗/拼图通过不能推出原游戏完整一致性、其他输入后端或其他平台已通过；品类玩法仍归各项目 Domain/Gameplay。
+基础包与两个自有不同结构消费者的当前实现和版本见 框架说明（[Unity 工程生成与制作工具](Unity工程生成与制作工具.md)）。合成战斗/拼图通过不能推出原游戏完整一致性、其他输入后端或其他平台已通过；品类玩法仍归各项目 Domain/Gameplay。
 
 ## 通用 Prefab
 

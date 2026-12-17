@@ -23,4 +23,4 @@
 
 `unity run`可执行同步Importer/Builder；异步PackageManager安装要用官方Editor binary batchmode且**不带-quit**，在EditorApplication.update轮询完成后退出。无Pipeline时不安装全局插件。不要手写场景/Prefab YAML。
 
-原始provider候选、GREA显式adopted工程、规则测试、构建、桌面输入、画面、存档、分发恢复是分开的验收项。修复后工程的Editor通过不能伪造原候选的native resume pass。当前执行记录在[生命周期计划](../../../proposals/lifecycle-roadmap.md)及validation/development对应报告；样例通过不代表任意真实游戏完成。
+原始provider候选、GREA显式adopted工程、规则测试、构建、桌面输入、画面、存档、分发恢复是分开的验收项。修复后工程的Editor通过不能伪造原候选的native resume pass。样例通过不代表任意真实游戏完成。

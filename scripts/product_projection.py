@@ -11,7 +11,7 @@ INTERNAL_PREFIXES = (
     # Engineering I/O moved from development/ to kernel/ in 1.2.0; keep it internal.
     'src/grea/kernel/io.py', 'src/grea/kernel/errors.py', 'src/grea/kernel/output_limits.py',
     'src/grea/kernel/owned_fs.py', 'src/grea/kernel/candidate_snapshot.py',
-    'tests/recovery/', 'tests/development/', 'docs/archive/', 'docs/history/',
+    'tests/recovery/', 'tests/development/',
     'examples/development/', 'schemas/development/', 'schemas/recovery/',
     'scripts/recovery/', 'scripts/development/', 'modules/grea-recovery/',
 )
@@ -31,7 +31,7 @@ def included(name, *, bundle_runtime=False):
     if name == 'scripts/sync_skill.py':
         return True
     return not (internal_source(name) or name.endswith('.gitignore') or
-                name.startswith(('.github/', 'scripts/', 'proposals/', 'validation/')) or
+                name.startswith(('.github/', 'scripts/')) or
                 name.startswith('tests/') and not name.startswith('tests/unity/'))
 
 

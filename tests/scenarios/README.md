@@ -5,9 +5,9 @@
 ## 静态检查
 
 ```sh
-python3 /path/Games/grea/bin/recovery check_game_build_skill --workspace-root /path/Games --json
-python3 /path/Games/grea/bin/recovery check_game_build_skill --workspace-root /path/Games --skill-dir /tmp/game-build-candidate --json
-python3 /path/Games/grea/tests/tools/test_check_game_build_skill.py
+uv run grea system check-skill --workspace-root . --json
+uv run grea system check-skill --workspace-root . --skill-dir ./candidate-skill --json
+uv run python -m pytest -q tests/tools/test_check_game_build_skill.py
 ```
 
 Python 3.9+，标准库，无安装/网络/Editor/收费调用。可从其他 cwd 执行。检查器只读指定工作区和技能，stdout 输出 JSON；0=静态检查通过，1=有契约问题，2=输入/解析错误。skill-creator 的 quick_validate 仍单独检查技能 frontmatter；本工具不替代它。
@@ -23,6 +23,6 @@ Python 3.9+，标准库，无安装/网络/Editor/收费调用。可从其他 cw
 1. 维护者从每条请求出发，读候选入口和实际需要的参考，记录其决定、所依据的段落、剩余歧义及是否扩大任务。不能只检查是否出现某个词。
 2. 保留各场景的 observed_decision、evidence、result 和 evaluation_method；`maintainer-walkthrough` 表示文档决策走查，不写成已运行独立 Agent 或游戏。
 3. 只有已获授权时才做独立 Agent 对照。评估输入只给 request/setup、技能及最小原始材料，不透露预期答案；用实际调用、产物、失败处理和范围检查结果。隔离测试目录，禁止场景自动获得收费、安装、发布权限。
-4. 记录候选文件指纹、结构结果、场景结论及未执行项到 `grea/docs/validation/<run-id>/`。发生失败修正权威条目，按影响范围重验；不要给每个反例新增一条全局禁止。
+4. 记录候选文件指纹、结构结果、场景结论及未执行项到仓库外的运行目录。发生失败修正权威条目，按影响范围重验；不要给每个反例新增一条全局禁止。
 
 新增场景优先覆盖真实误路由或遗漏行为，不增加重复同义测试。当前场景覆盖完整恢复、局部修复、素材复用/指定工具、目录重构、跨引擎、性能、预览、超时、分维度验收、原创排除和只评估不实施，以及工程标准的规划边界、技术栈例外、人工改动保护、重复生成与分发自包含性。

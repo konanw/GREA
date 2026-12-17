@@ -77,7 +77,7 @@ def write_manifest(out, manifest):
 def prepare(tag, out, require_tag=False):
     package, prerelease, sha, python = identity(tag, require_tag)
     files=source_files()  # Public audit remains a gate even though GitHub supplies source downloads.
-    changes=files.get(f"validation/release-notes/{tag}.md",(b"",0))[0].decode("utf-8")
+    changes=files.get(f"docs/release-notes/{tag}.md",(b"",0))[0].decode("utf-8")
     out.mkdir(parents=True, exist_ok=False)
     manifest = {'schema_version':2,'product':'grea','release_version':tag,
                 'package_version':package,'prerelease':prerelease,'source_revision':sha,
