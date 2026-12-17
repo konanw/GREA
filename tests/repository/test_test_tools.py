@@ -43,6 +43,13 @@ def test_a_compiler_error_is_never_repeated(tmp_path):
     assert (done.returncode, done.stdout.strip(), runs()) == (1, 'error CS0103', 1)
 
 
+@pytest.mark.parametrize('machine, single', [('arm64', True), ('aarch64', True), ('AMD64', False), ('x86_64', False)])
+def test_only_arm64_compiles_on_one_thread(tmp_path, monkeypatch, machine, single):
+    command, _ = compiler(tmp_path, 'print(sys.argv[1:])\n')
+    monkeypatch.setattr(dotnet_sdk.platform, 'machine', lambda: machine)
+    assert dotnet_sdk.run_compiler(command).stdout.strip() == ("['-parallel-']" if single else '[]')
+
+
 def test_versions_are_compared_as_numbers(tmp_path):
     for version in ('8.0.9', '8.0.34', '8.0.4'):
         (tmp_path / version).mkdir()

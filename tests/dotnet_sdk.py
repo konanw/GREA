@@ -7,6 +7,7 @@ import functools
 import json
 import os
 from pathlib import Path
+import platform
 import re
 import subprocess
 import warnings
@@ -96,9 +97,11 @@ def run_compiler(command, timeout=60):
 
     The .NET 8 runtime reads its method tables without a memory barrier. On ARM64 a compiler thread can therefore
     see an existing method as missing, throw MissingMethodException and abort, about once in a thousand runs. This
-    is https://github.com/dotnet/runtime/issues/120754, fixed for .NET 10 and 11 only. Compiler errors exit with 1
-    and are never repeated.
+    is https://github.com/dotnet/runtime/issues/120754, fixed for .NET 10 and 11 only. Compiling on one thread
+    avoids it, at about a tenth of a second per run. Compiler errors exit with 1 and are never repeated.
     """
+    if platform.machine().lower() in ('arm64', 'aarch64'):
+        command = [*command, '-parallel-']
     done = _run(command, timeout)
     if crashed(done.returncode):
         warnings.warn('The C# compiler process crashed and was started once more: ' + describe(done), stacklevel=2)
