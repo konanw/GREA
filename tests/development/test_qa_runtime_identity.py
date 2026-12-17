@@ -12,6 +12,7 @@ from grea.kernel.output_limits import digest_file
 from grea.development.qa_runtime import collect
 
 
+@unittest.skipIf(os.name == 'nt', 'Player control files are macOS only: they need POSIX locks and modes')
 class QaRuntimeLiveIdentityTests(unittest.TestCase):
     def setUp(self):
         self.fixture = fixtures.QaRuntimePrepareTests()

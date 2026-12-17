@@ -160,6 +160,8 @@ requires_posix_processes = pytest.mark.skipif(
 
 @pytest.fixture
 def suite(tmp_path, monkeypatch):
+    if os.name != "posix":
+        pytest.skip("the suite runs macOS Players from absolute POSIX paths")
     tmp_path = tmp_path.resolve()
     lock_dir = tmp_path / "slots"
     lock_dir.mkdir()
@@ -678,6 +680,7 @@ def test_prepare_requires_a_fresh_seed(suite):
     assert not events()
 
 
+@requires_posix_processes
 def test_player_arguments_drop_batchmode_only_in_the_foreground():
     paths = {name: Path("/") / name for name in ("run", "profile", "data", "scenario")}
     background = qa_progression.player_arguments(["-force-metal"], **paths)
@@ -703,6 +706,7 @@ def test_foreground_run_needs_a_visible_player_and_caps_workers(suite, tmp_path)
     assert results["visible"]["status"] == "passed", results["visible"]
 
 
+@requires_posix_processes
 def test_persistent_group_eperm_falls_back_to_the_owned_leader(monkeypatch):
     from grea.development import qa_progression_process as process_module
 

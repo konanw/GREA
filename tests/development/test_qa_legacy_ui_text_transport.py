@@ -1,5 +1,6 @@
 """The adapter uses an explicitly opted-in owned channel; loopback tests are not Unity input evidence."""
 import json
+import os
 import unittest
 from pathlib import Path
 
@@ -10,6 +11,7 @@ from grea.kernel.io import encoded, sha, write_json
 from .test_qa_virtual_pointer import MockPointerServer, VirtualPointerTests
 
 
+@unittest.skipIf(os.name == 'nt', 'Virtual pointer channels are macOS only: they need POSIX private files')
 class LegacyUiTextTransportTests(unittest.TestCase):
     def setUp(self):
         self.fixture = VirtualPointerTests()

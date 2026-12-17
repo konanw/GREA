@@ -1,6 +1,6 @@
 # GREA 生命周期与当前执行计划
 
-本文件是 GREA 产品计划。2026-12-16 起开发分支为 `GREA-release-2.1.0`（版本 2.1.0），已包含 `GREA-release-2.0.1`、`1.3.0` 与此前 `cocos-2.4`（自 `v1.2.4` 的 `7bb692dc` 接续）的全部提交；下列任务 ID、发布 ID 与历史实测按原身份保留。目标是从冻结的 Cocos 原始资料生成可编辑、可默认启动的 Unity 工程。每项通用功能通过对应验收后单独提交 Git。具体游戏资料与对照证据由样本项目持有。
+本文件是 GREA 产品计划。2026-12-17 起开发分支为公开仓库的 `main`（版本 2.1.0），已包含 `GREA-release-2.0.1`、`1.3.0` 与此前 `cocos-2.4`（自 `v1.2.4` 的 `7bb692dc` 接续）的全部提交；下列任务 ID、发布 ID 与历史实测按原身份保留。目标是从冻结的 Cocos 原始资料生成可编辑、可默认启动的 Unity 工程。每项通用功能通过对应验收后单独提交 Git。具体游戏资料与对照证据由样本项目持有。
 
 ## 压缩后从这里接续
 
@@ -11,7 +11,7 @@
   "schemaVersion": 1,
   "projectId": "grea",
   "updatedAt": "2026-12-16",
-  "currentBranch": "GREA-release-2.1.0",
+  "currentBranch": "main",
   "authority": "canonical-plan-owner; module unfinished tasks consolidated into this GREA source",
   "currentVersion": "2.1.0",
   "currentStage": "整包离线导出包含 1,696 个来源 Prefab 的导入指令和 325 条遮罩记录，Unity 已验证矩形与跨包图片遮罩裁剪。默认 Player 自动执行主包，场景启动前事件与 Canvas 已通过冷启动验证。数值 cc.tween 已接入 Unity 帧更新，来源血条方法的逐帧填充量和 Metal 像素已核对。157 组引擎定义已批量转换，覆盖 129 条主包直接成员路径。原始 Prefab 的实例化和对象池已在 Unity 验证。颜色和尺寸类通过来源对照，原包按钮样式在两种存档下均读回正确。触点坐标和窗口尺寸已在原生窗口验证。整包已扫描全部脚本的多层 cc 访问，包括别名和工厂返回值。两张原始模块表共 485 个工厂已编译至共享 C# 程序集，302 个成员可独立接入。两种存档均完成来源主包初始化，注册 910 个脚本。首场景的 17 个自定义组件已按 UUID 构造。两条存档路径都实际启用 13 个实例，来源加载逻辑和节点状态决定其余实例的激活时机。同批原始输入的独立工程已在新档完成开场及厨房入口操作，同档冷启动可回到主街并打开设置。WASM→C# 的 macOS 与 WebGL 启动路径及后续验证见 grea:T-wasm-startup-path-recovery。",

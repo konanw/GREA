@@ -98,7 +98,7 @@ def build(out, *, worktree=False, tag=None, runtime='bundled'):
         verify_archive(archive)
         result = dict(version=version,runtime=runtime,archive=ARCHIVE,sha256=sha256(archive),bytes=archive.stat().st_size,**identity)
         (stage/'plugin-build.json').write_bytes(encoded(result))
-        (stage/'SHA256SUMS').write_text(result['sha256']+'  '+ARCHIVE+'\n',encoding='utf-8')
+        (stage/'SHA256SUMS').write_text(result['sha256']+'  '+ARCHIVE+'\n',encoding='utf-8', newline='\n')
         stage.rename(out)
     return result
 

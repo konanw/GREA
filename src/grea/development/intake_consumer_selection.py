@@ -91,7 +91,7 @@ def _inputs(incoming, files, manifest_sha, evidence, spec):
                 _bad(path, 'Retained support needs actual source and compiled type identities')
             pins = evidence['retainedCompilerPins']
             matches = [p for p, h in pins.items() if h == files[path]['sha256']
-                       and p.endswith('/' + item['target'])]
+                       and Path(p).as_posix().endswith('/' + item['target'])]
             if len(matches) != 1:
                 _bad(path, 'Retained compiler support must have one exact target source pin')
             if (matches[0] + '.meta' not in pins or item['asmdef'] not in pins

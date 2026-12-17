@@ -14,7 +14,7 @@ from unittest import mock
 from grea.development.rewrite import merge, scheduler, serialized_types
 from grea.development.rewrite.merge import MISSING, Unmergeable, merge_documents, merge_values
 
-GIT = ['-c', 'user.name=t', '-c', 'user.email=t@localhost', '-c', 'commit.gpgsign=false']
+GIT = ['-c', 'user.name=t', '-c', 'user.email=t@localhost', '-c', 'commit.gpgsign=false', '-c', 'core.autocrlf=false']
 
 
 def git(repo, *args):
@@ -186,7 +186,7 @@ class SchedulerConflictGateTests(unittest.TestCase):
         git(self.integration, 'init', '-q')
         write(self.integration, {'manifest.json': json.dumps(dict(files=[dict(path='p', a=1, b=1)]), indent=2) + '\n'})
         git(self.integration, 'add', '-A'); git(self.integration, 'commit', '-q', '-m', 'base')
-        subprocess.run(['git', 'clone', '-q', str(self.integration), str(self.work)], check=True)
+        subprocess.run(['git', *GIT, 'clone', '-q', str(self.integration), str(self.work)], check=True)
         # The integration copy and the item edit the same field differently.
         write(self.integration, {'manifest.json': json.dumps(dict(files=[dict(path='p', a=2, b=1)]), indent=2) + '\n'})
         git(self.integration, 'commit', '-qam', 'ours')
@@ -343,6 +343,7 @@ class ApplyTransactionTests(ApplyIntegrityTests):
         again = merge.apply(self.run_dir, self.project, dry_run=True)
         self.assertEqual(merge.apply(self.run_dir, self.project, expect_plan=again['planSha256'])['status'], 'ok')
 
+    @unittest.skipIf(os.name == 'nt', 'Windows files have no executable bit')
     def test_transactions_get_distinct_directories_and_modes_follow_the_commit(self):
         self.start({'go.mod': 'module t\n', 'tool.sh': 'echo\n'})
         os.chmod(self.integration / 'tool.sh', 0o755); git(self.integration, 'add', '-A'); git(self.integration, 'commit', '-qm', 'x')

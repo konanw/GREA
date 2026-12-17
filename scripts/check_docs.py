@@ -54,5 +54,5 @@ def check(root):
 if __name__=='__main__':
     if '--write-catalog' in sys.argv:
         api=ROOT/'docs/接口与证据说明.md'
-        api.write_text(re.sub(r'<!-- operations:start -->.*?<!-- operations:end -->',lambda _:operation_table(),api.read_text(encoding='utf-8'),flags=re.S), encoding='utf-8')
+        api.write_text(re.sub(r'<!-- operations:start -->.*?<!-- operations:end -->',lambda _:operation_table(),api.read_text(encoding='utf-8'),flags=re.S), encoding='utf-8', newline='\n')
     result=check(ROOT);print(json.dumps(result,ensure_ascii=False,indent=2));raise SystemExit(0 if result['ok'] else 1)

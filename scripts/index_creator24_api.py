@@ -53,4 +53,4 @@ if __name__ == '__main__':
     rows = data.pop('pages')
     text = json.dumps(data, indent=2, ensure_ascii=False)[:-2] + ',\n  "pages": [\n'
     text += ',\n'.join('    ' + json.dumps(row, ensure_ascii=False, separators=(',', ':')) for row in rows)
-    args.output.write_text(text + '\n  ]\n}\n', encoding='utf-8')
+    args.output.write_text(text + '\n  ]\n}\n', encoding='utf-8', newline='\n')

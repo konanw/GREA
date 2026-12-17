@@ -1,7 +1,7 @@
 name: GREA
 on:
   push:
-    branches: ['v[0-9]*', 'GREA-release-*']
+    branches: [main]
     tags: ['v[0-9]*']
   pull_request:
 concurrency:
@@ -13,10 +13,34 @@ env:
   PYTHONUTF8: '1'
   PYTHONIOENCODING: utf-8
 jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884
+        with:
+          version: '0.12.21'
+          python-version: '3.12'
+      - run: uv sync --frozen --extra unity-visuals
+      - run: uv run python scripts/audit_public_tree.py
+      - run: uv run python scripts/generate_contracts.py --check
+      - run: uv run python scripts/generate_platform_matrix.py --check
+      - run: uv run python scripts/generate_command_reference.py --check
+      - run: uv run python scripts/check_docs.py
+      - run: uv run python scripts/check_semantic_docs.py
+      - run: uv run python scripts/render_brand_assets.py --check
   source:
+    # Each job runs one part of the suite; tests/conftest.py puts every test file in exactly one part.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ['1/5', '2/5', '3/5', '4/5', '5/5']
     runs-on: ubuntu-24.04
     env: &source-env
       GREA_TEST_CREATOR_ENGINE: ${{ github.workspace }}/.private/cocos-engine-3.8.8
+      GREA_TEST_SHARD: ${{ matrix.shard }}
     steps: &source-steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -75,35 +99,28 @@ jobs:
           git diff --exit-code HEAD -- tools/server-go/framework/go.mod tools/server-go/framework/go.sum
           printf 'GOMODCACHE=%s\n' "$GOMODCACHE" >> "$GITHUB_ENV"
       - run: npm ci --prefix tools/cocos --ignore-scripts --no-audit --no-fund
-      - run: uv run python scripts/audit_public_tree.py
-      - run: uv run python scripts/generate_contracts.py --check
-      - run: uv run python scripts/generate_platform_matrix.py --check
-      - run: uv run python scripts/generate_command_reference.py --check
-      - run: uv run python scripts/check_docs.py
-      - run: uv run python scripts/check_semantic_docs.py
-      - run: uv run python scripts/render_brand_assets.py --check
-      - name: Run the source test suite
+      - name: Run one part of the source test suite
         # faulthandler prints the stack of any test still running after 10 minutes; the step limit sends an
         # interrupt, after which pytest still writes the per-test JUnit report for the tests that finished.
-        timeout-minutes: 90
+        timeout-minutes: 40
         run: uv run python -m pytest -q -rs --durations=25 -o faulthandler_timeout=600 --junitxml=test-results/junit.xml tests
       - name: Keep per-test results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: source-tests-${{ runner.os }}
+          name: source-tests-${{ runner.os }}-${{ strategy.job-index }}
           path: test-results/junit.xml
           if-no-files-found: ignore
   source-windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ['1/8', '2/8', '3/8', '4/8', '5/8', '6/8', '7/8', '8/8']
     runs-on: windows-2025
-    # Advisory while establishing a native baseline.
-    continue-on-error: true
     env: *source-env
     steps: *source-steps
   bundle:
     runs-on: ubuntu-24.04
-    env:
-      GREA_PLUGIN_RUNTIME: ${{ github.event.repository.private && 'bundled' || 'pinned-git' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -112,22 +129,20 @@ jobs:
         with:
           version: '0.12.21'
           python-version: '3.12'
-      - run: uv run --frozen python scripts/build_plugin.py --runtime "$GREA_PLUGIN_RUNTIME" --out dist/plugin
-      - run: uv run --frozen python scripts/build_plugin.py --runtime "$GREA_PLUGIN_RUNTIME" --out dist/repeat
+      - run: uv run --frozen python scripts/build_plugin.py --out dist/plugin
+      - run: uv run --frozen python scripts/build_plugin.py --out dist/repeat
       - run: cmp dist/plugin/grea-plugin.zip dist/repeat/grea-plugin.zip
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: portable-plugin
           path: dist/plugin
   install:
+    # macOS has its own workflow: a runner that GitHub cannot supply must not hide these results.
     needs: bundle
-    env:
-      # Only the public projection needs to seed the pinned commit.
-      GREA_RUNTIME_SOURCE: ${{ !github.event.repository.private && github.workspace || '' }}
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, ubuntu-24.04, windows-2025]
+        os: [ubuntu-24.04, windows-2025]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -144,42 +159,7 @@ jobs:
       - run: uv sync --frozen --extra unity-visuals
       - run: uv run python scripts/verify_plugin.py --bundle dist/plugin/grea-plugin.zip --install-providers --report dist/reports/plugin-acceptance.json
       - run: uv run python -m pytest -q tests/host tests/repository/test_managed_providers.py
-      - if: runner.os == 'macOS'
-        run: uv run python -m pytest -q tests/development/test_qa_binding.py tests/development/test_qa_virtual_pointer.py -k "sandbox_exec_birth_phase or owned_launch_capture"
-      - if: runner.os == 'macOS'
-        run: |
-          uv run python scripts/testing/fetch-codex-client.py --out dist/test-client
-          uv run python scripts/verify_plugin_clients.py --bundle dist/plugin/grea-plugin.zip --client codex --codex-bin dist/test-client/codex --allow-network --report dist/reports/client-acceptance.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: acceptance-${{ matrix.os }}
           path: dist/reports
-  release:
-    if: startsWith(github.ref, 'refs/tags/')
-    needs: [source, install]
-    permissions:
-      contents: write
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884
-        with:
-          version: '0.12.21'
-          python-version: '3.12'
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
-        with:
-          name: portable-plugin
-          path: dist/plugin
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
-        with:
-          name: acceptance-macos-15
-          path: dist/plugin
-      - run: |
-          uv run --frozen python scripts/release.py prepare --require-tag --tag "$GITHUB_REF_NAME" --out dist/release
-          uv run --frozen python scripts/release.py attach-plugin --tag "$GITHUB_REF_NAME" --out dist/release --plugin-dir dist/plugin
-          uv run --frozen python scripts/release.py publish --tag "$GITHUB_REF_NAME" --out dist/release --repo "$GITHUB_REPOSITORY"
-        env:
-          GH_TOKEN: ${{ github.token }}

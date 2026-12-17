@@ -74,6 +74,6 @@ for name,value in paths.items():
  path=root/name;content=json.dumps(value,ensure_ascii=False,indent=2)+'\n'
  if a.check:
   if not path.exists() or path.read_text(encoding='utf-8')!=content:failed.append(name.removeprefix('schemas/'))
- else:path.parent.mkdir(parents=True,exist_ok=True);path.write_text(content, encoding='utf-8')
+ else:path.parent.mkdir(parents=True,exist_ok=True);path.write_text(content, encoding='utf-8', newline='\n')
 print(json.dumps({'ok':not failed,'drifted':failed,'written':[] if a.check else [name.removeprefix('schemas/') for name in paths]}))
 raise SystemExit(1 if failed else 0)

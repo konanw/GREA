@@ -13,6 +13,9 @@ import sys
 import uuid
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from shared_log import append_line
+
 
 def emit(**event):
     print(json.dumps(event), flush=True)
@@ -41,8 +44,7 @@ def main():
     Path('GreaRewrite/REPORT.md').write_text(f'# {item}\n\nwrote {package}/{name}.go\n')
     log = os.environ.get('FAKE_AGENT_LOG')
     if log:
-        with open(log, 'a') as out:
-            out.write(json.dumps(dict(item=item, resumed=resumed, cwd=os.getcwd())) + '\n')
+        append_line(log, json.dumps(dict(item=item, resumed=resumed, cwd=os.getcwd())))
     emit(type='turn.completed', usage=dict(input_tokens=10, cached_input_tokens=5, output_tokens=2))
 
 

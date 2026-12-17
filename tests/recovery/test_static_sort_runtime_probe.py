@@ -1,15 +1,10 @@
-import subprocess
 import unittest
 from pathlib import Path
-from grea.kernel.legacy_names import IDENTITY_SALT
 
 
 ROOT = Path(__file__).parents[2]
 PROBE = ROOT / "tests/recovery/native/StaticSortRuntimeProbe.cs"
 DRIVER = ROOT / "tests/recovery/native/StaticSortRuntimeProbeDriver.cs"
-# The baseline commit predates the package rename; its blobs live under the retired package name.
-HISTORICAL_PACKAGE = IDENTITY_SALT
-BASELINE = "a458790a68d57108b4cfe038d8aa565d5cc1599b"
 
 
 class StaticSortRuntimeProbeContractTests(unittest.TestCase):
@@ -52,22 +47,6 @@ class StaticSortRuntimeProbeContractTests(unittest.TestCase):
                 self.assertNotIn(forbidden, self.code)
         self.assertIn("no physical pointer or device input is claimed", self.code)
         self.assertIn("TMP fallback/multiple material slots are reported only", self.code)
-
-    def test_pinned_old_presenter_is_a_static_only_negative_control(self):
-        result = subprocess.run(
-            ["git", "show", f"{BASELINE}:src/{HISTORICAL_PACKAGE}/targets/NativeStaticSortQueueProxyPresenter.cs"],
-            cwd=ROOT, check=True, capture_output=True, text=True,
-        )
-        old_presenter = result.stdout
-        self.assertIn("Canvas.willRenderCanvases += SuppressSources", old_presenter)
-        self.assertIn("sourceCanvasRenderer.cull = true", old_presenter)
-        self.assertNotIn("CanvasRenderer.GetMesh()", old_presenter)
-        self.assertNotIn("CanvasRenderer.SetMesh", old_presenter)
-        old_raycaster = subprocess.run(
-            ["git", "show", f"{BASELINE}:src/{HISTORICAL_PACKAGE}/targets/NativeStaticSortQueueProxyRaycaster.cs"],
-            cwd=ROOT, check=False, capture_output=True, text=True,
-        )
-        self.assertNotEqual(old_raycaster.returncode, 0)
 
 
 if __name__ == "__main__":

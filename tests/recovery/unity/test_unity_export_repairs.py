@@ -209,12 +209,12 @@ KEY = [{"data": 1}, 2]
 DATA = dict(texture=dict(m_FileID=0, m_PathID=5), textureRect=dict(x=10, y=20, width=30, height=40),
             textureRectOffset=dict(x=1, y=2), settingsRaw=0)
 SPRITE = dict(m_Name="icon", m_RenderDataKey=KEY, m_Rect=dict(width=32, height=44), m_Pivot=dict(x=.5, y=.5), m_Offset=dict(x=0, y=0))
-def load(path):
+def load(data):
     print("text a library writes to stdout")
-    if path.endswith("crash"):
+    if data == b"crash":
         import os
         os._exit(3)
-    if path.endswith("bad"):
+    if data == b"bad":
         raise ValueError("damaged")
     rows = [(5, "Texture2D", dict(m_Name="page", m_Width=64, m_Height=64)), (6, "SpriteAtlas", dict(m_RenderDataMap=[(KEY, DATA)])), (7, "Sprite", SPRITE)]
     return N(objects=[N(path_id=i, type=N(name=kind), read_typetree=lambda tree=tree: tree) for i, kind, tree in rows])
@@ -225,6 +225,8 @@ def load(path):
 @pytest.mark.parametrize("jobs", [1, 3])
 def test_bundles_are_read_by_the_provider_when_this_environment_has_no_unitypy(tmp_path, provider, jobs):
     paths = [tmp_path / name for name in ("a.ab", "bad", "crash", "b.ab")]
+    for path in paths:
+        path.write_bytes(path.name.encode())
     rows = list(map_bundles(unity_trimmed_sprites.read_bundle, paths, jobs, provider))
     assert [p.name for p, _, _ in rows] == ["a.ab", "bad", "crash", "b.ab"]
     assert [None if r is None else [(s["bundle"], s["atlas"], s["trim"]) for s in r] for _, r, _ in rows] == [
@@ -240,7 +242,7 @@ def test_the_conversion_hands_its_provider_to_every_repair(project, tmp_path, pr
 
 
 def test_unread_bundles_make_the_repairs_partial(project, tmp_path, provider):
-    (tmp_path / "bad").write_bytes(b"")
+    (tmp_path / "bad").write_bytes(b"bad")
     receipt, summary = repair_export(project, [tmp_path / "bad"], provider)
     assert receipt["status"] == "partial"
     assert summary["unreadableBundles"] == dict(materialCurves=1, clipPaths=1, trimmedSprites=1)
@@ -276,7 +278,7 @@ def test_repair_commands_use_the_managed_provider_and_report_unread_bundles(proj
     folder.mkdir()
     results = []
     for name in ("root.ab", "bad"):
-        (folder / name).write_bytes(b"")
+        (folder / name).write_bytes(name.encode())
         args = command.parser.parse_args(["--project", str(project), "--bundles", str(folder), "--jobs", "1", "--output", str(tmp_path / f"out-{name}")])
         for key, value in command.defaults.items():
             setattr(args, key, value)

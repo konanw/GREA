@@ -16,10 +16,11 @@ from grea.features.asset.spine_official import discover
 
 FAKE_EDITOR = '''#!{python}
 import json, os, sys
+sys.path.insert(0, {tests!r})
+from shared_log import append_line
 args = sys.argv[1:]
 version = args[args.index("-u") + 1]
-with open(os.environ["FAKE_SPINE_LOG"], "a") as log:
-    log.write(json.dumps(dict(cwd=os.getcwd(), args=args, entries=sorted(os.listdir(os.getcwd())))) + "\\n")
+append_line(os.environ["FAKE_SPINE_LOG"], json.dumps(dict(cwd=os.getcwd(), args=args, entries=sorted(os.listdir(os.getcwd())))))
 code = 0
 i = 0
 while i < len(args):
@@ -60,7 +61,7 @@ def run(arguments):
 @pytest.fixture
 def setup(tmp_path, monkeypatch):
     editor = tmp_path / "Spine"
-    editor.write_text(FAKE_EDITOR.format(python=sys.executable))
+    editor.write_text(FAKE_EDITOR.format(python=sys.executable, tests=str(Path(__file__).resolve().parents[2])))
     editor.chmod(editor.stat().st_mode | stat.S_IXUSR)
     monkeypatch.setattr(spine_official.subprocess, 'Popen',
                         python_fixture_call(spine_official.subprocess.Popen, editor))

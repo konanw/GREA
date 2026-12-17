@@ -13,6 +13,7 @@ import math
 import re
 import struct
 from collections import Counter, defaultdict
+from pathlib import Path
 
 from grea.recovery.unity.unity_clip_paths import CURVE, path_code, scalar
 from grea.recovery.unity.unity_material_curves import property_bindings, restore as rename
@@ -86,7 +87,7 @@ def read_bundle(path):
     """(Shader properties, [(clip name, stop time, material curves)]) of one source bundle."""
     import UnityPy
     properties, clips = [], []
-    for obj in UnityPy.load(str(path)).objects:
+    for obj in UnityPy.load(Path(path).read_bytes()).objects:
         if obj.type.name == "Shader":
             properties += [dict(m_Name=p["m_Name"], m_Type=p["m_Type"], m_DefTexture=dict(m_TexDim=p["m_DefTexture"]["m_TexDim"]))
                            for p in obj.read_typetree()["m_ParsedForm"]["m_PropInfo"]["m_Props"]]

@@ -6,6 +6,7 @@ from fnmatch import fnmatchcase
 from pathlib import Path
 
 import grea
+from conftest import SLOW, shard_files
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -78,23 +79,30 @@ class WorkflowCurrentTests(unittest.TestCase):
                 globs = workflow_items(push[kind])
                 self.assertTrue(any(fnmatchcase(ref, pattern) for pattern in globs), (ref, globs))
 
-    def test_ci_jobs_and_tag_only_release_gate(self):
+    def test_every_ci_job_must_pass_and_only_reads_the_repository(self):
         jobs = self.workflow['jobs']
-        expected_dependencies = {
-            'source': [], 'source-windows': [], 'bundle': [], 'install': ['bundle'], 'release': ['source', 'install'],
-        }
-        self.assertEqual(set(jobs), set(expected_dependencies))
+        self.assertEqual(set(jobs), {'checks', 'source', 'source-windows', 'bundle', 'install'})
         self.assertEqual(self.workflow['permissions'], {'contents': 'read'})
-        for name, needs in expected_dependencies.items():
+        for name, job in jobs.items():
             with self.subTest(job=name):
-                job = jobs[name]
-                self.assertEqual(workflow_items(job['needs']) if 'needs' in job else [], needs)
-                self.assertEqual(job.get('if'), "startsWith(github.ref, 'refs/tags/')" if name == 'release' else None)
-                self.assertEqual(job.get('permissions'), {'contents': 'write'} if name == 'release' else None)
+                self.assertNotIn('continue-on-error', job)
+                self.assertNotIn('permissions', job)
+                self.assertNotIn('if', job)
         self.assertEqual(jobs['source']['runs-on'], 'ubuntu-24.04')
-        self.assertNotIn('continue-on-error', jobs['source'])
         self.assertEqual(jobs['source-windows']['runs-on'], 'windows-2025')
-        self.assertEqual(jobs['source-windows']['continue-on-error'], 'true')
+
+    def test_the_parts_of_the_suite_cover_every_test_file_once(self):
+        text = (ROOT / '.github/workflows/ci.yml').read_text(encoding='utf-8')
+        parts = [re.findall(r"'(\d+)/(\d+)'", row) for row in re.findall(r'shard: \[(.*)\]', text)]
+        self.assertEqual(len(parts), 2)
+        files = {p.relative_to(ROOT / 'tests').as_posix() for p in (ROOT / 'tests').rglob('test_*.py')}
+        for rows in parts:
+            count = int(rows[0][1])
+            self.assertEqual(rows, [(str(i), str(count)) for i in range(1, count + 1)])
+            shards = shard_files(count)
+            self.assertEqual(set().union(*shards), files)
+            self.assertEqual(sum(map(len, shards)), len(files))
+        self.assertEqual(set(SLOW) - files, set())
 
 
 if __name__ == '__main__':

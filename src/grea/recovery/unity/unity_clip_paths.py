@@ -88,7 +88,7 @@ class Tree:
 def source_trees(path):
     """Serializable hierarchies of every Animator/Animation node in one source bundle."""
     import UnityPy
-    objects = {o.path_id: o for o in UnityPy.load(str(path)).objects}
+    objects = {o.path_id: o for o in UnityPy.load(Path(path).read_bytes()).objects}
     owners = [o for o in objects.values() if o.type.name in ("Animator", "Animation")]
     if not owners:
         return []

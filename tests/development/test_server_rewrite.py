@@ -107,12 +107,12 @@ def test_apply_recreates_symbolic_links(env):
     plan(root, project, spec)
     integration = root / 'run/integration'
     (integration / 'configs').mkdir()
-    os.symlink('../internal/a', integration / 'configs/a-link')
+    os.symlink(os.path.join('..', 'internal', 'a'), integration / 'configs/a-link', target_is_directory=True)
     merge.commit(integration, 'add link')
     applied = merge.apply(root / 'run', project)
     assert applied['status'] == 'ok'
     link = project / 'configs/a-link'
-    assert link.is_symlink() and os.readlink(link) == '../internal/a'
+    assert link.is_symlink() and os.readlink(link) == os.path.join('..', 'internal', 'a')
 
 
 def test_removal_targets_must_be_gone_except_kept_paths(tmp_path):
@@ -153,11 +153,11 @@ def test_snapshot_keeps_links_inside_the_module_and_drops_outside_ones(tmp_path)
     (project / 'game-config/Mainline/Mainline.json').write_text('{}')
     shared = project / 'configs/server/game-config'
     shared.mkdir(parents=True)
-    (shared / 'OriginalMainline.json').symlink_to('../../../game-config/Mainline/Mainline.json')
+    (shared / 'OriginalMainline.json').symlink_to(Path('../../../game-config/Mainline/Mainline.json'))
     (project / 'configs/server/local').mkdir()
-    (project / 'configs/server/local/game-config').symlink_to('../game-config', target_is_directory=True)
+    (project / 'configs/server/local/game-config').symlink_to(Path('../game-config'), target_is_directory=True)
     (tmp_path / 'outside.json').write_text('{}')
-    (shared / 'Outside.json').symlink_to('../../../../outside.json')
+    (shared / 'Outside.json').symlink_to(Path('../../../../outside.json'))
     copy = tmp_path / 'copy'
     goserver.snapshot(project, copy)
     assert (copy / 'configs/server/game-config/OriginalMainline.json').read_text() == '{}'

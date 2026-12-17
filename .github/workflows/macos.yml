@@ -1,0 +1,35 @@
+name: GREA macOS
+# Separate from ci.yml because GitHub does not always supply a macOS runner; rerun this workflow when it was cancelled.
+on:
+  push:
+    branches: [main]
+    tags: ['v[0-9]*']
+  workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+permissions:
+  contents: read
+jobs:
+  install:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884
+        with:
+          version: '0.12.21'
+          python-version: '3.12'
+      - run: uv sync --frozen --extra unity-visuals
+      - run: uv run python scripts/build_plugin.py --out dist/plugin
+      - run: uv run python scripts/verify_plugin.py --bundle dist/plugin/grea-plugin.zip --install-providers --report dist/reports/plugin-acceptance.json
+      - run: uv run python -m pytest -q tests/host tests/repository/test_managed_providers.py
+      - run: uv run python -m pytest -q tests/development/test_qa_binding.py tests/development/test_qa_virtual_pointer.py -k "sandbox_exec_birth_phase or owned_launch_capture"
+      - run: |
+          uv run python scripts/testing/fetch-codex-client.py --out dist/test-client
+          uv run python scripts/verify_plugin_clients.py --bundle dist/plugin/grea-plugin.zip --client codex --codex-bin dist/test-client/codex --allow-network --report dist/reports/client-acceptance.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: acceptance-macos-15
+          path: dist/reports

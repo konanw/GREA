@@ -75,14 +75,14 @@ def container(env):
 def index_bundle(path):
     """(archive file names, container paths) of one bundle."""
     import UnityPy
-    env = UnityPy.load(str(path))
+    env = UnityPy.load(Path(path).read_bytes())
     return sorted({o.assets_file.name for o in env.objects}), sorted({name for name, *_ in container(env)})
 
 
 def external_references(path):
     """{(GameObject name, field): {list index or None: {(archive file, path ID)}}} for references out of the bundle."""
     import UnityPy
-    objects = list(UnityPy.load(str(path)).objects)
+    objects = list(UnityPy.load(Path(path).read_bytes()).objects)
     names = {(o.assets_file.name, o.path_id): o.read_typetree()["m_Name"] for o in objects if o.type.name == "GameObject"}
     result = defaultdict(lambda: defaultdict(set))
     for obj in objects:
@@ -103,7 +103,7 @@ def external_references(path):
 def named_objects(path, wanted):
     """{(archive file, path ID): (type, name)} for the wanted objects of one bundle; a texture's name is its path."""
     import UnityPy
-    env = UnityPy.load(str(path))
+    env = UnityPy.load(Path(path).read_bytes())
     located = {(archive, key): resource_path(name) for name, archive, key in container(env)}
     result = {}
     for obj in env.objects:

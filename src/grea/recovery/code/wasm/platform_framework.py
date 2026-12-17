@@ -194,7 +194,7 @@ def prepare(args):
                 choices=[i for i,(ns,h,b)in blocks.items() if re.fullmatch(r'(?:public|internal) interface '+re.escape(parent)+r'(?: : .+)?',h)]
                 if len(choices)!=1:raise ValueError('Platform inheritance requires an exact selected plain interface')
         asset=selection['asset'];relative=Path(asset);guid=selection['guid']
-        if relative.is_absolute() or '..'in relative.parts or '\\'in asset or not asset.startswith('Assets/Game/Scripts/') or str(relative)!=asset or relative.name!=name+'.cs' or asset.casefold() in assets:
+        if relative.is_absolute() or '..'in relative.parts or '\\'in asset or not asset.startswith('Assets/Game/Scripts/') or relative.as_posix()!=asset or relative.name!=name+'.cs' or asset.casefold() in assets:
             raise ValueError('Invalid or duplicate platform source destination')
         if not re.fullmatch('[a-f0-9]{32}',guid) or guid in guids:raise ValueError('Invalid or duplicate platform GUID')
         if not isinstance(selection.get('targetAssembly'),str) or not re.fullmatch(r'[A-Za-z0-9_][A-Za-z0-9_.-]*',selection['targetAssembly']):raise ValueError('Explicit target assembly mapping required')

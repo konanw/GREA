@@ -11,6 +11,9 @@ import sys
 import uuid
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from shared_log import append_line
+
 
 def emit(**event):
     print(json.dumps(event), flush=True)
@@ -37,8 +40,7 @@ def main():
     thread = sys.argv[sys.argv.index('--resume') + 1] if resumed else uuid.uuid4().hex
     emit(type='thread.started', thread_id=thread)
     log = Path(os.environ['FAKE_AGENT_LOG'])
-    with log.open('a') as stream:
-        stream.write(json.dumps(dict(cwd=os.getcwd(), resumed=resumed, continued=continued, prompt=prompt)) + '\n')
+    append_line(log, json.dumps(dict(cwd=os.getcwd(), resumed=resumed, continued=continued, prompt=prompt)))
     memory = log.with_name('thread-' + thread + '.md')
     if not resumed:
         memory.write_text(prompt)

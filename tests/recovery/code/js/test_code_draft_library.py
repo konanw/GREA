@@ -16,7 +16,7 @@ from recovery.code.js.test_code_draft_compile import toolchain
 def run_fixture(tmp_path, js):
     source = tmp_path/'fixture.js'
     source.write_text(js)
-    program = js + ';var __r=check();setTimeout(function(){console.log(JSON.stringify(__r));},300);'
+    program = js + ';var __r=check();setTimeout(function(){require("fs").writeSync(1,JSON.stringify(__r)+"\\n");},300);'
     node = subprocess.run(['node', '--input-type=commonjs', '-'], input=program.encode('utf-8'),
                           check=True, capture_output=True)
     expected = json.loads(node.stdout.strip().splitlines()[-1])

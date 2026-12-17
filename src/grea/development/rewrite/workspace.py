@@ -19,7 +19,9 @@ OS_METADATA = ('.DS_Store', '._*', 'Thumbs.db', 'desktop.ini')
 ROOT_FILES = ('AGENTS.md', 'README.md', 'manifest.json')
 ROOT_DIRS = ('Docs', 'ProjectSettings', 'Packages')
 GITIGNORE = '/Analysis\n/GreaRewrite/.build/\n/GreaRewrite/.baseline/\n'
-IDENTITY = ('-c', 'user.name=grea-rewrite', '-c', 'user.email=grea-rewrite@localhost', '-c', 'commit.gpgsign=false')
+IDENTITY = ('-c', 'user.name=grea-rewrite', '-c', 'user.email=grea-rewrite@localhost', '-c', 'commit.gpgsign=false',
+            # Git for Windows converts line endings by default; every comparison here is by exact bytes.
+            '-c', 'core.autocrlf=false')
 
 
 def git(work, *args, check=True, input=None, env=None):
@@ -73,6 +75,7 @@ def init(work):
     """A new repository whose history never takes operating-system metadata (Finder, Explorer); clones copy
     .git/info/exclude, so every workspace and the integration copy inherit it."""
     git(work, 'init', '--quiet')
+    git(work, 'config', 'core.autocrlf', 'false')  # an agent's own Git commands see the same bytes
     exclude = Path(work) / '.git' / 'info' / 'exclude'
     exclude.parent.mkdir(parents=True, exist_ok=True)
     with exclude.open('a', encoding='utf-8', newline="\n") as stream:

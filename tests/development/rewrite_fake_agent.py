@@ -16,6 +16,9 @@ import sys
 import uuid
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from shared_log import append_line
+
 SCRIPTS = Path('Assets/Game/Scripts')
 
 
@@ -114,8 +117,7 @@ def main():
     thread = sys.argv[sys.argv.index('--resume') + 1] if resumed else uuid.uuid4().hex
     emit(type='thread.started', thread_id=thread)
     log = Path(os.environ['FAKE_AGENT_LOG'])
-    with log.open('a') as stream:
-        stream.write(json.dumps(dict(cwd=os.getcwd(), resumed=resumed, merge='合并改写项' in prompt and '冲突' in prompt)) + '\n')
+    append_line(log, json.dumps(dict(cwd=os.getcwd(), resumed=resumed, merge='合并改写项' in prompt and '冲突' in prompt)))
     memory = log.with_name('thread-' + thread + '.md')  # what a real agent session remembers
     if '多个改写项分别在各自的副本中完成' in prompt:
         resolve()

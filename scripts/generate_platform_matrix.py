@@ -23,4 +23,4 @@ if __name__=='__main__':
  p=argparse.ArgumentParser();p.add_argument('--check',action='store_true');a=p.parse_args();path=ROOT/'schemas/tool-platform-matrix.json';text=json.dumps(matrix(),ensure_ascii=False,indent=2)+'\n'
  if a.check:
   if not path.is_file() or path.read_text(encoding='utf-8')!=text:raise SystemExit('Platform matrix drift')
- else:path.write_text(text,encoding='utf-8')
+ else:path.write_text(text,encoding='utf-8', newline='\n')

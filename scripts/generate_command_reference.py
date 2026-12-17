@@ -81,7 +81,7 @@ def main():
             if not path.is_file() or path.read_text(encoding="utf-8") != content:
                 drift.append(path.relative_to(ROOT).as_posix())
         else:
-            path.write_text(content, encoding="utf-8")
+            path.write_text(content, encoding="utf-8", newline='\n')
     print(json.dumps({"ok":not drift, "drift":drift}))
     return int(bool(drift))
 

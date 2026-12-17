@@ -246,14 +246,17 @@ def problems(integration, settings=None):
     return found
 
 
+EXECUTABLE_BIT = os.name != 'nt'  # Windows files have none, so a project there cannot differ in it
+
+
 def _identity(path):
     """Kind, executable bit and content of a project entry: 'link:<sha>', 'exec:<sha>', 'file:<sha>' or None."""
     path = Path(path)
     if path.is_symlink():
-        return 'link:' + hashlib.sha256(os.fsencode(os.readlink(path))).hexdigest()
+        return 'link:' + hashlib.sha256(os.fsencode(os.readlink(path).replace(os.sep, '/'))).hexdigest()
     if not path.is_file():
         return None
-    kind = 'exec:' if path.stat().st_mode & 0o111 else 'file:'
+    kind = 'exec:' if EXECUTABLE_BIT and path.stat().st_mode & 0o111 else 'file:'
     digest = hashlib.sha256()
     with path.open('rb') as source:
         for chunk in iter(lambda: source.read(CHUNK_BYTES), b''):
@@ -262,7 +265,7 @@ def _identity(path):
 
 
 def _entry_identity(mode, digest):
-    kind = {'120000': 'link:', '100755': 'exec:'}.get(mode, 'file:')
+    kind = {'120000': 'link:', '100755': 'exec:' if EXECUTABLE_BIT else 'file:'}.get(mode, 'file:')
     return kind + digest
 
 
@@ -562,7 +565,9 @@ def _write(path, op):
     temporary = path.with_name(f'.{path.name}.grea-apply-{uuid.uuid4().hex[:8]}')
     try:
         if op['action'] == 'link':
-            os.symlink(os.fsdecode(op['source'].read_bytes()), temporary)
+            # Git stores link targets with forward slashes, which Windows does not resolve.
+            target = os.fsdecode(op['source'].read_bytes()).replace('/', os.sep)
+            os.symlink(target, temporary, target_is_directory=(path.parent / target).is_dir())
         else:
             shutil.copyfile(op['source'], temporary)
             temporary.chmod(0o755 if op['mode'] == '100755' else 0o644)
