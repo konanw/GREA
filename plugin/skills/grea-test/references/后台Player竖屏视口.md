@@ -30,7 +30,7 @@ grea qa viewport-player --app ./Build/Game.app --output ./viewport-player --view
 3. 在副本的游戏程序集中，把 `UnityEngine.Screen.get_width/get_height/get_safeArea` 的 `call` 改为调用 `GreaViewportScreen` 的同签名 getter。改写工具为 `assembly-retarget`，基于 Mono.Cecil 0.11.6，按需构建。
 4. 用 ad-hoc 签名重新签名副本。
 
-`GreaViewport` 程序集同时带 `GreaDevelopmentAudioTrace`：设置 `GREA_AUDIO_TRACE=<目录>` 后，每个 Player 进程（含冷读）写入各自的 `run-N/`：`clips.jsonl` 每 50 ms 采样记录 AudioSource 开始播放的片段、循环、音量、音高与 Mixer 分组，`mix.wav` 录下 AudioListener 的 16 位混音输出，游戏声音照常输出；`GREA_AUDIO_TRACE_FRAMES=<秒>` 另按同一时钟保存 `frames/<秒>.jpg`，用于按界面对照声音。工程没有启用 `com.unity.modules.audio` 时不编译该组件；没有启用 `com.unity.modules.screencapture` 时仍可编译，但只能保存 `GREA_VIEWPORT` 的视口画面，未设视口时 `clips.jsonl` 记一条 `frames-unavailable`。这是游戏启动和渲染了哪些声音的证据，不代表扬声器听感。
+`GreaViewport` 程序集同时带 `GreaDevelopmentAudioTrace`：设置 `GREA_AUDIO_TRACE=<目录>` 后，每个 Player 进程（含冷读）写入各自的 `run-N/`：`clips.jsonl` 每 50 ms 采样记录 AudioSource 开始播放的片段、循环、音量、音高与 Mixer 分组，`mix.wav` 录下 AudioListener 的 16 位混音输出，游戏声音照常输出；`GREA_AUDIO_TRACE_FRAMES=<秒>` 另按同一时钟保存 `frames/<秒>.jpg`，用于按界面对照声音。工程没有启用 `com.unity.modules.audio` 时不编译该组件；没有启用 `com.unity.modules.screencapture` 时仍可编译，但只能保存 `GREA_VIEWPORT` 的视口画面，未设视口时 `clips.jsonl` 记一条 `frames-unavailable`；没有启用 `com.unity.modules.imageconversion` 时同样能编译，但不保存画面，`frames-unavailable` 的 `reason` 会写明要启用的模块。这是游戏启动和渲染了哪些声音的证据，不代表扬声器听感。
 
 前台观看时复制该副本，把 `LSBackgroundOnly` 改为 `false` 后重新签名；非批处理 Player 会把视口纹理按比例绘制到窗口，布局与截图仍为请求尺寸。
 

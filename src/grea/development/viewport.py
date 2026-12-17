@@ -25,7 +25,8 @@ RUNTIME = "GreaDevelopmentViewport.cs"
 COMPANIONS = ("GreaDevelopmentAudioTrace.cs",)
 # Built-in Unity modules the runtime can use. A project may leave them out, so the code that needs one compiles only
 # where the package is resolved.
-MODULES = {"com.unity.modules.audio": "GREA_HAS_AUDIO", "com.unity.modules.screencapture": "GREA_HAS_SCREENCAPTURE"}
+MODULES = {"com.unity.modules.audio": "GREA_HAS_AUDIO", "com.unity.modules.screencapture": "GREA_HAS_SCREENCAPTURE",
+           "com.unity.modules.imageconversion": "GREA_HAS_IMAGECONVERSION"}
 FOLDER = "Assets/GreaViewport"
 ASSEMBLY = "GreaViewport"
 SHIM_TYPE = "GreaDevelopment.Tools.GreaViewportScreen"

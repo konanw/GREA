@@ -59,6 +59,10 @@ namespace GreaDevelopment.Tools {
         }
 
         System.Collections.IEnumerator Frames(float interval) {
+#if !GREA_HAS_IMAGECONVERSION
+            Write("{\"event\":\"frames-unavailable\",\"reason\":\"enable com.unity.modules.imageconversion\"}");
+            yield break;
+#else
             var folder = Path.Combine(directory, "frames");
             Directory.CreateDirectory(folder);
             var wait = new WaitForSecondsRealtime(interval);
@@ -82,6 +86,7 @@ namespace GreaDevelopment.Tools {
                 Destroy(frame);
                 Write("{\"event\":\"frame\",\"t\":" + Number(t) + ",\"file\":\"frames/" + name + "\"}");
             }
+#endif
         }
 
         void Update() {

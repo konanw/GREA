@@ -50,18 +50,43 @@ def test_stage_writes_runtime_assembly_and_receipt(tmp_path):
     assert receipt["environment"] == {"GREA_VIEWPORT": "750x1334"}
 
 
+def compiled(source, defines):
+    """Lines the C# compiler sees with these defines (#if NAME, #if !NAME, #else and #endif only)."""
+    lines, active = [], []
+    for line in source.splitlines():
+        word = line.strip()
+        if word.startswith("#if "):
+            name = word[4:]
+            active.append(name[1:] not in defines if name.startswith("!") else name in defines)
+        elif word == "#else":
+            active[-1] = not active[-1]
+        elif word == "#endif":
+            active.pop()
+        else:
+            assert not word.startswith("#"), word
+            if all(active):
+                lines.append(line)
+    assert not active
+    return "\n".join(lines)
+
+
 def test_code_for_optional_unity_modules_compiles_only_where_they_are_resolved(tmp_path):
-    # Projects that GREA converts do not enable the Screen Capture module.
+    # Projects that GREA converts enable neither the Screen Capture nor the Image Conversion module.
     viewport.stage(project(tmp_path), tmp_path / "out")
     folder = tmp_path / "out/Assets/GreaViewport"
     defines = {row["define"]: row["name"] for row in json.loads((folder / "GreaViewport.asmdef").read_text())["versionDefines"]}
-    assert defines == {"GREA_HAS_AUDIO": "com.unity.modules.audio", "GREA_HAS_SCREENCAPTURE": "com.unity.modules.screencapture"}
+    assert defines == {"GREA_HAS_AUDIO": "com.unity.modules.audio", "GREA_HAS_SCREENCAPTURE": "com.unity.modules.screencapture",
+                       "GREA_HAS_IMAGECONVERSION": "com.unity.modules.imageconversion"}
     trace = (folder / "GreaDevelopmentAudioTrace.cs").read_text()
-    assert trace.startswith("#if GREA_HAS_AUDIO\n") and trace.endswith("#endif\n")
-    uses = trace.index("ScreenCapture.")
-    assert trace.rindex("#if ", 0, uses) == trace.index("#if GREA_HAS_SCREENCAPTURE")
-    assert uses < trace.index("#else") and trace.count("ScreenCapture.") == 1
-    assert "ScreenCapture." not in (folder / "GreaDevelopmentViewport.cs").read_text()
+    uses = {"GREA_HAS_SCREENCAPTURE": "ScreenCapture.", "GREA_HAS_IMAGECONVERSION": "EncodeToJPG"}
+    full = compiled(trace, set(defines))
+    assert full.count("ScreenCapture.") == full.count("EncodeToJPG") == 1 and "frames-unavailable" not in full
+    assert compiled(trace, set(defines) - {"GREA_HAS_AUDIO"}) == ""
+    for name, call in uses.items():
+        without = compiled(trace, set(defines) - {name})
+        assert call not in without and "frames-unavailable" in without and defines[name] in without
+    runtime = (folder / "GreaDevelopmentViewport.cs").read_text()
+    assert not any(call in runtime for call in (*uses.values(), "EncodeToPNG"))
 
 
 def test_stage_accepts_identical_and_rejects_different_existing_files(tmp_path):
