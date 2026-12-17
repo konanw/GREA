@@ -42,6 +42,7 @@ TOOLS = {
     # Tools that the workflow does not install. Naming them keeps the tests that need them skippable.
     'unity': r'Unity(?!Py)', 'ffmpeg': r'ffmpeg|ffprobe', 'shader': r'shader provider', 'docker': r'docker',
     'ilspy': r'ILSpy|ROUNDTRIP_DECOMPILER', 'protoc-gen-go': r'protoc-gen-go', 'babel': r'Babel',
+    'clang': r'\bClang\b',
     # Tests that run only on request.
     'opt-in': r'\bset GREA_|^Explicit |--integration',
 }

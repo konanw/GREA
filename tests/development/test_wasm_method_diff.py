@@ -10,6 +10,7 @@ from grea.development.wasm_diff.binary import Module
 from grea.development.wasm_diff.compare import compare_methods
 from grea.common import GreaError
 from grea.development.wasm_diff.tools import build, discover
+from grea.registry import check_host, tool
 from grea.development.wasm_diff.vectors import Layouts, Method
 
 
@@ -95,6 +96,14 @@ def dump(path, value):
 
 
 def make_inputs(tmp_path):
+    # The probe compiles wasm2c output with Clang, which the registry declares
+    # only for some hosts. Elsewhere the method diff is not supported at all.
+    clang = tool("clang")
+    try:
+        check_host(clang)
+    except GreaError:
+        pytest.skip("The native method probe needs Clang, which GREA supports only on "
+                    + ", ".join(clang["host_support"]["systems"]))
     if not shutil.which("wat2wasm"):
         pytest.skip("WABT wat2wasm is required for the native integration fixture")
     try:
