@@ -189,13 +189,22 @@ def suite_command(flow, directory):
 def suite_judge(receipt, flow, directory):
     result = receipt.get("result") if isinstance(receipt.get("result"), dict) else {}
     data = result.get("data")
-    if not isinstance(data, dict) or "counts" not in data:  # A suite with failed cases also exits with an error.
+    unchecked = isinstance(data, dict) and data.get("status") == "not_checked"
+    if not unchecked and (not isinstance(data, dict) or "counts" not in data):  # A suite with failed cases also exits with an error.
         return Outcome("error", failure=receipt_failure(receipt, "SUITE_NOT_RUN"))
-    passed, total = data["counts"].get("passed", 0), sum(data["counts"].values())
+    passed, total = data.get("counts", {}).get("passed", 0), sum(data.get("counts", {}).values())
     # The last step repeats the Player: the product is complete only after every step.
-    outputs = dict(player=flow.outputs("package")["player"], report=data["report"], summary=data["summary"])
-    follow_ups = [issue("SUITE_TEXTS", "测试中出现了玩家不该看到的文字，见测试结果。", count=data["textIssues"])] if data.get("textIssues") else []
-    if data["status"] == "passed" and total:
+    outputs = dict(player=flow.outputs("package")["player"], **{key: data[key] for key in ("report", "summary") if key in data})
+    if unchecked or not total:  # The command worked, but nothing was tested: neither a pass nor a failed command.
+        return Outcome("partial", outputs=outputs, facts={"测试": "没有检查"}, failure=issue(
+            "SUITE_NOT_CHECKED", "测试清单没有检查到任何内容，不能算通过。请看测试结果。"))
+    follow_ups = []
+    if data.get("textIssues"):
+        follow_ups.append(issue("SUITE_TEXTS", "测试中出现了玩家不该看到的文字，见测试结果。", count=data["textIssues"]))
+    if data.get("textAudit") in ("not_checked", "partly_checked"):
+        follow_ups.append(issue("SUITE_TEXTS_NOT_CHECKED", "清单要求检查界面文字，但" + (
+            "没有读到任何文字，等于没有检查。" if data["textAudit"] == "not_checked" else "部分用例没有文字可查，逐条列在测试结果里。")))
+    if data["status"] == "passed":
         return Outcome("ok", outputs=outputs, follow_ups=follow_ups, facts={"测试": f"{passed}/{total} 通过"})
     return Outcome("partial", outputs=outputs, follow_ups=follow_ups, facts={"测试": f"{passed}/{total} 通过"}, failure=issue(
         "SUITE_FAILED", "测试清单没有全部通过，原因见 " + data["summary"], count=total - passed, details=data["counts"]))

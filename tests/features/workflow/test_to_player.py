@@ -93,7 +93,7 @@ class Steps:
 
     def __init__(self, bench, monkeypatch):
         self.bench, self.calls, self.smoke, self.build_log, self.counts = bench, [], {}, None, dict(passed=2, failed=0)
-        self.errors = dict(count=0, messages=[])
+        self.errors, self.suite = dict(count=0, messages=[]), {}
         monkeypatch.setattr(flow_runner, "execute", self)
 
     def __call__(self, argv, directory, *run):
@@ -103,7 +103,7 @@ class Steps:
         data = getattr(self, argv[1].replace("-", "_"))(options, output)
         if data is None:
             return dict(status="error", exit_code=2, result=dict(diagnostics=[dict(code="UNITY_NATIVE_FAILED", message="failed")]))
-        return dict(status="ok", exit_code=2 if data.get("status") == "failed" else 0, result=dict(data=data))
+        return dict(status="ok", exit_code={"failed": 2, "not_checked": 3}.get(data.get("status"), 0), result=dict(data=data))
 
     def player_copy(self, options, output):
         report = write(output / "player-copy.json", {})
@@ -134,7 +134,7 @@ class Steps:
         document = json.loads(Path(options.manifest).read_bytes())
         assert document["runner"]["app"].endswith("player/My.app") and document["runner"]["env"]["GREA_VIEWPORT"] == "750x1334"
         status = "failed" if self.counts["failed"] else "passed"
-        return dict(status=status, counts=self.counts, report="results.json", summary="summary.md", textIssues=0)
+        return dict(status=status, counts=self.counts, report="results.json", summary="summary.md", textIssues=0) | self.suite
 
 
 def resume(bench, *extra):
@@ -165,6 +165,21 @@ def test_a_suite_runs_on_the_new_player_and_decides_the_result(bench, monkeypatc
     code, receipt = resume(bench)
     assert code == 0 and receipt["result"]["product"]["facts"]["测试"] == "2/2 通过"
     assert steps.calls.count("player-build") == 1 and steps.calls.count("progression-suite") == 2
+
+
+@pytest.mark.skipif(flow_runner.os.name == "nt", reason="A suite names its files by absolute POSIX paths")
+def test_a_suite_that_checked_nothing_is_neither_passed_nor_broken(bench, monkeypatch):
+    steps = Steps(bench, monkeypatch)
+    steps.suite = dict(status="not_checked")
+    code, receipt = call(bench, "--suite", suite(bench))
+    result = receipt["result"]
+    assert code == 1 and result["reason"]["code"] == "SUITE_NOT_CHECKED" and not result["product"]["complete"]
+    assert states(receipt)["suite"] == ("partial", 1) and result["product"]["facts"]["测试"] == "没有检查"
+    for audit, expected in (("not_checked", True), ("partly_checked", True), ("clean", False)):
+        steps.suite = dict(textAudit=audit)
+        code, receipt = resume(bench, "--from", "suite")
+        codes = [row["code"] for row in receipt["result"]["followUps"]]
+        assert code == 0 and ("SUITE_TEXTS_NOT_CHECKED" in codes) is expected
 
 
 @pytest.mark.skipif(flow_runner.os.name == "nt", reason="A suite names its files by absolute POSIX paths")
