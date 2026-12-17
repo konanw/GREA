@@ -10,26 +10,28 @@ GREA turns game packages you have the right to use into Unity projects you can k
 
 ## Quick start
 
-You need Git and [uv](https://docs.astral.sh/uv/getting-started/installation/). uv prepares Python and the dependencies. Unity is not needed for this step.
+You need Git, [uv](https://docs.astral.sh/uv/getting-started/installation/) and Unity 6000.6.2f1. uv prepares Python and the dependencies. Unity is found automatically in its default location.
 
 ```sh
 git clone https://github.com/konanw/GREA.git
 cd GREA
 uv run grea system version
-uv run grea source convert --source examples/cocos-shop --target unity6 --out outputs/shop
+uv run grea workflow to-project --source examples/cocos-shop --output outputs/shop
 ```
 
-The second `grea` command converts the example into a Unity project in `outputs/shop/UnityProject`. It now contains images, fonts and import data, but Unity still has to create the UI: open the project with Unity 6000.6.2f1 and choose **Tools > GreaRecovery > Import Candidate** from the menu. When it finishes, open `Assets/Game/Content/Prefabs/Shop/Shop.prefab` to see the UI in the picture above.
+The second `grea` command turns the example into a Unity project that opens: it identifies the source, converts it, starts Unity for the import and checks the result. This takes about half a minute. On success `status` is `ok`, the exit code is 0 and `product.path` is the project folder. Open it in Unity, then open `Assets/Game/Content/Prefabs/Shop/Shop.prefab` to see the UI in the picture above. `outputs/shop/report.md` lists the result of each step and the remaining work (in Chinese).
 
-The command returns `"status": "partial"` and exit code 1. This is the normal result: `"completed": true` means that the conversion finished, and `partial` means that some content still has to be imported or checked.
-
-You can also add `--native` and let the command start Unity and run the import. On macOS:
+Continue after an interruption or a failure. Finished steps are not repeated:
 
 ```sh
-uv run grea source convert --source examples/cocos-shop --target unity6 --out outputs/shop-source --native --native-out outputs/shop-project --unity-editor /Applications/Unity/Hub/Editor/6000.6.2f1/Unity.app/Contents/MacOS/Unity
+uv run grea workflow run-resume --run outputs/shop
 ```
 
-The imported project is in `outputs/shop-project/UnityProject/UnityProject`.
+Without Unity you can run only the conversion, which gives you images, fonts and import data, and import them later:
+
+```sh
+uv run grea workflow to-project --source examples/cocos-shop --output outputs/shop-files --stop-after convert
+```
 
 ## What it does
 
@@ -58,7 +60,7 @@ uv run grea qa steps-check --scenarios examples/qa/buy-item.json
 **Release**: confirm that the files you deliver are the files you tested, or make a portable Windows package. Here the command confirms that the conversion did not change its input.
 
 ```sh
-uv run grea build verify-payload-tree examples/cocos-shop outputs/shop/InputTree/source
+uv run grea build verify-payload-tree examples/cocos-shop outputs/shop/steps/02-convert/attempt-1/output/InputTree/source
 ```
 
 Run `uv run grea commands` to list all modules (their short descriptions are in Chinese), or `uv run grea commands source convert` to see the options of one command.

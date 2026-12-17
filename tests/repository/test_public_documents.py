@@ -64,15 +64,20 @@ def test_documented_commands_and_options_exist(name):
 def test_readme_examples_run_as_written(tmp_path):
     results = {}
     for _, arguments, complete in grea_commands('README.md'):
-        if not complete or '--unity-editor' in arguments or arguments[0] == 'commands':
+        if not complete or arguments[0] == 'commands' or arguments[:2] == ['workflow', 'run-resume']:
             continue
+        if arguments[:2] == ['workflow', 'to-project'] and '--stop-after' not in arguments:
+            arguments += ['--stop-after', 'convert']  # The import needs Unity; the other steps run as written.
         arguments = [str(tmp_path / a) if a.startswith('outputs/') else a for a in arguments]
         run = subprocess.run([sys.executable, '-m', 'grea.cli', *arguments], cwd=ROOT, capture_output=True, text=True,
                              encoding='utf-8')
         results[tuple(arguments[:2])] = json.loads(run.stdout)
-    convert = results['source', 'convert']
-    assert (convert['status'], convert['exit_code'], convert['result']['completed']) == ('partial', 1, True)
-    assert (tmp_path / 'outputs/shop/UnityProject/Docs/START-HERE.md').is_file()
+    flow = results['workflow', 'to-project']
+    assert (flow['status'], flow['exit_code'], flow['result']['product']['complete']) == ('ok', 0, False)
+    for name in ('shop', 'shop-files'):
+        report = json.loads((tmp_path / 'outputs' / name / 'report.json').read_text(encoding='utf-8'))
+        assert [row['status'] for row in report['steps']] == ['ok', 'ok', 'planned', 'planned']
+        assert (Path(report['product']['path']) / 'Docs/START-HERE.md').is_file()
     assert results['research', 'inspect-target']['result']['result']['coverage'] == 'complete'
     problems = results['config', 'schema-validate']['result']['data']['diagnostics']
     assert [row['path'] for row in problems] == ['/items/1/price']

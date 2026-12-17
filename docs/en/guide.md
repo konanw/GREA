@@ -79,10 +79,21 @@ This works with the published output of Cocos Creator 2.4 and 3.x: folders that 
 
 ```sh
 uv sync --frozen --extra unity-visuals
-uv run grea source convert --source ./MyCocosPackage --target unity6 --out outputs/my-game
+uv run grea workflow to-project --source ./MyCocosPackage --output outputs/my-game --dry-run
+uv run grea workflow to-project --source ./MyCocosPackage --output outputs/my-game
 ```
 
-The result is in `outputs/my-game/UnityProject`:
+The second command only identifies the source and lists the planned steps. It writes nothing. The third one converts the package, starts Unity without a window for the import and checks the result. For a large project the conversion and the import take tens of minutes each, and the output can need dozens of times the disk space of the source.
+
+On success `status` is `ok`, `product.path` is the project folder, and `outputs/my-game/report.md` (in Chinese) lists the values that were filled in, the result of each step and the remaining work. `partial` means that the project exists but a check failed. `blocked` means that a version or Unity is missing or that the source is not suitable; `next` is the command to run. Continue after an interruption or a failure. A finished conversion is not repeated:
+
+```sh
+uv run grea workflow run-resume --run outputs/my-game
+```
+
+If the game has several packages, unpack each one into its own subfolder of one folder and use that folder as the source. If the package does not contain its engine version, the command stops and names the option to add.
+
+Main content of the project:
 
 | Location | Content |
 | --- | --- |
@@ -91,16 +102,14 @@ The result is in `outputs/my-game/UnityProject`:
 | `Analysis/Tasks/` | Content that was not converted automatically and needs manual work |
 | `Analysis/Mappings/` | Which original file became which new file |
 
-At this point there are no prefabs or scenes yet. Unity has to import the project, in one of two ways:
-
-- Open the project with Unity 6000.6.2f1 and choose **Tools > GreaRecovery > Import Candidate** from the menu.
-- Add `--native` to the conversion. GREA then starts Unity without a window, runs the import and writes a check report. This is better for large projects.
+For the options below, use `source convert` and run the steps yourself. Its exit code is always 1; only `"completed": true` means that the conversion finished. Also check `Structured/recovery.json`: if its `status` is `needs_action`, no UI was recovered.
 
 ```sh
-uv run grea source convert --source ./MyCocosPackage --target unity6 --out outputs/my-game --native --native-out outputs/my-game-unity --unity-editor /Applications/Unity/Hub/Editor/6000.6.2f1/Unity.app/Contents/MacOS/Unity
+uv run grea source convert --source ./MyCocosPackage --target unity6 --out outputs/my-game-manual
+uv run grea source convert --source ./MyCocosPackage --target unity6 --out outputs/my-game-native --native --native-out outputs/my-game-unity --unity-editor /Applications/Unity/Hub/Editor/6000.6.2f1/Unity.app/Contents/MacOS/Unity
 ```
 
-The imported project is in `outputs/my-game-unity/UnityProject/UnityProject`. `Verification/verification.json` in the folder above it lists what still differs.
+The first command only converts. Then open the project in Unity and choose **Tools > GreaRecovery > Import Candidate** from the menu. The second one also runs the import because of `--native`. Its project is in `outputs/my-game-unity/UnityProject/UnityProject`, and `Verification/verification.json` in the folder above it lists what still differs.
 
 Useful options:
 

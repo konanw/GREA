@@ -10,26 +10,28 @@ GREA 把你有权使用的游戏包还原成可以继续开发的 Unity 工程�
 
 ## 快速开始
 
-需要 Git 和 [uv](https://docs.astral.sh/uv/getting-started/installation/)。Python 与依赖由 uv 自动准备，这一步不需要 Unity。
+需要 Git、[uv](https://docs.astral.sh/uv/getting-started/installation/) 和 Unity 6000.6.2f1。Python 与依赖由 uv 自动准备，安装在默认位置的 Unity 会自动找到。
 
 ```sh
 git clone https://github.com/konanw/GREA.git
 cd GREA
 uv run grea system version
-uv run grea source convert --source examples/cocos-shop --target unity6 --out outputs/shop
+uv run grea workflow to-project --source examples/cocos-shop --output outputs/shop
 ```
 
-第二条 `grea` 命令把示例转换成 Unity 工程，放在 `outputs/shop/UnityProject`。此时里面已有图片、字体和导入数据，界面还要由 Unity 生成：用 Unity 6000.6.2f1 打开工程，执行菜单 **Tools > GreaRecovery > Import Candidate**，完成后打开 `Assets/Game/Content/Prefabs/Shop/Shop.prefab`，就是上图的界面。
+第二条 `grea` 命令把示例转成能打开的 Unity 工程：识别来源、转换、启动 Unity 导入、检查，大约半分钟。完成时 `status` 为 `ok`、退出码为 0，工程位置在 `product.path`。用 Unity 打开它，再打开 `Assets/Game/Content/Prefabs/Shop/Shop.prefab`，就是上图的界面。`outputs/shop/report.md` 列出每一步的结果和剩余工作。
 
-命令会返回 `"status": "partial"` 和退出码 1，这是正常结果：`"completed": true` 表示转换已完成，`partial` 表示还有内容需要导入或核对。
-
-也可以加上 `--native`，由命令自动启动 Unity 完成导入。以 macOS 为例：
+中断或失败后继续，已完成的步骤不会重做：
 
 ```sh
-uv run grea source convert --source examples/cocos-shop --target unity6 --out outputs/shop-source --native --native-out outputs/shop-project --unity-editor /Applications/Unity/Hub/Editor/6000.6.2f1/Unity.app/Contents/MacOS/Unity
+uv run grea workflow run-resume --run outputs/shop
 ```
 
-导入好的工程在 `outputs/shop-project/UnityProject/UnityProject`。
+没有安装 Unity 时，可以先只做转换，得到图片、字体和导入数据，以后再继续导入：
+
+```sh
+uv run grea workflow to-project --source examples/cocos-shop --output outputs/shop-files --stop-after convert
+```
 
 ## 能做什么
 
@@ -58,7 +60,7 @@ uv run grea qa steps-check --scenarios examples/qa/buy-item.json
 **发布**：核对交付文件与验收过的文件是否一致，还可以生成 Windows 便携包。这里用它确认转换没有改动输入。
 
 ```sh
-uv run grea build verify-payload-tree examples/cocos-shop outputs/shop/InputTree/source
+uv run grea build verify-payload-tree examples/cocos-shop outputs/shop/steps/02-convert/attempt-1/output/InputTree/source
 ```
 
 运行 `uv run grea commands` 查看全部模块，`uv run grea commands source convert` 查看某个命令的参数。
