@@ -188,6 +188,45 @@ sys.exit(0 if value['valid'] else 1)
                 for kind in ('plugin','marketplace'):
                     self.assertEqual(checks[kind]['status'], 'blocked' if kind == invalid else 'pass')
 
+    def test_claude_accepts_only_the_known_bin_warning(self):
+        module = self.module()
+        known = {'path':'bin', 'message':module.ACCEPTED_WARNING[1] + ', though Claude Code loads it.'}
+        other = {'path':'plugin.json', 'message':'Unrecognized field'}
+        icon = {'code':'ICON_MISSING', 'message':'No icon found in the plugin.'}
+        source = '''import json,pathlib,sys
+path=pathlib.Path(sys.argv[3]); kind=path.stem; value=json.loads(path.read_text())
+failed=bool(value['errors'] or value['hidden'] or '--strict' in sys.argv and value['warnings'])
+print(json.dumps({'success':not failed,'manifest':{'type':kind,'errors':value['errors']},
+                  'contents':[{'warnings':value['warnings']}],'directory':{'findings':value['findings']}}))
+sys.exit(failed)
+'''
+        base = dict(errors=[], warnings=[], findings=[], hidden=False)
+        cases = [(dict(warnings=[known]), 'pass', None), (dict(warnings=[known, other]), 'blocked', 'Unrecognized field'),
+                 (dict(errors=[known]), 'blocked', 'claude.ai refuses'), (dict(findings=[icon]), 'blocked', 'ICON_MISSING'),
+                 (dict(warnings=[known], hidden=True), 'blocked', 'without a reason'),
+                 (dict(hidden=True), 'blocked', 'without a reason')]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root/'.claude-plugin').mkdir()
+            (root/'.claude-plugin/marketplace.json').write_text(json.dumps(base))
+            for change, status, reason in cases:
+                (root/'.claude-plugin/plugin.json').write_text(json.dumps({**base, **change}))
+                checks = module.validate_claude_manifests([sys.executable, '-c', source], root, root,
+                                                          module.isolated_environment(root/'isolated'), root, 10)
+                self.assertEqual(checks['plugin']['status'], status, change)
+                self.assertIn(reason or '', checks['plugin'].get('reason', ''))
+                self.assertEqual('accepted_warnings' in checks['plugin'], status == 'pass')
+                self.assertEqual(checks['marketplace']['status'], 'pass')
+
+    def test_claude_connection_needs_proof_unless_the_folder_is_untrusted(self):
+        module = self.module()
+        line = 'plugin:grea:grea: uv run launch.py mcp - '
+        self.assertEqual(module.claude_connection('Checking\n' + line + '✓ Connected'), 'connected')
+        self.assertEqual(module.claude_connection(line + '- Not checked (folder not trusted; run `claude` here)'), 'not_checked')
+        for text in (line + '✗ Failed to connect', line + '- Not connected', 'other: x - ✓ Connected', ''):
+            with self.assertRaises(ValueError):
+                module.claude_connection(text)
+
 
 if __name__ == '__main__':
     unittest.main()

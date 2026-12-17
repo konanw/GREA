@@ -8,6 +8,7 @@
   },
   "homepage": "https://github.com/konanw/GREA",
   "license": "MIT",
+  "icon": "./plugin/assets/icon_512.png",
   "mcpServers": {
     "grea": {
       "command": "uv",

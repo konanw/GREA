@@ -308,22 +308,70 @@ def marketplace_plan(bundle_root, base, client):
             'name':'grea-audit', 'add_source':'.' if client == 'codex' else './'}
 
 
+# Claude Code loads bin/ and puts it on PATH, which the Skills and the guide rely on. Only claude.ai, where GREA is not
+# published, refuses the folder. Every other warning still blocks.
+ACCEPTED_WARNING = ('bin', 'claude.ai refuses a plugin with files in its bin/ folder')
+
+
+def claude_report(command, path, kind, env, work, timeout, *options):
+    result = run_command([*command, 'plugin', 'validate', str(path), *options, '--json'], env, work, timeout)
+    try:
+        value = json.loads(result['stdout'])
+    except ValueError:
+        value = None
+    if result['timed_out'] or not isinstance(value, dict) or not isinstance(value.get('manifest'), dict):
+        raise RuntimeError('Claude validator gave no report: ' + (result['stderr'] + '\n' + result['stdout'])[-2400:])
+    if value['manifest'].get('type') != kind or (value.get('success') is True) != (result['returncode'] == 0):
+        raise ValueError('Claude validator did not confirm the requested ' + kind + ' manifest')
+    return value
+
+
+def claude_issues(value):
+    """(problems, accepted warnings) of a report: manifest, plugin contents and the plugin directory's checks."""
+    problems, accepted = [], []
+    for part in [value['manifest'], *value.get('contents', [])]:
+        for level in ('errors', 'warnings'):
+            for row in part.get(level, []):
+                known = (level == 'warnings' and row.get('path') == ACCEPTED_WARNING[0]
+                         and str(row.get('message')).startswith(ACCEPTED_WARNING[1]))
+                (accepted if known else problems).append(str(row.get('path')) + ': ' + str(row.get('message')))
+    for row in (value.get('directory') or {}).get('findings', []):
+        problems.append(str(row.get('code')) + ': ' + str(row.get('message')))
+    return problems, accepted
+
+
 def validate_claude_manifests(command, bundle_root, marketplace_root, env, work, timeout):
     # A directory target prefers marketplace.json and can silently leave plugin.json unchecked.
     checks = {}
     for kind, root in [('plugin', bundle_root), ('marketplace', marketplace_root)]:
         path = root/'.claude-plugin'/(kind + '.json')
+        target = {'target':'.claude-plugin/' + kind + '.json'}
         try:
-            output = checked_command([*command, 'plugin', 'validate', str(path), '--strict', '--json'],
-                                     env, work, timeout)
-            value = json.loads(output)
-            manifest = value.get('manifest') if isinstance(value, dict) else None
-            if not isinstance(manifest, dict) or value.get('success') is not True or manifest.get('type') != kind:
-                raise ValueError('Claude validator did not confirm the requested ' + kind + ' manifest')
-            checks[kind] = {'status':'pass', 'target':'.claude-plugin/' + kind + '.json'}
+            value = claude_report(command, path, kind, env, work, timeout, '--strict')
+            problems, accepted = claude_issues(value)
+            if problems:
+                raise ValueError('; '.join(problems)[:2400])
+            if value.get('success') is not True:
+                # Strict mode must have failed for the accepted warning alone, so the normal mode has to pass.
+                if not accepted or claude_report(command, path, kind, env, work, timeout).get('success') is not True:
+                    raise ValueError('Claude validator rejected the ' + kind + ' manifest without a reason')
+            checks[kind] = {'status':'pass', **target, **({'accepted_warnings':accepted} if accepted else {})}
         except (OSError, ValueError, RuntimeError, TimeoutError) as exc:
-            checks[kind] = {'status':'blocked', 'target':'.claude-plugin/' + kind + '.json', 'reason':str(exc)}
+            checks[kind] = {'status':'blocked', **target, 'reason':str(exc)}
     return checks
+
+
+
+def claude_connection(text):
+    """`connected` or `not_checked` from `claude mcp list`. Newer versions do not start servers in a folder that nobody
+    has trusted; the live session then has to prove the connection. Any other answer is a failure."""
+    for line in text.splitlines():
+        if 'grea' in line.lower():
+            if re.search(r'\bconnected\b', line, re.I) and not re.search(r'\b(?:not|dis)[ -]?connected\b', line, re.I):
+                return 'connected'
+            if 'Not checked (folder not trusted' in line:
+                return 'not_checked'
+    raise ValueError('Claude MCP health check did not report grea connected: ' + text[-1800:])
 
 
 def client_acceptance(name, binary, bundle_root, base, expected_skills, expected_tools, timeout, offline):
@@ -472,9 +520,9 @@ def client_acceptance(name, binary, bundle_root, base, expected_skills, expected
             common = [*command, '--setting-sources', 'user', '--settings', '{"disableAllHooks":true}']
             phase = 'connection'
             text = checked_command([*common, 'mcp', 'list'], env, work, timeout)
-            if not any('grea' in line.lower() and re.search(r'\bconnected\b', line, re.I) for line in text.splitlines()):
-                raise ValueError('Claude MCP health check did not report grea connected: ' + text[-1800:])
-            layer(client, phase, 'pass', scope='Real Claude plugin loader and MCP connection health')
+            listed = claude_connection(text)
+            if listed == 'connected':
+                layer(client, phase, 'pass', scope='Real Claude plugin loader and MCP connection health')
             phase = 'initialize'
             with JsonPeer([*common, '-p', '--verbose', '--input-format', 'stream-json',
                            '--output-format', 'stream-json', '--no-session-persistence'], env, work, timeout) as peer:
@@ -497,6 +545,8 @@ def client_acceptance(name, binary, bundle_root, base, expected_skills, expected
                     time.sleep(.2)
                 client['tools'] = check_tools(server_tools(candidates[0]), expected_tools, name)
                 layer(client, phase, 'pass', count=len(client['tools']))
+                if listed == 'not_checked':
+                    layer(client, 'connection', 'pass', scope='Connected in the live session; mcp list skips untrusted folders')
     except (OSError, ValueError, RuntimeError, TimeoutError) as exc:
         layer(client, phase, 'not_run' if isinstance(exc, FileNotFoundError) else 'blocked', reason=str(exc))
     client['status'] = 'pass' if all(item['status'] == 'pass' for item in client['layers'].values()) else 'blocked'
