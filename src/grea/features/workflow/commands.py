@@ -14,6 +14,12 @@ def _to_project(args):
     return run(args)
 
 
+def _to_player(args):
+    from .to_player import run
+
+    return run(args)
+
+
 def _run_resume(args):
     from .flows import resume
 
@@ -64,6 +70,29 @@ def flow_commands():
                              "Use --detach when the caller limits the time of one call, for example MCP run_tool."))
     yield Command("workflow", "to-project", ("to-project",), parser, {}, "Turn an original Creator package into a Unity project that opens: "
                   "identify, convert, import, health check and one report.", structured(_to_project))
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--project", required=True, help="Unity project; it is only read")
+    parser.add_argument("--output", required=True, help="New directory outside the project for the copy, the Player and the report")
+    parser.add_argument("--scene", action="append", help="Scene to build, below Assets; repeatable, the first one starts. "
+                        "Default: the enabled scenes of the build settings, else the only Boot scene")
+    parser.add_argument("--prepare-method", action="append", default=[], metavar="CLASS.METHOD",
+                        help="Static Editor method of the project to run in the copy before the build, for example to pack content; repeatable")
+    parser.add_argument("--define", action="append", default=[], metavar="SYMBOL",
+                        help="Scripting symbol for this build only, for example the one that enables the project's test assembly; repeatable")
+    parser.add_argument("--viewport", default="750x1334", metavar="WIDTHxHEIGHT", help="Screen size the Player is tested at")
+    parser.add_argument("--suite", help="Progression suite manifest for grea qa progression-suite; its runner.app is replaced by the new Player")
+    parser.add_argument("--editor-path", help="Unity Editor executable; default: the installed supported version")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--detach", action="store_true", help=DETACH)
+    mode.add_argument("--dry-run", action="store_true", help="Show what was found and the planned commands without writing or starting anything")
+    command_help(parser, conditions=("macOS only. Without --suite only the start of the Player is checked, not the gameplay.",),
+                 effects=("Writes the output directory, starts Unity for a copy of the project and runs the Player in the background. "
+                          "The project itself is not changed.",),
+                 next_steps=("Look at the startup screenshot named in the receipt and read report.md.",
+                             "After a failure run grea workflow run-resume; after a change of the project start again in a new directory."))
+    yield Command("workflow", "to-player", ("to-player",), parser, {}, "Turn a Unity project into a macOS Player that is tested in the "
+                  "background: copy, build, package, startup check and an optional test suite.", structured(_to_player))
 
     parser = argparse.ArgumentParser()
     parser.add_argument("--run", required=True, help="Output directory of an earlier workflow run")

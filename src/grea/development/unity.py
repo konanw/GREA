@@ -22,6 +22,8 @@ HELPER = HELPER_ROOT + "/Editor/GreaDevelopmentNative.cs"
 VERSION = "6000.6.2f1"
 MOVE_MANIFEST_ENTRIES = 10000
 MOVE_MANIFEST_BYTES = 256 * 1024**2
+# Only a caller inside GREA that states it may exceed the 1200 seconds of the public commands.
+LONGEST_TIMEOUT = 7200
 META_GUID = re.compile(rb'^guid:\s*([a-f0-9]{32})\s*$',re.M)
 SHA256_HEX = re.compile(r'^[a-f0-9]{64}$')
 
@@ -240,7 +242,6 @@ def validate_spec(doc):
             if 'color' in n and (not isinstance(n['color'],list) or len(n['color'])!=4 or any(type(x) not in (int,float) or not 0<=x<=1 for x in n['color'])):
                 fail("UI_COLOR", n['id'], "Expected RGBA float array 0..1")
             if 'spriteGuid' in n:
-                import re
                 if not re.fullmatch('[a-f0-9]{32}',n['spriteGuid']) or type(n.get('spriteLocalId')) is not int:
                     fail("UI_SPRITE_ID",n['id'],"Explicit GUID and localID required")
             ids.add(n['id'])
@@ -261,17 +262,22 @@ def validate_spec(doc):
             if e.get('property','').split('.')[0] in ('m_Script','m_GameObject','m_Father','m_Children','m_CorrespondingSourceObject','m_PrefabInstance','m_PrefabAsset'):
                 fail('PREFAB_IDENTITY_FIELD',e.get('property'),'Identity and hierarchy fields are not editable in this subset')
     elif operation == "build.macos":
-        allowed |= {"scenes", "productName", "development", "tmpFontPolicy"}
+        allowed |= {"scenes", "productName", "development", "tmpFontPolicy", "allowBuildErrors", "defines"}
         if "tmpFontPolicy" in doc:
             from .build_policy import validate
             validate(doc["tmpFontPolicy"])
         if "development" in doc and type(doc["development"]) is not bool:
             fail("BUILD_DEVELOPMENT", "spec", "development must be an explicit boolean")
+        # For test Players: Unity finished the build although errors were logged. The manifest keeps their number.
+        if "allowBuildErrors" in doc and type(doc["allowBuildErrors"]) is not bool:
+            fail("BUILD_ERRORS_POLICY", "spec", "allowBuildErrors must be an explicit boolean")
+        defines = doc.get("defines", [])
+        if not isinstance(defines, list) or not all(isinstance(name, str) and re.fullmatch(r"[A-Za-z_]\w*", name, re.ASCII) for name in defines):
+            fail("BUILD_DEFINES", "spec", "defines must be a list of scripting symbols for this build")
         if not isinstance(doc.get("scenes"), list) or not doc["scenes"]:
             fail("BUILD_SCENES", "spec", "Explicit nonempty scene paths required")
         for p in doc["scenes"]:
             asset_path(p, ".unity")
-        import re
         if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{0,63}", doc.get("productName", "")):
             fail("BUILD_PRODUCT", "spec", "Expected simple app artifact name")
     elif operation == "prefab.inspect":
@@ -397,7 +403,6 @@ def validate_spec(doc):
             if not isinstance(row.get('key'),str) or not row['key'] or row['key'].startswith('/') or '\\' in row['key'] or any(part in ('','.','..') for part in row['key'].split('/')):
                 fail('ASSET_RETIRE_RESOURCE_DECLARATION','spec','Resources key must be a canonical extensionless key')
             unity_asset_file_path(row.get('path'))
-            import re
             if not isinstance(row.get('guid'),str) or not re.fullmatch('[a-f0-9]{32}',row['guid']):
                 fail('ASSET_RETIRE_RESOURCE_DECLARATION','spec','Resources retirement requires a lowercase GUID')
             identity=(row['key'],row['path'],row['guid'])
@@ -618,14 +623,14 @@ def editor_path(path):
     return path
 
 
-def validate_timeout(timeout):
-    if type(timeout) is not int or not 1 <= timeout <= 1200:
-        fail('UNITY_TIMEOUT',str(timeout),'Expected 1..1200 seconds')
+def validate_timeout(timeout, maximum=1200):
+    if type(timeout) is not int or not 1 <= timeout <= maximum:
+        fail('UNITY_TIMEOUT',str(timeout),f'Expected 1..{maximum} seconds')
 
 
 def run(editor, project, stage, mode, plan, timeout):
     from .native_environment import editor_environment
-    validate_timeout(timeout)
+    validate_timeout(timeout, LONGEST_TIMEOUT)
     job=dict(plan['spec'],targetRoot=str(project),stage=str(stage),mode=mode,
              planSha256=sha(encoded(plan)),sourceSha256=plan['sourceSha256'])
     if plan['spec']['operation']=='assets.move':
@@ -765,8 +770,8 @@ def validate_retired_folder_rows(manifest,rows,location='native',witnessed=None)
                 fail('ASSET_RETIRE_FOLDER_IDENTITY',location,'Restored empty-folder GUID/localID differs from deletion witness')
 
 
-def apply(plan_path, output, editor, expected, timeout=600):
-    validate_timeout(timeout)
+def apply(plan_path, output, editor, expected, timeout=600, maximum=1200):
+    validate_timeout(timeout, maximum)
     path=safe(plan_path)
     raw=read(path,max_bytes=128*1024**2)
     data=load(raw,max_nodes=8_000_000)
@@ -837,7 +842,8 @@ def apply(plan_path, output, editor, expected, timeout=600):
             journal.update(status='recovery-required',diagnostic=dict(code=code,location=location,message=message))
             write_json(stage/'journal.json',journal)
             fail(code,str(stage),message+' ('+location+')')
-        if data['spec']['operation']=='build.macos' and (applied.get('buildResult')!='Succeeded' or type(applied.get('buildErrors')) is not int or applied['buildErrors']!=0):
+        if data['spec']['operation']=='build.macos' and (applied.get('buildResult')!='Succeeded' or type(applied.get('buildErrors')) is not int or applied['buildErrors']<0 or
+                applied['buildErrors']!=0 and not data['spec'].get('allowBuildErrors',False)):
             audit_fail('BUILD_RESULT_ERRORS',str(stage),'Build requires Succeeded and an explicit integer buildErrors=0; artifact is not certified')
         if data['spec']['operation']=='build.macos' and applied.get('developmentBuild') is not data['spec'].get('development',False):
             audit_fail('BUILD_OPTIONS_READBACK',str(stage),'Native build mode differs from explicit policy')
@@ -934,7 +940,8 @@ def apply(plan_path, output, editor, expected, timeout=600):
                     if p.is_symlink():artifacts.append(dict(path=p.relative_to(stage).as_posix(),symlink=os.readlink(p)))
                     elif p.is_file():artifacts.append(dict(path=p.relative_to(stage).as_posix(),sha256=digest_file(p,max_bytes=BUILD_FILE_BYTES),bytes=p.stat().st_size))
                 if not artifacts:fail('BUILD_EMPTY',str(stage),'No actual build artifact')
-                write_json(stage/'artifact-manifest.json',dict(schemaVersion=1,artifactPolicy='grea-development-unity-build/2',sourceSha256=data['sourceSha256'],planSha256=expected,development=data['spec'].get('development',False),fontInputs=applied.get('fontInputs',[]),fontSourcesRestored=applied.get('fontSourcesRestored',False),files=artifacts))
+                logged=dict(buildErrors=applied['buildErrors']) if applied.get('buildErrors') else {}
+                write_json(stage/'artifact-manifest.json',dict(logged,schemaVersion=1,artifactPolicy='grea-development-unity-build/2',sourceSha256=data['sourceSha256'],planSha256=expected,development=data['spec'].get('development',False),fontInputs=applied.get('fontInputs',[]),fontSourcesRestored=applied.get('fontSourcesRestored',False),files=artifacts))
                 from .payload import verify_manifest
                 journal['artifactVerification']=verify_manifest(stage,stage/'artifact-manifest.json',scope='player',allow_links=True,artifact=True)
             except (DevelopmentError,OSError,ValueError) as error:

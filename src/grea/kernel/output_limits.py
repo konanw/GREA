@@ -12,8 +12,9 @@ from grea.kernel.errors import fail
 MANIFEST_BYTES = 128 * 1024**2
 MANIFEST_NODES = 8_000_000
 FILE_BYTES = 512 * 1024**2
-BUILD_FILE_BYTES = 4 * 1024**3
 WHOLE_BYTES = 8 * 1024**3
+# Unity puts all Resources textures of a Player into one file, so only the limit of the whole artifact applies to it.
+BUILD_FILE_BYTES = WHOLE_BYTES
 WHOLE_FILES = 500_000
 PROJECT_BYTES = 64 * 1024**3
 SELECTION_BYTES = 256 * 1024**2

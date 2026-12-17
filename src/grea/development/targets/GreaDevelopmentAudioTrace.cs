@@ -71,6 +71,7 @@ namespace GreaDevelopment.Tools {
                 yield return wait;
                 yield return end;
                 var t = Time.realtimeSinceStartup;
+                GreaDevelopmentViewport.Draw();
                 var frame = GreaDevelopmentViewport.Capture();
 #if GREA_HAS_SCREENCAPTURE
                 if (frame == null) frame = ScreenCapture.CaptureScreenshotAsTexture();

@@ -67,6 +67,7 @@
 | 游戏服务端 | `grea server check` | 检查格式、运行测试并试编译 Go 服务端 |
 | 游戏服务端 | `grea server local-bundle` | 生成随客户端发布的本地服务 |
 | 游戏服务端 | `grea server stack` | 生成开发用的部署包 |
+| 测试和验收 | `grea workflow to-player` | 一条命令把 Unity 工程构建成可后台测试的 macOS 包，并检查能否启动 |
 | 测试和验收 | `grea qa steps-check` | 检查测试步骤写得对不对 |
 | 测试和验收 | `grea qa steps-stage` | 生成在游戏内执行测试步骤的组件 |
 | 测试和验收 | `grea qa viewport-stage` | 生成后台测试需要的视口组件 |
@@ -126,6 +127,7 @@
 | `run-status` | `--run` | `--wait-seconds` |
 | `run-stop` | `--run` | — |
 | `start-case-revision` | `--case-dir` `--candidate-root` `--candidate-files…` `--platform` `--qa-profile` | `--build-manifest` `--build-id` `--source` `--mode` `--required-dimensions-override…` `--lifecycle-stage` `--work-mode` `--delivery-level` `--change-contract` |
+| `to-player` | `--project` `--output` | `--scene…` `--prepare-method…` `--define…` `--viewport` `--suite` `--editor-path` `--detach` `--dry-run` |
 | `to-project` | `--source` `--output` | `--source-profile` `--editor-path` `--stop-after` `--detach` `--dry-run` |
 
 ### `workflow run-resume`
@@ -169,6 +171,23 @@ Stop a workflow run so that run-resume can continue it later.
 
 - Ends the run and the programs it started, including its Unity. Other programs are not touched.
 - Finished steps are kept; the interrupted step starts again with run-resume.
+
+### `workflow to-player`
+
+Turn a Unity project into a macOS Player that is tested in the background: copy, build, package, startup check and an optional test suite.
+
+**条件**
+
+- macOS only. Without --suite only the start of the Player is checked, not the gameplay.
+
+**副作用**
+
+- Writes the output directory, starts Unity for a copy of the project and runs the Player in the background. The project itself is not changed.
+
+**下一步**
+
+- Look at the startup screenshot named in the receipt and read report.md.
+- After a failure run grea workflow run-resume; after a change of the project start again in a new directory.
 
 ### `workflow to-project`
 
@@ -980,6 +999,10 @@ Re-check one item after a manual fix and merge it when every check passes.
 | `payload-apply` | `--plan` `--expected-plan` `--output` | — |
 | `payload-plan` | `--root` `--manifest` `--target` `--output` | `--overrides` `--override-root` |
 | `payload-verify` | `--root` `--manifest` | `--scope` `--allow-unlisted` `--unity-artifact` |
+| `player-build` | `--copy` `--output` `--scene…` | `--prepare-method…` `--define…` `--product-name` `--editor-path` `--timeout` |
+| `player-copy` | `--project` `--output` | `--editor-path` `--timeout` |
+| `player-package` | `--manifest` `--expected-manifest` `--output` | `--viewport` |
+| `player-smoke` | `--manifest` `--expected-manifest` `--output` | `--viewport` `--duration` |
 | `verify-payload-tree` | `expected` `actual` | `--exclude…` `--output` |
 
 ### `build payload-apply`
@@ -1009,6 +1032,55 @@ Plan independent copies of a verified generic payload, with optional declared ov
 **下一步**
 
 - Review payload-plan.json and use planSha256 with grea build payload-apply.
+
+### `build player-build`
+
+Build a macOS Player from a project copy made by player-copy.
+
+**副作用**
+
+- Starts Unity. When the build itself completes project settings in the copy, it is built again, at most three times.
+
+**下一步**
+
+- Make a background Player from the manifest with grea build player-package.
+
+### `build player-copy`
+
+Copy a Unity project for a test build, add the viewport runtime and open the copy once.
+
+**副作用**
+
+- Writes the output directory and starts Unity for the copy. The project itself is not changed.
+
+**下一步**
+
+- Build the copy with grea build player-build.
+
+### `build player-package`
+
+Make a background test Player with an emulated screen from a built macOS Player.
+
+**副作用**
+
+- Copies, changes and signs the copy for this computer. The build is not changed.
+
+**下一步**
+
+- Check that it starts with grea build player-smoke.
+- Use the Player with grea qa player-run and grea qa progression-suite.
+
+### `build player-smoke`
+
+Start a background test Player, photograph it and count exceptions. Needs no project code.
+
+**副作用**
+
+- Starts the Player in the background and ends it. Existing saves are not used.
+
+**下一步**
+
+- Look at screen.jpg; gameplay needs a test suite.
 
 ## evidence · 证据、画面、对照和验证回执
 

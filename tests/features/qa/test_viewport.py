@@ -178,6 +178,16 @@ def test_player_reports_retarget_failure(tmp_path):
     assert error.value.code == "VIEWPORT_RETARGET_FAILED"
 
 
+def test_timed_frames_draw_the_viewport_before_they_read_it():
+    # A batch-mode Player presents no frames: without its own drawing every saved frame was black.
+    trace = (viewport.TARGETS / "GreaDevelopmentAudioTrace.cs").read_text(encoding="utf-8")
+    runtime = (viewport.TARGETS / "GreaDevelopmentViewport.cs").read_text(encoding="utf-8")
+    assert trace.count("Viewport.Capture()") == 1
+    assert trace[:trace.index("Viewport.Capture()")].rstrip().splitlines()[-2].strip() == "GreaDevelopmentViewport.Draw();"
+    draw = runtime[runtime.index("public static void Draw()"):runtime.index("public static Texture2D Capture()")]
+    assert "isBatchMode" in draw and "camera.Render()" in draw
+
+
 def test_runtime_source_contracts():
     runtime = (viewport.TARGETS / viewport.RUNTIME).read_text()
     for getter in viewport.GETTERS:

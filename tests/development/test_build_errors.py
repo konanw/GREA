@@ -10,9 +10,9 @@ from .test_adoption import candidate
 
 
 class BuildErrorCertificationTests(unittest.TestCase):
-    def execute(self, root, native):
+    def execute(self, root, native, **options):
         project=candidate(root/'project');(project/'Assets/Main.unity').write_bytes(b'synthetic scene')
-        spec=root/'spec.json';write_json(spec,dict(schemaVersion=1,operation='build.macos',scenes=['Assets/Main.unity'],productName='Example'))
+        spec=root/'spec.json';write_json(spec,dict(schemaVersion=1,operation='build.macos',scenes=['Assets/Main.unity'],productName='Example',**options))
         planned=plan(project,spec,root/'plan');stage=root/'transaction'
         def run(*args):
             (stage/'player').mkdir();(stage/'player/test.bin').write_bytes(b'synthetic artifact')
@@ -26,6 +26,14 @@ class BuildErrorCertificationTests(unittest.TestCase):
             self.assertEqual(result['status'],'verified')
             self.assertTrue((root/'transaction/artifact-manifest.json').exists())
             self.assertEqual(load(read(root/'transaction/journal.json'))['status'],'complete')
+
+    def test_a_test_build_may_keep_logged_errors_and_names_them(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp).resolve();self.execute(root,dict(buildResult='Succeeded',buildErrors=2),allowBuildErrors=True)
+            self.assertEqual(load(read(root/'transaction/artifact-manifest.json'))['buildErrors'],2)
+        for native in (dict(buildResult='Failed',buildErrors=2),dict(buildResult='Succeeded',buildErrors=True)):
+            with tempfile.TemporaryDirectory() as temp:
+                with self.assertRaises(DevelopmentError):self.execute(Path(temp).resolve(),native,allowBuildErrors=True)
 
     def test_errors_missing_invalid_or_failed_summary_cannot_certify(self):
         reports=[dict(buildResult='Succeeded',buildErrors=value) for value in [2,-1,False,True,0.0,'0',None,[],{}]]

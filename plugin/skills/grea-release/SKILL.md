@@ -16,6 +16,6 @@ description: 将已实现的 Unity 游戏或 Go 服务工程构建为明确身�
 | 封装与 payload 校验 | 保留平台目录结构，记录压缩包与文件清单哈希、权限/签名状态；哈希通过不代表安装或运行通过 |
 | current 晋升、安装或正式发布 | 仅在对应动作已获授权时执行；复核制品、存档兼容、授权和回退路径 |
 
-命令：`grea build payload-verify` 核制品，`grea qa player-run` 检查声明的运行目标，前置条件见[GREA 命令参考](../grea/references/GREA命令参考.md)。未指定平台的 Unity 任务默认 macOS；存量 Cocos/Web 与 Go 交付见[非 Unity 目标交付](references/游戏构建与版本发布.md#非unity目标交付)。按需读取[许可证与再分发](references/许可证与再分发.md)；Windows 目标再读[Windows 原生供应方与桌面验收](references/Windows原生供应方与桌面验收.md)。复刻内容的 Player 验收回到[原版画面对照与回查](../grea-test/references/测试验收与结果交付.md#开发与ui对照)。
+命令：`grea build payload-verify` 核制品，`grea qa player-run` 检查声明的运行目标，前置条件见[GREA 命令参考](../grea/references/GREA命令参考.md)。只要测试包、不要发布包时，用 `grea workflow to-player`，见[工程到后台测试包](../grea-test/references/工程到后台测试包.md)。未指定平台的 Unity 任务默认 macOS；存量 Cocos/Web 与 Go 交付见[非 Unity 目标交付](references/游戏构建与版本发布.md#非unity目标交付)。按需读取[许可证与再分发](references/许可证与再分发.md)；Windows 目标再读[Windows 原生供应方与桌面验收](references/Windows原生供应方与桌面验收.md)。复刻内容的 Player 验收回到[原版画面对照与回查](../grea-test/references/测试验收与结果交付.md#开发与ui对照)。
 
 **何时停下**：缺失的工具链能力保持 needs_action，不从文档推断已安装；本地候选、目标运行、封装、安装、Git 推送与正式发布分别授权。失败时保留证据与旧 current，回滚前核存档兼容。

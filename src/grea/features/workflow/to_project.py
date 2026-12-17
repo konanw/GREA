@@ -4,27 +4,24 @@ The flow fills in what a user otherwise computes by hand (source profile, manife
 and continues a failed import without repeating the conversion. It writes only below its own output directory.
 """
 
-import os
 import re
 import shutil
-import sys
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from grea import __version__
 from grea.contracts.flow import EXIT, REPORT
-from grea.host.provider_tools import installed_editor
 from grea.kernel.errors import fail
 from grea.kernel.io import load, read
 from grea.recovery.sources.containers import fingerprint
 
 from .background import launch
-from .flow_runner import Flow, Outcome, Step, announce, issue, receipt_failure
+from .editors import EDITOR_VERSION, Missing, declared_editor, find_editor, log_failure, missing_editor
+from .flow_runner import Flow, Outcome, Step, announce, blocked_result, issue, receipt_failure
 from .source_identity import Stop, digest, identify
 
 NAME = "to-project"
-EDITOR_VERSION = "6000.6.2f1"
 STEPS = ("convert", "import", "check")
 NOT_VERIFIED = ["画面是否与原版一致", "玩法与业务逻辑", "目标平台的构建和运行"]
 # native-import accepts an outer window of at most one hour; the Editor gets all of it but the time to close.
@@ -32,35 +29,11 @@ WINDOW, CLOSING = timedelta(minutes=60), timedelta(minutes=2)
 DOCUMENT_BYTES, DOCUMENT_NODES = 1024 * 1024 * 1024, 50_000_000
 # Measured on one 0.8 GB package: 9 GB for the conversion and 38 GB for the imported project with its Library.
 SPACE = 60
-DOWNLOAD_MARKERS = ("ENOTFOUND", "ETIMEDOUT", "ECONNRESET", "ECONNREFUSED", "EAI_AGAIN", "Could not resolve host",
-                    "Failed to connect to", "Connection timed out", "unable to access 'https://", "Operation timed out",
-                    "socket hang up", "early EOF", "RPC failed")
 # Text measurements that need a comparison with the original picture. They do not affect whether the project opens.
 # Every other unresolved finding counts as a failed check: the receipts' severity is derived from the code's name and
 # marks a wrong Prefab reference as a warning too.
 APPEARANCE = {"LABEL_LINE_METRICS_REQUIRE_REFERENCE", "BITMAP_QUAD_READBACK_MISMATCH", "NATIVE_TTF_LINEBOX_HEIGHT"}
 DRAFT_META = re.compile(r"Assets/GreaSerializationDraft( \d+)?\.meta")
-
-
-def find_editor(version=EDITOR_VERSION):
-    """The installed Editor executable, or None. Unlike the provider lookup this never installs anything."""
-    if sys.platform == "darwin":
-        usual = Path("/Applications/Unity/Hub/Editor") / version / "Unity.app/Contents/MacOS/Unity"
-    elif os.name == "nt":
-        usual = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Unity/Hub/Editor" / version / "Editor/Unity.exe"
-    else:
-        usual = Path.home() / "Unity/Hub/Editor" / version / "Editor/Unity"
-    if usual.is_file():
-        return str(usual)
-    import subprocess
-
-    from grea.common import GreaError
-    from grea.registry import command, tool
-
-    try:
-        return installed_editor(command(tool("unity_cli"), install=False), version)
-    except (GreaError, OSError, ValueError, subprocess.SubprocessError):
-        return None
 
 
 # -- steps -------------------------------------------------------------------------------------------------------
@@ -168,15 +141,10 @@ def import_judge(receipt, flow, directory):
     text = log.read_text(encoding="utf-8", errors="replace") if log.is_file() else ""
     progress = result.get("nativeProgress", {}).get("status")
     if result.get("processExitCode") != 0 or progress not in ("completed", "completed_partial"):
-        lines = text.splitlines()
         if result.get("stopReason") == "outer_timebox":
             return Outcome("error", failure=issue("IMPORT_TIMEOUT", "导入超过 60 分钟上限，已停止。"))
-        if "resolving packages" in text and any(marker in text for marker in DOWNLOAD_MARKERS):
-            detail = next(line for line in lines if any(marker in line for marker in DOWNLOAD_MARKERS))
-            return Outcome("error", retry=True, failure=issue("PACKAGE_DOWNLOAD", "依赖包下载失败，请检查网络。", details=detail.strip()[:400]))
-        errors = list(dict.fromkeys(line.strip() for line in lines if ": error CS" in line))
-        if errors:
-            return Outcome("error", failure=issue("SCRIPT_COMPILE", "工程有编译错误。", count=len(errors), details=errors[:10]))
+        if known := log_failure(text):
+            return Outcome("error", retry=known["code"] == "PACKAGE_DOWNLOAD", failure=known)
         return Outcome("error", failure=issue(str(result.get("reason") or "IMPORT_FAILED"),
                                               str(result.get("error") or "Unity 导入没有完成，请看 " + log.name + "。")))
     verification = output / "Verification"
@@ -220,7 +188,7 @@ def check_judge(receipt, flow, directory):
     return Outcome("ok", outputs=dict(project=flow.outputs("import")["project"], report=str(data["report"])), follow_ups=follow_ups)
 
 
-def steps():
+def steps(document=None):
     return [
         Step("convert", convert_command, convert_judge,
              inputs=lambda flow: dict(sourceSha256=flow.source["sha256"], sourceProfile=flow.source["sourceProfile"]),
@@ -236,11 +204,8 @@ def steps():
 # -- commands ----------------------------------------------------------------------------------------------------
 
 
-def blocked(reason, *, source=None, inferred=(), run="", planned=(), dry_run=False):
-    result = dict(contract=REPORT, flow=NAME, status="blocked", greaVersion=__version__, run=run, dryRun=dry_run,
-                  product=dict(complete=False, path=None), inferred=list(inferred), steps=list(planned), followUps=[],
-                  notVerified=NOT_VERIFIED, reason=reason, next=reason.get("command"))
-    return result, EXIT["blocked"]
+def blocked(reason, **options):
+    return blocked_result(NAME, NOT_VERIFIED, reason, **options)
 
 
 def prepare(source, output, source_profile, editor_path, stop_after):
@@ -261,31 +226,6 @@ def prepare(source, output, source_profile, editor_path, stop_after):
         raise Missing(missing_editor(), inferred)
     return dict(flow=NAME, request=dict(source=str(source), editor=editor, stopAfter=stop_after), source=found,
                 inferred=inferred, notVerified=NOT_VERIFIED)
-
-
-def declared_editor(path):
-    editor = Path(path).expanduser().resolve()
-    if not editor.is_file():
-        fail("EDITOR_PATH", editor, "找不到这个 Unity 可执行文件。")
-    return str(editor)
-
-
-def missing_editor():
-    return issue("EDITOR_MISSING", f"没有找到 Unity {EDITOR_VERSION}。安装后重试，或用 --editor-path 指定。",
-                 command=["grea", "install", "unity-editor"])
-
-
-def settle(flow, editor_path):
-    """Settings a continued run may replace; returns the reason when one is still missing."""
-    if editor := declared_editor(editor_path) if editor_path else (None if flow.setting("editor") else find_editor()):
-        flow.state["settings"]["editor"] = editor
-    return None if flow.setting("editor") else missing_editor()
-
-
-class Missing(Exception):
-    def __init__(self, reason, inferred):
-        super().__init__(reason["message"])
-        self.reason, self.inferred = reason, inferred
 
 
 def planned(document, output):

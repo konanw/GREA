@@ -35,6 +35,8 @@ public static class GreaDevelopmentNative {
         public string prefabPath, scenePath, fontAssetPath, sourceFontPath, tmpSettingsPath, productName;
         public string[] scenes;
         public bool development;
+        public bool allowBuildErrors;
+        public string[] defines;
         public FontPolicy tmpFontPolicy;
         public Node[] nodes;
         public Edit[] edits;
@@ -89,6 +91,7 @@ public static class GreaDevelopmentNative {
         public string buildResult,buildPath;
         public ulong buildBytes;
         public int buildErrors;
+        public string[] buildErrorMessages;
         public bool developmentBuild;
         public bool fontSourcesRestored;
         public bool fontSourcesRestoredInProcess;
@@ -443,11 +446,13 @@ public static class GreaDevelopmentNative {
         var directory=Path.Combine(job.stage,"player");Directory.CreateDirectory(directory);
         var path=Path.Combine(directory,job.productName+".app");
         if(Directory.Exists(path))throw new Exception("Build output exists");
-        var result=BuildPipeline.BuildPlayer(new BuildPlayerOptions{scenes=job.scenes,locationPathName=path,target=BuildTarget.StandaloneOSX,options=job.development?BuildOptions.Development:BuildOptions.None});
+        var result=BuildPipeline.BuildPlayer(new BuildPlayerOptions{scenes=job.scenes,locationPathName=path,target=BuildTarget.StandaloneOSX,options=job.development?BuildOptions.Development:BuildOptions.None,extraScriptingDefines=job.defines??new string[0]});
         report.developmentBuild=(result.summary.options&BuildOptions.Development)!=0;
         if(report.developmentBuild!=job.development)throw new Exception("Actual build mode differs from requested policy");
         report.buildResult=result.summary.result.ToString();report.buildBytes=result.summary.totalSize;report.buildErrors=result.summary.totalErrors;report.buildPath=path;
-        if(result.summary.result!=BuildResult.Succeeded || result.summary.totalErrors!=0)throw new Exception("Build not certifiable: "+report.buildResult+"; errors="+report.buildErrors);
+        report.buildErrorMessages=result.steps.SelectMany(s=>s.messages).Where(m=>m.type==LogType.Error||m.type==LogType.Exception||m.type==LogType.Assert)
+            .Select(m=>m.content.Length>500?m.content.Substring(0,500):m.content).Distinct().Take(20).ToArray();
+        if(result.summary.result!=BuildResult.Succeeded || result.summary.totalErrors!=0 && !job.allowBuildErrors)throw new Exception("Build not certifiable: "+report.buildResult+"; errors="+report.buildErrors);
     }
     static void SpriteImport(bool write) {
         var importer=AssetImporter.GetAtPath(job.assetPath) as TextureImporter;

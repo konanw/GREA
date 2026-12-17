@@ -232,18 +232,21 @@ Tests simulate clicks inside the game, so they do not take your mouse or window 
    uv run grea qa steps-check --scenarios examples/qa/buy-item.json
    ```
 
-2. **Add the runner to your project.** Generate the scripts and copy the files from the output folder into the project, in an assembly that is only used for testing. Screenshots in the background also need the component from the second command.
+2. **Add the runner to your project.** Generate the scripts and copy the files from the output folder into the project, in an assembly that is only used for testing. If you build the game yourself and need screenshots in the background, also add the component from the second command. `workflow to-player` in the next step adds it for you.
 
    ```sh
    uv run grea qa steps-stage --project ./MyUnityProject --output outputs/steps --directory Assets/Tools/QA
    uv run grea qa viewport-stage --project ./MyUnityProject --output outputs/viewport
    ```
 
-3. **Build and run.** Build the game with Unity, list your cases in a manifest and pass it to `qa progression-suite`. Every case uses its own save data. The game can be started again afterwards to check what was saved.
+3. **Build and run.** Build a test version that runs in the background, list your cases in a manifest and pass it to `qa progression-suite`. Every case uses its own save data. The game can be started again afterwards to check what was saved.
 
    ```sh
+   uv run grea workflow to-player --project ./MyUnityProject --output outputs/my-player
    uv run grea qa progression-suite --manifest ./suite.json --output outputs/run-1 --rerun 1
    ```
+
+   The first command builds a copy of the project, so the project itself is not changed. It then runs the game for 30 seconds and reports a screenshot and the number of exceptions. This only shows that the game starts, not that it plays correctly. Add `--suite ./suite.json` to run the manifest as well, and `--detach` to run in the background as for [converting a project](#convert-a-cocos-package-to-unity). If the project has to pack its content before a build, name its static Editor method with `--prepare-method`, for example `MyGame.Content.Build`. If your test code is only compiled with a scripting symbol, add it with `--define`. Do not release the test version.
 
    `--rerun` runs failed cases again and separates occasional failures from constant ones. `--workers` runs several games at the same time.
 

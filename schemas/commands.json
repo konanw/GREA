@@ -7104,6 +7104,344 @@
     },
     {
       "module": "build",
+      "action": "player-build",
+      "usage": "usage: grea build player-build [-h] --copy COPY --output OUT --scene SCENE [--prepare-method CLASS.METHOD] [--define SYMBOL] [--product-name PRODUCT_NAME] [--editor-path EDITOR_PATH] [--timeout TIMEOUT]",
+      "description": "Build a macOS Player from a project copy made by player-copy.",
+      "parameters": [
+        {
+          "name": "copy",
+          "flags": [
+            "--copy"
+          ],
+          "dest": "copy",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Output directory of player-copy"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for the build attempts and their logs"
+        },
+        {
+          "name": "scene",
+          "flags": [
+            "--scene"
+          ],
+          "dest": "scene",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "Scene path below Assets; repeatable, the first one starts"
+        },
+        {
+          "name": "prepare-method",
+          "flags": [
+            "--prepare-method"
+          ],
+          "dest": "prepare_method",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": [],
+          "help": "Static Editor method of the project to run in the copy before the build, for example to pack content; repeatable"
+        },
+        {
+          "name": "define",
+          "flags": [
+            "--define"
+          ],
+          "dest": "define",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": [],
+          "help": "Scripting symbol for this build only, for example the one that enables the project's test assembly; repeatable"
+        },
+        {
+          "name": "product-name",
+          "flags": [
+            "--product-name"
+          ],
+          "dest": "product_name",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "File name of the app; default: the product name of the project"
+        },
+        {
+          "name": "editor-path",
+          "flags": [
+            "--editor-path"
+          ],
+          "dest": "editor_path",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Override the managed Unity Editor"
+        },
+        {
+          "name": "timeout",
+          "flags": [
+            "--timeout"
+          ],
+          "dest": "timeout",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 7200,
+          "help": "Seconds for one build attempt, 60..7200"
+        }
+      ],
+      "exclusiveGroups": [],
+      "effects": [
+        "Starts Unity. When the build itself completes project settings in the copy, it is built again, at most three times."
+      ],
+      "nextSteps": [
+        "Make a background Player from the manifest with grea build player-package."
+      ]
+    },
+    {
+      "module": "build",
+      "action": "player-copy",
+      "usage": "usage: grea build player-copy [-h] --project PROJECT --output OUT [--editor-path EDITOR_PATH] [--timeout TIMEOUT]",
+      "description": "Copy a Unity project for a test build, add the viewport runtime and open the copy once.",
+      "parameters": [
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Unity project; it is only read"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory outside the project for the copy and the receipt"
+        },
+        {
+          "name": "editor-path",
+          "flags": [
+            "--editor-path"
+          ],
+          "dest": "editor_path",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Override the managed Unity Editor"
+        },
+        {
+          "name": "timeout",
+          "flags": [
+            "--timeout"
+          ],
+          "dest": "timeout",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 10800,
+          "help": "Seconds for the first open, 60..10800"
+        }
+      ],
+      "exclusiveGroups": [],
+      "effects": [
+        "Writes the output directory and starts Unity for the copy. The project itself is not changed."
+      ],
+      "nextSteps": [
+        "Build the copy with grea build player-build."
+      ]
+    },
+    {
+      "module": "build",
+      "action": "player-package",
+      "usage": "usage: grea build player-package [-h] --manifest MANIFEST --expected-manifest EXPECTED_MANIFEST --output OUT [--viewport VIEWPORT]",
+      "description": "Make a background test Player with an emulated screen from a built macOS Player.",
+      "parameters": [
+        {
+          "name": "manifest",
+          "flags": [
+            "--manifest"
+          ],
+          "dest": "manifest",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "artifact-manifest.json of the build"
+        },
+        {
+          "name": "expected-manifest",
+          "flags": [
+            "--expected-manifest"
+          ],
+          "dest": "expected_manifest",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Its SHA-256 from the build receipt"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for the Player and its own manifest"
+        },
+        {
+          "name": "viewport",
+          "flags": [
+            "--viewport"
+          ],
+          "dest": "viewport",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": "750x1334",
+          "help": "Emulated WIDTHxHEIGHT"
+        }
+      ],
+      "exclusiveGroups": [],
+      "effects": [
+        "Copies, changes and signs the copy for this computer. The build is not changed."
+      ],
+      "nextSteps": [
+        "Check that it starts with grea build player-smoke.",
+        "Use the Player with grea qa player-run and grea qa progression-suite."
+      ]
+    },
+    {
+      "module": "build",
+      "action": "player-smoke",
+      "usage": "usage: grea build player-smoke [-h] --manifest MANIFEST --expected-manifest EXPECTED_MANIFEST --output OUT [--viewport VIEWPORT] [--duration DURATION]",
+      "description": "Start a background test Player, photograph it and count exceptions. Needs no project code.",
+      "parameters": [
+        {
+          "name": "manifest",
+          "flags": [
+            "--manifest"
+          ],
+          "dest": "manifest",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "artifact-manifest.json from player-package"
+        },
+        {
+          "name": "expected-manifest",
+          "flags": [
+            "--expected-manifest"
+          ],
+          "dest": "expected_manifest",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Its SHA-256 from the package receipt"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for the log, the pictures and the empty user folder of the Player"
+        },
+        {
+          "name": "viewport",
+          "flags": [
+            "--viewport"
+          ],
+          "dest": "viewport",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": "750x1334",
+          "help": "Emulated WIDTHxHEIGHT"
+        },
+        {
+          "name": "duration",
+          "flags": [
+            "--duration"
+          ],
+          "dest": "duration",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 30,
+          "help": "Seconds to let the Player run, 5..600"
+        }
+      ],
+      "exclusiveGroups": [],
+      "effects": [
+        "Starts the Player in the background and ends it. Existing saves are not used."
+      ],
+      "nextSteps": [
+        "Look at screen.jpg; gameplay needs a test suite."
+      ]
+    },
+    {
+      "module": "build",
       "action": "verify-payload-tree",
       "usage": "usage: grea build verify-payload-tree [-h] [--exclude EXCLUDE] [--output OUTPUT] expected actual",
       "description": "Compare relative file names, sizes and SHA-256 between two local payload trees.\n\nPython 3.9+, standard library. Does not extract or execute either payload.\nExit 0: identical, 1: differences, 2: invalid input/execution failure.",
@@ -34283,7 +34621,7 @@
           "nargs": null,
           "repeatable": false,
           "default": null,
-          "help": "Repeat this step and the following ones: check, convert, import"
+          "help": "Repeat this step and the following ones: build, check, convert, copy, import, package, smoke, suite"
         },
         {
           "name": "editor-path",
@@ -35115,6 +35453,163 @@
         ],
         "additionalProperties": false
       }
+    },
+    {
+      "module": "workflow",
+      "action": "to-player",
+      "usage": "usage: grea workflow to-player [-h] --project PROJECT --output OUTPUT [--scene SCENE] [--prepare-method CLASS.METHOD] [--define SYMBOL] [--viewport WIDTHxHEIGHT] [--suite SUITE] [--editor-path EDITOR_PATH] [--detach | --dry-run]",
+      "description": "Turn a Unity project into a macOS Player that is tested in the background: copy, build, package, startup check and an optional test suite.",
+      "parameters": [
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Unity project; it is only read"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory outside the project for the copy, the Player and the report"
+        },
+        {
+          "name": "scene",
+          "flags": [
+            "--scene"
+          ],
+          "dest": "scene",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "Scene to build, below Assets; repeatable, the first one starts. Default: the enabled scenes of the build settings, else the only Boot scene"
+        },
+        {
+          "name": "prepare-method",
+          "flags": [
+            "--prepare-method"
+          ],
+          "dest": "prepare_method",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": [],
+          "help": "Static Editor method of the project to run in the copy before the build, for example to pack content; repeatable"
+        },
+        {
+          "name": "define",
+          "flags": [
+            "--define"
+          ],
+          "dest": "define",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": [],
+          "help": "Scripting symbol for this build only, for example the one that enables the project's test assembly; repeatable"
+        },
+        {
+          "name": "viewport",
+          "flags": [
+            "--viewport"
+          ],
+          "dest": "viewport",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": "750x1334",
+          "help": "Screen size the Player is tested at"
+        },
+        {
+          "name": "suite",
+          "flags": [
+            "--suite"
+          ],
+          "dest": "suite",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Progression suite manifest for grea qa progression-suite; its runner.app is replaced by the new Player"
+        },
+        {
+          "name": "editor-path",
+          "flags": [
+            "--editor-path"
+          ],
+          "dest": "editor_path",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Unity Editor executable; default: the installed supported version"
+        },
+        {
+          "name": "detach",
+          "flags": [
+            "--detach"
+          ],
+          "dest": "detach",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Run in the background and return at once; watch it with run-status and end it with run-stop"
+        },
+        {
+          "name": "dry-run",
+          "flags": [
+            "--dry-run"
+          ],
+          "dest": "dry_run",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Show what was found and the planned commands without writing or starting anything"
+        }
+      ],
+      "exclusiveGroups": [
+        {
+          "required": false,
+          "options": [
+            "detach",
+            "dry_run"
+          ]
+        }
+      ],
+      "conditions": [
+        "macOS only. Without --suite only the start of the Player is checked, not the gameplay."
+      ],
+      "effects": [
+        "Writes the output directory, starts Unity for a copy of the project and runs the Player in the background. The project itself is not changed."
+      ],
+      "nextSteps": [
+        "Look at the startup screenshot named in the receipt and read report.md.",
+        "After a failure run grea workflow run-resume; after a change of the project start again in a new directory."
+      ]
     },
     {
       "module": "workflow",

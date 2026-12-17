@@ -134,6 +134,16 @@ namespace GreaDevelopment.Tools {
                 ",\"redirectedCanvases\":" + (self != null ? self.canvases : 0) + "}";
         }
 
+        /// <summary>Draws the redirected cameras now. A batch-mode Player does not present frames, so without this the
+        /// viewport stays empty; a visible Player has already drawn it.</summary>
+        public static void Draw() {
+            if (Texture == null || !Application.isBatchMode) return;
+            Canvas.ForceUpdateCanvases();
+            var drawn = Array.FindAll(Camera.allCameras, camera => camera.targetTexture == Texture);
+            Array.Sort(drawn, (left, right) => left.depth.CompareTo(right.depth));
+            foreach (var camera in drawn) camera.Render();
+        }
+
         /// <summary>Copies the viewport into a new texture; null when the viewport is not active.</summary>
         public static Texture2D Capture() {
             if (Texture == null) return null;

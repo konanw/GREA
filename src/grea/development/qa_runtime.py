@@ -520,8 +520,9 @@ def _read_owner(project_id, build_id, profile_id, expected_owner_sha256):
     policy = owner.get("artifactPolicy")
     if policy not in ("default", "grea-development-unity-build/2"):
         fail("QA_ARTIFACT_POLICY", str(marker), "Owner has an unsupported artifact budget policy")
-    expected_limit = BUILD_FILE_BYTES if policy == "grea-development-unity-build/2" else FILE_BYTES
-    if owner.get("artifactMaxFileBytes") != expected_limit:
+    # Owners written before the file limit was raised name the earlier 4 GiB and keep it.
+    expected_limits = (BUILD_FILE_BYTES, 4 * 1024**3) if policy == "grea-development-unity-build/2" else (FILE_BYTES,)
+    if owner.get("artifactMaxFileBytes") not in expected_limits:
         fail("QA_ARTIFACT_POLICY", str(marker), "Owner file limit does not match the validated artifact policy")
     if owner.get("artifactMaxTotalBytes") != WHOLE_BYTES or owner.get("artifactMaxFiles") != WHOLE_FILES:
         fail("QA_ARTIFACT_POLICY", str(marker), "Owner whole-artifact limits do not match the fixed GreaDevelopment policy")

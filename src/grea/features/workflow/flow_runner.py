@@ -379,8 +379,10 @@ class Flow:
         for _, row in rows:
             facts.update(row.get("facts", {}))
             follow_ups.extend(row.get("followUps", []))
-            product = row.get("outputs", {}).get("project", product)
-        steps = [dict(id="identify", status="ok", attempts=1, command=[], outputs=dict(sourceSha256=self.source["sha256"]))]
+            outputs = row.get("outputs", {})
+            product = outputs.get("player") or outputs.get("project", product)
+        steps = [dict(id="identify", status="ok", attempts=1, command=[], outputs=dict(sourceSha256=self.source["sha256"])
+                      if "sha256" in self.source else dict(projectStateSha256=self.source["stateSha256"]))]
         for step, row in rows:
             if not row:
                 steps.append(dict(id=step.id, status="planned", attempts=0, command=[]))
@@ -404,6 +406,14 @@ class Flow:
         self.write("report.json", encoded(result))
         self.write("report.md", markdown(result).encode())
         return result, EXIT[result["status"]]
+
+
+def blocked_result(flow, not_verified, reason, *, inferred=(), run="", planned=(), dry_run=False):
+    """The answer of a flow that needs something from the user before it can start or continue."""
+    result = dict(contract=REPORT, flow=flow, status="blocked", greaVersion=__version__, run=run, dryRun=dry_run,
+                  product=dict(complete=False, path=None), inferred=list(inferred), steps=list(planned), followUps=[],
+                  notVerified=list(not_verified), reason=reason, next=reason.get("command"))
+    return result, EXIT["blocked"]
 
 
 def shell(command):
