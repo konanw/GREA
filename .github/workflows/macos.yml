@@ -23,7 +23,8 @@ jobs:
           python-version: '3.12'
       - run: uv sync --frozen --extra unity-visuals
       - run: uv run python scripts/build_plugin.py --out dist/plugin
-      - run: uv run python scripts/verify_plugin.py --bundle dist/plugin/grea-plugin.zip --install-providers --report dist/reports/plugin-acceptance.json
+      - name: Install the ZIP, run real conversions with it and prove that they detect a damaged plugin
+        run: uv run python scripts/verify_plugin.py --bundle dist/plugin/grea-plugin.zip --install-providers --report dist/reports/plugin-acceptance.json
       - run: uv run python -m pytest -q tests/host tests/repository/test_managed_providers.py
       - run: uv run python -m pytest -q tests/development/test_qa_binding.py tests/development/test_qa_virtual_pointer.py -k "sandbox_exec_birth_phase or owned_launch_capture"
       - run: |

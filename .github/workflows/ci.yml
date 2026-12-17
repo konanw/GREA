@@ -158,7 +158,8 @@ jobs:
           name: portable-plugin
           path: dist/plugin
       - run: uv sync --frozen --extra unity-visuals
-      - run: uv run python scripts/verify_plugin.py --bundle dist/plugin/grea-plugin.zip --install-providers --report dist/reports/plugin-acceptance.json
+      - name: Install the ZIP, run real conversions with it and prove that they detect a damaged plugin
+        run: uv run python scripts/verify_plugin.py --bundle dist/plugin/grea-plugin.zip --install-providers --report dist/reports/plugin-acceptance.json
       - run: uv run python -m pytest -q tests/host tests/repository/test_managed_providers.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:

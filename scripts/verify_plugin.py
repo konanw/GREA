@@ -18,7 +18,8 @@ import tempfile
 import threading
 import time
 
-from plugin_bundle import encoded, inventory, sha256, verify_archive
+from plugin_bundle import check, encoded, inventory, sha256, verify_archive
+import plugin_conversions
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -93,10 +94,6 @@ class Rpc:
         if os.name=='nt':self.process.settle();self.process.close()
 
 
-def check(condition, message):
-    if not condition: raise ValueError(message)
-
-
 def deny_runtime_checkout(env):
     for key in ('GREA_RUNTIME_SOURCE', 'GREA_HOME', 'GREA_RUNTIME_ROOT', 'GREA_PROVIDERS',
                 'GREA_CODE_EXTENSIONS', 'PYTHONPATH', 'PYTHONHOME', 'GH_TOKEN', 'GITHUB_TOKEN', 'SSH_AUTH_SOCK'):
@@ -153,6 +150,7 @@ def acceptance(bundle, install_providers=False):
                 rpc.send({'jsonrpc':'2.0','method':'notifications/initialized'})
                 listing = rpc.request('tools/list')
                 check(sorted(x['name'] for x in listing['tools']) == tools, 'CLI/MCP catalog mismatch')
+                waits = plugin_conversions.client_waits_longer(root, listing['tools'])
                 def call(name, arguments):
                     response = rpc.request('tools/call', {'name':name,'arguments':arguments})
                     return response, response['structuredContent']
@@ -249,7 +247,7 @@ def acceptance(bundle, install_providers=False):
                                    'checks':['initialize','catalog_parity','session','bundled_workflow','core_subprocess',
                                              'evidence_manifest','config_preflight','presentation_audit','performance_compare','case_revision_invalidation','legacy_launch','cocos_core_subprocess','native_exit_core_subprocess','typed_config_core_subprocess','native_authoring_core_subprocess','structured_failure','external_provider_missing']}
             finally: rpc.close()
-        providers = {}
+        providers, conversions = {}, {}
         if install_providers:
             # After confirming empty-cache discovery, run the shipped installer and probe the same tools offline.
             command, _ = client_command(root, 'codex')
@@ -262,12 +260,22 @@ def acceptance(bundle, install_providers=False):
             providers = {row['tool_id']: row['state'] for row in rows}
             failures = [(row['tool_id'], row.get('output'), row.get('reason')) for row in rows if row['state'] != 'probe_passed']
             check(probe.returncode == 0 and providers == dict.fromkeys(ids, 'probe_passed'), 'Offline provider probes failed: '+str(failures))
+            rpc = Rpc(command, work, env)
+            try:
+                rpc.request('initialize', {'protocolVersion':'2025-03-26','capabilities':{},
+                                           'clientInfo':{'name':'grea-plugin-conversions','version':'1'}})
+                rpc.send({'jsonrpc':'2.0','method':'notifications/initialized'})
+                def call(name, arguments, timeout):
+                    return rpc.request('tools/call', {'name':name,'arguments':arguments}, timeout)['structuredContent']
+                folder = work/'转换 conversions'; folder.mkdir()
+                conversions = plugin_conversions.verify(root, Path(env['GREA_TOOLS_HOME']), folder, command[:-1], env, call)
+            finally: rpc.close()
         check(inventory(root)==before,'Installed plugin changed during use')
         if bundled:
             check(not (Path(env['GREA_TOOLS_HOME'])/'sources').exists(), 'Bundled plugin created a source checkout')
         return dict(status='pass',target='portable',host=platform.system(),architecture=platform.machine(),
                     version=manifest['version'],source_kind=manifest['source_kind'],source_tree_sha256=manifest['source_tree_sha256'],
-                    archive_sha256=sha256(bundle),clients=results,provider_probes=providers,isolation=dict(moved_unicode_space_path=True,
+                    archive_sha256=sha256(bundle),clients=results,tool_timeouts=waits,provider_probes=providers,conversions=conversions,isolation=dict(moved_unicode_space_path=True,
                     independent_tools_home=True,cold_start_without_checkout=bundled,offline_after_setup=True,installation_unchanged=True))
 
 
@@ -275,7 +283,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--bundle', type=Path, required=True)
     parser.add_argument('--report', type=Path, required=True)
-    parser.add_argument('--install-providers', action='store_true', help='Install and then probe the default providers offline')
+    parser.add_argument('--install-providers', action='store_true', help='Install the default providers, probe them offline and run real conversions with them')
     args = parser.parse_args()
     try:
         result=acceptance(args.bundle, args.install_providers)

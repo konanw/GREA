@@ -15,6 +15,10 @@ from audit_public_tree import inspect
 from product_projection import included, internal_source, runtime_file
 
 
+def check(condition, message):
+    if not condition: raise ValueError(message)
+
+
 def sha256(path):
     value = hashlib.sha256()
     with Path(path).open('rb') as stream:
