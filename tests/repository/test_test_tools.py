@@ -1,11 +1,15 @@
-"""The shared .NET lookup and the single retry after a compiler crash."""
+"""The shared .NET lookup, the single retry after a compiler crash, and the guard against unnoticed skips."""
 import os
+from pathlib import Path
+import re
+import subprocess
 import sys
 
 import pytest
 
 import dotnet_sdk
 
+ROOT = Path(__file__).resolve().parents[2]
 CRASH = 'import ctypes; ctypes.windll.kernel32.TerminateProcess(-1, 0xC0000005)' if os.name == 'nt' else 'import os; os.kill(os.getpid(), 9)'
 
 
@@ -56,3 +60,64 @@ def test_unity_comes_first_and_then_every_usual_dotnet_location(tmp_path, monkey
                                               tmp_path / 'installed' / name, tmp_path / 'path' / name]
     monkeypatch.setenv('GREA_TEST_DOTNET', str(tmp_path / 'chosen'))
     assert list(dotnet_sdk._candidates()) == [tmp_path / 'chosen']
+
+
+def outcomes(tmp_path, declared, module=True):
+    """Run skipped tests under the real conftest, as a CI job that declares `declared` would."""
+    (tmp_path / 'conftest.py').write_bytes((ROOT / 'tests/conftest.py').read_bytes())
+    (tmp_path / 'test_skips.py').write_text('''import pytest
+
+@pytest.mark.skipif(True, reason='requires Unicorn and .NET 8')
+def test_mark(): pass
+
+def test_call(): pytest.skip('Installed .NET SDK unavailable')
+
+def test_unity(): pytest.skip('Unity .NET compiler unavailable')
+
+def test_platform(): pytest.skip('requires Darwin process introspection')
+
+@pytest.mark.xfail(reason='dotnet')
+def test_expected_failure(): raise AssertionError
+''', encoding='utf-8')
+    absent = tmp_path / 'test_module.py'
+    absent.write_text("import pytest\npytest.importorskip('unicorn_is_absent')\n" if module else '', encoding='utf-8')
+    env = {k: v for k, v in os.environ.items() if not k.startswith(('GREA_TEST_', 'PYTEST_'))}
+    done = subprocess.run([sys.executable, '-X', 'utf8', '-m', 'pytest', '-q', '-rA', '-p', 'no:cacheprovider', '-c', os.devnull,
+                           '--rootdir', str(tmp_path), str(tmp_path)], cwd=tmp_path, capture_output=True, text=True,
+                          encoding='utf-8', timeout=60, env=dict(env, GREA_TEST_REQUIRED_TOOLS=declared))
+    return done.returncode, done.stdout + done.stderr
+
+
+def test_skips_stay_skips_where_no_tool_is_declared(tmp_path):
+    code, output = outcomes(tmp_path, '')
+    assert code == 0 and '5 skipped, 1 xfailed' in output, output
+
+
+def test_a_declared_tool_turns_only_its_own_skips_into_failures(tmp_path):
+    code, output = outcomes(tmp_path, 'dotnet')
+    assert code == 1 and '1 failed, 4 skipped, 1 xfailed' in output, output
+    assert 'FAILED test_skips.py::test_call' in output
+    assert 'Installed .NET SDK unavailable' in output and 'declares dotnet in GREA_TEST_REQUIRED_TOOLS' in output
+
+
+def test_marks_and_module_skips_are_covered_too(tmp_path):
+    code, output = outcomes(tmp_path, 'dotnet,unicorn')
+    assert code == 2 and 'ERROR test_module.py' in output, output
+    code, output = outcomes(tmp_path, 'dotnet,unicorn', module=False)
+    assert code == 1 and '1 failed, 2 skipped, 1 xfailed, 1 error' in output, output
+    assert 'ERROR test_skips.py::test_mark' in output
+
+
+def test_an_unknown_tool_name_is_refused(tmp_path):
+    code, output = outcomes(tmp_path, 'dotnet,dotent')
+    assert code == 4 and 'Unknown tool in GREA_TEST_REQUIRED_TOOLS: dotent' in output, output
+
+
+def test_the_workflow_declares_known_tools_and_the_locked_unicorn():
+    from conftest import TOOLS
+    from grea.host.provider_tools import catalog
+    workflow = (ROOT / '.github/workflows/ci.yml').read_text(encoding='utf-8')
+    declared = set(re.search(r'GREA_TEST_REQUIRED_TOOLS: ([\w,]+)', workflow)[1].split(','))
+    assert 'dotnet' in declared and declared <= set(TOOLS)
+    requirements = (ROOT / 'tests/requirements-unicorn.txt').read_text(encoding='utf-8')
+    assert re.findall(r'(?m)^(\w+)==(\S+)', requirements) == [('unicorn', catalog()['unicorn']['version'])]

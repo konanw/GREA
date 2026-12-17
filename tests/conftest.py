@@ -1,7 +1,10 @@
 """Use physical temporary paths in tests of no-symlink input contracts, and split the suite for CI."""
 import os
 from pathlib import Path
+import re
 import tempfile
+
+import pytest
 
 TESTS = Path(__file__).parent
 # Rough seconds of the slowest files; every other file counts as one. They only balance the CI shards.
@@ -19,6 +22,55 @@ SLOW = {
     'features/code/test_corpus_closure.py': 17, 'development/test_server_rewrite.py': 17,
     'recovery/test_code_math.py': 15, 'recovery/code/js/test_native_methods.py': 15,
 }
+# How skip reasons name an external tool. A job lists the tools it has installed in GREA_TEST_REQUIRED_TOOLS; a test
+# that is still skipped for nothing but those tools then fails, so a whole group cannot stop running unnoticed.
+TOOLS = {
+    'dotnet': r'dotnet|\.NET\b|csc\.dll', 'unicorn': r'unicorn', 'node': r'\bnode(\.js)?\b|acorn|TypeScript',
+    'go': r'\bGo\b', 'protoc': r'protoc\b|protobuf', 'wabt': r'WABT|wat2wasm|wasm2wat',
+    'unitypy': r'UnityPy|ASTC|texture2ddecoder',
+    # Tools that the workflow does not install. Naming them keeps the tests that need them skippable.
+    'unity': r'Unity(?!Py)', 'ffmpeg': r'ffmpeg|ffprobe', 'shader': r'shader provider', 'docker': r'docker',
+    'ilspy': r'ILSpy|ROUNDTRIP_DECOMPILER', 'protoc-gen-go': r'protoc-gen-go', 'babel': r'Babel',
+    # Tests that run only on request.
+    'opt-in': r'\bset GREA_|^Explicit |--integration',
+}
+
+
+def required_tools():
+    declared = set(filter(None, os.environ.get('GREA_TEST_REQUIRED_TOOLS', '').split(',')))
+    if unknown := declared - set(TOOLS):
+        raise pytest.UsageError('Unknown tool in GREA_TEST_REQUIRED_TOOLS: ' + ', '.join(sorted(unknown)))
+    return declared
+
+
+def missing_declared_tools(reason, declared):
+    """The tools a skip reason names, if this job declares every one of them; otherwise nothing."""
+    named = {tool for tool, pattern in TOOLS.items() if re.search(pattern, reason, re.IGNORECASE)}
+    return named if named <= declared else set()
+
+
+def reject_declared_skip(report, declared):
+    if report.skipped and not hasattr(report, 'wasxfail') and isinstance(report.longrepr, tuple):
+        path, line, reason = report.longrepr
+        reason = reason.removeprefix('Skipped: ')
+        if tools := missing_declared_tools(reason, declared):
+            report.outcome = 'failed'
+            report.longrepr = (f'{path}:{line}: {reason}\nThis job declares {", ".join(sorted(tools))} in '
+                               'GREA_TEST_REQUIRED_TOOLS, so the test must run here.')
+
+
+@pytest.hookimpl(wrapper=True, trylast=True)
+def pytest_runtest_makereport(item):
+    report = yield
+    reject_declared_skip(report, item.config.grea_required_tools)
+    return report
+
+
+@pytest.hookimpl(wrapper=True, trylast=True)
+def pytest_make_collect_report(collector):
+    report = yield
+    reject_declared_skip(report, collector.config.grea_required_tools)
+    return report
 
 
 def shard_files(count):
@@ -43,6 +95,7 @@ def pytest_configure(config):
         def write_lf(self, data, encoding=None, errors=None, newline=None):
             return write_text(self, data, encoding, errors, '\n' if newline is None else newline)
         Path.write_text = write_lf
+    config.grea_required_tools = required_tools()
     if shard := os.environ.get('GREA_TEST_SHARD'):
         index, count = map(int, shard.split('/'))
         config.grea_shard = shard_files(count)[index - 1]

@@ -85,8 +85,16 @@ jobs:
           node --version
           npm --version
       - run: uv sync --frozen --extra unity-visuals
-      - name: Use the repository's locked Go compiler for server tests
-        run: uv run python -c "import os; from grea.host.provider_tools import resolve; print(resolve('go').parent, file=open(os.environ['GITHUB_PATH'], 'a'))"
+      - name: Use the repository's locked Go, protoc, WABT and C# protobuf libraries
+        shell: bash
+        run: |
+          uv run python -c "import os; from grea.host.provider_tools import resolve; print(*(resolve(t).parent for t in ('go', 'protoc', 'wabt')), sep='\n', file=open(os.environ['GITHUB_PATH'], 'a'))"
+          uv run python -c "from grea.host.provider_tools import resolve; print(*map(resolve, ('google-protobuf-csharp', 'system-runtime-compilerservices-unsafe')))"
+      - name: Install Unicorn for the ARM64 comparisons (Linux only; they compare results, not platforms)
+        if: runner.os == 'Linux'
+        run: |
+          uv pip install --require-hashes -r tests/requirements-unicorn.txt
+          uv run python -c "from grea.host.provider_tools import resolve; print(resolve('unicorn'))"
       - name: Prefetch the server framework's locked Go modules (server builds run with GOPROXY=off)
         shell: bash
         env:
@@ -104,6 +112,11 @@ jobs:
         # faulthandler prints the stack of any test still running after 10 minutes; the step limit sends an
         # interrupt, after which pytest still writes the per-test JUnit report for the tests that finished.
         timeout-minutes: 40
+        env:
+          # A test that is skipped only because it did not find one of these tools fails; see tests/conftest.py.
+          GREA_TEST_REQUIRED_TOOLS: dotnet,node,go,protoc,wabt,unitypy${{ runner.os == 'Linux' && ',unicorn' || '' }}
+          GREA_TEST_ARM64_HOST: ${{ runner.os == 'Linux' && '1' || '' }}
+          GREA_ARM64_DIFFERENTIAL: ${{ runner.os == 'Linux' && '1' || '' }}
         run: uv run python -m pytest -q -rs --durations=25 -o faulthandler_timeout=600 --junitxml=test-results/junit.xml tests
       - name: Keep per-test results
         if: always()
