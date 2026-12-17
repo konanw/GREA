@@ -88,7 +88,7 @@ def rewrite(prompt, mode, resumed):
         boundary.write_text(f'namespace Game {{ static class {feature}LegacyBoundary {{ static void A() {{ SourceServices.Current.Call("x"); }} }} }}\n')
         Path(str(boundary) + '.meta').write_text(f'fileFormatVersion: 2\nguid: {uuid.uuid4().hex}\n')
         manifest = json.loads(Path('manifest.json').read_text())
-        moved = {str(SCRIPTS / 'Presentation/Components' / (n + '.cs')): str(target / (n + '.cs')) for n in names}
+        moved = {(SCRIPTS / 'Presentation/Components' / (n + '.cs')).as_posix(): (target / (n + '.cs')).as_posix() for n in names}
         manifest['files'] = [dict(f, path=moved.get(f['path'], f['path'])) for f in manifest['files']]
         Path('manifest.json').write_text(json.dumps(manifest, separators=(',', ':')))
         asmdef = SCRIPTS / 'Presentation/Components/Game.Components.asmdef'

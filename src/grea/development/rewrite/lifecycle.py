@@ -79,7 +79,8 @@ def analyse(work, include, toolchain=None):
     try:
         root = Path(temp.name)
         request = dict(assemblies=projects(work), frameworkReferences=framework_references(chain),
-                       include=[str(Path(work, p).resolve()) + ('/' if p.endswith('/') else '') for p in include],
+                       # The helper compares paths with forward slashes on every system.
+                       include=[Path(work, p).resolve().as_posix() + ('/' if p.endswith('/') else '') for p in include],
                        map=MAP, frame=list(FRAME))
         (root / 'input.json').write_text(json.dumps(request), encoding='utf-8', newline="\n")
         done = subprocess.run([chain['dotnet'], str(dll), str(root / 'input.json'), str(root / 'output.json')],

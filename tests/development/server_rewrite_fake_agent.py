@@ -31,7 +31,7 @@ def main():
     package = Path(scope[0])
     package.mkdir(parents=True, exist_ok=True)
     name = re.sub(r'\W', '', item.split('-')[0]).lower()
-    (package / f'{name}.go').write_text(f'package {package.name}\n\n// Item{name} was written by {item}.\nfunc Item{name}() int {{ return 1 }}\n')
+    (package / f'{name}.go').write_text(f'package {package.name}\n\n// Item{name} was written by {item}.\nfunc Item{name}() int {{ return 1 }}\n', newline='\n')  # gofmt refuses CRLF
     outside = Path('outside.txt')
     if mode == 'outside' and not resumed and '返工' not in prompt:
         outside.write_text('not in scope\n')
@@ -39,7 +39,7 @@ def main():
         outside.unlink()
     if mode == 'framework':
         f = Path('third_party/grea-server/kernel.go')
-        f.write_text(f.read_text() + '\n// edited\n')
+        f.write_text(f.read_text() + '\n// edited\n', newline='\n')
     Path('GreaRewrite').mkdir(exist_ok=True)
     Path('GreaRewrite/REPORT.md').write_text(f'# {item}\n\nwrote {package}/{name}.go\n')
     log = os.environ.get('FAKE_AGENT_LOG')
