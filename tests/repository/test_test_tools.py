@@ -10,7 +10,8 @@ import pytest
 import dotnet_sdk
 
 ROOT = Path(__file__).resolve().parents[2]
-CRASH = 'import ctypes; ctypes.windll.kernel32.TerminateProcess(-1, 0xC0000005)' if os.name == 'nt' else 'import os; os.kill(os.getpid(), 9)'
+CRASH = ('import ctypes; ctypes.windll.kernel32.TerminateProcess(ctypes.c_void_p(-1), ctypes.c_uint(0xC0000005))'
+         if os.name == 'nt' else 'import os; os.kill(os.getpid(), 9)')
 
 
 def compiler(tmp_path, body):
@@ -71,6 +72,7 @@ def test_unity_comes_first_and_then_every_usual_dotnet_location(tmp_path, monkey
 
 def outcomes(tmp_path, declared, module=True):
     """Run skipped tests under the real conftest, as a CI job that declares `declared` would."""
+    (tmp_path / 'pytest.ini').write_text('[pytest]\n', encoding='utf-8')
     (tmp_path / 'conftest.py').write_bytes((ROOT / 'tests/conftest.py').read_bytes())
     (tmp_path / 'test_skips.py').write_text('''import pytest
 
@@ -89,8 +91,8 @@ def test_expected_failure(): raise AssertionError
     absent = tmp_path / 'test_module.py'
     absent.write_text("import pytest\npytest.importorskip('unicorn_is_absent')\n" if module else '', encoding='utf-8')
     env = {k: v for k, v in os.environ.items() if not k.startswith(('GREA_TEST_', 'PYTEST_'))}
-    done = subprocess.run([sys.executable, '-X', 'utf8', '-m', 'pytest', '-q', '-rA', '-p', 'no:cacheprovider', '-c', os.devnull,
-                           '--rootdir', str(tmp_path), str(tmp_path)], cwd=tmp_path, capture_output=True, text=True,
+    done = subprocess.run([sys.executable, '-X', 'utf8', '-m', 'pytest', '-q', '-rA', '-p', 'no:cacheprovider',
+                           str(tmp_path)], cwd=tmp_path, capture_output=True, text=True,
                           encoding='utf-8', timeout=60, env=dict(env, GREA_TEST_REQUIRED_TOOLS=declared))
     return done.returncode, done.stdout + done.stderr
 
