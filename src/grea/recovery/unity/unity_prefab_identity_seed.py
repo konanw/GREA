@@ -10,6 +10,7 @@ from grea.recovery.output_limits import copy_verified
 from grea.recovery.pipeline.export_plan import read_import_instruction
 from grea.recovery.sources.containers import fingerprint
 from grea.recovery.targets.prefabs import verify_native_relationships
+from grea.recovery.targets.unity_namespaces import generated_source
 from grea.recovery.unity.unity_aggregate_readback import independent_prefabs
 from grea.recovery.unity.unity_prefab_identity_compare import transform_identity
 
@@ -169,6 +170,12 @@ def _linked_seed(previous, incoming, pairs, template_pairs, saved, old_prefabs, 
     return result
 
 
+def _is_current_helper(entry, manifest):
+    # The exporter puts its Editor scripts in the root namespace the manifest records, after copying the template.
+    template = read(Path(__file__).resolve().parents[1] / 'targets' / HELPER)
+    return entry['sha256'] == sha(generated_source(template, manifest.get('generatedCodeRootNamespace')))
+
+
 def prepare(project, manifest, plan_sha, baseline, expected):
     """Resolve matched source nodes and pin only consumed bytes from a sealed native project."""
     old_root, old_manifest, old_files, old_pin = snapshot(baseline)
@@ -199,7 +206,7 @@ def prepare(project, manifest, plan_sha, baseline, expected):
         fail('PREFAB_IDENTITY_SEED_EMPTY', str(old_root), 'Baseline and incoming plan share no source Prefabs')
     old_instances, new_instances = map(_instances_by_owner, (old_plan, new_plan))
     linked = common.intersection(old_instances.keys() | new_instances.keys())
-    if linked and helper['sha256'] != fingerprint(Path(__file__).resolve().parents[1] / 'targets' / HELPER):
+    if linked and not _is_current_helper(helper, manifest):
         fail('PREFAB_IDENTITY_SEED_ADAPTER', str(project), 'Regenerate the candidate with the current linked Prefab adapter')
     same_manifest = old_plan.get('sourceManifestSha256') == new_plan.get('sourceManifestSha256')
     old_sources = _asset_source_hashes(old_root, old_files, common) if not same_manifest else {}

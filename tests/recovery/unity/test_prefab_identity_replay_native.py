@@ -14,7 +14,7 @@ from grea.recovery.pipeline.package import convert_package
 from grea.recovery.pipeline.package_modules import freeze_native_resources
 from grea.recovery.sources.compiled import ParseError
 from grea.recovery.unity.unity_prefab_identity_compare import transform_identity
-from grea.recovery.unity.unity_prefab_identity_seed import _check_mounted_identity
+from grea.recovery.unity.unity_prefab_identity_seed import HELPER, _check_mounted_identity, _is_current_helper
 from recovery.fixtures import PREFAB, normal
 from recovery.test_cocos38 import fixture38
 from recovery.test_cocos38_prefabs import info, patch, placeholder, ref, target, value
@@ -259,6 +259,24 @@ def test_older_mount_plan_requires_unchanged_source_bytes_without_a_component_fi
         _check_mounted_identity(before, after, pairs, identical_source=False)
 
 
+def test_a_fresh_candidate_carries_the_current_identity_helper(tmp_path):
+    source = tmp_path/'source'
+    creator34_startup(source)
+    source_prefab(source, revision=False)
+    convert_package(source, 'unity6', tmp_path/'export', namespace='identity-test', offline=True)
+    candidate = tmp_path/'export/UnityProject'
+    manifest = json.loads((candidate/'manifest.json').read_bytes())
+    helper = Path(IMPORT_PLAN).with_name(HELPER).as_posix()
+    entry, = [row for row in manifest['files'] if row['path'] == helper]
+    body = (candidate/helper).read_bytes()
+
+    assert entry['sha256'] == sha(body) and b'namespace Grea' in body
+    assert _is_current_helper(entry, manifest)
+    assert not _is_current_helper(dict(entry, sha256=sha(body + b'// changed')), manifest)
+    # A helper that is not in the namespace the manifest records cannot extend the importer.
+    assert not _is_current_helper(entry, dict(manifest, generatedCodeRootNamespace=None))
+
+
 @requires_unity
 def test_reimport_and_adopt_preserve_nested_variant_and_mounted_references(tmp_path):
     source = tmp_path/'source'
@@ -322,7 +340,7 @@ public static class ReferenceFixture {
         link.variant = Read("GREA_TEST_VARIANT").transform.GetChild(0);
         var instance = host.transform.GetChild(0);
         link.mount = instance.GetChild(1);
-        var constraint = instance.GetComponent<NativeRectConstraints>();
+        var constraint = instance.GetComponent<Grea.NativeRectConstraints>();
         link.mountedComponent = constraint;
         if (link.target.name != link.second.name || ((RectTransform)link.variant).anchoredPosition.x != 33
             || ((RectTransform)link.mount).anchoredPosition.x != 35 || !constraint || constraint.Maximum.x != 4)
@@ -337,7 +355,7 @@ public static class ReferenceFixture {
         var variant = Read("GREA_TEST_VARIANT");
         var template = Read("GREA_TEST_BASE");
         var instance = host.transform.GetChild(0);
-        var constraint = instance.GetComponent<NativeRectConstraints>();
+        var constraint = instance.GetComponent<Grea.NativeRectConstraints>();
         if (!link.target || !link.second || !link.variant
             || !link.mount || !link.mountedComponent || !constraint
             || link.target != Child(host, 0) || link.target.name != "Updated"
