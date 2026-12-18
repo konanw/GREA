@@ -65,5 +65,57 @@ class RealEditor(unittest.TestCase):
         self.assertFalse((temp / "shots" / "project").exists())
         print(json.dumps(dict(main=main["timings"], every=document["timings"])))
 
+    def test_particle_prefab_plays_into_a_gif(self):
+        from grea.features.analyze.animations import render
+
+        temp = Path(tempfile.mkdtemp()).resolve()
+        self.addCleanup(shutil.rmtree, temp)
+        project, output = temp / "Project", temp / "out"
+        for folder in ("Assets/Effects", "Packages", "ProjectSettings"):
+            (project / folder).mkdir(parents=True)
+        (project / "Packages/manifest.json").write_text('{"dependencies": {}}', encoding="utf-8")
+        (project / "Assets/Effects/Spark.prefab").write_text(PARTICLES, encoding="utf-8")
+        output.mkdir()
+        document = render(project, [], output, editor=EDITOR, limit=4)
+        self.assertEqual(document["status"], "ok", document)
+        row, = document["items"]
+        self.assertEqual((row["kind"], row["part"]), ("particles", "effect"))
+        with Image.open(output / row["gif"]) as image:
+            self.assertGreater(image.n_frames, 10)
+        self.assertEqual((project / "Packages/manifest.json").read_text(encoding="utf-8"), '{"dependencies": {}}')
+        self.assertFalse((output / "project").exists())
+
+
+PARTICLES = """%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &100
+GameObject:
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 400}
+  - component: {fileID: 19800}
+  - component: {fileID: 19900}
+  m_Name: Spark
+  m_IsActive: 1
+--- !u!4 &400
+Transform:
+  m_GameObject: {fileID: 100}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+--- !u!198 &19800
+ParticleSystem:
+  m_GameObject: {fileID: 100}
+  serializedVersion: 8
+  lengthInSec: 2
+  looping: 1
+--- !u!199 &19900
+ParticleSystemRenderer:
+  m_GameObject: {fileID: 100}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 10301, guid: 0000000000000000f000000000000000, type: 0}
+"""
+
+
 if __name__ == "__main__":
     unittest.main()

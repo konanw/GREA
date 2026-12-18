@@ -531,6 +531,64 @@ def copy(source, target):
     return target
 
 
+# -- animated previews ------------------------------------------------------------------------------------------------
+
+ANIMATIONS_EDITOR = """
+import json, os, sys
+from PIL import Image, ImageDraw
+args = sys.argv
+spec = json.load(open(args[args.index("-greaAnalyzeSpec") + 1], encoding="utf-8"))
+project = args[args.index("-projectPath") + 1]
+assert os.path.isfile(os.path.join(project, "Assets/GreaAnalyze/Editor/GreaAnalyzeAnimations.cs"))
+for number, item in enumerate(spec["items"]):
+    row = dict(id=item["id"], status="ok", error="", animations=[], played=[], durations=[], frames=0, bones=0, slots=0, seconds=0)
+    if item["kind"] == "spine":
+        data = json.load(open(os.path.join(project, item["skeleton"]), encoding="utf-8"))
+        row["animations"] = row["played"] = list(data["animations"])
+        assert all(os.path.isfile(path) for path in item["textures"])
+    folder = os.path.join(spec["output"], "frames", item["id"])
+    os.makedirs(folder)
+    ground = tuple(round(value * 255) for value in spec["background"])
+    for frame in range(12):
+        image = Image.new("RGB", (spec["size"], spec["size"]), ground)
+        if frame > 1 and "still" not in item.get("path", "") and "still" not in str(row["animations"]):
+            ImageDraw.Draw(image).ellipse((100 + frame * 10, 200, 260 + frame * 10, 360), fill=(240, 120, 40))
+        image.save(os.path.join(folder, "%03d.png" % frame))
+    row.update(frames=12, seconds=1.0)
+    with open(os.path.join(spec["output"], "animations.jsonl"), "a", encoding="utf-8") as out:
+        out.write(json.dumps(row) + "\\n")
+"""
+
+
+def animations_editor(folder):
+    """A stand-in for Unity that draws a moving ball for every animation it is asked to play."""
+    import sys
+
+    path = Path(folder) / "FakeUnity"
+    path.write_text("#!" + sys.executable + "\n" + ANIMATIONS_EDITOR, encoding="utf-8")
+    path.chmod(0o755)
+    return path
+
+
+def animated_project(root, runtime="4.2.10"):
+    """A Unity project with a Spine runtime package (its manifest only) and one Prefab with a ParticleSystem."""
+    (root / "Assets/Effects").mkdir(parents=True)
+    (root / "Assets/Effects/Spark.prefab").write_text("%YAML 1.1\n--- !u!198 &1\nParticleSystem:\n  lengthInSec: 1\n", encoding="utf-8")
+    (root / "Assets/Plain.prefab").write_text("%YAML 1.1\n--- !u!1 &1\nGameObject:\n", encoding="utf-8")
+    package = root / "Packages/com.esotericsoftware.spine.spine-unity"
+    package.mkdir(parents=True)
+    (package / "package.json").write_text(json.dumps({"version": runtime}), encoding="utf-8")
+    (root / "Packages/manifest.json").write_text('{"dependencies": {}}', encoding="utf-8")
+    return root
+
+
+def _skeleton(page, *animations):
+    """Import file of a Creator Spine asset with JSON data that uses the picture ``page`` as its atlas page."""
+    return json.dumps([{"__type__": "sp.SkeletonData", "_name": "s", "_atlasText": "\npage.png\nsize: 8,8\n", "textureNames": ["page.png"],
+                        "textures": [{"__uuid__": page + "@6c48a"}],
+                        "_skeletonJson": {"skeleton": {"spine": "4.2.22"}, "animations": {name: {} for name in animations}}}]).encode()
+
+
 # -- gameplay evidence ----------------------------------------------------------------------------------------------
 
 
@@ -578,10 +636,11 @@ def gameplay_game(root):
                                          "versions": {"import": [], "native": []}}).encode(),
                                      "assets/local/native/b2/b2000000-0000-4000-8000-000000000001.png":
                                          _picture((32, 32), (10, 200, 90))})
-    uuids = [f"a1000000-0000-4000-8000-0000000000{index:02d}" for index in range(8)]
+    uuids = [f"a1000000-0000-4000-8000-0000000000{index:02d}" for index in range(11)]
     assets = [("ui/shop/shop_view", "cc.Prefab"), ("ui/arena/arena_view", "cc.Prefab"), ("icon/item_1", "cc.ImageAsset"),
               ("hero/hero_1", "cc.ImageAsset"), ("map/bg_1", "cc.ImageAsset"), ("ui/common/btn_ok", "cc.ImageAsset"),
-              ("hero/hero_1/spriteFrame", "cc.SpriteFrame"), ("eff/fire/fire_1", "cc.ImageAsset")]
+              ("hero/hero_1/spriteFrame", "cc.SpriteFrame"), ("eff/fire/fire_1", "cc.ImageAsset"),
+              ("spine/knight/knight", "sp.SkeletonData"), ("spine/boom/boom", "sp.SkeletonData"), ("spine/stone/stone", "sp.SkeletonData")]
     types = sorted({kind for _, kind in assets})
     config = {"importBase": "import", "nativeBase": "native", "name": "main", "deps": [], "uuids": uuids,
               "paths": {str(i): [path, types.index(kind)] for i, (path, kind) in enumerate(assets)}, "scenes": {}, "packs": {},
@@ -590,6 +649,9 @@ def gameplay_game(root):
     files = {base + "config.c0ffe.json": json.dumps(config).encode(),
              base + f"import/a1/{uuids[0]}.json": _label_prefab("首充礼包", "¥6 立即购买", "VIP 3 特权"),
              base + f"import/a1/{uuids[1]}.json": _label_prefab("竞技场", "第12章", "挑战次数"),
+             base + f"import/a1/{uuids[8]}.json": _skeleton(uuids[3], "idle", "attack"),
+             base + f"import/a1/{uuids[9]}.json": _skeleton(uuids[5], "play"),
+             base + f"import/a1/{uuids[10]}.json": _skeleton(uuids[5], "still"),
              base + f"native/a1/{uuids[2]}.png": _picture((64, 64), (220, 180, 40), 120),
              base + f"native/a1/{uuids[3]}.png": _picture((512, 768), (120, 60, 160)),
              base + f"native/a1/{uuids[4]}.png": _picture((720, 1280), (30, 50, 90)),

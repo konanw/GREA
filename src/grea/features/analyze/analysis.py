@@ -54,8 +54,7 @@ def gameplay_evidence(args):
     source = Path(args.source).expanduser().resolve()
     path = Path(args.analysis).expanduser().resolve()
     analysis = _analysis(path)
-    remote = args.remote or [row["path"] for row in ((analysis.get("sizes") or {}).get("remote") or {}).get("sources") or []
-                             if Path(row["path"]).exists()]
+    remote = args.remote or _remote_of(analysis)
     screens = [Path(folder).expanduser().resolve() for folder in args.screens or []]
     for folder in screens:
         if not folder.is_dir():
@@ -80,6 +79,50 @@ def gameplay_evidence(args):
                   next=["grea", "analyze", "report", "--analysis", str(path), "--gameplay", str(target), "--judgments",
                         "JUDGMENTS.json", "--output", str(output.parent / (output.name + "-report"))])
     return result, {"ok": 0, "partial": 1, "not_checked": 3}[document["status"]]
+
+
+def animation_previews(args):
+    from grea.contracts.analysis_gameplay import ANIMATIONS_DOCUMENT
+    from grea.features.workflow.editors import declared_editor, find_editor, missing_editor
+
+    from .animations import package_skeletons, render
+    from .package_reader import Package
+    from .prefab_shots import ShotError
+    from .remote import RemoteFiles
+    from .scan import Scan
+
+    project = Path(args.project).expanduser().resolve()
+    if not (project / "Assets").is_dir():
+        fail("PROJECT_MISSING", str(project), "--project needs a Unity project with an Assets folder")
+    if not 1 <= args.limit <= 60:
+        fail("LIMIT_RANGE", "--limit", "Choose 1 to 60 previews")
+    path = Path(args.analysis).expanduser().resolve()
+    analysis = _analysis(path)
+    source = Path(args.source).expanduser().resolve()
+    editor = declared_editor(args.editor_path) if args.editor_path else find_editor()
+    if not editor:
+        return dict(status="blocked", reason=missing_editor()), 3
+    output = new_output(args.output, [source, path, project])
+    with Package(source) as package:
+        scan = Scan(package, RemoteFiles(args.remote or _remote_of(analysis)))
+        scan.inventory()
+        if not scan.unity_marked():
+            scan.cocos()
+        try:
+            document = render(project, package_skeletons(scan), output, editor=editor, limit=args.limit)
+        except ShotError as error:
+            return dict(status="blocked", reason=dict(code=error.code, message=error.message), log=error.where), 3
+    Draft202012Validator(ANIMATIONS_DOCUMENT).validate(document)
+    target = output / "animations.json"
+    _write(target, json.dumps(document, ensure_ascii=False, indent=1) + "\n")
+    return dict(status=document["status"], animations=str(target), previews=len(document["items"]), totals=document["totals"],
+                bytes=sum(row["bytes"] for row in document["items"]), coverage=document["coverage"], followUps=document["followUps"],
+                timings=document["timings"]), {"ok": 0, "partial": 1, "not_checked": 3}[document["status"]]
+
+
+def _remote_of(analysis):
+    """The remote files the package analysis was made with, where they still exist."""
+    return [row["path"] for row in ((analysis.get("sizes") or {}).get("remote") or {}).get("sources") or [] if Path(row["path"]).exists()]
 
 
 def _evidence(path):
@@ -116,10 +159,10 @@ def report(args):
     gameplay, extracted = None, getattr(args, "gameplay", None)
     if not extracted and analysis and analysis.get("sections", {}).get("gameplay", {}).get("path"):
         extracted = inputs[0].parent / analysis["sections"]["gameplay"]["path"]
-    if extracted or getattr(args, "judgments", None):
+    if extracted or getattr(args, "judgments", None) or getattr(args, "animations", None):
         from .judgments import load_gameplay
 
-        gameplay = load_gameplay(extracted, getattr(args, "judgments", None), analysis)
+        gameplay = load_gameplay(extracted, getattr(args, "judgments", None), analysis, getattr(args, "animations", None))
         inputs += gameplay["inputs"]
     if not inputs:
         fail("REPORT_INPUT_REQUIRED", "--analysis", "Give --analysis, --evidence, --captures, --gameplay or several of them")
@@ -138,7 +181,7 @@ def report(args):
     status = status if status in ("ok", "partial") else "partial"
     result = dict(status=status, report=paths["index"], zip=paths["zip"], markdown=paths["markdown"],
                   sections=dict(analysis=bool(analysis), evidence=bool(evidence), captures=bool(captures), gameplay=extracted,
-                                judgments=bool(gameplay and gameplay["judgments"])))
+                                judgments=bool(gameplay and gameplay["judgments"]), animations=bool(gameplay and gameplay["animations"])))
     if analysis and (captures or extracted):
         result["analysis"] = str(output / "analysis.json")
     return result, 0

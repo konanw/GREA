@@ -2,13 +2,14 @@
 
 import copy
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
 
 from jsonschema import Draft202012Validator
 
-from grea.contracts.analysis_gameplay import EVIDENCE_DOCUMENT, JUDGMENTS_DOCUMENT, TERMS_DOCUMENT
+from grea.contracts.analysis_gameplay import ANIMATIONS_DOCUMENT, EVIDENCE_DOCUMENT, JUDGMENTS_DOCUMENT, TERMS_DOCUMENT
 from grea.features.analyze.gameplay import TERMS, load_terms
 
 from . import samples
@@ -177,6 +178,68 @@ class Gameplay(unittest.TestCase):
         rejected(lambda value: value.update(gameplayEvidence={"sha256": "0" * 64}), "JUDGMENT_EVIDENCE_STALE")
         rejected(lambda value: value.update(gameplayEvidence={"source": "0" * 64}), "JUDGMENT_EVIDENCE_STALE")
         rejected(lambda value: value["competitors"]["items"][0].update(sources=[]), "minItems")
+
+    @unittest.skipIf(os.name == "nt", "The stand-in editor is a script with a #! line, which Windows cannot start")
+    def test_animations_are_played_into_gifs_for_the_report(self):
+        package, cache, _, _ = samples.gameplay_game(self.root / "game")
+        scan = grea("analyze", "scan-package", "--source", package, "--remote", cache, "--output", self.root / "scan")
+        analysis = scan["result"]["analysis"]
+        project = samples.animated_project(self.root / "Project")
+        before = sorted(path.relative_to(project).as_posix() for path in project.rglob("*"))
+        editor = samples.animations_editor(self.root)
+        receipt = grea("analyze", "animation-previews", "--source", package, "--analysis", analysis, "--project", project,
+                       "--editor-path", editor, "--output", self.root / "a")
+        self.assertEqual(receipt["exit_code"], 0, receipt)
+        path = Path(receipt["result"]["animations"])
+        document = json.loads(path.read_text(encoding="utf-8"))
+        Draft202012Validator(ANIMATIONS_DOCUMENT).validate(document)
+        self.assertEqual({(row["path"], row["kind"], row["part"]) for row in document["items"]},
+                         {("main/spine/knight/knight", "spine", "character"), ("main/spine/boom/boom", "spine", "effect"),
+                          ("Assets/Effects/Spark.prefab", "particles", "effect")})
+        self.assertEqual(document["totals"], dict(spine=3, particles=1, character=1, effect=2))
+        self.assertEqual([row["code"] for row in document["followUps"]], ["ANIMATIONS_STILL"])  # one never moves
+        from PIL import Image
+        for row in document["items"]:
+            with Image.open(path.parent / row["gif"]) as image:
+                self.assertEqual((image.format, image.n_frames, image.info["loop"]), ("GIF", 10, 0))  # two empty frames are cut
+                self.assertLess(max(image.size), 261)
+        # Nothing but the document, the log and the previews stays, and the project is untouched.
+        self.assertEqual(sorted(item.name for item in (path.parent / "gifs").iterdir()),
+                         sorted(Path(row[key]).name for row in document["items"] for key in ("gif", "still")))
+        self.assertFalse((path.parent / "project").exists() or (path.parent / "frames").exists())
+        self.assertEqual(sorted(item.relative_to(project).as_posix() for item in project.rglob("*")), before)
+
+        report = grea("analyze", "report", "--analysis", analysis, "--animations", path, "--output", self.root / "r")
+        self.assertEqual(report["exit_code"], 0, report)
+        html = check_folder(self, dict(folder=Path(report["result"]["report"]).parent, index=report["result"]["report"],
+                                       zip=report["result"]["zip"]))
+        for text in ("动画示例", "角色 Spine", "共 1 个 Spine，示例 1 个", "共 2 个 Spine、1 个粒子 Prefab，示例 2 个", "spine/knight",
+                     "prefers-reduced-motion: reduce", "idle、attack"):
+            self.assertIn(text, html)
+        self.assertEqual(html.count('.gif" loading="lazy"'), 3)
+
+        # A runtime of another version cannot read the package's skeletons: said so, not failed.
+        other = samples.animated_project(self.root / "Other", runtime="3.8.99")
+        receipt = grea("analyze", "animation-previews", "--source", package, "--analysis", analysis, "--project", other,
+                       "--editor-path", editor, "--output", self.root / "b")
+        self.assertEqual([row["kind"] for row in json.loads(Path(receipt["result"]["animations"]).read_text(encoding="utf-8"))["items"]], ["particles"])
+        self.assertEqual((receipt["exit_code"], receipt["result"]["coverage"][0]["item"]), (1, "Spine 动画示例（3 个）"))
+
+        plan = grea("workflow", "analyze", "--source", package, "--remote", cache, "--project", project, "--output", self.root / "run", "--dry-run")
+        self.assertEqual([row["id"] for row in plan["result"]["steps"]], ["scan", "captures", "gameplay", "animations", "report"])
+
+    def test_samples_are_spread_over_folders(self):
+        from grea.features.analyze.animations import folder_group, is_character, spread
+
+        rows = [f"b/hero/{n:03d}/s" for n in range(100)] + [f"b/buff/{n}/s" for n in range(4)]
+        order = spread(rows, folder_group)
+        self.assertEqual(sorted(order), sorted(rows))
+        first = order[:8]
+        self.assertTrue(1 <= sum("/buff/" in row for row in first) <= 3, first)
+        heroes = sorted(int(row.split("/")[2]) for row in first if "/hero/" in row)
+        self.assertGreater(heroes[-1] - heroes[0], 50)
+        self.assertTrue(is_character("xidle") and is_character("walk attack"))
+        self.assertFalse(is_character("work hit") or is_character("play"))
 
     def test_price_rows_add_up_to_the_total(self):
         from grea.features.analyze.gameplay_report import price_tiers

@@ -20,6 +20,12 @@ def _gameplay_evidence(args):
     return gameplay_evidence(args)
 
 
+def _animation_previews(args):
+    from .analysis import animation_previews
+
+    return animation_previews(args)
+
+
 def _report(args):
     from .analysis import report
 
@@ -74,12 +80,33 @@ def analysis_commands():
                   structured(_gameplay_evidence))
 
     parser = argparse.ArgumentParser()
+    parser.add_argument("--source", required=True, help="The same original package that scan-package read")
+    parser.add_argument("--analysis", required=True, help="analysis.json from grea analyze scan-package for that package")
+    parser.add_argument("--remote", action="append", metavar="PATH", help="Remote resources as for scan-package; repeatable. Without it "
+                                                                           "the remote files named in analysis.json are used")
+    parser.add_argument("--project", required=True, help="Converted or recovered Unity project of this game; it is only read, and its Spine runtime is used")
+    parser.add_argument("--limit", type=int, default=24, help="Most previews to keep, characters and effects together (default 24)")
+    parser.add_argument("--editor-path", help="Unity Editor executable; default: the installed supported version")
+    parser.add_argument("--output", required=True, help="New directory for animations.json and gifs/")
+    command_help(parser, inputs=("Spine skeletons come from the package; when the project's Spine runtime has another version, from the "
+                                 "project's own Spine assets. Particle effects are the project's Prefabs with a ParticleSystem.",),
+                 effects=("Renders a sample in a copy of the project with Unity in the background, then removes the copy. Writes "
+                          "animations.json and one GIF and one still picture per preview.",),
+                 conditions=("Exit code 0 means previews were written; 1 means a part was not covered, listed in coverage; 3 means "
+                             "there was nothing to play or Unity could not run.",),
+                 next_steps=("grea analyze report --animations animations.json puts them into the art section.",))
+    yield Command("analyze", "animation-previews", ("animation-previews",), parser, {},
+                  "Play a sample of the Spine skeletons and particle effects offscreen and write them as GIF files for the report.",
+                  structured(_animation_previews))
+
+    parser = argparse.ArgumentParser()
     parser.add_argument("--analysis", help="analysis.json from grea analyze scan-package")
     parser.add_argument("--evidence", help="evidence.json from grea analyze evidence-report, or its input file")
     parser.add_argument("--captures", action="append",
                         help="captures.json, pairs.json, keyframes.json or prefab-shots.json of the interface pictures and "
                              "recording; default: the path in the analysis' sections.captures")
     parser.add_argument("--gameplay", help="gameplay-evidence.json from grea analyze gameplay-evidence")
+    parser.add_argument("--animations", help="animations.json from grea analyze animation-previews")
     parser.add_argument("--judgments", help="judgments.json (grea-analysis-judgments/1): genre, loop, progression, "
                                             "monetization, art and competitors as judged by the analyst")
     parser.add_argument("--output", required=True, help="New directory for report/, report.zip and report.md")

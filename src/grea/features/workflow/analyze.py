@@ -17,7 +17,7 @@ from .background import launch
 from .flow_runner import Flow, Outcome, Step, blocked_result, issue, receipt_failure
 
 NAME = "analyze"
-STEPS = ("scan", "captures", "gameplay", "report")
+STEPS = ("scan", "captures", "gameplay", "animations", "report")
 EDITOR = False  # run-resume needs no Unity Editor for this flow
 NOT_VERIFIED = ["运行后下载的内容", "游戏实际使用了哪些识别出的 SDK 和框架"]
 WITHOUT_CAPTURES = "界面截图与录屏对照（没有给出 --recording、--project 或 --convert）"
@@ -158,12 +158,52 @@ def gameplay_judge(receipt, flow, directory):
                    follow_ups=[issue("GAMEPLAY_NOT_COVERED", row["item"] + "：" + row["reason"]) for row in result.get("coverage") or []])
 
 
+def animated_project(flow):
+    """The Unity project whose Spine runtime plays the animations: the one given, or the one the captures step converted."""
+    if flow.request.get("project"):
+        return flow.request["project"]
+    captures = flow.outputs("captures").get("captures")
+    step = load(read(Path(captures), max_bytes=64 * 1024 * 1024))["steps"].get("project", {}) if captures else {}
+    path = step.get("path")
+    if not path:
+        return None
+    path = Path(path) if Path(path).is_absolute() else Path(captures).parent / path
+    if (path / "report.json").is_file():  # a conversion run: its report names the project
+        path = Path((load(read(path / "report.json")).get("product") or {}).get("path") or path)
+    return str(path) if (path / "Assets").is_dir() else None
+
+
+def animations_command(flow, directory):
+    argv = ["analyze", "animation-previews", "--source", flow.request["source"], "--analysis", flow.outputs("scan")["analysis"],
+            "--project", animated_project(flow) or flow.request["source"], "--output", directory / "output"]
+    for path in flow.request.get("remote") or []:
+        argv += ["--remote", path]
+    if editor := flow.state["settings"].get("editor") or flow.request.get("editor"):
+        argv += ["--editor-path", editor]
+    return argv
+
+
+def animations_judge(receipt, flow, directory):
+    from grea.kernel.io import sha
+
+    result = receipt.get("result") or {}
+    path = directory / "output" / "animations.json"
+    if path.is_file():
+        return Outcome("ok", outputs=dict(animations=str(path), animationsSha256=sha(path.read_bytes())), facts={"动画示例": result.get("previews", 0)},
+                       follow_ups=[issue("ANIMATIONS_NOT_COVERED", row["item"] + "：" + row["reason"]) for row in result.get("coverage") or []])
+    # The report is complete without the previews; say why they are missing and go on.
+    reason = result.get("reason") or receipt_failure(receipt, "ANIMATIONS_FAILED")
+    return Outcome("partial", failure=issue(reason["code"], "动画示例没有生成：" + str(reason.get("message", ""))))
+
+
 def report_command(flow, directory):
     argv = ["analyze", "report", "--analysis", flow.outputs("scan")["analysis"], "--output", directory / "output"]
     if flow.outputs("captures").get("captures"):
         argv += ["--captures", flow.outputs("captures")["captures"]]
     if flow.outputs("gameplay").get("gameplay"):
         argv += ["--gameplay", flow.outputs("gameplay")["gameplay"]]
+    if flow.outputs("animations").get("animations"):
+        argv += ["--animations", flow.outputs("animations")["animations"]]
     if flow.request.get("judgments"):
         argv += ["--judgments", flow.request["judgments"]]
     return argv + (["--evidence", flow.request["evidence"]] if flow.request.get("evidence") else [])
@@ -215,10 +255,18 @@ def steps(document=None):
                                               captures=flow.outputs("captures").get("capturesSha256"),
                                               screens=flow.request.get("screens"), configs=flow.request.get("configs")),
                      verify=lambda outputs: {outputs["gameplay"]: outputs["gameplaySha256"]}, recheck=source_unchanged))
+    if request.get("project") or request.get("convert"):
+        rows.append(Step("animations", animations_command, animations_judge,
+                         inputs=lambda flow: dict(analysisSha256=flow.outputs("scan")["analysisSha256"], project=flow.request.get("project"),
+                                                  captures=flow.outputs("captures").get("capturesSha256"),
+                                                  editor=flow.state["settings"].get("editor")),
+                         verify=lambda outputs: {outputs["animations"]: outputs["animationsSha256"]} if outputs else {},
+                         recheck=source_unchanged))
     rows.append(Step("report", report_command, report_judge,
                      inputs=lambda flow: dict(analysisSha256=flow.outputs("scan")["analysisSha256"],
                                               captures=flow.outputs("captures").get("capturesSha256"),
                                               gameplay=flow.outputs("gameplay").get("gameplaySha256"),
+                                              animations=flow.outputs("animations").get("animationsSha256"),
                                               judgments=_judgments_identity(flow),
                                               evidence=flow.request.get("evidence"))))
     return rows
@@ -254,11 +302,20 @@ def planned(document, output):
     command += ["--configs", request["configs"]] if request.get("configs") else []
     rows.append(dict(id="gameplay", status="planned", attempts=0, command=command))
     number += 1
+    animations = None
+    if request.get("project") or request.get("convert"):
+        animations = output / f"steps/{number:02d}-animations/attempt-1/output"
+        # With --convert the project is known only once the captures step has run.
+        rows.append(dict(id="animations", status="planned", attempts=0, command=[
+            "grea", "analyze", "animation-previews", "--source", request["source"], "--analysis", str(scan / "analysis.json"), "--project",
+            request.get("project") or "CONVERTED_PROJECT", "--output", str(animations), *remote]))
+        number += 1
     report = ["grea", "analyze", "report", "--analysis", str(scan / "analysis.json"), "--output",
               str(output / f"steps/{number:02d}-report/attempt-1/output")]
     if wants_captures(request):
         report += ["--captures", str(output / "steps/03-captures/attempt-1/output/captures.json")]
     report += ["--gameplay", str(gameplay / "gameplay-evidence.json")]
+    report += ["--animations", str(animations / "animations.json")] if animations else []
     if request.get("judgments"):
         report += ["--judgments", request["judgments"]]
     if request.get("evidence"):

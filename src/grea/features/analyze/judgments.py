@@ -10,7 +10,7 @@ from pathlib import Path
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
 
-from grea.contracts.analysis_gameplay import (EVIDENCE_CONTRACT, EVIDENCE_DOCUMENT, JUDGMENTS_CONTRACT,
+from grea.contracts.analysis_gameplay import (ANIMATIONS_CONTRACT, ANIMATIONS_DOCUMENT, EVIDENCE_CONTRACT, EVIDENCE_DOCUMENT, JUDGMENTS_CONTRACT,
                                               JUDGMENTS_DOCUMENT)
 from grea.kernel.errors import fail
 from grea.kernel.io import load, read, sha
@@ -78,9 +78,9 @@ def check(judgments, evidence=None, analysis=None, location="judgments.json"):
     return judgments
 
 
-def load_gameplay(gameplay=None, judgments=None, analysis=None):
-    """dict(evidence, judgments, inputs) for the report; either part may be None."""
-    result = dict(evidence=None, judgments=None, inputs=[])
+def load_gameplay(gameplay=None, judgments=None, analysis=None, animations=None):
+    """dict(evidence, judgments, animations, inputs) for the report; every part may be None."""
+    result = dict(evidence=None, judgments=None, animations=None, inputs=[])
     if gameplay:
         path = Path(gameplay).expanduser().resolve()
         raw = read(path, max_bytes=256 * 1024 * 1024)
@@ -100,5 +100,18 @@ def load_gameplay(gameplay=None, judgments=None, analysis=None):
         if document.get("contract") != JUDGMENTS_CONTRACT:
             fail("JUDGMENTS_CONTRACT", str(path), f"Expected {JUDGMENTS_CONTRACT}")
         result["judgments"] = check(document, result["evidence"], analysis, str(path))
+        result["inputs"].append(path)
+    if animations:
+        path = Path(animations).expanduser().resolve()
+        document = load(read(path, max_bytes=8 * 1024 * 1024))
+        if document.get("contract") != ANIMATIONS_CONTRACT:
+            fail("ANIMATIONS_CONTRACT", str(path), f"Expected {ANIMATIONS_CONTRACT}")
+        _validate(ANIMATIONS_DOCUMENT, document, "ANIMATIONS_INVALID", str(path))
+        for row in document["items"]:
+            for key in ("gif", "still"):
+                if Path(row[key]).name != row[key].removeprefix("gifs/") or not (path.parent / row[key]).is_file():
+                    fail("ANIMATION_FILE_MISSING", str(path), f"{row['path']}: {row[key]}")
+        document["_folder"] = str(path.parent)
+        result["animations"] = document
         result["inputs"].append(path)
     return result

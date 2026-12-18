@@ -166,6 +166,7 @@ svg.viz [data-drill]{cursor:zoom-in}
 .thumb{margin:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow)}
 .thumb a{display:block;background:var(--raised);cursor:zoom-in}
 .thumb img{display:block;width:100%;aspect-ratio:var(--ratio,9/16);object-fit:cover}
+.thumb.motion a{background:#1b1f2a}.thumb.motion img{object-fit:contain}
 .thumb figcaption{padding:8px 10px;font-size:12.5px}.thumb figcaption .note{display:block;color:var(--faint);font-size:12px}
 .compare{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px;box-shadow:var(--shadow)}
 .compare .pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -732,6 +733,16 @@ def thumbnails(entries, ratio="9/16", min_width=160):
                    f'<figcaption>{e(row["caption"])}' + (f'<span class="note">{e(row["note"])}</span>' if row.get("note") else "")
                    + "</figcaption></figure>" for row in entries)
     return f'<div class="thumbs" style="--ratio:{e(ratio)};--min:{int(min_width)}px">{body}</div>'
+
+
+def animations(entries, min_width=170):
+    """A grid of looping GIF pictures on their dark ground; a reader who turned motion off gets the still picture.
+    ``entries``: [dict(gif=path, still=path, caption, note)]."""
+    body = "".join(f'<figure class="thumb motion"><a href="{e(row["gif"])}" data-zoom data-caption="{e(row["caption"])}"><picture>'
+                   f'<source media="(prefers-reduced-motion: reduce)" srcset="{e(row["still"])}">'
+                   f'<img alt="{e(row["caption"])}" src="{e(row["gif"])}" loading="lazy"></picture></a>'
+                   f'<figcaption>{e(row["caption"])}<span class="note">{e(row["note"])}</span></figcaption></figure>' for row in entries)
+    return f'<div class="thumbs" style="--ratio:1;--min:{int(min_width)}px">{body}</div>'
 
 
 def compare(left, right, title=None):
