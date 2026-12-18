@@ -2,7 +2,10 @@
 
 None of these defects raises an error in the Editor or the Player: the animation, effect, image or text is simply wrong.
 Most are visible in the serialized project alone. Two need more: exporter zeros need the source Unity version, and
-flattened Sprites need the source bundles. A check with nothing of its kind to read is not_checked, never clean."""
+flattened Sprites need the source bundles. A check with nothing of its kind to read is not_checked, never clean.
+Its ``cause`` tells a project without such content (``no-content``) from a check that lacks an input it needs
+(``needs-input``)."""
+NO_CONTENT, NEEDS_INPUT = "no-content", "needs-input"
 from collections import Counter
 
 from grea.recovery.unity import (unity_clip_paths, unity_field_defaults, unity_layout_limits, unity_merged_curves,
@@ -79,13 +82,13 @@ def check(project, versions=(), directories=(), jobs=4, python=None):
 
     def add(name, command, rows, detail, examined, what="files"):
         if not rows and not examined:
-            return skip(name, f"no {what} in Assets/")
+            return skip(name, f"no {what} in Assets/", NO_CONTENT)
         result[name] = dict(status="found" if rows else "clean", files=len(rows), examined=examined, **detail,
                             samples=[path for path, _ in sorted(rows, key=lambda r: (-r[1], r[0]))[:SAMPLES]],
                             **({"repair": command} if rows else {}))
 
-    def skip(name, reason):
-        result[name] = dict(status="not_checked", reason=reason)
+    def skip(name, reason, cause=NEEDS_INPUT):
+        result[name] = dict(status="not_checked", cause=cause, reason=reason)
 
     add("clipPaths", "asset rebind-animation-paths", *_clip_paths(project), "AnimationClip with bound paths")
     add("materialCurves", "asset restore-material-curves", *_material_curves(project), "AnimationClip")
@@ -115,7 +118,7 @@ def check(project, versions=(), directories=(), jobs=4, python=None):
     elif unknown:
         skip("fieldDefaults", "unknown --source-version: " + ", ".join(unknown))
     elif not unity_field_defaults.rules(versions):
-        skip("fieldDefaults", "no field in the table is newer than the source version")
+        skip("fieldDefaults", "no field in the table is newer than the source version", NO_CONTENT)
     else:
         add("fieldDefaults", "asset plan-unity-field-defaults", *_field_defaults(project, versions),
             _yaml_files(project / "Assets"), "serialized YAML file")

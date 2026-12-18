@@ -1,6 +1,7 @@
 import shutil
 import tempfile
 import unittest
+from argparse import Namespace
 from pathlib import Path
 
 from grea.development.rewrite import diagnostics
@@ -12,6 +13,15 @@ def _csproj(name, files, projects=()):
     return (f'<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>netstandard2.1</TargetFramework>'
             f'<LangVersion>9.0</LangVersion><DefineConstants></DefineConstants></PropertyGroup>'
             f'<ItemGroup>{items}{refs}</ItemGroup></Project>')
+
+
+class ReceiptTests(unittest.TestCase):
+    def test_errors_in_scope_exit_as_an_error(self):
+        from grea.development.result import development_result
+        args = Namespace(command='code', action='rewrite-diagnostics')
+        for status, code in (('errors', 2), ('ok', 0), ('partial', 1), ('not_checked', 3)):
+            receipt, exit_code = development_result(args, operation=lambda a: dict(status=status))
+            self.assertEqual((exit_code, receipt['data']['status']), (code, status))
 
 
 @unittest.skipUnless(shutil.which('dotnet'), '.NET SDK required')

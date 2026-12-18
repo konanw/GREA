@@ -174,11 +174,17 @@ def test_check_without_content_calls_nothing_clean(tmp_path):
     assert rows["shaderVariants"]["reason"] == "no Shader in Assets/"
     assert rows["spineTextures"]["reason"] == "no Spine atlas page in Assets/"
     assert rows["fieldDefaults"]["reason"] == "no serialized YAML file in Assets/"
+    assert {name: row["cause"] for name, row in rows.items()} == dict(
+        clipPaths="no-content", materialCurves="no-content", missingReferences="no-content", shaderVariants="no-content",
+        spineTextures="no-content", tmpShaders="needs-input", layoutLimits="needs-input", fieldDefaults="no-content",
+        trimmedSprites="needs-input")
+    assert check(root)["fieldDefaults"]["cause"] == "needs-input"
 
 
 def test_check_counts_what_it_read_and_skips_an_unknown_source_version(project):
     rows = check(project, versions=["not-a-version"])
-    assert rows["fieldDefaults"] == dict(status="not_checked", reason="unknown --source-version: not-a-version")
+    assert rows["fieldDefaults"] == dict(status="not_checked", cause="needs-input",
+                                         reason="unknown --source-version: not-a-version")
     assert rows["materialCurves"]["examined"] == 1 and rows["spineTextures"]["examined"] == 1
     assert rows["missingReferences"]["examined"] == 4 and rows["clipPaths"]["examined"] == 1
     assert check(project, versions=["6000.6.2f1"])["fieldDefaults"]["status"] in ("clean", "not_checked")
@@ -273,7 +279,7 @@ def test_check_never_calls_sprites_clean_when_a_bundle_was_not_read(project, tmp
     folder = tmp_path / "bundles"
     folder.mkdir()
     assert check(project, directories=[folder], jobs=1)["trimmedSprites"] == dict(
-        status="not_checked", reason="no packed Sprite in the 0 files of --bundles")
+        status="not_checked", cause="needs-input", reason="no packed Sprite in the 0 files of --bundles")
     (folder / "root.ab").write_bytes(b"")
     row = check(project, directories=[folder], jobs=1)["trimmedSprites"]
     assert row["status"] == "not_checked" and row["reason"].startswith("1 of 1 source bundles could not be read: ")
