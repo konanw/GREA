@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 
 from grea.kernel import unity_version
@@ -35,7 +37,7 @@ def test_an_older_project_stops_with_both_ways_on(tmp_path, monkeypatch):
         require_project(root)
     error = raised.value
     assert error.code == PROJECT_VERSION_ERROR and error.status == "blocked"
-    assert error.location.endswith("ProjectSettings/ProjectVersion.txt")
+    assert Path(error.location) == root / "ProjectSettings/ProjectVersion.txt"
     assert "不会自动升级" in error.message and "支持 Unity 2022.3.62f1 的 GREA 版本" in error.message
     assert f"在副本里用 Unity {UNITY_EDITOR} 打开" in error.message
     monkeypatch.setitem(unity_version.LAST_GREA_FOR, "2022.3.62f1", "1.0")
