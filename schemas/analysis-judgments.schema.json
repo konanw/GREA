@@ -31,16 +31,19 @@
     },
     "gameplayEvidence": {
       "type": "object",
-      "required": [
-        "sha256"
-      ],
+      "required": [],
       "additionalProperties": false,
       "properties": {
         "sha256": {
           "type": "string",
           "pattern": "^[0-9a-f]{64}$"
+        },
+        "source": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
         }
-      }
+      },
+      "minProperties": 1
     },
     "genre": {
       "type": "object",

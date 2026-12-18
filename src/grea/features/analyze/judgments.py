@@ -57,9 +57,11 @@ def check(judgments, evidence=None, analysis=None, location="judgments.json"):
         unknown = sorted(set(_ids(judgments)) - known)
         if unknown:
             fail("JUDGMENT_EVIDENCE_UNKNOWN", location, "Evidence ids not in gameplay-evidence.json: " + ", ".join(unknown[:10]))
-        expected = (judgments.get("gameplayEvidence") or {}).get("sha256")
-        if expected and expected != evidence["_sha256"]:
+        pinned = judgments.get("gameplayEvidence") or {}
+        if pinned.get("sha256") and pinned["sha256"] != evidence["_sha256"]:
             fail("JUDGMENT_EVIDENCE_STALE", location, "The judgments were made on another gameplay-evidence.json")
+        if pinned.get("source") and pinned["source"] != evidence["source"]["sha256"]:
+            fail("JUDGMENT_EVIDENCE_STALE", location, "The judgments were made on the evidence of another package")
     for index, item in enumerate((judgments.get("competitors") or {}).get("items", [])):
         for figure in FIGURES:
             value = (item.get("market") or {}).get(figure)

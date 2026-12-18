@@ -158,12 +158,20 @@ class Gameplay(unittest.TestCase):
         rejected(lambda value: value["art"]["parts"][0].update(prompt="like 某同类游戏 menus"), "PROMPT_NAMES_WORK")
         rejected(lambda value: value["competitors"]["items"][0]["market"]["rank"].update(source=3), "MARKET_FIGURE_SOURCE")
         rejected(lambda value: value.update(gameplayEvidence={"sha256": "0" * 64}), "JUDGMENT_EVIDENCE_STALE")
+        rejected(lambda value: value.update(gameplayEvidence={"source": "0" * 64}), "JUDGMENT_EVIDENCE_STALE")
         rejected(lambda value: value["competitors"]["items"][0].update(sources=[]), "minItems")
 
     def test_workflow_runs_the_gameplay_step(self):
         package, cache, screens, configs = samples.gameplay_game(self.root / "game")
         judgments = self.root / "judgments.json"
-        judgments.write_text(json.dumps(JUDGMENTS, ensure_ascii=False), encoding="utf-8")
+        # Pinned to the package, so the judgments stay valid when the flow extracts the evidence again.
+        pinned = dict(JUDGMENTS, gameplayEvidence={"source": samples.digest(package) if package.is_file() else None})
+        if not package.is_file():
+            from grea.features.analyze.package_reader import Package
+            from grea.features.analyze.scan import directory_digest
+            with Package(package) as opened:
+                pinned["gameplayEvidence"]["source"] = directory_digest(opened)
+        judgments.write_text(json.dumps(pinned, ensure_ascii=False), encoding="utf-8")
         plan = grea("workflow", "analyze", "--source", package, "--remote", cache, "--screens", screens, "--judgments", judgments,
                     "--output", self.root / "run", "--dry-run")
         steps = {row["id"]: row["command"] for row in plan["result"]["steps"]}

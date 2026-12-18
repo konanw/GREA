@@ -98,8 +98,9 @@ JUDGMENTS_DOCUMENT = {
         contract={"const": JUDGMENTS_CONTRACT}, analyst=_SHORT, judgedUtc=_DATE,
         # Names of the original game and its makers. Not shown; image prompts must not contain them.
         names={"type": "array", "items": _SHORT},
-        # The gameplay evidence the judgments were made on.
-        gameplayEvidence=closed(["sha256"], sha256=_SHA),
+        # The gameplay evidence the judgments were made on: the file itself (sha256), or the package it was extracted
+        # from (source, its source.sha256), which stays the same when the evidence is extracted again.
+        gameplayEvidence={**closed([], sha256=_SHA, source=_SHA), "minProperties": 1},
         genre=closed(["primary", "summary"], primary=_SHORT, secondary={"type": "array", "items": _SHORT},
                      tags={"type": "array", "items": _SHORT}, summary=_LONG, audience=_LONG, **_JUDGED),
         coreLoop=closed(["summary", "steps"], summary=_LONG, steps={"type": "array", "minItems": 2, "items": _ITEM},
