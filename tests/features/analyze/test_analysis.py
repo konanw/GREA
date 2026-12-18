@@ -243,6 +243,20 @@ class Packages(unittest.TestCase):
         for word in ("依据", "置信度", 'href="#e'):
             self.assertNotIn(word, html)
         self.assertIn("本次没有覆盖", html)
+        # Structure of the page, not its pixels: cover, metric cards, navigation, three charts, print layout.
+        self.assertIn('class="cover"', html)
+        self.assertGreaterEqual(html.count('class="kpi"'), 6)
+        self.assertIn('<nav class="nav"', html)
+        self.assertGreaterEqual(html.count("<svg"), 3)
+        for title in ("各资源包的资源分布", "包内、首包与远程体积", "主要系统（按类数）"):
+            self.assertIn(title, html)
+        self.assertIn("@media print", html)
+        self.assertIn('class="weak"', html)
+        self.assertNotRegex(html, r"""(src|href)=["']?(https?:)?//|url\(\s*["']?https?:|@import|<script""")
+        from grea.features.analyze import report_components as ui
+        grid = ui.thumbnails([dict(src="data:image/png;base64,AAAA", caption="登录界面", note="录屏 00:12")])
+        self.assertIn('class="thumbs"', grid)
+        self.assertIn("录屏 00:12", grid)
         self.assertIn("按资源包分布", markdown(document))
 
     def test_laya_and_egret_are_identified(self):
