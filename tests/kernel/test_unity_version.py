@@ -56,3 +56,8 @@ def test_the_caller_chooses_the_failure_type(tmp_path):
 
     with pytest.raises(Stop, match=PROJECT_VERSION_ERROR):
         require_project(project(tmp_path, "m_EditorVersion: 2021.3.30f1\n"), stop)
+
+
+def test_a_unity_6000_6_project_is_sent_to_the_last_grea_that_supports_it():
+    message = version_message("6000.6.2f1")
+    assert "用 GREA 2.2.x 继续处理这个工程" in message and "升级后的工程不能再用 Unity 6000.6.2f1 打开" in message

@@ -90,7 +90,7 @@ Unity is the only output. Results are checked with 6000.7.1f1.
 
 - Results can differ a lot between games. ARM64 code recovery covered 94.73% of the methods in one test package; the number only describes that sample.
 - Regression on complete projects has only been done on macOS. Linux and Windows run the automated tests, but not complete projects.
-- Only Unity 6000.7.1f1 is supported. For a project saved with 6000.6, GREA stops and offers two ways on: keep using GREA 2.1.x, or copy the project and upgrade the copy to 6000.7.1f1. An upgraded project cannot be opened with 6000.6 again.
+- Only Unity 6000.7.1f1 is supported. For a project saved with 6000.6, GREA stops and offers two ways on: keep using GREA 2.2.x, or copy the project and upgrade the copy to 6000.7.1f1. An upgraded project cannot be opened with 6000.6 again.
 - AssetBundles built with Unity 6000.6 have only been checked with one small self-made bundle. AssetRipper 2.0.0 cannot read the file format of this version, so conversion gives it a copy in the older format. Bundles built with Unity 6000.7 (UnityFS format 9) cannot be read by GREA yet and are reported as an unsupported source version.
 - Text that uses a system font is not converted by default. You have to choose a font.
 - The playback of converted Spine animations, and clicking and scrolling in converted controls, have not been checked item by item.
