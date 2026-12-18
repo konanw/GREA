@@ -148,7 +148,7 @@ Turn an original game package into a local analysis report: technology stack, pl
 
 **下一步**
 
-- Open product.path from the receipt (report.html) in a browser; unknown values carry their reason.
+- Open product.path from the receipt (report/index.html) in a browser; product.files names report.zip.
 - After a failure run grea workflow run-resume; finished steps are not repeated.
 
 ### `workflow run-resume`
@@ -244,11 +244,11 @@ Combine the package analysis and the analyst's evidence into one local HTML repo
 
 **副作用**
 
-- Writes one self-contained report.html (no network resources, pictures embedded) and report.md.
+- Writes the report folder report/ (index.html with assets/ for styles, script and pictures), the same folder as report.zip, and report.md. The page loads nothing from the network.
 
 **下一步**
 
-- Open report.html in a browser. Every conclusion links to its evidence in the appendix.
+- Open report/index.html in a browser, or pass report.zip on and open index.html after unpacking.
 
 ### `analyze scan-package`
 

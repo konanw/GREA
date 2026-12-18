@@ -83,7 +83,7 @@ Only for packages that you own or are allowed to analyse. One command reads the 
 uv run grea workflow analyze --source ./game.apk --output outputs/game-analysis
 ```
 
-The source can be an APK, an XAPK, a plain wxapkg or an unpacked folder. The package is only read, never unpacked. `product.path` in the receipt is `report.html`: one file with embedded pictures that needs no network and opens in any browser. Every conclusion says whether it is a fact, an inference or unknown, and links to its location in the package in the evidence appendix. A quantity that cannot be read is shown as unknown with the reason, never as 0.
+The source can be an APK, an XAPK, a plain wxapkg or an unpacked folder. The package is only read, never unpacked. The report is a folder: `product.path` in the receipt is `report/index.html`, with its styles, script and pictures beside it in `assets/`. It opens in any browser and needs no network. `report.zip` in `product.files` is the same folder as an archive; to pass the report on, send the archive and open `index.html` after unpacking. The page has charts, sorting and search, and a dark mode that follows the system. With scripts off, the overview, the figures and the main tables still show, and the page prints. `report.md` has the same content as text.
 
 Most assets of a mini game are downloaded from a server after it starts. Give the downloaded files as well and the remote bundles are counted exactly from their configs: `--remote` takes the WeChat `gamecaches` folder, a JSON index of `url` and `path`, or a CDN mirror folder, and can be repeated:
 
