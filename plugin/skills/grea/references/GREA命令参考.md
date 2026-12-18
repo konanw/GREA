@@ -84,6 +84,9 @@
 | 测试和验收 | `grea evidence add-evidence` | 登记一份证据 |
 | 测试和验收 | `grea evidence record-verification` | 记录一项验收结论 |
 | 测试和验收 | `grea workflow case-status` | 查看验收结论和缺少的证据 |
+| 构建和交付 | `grea build release-build` | 把 Unity 工程构建成网页版，并记录来源和体积 |
+| 构建和交付 | `grea build release-smoke` | 在后台浏览器里启动网页版并检查 |
+| 构建和交付 | `grea build release-compare` | 比较两次构建的内容是否相同 |
 | 构建和交付 | `grea build payload-verify` | 按清单核对交付文件 |
 | 构建和交付 | `grea build verify-payload-tree` | 确认两个目录的文件完全一致 |
 | 构建和交付 | `grea build package-windows-portable` | 把已构建的 Windows 版本封装成单个文件 |
@@ -1003,6 +1006,9 @@ Re-check one item after a manual fix and merge it when every check passes.
 | `player-copy` | `--project` `--output` | `--editor-path` `--timeout` |
 | `player-package` | `--manifest` `--expected-manifest` `--output` | `--viewport` |
 | `player-smoke` | `--manifest` `--expected-manifest` `--output` | `--viewport` `--duration` |
+| `release-build` | `--project` `--platform` `--output` | `--scene…` `--development` `--reuse-library` `--editor-path` `--timeout` |
+| `release-compare` | `--left` `--right` | — |
+| `release-smoke` | `--build` | `--viewport` `--seconds` `--start-timeout` `--browser-path` |
 | `verify-payload-tree` | `expected` `actual` | `--exclude…` `--output` |
 
 ### `build payload-apply`
@@ -1081,6 +1087,50 @@ Start a background test Player, photograph it and count exceptions. Needs no pro
 **下一步**
 
 - Look at screen.jpg; gameplay needs a test suite.
+
+### `build release-build`
+
+Build a WebGL Player from a copy of a Unity project and record its source, tools, sizes and content identity.
+
+**条件**
+
+- The Editor needs its WebGL module. Git LFS files must be downloaded.
+
+**输入产物**
+
+- A Unity project, optionally with Release/release.json (release-config.schema.json): scenes, viewport, contentBuild and extraInputs.
+
+**副作用**
+
+- Writes only the output directory and starts Unity on a copy of the project. The copy with its Library stays there; delete it when it is no longer needed.
+
+**下一步**
+
+- Run grea build release-smoke: a successful Unity build may still not start.
+
+### `build release-compare`
+
+Tell whether two builds contain the same bytes, and otherwise which files, inputs or tools differ.
+
+**副作用**
+
+- Only reads both directories. Exit code 0: the same bytes; 1: different.
+
+### `build release-smoke`
+
+Start a web build in a headless browser and check loading, errors and the picture. It proves nothing about a mini-game platform or a device.
+
+**条件**
+
+- Passes only when the game loads, reports no problem and both screenshots show a picture.
+
+**副作用**
+
+- Starts an own headless browser and a local server, and ends both. Writes smoke/attempt-N below the build.
+
+**下一步**
+
+- Read smoke.json and the screenshots. Use release-build --development for readable stack traces.
 
 ## evidence · 证据、画面、对照和验证回执
 

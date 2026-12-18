@@ -7442,6 +7442,255 @@
     },
     {
       "module": "build",
+      "action": "release-build",
+      "usage": "usage: grea build release-build [-h] --project PROJECT --platform {web} --output OUTPUT [--scene ASSET] [--development] [--reuse-library] [--editor-path EDITOR_PATH] [--timeout TIMEOUT]",
+      "description": "Build a WebGL Player from a copy of a Unity project and record its source, tools, sizes and content identity.",
+      "parameters": [
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Unity project; it is copied and never changed"
+        },
+        {
+          "name": "platform",
+          "flags": [
+            "--platform"
+          ],
+          "dest": "platform",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "choices": [
+            "web"
+          ],
+          "default": null,
+          "help": "Build target. web: a plain WebGL Player"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for the Player, manifest, logs and project copy"
+        },
+        {
+          "name": "scene",
+          "flags": [
+            "--scene"
+          ],
+          "dest": "scene",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "Scene to build, in order; default: Release/release.json, then the enabled scenes of the build settings"
+        },
+        {
+          "name": "development",
+          "flags": [
+            "--development"
+          ],
+          "dest": "development",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Development build with readable function names, for finding a fault"
+        },
+        {
+          "name": "reuse-library",
+          "flags": [
+            "--reuse-library"
+          ],
+          "dest": "reuse_library",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Start from a copy of the project's Library to save the import time; close the project in Unity first"
+        },
+        {
+          "name": "editor-path",
+          "flags": [
+            "--editor-path"
+          ],
+          "dest": "editor_path",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Unity Editor executable; default: the installed supported version"
+        },
+        {
+          "name": "timeout",
+          "flags": [
+            "--timeout"
+          ],
+          "dest": "timeout",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 7200,
+          "help": "Limit for the Unity run in seconds"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "The Editor needs its WebGL module. Git LFS files must be downloaded."
+      ],
+      "inputs": [
+        "A Unity project, optionally with Release/release.json (release-config.schema.json): scenes, viewport, contentBuild and extraInputs."
+      ],
+      "effects": [
+        "Writes only the output directory and starts Unity on a copy of the project. The copy with its Library stays there; delete it when it is no longer needed."
+      ],
+      "nextSteps": [
+        "Run grea build release-smoke: a successful Unity build may still not start."
+      ]
+    },
+    {
+      "module": "build",
+      "action": "release-compare",
+      "usage": "usage: grea build release-compare [-h] --left LEFT --right RIGHT",
+      "description": "Tell whether two builds contain the same bytes, and otherwise which files, inputs or tools differ.",
+      "parameters": [
+        {
+          "name": "left",
+          "flags": [
+            "--left"
+          ],
+          "dest": "left",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Output directory of one release-build"
+        },
+        {
+          "name": "right",
+          "flags": [
+            "--right"
+          ],
+          "dest": "right",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Output directory of the other release-build"
+        }
+      ],
+      "exclusiveGroups": [],
+      "effects": [
+        "Only reads both directories. Exit code 0: the same bytes; 1: different."
+      ]
+    },
+    {
+      "module": "build",
+      "action": "release-smoke",
+      "usage": "usage: grea build release-smoke [-h] --build BUILD [--viewport VIEWPORT] [--seconds SECONDS] [--start-timeout START_TIMEOUT] [--browser-path BROWSER_PATH]",
+      "description": "Start a web build in a headless browser and check loading, errors and the picture. It proves nothing about a mini-game platform or a device.",
+      "parameters": [
+        {
+          "name": "build",
+          "flags": [
+            "--build"
+          ],
+          "dest": "build",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Output directory of release-build"
+        },
+        {
+          "name": "viewport",
+          "flags": [
+            "--viewport"
+          ],
+          "dest": "viewport",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Canvas size, e.g. 750x1334; default: the project's release settings, then 750x1334"
+        },
+        {
+          "name": "seconds",
+          "flags": [
+            "--seconds"
+          ],
+          "dest": "seconds",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 20,
+          "help": "How long to watch the game after it has loaded"
+        },
+        {
+          "name": "start-timeout",
+          "flags": [
+            "--start-timeout"
+          ],
+          "dest": "start_timeout",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 180,
+          "help": "Limit for loading in seconds"
+        },
+        {
+          "name": "browser-path",
+          "flags": [
+            "--browser-path"
+          ],
+          "dest": "browser_path",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Chrome, Edge or Chromium executable; default: an installed one"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Passes only when the game loads, reports no problem and both screenshots show a picture."
+      ],
+      "effects": [
+        "Starts an own headless browser and a local server, and ends both. Writes smoke/attempt-N below the build."
+      ],
+      "nextSteps": [
+        "Read smoke.json and the screenshots. Use release-build --development for readable stack traces."
+      ]
+    },
+    {
+      "module": "build",
       "action": "verify-payload-tree",
       "usage": "usage: grea build verify-payload-tree [-h] [--exclude EXCLUDE] [--output OUTPUT] expected actual",
       "description": "Compare relative file names, sizes and SHA-256 between two local payload trees.\n\nPython 3.9+, standard library. Does not extract or execute either payload.\nExit 0: identical, 1: differences, 2: invalid input/execution failure.",

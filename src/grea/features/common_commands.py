@@ -89,6 +89,9 @@ COMMON = (
         ("workflow", "case-status", "查看验收结论和缺少的证据"),
     )),
     ("构建和交付", (
+        ("build", "release-build", "把 Unity 工程构建成网页版，并记录来源和体积"),
+        ("build", "release-smoke", "在后台浏览器里启动网页版并检查"),
+        ("build", "release-compare", "比较两次构建的内容是否相同"),
         ("build", "payload-verify", "按清单核对交付文件"),
         ("build", "verify-payload-tree", "确认两个目录的文件完全一致"),
         ("build", "package-windows-portable", "把已构建的 Windows 版本封装成单个文件"),
