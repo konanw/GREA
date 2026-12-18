@@ -365,7 +365,8 @@ def test_follow_target_releases_for_modal_and_deduplicates_visible_instance(tmp_
 
 def test_follow_input_budget_releases_held_device(tmp_path):
     adapter=FollowingAdapter(tmp_path,[(False,False,0,0),(False,False,0,20)])
-    result=run_scenario(scenario(follow_step(1)),adapter,tmp_path/"result")
+    row=follow_step(1);row["timeoutSeconds"]=20  # Ends at the budget; a busy machine must not reach the deadline first.
+    result=run_scenario(scenario(row),adapter,tmp_path/"result")
     assert result["status"]=="failed" and "budget" in result["steps"][0]["error"]
     assert adapter.actions==[("press","actor"),("release",None)]
 
@@ -401,7 +402,9 @@ def test_follow_preserves_dispatch_error_when_cleanup_is_blocked(tmp_path):
             raise RuntimeError("channel is stopped")
 
     adapter = LostChannel(tmp_path, [(False, False, 10, 0)])
-    result = run_scenario(scenario(follow_step()), adapter, tmp_path / "report")
+    follow = follow_step()
+    follow["timeoutSeconds"] = 20  # Ends at the first press; a busy machine must not reach the deadline first.
+    result = run_scenario(scenario(follow), adapter, tmp_path / "report")
     row = result["steps"][0]
     assert result["status"] == "failed"
     assert "physical_takeover" in row["error"]
