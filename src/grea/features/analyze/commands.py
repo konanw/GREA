@@ -44,9 +44,10 @@ def analysis_commands():
     parser = argparse.ArgumentParser()
     parser.add_argument("--analysis", help="analysis.json from grea analyze scan-package")
     parser.add_argument("--evidence", help="evidence.json from grea analyze evidence-report, or its input file")
-    parser.add_argument("--output", required=True, help="New directory for report.html and report.md")
-    command_help(parser, effects=("Writes one self-contained report.html (no network resources, pictures embedded) and report.md.",),
-                 next_steps=("Open report.html in a browser. Every conclusion links to its evidence in the appendix.",))
+    parser.add_argument("--output", required=True, help="New directory for report/, report.zip and report.md")
+    command_help(parser, effects=("Writes the report folder report/ (index.html with assets/ for styles, script and pictures), the same "
+                                  "folder as report.zip, and report.md. The page loads nothing from the network.",),
+                 next_steps=("Open report/index.html in a browser, or pass report.zip on and open index.html after unpacking.",))
     yield Command("analyze", "report", ("report",), parser, {},
                   "Combine the package analysis and the analyst's evidence into one local HTML report.",
                   structured(_report))

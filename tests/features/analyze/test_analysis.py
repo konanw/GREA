@@ -35,6 +35,35 @@ def stack(document):
     return {row["id"]: row for row in document["stack"]}
 
 
+
+EXTERNAL = r"""(src|href)=["']?(https?:)?//|url\(\s*["']?(https?:)?//|@import|https?://"""
+
+
+def check_folder(test, paths):
+    """The report folder and its zip: one entry page, every file it references is there, nothing from the network."""
+    import zipfile
+
+    folder = Path(paths["folder"])
+    html = Path(paths["index"]).read_text(encoding="utf-8")
+    test.assertEqual(Path(paths["index"]), folder / "index.html")
+    on_disk = sorted(path.relative_to(folder).as_posix() for path in folder.rglob("*") if path.is_file())
+    test.assertIn("assets/report.css", on_disk)
+    test.assertIn("assets/report.js", on_disk)
+    with zipfile.ZipFile(paths["zip"]) as bundle:
+        names = sorted(bundle.namelist())
+        test.assertEqual(names, sorted(f"report/{name}" for name in on_disk))
+        for name in names:
+            test.assertEqual(bundle.read(name), (folder.parent / name).read_bytes())
+        texts = [bundle.read(name).decode("utf-8") for name in names if name.endswith((".html", ".css", ".js"))]
+    referenced = set(re.findall(r'(?:src|href)="(?!#|data:)([^"]+)"', html))
+    test.assertTrue({"assets/report.css", "assets/report.js"} <= referenced)
+    for name in referenced:
+        test.assertIn(f"report/{name}", names)
+    for text in texts:
+        test.assertNotRegex(text, EXTERNAL.replace("|https?://", "") if text is html else EXTERNAL)
+    test.assertNotIn("<script>", html)  # behaviour lives in assets/report.js
+    return html
+
 class Formats(unittest.TestCase):
     def test_manifest_dex_signature_and_locales(self):
         facts = android.manifest_facts(samples.manifest("org.example.a", permissions=["android.permission.CAMERA"],
@@ -238,25 +267,38 @@ class Packages(unittest.TestCase):
         self.assertIn("WebSocket", " ".join(document["engine"].get("includes", [])))  # the engine's own socket is not a finding
         self.assertTrue(any(line.startswith("游戏代码") for line in document["overview"]))
         self.assertEqual(document["sizes"]["remote"]["covered"], 1)
-        from grea.features.analyze.html_report import markdown, page
-        html = page(document)
+        from grea.features.analyze.html_report import markdown, write
+        paths = write(self.root / "report-out", document)
+        html = check_folder(self, paths)
         for word in ("依据", "置信度", 'href="#e'):
             self.assertNotIn(word, html)
         self.assertIn("本次没有覆盖", html)
-        # Structure of the page, not its pixels: cover, metric cards, navigation, three charts, print layout.
-        self.assertIn('class="cover"', html)
-        self.assertGreaterEqual(html.count('class="kpi"'), 6)
+        # Structure of the page, not its pixels: head, metric cards, navigation, charts, print layout and dark theme.
+        self.assertIn('class="hero"', html)
+        self.assertEqual(html.count('class="kpis big"'), 1)
+        self.assertGreaterEqual(html.count('class="kpi'), 6)
         self.assertIn('<nav class="nav"', html)
         self.assertGreaterEqual(html.count("<svg"), 3)
-        for title in ("各资源包的资源分布", "包内、首包与远程体积", "主要系统（按类数）"):
+        for title in ("各资源包的分布", "远程资源体积", "主要系统", "资源构成"):
             self.assertIn(title, html)
-        self.assertIn("@media print", html)
-        self.assertIn('class="weak"', html)
-        self.assertNotRegex(html, r"""(src|href)=["']?(https?:)?//|url\(\s*["']?https?:|@import|<script""")
+        for marker in ('data-search="bundle-table"', 'data-search="system-table"', "th data-sort", "<details"):
+            self.assertIn(marker, html)
+        self.assertIn('class="callout', html)
+        # Without the script the main numbers and tables are in the page itself.
+        self.assertIn(f'{document["game"]["classes"]:,}', html)
+        self.assertIn('id="bundle-table"', html)
+        style = (Path(paths["folder"]) / "assets/report.css").read_text(encoding="utf-8")
+        for rule in ("@media print", "prefers-color-scheme", "prefers-reduced-motion", '[data-theme=dark]'):
+            self.assertIn(rule, style)
+        self.assertNotIn(document["source"]["name"], html)  # the local folder name is not a title
         from grea.features.analyze import report_components as ui
-        grid = ui.thumbnails([dict(src="data:image/png;base64,AAAA", caption="登录界面", note="录屏 00:12")])
+        grid = ui.thumbnails([dict(src="assets/login.png", caption="登录界面", note="录屏 00:12")])
         self.assertIn('class="thumbs"', grid)
+        self.assertIn('src="assets/login.png"', grid)
         self.assertIn("录屏 00:12", grid)
+        long = ui.data_table(["名称", "数量"], [(f"r{index}", str(index)) for index in range(15)], numeric=(1,), fold=10, table_id="t")
+        self.assertIn('data-fold="10"', long)
+        self.assertEqual(long.count("<tr"), 16)  # every row is in the page; the script only hides the rest
         self.assertIn("按资源包分布", markdown(document))
 
     def test_laya_and_egret_are_identified(self):
@@ -294,14 +336,16 @@ class Packages(unittest.TestCase):
         receipt = grea("analyze", "report", "--analysis", self.root / "c/analysis.json", "--evidence", evidence,
                        "--output", self.root / "d")
         self.assertEqual(receipt["exit_code"], 0)
-        page = (self.root / "d/report.html").read_text(encoding="utf-8")
+        result = receipt["result"]
+        self.assertEqual((result["report"], result["zip"]), (str(self.root / "d/report/index.html"), str(self.root / "d/report.zip")))
+        page = check_folder(self, dict(index=result["report"], folder=str(self.root / "d/report"), zip=result["zip"]))
         self.assertIn("Cocos Creator 2.4.15", page)
         self.assertIn("Buy and sell", page)
-        self.assertNotRegex(page, r"""(src|href)=["']?(https?:)?//|url\(\s*["']?https?:|@import""")
-        for anchor in re.findall(r'href="#(e\d+)"', page):
+        for anchor in re.findall(r'href="#([\w-]+)"', page):
             self.assertIn(f'id="{anchor}"', page)
         self.assertIn("界面截图与录屏对照", page)
         self.assertTrue((self.root / "d/report.md").is_file())
+        self.assertFalse((self.root / "d/report.html").exists())
 
     def test_retired_research_module_still_runs(self):
         package = samples.cocos_apk(self.root / "shop.apk")
@@ -337,8 +381,9 @@ class Packages(unittest.TestCase):
         receipt = grea("workflow", "analyze", "--source", package, "--output", self.root / "run")
         result = receipt["result"]
         self.assertEqual((receipt["exit_code"], result["status"], result["product"]["complete"]), (0, "ok", True))
-        self.assertTrue(result["product"]["path"].endswith("report.html"))
+        self.assertTrue(result["product"]["path"].endswith(str(Path("report/index.html"))))
         self.assertTrue(Path(result["product"]["path"]).is_file())
+        self.assertTrue(Path(result["product"]["files"]["报告压缩包"]).is_file())
         again = grea("workflow", "run-resume", "--run", self.root / "run")
         self.assertEqual(again["result"]["status"], "ok")
         self.assertEqual([row.get("attempts") for row in again["result"]["steps"][1:]], [1, 1])

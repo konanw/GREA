@@ -49,7 +49,7 @@ def _evidence(path):
 
 
 def report(args):
-    from .html_report import markdown, page
+    from .html_report import write
 
     analysis = evidence = None
     inputs = []
@@ -67,9 +67,8 @@ def report(args):
     if not inputs:
         fail("REPORT_INPUT_REQUIRED", "--analysis", "Give --analysis, --evidence or both")
     output = new_output(args.output, inputs)
-    _write(output / "report.html", page(analysis, evidence))
-    _write(output / "report.md", markdown(analysis, evidence))
+    paths = write(output, analysis, evidence)
     status = analysis["status"] if analysis else "ok"
     status = status if status in ("ok", "partial") else "partial"
-    return dict(status=status, report=str(output / "report.html"), markdown=str(output / "report.md"),
+    return dict(status=status, report=paths["index"], zip=paths["zip"], markdown=paths["markdown"],
                 sections=dict(analysis=bool(analysis), evidence=bool(evidence))), 0

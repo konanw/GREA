@@ -1,16 +1,26 @@
-"""Render the analysis and the analyst's evidence as one self-contained HTML page and a Markdown twin.
+"""Render the analysis and the analyst's evidence as a report folder and a Markdown twin.
+
+``write(folder, analysis, evidence)`` produces::
+
+    report/index.html      the entry page
+    report/assets/         report.css, report.js and pictures (the app icon, later screenshots)
+    report.zip             the same folder, to pass on and open after unpacking
+    report.md              the conclusions as text
 
 The report states conclusions only. How each one was derived (basis, confidence, evidence locations) stays in
-analysis.json for tracing; unknown values are not shown as rows but summed up at the end under "not covered", with
-what to give to cover them. The page uses no network resource: styles, charts and pictures are inline.
+analysis.json for tracing; unknown values are not shown as rows but listed at the end with what would cover them.
+The overview, the figures and the main tables are written into the HTML, so they read without scripts.
 
-The report is a cover, a row of metric cards and a list of sections. Each section is one function
-``(analysis, evidence) -> Section | None`` in ``SECTIONS``; a later analysis phase adds its own function there and
-builds its body from ``report_components`` (cards, tables, charts, thumbnail grid), so it looks like the rest.
+The page is a head, the metric cards and a list of sections. Each section is one function
+``(analysis, evidence) -> Section | None`` in ``SECTIONS``; a later phase adds its own and builds its body from
+``report_components``, so it looks like the rest.
 """
 
+import base64
 import html
+import zipfile
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from . import report_components as ui
 
@@ -20,6 +30,12 @@ CATEGORY = {"engine": "引擎", "language": "编程语言", "scripting-backend":
             "sdk.login": "登录", "sdk.push": "推送", "sdk.crash": "崩溃收集", "sdk.other": "平台与其他 SDK",
             "library": "第三方库", "protection.encryption": "加密痕迹", "protection.obfuscation": "混淆痕迹",
             "protection.tamper": "防篡改与加固"}
+GROUPS = (("引擎与语言", "engine", ("engine", "language", "scripting-backend", "render-pipeline", "ui")),
+          ("网络与协议", "network", ("network",)),
+          ("资源与打包", "layers", ("resource-loading", "packing", "hot-update", "animation", "audio")),
+          ("平台与 SDK", "platform", ("sdk.login", "sdk.payment", "sdk.ads", "sdk.analytics", "sdk.push", "sdk.crash", "sdk.other")),
+          ("第三方库", "library", ("library",)),
+          ("保护痕迹", "shield", ("protection.encryption", "protection.obfuscation", "protection.tamper")))
 APK_FIELDS = {"packageName": "包名", "label": "应用名", "versionName": "版本名", "versionCode": "版本号",
               "minSdk": "最低系统（API）", "targetSdk": "目标系统（API）", "abis": "CPU 架构", "permissions": "权限",
               "signatures": "签名证书 SHA-256", "languages": "语言", "orientation": "屏幕方向"}
@@ -28,9 +44,10 @@ MINIGAME_FIELDS = {"buildPlatform": "构建平台", "designResolution": "设计�
 PLATFORMS = {"wechatgame": "微信小游戏", "bytedance": "抖音小游戏", "android": "Android"}
 SOURCES = {"apk": "APK", "xapk": "XAPK", "wxapkg": "微信小游戏包", "directory": "目录"}
 REMOTE = {"wechat-cache": "微信缓存", "index": "URL 索引", "mirror": "CDN 镜像"}
+KINDS = {"image": "图片", "audio": "音频", "video": "视频", "font": "字体", "config": "配置与数据", "code": "代码",
+         "bundle": "资源包", "other": "其他", "spine": "Spine", "archive": "压缩包"}
 LATER = {"captures": "界面截图与录屏对照", "gameplay": "玩法、美术、商业化与竞品"}
-STATUS = {"ok": "完成", "partial": "部分完成", "not_checked": "没有可分析的内容", "blocked": "需要处理", "not_run": "未运行"}
-STACK_PARTS = (("prefab", "Prefab"), ("image", "图片"), ("sprite", "SpriteFrame"), ("spine", "Spine"), ("audio", "音频"))
+COMPOSITION = (("prefab", "Prefab"), ("image", "图片"), ("sprite", "SpriteFrame"), ("spine", "Spine"), ("audio", "音频"))
 
 
 @dataclass
@@ -39,7 +56,9 @@ class Section:
     title: str
     html: str
     markdown: list = field(default_factory=list)
-    cls: str = ""        # "weak" for a section that is less important than the body
+    icon: str = "info"
+    lede: str = ""
+    cls: str = ""
 
 
 def e(value):
@@ -54,7 +73,6 @@ def known(row):
 
 
 def text_of(value):
-    """A value as short readable text."""
     if isinstance(value, list):
         if value and isinstance(value[0], dict):
             return "；".join("，".join(f"{k} {v}" for k, v in row.items()) for row in value)
@@ -64,10 +82,10 @@ def text_of(value):
     return "" if value is None else str(value)
 
 
-def table(head, rows, numeric=(), key_column=False):
+def table(head, rows, numeric=(), **options):
     """Cells of numeric columns are escaped here; other cells arrive escaped."""
     rows = [[e(cell) if index in numeric else cell for index, cell in enumerate(row)] for row in rows]
-    return ui.data_table(head, rows, numeric=numeric, key_column=key_column)
+    return ui.data_table(head, rows, numeric=numeric, **options)
 
 
 def md_table(head, rows):
@@ -75,29 +93,102 @@ def md_table(head, rows):
             *("| " + " | ".join(str(cell).replace("|", "/") for cell in row) + " |" for row in rows), ""]
 
 
-def metric_of(analysis, id):
+def metric(analysis, id):
     return next((row for row in analysis["scale"] if row["id"] == id and row["basis"] != "unknown"), None)
 
 
-# -- sections -------------------------------------------------------------------------------------------------------
+def count(analysis, id):
+    row = metric(analysis, id)
+    return row["count"] if row and row["count"] else None
 
 
-def key_figures(analysis):
-    """The metric cards under the cover: sizes, game classes and the main counts."""
+def composition(analysis):
+    """Resource counts by type with the rest as "other", over all bundles."""
+    bundles = [row for row in analysis.get("bundles") or [] if row.get("counts")]
+    if not bundles:
+        return []
+    parts = [(label, sum(row["counts"].get(key, 0) for row in bundles)) for key, label in COMPOSITION]
+    total = sum(row.get("assets", 0) for row in bundles)
+    paired = sum(row["counts"].get("texture", 0) for row in bundles if row["counts"].get("image") != row["counts"].get("texture"))
+    parts.append(("其他", max(0, total - paired - sum(value for _, value in parts))))
+    return [(label, value) for label, value in parts if value]
+
+
+# -- head and figures -----------------------------------------------------------------------------------------------
+
+
+def heading(analysis, evidence):
+    if not analysis:
+        return (evidence or {}).get("game", "分析证据报告"), ""
+    rows = analysis["platform"]
+    platform = (rows.get("buildPlatform") or {}).get("value")
+    kind = PLATFORMS.get(platform, platform) or ("Android 游戏" if analysis["source"]["kind"] in ("apk", "xapk") else "游戏")
+    title = next((rows[name]["value"] for name in ("label", "packageName") if known(rows.get(name))), None)
+    return title or f"{kind}技术栈与量级分析", kind
+
+
+def head(analysis, evidence):
+    title, kind = heading(analysis, evidence)
+    if not analysis:
+        return ui.hero(title, [], [], "")
+    engine = analysis["engine"]
+    rows = analysis["platform"]
+    shape = [({"portrait": "竖屏", "landscape": "横屏"}.get(rows["orientation"]["value"][0], rows["orientation"]["value"][0])
+              if known(rows.get("orientation")) and rows["orientation"]["value"] else None),
+             str(rows["designResolution"]["value"]).replace("x", " × ") if known(rows.get("designResolution")) else None]
+    badges = [("engine", f"{engine['name']} {engine.get('version') or ''}".strip()), ("platform", kind),
+              ("image", " · ".join(filter(None, shape))),
+              ("cloud", f"资源版本 {rows['resourceVersion']['value']}" if known(rows.get("resourceVersion")) else None)]
+    remote = ((analysis.get("sizes") or {}).get("remote") or {}).get("sources") or []
+    kinds = {}
+    for row in remote:
+        name = REMOTE.get(row["kind"], row["kind"])
+        kinds[name] = kinds.get(name, 0) + 1
+    inputs = " · ".join([f"原包（{SOURCES.get(analysis['source']['kind'], analysis['source']['kind'])}）"]
+                        + [name + (f" ×{n}" if n > 1 else "") for name, n in kinds.items()])
+    parts = composition(analysis)
+    art = ui.donut(parts, center=ui.compact(sum(v for _, v in parts)), caption="个资源", radius=46, thickness=13) if parts else ""
+    picture = "assets/icon.png" if any(row["kind"] == "icon" for row in analysis.get("media", [])) else None
+    return ui.hero(title, badges, [("分析日期", analysis["generatedUtc"][:10]), ("GREA", analysis["greaVersion"])], inputs, art, picture)
+
+
+def figures(analysis):
     sizes = analysis.get("sizes") or {}
     remote = sizes.get("remote") or {}
+    game = analysis.get("game") or {}
+    big, small = [], []
+    if sizes.get("package"):
+        number, unit = ui.size_parts(sizes["package"])
+        first = sizes.get("firstPackage")
+        note = f"首包 {size(first)} · {analysis['source']['files']:,} 个文件" if first else f"{analysis['source']['files']:,} 个文件"
+        big.append(ui.kpi("包体", number, unit, note, "package", [("首包", first), ("其他", sizes["package"] - first)] if first else None))
+    if remote.get("bytes"):
+        number, unit = ui.size_parts(remote["bytes"])
+        bundles = sorted([(row["name"], row.get("cachedBytes", 0)) for row in analysis.get("bundles") or [] if row.get("cachedBytes")],
+                         key=lambda row: -row[1])
+        parts = bundles[:3] + [("其他", remote["bytes"] - sum(value for _, value in bundles[:3]))]
+        big.append(ui.kpi("远程资源", number, unit, f"{remote['bundles']} 个资源包 · 取得 {remote['files']:,} 个文件", "cloud", parts))
+    if game:
+        kinds = game.get("bytesByKind", {})
+        big.append(ui.kpi("游戏类", f"{game['classes']:,}", "", f"游戏代码 {size(game['bytes'])} · 另有引擎 {size(kinds.get('engine'))}",
+                          "code", [("游戏代码", kinds.get("game")), ("引擎", kinds.get("engine")), ("第三方库", kinds.get("library")),
+                                   ("其他", kinds.get("sdk"))]))
+    messages = count(analysis, "protocols")
+    if messages:
+        info = (game.get("network") or {}).get("messages") or {}
+        big.append(ui.kpi("消息", f"{messages:,}", "", f"发送 {info.get('sent', 0):,} · 注册处理 {info.get('registered', 0):,}"
+                          if info else "协议消息", "message"))
+    configs = analysis.get("configs") or {}
+    for id, label, name, note in (("config", "配置", "config", f"取得 {configs.get('obtained', 0)} 个" if configs.get("declared") else None),
+                                  ("prefab", "Prefab", "prefab", None), ("spine", "Spine", "spine", None), ("audio", "音频", "audio", None),
+                                  ("image", "图片", "image", None), ("scene", "场景", "grid", None)):
+        value = count(analysis, id)
+        if value:
+            small.append(ui.kpi(label, f"{value:,}", "", note, name))
+    return ui.kpis(big, big=True) + ui.kpis(small[:6])
 
-    def count(id):
-        row = metric_of(analysis, id)
-        return ui.compact(row["count"]) if row and row["count"] else None
-    game = metric_of(analysis, "code.game")
-    return [("包体", size(sizes.get("package")) or None, f"{analysis['source']['files']:,} 个文件"),
-            ("首包", size(sizes.get("firstPackage")) or None, "启动时下载"),
-            ("远程资源", size(remote.get("bytes")) if remote.get("bytes") else None,
-             f"{remote.get('bundles', 0)} 个资源包" if remote else None),
-            ("游戏类", count("code.game"), f"代码 {size(game['bytes'])}" if game else None),
-            ("配置", count("config"), None), ("Prefab", count("prefab"), None), ("Spine", count("spine"), None),
-            ("音频", count("audio"), None), ("消息", count("protocols"), "消息号")]
+
+# -- sections -------------------------------------------------------------------------------------------------------
 
 
 def overview(analysis, evidence):
@@ -105,7 +196,7 @@ def overview(analysis, evidence):
         return None
     lines = analysis.get("overview") or []
     body = "".join(f"<p>{e(line)}</p>" for line in lines)
-    return Section("overview", "概览", ui.kpis(key_figures(analysis)) + ui.card(body, "overview"), [*lines, ""])
+    return Section("overview", "概览", figures(analysis) + ui.card(body, cls="overview"), [*lines, ""], icon="chart")
 
 
 def platform(analysis, evidence):
@@ -113,9 +204,8 @@ def platform(analysis, evidence):
         return None
     rows = analysis["platform"]
     apk = analysis["source"]["kind"] in ("apk", "xapk") or "packageName" in rows and known(rows["packageName"]) and "minigame" not in rows
-    fields = APK_FIELDS if apk else MINIGAME_FIELDS
     shown = []
-    for name, label in fields.items():
+    for name, label in (APK_FIELDS if apk else MINIGAME_FIELDS).items():
         row = rows.get(name)
         if not known(row):
             continue
@@ -139,33 +229,37 @@ def platform(analysis, evidence):
         shown.append((label, text_of(value)))
     if not shown:
         return None
-    return Section("platform", "平台信息", ui.card(table(["项目", "内容"], [(e(a), e(b)) for a, b in shown], key_column=True)),
-                   md_table(["项目", "内容"], shown))
+    return Section("platform", "平台信息", ui.card(table(["项目", "内容"], [(e(a), e(b)) for a, b in shown], key_column=True,
+                                                     sortable=False, table_id="platform-table")),
+                   md_table(["项目", "内容"], shown), icon="platform")
+
+
+def findings(analysis):
+    return [row for row in analysis["stack"] if row.get("origin") != "engine" and row["basis"] != "unknown"]
+
+
+def describe(row, detailed):
+    value = row.get("value")
+    name = row["name"]
+    if detailed and name.startswith("小游戏平台") and isinstance(value, list):
+        return name.replace("小游戏平台", "平台") + "（" + "、".join(value[:6]) + ("……" if len(value) > 6 else "") + "）"
+    if isinstance(value, (str, int)) and not str(value).endswith("处命中") and len(str(value)) <= 40 and not (
+            detailed and row["category"] in ("network", "library")):
+        return f"{name}（{value}）"
+    return name
 
 
 def stack_rows(analysis):
+    """(category, conclusion) rows, for the Markdown."""
     engine = analysis["engine"]
     title = f"{engine['name']} {engine.get('version') or ''}".strip()
     if engine.get("includes"):
         title += "（含 " + "、".join(engine["includes"]) + "）"
     rows = [("引擎", title)]
     order = list(CATEGORY)
-    findings = [row for row in analysis["stack"] if row.get("origin") != "engine" and row["basis"] != "unknown"]
-    detailed = bool(analysis.get("game"))  # network, SDK and library details are in the game code section
     grouped = {}
-    for row in sorted(findings, key=lambda row: (order.index(row["category"]) if row["category"] in order else 99, row["name"])):
-        value = row.get("value")
-        brief = None
-        if isinstance(value, (str, int)) and not str(value).endswith("处命中") and len(str(value)) <= 40 and not (
-                detailed and row["category"] in ("network", "library")):
-            brief = str(value)
-        name = row["name"]
-        if detailed and name.startswith("小游戏平台") and isinstance(value, list):
-            # Platform APIs: the category already names the capability, the APIs are the conclusion.
-            name, brief = name.replace("小游戏平台", "平台"), "、".join(value[:6]) + ("……" if len(value) > 6 else "")
-            if row["category"] != "sdk.other":
-                name = "平台接口"
-        grouped.setdefault(row["category"], []).append(name + (f"（{brief}）" if brief else ""))
+    for row in sorted(findings(analysis), key=lambda row: (order.index(row["category"]) if row["category"] in order else 99, row["name"])):
+        grouped.setdefault(row["category"], []).append(describe(row, bool(analysis.get("game"))))
     for category, names in grouped.items():
         rows.append((CATEGORY.get(category, category), "、".join(dict.fromkeys(names))))
     return rows
@@ -174,9 +268,38 @@ def stack_rows(analysis):
 def stack(analysis, evidence):
     if not analysis:
         return None
-    rows = stack_rows(analysis)
-    return Section("stack", "技术栈", ui.card(table(["类别", "结论"], [(e(a), e(b)) for a, b in rows], key_column=True)),
-                   md_table(["类别", "结论"], rows))
+    engine = analysis["engine"]
+    detailed = bool(analysis.get("game"))
+    rows = findings(analysis)
+    entries = []
+    for title, icon_name, categories in GROUPS:
+        lines = []
+        if title == "引擎与语言":
+            lines.append(("引擎", f"<b>{e(engine['name'])} {e(engine.get('version') or '')}</b>"))
+            if engine.get("includes"):
+                lines.append(("引擎自带", ui.tags(engine["includes"], plain=True)))
+        for category in categories:
+            members = [row for row in rows if row["category"] == category]
+            if not members:
+                continue
+            if category.startswith("sdk.") and detailed:
+                for row in members:
+                    value = row.get("value")
+                    if row["name"].startswith("小游戏平台") and isinstance(value, list):
+                        lines.append((row["name"].replace("小游戏平台", ""), ui.tags(value)))
+                    elif isinstance(value, list):
+                        lines.append((row["name"].replace("与桥接", ""), ui.tags([v.rsplit("/", 1)[-1] for v in value], plain=True)))
+                    elif isinstance(value, dict) and value.get("classes"):
+                        lines.append(("封装类", ui.tags(value["classes"][:12], plain=True)))
+                    else:
+                        lines.append((CATEGORY.get(category, category), e(describe(row, detailed))))
+            elif category == "library":
+                lines.append(("库", ui.tags([row["name"] for row in members])))
+            else:
+                lines.append((CATEGORY.get(category, category), e("、".join(dict.fromkeys(describe(row, detailed) for row in members)))))
+        entries.append((title, icon_name, lines))
+    return Section("stack", "技术栈", ui.groups(entries), md_table(["类别", "结论"], stack_rows(analysis)), icon="layers",
+                   lede="引擎自带的部分合在引擎一组")
 
 
 def game(analysis, evidence):
@@ -201,90 +324,97 @@ def game(analysis, evidence):
         net.append(f"消息 {messages['count']:,} 个：发送 {messages['sent']:,} 个消息号，注册处理 {messages['registered']:,} 个"
                    + (f"，号段 {messages['range'][0]}–{messages['range'][1]}" if messages.get("range") else "")
                    + (f"；收发函数 {'、'.join(messages['functions'])}" if messages.get("functions") else ""))
-    pf = facts["platform"]
-    sdk = [f"{kind}：{'、'.join(apis)}" for kind, apis in pf["apis"].items()]
-    if pf["capabilities"]:
-        sdk.append("平台封装类提供：" + "、".join(pf["capabilities"]) + f"（{'、'.join(pf['wrappers'][:10])}）")
-    if pf["sdkModules"]:
-        sdk.append("发行方 SDK 与桥接：" + "、".join(pf["sdkModules"]))
-    libraries = facts["libraries"]["found"]
-    if libraries:
-        sdk.append("第三方库：" + "、".join(row["name"] + (f"（游戏调用 {row['gameUses']} 处）" if row["gameUses"] else "")
-                                       for row in libraries))
-    left = f"<p>{e(summary)}</p>"
+    ring = ui.donut([("游戏代码", by_kind.get("game")), ("引擎与适配层", by_kind.get("engine")), ("第三方库", by_kind.get("library")),
+                     ("SDK", by_kind.get("sdk"))], center=size(sum(v or 0 for v in by_kind.values())), caption="脚本", radius=44,
+                    thickness=12, other=False, value_text=size)
+    left = (f'<figure class="chart">{ring}</figure>' if ring else "") + f"<p>{e(summary)}</p>"
     if net:
         left += "<h3>网络与协议</h3>" + ui.items(net)
         md += ["### 网络与协议", "", *(f"- {line}" for line in net), ""]
-    if sdk:
-        left += "<h3>平台 SDK 与第三方库</h3>" + ui.items(sdk)
-        md += ["### 平台 SDK 与第三方库", "", *(f"- {line}" for line in sdk), ""]
-    chart = ui.bar_chart("主要系统（按类数）", "个类", [(row["name"], row["classes"]) for row in facts["systems"][:14]],
-                         value_text=lambda value: f"{value:,.0f}", label_width=130)
-    systems = [(row["name"], f"{row['classes']:,}", "、".join(row["examples"][:8])) for row in facts["systems"]]
-    detail = "<h3>系统清单</h3>" + table(["系统", "类", "例子"], [(e(a), b, e(c)) for a, b, c in systems], numeric=(1,))
-    md += ["### 系统", "", *md_table(["系统", "类", "例子"], systems)]
+    systems = facts["systems"]
+    chart = ui.bar_list("主要系统（点开看类名）", "个类", [(row["name"], row["classes"], ui.tags(row["examples"][:12], plain=True))
+                                                    for row in systems])
+    rows = [(row["name"], f"{row['classes']:,}", "、".join(row["examples"][:8])) for row in systems]
+    detail = table(["系统", "类", "例子"], [(e(a), b, e(c)) for a, b, c in rows], numeric=(1,), search="搜索系统或类名",
+                   fold=10, table_id="system-table")
+    md += ["### 系统", "", *md_table(["系统", "类", "例子"], rows)]
+    unclassified = ""
     if facts["unclassified"]:
         total = sum(row["classes"] for row in facts["unclassified"])
-        groups = "、".join(f"{row['prefix']}（{row['classes']}）" for row in facts["unclassified"][:40])
-        detail += (f'<p class="muted">另有 {total:,} 个类的名字对不出系统（多为拼音缩写），按前缀原样列出：{e(groups)}'
-                   + ("……" if len(facts["unclassified"]) > 40 else "") + "</p>")
-        md += [f"另有 {total:,} 个类的名字对不出系统，按前缀原样列出：{groups}", ""]
-    return Section("game", "游戏代码", ui.grid(ui.card(left), ui.card(chart)) + ui.card(detail), md)
+        unclassified = (f'<h3>名字对不出系统的类（{total:,} 个，按前缀原样列出）</h3>'
+                        + ui.tags([f"{row['prefix']} {row['classes']}" for row in facts["unclassified"][:60]], plain=True))
+        md += ["另有 {:,} 个类的名字对不出系统，按前缀原样列出：".format(total)
+               + "、".join(f"{row['prefix']}（{row['classes']}）" for row in facts["unclassified"][:40]), ""]
+    body = ui.stack(ui.grid(ui.card(left, "代码构成", "code", cls="sticky"), ui.card(chart)), ui.card(detail + unclassified, "系统清单", "grid"))
+    return Section("game", "游戏代码", body, md, icon="code", lede=f"{facts['classes']:,} 个游戏类 · {len(systems)} 类系统")
 
 
 def scale(analysis, evidence):
     if not analysis:
         return None
     has_game = any(row["id"] == "code.game" for row in analysis["scale"])
-    explained = ("config", "protocols")  # rows whose number needs its sentence
+    explained = ("config", "protocols")
     rows = [(row["label"], f"{row['count']:,}", size(row["bytes"]), row["method"] if row["id"] in explained else "")
             for row in analysis["scale"]
             if row["basis"] != "unknown" and row["count"] and row["id"] != "systems" and not (has_game and row["id"] == "code.js")]
-    md = []
-    numbers = [(label, count, bytes_) for label, count, bytes_, _ in rows]
+    md = md_table(["项目", "数量", "体积", "说明"], rows)
+    numbers = table(["项目", "数量", "体积"], [(e(a), b, c) for a, b, c, _ in rows], numeric=(1, 2), fold=10, table_id="metric-table")
     notes = [f"{label}：{note}" for label, _, _, note in rows if note]
-    left = table(["项目", "数量", "体积"], [(e(a), b, c) for a, b, c in numbers], numeric=(1, 2))
-    if notes:
-        left += '<h3>说明</h3>' + ui.items(notes)
-    md += md_table(["项目", "数量", "体积", "说明"], rows)
     sizes = analysis.get("sizes") or {}
-    remote = sizes.get("remote")
-    volume = [("包内", sizes.get("package")), ("首包", sizes.get("firstPackage")),
-              ("远程（已取得）", remote["bytes"] if remote and remote.get("bytes") else None)]
-    volume = [(label, value) for label, value in volume if value]
-    charts = ui.bar_chart("包内、首包与远程体积", "MB", [(label, value / 1024 / 1024) for label, value in volume],
-                          value_text=lambda value: f"{value:,.1f} MB", label_width=100)
-    if remote:
-        line = (f"远程资源：{remote['bundles']} 个资源包，取得 {remote['files']:,} 个文件；资源包声明的原生文件 "
-                f"{remote['declaredNativeFiles']:,} 个。")
-        charts += f'<p class="muted">{e(line)}</p>'
-        md += ["### 体积", "", *md_table(["部分", "体积"], [(label, size(value)) for label, value in volume]), line, ""]
-    else:
-        md += ["### 体积", "", *md_table(["部分", "体积"], [(label, size(value)) for label, value in volume])]
+    remote = sizes.get("remote") or {}
     bundles = [row for row in analysis.get("bundles") or [] if row.get("counts")]
-    bundle_table = ""
+    tiles, drill = [], {}
+    for row in bundles:
+        if row.get("cachedBytes"):
+            tiles.append((row["name"], row["cachedBytes"], f"{row['name']}：{row.get('cachedFiles', 0):,} 个文件，{size(row['cachedBytes'])}；"
+                          f"资源 {row.get('assets', 0):,} 个"))
+            drill[row["name"]] = [(KINDS.get(kind, kind), value, f"{KINDS.get(kind, kind)}：{size(value)}")
+                                  for kind, value in (row.get("cachedKinds") or {}).items()]
+    configs = analysis.get("configs") or {}
+    if configs.get("obtainedBytes"):
+        tiles.append(("运行时配置", configs["obtainedBytes"], f"运行时配置：{configs['obtained']} 个文件，{size(configs['obtainedBytes'])}"))
+    treemap = ui.treemap("远程资源体积（点开看文件类型）", "MB", tiles, drill=drill,
+                         note=(f"共取得 {remote.get('files', 0):,} 个文件 {size(remote.get('bytes'))}；资源包声明的原生文件 "
+                               f"{remote.get('declaredNativeFiles', 0):,} 个。") if remote else None)
+    parts = composition(analysis)
+    ring = (ui.chart_head("资源构成", "个资源") + ui.donut(parts, center=ui.compact(sum(v for _, v in parts)), caption="个资源")) if parts else ""
+    ring = f'<figure class="chart">{ring}</figure>' if ring else ""
+    volume = [("包内", sizes.get("package")), ("首包", sizes.get("firstPackage")), ("远程（已取得）", remote.get("bytes"))]
+    volume = [(label, value) for label, value in volume if value]
+    md += ["### 体积", "", *md_table(["部分", "体积"], [(label, size(value)) for label, value in volume])]
+    stacked = bundle_table = ""
     if bundles:
-        parts = [(key, label) for key, label in STACK_PARTS if any(row["counts"].get(key) for row in bundles)]
-        stacked_rows = []
-        for row in sorted(bundles, key=lambda row: -row.get("assets", 0)):
-            values = [row["counts"].get(key, 0) for key, _ in parts]
-            # Creator 3 keeps an image and its texture as two assets; count the picture once.
+        keys = [(key, label) for key, label in COMPOSITION if any(row["counts"].get(key) for row in bundles)]
+        ordered = sorted(bundles, key=lambda row: -row.get("assets", 0))
+        by_count = []
+        for row in ordered:
+            values = [row["counts"].get(key, 0) for key, _ in keys]
             paired = row["counts"].get("texture", 0) if row["counts"].get("image") != row["counts"].get("texture") else 0
-            stacked_rows.append((row["name"], values + [max(0, row.get("assets", 0) - sum(values) - paired)]))
-        charts += '<div class="spacer"></div>' + ui.stacked_chart("各资源包的资源分布", "个资源", [label for _, label in parts] + ["其他"],
-                                                 stacked_rows, other=True)
-        kinds = (("prefab", "Prefab"), ("image", "图片"), ("sprite", "SpriteFrame"), ("atlas", "图集"), ("spine", "Spine"),
-                 ("audio", "音频"), ("font", "字体"), ("material", "材质"), ("shader", "Effect"), ("config", "配置"))
-        used = [(key, label) for key, label in kinds if any(row["counts"].get(key) for row in bundles)]
-        head = ["资源包", "位置", "资源", *[label for _, label in used]]
+            by_count.append((row["name"], values + [max(0, row.get("assets", 0) - sum(values) - paired)]))
+        kinds = [kind for kind in ("image", "audio", "config", "spine", "font", "video")
+                 if any((row.get("cachedKinds") or {}).get(kind) for row in bundles)]
+        by_bytes = [(row["name"], [((row.get("cachedKinds") or {}).get(kind, 0)) / 1024 / 1024 for kind in kinds]
+                     + [sum(v for k, v in (row.get("cachedKinds") or {}).items() if k not in kinds) / 1024 / 1024]) for row in ordered]
+        stacked = ui.views("各资源包的分布", None, [
+            ("按数量", ui.stacked_chart("按数量", "个资源", [label for _, label in keys] + ["其他"], by_count, head=False)),
+            ("按体积", ui.stacked_chart("按体积", "MB", [KINDS.get(kind, kind) for kind in kinds] + ["其他"], by_bytes, head=False,
+                                       value_text=lambda value: f"{value:,.1f} MB") if any(sum(v) for _, v in by_bytes) else "")])
+        columns = (("prefab", "Prefab"), ("image", "图片"), ("sprite", "SpriteFrame"), ("atlas", "图集"), ("spine", "Spine"),
+                   ("audio", "音频"), ("font", "字体"), ("material", "材质"), ("shader", "Effect"), ("config", "配置"))
+        used = [(key, label) for key, label in columns if any(row["counts"].get(key) for row in bundles)]
+        head_row = ["资源包", "位置", "资源", *[label for _, label in used], "已取得体积"]
         where = {"package": "包内", "remote": "远程"}
         lines = [(row["name"], where.get(row["where"], row["where"]), f"{row.get('assets', 0):,}",
-                  *[f"{row['counts'][key]:,}" if row["counts"].get(key) else "" for key, _ in used]) for row in bundles]
-        bundle_table = "<h3>按资源包分布</h3>" + table(head, [(e(a), e(b), *rest) for a, b, *rest in lines],
-                                                       numeric=tuple(range(2, len(head))))
-        md += ["### 按资源包分布", "", *md_table(head, lines)]
-    body = ui.grid(ui.card(left), ui.card(charts)) + (ui.card(bundle_table) if bundle_table else "")
-    return Section("scale", "量级", body, md)
+                  *[f"{row['counts'][key]:,}" if row["counts"].get(key) else "" for key, _ in used], size(row.get("cachedBytes")))
+                 for row in ordered]
+        bundle_table = table(head_row, [(e(a), e(b), *rest) for a, b, *rest in lines], numeric=tuple(range(2, len(head_row))),
+                             search="搜索资源包", fold=10, table_id="bundle-table")
+        md += ["### 按资源包分布", "", *md_table(head_row, lines)]
+    side = ui.card(ring + ("<h3>说明</h3>" + ui.items(notes) if notes else "")) if ring or notes else ""
+    body = ui.stack(ui.grid(ui.card(treemap) if treemap else "", side, widths=(3, 2)),
+                    ui.grid(ui.card(stacked) if stacked else "", ui.card(numbers, "全部数量", "chart"), widths=(3, 2)),
+                    ui.card(bundle_table, "按资源包分布", "layers") if bundle_table else "")
+    return Section("scale", "量级", body, md, icon="layers", lede="资源、体积与资源包分布")
 
 
 def judgments(analysis, evidence):
@@ -292,23 +422,24 @@ def judgments(analysis, evidence):
         return None
     types = {"fact": "事实", "inference": "推断", "hypothesis": "假设", "experience": "经验", "unknown": "未知"}
     rows = [(types.get(row["type"], row["type"]), row["topic"], row["text"]) for row in evidence.get("judgments", [])]
-    parts = [table(["类型", "主题", "内容"], [(e(a), e(b), e(c)) for a, b, c in rows])] if rows else ['<p class="muted">尚无分析判断。</p>']
+    parts = [table(["类型", "主题", "内容"], [(e(a), e(b), e(c)) for a, b, c in rows], table_id="judgment-table")] if rows else [
+        '<p class="muted">尚无分析判断。</p>']
     md = md_table(["类型", "主题", "内容"], rows) if rows else ["尚无分析判断。", ""]
     coverage = [(row["area"], row["system"], row["status"], row["understanding"]) for row in evidence.get("play_coverage", [])]
     if coverage:
-        parts += ["<h3>实玩覆盖</h3>", table(["方面", "系统", "状态", "理解"], [tuple(map(e, row)) for row in coverage])]
+        parts += ["<h3>实玩覆盖</h3>", table(["方面", "系统", "状态", "理解"], [tuple(map(e, row)) for row in coverage], table_id="play-table")]
         md += ["### 实玩覆盖", "", *md_table(["方面", "系统", "状态", "理解"], coverage)]
     estimates = [(row["role"], row["active_hours"], row["collaboration_days"], "；".join(row["assumptions"])) for row in evidence.get("estimates", [])]
     if estimates:
-        parts += ["<h3>成本假设</h3>", table(["工种", "主动小时", "协作工作日", "前提"], [tuple(map(e, row)) for row in estimates])]
+        parts += ["<h3>成本假设</h3>", table(["工种", "主动小时", "协作工作日", "前提"], [tuple(map(e, row)) for row in estimates], table_id="cost-table")]
         md += ["### 成本假设", "", *md_table(["工种", "主动小时", "协作工作日", "前提"], estimates)]
-    return Section("judgments", "分析判断", ui.card("".join(parts)), md)
+    return Section("judgments", "分析判断", ui.card("".join(parts)), md, icon="message")
 
 
 def not_covered(analysis, evidence):
     rows = list((analysis or {}).get("coverage") or [])
     for key, title in LATER.items():
-        if ((analysis or {}).get("sections") or {}).get(key, {}).get("status", "not_run") == "not_run" and analysis:
+        if analysis and ((analysis.get("sections") or {}).get(key, {}).get("status", "not_run") == "not_run"):
             rows.append(dict(item=title, reason="属于后续分析阶段，本次没有运行", need=""))
     if evidence and not analysis:
         rows += [dict(item=gap, reason="", need="") for gap in evidence.get("play_coverage_gaps", [])]
@@ -316,7 +447,8 @@ def not_covered(analysis, evidence):
         return None
     lines = [row["item"] + (f"：{row['reason'].rstrip('。')}" if row["reason"] else "") + (f"。补充：{row['need']}" if row["need"] else "")
              for row in rows]
-    return Section("not-covered", "本次没有覆盖", ui.card(ui.items(lines)), [*(f"- {line}" for line in lines), ""], cls="weak")
+    box = ui.callout("这些内容本次没有覆盖，右列是补什么材料能覆盖", [(row["item"], row["reason"].rstrip("。"), row["need"]) for row in rows])
+    return Section("not-covered", "本次没有覆盖", box, [*(f"- {line}" for line in lines), ""], icon="info", cls="weak")
 
 
 SECTIONS = [overview, platform, stack, game, scale, judgments, not_covered]
@@ -326,53 +458,57 @@ def sections(analysis=None, evidence=None):
     return [section for section in (render(analysis, evidence) for render in SECTIONS) if section]
 
 
-def heading(analysis, evidence):
-    if analysis:
-        rows = analysis["platform"]
-        platform = (rows.get("buildPlatform") or {}).get("value")
-        kind = PLATFORMS.get(platform, platform) or ("Android 游戏" if analysis["source"]["kind"] in ("apk", "xapk") else "游戏")
-        # A mini game package carries no name of its own; the report is then named by what it is.
-        title = next((rows[name]["value"] for name in ("label", "packageName") if known(rows.get(name))), None) or f"{kind}技术栈与量级分析"
-        status = STATUS.get(analysis["status"], analysis["status"])
-        return title, f"技术栈和量级报告 · {status}"
-    return (evidence or {}).get("game", "分析证据报告"), "分析证据报告"
-
-
-def cover(analysis, evidence):
-    name, subtitle = heading(analysis, evidence)
-    if not analysis:
-        return ui.cover(name, subtitle, [], eyebrow="GREA 分析证据报告")
-    engine = analysis["engine"]
-    platform = (analysis["platform"].get("buildPlatform") or {}).get("value")
-    lead = " · ".join(filter(None, [analysis["source"]["name"], f"{engine['name']} {engine.get('version') or ''}".strip(),
-                                     PLATFORMS.get(platform, platform) or ("Android" if analysis["source"]["kind"] in ("apk", "xapk") else None),
-                                     STATUS.get(analysis["status"], analysis["status"])]))
-    remote = ((analysis.get("sizes") or {}).get("remote") or {}).get("sources") or []
-    inputs = "；".join([f"原包 {analysis['source']['name']}（{SOURCES.get(analysis['source']['kind'], analysis['source']['kind'])}）"]
-                      + [f"{REMOTE.get(row['kind'], row['kind'])} {row['path'].rstrip('/').rsplit('/', 1)[-1]}" for row in remote])
-    meta = [("分析日期", analysis["generatedUtc"][:10]), ("GREA", analysis["greaVersion"]), ("输入", inputs)]
-    icon = next((row for row in analysis.get("media", []) if row["kind"] == "icon"), None)
-    return ui.cover(name, lead, meta, icon=icon)
-
-
-def page(analysis=None, evidence=None, title=None):
-    name, _ = heading(analysis, evidence)
+def page(analysis=None, evidence=None):
+    """index.html of the report folder."""
+    title, _ = heading(analysis, evidence)
     rendered = sections(analysis, evidence)
-    body = [cover(analysis, evidence)]
-    for section in rendered:
-        body.append(f'<section id="{e(section.id)}" class="{e(section.cls)}"><h2>{e(section.title)}</h2>{section.html}</section>')
+    body = [head(analysis, evidence)]
+    body += [ui.section(row.id, row.title, row.html, row.lede, row.cls) for row in rendered]
     if analysis:
-        body.append(f'<div class="footer">GREA {e(analysis["greaVersion"])} · 生成于 {e(analysis["generatedUtc"])} · 来源 '
-                    f'{e(analysis["source"]["name"])} · SHA-256 {e(analysis["source"]["sha256"])}</div>')
-    return ui.page(f"{title or name} · GREA 分析报告", [(section.id, section.title) for section in rendered], "".join(body))
+        body.append(f'<div class="footer">GREA {e(analysis["greaVersion"])} · 生成于 {e(analysis["generatedUtc"])} · 来源 SHA-256 '
+                    f'{e(analysis["source"]["sha256"])}</div>')
+    return ui.page(f"{title} · GREA 分析报告", [(row.id, row.title, row.icon) for row in rendered], "".join(body))
 
 
 def markdown(analysis=None, evidence=None):
-    name, subtitle = heading(analysis, evidence)
-    lines = [f"# {name}", "", subtitle, ""]
+    title, _ = heading(analysis, evidence)
+    lines = [f"# {title}", ""]
     for section in sections(analysis, evidence):
         lines += [f"## {section.title}", "", *section.markdown]
     if analysis:
         lines += ["## 运行信息", "", f"GREA {analysis['greaVersion']} · 生成于 {analysis['generatedUtc']} · 来源 "
                   f"{analysis['source']['name']} SHA-256 {analysis['source']['sha256']}", ""]
     return "\n".join(lines).rstrip() + "\n"
+
+
+def files(analysis=None, evidence=None):
+    """Every file of the report folder, relative path -> bytes."""
+    result = {"index.html": page(analysis, evidence).encode(), **ui.assets()}
+    for row in (analysis or {}).get("media", []):
+        if row["kind"] == "icon":
+            result["assets/icon.png"] = base64.b64decode(row["data"])
+    return result
+
+
+def write_folder(output, analysis=None, evidence=None):
+    """Write report/ and report.zip below ``output``; returns their paths."""
+    output = Path(output)
+    folder = output / "report"
+    content = files(analysis, evidence)
+    for name, data in content.items():
+        path = folder / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+    archive = output / "report.zip"
+    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as bundle:
+        for name in sorted(content):
+            bundle.writestr(f"report/{name}", content[name])
+    return dict(index=str(folder / "index.html"), folder=str(folder), zip=str(archive))
+
+
+def write(output, analysis=None, evidence=None):
+    """Write report/, report.zip and report.md below ``output``; returns their paths."""
+    paths = write_folder(output, analysis, evidence)
+    path = Path(output) / "report.md"
+    path.write_text(markdown(analysis, evidence), encoding="utf-8", newline="\n")
+    return dict(paths, markdown=str(path))

@@ -79,7 +79,9 @@ DOCUMENT = {
         bundles={"type": "array", "items": {"type": "object", "required": ["name", "where"], "properties": {
             "name": _TEXT, "where": {"enum": ["package", "remote", "missing"]}, "config": {"type": ["string", "null"]},
             "assets": {"type": "integer"}, "scenes": {"type": "integer"}, "natives": {"type": "integer"},
-            "types": {"type": "object"}, "counts": {"type": "object"}, "history": {"type": "array", "items": _TEXT}}}},
+            "types": {"type": "object"}, "counts": {"type": "object"}, "history": {"type": "array", "items": _TEXT},
+            # Remote files of the bundle that were given: count, bytes, and bytes by file kind.
+            "cachedFiles": {"type": "integer"}, "cachedBytes": {"type": "integer"}, "cachedKinds": {"type": "object"}}}},
         # Bytes of the package, of the package a mini game starts with, and of the remote files that were given.
         sizes={"type": "object"},
         # The game's own code: classes, systems, network and messages, platform SDK and libraries.

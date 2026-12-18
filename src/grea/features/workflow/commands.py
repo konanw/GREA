@@ -112,7 +112,7 @@ def flow_commands():
     command_help(parser, inputs=("Unity and Cocos Creator are counted in full; LayaAir and Egret are only identified. "
                                  "An encrypted WeChat package stops with the command that decrypts it.",),
                  effects=("Reads the package where it is and writes the output directory. Nothing is unpacked or run.",),
-                 next_steps=("Open product.path from the receipt (report.html) in a browser; unknown values carry their reason.",
+                 next_steps=("Open product.path from the receipt (report/index.html) in a browser; product.files names report.zip.",
                              "After a failure run grea workflow run-resume; finished steps are not repeated."))
     yield Command("workflow", "analyze", ("analyze",), parser, {}, "Turn an original game package into a local analysis "
                   "report: technology stack, platform facts and scale, each with its evidence.", structured(_analyze))

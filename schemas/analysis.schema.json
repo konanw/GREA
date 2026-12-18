@@ -647,6 +647,15 @@
             "items": {
               "type": "string"
             }
+          },
+          "cachedFiles": {
+            "type": "integer"
+          },
+          "cachedBytes": {
+            "type": "integer"
+          },
+          "cachedKinds": {
+            "type": "object"
           }
         }
       }

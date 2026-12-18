@@ -18,7 +18,7 @@ from pathlib import Path, PurePosixPath
 
 from grea import __version__
 from grea.contracts.analysis import CONTRACT
-from grea.kernel.asset_census import Census, LABELS
+from grea.kernel.asset_census import Census, LABELS, kind_of
 
 from . import android, cocos_files, game_code, unity_files
 from .package_reader import Blocked, Package, sha256_file
@@ -659,6 +659,10 @@ class Scan:
             for row in rows:
                 files = self.remote.under(server.rstrip("/") + f"/remote/{row['name']}/")
                 row["cachedFiles"], row["cachedBytes"] = len(files), sum(size or 0 for _, _, size in files)
+                kinds = Counter()
+                for url, _, size in files:
+                    kinds[kind_of(url.split("?", 1)[0])] += size or 0
+                row["cachedKinds"] = dict(kinds)
         for row in rows:
             if "types" in row:
                 counts, _ = cocos_files.kind_counts(row["types"])

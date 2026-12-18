@@ -62,8 +62,8 @@ def report(source,output):
     lines += ['','## 成本假设']+[f"- {e['role']}: 主动小时 {e['active_hours']}；协作工作日 {e['collaboration_days']}；后端已包含 {e['backend_included']}；置信度 {e['confidence']}；前提 {'; '.join(e['assumptions'])}" for e in value['estimates']]
     lines += ['','## 证据边界']+['- '+x for x in value['coverage_gaps']+value['limitations']]
     (output/'report.md').write_text('\n'.join(lines)+'\n',encoding='utf-8', newline="\n")
-    from .html_report import page
-    (output/'report.html').write_text(page(evidence=value),encoding='utf-8', newline="\n");return value
+    from .html_report import write_folder
+    write_folder(output, evidence=value);return value
 
 def build_parser():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--input',type=Path,required=True,help='Evidence input JSON (analysis-evidence-input.schema.json); its source files are read, never changed');p.add_argument('--output',type=Path,required=True,help='New directory for evidence.json, report.md and report.html')

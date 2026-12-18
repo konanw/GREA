@@ -83,10 +83,12 @@ def report_command(flow, directory):
 
 def report_judge(receipt, flow, directory):
     result = receipt.get("result") or {}
-    path = directory / "output" / "report.html"
-    if receipt.get("exit_code") != 0 or not path.is_file():
+    path = directory / "output" / "report" / "index.html"
+    archive = directory / "output" / "report.zip"
+    if receipt.get("exit_code") != 0 or not path.is_file() or not archive.is_file():
         return Outcome("error", failure=receipt_failure(receipt, "REPORT_FAILED"))
-    return Outcome("ok", outputs=dict(product=str(path), markdown=str(result.get("markdown"))))
+    return Outcome("ok", outputs=dict(product=str(path), productFiles={"报告压缩包": str(archive)},
+                                             markdown=str(result.get("markdown"))))
 
 
 def steps(document=None):

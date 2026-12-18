@@ -25,8 +25,9 @@ DOCUMENT = {
         contract={"const": REPORT}, flow=_TEXT, status=STATUS, greaVersion=_TEXT, run=_TEXT,
         dryRun={"type": "boolean"},
         # `complete` is true only when the flow's final product exists and passed the flow's own checks.
+        # `files` names the product's other files by role, for example the archive of a report folder.
         product=closed(["complete", "path"], complete={"type": "boolean"}, path={"type": ["string", "null"]},
-                       facts={"type": "object"}),
+                       facts={"type": "object"}, files={"type": "object", "additionalProperties": _TEXT}),
         # Values the flow filled in for the user. `assumed` ones rest on incomplete evidence.
         inferred={"type": "array", "items": closed(
             ["name", "value", "basis"], name=_TEXT, value={}, basis={"enum": ["declared", "evidence", "assumed", "installed"]},
