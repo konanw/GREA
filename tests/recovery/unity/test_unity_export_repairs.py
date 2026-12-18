@@ -181,6 +181,22 @@ def test_check_without_content_calls_nothing_clean(tmp_path):
     assert check(root)["fieldDefaults"]["cause"] == "needs-input"
 
 
+@pytest.mark.parametrize("version, status, cause", [("2.6.0", "not_checked", "no-content"),
+                                                    ("2.7.0", "not_checked", "no-content"),
+                                                    ("2.0.0", "not_checked", "no-content")])
+def test_layout_limits_are_checked_for_ugui_2_6_only(tmp_path, version, status, cause):
+    root = tmp_path / "ui"
+    (root / "Assets").mkdir(parents=True)
+    (root / "Packages").mkdir()
+    (root / "Packages/manifest.json").write_text('{"dependencies": {"com.unity.ugui": "%s"}}' % version)
+    row = check(root)["layoutLimits"]
+    assert (row["status"], row["cause"]) == (status, cause)
+    if version == "2.6.0":
+        assert row["reason"] == "no Prefab or scene in Assets/"
+    else:
+        assert row["reason"] == f"com.unity.ugui {version} has no such limit; only 2.6 has"
+
+
 def test_check_counts_what_it_read_and_skips_an_unknown_source_version(project):
     rows = check(project, versions=["not-a-version"])
     assert rows["fieldDefaults"] == dict(status="not_checked", cause="needs-input",
