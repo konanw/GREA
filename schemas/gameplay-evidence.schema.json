@@ -280,6 +280,10 @@
           "type": "integer",
           "minimum": 0
         },
+        "linked": {
+          "type": "integer",
+          "minimum": 0
+        },
         "tiers": {
           "type": "array",
           "items": {
