@@ -1,0 +1,22 @@
+{
+  "id": "outcomes", "assertSeconds": 15, "platform": {"results": {"login.login": ["ok"]}},
+  "cases": [
+    {"id": "paid", "platform": {"results": {"payment.pay": ["ok"]}}, "steps": [
+      {"root": "ShopWindow", "label": "启动完成", "waitForText": true, "text": ["没有待补订单", "金币 0"]},
+      {"root": "ShopWindow", "label": "购买到账", "click": "BuyButton", "text": ["已到账", "金币 100"]}]},
+    {"id": "unscripted", "steps": [
+      {"root": "ShopWindow", "label": "没有脚本时渠道不可用，不给金币", "click": "BuyButton", "text": ["失败 NotSupported", "金币 100"]}]},
+    {"id": "lost-reply", "steps": [
+      {"root": "ShopWindow", "label": "下单应答丢失，用同一意图号重试", "click": "BuyButton",
+       "platform": {"results": {"orders.create": ["lostReply"], "payment.pay": ["ok"]}}, "text": ["已到账", "金币 200"]}]},
+    {"id": "timeout", "steps": [
+      {"root": "ShopWindow", "label": "支付超时，由服务端确认", "click": "BuyButton",
+       "platform": {"results": {"payment.pay": ["timeout"], "orders.query": ["pending", "granted"]}}, "text": ["已到账", "金币 300"]},
+      {"root": "ShopWindow", "label": "查单失败时待确认", "click": "BuyButton",
+       "platform": {"results": {"payment.pay": ["timeout"], "orders.query": ["offline", "timeout", "offline"]}}, "text": ["待确认", "金币 300"]}]},
+    {"id": "offline", "steps": [
+      {"root": "ShopWindow", "label": "断网，连单也下不了", "click": "BuyButton", "platform": {"network": "offline"}, "text": ["待确认", "金币 300"]},
+      {"root": "ShopWindow", "label": "恢复网络，上一笔由服务端确认，没下成的单作废", "click": "ResumeButton",
+       "platform": {"network": "online", "results": {"orders.query": ["granted"]}}, "text": ["补单已到账、失败 Network", "金币 400"]}]}
+  ]
+}

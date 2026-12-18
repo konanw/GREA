@@ -1,0 +1,5 @@
+{
+    "name": "PurchaseFixture.Editor",
+    "references": ["PurchaseFixture"],
+    "includePlatforms": ["Editor"]
+}

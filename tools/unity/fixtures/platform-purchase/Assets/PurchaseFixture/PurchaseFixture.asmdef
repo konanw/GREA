@@ -1,0 +1,8 @@
+{
+    "name": "PurchaseFixture",
+    "references": ["Grea.Foundation.Contracts", "Grea.Foundation.Runtime", "Grea.Game.Contracts", "Grea.ServerClient",
+                   "Grea.ServerClient.Platform", "UnityEngine.UI"],
+    "overrideReferences": true,
+    "precompiledReferences": ["Google.Protobuf.dll"],
+    "autoReferenced": true
+}
