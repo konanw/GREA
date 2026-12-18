@@ -7,7 +7,7 @@
 
 `grea code inspect-wasm-functions --manifest request.json --expected-manifest SHA256 --output new-output` 使用本机 WABT `wasm-decompile` 静态解析指定函数，不执行原 WASM，也不修改 Unity 工程。schemaVersion 1 请求包含 source（path/sha256）和 functions 数组，每项指定原模块的 functionIndex 及方法体 sha256。编号及 WABT 函数名属于各自模块，不可跨分段混用。同编号可能对应不同函数；反查调用时必须同时使用原模块哈希与编号。清单不超过 1 MiB、模块不超过 256 MiB；每次 1–128 个不同函数，单体最多 1 MiB、全模块最多 30 万个本地函数。
 
-可加 `--csharp-view` 调用锁定的 wasm2usharp 0.2.3。它读取完整原始分片并输出普通 C#。GREA 按原模块的本地函数定义顺序校验各函数的 WASM 参数和返回类型，只落盘所选函数的 `<functionIndex>.wasm.cs.txt`，生成名称、文本哈希和原始函数身份写入同一份 `wasm-inspection.json`。跨次对照使用函数文本哈希。模块级导入声明的输出顺序可能变化。这些 C# 方法使用 WASM 的线性内存和函数表。接入原程序集时还需绑定托管参数、对象字段、泛型和宿主调用，并单独核对实际运行结果。
+可加 `--csharp-view` 调用锁定的 wasm2usharp 0.2.3。它读取完整原始分片并输出普通 C#。GREA 按原模块的本地函数定义顺序校验各函数的 WASM 参数和返回类型，只落盘所选函数的 `<functionIndex>.wasm.cs.txt`，生成名称、文本哈希和原始函数身份写入同一份 `wasm-inspection.json`。跨次对照使用函数文本哈希，报告中 `wasm2usharp.output.selectedSha256` 是它们的汇总。整份输出里模块级导入声明的顺序每次运行都可能不同，因此不记录整份输出的哈希。这些 C# 方法使用 WASM 的线性内存和函数表。接入原程序集时还需绑定托管参数、对象字段、泛型和宿主调用，并单独核对实际运行结果。
 
 复核数值边界时，可用 WABT 运行只含同一运算的独立样例，并在目标运行时对照生成的 C#。对 `i32.rem_s` 和 `i64.rem_s`，最小有符号整数对 `-1` 取余的结果均为零。wasm2usharp 0.2.3 的 C# 在 Unity Mono 上这两例会抛出溢出异常。GREA 的 Python 导出器保留两个操作数的求值次序、零除和丢弃结果时的求值。
 
