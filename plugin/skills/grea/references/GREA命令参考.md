@@ -33,7 +33,6 @@
 | 分析材料 | `grea analyze scan-package` | 识别原包的技术栈、平台信息和量级，结论附证据 |
 | 分析材料 | `grea analyze report` | 把原包分析和分析判断汇成一份本地 HTML 报告 |
 | 分析材料 | `grea analyze inspect-target` | 清点文件或目录的内容、大小和校验值 |
-| 分析材料 | `grea analyze evidence-report` | 把分析证据和判断整理成报告 |
 | 分析材料 | `grea code query-methods` | 在来源代码里查方法 |
 | 分析材料 | `grea evidence video-manifest` | 登记录屏文件的校验值、时长和音轨 |
 | 分析材料 | `grea evidence video-sheet` | 从录屏抽取带时间的画面拼图 |
@@ -74,7 +73,6 @@
 | 测试和验收 | `grea qa steps-check` | 检查测试步骤写得对不对 |
 | 测试和验收 | `grea qa steps-stage` | 生成在游戏内执行测试步骤的组件 |
 | 测试和验收 | `grea qa viewport-stage` | 生成后台测试需要的视口组件 |
-| 测试和验收 | `grea qa viewport-player` | 生成固定画面尺寸的后台测试包 |
 | 测试和验收 | `grea qa player-run` | 启动构建好的游戏做冒烟测试 |
 | 测试和验收 | `grea qa progression-suite` | 按清单在后台批量运行测试 |
 | 测试和验收 | `grea qa ui-smoke-run` | 逐个打开窗口做冒烟测试 |
@@ -98,7 +96,6 @@
 | 环境和诊断 | `grea system version` | 查看版本号 |
 | 环境和诊断 | `grea system doctor` | 检查外部工具是否已安装 |
 | 环境和诊断 | `grea system toolchain-check` | 检查恢复和开发功能能否使用 |
-| 环境和诊断 | `grea system space-preview` | 估算可以清理的磁盘空间，不删除文件 |
 
 ## system · 版本、能力、工具发现和环境诊断
 
