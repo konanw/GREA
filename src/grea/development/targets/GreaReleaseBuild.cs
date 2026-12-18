@@ -1,6 +1,7 @@
 // GREA release build. Runs only inside the temporary project copy that `grea build release-build` creates.
 #if UNITY_EDITOR
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -13,7 +14,7 @@ public static class GreaReleaseBuild
     [Serializable]
     class Job
     {
-        public string output, report, contentBuild;
+        public string output, report, assets, contentBuild;
         public string[] scenes;
         public bool development;
     }
@@ -25,6 +26,12 @@ public static class GreaReleaseBuild
         public int errors, warnings;
         public string[] missingScenes = new string[0];
     }
+
+    // grea-release-assets/1: the source assets in each serialized file of the data file, and the scenes that use them.
+    [Serializable] class Asset { public string path, type; public long bytes; }
+    [Serializable] class Packed { public string file; public long overhead; public Asset[] assets; }
+    [Serializable] class Usage { public string asset; public string[] scenes; }
+    [Serializable] class Assets { public string contract = "grea-release-assets/1"; public Packed[] files; public Usage[] scenes; }
 
     public static void Run()
     {
@@ -58,12 +65,18 @@ public static class GreaReleaseBuild
                 locationPathName = job.output,
                 target = BuildTarget.WebGL,
                 targetGroup = BuildTargetGroup.WebGL,
-                options = job.development ? BuildOptions.Development : BuildOptions.None
+                // The detailed report adds which scenes use each asset; it does not change the built files.
+                options = BuildOptions.DetailedBuildReport | (job.development ? BuildOptions.Development : BuildOptions.None)
             });
             report.result = result.summary.result.ToString();
             report.errors = result.summary.totalErrors;
             report.warnings = result.summary.totalWarnings;
             succeeded = result.summary.result == BuildResult.Succeeded && result.summary.totalErrors == 0;
+            if (succeeded && !String.IsNullOrEmpty(job.assets))
+            {
+                report.stage = "assets";
+                File.WriteAllText(job.assets, JsonUtility.ToJson(Describe(result)));
+            }
             if (succeeded) report.stage = "done";
             else report.error = "BuildPlayer returned " + report.result + " with " + report.errors + " errors";
         }
@@ -74,6 +87,24 @@ public static class GreaReleaseBuild
         if (job != null) File.WriteAllText(job.report, JsonUtility.ToJson(report, true));
         else Debug.LogError(report.error);
         EditorApplication.Exit(succeeded ? 0 : 1);
+    }
+
+    static Assets Describe(BuildReport result)
+    {
+        // One row per source asset and type in each file: objects of one asset are summed.
+        var files = result.packedAssets.Select(packed => new Packed
+        {
+            file = packed.shortPath,
+            overhead = (long)packed.overhead,
+            assets = packed.contents
+                .GroupBy(item => new KeyValuePair<string, string>(item.sourceAssetPath ?? "", item.type != null ? item.type.Name : "Object"))
+                .Select(group => new Asset { path = group.Key.Key, type = group.Key.Value, bytes = group.Sum(item => (long)item.packedSize) })
+                .OrderByDescending(item => item.bytes).ThenBy(item => item.path, StringComparer.Ordinal).ToArray()
+        }).OrderBy(packed => packed.file, StringComparer.Ordinal).ToArray();
+        var scenes = (result.scenesUsingAssets ?? new ScenesUsingAssets[0]).SelectMany(usage => usage.list)
+            .Select(usage => new Usage { asset = usage.assetPath, scenes = usage.scenePaths.OrderBy(s => s, StringComparer.Ordinal).ToArray() })
+            .OrderBy(usage => usage.asset, StringComparer.Ordinal).ToArray();
+        return new Assets { files = files, scenes = scenes };
     }
 
     static void BuildContent(string name)
