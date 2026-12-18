@@ -6,6 +6,7 @@ Find the section for what you want to do. If this is your first time, finish the
 
 - [Before you start](#before-you-start)
 - [See what you have](#see-what-you-have)
+- [Analyse the technology and scale of a package](#analyse-the-technology-and-scale-of-a-package)
 - [Convert a Cocos package to Unity](#convert-a-cocos-package-to-unity)
 - [Convert a Unity package to a project](#convert-a-unity-package-to-a-project)
 - [Recover C# code](#recover-c-code)
@@ -72,6 +73,25 @@ uv run grea source unpack-xapk ./game.xapk --output outputs/unpacked-apk
 
 ```sh
 uv run grea source decrypt-v1mmwx-wxapkg <AppID> ./encrypted.wxapkg ./game.wxapkg
+```
+
+## Analyse the technology and scale of a package
+
+Only for packages that you own or are allowed to analyse. One command reads the engine and its version, the scripting backend, UI and network frameworks, third-party SDKs and traces of encryption or hardening, as well as platform facts such as the package name, version, permissions and signature. It then counts Prefabs, scenes, pictures, sounds, animations, code and protocols, and writes a local HTML report:
+
+```sh
+uv run grea workflow analyze --source ./game.apk --output outputs/game-analysis
+```
+
+The source can be an APK, an XAPK, a plain wxapkg or an unpacked folder. The package is only read, never unpacked. `product.path` in the receipt is `report.html`: one file with embedded pictures that needs no network and opens in any browser. Every conclusion says whether it is a fact, an inference or unknown, and links to its location in the package in the evidence appendix. A quantity that cannot be read is shown as unknown with the reason, never as 0.
+
+Unity and Cocos Creator are counted in full; LayaAir and Egret are only identified for now. Unity counts come from the object tables of the asset files without reading object contents, so the number of UI texts is unknown. An encrypted WeChat package stops with the command that decrypts it.
+
+You can also run the two steps on their own, or add your research judgments to the report:
+
+```sh
+uv run grea research scan-package --source ./game.apk --output outputs/game-scan
+uv run grea research analysis-report --analysis outputs/game-scan/analysis.json --research research.json --output outputs/game-report
 ```
 
 ## Convert a Cocos package to Unity
