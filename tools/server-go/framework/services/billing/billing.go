@@ -1,9 +1,22 @@
 // Package billing owns orders. Flow: CreateOrder prices the SKU through the
 // game, stores a pending order and asks the provider for the client payload;
-// the provider's signed callback (or the development sandbox) marks the
-// order paid and enqueues a grant in the same transaction; the dispatcher
-// delivers the grant to the game until it is acknowledged. A player is never
-// credited by anything the client says.
+// the provider's signed callback (or the development sandbox) settles the
+// order and, when paid, enqueues a grant in the same transaction; the
+// dispatcher delivers the grant to the game until it is acknowledged. A
+// player is never credited by anything the client says.
+//
+// Order states and the moves between them:
+//
+//	pending   → paid       verified paid statement (callback or provider query)
+//	pending   → rejected   verified failed statement
+//	pending   → cancelled  verified cancelled statement
+//	pending   → expired    reconciliation: no conclusion within ExpireAfter
+//	paid      → granted    the game acknowledged the grant
+//	rejected, cancelled, expired → paid   a verified late payment (late=1):
+//	                       money taken is always delivered
+//
+// Every verified callback is recorded once under (provider, callback key); a
+// repeated callback replays the recorded answer without settling again.
 package billing
 
 import (
@@ -15,7 +28,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"google.golang.org/grpc/codes"
 	"io"
 	"os"
 	"strconv"
@@ -34,10 +46,19 @@ import (
 )
 
 const (
-	Pending  = "pending"
-	Paid     = "paid"
-	Granted  = "granted"
-	Rejected = "rejected"
+	Pending   = "pending"
+	Paid      = "paid"
+	Granted   = "granted"
+	Rejected  = "rejected"
+	Cancelled = "cancelled"
+	Expired   = "expired"
+)
+
+// Statement outcomes a provider reports.
+const (
+	OutcomePaid      = "paid"
+	OutcomeFailed    = "failed"
+	OutcomeCancelled = "cancelled"
 )
 
 // Payment is a verified provider statement about one order.
@@ -63,6 +84,19 @@ type Provider interface {
 	Acknowledge(accepted bool) *v1.ProviderCallbackReply
 	// AutoPay reports whether orders are paid on creation (sandbox only).
 	AutoPay() bool
+}
+
+// Querier is a provider that can look an order up on its side. found is false
+// while the provider has no conclusion (not paid yet, still processing); the
+// statement then is ignored. An error means the provider could not be asked.
+type Querier interface {
+	Query(ctx context.Context, o *v1.Order) (p Payment, found bool, err error)
+}
+
+// CallbackKeyer is a provider whose callbacks carry their own notification id.
+// Without it a callback is identified by the SHA-256 of its body.
+type CallbackKeyer interface {
+	CallbackKey(q *v1.ProviderCallbackRequest, p Payment) string
 }
 
 type ProviderFactory func(c *config.Config, p config.BillingProvider) (Provider, error)
@@ -94,8 +128,42 @@ func Migrations() store.Set {
 		{Version: 2, Name: "settlement", Statements: []string{
 			`ALTER TABLE grea_orders ADD COLUMN receipt_sha256 CHAR(64) NULL`,
 			`ALTER TABLE grea_orders ADD COLUMN paid_ms BIGINT NOT NULL DEFAULT 0`}},
+		{Version: 3, Name: "reconciliation", Statements: []string{
+			`ALTER TABLE grea_orders ADD COLUMN query_attempts INT NOT NULL DEFAULT 0`,
+			`ALTER TABLE grea_orders ADD COLUMN next_query_ms BIGINT NOT NULL DEFAULT 0`,
+			`ALTER TABLE grea_orders ADD COLUMN late INT NOT NULL DEFAULT 0`,
+			`CREATE INDEX grea_orders_reconcile ON grea_orders (status, next_query_ms)`}},
+		{Version: 4, Name: "callbacks", Statements: []string{`CREATE TABLE grea_payment_callbacks (
+ provider VARCHAR(64) NOT NULL,
+ callback_key VARCHAR(160) NOT NULL,
+ order_id CHAR(32) NOT NULL,
+ transaction_id VARCHAR(160) NOT NULL,
+ outcome VARCHAR(16) NOT NULL,
+ result VARCHAR(16) NOT NULL,
+ reason VARCHAR(80) NOT NULL,
+ accepted INT NOT NULL,
+ attempts INT NOT NULL,
+ first_ms BIGINT NOT NULL,
+ last_ms BIGINT NOT NULL,
+ PRIMARY KEY (provider, callback_key)
+){table}`, `CREATE INDEX grea_payment_callbacks_order ON grea_payment_callbacks (order_id)`}},
 	}}
 }
+
+// Reconciliation bounds the provider queries of orders left pending.
+type Reconciliation struct {
+	// An order is first queried this long after its creation.
+	QueryAfter time.Duration
+	// A pending order with no conclusion this long after its creation expires.
+	ExpireAfter time.Duration
+	// Queries back off 1, 2, 4 ... minutes up to this.
+	MaxBackoff time.Duration
+	// Orders looked at per pass.
+	Batch int
+}
+
+// DefaultReconciliation is what New sets.
+var DefaultReconciliation = Reconciliation{QueryAfter: time.Minute, ExpireAfter: 24 * time.Hour, MaxBackoff: time.Hour, Batch: 50}
 
 type Service struct {
 	v1.UnimplementedBillingServer
@@ -104,11 +172,13 @@ type Service struct {
 	clock    kernel.Clock
 	provider Provider
 	game     v1.GameClient
+	// Reconciliation may be changed before the service starts.
+	Reconciliation Reconciliation
 }
 
 // New creates the billing role. A nil provider makes every call Unavailable.
 func New(c *config.Config, db *store.DB, clock kernel.Clock, game v1.GameClient, factories map[string]ProviderFactory) (*Service, error) {
-	s := &Service{cfg: c, db: db, clock: clock, game: game}
+	s := &Service{cfg: c, db: db, clock: clock, game: game, Reconciliation: DefaultReconciliation}
 	if p := c.Billing.Provider; p != nil {
 		f := factories[p.Type]
 		if f == nil {
@@ -145,7 +215,7 @@ func (s *Service) CreateOrder(ctx context.Context, q *v1.CreateOrderRequest) (*v
 	}
 	hash := intentHash(c.Player, q.IntentId, q.Sku, s.provider.Type())
 	if o, err := s.byIntent(ctx, hash, c.AccountId); err != nil || o != nil {
-		return o, err
+		return s.withPayload(ctx, o, err)
 	}
 	quote, err := s.game.QuotePurchase(ctx, &v1.QuotePurchaseRequest{Player: c.Player, Sku: q.Sku})
 	if err != nil {
@@ -172,17 +242,26 @@ func (s *Service) CreateOrder(ctx context.Context, q *v1.CreateOrderRequest) (*v
 	}
 	if s.provider.AutoPay() && stored.Status == Pending {
 		digest := sha256.Sum256([]byte("auto-pay\x00" + stored.OrderId))
-		if err := s.apply(ctx, Payment{OrderID: stored.OrderId, TransactionID: "auto-" + stored.OrderId, Outcome: "paid",
+		if _, err := s.apply(ctx, Payment{OrderID: stored.OrderId, TransactionID: "auto-" + stored.OrderId, Outcome: OutcomePaid,
 			AmountMinor: stored.AmountMinor, Currency: stored.Currency, ReceiptSHA256: hex.EncodeToString(digest[:])}); err != nil {
 			return nil, err
 		}
 		return s.load(ctx, stored.OrderId, c.AccountId)
 	}
-	stored.ClientPayload, err = s.provider.Prepare(ctx, stored)
+	return s.withPayload(ctx, stored, nil)
+}
+
+// withPayload adds the provider's client payload to an order still to be paid,
+// so that a retried CreateOrder (its first reply lost) can pay as well.
+func (s *Service) withPayload(ctx context.Context, o *v1.Order, err error) (*v1.Order, error) {
+	if err != nil || o == nil || o.Status != Pending {
+		return o, err
+	}
+	o.ClientPayload, err = s.provider.Prepare(ctx, o)
 	if err != nil {
 		return nil, kernel.Public(err)
 	}
-	return stored, nil
+	return o, nil
 }
 
 func (s *Service) QueryOrder(ctx context.Context, q *v1.QueryOrderRequest) (*v1.Order, error) {
@@ -196,6 +275,24 @@ func (s *Service) QueryOrder(ctx context.Context, q *v1.QueryOrderRequest) (*v1.
 	return s.load(ctx, q.OrderId, c.AccountId)
 }
 
+// What became of one verified statement.
+const (
+	// The order moved (or the statement repeats the one recorded).
+	resultApplied = "applied"
+	// The same callback came again; its recorded answer is replayed.
+	resultRepeated = "repeated"
+	// The statement contradicts the order (unknown order, other amount, a
+	// second payment); nothing moved and the provider is told so.
+	resultAnomaly = "anomaly"
+)
+
+type settlement struct {
+	result string
+	reason string
+}
+
+func (r settlement) accepted() bool { return r.result != resultAnomaly }
+
 func (s *Service) HandleProviderCallback(ctx context.Context, q *v1.ProviderCallbackRequest) (*v1.ProviderCallbackReply, error) {
 	if err := s.ready(); err != nil {
 		return nil, err
@@ -207,67 +304,236 @@ func (s *Service) HandleProviderCallback(ctx context.Context, q *v1.ProviderCall
 	if err != nil {
 		return nil, kernel.Denied("provider callback verification failed")
 	}
-	if err := s.apply(ctx, payment); err != nil {
-		if kernel.Code(err) == codes.FailedPrecondition {
-			return s.provider.Acknowledge(false), nil
-		}
-		return nil, err
-	}
-	return s.provider.Acknowledge(true), nil
-}
-
-// apply records a verified payment and enqueues the grant atomically.
-func (s *Service) apply(ctx context.Context, p Payment) error {
-	if !kernel.ValidID(p.OrderID) || !kernel.ValidKey(p.TransactionID, 160) {
-		return kernel.Invalid("payment statement incomplete")
-	}
-	err := s.db.Transact(ctx, s.clock, func(tx *store.Tx) error {
-		var o v1.Order
-		o.Player = &v1.PlayerRef{}
-		var account string
-		var txn sql.NullString
-		var created int64
-		err := tx.QueryRowContext(ctx, `SELECT game_id, realm_id, player_id, account_id, sku, provider, currency, amount_minor, catalog_version, status, transaction_id, created_ms FROM grea_orders WHERE order_id=?`+tx.ForUpdate(), p.OrderID).
-			Scan(&o.Player.GameId, &o.Player.RealmId, &o.Player.PlayerId, &account, &o.Sku, &o.Provider, &o.Currency, &o.AmountMinor, &o.CatalogVersion, &o.Status, &txn, &created)
-		if errors.Is(err, sql.ErrNoRows) {
-			return kernel.Precondition("unknown order")
-		}
+	key := callbackKey(s.provider, q, payment)
+	var outcome settlement
+	err = s.db.Transact(ctx, s.clock, func(tx *store.Tx) error {
+		// Claim the key first: a concurrent copy of this callback waits on it
+		// and then finds the recorded answer.
+		res, err := tx.ExecContext(ctx, tx.InsertIgnore()+` INTO grea_payment_callbacks(provider, callback_key, order_id, transaction_id, outcome, result, reason, accepted, attempts, first_ms, last_ms)
+ VALUES(?,?,?,?,?,?,?,0,1,?,?)`, s.provider.Type(), key, clip(payment.OrderID, 32), clip(payment.TransactionID, 160), clip(payment.Outcome, 16),
+			"pending", "", tx.NowMs(), tx.NowMs())
 		if err != nil {
 			return err
 		}
-		if o.Status != Pending {
-			// Duplicate callback: accepted only if it repeats the recorded statement.
-			if txn.Valid && txn.String == p.TransactionID {
-				return nil
-			}
-			return kernel.Precondition("order already settled")
-		}
-		status := Rejected
-		if p.Outcome == "paid" {
-			if p.AmountMinor != o.AmountMinor || p.Currency != o.Currency {
-				return kernel.Precondition("paid amount differs from the order")
-			}
-			status = Paid
-			grant, err := anypb.New(&v1.GrantPurchaseRequest{Player: o.Player, GrantId: command.DerivedID("grant", p.OrderID), OrderId: p.OrderID,
-				Sku: o.Sku, Quantity: 1, CatalogVersion: o.CatalogVersion, Provider: o.Provider, Currency: o.Currency, AmountMinor: o.AmountMinor,
-				TransactionId: p.TransactionID, ReceiptSha256: p.ReceiptSHA256,
-				OrderedAt: timestamppb.New(time.UnixMilli(created)), PaidAt: timestamppb.New(tx.Now)})
-			if err != nil {
+		if n, err := res.RowsAffected(); err != nil {
+			return err
+		} else if n == 0 {
+			var accepted int
+			if err := tx.QueryRowContext(ctx, `SELECT accepted FROM grea_payment_callbacks WHERE provider=? AND callback_key=?`+tx.ForUpdate(),
+				s.provider.Type(), key).Scan(&accepted); err != nil {
 				return err
 			}
-			if err := tx.Enqueue(ctx, store.Event{ID: "grant-" + p.OrderID, Destination: kernel.Game, Topic: "billing.grant", Payload: grant}); err != nil {
-				return err
+			outcome = settlement{result: resultRepeated}
+			if accepted == 0 {
+				outcome.result, outcome.reason = resultAnomaly, "repeated anomaly"
 			}
+			_, err := tx.ExecContext(ctx, `UPDATE grea_payment_callbacks SET attempts=attempts+1, last_ms=? WHERE provider=? AND callback_key=?`,
+				tx.NowMs(), s.provider.Type(), key)
+			return err
 		}
-		var receipt any
-		if p.ReceiptSHA256 != "" {
-			receipt = p.ReceiptSHA256
+		outcome, err = s.settle(ctx, tx, payment)
+		if err != nil {
+			return err
 		}
-		_, err = tx.ExecContext(ctx, `UPDATE grea_orders SET status=?, transaction_id=?, receipt_sha256=?, paid_ms=?, updated_ms=? WHERE order_id=?`,
-			status, p.TransactionID, receipt, tx.NowMs(), tx.NowMs(), p.OrderID)
+		accepted := 0
+		if outcome.accepted() {
+			accepted = 1
+		}
+		_, err = tx.ExecContext(ctx, `UPDATE grea_payment_callbacks SET result=?, reason=?, accepted=? WHERE provider=? AND callback_key=?`,
+			outcome.result, clip(outcome.reason, 80), accepted, s.provider.Type(), key)
 		return err
 	})
-	return kernel.Public(err)
+	if err != nil {
+		return nil, kernel.Public(err)
+	}
+	return s.provider.Acknowledge(outcome.accepted()), nil
+}
+
+func callbackKey(p Provider, q *v1.ProviderCallbackRequest, payment Payment) string {
+	if k, ok := p.(CallbackKeyer); ok {
+		if key := k.CallbackKey(q, payment); key != "" && kernel.ValidKey(key, 160) {
+			return key
+		}
+	}
+	digest := sha256.Sum256(q.Body)
+	return hex.EncodeToString(digest[:])
+}
+
+func clip(s string, n int) string {
+	if len(s) > n {
+		return s[:n]
+	}
+	return s
+}
+
+// apply settles a verified statement in its own transaction.
+func (s *Service) apply(ctx context.Context, p Payment) (settlement, error) {
+	var out settlement
+	err := s.db.Transact(ctx, s.clock, func(tx *store.Tx) error {
+		var err error
+		out, err = s.settle(ctx, tx, p)
+		return err
+	})
+	return out, kernel.Public(err)
+}
+
+// settle moves the order as a verified statement says and enqueues the grant
+// of a payment, both in tx. Statements that contradict the order are
+// anomalies: nothing moves and no error is returned, so the caller can record
+// them.
+func (s *Service) settle(ctx context.Context, tx *store.Tx, p Payment) (settlement, error) {
+	if !kernel.ValidID(p.OrderID) || !kernel.ValidKey(p.TransactionID, 160) {
+		return settlement{resultAnomaly, "statement incomplete"}, nil
+	}
+	if p.Outcome != OutcomePaid && p.Outcome != OutcomeFailed && p.Outcome != OutcomeCancelled {
+		return settlement{resultAnomaly, "unknown outcome"}, nil
+	}
+	var o v1.Order
+	o.Player = &v1.PlayerRef{}
+	var txn sql.NullString
+	var created int64
+	err := tx.QueryRowContext(ctx, `SELECT game_id, realm_id, player_id, sku, provider, currency, amount_minor, catalog_version, status, transaction_id, created_ms FROM grea_orders WHERE order_id=?`+tx.ForUpdate(), p.OrderID).
+		Scan(&o.Player.GameId, &o.Player.RealmId, &o.Player.PlayerId, &o.Sku, &o.Provider, &o.Currency, &o.AmountMinor, &o.CatalogVersion, &o.Status, &txn, &created)
+	if errors.Is(err, sql.ErrNoRows) {
+		return settlement{resultAnomaly, "unknown order"}, nil
+	}
+	if err != nil {
+		return settlement{}, err
+	}
+	same := txn.Valid && txn.String == p.TransactionID
+	late := 0
+	switch o.Status {
+	case Paid, Granted:
+		if same {
+			return settlement{resultApplied, "repeats the settlement"}, nil
+		}
+		return settlement{resultAnomaly, "order already paid"}, nil
+	case Rejected, Cancelled, Expired:
+		if p.Outcome != OutcomePaid {
+			// A further refusal changes nothing.
+			return settlement{resultApplied, "already " + o.Status}, nil
+		}
+		late = 1
+	case Pending:
+	default:
+		return settlement{}, kernel.Internal("order in an unknown state")
+	}
+	status := Rejected
+	if p.Outcome == OutcomeCancelled {
+		status = Cancelled
+	}
+	if p.Outcome == OutcomePaid {
+		if p.AmountMinor != o.AmountMinor || p.Currency != o.Currency {
+			return settlement{resultAnomaly, "paid amount differs from the order"}, nil
+		}
+		status = Paid
+		grant, err := anypb.New(&v1.GrantPurchaseRequest{Player: o.Player, GrantId: command.DerivedID("grant", p.OrderID), OrderId: p.OrderID,
+			Sku: o.Sku, Quantity: 1, CatalogVersion: o.CatalogVersion, Provider: o.Provider, Currency: o.Currency, AmountMinor: o.AmountMinor,
+			TransactionId: p.TransactionID, ReceiptSha256: p.ReceiptSHA256,
+			OrderedAt: timestamppb.New(time.UnixMilli(created)), PaidAt: timestamppb.New(tx.Now)})
+		if err != nil {
+			return settlement{}, err
+		}
+		if err := tx.Enqueue(ctx, store.Event{ID: "grant-" + p.OrderID, Destination: kernel.Game, Topic: "billing.grant", Payload: grant}); err != nil {
+			return settlement{}, err
+		}
+	}
+	var receipt any
+	if p.ReceiptSHA256 != "" {
+		receipt = p.ReceiptSHA256
+	}
+	paidMs := int64(0)
+	if status == Paid {
+		paidMs = tx.NowMs()
+	}
+	_, err = tx.ExecContext(ctx, `UPDATE grea_orders SET status=?, transaction_id=?, receipt_sha256=?, paid_ms=?, late=?, updated_ms=? WHERE order_id=?`,
+		status, p.TransactionID, receipt, paidMs, late, tx.NowMs(), p.OrderID)
+	if err != nil {
+		return settlement{}, err
+	}
+	return settlement{resultApplied, ""}, nil
+}
+
+// Reconcile asks the provider about orders left pending (a callback lost or
+// not sent) and expires those with no conclusion within ExpireAfter. A
+// provider without Querier only has orders expired. It runs periodically.
+func (s *Service) Reconcile(ctx context.Context) error {
+	if s.provider == nil {
+		return nil
+	}
+	r := s.Reconciliation
+	now := s.clock.Now()
+	type due struct {
+		order    *v1.Order
+		created  int64
+		attempts int
+	}
+	var batch []due
+	rows, err := s.db.QueryContext(ctx, `SELECT order_id, game_id, realm_id, player_id, sku, provider, currency, amount_minor, catalog_version, status, created_ms, query_attempts
+ FROM grea_orders WHERE status=? AND next_query_ms<=? AND created_ms<=? ORDER BY next_query_ms, created_ms LIMIT ?`,
+		Pending, now.UnixMilli(), now.Add(-r.QueryAfter).UnixMilli(), max(r.Batch, 1))
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		d := due{order: &v1.Order{Player: &v1.PlayerRef{}}}
+		o := d.order
+		if err := rows.Scan(&o.OrderId, &o.Player.GameId, &o.Player.RealmId, &o.Player.PlayerId, &o.Sku, &o.Provider, &o.Currency, &o.AmountMinor,
+			&o.CatalogVersion, &o.Status, &d.created, &d.attempts); err != nil {
+			rows.Close()
+			return err
+		}
+		batch = append(batch, d)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	querier, _ := s.provider.(Querier)
+	var failures []error
+	for _, d := range batch {
+		if querier != nil {
+			p, found, err := querier.Query(ctx, d.order)
+			if err != nil {
+				failures = append(failures, err)
+				if err := s.backoff(ctx, d.order.OrderId, d.attempts); err != nil {
+					failures = append(failures, err)
+				}
+				continue
+			}
+			if found {
+				if p.OrderID != d.order.OrderId {
+					failures = append(failures, errors.New("provider answered for another order"))
+				} else if res, err := s.apply(ctx, p); err != nil {
+					failures = append(failures, err)
+				} else if res.accepted() {
+					continue
+				}
+			}
+		}
+		if now.UnixMilli()-d.created >= r.ExpireAfter.Milliseconds() {
+			_, err := s.db.ExecContext(ctx, `UPDATE grea_orders SET status=?, updated_ms=? WHERE order_id=? AND status=?`, Expired, now.UnixMilli(), d.order.OrderId, Pending)
+			if err != nil {
+				failures = append(failures, err)
+			}
+			continue
+		}
+		if err := s.backoff(ctx, d.order.OrderId, d.attempts); err != nil {
+			failures = append(failures, err)
+		}
+	}
+	return errors.Join(failures...)
+}
+
+func (s *Service) backoff(ctx context.Context, order string, attempts int) error {
+	wait := time.Minute << min(attempts, 16)
+	if limit := s.Reconciliation.MaxBackoff; limit > 0 && wait > limit {
+		wait = limit
+	}
+	now := s.clock.Now().UnixMilli()
+	_, err := s.db.ExecContext(ctx, `UPDATE grea_orders SET query_attempts=query_attempts+1, next_query_ms=?, updated_ms=? WHERE order_id=? AND status=?`,
+		now+wait.Milliseconds(), now, order, Pending)
+	return err
 }
 
 // Deliver is the outbox deliverer of billing grants.
