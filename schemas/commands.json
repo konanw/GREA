@@ -8,6 +8,7 @@
     "project": "工程上下文、采用、工作区和原生事务",
     "prefab": "Prefab 恢复、脚本挂载、采用和冷读",
     "asset": "图片、字体、着色器、资源引用和纹理",
+    "art": "素材清单、原素材指纹和替换",
     "code": "C#、WASM、程序集和方法恢复",
     "config": "配置、表结构和生成",
     "ui": "界面、布局、节点和事件",
@@ -1740,6 +1741,137 @@
         }
       ],
       "exclusiveGroups": []
+    },
+    {
+      "module": "art",
+      "action": "inventory",
+      "usage": "usage: grea art inventory [-h] --project PROJECT --output OUTPUT [--analysis ANALYSIS] [--configs DIR]",
+      "description": "List the pictures, Spine skeletons, sounds, fonts and effects of a Unity project once each, with size, use and the batch to replace them in.",
+      "parameters": [
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Unity project with the original art; it is only read"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory outside the project for inventory.json, index.html and thumbs/"
+        },
+        {
+          "name": "analysis",
+          "flags": [
+            "--analysis"
+          ],
+          "dest": "analysis",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "analysis.json from grea analyze scan-package of the original package, to compare the counts with"
+        },
+        {
+          "name": "configs",
+          "flags": [
+            "--configs"
+          ],
+          "dest": "configs",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "Folder of plain config tables outside the project, searched for file names; repeatable"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Exit code 0: complete; 1: some pictures or Prefabs could not be read; 3: no art was found.",
+        "A picture loaded by name has no reference; its folder and name are given as clues, not as a use."
+      ],
+      "inputs": [
+        "A Unity project whose Prefabs and scenes are saved as text (Force Text)."
+      ],
+      "effects": [
+        "Reads files only; no Editor runs. Writes the list, a page to filter it and small pictures. They show the original art: keep them local."
+      ],
+      "nextSteps": [
+        "Before replacing anything: grea art library --inventory inventory.json --output DIR"
+      ]
+    },
+    {
+      "module": "art",
+      "action": "library",
+      "usage": "usage: grea art library [-h] --inventory INVENTORY --output OUTPUT [--project PROJECT]",
+      "description": "Record fingerprints of the original art before it is replaced, so that a build can be searched for what is left of it.",
+      "parameters": [
+        {
+          "name": "inventory",
+          "flags": [
+            "--inventory"
+          ],
+          "dest": "inventory",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "inventory.json from grea art inventory, or its directory"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for art-library.json and art-library.xz"
+        },
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "The project when it has moved since the inventory"
+        }
+      ],
+      "exclusiveGroups": [],
+      "inputs": [
+        "The project must still hold the original files the inventory lists; changed files are refused."
+      ],
+      "effects": [
+        "Writes two files that belong together. Keep them in the game project's own private repository: they hold a 24x24 likeness of every original."
+      ],
+      "nextSteps": [
+        "After a release build: grea build release-art --build BUILD --library DIR --purpose release"
+      ]
     },
     {
       "module": "asset",
@@ -8619,6 +8751,81 @@
       ],
       "nextSteps": [
         "Look at screen.jpg; gameplay needs a test suite."
+      ]
+    },
+    {
+      "module": "build",
+      "action": "release-art",
+      "usage": "usage: grea build release-art [-h] --build BUILD --library LIBRARY --purpose {release,daily} [--decisions DECISIONS]",
+      "description": "Search a web build for original art that was not replaced: packed files, exact pixels and likeness after compression, shrinking or atlas packing.",
+      "parameters": [
+        {
+          "name": "build",
+          "flags": [
+            "--build"
+          ],
+          "dest": "build",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Output directory of release-build"
+        },
+        {
+          "name": "library",
+          "flags": [
+            "--library"
+          ],
+          "dest": "library",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Directory of grea art library, taken before the art was replaced"
+        },
+        {
+          "name": "purpose",
+          "flags": [
+            "--purpose"
+          ],
+          "dest": "purpose",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "choices": [
+            "release",
+            "daily"
+          ],
+          "default": null,
+          "help": "release: unresolved likenesses fail the check. daily: they are only a reminder. Original art fails both"
+        },
+        {
+          "name": "decisions",
+          "flags": [
+            "--decisions"
+          ],
+          "dest": "decisions",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "art-decisions.json of the project: originals that may stay, pictures confirmed as new, files without pictures"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Exit code 0: clean, or with --purpose daily only likenesses left to confirm; 1: original art, or with --purpose release an unresolved likeness; 3: part of the build could not be read (not_checked).",
+        "It finds forgotten originals, not disguised ones: recoloured, mirrored or repainted art can pass."
+      ],
+      "effects": [
+        "Only reads the build and writes art/attempt-N/art.json, index.html and thumbs/ below it."
+      ],
+      "nextSteps": [
+        "Open index.html, replace what is named, or record a decision with its reason and who confirmed it."
       ]
     },
     {

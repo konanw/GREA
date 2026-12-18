@@ -62,6 +62,8 @@ from grea.contracts.analysis_captures import documents as analysis_capture_docum
 outputs.update(analysis_capture_documents())
 from grea.contracts.analysis_gameplay import documents as analysis_gameplay_documents
 outputs.update(analysis_gameplay_documents())
+from grea.contracts.art import documents as art_documents
+outputs.update(art_documents())
 outputs['unity-capabilities.json']=capability_matrix()
 # Input documents authored from Skills ship the same generated schema bytes.
 # Runtime contracts remain canonical here, never manually copied into references.
@@ -74,6 +76,7 @@ skill_assets={
  'change-contract.schema.json':'grea-develop',
  'theme-map.schema.json':'grea-develop',
  'art-ledger.schema.json':'grea-develop',
+ 'art-decisions.schema.json':'grea-release',
  'qa-progression-suite.schema.json':'grea-test',
  'qa-steps-scenario.schema.json':'grea-test',
  'qa-steps-extension.schema.json':'grea-test',

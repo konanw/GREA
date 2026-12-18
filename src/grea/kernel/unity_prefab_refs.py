@@ -25,6 +25,8 @@ ANCHOR_MIN = re.compile(r"^  m_AnchorMin: " + VECTOR, re.M)
 ANCHOR_MAX = re.compile(r"^  m_AnchorMax: " + VECTOR, re.M)
 TEXT = re.compile(r"^  m_[Tt]ext: (.+)$", re.M)
 EMPTY_SPRITE = re.compile(r"^  m_(?:Sprite|Texture): \{fileID: 0\}", re.M)
+SLICED = re.compile(r"^  m_Type: 1$", re.M)
+PARTICLES = re.compile(r"^--- !u!198 &", re.M)
 PICTURE_SLOT = re.compile(r"^  m_(?:Sprite|Texture): \{fileID: -?\d+(?:, guid: ([0-9a-f]{32}))?", re.M)
 
 GAME_OBJECT, RECT_TRANSFORM, TRANSFORM, MONO_BEHAVIOUR, PREFAB_INSTANCE = 1, 224, 4, 114, 1001
@@ -146,3 +148,19 @@ def read_prefab(path, scripts=None):
                 rect=root in rects if root is not None else False, size=list(rect["size"]) if rect and rect["size"] else None,
                 stretch=stretch, nodes=len(names), components=dict(components), pictures=dict(pictures),
                 nested=dict(nested), texts=texts[:200], emptyImages=empty_images, imagePictures=dict(image_pictures))
+
+
+def picture_uses(text):
+    """[(picture GUID, shown size or None, drawn sliced)] of every component in a Prefab or scene that names a sprite or
+    texture. The size is None where the rectangle stretches with its parent or belongs to a nested Prefab."""
+    rects, uses = {}, []
+    for klass, _, stripped, body in _objects(text):
+        if stripped or klass not in (RECT_TRANSFORM, MONO_BEHAVIOUR):
+            continue
+        owner = OWNER.search(body)
+        if klass == RECT_TRANSFORM:
+            if owner and _vector(ANCHOR_MIN, body) == _vector(ANCHOR_MAX, body):
+                rects[owner[1]] = _vector(SIZE, body)
+        else:
+            uses += [(match[1], owner[1] if owner else None, bool(SLICED.search(body))) for match in PICTURE_SLOT.finditer(body) if match[1]]
+    return [(guid, rects.get(owner), sliced) for guid, owner, sliced in uses]

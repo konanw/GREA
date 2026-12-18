@@ -1,0 +1,178 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "grea-art-library/1",
+  "type": "object",
+  "required": [
+    "contract",
+    "greaVersion",
+    "generatedUtc",
+    "fingerprint",
+    "pictures",
+    "originals"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "contract": {
+      "const": "grea-art-library/1"
+    },
+    "greaVersion": {
+      "type": "string",
+      "minLength": 1
+    },
+    "generatedUtc": {
+      "type": "string",
+      "minLength": 1
+    },
+    "fingerprint": {
+      "type": "object",
+      "required": [
+        "version",
+        "side"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "side": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "pictures": {
+      "type": "object",
+      "required": [
+        "path",
+        "sha256",
+        "bytes"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "originals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "files"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^art-[0-9a-f]{16}$"
+          },
+          "kind": {
+            "enum": [
+              "image",
+              "spine",
+              "audio",
+              "font",
+              "effect"
+            ]
+          },
+          "files": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": [
+                "path",
+                "sha256"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              }
+            }
+          },
+          "picture": {
+            "type": "object",
+            "required": [
+              "width",
+              "height",
+              "box",
+              "pixels",
+              "check",
+              "views"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "width": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "height": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "box": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "minItems": 4,
+                "maxItems": 4
+              },
+              "pixels": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "check": {
+                "enum": [
+                  "likeness",
+                  "exact",
+                  "none"
+                ]
+              },
+              "builtSizes": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              },
+              "views": {
+                "enum": [
+                  0,
+                  1,
+                  2
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

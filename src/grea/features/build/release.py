@@ -70,6 +70,13 @@ def _size(args):
     return result, {"within": 0, "exceeded": 1, "not_checked": 3}[result["verdict"]]
 
 
+def _art(args):
+    from .release_art import check
+
+    result = check(args.build, args.library, args.purpose, args.decisions)
+    return result, {"clean": 0, "residue": 1, "review": 1 if args.purpose == "release" else 0, "not_checked": 3}[result["verdict"]]
+
+
 def _compare(args):
     from grea.development.release.compare import compare
 
@@ -121,6 +128,20 @@ def release_commands():
     yield Command("build", "release-size", ("release-size",), parser, {}, "Report a web build's sizes by partition and the largest "
                   "assets with the scenes that use them, and check them against the platform's hard limits and the project's "
                   "targets.", outcome(_size))
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--build", required=True, help="Output directory of release-build")
+    parser.add_argument("--library", required=True, help="Directory of grea art library, taken before the art was replaced")
+    parser.add_argument("--purpose", required=True, choices=["release", "daily"],
+                        help="release: unresolved likenesses fail the check. daily: they are only a reminder. Original art fails both")
+    parser.add_argument("--decisions", help="art-decisions.json of the project: originals that may stay, pictures confirmed as new, files without pictures")
+    command_help(parser, conditions=("Exit code 0: clean, or with --purpose daily only likenesses left to confirm; 1: original art, or with "
+                                     "--purpose release an unresolved likeness; 3: part of the build could not be read (not_checked).",
+                                     "It finds forgotten originals, not disguised ones: recoloured, mirrored or repainted art can pass."),
+                 effects=("Only reads the build and writes art/attempt-N/art.json, index.html and thumbs/ below it.",),
+                 next_steps=("Open index.html, replace what is named, or record a decision with its reason and who confirmed it.",))
+    yield Command("build", "release-art", ("release-art",), parser, {}, "Search a web build for original art that was not replaced: packed "
+                  "files, exact pixels and likeness after compression, shrinking or atlas packing.", outcome(_art))
 
     parser = argparse.ArgumentParser()
     parser.add_argument("--left", required=True, help="Output directory of one release-build")

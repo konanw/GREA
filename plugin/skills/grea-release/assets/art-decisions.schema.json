@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "grea-art-decisions/1",
+  "type": "object",
+  "required": [
+    "contract"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "contract": {
+      "const": "grea-art-decisions/1"
+    },
+    "pictures": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "original",
+          "reason",
+          "confirmedBy"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "original": {
+            "type": "string",
+            "pattern": "^art-[0-9a-f]{16}$"
+          },
+          "picture": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          },
+          "confirmedBy": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "path",
+          "reason",
+          "confirmedBy"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          },
+          "confirmedBy": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}
