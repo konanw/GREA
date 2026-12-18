@@ -82,6 +82,36 @@ def test_changed_schema_number_makes_an_explicit_stub():
     assert gaps == []
 
 
+def test_descriptors_accept_windows_line_endings(tmp_path, monkeypatch):
+    """protoc --decode writes text-mode stdout, so on Windows every line ends with CRLF."""
+    protoc = shutil.which("protoc")
+    if not protoc or subprocess.check_output([protoc, "--version"], text=True).strip() != "libprotoc 34.1":
+        pytest.skip("protoc 34.1 is required")
+    from grea.development.rewrite import proto_client
+
+    real = subprocess.run
+
+    def windows_text_mode(argv, *args, **kwargs):
+        run = real(argv, *args, **kwargs)
+        if any(str(arg).startswith("--decode=") for arg in argv):
+            assert b"\r" not in run.stdout
+            run.stdout = run.stdout.replace(b"\n", b"\r\n")
+        return run
+
+    monkeypatch.setattr(proto_client.subprocess, "run", windows_text_mode)
+    (tmp_path / "proto").mkdir()
+    (tmp_path / "proto" / "demo.proto").write_text(SCHEMA, encoding="utf-8")
+    roots = [tmp_path / "proto", package_root() / "tools/server-go/framework/api"]
+    stage = tmp_path / "stage"
+    (stage / "Generated").mkdir(parents=True)
+    files, reflections, messages = proto_client._descriptors(
+        proto_client._protoc(protoc), roots, proto_client._schemas(roots, ["demo.proto"]), stage, stage / "Generated")
+    assert files["demo.proto"] == roots[0] / "demo.proto"
+    assert "Demo.V1.DemoReflection" in reflections
+    assert messages["demo.v1.Request"]["item_id"] == (1, "UINT64", False, None, False)
+    assert messages["demo.v1.Reply"]["quantities"] == (2, "UINT32", True, None, False)
+
+
 def test_bridge_generates_missing_payload_and_keeps_native_routes(tmp_path):
     protoc = shutil.which("protoc")
     if not protoc or subprocess.check_output([protoc, "--version"], text=True).strip() != "libprotoc 34.1":

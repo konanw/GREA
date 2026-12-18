@@ -89,9 +89,10 @@ def _descriptors(protoc, roots, sources, stage, generated):
     # and avoids an additional Python protobuf dependency.
     # Compile every project-owned dependency in the descriptor closure, including imports
     # outside the explicitly named game schemas. The runtime supplies the well-known types.
+    # --decode writes text-mode stdout, which ends lines with CRLF on Windows.
     decoded = subprocess.run([str(protoc), f"-I{include}", "--decode=google.protobuf.FileDescriptorSet",
                               "google/protobuf/descriptor.proto"], input=descriptor.read_bytes(),
-                             capture_output=True, check=True, timeout=180).stdout.decode()
+                             capture_output=True, check=True, timeout=180).stdout.decode().replace("\r\n", "\n")
     names = re.findall(r'^  name: "([^"]+)"$', decoded, re.M)
     files = {}
     for name in names:
