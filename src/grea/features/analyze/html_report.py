@@ -148,7 +148,12 @@ def stack(analysis, evidence):
         if isinstance(value, (str, int)) and not str(value).endswith("处命中") and len(str(value)) <= 40 and not (
                 detailed and row["category"] in ("network", "library")):
             brief = str(value)
-        name = row["name"].replace("小游戏平台", "") if detailed else row["name"]
+        name = row["name"]
+        if detailed and name.startswith("小游戏平台") and isinstance(value, list):
+            # Platform APIs: the category already names the capability, the APIs are the conclusion.
+            name, brief = name.replace("小游戏平台", "平台"), "、".join(value[:6]) + ("……" if len(value) > 6 else "")
+            if row["category"] != "sdk.other":
+                name = "平台接口"
         grouped.setdefault(row["category"], []).append(name + (f"（{brief}）" if brief else ""))
     for category, names in grouped.items():
         rows.append((CATEGORY.get(category, category), "、".join(dict.fromkeys(names))))
