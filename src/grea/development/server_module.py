@@ -20,7 +20,7 @@ import zipfile
 from pathlib import Path
 
 from grea.host.acquisition import home, locked
-from grea.host.provider_tools import executable_or_install
+from grea.host.provider_tools import executable_or_install, go_environment
 
 MODULE = 'github.com/konanw/GREA/tools/server-go/framework'
 TAG_PREFIX = 'tools/server-go/framework/'
@@ -125,8 +125,8 @@ def proxy(found=None):
 def offline_environment(found=None, **values):
     """Go environment without network access. Modules come from the module cache; the framework of this
     installation also comes from its proxy. go.sum still decides whether a module's content is accepted."""
-    return {**os.environ, **dict(GOPROXY=proxy(found).as_uri() + ',off', GOSUMDB='off', GOPRIVATE='', GONOPROXY='none', GONOSUMDB='',
-                                 GOVCS='*:off', GOTOOLCHAIN='local', GOWORK='off', GOFLAGS=''), **values}
+    return go_environment(**dict(dict(GOPROXY=proxy(found).as_uri() + ',off', GOSUMDB='off', GOPRIVATE='', GONOPROXY='none', GONOSUMDB='',
+                                      GOVCS='*:off', GOTOOLCHAIN='local', GOWORK='off', GOFLAGS=''), **values))
 
 
 def provide(version=None):

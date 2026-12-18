@@ -166,26 +166,33 @@ def without_decoder(tools_home):
 
 
 @contextmanager
-def in_own_environment(file, function):
-    """Make one function of the installed plugin claim that UnityPy is importable where the plugin itself runs."""
+def replaced(file, text, replacement):
+    """Change one place in a file of the installed plugin for a while."""
     original = file.read_bytes()
-    head = f'def {function}:\n'.encode()
-    check(original.count(head) == 1, f'{file.name} no longer defines {function}')
-    file.write_bytes(original.replace(head, head + b'    return True\n'))
+    check(original.count(text.encode()) == 1, f'{file.name} no longer contains {text.strip()}')
+    file.write_bytes(original.replace(text.encode(), replacement.encode()))
     try:
         yield
     finally:
         file.write_bytes(original)
 
 
-def _must_fail(operation, reason):
+@contextmanager
+def in_own_environment(file, function):
+    """Make one function of the installed plugin claim that UnityPy is importable where the plugin itself runs."""
+    head = f'def {function}:\n'
+    with replaced(file, head, head + '    return True\n'):
+        yield
+
+
+def must_fail(operation, reason):
     """Message of the failure that a damaged plugin causes."""
     try:
         operation()
     except ValueError as error:
         check(reason in str(error), f'A damaged plugin failed for another reason than {reason}: {error}')
         return str(error)[:500]
-    raise ValueError(f'The conversion checks pass on a damaged plugin; expected a failure with {reason}')
+    raise ValueError(f'The checks pass on a damaged plugin; expected a failure with {reason}')
 
 
 def verify(root, tools_home, folder, command, env, call):
@@ -210,12 +217,12 @@ def verify(root, tools_home, folder, command, env, call):
         seconds[name] = round(time.monotonic() - start, 1)
     start, source = time.monotonic(), root / 'src/grea'
     with without_decoder(tools_home):
-        failures = dict(astc_decoder_missing=_must_fail(
+        failures = dict(astc_decoder_missing=must_fail(
             lambda: convert_cocos(local, inputs, folder / 'damaged cocos'), 'DEPENDENCY_MISSING'))
     with in_own_environment(source / 'features/unitypy_commands.py', '_runs_here()'):
-        failures['unitypy_commands_not_delegated'] = _must_fail(
+        failures['unitypy_commands_not_delegated'] = must_fail(
             lambda: extract_text(local, inputs, folder / 'damaged text'), "No module named 'UnityPy'")
     with in_own_environment(source / 'recovery/unity/unity_bundle_provider.py', 'in_process(python)'):
-        failures['unitypy_reader_not_delegated'] = _must_fail(
+        failures['unitypy_reader_not_delegated'] = must_fail(
             lambda: check_conversion(local, inputs, folder / 'damaged check', project), "No module named 'UnityPy'")
     return dict(checks=seconds, damaged_plugin_failures=failures, damaged_plugin_seconds=round(time.monotonic() - start, 1))

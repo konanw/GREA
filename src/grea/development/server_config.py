@@ -8,7 +8,6 @@ excel:  JSON tables <-> one .xlsx workbook, one sheet per table. Row 1 holds fie
         Only the Python standard library is used, so no spreadsheet package is required.
 """
 import json
-import os
 import re
 import shutil
 import subprocess
@@ -18,7 +17,7 @@ from pathlib import Path
 from xml.etree import ElementTree as ET
 from xml.sax.saxutils import escape
 
-from grea.host.provider_tools import executable_or_install
+from grea.host.provider_tools import executable_or_install, go_environment
 
 from .server_framework import framework_root
 
@@ -47,7 +46,7 @@ def build(schema, root, data, output, csharp_out=None):
         if r.returncode:
             raise ValueError('protoc failed: ' + r.stderr.strip()[-2000:])
         go = executable_or_install('go')
-        env = dict(os.environ, GOFLAGS='-mod=readonly', GOPROXY='off', GOTOOLCHAIN='local', GOWORK='off')
+        env = go_environment(GOFLAGS='-mod=readonly', GOPROXY='off', GOTOOLCHAIN='local', GOWORK='off')
         r = subprocess.run([go, 'run', './cmd/grea-config', 'build', '-descriptors', str(descriptors), '-root', root,
                             '-data', str(data), '-out', str(output)], cwd=fw, env=env, capture_output=True, text=True, timeout=600)
     if r.returncode:

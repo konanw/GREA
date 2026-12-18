@@ -106,6 +106,29 @@ For offline use, finish the installation while you are online, then set `GREA_OF
 
 Some commands, such as `source convert`, also have an `--offline` option. It only stops that conversion from downloading game assets. It does not affect tool downloads.
 
+### Files outside the managed folder
+
+Apart from the output folders you choose, GREA leaves files only in the places below. They belong to programs you installed yourself or are shared with your other projects, so they are not moved.
+
+When the plugin and its default tools are installed:
+
+| Program | Place | Content and reason |
+| --- | --- | --- |
+| uv | macOS, Linux: `~/.cache/uv`, `~/.local/share/uv`<br>Windows: `%LOCALAPPDATA%\uv`, `%APPDATA%\uv` | Download cache for Python packages, and the Python that uv downloads when the computer has no Python 3.12. uv is your own program and all projects share its cache. `UV_CACHE_DIR` and `UV_PYTHON_INSTALL_DIR` change the places |
+| Unity CLI | macOS: `~/Library/Application Support/UnityHub`<br>Linux: `~/.config/unityhub`<br>Windows: `%APPDATA%\UnityHub` | Written on every run, including tool checks and finding or installing an Editor: settings, language, account database, update check and logs. This is the folder of Unity Hub. It holds your sign-in, licenses and Editor locations, so the installed Editors and licenses would not be found from another place |
+
+When you use the features that need them:
+
+| Program | Place | Content and reason |
+| --- | --- | --- |
+| Unity Editor | Chosen by Unity | Preferences, licenses, package cache and logs, as when you open Unity yourself |
+| Go | The folders shown by `go env GOCACHE GOMODCACHE` | Build and module cache of server projects, as when you run `go build` yourself |
+| .NET SDK | `~/.dotnet`, `~/.nuget`, on macOS and Linux also `~/.local/share/NuGet`, on macOS also `~/Library/Application Support/Microsoft/DeveloperTools` | First-run markers, NuGet configuration and cache, and telemetry data that the SDK writes when C# analysis helpers are compiled or ILSpy is installed |
+
+Other tools installed on demand may keep settings of their own in your home folder. They have not been checked one by one.
+
+The local telemetry of the Go tools, the libraries that programs such as Cpp2IL unpack, and the packages Pixi downloads to install tools stay in the managed folder, in `go-telemetry/`, `dotnet-bundles/` and `pixi-cache/`. Your own Go settings (`go env -w`, `GOPROXY`, `.netrc` and others) still apply. You can delete `~/.net/Cpp2IL-*` left by earlier versions.
+
 ## Platform support
 
 | Platform | Status |

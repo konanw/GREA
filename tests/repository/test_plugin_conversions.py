@@ -24,10 +24,10 @@ def test_a_damaged_plugin_must_fail_for_the_expected_reason(tmp_path):
     def broken():
         raise ValueError('the disk is full')
     with pytest.raises(ValueError, match='pass on a damaged plugin'):
-        conversions._must_fail(lambda: None, 'DEPENDENCY_MISSING')
+        conversions.must_fail(lambda: None, 'DEPENDENCY_MISSING')
     with pytest.raises(ValueError, match='another reason.*disk is full'):
-        conversions._must_fail(broken, 'DEPENDENCY_MISSING')
-    assert conversions._must_fail(broken, 'disk') == 'the disk is full'
+        conversions.must_fail(broken, 'DEPENDENCY_MISSING')
+    assert conversions.must_fail(broken, 'disk') == 'the disk is full'
 
 
 @pytest.mark.parametrize('file,function', [

@@ -16,7 +16,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from grea.host.provider_tools import executable_or_install
+from grea.host.provider_tools import executable_or_install, go_environment
 from grea.kernel.legacy_names import (SERVER_FRAMEWORK_COPY as OLD_COPY, SERVER_FRAMEWORK_LOCK as OLD_LOCK,
                                       SERVER_FRAMEWORK_MODULE as OLD_MODULE)
 
@@ -208,7 +208,7 @@ def _rewritten_imports(root):
         after = OLD_IMPORT.sub(lambda m: m[1] + MODULE, before.decode('utf-8'))
         if after.encode() == before:
             continue
-        done = subprocess.run([gofmt], input=after.encode(), capture_output=True, timeout=60)
+        done = subprocess.run([gofmt], input=after.encode(), capture_output=True, timeout=60, env=go_environment())
         if done.returncode:
             raise ValueError(f'{path.relative_to(root).as_posix()} is not valid Go: ' + done.stderr.decode(errors='replace').strip()[-500:])
         out[path] = done.stdout
