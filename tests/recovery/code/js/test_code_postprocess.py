@@ -498,14 +498,15 @@ else:
         result = {}
         worker = threading.Thread(target=lambda: result.setdefault('revision', run(prepared)))
         worker.start()
-        deadline = time.monotonic() + 5
+        # A Windows runner can take seconds to start the child; reading process.json while it is replaced is denied.
+        deadline = time.monotonic() + 20
         while time.monotonic() < deadline:
             try:
                 process = json.loads((self.output / 'process.json').read_text())
                 events = (self.output / 'events.jsonl').read_bytes()
                 if process.get('state') == 'running' and SESSION.encode() in events:
                     break
-            except (FileNotFoundError, json.JSONDecodeError): pass
+            except (OSError, json.JSONDecodeError): pass
             time.sleep(0.02)
         else: self.fail('synthetic Codex child did not start')
         receipt = request_pause(prepared.output)
