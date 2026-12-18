@@ -1,6 +1,6 @@
 ---
 name: grea
-description: GREA 游戏工作流总入口。按用户目标和工程状态选择分析、来源恢复、工程开发、测试验收或发布；从实际功能模块查询命令和参数，区分静态候选、工程采用和实际运行。Keywords: GREA, game workflow, analyze, research, recover, develop, test, QA, release, CLI, MCP, command catalog, Unity.
+description: GREA 游戏工作流总入口。目标或工程状态不明、任务跨多个阶段，或询问 GREA 自身的命令、参数、安装与插件时使用；按目标转到分析、恢复、开发、测试或发布技能，阶段明确时直接用对应技能。Use as the entry point for GREA game workflows when the goal or project state is unclear, the task spans several stages, or the question is about GREA itself (its commands, parameters, installation or plugin); a task that clearly belongs to one stage goes to grea-analyze, grea-recover, grea-develop, grea-test or grea-release instead.
 ---
 
 # GREA · 分析、恢复、开发、测试与发布

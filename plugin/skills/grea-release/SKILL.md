@@ -1,6 +1,6 @@
 ---
 name: grea-release
-description: 将已实现的 Unity 游戏或 Go 服务工程构建为明确身份的目标候选，分别验收目标运行与封装制品，并在授权范围内晋升、安装或发布。适用于预览交付、安装与正式发布；不负责普通工程/Editor 修改。Keywords: build, release, package, payload verify, Player acceptance, buildId, install, publish, macOS, Windows, WebGL, Go server delivery.
+description: 构建与发布。把已实现的 Unity 游戏或 Go 服务构建为带 buildId 的候选，校验制品和封装，在目标 Player 上验收这次构建，并在获得授权后晋升、安装或发布到 macOS、Windows、WebGL 等目标。不做普通工程修改，日常测试与验收套件属于测试技能。Use to build a finished Unity game or Go server into an identified release candidate, verify the artifact and its package, accept that build on the target Player, and, when authorized, promote, install or publish it for macOS, Windows, WebGL or other targets; not for ordinary project edits (grea-develop) or for writing and running test suites (grea-test).
 ---
 
 # GREA · 构建与发布
