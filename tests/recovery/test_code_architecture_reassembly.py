@@ -18,10 +18,10 @@ class ArchitectureReassemblyTests(unittest.TestCase):
         self.source = self.base / 'Candidate07'
         self.source.mkdir()
         self._source_file('Assets/Game/Content/Config/Base/values.json', b'{"coin":1}\n')
-        self._source_file('ProjectSettings/ProjectVersion.txt', b'm_EditorVersion: 6000.6.2f1\n')
+        self._source_file('ProjectSettings/ProjectVersion.txt', b'm_EditorVersion: 6000.7.1f1\n')
         self._source_file('Packages/manifest.json', b'{"dependencies":{}}\n')
         source_manifest = encoded({
-            'schemaVersion': 1, 'targetProfile': 'unity-6000.6.2f1-ugui',
+            'schemaVersion': 1, 'targetProfile': 'unity-6000.7.1f1-ugui',
             'namespace': 'Fixture.Reassembly', 'scopeMode': 'whole-input', 'files': self.source_rows,
         })
         (self.source / 'manifest.json').write_bytes(source_manifest)

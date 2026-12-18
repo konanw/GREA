@@ -10,7 +10,7 @@ from ..source_declaration import declaration
 
 
 TARGETS = Path(__file__).resolve().parents[3] / 'src/grea/recovery/targets'
-EDITOR = '/Applications/Unity/Hub/Editor/6000.6.2f1/Unity.app/Contents/MacOS/Unity'
+EDITOR = '/Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents/MacOS/Unity'
 
 
 def write_probe_project(project):
@@ -19,7 +19,7 @@ def write_probe_project(project):
     (project / 'Packages').mkdir()
     (project / 'Packages/manifest.json').write_text('{"dependencies":{"com.unity.modules.animation":"1.0.0"}}')
     (project / 'ProjectSettings').mkdir()
-    (project / 'ProjectSettings/ProjectVersion.txt').write_text('m_EditorVersion: 6000.6.2f1\n')
+    (project / 'ProjectSettings/ProjectVersion.txt').write_text('m_EditorVersion: 6000.7.1f1\n')
     importer = (TARGETS / 'UnityImporter.cs').read_text()
     members = '\n'.join(declaration(importer, signature) for signature in (
         'static GameObject SaveWithPrefabRootAnchor(', 'static void SetPrefabRootAnchor(',

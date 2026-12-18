@@ -183,7 +183,7 @@ For the options below, use `source convert` and run the steps yourself. It retur
 
 ```sh
 uv run grea source convert --source ./MyCocosPackage --target unity6 --out outputs/my-game-manual
-uv run grea source convert --source ./MyCocosPackage --target unity6 --out outputs/my-game-native --native --native-out outputs/my-game-unity --unity-editor /Applications/Unity/Hub/Editor/6000.6.2f1/Unity.app/Contents/MacOS/Unity
+uv run grea source convert --source ./MyCocosPackage --target unity6 --out outputs/my-game-native --native --native-out outputs/my-game-unity --unity-editor /Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents/MacOS/Unity
 ```
 
 The first command only converts. Then open the project in Unity and choose **Tools > GreaRecovery > Import Candidate** from the menu. The second one also runs the import because of `--native`. Its project is in `outputs/my-game-unity/UnityProject/UnityProject`, and `Verification/verification.json` in the folder above it lists what still differs.
@@ -249,7 +249,7 @@ The report names the command that repairs each problem. Repair commands only cre
 | Spine edges show wrong colors | `grea asset keep-spine-border-pixels` |
 | Something only looks wrong in a build | `grea asset keep-shader-variants` |
 | Text looks wrong | `grea asset use-package-tmp-shaders` |
-| Layouts collapse after upgrading ugui | `grea asset keep-layout-sizes` |
+| Layouts collapse after upgrading to ugui 2.6 (Unity 6000.6); 2.7 no longer does this | `grea asset keep-layout-sizes` |
 
 For example, preview first, then write:
 
@@ -326,7 +326,7 @@ A check that finds nothing to look at returns `not_checked`, which is not a pass
 
 ## Build a web version and check it
 
-Build a Unity project as a plain web (WebGL) version to see whether it starts and how large it is. This is the first step towards a mini-game package. It needs Unity 6000.6.2f1 with the WebGL module. The check also needs Chrome, Edge or Chromium:
+Build a Unity project as a plain web (WebGL) version to see whether it starts and how large it is. This is the first step towards a mini-game package. It needs Unity 6000.7.1f1 with the WebGL module. The check also needs Chrome, Edge or Chromium:
 
 ```sh
 uv run grea build release-build --project ./MyUnityProject --platform web --output outputs/web-1

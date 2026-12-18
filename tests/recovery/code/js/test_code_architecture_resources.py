@@ -53,7 +53,7 @@ def write_candidate(root: Path, extra_files=None):
         rows.append(row)
     manifest = {
         'schemaVersion': 1,
-        'targetProfile': 'unity-6000.6.2f1-ugui',
+        'targetProfile': 'unity-6000.7.1f1-ugui',
         'namespace': ROOT_NAMESPACE,
         'architectureSchemaVersion': 'grea-recovery-native-architecture-candidate/1',
         'provenance': {'kind': 'native-architecture-assembly', 'architecturePlanSha256': ARCH_SHA},

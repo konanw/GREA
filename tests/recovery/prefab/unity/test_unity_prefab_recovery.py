@@ -43,7 +43,7 @@ def fixture(tmp_path):
         prepared=1, rows=[dict(index=0, source=source_row, derived=None)]))
     binding_pin = put(tmp_path / "provider/bulk-export-binding.json", dict(preparedJobSha256=job_pin["sha256"],
         preparedSha256=prepared_pin["sha256"], sourceCodeExecuted=False))
-    export_pin = put(tmp_path / "provider/export.json", dict(status="exported_partial", targetVersion="6000.6.2f1",
+    export_pin = put(tmp_path / "provider/export.json", dict(status="exported_partial", targetVersion="6000.7.1f1",
         sourceUnchanged=True, processExited=True, source=dict(bytes=original["bytes"], sha256=original["sha256"]), dependencies=[]))
     export_root = tmp_path / "provider/exported"
     payloads = {
@@ -55,7 +55,7 @@ def fixture(tmp_path):
         pin = put(export_root / path, data)
         rows.append(dict(pin, path=path))
     inventory = put(tmp_path / "provider/output-files.json", dict(files=rows))
-    request = dict(schemaVersion=1, contract="grea-recovery-unity-prefab-recovery-request/1", targetUnityVersion="6000.6.2f1",
+    request = dict(schemaVersion=1, contract="grea-recovery-unity-prefab-recovery-request/1", targetUnityVersion="6000.7.1f1",
         inputIndex=index_pin, roots=[dict(sourceSha256=original["sha256"], file="0", pathId="1")],
         providerExport=dict(root=str(export_root), inventory=inventory, receipt=export_pin, binding=binding_pin,
                             prepared=prepared_pin, prepareJob=job_pin), typeEvidence=[])

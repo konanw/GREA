@@ -29,7 +29,7 @@ MIT 自有源码；GREA 的标准 Unity 游戏框架，由原 `com.grea.foundati
 
 ## Foundation（原 com.grea.foundation 0.3.0）
 
-MIT 自有源码；M2 候选基础包。最低声明 Unity 6000.6，当前测试组合为 6000.6.2f1/macOS arm64。其他 Editor、Player、IL2CPP 和移动平台未验证。没有 DI 容器、全局单例或隐式服务查找。
+MIT 自有源码；M2 候选基础包。最低声明 Unity 6000.7，当前测试组合为 6000.7.1f1/macOS arm64。其他 Editor、Player、IL2CPP 和移动平台未验证。没有 DI 容器、全局单例或隐式服务查找。
 
 `Grea.Foundation.Contracts` 无 Unity 引用；`Grea.Foundation.Runtime` 引用 Contracts 和 Unity Runtime（音频模块 1.0.0）。测试程序集仅在 Editor 且启用测试时编译。安装时将整个目录作为 embedded package 复制到新工程 Packages；保留所有 meta，不复制到 Assets。
 
@@ -58,9 +58,9 @@ M3 增加 BootstrapConfig（entryScene/playerSaveNamespace/qaSaveNamespace），
 
 ## Game（原 com.grea.game 0.15.0）
 
-MIT 自有源码；标准游戏框架的候选包，包括事件、计时、任务、存档、本地化、配置表、音频、资源租约、窗口导航、网络与平台端口。最低声明 Unity 6000.6。用例已在 .NET 8 和 Unity 6000.6.2f1（macOS，批处理、无图形）下运行：EditMode 65 个、PlayMode 23 个全部通过，PlayMode 含 uGUI 窗口用例。uGUI 窗口的画面（截图）与 Player 构建尚未验收。没有全局单例或隐式服务查找；每个服务由项目创建并交给需要它的代码。
+MIT 自有源码；标准游戏框架的候选包，包括事件、计时、任务、存档、本地化、配置表、音频、资源租约、窗口导航、网络与平台端口。最低声明 Unity 6000.7。用例已在 .NET 8 和 Unity 6000.7.1f1（macOS，批处理、无图形）下运行：EditMode 84 个、PlayMode 24 个全部通过（含示例工程的用例），PlayMode 含 uGUI 窗口用例。uGUI 窗口的画面（截图）与 Player 构建尚未验收。没有全局单例或隐式服务查找；每个服务由项目创建并交给需要它的代码。
 
-`Grea.Game.Contracts` 不引用 Unity，只依赖 `Grea.Foundation.Contracts`。`Grea.Game.Runtime` 是 Unity 适配（`UnityAudioOutput`、`UnityContentHandle`、`UnityDevice`，以及仅在 Editor 编译的 `EditorContentSource`），引用前者。`Grea.Game.UGUI` 是窗口导航的 uGUI 实现，依赖 uGUI 2.6.0。这些程序集的 `autoReferenced` 都为 false，使用方显式引用。测试程序集仅在 Editor 且启用测试时编译。
+`Grea.Game.Contracts` 不引用 Unity，只依赖 `Grea.Foundation.Contracts`。`Grea.Game.Runtime` 是 Unity 适配（`UnityAudioOutput`、`UnityContentHandle`、`UnityDevice`，以及仅在 Editor 编译的 `EditorContentSource`），引用前者。`Grea.Game.UGUI` 是窗口导航的 uGUI 实现，依赖 uGUI 2.7.0。这些程序集的 `autoReferenced` 都为 false，使用方显式引用。测试程序集仅在 Editor 且启用测试时编译。
 
 ## 组件契约
 
@@ -101,7 +101,7 @@ MIT 自有源码；标准游戏框架的候选包，包括事件、计时、任�
 
 ## UI（原 com.grea.ui.ugui 0.3.2）
 
-MIT 自有源码。依赖 Foundation 0.3.0 和 uGUI 2.6.0；实测 Editor 6000.6.2f1 的组件 PlayMode，不代表视觉/输入设备/目标 Player 验收。包包含组件源码；M3 通过 Editor API 生成 UIHost、ModalShell 和 ButtonShell，不分发手写 YAML。
+MIT 自有源码。依赖 Foundation 0.3.0 和 uGUI 2.7.0；实测 Editor 6000.7.1f1 的组件 PlayMode，不代表视觉/输入设备/目标 Player 验收。包包含组件源码；M3 通过 Editor API 生成 UIHost、ModalShell 和 ButtonShell，不分发手写 YAML。
 
 | 组件 | 必需字段与契约 | 最小用例及失败 |
 | --- | --- | --- |
@@ -138,7 +138,7 @@ MIT 自有源码。依赖 Foundation 0.3.0 / uGUI 0.3.2，仅 Editor 程序集�
 
 将包目录保留 meta 复制到新测试工程 Packages；同时安装所需自有包。业务工程正式接入需经过对应项目授权和验收。
 
-生成器额外依赖 uGUI 与 URP 17.6.0 的 Editor 可用 API。生成/恢复测试位于 grea tests/unity/m3，必须带隔离测试工程标记才执行。当前不升级基础 Prefab，也不 Apply Variant overrides。
+生成器额外依赖 uGUI 与 URP 17.7.0 的 Editor 可用 API。生成/恢复测试位于 grea tests/unity/m3，必须带隔离测试工程标记才执行。当前不升级基础 Prefab，也不 Apply Variant overrides。
 
 
 0.3.0 的 ProjectGenerator 版本为 0.1.2。ButtonShell 使用稳定根 Image/Button/CommandButton 与单独 Visual/Image/Label/Icon 和 ButtonPressFeedback；Icon 默认关闭。ModalShell 使用遮罩、原生 Frame、正文槽、标题与关闭按钮。UIHost 提供 1080×2340 参考分辨率、SafeArea 和三层容器，以及单一 EventSystem。字体引用 Editor 自带 LegacyRuntime.ttf，不复制原游戏字体；具体包体许可仍按 Unity 条款。

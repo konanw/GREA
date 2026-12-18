@@ -70,7 +70,7 @@ class BindingSpecTests(unittest.TestCase):
             f, export, mapping = self.setup_export(root)
             candidate = Path(export['candidate'])
             package = candidate / 'Packages/manifest.json'
-            write_json(package, dict(dependencies={'com.unity.ugui': '2.6.0'}))
+            write_json(package, dict(dependencies={'com.unity.ugui': '2.7.0'}))
             manifest_path = candidate / 'manifest.json'
             manifest = json.loads(manifest_path.read_text())
             row = next(r for r in manifest['files'] if r['path'] == 'Packages/manifest.json')
@@ -83,7 +83,7 @@ class BindingSpecTests(unittest.TestCase):
             report = json.loads(Path(result['report']).read_text())
             self.assertEqual(result['intakePlan']['error']['code'], 'INTAKE_REQUIREMENTS')
             self.assertEqual(report['requirementConflicts'][0]['current'], '2.0.0')
-            self.assertEqual(report['requirementConflicts'][0]['desired'], '2.6.0')
+            self.assertEqual(report['requirementConflicts'][0]['desired'], '2.7.0')
             self.assertEqual(target_package.read_bytes(), original)
             self.assertFalse((f['target'] / 'Assets/Recovered').exists())
 

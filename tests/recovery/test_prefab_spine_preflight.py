@@ -23,11 +23,11 @@ class BoundaryTests(unittest.TestCase):
 
     def test_unity_project_revision_normalization_is_exact(self):
         from grea.recovery.targets.common import normalized_unity_version
-        raw=b'm_EditorVersion: 6000.6.2f1\nm_EditorVersionWithRevision: 6000.6.2f1 (770e33f6875c)\n'
-        self.assertTrue(normalized_unity_version(raw,'6000.6.2f1'))
-        self.assertFalse(normalized_unity_version(raw.replace(b'6000.6.2f1',b'6000.5.0f1'),'6000.6.2f1'))
-        self.assertFalse(normalized_unity_version(raw+b'unknown: edit\n','6000.6.2f1'))
-        self.assertFalse(normalized_unity_version(raw+b'm_EditorVersion: 6000.6.2f1\n','6000.6.2f1'))
+        raw=b'm_EditorVersion: 6000.7.1f1\nm_EditorVersionWithRevision: 6000.7.1f1 (770e33f6875c)\n'
+        self.assertTrue(normalized_unity_version(raw,'6000.7.1f1'))
+        self.assertFalse(normalized_unity_version(raw.replace(b'6000.7.1f1',b'6000.5.0f1'),'6000.7.1f1'))
+        self.assertFalse(normalized_unity_version(raw+b'unknown: edit\n','6000.7.1f1'))
+        self.assertFalse(normalized_unity_version(raw+b'm_EditorVersion: 6000.7.1f1\n','6000.7.1f1'))
 
     def test_multiple_source_layouts_are_both_handoff_without_axis_guess(self):
         from grea.recovery.targets.common import reject_layout_conflicts
@@ -120,7 +120,7 @@ class BoundaryTests(unittest.TestCase):
         self.assertEqual(result['findings'][0]['code'],'HOST_CACHE_OR_IPC_ACCESS_SUSPECTED')
         self.assertEqual(result['findings'][0]['confidence'],'inference');self.assertFalse(result['engineInitialized'])
         self.assertNotIn('LICENSE_ENTITLEMENT_NOT_CONFIRMED',[r['code'] for r in result['findings']])
-        good=classify_log('Initialize engine version: 6000.6.2f1\nSuccessfully resolved entitlement details')
+        good=classify_log('Initialize engine version: 6000.7.1f1\nSuccessfully resolved entitlement details')
         self.assertEqual(good['findings'],[])
         error=classify_log('TMP_ESSENTIAL_IMPORT_INCOMPLETE: required files absent')
         self.assertEqual(error['findings'][0]['code'],'TMP_ESSENTIAL_IMPORT_INCOMPLETE')
@@ -134,7 +134,7 @@ class BoundaryTests(unittest.TestCase):
         for change in [dict(planSha256='b'*64),dict(processed=5180),dict(elapsedSeconds=float('inf')),
                        dict(schemaVersion=True),dict(nativeResumeSupported=True),dict(phase='unknown')]:
             with self.assertRaises(ValueError):validate_progress(dict(progress,**change),'a'*64)
-        observed=classify_log("Initialize engine version: 6000.6.2f1\nImported 'GUID: a'\n")
+        observed=classify_log("Initialize engine version: 6000.7.1f1\nImported 'GUID: a'\n")
         self.assertEqual(observed['findings'][0]['code'],'NATIVE_IMPORT_COMPLETION_NOT_RECORDED')
         self.assertFalse(observed['converterCompletionRecorded'])
 

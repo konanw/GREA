@@ -81,7 +81,7 @@ class PrefabStaticControlsTests(unittest.TestCase):
 
     def private_graphics(self, changes=None):
         plan, manifest, path = self.fixture()
-        plan['targetProfile'] = 'unity-6000.6.2f1-ugui'
+        plan['targetProfile'] = 'unity-6000.7.1f1-ugui'
         raw = manifest['assets'][0]['document']['instances']
         raw[3]['__type__'] = 'cc.PrivateNode'
         raw[5] = {'__type__': 'cc.Graphics', 'node': {'__id__': 3},

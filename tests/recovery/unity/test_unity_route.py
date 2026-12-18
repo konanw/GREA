@@ -140,8 +140,8 @@ class UnityRouteTests(unittest.TestCase):
             self.assertIn(VERSION, (project / "Docs/START-HERE.md").read_text(encoding="utf-8"))
 
     def test_public_settings_form_distinguishes_disabled_and_disk_save_flags(self):
-        p=Form();p.feed('<input name="TargetVersion" value="6000.6.2f1"><input type="checkbox" name="Premium" checked disabled><input type="checkbox" name="SaveSettingsToDisk"><select name="ScriptContentLevel"><option value="Level2">x</option><option value="Level0" selected>y</option></select>')
-        self.assertEqual(p.values,{'TargetVersion':'6000.6.2f1','ScriptContentLevel':'Level0'})
+        p=Form();p.feed('<input name="TargetVersion" value="6000.7.1f1"><input type="checkbox" name="Premium" checked disabled><input type="checkbox" name="SaveSettingsToDisk"><select name="ScriptContentLevel"><option value="Level2">x</option><option value="Level0" selected>y</option></select>')
+        self.assertEqual(p.values,{'TargetVersion':'6000.7.1f1','ScriptContentLevel':'Level0'})
 
 
 if __name__=='__main__':unittest.main()

@@ -19,7 +19,7 @@ from grea.host.provider_tools import resolve
 from grea.host.roslyn import resolve_toolchain
 from grea.kernel.errors import DevelopmentError
 
-UNITY_SDK = Path('/Applications/Unity/Hub/Editor/6000.6.2f1/Unity.app/Contents/Resources/Scripting/DotNetSdk')
+UNITY_SDK = Path('/Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents/Resources/Scripting/DotNetSdk')
 
 
 def _newest(folder, pattern):

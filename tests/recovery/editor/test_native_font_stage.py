@@ -43,10 +43,10 @@ class NativeFontStageTests(unittest.TestCase):
             "Assets/Game/Content/Fonts/System/Static/e2.asset.meta": meta(static_guid),
             "Assets/Game/Content/Fonts/System/dynamic.asset": b"old-dynamic-font",
             "Assets/Game/Content/Fonts/System/dynamic.asset.meta": meta(primary_guid),
-            "Packages/manifest.json": json_bytes({"dependencies": {"com.unity.ugui": "2.6.0"}}),
+            "Packages/manifest.json": json_bytes({"dependencies": {"com.unity.ugui": "2.7.0"}}),
             "Packages/packages-lock.json": json_bytes({"dependencies": {"com.unity.ugui": {
                 "version": "2.6.0", "depth": 0, "source": "builtin", "dependencies": {}}}}),
-            "ProjectSettings/ProjectVersion.txt": b"m_EditorVersion: 6000.6.2f1\n",
+            "ProjectSettings/ProjectVersion.txt": b"m_EditorVersion: 6000.7.1f1\n",
             "Assets/Game/Content/Prefabs/P04.prefab": b"prefab-before",
         }
         files = []
@@ -124,7 +124,7 @@ class NativeFontStageTests(unittest.TestCase):
         }
         completion_sha = write(completion / "font-completion.json", json_bytes(completion_record))
         manifest = {
-            "schemaVersion": 1, "targetProfile": "unity-6000.6.2f1-ugui",
+            "schemaVersion": 1, "targetProfile": "unity-6000.7.1f1-ugui",
             "namespace": "saved-selection/test-namespace", "sourceCandidateManifestSha256": "e" * 64,
             "sourceNativeReadbackSha256": "f" * 64,
             "selection": {"coverage": "selected-prefab-guid-closure", "prefabs": ["Assets/Game/Content/Prefabs/P04.prefab"]},

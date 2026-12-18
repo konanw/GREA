@@ -107,7 +107,7 @@ class BitmapAndUiTests(unittest.TestCase):
             self.assertTrue(next(c for c in result['components'] if c['type']=='cc.Label')['convertible'])
             export(root/'plan/plan.json',root/'unity');self.assertTrue((root/'unity/Analysis/Mappings/font-bindings.json').is_file())
             # Synthetic readback input must never turn a wrong-font claim into Editor pass.
-            write_json(root/'unity/Analysis/Readback/editor-readback.json',dict(status='imported',unityVersion='6000.6.2f1',missingScripts=0,
+            write_json(root/'unity/Analysis/Readback/editor-readback.json',dict(status='imported',unityVersion='6000.7.1f1',missingScripts=0,
                 diagnostics=[],nativeFiles=[],sprites=[],nodes=[],
                 fonts=[dict(id='synthetic:'+FONT,guid='original-font')],
                 labels=[dict(sourceId=label['sourceId'],text='A',fontGuid='substituted-font',fontSize=40,allCharactersPresent=True)]))

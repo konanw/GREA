@@ -54,7 +54,7 @@ public static partial class GreaRecoveryImporter
         var scenes=new List<BulkSceneResult>();var fonts=new List<BulkFontEvidence>();
         try {
             bulkClock=System.Diagnostics.Stopwatch.StartNew();bulkPlan=JsonUtility.FromJson<BulkFinishPlan>(File.ReadAllText(AnalysisFile("Plans","bulk-finish-plan.json")));
-            if(Application.unityVersion!="6000.6.2f1"||bulkPlan.budgetSeconds<1||bulkPlan.budgetSeconds>1500)throw new InvalidOperationException("Exact Editor/window contract differs");
+            if(Application.unityVersion!="6000.7.1f1"||bulkPlan.budgetSeconds<1||bulkPlan.budgetSeconds>1500)throw new InvalidOperationException("Exact Editor/window contract differs");
             Application.logMessageReceived+=BulkError;
             if(Hash(Paths.plan)!=bulkPlan.inputPlanSha256||Hash(PrefabPath)!=bulkPlan.candidatePrefabSha256||Hash(AnalysisFile("Readback","editor-readback.json"))!=bulkPlan.priorReadbackSha256)throw new InvalidOperationException("Frozen native inputs changed");
             result.inputPlanSha256=bulkPlan.inputPlanSha256;result.candidatePrefabSha256=bulkPlan.candidatePrefabSha256;result.priorReadbackSha256=bulkPlan.priorReadbackSha256;

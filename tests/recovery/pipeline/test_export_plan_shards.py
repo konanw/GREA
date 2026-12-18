@@ -13,7 +13,7 @@ def stage(tmp):
     asset = root/'asset.bin'
     asset.write_bytes(data)
     plan = root/'plan.json'
-    write_json(plan, {'schemaVersion': 1, 'targetProfile': 'unity-6000.6.2f1-ugui',
+    write_json(plan, {'schemaVersion': 1, 'targetProfile': 'unity-6000.7.1f1-ugui',
                       'copies': [{'source': asset.name, 'sha256': export.sha(data)}]})
     write_json(root/'manifest.json', {'files': [
         {'path': f.name, 'bytes': f.stat().st_size, 'sha256': export.sha(f.read_bytes())}

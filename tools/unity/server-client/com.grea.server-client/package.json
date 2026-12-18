@@ -3,6 +3,6 @@
   "version": "0.1.0",
   "displayName": "GREA Server Client",
   "description": "Client of the GREA Go server framework: local-profile server launcher (GREA_SERVER_READY), gateway client over HTTP (ProtoJSON) and WebSocket or TCP (binary protobuf) with the framework's generated protocol types. Requires Google.Protobuf 3.34.1 (netstandard2.0) and System.Runtime.CompilerServices.Unsafe in Plugins; install them with `grea server unity-client --project <Unity>`.",
-  "unity": "6000.6",
+  "unity": "6000.7",
   "license": "MIT"
 }

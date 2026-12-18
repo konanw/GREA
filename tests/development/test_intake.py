@@ -26,7 +26,7 @@ def _write_asset(root, path, data, guid):
 def _project(root, assets=()):
     (root / "Assets").mkdir(parents=True)
     (root / "ProjectSettings").mkdir()
-    (root / "ProjectSettings/ProjectVersion.txt").write_text("m_EditorVersion: 6000.6.2f1\n", encoding="utf-8")
+    (root / "ProjectSettings/ProjectVersion.txt").write_text("m_EditorVersion: 6000.7.1f1\n", encoding="utf-8")
     (root / "Packages").mkdir()
     write_json(root / "Packages/manifest.json", {"dependencies": {}})
     for path, data, guid in assets:
@@ -38,13 +38,13 @@ def _candidate(root, assets=None):
     root.mkdir()
     (root / "Assets").mkdir()
     (root / "ProjectSettings").mkdir()
-    (root / "ProjectSettings/ProjectVersion.txt").write_text("m_EditorVersion: 6000.6.2f1\n", encoding="utf-8")
+    (root / "ProjectSettings/ProjectVersion.txt").write_text("m_EditorVersion: 6000.7.1f1\n", encoding="utf-8")
     (root / "Packages").mkdir()
     write_json(root / "Packages/manifest.json", {"dependencies": {}})
     selected = assets or [("Assets/Candidate/Panel.txt", b"plain text payload\n", ASSET_GUID)]
     for path, data, guid in selected:
         _write_asset(root, path, data, guid)
-    finish(root, dict(schemaVersion=1, targetProfile="unity-6000.6.2f1-ugui", namespace="test-game",
+    finish(root, dict(schemaVersion=1, targetProfile="unity-6000.7.1f1-ugui", namespace="test-game",
                       projectLayout=LAYOUT_V2, scopeMode="whole-input", diagnostics=[]))
     return root
 

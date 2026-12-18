@@ -5,7 +5,7 @@ from grea.recovery.sources.compiled import ParseError
 
 
 def bridge(value=1, field='m_DynamicOccludee', typ='LineRenderer', cid=120, schema=None, versions=None):
-    return renderer_scalar_mapping(typ, cid, versions or ['2021.3.30f1'], '6000.6.2f1', field, value,
+    return renderer_scalar_mapping(typ, cid, versions or ['2021.3.30f1'], '6000.7.1f1', field, value,
         schema if schema is not None else dict(name=field, type='UInt8', byteSize=1, children=[]))
 
 

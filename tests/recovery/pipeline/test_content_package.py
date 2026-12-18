@@ -7,14 +7,14 @@ from grea.recovery.pipeline import content_package
 
 def test_enable_pins_yooasset_once_and_references_it_from_the_source_runtime(tmp_path):
     (tmp_path / 'Packages').mkdir()
-    (tmp_path / 'Packages/manifest.json').write_text(json.dumps(dict(dependencies={'com.unity.ugui': '2.6.0'})))
+    (tmp_path / 'Packages/manifest.json').write_text(json.dumps(dict(dependencies={'com.unity.ugui': '2.7.0'})))
     asmdef = tmp_path / 'Assets/Game/Scripts/SourcePackage/GreaRecovery.SourcePackage.asmdef'
     asmdef.parent.mkdir(parents=True)
     asmdef.write_text(json.dumps(dict(name='GreaRecovery.SourcePackage', references=['Grea.Gameplay.Callbacks'])))
     for _ in range(2):  # idempotent: a second call changes nothing
         content_package.enable(tmp_path)
     manifest = json.loads((tmp_path / 'Packages/manifest.json').read_text())
-    assert manifest['dependencies'] == {'com.unity.ugui': '2.6.0', 'com.tuyoogame.yooasset': (
+    assert manifest['dependencies'] == {'com.unity.ugui': '2.7.0', 'com.tuyoogame.yooasset': (
         'https://github.com/tuyoogame/YooAsset.git?path=Assets/YooAsset#3b4cfb36cc2e81b9558ab74d65fee2cf2eac2804')}
     assert json.loads(asmdef.read_text())['references'] == ['Grea.Gameplay.Callbacks', 'YooAsset']
     assert '3b4cfb36cc2e81b9558ab74d65fee2cf2eac2804' in (tmp_path / 'Docs/THIRD-PARTY.md').read_text()

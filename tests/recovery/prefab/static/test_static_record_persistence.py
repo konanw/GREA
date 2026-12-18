@@ -13,14 +13,14 @@ ROOT = Path(__file__).resolve().parents[4]
 
 class UnityStaticRecordPersistenceTests(unittest.TestCase):
     def test_unity_sdk_compiles_static_field_binder_without_starting_editor(self):
-        sdk = Path("/Applications/Unity/Hub/Editor/6000.6.2f1/Unity.app/Contents/Resources/Scripting/DotNetSdk/sdk/8.0.318/Roslyn/bincore/csc.dll")
+        sdk = Path("/Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents/Resources/Scripting/DotNetSdk/sdk/8.0.318/Roslyn/bincore/csc.dll")
         reference_path = os.environ.get("GREA_RECOVERY_UNITY_TEST_REFERENCE_RSP")
         if not reference_path:
             self.skipTest("Set GREA_RECOVERY_UNITY_TEST_REFERENCE_RSP for the local Unity SDK compile probe")
         references = Path(reference_path)
         dotnet = shutil.which("dotnet")
         if not sdk.is_file() or not references.is_file() or not dotnet:
-            self.skipTest("Unity 6000.6.2f1 C# SDK and reference response are required")
+            self.skipTest("Unity 6000.7.1f1 C# SDK and reference response are required")
         with tempfile.TemporaryDirectory() as directory:
             directory = Path(directory)
             output = directory / "UnityStaticFields.dll"

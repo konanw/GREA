@@ -94,7 +94,7 @@ namespace Grea.UnitySource
         }
 
 
-        const string ParticleBounceProfile = "ParticleSystem-Bounce-Constant-disabled-2021.3.30f1-to-6000.6.2f1-v2";
+        const string ParticleBounceProfile = "ParticleSystem-Bounce-Constant-disabled-2021.3.30f1-to-6000.7.1f1-v2";
         [Serializable] sealed class ParticleRepresentationEvidence
         {
             public string sourceId, profile, phase, comparison, serializedSignature;
@@ -129,7 +129,7 @@ namespace Grea.UnitySource
         {
             if (String.IsNullOrEmpty(plan.particleBounceProfile)) return;
             if (plan.particleBounceProfile != ParticleBounceProfile || component.GetType() != typeof(ParticleSystem) ||
-                plan.type != "UnityEngine.ParticleSystem" || plan.assembly != "UnityEngine.ParticleSystemModule" || Application.unityVersion != "6000.6.2f1")
+                plan.type != "UnityEngine.ParticleSystem" || plan.assembly != "UnityEngine.ParticleSystemModule" || Application.unityVersion != "6000.7.1f1")
                 throw new InvalidOperationException("Unsupported ParticleSystem representation profile/type/version");
             var particle = (ParticleSystem)component;
             var collision = particle.collision;
@@ -376,8 +376,8 @@ namespace Grea.UnitySource
             int exit = 1;
             try
             {
-                if (Application.unityVersion != "6000.6.2f1")
-                    throw new InvalidOperationException("Exact Unity 6000.6.2f1 is required; actual=" + Application.unityVersion);
+                if (Application.unityVersion != "6000.7.1f1")
+                    throw new InvalidOperationException("Exact Unity 6000.7.1f1 is required; actual=" + Application.unityVersion);
                 if (EditorApplication.isCompiling || EditorApplication.isUpdating)
                     throw new InvalidOperationException("Editor compilation/import is still active");
 
@@ -838,7 +838,7 @@ namespace Grea.UnitySource
                             ActualSourceUiBaseChainMatches(actualType,evidence.sourceBaseChain);
                         sourceVerified=identityMatches&&typeChainMatches&&evidence.contract=="grea-recovery-unity-source-ui-static-evidence/1"&&
                             !evidence.sourceCodeExecuted&&evidence.targetRenderingIsSeparate&&
-                            evidence.nativeSchemaVersion=="source-2021.3.30f1_target-6000.6.2f1_ugui-2.6.0"&&
+                            evidence.nativeSchemaVersion=="source-2021.3.30f1_target-6000.7.1f1_ugui-2.7.0"&&
                             evidence.staticSemanticsProven&&evidence.status=="source-static-behavior-neutral"&&
                             evidence.sourceMethodInventoryProvenanceStatus=="verified-independent-original-method-inventory"&&
                             evidence.methodInventoryStatus=="complete-empty"&&evidence.sourceMethodCount==0&&IsSha256(evidence.sourceDeclarationSha256);
@@ -1680,7 +1680,7 @@ namespace Grea.UnitySource
         static void ValidatePlan(Plan plan)
         {
             if (plan == null || plan.schemaVersion != 1) throw new InvalidOperationException("Plan schemaVersion 1 required");
-            if (plan.targetUnityVersion != "6000.6.2f1") throw new InvalidOperationException("Plan targetUnityVersion must be 6000.6.2f1");
+            if (plan.targetUnityVersion != "6000.7.1f1") throw new InvalidOperationException("Plan targetUnityVersion must be 6000.7.1f1");
             if (plan.roots == null || plan.roots.Length == 0 || plan.roots.Length > MaxRoots)
                 throw new InvalidOperationException("Plan roots count is empty or exceeds the bounded limit");
             if (!IsReadbackRelative(plan.outputRelative)) throw new InvalidOperationException("outputRelative must be a safe Analysis/Readback child path");

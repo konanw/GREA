@@ -25,7 +25,7 @@ class UnityPackageRequirementsTests(unittest.TestCase):
         self.target = self.root / "target"
         self.editor = self.root / "Unity.app"
         self.evidence_path = self.root / "evidence.json"
-        self._project(self.source, "2.6.0")
+        self._project(self.source, "2.7.0")
         self._project(self.target, "2.0.0")
         self._editor()
         self._cache(self.source)
@@ -37,34 +37,34 @@ class UnityPackageRequirementsTests(unittest.TestCase):
 
     def _project(self, root, requested):
         write_json(root / "Packages/manifest.json", {"dependencies": {"com.unity.ugui": requested}})
-        ugui = {"version": "2.6.0", "depth": 0, "source": "builtin", "dependencies": {
+        ugui = {"version": "2.7.0", "depth": 0, "source": "builtin", "dependencies": {
             "com.unity.modules.ui": "1.0.0"}}
         dep = {"version": "1.0.0", "depth": 1, "source": "builtin", "dependencies": {}}
         write_json(root / "Packages/packages-lock.json", {"dependencies": {
             "com.unity.ugui": ugui, "com.unity.modules.ui": dep}})
         (root / "ProjectSettings").mkdir(parents=True, exist_ok=True)
         (root / "ProjectSettings/ProjectVersion.txt").write_text(
-            "m_EditorVersion: 6000.6.2f1\nm_EditorVersionWithRevision: 6000.6.2f1 (770e33f6875c)\n",
+            "m_EditorVersion: 6000.7.1f1\nm_EditorVersionWithRevision: 6000.7.1f1 (770e33f6875c)\n",
             encoding="utf-8")
 
     def _editor(self):
-        info = {"CFBundleShortVersionString": "Unity version 6000.6.2f1",
-                "CFBundleVersion": "6000.6.2f1", "UnityBuildNumber": "770e33f6875c"}
+        info = {"CFBundleShortVersionString": "Unity version 6000.7.1f1",
+                "CFBundleVersion": "6000.7.1f1", "UnityBuildNumber": "770e33f6875c"}
         path = self.editor / "Contents/Info.plist"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(plistlib.dumps(info))
         base = self.editor / "Contents/Resources/PackageManager/BuiltInPackages"
-        ugui = {"name": "com.unity.ugui", "version": "2.6.0",
+        ugui = {"name": "com.unity.ugui", "version": "2.7.0",
                 "dependencies": {"com.unity.modules.ui": "1.0.0"}}
         module = {"name": "com.unity.modules.ui", "version": "1.0.0", "dependencies": {}}
         write_json(base / "com.unity.ugui/package.json", ugui)
         write_json(base / "com.unity.ugui/Runtime/Canvas.cs", {"text": "same"})
         write_json(base / "com.unity.modules.ui/package.json", module)
         pm = self.editor / "Contents/Resources/PackageManager/Editor/manifest.json"
-        write_json(pm, {"packages": {"com.unity.ugui": {"version": "2.6.0"}}})
+        write_json(pm, {"packages": {"com.unity.ugui": {"version": "2.7.0"}}})
 
     def _cache(self, root):
-        package = {"name": "com.unity.ugui", "version": "2.6.0",
+        package = {"name": "com.unity.ugui", "version": "2.7.0",
                    "dependencies": {"com.unity.modules.ui": "1.0.0"},
                    "_fingerprint": "a" * 40}
         path = root / "Library/PackageCache/com.unity.ugui@aaaaaaaaaaaa"
@@ -73,7 +73,7 @@ class UnityPackageRequirementsTests(unittest.TestCase):
 
     def _evidence(self):
         rows = []
-        for root, requested in ((self.source, "2.6.0"), (self.target, "2.0.0")):
+        for root, requested in ((self.source, "2.7.0"), (self.target, "2.0.0")):
             manifest_raw = (root / "Packages/manifest.json").read_bytes()
             lock_raw = (root / "Packages/packages-lock.json").read_bytes()
             project_raw = (root / "ProjectSettings/ProjectVersion.txt").read_bytes()
@@ -97,12 +97,12 @@ class UnityPackageRequirementsTests(unittest.TestCase):
 
     def test_verified_ugui_builtin_override(self):
         requirements, conflicts = resolve_requirements(
-            self.source, self.target, "unity-6000.6.2f1-ugui", source_project=self.source,
+            self.source, self.target, "unity-6000.7.1f1-ugui", source_project=self.source,
             editor_path=self.editor, evidence=self.evidence)
         self.assertEqual([], conflicts)
         self.assertEqual("verified", requirements["status"])
         row = requirements["resolvedPackages"]["com.unity.ugui"]
-        self.assertEqual(("2.0.0", "2.6.0", "builtin"),
+        self.assertEqual(("2.0.0", "2.7.0", "builtin"),
                          (row["requestedTarget"], row["resolvedVersion"], row["source"]))
         self.assertEqual(str(self.target / "Library/PackageCache/com.unity.ugui@aaaaaaaaaaaa"), row["targetRoot"])
 
@@ -110,7 +110,7 @@ class UnityPackageRequirementsTests(unittest.TestCase):
         path = self.target / "Library/PackageCache/com.unity.ugui@aaaaaaaaaaaa/Runtime/Canvas.cs"
         path.write_text("drift", encoding="utf-8")
         requirements, conflicts = resolve_requirements(
-            self.source, self.target, "6000.6.2f1", source_project=self.source,
+            self.source, self.target, "6000.7.1f1", source_project=self.source,
             editor_path=self.editor, evidence=self.evidence)
         self.assertEqual("blocked", requirements["status"])
         self.assertIn(conflicts[0]["code"], {"PACKAGE_CACHE_DIFFERENT", "PACKAGE_BUILTIN_BYTES", "PACKAGE_EVIDENCE_CACHE_DRIFT"})
@@ -121,7 +121,7 @@ class UnityPackageRequirementsTests(unittest.TestCase):
             write_json(root / "Packages/packages-lock.json", {"dependencies": {
                 "com.example.registry": {"version": version, "depth": 0, "source": "registry",
                                          "url": "https://packages.example", "dependencies": {}}}})
-        requirements, conflicts = resolve_requirements(self.source, self.target, "6000.6.2f1",
+        requirements, conflicts = resolve_requirements(self.source, self.target, "6000.7.1f1",
                                                          source_project=self.source, editor_path=self.editor)
         self.assertEqual("blocked", requirements["status"])
         self.assertTrue(any(row.get("kind") in {"requestedVersion", "resolvedPackage"} for row in conflicts))
@@ -132,19 +132,19 @@ class UnityPackageRequirementsTests(unittest.TestCase):
             del lock["dependencies"]["com.unity.modules.ui"]
             write_json(root / "Packages/packages-lock.json", lock)
         requirements, conflicts = resolve_requirements(
-            self.source, self.target, "6000.6.2f1", source_project=self.source,
+            self.source, self.target, "6000.7.1f1", source_project=self.source,
             editor_path=self.editor, evidence=self.evidence)
         self.assertEqual("blocked", requirements["status"])
         self.assertEqual("PACKAGE_LOCK_MISSING", conflicts[0]["code"])
 
     def test_incoming_bytes_must_match_explicit_source_project(self):
         incoming = self.root / "incoming"
-        self._project(incoming, "2.6.0")
+        self._project(incoming, "2.7.0")
         (incoming / "ProjectSettings/ProjectVersion.txt").write_text(
-            "m_EditorVersion: 6000.6.2f1\nm_EditorVersionWithRevision: 6000.6.2f1 (different)\n",
+            "m_EditorVersion: 6000.7.1f1\nm_EditorVersionWithRevision: 6000.7.1f1 (different)\n",
             encoding="utf-8")
         requirements, conflicts = resolve_requirements(
-            incoming, self.target, "6000.6.2f1", source_project=self.source,
+            incoming, self.target, "6000.7.1f1", source_project=self.source,
             editor_path=self.editor, evidence=self.evidence)
         self.assertEqual("blocked", requirements["status"])
         self.assertEqual("PACKAGE_INCOMING_SOURCE_DRIFT", conflicts[0]["code"])
@@ -158,7 +158,7 @@ class UnityPackageRequirementsTests(unittest.TestCase):
             "m_EditorVersion: 6000.5.0f1\nm_EditorVersionWithRevision: 6000.5.0f1 (old)\n",
             encoding="utf-8")
         requirements, conflicts = resolve_requirements(
-            self.source, self.target, "6000.6.2f1", source_project=self.source,
+            self.source, self.target, "6000.7.1f1", source_project=self.source,
             editor_path=self.editor, evidence=self.evidence)
         self.assertEqual("PACKAGE_EDITOR_REVISION", conflicts[0]["code"])
 
@@ -168,7 +168,7 @@ class UnityPackageRequirementsTests(unittest.TestCase):
                 write_json(self.target / "Packages/manifest.json",
                            {"dependencies": {"com.unity.ugui": requested}})
                 requirements, conflicts = resolve_requirements(
-                    self.source, self.target, "6000.6.2f1", source_project=self.source,
+                    self.source, self.target, "6000.7.1f1", source_project=self.source,
                     editor_path=self.editor, evidence=self.evidence)
                 self.assertEqual("blocked", requirements["status"])
                 self.assertEqual("PACKAGE_BUILTIN_OVERRIDE_SHAPE", conflicts[0]["code"])
@@ -181,7 +181,7 @@ class UnityPackageRequirementsTests(unittest.TestCase):
         self.evidence_path.write_bytes(raw)
         bad_evidence = {"path": str(self.evidence_path), "sha256": sha(raw)}
         requirements, conflicts = resolve_requirements(
-            self.source, self.target, "6000.6.2f1", source_project=self.source,
+            self.source, self.target, "6000.7.1f1", source_project=self.source,
             editor_path=self.editor, evidence=bad_evidence)
         self.assertEqual("PACKAGE_EVIDENCE_CACHE_PATH", conflicts[0]["code"])
 

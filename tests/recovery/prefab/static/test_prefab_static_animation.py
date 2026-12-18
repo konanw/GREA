@@ -107,7 +107,7 @@ class PrefabStaticAnimationTests(unittest.TestCase):
         plan = {
             "sourceManifestPath": "/frozen/source-manifest.json",
             "sourceManifestSha256": "e" * 64,
-            "targetProfile": "unity-6000.6.2f1",
+            "targetProfile": "unity-6000.7.1f1",
             "components": [self.component],
         }
         with tempfile.TemporaryDirectory() as tmp:
@@ -207,7 +207,7 @@ class PrefabStaticAnimationTests(unittest.TestCase):
             def path(self, sid, kind, suffix, metadata=None):
                 return "Assets/Animations/Idle.anim"
 
-        result = plan_source_asset_animation_clips(ir, [self.clip_id], "unity-6000.6.2f1", Naming())
+        result = plan_source_asset_animation_clips(ir, [self.clip_id], "unity-6000.7.1f1", Naming())
         spec = result["clips"][0]
         self.assertTrue(spec["assetOnly"])
         self.assertIsNone(spec["root"])

@@ -25,20 +25,20 @@ def objects(env):
 
 class ContainerFactsTests(unittest.TestCase):
     def test_reads_bundle_format_and_revision_from_the_plain_header(self):
-        self.assertEqual(formats.container_facts(unityfs(8, '6000.6.2f1')),
-                         dict(container='UnityFS', bundleFormat=8, unityRevision='6000.6.2f1'))
+        self.assertEqual(formats.container_facts(unityfs(8, '6000.7.1f1')),
+                         dict(container='UnityFS', bundleFormat=8, unityRevision='6000.7.1f1'))
         self.assertEqual(formats.container_facts(b'UnityWebData1.0\0' + bytes(8)), dict(container='UnityWebData1.0'))
         self.assertEqual(formats.container_facts(bytes(48))['container'], 'serialized')
 
     def test_only_unity_6000_5_and_later_go_through_the_export_rewrite(self):
         self.assertFalse(formats.needs_export_compat(unityfs(8, '2021.3.30f1')))
         self.assertFalse(formats.needs_export_compat(unityfs(8, '6000.4.1f1')))
-        self.assertTrue(formats.needs_export_compat(unityfs(8, '6000.6.2f1')))
+        self.assertTrue(formats.needs_export_compat(unityfs(8, '6000.7.1f1')))
         # A stripped header falls back to the versions the serialized files recorded.
         self.assertFalse(formats.needs_export_compat(unityfs(8, '0.0.0')))
         self.assertFalse(formats.needs_export_compat(b'UnityWebData1.0\0', ['2021.3.30f1']))
-        self.assertTrue(formats.needs_export_compat(b'UnityWebData1.0\0', ['2021.3.30f1', '6000.6.2f1']))
-        self.assertTrue(formats.needs_export_compat(unityfs(8, '0.0.0'), lambda: ['6000.6.2f1']))
+        self.assertTrue(formats.needs_export_compat(b'UnityWebData1.0\0', ['2021.3.30f1', '6000.7.1f1']))
+        self.assertTrue(formats.needs_export_compat(unityfs(8, '0.0.0'), lambda: ['6000.7.1f1']))
         self.assertFalse(formats.needs_export_compat(unityfs(8, '2021.3.30f1'), lambda: self.fail('header decides')))
 
 
@@ -61,8 +61,8 @@ class UnsupportedSourceTests(unittest.TestCase):
         error = struct.error('iterative unpacking requires a buffer of a multiple of 32 bytes')
         with self.fake(error):
             with self.assertRaises(formats.UnsupportedUnitySource) as caught:
-                formats.load(unityfs(8, '6000.6.2f1'))
-        self.assertIn('6000.6.2f1', str(caught.exception))
+                formats.load(unityfs(8, '6000.7.1f1'))
+        self.assertIn('6000.7.1f1', str(caught.exception))
         self.assertIs(caught.exception.__cause__, error)
 
     def test_failures_on_verified_versions_keep_their_own_error(self):
@@ -99,7 +99,7 @@ class Unity6000FixtureTests(unittest.TestCase):
         env = formats.load(FIXTURE.read_bytes())
         self.assertEqual(objects(env), FIXTURE_OBJECTS)
         self.assertEqual({f.header.version for f in env.assets}, {23})
-        self.assertEqual({str(f.unity_version) for f in env.assets}, {'6000.6.2f1'})
+        self.assertEqual({str(f.unity_version) for f in env.assets}, {'6000.7.1f1'})
 
     def test_type_trees_stored_outside_the_file_are_refused(self):
         env = formats.load(FIXTURE.read_bytes())

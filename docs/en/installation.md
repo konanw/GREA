@@ -84,9 +84,11 @@ Install these yourself and follow their licenses:
 
 | Software | Used for |
 | --- | --- |
-| Unity 6000.6.2f1 | Importing converted projects and building games |
+| Unity 6000.7.1f1 | Importing converted projects and building games |
 | Spine runtime 4.3 | Playing Spine animations. Put the folder of the runtime in the `GREA_SPINE43_RUNTIME` environment variable; the required layout is described under `GREA_SPINE43_RUNTIME` in [Cocos to Unity mapping](../../plugin/skills/grea-recover/references/Cocos到Unity映射.md) (Chinese) |
 | Cocos Creator | Its type declarations, for code analysis of some Cocos sources |
+
+GREA supports Unity 6000.7.1f1 only. After upgrading from GREA 2.1.x, which supported 6000.6, saved intermediate recovery results are computed again; a project saved with 6000.6 has to be upgraded to 6000.7.1f1 in a copy first, and the upgrade cannot be undone.
 
 To use a tool you installed yourself, write a configuration file like [`providers.example.json`](../../providers.example.json) and put its path in the `GREA_PROVIDERS` environment variable.
 

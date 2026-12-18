@@ -136,7 +136,7 @@ REFERENCE = {
                   'targetPlatform': 'macOS', 'architecture': 'arm64', 'scriptingBackend': 'Mono',
                   'packages': {'com.unity.render-pipelines.universal': URP_VERSION, 'com.unity.ugui': UGUI_VERSION}},
     'assetBackend': 'catalog', 'template': {'id': TEMPLATE_ID, 'version': TEMPLATE_VERSION},
-    'evidence': {'editorAndPackageMetadata': 'observed_on_2026-10-13', 'staticPlanning': 'synthetic_tests',
+    'evidence': {'editorAndPackageMetadata': 'observed_on_2026-12-18', 'staticPlanning': 'synthetic_tests',
                  'editor': 'not_run', 'playMode': 'not_run', 'player': 'not_run', 'generation': 'not_run'},
 }
 
@@ -157,7 +157,7 @@ def capability_matrix():
             'profileRecipes': [{'id':'modern-ui-v1','version':'0.1.0','status':'candidate','renderPipeline':'builtin','ui':'ugui-tmp','input':'input-system','editor':UNITY_EDITOR,'definition':'tools/unity/profiles/modern-ui/profile.json','scope':'Opt-in sample preparation only; not a supported plan_unity_project generation override.'}],
             'referenceGames': [{
                 'id': 'signal-garden', 'version': '1.0.0',
-                'editor': UNITY_EDITOR, 'urp': URP_VERSION, 'ugui': UGUI_VERSION,
+                'editor': '6000.6.2f1', 'urp': '17.6.0', 'ugui': '2.6.0',
                 'testFramework': '1.8.0', 'frameworkPackages': '0.2.0',
                 'template': {'id': 'grea-minimal-2d', 'version': '0.1.0'},
                 'target': 'macOS', 'architecture': 'arm64', 'backend': 'Mono',
@@ -166,7 +166,7 @@ def capability_matrix():
                 'scope': 'Self-authored reference only; human Player input and scoped output evidence. No original-game parity, offline restore or other platform/backend claim.'
             }, {
                 'id': 'signal-garden', 'version': '1.0.1',
-                'editor': UNITY_EDITOR, 'urp': URP_VERSION, 'ugui': UGUI_VERSION,
+                'editor': '6000.6.2f1', 'urp': '17.6.0', 'ugui': '2.6.0',
                 'testFramework': '1.8.0', 'frameworkPackages': '0.2.1',
                 'template': {'id': 'grea-minimal-2d', 'version': '0.1.0'},
                 'target': 'macOS', 'architecture': 'arm64', 'backend': 'Mono',

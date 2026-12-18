@@ -12,7 +12,7 @@ def fixture(tmp_path):
         f=p/name;f.parent.mkdir(parents=True,exist_ok=True);f.write_text(data, newline="\n");return f
     clip=write('Assets/Game/Content/Audio/Sfx/clip.wav','pcm');write(clip.relative_to(p).as_posix()+'.meta','guid: '+'1'*32)
     mixer=write('Assets/Game/Content/Audio/Mixers/Main.mixer','native mixer');write(mixer.relative_to(p).as_posix()+'.meta','guid: '+'2'*32)
-    write('ProjectSettings/ProjectVersion.txt','m_EditorVersion: 6000.6.2f1\n')
+    write('ProjectSettings/ProjectVersion.txt','m_EditorVersion: 6000.7.1f1\n')
     audio=write('audio.json',json.dumps({'records':[dict(identity='cab:1',target=clip.relative_to(p).as_posix(),sha256=routing.digest(clip))]}))
     mix=write('mixer.json',json.dumps(dict(target=mixer.relative_to(p).as_posix(),sha256=routing.digest(mixer),verified=dict(groups=[dict(groupId='master',name='Master',fileId=1,children=['music']),dict(groupId='music',name='Music',fileId=2,children=[])]))))
     evidence=write('evidence.json','source evidence')

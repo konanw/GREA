@@ -60,7 +60,7 @@ public static class SourceVerifier {
         var result=new Result { status="failed",unityVersion=Application.unityVersion,saved=false };
         int exitCode=1;
         try {
-            if(Application.unityVersion!="6000.6.2f1")throw new Exception("Exact Unity 6000.6.2f1 required");
+            if(Application.unityVersion!="6000.7.1f1")throw new Exception("Exact Unity 6000.7.1f1 required");
             var spec=JsonUtility.FromJson<Spec>(File.ReadAllText(File.Exists("Analysis/Plans/native-check-spec.json")||!File.Exists("Analysis/native-check-spec.json")?"Analysis/Plans/native-check-spec.json":"Analysis/native-check-spec.json"));
             if(!spec.prefabPath.StartsWith("Assets/",StringComparison.Ordinal) || spec.prefabPath.Contains("..") || !spec.prefabPath.EndsWith(".prefab",StringComparison.Ordinal)) throw new Exception("Unsafe prefab path");
             if(spec.budgetSeconds<1 || spec.budgetSeconds>1200)throw new Exception("Invalid method budget");

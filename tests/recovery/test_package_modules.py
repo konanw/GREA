@@ -131,7 +131,7 @@ class NativeResourceFreezeTests(unittest.TestCase):
             folder=base/'Analysis/Readback/Prefabs';folder.mkdir(parents=True)
             (folder/(guid+'.json')).write_text(json.dumps(row,indent=4))
             doc=dict(launchScene=dict(path='Assets/Game/Scenes/Source/game.unity'),importPlanSha256=sha(plan_raw),
-                     sourceManifestSha256=plan['sourceManifestSha256'],status='imported',unityVersion='6000.6.2f1',missingScripts=0,
+                     sourceManifestSha256=plan['sourceManifestSha256'],status='imported',unityVersion='6000.7.1f1',missingScripts=0,
                      editableRoundtrip=True,sceneReopened=True,nativeScope='source-node-subset',sourceGraphVerification='saved-source-node-subset',
                      nativeFiles=[dict(path=spec['path'],sha256=sha(read(prefab))),dict(path=spec['path']+'.meta',sha256=sha(read(meta)))],
                      sourcePrefabs=[row])
@@ -169,9 +169,9 @@ class NativeResourceFreezeTests(unittest.TestCase):
             base=root/'base/UnityProject';pin=sha(read(base/'manifest.json'))
             added=base/'Assets/Game/Content/Prefabs/Test/Native.prefab';added.parent.mkdir(parents=True,exist_ok=True);added.write_bytes(b'fixture saved identity only; no Unity proof claimed')
             (base/'ProjectSettings/EditorSettings.asset').write_bytes(b'fixture editor state')
-            (base/'ProjectSettings/ProjectVersion.txt').write_bytes(b'm_EditorVersion: 6000.6.2f1\nm_EditorVersionWithRevision: fixture\n')
+            (base/'ProjectSettings/ProjectVersion.txt').write_bytes(b'm_EditorVersion: 6000.7.1f1\nm_EditorVersionWithRevision: fixture\n')
             rb=base/'Analysis/Readback/editor-readback.json';rb.parent.mkdir(parents=True,exist_ok=True)
-            write_json(rb,dict(importPlanSha256=sha(read(base/'Assets/Game/Editor/Conversion/import-plan.json')),sourceManifestSha256=load(read(base/'Assets/Game/Editor/Conversion/import-plan.json')).get('sourceManifestSha256'),status='imported',unityVersion='6000.6.2f1',missingScripts=0,editableRoundtrip=True,sceneReopened=True,nativeScope='source-node-subset',sourceGraphVerification='saved-source-node-subset',nativeFiles=[dict(path=added.relative_to(base).as_posix(),sha256=sha(read(added)))]))
+            write_json(rb,dict(importPlanSha256=sha(read(base/'Assets/Game/Editor/Conversion/import-plan.json')),sourceManifestSha256=load(read(base/'Assets/Game/Editor/Conversion/import-plan.json')).get('sourceManifestSha256'),status='imported',unityVersion='6000.7.1f1',missingScripts=0,editableRoundtrip=True,sceneReopened=True,nativeScope='source-node-subset',sourceGraphVerification='saved-source-node-subset',nativeFiles=[dict(path=added.relative_to(base).as_posix(),sha256=sha(read(added)))]))
             result=freeze_native_resources(base,pin,sha(read(rb)),root/'frozen')
             self.assertEqual(result['nativeFiles'],1);self.assertEqual(read(root/'frozen'/added.relative_to(base)),read(added))
             _,m,files,_=snapshot(root/'frozen');verify(root/'frozen',files)

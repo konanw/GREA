@@ -18,7 +18,7 @@ def source():
     return obj, fields
 
 
-def bridge(obj, fields, versions=None, target='6000.6.2f1'):
+def bridge(obj, fields, versions=None, target='6000.7.1f1'):
     return bounce_constant_profile(obj, versions or ['2021.3.30f1'], target, fields)
 
 
@@ -50,9 +50,9 @@ def test_conditions_never_expand_silently(change):
     with pytest.raises(ParseError, match='UNITY_PREFAB_PARTICLE_PROFILE_CONDITION'): bridge(obj,fields)
 
 
-@pytest.mark.parametrize('versions,target,cid', [(['2022.3.1f1'],'6000.6.2f1',198),
-    (['2021.3.30f1','2021.3.30f1'],'6000.6.2f1',198),(['2021.3.30f1'],'6000.6.1f1',198),
-    (['2021.3.30f1'],'6000.6.2f1',199)])
+@pytest.mark.parametrize('versions,target,cid', [(['2022.3.1f1'],'6000.7.1f1',198),
+    (['2021.3.30f1','2021.3.30f1'],'6000.7.1f1',198),(['2021.3.30f1'],'6000.6.1f1',198),
+    (['2021.3.30f1'],'6000.7.1f1',199)])
 def test_exact_versions_and_builtin_type_are_required(versions,target,cid):
     obj,fields=source();obj['classId']=cid
     with pytest.raises(ParseError,match='UNITY_PREFAB_PARTICLE_PROFILE_VERSION'):bridge(obj,fields,versions,target)

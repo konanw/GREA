@@ -66,7 +66,7 @@ def binding_fixture(tmp_path):
     slider_rel = "Runtime/UGUI/UI/Core/Slider.cs"
     image_rel = "Runtime/UGUI/UI/Core/Image.cs"
     slider_raw, image_raw = SLIDER_CS.encode(), IMAGE_CS.encode()
-    write(root / "package.json", json.dumps({"name": "com.unity.ugui", "version": "2.6.0"}).encode())
+    write(root / "package.json", json.dumps({"name": "com.unity.ugui", "version": "2.7.0"}).encode())
     write(root / "Runtime/UGUI/UnityEngine.UI.asmdef", json.dumps({"name": "UnityEngine.UI"}).encode())
     write(root / slider_rel, slider_raw)
     slider_guid = "1" * 32

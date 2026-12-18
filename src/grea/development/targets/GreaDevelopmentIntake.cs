@@ -196,7 +196,7 @@ public static class GreaDevelopmentIntake {
             string encoded=Environment.GetEnvironmentVariable("GREA_DEVELOPMENT_INTAKE_JOB_BASE64");if(String.IsNullOrEmpty(encoded)||encoded.Length>65536)throw new Exception("Explicit intake job required");
             var path=new System.Text.UTF8Encoding(false,true).GetString(Convert.FromBase64String(encoded));job=JsonUtility.FromJson<Job>(File.ReadAllText(path));
             root=Path.GetFullPath(job.targetRoot).TrimEnd(Path.DirectorySeparatorChar);
-            if(Application.unityVersion!="6000.6.2f1"||root!=Path.GetFullPath(Directory.GetParent(Application.dataPath).FullName).TrimEnd(Path.DirectorySeparatorChar))throw new Exception("Wrong Editor/project");
+            if(Application.unityVersion!="6000.7.1f1"||root!=Path.GetFullPath(Directory.GetParent(Application.dataPath).FullName).TrimEnd(Path.DirectorySeparatorChar))throw new Exception("Wrong Editor/project");
             report=new Report{status="running",mode=job.mode,planSha256=job.planSha256};report.retainedAssemblies=GreaDevelopmentAdoption.CheckIntakeRetainedAssemblies(job.retainedAssemblies,job.targetRoot);report.engineObjects=GreaDevelopmentAdoption.CheckIntakeEngineObjects(job.engineObjects);Scripts();Dependencies();NewScripts();
             if((job.newScripts??new NewScript[0]).Length>0 && job.mode!="preflight" && (job.mode!="rollback-check" || File.Exists(Path.Combine(job.stage,"intake-watchers-before.json"))))report.watcherCheck=GreaDevelopmentAdoption.CheckIntakeWatcherBoundary(job.stage,job.planSha256,job.mode,job.watcherBeforeSha256,job.watcherCompiledSha256);
             if(job.mode!="preflight"&&job.mode!="verify"&&job.mode!="rollback-check"&&job.mode!="code-check")throw new Exception("Unknown intake gate");

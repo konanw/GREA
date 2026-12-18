@@ -11,8 +11,9 @@ from ..layout import standard
 from ..layout.standard import VERSION
 from ..layout.standard import find_analysis
 from grea.kernel.legacy_names import IDENTITY_SALT
+from grea.kernel.unity_version import PROJECT_VERSION_TEXT, UGUI_VERSION, UNITY_EDITOR, UNITY_PROFILE
 
-PROFILE = 'unity-6000.6.2f1-ugui'
+PROFILE = UNITY_PROFILE
 
 
 def guid(namespace, identity):
@@ -825,7 +826,7 @@ def _export_verified(plan_path, output, p, plan_hash, label_profile=None):
     instruction['sourceProfile']=p.get('sourceProfile')
     instruction['staticTimeMaterialsJson']=encoded(p['staticTimeMaterials']).decode('utf-8') if p.get('staticTimeMaterials') else None
     instruction['spriteOutlineBindingJson']=encoded(p['spriteOutlineBinding']).decode('utf-8') if p.get('spriteOutlineBinding') else None
-    instruction['tmpResources']=dict(packageName='com.unity.ugui',packageVersion='2.6.0',resource='Package Resources/TMP Essential Resources.unitypackage',importMode='package-completion-callback')
+    instruction['tmpResources']=dict(packageName='com.unity.ugui',packageVersion=UGUI_VERSION,resource='Package Resources/TMP Essential Resources.unitypackage',importMode='package-completion-callback')
     instruction['glyphReadback']='native-quad-padding-v1'
     instruction['sceneRoundtrip']=True
     instruction['sourcePrefabReadback']='native-layout-settled-v1'
@@ -851,11 +852,11 @@ def _export_verified(plan_path, output, p, plan_hash, label_profile=None):
         instruction['textures']=[dict(t,guid=guid(p['namespace'],t['id']))for t in instruction['textures']]
     write_json(out/standard.unity('importPlan'),instruction)
     write_json(out/standard.unity('outputPaths'),standard.unity_output_paths())
-    write_json(out/'Packages/manifest.json',dict(dependencies={'com.unity.ugui':'2.6.0',
+    write_json(out/'Packages/manifest.json',dict(dependencies={'com.unity.ugui':UGUI_VERSION,
                'com.unity.modules.ui':'1.0.0','com.unity.modules.imgui':'1.0.0','com.unity.modules.animation':'1.0.0',
                'com.unity.modules.audio':'1.0.0'}))
     embed_framework(out)
-    (out/'ProjectSettings/ProjectVersion.txt').write_text('m_EditorVersion: 6000.6.2f1\n', newline='\n')
+    (out/'ProjectSettings/ProjectVersion.txt').write_text(PROJECT_VERSION_TEXT, newline='\n')
     (out/'README.md').write_text('Unity 原生资源/UI候选，非可玩游戏。目录规范 '+VERSION+'（grea-recovery docs/PROJECT-SPEC.md）。\n\n'
         '打开后执行 Tools > GreaRecovery > Import Candidate。\n'
         '仅首次导入新候选；已生成 Prefab/Scene 存在时拒绝覆盖。\n'
@@ -921,6 +922,9 @@ def _export_verified(plan_path, output, p, plan_hash, label_profile=None):
                                        instances=derived['instances'], missingLanguageReferences=derived['missingLanguageReferences'])
     if named_atlases:
         report['namedSpriteAtlases']=named_atlases
+    # ugui 2.7 no longer brings in physics, physics2d and audio; name the ones the candidate's scripts use.
+    from grea.kernel import unity_modules
+    report['declaredModules']=unity_modules.declare(out,unity_modules.undeclared(out))
     write_json(find_analysis(out,'candidate.json'),report)
     return finish(out,report)
 
@@ -1304,7 +1308,7 @@ def verify(candidate, output, level='static', *, readback_pins=None):
         changed=not path.is_file() or fingerprint(path)!=expected
         if changed and level=='editor' and item['path']=='ProjectSettings/ProjectVersion.txt' and path.is_file():
             from .common import normalized_unity_version
-            changed=not normalized_unity_version(read(path),'6000.6.2f1')
+            changed=not normalized_unity_version(read(path),UNITY_EDITOR)
         if changed:
             diagnostics.append(diagnostic('GENERATED_FILE_CHANGED',item['path'],'Missing or modified generated file'))
     from ..identities import verify as verify_assigned

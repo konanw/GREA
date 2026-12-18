@@ -101,7 +101,7 @@ namespace GreaDevelopment.LegacyUiText
 
             try
             {
-                // UnityEngine.Event in Unity 6000.6.2f1 does not implement IDisposable.
+                // UnityEngine.Event in Unity 6000.7.1f1 does not implement IDisposable.
                 // Reuse one event object for the command instead of disposing a nonexistent handle.
                 var inputEvent = new Event();
                 for (int i = 0; i < actions.Count; i++)

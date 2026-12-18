@@ -9,7 +9,7 @@
     "buildRoot": "Build"
   },
   "toolchain": {
-    "editorVersion": "6000.6.2f1",
+    "editorVersion": "6000.7.1f1",
     "renderPipeline": "urp",
     "ui": "ugui",
     "input": "legacy",
@@ -17,8 +17,8 @@
     "architecture": "arm64",
     "scriptingBackend": "Mono",
     "packages": {
-      "com.unity.render-pipelines.universal": "17.6.0",
-      "com.unity.ugui": "2.6.0"
+      "com.unity.render-pipelines.universal": "17.7.0",
+      "com.unity.ugui": "2.7.0"
     }
   },
   "dependencyLock": {

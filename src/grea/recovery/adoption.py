@@ -107,7 +107,7 @@ def project_requirements(incoming,target,profile):
     if profile.startswith('unity-'):
         version_file=inside(target,'ProjectSettings/ProjectVersion.txt')
         version=version_file.read_text() if version_file.is_file() else ''
-        if not re.search(r'^m_EditorVersion: 6000\.6\.2f1\s*$',version,re.M):
+        if not re.search(r'^m_EditorVersion: '+re.escape(UNITY_EDITOR)+r'\s*$',version,re.M):
             conflicts.append(dict(identity='project-version',reason='target-editor-version',current=None,desired=UNITY_EDITOR))
         for relative in ('Packages/manifest.json','ProjectSettings/ProjectVersion.txt'):
             file=inside(target,relative);observed[relative]=digest_file(file) if file.is_file() else None

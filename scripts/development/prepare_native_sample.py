@@ -10,7 +10,7 @@ if root.exists():
 (root/'Assets/Game/Scripts').mkdir(parents=True)
 (root/'ProjectSettings').mkdir()
 (root/'Packages').mkdir()
-(root/'ProjectSettings/ProjectVersion.txt').write_text('m_EditorVersion: 6000.6.2f1\n')
+(root/'ProjectSettings/ProjectVersion.txt').write_text('m_EditorVersion: 6000.7.1f1\n')
 (root/'Packages/manifest.json').write_text(json.dumps({'dependencies':{'com.unity.ugui':'2.0.0','com.unity.nuget.newtonsoft-json':'3.2.2','com.unity.modules.imageconversion':'1.0.0','com.unity.modules.ui':'1.0.0','com.unity.modules.jsonserialize':'1.0.0','com.unity.modules.physics':'1.0.0','com.unity.modules.physics2d':'1.0.0','com.unity.modules.screencapture':'1.0.0'}},indent=2)+'\n')
 (root/'Assets/Game/Scripts/GreaDevelopmentReferenceProbe.cs').write_text('''using UnityEngine;
 public sealed class GreaDevelopmentReferenceProbe : MonoBehaviour { public TextAsset data; }

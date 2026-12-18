@@ -7,6 +7,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from grea.kernel.unity_version import UNITY_LINE
+
 ROOT = Path(__file__).resolve().parents[3]
 PACKAGES = ROOT / 'tools/unity/framework/packages'
 SAMPLE = ROOT / 'tools/unity/templates/counter-composition/Assets'
@@ -139,7 +141,7 @@ class UnityFrameworkTests(unittest.TestCase):
             data = json.loads((package / 'package.json').read_text())
             versions[data['name']] = data['version']
             self.assertEqual(data['name'], package.name)
-            self.assertEqual(data['unity'], '6000.6')
+            self.assertEqual(data['unity'], UNITY_LINE)
             self.assertEqual((package / 'LICENSE.md').read_bytes(), (ROOT / 'LICENSE').read_bytes())
             self.assertTrue((package / 'README.md').is_file())
         lock = json.loads((PACKAGES.parent / 'test-packages-lock.json').read_text())['dependencies']
@@ -149,7 +151,7 @@ class UnityFrameworkTests(unittest.TestCase):
             data = json.loads((package / 'package.json').read_text())
             for name, version in data['dependencies'].items():
                 self.assertEqual(versions.get(name, lock[name]['version']), version)
-        self.assertEqual(lock['com.unity.test-framework']['version'], '1.8.0')
+        self.assertEqual(lock['com.unity.test-framework']['version'], '1.9.0')
 
     def test_new_copy_is_self_contained_and_existing_output_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:

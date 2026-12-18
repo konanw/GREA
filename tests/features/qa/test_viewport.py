@@ -12,7 +12,7 @@ from grea.kernel.errors import DevelopmentError
 def project(tmp_path):
     root = tmp_path / "Project"
     (root / "ProjectSettings").mkdir(parents=True)
-    (root / "ProjectSettings/ProjectVersion.txt").write_text("m_EditorVersion: 6000.6.2f1\n")
+    (root / "ProjectSettings/ProjectVersion.txt").write_text("m_EditorVersion: 6000.7.1f1\n")
     (root / "Assets").mkdir()
     return root
 

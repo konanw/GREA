@@ -32,7 +32,7 @@ Some tests also need the software below. Without it, they are skipped or fail wi
 | .NET 8 SDK | Compiling and checking generated C# |
 | Node.js 22 or later | Parsing JavaScript. Run `npm ci --prefix tools/cocos --ignore-scripts --no-audit --no-fund` first |
 | Go | The server framework |
-| Unity 6000.6.2f1 | Checks in a real Unity; not run by default |
+| Unity 6000.7.1f1 | Checks in a real Unity; not run by default |
 
 ## Running tests
 

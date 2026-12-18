@@ -36,7 +36,7 @@ class BindingExportTests(unittest.TestCase):
         _write_asset(source, "Assets/Material.mat", b"neutral synthetic material fixture", "6" * 32)
         with (source / "Assets/Panel.prefab").open('ab') as stream:
             stream.write(b"  m_SharedMaterial: {fileID: -2100000, guid: "+b"6"*32+b", type: 2}\n")
-        finish(source, dict(schemaVersion=1, targetProfile="unity-6000.6.2f1-ugui",
+        finish(source, dict(schemaVersion=1, targetProfile="unity-6000.7.1f1-ugui",
                             namespace="source-partial", native="partial", diagnostics=["source remains partial"]))
         binding = dict(source="Assets/Widget.cs", sourceGuid=SOURCE_GUID, sourceType="Widget",
                        sourceAssembly="Assembly-CSharp", sourceLocalId=11500000,
@@ -116,7 +116,7 @@ class BindingExportTests(unittest.TestCase):
             root, manifest, files, manifest_sha = read_candidate(candidate)
             verify_candidate(root, files)
             self.assertEqual(result["candidateManifestSha256"], manifest_sha)
-            self.assertEqual(manifest["targetProfile"], "unity-6000.6.2f1-ugui")
+            self.assertEqual(manifest["targetProfile"], "unity-6000.7.1f1-ugui")
             self.assertEqual(manifest["projectLayout"], "grea-development-intake-prepared/1")
             self.assertTrue(manifest["namespace"].startswith("grea-development-native-rebound/"))
             self.assertEqual(manifest["native"], "partial")

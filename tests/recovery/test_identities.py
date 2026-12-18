@@ -12,13 +12,13 @@ class AssignedIdentityTests(unittest.TestCase):
             for newline in (b'\n',b'\r\n'):
                 with self.subTest(newline=newline):
                     meta.write_bytes(newline.join((b'fileFormatVersion: 2',b'guid: '+identity.encode(),b'')))
-                    manifest=assigned(root,dict(targetProfile='unity-6000.6.2f1-ugui',files=[dict(path='Assets/Test.png.meta')]))
+                    manifest=assigned(root,dict(targetProfile='unity-6000.7.1f1-ugui',files=[dict(path='Assets/Test.png.meta')]))
                     self.assertEqual(manifest['assignedAssetIdentities'],[dict(path='Assets/Test.png',id=identity)])
                     self.assertEqual(verify(root,manifest),[])
                     for invalid in (b'guid: '+identity.encode()+b' trailing\r\n', (b'guid: '+identity.encode()+b'\r\n')*2):
                         meta.write_bytes(invalid)
                         with self.assertRaises(ParseError):
-                            assigned(root,dict(targetProfile='unity-6000.6.2f1-ugui',files=[dict(path='Assets/Test.png.meta')]))
+                            assigned(root,dict(targetProfile='unity-6000.7.1f1-ugui',files=[dict(path='Assets/Test.png.meta')]))
                         self.assertEqual(verify(root,manifest)[0]['code'],'ASSIGNED_NATIVE_IDENTITY_CHANGED')
 
     def test_importer_expansion_is_allowed_but_a_rehashed_uuid_change_is_not(self):

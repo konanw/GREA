@@ -106,7 +106,7 @@ def test_export_and_runtime_keep_json_as_only_table_data(tmp_path):
     args=export_args(tmp_path);result=binary_tables.export(args)
     receipt=Path(result['report'])
     prepared=table_runtime.prepare(SimpleNamespace(source=args.output,receipt=str(receipt),expected_receipt=digest(receipt),
-        editor_version='6000.6.2f1',output=str(tmp_path/'runtime')))
+        editor_version='6000.7.1f1',output=str(tmp_path/'runtime')))
     project=Path(prepared['project'])
     files=list(project.rglob('ConfigurationJsonRuntime.g.cs'));assert len(files)==1
     assert 'integerEncoding' in (project/'Assets/Game/Scripts/Services/Configuration/ConfigurationCatalog.cs').read_text()
@@ -120,7 +120,7 @@ def test_export_and_runtime_keep_json_as_only_table_data(tmp_path):
 
 def test_native_failure_keeps_evidence_and_cleans_probe(tmp_path,monkeypatch):
     project=tmp_path/'Unity';(project/'ProjectSettings').mkdir(parents=True)
-    (project/'ProjectSettings/ProjectVersion.txt').write_text('m_EditorVersion: 6000.6.2f1')
+    (project/'ProjectSettings/ProjectVersion.txt').write_text('m_EditorVersion: 6000.7.1f1')
     table=project/'Assets/Game/Content/Config/Test.json';table.parent.mkdir(parents=True);table.write_text('{}')
     plan=tmp_path/'plan.json';plan.write_text(json.dumps({'records':[{'target':table.relative_to(project).as_posix(),'sha256':digest(table)}]}))
     editor=tmp_path/'Editor';editor.write_text('editor')
@@ -137,7 +137,7 @@ def test_native_failure_keeps_evidence_and_cleans_probe(tmp_path,monkeypatch):
 
 def test_distinct_catalog_keeps_shared_reader_and_isolated_types(tmp_path):
     args=export_args(tmp_path);result=binary_tables.export(args);receipt=Path(result['report'])
-    common=dict(source=args.output,receipt=str(receipt),expected_receipt=digest(receipt),editor_version='6000.6.2f1')
+    common=dict(source=args.output,receipt=str(receipt),expected_receipt=digest(receipt),editor_version='6000.7.1f1')
     base=Path(table_runtime.prepare(SimpleNamespace(**common,output=str(tmp_path/'base')))['project'])
     custom=dict(catalog_name='SkillCatalog',catalog_namespace='Game.Configuration.Skill',catalog_asset='Assets/Game/Content/Config/Skill/Catalog.asset')
     other=Path(table_runtime.prepare(SimpleNamespace(**common,**custom,output=str(tmp_path/'other')))['project'])
@@ -175,7 +175,7 @@ def test_organization_preserves_empty_tables_keys_rows_and_identity(tmp_path):
         assert len(table['rows'])==row['rows']
         assert hashlib.sha256(organize_tables.encoded(table)).hexdigest()==row['sourceJsonSha256']
     prepared=table_runtime.prepare(SimpleNamespace(source=args.output,receipt=result['report'],expected_receipt=digest(Path(result['report'])),
-        editor_version='6000.6.2f1',output=str(tmp_path/'runtime')))
+        editor_version='6000.7.1f1',output=str(tmp_path/'runtime')))
     project=Path(prepared['project']);assert len(list((project/'Assets/Game/Content/Config').rglob('*.json')))==2
     assert len(list(project.rglob('ConfigurationJsonRuntime.g.cs')))==1
 

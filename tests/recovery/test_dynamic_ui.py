@@ -47,7 +47,7 @@ class DynamicUiEvidenceTests(unittest.TestCase):
         self.assertEqual(gaps,[])
         self.assertEqual(expected[0]['position'],[-116,7,8]);self.assertEqual(expected[0]['size'],[198,18])
 
-        for changes in ({'targetProfile':'unity-6000.6.2f1-ugui'},
+        for changes in ({'targetProfile':'unity-6000.7.1f1-ugui'},
                         {'components':[dict(component,presentationPolicy='unknown')]},
                         {'components':[dict(component,enabled=False)]},
                         {'components':[dict(component,convertible=False)]}):
@@ -67,7 +67,7 @@ class DynamicUiEvidenceTests(unittest.TestCase):
         self.assertEqual(expected[0]['position'],[3,4,0]);self.assertEqual(plan,original)
         positive_width=dict(plan,components=[dict(component,maxWidth=440)])
         self.assertEqual(driven_fields(positive_width),{'text#node':{'size':{0,1}}})
-        self.assertEqual(driven_fields(dict(plan,targetProfile='unity-6000.6.2f1-ugui')), {})
+        self.assertEqual(driven_fields(dict(plan,targetProfile='unity-6000.7.1f1-ugui')), {})
         self.assertEqual(driven_fields(dict(plan,components=[dict(component,enabled=False)])), {})
         self.assertEqual(driven_fields(dict(plan,components=[dict(component,convertible=False)])), {})
 
@@ -86,7 +86,7 @@ class DynamicUiEvidenceTests(unittest.TestCase):
         # the affected axis.
         disabled=dict(plan,components=[dict(scroll,enabled=False,horizontal=False,vertical=True)])
         self.assertEqual(driven_fields(disabled),{'content':{'position':{1}}})
-        self.assertEqual(driven_fields(dict(plan,targetProfile='unity-6000.6.2f1-ugui')), {})
+        self.assertEqual(driven_fields(dict(plan,targetProfile='unity-6000.7.1f1-ugui')), {})
         self.assertEqual(driven_fields(dict(plan,components=[dict(scroll,convertible=False)])), {})
         self.assertEqual(driven_fields(dict(plan,nodes=[])), {})
         self.assertEqual(driven_fields(dict(plan,components=[dict(scroll,horizontal=False,vertical=False)])), {})

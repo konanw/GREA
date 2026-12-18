@@ -39,7 +39,7 @@ class FontAtlasCompactionTests(unittest.TestCase):
             self.font: b"unchanged native font", self.font + ".meta": b"fileFormatVersion: 2\nguid: " + b"a" * 32 + b"\n",
             self.prefab: b"native source prefab", self.prefab + ".meta": b"guid: " + b"b" * 32 + b"\n",
             "Packages/manifest.json": b'{"dependencies":{}}', "Packages/packages-lock.json": b'{"dependencies":{}}',
-            "ProjectSettings/ProjectVersion.txt": b"m_EditorVersion: 6000.6.2f1\n",
+            "ProjectSettings/ProjectVersion.txt": b"m_EditorVersion: 6000.7.1f1\n",
         }.items():
             write(self.project / path, value)
         self.atlas = self.root / "generated/atlas.png"

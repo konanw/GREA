@@ -32,7 +32,7 @@ class IntakeBindingCompletionTests(unittest.TestCase):
         for project in (source, target):
             (project / "Assets").mkdir(parents=True)
             (project / "ProjectSettings").mkdir()
-            (project / "ProjectSettings/ProjectVersion.txt").write_text("m_EditorVersion: 6000.6.2f1\n", encoding="utf-8")
+            (project / "ProjectSettings/ProjectVersion.txt").write_text("m_EditorVersion: 6000.7.1f1\n", encoding="utf-8")
             (project / "Packages").mkdir()
             write_json(project / "Packages/manifest.json", {"dependencies": {}})
         (target / "Assets/Game/Scripts/Presentation/Sample.Presentation.asmdef").parent.mkdir(parents=True)

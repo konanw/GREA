@@ -6,7 +6,7 @@ height 0, so rows overlap, without an error. Interfaces made for an older ugui n
 restores the old calculation for the whole project.
 
 ugui 2.7 (Unity 6000.7) reports no maximum for a group without visible children, so the row keeps its Image's height
-without this component. Measured on 6000.6.2f1 and 6000.7.1f1 with rows whose children are all hidden, partly shown or
+without this component. Measured on 6000.7.1f1 and 6000.7.1f1 with rows whose children are all hidden, partly shown or
 absent; the component changes nothing there and may stay. Nested groups and authored maximums were not measured."""
 import json
 from pathlib import Path

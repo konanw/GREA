@@ -15,7 +15,7 @@ from grea.recovery.pipeline.package import convert_package
 from recovery.test_cocos38 import fixture38
 
 HERE = Path(__file__).resolve().parent
-EDITOR = os.environ.get("GREA_UNITY_EDITOR", "/Applications/Unity/Hub/Editor/6000.6.2f1/Unity.app/Contents/MacOS/Unity")
+EDITOR = os.environ.get("GREA_UNITY_EDITOR", "/Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents/MacOS/Unity")
 
 
 def _foreground_pid():

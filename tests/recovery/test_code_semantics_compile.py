@@ -10,7 +10,7 @@ from grea.recovery.code.js.code_modules import emit
 from grea.recovery.io import sha,write_json
 from .test_code_modules import fixture,SOURCE
 
-SDK=Path('/Applications/Unity/Hub/Editor/6000.6.2f1/Unity.app/Contents/Resources/Scripting/DotNetSdk/sdk/8.0.318/Roslyn/bincore/csc.dll')
+SDK=Path('/Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents/Resources/Scripting/DotNetSdk/sdk/8.0.318/Roslyn/bincore/csc.dll')
 REFERENCES=Path(__file__).resolve().parents[2]/'.private/v050-resources-20261026/clip-compile.rsp'
 
 

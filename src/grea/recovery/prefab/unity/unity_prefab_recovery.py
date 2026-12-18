@@ -542,7 +542,11 @@ def recover(request_path, expected_request, output):
     # Reuse the existing source-native layout transformation, preserving GUIDs.
     from grea.recovery.unity.unity_layout import relocate
     relocation = relocate(project)
+    # ugui 2.7 no longer brings in physics, physics2d and audio; name the ones the selected Prefabs and scripts use.
+    from grea.kernel import unity_modules
+    declared_modules = unity_modules.declare(project, unity_modules.undeclared(project))
     report = dict(schemaVersion=1, contract="grea-recovery-unity-prefab-recovery/1", toolVersion=__version__,
+        declaredModules=declared_modules,
         requestSha256=expected_request, sourceUnityVersions=graph["sourceUnityVersions"], targetVersion=UNITY_EDITOR,
         roots=selected_roots, codeCarriers=code_records, sourceGraphGaps=graph["gaps"], diagnostics=gaps,
         providerInventorySha256=sha(inventory_raw), reusedProvider=True, relocation=relocation,

@@ -11,7 +11,7 @@ class ProjectPostprocessTests(unittest.TestCase):
  def setUp(self):
   self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup);self.base=Path(self.tmp.name);self.source=self.base/'source';self.source.mkdir()
   _,self.paths=CodePostprocessPlanTests().build_candidate(self.source)
-  m=json.loads((self.source/'manifest.json').read_bytes());m.update(targetProfile='unity-6000.6.2f1-ugui',namespace='own-source',scopeMode='whole-input')
+  m=json.loads((self.source/'manifest.json').read_bytes());m.update(targetProfile='unity-6000.7.1f1-ugui',namespace='own-source',scopeMode='whole-input')
   for i,path in enumerate(self.paths):
    raw=(f'public class Class{i} {{ public dynamic '+('Outer'if i==0 else'Inner')+'() { return 1; }'+(' public static dynamic Value;'if i else'')+' }\n').encode();(self.source/path).write_bytes(raw)
    row=next(x for x in m['files']if x['path']==path);row.update(bytes=len(raw),sha256=sha(raw))

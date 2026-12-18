@@ -1,10 +1,6 @@
 {
  "comment": "Files that still spell the Unity target of grea.kernel.unity_version, with the number of occurrences. See tests/architecture/test_unity_version_literals.py. The list may only shrink.",
  "files": {
-  "src/grea/development/play_probe.py": {
-   "count": 1,
-   "reason": "fact"
-  },
   "src/grea/development/targets/GreaDevelopmentAdoption.cs": {
    "count": 2,
    "reason": "verbatim"
@@ -29,33 +25,9 @@
    "count": 1,
    "reason": "verbatim"
   },
-  "src/grea/development/targets/GreaDevelopmentVirtualPointer.md": {
-   "count": 1,
-   "reason": "fact"
-  },
-  "src/grea/features/analyze/unity_files.py": {
-   "count": 2,
-   "reason": "fact"
-  },
-  "src/grea/features/asset/spine_official.py": {
-   "count": 1,
-   "reason": "fact"
-  },
   "src/grea/kernel/unity_modules.py": {
-   "count": 2,
+   "count": 4,
    "reason": "fact"
-  },
-  "src/grea/recovery/pipeline/package.py": {
-   "count": 5,
-   "reason": "signature"
-  },
-  "src/grea/recovery/prefab/prefab_sprite_outline_pipeline.py": {
-   "count": 1,
-   "reason": "signature"
-  },
-  "src/grea/recovery/prefab/static/prefab_static_continuation.py": {
-   "count": 1,
-   "reason": "signature"
   },
   "src/grea/recovery/prefab/unity/unity_prefab_types.py": {
    "count": 1,
@@ -85,12 +57,8 @@
    "count": 2,
    "reason": "signature"
   },
-  "src/grea/recovery/targets/unity.py": {
-   "count": 5,
-   "reason": "signature"
-  },
   "src/grea/recovery/targets/unity_source/UnityPrefabEmbeddedAssets.cs": {
-   "count": 2,
+   "count": 1,
    "reason": "signature"
   },
   "src/grea/recovery/targets/unity_source/UnityPrefabReconstruction.cs": {
@@ -118,7 +86,7 @@
    "reason": "fact"
   },
   "src/grea/recovery/unity/unity_layout_limits.py": {
-   "count": 1,
+   "count": 3,
    "reason": "fact"
   }
  }

@@ -5,6 +5,7 @@ import re
 from grea.recovery import __version__, io
 from grea.recovery.output_limits import check_inventory, copy_verified
 from grea.recovery.sources.compiled import fail
+from grea.kernel.unity_version import UNITY_PROFILE
 
 
 SCHEMA='grea-recovery-static-prefab-continuation/1'
@@ -111,7 +112,7 @@ def prepare(request_path, expected_request_sha256, output):
     manifest=io.load(raws['sourceManifest'],max_nodes=8_000_000)
     if not all(isinstance(value,dict)for value in (plan,ir,manifest)):
         fail('STATIC_CONTINUATION_INPUT_INVALID','inputs','Expected JSON objects')
-    if (plan.get('targetProfile')!='unity-6000.6.2f1-ugui' or plan.get('schemaVersion')!=1
+    if (plan.get('targetProfile')!=UNITY_PROFILE or plan.get('schemaVersion')!=1
             or ir.get('sourceProfile')!='cocos-2.4.15-bundle' or manifest.get('sourceProfile')!=ir.get('sourceProfile')
             or manifest.get('sourceVersion')!='2.4.15'):
         fail('STATIC_CONTINUATION_PROFILE_UNSUPPORTED','profile','Expected the Cocos 2.4.15 to native Unity UI profile')

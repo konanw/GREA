@@ -92,7 +92,7 @@ def project(tmp_path):
                        "ProjectSettings/ProjectSettings.asset": "original",
                        "ProjectSettings/EditorBuildSettings.asset":
                            f"EditorBuildSettings:\n  m_Scenes:\n  - enabled: 0\n    path: Assets/Off.unity\n  - enabled: 1\n    path: {SCENE}\n",
-                       "Packages/manifest.json": '{"dependencies": {"com.unity.ugui": "2.6.0"}}',
+                       "Packages/manifest.json": '{"dependencies": {"com.unity.ugui": "2.7.0"}}',
                        SCENE: "scene"}.items():
         (root / name).parent.mkdir(parents=True, exist_ok=True)
         (root / name).write_text(text, encoding="utf-8")

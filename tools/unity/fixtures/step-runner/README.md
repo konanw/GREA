@@ -4,12 +4,12 @@ A one-scene uGUI Player for end-to-end checks of `GreaStepRunner.cs`: a main win
 confirm popup and a sold-out state that appears 1.25 s after confirming (longer than a step's default wait), so a
 single-shot assertion races it and a polled one does not.
 
-Build and run with Unity 6000.6.2f1 from any scratch directory `$E`:
+Build and run with Unity 6000.7.1f1 from any scratch directory `$E`:
 
 ```sh
 mkdir -p "$E/Project/ProjectSettings" "$E/Project/Packages"
 cp -R Assets "$E/Project/" && cp manifest.json "$E/Project/Packages/" && cp -R scenarios autoplay run.py "$E/"
-echo "m_EditorVersion: 6000.6.2f1" > "$E/Project/ProjectSettings/ProjectVersion.txt"
+echo "m_EditorVersion: 6000.7.1f1" > "$E/Project/ProjectSettings/ProjectVersion.txt"
 grea qa steps-stage --project "$E/Project" --out "$E/stage" --directory Assets/QA && cp -R "$E/stage/Assets/QA" "$E/Project/Assets/"
 grea qa viewport-stage --project "$E/Project" --out "$E/vstage" && cp -R "$E/vstage/Assets/GreaViewport" "$E/Project/Assets/"
 FIXTURE_OUT="$E/Build/Fixture.app" Unity -batchmode -quit -projectPath "$E/Project" -buildTarget OSXUniversal \

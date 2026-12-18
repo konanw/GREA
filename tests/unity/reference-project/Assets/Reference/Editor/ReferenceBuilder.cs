@@ -58,7 +58,7 @@ namespace Grea.Reference.Editor
             var events=new GameObject("EventSystem",typeof(EventSystem),typeof(StandaloneInputModule));events.transform.SetParent(root.transform,false);
             Panel("Backdrop",root.transform,Ink);
             Label("Brand",root.transform,"grea  /  REFERENCE 01",14,new Vector2(0,265),new Vector2(800,30),Accent);
-            Label("Footer",root.transform,"Unity 6000.6.2f1  |  local-only save  |  MIT source",13,new Vector2(0,-272),new Vector2(900,30),new Color(.45f,.58f,.66f));
+            Label("Footer",root.transform,"Unity 6000.7.1f1  |  local-only save  |  MIT source",13,new Vector2(0,-272),new Vector2(900,30),new Color(.45f,.58f,.66f));
             view.menu=Rect("Menu",root.transform,Vector2.zero,new Vector2(960,460));
             Label("Title",view.menu.transform,"SIGNAL GARDEN",48,new Vector2(0,135),new Vector2(850,70),White);
             Label("Subtitle",view.menu.transform,"Find five signals. Pause any time. Come back for another run.",18,new Vector2(0,65),new Vector2(860,50),new Color(.6f,.74f,.79f));
@@ -85,7 +85,7 @@ namespace Grea.Reference.Editor
         }
         public static void Author()
         {
-            if(Application.unityVersion!="6000.6.2f1")throw new InvalidOperationException("Wrong Editor");
+            if(Application.unityVersion!="6000.7.1f1")throw new InvalidOperationException("Wrong Editor");
             const string receipt="reference-authoring.json";
             if(File.Exists(receipt))
             {

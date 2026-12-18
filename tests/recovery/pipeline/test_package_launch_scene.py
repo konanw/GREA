@@ -140,7 +140,7 @@ def test_creator34_published_entry_resolves_the_declared_redirect(tmp_path):
     assert launch['configSha256'] == hashlib.sha256((source / 'assets/start/config.sample.json').read_bytes()).hexdigest()
     import_plan = json.loads((output / 'UnityProject/Assets/Game/Editor/Conversion/import-plan.json').read_bytes())
     assert import_plan['launchScene'] == launch
-    assert result['structuredRecovery']['projects']['unity-6000.6.2f1-ugui']['launchScene'] == launch
+    assert result['structuredRecovery']['projects']['unity-6000.7.1f1-ugui']['launchScene'] == launch
 
 
 def test_creator34_unresolved_published_redirect_blocks_launch_scene_selection(tmp_path):

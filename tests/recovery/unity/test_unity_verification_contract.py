@@ -166,7 +166,7 @@ class UnityVerificationContractTests(unittest.TestCase):
             io.write_json(plan_path,{'sourceManifestSha256':'b'*64})
             io.write_json(root/'manifest.json',{'projectLayout':standard.VERSION})
             manifest_sha=io.sha((root/'manifest.json').read_bytes())
-            rb={'importPlanSha256':io.sha(plan_path.read_bytes()),'sourceManifestSha256':'b'*64,'unityVersion':'6000.6.2f1','missingScripts':0,'status':'imported',
+            rb={'importPlanSha256':io.sha(plan_path.read_bytes()),'sourceManifestSha256':'b'*64,'unityVersion':'6000.7.1f1','missingScripts':0,'status':'imported',
                 'nativeScope':'saved-source-node-subset','sourceGraphVerification':'saved-source-node-subset',
                 'nativeFiles':[{'path':'Assets/a.prefab','sha256':io.sha((root/'Assets/a.prefab').read_bytes())}],
                 'editableRoundtrip':True,'sceneReopened':True,'diagnostics':[]}
@@ -198,7 +198,7 @@ class UnityVerificationContractTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp).resolve();path=root/'Analysis/Readback/editor-readback.json'
             path.parent.mkdir(parents=True)
-            valid={'unityVersion':'6000.6.2f1','missingScripts':0,'status':'imported',
+            valid={'unityVersion':'6000.7.1f1','missingScripts':0,'status':'imported',
                    'nativeScope':'source-node-subset','sourceGraphVerification':'saved-source-node-subset'}
             for field,value in (('status','not_run'),('status','success'),('unityVersion','6000.6.1f1'),
                     ('missingScripts',1),('missingScripts',False),('nativeScope','resources-and-gallery-only'),

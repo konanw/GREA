@@ -16,9 +16,9 @@ PREFIX='Assets/Game/Content/Data/Test/'
 def candidate(root,path='A.txt',content=b'old',guid=GUID,namespace='game'):
     root.mkdir();asset=root/(PREFIX+path);asset.parent.mkdir(parents=True);asset.write_bytes(content)
     Path(str(asset)+'.meta').write_text('fileFormatVersion: 2\nguid: '+guid+'\n')
-    (root/'ProjectSettings').mkdir();(root/'ProjectSettings/ProjectVersion.txt').write_text('m_EditorVersion: 6000.6.2f1\n')
+    (root/'ProjectSettings').mkdir();(root/'ProjectSettings/ProjectVersion.txt').write_text('m_EditorVersion: 6000.7.1f1\n')
     (root/'Packages').mkdir();write_json(root/'Packages/manifest.json',{'dependencies':{}})
-    finish(root,dict(schemaVersion=1,targetProfile='unity-6000.6.2f1-ugui',namespace=namespace,projectLayout=LAYOUT_V2,scopeMode='whole-input',diagnostics=[]))
+    finish(root,dict(schemaVersion=1,targetProfile='unity-6000.7.1f1-ugui',namespace=namespace,projectLayout=LAYOUT_V2,scopeMode='whole-input',diagnostics=[]))
     return root
 
 
@@ -99,7 +99,7 @@ class AdoptionTests(unittest.TestCase):
             root=Path(temp).resolve();(root/'Temp').mkdir();marker=root/'Temp/UnityLockfile';marker.write_text('marker')
             with patch('subprocess.run',return_value=subprocess.CompletedProcess([],0,stdout='')):native_lock(root)
             self.assertTrue(marker.exists())
-            process='/Applications/Unity/Hub/Editor/6000.6.2f1/Unity.app/Contents/MacOS/Unity -projectPath '+str(root)
+            process='/Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents/MacOS/Unity -projectPath '+str(root)
             with patch('subprocess.run',return_value=subprocess.CompletedProcess([],0,stdout=process)):
                 with self.assertRaises(ParseError):native_lock(root)
             self.assertEqual(marker.read_text(),'marker')
@@ -112,13 +112,13 @@ class AdoptionTests(unittest.TestCase):
             write_json(t/'Packages/manifest.json',{'dependencies':{'own.package':'2.0.0'}})
             with self.assertRaises(ParseError):prepare(w/'plan/adoption-plan.json',w/'execute')
             write_json(a/'Packages/manifest.json',{'dependencies':{'required.package':'1.0.0'}})
-            finish(a,dict(schemaVersion=1,targetProfile='unity-6000.6.2f1-ugui',namespace='game',projectLayout=LAYOUT_V2,scopeMode='whole-input',diagnostics=[]))
+            finish(a,dict(schemaVersion=1,targetProfile='unity-6000.7.1f1-ugui',namespace='game',projectLayout=LAYOUT_V2,scopeMode='whole-input',diagnostics=[]))
             self.assertTrue(any(c['reason']=='package-requirement' for c in build_plan(a,t,b)['conflicts']))
 
     def test_explicit_unity_source_lineage_survives_new_package_bytes(self):
         with tempfile.TemporaryDirectory() as temp:
             w=Path(temp).resolve();b=candidate(w/'base');a=candidate(w/'after');t=w/'target';shutil.copytree(b,t)
             for root,digest in [(b,'a'*64),(a,'b'*64)]:
-                m=load(read(root/'manifest.json'));m.pop('namespace');m['source']={'sha256':digest};m['targetVersion']='6000.6.2f1';m['sourceProfile']='unityfs-unitypy-1.25.4-assetripper-2.0.0';write_json(root/'recovery-manifest.json',m);(root/'manifest.json').unlink()
+                m=load(read(root/'manifest.json'));m.pop('namespace');m['source']={'sha256':digest};m['targetVersion']='6000.7.1f1';m['sourceProfile']='unityfs-unitypy-1.25.4-assetripper-2.0.0';write_json(root/'recovery-manifest.json',m);(root/'manifest.json').unlink()
             with self.assertRaises(ParseError):build_plan(a,t,b)
             p=build_plan(a,t,b,lineage='stable-game');self.assertEqual(p['namespace'],'stable-game');self.assertFalse(p['conflicts'])

@@ -30,7 +30,8 @@ REASONS = {"signature", "verbatim", "fact"}
 
 
 def _version(text):
-    return re.escape(text).join((r"(?<![0-9A-Za-z.])", r"(?![0-9A-Za-z]|\.[0-9])"))
+    # A dot may be escaped: a version inside a regular expression is spelled out just the same.
+    return r"\\*\.".join(text.split(".")).join((r"(?<![0-9A-Za-z.])", r"(?![0-9A-Za-z]|\\*\.[0-9])"))
 
 
 EDITOR = re.compile(_version(UNITY_EDITOR) + "|" + _version(UNITY_LINE))
@@ -58,6 +59,15 @@ def scan():
 
 
 class UnityVersionLiteralTests(unittest.TestCase):
+    def test_an_escaped_version_counts_too(self):
+        self.assertEqual(1, occurrences(re.escape(UNITY_EDITOR)))
+        self.assertEqual(1, occurrences(UNITY_EDITOR))
+
+    def test_the_ugui_script_table_is_for_the_target(self):
+        table = json.loads((SOURCE / "recovery/targets/unity_source/ugui-scripts.json").read_text(encoding="utf-8"))
+        # A table for another ugui is ignored by its readers, and every uGUI script reference would stay unresolved.
+        self.assertEqual((UNITY_EDITOR, UGUI_VERSION), (table["unityVersion"], table["version"]))
+
     def test_occurrences_match_the_allowlist(self):
         allowed = json.loads(ALLOWLIST.read_text(encoding="utf-8"))["files"]
         found = scan()

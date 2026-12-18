@@ -11,6 +11,7 @@ Look at `status`, `diagnostics` and `report` in the command output first. To rep
 | `Install uv on PATH` | Install uv and make sure the client can find it. A client started from the desktop may not see the PATH set in your terminal |
 | `GREA runtime source is incomplete` | The package is incomplete. Check `SHA256SUMS` and unzip the whole folder again |
 | `PROVIDER_OFFLINE` | Offline mode is on but the tool has not been downloaded. Remove `GREA_OFFLINE` and try again, or install the tool first |
+| `UNITY_PROJECT_VERSION` | The project was saved with another Unity version, and GREA does not upgrade it for you. Choose one of the two ways the message gives: keep using the GREA release for that version (2.1.x for 6000.6), or copy the project, open the copy with Unity 6000.7.1f1, accept the upgrade and give the copy to GREA. An upgraded project cannot go back to the older version |
 | `PROVIDER_INTEGRITY` | The download does not match its fixed checksum. Try again; if it still fails, check whether a network proxy changes downloads |
 | `PROVIDER_UNAVAILABLE` | A required tool is missing. Install it with `uv run grea install <tool>` |
 | `DEPENDENCY_MISSING` that mentions astc or UnityPy | The optional packages are missing when you run from source. Run `uv sync --frozen --extra unity-visuals` |

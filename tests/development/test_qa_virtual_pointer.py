@@ -82,7 +82,7 @@ class VirtualPointerTests(unittest.TestCase):
                          "executableSha256": "b" * 64, "processRecordSha256": "c" * 64}
         self.discovery = {"schemaVersion": 1, "backend": vp.BACKEND, "channelId": None, "host": "127.0.0.1", "port": None,
                           "pid": 4321, "instanceId": "1" * 32, "nonce": "2" * 32, "buildGUID": "3" * 32,
-                          "deviceId": "4" * 32, "unityVersion": "6000.6.2f1", "inputSystemVersion": "1.20.1",
+                          "deviceId": "4" * 32, "unityVersion": "6000.7.1f1", "inputSystemVersion": "1.20.1",
                           "coordinateSpace": "screen-pixels", "screenWidth": 800, "screenHeight": 600}
         self.snapshot = {"status": "verified", "uniqueId": self.instance["uniqueId"], "environment": {}}
 
@@ -95,7 +95,7 @@ class VirtualPointerTests(unittest.TestCase):
     def fixture(self, port, legacy_ui_text=False):
         spec_path = self.root / "prepare.json"
         prepare_spec = {"schemaVersion": 1, "contract": vp.PREPARE_CONTRACT, "projectId": self.ids["project"], "buildId": self.ids["build"],
-                        "profileId": self.ids["profile"], "unityVersion": "6000.6.2f1", "inputSystemVersion": "1.20.1",
+                        "profileId": self.ids["profile"], "unityVersion": "6000.7.1f1", "inputSystemVersion": "1.20.1",
                         "leaseSeconds": 300, "idleReleaseSeconds": 10, "commandMaxSeconds": 3, "stopOnTakeover": True}
         if legacy_ui_text: prepare_spec["legacyUiText"] = True
         write_json(spec_path, prepare_spec)
@@ -127,7 +127,7 @@ class VirtualPointerTests(unittest.TestCase):
 
         fixture = QaRuntimePrepareTests(); fixture.setUp(); self.addCleanup(fixture.tearDown)
         prepare_spec = {"schemaVersion": 1, "contract": vp.PREPARE_CONTRACT, "projectId": "fixture-project", "buildId": "build-a",
-                        "profileId": "profile-a", "unityVersion": "6000.6.2f1", "inputSystemVersion": "1.20.1",
+                        "profileId": "profile-a", "unityVersion": "6000.7.1f1", "inputSystemVersion": "1.20.1",
                         "leaseSeconds": 300, "idleReleaseSeconds": 10, "commandMaxSeconds": 3, "stopOnTakeover": True}
         vp_spec = self.root / ("retire-prepare-" + uuid.uuid4().hex + ".json")
         write_json(vp_spec, prepare_spec)

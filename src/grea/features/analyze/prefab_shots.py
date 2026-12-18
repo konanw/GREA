@@ -20,6 +20,7 @@ from PIL import Image
 
 from grea import __version__
 from grea.contracts.analysis_captures import SHOTS
+from grea.kernel.unity_version import require_project
 
 SCRIPT = Path(__file__).with_name("targets") / "GreaAnalyzePrefabShots.cs"
 TARGET = Path("Assets/GreaAnalyze/Editor/GreaAnalyzePrefabShots.cs")
@@ -120,6 +121,10 @@ def _spread(path, columns=15, rows=27):
     return round(sum(1 for i in opaque_cells if marks[i] >= 0.02 * 255) / len(opaque_cells), 4)
 
 
+def _stop(code, where, message):
+    raise ShotError(code, where, message)
+
+
 def subset(document, paths):
     """The shots document limited to the Prefabs in ``paths`` (the same picture files)."""
     import copy
@@ -136,6 +141,7 @@ def render(project, candidates, output, *, editor, limit=500, size=(750, 1334), 
     from grea.features.workflow.editors import log_failure
 
     started = time.monotonic()
+    require_project(project, _stop)
     chosen, left_out = select(candidates, limit, every)
     if not chosen:
         raise ShotError("SHOTS_NOTHING_TO_RENDER", str(project),

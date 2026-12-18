@@ -12,7 +12,7 @@ using Grea.LifecycleSample;
 public static class LifecycleBuilder {
  const string Scene="Assets/Game/Scenes/Counter.unity";
  public static void Build() {
-  if(Application.unityVersion!="6000.6.2f1")throw new Exception("Pinned Editor required");
+  if(Application.unityVersion!="6000.7.1f1")throw new Exception("Pinned Editor required");
   CheckRules();
   var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
   var prefab=AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Generated/Views/Candidate.prefab");if(prefab==null)throw new Exception("Actual imported candidate prefab required");

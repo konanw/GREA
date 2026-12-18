@@ -21,7 +21,7 @@ unity test .private/sample-battle-new --mode PlayMode --output /absolute/new-evi
 python3 scripts/testing/build-framework-sample.py --source .private/sample-battle-new --work .private/sample-battle-build-new --output /absolute/new-build/MicroBattle.app
 ```
 
-益智示例使用 `--sample grid-puzzle` 与 `Puzzle.Editor.SampleBuilder.Seed`；构建包装器从 marker 选择对应 Build。需要 Unity 6000.6.2f1、现有许可与官方包恢复能力；不加 `--allow-install`。准备入口只复制源码，不启动 Unity；Seed 通过 Editor API 创建 Prefab、Scene 和真实 meta，Build 使用已制作资源。官方 URP 会回写预过滤/Volume/全局设置缓存，因此包装器复制到全新工作副本再调用 Build，源 Assets 逐文件保持不变，Unity 缓存写入只发生在构建副本。不要直接在维护源目录调用底层 SampleBuilder.Build。测试输出和构建目录应预先选择新的隔离位置。
+益智示例使用 `--sample grid-puzzle` 与 `Puzzle.Editor.SampleBuilder.Seed`；构建包装器从 marker 选择对应 Build。需要 Unity 6000.7.1f1、现有许可与官方包恢复能力；不加 `--allow-install`。准备入口只复制源码，不启动 Unity；Seed 通过 Editor API 创建 Prefab、Scene 和真实 meta，Build 使用已制作资源。官方 URP 会回写预过滤/Volume/全局设置缓存，因此包装器复制到全新工作副本再调用 Build，源 Assets 逐文件保持不变，Unity 缓存写入只发生在构建副本。不要直接在维护源目录调用底层 SampleBuilder.Build。测试输出和构建目录应预先选择新的隔离位置。
 
 三个共享 Prefab 的权威是 `Grea.Editor.ProjectGenerator` 配方（0.1.2）。示例 Builder 在新的带标记工程消费这些资源，再通过显式字段建立项目业务绑定；示例采用单场景入口，生成的通用双场景 seed 不纳入示例 Build。`Assets/SampleView.prefab` 是该示例制作的可编辑快照，PlayMode 测试实例化它。示例制作完成后进入项目所有权，不在既有修改上反复 Seed。通用生成器的 journal 拒绝覆盖人工修改。
 

@@ -116,7 +116,7 @@ public static partial class GreaRecoveryImporter
         var result=new LayoutPatchResult{status="failed",unityVersion=Application.unityVersion};var rows=new List<LayoutPatchAssetResult>();var probes=new List<DynamicUiResult>();var limitations=new List<string>();
         try {
             layoutPatchClock=System.Diagnostics.Stopwatch.StartNew();layoutPatch=JsonUtility.FromJson<LayoutPatchPlan>(File.ReadAllText(AnalysisFile("Plans","layout-patch-plan.json")));
-            if(Application.unityVersion!="6000.6.2f1"||layoutPatch.budgetSeconds<1||layoutPatch.budgetSeconds>900||layoutPatch.targets.Length!=50)throw new InvalidOperationException("Exact native subset/window contract differs");
+            if(Application.unityVersion!="6000.7.1f1"||layoutPatch.budgetSeconds<1||layoutPatch.budgetSeconds>900||layoutPatch.targets.Length!=50)throw new InvalidOperationException("Exact native subset/window contract differs");
             result.planSha256=Hash(AnalysisFile("Plans","layout-patch-plan.json"));LayoutPatchCheck();
             result.sourceRuntimeTypeAbsent=!AppDomain.CurrentDomain.GetAssemblies().Any(a=>a.GetType("NativeFlowLayoutGroup",false)!=null);
             if(!result.sourceRuntimeTypeAbsent||Hash(Paths.plan)!=layoutPatch.targetImportPlanSha256)throw new InvalidOperationException("Runtime type retired or import plan binding differs");

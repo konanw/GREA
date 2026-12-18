@@ -888,7 +888,7 @@ public static class GreaDevelopmentNative {
         try {
             job=JsonUtility.FromJson<Job>(File.ReadAllText(JobPath()));
             report=new Report{status="running",operation=job.operation,mode=job.mode,planSha256=job.planSha256,sourceSha256=job.sourceSha256};Save();
-            if(Application.unityVersion!="6000.6.2f1")throw new Exception("Unexpected Editor version");
+            if(Application.unityVersion!="6000.7.1f1")throw new Exception("Unexpected Editor version");
             if(Path.GetFullPath(Directory.GetParent(Application.dataPath).FullName)!=Path.GetFullPath(job.targetRoot))throw new Exception("Wrong project");
             if(job.operation=="validate.play") {Play();return;}
             if(job.mode=="apply") {

@@ -135,7 +135,7 @@ namespace Grea.UnitySource
                     if (seed == null) continue;
                     if (!String.IsNullOrEmpty(componentPlan.particleBounceProfile))
                     {
-                        if (componentPlan.particleBounceProfile != ParticleBounceProfile || Application.unityVersion != "6000.6.2f1")
+                        if (componentPlan.particleBounceProfile != ParticleBounceProfile || Application.unityVersion != "6000.7.1f1")
                             throw new InvalidOperationException("Unknown native ParticleSystem reconstruction profile");
                         var collision = ((ParticleSystem)componentsById[componentPlan.sourceId]).collision;
                         if (collision.enabled) throw new InvalidOperationException("ParticleSystem Collision must remain disabled");

@@ -37,7 +37,7 @@ def fixture():
                   localId=str(101+i),type=t,hierarchy=[dict(name='Root',ordinal=0),dict(name='Same/#Name',ordinal=i)])
              for i,t in enumerate(['Game.Label','GameObject'])]
     bindings=dict(schemaVersion=1,source=copy.deepcopy(source),objects=[dict(source={k:o[k] for k in ('file','pathId','rawSha256')},target=t)for o,t in zip(trusted['objects'],targets)])
-    inventory=dict(schemaVersion=1,unityVersion='6000.6.2f1',objects=copy.deepcopy(targets))
+    inventory=dict(schemaVersion=1,unityVersion='6000.7.1f1',objects=copy.deepcopy(targets))
     return candidate,trusted,bindings,inventory
 
 
@@ -121,7 +121,7 @@ class SemanticGateTests(unittest.TestCase):
     def test_plan_is_atomic_and_pins_actual_source_metadata_and_target_bytes(self):
         with tempfile.TemporaryDirectory()as tmp:
             root=Path(tmp).resolve();game=root/'game';(game/'Assets').mkdir(parents=True)
-            (game/'ProjectSettings').mkdir();(game/'ProjectSettings/ProjectVersion.txt').write_text('m_EditorVersion: 6000.6.2f1\n')
+            (game/'ProjectSettings').mkdir();(game/'ProjectSettings/ProjectVersion.txt').write_text('m_EditorVersion: 6000.7.1f1\n')
             args=fixture();c,t,b,i=args
             scene=game/'Assets/Test.unity';scene.write_bytes(b'%YAML 1.1\n--- !u!114 &101\nMonoBehaviour:\n--- !u!1 &102\nGameObject:\n')
             scene.with_suffix('.unity.meta').write_text('fileFormatVersion: 2\nguid: '+'e'*32+'\n')

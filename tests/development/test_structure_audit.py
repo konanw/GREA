@@ -23,7 +23,7 @@ def native_readback(root, asset_path, imported_type="Texture2D", local_id=280000
     digest = lambda path: hashlib.sha256(path.read_bytes()).hexdigest()
     return {
         "schemaVersion": 1, "contract": "grea-development-native-readback/1", "status": "observed",
-        "editorVersion": "6000.6.2f1", "assets": [{"path": asset_path, "importedType": imported_type,
+        "editorVersion": "6000.7.1f1", "assets": [{"path": asset_path, "importedType": imported_type,
           "objects": [{"path": asset_path, "guid": guid, "type": "Sprite", "name": "Coin",
                        "state": "persistent", "localId": local_id}]}],
         "fields": [], "capture": None, "errors": [], "editorExitCode": 0,

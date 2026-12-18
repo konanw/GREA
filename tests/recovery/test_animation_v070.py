@@ -141,7 +141,7 @@ class AnimationV070Tests(unittest.TestCase):
             'nodes':[{'sourceId':'root','name':'Root','parent':None,'children':['child'],'position':[0,0,0],'scale':[1,1,1]},{'sourceId':'child','name':'child','parent':'root','children':[],'position':[0,0,0],'scale':[1,1,1]}],
             'components':[{'sourceId':'root#animation','type':'cc.Animation','node':'root','clips':['gameAsset:curve'],'enabled':True}],
             'animationClips':[normalized]}
-        specs,plan_gaps=plan_clips(ir,'fixture','unity-6000.6.2f1-ugui',naming=Naming())
+        specs,plan_gaps=plan_clips(ir,'fixture','unity-6000.7.1f1-ugui',naming=Naming())
         self.assertFalse(plan_gaps)
         track=specs[0]['tracks'][0]
         self.assertGreater(len(track['keys']),2)

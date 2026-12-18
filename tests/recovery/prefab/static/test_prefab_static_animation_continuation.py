@@ -38,7 +38,7 @@ class StaticAnimationContinuationTests(unittest.TestCase):
             "tracks": [{"path": "child", "nativeProperty": "m_LocalScale.x", "keys": []}],
         }
         self.plan = {
-            "namespace": "fixture", "targetProfile": "unity-6000.6.2f1-ugui",
+            "namespace": "fixture", "targetProfile": "unity-6000.7.1f1-ugui",
             "sourceProfile": "cocos-2.4.15-bundle",
             "sourceManifestPath": "/frozen/source-manifest.json",
             "sourceManifestSha256": "b" * 64,

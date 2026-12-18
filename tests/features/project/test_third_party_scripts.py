@@ -16,7 +16,7 @@ def test_md4_and_unity_plugin_file_ids_match_known_values():
     assert plugin_script_file_id('UnityEngine.UI', 'Button') == 1392445389
 
 
-def project_with_slots(tmp_path, ugui='2.6.0'):
+def project_with_slots(tmp_path, ugui='2.7.0'):
     project = tmp_path/'project'
     (project/'Packages').mkdir(parents=True)
     (project/'Packages/manifest.json').write_text(json.dumps({'dependencies': {'com.unity.ugui': ugui}}))

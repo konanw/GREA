@@ -59,7 +59,7 @@ class OperationsTests(unittest.TestCase):
     def test_doctor_reads_editor_bundle_without_launching_it(self):
         with tempfile.TemporaryDirectory() as temp:
             r=Path(temp).resolve();exe=r/'Unity.app/Contents/MacOS/Unity';exe.parent.mkdir(parents=True);exe.write_text('not executable')
-            (exe.parent.parent/'Info.plist').write_bytes(plistlib.dumps(dict(CFBundleVersion='6000.6.2f1')))
+            (exe.parent.parent/'Info.plist').write_bytes(plistlib.dumps(dict(CFBundleVersion='6000.7.1f1')))
             with patch('grea.recovery.pipeline.operations.platform.machine',return_value='test-architecture'), patch('grea.recovery.pipeline.operations.subprocess.run',side_effect=AssertionError('Editor must not launch')):
                 result=doctor(r/'out',unity_editor=exe)
             self.assertEqual(next(x for x in result['checks']if x['name']=='unity')['status'],'pass')

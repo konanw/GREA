@@ -59,7 +59,7 @@ public static class GreaDevelopmentAdoption {
         foreach(var row in rows??new IntakeEngineObject[0]) {
             if(row==null)throw new Exception("Null declared engine object");
             string path=row.guid=="0000000000000000e000000000000000"?"Library/unity default resources":row.guid=="0000000000000000f000000000000000"?"Resources/unity_builtin_extra":null;
-            if(Application.unityVersion!="6000.6.2f1"||path==null||path!=row.assetPath||row.localId==0||String.IsNullOrEmpty(row.type)||!row.type.StartsWith("UnityEngine.",StringComparison.Ordinal)||String.IsNullOrEmpty(row.assembly)||String.IsNullOrEmpty(row.name)||!keys.Add(row.guid+"/"+row.localId.ToString(CultureInfo.InvariantCulture)))throw new Exception("Invalid/duplicate declared engine identity");
+            if(Application.unityVersion!="6000.7.1f1"||path==null||path!=row.assetPath||row.localId==0||String.IsNullOrEmpty(row.type)||!row.type.StartsWith("UnityEngine.",StringComparison.Ordinal)||String.IsNullOrEmpty(row.assembly)||String.IsNullOrEmpty(row.name)||!keys.Add(row.guid+"/"+row.localId.ToString(CultureInfo.InvariantCulture)))throw new Exception("Invalid/duplicate declared engine identity");
             if(AssetDatabase.GUIDToAssetPath(row.guid)!=path)throw new Exception("Declared engine GUID/path mismatch");
             var values=AssetDatabase.LoadAllAssetsAtPath(path).Concat(new[]{AssetDatabase.LoadMainAssetAtPath(path)}).Where(v=>v!=null).Distinct();
             var matches=new List<UnityEngine.Object>();
@@ -749,7 +749,7 @@ public static class GreaDevelopmentAdoption {
         int code=1;
         try {
             var jobPath=JobPath();
-            if(Application.unityVersion!="6000.6.2f1")throw new Exception("Unexpected Unity version");
+            if(Application.unityVersion!="6000.7.1f1")throw new Exception("Unexpected Unity version");
             job=JsonUtility.FromJson<Job>(File.ReadAllText(jobPath));
             if(job.sdkMigrationEnabled&&job.sdkMigration==null)throw new Exception("SDK migration is enabled but its frozen spec is missing");
             if(!job.sdkMigrationEnabled)job.sdkMigration=null;

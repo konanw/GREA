@@ -62,7 +62,7 @@ class UnityProjectTests(unittest.TestCase):
         project=self.root/'UnityProject'
         for name in ('Assets','Packages','ProjectSettings'):
             (project/name).mkdir(parents=True,exist_ok=True)
-        (project/'ProjectSettings/ProjectVersion.txt').write_text('m_EditorVersion: 6000.6.2f1\n')
+        (project/'ProjectSettings/ProjectVersion.txt').write_text('m_EditorVersion: 6000.7.1f1\n')
         dependencies=deepcopy(self.profile['toolchain']['packages'])
         (project/'Packages/manifest.json').write_text(json.dumps({'dependencies':dependencies}))
         (project/'Packages/packages-lock.json').write_text(json.dumps({'dependencies':{k:{'version':v,'source':'registry','depth':0} for k,v in dependencies.items()}}))

@@ -335,8 +335,8 @@ def unity_apk(path):
     bundle_file = serialized([(1, 142, asset_bundle([("assets/game/hero.prefab", 2), ("assets/game/arena.unity", 3)]), -1),
                               (2, 1, b"\0" * 8, -1), (3, 43, b"\0" * 32, -1), (4, 74, b"\0" * 20, -1),
                               (5, 198, b"\0" * 8, -1)],
-                             version=23, unity="6000.6.2f1", type_tree=True)
-    bundle = unityfs([("CAB-sample", bundle_file, 4), ("CAB-sample.resS", b"\x09" * 100, 0)], unity="6000.6.2f1")
+                             version=23, unity="6000.7.1f1", type_tree=True)
+    bundle = unityfs([("CAB-sample", bundle_file, 4), ("CAB-sample.resS", b"\x09" * 100, 0)], unity="6000.7.1f1")
     names = ["Assembly-CSharp", "TMPro", "DG.Tweening", "Google.Protobuf", "LoginReq", "LoginResp", "HeroNtf",
              "UnityEngine.AddressableAssets", "SampleGame"]
     data = "assets/bin/Data/"

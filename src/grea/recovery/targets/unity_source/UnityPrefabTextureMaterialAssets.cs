@@ -233,7 +233,7 @@ namespace Grea.UnitySource
         }
         static void ValidatePlanScope(TextureMaterialPlan plan, string planPath, string outputPath)
         {
-            Require(Application.unityVersion == "6000.6.2f1", "Unexpected native Editor version: " + Application.unityVersion);
+            Require(Application.unityVersion == "6000.7.1f1", "Unexpected native Editor version: " + Application.unityVersion);
             var analysis = Path.Combine(ProjectRoot, "Analysis");
             Under(analysis, planPath); Under(analysis, outputPath);
             Require(plan.assets != null && plan.assets.Length > 0 && plan.assets.Length <= 64, "Plan asset-count limit is 1..64");

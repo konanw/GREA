@@ -1,6 +1,6 @@
 // Editor-only native adapter for grea-recovery-unity-system-fonts/1.
 // Keep source Label fields and current target resolution evidence separate.
-// Verified against NativeUnity02 com.unity.ugui 2.6.0 TMP_FontAsset.cs
+// Verified against NativeUnity02 com.unity.ugui 2.6.0 and 2.7.0 TMP_FontAsset.cs
 // (SHA-256 b23841ceaed628a40c08c20c5ed983ad2fa4c07224364089752c6eae08e7a6f0):
 // CreateFontAsset(familyName, styleName, pointSize) constructs AtlasPopulationMode.DynamicOS;
 // TryAddCharacters(uint[], out uint[], bool) plus HasCharacter(int) verifies pinned scalars.
@@ -386,7 +386,7 @@ public static class UnitySystemFonts
 
     const string ExpectedSchema = "grea-recovery-unity-system-fonts/1";
     const string ExpectedFontRoot = "Assets/Game/Content/Fonts/System/";
-    // TMP 2.6.0 CreateFontAsset(family, style, pointSize) uses SDFAA padding 9
+    // TMP 2.7.0 CreateFontAsset(family, style, pointSize) uses SDFAA padding 9
     // plus a 1 px packing modifier, so its canonical GradientScale is 10.
     const float TmpDefaultSdfGradientScale = 10f;
     const float TmpSdfRatioClamp = 1f;

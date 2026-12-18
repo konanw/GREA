@@ -216,10 +216,10 @@ class StaticCodeBindingsTests(unittest.TestCase):
                        observations=observations, controls=[dict(sourceComponent=r["sourceComponent"], rejected=True) for r in report["mappings"]], errors=[])
         settings = candidate / "ProjectSettings"
         settings.mkdir()
-        (settings / "ProjectVersion.txt").write_text("m_EditorVersion: 6000.6.2f1\n")
+        (settings / "ProjectVersion.txt").write_text("m_EditorVersion: 6000.7.1f1\n")
         for ordinal, phase in enumerate(("apply", "cold"), 1):
             receipt.update(schemaVersion="grea-recovery-static-code-native/2", stageId="protocol-test", phase=phase,
-                           unityVersion="6000.6.2f1", processId=ordinal, processStartUtcTicks=ordinal*10,
+                           unityVersion="6000.7.1f1", processId=ordinal, processStartUtcTicks=ordinal*10,
                            observedUtcTicks=ordinal*10+1)
             if phase == "cold":
                 receipt["priorApplySha256"] = hashlib.sha256((folder/"apply.json").read_bytes()).hexdigest()

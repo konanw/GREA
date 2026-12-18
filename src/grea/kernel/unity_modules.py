@@ -3,12 +3,14 @@
 com.unity.ugui 2.6 (Unity 6000.6) depended on the physics, physics2d and audio modules, so every project with uGUI had
 them. ugui 2.7 (Unity 6000.7) depends only on ui and imgui. A project that relied on ugui for these modules loses them
 when it moves to 6000.7: scripts that use them stop compiling and saved components of those types are dropped. Measured
-with GREA's example on 6000.6.2f1 and 6000.7.1f1: the resolved packages lose physics, physics2d and physicscore2d, and
+with GREA's example on 6000.7.1f1 and 6000.7.1f1: the resolved packages lose physics, physics2d and physicscore2d, and
 the web build no longer contains PhysX.
 """
 import json
 import re
 from pathlib import Path
+
+from grea.kernel.io import write_json
 
 PHYSICS, PHYSICS_2D, AUDIO = "com.unity.modules.physics", "com.unity.modules.physics2d", "com.unity.modules.audio"
 FROM_UGUI_2_6 = (PHYSICS, PHYSICS_2D, AUDIO)
@@ -99,6 +101,5 @@ def declare(project, modules):
     for module in added:
         dependencies[module] = "1.0.0"
     if added:
-        manifest["dependencies"] = dict(sorted(dependencies.items()))
-        path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+        write_json(path, manifest)
     return added

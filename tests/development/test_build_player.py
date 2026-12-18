@@ -34,7 +34,7 @@ def unity_project(root, scenes=("Boot",), enabled=()):
     write(root / "ProjectSettings/ProjectSettings.asset", SETTINGS)
     rows = "".join(f"  - enabled: {on}\n    path: Assets/Scenes/{name}.unity\n    guid: 0\n" for name, on in enabled)
     write(root / "ProjectSettings/EditorBuildSettings.asset", "EditorBuildSettings:\n  m_Scenes:\n" + rows)
-    write(root / "Packages/manifest.json", {"dependencies": {"com.unity.ugui": "2.6.0"}})
+    write(root / "Packages/manifest.json", {"dependencies": {"com.unity.ugui": "2.7.0"}})
     for name in scenes:
         write(root / f"Assets/Scenes/{name}.unity", "%YAML 1.1\n")
     return root

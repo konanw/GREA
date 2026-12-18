@@ -74,7 +74,7 @@ def test_framework_leaf_requires_exact_bundled_bytes():
 def test_supplement_binds_actual_target_and_preserves_original_warning(tmp_path, changed):
     from grea.recovery.editor.native_code_dependencies import audit
     root, rows, source_manifest, script, _ = fixture(tmp_path / "producer")
-    source_manifest.update(targetProfile="unity-6000.6.2f1-ugui",
+    source_manifest.update(targetProfile="unity-6000.7.1f1-ugui",
                            files=[dict(path=p, **r) for p, r in rows.items()])
     source_raw = json.dumps(source_manifest).encode()
     (root / "manifest.json").write_bytes(source_raw)
@@ -87,7 +87,7 @@ def test_supplement_binds_actual_target_and_preserves_original_warning(tmp_path,
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(raw)
     warning = dict(path=script, code="UNANALYZED_CSHARP_DEPENDENCIES")
-    original = json.dumps(dict(targetProfile="unity-6000.6.2f1-ugui",
+    original = json.dumps(dict(targetProfile="unity-6000.7.1f1-ugui",
         sourceCandidateManifestSha256=sha(source_raw), diagnostics=[warning],
         files=[dict(path=p, sha256=sha(raw), bytes=len(raw)) for p, raw in payloads.items()])).encode()
     (target / "manifest.json").write_bytes(original)

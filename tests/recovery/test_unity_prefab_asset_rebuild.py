@@ -33,7 +33,7 @@ def fixture_supplement(tmp_path):
         processes.append(dict(pid=100 + i, processExited=True, exitCode=0, readback=dict(sha256=sha(p.read_bytes()), bytes=p.stat().st_size)))
     for p in sorted(root.rglob('*')):
         if p.is_file(): rows.append(dict(path=p.relative_to(root).as_posix(), sha256=sha(p.read_bytes()), bytes=p.stat().st_size))
-    manifest = dict(contract=CONTRACT, status='native-assets-verified-subset', targetVersion='6000.6.2f1', sourceVersion='2021.3.30f1',
+    manifest = dict(contract=CONTRACT, status='native-assets-verified-subset', targetVersion='6000.7.1f1', sourceVersion='2021.3.30f1',
         nativeIdentityAndBytesStable=True, firstProcess=processes[0], coldProcess=processes[1], files=rows, mappings=mappings)
     p = root / 'manifest.json'
     write_json(p, manifest)
