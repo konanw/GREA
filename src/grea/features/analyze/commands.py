@@ -107,8 +107,9 @@ def analysis_commands():
                              "recording; default: the path in the analysis' sections.captures")
     parser.add_argument("--gameplay", help="gameplay-evidence.json from grea analyze gameplay-evidence")
     parser.add_argument("--animations", help="animations.json from grea analyze animation-previews")
-    parser.add_argument("--judgments", help="judgments.json (grea-analysis-judgments/1): genre, loop, progression, "
-                                            "monetization, art and competitors as judged by the analyst")
+    parser.add_argument("--judgments", help="judgments.json (grea-analysis-judgments/1): the analyst's verdict, loops, "
+                                            "content, progression, monetization, art, competitors, strengths and weaknesses; "
+                                            "without it the report holds technical statistics only")
     parser.add_argument("--output", required=True, help="New directory for report/, report.zip and report.md")
     command_help(parser, effects=("Writes the report folder report/ (index.html with assets/ for styles, script and pictures), the same "
                                   "folder as report.zip, and report.md. The page loads nothing from the network.",

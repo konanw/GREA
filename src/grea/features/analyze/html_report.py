@@ -11,9 +11,11 @@ The report states conclusions only. How each one was derived (basis, confidence,
 analysis.json for tracing; unknown values are not shown as rows but listed at the end with what would cover them.
 The overview, the figures and the main tables are written into the HTML, so they read without scripts.
 
-The page is a head, the metric cards and a list of sections. Each section is one function
-``(analysis, evidence) -> Section | None`` in ``SECTIONS``; a later phase adds its own and builds its body from
-``report_components``, so it looks like the rest.
+The page is written for readers of the game, not of the package: the head and the overview say what the game is, how it
+plays, how it earns and how good it is; then come the game sections (``gameplay_report.sections``), and everything
+technical follows in the appendix (``APPENDIX`` and ``gameplay_report.appendix``). Without the analyst's judgments there
+is no game analysis to show: the page says so first, with the next steps, and calls itself technical statistics.
+Each section is a ``Section`` whose body is built from ``report_components``, so all of them look alike.
 """
 
 import base64
@@ -60,6 +62,15 @@ class Section:
     lede: str = ""
     cls: str = ""
     files: dict = field(default_factory=dict)  # pictures and pages of the section, path below the report folder -> bytes
+    appendix: bool = False
+
+
+@dataclass
+class Report:
+    title: str
+    head: str
+    sections: list
+    files: dict
 
 
 def e(value):
@@ -118,40 +129,102 @@ def composition(analysis):
 # -- head and figures -----------------------------------------------------------------------------------------------
 
 
-def heading(analysis, evidence, gameplay=None):
-    if not analysis:
-        return (evidence or {}).get("game", "分析证据报告"), ""
-    rows = analysis["platform"]
-    platform = (rows.get("buildPlatform") or {}).get("value")
-    kind = PLATFORMS.get(platform, platform) or ("Android 游戏" if analysis["source"]["kind"] in ("apk", "xapk") else "游戏")
+def platform_kind(analysis):
+    platform = (analysis["platform"].get("buildPlatform") or {}).get("value")
+    return PLATFORMS.get(platform, platform) or ("Android 游戏" if analysis["source"]["kind"] in ("apk", "xapk") else "游戏")
+
+
+def is_judged(view):
+    """Whether the analyst said what the game is: only then is the page a game analysis."""
+    return bool(view.judged("overview") or view.judged("genre"))
+
+
+def heading(view, evidence=None):
+    """The title: the game's name when it is known, else what kind of game it is."""
+    analysis, about = view.analysis, view.judged("overview")
+    if about.get("name"):
+        return about["name"]
+    if not analysis and not is_judged(view):
+        return (evidence or {}).get("game", "分析报告")
+    rows = (analysis or {}).get("platform") or {}
     title = next((rows[name]["value"] for name in ("label", "packageName") if known(rows.get(name))), None)
-    return title or (f"{kind}分析" if gameplay else f"{kind}技术栈与量级分析"), kind
+    if is_judged(view):
+        return title or view.judged("genre").get("primary") or "游戏分析"
+    return title or f"{platform_kind(analysis)}技术统计"
 
 
-def head(analysis, evidence, gameplay=None):
-    title, kind = heading(analysis, evidence, gameplay)
-    if not analysis:
-        return ui.hero(title, [], [], "")
-    engine = analysis["engine"]
+def screen_shape(analysis):
     rows = analysis["platform"]
-    shape = [({"portrait": "竖屏", "landscape": "横屏"}.get(rows["orientation"]["value"][0], rows["orientation"]["value"][0])
-              if known(rows.get("orientation")) and rows["orientation"]["value"] else None),
-             str(rows["designResolution"]["value"]).replace("x", " × ") if known(rows.get("designResolution")) else None]
-    badges = [("engine", f"{engine['name']} {engine.get('version') or ''}".strip()), ("platform", kind),
-              ("image", " · ".join(filter(None, shape))),
+    value = rows["orientation"]["value"] if known(rows.get("orientation")) else None
+    return {"portrait": "竖屏", "landscape": "横屏"}.get(value[0], value[0]) if value else None
+
+
+def head(view, title, evidence=None):
+    analysis = view.analysis
+    icon = "assets/icon.png" if any(row["kind"] == "icon" for row in (analysis or {}).get("media", [])) else None
+    if is_judged(view):
+        about, genre = view.judged("overview"), view.judged("genre")
+        primary = genre.get("primary")
+        badges = [("target", primary if primary != title else None), ("palette", about.get("theme")),
+                  ("platform", about.get("platform") or (platform_kind(analysis) if analysis else None)),
+                  ("image", screen_shape(analysis) if analysis else None)]
+        corner = [("分析日期", view.judgments["judgedUtc"][:10]), ("分析", view.judgments["analyst"])]
+        return ui.hero(title, badges, corner, art=ui.phones(view.shots("overview")), picture=icon, eyebrow="游戏分析报告",
+                       tagline=about.get("positioning") or genre.get("summary"), cls="report")
+    if not analysis:
+        return ui.hero(title, [], [], eyebrow="GREA · 分析记录")
+    engine, rows = analysis["engine"], analysis["platform"]
+    resolution = str(rows["designResolution"]["value"]).replace("x", " × ") if known(rows.get("designResolution")) else None
+    badges = [("engine", f"{engine['name']} {engine.get('version') or ''}".strip()), ("platform", platform_kind(analysis)),
+              ("image", " · ".join(filter(None, [screen_shape(analysis), resolution]))),
               ("cloud", f"资源版本 {rows['resourceVersion']['value']}" if known(rows.get("resourceVersion")) else None)]
+    parts = composition(analysis)
+    art = ui.donut(parts, center=ui.compact(sum(v for _, v in parts)), caption="个资源", radius=46, thickness=13) if parts else ""
+    return ui.hero(title, badges, [("分析日期", analysis["generatedUtc"][:10]), ("GREA", analysis["greaVersion"])], inputs(analysis), art, icon)
+
+
+def inputs(analysis):
+    """What the analysis was made from, in one line."""
     remote = ((analysis.get("sizes") or {}).get("remote") or {}).get("sources") or []
     kinds = {}
     for row in remote:
         name = REMOTE.get(row["kind"], row["kind"])
         kinds[name] = kinds.get(name, 0) + 1
-    inputs = " · ".join([f"原包（{SOURCES.get(analysis['source']['kind'], analysis['source']['kind'])}）"]
-                        + [name + (f" ×{n}" if n > 1 else "") for name, n in kinds.items()])
-    parts = composition(analysis)
-    art = ui.donut(parts, center=ui.compact(sum(v for _, v in parts)), caption="个资源", radius=46, thickness=13) if parts else ""
-    picture = "assets/icon.png" if any(row["kind"] == "icon" for row in analysis.get("media", [])) else None
-    return ui.hero(title, badges, [("分析日期", analysis["generatedUtc"][:10]), ("GREA", analysis["greaVersion"])], inputs, art, picture,
-                   eyebrow="GREA · 游戏分析" if gameplay else "GREA · 技术栈与量级分析")
+    return " · ".join([f"原包（{SOURCES.get(analysis['source']['kind'], analysis['source']['kind'])}）"]
+                      + [name + (f" ×{n}" if n > 1 else "") for name, n in kinds.items()])
+
+
+def game_figures(view):
+    """(html, Markdown lines) of the figures a reader of the game asks for: how much content, how many ways to grow,
+    how many ways to pay, and the price range."""
+    from .gameplay_report import volume_rows
+
+    cards, md = [], []
+
+    def add(label, value, unit, note, icon):
+        cards.append(ui.kpi(label, value, unit, note, icon))
+        md.append(f"- {label}：{value}{' ' + unit if unit else ''}" + (f"（{note}）" if note else ""))
+
+    systems = view.judged("content").get("systems", [])
+    rows = volume_rows(view.evidence) if view.evidence else []
+    main = next((row for row, _ in rows if row["unit"] == "章"), None)
+    if main:
+        add("主线内容", f"{main['count']:,}", "章", f"{main['entries']:,} 个关卡" if main.get("entries") else None, "layers")
+    elif amount := next((row for row in systems if row.get("amount")), None):
+        add(amount["name"], amount["amount"], "", None, "layers")
+    lines = view.judged("progression").get("lines", [])
+    if lines:
+        add("养成线", f"{len(lines)}", "条", "、".join(row["name"] for row in lines[:2]) + ("等" if len(lines) > 2 else ""), "trend")
+    paying = view.judged("monetization").get("systems", [])
+    if paying:
+        add("付费点", f"{len(paying)}", "类", "、".join(row["name"] for row in paying[:2]) + ("等" if len(paying) > 2 else ""), "coin")
+    tiers = (view.evidence or {}).get("products", {}).get("tiers") or []
+    if tiers:
+        prices = [row["price"] for row in tiers]
+        often = sorted(tiers, key=lambda row: -row["products"])[:3]
+        add("单笔价格", f"¥{min(prices):,g}–{max(prices):,g}" if len(prices) > 1 else f"¥{prices[0]:,g}", "",
+            "最常见 " + "、".join(f"¥{row['price']:,g}" for row in often) if len(prices) > 3 else None, "package")
+    return ui.kpis(cards, big=True), [*md, ""] if md else []
 
 
 def figures(analysis):
@@ -193,16 +266,57 @@ def figures(analysis):
 # -- sections -------------------------------------------------------------------------------------------------------
 
 
-def overview(analysis, evidence, gameplay=None):
-    if not analysis:
+NEXT_STEPS = (
+    ("抽取玩法、商业化和美术材料", "grea analyze gameplay-evidence --source 原包 --analysis analysis.json --output 新目录"),
+    ("按 grea-analyze 技能的《玩法美术与商业化分析》写出 judgments.json：类型、玩法循环、养成、商业化、美术、竞品和总体评价", None),
+    ("重新生成报告", "grea analyze report --analysis analysis.json --gameplay gameplay-evidence.json --judgments judgments.json --output 新目录"))
+
+
+def overview(view):
+    """What the game is, how it plays, how it earns and the verdict; or, without judgments, that the analysis is open."""
+    if is_judged(view):
+        about, genre, loop, money = (view.judged(name) for name in ("overview", "genre", "coreLoop", "monetization"))
+        answers = [("核心玩法", "loop", about.get("gameplay") or loop.get("summary") or genre.get("summary")),
+                   ("商业模式", "coin", about.get("business") or money.get("model")), ("总体评价", "star", about.get("verdict"))]
+        cards, lines = game_figures(view)
+        body, md = [ui.answers(answers), cards], [f"**{about.get('positioning') or genre.get('primary')}**", ""]
+        for title, _, text in answers:
+            md += [f"**{title}**：{text}", ""] if text else []
+        md += lines
+        if about.get("conclusions"):
+            body.append(ui.card(ui.items(about["conclusions"]), "主要结论", "chart"))
+            md += ["### 主要结论", "", *(f"- {line}" for line in about["conclusions"]), ""]
+        note = "标“程序统计”的数字由 GREA 从原包里数出，其余是分析者的结论；技术细节在最后的技术附录。"
+        body.append(f'<p class="faint" style="font-size:12.5px">{e(note)}</p>')
+        return Section("overview", "概览与结论", ui.stack(*body), md, icon="chart")
+    if not view.analysis:
         return None
+    todo = NEXT_STEPS[1:] if view.evidence else NEXT_STEPS
+    steps = "".join(f"<li>{e(text)}" + (f"<br><code>{e(command)}</code>" if command else "") + "</li>" for text, command in todo)
+    notice = ('<div class="notice"><b class="title">只有技术统计，游戏分析未完成</b>下面是 GREA 从原包里数出来的内容，'
+              f'还不是游戏分析报告：类型、玩法、商业化和评价都要由分析者判断。接下来：<ol>{steps}</ol></div>')
+    lines = technical_lines(view)
+    md = ["**只有技术统计，游戏分析未完成。** 接下来：", "",
+          *(f"{index}. {text}" + (f"：`{command}`" if command else "") for index, (text, command) in enumerate(todo, 1)), "", *lines, ""]
+    return Section("overview", "概览", notice + figures(view.analysis) + ui.card("".join(f"<p>{e(line)}</p>" for line in lines), cls="overview"), md, icon="chart")
+
+
+def technical_lines(view):
     from .gameplay_report import decoded_tables
 
-    lines = list(analysis.get("overview") or [])
-    if plain := decoded_tables(gameplay):
+    lines = list(view.analysis.get("overview") or [])
+    if plain := decoded_tables(view.evidence):
         lines.append(f"另外给出了 {len(plain)} 张明文配置表，共 {sum(row.get('rows', 0) for row in plain):,} 行，已读取字段和内容。")
-    body = "".join(f"<p>{e(line)}</p>" for line in lines)
-    return Section("overview", "概览", figures(analysis) + ui.card(body, cls="overview"), [*lines, ""], icon="chart")
+    return lines
+
+
+def technical(view):
+    """The figures and lines of the package analysis, first in the appendix of a game analysis."""
+    if not view.analysis or not is_judged(view):
+        return None
+    lines = technical_lines(view)
+    body = figures(view.analysis) + ui.card("".join(f"<p>{e(line)}</p>" for line in lines) + f'<p class="muted">输入：{e(inputs(view.analysis))}</p>', cls="overview")
+    return Section("technical", "包体与资源概况", body, [*lines, ""], icon="chart")
 
 
 def platform(analysis, evidence):
@@ -465,7 +579,7 @@ def not_covered(analysis, evidence, extra=(), gameplay=None):
 
         # With plain tables given, the gameplay evidence says which ones are still encoded; otherwise the package
         # analysis already names its encoded configs.
-        if decoded_tables(gameplay):
+        if decoded_tables(gameplay.get("evidence")):
             rows = [row for row in rows if not row["item"].startswith("配置内容")]
         encoded = any(row["item"].startswith("配置内容") for row in rows)
         rows += [row for row in gameplay_gaps(gameplay) if not (encoded and row["item"].startswith("配置表内容"))]
@@ -479,70 +593,85 @@ def not_covered(analysis, evidence, extra=(), gameplay=None):
     return Section("not-covered", "本次没有覆盖", box, [*(f"- {line}" for line in lines), ""], icon="info", cls="weak")
 
 
-SECTIONS = [overview, platform, stack, game, scale, judgments, not_covered]
+APPENDIX = (platform, stack, game, scale)
+APPENDIX_TEXT = "这部分给开发人员：平台、技术栈、代码、资源规模、配置表和商品清单、界面截图与录屏对照，以及本次没有覆盖的内容。"
 
 
-def sections(analysis=None, evidence=None, found=None, gameplay=None):
-    """The sections in order. After the scale come the interface pictures and recording results (``found``), then the
-    gameplay analysis (``gameplay``: 玩法、养成、商业化、美术风格、竞品), then the analyst's other judgments; what they did
-    not cover joins the closing list."""
-    from .gameplay_report import sections as gameplay_sections
+def build(analysis=None, evidence=None, found=None, gameplay=None):
+    """The whole report: the overview and the game sections, then the technical appendix. ``found``: the interface
+    pictures and recording results; ``gameplay``: the gameplay evidence, the judgments and the animated previews."""
+    from .captures_report import Pictures
+    from .gameplay_report import View, appendix as gameplay_appendix, sections as gameplay_sections
 
-    rendered, extra = [], []
-    for render in SECTIONS:
-        if render is judgments:
-            if found:
-                section, extra = captures(found)
-                if section:
-                    rendered.append(section)
-            rendered += gameplay_sections(analysis, gameplay)
-        section = (not_covered(analysis, evidence, extra, gameplay) if render is not_covered else
-                   overview(analysis, evidence, gameplay) if render is overview else render(analysis, evidence))
-        if section:
-            rendered.append(section)
-    return rendered
+    gameplay = gameplay or {}
+    judged = gameplay.get("judgments")
+    pictures = Pictures(found, (judged or {}).get("pictures")) if found or (judged or {}).get("pictures") else None
+    view = View(analysis, gameplay.get("evidence"), judged, gameplay.get("animations"), pictures)
+    main = [overview(view), *gameplay_sections(view), judgments(analysis, evidence)]
+    extra = []
+    rest = [technical(view), *(render(analysis, evidence) for render in APPENDIX), *gameplay_appendix(view)]
+    if found:
+        section, extra = captures(found)
+        rest.append(section)
+    if pictures and pictures.missing:
+        extra = [*extra, (f"{pictures.missing} 张指定的代表画面", "界面截图或录屏关键帧里没有找到", "核对 judgments.json 里 pictures 的画面编号和功能名")]
+    given = gameplay if any(gameplay.get(key) for key in ("evidence", "judgments", "animations")) else None
+    rest.append(not_covered(analysis, evidence, extra, given))
+    main, rest = [row for row in main if row], [row for row in rest if row]
+    for row in rest:
+        row.appendix = True
+    title = heading(view, evidence)
+    top = head(view, title, evidence)
+    files = dict(pictures.files) if pictures else {}
+    for row in main + rest:
+        files.update(row.files)
+    for row in (analysis or {}).get("media", []):
+        if row["kind"] == "icon":
+            files["assets/icon.png"] = base64.b64decode(row["data"])
+    return Report(title, top, main + rest, files)
 
 
-def page(analysis=None, evidence=None, found=None, rendered=None, gameplay=None):
+def page(report, analysis=None):
     """index.html of the report folder."""
-    title, _ = heading(analysis, evidence, gameplay)
-    rendered = rendered if rendered is not None else sections(analysis, evidence, found, gameplay)
-    body = [head(analysis, evidence, gameplay)]
-    body += [ui.section(row.id, row.title, row.html, row.lede, row.cls) for row in rendered]
+    main, rest = [row for row in report.sections if not row.appendix], [row for row in report.sections if row.appendix]
+    body = [report.head, *(ui.section(row.id, row.title, row.html, row.lede, row.cls, str(index)) for index, row in enumerate(main, 1))]
+    nav = [(row.id, row.title, row.icon) for row in main]
+    if rest:
+        body.append(ui.part_head("appendix", "技术附录", APPENDIX_TEXT))
+        body += [ui.section(row.id, row.title, row.html, row.lede, f"{row.cls} appendix".strip(), f"附 {index}") for index, row in enumerate(rest, 1)]
+        nav += [("appendix", "技术附录", None), *((row.id, row.title, row.icon) for row in rest)]
     if analysis:
         body.append(f'<div class="footer">GREA {e(analysis["greaVersion"])} · 生成于 {e(analysis["generatedUtc"])} · 来源 SHA-256 '
                     f'{e(analysis["source"]["sha256"])}</div>')
-    return ui.page(f"{title} · GREA 分析报告", [(row.id, row.title, row.icon) for row in rendered], "".join(body))
+    return ui.page(f"{report.title} · GREA 分析报告", nav, "".join(body))
 
 
-def markdown(analysis=None, evidence=None, found=None, rendered=None, gameplay=None):
-    title, _ = heading(analysis, evidence, gameplay)
-    lines = [f"# {title}", ""]
-    for section in rendered if rendered is not None else sections(analysis, evidence, found, gameplay):
-        lines += [f"## {section.title}", "", *section.markdown]
+def _markdown(report, analysis=None):
+    lines, opened = [f"# {report.title}", ""], False
+    for row in report.sections:
+        if row.appendix and not opened:
+            opened = True
+            lines += ["## 技术附录", "", APPENDIX_TEXT, ""]
+        if row.appendix:
+            lines += [f"### {row.title}", "", *("#" + line if line.startswith("### ") else line for line in row.markdown)]
+        else:
+            lines += [f"## {row.title}", "", *row.markdown]
     if analysis:
         lines += ["## 运行信息", "", f"GREA {analysis['greaVersion']} · 生成于 {analysis['generatedUtc']} · 来源 "
                   f"{analysis['source']['name']} SHA-256 {analysis['source']['sha256']}", ""]
     return "\n".join(lines).rstrip() + "\n"
 
 
-def files(analysis=None, evidence=None, found=None, rendered=None, gameplay=None):
-    """Every file of the report folder, relative path -> bytes."""
-    rendered = rendered if rendered is not None else sections(analysis, evidence, found, gameplay)
-    result = {"index.html": page(analysis, evidence, rendered=rendered, gameplay=gameplay).encode(), **ui.assets()}
-    for section in rendered:
-        result.update(section.files)
-    for row in (analysis or {}).get("media", []):
-        if row["kind"] == "icon":
-            result["assets/icon.png"] = base64.b64decode(row["data"])
-    return result
+def markdown(analysis=None, evidence=None, found=None, gameplay=None):
+    return _markdown(build(analysis, evidence, found, gameplay), analysis)
 
 
-def write_folder(output, analysis=None, evidence=None, found=None, rendered=None, gameplay=None):
+def write_folder(output, analysis=None, evidence=None, found=None, gameplay=None, report=None):
     """Write report/ and report.zip below ``output``; returns their paths."""
     output = Path(output)
     folder = output / "report"
-    content = files(analysis, evidence, found, rendered, gameplay)
+    report = report or build(analysis, evidence, found, gameplay)
+    content = {"index.html": page(report, analysis).encode(), **ui.assets(), **report.files}
     for name, data in content.items():
         path = folder / name
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -558,8 +687,8 @@ def write(output, analysis=None, evidence=None, found=None, gameplay=None):
     """Write report/, report.zip and report.md below ``output``; returns their paths. ``found``: the interface
     pictures and recording results (``captures_report.load``); ``gameplay``: the gameplay evidence and the analyst's
     judgments (``judgments.load_gameplay``)."""
-    rendered = sections(analysis, evidence, found, gameplay)
-    paths = write_folder(output, analysis, evidence, found, rendered, gameplay)
+    report = build(analysis, evidence, found, gameplay)
+    paths = write_folder(output, analysis, report=report)
     path = Path(output) / "report.md"
-    path.write_text(markdown(analysis, evidence, rendered=rendered, gameplay=gameplay), encoding="utf-8", newline="\n")
+    path.write_text(_markdown(report, analysis), encoding="utf-8", newline="\n")
     return dict(paths, markdown=str(path))

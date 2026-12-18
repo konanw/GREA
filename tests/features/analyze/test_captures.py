@@ -649,16 +649,30 @@ class CapturesStep(unittest.TestCase):
         self.assertTrue(result["result"]["product"]["path"].endswith("report/index.html"))
         page = Path(result["result"]["product"]["path"]).read_text(encoding="utf-8")
         self.assertIn("录屏里出现过的画面", page)
-        # The recorded screens are used for the art statistics without being named again, and their section comes first.
+        # The recorded screens are used for the art statistics without being named again; their section is in the appendix.
         steps = {row["id"]: row for row in result["result"]["steps"]}
         frames = self.temp / "run" / steps["captures"]["directory"] / "output" / "keyframes" / "frames"
         self.assertIn(str(frames), steps["gameplay"]["command"])
         evidence = json.loads(Path(steps["gameplay"]["outputs"]["gameplay"]).read_text(encoding="utf-8"))
         self.assertEqual(evidence["art"]["screens"]["images"], len(list(frames.iterdir())))
-        self.assertLess(page.index('<section id="captures"'), page.index('<section id="gameplay"'))
+        self.assertLess(page.index('<section id="appendix"'), page.index('<section id="captures"'))  # a technical part
         merged = json.loads((Path(result["result"]["product"]["path"]).parents[1] / "analysis.json").read_text(encoding="utf-8"))
         self.assertEqual(set(merged["sections"]), {"captures", "gameplay"})
         self.assertFalse(merged["sections"]["gameplay"]["summary"]["judgments"])
+        # The analyst names the screens that stand for a section; one that does not exist is said so, not left as a hole.
+        keyframes = json.loads((frames.parent / "keyframes.json").read_text(encoding="utf-8"))
+        judgments = {"contract": "grea-analysis-judgments/1", "analyst": "测试分析者", "judgedUtc": "2026-01-05",
+                     "overview": {"positioning": "一句话定位。"}, "pictures": [
+                         {"section": "overview", "screen": keyframes["screens"][0]["id"], "caption": "主城"},
+                         {"section": "content", "window": "没有这个功能"}]}
+        file = self.temp / "judgments.json"
+        file.write_text(json.dumps(judgments, ensure_ascii=False), encoding="utf-8")
+        report, code = grea("analyze", "report", "--analysis", steps["scan"]["outputs"]["analysis"], "--captures", steps["captures"]["outputs"]["captures"],
+                            "--judgments", file, "--output", self.temp / "judged")
+        self.assertEqual(code, 0, report)
+        page = Path(report["result"]["report"]).read_text(encoding="utf-8")
+        self.assertEqual(page[:page.index("</header>")].count('data-caption="主城"'), 1)
+        self.assertIn("1 张指定的代表画面", page)
         result, code = grea("workflow", "analyze", "--source", package, "--dry-run", "--output", self.temp / "plain")
         self.assertEqual([row["id"] for row in result["result"]["steps"]], ["scan", "gameplay", "report"])
 

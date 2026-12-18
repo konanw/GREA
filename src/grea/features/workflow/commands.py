@@ -114,8 +114,9 @@ def flow_commands():
     parser.add_argument("--screens", action="append", metavar="DIR",
                         help="Folder of screenshots or recording frames for the art statistics; repeatable")
     parser.add_argument("--configs", metavar="DIR", help="Plain config tables decoded by the project's own tools, one JSON per table")
-    parser.add_argument("--judgments", help="judgments.json of the analyst (grea-analysis-judgments/1): genre, loop, "
-                                            "progression, monetization, art and competitors")
+    parser.add_argument("--judgments", help="judgments.json of the analyst (grea-analysis-judgments/1): verdict, loops, "
+                                            "content, progression, monetization, art, competitors, strengths and weaknesses; "
+                                            "without it the report holds technical statistics only")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--detach", action="store_true", help=DETACH)
     mode.add_argument("--dry-run", action="store_true", help="Identify the source and print the planned commands without writing anything")

@@ -96,6 +96,7 @@ h3{font-size:14.5px;font-weight:650;margin:20px 0 10px}
 .card-title .icon{color:var(--accent)}
 .stack-gap>*+*{margin-top:16px}
 .grid{display:grid;grid-template-columns:var(--tpl,repeat(var(--cols,2),minmax(0,1fr)));gap:16px;align-items:start}
+.grid.even{align-items:stretch}.grid.even>.card{height:100%}.intro{margin:0 0 14px}
 .overview p{margin:7px 0}.overview p:first-child{margin-top:0}.overview p:last-child{margin-bottom:0}
 .overview p b{font-weight:620}
 .table-tools{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 10px}
@@ -128,7 +129,7 @@ table.data tr.folded{display:none}
 .group .row{display:grid;grid-template-columns:76px minmax(0,1fr);gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:13px}
 .group h4+.row{border-top:0;padding-top:0}
 .group .row .k{color:var(--faint)}
-figure.chart{margin:0}
+figure.chart{margin:0}.stack-gap>figure.chart+figure.chart{margin-top:22px}
 .chart-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px}
 .chart-head b{font-size:14px;font-weight:650}.chart-head span{font-size:12px;color:var(--faint)}
 svg.viz{width:100%;height:auto;display:block;overflow:visible}
@@ -209,29 +210,82 @@ font:12.5px/1.65 MONO;white-space:pre-wrap;word-break:break-word}
 .facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px 16px;margin:4px 0 8px}
 .facts div{font-size:12px;color:var(--faint)}.facts b{display:block;font-size:17px;font-weight:650;color:var(--ink);font-variant-numeric:tabular-nums}
 a.source{color:var(--accent-ink);text-decoration:none}a.source:hover{text-decoration:underline}
+.hero .tagline{font-size:16px;line-height:1.65;margin:0 0 16px;max-width:38em;color:var(--hero-ink)}
+.hero .phones{display:flex;gap:12px;align-items:center}
+.hero .phones a{display:block;cursor:zoom-in;border-radius:14px;overflow:hidden;border:1px solid rgba(255,255,255,.22);box-shadow:0 10px 28px rgba(0,0,0,.35)}
+.hero .phones img{display:block;width:108px;aspect-ratio:9/17;object-fit:cover}
+.hero.report{padding:24px 30px 24px 34px}.hero.report .body{align-items:center}.hero.report h1{margin:10px 0 10px}.hero.report .art{margin-top:14px}
+.hero.report+section{margin-top:22px}
+.answers{display:grid;grid-template-columns:repeat(var(--cols,3),minmax(0,1fr));gap:14px}
+.answers .card{height:100%}.answers .card p{margin:0}
+.no{display:inline-block;color:var(--accent);font-variant-numeric:tabular-nums;margin-right:9px}
+.appendix-head{margin-top:64px;padding-top:26px;border-top:2px solid var(--line)}.appendix-head h2{font-size:22px}
+.appendix-head p{margin:0;color:var(--muted)}section.appendix h2{font-size:17px}section.appendix{margin-top:34px}
+.nav .group-label{display:block;font-size:11.5px;letter-spacing:.06em;color:var(--faint);margin:16px 0 4px 12px;padding:0;border:0}
+.nav a.group-label:hover{background:none}
+.notice{border:1px solid var(--s4);border-left-width:4px;border-radius:var(--radius);background:var(--surface);padding:16px 20px;box-shadow:var(--shadow)}
+.notice b.title{display:block;font-size:16px;margin-bottom:6px}.notice ol{margin:8px 0 0;padding-left:20px}.notice li{margin:5px 0}
+.notice code{font:12.5px/1.6 MONO;background:var(--raised);padding:1px 6px;border-radius:5px;word-break:break-all}
+.points{display:grid;grid-template-columns:repeat(auto-fit,minmax(var(--min,250px),1fr));gap:12px}
+.point{background:var(--raised);border:1px solid var(--line);border-radius:10px;padding:12px 14px;font-size:13.5px}
+.point b{display:block;font-size:14px;margin-bottom:3px}.point b .amount{float:right;margin-left:8px}.point span.d{color:var(--muted)}
+.amount{color:var(--accent-ink);font-weight:600;font-size:12.5px;font-variant-numeric:tabular-nums}
+.verdicts .card ul{margin:0;padding:0;list-style:none}.verdicts li{padding:10px 0;border-top:1px solid var(--line)}
+.verdicts li:first-child{border-top:0;padding-top:0}.verdicts li b{display:block}.verdicts li span{color:var(--muted);font-size:13.5px}
+.verdicts .good{border-top:3px solid var(--s3)}.verdicts .weak-points{border-top:3px solid var(--s2)}.verdicts .take{border-top:3px solid var(--accent)}
+figure.loop{margin:0;container-type:inline-size}
+.loop-tools{display:flex;gap:8px}
+.loop-legend{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:12.5px;color:var(--muted);margin:0 0 10px}
+.loop-legend i{display:inline-block;width:20px;height:3px;border-radius:2px;margin-right:7px;vertical-align:3px;background:var(--c)}
+.loop .core,.loop .back{--c:var(--accent)}.loop .enter{--c:var(--faint)}.loop .return,.loop .produce{--c:var(--s3)}
+.loop .consume{--c:var(--s2)}.loop .pay{--c:var(--s4)}.loop .resource{--c:var(--accent)}.loop .play{--c:var(--s3)}.loop .sink{--c:var(--s2)}.loop .outer{--c:var(--faint)}
+.loop-svg.for-narrow{display:none;max-width:440px;margin:0 auto}
+@container (max-width:760px){.loop-svg.for-wide{display:none}.loop-svg.for-narrow{display:block}}
+.link path{fill:none;stroke:var(--c);stroke-linecap:round}.link .base{stroke-width:1.6;opacity:.42}.link .run{stroke-width:3.6;animation:run 3s linear infinite}
+.link.core .base{stroke-width:2.4;opacity:.35}.link.core .run{stroke-width:5}.link.back .base{stroke-dasharray:5 5}
+marker.head path{fill:var(--c);stroke:none}.chevron{fill:none;stroke:var(--accent);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.loop .node{cursor:pointer;outline:none}.loop .node rect{fill:var(--surface);stroke:var(--c);stroke-width:1.5}
+.loop .node.core rect,.loop .node.resource rect{fill:var(--accent-soft)}.loop .node.pay rect{stroke-width:2.4}
+.loop .node:focus-visible rect,.loop .node:hover rect,.loop .node.on rect{stroke-width:3}
+.loop svg.viz .name{fill:var(--ink);font-weight:600}.loop svg.viz .node .amount{fill:var(--accent-ink);font-size:12px}.loop svg.viz.for-narrow .node .amount{font-size:9.5px}
+.loop svg.viz .badge-no{fill:#fff;font-size:11px;font-weight:700}.badge-dot{fill:var(--accent)}
+.loop svg.viz .center{fill:var(--ink);font-size:18px;font-weight:650}.loop svg.viz .column{fill:var(--faint);font-size:inherit;font-weight:600}
+.loop svg.viz .link-label{paint-order:stroke;stroke:var(--surface);stroke-width:4px}
+.loop svg.viz .node .name{font-size:13.5px}.loop svg.viz.for-narrow .node .name{font-size:11.5px}
+.loop svg .node,.loop svg .link{transition:opacity .15s}.loop.pick svg .node:not(.on),.loop.pick svg .link:not(.on){opacity:.16}
+.loop.pick .link.core{opacity:.4!important}.loop.pick .link.on .base{opacity:.9}.loop.paused .run{animation-play-state:paused}
+.loop-notes{background:var(--raised);border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin-top:12px;min-height:92px;font-size:13.5px}
+.loop-note{display:none}.loop-note.on{display:block}.loop-note p{margin:4px 0}.loop-note ul{margin:4px 0 0;padding-left:18px}.loop-note li{margin:2px 0}
+.loop-note-head{display:flex;align-items:center;gap:10px}.loop-note[data-note=""]{color:var(--faint)}
+.loop-notes,.loop-tools{display:none}.js .loop-notes{display:block}.js .loop-tools{display:flex}
+.loop-table{margin-top:12px}.loop-table .table-block+.table-block{margin-top:14px}.js .loop-table{display:none}.js .loop.text .loop-table{display:block}
+@keyframes run{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
 .js .grow{transform-box:fill-box;transform-origin:left center;animation:grow .7s cubic-bezier(.2,.7,.2,1) both}
 .js .fade{animation:fade .6s ease both}
 @keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 @keyframes fade{from{opacity:0}to{opacity:1}}
-@media (max-width:1180px){.kpis.big{grid-template-columns:repeat(2,minmax(0,1fr))}.kpis.small{grid-template-columns:repeat(var(--half,3),minmax(0,1fr))}}
+@media (max-width:1180px){.hero .phones a:nth-child(3){display:none}.kpis.big{grid-template-columns:repeat(2,minmax(0,1fr))}.kpis.small{grid-template-columns:repeat(var(--half,3),minmax(0,1fr))}}
 @media (max-width:1100px){.layout{display:block}.card.sticky{position:static}
 .nav{position:sticky;top:0;z-index:5;height:auto;display:flex;align-items:center;gap:2px;overflow-x:auto;padding:8px 12px;
 background:var(--bg);border-bottom:1px solid var(--line)}
-.nav .brand{display:none}.nav a{white-space:nowrap;margin:0;border-left:0;padding:6px 10px}.nav a .icon{display:none}
+.nav .brand{display:none}.nav a.group-label{margin:0 2px 0 10px;padding:6px 0}.nav a{white-space:nowrap;margin:0;border-left:0;padding:6px 10px}.nav a .icon{display:none}
 .nav .tools{margin:0 0 0 auto}.nav .tools span{display:none}.page{padding:16px 14px 56px}.grid{--cols:1!important;--tpl:minmax(0,1fr)!important}}
-@media (max-width:640px){.hero{padding:22px 18px}.hero .corner{gap:12px}
+@media (max-width:900px){.answers{--cols:1!important}}
+@media (max-width:640px){.hero,.hero.report{padding:22px 18px}.hero.report .art{display:block;margin-top:14px}.hero .phones img{width:92px}.hero .corner{gap:12px}
 .hero h1{font-size:23px}.hero .body{grid-template-columns:1fr}.hero .art{display:none}
 .kpis.big,.kpis.small{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .kpi{padding:12px 14px}.kpi .value{font-size:24px}.card{padding:16px 14px}.bars .bar{grid-template-columns:92px minmax(0,1fr) 44px}
 .bars .detail{padding-left:0}.compare .pair{grid-template-columns:1fr}.groups{columns:1}
 .group .row{grid-template-columns:64px minmax(0,1fr)}.table-tools{flex-wrap:wrap}}
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.js .grow,.js .fade{animation:none}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.js .grow,.js .fade{animation:none}.link .run{display:none}.js [data-loop-pause]{display:none}}
 @media print{@page{size:A4;margin:13mm 11mm}.prompt button{display:none}:root{color-scheme:light}body{background:#fff;font-size:11.5px}
 .layout{display:block}.nav,.progress,.switch,.table-tools,.more,button.chip,.drill-head{display:none!important}.page{padding:0}
 .hero{-webkit-print-color-adjust:exact;print-color-adjust:exact}.card,.kpi,.thumb,.compare{box-shadow:none;border-color:#d7d7d7}
 section{margin-top:20px}.card,.kpi,figure.chart,.thumb,.compare,table.data tr,.group{break-inside:avoid}.section-head,h3{break-after:avoid}
 .grid{--cols:1!important;--tpl:minmax(0,1fr)!important}.kpis.big{grid-template-columns:repeat(4,1fr)}.kpis.small{grid-template-columns:repeat(var(--n,5),minmax(0,1fr))}
 table.data tr.folded{display:table-row}.views .view{display:block!important}.drill{display:none!important}
+.js .loop-notes,.js .loop-tools,.link .run{display:none}.js .loop-table{display:block}
+.loop .loop-svg.for-wide{display:block}.loop .loop-svg.for-narrow{display:none}.answers{--cols:3!important}.appendix-head{break-before:page}
 .js .grow,.js .fade{animation:none}a{color:inherit;text-decoration:none}.card.sticky{position:static}}
 """.replace("DARK", _DARK).replace("FONT", FONT).replace("MONO", MONO)
 
@@ -305,6 +359,21 @@ $('button[data-copy]').forEach(function(b){b.addEventListener('click',function()
 var done=function(){var old=b.textContent;b.textContent='已复制';setTimeout(function(){b.textContent=old;},1400);};
 if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(done,function(){});}
 else{var area=document.createElement('textarea');area.value=text;document.body.appendChild(area);area.select();try{document.execCommand('copy');done();}catch(e){}area.remove();}});});
+// Loop diagrams: a node lights up its links and opens its note; a click keeps it.
+$('figure.loop').forEach(function(f){var kept='';
+function show(id){var near={};near[id]=1;f.classList.toggle('pick',!!id);
+$('.link[data-from]',f).forEach(function(l){var a=l.getAttribute('data-from'),b=l.getAttribute('data-to'),on=!!id&&(a===id||b===id);
+l.classList.toggle('on',on);if(on){near[a]=1;near[b]=1;}});
+$('.node',f).forEach(function(n){n.classList.toggle('on',!!id&&!!near[n.getAttribute('data-node')]);});
+$('.loop-note',f).forEach(function(n){n.classList.toggle('on',n.getAttribute('data-note')===id);});}
+$('.node',f).forEach(function(n){var id=n.getAttribute('data-node');
+n.addEventListener('mouseenter',function(){show(id);});n.addEventListener('mouseleave',function(){show(kept);});
+n.addEventListener('focus',function(){show(id);});n.addEventListener('blur',function(){show(kept);});
+var keep=function(ev){ev.stopPropagation();kept=kept===id?'':id;show(kept);};
+n.addEventListener('click',keep);n.addEventListener('keydown',function(ev){if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();keep(ev);}});});
+$('svg',f).forEach(function(s){s.addEventListener('click',function(){kept='';show('');});});
+$('[data-loop-pause]',f).forEach(function(b){b.addEventListener('click',function(){b.textContent=f.classList.toggle('paused')?'播放动画':'暂停动画';});});
+$('[data-loop-text]',f).forEach(function(b){b.addEventListener('click',function(){b.setAttribute('aria-pressed',f.classList.toggle('text'));});});});
 $('.compare').forEach(function(c){var t=c.querySelector('[data-slide]'),r=c.querySelector('input[type=range]'),top=c.querySelector('.slide .top');
 if(t)t.addEventListener('click',function(){c.classList.toggle('sliding');t.setAttribute('aria-pressed',c.classList.contains('sliding'));});
 if(r&&top)r.addEventListener('input',function(){top.style.clipPath='inset(0 '+(100-r.value)+'% 0 0)';});});
@@ -337,6 +406,8 @@ ICONS = {
     "trend": '<path d="M4 18 10 12l4 4 6-8"/><path d="M15 8h5v5"/>',
     "coin": '<ellipse cx="12" cy="7" rx="7" ry="3"/><path d="M5 7v5c0 1.7 3.1 3 7 3s7-1.3 7-3V7"/><path d="M5 12v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5"/>',
     "palette": '<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.8-.8 1.8-1.7 0-1.3-1-1.6-1-2.6 0-.9.7-1.6 1.6-1.6H17a3.5 3.5 0 0 0 3.5-3.5c0-4.3-3.8-7.6-8.5-7.6z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7.5" r="1"/><circle cx="14.5" cy="7.5" r="1"/>',
+    "star": '<path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z"/>',
+    "people": '<circle cx="9" cy="8" r="3"/><path d="M3.5 19c.4-3.4 2.6-5.2 5.5-5.2s5.1 1.8 5.5 5.2"/><path d="M15.5 5.3a3 3 0 0 1 0 5.4M17.3 14.3c1.8.7 2.9 2.3 3.2 4.7"/>',
     "target": '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".8"/>',
 }
 
@@ -394,8 +465,9 @@ def slot(index):
 
 
 def page(title, nav, body):
-    """index.html. ``nav``: [(section id, title, icon name)]."""
-    links = "".join(f'<a href="#{e(anchor)}">{icon(name)}<span>{e(label)}</span></a>' for anchor, label, name in nav)
+    """index.html. ``nav``: [(section id, title, icon name)]; an entry without an icon heads the group below it."""
+    links = "".join(f'<a href="#{e(anchor)}">{icon(name)}<span>{e(label)}</span></a>' if name else
+                    f'<a class="group-label" href="#{e(anchor)}">{e(label)}</a>' for anchor, label, name in nav)
     tools = (f'<div class="tools"><button class="chip" type="button" data-theme-toggle title="切换深色和浅色">{icon("moon")}'
              '<span>深色 / 浅色</span></button></div>')
     return ('<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">'
@@ -406,21 +478,36 @@ def page(title, nav, body):
             f'<script src="{JS}"></script></body></html>\n')
 
 
-def section(anchor, title, body, lede=None, cls=""):
+def section(anchor, title, body, lede=None, cls="", number=""):
     lede = f'<span class="lede">{e(lede)}</span>' if lede else ""
-    return f'<section id="{e(anchor)}" class="{e(cls)}"><div class="section-head"><h2>{e(title)}</h2>{lede}</div>{body}</section>'
+    number = f'<span class="no">{e(number)}</span>' if number else ""
+    return (f'<section id="{e(anchor)}" class="{e(cls)}"><div class="section-head"><h2>{number}{e(title)}</h2>{lede}</div>'
+            f"{body}</section>")
 
 
-def hero(title, badges, corner, inputs, art="", picture=None, eyebrow="GREA · 技术栈与量级分析"):
-    """The page head. ``badges``: [(icon name, text)]; ``corner``: [(label, value)]; ``inputs``: one line; ``art``: an
-    SVG figure; ``picture``: a path below assets/."""
+def part_head(anchor, title, text):
+    """The heading of a part of the page, such as the technical appendix."""
+    return f'<section id="{e(anchor)}" class="appendix-head"><div class="section-head"><h2>{e(title)}</h2></div><p>{e(text)}</p></section>'
+
+
+def hero(title, badges, corner, inputs="", art="", picture=None, eyebrow="GREA · 技术统计", tagline=None, cls=""):
+    """The page head. ``badges``: [(icon name, text)]; ``corner``: [(label, value)]; ``inputs``: one line; ``art``: a
+    figure or the phones; ``picture``: a path below assets/; ``tagline``: one sentence under the title."""
     corner = "".join(f"<div>{e(label)}<b>{e(value)}</b></div>" for label, value in corner if value)
     badges = "".join(f'<span class="badge">{icon(name)}{e(text)}</span>' for name, text in badges if text)
     picture = f'<img class="app" alt="" src="{e(picture)}">' if picture else ""
     inputs = f'<div class="inputs">输入 <b>{e(inputs)}</b></div>' if inputs else ""
-    return (f'<header class="hero"><div class="top"><div class="eyebrow">{e(eyebrow)}</div><div class="corner">{corner}</div>'
-            f'</div><div class="body"><div>{picture}<h1>{e(title)}</h1><div class="badges">{badges}</div>{inputs}</div>'
+    tagline = f'<p class="tagline">{e(tagline)}</p>' if tagline else ""
+    return (f'<header class="{e(f'hero {cls}'.strip())}"><div class="top"><div class="eyebrow">{e(eyebrow)}</div><div class="corner">{corner}</div>'
+            f'</div><div class="body"><div>{picture}<h1>{e(title)}</h1>{tagline}<div class="badges">{badges}</div>{inputs}</div>'
             f'<div class="art">{art}</div></div></header>')
+
+
+def phones(entries):
+    """Up to three screens for the page head: [dict(src, full, caption)]."""
+    return '<div class="phones">' + "".join(
+        f'<a href="{e(row["full"])}" data-zoom data-caption="{e(row["caption"])}"><img alt="{e(row["caption"])}" src="{e(row["src"])}"></a>'
+        for row in entries[:3]) + "</div>" if entries else ""
 
 
 def kpi(label, value, unit="", note=None, icon_name="info", parts=None):
@@ -457,13 +544,14 @@ def card(body, title=None, icon_name=None, cls=""):
     return f'<div class="card {cls}">{head}{body}</div>'
 
 
-def grid(*blocks, cols=2, widths=None):
-    """Blocks side by side; ``widths`` such as (3, 2) gives the columns' shares. Narrow screens and print use one column."""
+def grid(*blocks, cols=2, widths=None, even=False):
+    """Blocks side by side; ``widths`` such as (3, 2) gives the columns' shares; ``even`` makes the cards of a row the
+    same height. Narrow screens and print use one column."""
     shown = [(block, share) for block, share in zip(blocks, widths or [1] * len(blocks)) if block]
     if widths and len(shown) > 1:
         template = " ".join(f"minmax(0,{share}fr)" for _, share in shown)
-        return f'<div class="grid" style="--tpl:{template}">' + "".join(block for block, _ in shown) + "</div>"
-    return f'<div class="grid" style="--cols:{min(cols, len(shown)) or 1}">' + "".join(block for block, _ in shown) + "</div>"
+        return f'<div class="grid{" even" if even else ""}" style="--tpl:{template}">' + "".join(block for block, _ in shown) + "</div>"
+    return f'<div class="grid{" even" if even else ""}" style="--cols:{min(cols, len(shown)) or 1}">' + "".join(block for block, _ in shown) + "</div>"
 
 
 def stack(*blocks):
@@ -759,15 +847,27 @@ def compare(left, right, title=None):
     return f'<div class="compare">{head}<div class="pair">{pair}</div>{slide}</div>'
 
 
-# -- judged content and style (gameplay, art, competitors) ----------------------------------------------------------
+# -- conclusions, figures and style (gameplay, art, competitors) ------------------------------------------------------
 
 
-def judged_card(body, title, icon_name=None, by=None):
-    """A card whose content is the analyst's judgment, marked so it reads apart from counted facts."""
-    by = f'<span class="by">{e(by)}</span>' if by else ""
-    head = (f'<div class="card-title">{icon(icon_name) if icon_name else ""}<span>{e(title)}</span>{by}'
-            f'<span class="pill judged">分析判断</span></div>')
-    return f'<div class="card judged">{head}{body}</div>'
+def answers(entries):
+    """Short answers side by side: [(title, icon name, text)]."""
+    entries = [row for row in entries if row[2]]
+    return (f'<div class="answers" style="--cols:{len(entries)}">' + "".join(card(f"<p>{e(text)}</p>", title, name) for title, name, text in entries)
+            + "</div>") if entries else ""
+
+
+def points(rows, min_width=250):
+    """Named points with a sentence each: [dict(name, detail, amount)]."""
+    return f'<div class="points" style="--min:{int(min_width)}px">' + "".join(
+        f'<div class="point"><b>{e(row["name"])}' + (f'<span class="amount">{e(row["amount"])}</span>' if row.get("amount") else "")
+        + f'</b><span class="d">{e(row["detail"])}</span></div>' for row in rows) + "</div>"
+
+
+def verdicts(columns):
+    """Strengths, weaknesses and what to take over: [(title, icon name, class, [dict(name, detail)])]."""
+    return grid(*(card("<ul>" + "".join(f"<li><b>{e(row['name'])}</b><span>{e(row['detail'])}</span></li>" for row in rows) + "</ul>",
+                       title, name, cls) for title, name, cls, rows in columns if rows), cols=3, even=True).replace('class="grid', 'class="verdicts grid', 1)
 
 
 def counted_card(body, title, icon_name=None):

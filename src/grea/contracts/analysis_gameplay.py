@@ -20,6 +20,8 @@ ANIMATIONS_FILENAME = "analysis-animations.schema.json"
 
 GROUPS = ("monetization", "currency", "progression", "content", "social", "retention", "meta")
 ART_PARTS = ("ui", "scene", "icon", "character", "effect")
+PICTURE_SECTIONS = ("overview", "gameplay", "content", "progression", "monetization", "art")
+CONTENT_KINDS = ("stage", "dungeon", "versus", "social", "event", "other")
 TOPICS = (*GROUPS, "art", "system", "other")
 
 _TEXT = {"type": "string"}
@@ -99,6 +101,21 @@ _SOURCE = closed(["title", "url", "accessed"], title=_SHORT, url={"type": "strin
 _FIGURE = {"oneOf": [{"type": "null"}, closed(["value", "source"], value=_SHORT, source={"type": "integer", "minimum": 0},
                                               asOf=_PERIOD)]}
 
+# Moving diagrams of the report: nodes and the links between them.
+_NODE_ID = {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$"}
+
+
+def _loop(node_kinds, link_kinds=None):
+    link = {"from": _NODE_ID, "to": _NODE_ID, "label": _SHORT, "detail": _LONG, "evidence": _IDS}
+    if link_kinds:
+        link["kind"] = {"enum": list(link_kinds)}
+    return closed(["nodes", "links"], summary=_LONG, nodes={"type": "array", "minItems": 3, "items": closed(
+        ["id", "name", "kind"], id=_NODE_ID, name={"type": "string", "minLength": 1, "maxLength": 24}, kind={"enum": list(node_kinds)},
+        # A figure the material states, such as "20 章".
+        amount={"type": "string", "minLength": 1, "maxLength": 40}, detail=_LONG, evidence=_IDS)},
+        links={"type": "array", "items": closed(["from", "to", *(["kind"] if link_kinds else [])], **link)}, **_JUDGED)
+
+
 JUDGMENTS_DOCUMENT = {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "title": JUDGMENTS_CONTRACT,
@@ -110,10 +127,24 @@ JUDGMENTS_DOCUMENT = {
         # The gameplay evidence the judgments were made on: the file itself (sha256), or the package it was extracted
         # from (source, its source.sha256), which stays the same when the evidence is extracted again.
         gameplayEvidence={**closed([], sha256=_SHA, source=_SHA), "minProperties": 1},
+        # The first page: what the game is in one sentence, how it plays, how it earns, and the overall verdict.
+        overview=closed(["positioning"], name=_SHORT, theme=_SHORT, platform=_SHORT, positioning=_SHORT, gameplay=_LONG,
+                        business=_LONG, verdict=_LONG, conclusions={"type": "array", "items": _LONG}, **_JUDGED),
+        # Screens of the recording (by id) or main windows (by feature name) that stand for a section of the report.
+        pictures={"type": "array", "items": {**closed(
+            ["section"], section={"enum": list(PICTURE_SECTIONS)}, screen=_SHORT, window=_SHORT, caption=_SHORT),
+            "oneOf": [{"required": ["screen"]}, {"required": ["window"]}]}},
         genre=closed(["primary", "summary"], primary=_SHORT, secondary={"type": "array", "items": _SHORT},
                      tags={"type": "array", "items": _SHORT}, summary=_LONG, audience=_LONG, **_JUDGED),
         coreLoop=closed(["summary", "steps"], summary=_LONG, steps={"type": "array", "minItems": 2, "items": _ITEM},
                         session=_LONG, **_JUDGED),
+        # The core steps in order (the last leads to the first) and the outer systems with their way back to the core.
+        playLoop=_loop(("core", "outer")),
+        content=closed(["summary"], summary=_LONG, systems={"type": "array", "items": closed(
+            ["name", "kind", "detail"], name=_SHORT, kind={"enum": list(CONTENT_KINDS)}, amount=_SHORT, detail=_LONG, evidence=_IDS)},
+                       **_JUDGED),
+        # Where resources come from (play, pay), where they are spent (sink), and what the spending leads back to.
+        resourceLoop=_loop(("play", "pay", "resource", "sink"), ("produce", "consume", "exchange", "back")),
         progression=closed(["summary"], summary=_LONG, lines={"type": "array", "items": _ITEM},
                            currencies={"type": "array", "items": _ITEM}, **_JUDGED),
         monetization=closed(["summary", "model"], summary=_LONG, model=_SHORT,
@@ -128,6 +159,8 @@ JUDGMENTS_DOCUMENT = {
                                # A market figure is shown only with the index of the source it comes from.
                                market=closed([], downloads=_FIGURE, revenue=_FIGURE, rank=_FIGURE, rating=_FIGURE),
                                sources={"type": "array", "minItems": 1, "items": _SOURCE})}),
+        highlights=closed([], strengths={"type": "array", "items": _ITEM}, weaknesses={"type": "array", "items": _ITEM},
+                          lessons={"type": "array", "items": _ITEM}),
         notCovered={"type": "array", "items": _NOTE}),
 }
 

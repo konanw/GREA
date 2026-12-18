@@ -125,7 +125,7 @@ After the scan, `workflow analyze` also extracts the gameplay evidence: interfac
 uv run grea workflow analyze --source ./packages --remote ./gamecaches --screens ./screenshots --output outputs/game-analysis
 ```
 
-The genre, the core loop, the breakdown of progression and monetization, the art style with image prompts and the comparison with competitors are judged by the analyst (a model or a person) following the `grea-analyze` skill, written to `judgments.json` and combined into the same report. Competitors need a web search, with every source and the date it was read; market figures without a source stay empty:
+The overall verdict, the play loop, content and systems, progression and the resource loop, monetization, the art style with image prompts, the comparison with competitors, and the strengths and weaknesses are judged by the analyst (a model or a person) following the `grea-analyze` skill, written to `judgments.json` and combined into the same report. Competitors need a web search, with every source and the date it was read; market figures without a source stay empty:
 
 ```sh
 uv run grea analyze gameplay-evidence --source ./packages --analysis outputs/game-scan/analysis.json --screens ./screenshots --output outputs/game-gameplay
@@ -138,7 +138,7 @@ With a project (`--project` or `--convert`) the flow also plays a sample of the 
 uv run grea analyze animation-previews --source ./packages --analysis outputs/game-scan/analysis.json --project ./GameProject --output outputs/game-animations
 ```
 
-The report adds five sections after the scale and the interface pictures: gameplay, progression, monetization, art style and competitors. The analyst's conclusions are marked as judgments, with who made them and when; what GREA counted is marked as program statistics. Before the report is written, GREA checks that the evidence the judgments cite exists, that every competitor has a source, and that no image prompt names the game or a competitor. Encoded configs are not decoded; plain tables decoded by the project's own tools can be given as a `--configs` folder (one JSON file per table).
+The report is written for designers, producers, artists and publishers. The first page says what the game is, how it plays, how it earns and how good it is; then come the core gameplay and its loop, content and systems, progression, monetization, art and interface, competitors, and strengths, weaknesses and lessons. Platform, technology stack, code, config tables and the product list are in the technical appendix at the end. The play loop and the flow of resources each have a moving diagram; select a node to read about it. Without `judgments.json`, the first page says that it holds technical statistics only and that the game analysis is not finished, with the next steps. In the main part, what GREA counted is marked as program statistics. Before the report is written, GREA checks that the evidence the judgments cite exists, that the links of the diagrams hold together, that every competitor has a source, and that no image prompt names the game or a competitor. Encoded configs are not decoded; plain tables decoded by the project's own tools can be given as a `--configs` folder (one JSON file per table).
 
 ## Convert a Cocos package to Unity
 
