@@ -123,6 +123,7 @@
 
 | 动作 | 必需参数 | 可选参数 |
 |---|---|---|
+| `analyze` | `--source` `--output` | `--research` `--detach` `--dry-run` |
 | `case-status` | `--case-dir` | `--revision-id` `--max-hash-bytes` |
 | `init-case` | `--project-dir` `--source` `--mode` | `--required-dimensions…` `--source-engine` `--engine-version` `--source-format` `--target-platform` `--acceptance-profile` `--target-engine` `--backend` `--lifecycle-stage` `--work-mode` `--delivery-level` `--change-contract` |
 | `plan-workflow` | `--mode` | `--source-engine` `--engine-version` `--source-format` `--target-platform` `--acceptance-profile` `--target-engine` `--backend` `--legacy-steps` `--lifecycle-stage` `--work-mode` `--delivery-level` `--change-contract` |
@@ -132,6 +133,23 @@
 | `start-case-revision` | `--case-dir` `--candidate-root` `--candidate-files…` `--platform` `--qa-profile` | `--build-manifest` `--build-id` `--source` `--mode` `--required-dimensions-override…` `--lifecycle-stage` `--work-mode` `--delivery-level` `--change-contract` |
 | `to-player` | `--project` `--output` | `--scene…` `--prepare-method…` `--define…` `--viewport` `--suite` `--editor-path` `--detach` `--dry-run` |
 | `to-project` | `--source` `--output` | `--source-profile` `--editor-path` `--stop-after` `--detach` `--dry-run` |
+
+### `workflow analyze`
+
+Turn an original game package into a local analysis report: technology stack, platform facts and scale, each with its evidence.
+
+**输入产物**
+
+- Unity and Cocos Creator are counted in full; LayaAir and Egret are only identified. An encrypted WeChat package stops with the command that decrypts it.
+
+**副作用**
+
+- Reads the package where it is and writes the output directory. Nothing is unpacked or run.
+
+**下一步**
+
+- Open product.path from the receipt (report.html) in a browser; unknown values carry their reason.
+- After a failure run grea workflow run-resume; finished steps are not repeated.
 
 ### `workflow run-resume`
 
@@ -214,9 +232,45 @@ Turn an original Creator package into a Unity project that opens: identify, conv
 
 | 动作 | 必需参数 | 可选参数 |
 |---|---|---|
+| `analysis-report` | `--output` | `--analysis` `--research` |
 | `inspect-target` | `--path` | `--max-files` `--max-bytes` |
 | `matrix` | `--root` `--output` | — |
 | `research-report` | `--input` `--output` | — |
+| `scan-package` | `--source` `--output` | — |
+
+### `research analysis-report`
+
+Combine the package analysis and the research results into one local HTML report.
+
+**副作用**
+
+- Writes one self-contained report.html (no network resources, pictures embedded) and report.md.
+
+**下一步**
+
+- Open report.html in a browser. Every conclusion links to its evidence in the appendix.
+
+### `research scan-package`
+
+Identify the technology stack, platform facts and scale of an original game package, each with its evidence.
+
+**条件**
+
+- Exit code 0 means the analysis is complete; unknown values and their reasons are in the result.
+- Exit code 3 means nothing analysable was found, or the package must be prepared first.
+
+**输入产物**
+
+- Unity and Cocos Creator are counted in full; LayaAir and Egret are only identified.
+- An encrypted WeChat package stops with the command that decrypts it.
+
+**副作用**
+
+- Reads the package where it is; nothing is unpacked or run. Writes only analysis.json.
+
+**下一步**
+
+- grea research analysis-report --analysis analysis.json --output DIR writes the HTML report.
 
 ## source · 包体、资源清单、转换和交接
 

@@ -1,0 +1,234 @@
+"""Package analysis on self-made samples: Unity and Cocos APKs, WeChat mini-game packages, LayaAir and Egret folders."""
+
+import json
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+from jsonschema import Draft202012Validator
+
+from grea.contracts.analysis import DOCUMENT, RULES_DOCUMENT
+from grea.features.research import android, unity_files
+from grea.features.research.scan import RULES, analyse
+
+from . import samples
+
+ENV = {"PYTHONPATH": str(samples.ROOT / "src"), "PYTHONUTF8": "1"}
+
+
+def grea(*argv):
+    import os
+
+    process = subprocess.run([sys.executable, "-m", "grea.cli", *map(str, argv)], capture_output=True, text=True,
+                             encoding="utf-8", env=dict(os.environ, **ENV))
+    return json.loads(process.stdout)
+
+
+def metric(document, id):
+    return next(row for row in document["scale"] if row["id"] == id)
+
+
+def stack(document):
+    return {row["id"]: row for row in document["stack"]}
+
+
+class Formats(unittest.TestCase):
+    def test_manifest_dex_signature_and_locales(self):
+        facts = android.manifest_facts(samples.manifest("org.example.a", permissions=["android.permission.CAMERA"],
+                                                        meta=["sample.key"], version=(9, "2.0"), sdk=(21, 33)))
+        self.assertEqual((facts["package"], facts["versionCode"], facts["versionName"], facts["minSdk"], facts["targetSdk"]),
+                         ("org.example.a", 9, "2.0", 21, 33))
+        self.assertEqual(facts["permissions"], ["android.permission.CAMERA"])
+        self.assertEqual(facts["metaData"], ["sample.key"])
+        self.assertEqual(facts["launcher"], "org.example.MainActivity")
+        self.assertEqual(facts["orientations"], ["portrait"])
+        data = samples.dex(["org.example.Alpha", "org.example.Beta"])
+        self.assertEqual(android.dex_classes(data), ["org.example.Alpha", "org.example.Beta"])
+        self.assertEqual(android.dex_defined(data), 2)
+        certificate = samples.certificate("seed")
+        self.assertEqual(android.pkcs7_certificates(samples.pkcs7(certificate)), [certificate])
+        self.assertEqual(android.locales(samples.resource_table(["en", "zh-CN"])), ["en", "zh-CN"])
+
+    def test_lz4_with_a_match_and_literal_only(self):
+        # "abcd" as literals, then a match of 8 bytes at offset 4, then "!" as the last literal.
+        block = bytes([0x44]) + b"abcd" + bytes([4, 0]) + bytes([0x10]) + b"!"
+        self.assertEqual(unity_files.lz4_block(block, 13), b"abcdabcdabcd!")
+        self.assertEqual(unity_files.lz4_block(samples.lz4_literals(b"x" * 300), 300), b"x" * 300)
+        with self.assertRaises(ValueError):
+            unity_files.lz4_block(block, 12)
+
+    def test_serialized_formats_and_objects(self):
+        for version, tree in ((22, False), (23, False), (23, True)):
+            with self.subTest(version=version, tree=tree):
+                data = samples.serialized([(1, 28, b"\1" * 8, -1), (2, 115, samples.mono_script("Hero", "Game"), -1),
+                                           (3, 114, b"\0" * 4, 0)], version=version,
+                                          type_tree=tree, scripts=[(0, 2)], externals=["sharedassets0.assets"])
+                info = unity_files.serialized(data)
+                self.assertEqual([row[1] for row in info.objects], [28, 115, 114])
+                self.assertEqual(info.externals, ["sharedassets0.assets"])
+                start, size = info.objects[1][2:4]
+                self.assertEqual(unity_files.mono_script(data[start:start + size]), ("Hero", "Game", "Assembly-CSharp.dll"))
+        with self.assertRaises(ValueError):
+            unity_files.serialized(samples.serialized([], version=22)[:8] + b"\0\0\0\x30" + bytes(40))
+
+    def test_metadata_layouts_and_dotnet(self):
+        old = unity_files.il2cpp_metadata(samples.metadata_v29(["Game", "LoginReq"]))
+        self.assertEqual((old["version"], old["types"], old["methods"], old["stringLiterals"]), (29, 3, 5, 4))
+        new = unity_files.il2cpp_metadata(samples.metadata_counted(["Game"]))
+        self.assertEqual((new["version"], new["types"], new["methods"], new["stringLiterals"], new["assemblies"]), (108, 7, 11, 2, 2))
+        with self.assertRaises(ValueError):
+            unity_files.il2cpp_metadata(b"\0" * 100)
+        self.assertEqual(unity_files.dotnet_tables(samples.dotnet(4, 6, ["Game", "Hero"])), (4, 6, ["Game", "Hero"]))
+
+    def test_rules_follow_their_schema(self):
+        document = json.loads(RULES.read_text(encoding="utf-8"))
+        Draft202012Validator(RULES_DOCUMENT).validate(document)
+        ids = [rule["id"] for rule in document["rules"]]
+        self.assertEqual(len(ids), len(set(ids)))
+        for rule in document["rules"]:
+            for matcher in rule.get("any", []) + rule.get("all", []):
+                if "regex" in matcher:
+                    re.compile(matcher["regex"])
+
+
+class Packages(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.root = Path(self.temporary.name)
+
+    def tearDown(self):
+        self.temporary.cleanup()
+
+    def scan(self, path):
+        document = analyse(path)
+        Draft202012Validator(DOCUMENT).validate(document)
+        ids = {row["id"] for row in document["evidence"]}
+        cited = {i for row in [document["engine"], *document["stack"], *document["scale"], *document["platform"].values()]
+                 for i in row["evidence"]}
+        self.assertLessEqual(cited, ids)
+        return document
+
+    def test_unity_apk(self):
+        document = self.scan(samples.unity_apk(self.root / "unity.apk"))
+        self.assertEqual(document["status"], "ok")
+        self.assertEqual((document["engine"]["name"], document["engine"]["basis"], document["engine"]["coverage"]), ("Unity", "fact", "full"))
+        found = stack(document)
+        for rule in ("ui.textmeshpro", "animation.dotween", "network.protobuf-csharp", "sdk.ads.admob",
+                     "resource-loading.addressables"):
+            self.assertIn(rule, found)
+        self.assertIn("IL2CPP", {row["name"] for row in document["stack"] if row["category"] == "scripting-backend"})
+        platform = document["platform"]
+        self.assertEqual(platform["packageName"]["value"], "org.example.unitysample")
+        self.assertEqual(platform["abis"]["value"], ["arm64-v8a"])
+        self.assertEqual(platform["signatures"]["value"][0]["sha256"], samples.digest_bytes(samples.certificate("sample")))
+        self.assertEqual(platform["languages"]["value"]["androidResources"], ["en", "zh-CN"])
+        self.assertEqual(metric(document, "prefab")["count"], 2)  # one in the bundle, one in Resources
+        self.assertEqual(metric(document, "scene")["count"], 3)   # level0, level1 and the bundled scene
+        self.assertEqual(metric(document, "image")["count"], 2)
+        self.assertEqual(metric(document, "image")["bytes"], 164)  # objects plus the bundle's .resS stream
+        self.assertEqual((metric(document, "audio")["count"], metric(document, "model")["count"],
+                          metric(document, "spine")["count"], metric(document, "effect")["count"]), (1, 1, 1, 1))
+        self.assertEqual(metric(document, "shader")["count"], 0)  # the built-in resources are left out
+        self.assertEqual(metric(document, "code.il2cpp")["count"], 3)
+        protocols = metric(document, "protocols")
+        self.assertEqual((protocols["count"], protocols["basis"], protocols["confidence"]), (3, "estimate", "medium"))
+        text = metric(document, "text")
+        self.assertIsNone(text["count"])
+        self.assertEqual(text["reason"]["code"], "UNITY_OBJECT_CONTENT_NOT_READ")
+        self.assertEqual(document["media"][0]["kind"], "icon")
+
+    def test_cocos_apk(self):
+        document = self.scan(samples.cocos_apk(self.root / "shop.apk"))
+        engine = document["engine"]
+        self.assertEqual((engine["value"], engine["version"], engine["basis"]), ("cocos2", "2.4.15", "fact"))
+        self.assertEqual(metric(document, "prefab")["count"], 1)
+        self.assertEqual(metric(document, "image")["count"], 12)
+        self.assertEqual(metric(document, "font")["count"], 1)
+        self.assertEqual(metric(document, "text")["count"], 7)
+        self.assertEqual(metric(document, "protocols")["basis"], "unknown")
+        self.assertIn("sdk.analytics.umeng", stack(document))
+        self.assertEqual(document["platform"]["permissions"]["value"], ["android.permission.INTERNET", "android.permission.VIBRATE"])
+        self.assertTrue(all(row["count"] is not None for row in document["scale"] if row["basis"] != "unknown"))
+
+    def test_minigames(self):
+        document = self.scan(samples.cocos3_minigame(self.root / "game3.wxapkg"))
+        self.assertEqual((document["engine"]["value"], document["engine"]["version"]), ("cocos3", "3.8.7"))
+        self.assertEqual((metric(document, "prefab")["count"], metric(document, "scene")["count"], metric(document, "text")["count"]), (1, 1, 1))
+        self.assertIn("sdk.ads.wechat", stack(document))
+        self.assertEqual(document["platform"]["minigame"]["value"]["subpackages"], 1)
+        self.assertEqual(document["platform"]["packageName"]["basis"], "unknown")
+        self.assertEqual(document["platform"]["languages"]["value"]["gameFiles"], ["en", "zh"])
+        document = self.scan(samples.cocos2_minigame(self.root / "game2.wxapkg"))
+        self.assertEqual((document["engine"]["value"], document["engine"]["version"]), ("cocos2", "2.4.15"))
+        self.assertEqual(document["platform"]["orientation"]["value"], ["landscape"])
+
+    def test_laya_and_egret_are_identified(self):
+        for engine, version in (("laya", "2.13.1"), ("egret", "5.4.1")):
+            with self.subTest(engine=engine):
+                document = self.scan(samples.engine_folder(self.root / engine, engine))
+                self.assertEqual((document["engine"]["value"], document["engine"]["version"], document["engine"]["coverage"]),
+                                 (engine, version, "identify"))
+                self.assertEqual(metric(document, "prefab")["reason"]["code"], "ENGINE_IDENTIFY_ONLY")
+                self.assertIsNone(metric(document, "prefab")["count"])
+                image = metric(document, "image")
+                self.assertEqual((image["count"], image["basis"]), (1, "estimate"))
+
+    def test_commands_blocked_not_checked_and_report(self):
+        encrypted = self.root / "locked.wxapkg"
+        encrypted.write_bytes(b"V1MMWX" + bytes(64))
+        receipt = grea("research", "scan-package", "--source", encrypted, "--output", self.root / "a")
+        self.assertEqual((receipt["exit_code"], receipt["result"]["status"]), (3, "blocked"))
+        self.assertEqual(receipt["result"]["next"][:3], ["grea", "source", "decrypt-v1mmwx-wxapkg"])
+        self.assertFalse((self.root / "a").exists())
+        empty = self.root / "empty"
+        empty.mkdir()
+        (empty / "readme.txt").write_text("nothing here", encoding="utf-8")
+        receipt = grea("research", "scan-package", "--source", empty, "--output", self.root / "b")
+        self.assertEqual((receipt["exit_code"], receipt["result"]["status"]), (3, "not_checked"))
+        package = samples.cocos_apk(self.root / "shop.apk")
+        receipt = grea("research", "scan-package", "--source", package, "--output", self.root / "c")
+        self.assertEqual(receipt["exit_code"], 0)
+        research = self.root / "research.json"
+        source = self.root / "note.txt"
+        source.write_text("analyst note", encoding="utf-8")
+        research.write_text(json.dumps(dict(schema_version=1, game="Sample", sources=[dict(id="n", path="note.txt", sha256=samples.digest(source))],
+                                            items=[], protocols=[], judgments=[dict(topic="loop", type="hypothesis", text="Buy and sell", source_ids=["n"])])),
+                            encoding="utf-8")
+        receipt = grea("research", "analysis-report", "--analysis", self.root / "c/analysis.json", "--research", research,
+                       "--output", self.root / "d")
+        self.assertEqual(receipt["exit_code"], 0)
+        page = (self.root / "d/report.html").read_text(encoding="utf-8")
+        self.assertIn("Cocos Creator 2.x", page)
+        self.assertIn("Buy and sell", page)
+        self.assertNotRegex(page, r"""(src|href)=["']?(https?:)?//|url\(\s*["']?https?:|@import""")
+        for anchor in re.findall(r'href="#(e\d+)"', page):
+            self.assertIn(f'id="{anchor}"', page)
+        self.assertIn("界面截图与录屏对照", page)
+        self.assertTrue((self.root / "d/report.md").is_file())
+
+    def test_workflow_analyze_and_resume(self):
+        package = samples.unity_apk(self.root / "unity.apk")
+        plan = grea("workflow", "analyze", "--source", package, "--output", self.root / "run", "--dry-run")
+        self.assertEqual([row["id"] for row in plan["result"]["steps"]], ["scan", "report"])
+        self.assertFalse((self.root / "run").exists())
+        receipt = grea("workflow", "analyze", "--source", package, "--output", self.root / "run")
+        result = receipt["result"]
+        self.assertEqual((receipt["exit_code"], result["status"], result["product"]["complete"]), (0, "ok", True))
+        self.assertTrue(result["product"]["path"].endswith("report.html"))
+        self.assertTrue(Path(result["product"]["path"]).is_file())
+        again = grea("workflow", "run-resume", "--run", self.root / "run")
+        self.assertEqual(again["result"]["status"], "ok")
+        self.assertEqual([row.get("attempts") for row in again["result"]["steps"][1:]], [1, 1])
+        status = grea("workflow", "run-status", "--run", self.root / "run")
+        self.assertEqual(status["result"]["state"], "ok")
+        locked = self.root / "locked.wxapkg"
+        locked.write_bytes(b"V1MMWX" + bytes(64))
+        blocked = grea("workflow", "analyze", "--source", locked, "--output", self.root / "run2")
+        self.assertEqual((blocked["exit_code"], blocked["result"]["reason"]["code"]), (3, "SOURCE_ENCRYPTED"))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -20,6 +20,12 @@ def _to_player(args):
     return run(args)
 
 
+def _analyze(args):
+    from .analyze import run
+
+    return run(args)
+
+
 def _run_resume(args):
     from .flows import resume
 
@@ -93,6 +99,21 @@ def flow_commands():
                              "After a failure run grea workflow run-resume; after a change of the project start again in a new directory."))
     yield Command("workflow", "to-player", ("to-player",), parser, {}, "Turn a Unity project into a macOS Player that is tested in the "
                   "background: copy, build, package, startup check and an optional test suite.", structured(_to_player))
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--source", required=True, help="Original package you may analyse: APK, XAPK, plain wxapkg or an unpacked directory")
+    parser.add_argument("--output", required=True, help="New directory for the run; every step writes only below it")
+    parser.add_argument("--research", help="Research input or research.json to add the analyst's judgments to the report")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--detach", action="store_true", help=DETACH)
+    mode.add_argument("--dry-run", action="store_true", help="Identify the source and print the planned commands without writing anything")
+    command_help(parser, inputs=("Unity and Cocos Creator are counted in full; LayaAir and Egret are only identified. "
+                                 "An encrypted WeChat package stops with the command that decrypts it.",),
+                 effects=("Reads the package where it is and writes the output directory. Nothing is unpacked or run.",),
+                 next_steps=("Open product.path from the receipt (report.html) in a browser; unknown values carry their reason.",
+                             "After a failure run grea workflow run-resume; finished steps are not repeated."))
+    yield Command("workflow", "analyze", ("analyze",), parser, {}, "Turn an original game package into a local analysis "
+                  "report: technology stack, platform facts and scale, each with its evidence.", structured(_analyze))
 
     parser = argparse.ArgumentParser()
     parser.add_argument("--run", required=True, help="Output directory of an earlier workflow run")

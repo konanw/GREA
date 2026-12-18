@@ -27008,6 +27008,60 @@
     },
     {
       "module": "research",
+      "action": "analysis-report",
+      "usage": "usage: grea research analysis-report [-h] [--analysis ANALYSIS] [--research RESEARCH] --output OUTPUT",
+      "description": "Combine the package analysis and the research results into one local HTML report.",
+      "parameters": [
+        {
+          "name": "analysis",
+          "flags": [
+            "--analysis"
+          ],
+          "dest": "analysis",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "analysis.json from grea research scan-package"
+        },
+        {
+          "name": "research",
+          "flags": [
+            "--research"
+          ],
+          "dest": "research",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "research.json from grea research research-report, or its input file"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for report.html and report.md"
+        }
+      ],
+      "exclusiveGroups": [],
+      "effects": [
+        "Writes one self-contained report.html (no network resources, pictures embedded) and report.md."
+      ],
+      "nextSteps": [
+        "Open report.html in a browser. Every conclusion links to its evidence in the appendix."
+      ]
+    },
+    {
+      "module": "research",
       "action": "inspect-target",
       "usage": "usage: grea research inspect-target [-h] --path PATH [--max-files MAX_FILES] [--max-bytes MAX_BYTES]",
       "description": "Inventory a supplied artifact with content digests and explicit partial coverage; never execute it.",
@@ -27117,7 +27171,7 @@
       "module": "research",
       "action": "research-report",
       "usage": "usage: grea research research-report [-h] --input INPUT --output OUTPUT",
-      "description": "Normalize bounded local evidence and create a new JSON/Markdown research report.",
+      "description": "Normalize bounded local evidence and create a new JSON/Markdown/HTML research report.",
       "parameters": [
         {
           "name": "input",
@@ -27145,6 +27199,55 @@
         }
       ],
       "exclusiveGroups": []
+    },
+    {
+      "module": "research",
+      "action": "scan-package",
+      "usage": "usage: grea research scan-package [-h] --source SOURCE --output OUTPUT",
+      "description": "Identify the technology stack, platform facts and scale of an original game package, each with its evidence.",
+      "parameters": [
+        {
+          "name": "source",
+          "flags": [
+            "--source"
+          ],
+          "dest": "source",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Original package you may analyse: APK, XAPK, plain wxapkg or an unpacked directory"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for analysis.json; the package is only read"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Exit code 0 means the analysis is complete; unknown values and their reasons are in the result.",
+        "Exit code 3 means nothing analysable was found, or the package must be prepared first."
+      ],
+      "inputs": [
+        "Unity and Cocos Creator are counted in full; LayaAir and Egret are only identified.",
+        "An encrypted WeChat package stops with the command that decrypts it."
+      ],
+      "effects": [
+        "Reads the package where it is; nothing is unpacked or run. Writes only analysis.json."
+      ],
+      "nextSteps": [
+        "grea research analysis-report --analysis analysis.json --output DIR writes the HTML report."
+      ]
     },
     {
       "module": "server",
@@ -33280,6 +33383,98 @@
     },
     {
       "module": "workflow",
+      "action": "analyze",
+      "usage": "usage: grea workflow analyze [-h] --source SOURCE --output OUTPUT [--research RESEARCH] [--detach | --dry-run]",
+      "description": "Turn an original game package into a local analysis report: technology stack, platform facts and scale, each with its evidence.",
+      "parameters": [
+        {
+          "name": "source",
+          "flags": [
+            "--source"
+          ],
+          "dest": "source",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Original package you may analyse: APK, XAPK, plain wxapkg or an unpacked directory"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for the run; every step writes only below it"
+        },
+        {
+          "name": "research",
+          "flags": [
+            "--research"
+          ],
+          "dest": "research",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Research input or research.json to add the analyst's judgments to the report"
+        },
+        {
+          "name": "detach",
+          "flags": [
+            "--detach"
+          ],
+          "dest": "detach",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Run in the background and return at once; watch it with run-status and end it with run-stop"
+        },
+        {
+          "name": "dry-run",
+          "flags": [
+            "--dry-run"
+          ],
+          "dest": "dry_run",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Identify the source and print the planned commands without writing anything"
+        }
+      ],
+      "exclusiveGroups": [
+        {
+          "required": false,
+          "options": [
+            "detach",
+            "dry_run"
+          ]
+        }
+      ],
+      "inputs": [
+        "Unity and Cocos Creator are counted in full; LayaAir and Egret are only identified. An encrypted WeChat package stops with the command that decrypts it."
+      ],
+      "effects": [
+        "Reads the package where it is and writes the output directory. Nothing is unpacked or run."
+      ],
+      "nextSteps": [
+        "Open product.path from the receipt (report.html) in a browser; unknown values carry their reason.",
+        "After a failure run grea workflow run-resume; finished steps are not repeated."
+      ]
+    },
+    {
+      "module": "workflow",
       "action": "case-status",
       "usage": "usage: grea workflow case-status [-h] --case-dir CASE_DIR [--revision-id REVISION_ID] [--max-hash-bytes MAX_HASH_BYTES]",
       "description": "Recheck source/evidence integrity and report declared verdicts, missing coverage and contradictions. Static evidence cannot substitute for runtime/visual proof.",
@@ -34870,7 +35065,7 @@
           "nargs": null,
           "repeatable": false,
           "default": null,
-          "help": "Repeat this step and the following ones: build, check, convert, copy, import, package, smoke, suite"
+          "help": "Repeat this step and the following ones: build, check, convert, copy, import, package, report, scan, smoke, suite"
         },
         {
           "name": "editor-path",

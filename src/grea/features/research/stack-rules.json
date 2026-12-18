@@ -1,0 +1,1708 @@
+{
+ "contract": "grea-analysis-rules/1",
+ "rules": [
+  {
+   "id": "language.lua",
+   "category": "language",
+   "name": "Lua",
+   "any": [
+    {
+     "in": "file",
+     "suffix": ".lua"
+    },
+    {
+     "in": "file",
+     "suffix": ".luac"
+    },
+    {
+     "in": "file",
+     "suffix": ".lua.txt"
+    },
+    {
+     "in": "file",
+     "suffix": ".lua.bytes"
+    },
+    {
+     "in": "class",
+     "prefix": "XLua"
+    },
+    {
+     "in": "class",
+     "equals": "LuaInterface"
+    },
+    {
+     "in": "native-lib",
+     "glob": "*lua*.so"
+    }
+   ],
+   "basis": "inference",
+   "confidence": "medium"
+  },
+  {
+   "id": "language.kotlin",
+   "category": "language",
+   "name": "Kotlin（Android 层）",
+   "any": [
+    {
+     "in": "class",
+     "prefix": "kotlin.coroutines."
+    }
+   ],
+   "basis": "inference",
+   "confidence": "medium"
+  },
+  {
+   "id": "language.typescript",
+   "category": "language",
+   "name": "TypeScript（编译为 JavaScript）",
+   "any": [
+    {
+     "in": "string",
+     "regex": "__extends\\s*=|Object\\.defineProperty\\(exports,\\s*\"__esModule\""
+    },
+    {
+     "in": "string",
+     "contains": "_decorator"
+    }
+   ],
+   "basis": "inference",
+   "confidence": "low",
+   "note": "编译后的 JavaScript 只留下 TypeScript 辅助函数，判断不确定"
+  },
+  {
+   "id": "ui.ugui",
+   "category": "ui",
+   "name": "Unity UGUI",
+   "any": [
+    {
+     "in": "class",
+     "equals": "UnityEngine.UI"
+    },
+    {
+     "in": "class",
+     "equals": "UnityEngine.UI.dll"
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "ui.textmeshpro",
+   "category": "ui",
+   "name": "TextMesh Pro",
+   "any": [
+    {
+     "in": "class",
+     "equals": "TMPro"
+    },
+    {
+     "in": "class",
+     "prefix": "TMPro."
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "ui.uitoolkit",
+   "category": "ui",
+   "name": "UI Toolkit",
+   "any": [
+    {
+     "in": "class",
+     "equals": "UnityEngine.UIElements"
+    }
+   ],
+   "basis": "inference",
+   "confidence": "low",
+   "note": "引擎自带模块，存在不代表游戏界面使用它"
+  },
+  {
+   "id": "ui.fairygui",
+   "category": "ui",
+   "name": "FairyGUI",
+   "any": [
+    {
+     "in": "class",
+     "equals": "FairyGUI"
+    },
+    {
+     "in": "class",
+     "prefix": "FairyGUI."
+    },
+    {
+     "in": "string",
+     "contains": "fgui.GRoot"
+    },
+    {
+     "in": "file",
+     "suffix": ".fui"
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "ui.ngui",
+   "category": "ui",
+   "name": "NGUI",
+   "all": [
+    {
+     "in": "class",
+     "equals": "UIRoot"
+    },
+    {
+     "in": "class",
+     "equals": "UIPanel"
+    },
+    {
+     "in": "class",
+     "equals": "UIWidget"
+    }
+   ],
+   "basis": "inference",
+   "confidence": "medium"
+  },
+  {
+   "id": "ui.egret-eui",
+   "category": "ui",
+   "name": "Egret EUI",
+   "any": [
+    {
+     "in": "string",
+     "contains": "eui.Component"
+    },
+    {
+     "in": "file",
+     "suffix": ".exml"
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "ui.laya-ui",
+   "category": "ui",
+   "name": "LayaAir UI",
+   "any": [
+    {
+     "in": "string",
+     "contains": "Laya.UIComponent"
+    },
+    {
+     "in": "string",
+     "contains": "laya.ui."
+    }
+   ],
+   "basis": "inference",
+   "confidence": "medium"
+  },
+  {
+   "id": "network.protobuf-csharp",
+   "category": "network",
+   "name": "Protocol Buffers（C#）",
+   "any": [
+    {
+     "in": "class",
+     "equals": "Google.Protobuf"
+    },
+    {
+     "in": "class",
+     "prefix": "Google.Protobuf."
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "network.protobuf-net",
+   "category": "network",
+   "name": "protobuf-net",
+   "any": [
+    {
+     "in": "class",
+     "equals": "ProtoBuf"
+    },
+    {
+     "in": "class",
+     "equals": "protobuf-net"
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "network.protobufjs",
+   "category": "network",
+   "name": "protobuf.js",
+   "any": [
+    {
+     "in": "string",
+     "contains": "$protobuf.roots"
+    },
+    {
+     "in": "string",
+     "contains": "protobuf.Root"
+    },
+    {
+     "in": "string",
+     "regex": "\\$root\\.\\w+\\s*=\\s*\\(function"
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "network.proto-files",
+   "category": "network",
+   "name": ".proto 描述文件",
+   "any": [
+    {
+     "in": "file",
+     "suffix": ".proto"
+    }
+   ],
+   "basis": "fact",
+   "confidence": "high"
+  },
+  {
+   "id": "network.messagepack",
+   "category": "network",
+   "name": "MessagePack",
+   "any": [
+    {
+     "in": "class",
+     "prefix": "MessagePack."
+    },
+    {
+     "in": "class",
+     "equals": "MessagePack"
+    }
+   ],
+   "basis": "inference",
+   "confidence": "medium"
+  },
+  {
+   "id": "network.besthttp",
+   "category": "network",
+   "name": "Best HTTP",
+   "any": [
+    {
+     "in": "class",
+     "equals": "BestHTTP"
+    },
+    {
+     "in": "class",
+     "prefix": "BestHTTP."
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "network.websocket",
+   "category": "network",
+   "name": "WebSocket",
+   "any": [
+    {
+     "in": "class",
+     "equals": "WebSocketSharp"
+    },
+    {
+     "in": "class",
+     "equals": "NativeWebSocket"
+    },
+    {
+     "in": "string",
+     "contains": "new WebSocket("
+    },
+    {
+     "in": "string",
+     "contains": "wx.connectSocket"
+    },
+    {
+     "in": "string",
+     "contains": "jsb.WebSocket"
+    }
+   ],
+   "basis": "inference",
+   "confidence": "medium"
+  },
+  {
+   "id": "network.kcp",
+   "category": "network",
+   "name": "KCP",
+   "any": [
+    {
+     "in": "class",
+     "equals": "kcp2k"
+    },
+    {
+     "in": "class",
+     "equals": "KcpClient"
+    },
+    {
+     "in": "class",
+     "equals": "KCP"
+    },
+    {
+     "in": "string",
+     "contains": "ikcp_"
+    }
+   ],
+   "basis": "inference",
+   "confidence": "medium"
+  },
+  {
+   "id": "network.socketio",
+   "category": "network",
+   "name": "Socket.IO",
+   "any": [
+    {
+     "in": "class",
+     "prefix": "SocketIOClient"
+    },
+    {
+     "in": "string",
+     "contains": "socket.io"
+    }
+   ],
+   "basis": "inference",
+   "confidence": "medium"
+  },
+  {
+   "id": "network.mirror",
+   "category": "network",
+   "name": "Mirror",
+   "any": [
+    {
+     "in": "class",
+     "equals": "Mirror"
+    },
+    {
+     "in": "class",
+     "prefix": "Mirror."
+    }
+   ],
+   "basis": "inference",
+   "confidence": "medium"
+  },
+  {
+   "id": "network.photon",
+   "category": "network",
+   "name": "Photon",
+   "any": [
+    {
+     "in": "class",
+     "prefix": "Photon."
+    },
+    {
+     "in": "class",
+     "prefix": "ExitGames.Client.Photon"
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "network.netcode",
+   "category": "network",
+   "name": "Unity Netcode for GameObjects",
+   "any": [
+    {
+     "in": "class",
+     "equals": "Unity.Netcode"
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "network.grpc",
+   "category": "network",
+   "name": "gRPC",
+   "any": [
+    {
+     "in": "class",
+     "equals": "Grpc.Core"
+    },
+    {
+     "in": "class",
+     "prefix": "io.grpc."
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "network.pomelo",
+   "category": "network",
+   "name": "Pomelo 客户端",
+   "any": [
+    {
+     "in": "string",
+     "contains": "pomelo.request"
+    },
+    {
+     "in": "class",
+     "prefix": "Pomelo."
+    }
+   ],
+   "basis": "inference",
+   "confidence": "medium"
+  },
+  {
+   "id": "network.okhttp",
+   "category": "network",
+   "name": "OkHttp（Android 层）",
+   "any": [
+    {
+     "in": "class",
+     "prefix": "okhttp3."
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "resource-loading.addressables",
+   "category": "resource-loading",
+   "name": "Unity Addressables",
+   "any": [
+    {
+     "in": "class",
+     "equals": "UnityEngine.AddressableAssets"
+    },
+    {
+     "in": "path",
+     "glob": "*/aa/catalog*.json"
+    },
+    {
+     "in": "path",
+     "glob": "*/aa/catalog*.bin"
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "resource-loading.yooasset",
+   "category": "resource-loading",
+   "name": "YooAsset",
+   "any": [
+    {
+     "in": "class",
+     "equals": "YooAsset"
+    },
+    {
+     "in": "file",
+     "glob": "PackageManifest_*"
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "resource-loading.xasset",
+   "category": "resource-loading",
+   "name": "XAsset",
+   "any": [
+    {
+     "in": "class",
+     "equals": "xasset"
+    },
+    {
+     "in": "class",
+     "prefix": "xasset."
+    }
+   ],
+   "basis": "inference",
+   "confidence": "medium"
+  },
+  {
+   "id": "resource-loading.cocos-bundle",
+   "category": "resource-loading",
+   "name": "Cocos Asset Bundle",
+   "any": [
+    {
+     "in": "string",
+     "contains": "assetManager.loadBundle"
+    },
+    {
+     "in": "string",
+     "contains": "cc.assetManager"
+    }
+   ],
+   "basis": "inference",
+   "confidence": "medium"
+  },
+  {
+   "id": "resource-loading.laya-loader",
+   "category": "resource-loading",
+   "name": "Laya 资源加载",
+   "any": [
+    {
+     "in": "string",
+     "contains": "Laya.loader.load"
+    }
+   ],
+   "basis": "inference",
+   "confidence": "low"
+  },
+  {
+   "id": "hot-update.hybridclr",
+   "category": "hot-update",
+   "name": "HybridCLR",
+   "any": [
+    {
+     "in": "class",
+     "equals": "HybridCLR"
+    },
+    {
+     "in": "file",
+     "suffix": ".dll.bytes"
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "hot-update.ilruntime",
+   "category": "hot-update",
+   "name": "ILRuntime",
+   "any": [
+    {
+     "in": "class",
+     "equals": "ILRuntime"
+    },
+    {
+     "in": "class",
+     "prefix": "ILRuntime."
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "hot-update.xlua",
+   "category": "hot-update",
+   "name": "xLua",
+   "any": [
+    {
+     "in": "class",
+     "equals": "XLua"
+    },
+    {
+     "in": "native-lib",
+     "equals": "libxlua.so"
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "hot-update.tolua",
+   "category": "hot-update",
+   "name": "toLua",
+   "any": [
+    {
+     "in": "native-lib",
+     "equals": "libtolua.so"
+    },
+    {
+     "in": "class",
+     "equals": "LuaInterface"
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "hot-update.slua",
+   "category": "hot-update",
+   "name": "SLua",
+   "any": [
+    {
+     "in": "native-lib",
+     "equals": "libslua.so"
+    },
+    {
+     "in": "class",
+     "equals": "SLua"
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "hot-update.puerts",
+   "category": "hot-update",
+   "name": "PuerTS",
+   "any": [
+    {
+     "in": "class",
+     "equals": "Puerts"
+    },
+    {
+     "in": "native-lib",
+     "equals": "libpuerts.so"
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "hot-update.cocos-manifest",
+   "category": "hot-update",
+   "name": "Cocos 热更新清单",
+   "any": [
+    {
+     "in": "file",
+     "equals": "project.manifest"
+    },
+    {
+     "in": "file",
+     "equals": "version.manifest"
+    },
+    {
+     "in": "string",
+     "contains": "jsb.AssetsManager"
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "hot-update.tinker",
+   "category": "hot-update",
+   "name": "Tinker（Android 层）",
+   "any": [
+    {
+     "in": "class",
+     "prefix": "com.tencent.tinker."
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "render-pipeline.urp",
+   "category": "render-pipeline",
+   "name": "Universal Render Pipeline",
+   "any": [
+    {
+     "in": "class",
+     "equals": "UnityEngine.Rendering.Universal"
+    },
+    {
+     "in": "class",
+     "prefix": "UnityEngine.Rendering.Universal."
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "render-pipeline.hdrp",
+   "category": "render-pipeline",
+   "name": "High Definition Render Pipeline",
+   "any": [
+    {
+     "in": "class",
+     "equals": "UnityEngine.Rendering.HighDefinition"
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "animation.spine",
+   "category": "animation",
+   "name": "Spine",
+   "any": [
+    {
+     "in": "class",
+     "equals": "Spine.Unity"
+    },
+    {
+     "in": "class",
+     "equals": "SkeletonDataAsset"
+    },
+    {
+     "in": "string",
+     "contains": "sp.Skeleton"
+    },
+    {
+     "in": "file",
+     "suffix": ".skel"
+    },
+    {
+     "in": "file",
+     "suffix": ".skel.bytes"
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "animation.dragonbones",
+   "category": "animation",
+   "name": "DragonBones",
+   "any": [
+    {
+     "in": "class",
+     "equals": "DragonBones"
+    },
+    {
+     "in": "string",
+     "contains": "dragonBones.ArmatureDisplay"
+    },
+    {
+     "in": "file",
+     "suffix": "_ske.json"
+    },
+    {
+     "in": "file",
+     "suffix": ".dbbin"
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "animation.live2d",
+   "category": "animation",
+   "name": "Live2D Cubism",
+   "any": [
+    {
+     "in": "class",
+     "prefix": "Live2D.Cubism"
+    },
+    {
+     "in": "file",
+     "suffix": ".moc3"
+    },
+    {
+     "in": "file",
+     "suffix": ".model3.json"
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "animation.dotween",
+   "category": "animation",
+   "name": "DOTween",
+   "any": [
+    {
+     "in": "class",
+     "equals": "DG.Tweening"
+    },
+    {
+     "in": "class",
+     "prefix": "DG.Tweening."
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "animation.timeline",
+   "category": "animation",
+   "name": "Unity Timeline",
+   "any": [
+    {
+     "in": "class",
+     "equals": "UnityEngine.Timeline"
+    }
+   ],
+   "basis": "inference",
+   "confidence": "medium"
+  },
+  {
+   "id": "animation.animancer",
+   "category": "animation",
+   "name": "Animancer",
+   "any": [
+    {
+     "in": "class",
+     "equals": "Animancer"
+    }
+   ],
+   "basis": "inference",
+   "confidence": "medium"
+  },
+  {
+   "id": "animation.particle-cocos",
+   "category": "animation",
+   "name": "Cocos 粒子",
+   "any": [
+    {
+     "in": "string",
+     "contains": "cc.ParticleSystem"
+    }
+   ],
+   "basis": "inference",
+   "confidence": "low"
+  },
+  {
+   "id": "audio.fmod",
+   "category": "audio",
+   "name": "FMOD",
+   "any": [
+    {
+     "in": "class",
+     "equals": "FMODUnity"
+    },
+    {
+     "in": "native-lib",
+     "equals": "libfmod.so"
+    },
+    {
+     "in": "native-lib",
+     "equals": "libfmodstudio.so"
+    },
+    {
+     "in": "file",
+     "suffix": ".bank"
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "audio.wwise",
+   "category": "audio",
+   "name": "Wwise",
+   "any": [
+    {
+     "in": "native-lib",
+     "equals": "libAkSoundEngine.so"
+    },
+    {
+     "in": "class",
+     "equals": "AkSoundEngine"
+    },
+    {
+     "in": "file",
+     "suffix": ".bnk"
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "audio.criware",
+   "category": "audio",
+   "name": "CRI ADX",
+   "any": [
+    {
+     "in": "native-lib",
+     "glob": "libcri_*.so"
+    },
+    {
+     "in": "class",
+     "equals": "CriWare"
+    },
+    {
+     "in": "file",
+     "suffix": ".acb"
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "sdk.ads.admob",
+   "category": "sdk.ads",
+   "name": "Google AdMob",
+   "any": [
+    {
+     "in": "class",
+     "prefix": "com.google.android.gms.ads."
+    },
+    {
+     "in": "manifest-meta",
+     "equals": "com.google.android.gms.ads.APPLICATION_ID"
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "sdk.ads.applovin",
+   "category": "sdk.ads",
+   "name": "AppLovin",
+   "any": [
+    {
+     "in": "class",
+     "prefix": "com.applovin."
+    },
+    {
+     "in": "manifest-meta",
+     "equals": "applovin.sdk.key"
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "sdk.ads.unityads",
+   "category": "sdk.ads",
+   "name": "Unity Ads",
+   "any": [
+    {
+     "in": "class",
+     "prefix": "com.unity3d.ads."
+    },
+    {
+     "in": "class",
+     "prefix": "com.unity3d.services.ads."
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "sdk.ads.ironsource",
+   "category": "sdk.ads",
+   "name": "ironSource",
+   "any": [
+    {
+     "in": "class",
+     "prefix": "com.ironsource."
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "sdk.ads.pangle",
+   "category": "sdk.ads",
+   "name": "穿山甲 / Pangle",
+   "any": [
+    {
+     "in": "class",
+     "prefix": "com.bytedance.sdk.openadsdk."
+    },
+    {
+     "in": "class",
+     "prefix": "com.bytedance.pangle."
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "sdk.ads.gdt",
+   "category": "sdk.ads",
+   "name": "腾讯优量汇",
+   "any": [
+    {
+     "in": "class",
+     "prefix": "com.qq.e.ads."
+    },
+    {
+     "in": "class",
+     "prefix": "com.qq.e.comm."
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "sdk.ads.kuaishou",
+   "category": "sdk.ads",
+   "name": "快手联盟",
+   "any": [
+    {
+     "in": "class",
+     "prefix": "com.kwad.sdk."
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "sdk.ads.mintegral",
+   "category": "sdk.ads",
+   "name": "Mintegral",
+   "any": [
+    {
+     "in": "class",
+     "prefix": "com.mbridge.msdk."
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "sdk.ads.vungle",
+   "category": "sdk.ads",
+   "name": "Vungle / Liftoff",
+   "any": [
+    {
+     "in": "class",
+     "prefix": "com.vungle."
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "sdk.ads.meta",
+   "category": "sdk.ads",
+   "name": "Meta Audience Network",
+   "any": [
+    {
+     "in": "class",
+     "prefix": "com.facebook.ads."
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "sdk.ads.sigmob",
+   "category": "sdk.ads",
+   "name": "Sigmob",
+   "any": [
+    {
+     "in": "class",
+     "prefix": "com.sigmob."
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "sdk.ads.wechat",
+   "category": "sdk.ads",
+   "name": "微信小游戏广告",
+   "any": [
+    {
+     "in": "string",
+     "contains": "wx.createRewardedVideoAd"
+    },
+    {
+     "in": "string",
+     "contains": "createRewardedVideoAd"
+    },
+    {
+     "in": "string",
+     "contains": "createInterstitialAd"
+    }
+   ],
+   "basis": "inference",
+   "confidence": "medium"
+  },
+  {
+   "id": "sdk.ads.bytedance-minigame",
+   "category": "sdk.ads",
+   "name": "抖音小游戏广告",
+   "any": [
+    {
+     "in": "string",
+     "contains": "tt.createRewardedVideoAd"
+    }
+   ],
+   "basis": "inference",
+   "confidence": "medium"
+  },
+  {
+   "id": "sdk.analytics.firebase",
+   "category": "sdk.analytics",
+   "name": "Firebase Analytics",
+   "any": [
+    {
+     "in": "class",
+     "prefix": "com.google.firebase.analytics."
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "sdk.analytics.appsflyer",
+   "category": "sdk.analytics",
+   "name": "AppsFlyer",
+   "any": [
+    {
+     "in": "class",
+     "prefix": "com.appsflyer."
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "sdk.analytics.adjust",
+   "category": "sdk.analytics",
+   "name": "Adjust",
+   "any": [
+    {
+     "in": "class",
+     "prefix": "com.adjust.sdk."
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "sdk.analytics.umeng",
+   "category": "sdk.analytics",
+   "name": "友盟",
+   "any": [
+    {
+     "in": "class",
+     "prefix": "com.umeng."
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "sdk.analytics.talkingdata",
+   "category": "sdk.analytics",
+   "name": "TalkingData",
+   "any": [
+    {
+     "in": "class",
+     "prefix": "com.tendcloud."
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "sdk.analytics.thinkingdata",
+   "category": "sdk.analytics",
+   "name": "数数科技",
+   "any": [
+    {
+     "in": "class",
+     "prefix": "cn.thinkingdata."
+    },
+    {
+     "in": "string",
+     "contains": "thinkingdata"
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "sdk.analytics.gameanalytics",
+   "category": "sdk.analytics",
+   "name": "GameAnalytics",
+   "any": [
+    {
+     "in": "class",
+     "prefix": "com.gameanalytics."
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "sdk.analytics.applog",
+   "category": "sdk.analytics",
+   "name": "巨量引擎 AppLog",
+   "any": [
+    {
+     "in": "class",
+     "prefix": "com.bytedance.applog."
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "sdk.analytics.unity",
+   "category": "sdk.analytics",
+   "name": "Unity Analytics",
+   "any": [
+    {
+     "in": "class",
+     "equals": "Unity.Services.Analytics"
+    }
+   ],
+   "basis": "inference",
+   "confidence": "medium"
+  },
+  {
+   "id": "sdk.analytics.reyun",
+   "category": "sdk.analytics",
+   "name": "热云",
+   "any": [
+    {
+     "in": "class",
+     "prefix": "com.reyun."
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "sdk.crash.bugly",
+   "category": "sdk.crash",
+   "name": "Bugly",
+   "any": [
+    {
+     "in": "class",
+     "prefix": "com.tencent.bugly."
+    },
+    {
+     "in": "native-lib",
+     "equals": "libBugly.so"
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "sdk.crash.crashlytics",
+   "category": "sdk.crash",
+   "name": "Firebase Crashlytics",
+   "any": [
+    {
+     "in": "class",
+     "prefix": "com.google.firebase.crashlytics."
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "sdk.crash.sentry",
+   "category": "sdk.crash",
+   "name": "Sentry",
+   "any": [
+    {
+     "in": "class",
+     "prefix": "io.sentry."
+    },
+    {
+     "in": "class",
+     "equals": "Sentry.Unity"
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "sdk.payment.google-play",
+   "category": "sdk.payment",
+   "name": "Google Play 结算",
+   "any": [
+    {
+     "in": "class",
+     "prefix": "com.android.billingclient."
+    },
+    {
+     "in": "permission",
+     "equals": "com.android.vending.BILLING"
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "sdk.payment.unity-iap",
+   "category": "sdk.payment",
+   "name": "Unity IAP",
+   "any": [
+    {
+     "in": "class",
+     "equals": "UnityEngine.Purchasing"
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "sdk.payment.alipay",
+   "category": "sdk.payment",
+   "name": "支付宝",
+   "any": [
+    {
+     "in": "class",
+     "prefix": "com.alipay.sdk."
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "sdk.payment.wechat-minigame",
+   "category": "sdk.payment",
+   "name": "微信小游戏支付",
+   "any": [
+    {
+     "in": "string",
+     "contains": "requestMidasPayment"
+    }
+   ],
+   "basis": "inference",
+   "confidence": "medium"
+  },
+  {
+   "id": "sdk.login.google",
+   "category": "sdk.login",
+   "name": "Google 登录",
+   "any": [
+    {
+     "in": "class",
+     "prefix": "com.google.android.gms.auth.api.signin."
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "sdk.login.play-games",
+   "category": "sdk.login",
+   "name": "Google Play 游戏服务",
+   "any": [
+    {
+     "in": "class",
+     "prefix": "com.google.android.gms.games."
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "sdk.login.facebook",
+   "category": "sdk.login",
+   "name": "Facebook 登录",
+   "any": [
+    {
+     "in": "class",
+     "prefix": "com.facebook.login."
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "sdk.login.wechat",
+   "category": "sdk.login",
+   "name": "微信开放平台",
+   "any": [
+    {
+     "in": "class",
+     "prefix": "com.tencent.mm.opensdk."
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "sdk.login.qq",
+   "category": "sdk.login",
+   "name": "QQ 互联",
+   "any": [
+    {
+     "in": "class",
+     "prefix": "com.tencent.tauth."
+    },
+    {
+     "in": "class",
+     "prefix": "com.tencent.connect."
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "sdk.login.wechat-minigame",
+   "category": "sdk.login",
+   "name": "微信小游戏登录",
+   "any": [
+    {
+     "in": "string",
+     "contains": "wx.login"
+    }
+   ],
+   "basis": "inference",
+   "confidence": "medium"
+  },
+  {
+   "id": "sdk.login.huawei",
+   "category": "sdk.login",
+   "name": "华为帐号",
+   "any": [
+    {
+     "in": "class",
+     "prefix": "com.huawei.hms.support.account."
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "sdk.push.fcm",
+   "category": "sdk.push",
+   "name": "Firebase Cloud Messaging",
+   "any": [
+    {
+     "in": "class",
+     "prefix": "com.google.firebase.messaging."
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "sdk.push.jpush",
+   "category": "sdk.push",
+   "name": "极光推送",
+   "any": [
+    {
+     "in": "class",
+     "prefix": "cn.jpush."
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "sdk.push.getui",
+   "category": "sdk.push",
+   "name": "个推",
+   "any": [
+    {
+     "in": "class",
+     "prefix": "com.igexin."
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "sdk.push.hms",
+   "category": "sdk.push",
+   "name": "华为推送",
+   "any": [
+    {
+     "in": "class",
+     "prefix": "com.huawei.hms.push."
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "sdk.other.firebase",
+   "category": "sdk.other",
+   "name": "Firebase",
+   "any": [
+    {
+     "in": "class",
+     "prefix": "com.google.firebase."
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "sdk.other.play-core",
+   "category": "sdk.other",
+   "name": "Play Core / 资源分发",
+   "any": [
+    {
+     "in": "class",
+     "prefix": "com.google.android.play.core."
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "sdk.other.gcloud",
+   "category": "sdk.other",
+   "name": "腾讯 GCloud",
+   "any": [
+    {
+     "in": "class",
+     "prefix": "com.tencent.gcloud."
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "sdk.other.unity-services",
+   "category": "sdk.other",
+   "name": "Unity Gaming Services",
+   "any": [
+    {
+     "in": "class",
+     "prefix": "Unity.Services.Core"
+    }
+   ],
+   "basis": "inference",
+   "confidence": "medium"
+  },
+  {
+   "id": "protection.tamper.jiagu360",
+   "category": "protection.tamper",
+   "name": "360 加固",
+   "any": [
+    {
+     "in": "native-lib",
+     "glob": "libjiagu*.so"
+    },
+    {
+     "in": "class",
+     "equals": "com.stub.StubApp"
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "protection.tamper.bangcle",
+   "category": "protection.tamper",
+   "name": "梆梆加固",
+   "any": [
+    {
+     "in": "native-lib",
+     "equals": "libsecexe.so"
+    },
+    {
+     "in": "native-lib",
+     "equals": "libsecmain.so"
+    },
+    {
+     "in": "class",
+     "prefix": "com.secneo."
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "protection.tamper.legu",
+   "category": "protection.tamper",
+   "name": "腾讯乐固",
+   "any": [
+    {
+     "in": "native-lib",
+     "glob": "libshella-*.so"
+    },
+    {
+     "in": "class",
+     "equals": "com.tencent.StubShell.TxAppEntry"
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "protection.tamper.ijiami",
+   "category": "protection.tamper",
+   "name": "爱加密",
+   "any": [
+    {
+     "in": "native-lib",
+     "equals": "libexecmain.so"
+    },
+    {
+     "in": "class",
+     "equals": "com.shell.SuperApplication"
+    }
+   ],
+   "basis": "inference",
+   "confidence": "medium"
+  },
+  {
+   "id": "protection.tamper.yidun",
+   "category": "protection.tamper",
+   "name": "网易易盾",
+   "any": [
+    {
+     "in": "native-lib",
+     "equals": "libnesec.so"
+    },
+    {
+     "in": "class",
+     "prefix": "com.netease.nis."
+    }
+   ],
+   "basis": "inference",
+   "confidence": "medium"
+  },
+  {
+   "id": "protection.tamper.ace",
+   "category": "protection.tamper",
+   "name": "腾讯游戏安全组件",
+   "any": [
+    {
+     "in": "native-lib",
+     "equals": "libtersafe.so"
+    },
+    {
+     "in": "native-lib",
+     "equals": "libtprt.so"
+    }
+   ],
+   "basis": "inference",
+   "confidence": "medium"
+  },
+  {
+   "id": "protection.tamper.play-integrity",
+   "category": "protection.tamper",
+   "name": "Play Integrity",
+   "any": [
+    {
+     "in": "class",
+     "prefix": "com.google.android.play.core.integrity."
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "protection.obfuscation.confuser",
+   "category": "protection.obfuscation",
+   "name": "ConfuserEx",
+   "any": [
+    {
+     "in": "class",
+     "equals": "ConfusedByAttribute"
+    }
+   ],
+   "basis": "inference",
+   "confidence": "high"
+  },
+  {
+   "id": "protection.obfuscation.js-obfuscator",
+   "category": "protection.obfuscation",
+   "name": "JavaScript 混淆",
+   "any": [
+    {
+     "in": "string",
+     "regex": "_0x[0-9a-f]{4,6}\\["
+    }
+   ],
+   "basis": "inference",
+   "confidence": "medium"
+  },
+  {
+   "id": "protection.encryption.jsc",
+   "category": "protection.encryption",
+   "name": "加密的 JavaScript（.jsc）",
+   "any": [
+    {
+     "in": "file",
+     "suffix": ".jsc"
+    }
+   ],
+   "basis": "fact",
+   "confidence": "high"
+  }
+ ]
+}

@@ -380,7 +380,7 @@ class Flow:
             facts.update(row.get("facts", {}))
             follow_ups.extend(row.get("followUps", []))
             outputs = row.get("outputs", {})
-            product = outputs.get("player") or outputs.get("project", product)
+            product = outputs.get("player") or outputs.get("project") or outputs.get("product") or product
         steps = [dict(id="identify", status="ok", attempts=1, command=[], outputs=dict(sourceSha256=self.source["sha256"])
                       if "sha256" in self.source else dict(projectStateSha256=self.source["stateSha256"]))]
         for step, row in rows:

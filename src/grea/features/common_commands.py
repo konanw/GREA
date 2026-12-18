@@ -22,6 +22,9 @@ COMMON = (
         ("code", "draft", "把来源里的 JavaScript 代码导出为 C# 草稿"),
     )),
     ("分析材料", (
+        ("workflow", "analyze", "一条命令从原包生成技术栈和量级分析报告"),
+        ("research", "scan-package", "识别原包的技术栈、平台信息和量级，结论附证据"),
+        ("research", "analysis-report", "把分析结果和调研判断汇成一份本地 HTML 报告"),
         ("research", "inspect-target", "清点文件或目录的内容、大小和校验值"),
         ("research", "research-report", "把调研证据整理成报告"),
         ("code", "query-methods", "在来源代码里查方法"),

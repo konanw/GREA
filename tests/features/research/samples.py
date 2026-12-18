@@ -1,0 +1,447 @@
+"""Self-made package samples for the analysis tests. Every byte is generated here; names are invented.
+
+The writers produce the smallest valid forms of the formats the analysis reads: binary Android XML, DEX, a PKCS#7
+certificate block, a resource table, Unity serialized files, UnityFS containers, IL2CPP metadata, a .NET assembly
+and wxapkg packages. Public SDK package prefixes appear only as class names, the way a real package carries them.
+"""
+
+import hashlib
+import io
+import json
+import shutil
+import struct
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+SHOP = ROOT / "examples" / "cocos-shop"
+
+# -- Android --------------------------------------------------------------------------------------------------------
+
+IDS = {"versionCode": 0x0101021B, "versionName": 0x0101021C, "minSdkVersion": 0x0101020C,
+       "targetSdkVersion": 0x01010270, "name": 0x01010003, "screenOrientation": 0x0101001E, "value": 0x01010024}
+
+
+def _pool(strings):
+    offsets, data = [], b""
+    for text in strings:
+        offsets.append(len(data))
+        raw = text.encode("utf-16-le")
+        data += struct.pack("<H", len(text)) + raw + b"\0\0"
+    data += b"\0" * (-len(data) % 4)
+    header = 28
+    start = header + 4 * len(offsets)
+    body = struct.pack(f"<{len(offsets)}I", *offsets) + data
+    return struct.pack("<HHIIIIII", 0x0001, header, header + len(body), len(strings), 0, 0, start, 0) + body
+
+
+def axml(elements):
+    """Binary XML from [(depth, tag, {attribute: value})] in document order; ints are typed, strings raw."""
+    attributes = list(dict.fromkeys(name for _, _, attrs in elements for name in attrs))
+    strings = attributes + ["http://schemas.android.com/apk/res/android", "android"]
+    for _, tag, attrs in elements:
+        for value in [tag, *[v for v in attrs.values() if isinstance(v, str)]]:
+            if value not in strings:
+                strings.append(value)
+    index = {text: i for i, text in enumerate(strings)}
+    resource_map = struct.pack(f"<{len(attributes)}I", *[IDS.get(name, 0) for name in attributes])
+    chunks = [_pool(strings), struct.pack("<HHI", 0x0180, 8, 8 + len(resource_map)) + resource_map]
+    ns = index["http://schemas.android.com/apk/res/android"]
+    stack = []
+    for depth, tag, attrs in elements:
+        while len(stack) > depth:
+            chunks.append(struct.pack("<HHIIIII", 0x0103, 16, 24, 0, 0xFFFFFFFF, 0xFFFFFFFF, index[stack.pop()]))
+        body = struct.pack("<IIHHHHHH", 0xFFFFFFFF, index[tag], 20, 20, len(attrs), 0, 0, 0)
+        for name, value in attrs.items():
+            if isinstance(value, bool):
+                raw, kind, data = 0xFFFFFFFF, 0x12, int(value)
+            elif isinstance(value, int):
+                raw, kind, data = 0xFFFFFFFF, 0x10, value
+            else:
+                raw, kind, data = index[value], 0x03, index[value]
+            body += struct.pack("<IIIHBBI", ns, index[name], raw, 8, 0, kind, data)
+        chunks.append(struct.pack("<HHIII", 0x0102, 16, 16 + len(body), 0, 0xFFFFFFFF) + body)
+        stack.append(tag)
+    while stack:
+        chunks.append(struct.pack("<HHIIIII", 0x0103, 16, 24, 0, 0xFFFFFFFF, 0xFFFFFFFF, index[stack.pop()]))
+    data = b"".join(chunks)
+    return struct.pack("<HHI", 0x0003, 8, 8 + len(data)) + data
+
+
+def manifest(package, *, permissions=(), meta=(), components=(), version=(3, "1.2.0"), sdk=(24, 34)):
+    rows = [(0, "manifest", {"package": package, "versionCode": version[0], "versionName": version[1]}),
+            (1, "uses-sdk", {"minSdkVersion": sdk[0], "targetSdkVersion": sdk[1]})]
+    rows += [(1, "uses-permission", {"name": name}) for name in permissions]
+    rows.append((1, "application", {}))
+    rows.append((2, "activity", {"name": "org.example.MainActivity", "screenOrientation": 1}))
+    rows.append((3, "intent-filter", {}))
+    rows.append((4, "category", {"name": "android.intent.category.LAUNCHER"}))
+    rows += [(2, kind, {"name": name}) for kind, name in components]
+    rows += [(2, "meta-data", {"name": name, "value": "x"}) for name in meta]
+    return axml(rows)
+
+
+def dex(classes):
+    """A DEX file that defines ``len(classes)`` classes and refers to them by name."""
+    descriptors = sorted("L" + name.replace(".", "/") + ";" for name in classes)
+    header_size, ids = 0x70, len(descriptors)
+    string_ids = header_size
+    type_ids = string_ids + 4 * ids
+    data_at = type_ids + 4 * ids
+    data, offsets = b"", []
+    for text in descriptors:
+        offsets.append(data_at + len(data))
+        raw = text.encode()
+        data += bytes([len(raw)]) + raw + b"\0"
+    header = bytearray(header_size)
+    header[:8] = b"dex\n035\0"
+    struct.pack_into("<IIII", header, 0x38, ids, string_ids, ids, type_ids)
+    struct.pack_into("<II", header, 0x60, ids, 0)
+    return bytes(header) + struct.pack(f"<{ids}I", *offsets) + struct.pack(f"<{ids}I", *range(ids)) + data
+
+
+def _der(tag, body):
+    length = len(body)
+    if length < 128:
+        return bytes([tag, length]) + body
+    raw = length.to_bytes((length.bit_length() + 7) // 8, "big")
+    return bytes([tag, 0x80 | len(raw)]) + raw + body
+
+
+def certificate(seed):
+    """An invented certificate-shaped DER value; only its digest matters to the analysis."""
+    return _der(0x30, _der(0x30, _der(0x02, b"\x01") + _der(0x0C, seed.encode())) + _der(0x03, b"\0" + bytes(64)))
+
+
+def pkcs7(cert):
+    signed = _der(0x30, _der(0x02, b"\x01") + _der(0x31, b"") + _der(0x30, _der(0x06, b"\x2a\x86\x48\x86\xf7\x0d\x01\x07\x01"))
+                  + _der(0xA0, cert) + _der(0x31, b""))
+    return _der(0x30, _der(0x06, b"\x2a\x86\x48\x86\xf7\x0d\x01\x07\x02") + _der(0xA0, signed))
+
+
+def resource_table(locales):
+    """A resource table with one type chunk per locale (``en``, ``zh-CN``)."""
+    types = b""
+    for locale in ["", *locales]:
+        language, _, country = locale.partition("-")
+        config = struct.pack("<IHH2s2s", 64, 0, 0, language.encode().ljust(2, b"\0"), country.encode().ljust(2, b"\0"))
+        config += bytes(64 - len(config))
+        header = 20 + len(config)
+        types += struct.pack("<HHIBBHII", 0x0201, header, header, 1, 0, 0, 0, header) + config
+    name = "org.example".encode("utf-16-le").ljust(256, b"\0")
+    package_header = 288
+    package = struct.pack("<HHII", 0x0200, package_header, package_header + len(types), 0x7F) + name + bytes(package_header - 12 - 256)
+    pool = _pool([])
+    body = pool + package + types
+    return struct.pack("<HHII", 0x0002, 12, 12 + len(body), 1) + body
+
+
+def apk(path, members, *, cert_seed="sample"):
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
+        for name, data in members.items():
+            archive.writestr(name, data)
+        archive.writestr("META-INF/CERT.RSA", pkcs7(certificate(cert_seed)))
+    return path
+
+
+def elf(name):
+    return b"\x7fELF\x02\x01\x01" + bytes(9) + name.encode() + bytes(64)
+
+
+# -- Unity ----------------------------------------------------------------------------------------------------------
+
+
+def unity_string(text):
+    raw = text.encode()
+    return struct.pack("<i", len(raw)) + raw + b"\0" * (-len(raw) % 4)
+
+
+def mono_script(class_name, namespace="", assembly="Assembly-CSharp"):
+    return (unity_string(class_name) + struct.pack("<i", 0) + bytes(16) + unity_string(class_name)
+            + unity_string(namespace) + unity_string(assembly + ".dll"))
+
+
+def asset_bundle(paths):
+    body = unity_string("sample") + struct.pack("<i", 0) + struct.pack("<i", len(paths))
+    for path, path_id in paths:
+        body += unity_string(path) + struct.pack("<iiiq", 0, 0, 0, path_id)
+    return body
+
+
+def resource_manager(paths):
+    body = struct.pack("<i", len(paths))
+    for path, file_index, path_id in paths:
+        body += unity_string(path) + struct.pack("<iq", file_index, path_id)
+    return body
+
+
+def serialized(objects, *, version=22, unity="2022.3.0f1", type_tree=False, scripts=(), externals=(), platform=13):
+    """A serialized file. ``objects``: [(pathID, classID, data, scriptIndex)]."""
+    classes = []
+    for _, class_id, _, script in objects:
+        if (class_id, script) not in classes:
+            classes.append((class_id, script))
+    meta = io.BytesIO()
+    meta.write(unity.encode() + b"\0" + struct.pack("<iB", platform, int(type_tree)) + struct.pack("<i", len(classes)))
+    for class_id, script in classes:
+        meta.write(struct.pack("<iBh", class_id, 0, script))
+        if class_id == 114:
+            meta.write(bytes(16))
+        meta.write(bytes(16))
+        if type_tree:
+            if version >= 23:
+                tree = b"mhtt" + struct.pack("<I", 23) + bytes(24)
+                meta.write(bytes(16) + struct.pack("<I", len(tree)) + tree)
+            else:
+                meta.write(struct.pack("<ii", 1, 0) + bytes(32))
+            meta.write(struct.pack("<i", 0))
+    blobs, offset = [], 0
+    for _, _, data, _ in objects:
+        blobs.append((offset, data))
+        offset += len(data) + (-len(data) % 8)
+
+    def align():
+        position = 48 + meta.tell()
+        meta.write(b"\0" * (-position % 4))
+    meta.write(struct.pack("<i", len(objects)))
+    for (path_id, class_id, data, script), (start, _) in zip(objects, blobs):
+        align()
+        meta.write(struct.pack("<qqIi", path_id, start, len(data), classes.index((class_id, script))))
+    meta.write(struct.pack("<i", len(scripts)))
+    for file_index, path_id in scripts:
+        meta.write(struct.pack("<i", file_index))
+        align()
+        meta.write(struct.pack("<q", path_id))
+    meta.write(struct.pack("<i", len(externals)))
+    for name in externals:
+        meta.write(b"\0" + bytes(16) + struct.pack("<i", 0) + name.encode() + b"\0")
+    meta.write(struct.pack("<i", 0) + b"\0")
+    metadata = meta.getvalue()
+    data_offset = (48 + len(metadata) + 15) // 16 * 16
+    body = bytearray()
+    for start, data in blobs:
+        body += b"\0" * (start - len(body)) + data
+    size = data_offset + len(body)
+    header = struct.pack(">IIII", 0, 0, version, 0) + b"\0\0\0\0" + struct.pack(">Iqqq", len(metadata), size, data_offset, 0)
+    return header + metadata + b"\0" * (data_offset - 48 - len(metadata)) + bytes(body)
+
+
+def lz4_literals(data):
+    """An LZ4 block that holds ``data`` as literals only, which every LZ4 reader accepts."""
+    count = len(data)
+    token = bytes([min(count, 15) << 4])
+    extra = b""
+    if count >= 15:
+        rest = count - 15
+        extra = b"\xff" * (rest // 255) + bytes([rest % 255])
+    return token + extra + data
+
+
+def unityfs(nodes, *, unity="2022.3.0f1", compression=2):
+    """A UnityFS container of ``nodes`` [(path, data, flags)], one block per node."""
+    blocks, data, table = [], b"", []
+    offset = 0
+    for path, blob, flags in nodes:
+        packed = lz4_literals(blob) if compression else blob
+        blocks.append(struct.pack(">IIH", len(blob), len(packed), compression))
+        data += packed
+        table.append(struct.pack(">qqI", offset, len(blob), flags) + path.encode() + b"\0")
+        offset += len(blob)
+    info = bytes(16) + struct.pack(">i", len(blocks)) + b"".join(blocks) + struct.pack(">i", len(table)) + b"".join(table)
+    head = b"UnityFS\0" + struct.pack(">I", 8) + b"5.x.x\0" + unity.encode() + b"\0"
+    size_at = len(head)
+    head += struct.pack(">qIII", 0, len(info), len(info), 0x40)
+    head += b"\0" * (-len(head) % 16)
+    whole = head + info + data
+    return whole[:size_at] + struct.pack(">q", len(whole)) + whole[size_at + 8:]
+
+
+def metadata_v29(names, *, types=3, methods=5, literals=4):
+    strings = b"\0".join(name.encode() for name in names) + b"\0"
+    tables = [b""] * 31
+    tables[0] = bytes(8 * literals)
+    tables[2] = strings
+    tables[5] = b"".join(struct.pack("<IiiiiIHHHH", 0, 0, 0, 0, -1, 0x06000001 + i, 0, 0, 0, 0) for i in range(methods))
+    tables[19] = b"".join(bytes(84) + struct.pack("<I", 0x02000001 + i) for i in range(types))
+    tables[20] = bytes(40)
+    tables[21] = bytes(64)
+    at, header, body = 8 + 31 * 8, b"", b""
+    for table in tables:
+        header += struct.pack("<II", at + len(body), len(table))
+        body += table
+    return struct.pack("<Ii", 0xFAB11BAF, 29) + header + body
+
+
+def metadata_counted(names, *, types=7, methods=11, literals=2, version=108):
+    """The counted layout of newer metadata: (offset, size, count) per table."""
+    strings = b"\0".join(name.encode() for name in names) + b"\0"
+    tables = [(bytes(4 * literals), literals)] + [(b"", 0)] * 40
+    tables[2] = (strings, len(names))
+    tables[5] = (bytes(28 * methods), methods)
+    tables[19] = (bytes(61 * types), types)
+    tables[22] = (bytes(68 * 2), 2)
+    at, header, body = 8 + 41 * 12, b"", b""
+    for table, count in tables:
+        header += struct.pack("<III", at + len(body), len(table), count)
+        body += table
+    return struct.pack("<Ii", 0xFAB11BAF, version) + header + body
+
+
+def dotnet(types, methods, names):
+    """A minimal managed DLL whose metadata tables declare ``types`` TypeDef and ``methods`` MethodDef rows."""
+    strings = b"\0" + b"\0".join(name.encode() for name in names) + b"\0"
+    strings += b"\0" * (-len(strings) % 4)
+    tables = struct.pack("<IBBBBQQ", 0, 2, 0, 0, 1, (1 << 2) | (1 << 6), 0) + struct.pack("<II", types, methods)
+    tables += b"\0" * (-len(tables) % 4)
+    version = b"v4.0.30319\0\0"
+    streams = [(b"#~\0\0", tables), (b"#Strings\0\0\0\0", strings)]
+    header_size = 16 + len(version) + 4 + sum(8 + len(name) for name, _ in streams)
+    root = b"BSJB" + struct.pack("<HHII", 1, 1, 0, len(version)) + version + struct.pack("<HH", 0, len(streams))
+    offset, blobs = header_size, b""
+    for name, blob in streams:
+        root += struct.pack("<II", offset, len(blob)) + name
+        offset += len(blob)
+        blobs += blob
+    metadata = root + blobs
+    section_rva, section_raw = 0x2000, 0x200
+    cli = struct.pack("<IHHII", 72, 2, 5, section_rva + 72, len(metadata)) + bytes(72 - 16)
+    section = cli + metadata
+    pe_at = 0x80
+    dos = b"MZ" + bytes(0x3A) + struct.pack("<I", pe_at) + bytes(pe_at - 0x40)
+    optional = bytearray(224)
+    struct.pack_into("<H", optional, 0, 0x10B)
+    struct.pack_into("<II", optional, 96 + 14 * 8, section_rva, 72)
+    coff = b"PE\0\0" + struct.pack("<HHIIIHH", 0x14C, 1, 0, 0, 0, 224, 0x2102)
+    table = b".text\0\0\0" + struct.pack("<IIIIIIHHI", len(section), section_rva, len(section), section_raw, 0, 0, 0, 0, 0x60000020)
+    head = dos + coff + bytes(optional) + table
+    return head + bytes(section_raw - len(head)) + section
+
+
+# -- whole packages -------------------------------------------------------------------------------------------------
+
+
+def unity_apk(path):
+    """An IL2CPP Unity APK with player data, a split file, an Addressables bundle and SDK class names."""
+    texture, clip, script = 2, 3, 4
+    shared = serialized([(1, 1, b"\0" * 16, -1), (texture, 28, b"\1" * 40, -1), (5, 28, b"\2" * 24, -1),
+                         (clip, 83, b"\3" * 30, -1), (script, 115, mono_script("SkeletonDataAsset", "Spine.Unity", "spine-unity"), -1),
+                         (6, 114, b"\0" * 12, 0), (7, 21, b"\0" * 8, -1), (8, 49, b"{}", -1)],
+                        scripts=[(0, script)])
+    level = serialized([(1, 1, b"\0" * 16, -1), (2, 4, b"\0" * 40, -1)], externals=["sharedassets0.assets"])
+    managers = serialized([(1, 147, resource_manager([("ui/panel", 1, 1), ("data/table", 1, 8)]), -1),
+                           (2, 129, b"\0" * 64, -1)], externals=["sharedassets0.assets"])
+    builtin = serialized([(1, 48, b"\0" * 10, -1)])
+    bundle_file = serialized([(1, 142, asset_bundle([("assets/game/hero.prefab", 2), ("assets/game/arena.unity", 3)]), -1),
+                              (2, 1, b"\0" * 8, -1), (3, 43, b"\0" * 32, -1), (4, 74, b"\0" * 20, -1),
+                              (5, 198, b"\0" * 8, -1)],
+                             version=23, unity="6000.6.2f1", type_tree=True)
+    bundle = unityfs([("CAB-sample", bundle_file, 4), ("CAB-sample.resS", b"\x09" * 100, 0)], unity="6000.6.2f1")
+    names = ["Assembly-CSharp", "TMPro", "DG.Tweening", "Google.Protobuf", "LoginReq", "LoginResp", "HeroNtf",
+             "UnityEngine.AddressableAssets", "SampleGame"]
+    data = "assets/bin/Data/"
+    members = {
+        "AndroidManifest.xml": manifest("org.example.unitysample", permissions=["android.permission.INTERNET"],
+                                        meta=["com.google.android.gms.ads.APPLICATION_ID"]),
+        "classes.dex": dex(["com.google.android.gms.ads.MobileAds", "com.unity3d.player.UnityPlayerActivity",
+                            "org.example.unitysample.a", "org.example.unitysample.b"]),
+        "resources.arsc": resource_table(["en", "zh-CN"]),
+        "lib/arm64-v8a/libunity.so": elf("libunity"), "lib/arm64-v8a/libil2cpp.so": elf("libil2cpp"),
+        "lib/arm64-v8a/libmain.so": elf("libmain"),
+        data + "Managed/Metadata/global-metadata.dat": metadata_v29(names),
+        data + "level0": level, data + "level1": level,
+        data + "sharedassets0.assets": shared,
+        data + "globalgamemanagers.split0": managers[:100], data + "globalgamemanagers.split1": managers[100:],
+        data + "Resources/unity default resources": builtin,
+        data + "boot.config": b"gfx-threading-mode=1\n",
+        "assets/aa/catalog.json": b'{"m_LocatorId":"AddressablesMainContentCatalog"}',
+        "assets/aa/Android/game_assets.bundle": bundle,
+        "res/mipmap-xhdpi/app_icon.png": _png(),
+    }
+    return apk(path, members)
+
+
+def _png():
+    from PIL import Image
+
+    stream = io.BytesIO()
+    Image.new("RGBA", (8, 8), (40, 120, 220, 255)).save(stream, "PNG")
+    return stream.getvalue()
+
+
+def shop_members(prefix):
+    return {prefix + path.relative_to(SHOP).as_posix(): path.read_bytes() for path in sorted(SHOP.rglob("*")) if path.is_file()}
+
+
+def cocos_apk(path):
+    members = {"AndroidManifest.xml": manifest("org.example.cocosshop", permissions=["android.permission.INTERNET",
+                                                                                     "android.permission.VIBRATE"]),
+               "classes.dex": dex(["org.cocos2dx.lib.Cocos2dxActivity", "com.umeng.analytics.MobclickAgent"]),
+               "lib/armeabi-v7a/libcocos2djs.so": elf("libcocos2djs"),
+               "assets/main.js": b"window.boot = function () { cc.game.run(); };\n"}
+    members.update(shop_members("assets/assets/shop/"))
+    return apk(path, members, cert_seed="cocos")
+
+
+def wxapkg(path, members):
+    entries = sorted(members.items())
+    index = struct.pack(">I", len(entries))
+    names = [("/" + name).encode() for name, _ in entries]
+    index_size = 4 + sum(4 + len(name) + 8 for name in names)
+    offset = 18 + index_size - 4
+    body = b""
+    for name, (_, data) in zip(names, entries):
+        index += struct.pack(">I", len(name)) + name + struct.pack(">II", offset + len(body), len(data))
+        body += data
+    header = b"\xbe" + struct.pack(">III", 0, index_size, len(body)) + b"\xed"
+    Path(path).write_bytes(header + index + body)
+    return Path(path)
+
+
+def cocos3_minigame(path):
+    prefab = [{"__type__": "cc.Prefab", "data": {"__id__": 1}},
+              {"__type__": "cc.Node", "_name": "Root", "_components": [{"__id__": 2}]},
+              {"__type__": "cc.Label", "_string": "Start", "node": {"__id__": 1}}]
+    config = {"importBase": "import", "nativeBase": "native", "name": "main", "uuids": ["a0000000-0000-4000-8000-000000000001"],
+              "paths": {"0": ["ui/start", 0]}, "types": ["cc.Prefab"], "scenes": {"db://assets/main.scene": 0}, "packs": {},
+              "versions": {"import": [], "native": []}, "redirect": [], "deps": []}
+    members = {"game.json": json.dumps({"deviceOrientation": "portrait", "subpackages": [{"name": "main", "root": "assets/main"}]}).encode(),
+               "game.js": b"wx.login({}); var ad = wx.createRewardedVideoAd({adUnitId: 'x'});\n",
+               "src/settings.json": json.dumps({"CocosEngine": "3.8.7", "engine": {"debug": False}}).encode(),
+               "cocos-js/cc.js": b"System.register([], function () { return {}; });\n",
+               "assets/main/config.json": json.dumps(config).encode(),
+               "assets/main/import/a0/a0000000-0000-4000-8000-000000000001.json": json.dumps(prefab).encode(),
+               "assets/resources/i18n/en.json": b'{"start":"Start"}', "assets/resources/i18n/zh.json": b'{"start":"x"}'}
+    return wxapkg(path, members)
+
+
+def cocos2_minigame(path):
+    members = {"game.json": b'{"deviceOrientation":"landscape"}', "game.js": b"require('cocos2d-js-min.js');\n",
+               "cocos2d-js-min.js": b"/* engine stub */\n"}
+    members.update(shop_members("assets/shop/"))
+    return wxapkg(path, members)
+
+
+def engine_folder(root, engine):
+    root.mkdir(parents=True)
+    if engine == "laya":
+        (root / "libs").mkdir()
+        (root / "libs/laya.core.js").write_text('/* LayaAir version 2.13.1 */ var Laya = {};\n', encoding="utf-8")
+    else:
+        (root / "egret.min.js").write_text('/* egret engine version 5.4.1 */ var egret = {};\n', encoding="utf-8")
+    (root / "resource").mkdir()
+    (root / "resource/hero.png").write_bytes(_png())
+    (root / "resource/theme.mp3").write_bytes(b"ID3" + bytes(20))
+    return root
+
+
+def digest(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def digest_bytes(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def copy(source, target):
+    shutil.copytree(source, target)
+    return target

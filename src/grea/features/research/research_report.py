@@ -1,4 +1,4 @@
-"""Normalize bounded local evidence and create a new JSON/Markdown research report."""
+"""Normalize bounded local evidence and create a new JSON/Markdown/HTML research report."""
 import argparse,hashlib,json
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
@@ -61,7 +61,9 @@ def report(source,output):
     lines += ['- '+gap for gap in value['play_coverage_gaps']]
     lines += ['','## 成本假设']+[f"- {e['role']}: 主动小时 {e['active_hours']}；协作工作日 {e['collaboration_days']}；后端已包含 {e['backend_included']}；置信度 {e['confidence']}；前提 {'; '.join(e['assumptions'])}" for e in value['estimates']]
     lines += ['','## 证据边界']+['- '+x for x in value['coverage_gaps']+value['limitations']]
-    (output/'report.md').write_text('\n'.join(lines)+'\n',encoding='utf-8', newline="\n");return value
+    (output/'report.md').write_text('\n'.join(lines)+'\n',encoding='utf-8', newline="\n")
+    from .html_report import page
+    (output/'report.html').write_text(page(research=value),encoding='utf-8', newline="\n");return value
 
 def build_parser():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--input',type=Path,required=True);p.add_argument('--output',type=Path,required=True)
