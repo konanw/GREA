@@ -3,7 +3,7 @@ from io import BytesIO
 
 import pytest
 
-from grea.recovery.code.wasm.wasm_csharp_views import CHUNK, extract
+from grea.recovery.code.wasm.wasm_csharp_views import CHUNK, extract, selected_digest
 
 PREAMBLE = b"// Converted from WebAssembly with wasm2usharp 0.2.3\n"
 
@@ -25,7 +25,22 @@ def test_original_order_skips_imports_and_keeps_only_selected_verbatim(tmp_path)
     assert list(views) == [8]
     assert views[8] == dict(name="Renamed", file="8.wasm.cs.txt", sha256=hashlib.sha256(middle).hexdigest())
     assert (tmp_path / views[8]["file"]).read_bytes() == middle
-    assert full == dict(bytes=len(source), sha256=hashlib.sha256(source).hexdigest())
+    assert full == dict(bytes=len(source), selectedSha256=selected_digest(views))
+
+
+def test_receipt_repeats_when_module_fields_change_order(tmp_path):
+    # wasm2usharp 0.2.3 writes the fields of imported modules in a different order
+    # on each run; the function texts and the receipt must stay the same (#17).
+    body = native(3, [127], [127])
+    method = b"int f(int a) {\nreturn a;\n}\n"
+    receipts = []
+    for order in ((b"m1", b"m5", b"m6"), (b"m6", b"m1", b"m5")):
+        fields = b"".join(b"public class_" + name + b" " + name + b";\n" for name in order)
+        directory = tmp_path / order[0].decode()
+        directory.mkdir()
+        receipts.append(extract(BytesIO(PREAMBLE + fields + method + b"}\n"), [body], {3: body}, directory))
+    assert receipts[0] == receipts[1]
+    assert receipts[0][0][3]["sha256"] == hashlib.sha256(method).hexdigest()
 
 
 @pytest.mark.parametrize(("source", "message"), [

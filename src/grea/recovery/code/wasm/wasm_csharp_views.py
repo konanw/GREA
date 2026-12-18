@@ -1,5 +1,6 @@
 """Keep selected functions from the locked wasm2usharp 0.2.3 whole-module C# output."""
 import hashlib
+import json
 import re
 import subprocess
 import tempfile
@@ -26,13 +27,20 @@ def verify_header(match, body):
         raise ValueError(f"wasm2usharp signature differs at original function {body['functionIndex']}")
 
 
+def selected_digest(views):
+    """Digest of the kept function texts, the part that repeats across runs."""
+    rows = {str(index): views[index]["sha256"] for index in sorted(views)}
+    return hashlib.sha256(json.dumps(rows, sort_keys=True).encode()).hexdigest()
+
+
 def extract(stream, originals, selected, destination):
     # 0.2.3 emits defined functions in binary order, followed by its own helpers.
     # Imports have no generated body. Export or debug names may have been renamed.
+    # Its module-level fields for imported modules come out in a different order on
+    # each run, so a digest of the whole output is not repeatable and is not kept.
     first = stream.readline(CHUNK)
     if first.rstrip(b"\r\n") != f"// Converted from WebAssembly with wasm2usharp {VERSION}".encode():
         raise ValueError("Unexpected wasm2usharp C# format")
-    whole = hashlib.sha256(first)
     size = len(first)
     ordinal = depth = 0
     views = {}
@@ -42,7 +50,6 @@ def extract(stream, originals, selected, destination):
             line = stream.readline(CHUNK)
             if not line:
                 raise ValueError("Incomplete wasm2usharp source or function")
-            whole.update(line)
             size += len(line)
             if not line.endswith(b"\n"):
                 if output or line.startswith(PREFIXES):
@@ -50,7 +57,6 @@ def extract(stream, originals, selected, destination):
                 # A module data or element array may span megabytes on one line.
                 while line and not line.endswith(b"\n"):
                     line = stream.readline(CHUNK)
-                    whole.update(line)
                     size += len(line)
                 continue
             if output is None:
@@ -80,14 +86,13 @@ def extract(stream, originals, selected, destination):
                 output = None
                 views[index]["sha256"] = selected_hash.hexdigest()
         for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-            whole.update(chunk)
             size += len(chunk)
     finally:
         if output is not None:
             output.close()
     if views.keys() != selected.keys():
         raise ValueError("Missing selected wasm2usharp function")
-    return views, dict(bytes=size, sha256=whole.hexdigest())
+    return views, dict(bytes=size, selectedSha256=selected_digest(views))
 
 
 def convert(raw, selected, destination):
@@ -111,7 +116,7 @@ def convert(raw, selected, destination):
             timer.start()
             try:
                 with proc.stdout as stream:
-                    views, whole = extract(stream, originals, selected, Path(stage))
+                    views, output = extract(stream, originals, selected, Path(stage))
                 if proc.wait():
                     raise ValueError("wasm2usharp conversion failed")
             except Exception as failure:
@@ -127,6 +132,6 @@ def convert(raw, selected, destination):
             name = view["file"]
             (Path(stage) / name).replace(destination / name)
     tool_sha = hashlib.sha256(tool.read_bytes()).hexdigest()
-    return views, dict(version=version, binarySha256=tool_sha, output=whole,
+    return views, dict(version=version, binarySha256=tool_sha, output=output,
                        definedFunctionsChecked=len(originals), selectedFunctions=len(views),
                        methodIdentity="module SHA-256, original function index and native body SHA-256")
