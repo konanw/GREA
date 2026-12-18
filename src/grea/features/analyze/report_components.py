@@ -170,6 +170,7 @@ svg.viz [data-drill]{cursor:zoom-in}
 .compare{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px;box-shadow:var(--shadow)}
 .compare .pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .compare figure{margin:0}.compare img{display:block;width:100%;border-radius:8px;background:var(--raised)}
+.compare .pair a{display:block;cursor:zoom-in}
 .compare figcaption{font-size:12.5px;color:var(--muted);margin-top:6px}
 .compare .slide{display:none;position:relative;border-radius:8px;overflow:hidden}
 .compare .slide img{border-radius:0}.compare .slide .top{position:absolute;inset:0;clip-path:inset(0 50% 0 0)}
@@ -691,8 +692,9 @@ def views(title, unit, entries):
 
 
 def thumbnails(entries, ratio="9/16", min_width=160):
-    """A grid of pictures that open large. ``entries``: [dict(src=path below the report folder, caption, note=None)]."""
-    body = "".join(f'<figure class="thumb"><a href="{e(row["src"])}" data-zoom data-caption="{e(row["caption"])}">'
+    """A grid of pictures that open large. ``entries``: [dict(src=path below the report folder, caption, note=None,
+    full=None)]; ``full`` is a larger copy shown when the picture opens, else the picture itself is shown."""
+    body = "".join(f'<figure class="thumb"><a href="{e(row.get("full") or row["src"])}" data-zoom data-caption="{e(row["caption"])}">'
                    f'<img alt="{e(row.get("alt") or row["caption"])}" src="{e(row["src"])}" loading="lazy"></a>'
                    f'<figcaption>{e(row["caption"])}' + (f'<span class="note">{e(row["note"])}</span>' if row.get("note") else "")
                    + "</figcaption></figure>" for row in entries)
@@ -701,10 +703,12 @@ def thumbnails(entries, ratio="9/16", min_width=160):
 
 def compare(left, right, title=None):
     """Two pictures side by side, for example a recording frame and the matching screen; with scripts they can also
-    be laid over each other with a slider. ``left``/``right``: dict(src=path, caption)."""
+    be laid over each other with a slider, and each opens large. ``left``/``right``: dict(src=path, caption, full=None),
+    ``full`` a larger copy shown when the picture opens."""
     head = (f'<div class="chart-head"><b>{e(title or "对照")}</b><button class="chip" type="button" data-slide aria-pressed="false">'
             f'{icon("compare")}<span>滑动对比</span></button></div>')
-    pair = "".join(f'<figure><img alt="{e(side["caption"])}" src="{e(side["src"])}" loading="lazy"><figcaption>{e(side["caption"])}'
+    pair = "".join(f'<figure><a href="{e(side.get("full") or side["src"])}" data-zoom data-caption="{e(side["caption"])}">'
+                   f'<img alt="{e(side["caption"])}" src="{e(side["src"])}" loading="lazy"></a><figcaption>{e(side["caption"])}'
                    "</figcaption></figure>" for side in (left, right))
     slide = (f'<div class="slide"><img alt="" src="{e(right["src"])}"><img class="top" alt="" src="{e(left["src"])}">'
              '<input type="range" min="0" max="100" value="50" aria-label="对比位置"></div>')

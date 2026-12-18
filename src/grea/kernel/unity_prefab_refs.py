@@ -24,12 +24,15 @@ SIZE = re.compile(r"^  m_SizeDelta: " + VECTOR, re.M)
 ANCHOR_MIN = re.compile(r"^  m_AnchorMin: " + VECTOR, re.M)
 ANCHOR_MAX = re.compile(r"^  m_AnchorMax: " + VECTOR, re.M)
 TEXT = re.compile(r"^  m_[Tt]ext: (.+)$", re.M)
+EMPTY_SPRITE = re.compile(r"^  m_(?:Sprite|Texture): \{fileID: 0\}", re.M)
+PICTURE_SLOT = re.compile(r"^  m_(?:Sprite|Texture): \{fileID: -?\d+(?:, guid: ([0-9a-f]{32}))?", re.M)
 
 GAME_OBJECT, RECT_TRANSFORM, TRANSFORM, MONO_BEHAVIOUR, PREFAB_INSTANCE = 1, 224, 4, 114, 1001
 # Script classes that put something on screen, and those a person presses.
 GRAPHICS = {"Image", "RawImage", "Text", "TextMeshProUGUI", "SkeletonGraphic", "UIParticle"}
 TEXTS = {"Text", "TextMeshProUGUI", "TextMeshPro"}
 BUTTONS = {"Button", "Toggle"}
+DRAWN_PICTURES = {"Image", "RawImage"}
 
 
 def guid_index(project, roots=("Assets", "Packages", "Library/PackageCache")):
@@ -96,6 +99,7 @@ def read_prefab(path, scripts=None):
     text = Path(path).read_text(encoding="utf-8", errors="replace")
     names, fathers, owners, rects = {}, {}, {}, {}
     components, pictures, nested, texts = Counter(), Counter(), Counter(), []
+    empty_images, image_pictures = 0, Counter()
     for klass, ident, stripped, body in _objects(text):
         if stripped:
             continue
@@ -120,6 +124,13 @@ def read_prefab(path, scripts=None):
                         texts.append(value)
             for match in SPRITE.finditer(body):
                 pictures[match[1]] += 1
+            if name in DRAWN_PICTURES:
+                # An Image without a picture draws nothing here; the game sets it at run time.
+                if EMPTY_SPRITE.search(body):
+                    empty_images += 1
+                for match in PICTURE_SLOT.finditer(body):
+                    if match[1]:
+                        image_pictures[match[1]] += 1
         elif klass == PREFAB_INSTANCE:
             match = SOURCE.search(body)
             if match:
@@ -134,4 +145,4 @@ def read_prefab(path, scripts=None):
     return dict(name=names.get(owners.get(root), Path(path).stem) if root is not None else Path(path).stem,
                 rect=root in rects if root is not None else False, size=list(rect["size"]) if rect and rect["size"] else None,
                 stretch=stretch, nodes=len(names), components=dict(components), pictures=dict(pictures),
-                nested=dict(nested), texts=texts[:200])
+                nested=dict(nested), texts=texts[:200], emptyImages=empty_images, imagePictures=dict(image_pictures))

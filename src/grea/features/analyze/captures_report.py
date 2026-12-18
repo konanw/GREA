@@ -17,7 +17,10 @@ from PIL import Image
 from grea.contracts.analysis_captures import CAPTURES, KEYFRAMES, PAIRS, SHOTS
 from grea.kernel.errors import fail
 
-PICTURE_WIDTH = 480
+THUMB_WIDTH = 320
+COMPARE_WIDTH = 480
+LARGE_WIDTH = 750
+CHECKER = 12
 ASSETS = "assets/captures"
 SCREENS_SHOWN = 120
 COMPARES_SHOWN = 12
@@ -105,6 +108,10 @@ def status(found):
     return "ok" if all(d["status"] == "ok" for d in documents) else "partial"
 
 
+def name_of(shot):
+    return Path(shot["id"]).name
+
+
 def _clock(seconds):
     seconds = int(round(seconds or 0))
     return f"{seconds // 60}:{seconds % 60:02d}"
@@ -187,6 +194,15 @@ def conclusions(found):
     doubtful = [f for f, _ in windows if f.get("doubts")]
     if doubtful:
         gaps.append(("、".join(f["feature"] for f in doubtful) + " 的主窗口", "不一定选对了（原因见主窗口清单的标注）", "在对照页里确认"))
+    missing = [(name_of(s), s["missingPictures"]) for _, s in windows if s.get("missingPictures")]
+    if missing:
+        gaps.append((f"{len(missing)} 个主窗口缺少图片（共 {sum(n for _, n in missing)} 张）：" + "、".join(n for n, _ in missing),
+                     "引用的图片不在转换后的工程里，截图上是空缺", "缺失的图片或原包的远程资源，补上后重新转换再截图"))
+    runtime = [(name_of(s), s["emptyImages"]) for _, s in windows if s.get("emptyImages")]
+    if runtime:
+        gaps.append((f"{len(runtime)} 个主窗口有运行时才填的图片位（共 {sum(n for _, n in runtime)} 个）："
+                     + "、".join(n for n, _ in runtime[:20]) + ("等" if len(runtime) > 20 else ""),
+                     "原包里这些图片位本来就是空的，图由代码在运行时设置，静态截图里看不到", "录屏里的同一画面"))
     follow = {r["code"]: r for _, d in found.values() for r in d.get("followUps", [])}
     if "SHOTS_FAILED" in follow:
         gaps.append((f"{follow['SHOTS_FAILED'].get('count', 0)} 个界面的截图", "Unity 没能渲染出来", "查看 editor.log"))
@@ -197,6 +213,20 @@ def conclusions(found):
 
 DOUBTS = {"replacedEmpty": "原来的主窗口截图是空的，换成了这个", "subFolder": "取自子目录",
           "subWindowName": "名字像子窗口"}
+
+
+def picture_tag(shot):
+    """What a main window's picture lacks: pictures missing from the project, picture slots filled at run time, and
+    how much of it is transparent (a window shown over the scene)."""
+    tags = []
+    if shot.get("missingPictures"):
+        tags.append(f"缺少图片 {shot['missingPictures']} 张")
+    if shot.get("emptyImages"):
+        tags.append(f"运行时才填的图片位 {shot['emptyImages']} 个")
+    clear = 1 - shot.get("opaqueShare", 1)
+    if clear >= 0.6:
+        tags.append(f"透明 {clear:.0%}（叠在场景上显示）")
+    return "；".join(tags)
 
 
 def window_tag(feature):
@@ -211,15 +241,27 @@ def window_tag(feature):
 
 
 
-def _jpeg(path, width=PICTURE_WIDTH):
+def _checker(size):
+    """A light checkerboard, the usual sign of transparent pixels, so a window's empty parts do not read as grey boxes."""
+    from PIL import ImageDraw
+
+    board = Image.new("RGB", size, (236, 238, 242))
+    draw = ImageDraw.Draw(board)
+    for y in range(0, size[1], CHECKER):
+        for x in range((y // CHECKER) % 2 * CHECKER, size[0], 2 * CHECKER):
+            draw.rectangle((x, y, x + CHECKER - 1, y + CHECKER - 1), fill=(214, 217, 223))
+    return board
+
+
+def _jpeg(path, width):
     with Image.open(path) as image:
         image.load()
-        if "A" in image.getbands():
-            base = Image.new("RGB", image.size, (150, 150, 150))
+        image = image.convert("RGBA") if "A" in image.getbands() else image.convert("RGB")
+        image.thumbnail((width, width * 3))
+        if image.mode == "RGBA":
+            base = _checker(image.size)
             base.paste(image.convert("RGB"), (0, 0), image.getchannel("A"))
             image = base
-        image = image.convert("RGB")
-        image.thumbnail((width, width * 3))
         data = io.BytesIO()
         image.save(data, format="JPEG", quality=80)
     return data.getvalue()
@@ -231,18 +273,25 @@ class _Files:
     def __init__(self):
         self.files, self.names = {}, {}
 
-    def picture(self, path):
-        path = Path(path)
-        if path not in self.names:
-            import hashlib
+    def picture(self, path, width=THUMB_WIDTH):
+        """Path of a copy ``width`` wide; the large copy for viewing has width LARGE_WIDTH."""
+        import hashlib
 
-            name = f"{ASSETS}/{hashlib.sha256(str(path.resolve()).encode()).hexdigest()[:16]}.jpg"
+        path = Path(path)
+        key = (path, width)
+        if key not in self.names:
+            stem = hashlib.sha256(str(path.resolve()).encode()).hexdigest()[:16]
+            name = f"{ASSETS}/{stem}{'-large' if width == LARGE_WIDTH else '-' + str(width)}.jpg"
             try:
-                self.files[name] = _jpeg(path)
+                self.files[name] = _jpeg(path, width)
             except OSError:
                 return None
-            self.names[path] = name
-        return self.names[path]
+            self.names[key] = name
+        return self.names[key]
+
+    def pair(self, path, width=THUMB_WIDTH):
+        """(shown picture, large picture) of one file."""
+        return self.picture(path, width), self.picture(path, LARGE_WIDTH)
 
     def comparison_page(self, found):
         """compare/compare.html and its thumbnails; the copy still carries the digest of the original pairs.json."""
@@ -286,10 +335,11 @@ def render(found):
     if told["windows"]:
         entries = []
         for feature, shot in told["windows"]:
-            src = out.picture(shot_base / shot["image"])
+            src, large = out.pair(shot_base / shot["image"])
             if src:
                 caption = f"{feature['feature']} → {name(shot['id'])}"
-                entries.append(dict(src=src, caption=caption, note=window_tag(feature) or None))
+                note = "；".join(t for t in (window_tag(feature), picture_tag(shot)) if t)
+                entries.append(dict(src=src, full=large, caption=caption, note=note or None))
         blocks.append(ui.card(ui.thumbnails(entries, min_width=150), title=f"各功能的主窗口（{len(entries)}）", icon_name="layers"))
     if "pairs" in found:
         path = found["pairs"][0]
@@ -304,14 +354,14 @@ def render(found):
         compares = []
         for row, chosen, _ in matched[:COMPARES_SHOWN]:
             shot = shots.get(chosen)
-            left = out.picture(path.parent / row["image"]) if row.get("image") else None
             frame = next((s for s in found["keyframes"][1]["screens"] if s["id"] == row["screen"]), None) if "keyframes" in found else None
-            if frame:
-                left = out.picture(found["keyframes"][0].parent / frame["image"]) or left
-            right = out.picture(shot_base / shot["image"]) if shot and shot.get("image") else None
+            source = found["keyframes"][0].parent / frame["image"] if frame else path.parent / row["image"] if row.get("image") else None
+            left, left_large = out.pair(source, COMPARE_WIDTH) if source else (None, None)
+            right, right_large = out.pair(shot_base / shot["image"], COMPARE_WIDTH) if shot and shot.get("image") else (None, None)
             if left and right:
-                compares.append(ui.compare(dict(src=left, caption=f"录屏 {_clock(row.get('firstSeen'))}"),
-                                           dict(src=right, caption=name(chosen)), title=f"{_clock(row.get('firstSeen'))} · {name(chosen)}"))
+                compares.append(ui.compare(dict(src=left, full=left_large, caption=f"录屏 {_clock(row.get('firstSeen'))}"),
+                                           dict(src=right, full=right_large, caption=name(chosen)),
+                                           title=f"{_clock(row.get('firstSeen'))} · {name(chosen)}"))
         if compares:
             body.append(ui.grid(*compares, cols=2))
         blocks.append(ui.card("".join(body), title=f"录屏画面对应的主窗口（{len(matched)}）", icon_name="compare"))
@@ -319,9 +369,9 @@ def render(found):
         path, keyframes = found["keyframes"]
         entries = []
         for screen in keyframes["screens"][:SCREENS_SHOWN]:
-            src = out.picture(path.parent / screen["image"])
+            src, large = out.pair(path.parent / screen["image"])
             if src:
-                entries.append(dict(src=src, caption=f"{_clock(screen['firstSeen'])} 首次出现",
+                entries.append(dict(src=src, full=large, caption=f"{_clock(screen['firstSeen'])} 首次出现",
                                     note=f"出现 {len(screen['segments'])} 次" if len(screen["segments"]) > 1 else None))
         more = f"，按出现顺序列出前 {SCREENS_SHOWN} 个" if len(keyframes["screens"]) > SCREENS_SHOWN else ""
         blocks.append(ui.card(ui.thumbnails(entries, min_width=110), title=f"录屏里出现过的画面（{len(keyframes['screens'])}{more}）",

@@ -141,8 +141,8 @@ def _prefab(nodes, nested=()):
         for j, guid in enumerate(components):
             body = f"--- !u!114 &{1002 + i * 10 + j}\nMonoBehaviour:\n  m_GameObject: {{fileID: {go}}}\n" \
                    f"  m_Script: {{fileID: 11500000, guid: {guid}, type: 3}}\n"
-            if guid == IMAGE_GUID and sprite:
-                body += f"  m_Sprite: {{fileID: 21300000, guid: {sprite}, type: 3}}\n"
+            if guid == IMAGE_GUID:
+                body += f"  m_Sprite: {{fileID: 21300000, guid: {sprite}, type: 3}}\n" if sprite else "  m_Sprite: {fileID: 0}\n"
             if guid == TEXT_GUID and text:
                 body += f"  m_Text: {text}\n"
             parts.append(body)
@@ -172,7 +172,7 @@ def unity_project(root):
                                               ("Price", 0, (100, 40), [TEXT_GUID], None, "100"),
                                               ("Count", 0, (100, 40), [TEXT_GUID], None, "3")], ["d" * 32, "d" * 32]),
         "Reward/RewardPopup.prefab": ("e" * 32, [("RewardPopup", None, (500, 600), [IMAGE_GUID], "b" * 32, None),
-                                                 ("Ok", 0, (200, 80), [IMAGE_GUID, BUTTON_GUID], None, None),
+                                                 ("Ok", 0, (200, 80), [IMAGE_GUID, BUTTON_GUID], "abcdef" * 5 + "ab", None),
                                                  ("Label", 0, (200, 40), [TEXT_GUID], None, '"You got it"')], []),
         "Item/CoinItem.prefab": ("d" * 32, [("CoinItem", None, (100, 100), [IMAGE_GUID], "a" * 32, None),
                                             ("Num", 0, (60, 30), [TEXT_GUID], None, "9")], []),
