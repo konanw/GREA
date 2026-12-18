@@ -1,20 +1,31 @@
-"""Release builds: the project's own release settings, the identity of one build and the browser check."""
+"""Release builds: the project's own release settings, the identity of one build, its sizes and the browser check."""
 
 from .qa_smoke import SCHEMA, SHA256, closed
 
 CONFIG = "grea-release-config/1"
 MANIFEST = "grea-release/1"
 SMOKE = "grea-release-smoke/1"
+ASSETS = "grea-release-assets/1"
+SIZE = "grea-release-size/1"
 CONFIG_PATH = "Release/release.json"
 CONFIG_FILE = "release-config.schema.json"
 MANIFEST_FILE = "release-manifest.schema.json"
 SMOKE_FILE = "release-smoke.schema.json"
+ASSETS_FILE = "release-assets.schema.json"
+SIZE_FILE = "release-size.schema.json"
 
 _TEXT = {"type": "string", "minLength": 1}
 _MAYBE = {"type": ["string", "null"]}
 _COUNT = {"type": "integer", "minimum": 0}
 _PATHS = {"type": "array", "items": _TEXT, "uniqueItems": True}
 _SIZE = closed(["bytes", "compressedBytes"], bytes=_COUNT, compressedBytes=_COUNT)
+_FILE = closed(["path", "bytes", "sha256"], path=_TEXT, bytes=_COUNT, sha256=SHA256)
+# A byte count, or a number with a binary unit: 1 MiB is 1,048,576 bytes.
+BUDGET_TEXT = r"^[0-9]+(\.[0-9]+)?(KiB|MiB|GiB)$"
+_BUDGET = {"oneOf": [{"type": "integer", "minimum": 1}, {"type": "string", "pattern": BUDGET_TEXT}]}
+# main: the main package, package: main package and subpackages, startup: what is downloaded before the first scene.
+BUDGETS = ("main", "package", "startup")
+PLATFORMS = ("weixin",)
 
 # Written by the project's owner and kept in the game project. Credentials have no field here on purpose.
 CONFIG_DOCUMENT = {
@@ -30,6 +41,13 @@ CONFIG_DOCUMENT = {
         contentBuild={"type": "string", "pattern": r"^[A-Za-z_][\w.+]*\.[A-Za-z_]\w*$"},
         # Files or folders outside Assets, Packages and ProjectSettings that contentBuild reads.
         extraInputs=_PATHS,
+        # The project's own targets for the delivered (compressed) bytes. Missing one gives a reminder; only the platform's
+        # hard limits fail a build, and a target cannot relax them.
+        budget={**closed([], **{name: _BUDGET for name in BUDGETS}), "minProperties": 1},
+        # Where the data file goes on a mini-game platform: in the package, or (the default) on the content server.
+        startupData={"enum": ["package", "remote"]},
+        # Folders, relative to the project, where contentBuild writes what is served from a server instead of the package.
+        remote={**_PATHS, "minItems": 1},
     ),
 }
 
@@ -58,8 +76,67 @@ MANIFEST_DOCUMENT = {
         sizes=closed(
             ["total", "roles", "data", "largest"], total=_SIZE, roles={"type": "object", "additionalProperties": _SIZE},
             data={"type": "array", "items": closed(["name", "bytes"], name=_TEXT, bytes=_COUNT)},
-            largest={"type": "array", "items": closed(["path", "bytes"], path=_TEXT, bytes=_COUNT)}),
-        files={"type": "array", "minItems": 1, "items": closed(["path", "bytes", "sha256"], path=_TEXT, bytes=_COUNT, sha256=SHA256)},
+            largest={"type": "array", "items": closed(["path", "bytes"], path=_TEXT, bytes=_COUNT)},
+            # Delivered bytes of every file that is compressed; all other files are delivered as they are.
+            compressed={"type": "array", "items": closed(["path", "compressedBytes"], path=_TEXT, compressedBytes=_COUNT)}),
+        files={"type": "array", "minItems": 1, "items": _FILE},
+        # What Unity packed into the data file, kept beside the manifest (release-assets.schema.json).
+        assets=closed(["path", "sha256"], path=_TEXT, sha256=SHA256),
+        # The project's remote folders after the build; paths are relative to the project copy.
+        remote=closed(["roots", "missing", "files"], roots=_PATHS, missing=_PATHS, files={"type": "array", "items": _FILE}),
+    ),
+}
+
+# Written by the build script in the project copy, from Unity's detailed build report.
+ASSETS_DOCUMENT = {
+    "$schema": SCHEMA,
+    "title": ASSETS,
+    **closed(
+        ["contract", "files", "scenes"], contract={"const": ASSETS},
+        # Serialized files inside the data file (level0, sharedassets0.assets, ...) and the source assets packed into each.
+        files={"type": "array", "items": closed(
+            ["file", "overhead", "assets"], file=_TEXT, overhead=_COUNT,
+            assets={"type": "array", "items": closed(["path", "type", "bytes"], path={"type": "string"}, type=_TEXT, bytes=_COUNT)})},
+        # Which built scenes refer to an asset.
+        scenes={"type": "array", "items": closed(["asset", "scenes"], asset=_TEXT, scenes={"type": "array", "items": _TEXT})},
+    ),
+}
+
+_LARGEST = {"type": "array", "items": closed(["path", "bytes", "compressedBytes"], path=_TEXT, bytes=_COUNT, compressedBytes=_COUNT)}
+_PART = closed(["bytes", "compressedBytes", "files", "largest"], bytes=_COUNT, compressedBytes=_COUNT, files=_COUNT, largest=_LARGEST)
+_SOURCE = closed(["path", "bytes", "types", "files", "scenes", "reason"], path=_TEXT, bytes=_COUNT,
+                 types={"type": "array", "items": _TEXT}, files={"type": "array", "items": _TEXT},
+                 scenes={"type": "array", "items": _TEXT}, reason={"enum": ["scene", "resources", "builtin", "other"]})
+
+SIZE_DOCUMENT = {
+    "$schema": SCHEMA,
+    "title": SIZE,
+    **closed(
+        ["contract", "verdict", "platform", "limits", "contentSha256", "partitions", "checks", "problems", "warnings", "data",
+         "sources", "notes"],
+        contract={"const": SIZE},
+        # exceeded: over a platform's hard limit. not_checked: no hard limit could be measured on this build.
+        verdict={"enum": ["within", "exceeded", "not_checked"]}, platform={"enum": list(PLATFORMS)}, contentSha256=SHA256,
+        # The platform's hard limits, with the documents they come from and when those were read.
+        limits=closed(["values", "sources", "checked", "unit"], values=closed([], **{name: _COUNT for name in BUDGETS}),
+                      sources={"type": "array", "items": _TEXT}, checked=_TEXT, unit=_TEXT),
+        partitions=closed(["main", "package", "startup", "remote"], main=_PART, package=_PART, startup=_PART, remote=_PART),
+        # within / exceeded the hard limit, target_missed: within the limit but over the project's target,
+        # not_checked: the build cannot tell (a web build has no main package yet).
+        checks={"type": "array", "items": closed(
+            ["budget", "state", "limit", "target", "actual", "over"], budget={"enum": list(BUDGETS)},
+            state={"enum": ["within", "exceeded", "target_missed", "not_checked"]}, limit={"type": ["integer", "null"], "minimum": 0},
+            target={"type": ["integer", "null"], "minimum": 0}, actual={"type": ["integer", "null"], "minimum": 0}, over=_COUNT)},
+        problems={"type": "array", "items": closed(["code", "message"], code=_TEXT, message=_TEXT, budget={"enum": list(BUDGETS)},
+                                                   file=_MAYBE, source={"oneOf": [{"type": "null"}, _SOURCE]})},
+        warnings={"type": "array", "items": closed(["code", "message"], code=_TEXT, message=_TEXT, budget={"enum": list(BUDGETS)},
+                                                   file=_MAYBE, source={"oneOf": [{"type": "null"}, _SOURCE]})},
+        # The data file's entries, and the serialized files inside its engine content (uncompressed bytes).
+        data=closed(["entries", "packed"], entries={"type": "array", "items": closed(["name", "bytes"], name=_TEXT, bytes=_COUNT)},
+                    packed={"type": "array", "items": closed(["file", "bytes"], file=_TEXT, bytes=_COUNT)}),
+        # Largest source assets by uncompressed packed bytes; null when the build recorded no asset list.
+        sources={"oneOf": [{"type": "null"}, {"type": "array", "items": _SOURCE}]},
+        notes={"type": "array", "items": _TEXT},
     ),
 }
 
@@ -82,4 +159,5 @@ SMOKE_DOCUMENT = {
 
 
 def documents():
-    return {CONFIG_FILE: CONFIG_DOCUMENT, MANIFEST_FILE: MANIFEST_DOCUMENT, SMOKE_FILE: SMOKE_DOCUMENT}
+    return {CONFIG_FILE: CONFIG_DOCUMENT, MANIFEST_FILE: MANIFEST_DOCUMENT, SMOKE_FILE: SMOKE_DOCUMENT, ASSETS_FILE: ASSETS_DOCUMENT,
+            SIZE_FILE: SIZE_DOCUMENT}
