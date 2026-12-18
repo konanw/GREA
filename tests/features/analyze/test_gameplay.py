@@ -126,6 +126,11 @@ class Gameplay(unittest.TestCase):
         self.assertIn("程序统计", html)
         self.assertNotIn("pill judged", html)
         self.assertIn("没有给出 judgments.json", html)
+        # Plain tables were given: the page says so, and only the table that is still encoded is listed as not covered.
+        self.assertIn("另外给出了 3 张明文配置表", html)
+        closing = html[html.index('id="not-covered"'):]
+        self.assertIn("配置表内容（1 张编码过）", closing)
+        self.assertNotIn("配置内容（", closing)
         self.assertIn("assets/gameplay/ui.png", html)
         for word in ("依据", "置信度", "证据"):
             self.assertNotIn(word, html)

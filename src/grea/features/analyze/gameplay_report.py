@@ -298,6 +298,12 @@ def sections(analysis, gameplay):
     return [row for row in (render(analysis, evidence, judgments) for render in SECTIONS) if row]
 
 
+def decoded_tables(gameplay):
+    """Config tables read from the plain files the project's own tools decoded."""
+    evidence = (gameplay or {}).get("evidence")
+    return [row for row in evidence["configs"]["tables"] if row["format"] == "decoded"] if evidence else []
+
+
 def not_covered(gameplay):
     """Rows for the closing section: what the extraction and the judgments did not cover."""
     evidence, judgments = (gameplay or {}).get("evidence"), (gameplay or {}).get("judgments")
