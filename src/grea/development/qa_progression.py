@@ -376,7 +376,13 @@ def _clock_probe(config, executable, output, cases, dependencies, order, profile
         results[ident]["clockProbe"] = {**summary(row), "clockStart": row.get("clockStart")}
 
 
-def _report(output, manifest_path, base, cases, dependencies, results, previous=None, compiled=(), audited=False):
+def _asserted(case, driven):
+    """Whether the suite checks more than exit codes: gateway replies, the ledger, a cold restart, a role or a driver."""
+    return driven or case.get("role") == "bootstrap" or any(case.get(key) for key in ("expect", "ledger", "cold"))
+
+
+def _report(output, manifest_path, base, cases, dependencies, results, previous=None, compiled=(), audited=False,
+            driven=False):
     previous = previous or {}
     rows = []
     for ident, case in cases.items():
@@ -388,11 +394,20 @@ def _report(output, manifest_path, base, cases, dependencies, results, previous=
         if row["source"]["kind"] != "baseline" or "classification" not in row:
             row["classification"] = classify(ident, row, row.get("reruns", ()),
                                              previous.get(ident) if row["source"]["kind"] != "baseline" else None, compiled)
+        # A smoke case may mean to check only that the Player starts and quits; it still passes, but says so.
+        row.pop("noAssertions", None)
+        if row["status"] == "passed" and not _asserted(case, driven):
+            row["noAssertions"] = True
         rows.append(row)
     counts = Counter(row["status"] for row in rows)
     classes = Counter(row["classification"]["class"] for row in rows)
     status = "passed" if all(row["status"] == "passed" for row in rows) else "failed"
     lines = ["# Progression suite", "", f"**{status}** · " + " · ".join(f"{key} {counts[key]}" for key in STATUSES)]
+    unasserted = [row["id"] for row in rows if row.get("noAssertions")]
+    if unasserted:
+        lines += ["", f"Passed without assertions: {len(unasserted)} (no expect, ledger, cold check or driver; only the "
+                  "exit codes were checked): " + ", ".join(f"`{ident}`" for ident in unasserted[:20])
+                  + (" …" if len(unasserted) > 20 else "")]
     attention = [row for row in rows if row["classification"]["class"] != "passed"]
     if attention:
         lines += ["", "## Needs attention", "",
@@ -426,13 +441,14 @@ def _report(output, manifest_path, base, cases, dependencies, results, previous=
     write_json(pending_report, dict(schemaVersion=1, contract=RESULT_CONTRACT, manifest=str(manifest_path),
                                     baseline=str(base) if base else None, status=status,
                                     counts=totals, classes={name: classes[name] for name in CLASSES if classes[name]},
-                                    omitted=omitted, textIssues=texts, **read, cases=rows))
+                                    omitted=omitted, noAssertions=unasserted, textIssues=texts, **read, cases=rows))
     pending_report.replace(report)
     player_started = any(
         "playerPid" in attempt for row in rows if row["source"]["kind"] == "executed" for attempt in row["attempts"]
     )
     return dict(status=status, report=str(report), summary=str(outcomepath), counts=totals,
-                classes={name: classes[name] for name in CLASSES if classes[name]}, textIssues=len(texts),
+                classes={name: classes[name] for name in CLASSES if classes[name]}, noAssertions=len(unasserted),
+                textIssues=len(texts),
                 **(dict(textAudit=read["textAudit"]["status"], textsRead=read["textAudit"]["textsRead"]) if audited else {}),
                 playerStarted=player_started)
 
@@ -499,7 +515,7 @@ def run(manifest, output, *, only=None, tags=None, baseline=None, foreground=Fal
             _rerun(config, executable, root, cases, dependencies, order, profiles, selected, results, compiled, cancel)
             _clock_probe(config, executable, root, cases, dependencies, order, profiles, selected, results, compiled, cancel)
     outcome = _report(root, manifest_path, baseline_path, cases, dependencies, results, previous, compiled,
-                      audited=config.get("textAudit") is not None)
+                      audited=config.get("textAudit") is not None, driven="driver" in config)
     if photos and selected:
         outcome["captures"] = qa_captures.index(root, [{"id": ident, **results[ident]} for ident in cases if ident in selected], photos)
     return outcome

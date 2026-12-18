@@ -301,6 +301,43 @@ def test_failed_imports_name_their_cause(tmp_path, log, result, code, retry):
     assert outcome.failure.get("count", 1) == 1
 
 
+# -- health check ------------------------------------------------------------------------------------------------
+
+
+class FakeFlow:
+    def outputs(self, step):
+        return {"project": "/project"}
+
+
+def health(exit_code, **data):
+    return {"exit_code": exit_code, "result": {"data": {"report": "/x.json", "found": [], **data}}}
+
+
+def test_health_findings_and_unchecked_items_are_follow_up_work(tmp_path):
+    checks = {"clipPaths": {"status": "found", "files": 2}, "spineTextures": {"status": "not_checked", "reason": "no Spine"},
+              "fieldDefaults": {"status": "not_checked", "reason": "pass --source-version"}}
+    outcome = to_project.check_judge(health(1, found=["clipPaths"], notChecked=["fieldDefaults", "spineTextures"],
+                                            checks=checks, status="partial"), FakeFlow(), tmp_path)
+    assert outcome.status == "ok"
+    assert [row["code"] for row in outcome.follow_ups] == ["HEALTH_CLIPPATHS", "HEALTH_NOT_CHECKED"]
+    assert outcome.follow_ups[1]["count"] == 2
+    assert outcome.follow_ups[1]["details"] == {"fieldDefaults": "pass --source-version", "spineTextures": "no Spine"}
+
+
+def test_a_health_check_with_nothing_to_read_is_no_pass(tmp_path):
+    checks = {"clipPaths": {"status": "not_checked", "reason": "no AnimationClip"}}
+    outcome = to_project.check_judge(health(3, status="not_checked", notChecked=["clipPaths"], checks=checks),
+                                     FakeFlow(), tmp_path)
+    assert (outcome.status, outcome.failure["code"]) == ("partial", "HEALTH_NOT_CHECKED")
+    assert outcome.failure["details"] == {"clipPaths": "no AnimationClip"}
+
+
+def test_a_clean_health_check_adds_no_follow_up_work(tmp_path):
+    outcome = to_project.check_judge(health(0, status="clean", notChecked=[], checks={"clipPaths": {"status": "clean"}}),
+                                     FakeFlow(), tmp_path)
+    assert (outcome.status, outcome.follow_ups, outcome.failure) == ("ok", [], None)
+
+
 # -- running and continuing --------------------------------------------------------------------------------------
 
 

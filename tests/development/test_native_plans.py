@@ -35,6 +35,15 @@ class NativePlanTests(unittest.TestCase):
             self.assertEqual(result['nativeCompilation'],'not_run')
             self.assertEqual(result['diagnostics'][0]['code'],'UNRESOLVED_ASMDEF_REFERENCE')
 
+    def test_a_project_without_scripts_is_not_checked(self):
+        with tempfile.TemporaryDirectory() as temp:
+            project=candidate(Path(temp).resolve()/'project')
+            for path in project.rglob('*.cs'):path.unlink()
+            result=inspect_code(project)
+            self.assertEqual((result['status'],result['sources']),('not_checked',[]))
+            write_json(project/'Assets/Example.asmdef',dict(name='Example',references=['Missing.Assembly']))
+            self.assertEqual(inspect_code(project)['status'],'partial')
+
     def test_code_inventory_reports_declared_scopes_and_resolved_dependencies(self):
         with tempfile.TemporaryDirectory() as temp:
             project=candidate(Path(temp).resolve()/'project')

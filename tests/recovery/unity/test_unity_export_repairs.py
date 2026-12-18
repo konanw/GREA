@@ -153,7 +153,7 @@ def test_check_finds_the_defects_without_writing_and_is_clean_after_the_repair(p
     rows = check(project)
     assert {p: p.read_bytes() for p in project.rglob("*") if p.is_file()} == before
     assert {name: row["status"] for name, row in rows.items()} == dict(
-        clipPaths="found", materialCurves="clean", missingReferences="found", shaderVariants="clean", spineTextures="found",
+        clipPaths="found", materialCurves="clean", missingReferences="found", shaderVariants="not_checked", spineTextures="found",
         tmpShaders="not_checked", layoutLimits="not_checked", fieldDefaults="not_checked", trimmedSprites="not_checked")
     assert rows["clipPaths"]["samples"] == ["Assets/Show.anim"] and rows["clipPaths"]["paths"] == 1
     assert rows["missingReferences"]["repair"] == "asset rebind-missing-references"
@@ -161,6 +161,27 @@ def test_check_finds_the_defects_without_writing_and_is_clean_after_the_repair(p
     rows = check(project, versions=["2021.3.30f1"], directories=[source], jobs=1)
     assert [name for name, row in rows.items() if row["status"] == "found"] == ["missingReferences"]
     assert rows["fieldDefaults"]["status"] == "clean"
+
+
+def test_check_without_content_calls_nothing_clean(tmp_path):
+    root = tmp_path / "empty"
+    (root / "Assets").mkdir(parents=True)
+    rows = check(root, versions=["2021.3.30f1"])
+    assert {name: row["status"] for name, row in rows.items()} == {name: "not_checked" for name in rows}
+    assert rows["clipPaths"]["reason"] == "no AnimationClip with bound paths in Assets/"
+    assert rows["materialCurves"]["reason"] == "no AnimationClip in Assets/"
+    assert rows["missingReferences"]["reason"].startswith("no Prefab, scene, asset")
+    assert rows["shaderVariants"]["reason"] == "no Shader in Assets/"
+    assert rows["spineTextures"]["reason"] == "no Spine atlas page in Assets/"
+    assert rows["fieldDefaults"]["reason"] == "no serialized YAML file in Assets/"
+
+
+def test_check_counts_what_it_read_and_skips_an_unknown_source_version(project):
+    rows = check(project, versions=["not-a-version"])
+    assert rows["fieldDefaults"] == dict(status="not_checked", reason="unknown --source-version: not-a-version")
+    assert rows["materialCurves"]["examined"] == 1 and rows["spineTextures"]["examined"] == 1
+    assert rows["missingReferences"]["examined"] == 4 and rows["clipPaths"]["examined"] == 1
+    assert check(project, versions=["6000.6.2f1"])["fieldDefaults"]["status"] in ("clean", "not_checked")
 
 
 def test_spine_material_slots_are_read_in_the_exporter_layout_too(project):

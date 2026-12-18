@@ -151,9 +151,9 @@ def test_a_background_run_is_watched_stopped_and_continued(bench):
     (bench / "tools/finish").touch()
     view = until(lambda: (seen := query(bench, "--wait-seconds", 30))["state"] != "running" and seen)
     assert attempts(view)["convert"] == ("ok", 1) and attempts(view)["import"] == ("ok", 2)
-    assert view["state"] in ("ok", "error") and Path(view["report"]).is_file()
-    # The health check needs a real project; it is the only step that may fail here.
-    assert view["state"] == "ok" or view["reason"] and attempts(view)["check"][0] == "error"
+    assert view["state"] in ("ok", "partial", "error") and Path(view["report"]).is_file()
+    # The stand-in project is empty, so the health check has nothing to read; it is the only step that may not pass.
+    assert view["state"] == "ok" or view["reason"] and attempts(view)["check"][0] in ("partial", "error")
 
 
 def test_waiting_ends_with_the_next_step(bench):

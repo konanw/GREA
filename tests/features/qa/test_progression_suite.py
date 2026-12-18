@@ -273,6 +273,21 @@ def test_dependency_bootstrap_cache_cold_and_concurrency(suite):
 
 
 @requires_posix_processes
+def test_a_case_without_assertions_passes_but_is_marked(suite, tmp_path):
+    _, scene, case, execute, _, _ = suite
+    boot = case("boot", role="bootstrap")
+    boot["scenario"] = scene("boot", bootstrap=True)
+    case("smoke")
+    case("checked", ledger=[dict(path="role.credits", equals=10)])
+    rows = execute()
+    assert {ident: row["status"] for ident, row in rows.items()} == dict(boot="passed", smoke="passed", checked="passed")
+    assert [ident for ident, row in rows.items() if row.get("noAssertions")] == ["smoke"]
+    result = json.loads((tmp_path.resolve() / "output/results.json").read_text())
+    assert result["status"] == "passed" and result["noAssertions"] == ["smoke"]
+    assert "Passed without assertions: 1" in (tmp_path.resolve() / "output/summary.md").read_text()
+
+
+@requires_posix_processes
 def test_exact_responses_and_cold_changes_block_dependents(suite):
     _, scene, case, execute, events, _ = suite
     boot = case("boot", role="bootstrap")
@@ -792,7 +807,7 @@ def test_host_driver_decides_main_and_cold_verdicts(driven):
     case("refused", scenario=scene("refused", awaitQuit="exit", driverExit=3, driverError="board stayed hidden"))
     rows = execute()
     row = rows["driven"]
-    assert row["status"] == "passed", row
+    assert row["status"] == "passed" and "noAssertions" not in row, row
     assert row["driverExit"] == 0 and row["playerExit"] == 0 and row["driver"]["phase"] == "main"
     assert row["cold"]["status"] == "passed" and row["cold"]["driver"]["phase"] == "cold"
     route = json.loads((Path(row["runDir"]) / "route.json").read_text())

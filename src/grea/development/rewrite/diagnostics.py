@@ -7,7 +7,9 @@ their build result, so an error is counted once, in the file that holds it. Asse
 through the same project generator as the compile gate.
 
 A scope is a folder relative to the workspace; the result is `ok` when no error lies in any scope (or anywhere
-when no scope is given). Errors are grouped by assembly and by folder (`depth` path segments).
+when no scope is given). Errors are grouped by assembly and by folder (`depth` path segments). A scope that holds
+no compiled file proves nothing: it is listed in `scopesWithoutFiles`, and the result is `not_checked` when no file
+was compiled in any scope (or at all) and `partial` when only some scopes are empty.
 """
 import contextlib
 import json
@@ -87,12 +89,17 @@ def collect(work, scopes=(), depth=5, report_path=None, refresh=True, toolchain=
     folders = Counter('/'.join(r['path'].split('/')[:depth]) if r['path'] else '(no file)' for r in rows)
     ids = Counter(r['id'] for r in rows)
     scoped = [r for r in rows if any(_within(r['path'], s) for s in scopes)] if scopes else rows
-    summary = dict(work=str(work), errors=len(rows), scopes=list(scopes), scopeErrors=len(scoped),
+    compiled = [_relative(work, path) for project in projects for path in project['files']]
+    empty = [s for s in scopes if not any(_within(path, s) for path in compiled)]
+    status = ('errors' if scoped else 'not_checked' if not compiled or scopes and len(empty) == len(scopes)
+              else 'partial' if empty else 'ok')
+    summary = dict(work=str(work), errors=len(rows), files=len(compiled), scopes=list(scopes), scopesWithoutFiles=empty,
+                   scopeErrors=len(scoped),
                    assemblies=[a for a in sorted(assemblies, key=lambda a: (-a['errors'], a['name'])) if a['errors']],
                    cleanAssemblies=sorted(a['name'] for a in assemblies if not a['errors']),
                    folders=[dict(folder=f, errors=n) for f, n in folders.most_common()],
                    ids=[dict(id=i, errors=n) for i, n in ids.most_common(20)],
-                   status='ok' if not scoped else 'errors')
+                   status=status)
     if report_path:
         Path(report_path).write_text(json.dumps(dict(summary, diagnostics=rows), ensure_ascii=False, indent=1),
                                      encoding='utf-8', newline="\n")
