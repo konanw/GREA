@@ -1,4 +1,4 @@
-# Grea Framework 0.16.0
+# Grea Framework 0.17.0
 
 MIT 自有源码；GREA 的标准 Unity 游戏框架，由原 `com.grea.foundation` 0.3.0、`com.grea.game` 0.15.0、`com.grea.ui.ugui` 0.3.2 与 `com.grea.editor` 0.3.2 合并而成。最低声明 Unity 6000.6。安装时把整个目录作为 embedded package 复制到工程的 `Packages/com.grea.framework`，保留全部 meta。
 
@@ -13,6 +13,19 @@ MIT 自有源码；GREA 的标准 Unity 游戏框架，由原 `com.grea.foundati
 | `Tests/*` | 各部分的测试程序集 | 仅在 Editor 且启用测试时编译；Editor 部分的测试同样要求 URP |
 
 `Grea.UI.UGUI`（界面宿主与模态面板）与 `Grea.Game.UGUI`（窗口导航的 uGUI 实现）职责相邻，合并时各自保留，尚未统一为一套界面层。
+
+## 更新记录
+
+### 0.17.0
+
+- 新增平台适配层 `Grea.Game.Platform`（在 `Grea.Game.Contracts` 中，不引用 Unity）：
+  - 统一接口 `IPlatform`：隐私授权、登录、支付、激励与插屏广告、分享、订阅消息；结果为 `PlatformReply<T>`，带错误码、取消和时限；
+  - `PrivacyGate`：按渠道声明，在调用前检查隐私授权；
+  - 购买流程 `PurchaseFlow`：意图号先存本地，断网用同一意图号重试，只认服务端发货，结果未知的购买由 `ResumeAsync` 补查；
+  - 模拟实现 `SimulatedPlatform`、`SimulatedOrderBackend`：脚本化结果，可从 QA 场景的 `platform` 段读入。
+- 配套的服务端改动在 GREA Go 服务器框架的计费服务：订单增加 `cancelled`、`expired` 状态，迟到的支付仍然发货；支付回调去重；对未结算的订单向提供方查单补单，超时过期。
+- 旧的平台端口（`IAccount`、`IPayment`、`PlatformStandIns` 等）不变。
+- 新用例在 .NET 8 上编译运行通过，未在 Unity 中运行。
 
 ## Foundation（原 com.grea.foundation 0.3.0）
 
