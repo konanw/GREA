@@ -17,7 +17,7 @@ class NativeEnvironmentTests(unittest.TestCase):
                   'HTTPS_PROXY': 'http://localhost:8000', 'LC_ALL': 'C.UTF-8'}
         with patch.dict(os.environ, parent, clear=True):
             before = dict(os.environ)
-            for control in ('GREA_DEVELOPMENT_BATCH_JOB', 'GREA_DEVELOPMENT_NATIVE_JOB', 'GREA_DEVELOPMENT_ADOPT_JOB', 'GREA_DEVELOPMENT_UI_JOB', 'GREA_DEVELOPMENT_INTAKE_BINDINGS_JOB'):
+            for control in ('GREA_DEVELOPMENT_BATCH_JOB', 'GREA_DEVELOPMENT_NATIVE_JOB', 'GREA_DEVELOPMENT_ADOPT_JOB', 'GREA_DEVELOPMENT_UI_JOB', 'GREA_DEVELOPMENT_INTAKE_BINDINGS_JOB', 'GREA_DEVELOPMENT_RELEASE_JOB'):
                 env = editor_environment(control, job)
                 self.assertEqual(base64.b64decode(env[control + '_BASE64']).decode('utf-8'), str(job))
                 self.assertEqual(env['HTTPS_PROXY'], parent['HTTPS_PROXY'])
@@ -37,7 +37,8 @@ class NativeEnvironmentTests(unittest.TestCase):
         for name, control in [('GreaDevelopmentBatch', 'GREA_DEVELOPMENT_BATCH_JOB'),
                               ('GreaDevelopmentNative', 'GREA_DEVELOPMENT_NATIVE_JOB'),
                               ('GreaDevelopmentAdoption', 'GREA_DEVELOPMENT_ADOPT_JOB'),
-                              ('GreaDevelopmentIntakeBindings', 'GREA_DEVELOPMENT_INTAKE_BINDINGS_JOB')]:
+                              ('GreaDevelopmentIntakeBindings', 'GREA_DEVELOPMENT_INTAKE_BINDINGS_JOB'),
+                              ('GreaReleaseBuild', 'GREA_DEVELOPMENT_RELEASE_JOB')]:
             source = (root / (name + '.cs')).read_text()
             self.assertIn(control + '_BASE64', source)
             self.assertIn('Convert.FromBase64String(encoded)', source)

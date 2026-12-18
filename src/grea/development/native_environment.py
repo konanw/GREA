@@ -16,7 +16,7 @@ _KEYS = frozenset((
 
 
 def editor_environment(control, job_path):
-    if control not in ('GREA_DEVELOPMENT_BATCH_JOB', 'GREA_DEVELOPMENT_NATIVE_JOB', 'GREA_DEVELOPMENT_ADOPT_JOB', 'GREA_DEVELOPMENT_INTAKE_JOB', 'GREA_DEVELOPMENT_UI_JOB', 'GREA_DEVELOPMENT_INTAKE_BINDINGS_JOB'):
+    if control not in ('GREA_DEVELOPMENT_BATCH_JOB', 'GREA_DEVELOPMENT_NATIVE_JOB', 'GREA_DEVELOPMENT_ADOPT_JOB', 'GREA_DEVELOPMENT_INTAKE_JOB', 'GREA_DEVELOPMENT_UI_JOB', 'GREA_DEVELOPMENT_INTAKE_BINDINGS_JOB', 'GREA_DEVELOPMENT_RELEASE_JOB'):
         fail('NATIVE_ENVIRONMENT_CONTROL', 'control', 'Known native job channel required')
     env = {k: v for k, v in os.environ.items() if k in _KEYS}
     for name, value in env.items():

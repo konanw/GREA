@@ -9,6 +9,9 @@ DEVELOPMENT = "grea.features.build.development"
 def declared_commands():
     from grea.features.adapters import core_commands, helper_commands, stage_commands
 
+    from .release import release_commands
+
+    yield from release_commands()
     yield from core_commands("build", OPERATIONS)
     yield from helper_commands("build", HELPERS)
     if RECOVERY:
