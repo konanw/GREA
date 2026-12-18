@@ -414,6 +414,22 @@ def cocos3_minigame(path):
     return wxapkg(path, members)
 
 
+def remote_minigame(folder):
+    """A folder of mini-game packages as a client caches them: a plain main package, a plain code subpackage and an
+    encrypted subpackage. The Creator settings name remote bundles that are not in any package."""
+    folder.mkdir(parents=True)
+    wxapkg(folder / "main.wxapkg", {"app-config.json": json.dumps({"deviceOrientation": "portrait",
+                                                                   "subPackages": [{"root": "/src/", "name": "src"}]}).encode(),
+                                    "game.js": b"require('./src/game.js');\n"})
+    settings = {"CocosEngine": "3.4.1", "platform": "wechatgame", "designResolution": {"width": 720, "height": 1280, "policy": 4},
+                "server": "https://cdn.example.org/sample/versions/1.0.3/", "remoteBundles": ["main", "resources"],
+                "bundleVers": {"main": "a1b2c", "resources": "d4e5f"}, "subpackages": []}
+    wxapkg(folder / "_src_.wxapkg", {"src/settings.json": json.dumps(settings).encode(),
+                                     "src/game.js": b"var ad = wx.createRewardedVideoAd({});\n"})
+    (folder / "_extra_.wxapkg").write_bytes(b"V1MMWX" + bytes(64))
+    return folder
+
+
 def cocos2_minigame(path):
     members = {"game.json": b'{"deviceOrientation":"landscape"}', "game.js": b"require('cocos2d-js-min.js');\n",
                "cocos2d-js-min.js": b"/* engine stub */\n"}

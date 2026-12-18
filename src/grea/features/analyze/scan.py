@@ -118,6 +118,8 @@ class Scan:
                 except (OSError, ValueError):
                     head = b""
             member.head = head
+            if not member.container and member.path in self.package.packages:
+                continue  # its members are counted instead
             self.census.add_file(member.path, member.size, head, member.location)
             parts = member.path.split("/")
             if len(parts) == 3 and parts[0] == "lib" and name.endswith(".so"):
@@ -518,6 +520,43 @@ class Scan:
         exact = [row for row in evidence if row.get("version") not in (None, "unknown")]
         self.facts["cocosVersion"] = (version, exact or evidence)
         self.facts["cocos"] = cocos_files.census(self.package.members)
+        self.cocos_settings()
+
+    def cocos_settings(self):
+        """Build settings of a published Creator package: platform, design size and where the bundles live."""
+        rows = [m for m in self.package.members if m.name.startswith("settings") and m.name.endswith(".json") and m.size < TEXT_FILE]
+        for member in sorted(rows, key=lambda m: m.location.count("/")):
+            try:
+                value = json.loads(member.read())
+            except (ValueError, UnicodeError, RecursionError):
+                continue
+            if not isinstance(value, dict) or "CocosEngine" not in value:
+                continue
+            assets = value.get("assets") if isinstance(value.get("assets"), dict) else value
+            where = member.location
+            if isinstance(value.get("platform"), str):
+                self.platform["buildPlatform"] = self.finding("platform", "buildPlatform", basis="fact", confidence="high",
+                                                              value=value["platform"], evidence=[self.cite(where + "#platform", "creator-settings")])
+            size = value.get("designResolution") or (value.get("screen") or {}).get("designResolution")
+            if isinstance(size, dict) and {"width", "height"} <= set(size):
+                self.platform["designResolution"] = self.finding(
+                    "platform", "designResolution", basis="fact", confidence="high", value=f"{size['width']}x{size['height']}",
+                    evidence=[self.cite(where + "#designResolution", "creator-settings")])
+            server = assets.get("server")
+            remote = [str(name) for name in assets.get("remoteBundles") or []]
+            self.facts["remoteBundles"] = (remote, server, where)
+            if isinstance(server, str) and server:
+                match = re.search(r"/v(?:ersions?)?/?(\d+(?:\.\d+){1,3})/?$", server)
+                if match:
+                    self.platform["resourceVersion"] = self.finding(
+                        "platform", "resourceVersion", basis="inference", confidence="medium", value=match[1],
+                        evidence=[self.cite(where + "#server", "creator-settings", server)],
+                        reason=issue("VERSION_FROM_URL", "取自远程资源地址里的版本段，不是包的版本号。"))
+            if remote:
+                self.stack.append(self.finding("resource-loading", "远程 Asset Bundle", basis="fact", confidence="high",
+                                               value=dict(bundles=remote, server=server),
+                                               evidence=[self.cite(where + "#remoteBundles", "creator-settings", ", ".join(remote))]))
+            return
 
     # -- conclusions -----------------------------------------------------------------------------------------------
 
@@ -679,7 +718,8 @@ class Scan:
                                        for ext in list(textures)[:3]]))
 
     def minigame(self):
-        config = next((m for m in self.package.members if m.path in ("game.json", "app-config.json")), None)
+        configs = [m for m in self.package.members if m.name in ("game.json", "app-config.json")]
+        config = min(configs, key=lambda m: (m.location.count("/") + m.location.count("!"), m.name != "game.json"), default=None)
         if config is None:
             return
         try:
@@ -890,8 +930,17 @@ class Scan:
 
     def cocos_scale(self):
         cocos = self.facts["cocos"]
+        remote, server, where = self.facts.get("remoteBundles", ([], None, None))
+        local = {row["name"] for row in cocos["bundles"]}
+        missing = [name for name in remote if name not in local]
+        if missing:
+            self.follow.append(issue("REMOTE_BUNDLES_NOT_COUNTED", "这些资源包在远程服务器上，不在包内，里面的 Prefab、场景、图片等没有统计。",
+                                     count=len(missing), details=dict(bundles=missing, server=server)))
         if not cocos["bundles"]:
-            return self.file_scale("cocos")
+            if missing:
+                return self.file_scale("cocos", issue("COCOS_BUNDLES_REMOTE", f"包内没有资源包配置；{len(missing)} 个资源包（"
+                                                      + "、".join(missing[:8]) + "）在远程服务器上，没有统计。"))
+            return self.file_scale("cocos", issue("COCOS_BUNDLES_MISSING", "包内没有找到 Creator 资源包配置（config.json），资源对象没有计数。"))
         counts, classes = cocos_files.kind_counts(cocos["kinds"])
         evidence = [self.cite(row["location"], "cocos-bundle-config") for row in cocos["bundles"][:3]]
         partial = bool(cocos["unread"])
@@ -927,8 +976,8 @@ class Scan:
                     method=f"{cocos['textFiles']} 个 Prefab 和场景里有文字的 Label/RichText/EditBox；不含配置表和代码里的文字",
                     evidence=evidence)
 
-    def file_scale(self, engine):
-        reason = issue("ENGINE_IDENTIFY_ONLY", "这个引擎目前只做识别，Prefab、场景等资源对象没有计数。")
+    def file_scale(self, engine, reason=None):
+        reason = reason or issue("ENGINE_IDENTIFY_ONLY", "这个引擎目前只做识别，Prefab、场景等资源对象没有计数。")
         for id, label in (("prefab", "Prefab"), ("scene", "场景"), ("text", "文本条数"), ("material", "材质"),
                           ("shader", "Shader"), ("animation", "动画"), ("effect", "特效")):
             self.metric(id, id, label, basis="unknown", confidence="low", method="—", reason=reason)
@@ -958,7 +1007,7 @@ class Scan:
             self.follow.append(issue("METRICS_UNKNOWN", "这些量级没有读出，原因见量级表。", count=len(unknown),
                                      details={row["id"]: row["reason"]["code"] for row in unknown}))
         if status is None:
-            content = [row for row in self.census.as_rows() if row["kind"] not in ("other", "text", "config")]
+            content = [row for row in self.census.as_rows() if row["kind"] not in ("other", "text", "config", "archive")]
             if (with_engine["value"] == "unknown" and not content and not self.stack
                     and not any(row["basis"] == "fact" for row in self.platform.values())):
                 status = "not_checked"
@@ -1017,6 +1066,16 @@ def analyse(source):
     with Package(source) as package:
         scan = Scan(package)
         scan.source_sha = sha256_file(source) if source.is_file() else directory_digest(package)
+        if package.encrypted:
+            plain = [m for m in package.members if m.path not in package.encrypted]
+            target = source.parent / (source.name + "-plain")
+            commands = [["grea", "source", "decrypt-v1mmwx-wxapkg", "APPID", str(source / name), str(target / name)]
+                        for name in package.encrypted]
+            if not plain:
+                raise Blocked("SOURCE_ENCRYPTED", f"目录里的 {len(package.encrypted)} 个微信包都是加密的。确认有权处理后，用 AppID "
+                              "逐个解密到一个新目录，再分析那个目录。", commands[0])
+            scan.follow.append(issue("PACKAGES_ENCRYPTED", "这些微信包是加密的，没有读取；解密后重新分析才算完整。",
+                                     count=len(package.encrypted), details=dict(packages=package.encrypted), command=commands[0]))
         scan.inventory()
         scan.android()
         scan.scripts()

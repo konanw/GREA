@@ -17,7 +17,8 @@ CATEGORY = {"engine": "引擎", "language": "编程语言", "scripting-backend":
             "protection.tamper": "防篡改与加固"}
 PLATFORM = {"packageName": "包名", "label": "应用名", "versionName": "版本名", "versionCode": "版本号", "minSdk": "最低系统（API）",
             "targetSdk": "目标系统（API）", "abis": "CPU 架构", "permissions": "权限", "signatures": "签名指纹",
-            "languages": "语言", "orientation": "屏幕方向", "minigame": "小游戏配置"}
+            "languages": "语言", "orientation": "屏幕方向", "minigame": "小游戏配置", "buildPlatform": "构建平台",
+            "designResolution": "设计分辨率", "resourceVersion": "资源版本"}
 SECTIONS = {"captures": "界面截图与录屏对照", "gameplay": "玩法、美术、商业化与竞品"}
 STATUS = {"ok": "完成", "partial": "部分完成", "not_checked": "没有可分析的内容", "blocked": "需要处理", "not_run": "未运行"}
 STYLE = """

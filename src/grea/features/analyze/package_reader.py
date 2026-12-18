@@ -150,7 +150,7 @@ def _zip_members(archive, container, skipped):
     return rows
 
 
-def _wxapkg_members(path, skipped):
+def _wxapkg_members(path, skipped, container=""):
     with path.open("rb") as stream:
         header = stream.read(18)
         _, index_size, _ = struct.unpack_from(">III", header, 1)
@@ -176,7 +176,7 @@ def _wxapkg_members(path, skipped):
             with path.open("rb") as stream:
                 stream.seek(offset)
                 return stream.read(size if limit is None else min(limit, size))
-        rows.append(Member(name, size, "", reader, lambda offset=offset, size=size: _Slice(path, offset, size)))
+        rows.append(Member(name, size, container, reader, lambda offset=offset, size=size: _Slice(path, offset, size)))
     return rows
 
 
@@ -212,10 +212,13 @@ class Package:
         self.kind = kind_of_source(self.source)
         self.stack = contextlib.ExitStack()
         self.skipped, self.members, self.apks, self.handles = [], [], [], {}
+        # Packages inside a folder that are encrypted (V1MMWX); they are listed, never read.
+        self.encrypted, self.packages = [], []
 
     def __enter__(self):
         if self.kind == "directory":
             self.members = _directory_members(self.source, self.skipped)
+            self.expand_packages()
         elif self.kind == "wxapkg":
             self.members = _wxapkg_members(self.source, self.skipped)
         else:
@@ -242,6 +245,17 @@ class Package:
                     self.apks.append(member.path)
                     self.handles[member.path] = handle
         return self
+
+    def expand_packages(self):
+        """A folder of mini-game packages (main package and subpackages) is read like one package."""
+        for member in [m for m in self.members if m.path.lower().endswith(".wxapkg")][:MAX_NESTED]:
+            head = member.read(16)
+            path = self.source / member.path
+            if head.startswith(b"V1MMWX"):
+                self.encrypted.append(member.path)
+            elif len(head) >= 14 and head[0] == 0xBE and head[13] == 0xED:
+                self.members.extend(_wxapkg_members(path, self.skipped, member.path))
+                self.packages.append(member.path)
 
     def __exit__(self, *exc):
         self.stack.close()

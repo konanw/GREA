@@ -165,6 +165,29 @@ class Packages(unittest.TestCase):
         self.assertEqual((document["engine"]["value"], document["engine"]["version"]), ("cocos2", "2.4.15"))
         self.assertEqual(document["platform"]["orientation"]["value"], ["landscape"])
 
+    def test_folder_of_packages_with_remote_bundles(self):
+        folder = samples.remote_minigame(self.root / "packages")
+        document = self.scan(folder)
+        engine, platform = document["engine"], document["platform"]
+        self.assertEqual((engine["value"], engine["version"], engine["basis"]), ("cocos3", "3.4.1", "fact"))
+        self.assertEqual((platform["buildPlatform"]["value"], platform["designResolution"]["value"]), ("wechatgame", "720x1280"))
+        self.assertEqual((platform["resourceVersion"]["value"], platform["resourceVersion"]["basis"]), ("1.0.3", "inference"))
+        self.assertEqual(platform["orientation"]["value"], ["portrait"])
+        codes = {row["code"]: row for row in document["followUps"]}
+        self.assertEqual(codes["PACKAGES_ENCRYPTED"]["details"]["packages"], ["_extra_.wxapkg"])
+        self.assertEqual(codes["REMOTE_BUNDLES_NOT_COUNTED"]["details"]["bundles"], ["main", "resources"])
+        self.assertEqual(metric(document, "prefab")["reason"]["code"], "COCOS_BUNDLES_REMOTE")
+        self.assertIn("sdk.ads.wechat", stack(document))
+        # Members of readable packages are counted once, not again as the package files; the encrypted one stays a file.
+        self.assertEqual([row["files"] for row in document["volumes"] if row["kind"] == "archive"], [1])
+        locked = self.root / "locked"
+        locked.mkdir()
+        (locked / "a.wxapkg").write_bytes(b"V1MMWX" + bytes(64))
+        (locked / "b.wxapkg").write_bytes(b"V1MMWX" + bytes(64))
+        receipt = grea("analyze", "scan-package", "--source", locked, "--output", self.root / "locked-out")
+        self.assertEqual((receipt["exit_code"], receipt["result"]["status"], receipt["result"]["reason"]["code"]),
+                         (3, "blocked", "SOURCE_ENCRYPTED"))
+
     def test_laya_and_egret_are_identified(self):
         for engine, version in (("laya", "2.13.1"), ("egret", "5.4.1")):
             with self.subTest(engine=engine):

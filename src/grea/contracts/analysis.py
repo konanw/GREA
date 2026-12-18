@@ -24,7 +24,8 @@ CATEGORIES = ("engine", "language", "scripting-backend", "ui", "network", "resou
               "sdk.push", "sdk.crash", "sdk.other", "protection.encryption", "protection.obfuscation",
               "protection.tamper")
 PLATFORM_FIELDS = ("packageName", "versionName", "versionCode", "minSdk", "targetSdk", "abis", "permissions",
-                   "signatures", "languages", "orientation", "label", "minigame")
+                   "signatures", "languages", "orientation", "label", "minigame", "buildPlatform", "designResolution",
+                   "resourceVersion")
 # Where a rule looks. "class" covers DEX classes, IL2CPP and .NET names and Unity script classes.
 RULE_SOURCES = ("path", "file", "class", "string", "manifest-component", "manifest-meta", "permission", "native-lib")
 

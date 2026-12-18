@@ -180,7 +180,10 @@
           "languages",
           "orientation",
           "label",
-          "minigame"
+          "minigame",
+          "buildPlatform",
+          "designResolution",
+          "resourceVersion"
         ]
       },
       "additionalProperties": {
