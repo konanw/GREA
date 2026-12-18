@@ -188,7 +188,7 @@ svg.viz [data-drill]{cursor:zoom-in}
 .js .fade{animation:fade .6s ease both}
 @keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 @keyframes fade{from{opacity:0}to{opacity:1}}
-@media (max-width:1180px){.kpis.big{grid-template-columns:repeat(2,minmax(0,1fr))}.kpis.small{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:1180px){.kpis.big{grid-template-columns:repeat(2,minmax(0,1fr))}.kpis.small{grid-template-columns:repeat(var(--half,3),minmax(0,1fr))}}
 @media (max-width:1100px){.layout{display:block}.card.sticky{position:static}
 .nav{position:sticky;top:0;z-index:5;height:auto;display:flex;align-items:center;gap:2px;overflow-x:auto;padding:8px 12px;
 background:var(--bg);border-bottom:1px solid var(--line)}
@@ -205,7 +205,7 @@ background:var(--bg);border-bottom:1px solid var(--line)}
 .layout{display:block}.nav,.progress,.switch,.table-tools,.more,button.chip,.drill-head{display:none!important}.page{padding:0}
 .hero{-webkit-print-color-adjust:exact;print-color-adjust:exact}.card,.kpi,.thumb,.compare{box-shadow:none;border-color:#d7d7d7}
 section{margin-top:20px}.card,.kpi,figure.chart,.thumb,.compare,table.data tr,.group{break-inside:avoid}.section-head,h3{break-after:avoid}
-.grid{--cols:1!important;--tpl:minmax(0,1fr)!important}.kpis.big{grid-template-columns:repeat(4,1fr)}.kpis.small{grid-template-columns:repeat(5,1fr)}
+.grid{--cols:1!important;--tpl:minmax(0,1fr)!important}.kpis.big{grid-template-columns:repeat(4,1fr)}.kpis.small{grid-template-columns:repeat(var(--n,5),minmax(0,1fr))}
 table.data tr.folded{display:table-row}.views .view{display:block!important}.drill{display:none!important}
 .js .grow,.js .fade{animation:none}a{color:inherit;text-decoration:none}.card.sticky{position:static}}
 """.replace("DARK", _DARK).replace("FONT", FONT).replace("MONO", MONO)
@@ -411,7 +411,9 @@ def kpis(cards, big=False):
     cards = [card for card in cards if card]
     if not cards:
         return ""
-    style = "" if big else f' style="--n:{min(len(cards), 6)}"'
+    # One row on wide screens and in print, two even rows on medium screens.
+    count = min(len(cards), 6)
+    style = "" if big else f' style="--n:{count};--half:{math.ceil(count / 2)}"'
     return f'<div class="kpis {"big" if big else "small"}"{style}>' + "".join(cards) + "</div>"
 
 
