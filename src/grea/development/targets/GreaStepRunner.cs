@@ -10,6 +10,10 @@
 // Project specifics stay in the project: subclass GreaStepExtension and call GreaStepRunner.Register from a
 // [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)] method. Scenario and step keys that
 // neither the runner nor a registered extension declares are rejected.
+//
+// A "platform" section (scenario, case or step) scripts the simulated platform SDK of com.grea.framework: payments,
+// ads, login and the network answer what the scenario says. The runner finds PlatformSimulation by name, so projects
+// without the package still compile.
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -128,6 +132,8 @@ namespace GreaDevelopment.Steps
         public GreaStepScenario[] Cases = Array.Empty<GreaStepScenario>();
         /// <summary>Rule-driven play instead of fixed steps (see GreaStepAutoplay.cs).</summary>
         public GreaAutoplayPolicy Autoplay;
+        /// <summary>The "platform" section as JSON, or null.</summary>
+        public string Platform;
         public IDictionary<string, object> Raw;
         public string Path;
     }
@@ -157,6 +163,8 @@ namespace GreaDevelopment.Steps
         public bool HasSlider;
         /// <summary>First word of the note: how the progression suite planned this step's picture, or null.</summary>
         public string Planned;
+        /// <summary>What the simulated platform answers from this step on, as JSON, or null.</summary>
+        public string Platform;
         public IDictionary<string, object> Raw;
 
         public bool IsClick => !string.IsNullOrEmpty(Click);
@@ -185,7 +193,7 @@ namespace GreaDevelopment.Steps
         const float DefaultAssertSeconds = 5f;
 
         static readonly string[] CoreScenarioKeys =
-            { "id", "phase", "steps", "cases", "startupWait", "assertSeconds", "stripRichText", "note", "autoplay" };
+            { "id", "phase", "steps", "cases", "startupWait", "assertSeconds", "stripRichText", "note", "autoplay", "platform" };
         static readonly string[] CoreStepKeys =
         {
             "root", "label", "note", "observe", "click", "clickText", "clickHidden", "clickGraphic", "clickSprite",
@@ -194,7 +202,7 @@ namespace GreaDevelopment.Steps
             "inputText", "waitClickRoot", "waitClick", "waitClickDelay", "waitClickPriority", "dismissWaitClickRoot",
             "wait", "timeout", "assertSeconds", "waitForText", "captureViewport", "stripRichText", "text",
             "absentText", "textPath", "textTarget", "visible", "hidden", "active", "subtree", "toggle", "toggleOn",
-            "slider", "sliderValue",
+            "slider", "sliderValue", "platform",
         };
 
         static readonly List<GreaStepExtension> extensions = new List<GreaStepExtension>();
@@ -261,6 +269,104 @@ namespace GreaDevelopment.Steps
             instance.scenario = plan;
         }
 
+        // ---------- simulated platform ----------
+
+        const string PlatformType = "Grea.Game.Platform.PlatformSimulation, Grea.Game.Contracts";
+        static bool platformUsed;
+
+        // An extension that declares the key reads the section itself.
+        static bool PlatformOwned =>
+            extensions.Any(extension => extension.ScenarioKeys.Contains("platform") || extension.StepKeys.Contains("platform"));
+
+        static object Platform(string method, params object[] arguments)
+        {
+            var type = Type.GetType(PlatformType) ??
+                throw new InvalidDataException("a platform section needs PlatformSimulation of com.grea.framework in the Player");
+            try
+            {
+                return type.GetMethod(method).Invoke(null, arguments);
+            }
+            catch (TargetInvocationException error)
+            {
+                throw new InvalidDataException("platform: " + error.InnerException?.Message);
+            }
+        }
+
+        static string PlatformSection(IDictionary<string, object> raw, string where)
+        {
+            if (!raw.TryGetValue("platform", out var value) || PlatformOwned)
+                return null;
+            try
+            {
+                var json = GreaStepJson.Write(value);
+                Platform("Check", json);
+                platformUsed = true;
+                return json;
+            }
+            catch (InvalidDataException error)
+            {
+                throw new InvalidDataException(where + error.Message);
+            }
+        }
+
+        // Before the first scene, so that a login the game starts in Awake already meets the scenario. Whatever is wrong
+        // with the file is reported by Boot, which reads it again.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        static void BeginPlatform()
+        {
+            var path = Environment.GetEnvironmentVariable(ScenarioEnv);
+            if (string.IsNullOrEmpty(path))
+                return;
+            try
+            {
+                if (GreaStepJson.Parse(File.ReadAllText(path, Encoding.UTF8)) is IDictionary<string, object> raw &&
+                    raw.TryGetValue("platform", out var section) && !PlatformOwned)
+                    Platform("Begin", GreaStepJson.Write(section));
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        // A case starts from the scenario's own section, then adds its own. The first one finds the former applied.
+        void BeginCase(GreaStepScenario item, bool first)
+        {
+            if (!platformUsed)
+                return;
+            if (!first)
+                Platform("Begin", scenario.Platform);
+            if (item.Platform != null)
+                Platform("Apply", item.Platform);
+        }
+
+        void LogPlatform()
+        {
+            if (!platformUsed)
+                return;
+            foreach (var call in (string[])Platform("TakeCalls"))
+                Log("platform call " + call);
+        }
+
+        // Why a platform section had no effect, or null.
+        static string PlatformUnreached() =>
+            platformUsed && Type.GetType(PlatformType).GetProperty("Current").GetValue(null) == null
+                ? "the platform section reached no game: call PlatformSimulation.Use where the game makes its SimulatedPlatform"
+                : null;
+
+        // The same at the end of a scenario, where it also names the outcomes nothing asked for.
+        string PlatformProblem()
+        {
+            if (!platformUsed)
+                return null;
+            LogPlatform();
+            var unreached = PlatformUnreached();
+            if (unreached != null)
+                return unreached;
+            foreach (var left in (string[])Platform("Unused"))
+                Log("platform unused " + left);
+            return null;
+        }
+
         // ---------- scenario model ----------
 
         /// <summary>Parse and validate a scenario file with the registered extensions' keys (no steps needed for a phase an extension runs).</summary>
@@ -288,6 +394,7 @@ namespace GreaDevelopment.Steps
                 StartupWait = Num(raw, "startupWait", 0f),
                 AssertSeconds = Num(raw, "assertSeconds", -1f),
                 StripRichText = Bool(raw, "stripRichText"),
+                Platform = PlatformSection(raw, where),
             };
             if (string.IsNullOrEmpty(plan.Id))
                 throw new InvalidDataException(where + "id is required");
@@ -348,7 +455,7 @@ namespace GreaDevelopment.Steps
                 Visible = Strings(raw, "visible"), Hidden = Strings(raw, "hidden"), Active = Strings(raw, "active"),
                 Subtree = Str(raw, "subtree"),
                 Toggle = Str(raw, "toggle"), ToggleOn = Bool(raw, "toggleOn"),
-                Planned = Plan(raw),
+                Planned = Plan(raw), Platform = PlatformSection(raw, where),
                 Slider = Str(raw, "slider"), SliderValue = Num(raw, "sliderValue", 0f), HasSlider = raw.ContainsKey("slider"),
             };
             if (raw.TryGetValue("clickOffset", out var offset))
@@ -472,8 +579,11 @@ namespace GreaDevelopment.Steps
                 yield break;
             }
             int first = 0;
+            bool opening = true;
             foreach (var item in scenario.Cases)
             {
+                BeginCase(item, opening);
+                opening = false;
                 foreach (var extension in extensions)
                 {
                     bool ready = true;
@@ -598,6 +708,14 @@ namespace GreaDevelopment.Steps
                     }
                 }
                 Log($"step={i} root={step.Root} label={step.Label}");
+                LogPlatform();
+            }
+            var unreached = PlatformProblem();
+            if (unreached != null)
+            {
+                Fail(plan.Steps.Length, "blocked detail=" + unreached);
+                done(3);
+                yield break;
             }
             foreach (var extension in extensions)
             {
@@ -625,6 +743,11 @@ namespace GreaDevelopment.Steps
 
         void Fail(int step, string message)
         {
+            LogPlatform();
+            // What the game then did without the scripted platform is a consequence, so name the cause with it.
+            var unreached = PlatformUnreached();
+            if (unreached != null && !message.Contains(unreached))
+                message += "; " + unreached;
             failedStep = step;
             failureDetail = message;
             Log(message);
@@ -637,6 +760,8 @@ namespace GreaDevelopment.Steps
         {
             blocked = "root absent";
             revealHint = null;
+            if (step.Platform != null)
+                Platform("Apply", step.Platform);
             int drags = 0, lost = 0;
             bool applied = false;
             GameObject lastChoiceRoot = null, pendingChoiceRoot = null;
@@ -1626,6 +1751,22 @@ namespace GreaDevelopment.Steps
                 }
             }
             return builder.Append('"').ToString();
+        }
+
+        /// <summary>The JSON text of a value <see cref="Parse"/> returned.</summary>
+        public static string Write(object value)
+        {
+            switch (value)
+            {
+                case null: return "null";
+                case string text: return Quote(text);
+                case bool flag: return flag ? "true" : "false";
+                case double number: return number.ToString("R", CultureInfo.InvariantCulture);
+                case IDictionary<string, object> map:
+                    return "{" + string.Join(",", map.Select(pair => Quote(pair.Key) + ":" + Write(pair.Value))) + "}";
+                case IList<object> list: return "[" + string.Join(",", list.Select(Write)) + "]";
+                default: throw new InvalidDataException("cannot write " + value.GetType().Name);
+            }
         }
 
         static void Skip(string s, ref int i)

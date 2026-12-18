@@ -570,6 +570,12 @@ namespace GreaDevelopment.Steps
 
         void FinishAutoplay(int code, GreaFlowState state, string detail)
         {
+            var unreached = PlatformProblem();
+            if (code == 0 && unreached != null)
+            {
+                code = 2;
+                detail = unreached;
+            }
             failureDetail = detail;
             Log(code == 0 ? $"autoplay completed {Summary()}" : $"autoplay finished status={code} {detail} {Summary()}");
             var path = Environment.GetEnvironmentVariable(ResultEnv);
