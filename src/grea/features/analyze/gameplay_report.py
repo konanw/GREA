@@ -17,6 +17,7 @@ GROUPS = {"monetization": "商业化", "currency": "货币与资源", "progressi
 PARTS = {"ui": "界面", "scene": "场景与背景", "icon": "图标", "character": "角色与立绘", "effect": "特效", "other": "其他"}
 TOPICS = {**GROUPS, "art": "美术", "system": "系统", "other": "其他"}
 APIS = {"支付": "支付接口", "广告": "广告接口", "分享": "分享接口", "登录": "登录接口"}
+SYSTEM_TITLE = "包里与各系统相关的文字、类和配置（点开看例子）"
 PRODUCT_ROWS = 3000  # rows of the product table in the page; every product stays in gameplay-evidence.json
 MARKET = (("downloads", "下载量"), ("revenue", "收入"), ("rank", "榜单"), ("rating", "评分"))
 
@@ -40,7 +41,7 @@ def terms(evidence, *groups):
 
 
 def term_bars(rows, title):
-    """System terms as bars; a bar opens to the words, classes, configs and Prefabs that hit."""
+    """System terms as bars; a bar opens to the texts, classes, configs and Prefabs that name the system."""
     entries = []
     for row in rows:
         parts = []
@@ -49,7 +50,7 @@ def term_bars(rows, title):
                 parts.append(f'<div class="faint" style="font-size:12px;margin:6px 0 4px">{label}</div>'
                              + ui.tags(row[key][:10], plain=key != "texts"))
         entries.append((row["name"], row["hits"], "".join(parts)))
-    return ui.bar_list(title, "处命中", entries)
+    return ui.bar_list(title, "处", entries)
 
 
 def term_lines(rows):
@@ -61,6 +62,11 @@ def tables_of(evidence, *topics):
     return [row for row in (evidence or {}).get("configs", {}).get("tables", []) if row["topic"] in topics]
 
 
+def whole(text):
+    """A short label that stays on one line in a narrow column."""
+    return f'<span style="white-space:nowrap">{e(text)}</span>'
+
+
 def table_list(rows, table_id, title="配置表"):
     """Config tables with their fields; fields from the code are marked as read by the code."""
     if not rows:
@@ -70,13 +76,24 @@ def table_list(rows, table_id, title="配置表"):
         fields = "、".join(row.get("fields", [])[:14])
         if fields and row.get("fieldsFrom") == "code":
             fields = "代码读取：" + fields
-        lines.append((e(row["name"]), e(TOPICS.get(row["topic"], row["topic"])), f"{row['rows']:,}" if row.get("rows") else "",
+        lines.append((e(row["name"]), whole(TOPICS.get(row["topic"], row["topic"])), f"{row['rows']:,}" if row.get("rows") else "",
                       e(fields)))
     if not any(row.get("rows") for row in rows):  # encoded tables only: no row counts to show
         return (f"<h3>{e(title)}</h3>" + ui.data_table(["表", "主题", "字段"], [(a, b, d) for a, b, _, d in lines],
                                                        search="搜索表名或字段", fold=12, table_id=table_id))
     return (f"<h3>{e(title)}</h3>" + ui.data_table(["表", "主题", "行数", "字段"], lines, numeric=(2,), search="搜索表名或字段",
                                                    fold=12, table_id=table_id))
+
+
+def price_tiers(products):
+    """[(label, products)] for the price chart. Tiers with very few products share one last row, so the rows add up to
+    the total and the highest price stays visible."""
+    least = max(1, products.get("total", 0) // 500)
+    shown = [(f"¥{row['price']:,g}", row["products"]) for row in products["tiers"] if row["products"] >= least]
+    rest = [row for row in products["tiers"] if row["products"] < least]
+    if rest:
+        shown.append((f"其他 {len(rest)} 档（最高 ¥{max(row['price'] for row in rest):,g}）", sum(row["products"] for row in rest)))
+    return shown
 
 
 def judged_items(rows):
@@ -105,19 +122,34 @@ def gameplay(analysis, evidence, judgments):
         cards.append(ui.judged_card(body, "类型与核心循环", "loop", by(judgments)))
     if evidence:
         content = evidence["content"]
-        figures = [(row["label"], f"{row['count']:,}") for row in content["counts"]]
-        modes = [(e(row["name"]), f"{row.get('prefabs', len(row['assets'])):,}" if row["assets"] else "",
+        volume = sorted((row for row in content["counts"] if row.get("unit")), key=lambda row: (row["unit"] != "章", -row["count"]))
+        # Pages of one table with the same shape, for example several towers, share a row.
+        alike = {}
+        for row in volume:
+            alike.setdefault((row["label"], row["unit"], row.get("table"), row["count"], row["highest"]), []).append(row)
+        volume = [(rows[0], len(rows)) for rows in alike.values()]
+        amounts = [(row["label"], (f"{times} × " if times > 1 else "") + f"{row['count']:,} {row['unit']}" + (f"，{row['entries']:,} 条" if row.get("entries") else ""),
+                    f"第 {row['highest']:,} {row['unit']}", row.get("table", "")) for row, times in volume]
+        modes = [(whole(row["name"]), f"{row.get('prefabs', len(row['assets'])):,}" if row["assets"] else "",
                   ui.tags([path.rsplit("/", 1)[-1] for path in row["assets"][:6]] or row["classes"][:6], plain=True))
                  for row in content["modes"]]
-        body = ui.facts(figures[:8])
+        body = ""
+        if amounts:
+            body += ui.data_table(["内容", "数量", "最大编号", "配置表"], [tuple(map(e, row)) for row in amounts],
+                                                      table_id="volume-table", sortable=False, fold=10)
+            md += ["### 内容量", "", *(f"- {label}：{amount}，编号到{highest}" + (f"（{table}）" if table else "")
+                                      for label, amount, highest, table in amounts), ""]
+        entrances = ""
         if modes:
-            body += "<h3>玩法入口</h3>" + ui.data_table(["玩法", "相关 Prefab", "例子"], modes, numeric=(1,), table_id="mode-table", fold=10)
+            entrances = ui.data_table(["玩法", "相关 Prefab", "例子"], modes, numeric=(1,), table_id="mode-table", fold=10)
             md += ["### 玩法入口", "", *(f"- {row['name']}：" + "、".join(row["assets"][:4] or row["classes"][:4]) for row in content["modes"]), ""]
-        md += [f"- {label}：{value}" for label, value in figures] + [""]
         groups = [(GROUPS[key], sum(row["hits"] for row in evidence["terms"] if row["group"] == key)) for key in GROUPS]
-        chart = ui.bar_list("包里出现的系统（按类别）", "处命中", [(label, value, "") for label, value in groups])
-        bars = term_bars(terms(evidence, "content", "social", "retention", "meta"), "玩法、社交与留存，点开一行看命中")
-        cards.append(ui.grid(ui.counted_card(body + chart, "内容与入口", "grid"), ui.counted_card(bars, "系统", "layers"), widths=(1, 1)))
+        chart = ui.bar_list("按类别合计", "处", [(label, value, "") for label, value in groups])
+        bars = term_bars(terms(evidence, "content", "social", "retention", "meta"), SYSTEM_TITLE)
+        cards.append(ui.grid(ui.counted_card(body + '<div style="height:18px"></div>' * bool(body) + chart, "内容量与系统分布", "grid"),
+                             ui.counted_card(bars, "玩法、社交与留存系统", "layers") if bars else "", widths=(1, 1)))
+        if entrances:
+            cards.append(ui.counted_card(entrances, "玩法入口", "target"))
         texts = evidence["texts"]
         tables = tables_of(evidence, *TOPICS)
         cards.append(ui.counted_card(ui.facts([("界面文字", f"{texts['total']:,}"), ("不同文字", f"{texts['unique']:,}"),
@@ -146,8 +178,8 @@ def progression(analysis, evidence, judgments):
         md += [judged["summary"], "", *(f"- {row['name']}：{row['detail']}" for row in judged.get("lines", [])),
                *(f"- 货币 {row['name']}：{row['detail']}" for row in judged.get("currencies", [])), ""]
     if evidence:
-        lines = term_bars(terms(evidence, "progression"), "按命中次数，点开一行看命中的文字、类和表")
-        money = term_bars(terms(evidence, "currency"), "按命中次数")
+        lines = term_bars(terms(evidence, "progression"), SYSTEM_TITLE)
+        money = term_bars(terms(evidence, "currency"), "相关的文字、类和配置")
         tables = table_list(tables_of(evidence, "progression", "currency"), "progression-tables", "养成相关配置表")
         if lines or money or tables:
             cards.append(ui.grid(ui.counted_card(lines, "养成线", "trend") if lines else "",
@@ -175,23 +207,24 @@ def monetization(analysis, evidence, judgments):
                  for row in judged.get("systems", [])), ""]
     if evidence:
         products = evidence["products"]
-        bars = term_bars(terms(evidence, "monetization"), "按命中次数，点开一行看命中的文字、类和表")
+        bars = term_bars(terms(evidence, "monetization"), SYSTEM_TITLE)
         side = ""
         if products.get("tiers"):
-            side += ui.bar_list("商品的价格档", "个商品", [(f"¥{row['price']:g}", row["products"], "") for row in products["tiers"]
-                                                    if row["products"] >= max(1, products.get("total", 0) // 500)])
-            md += ["商品价格档：" + "、".join(f"¥{row['price']:g}（{row['products']} 个）" for row in products["tiers"]), ""]
+            tiers = price_tiers(products)
+            side += ui.bar_list("商品的价格档", "个商品", [(label, count, "") for label, count in tiers])
+            md += [f"商品价格档（共 {sum(count for _, count in tiers):,} 个）：" + "、".join(f"{label} {count:,} 个" for label, count in tiers), ""]
         elif products["pricePoints"]:
             points = sorted(products["pricePoints"], key=lambda row: row["price"])
             side += ui.bar_list("界面文字里的价格", "次", [(f"¥{row['price']:g}", row["mentions"], ui.tags(row.get("examples", []), plain=True))
                                                     for row in points])
             md += ["界面文字里的价格：" + "、".join(f"¥{row['price']:g}" for row in points), ""]
+        platform = ""
         apis = [(APIS[kind], names) for kind, names in products["apis"].items() if kind in APIS and names]
         if apis:
-            side += "<h3>平台接口</h3>" + "".join(f'<div class="faint" style="font-size:12px;margin:6px 0 4px">{e(label)}</div>'
+            platform = "<h3>平台接口</h3>" + "".join(f'<div class="faint" style="font-size:12px;margin:6px 0 4px">{e(label)}</div>'
                                                 + ui.tags(names, plain=True) for label, names in apis)
-        cards.append(ui.grid(ui.counted_card(bars, "商业化系统", "coin") if bars else "",
-                             ui.counted_card(side, "价格与接口", "chart") if side else "", widths=(3, 2)))
+        cards.append(ui.grid(ui.counted_card(bars + platform, "商业化系统与平台接口", "coin") if bars or platform else "",
+                             ui.counted_card(side, "价格", "chart") if side else "", widths=(3, 2)))
         if products["items"]:
             names = {row["id"]: row["name"] for row in evidence["terms"]}
             names.update({row["id"]: row["name"] for row in load_terms()["systems"]})

@@ -101,7 +101,9 @@ class Gameplay(unittest.TestCase):
         self.assertEqual({row["price"] for row in products["pricePoints"]}, {6.0, 30.0})
         self.assertEqual(products["apis"]["支付"], ["requestMidasPayment"])
         counts = {row["id"]: row["count"] for row in document["content"]["counts"]}
-        self.assertEqual((counts["text.章"], counts["prefabs"]), (12, 2))
+        self.assertEqual(counts, {"table.stage_cfg.1.章": 2, "table.stage_cfg.2.关": 12, "prefabs": 2})
+        chapters = next(row for row in document["content"]["counts"] if row["unit"] == "章")
+        self.assertEqual((chapters["entries"], chapters["highest"]), (12, 2))  # twelve stages below two chapters
         self.assertIn("arena", [row["id"] for row in document["content"]["modes"]])
         parts = {row["id"]: row for row in document["art"]["parts"]}
         self.assertEqual(set(parts), {"ui", "icon", "character", "scene"})  # the only effect picture is a blank 1×1 placeholder
@@ -127,8 +129,11 @@ class Gameplay(unittest.TestCase):
         self.assertIn("程序统计", html)
         self.assertNotIn("pill judged", html)
         self.assertIn("没有给出 judgments.json", html)
+        for text in ("2 章，12 条", "12 关", "第 12 关", "包里与各系统相关的文字、类和配置"):
+            self.assertIn(text, html)
+        self.assertNotIn("命中", html + Path(report["result"]["markdown"]).read_text(encoding="utf-8"))
         # Plain tables were given: the page says so, and only the table that is still encoded is listed as not covered.
-        self.assertIn("另外给出了 3 张明文配置表", html)
+        self.assertIn("另外给出了 4 张明文配置表", html)
         closing = html[html.index('id="not-covered"'):]
         self.assertIn("配置表内容（1 张编码过）", closing)
         self.assertNotIn("配置内容（", closing)
@@ -172,6 +177,26 @@ class Gameplay(unittest.TestCase):
         rejected(lambda value: value.update(gameplayEvidence={"sha256": "0" * 64}), "JUDGMENT_EVIDENCE_STALE")
         rejected(lambda value: value.update(gameplayEvidence={"source": "0" * 64}), "JUDGMENT_EVIDENCE_STALE")
         rejected(lambda value: value["competitors"]["items"][0].update(sources=[]), "minItems")
+
+    def test_price_rows_add_up_to_the_total(self):
+        from grea.features.analyze.gameplay_report import price_tiers
+
+        products = dict(total=1003, tiers=[dict(price=6.0, products=600), dict(price=30.0, products=400), dict(price=998.0, products=1),
+                                           dict(price=50000.0, products=2)])
+        rows = price_tiers(products)
+        self.assertEqual(rows, [("¥6", 600), ("¥30", 400), ("¥50,000", 2), ("其他 1 档（最高 ¥998）", 1)])
+        products["total"], products["tiers"][0]["products"] = 2003, 1600
+        rows = price_tiers(products)
+        self.assertEqual(rows[-1], ("其他 2 档（最高 ¥50,000）", 3))
+        self.assertEqual(sum(count for _, count in rows), products["total"])
+
+    def test_without_tables_the_interface_texts_hint_at_the_amount(self):
+        package, cache, _, _ = samples.gameplay_game(self.root / "game")
+        scan = grea("analyze", "scan-package", "--source", package, "--remote", cache, "--output", self.root / "scan")
+        receipt = grea("analyze", "gameplay-evidence", "--source", package, "--analysis", scan["result"]["analysis"], "--output", self.root / "g")
+        document = json.loads(Path(receipt["result"]["gameplay"]).read_text(encoding="utf-8"))
+        rows = [row for row in document["content"]["counts"] if row.get("unit")]
+        self.assertEqual([(row["unit"], row["count"], row["label"]) for row in rows], [("章", 12, "界面文字提到的最大编号")])
 
     def test_workflow_runs_the_gameplay_step(self):
         package, cache, screens, configs = samples.gameplay_game(self.root / "game")

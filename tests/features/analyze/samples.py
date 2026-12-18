@@ -619,5 +619,10 @@ def gameplay_game(root):
     # Gift packs bought through a recharge entry, and an arena shop priced in game currency.
     (configs / "gift_cfg.json").write_text(json.dumps({"giftInfo": {"7": {"gift_name": "成长礼包", "charge_id": 102}}},
                                                       ensure_ascii=False), encoding="utf-8")
+    # Twelve stages in two chapters, and a reward page that says nothing about the amount of content.
+    stages = {str(i): {"name": f"第{i}关"} for i in range(1, 13)}
+    (configs / "stage_cfg.json").write_text(json.dumps(
+        {"1": {key: {"chapter_name": f"第{1 + int(key) // 7}章", "fc": 1} for key in stages}, "2": stages,
+         "3": {str(i): {"reward": i} for i in range(40)}}, ensure_ascii=False), encoding="utf-8")
     (configs / "arena_shop_cfg.json").write_text(json.dumps([{"id": 1, "price": 500}]), encoding="utf-8")
     return folder, cache, screens, configs

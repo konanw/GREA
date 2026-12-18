@@ -76,7 +76,10 @@ EVIDENCE_DOCUMENT = {
                         apis={"type": "object"}),
         content=closed(["counts", "modes"],
                        counts={"type": "array", "items": closed(["id", "label", "count", "method", "evidence"], id=_TEXT,
-                                                                label=_TEXT, count=_COUNT, method=_TEXT, evidence=_IDS)},
+                                                                label=_TEXT, count=_COUNT, method=_TEXT, evidence=_IDS,
+                                                                # Chapters, stages or floors: their unit, the highest number,
+                                                                # the table, and the rows below the chapters.
+                                                                unit=_TEXT, highest=_COUNT, table=_TEXT, entries=_COUNT)},
                        modes={"type": "array", "items": closed(["id", "name", "assets"], id=_TEXT, name=_TEXT, prefabs=_COUNT,
                                                                assets=_IDS, classes=_IDS, evidence=_IDS)}),
         art=closed(["parts", "screens"], parts={"type": "array", "items": _PICTURES},
