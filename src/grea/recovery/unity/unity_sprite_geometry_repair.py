@@ -9,6 +9,7 @@ import shutil
 
 from grea.recovery.io import safe, inside, read, load, sha, encoded, write_json, new_output
 from grea.recovery.sources.compiled import fail
+from grea.recovery.sources.unity_worker import PROVIDER_VERSION
 from grea.recovery.prefab.unity.unity_prefab_recovery import pinned
 from grea.recovery.prefab.unity.unity_prefab_atlas_assets import (
     GUID_RE, _target_identity, _verify_target_shape, _yaml_rect, _yaml_vector,
@@ -50,7 +51,7 @@ def prepare(request_path, expected_request, output):
          and receipt.get("exitCode") == 0 and receipt.get("source", {}).get("sha256") == digest
          and receipt.get("typedObjectsSha256") == sha(typed_raw), "Completed exact nonexecuting inspection required")
     need(document.get("source", {}).get("sha256") == digest and document.get("sourceCodeExecuted") is False
-         and document.get("provider") == {"name": "UnityPy", "version": "1.25.3"}, "Exact typed source snapshot required")
+         and document.get("provider") == {"name": "UnityPy", "version": PROVIDER_VERSION}, "Exact typed source snapshot required")
     files = {f["id"]: f for f in document["files"]}
     need(files and len(files) == len(document["files"]) and all(f["unityVersion"] == "2021.3.30f1" and not f.get("externals") for f in files.values()),
          "This profile requires local-only Unity2021.3.30f1 source references")

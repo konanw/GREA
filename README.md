@@ -71,7 +71,7 @@ Run `uv run grea commands` to list the common commands by task (with short descr
 | --- | --- |
 | Cocos Creator 2.4 | Published packages and projects; checked with 2.4.11 and 2.4.15 |
 | Cocos Creator 3.x | Published packages; checked with 3.4.1 and 3.8.7 |
-| Unity | AssetBundles and other asset files; samples came from Unity 2021.3; assets are exported with AssetRipper |
+| Unity | AssetBundles and other asset files; samples came from Unity 2021.3 and 6000.6; assets are exported with AssetRipper |
 | Unity IL2CPP code | ARM64 and WebAssembly; only v29 metadata; samples came from Unity 2021.3 |
 | WeChat mini-game packages, APK, XAPK | Unpacked, then handled by the engine found inside |
 | Egret | Some asset formats only |
@@ -90,7 +90,7 @@ Unity is the only output. Results are checked with 6000.6.2f1.
 
 - Results can differ a lot between games. ARM64 code recovery covered 94.73% of the methods in one test package; the number only describes that sample.
 - Regression on complete projects has only been done on macOS. Linux and Windows run the automated tests, but not complete projects.
-- AssetBundles built with Unity 6000.6 cannot be read yet.
+- AssetBundles built with Unity 6000.6 have only been checked with one small self-made bundle. AssetRipper 2.0.0 cannot read the file format of this version, so conversion gives it a copy in the older format. Newer formats that GREA cannot read are reported as an unsupported source version.
 - Text that uses a system font is not converted by default. You have to choose a font.
 - The playback of converted Spine animations, and clicking and scrolling in converted controls, have not been checked item by item.
 

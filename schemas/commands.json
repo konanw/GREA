@@ -30454,7 +30454,7 @@
           "nargs": null,
           "repeatable": false,
           "default": null,
-          "help": "Override the managed Python with UnityPy 1.25.3"
+          "help": "Override the managed Python with UnityPy 1.25.4"
         },
         {
           "name": "output",

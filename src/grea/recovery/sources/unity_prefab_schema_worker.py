@@ -12,6 +12,7 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from grea.recovery.sources.unity_worker import PROVIDER_VERSION, full_schema, schema_node
+from grea.recovery.unity.unity_source_formats import load as load_unity_source
 
 
 MAX_SOURCE_BYTES = 128 * 1024 * 1024
@@ -49,7 +50,7 @@ def extract(job: dict) -> dict:
     source = Path(job["sourcePath"])
     expected_source_sha = job["sourceSha256"]
     raw = _read_source(source, expected_source_sha)
-    env = UnityPy.load(raw)
+    env = load_unity_source(raw)
     assets = list(env.assets)
     if not assets:
         raise ValueError("Source bundle contains no serialized files")

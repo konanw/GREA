@@ -6,6 +6,7 @@ from grea.features.asset.pinned_bundles import pinned_bundles
 from grea.features.asset.recovered_layout import copy_asset
 from grea.recovery.layout import LayoutPlanner
 from .unity_scenes import content_target, validate_hierarchy
+from grea.recovery.unity.unity_source_formats import load as load_unity_source
 
 
 def prepare(args):
@@ -20,7 +21,7 @@ def prepare(args):
     for item in data_selections+raw_selections:
         key=item['file'].lower()+':'+str(item['id']);bindings[key]=dict(path=item['target'],fileId='4900000' if item in raw_selections else ('6200000'if item.get('runtimeType')=='UnityEngine.PhysicsMaterial2D'else '11400000'))
     for path,pin in sources:
-        env=UnityPy.load(path.read_bytes());keep.append(env)
+        env=load_unity_source(path.read_bytes());keep.append(env)
         for f in env.assets:
             key=f.name.lower()
             if key in files:raise ValueError('Ambiguous source serialized file '+key)

@@ -12,6 +12,7 @@ from pathlib import Path
 from grea.kernel.io import safe, new_output, write_json
 from grea.recovery.layout import LayoutPlanner
 from grea.features.asset.pinned_bundles import pinned_bundles
+from grea.recovery.unity.unity_source_formats import load as load_unity_source
 
 META={'m_GameObject','m_Script','m_Enabled','m_ObjectHideFlags','m_CorrespondingSourceObject','m_PrefabInstance','m_PrefabAsset'}
 INTS={'SInt8':(8,True),'signed char':(8,True),'UInt8':(8,False),'char':(8,False),
@@ -125,7 +126,7 @@ def decode(args):
     for path,pin in sources:
         raw=path.read_bytes()
         if hashlib.sha256(raw).hexdigest()!=pin['sha256']:raise ValueError('Source bundle changed')
-        env=UnityPy.load(raw)
+        env=load_unity_source(raw)
         scripts={(o.assets_file.name.lower(),o.path_id):o.read_typetree() for o in env.objects if o.type.name=='MonoScript'}
         for obj in env.objects:
             identity=obj.assets_file.name.lower()+':'+str(obj.path_id)

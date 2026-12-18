@@ -54,7 +54,7 @@ class TextureSelectionTests(unittest.TestCase):
     def run_job(self,root,rows,job,tamper=False):
         path=root/'job.json';path.write_text(json.dumps(job));output=root/'hydration.json'
         def load(raw):return Env(decode(raw),tamper=tamper if raw==encode(rows)else False)
-        module=SimpleNamespace(__version__='1.25.3',load=load)
+        module=SimpleNamespace(__version__='1.25.4',load=load)
         with patch.dict('sys.modules',{'UnityPy':module}):hydrate_manifest(path,output)
         return json.loads(output.read_text())
     def test_selected_non_square_texture_uses_literal_bucket_and_preserves_unreadable_neighbor(self):

@@ -13,6 +13,7 @@ from grea.recovery.sources.compiled import fail
 from grea.recovery.unity.unity_events import schema_for
 from grea.recovery.unity.unity_payloads import load_typed
 from grea.recovery.unity.unity_stripped_layouts import read_verified_layout, type_tree
+from grea.recovery.unity.unity_source_formats import load as load_unity_source
 
 
 def complete_node(tree):
@@ -95,7 +96,7 @@ def materialize(source, snapshot, expected, directory):
     files = {f['id']: f['name'] for f in document['files']}
     rows = {(files[o['file']], o['pathId']): o for o in document['objects'] if o['type'] == 'MonoBehaviour'}
     raw = read(source, max_bytes=128 * 1024**2)
-    env = UnityPy.load(raw)
+    env = load_unity_source(raw)
     before = inventory(env)
     restored, gaps = {}, []
     for asset in env.assets:

@@ -25,6 +25,7 @@ from grea.recovery.normalize import open_texture
 from grea.recovery.unity.unity_object_dependencies import pointer
 from grea.kernel.legacy_names import IDENTITY_SALT
 from grea.host.files import atomic_write, staged_file
+from grea.recovery.unity.unity_source_formats import load as load_unity_source
 
 MARKER = re.compile(rb'.([^/\\\x00]+?\.[0-9a-fA-F]{8})(?:_\d+###)?', re.S)
 ROTATIONS = {1: Image.Transpose.FLIP_LEFT_RIGHT, 2: Image.Transpose.FLIP_TOP_BOTTOM,
@@ -407,7 +408,7 @@ def prepare(project, sources, pool):
         raise ValueError('Expected an existing Unity project and texture pool')
     files={}
     for path in sources['bundles']:
-        for sf in UnityPy.load(Path(path).read_bytes()).assets:
+        for sf in load_unity_source(Path(path).read_bytes()).assets:
             files[sf.name.lower()]=sf
     images=SourceImages(files,pool,project)
     native_objects={(o['cab'].lower(),int(o['pathId'])):o for o in sources.get('objects',[])}

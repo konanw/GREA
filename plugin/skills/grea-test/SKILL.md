@@ -1,6 +1,6 @@
 ---
 name: grea-test
-description: 游戏测试验收：制定验收范围与证据分层，编写声明式步骤场景，按清单运行存档功能套件，在后台 Player 上用虚拟指针、竖屏视口和全窗口冒烟验证，做原版画面对照并交付结果。不负责实现修复或构建发布。Keywords: QA, test, acceptance, regression, progression suite, step runner, scenario, virtual pointer, background Player, viewport, ui smoke, parity capture.
+description: 测试验收。为游戏工程制定验收范围，编写和运行步骤场景、存档功能套件和自动游玩，把工程变成后台测试 Player，用虚拟指针和竖屏视口做冒烟、窗口截图、错误文字检查和原版画面对照，给出通过、失败或未验证的结论。不修复缺陷，不做发布构建。Use whenever the user wants a game project tested or accepted, including step scenarios, save-based progression suites, autoplay, a background test Player driven by a virtual pointer, smoke tests, window screenshots, text audits and visual comparison with the original, with pass, fail or not-verified results; not for fixing the defects found (grea-develop) or for release builds and publishing (grea-release).
 ---
 
 # GREA · 测试验收

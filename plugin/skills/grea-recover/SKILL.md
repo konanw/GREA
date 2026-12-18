@@ -1,6 +1,6 @@
 ---
 name: grea-recover
-description: 游戏恢复阶段：在授权范围内识别和提取原包证据，通过 GREA 将 Unity Mono/IL2CPP 或受支持的 Cocos/Laya/Egret/H5 来源恢复为独立 Unity 候选，核对代码、资源身份与原生交接。只读取证不自动转换；已有可维护工程的功能迭代、换皮和去残留转开发阶段。Keywords: recover, reverse engineering, unpack, APK, XAPK, WXAPKG, IL2CPP, Mono, ARM64, WASM, decompile, asset extraction, Cocos to Unity, cross-engine conversion, Unity candidate.
+description: 来源恢复。在授权范围内从游戏原包识别引擎、取证、解包、反编译，或把 Unity Mono/IL2CPP、Cocos、Laya、Egret、H5 来源恢复或转换为独立的 Unity 工程候选，核对代码、资源与原生交接；调用 GREA 的识别或转换工具前先加载。已有可维护工程上的功能修改、换皮和去残留属于开发技能。Use whenever the user wants evidence from an authorized original game package or a standalone Unity project candidate made from it, such as identifying the engine, unpacking APK, XAPK or mini-game packages, recovering Unity Mono or IL2CPP code and assets, or converting Cocos, Laya, Egret or H5 sources to Unity, and load it before calling GREA's inspection or conversion tools; not for changing a project that is already maintained (grea-develop) or for testing and building it.
 ---
 
 # GREA · 来源恢复与候选交接

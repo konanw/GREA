@@ -1,6 +1,6 @@
 interface:
   display_name: "GREA · 测试验收"
-  short_description: "为游戏工程编写和运行验收：步骤场景、存档功能套件、后台 Player、冒烟与画面对照"
+  short_description: "Plan and run acceptance tests on a background game Player"
   default_prompt: "使用 $grea-test，为这个功能写验收场景并在后台 Player 上跑通，给出逐步证据。"
   icon_small: "./assets/icon_64.png"
   icon_large: "./assets/logo_light.svg"

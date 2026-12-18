@@ -223,7 +223,7 @@ class AdoptionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             w=Path(temp).resolve();b=candidate(w/'base');a=candidate(w/'after');t=w/'target';shutil.copytree(b,t)
             for root,digest in [(b,'a'*64),(a,'b'*64)]:
-                m=load(read(root/'manifest.json'));m.pop('namespace');m['source']={'sha256':digest};m['targetVersion']='6000.6.2f1';m['sourceProfile']='unityfs-unitypy-1.25.3-assetripper-2.0.0';write_json(root/'recovery-manifest.json',m);(root/'manifest.json').unlink()
+                m=load(read(root/'manifest.json'));m.pop('namespace');m['source']={'sha256':digest};m['targetVersion']='6000.6.2f1';m['sourceProfile']='unityfs-unitypy-1.25.4-assetripper-2.0.0';write_json(root/'recovery-manifest.json',m);(root/'manifest.json').unlink()
             with self.assertRaises(ParseError):build_plan(a,t,b)
             p=build_plan(a,t,b,lineage='stable-game');self.assertEqual(p['namespace'],'stable-game');self.assertFalse(p['conflicts'])
 

@@ -360,7 +360,7 @@
     },
     {
       "tool_id": "unitypy",
-      "version": "1.25.3",
+      "version": "1.25.4",
       "kind": "uv-project",
       "upstream": "https://github.com/K0lb3/UnityPy"
     },

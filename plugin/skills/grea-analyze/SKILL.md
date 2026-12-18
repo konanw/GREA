@@ -1,6 +1,6 @@
 ---
 name: grea-analyze
-description: 游戏分析阶段（原“调研”）：体验原版、分析核心循环与系统、比较产品、评估客户端和服务端边界、恢复可行性及开发成本，输出有来源的立项建议。用于分析和决策，不自动创建开发工程、恢复包体或批准开发。Keywords: game analysis, game research, gameplay analysis, core loop, monetization, competitor comparison, feasibility, cost estimate, inspect target.
+description: 游戏分析与立项。从有权分析的原包生成技术栈和量级报告，体验原版，分析核心循环、系统与变现，比较同类产品，评估客户端/服务端边界、包体值不值得恢复和开发成本，给出有来源的建议；手头没有游戏文件时也用。只做分析和决策，不转换包体，不修改工程，不代替用户批准开发。Use whenever the user wants a game studied before deciding what to build, even with no game files at hand, such as reporting the tech stack and scale of an authorized original package, playing the original, analyzing its core loop, systems and monetization, comparing competitors, judging whether a package is worth recovering, or estimating feasibility and cost with cited evidence; not for unpacking or converting packages into projects (grea-recover), changing a project (grea-develop) or building it (grea-release).
 ---
 
 # GREA · 游戏分析

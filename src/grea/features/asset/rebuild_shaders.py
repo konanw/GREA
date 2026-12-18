@@ -13,6 +13,7 @@ from grea.common import hash_file
 from grea.kernel.io import new_output, safe
 from grea.recovery.unity import unity_serialized_shader as serialized
 from grea.recovery.unity.unity_shader_export import rebuild_program, shader_meta
+from grea.recovery.unity.unity_source_formats import load as load_unity_source
 
 HEADER = re.compile(rb'^--- !u!48 &', re.M)
 META_FIELDS = ('assetBundleName', 'assetBundleVariant')
@@ -40,7 +41,7 @@ def _bundle_shaders(paths):
         path = safe(path)
         digest = hash_file(path)['sha256']
         bundles.append(dict(path=str(path), sha256=digest))
-        for obj in UnityPy.load(str(path)).objects:
+        for obj in load_unity_source(str(path)).objects:
             if obj.type.name != 'Shader':
                 continue
             form, blob = serialized.from_bundle_object(obj)

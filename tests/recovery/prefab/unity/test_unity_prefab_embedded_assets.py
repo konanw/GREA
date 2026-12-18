@@ -85,7 +85,7 @@ def fixture_inputs(tmp_path):
     graph_sha = write_json(graph_path, graph)
     typed_path = tmp_path / "typed-objects.json"
     typed = {
-        "provider": {"name": "UnityPy", "version": "1.25.3"},
+        "provider": {"name": "UnityPy", "version": "1.25.4"},
         "source": {"sha256": container_sha},
         "files": [{"id": "0", "name": serialized, "serializedFileSha256": serialized_sha}],
         "objects": [{"file": "0", "pathId": sprite_path, "type": "Sprite", "rawSha256": sprite_raw_sha}],

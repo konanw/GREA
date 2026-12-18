@@ -18,6 +18,7 @@ from grea.features.asset.pinned_bundles import pinned_bundles
 from grea.features.config.unity_data import META
 from grea.recovery.layout import LayoutPlanner
 from grea.recovery.unity.unity_code_model import CS_KEYWORDS
+from grea.recovery.unity.unity_source_formats import load as load_unity_source
 
 
 def curve_check(value):
@@ -75,7 +76,7 @@ def prepare(args):
     for path,pin in sources:
         raw=path.read_bytes()
         if hashlib.sha256(raw).hexdigest()!=pin['sha256']:raise ValueError('Source changed')
-        env=UnityPy.load(raw)
+        env=load_unity_source(raw)
         scripts={(o.assets_file.name,o.path_id):o.read_typetree() for o in env.objects if o.type.name=='MonoScript'}
         for obj in env.objects:
             identity=obj.assets_file.name.lower()+':'+str(obj.path_id)

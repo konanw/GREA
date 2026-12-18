@@ -40,7 +40,7 @@ def fixture(tmp_path):
     bundle.write_bytes(b"neutral static input fixture")
     bundle_sha = digest(bundle.read_bytes())
     document = dict(source={"sha256": bundle_sha}, sourceCodeExecuted=False,
-                    provider={"name": "UnityPy", "version": "1.25.3"},
+                    provider={"name": "UnityPy", "version": "1.25.4"},
                     files=[dict(id="0", name="CAB-neutral", unityVersion="2021.3.30f1", externals=[])], objects=objects)
     typed = dump(tmp_path / "source/typed.json", document)
     receipt = dump(tmp_path / "source/inspection.json", dict(status="inspected", sourceUnchanged=True,

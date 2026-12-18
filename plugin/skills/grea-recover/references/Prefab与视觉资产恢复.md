@@ -184,7 +184,7 @@ Shader 验证包括实际源关键词变体，而不仅默认 Pass。源矩阵�
 请求合同为 `grea-recovery-unity-sprite-geometry-request/1`，`schemaVersion: 1`，字段如下：
 
 - `projectRoot`：现有 Unity 工程绝对路径，当前只验证 6000.6.2f1。
-- `source`：`bundle`、`inspection`、`typedObjects` 三项，每项为绝对 `path` 与 `sha256`。检查回执必须来自 `source inspect-unity`，成功退出、原件未变、未执行源代码，typed 文档与回执散列一致。当前只接受 UnityPy 1.25.3、Unity 2021.3.30f1、无外部引用的源对象。
+- `source`：`bundle`、`inspection`、`typedObjects` 三项，每项为绝对 `path` 与 `sha256`。检查回执必须来自 `source inspect-unity`，成功退出、原件未变、未执行源代码，typed 文档与回执散列一致。当前只接受 UnityPy 1.25.4、Unity 2021.3.30f1、无外部引用的源对象。
 - `sprites`：1–64 个明确选择，每项含源 `file`、`pathId`、`rawSha256`，目标 `assetPath`、`assetSha256`、`metaSha256`，现有纹理 `texturePath`、`textureSha256`、`textureMetaSha256`。目标路径为规范的 `Assets/...`，保留现有绑定；同像素的另一纹理也不能替代。
 
 准备器核对 Sprite→SpriteAtlas→Texture2D 的精确成员和 render key，复用已有未旋转矩形裁切几何校验，固定源网格、逻辑尺寸、trim、pivot、atlas 映射以及当前 GUID/localID 和字节。UV 的乘、加、除每步按 Float32 独立舍入，不能依赖 JIT 中间值精度或放宽位级断言。旋转、未知引用、冲突目标和不适用的裁切资料明确拒绝。

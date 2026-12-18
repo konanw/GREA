@@ -4,6 +4,7 @@ from collections import defaultdict
 from functools import lru_cache
 import json
 from pathlib import Path
+from grea.recovery.unity.unity_source_formats import load as load_unity_source
 
 
 def pointer(file, ref):
@@ -37,7 +38,7 @@ def closure(manifest):
     paths = {}
     for name in manifest['bundles']:
         path = Path(name)
-        for file in UnityPy.load(path.read_bytes()).assets:
+        for file in load_unity_source(path.read_bytes()).assets:
             key = file.name.lower()
             if key in paths and paths[key] != path:
                 raise ValueError(f'Duplicate serialized file: {key}')
@@ -45,7 +46,7 @@ def closure(manifest):
 
     @lru_cache(maxsize=12)
     def load_file(key):
-        return next(file for file in UnityPy.load(paths[key].read_bytes()).assets if file.name.lower() == key)
+        return next(file for file in load_unity_source(paths[key].read_bytes()).assets if file.name.lower() == key)
 
     queue = [(row['cab'].lower(), int(row['pathId'])) for row in manifest['roots']]
     seen = defaultdict(set)

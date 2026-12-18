@@ -11,6 +11,7 @@ from grea.kernel.conversion_inputs import pinned_file
 from grea.kernel.errors import fail
 from grea.kernel.io import load, read, safe, write_json
 from grea.recovery.sources.unity_worker import PROVIDER_VERSION, texture_payload
+from grea.recovery.unity.unity_source_formats import load as load_unity_source
 
 TEXTURE_REPORT_LIMIT = 32 * 1024**2
 
@@ -35,7 +36,7 @@ def _scan(row):
     path = pinned_file(Path.cwd(), row)
     keys, errors = set(), 0
     try:
-        environment = UnityPy.load(path.read_bytes())
+        environment = load_unity_source(path.read_bytes())
         for obj in environment.objects:
             if obj.type.name == "Texture2D":
                 try:

@@ -1,6 +1,6 @@
 ---
 name: grea-develop
-description: 开发现有或已采用的游戏工程，处理 Unity 工程维护、资产与配置、获批功能和调优、换皮及自有 Go 服务；保留项目不变量并按影响验收。不负责来源恢复，也不把工程编辑或计划当作交付构建。Keywords: develop, Unity project, feature, bug fix, refactor, full rewrite, reskin, Go server, Editor, prefab, UI parity, YooAsset, HybridCLR.
+description: 工程开发。在已有或已采用的 Unity 游戏工程或自有 Go 服务中修复缺陷（小修也用）、实现获批功能、调整资源与配置、对照原版修回差异、换皮、重构或移除来源引擎残留，并验证受影响的路径。不从原包恢复，不设计验收套件，不构建发布。Use whenever the user wants an existing or adopted Unity game project or its own Go server changed, even for a small fix, such as fixing bugs, implementing approved features, editing assets and configuration, making behavior match the original again, reskinning, refactoring or removing leftover source-engine code, and checking what the change affects; not for recovering from original packages (grea-recover), designing or running acceptance suites (grea-test), or producing release builds (grea-release).
 ---
 
 # GREA · 工程开发

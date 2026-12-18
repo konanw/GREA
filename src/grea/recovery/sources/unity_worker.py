@@ -15,8 +15,9 @@ if not __package__:
 from grea.recovery.unity.unity_semantics import validate_component
 from grea.recovery.unity.unity_parse_limits import parse_limits as resolve_limits, reader_fingerprint
 from grea.recovery.unity.unity_payloads import StreamedArray, PayloadWriter, read_streamed, write_document
+from grea.recovery.unity.unity_source_formats import UNSUPPORTED_EXIT, UnsupportedUnitySource, load as load_source
 
-PROVIDER_VERSION = '1.25.3'
+PROVIDER_VERSION = '1.25.4'
 MAX_BYTES = 128 * 1024 * 1024
 MAX_OBJECTS = 250_000
 MAX_VALUES = 250_000
@@ -142,7 +143,7 @@ def schema_pool(assets, job, all_schemas=False):
         total += len(raw)
         if len(raw) != row['bytes'] or len(raw) > MAX_BYTES or digest(raw) != row['sha256'] or total > 1024*1024*1024:
             raise ValueError('Frozen schema pool identity or budget changed')
-        env = UnityPy.load(raw)
+        env = load_source(raw)
         for asset in env.assets:
             for typ in asset.types:
                 key = type_identity(asset, typ)
@@ -165,7 +166,7 @@ def inspect_bytes(raw, schema_job=None, schema_cache=None, parse_limits=None, pa
         raise RuntimeError('Expected UnityPy ' + PROVIDER_VERSION)
     limits=resolve_limits(parse_limits or dict(objectValues=MAX_VALUES,containerValues=MAX_TYPED_VALUES))
     writer=PayloadWriter(payload_root,digest(raw)) if payload_root else None
-    env = UnityPy.load(raw)  # bytes only: no source-side sibling or cache discovery
+    env = load_source(raw)  # bytes only: no source-side sibling or cache discovery
     assets = env.assets
     if not assets:
         raise ValueError('No serialized files found')
@@ -302,7 +303,7 @@ def hydrate_manifest(job_path,output):
     selection=job.get('selection')
     if selection is not None:selection=validate_selection(dict(schemaVersion=1,sourceSha256=job['sourceSha256'],objects=selection),job['sourceSha256'])
     chosen={(r['file'],r['pathId']):r for r in selection}if selection is not None else None
-    env=UnityPy.load(raw);before={}
+    env=load_source(raw);before={}
     for asset in env.assets:
         for obj in asset.objects.values():
             key=(asset.name,identifier(obj.path_id))
@@ -394,7 +395,7 @@ def export_selected_textures(job_path,output):
     if proof.get('sourceSha256')!=job['pins']['source']or proof.get('derivedBundleSha256')!=job['pins']['derivative']or proof.get('selectionComplete')is not True or proof.get('serializationCommitted')is not True:
         raise ValueError('Hydration source/derivative proof is incomplete or changed')
     def objects(data):
-        env=UnityPy.load(data);rows={}
+        env=load_source(data);rows={}
         for asset in env.assets:
             for obj in asset.objects.values():
                 key=(asset.name,identifier(obj.path_id))
@@ -444,7 +445,7 @@ def quarantine_invalid_textures(job_path,output):
     if UnityPy.__version__!=PROVIDER_VERSION:raise RuntimeError('Expected UnityPy '+PROVIDER_VERSION)
     job=json.loads(job_path.read_text());source=Path(job['source']);raw=source.read_bytes()
     if len(raw)>MAX_BYTES or digest(raw)!=job['sourceSha256']:raise ValueError('Source changed')
-    env=UnityPy.load(raw);before={};removed=[]
+    env=load_source(raw);before={};removed=[]
     for asset in env.assets:
         for obj in list(asset.objects.values()):
             key=(asset.name,identifier(obj.path_id))
@@ -482,7 +483,7 @@ def index_manifest(manifest_path,output):
         if total>1024*1024*1024:raise ValueError('Aggregate input budget')
         row=dict(id=item['id'],source=dict(sha256=digest(raw),bytes=len(raw)),status='indexed',files=[])
         try:
-            env=UnityPy.load(raw)
+            env=load_source(raw)
             for asset in env.assets:
                 objects=[dict(pathId=identifier(o.path_id),type=o.type.name,classId=int(o.type)) for o in asset.objects.values()]
                 object_count+=len(objects)
@@ -529,6 +530,8 @@ def inspect_batch(job_path, output):
             typed_hash=write_document(dest/'typed-objects.json',typed)
             receipt.update(status='partial' if typed['summary']['unparsed'] else 'inspected',
                            summary=typed['summary'],provider=typed['provider'],typedObjectsSha256=typed_hash,parseLimits=limits,parseUsage=typed['parseUsage'],readerContractSha256=reader_fingerprint())
+        except UnsupportedUnitySource as error:
+            receipt.update(status='unsupported_source',unsupported=error.as_dict())
         except Exception as error:
             receipt.update(status='failed',error=dict(type=type(error).__name__,message=str(error)[:300]))
         receipt['performance']=runtime_stats(started)
@@ -553,7 +556,12 @@ def main():
     if len(raw) > MAX_BYTES:
         raise ValueError('Input byte budget exceeded')
     started=time.monotonic()
-    data = inspect_bytes(raw, schema_job,parse_limits=limits,payload_root=output.parent)
+    try:
+        data = inspect_bytes(raw, schema_job,parse_limits=limits,payload_root=output.parent)
+    except UnsupportedUnitySource as error:
+        (output.parent/'unsupported-source.json').write_text(json.dumps(error.as_dict(),indent=2)+'\n', newline="\n")
+        print(error, file=sys.stderr)
+        sys.exit(UNSUPPORTED_EXIT)
     data['source'] = dict(bytes=len(raw), sha256=digest(raw))
     write_document(output,data)
     (output.parent/'reader-runtime.json').write_text(json.dumps(runtime_stats(started)), newline="\n")

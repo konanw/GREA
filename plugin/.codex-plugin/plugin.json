@@ -1,7 +1,7 @@
 {
   "name": "grea",
   "version": "2.1.1",
-  "description": "GREA game analysis, source recovery, native project development, testing and release, with six Skills and a shared CLI/MCP command catalog.",
+  "description": "GREA turns original game packages into maintainable Unity projects and helps analyze, develop, test and release games, with six skills that share one CLI and MCP command catalog.",
   "author": {
     "name": "GREA contributors",
     "url": "https://github.com/konanw/GREA"
@@ -23,8 +23,8 @@
   "requires_local_executor": true,
   "interface": {
     "displayName": "GREA",
-    "shortDescription": "游戏分析、恢复、开发、测试与发布工作流",
-    "longDescription": "GREA 在同一工具中完成游戏分析、来源恢复、Prefab 和代码导出、工程采用、测试验收与构建发布。六个技能按任务选用功能模块，CLI 与 MCP 共享命令参数。",
+    "shortDescription": "Game analysis, recovery, development, testing and release",
+    "longDescription": "GREA covers game analysis, source recovery, Prefab and code export, project adoption, acceptance testing and release builds in one tool. Six skills pick the feature modules a task needs, and the CLI and MCP server share the same commands and parameters.",
     "developerName": "GREA contributors",
     "category": "Developer Tools",
     "capabilities": [
