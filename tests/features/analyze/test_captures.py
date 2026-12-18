@@ -598,6 +598,7 @@ class CapturesStep(unittest.TestCase):
         self.assertEqual(code, 0, result)
         self.analysis = self.temp / "scan" / "analysis.json"
 
+    @unittest.skipIf(os.name == "nt", "The stand-in editor is a script with a #! line, which Windows cannot start")
     def test_project_pictures_recording_and_pairs_in_one_step(self):
         project = screens.unity_project(self.temp / "Game")
         editor = screens.fake_editor(self.temp)
