@@ -42,7 +42,14 @@ TAG = re.compile(r"<[^<>]{0,120}>")
 PRICE = re.compile(r"(?:[¥￥]\s*(\d{1,5}(?:\.\d{1,2})?))|(?<![\d.])(\d{1,5}(?:\.\d{1,2})?)\s*元(?![宝素气神])")
 CHAPTER = re.compile(r"第\s*(\d{1,4})\s*([章关层回节])")
 IMAGES = (".png", ".jpg", ".jpeg", ".webp")
-PRICE_FIELDS = ("price", "rmb", "money", "cny", "yuan", "cost_rmb", "pay", "amount", "recharge", "cash", "real_price")
+# Columns that hold a price in real money; a shop row priced in game currency is not a product. The generic names
+# (price, pay, amount) count only in a table of a system sold for real money.
+MONEY_FIELDS = ("cny", "rmb", "yuan", "price_cny", "cost_rmb", "real_price")
+PRICE_FIELDS = MONEY_FIELDS + ("price", "pay", "amount", "recharge", "money", "cash")
+# Systems sold for real money; a shop or gacha table usually prices in game currency.
+MONEY_TERMS = {"first-charge", "month-card", "vip", "battle-pass", "growth-fund", "gift-pack", "recharge"}
+# Columns that point at a priced row of another table (a gift pack bought through a recharge entry).
+LINK_FIELDS = ("charge_id", "pay_id", "product_id", "productid", "recharge_id", "goods_id")
 ID_FIELDS = ("product_id", "productid", "goods_id", "goodsid", "sku", "charge_id", "pay_id", "id")
 NAME_FIELDS = ("name", "title", "goods_name", "desc", "des", "label")
 JS_WORDS = frozenset("""length push pop call apply bind then catch prototype constructor indexOf forEach map filter
@@ -50,7 +57,7 @@ reduce join split slice splice concat keys values toString hasOwnProperty node a
 emit on off once string get set add remove has size data instance ins default exports module require log error warn
 splice sort find some every substr substring replace match test exec charAt charCodeAt floor ceil round random max
 min abs parseInt parseFloat now position scale opacity color width height x y z""".split())
-BUDGET = dict(assets=40_000, texts_per_asset=200, text_chars=240, code_strings=6_000, sample_rows=3, part_samples=240,
+BUDGET = dict(products=10_000, assets=40_000, texts_per_asset=200, text_chars=240, code_strings=6_000, sample_rows=3, part_samples=240,
               sheet=36, screens=400)
 
 
@@ -320,6 +327,28 @@ def contact_sheet(thumbs, path, screens):
 # -- configs --------------------------------------------------------------------------------------------------------
 
 
+def _row_like(value):
+    return isinstance(value, dict) and value and sum(not isinstance(v, (dict, list)) for v in value.values()) >= 0.6 * len(value)
+
+
+def table_sheets(value, name="", depth=0):
+    """[(sheet, rows, row ids)] of a config table. A table may be one sheet of rows or a workbook of sheets (sheet -> rows),
+    each sheet an object of id -> row or a list of rows."""
+    rows = table_rows(value)
+    if rows and sum(_row_like(row) for row in rows) >= 0.8 * len(rows):
+        # Row ids: the keys of an object of id -> row; a list has none.
+        keys = [str(key) for key, row in value.items() if isinstance(row, dict)] if isinstance(value, dict) else []
+        return [(name, rows, keys if len(keys) == len(rows) else [])]
+    if depth >= 3 or not isinstance(value, (dict, list)):
+        return []
+    items = value.items() if isinstance(value, dict) else enumerate(value)
+    found = []
+    for key, item in items:
+        if isinstance(item, (dict, list)):
+            found += table_sheets(item, f"{name}/{key}" if name else str(key), depth + 1)
+    return found
+
+
 def table_rows(value):
     """Rows of a config table: a list of objects, an object of id -> object, or either below one wrapper key."""
     if isinstance(value, dict):
@@ -533,17 +562,20 @@ class Extraction:
                         value = None
             else:
                 row["evidence"] = [self.cite(f"code#{name}", "config-declaration")]
-            rows = table_rows(value) if value is not None else []
+            sheets = table_sheets(value) if value is not None else []
+            rows = [item for _, part, _ in sheets for item in part]
             if rows:
-                keys = Counter(key for item in rows[:2000] for key in item)
+                keys = Counter(key for _, part, _ in sheets for item in part[:500] for key in item)
                 row["rows"] = len(rows)
+                if len(sheets) > 1:
+                    row["sheets"] = len(sheets)
                 row["fields"] = [str(key) for key, _ in keys.most_common(40)]
                 row["fieldsFrom"] = "table"
                 row["sample"] = [{str(k): short(v) for k, v in list(item.items())[:12]} for item in rows[:BUDGET["sample_rows"]]]
-                self.tables.append((name, rows, row))
+                self.tables.append((name, sheets, row))
                 strings = [clean(v) for item in rows for v in item.values() if isinstance(v, str) and CJK.search(v)]
                 self.data_texts += len(strings)
-                self.data_strings += [(text, f"config#{name}") for text in dict.fromkeys(strings)][:2000]
+                self.data_strings += [(text, f"config#{name}") for text in dict.fromkeys(strings)][:20000]
             elif row["format"] in ("encoded", "binary", "missing") and getattr(self, "game_text", None):
                 fields = code_fields(name, self.game_text)
                 if fields:
@@ -684,31 +716,60 @@ def assemble(work, tables, classes, screens, output, evidence, terms):
                            [cite(f"asset#{path}", "asset-path") for path in item["assets"][:3]] + \
                            ([cite("texts#" + item["texts"][0], "interface-text")] if item["texts"] else [])
         found.append({key: value for key, value in item.items() if value not in ([], None)} | dict(evidence=item["evidence"]))
-    # Products.
-    items = []
-    for name, rows, row in work.tables:
-        price_key = next((key for key in rows[0] if str(key).lower() in PRICE_FIELDS), None) if rows else None
-        if not price_key:
-            continue
-        id_key = field(rows[0], ID_FIELDS)
-        name_key = field(rows[0], NAME_FIELDS)
-        for index, item in enumerate(rows[:500]):
-            try:
-                price = float(item.get(price_key))
-            except (TypeError, ValueError):
+    # Products: rows with a price in real money, and rows of other tables that are bought through one of them.
+    items, prices = [], {}
+    for name, sheets, row in work.tables:
+        for sheet, rows, ids in sheets:
+            keys = {str(key).lower(): key for item in rows[:50] for key in item}
+            allowed = PRICE_FIELDS if set(row.get("terms", [])) & MONEY_TERMS else MONEY_FIELDS
+            price_key = next((keys[key] for key in allowed if key in keys), None)
+            if not price_key:
                 continue
-            if price <= 0:
+            id_key = field(rows[0], ID_FIELDS)
+            name_key = field(rows[0], NAME_FIELDS)
+            for index, item in enumerate(rows[:BUDGET["products"]]):
+                try:
+                    price = float(item.get(price_key))
+                except (TypeError, ValueError):
+                    continue
+                if price <= 0:
+                    continue
+                identity = str(item[id_key]) if id_key and id_key in item else ids[index] if ids else str(index)
+                product = dict(id=identity, table=name, price=price, evidence=row["evidence"][:1])
+                if sheet:
+                    product["sheet"] = sheet
+                if name_key and isinstance(item.get(name_key), str):
+                    product["name"] = clean(item[name_key])[:60]
+                if row.get("terms"):
+                    product["kind"] = row["terms"][0]
+                kind_key = field(item, ("type", "kind", "category", "charge_type"))
+                if kind_key is not None:
+                    product["fields"] = {str(kind_key): short(item[kind_key])}
+                items.append(product)
+                if id_key:
+                    prices.setdefault(identity, price)
+    for name, sheets, row in work.tables:
+        for sheet, rows, ids in sheets:
+            link = next((key for key in rows[0] if str(key).lower() in LINK_FIELDS), None) if rows else None
+            if not link:
                 continue
-            product = dict(id=str(item.get(id_key, index)) if id_key else str(index), table=name, price=price,
-                           evidence=row["evidence"][:1])
-            if name_key and isinstance(item.get(name_key), str):
-                product["name"] = clean(item[name_key])[:60]
-            if row.get("terms"):
-                product["kind"] = row["terms"][0]
-            kind_key = field(item, ("type", "kind", "category", "charge_type"))
-            if kind_key is not None:
-                product["fields"] = {str(kind_key): short(item[kind_key])}
-            items.append(product)
+            name_key = field(rows[0], NAME_FIELDS)
+            id_key = field(rows[0], ("id", "gift_id", "index"))
+            for index, item in enumerate(rows[:BUDGET["products"]]):
+                target = str(item.get(link))
+                if target not in prices or field(item, PRICE_FIELDS):
+                    continue
+                identity = str(item[id_key]) if id_key and id_key in item else ids[index] if ids else str(index)
+                product = dict(id=identity, table=name, price=prices[target],
+                               charge=target, evidence=row["evidence"][:1])
+                if sheet:
+                    product["sheet"] = sheet
+                label = next((item[key] for key in item if str(key).lower() in NAME_FIELDS + ("gift_name",) and isinstance(item[key], str)), None)
+                if label:
+                    product["name"] = clean(label)[:60]
+                if row.get("terms"):
+                    product["kind"] = row["terms"][0]
+                items.append(product)
     points = Counter()
     examples = {}
     for text, _ in all_texts:
@@ -721,7 +782,11 @@ def assemble(work, tables, classes, screens, output, evidence, terms):
                     examples[value].append(text)
     game = (work.analysis or {}).get("game") or {}
     apis = {kind: names for kind, names in ((game.get("platform") or {}).get("apis") or {}).items() if kind in ("支付", "广告", "分享", "登录")}
-    products = dict(items=items[:2000], pricePoints=[dict(price=value, mentions=count, examples=examples[value])
+    sizes = Counter(row["table"] for row in items)
+    items.sort(key=lambda row: -sizes[row["table"]])  # the main recharge table first
+    tiers = Counter(row["price"] for row in items)
+    products = dict(total=len(items), tiers=[dict(price=price, products=count) for price, count in sorted(tiers.items())],
+                    items=items[:BUDGET["products"]], pricePoints=[dict(price=value, mentions=count, examples=examples[value])
                                                      for value, count in sorted(points.items(), key=lambda kv: (-kv[1], kv[0]))[:40]],
                     apis=apis)
     # Content.
@@ -735,9 +800,11 @@ def assemble(work, tables, classes, screens, output, evidence, terms):
             counts.append(dict(id=f"text.{unit}", label=f"界面文字里出现的最大“第 N {unit}”", count=max(numbers),
                                method=f"界面和代码文字里“第 N {unit}”的最大 N（{len(numbers)} 个不同的 N）",
                                evidence=[cite(f"texts#第{max(numbers)}{unit}", "interface-text")]))
-    for name, rows, row in work.tables:
+    for name, sheets, row in work.tables:
         if row.get("topic") == "content":
-            counts.append(dict(id=f"table.{name}", label=f"{name} 行数", count=len(rows), method="可读配置表的行数",
+            largest = max(len(rows) for _, rows, _ in sheets)
+            counts.append(dict(id=f"table.{name}", label=f"{name} 行数", count=largest,
+                               method="可读配置表的行数" if len(sheets) == 1 else f"可读配置表最大一页的行数（共 {len(sheets)} 页）",
                                evidence=row["evidence"][:1]))
     prefabs = list(dict.fromkeys(work.prefabs))
     if prefabs:
