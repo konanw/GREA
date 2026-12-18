@@ -66,7 +66,7 @@ def report(source,output):
     (output/'report.html').write_text(page(evidence=value),encoding='utf-8', newline="\n");return value
 
 def build_parser():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--input',type=Path,required=True);p.add_argument('--output',type=Path,required=True)
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--input',type=Path,required=True,help='Evidence input JSON (analysis-evidence-input.schema.json); its source files are read, never changed');p.add_argument('--output',type=Path,required=True,help='New directory for evidence.json, report.md and report.html')
     return p
 
 

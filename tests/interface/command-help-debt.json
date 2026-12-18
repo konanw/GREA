@@ -1,6 +1,4 @@
 {
-  "analyze evidence-report": "!input !output",
-  "analyze matrix": "!root !output",
   "anim compare": "!output position no-plots",
   "anim extract-tweens": "!output",
   "anim reference": "!output fps",

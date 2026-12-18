@@ -13,8 +13,8 @@ def _research_matrix_parameters(sub):
     p = sub.add_parser(
         "research-matrix", help="Discover every game folder of an analysis root without converting or following external sources"
     )
-    p.add_argument("--root", required=True)
-    p.add_argument("--out", required=True)
+    p.add_argument("--root", required=True, help="Analysis root that holds one folder per game; it is only read")
+    p.add_argument("--out", required=True, help="New directory for the matrix of discovered games")
 
 
 @actions.handle("research-matrix")

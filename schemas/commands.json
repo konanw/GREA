@@ -34,7 +34,8 @@
           "required": true,
           "nargs": null,
           "repeatable": false,
-          "default": null
+          "default": null,
+          "help": "Evidence input JSON (analysis-evidence-input.schema.json); its source files are read, never changed"
         },
         {
           "name": "output",
@@ -46,7 +47,8 @@
           "required": true,
           "nargs": null,
           "repeatable": false,
-          "default": null
+          "default": null,
+          "help": "New directory for evidence.json, report.md and report.html"
         }
       ],
       "exclusiveGroups": []
@@ -140,7 +142,8 @@
           "required": true,
           "nargs": null,
           "repeatable": false,
-          "default": null
+          "default": null,
+          "help": "Analysis root that holds one folder per game; it is only read"
         },
         {
           "name": "output",
@@ -153,7 +156,8 @@
           "required": true,
           "nargs": null,
           "repeatable": false,
-          "default": null
+          "default": null,
+          "help": "New directory for the matrix of discovered games"
         }
       ],
       "exclusiveGroups": []
