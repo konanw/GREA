@@ -29,8 +29,10 @@
 | 从原包得到 Unity 工程 | `grea project merge-conversion` | 把多批转换结果合并到工程副本 |
 | 从原包得到 Unity 工程 | `grea asset check-conversion` | 检查转换后的工程，并给出对应的修复命令 |
 | 从原包得到 Unity 工程 | `grea code draft` | 把来源里的 JavaScript 代码导出为 C# 草稿 |
-| 分析材料 | `grea research inspect-target` | 清点文件或目录的内容、大小和校验值 |
-| 分析材料 | `grea research research-report` | 把调研证据整理成报告 |
+| 分析材料 | `grea workflow analyze` | 一条命令从原包生成技术栈和量级分析报告 |
+| 分析材料 | `grea analyze scan-package` | 识别原包的技术栈、平台信息和量级，结论附证据 |
+| 分析材料 | `grea analyze report` | 把原包分析和分析判断汇成一份本地 HTML 报告 |
+| 分析材料 | `grea analyze inspect-target` | 清点文件或目录的内容、大小和校验值 |
 | 分析材料 | `grea code query-methods` | 在来源代码里查方法 |
 | 分析材料 | `grea evidence video-manifest` | 登记录屏文件的校验值、时长和音轨 |
 | 分析材料 | `grea evidence video-sheet` | 从录屏抽取带时间的画面拼图 |
@@ -71,7 +73,6 @@
 | 测试和验收 | `grea qa steps-check` | 检查测试步骤写得对不对 |
 | 测试和验收 | `grea qa steps-stage` | 生成在游戏内执行测试步骤的组件 |
 | 测试和验收 | `grea qa viewport-stage` | 生成后台测试需要的视口组件 |
-| 测试和验收 | `grea qa viewport-player` | 生成固定画面尺寸的后台测试包 |
 | 测试和验收 | `grea qa player-run` | 启动构建好的游戏做冒烟测试 |
 | 测试和验收 | `grea qa progression-suite` | 按清单在后台批量运行测试 |
 | 测试和验收 | `grea qa ui-smoke-run` | 逐个打开窗口做冒烟测试 |
@@ -95,7 +96,6 @@
 | 环境和诊断 | `grea system version` | 查看版本号 |
 | 环境和诊断 | `grea system doctor` | 检查外部工具是否已安装 |
 | 环境和诊断 | `grea system toolchain-check` | 检查恢复和开发功能能否使用 |
-| 环境和诊断 | `grea system space-preview` | 估算可以清理的磁盘空间，不删除文件 |
 
 ## system · 版本、能力、工具发现和环境诊断
 
@@ -123,6 +123,7 @@
 
 | 动作 | 必需参数 | 可选参数 |
 |---|---|---|
+| `analyze` | `--source` `--output` | `--evidence` `--remote…` `--detach` `--dry-run` |
 | `case-status` | `--case-dir` | `--revision-id` `--max-hash-bytes` |
 | `init-case` | `--project-dir` `--source` `--mode` | `--required-dimensions…` `--source-engine` `--engine-version` `--source-format` `--target-platform` `--acceptance-profile` `--target-engine` `--backend` `--lifecycle-stage` `--work-mode` `--delivery-level` `--change-contract` |
 | `plan-workflow` | `--mode` | `--source-engine` `--engine-version` `--source-format` `--target-platform` `--acceptance-profile` `--target-engine` `--backend` `--legacy-steps` `--lifecycle-stage` `--work-mode` `--delivery-level` `--change-contract` |
@@ -132,6 +133,23 @@
 | `start-case-revision` | `--case-dir` `--candidate-root` `--candidate-files…` `--platform` `--qa-profile` | `--build-manifest` `--build-id` `--source` `--mode` `--required-dimensions-override…` `--lifecycle-stage` `--work-mode` `--delivery-level` `--change-contract` |
 | `to-player` | `--project` `--output` | `--scene…` `--prepare-method…` `--define…` `--viewport` `--suite` `--editor-path` `--detach` `--dry-run` |
 | `to-project` | `--source` `--output` | `--source-profile` `--editor-path` `--stop-after` `--detach` `--dry-run` |
+
+### `workflow analyze`
+
+Turn an original game package into a local analysis report: technology stack, platform facts and scale, each with its evidence.
+
+**输入产物**
+
+- Unity and Cocos Creator are counted in full; LayaAir and Egret are only identified. An encrypted WeChat package stops with the command that decrypts it.
+
+**副作用**
+
+- Reads the package where it is and writes the output directory. Nothing is unpacked or run.
+
+**下一步**
+
+- Open product.path from the receipt (report/index.html) in a browser; product.files names report.zip.
+- After a failure run grea workflow run-resume; finished steps are not repeated.
 
 ### `workflow run-resume`
 
@@ -210,13 +228,50 @@ Turn an original Creator package into a Unity project that opens: identify, conv
 - After a failure run grea workflow run-resume; finished steps are not repeated.
 - Use --detach when the caller limits the time of one call, for example MCP run_tool.
 
-## research · 原版调研和来源证据
+## analyze · 原包分析、分析证据和分析报告
 
 | 动作 | 必需参数 | 可选参数 |
 |---|---|---|
+| `evidence-report` | `--input` `--output` | — |
 | `inspect-target` | `--path` | `--max-files` `--max-bytes` |
 | `matrix` | `--root` `--output` | — |
-| `research-report` | `--input` `--output` | — |
+| `report` | `--output` | `--analysis` `--evidence` |
+| `scan-package` | `--source` `--output` | `--remote…` |
+
+### `analyze report`
+
+Combine the package analysis and the analyst's evidence into one local HTML report.
+
+**副作用**
+
+- Writes the report folder report/ (index.html with assets/ for styles, script and pictures), the same folder as report.zip, and report.md. The page loads nothing from the network.
+
+**下一步**
+
+- Open report/index.html in a browser, or pass report.zip on and open index.html after unpacking.
+
+### `analyze scan-package`
+
+Identify the technology stack, platform facts and scale of an original game package, each with its evidence.
+
+**条件**
+
+- Exit code 0 means the analysis is complete; unknown values and their reasons are in the result.
+- Exit code 3 means nothing analysable was found, or the package must be prepared first.
+
+**输入产物**
+
+- Unity and Cocos Creator are counted in full; LayaAir and Egret are only identified.
+- Creator bundles that live on a server are counted from --remote; without it they are listed as not covered.
+- An encrypted WeChat package stops with the command that decrypts it.
+
+**副作用**
+
+- Reads the package where it is; nothing is unpacked or run. Writes only analysis.json.
+
+**下一步**
+
+- grea analyze report --analysis analysis.json --output DIR writes the HTML report.
 
 ## source · 包体、资源清单、转换和交接
 
@@ -293,7 +348,7 @@ Inspect selected entries in a Creator editable project or serialized bundle prof
 
 **下一步**
 
-- For general file inventory use grea research inspect-target. For an explicit Unity file use grea source inspect-unity.
+- For general file inventory use grea analyze inspect-target. For an explicit Unity file use grea source inspect-unity.
 
 ### `source run-conversion-batches`
 

@@ -9,7 +9,7 @@ description: 来源恢复。在授权范围内从游戏原包识别引擎、取�
 
 **Cocos 整包转 Unity 工程**：获准完整转换后直接用 `grea workflow to-project --source PACKAGE --output NEW_DIR`，它依次识别、转换、导入、体检并写一份报告，中断或失败后用 `grea workflow run-resume --run NEW_DIR` 继续。经 MCP 调用或工程较大时加 `--detach` 放到后台，用 `grea workflow run-status --run NEW_DIR` 查询、`grea workflow run-stop --run NEW_DIR` 停止，见[一条命令转成工程](references/来源恢复操作手册.md#一条命令转成工程)。只读取证、Unity 来源和需要特殊参数的转换按下面的步骤执行。
 
-**第一步**：材料类型未知时，用 `grea research inspect-target --path PATH` 读取清单与摘要。已知 Creator 工程或 Bundle 用 `grea source inspect`（指定 `--source-profile`、`--asset-index` 和新输出目录）；明确的 Unity 序列化文件或容器用 `grea source inspect-unity --source FILE --output NEW_DIR`。静态资产和原宿主方法分别进入 prefab、asset 与 code 模块，见[来源恢复操作手册](references/来源恢复操作手册.md)。
+**第一步**：材料类型未知时，用 `grea analyze inspect-target --path PATH` 读取清单与摘要。已知 Creator 工程或 Bundle 用 `grea source inspect`（指定 `--source-profile`、`--asset-index` 和新输出目录）；明确的 Unity 序列化文件或容器用 `grea source inspect-unity --source FILE --output NEW_DIR`。静态资产和原宿主方法分别进入 prefab、asset 与 code 模块，见[来源恢复操作手册](references/来源恢复操作手册.md)。
 
 ## 按来源和目标加载
 

@@ -4591,24 +4591,24 @@
       "module": "ui"
     },
     {
-      "id": "research_report",
+      "id": "evidence_report",
       "probe": [
         "{python}",
         "{grea}/launch_tool.py",
-        "research_report",
+        "evidence_report",
         "--help"
       ],
       "check_level": "synthetic-fixtures-and-readonly-consumer-evidence",
-      "formats": "research-input-v1; stage and protocol direction normalization; explicit evidence hashes",
+      "formats": "analysis-evidence-input-v1 (also read as research-input-v1); stage and protocol direction normalization; explicit evidence hashes",
       "side_effects": "Read explicit inputs; create new previews/incremental bundles; never mutate project from Python",
-      "usage": "See plugin/skills/grea-analyze/references/调研输入归一工具.md; --input JSON --output new-directory",
-      "output_schema": "JSON metrics and Markdown analyst report",
+      "usage": "See plugin/skills/grea-analyze/references/分析证据归一工具.md; --input JSON --output new-directory",
+      "output_schema": "JSON metrics, Markdown and single-file HTML analyst report",
       "tested_samples": "Owned evidence fixtures; no full game re-analysis",
       "execution": {
         "command": [
           "{python}",
           "{grea}/launch_tool.py",
-          "research_report"
+          "evidence_report"
         ]
       },
       "category": "helper",
@@ -4628,6 +4628,7 @@
       "capability": {
         "implementation": "builtin",
         "adapters": [
+          "analysis-evidence-input-v1",
           "research-input-v1"
         ],
         "format_scope": "provider_documented",
@@ -4647,12 +4648,52 @@
           "filesystem_read",
           "explicit_output_write"
         ],
-        "support_formats": "research-input-v1; stage and protocol direction normalization; explicit evidence hashes"
+        "support_formats": "analysis-evidence-input-v1 (also read as research-input-v1); stage and protocol direction normalization; explicit evidence hashes"
       },
       "required_files": [
-        "{grea}/src/grea/features/research/research_report.py"
+        "{grea}/src/grea/features/analyze/evidence_report.py"
       ],
-      "module": "research"
+      "module": "analyze"
+    },
+    {
+      "id": "research_report",
+      "check_level": "synthetic-fixtures-and-readonly-consumer-evidence",
+      "formats": "analysis-evidence-input-v1 (also read as research-input-v1); stage and protocol direction normalization; explicit evidence hashes",
+      "side_effects": "Read explicit inputs; create new previews/incremental bundles; never mutate project from Python",
+      "usage": "Compatibility alias; use evidence_report. Not listed; kept so earlier requests keep working.",
+      "output_schema": "JSON metrics, Markdown and single-file HTML analyst report",
+      "tested_samples": "Owned evidence fixtures; no full game re-analysis",
+      "category": "helper",
+      "effects": [
+        "filesystem_read",
+        "explicit_output_write"
+      ],
+      "deprecated_alias_for": "evidence_report",
+      "alias_of": "evidence_report",
+      "deprecated": true,
+      "unlisted": true,
+      "capability": {
+        "implementation": "alias",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [
+          "evidence_report"
+        ],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "filesystem_read",
+          "explicit_output_write"
+        ],
+        "support_formats": "analysis-evidence-input-v1 (also read as research-input-v1); stage and protocol direction normalization; explicit evidence hashes"
+      }
     },
     {
       "id": "server_go_project",
@@ -5129,13 +5170,13 @@
       "configuration_source": "grea-builtin"
     },
     {
-      "id": "research",
+      "id": "analyze",
       "category": "builtin",
       "probe": [
         "{python}",
         "-m",
         "grea.cli",
-        "research",
+        "analyze",
         "--help"
       ],
       "execution": {
@@ -5143,14 +5184,14 @@
           "{python}",
           "-m",
           "grea.cli",
-          "research"
+          "analyze"
         ],
         "finding_exit_codes": [
           1
         ]
       },
-      "formats": "原版调研和来源证据",
-      "usage": "grea commands research",
+      "formats": "原包分析、分析证据和分析报告",
+      "usage": "grea commands analyze",
       "effects": [
         "process",
         "explicit_output_write"
@@ -5165,6 +5206,42 @@
       },
       "required_files": [],
       "configuration_source": "grea-builtin"
+    },
+    {
+      "id": "research",
+      "formats": "原包分析、分析证据和分析报告",
+      "usage": "Compatibility alias; use analyze. Not listed; kept so earlier requests keep working.",
+      "category": "builtin",
+      "effects": [
+        "process",
+        "explicit_output_write"
+      ],
+      "deprecated_alias_for": "analyze",
+      "alias_of": "analyze",
+      "deprecated": true,
+      "unlisted": true,
+      "capability": {
+        "implementation": "alias",
+        "adapters": [],
+        "format_scope": "provider_documented",
+        "provider_requirements": [
+          "analyze"
+        ],
+        "availability_check": "presence_only",
+        "validation": {
+          "status": "versioned_separately",
+          "evidence": [],
+          "current_claim": "No target game or current host acceptance implied; consult versioned evidence"
+        },
+        "limitations": [
+          "Presence, help and adapter availability do not establish target sample or game acceptance."
+        ],
+        "effects": [
+          "process",
+          "explicit_output_write"
+        ],
+        "support_formats": "原包分析、分析证据和分析报告"
+      }
     },
     {
       "id": "source",
@@ -5630,7 +5707,7 @@
   "builtin_features": [
     "system",
     "workflow",
-    "research",
+    "analyze",
     "source",
     "project",
     "prefab",

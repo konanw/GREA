@@ -47,5 +47,5 @@ python3 scripts/check_docs.py
 
 change-contract.schema.json以oneOf显式分开旧v1 ui_ux与有界变更v2；operations.json中的stage/work_mode/delivery_level只作合同/规划，不授予权限。art-ledger新增可选provenance，旧记录仍兼容。operations-event.schema.json由lifecycle_data_contracts生成，定义本地只读事件v1；IANA时区、重复ID/回执、窗口等语义由工具检查。参见[兼容及预览](../plugin/skills/grea-develop/references/变更合同与版本兼容.md)。
 
-供使用者编写输入的 research-input、change-contract、theme-map 和 art-ledger Schema 同时生成到相应 Skill 的 `assets/`。这些是同源生成的分发副本，不单独维护；`scripts/generate_contracts.py --check` 同时核对两处，单装整套 Skills 可直接读取字段与示例。
+供使用者编写输入的 analysis-evidence-input、change-contract、theme-map 和 art-ledger Schema 同时生成到相应 Skill 的 `assets/`。这些是同源生成的分发副本，不单独维护；`scripts/generate_contracts.py --check` 同时核对两处，单装整套 Skills 可直接读取字段与示例。`research-input.schema.json` 是 `analysis-evidence-input.schema.json` 的旧文件名，内容相同，只为兼容保留，技能里不再分发。
 

@@ -78,7 +78,7 @@ def test_readme_examples_run_as_written(tmp_path):
         report = json.loads((tmp_path / 'outputs' / name / 'report.json').read_text(encoding='utf-8'))
         assert [row['status'] for row in report['steps']] == ['ok', 'ok', 'planned', 'planned']
         assert (Path(report['product']['path']) / 'Docs/START-HERE.md').is_file()
-    assert results['research', 'inspect-target']['result']['result']['coverage'] == 'complete'
+    assert results['analyze', 'inspect-target']['result']['result']['coverage'] == 'complete'
     problems = results['config', 'schema-validate']['result']['data']['diagnostics']
     assert [row['path'] for row in problems] == ['/items/1/price']
     assert results['qa', 'steps-check']['status'] == 'ok'

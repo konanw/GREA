@@ -6,6 +6,7 @@ Find the section for what you want to do. If this is your first time, finish the
 
 - [Before you start](#before-you-start)
 - [See what you have](#see-what-you-have)
+- [Analyse the technology and scale of a package](#analyse-the-technology-and-scale-of-a-package)
 - [Convert a Cocos package to Unity](#convert-a-cocos-package-to-unity)
 - [Convert a Unity package to a project](#convert-a-unity-package-to-a-project)
 - [Recover C# code](#recover-c-code)
@@ -52,7 +53,7 @@ Conversion and import commands (`source convert`, `project native-import`) and t
 List a file or folder with sizes and SHA-256 checksums:
 
 ```sh
-uv run grea research inspect-target --path ./MyPackage
+uv run grea analyze inspect-target --path ./MyPackage
 ```
 
 Show the version and packages of a Unity project and count its assets:
@@ -72,6 +73,33 @@ uv run grea source unpack-xapk ./game.xapk --output outputs/unpacked-apk
 
 ```sh
 uv run grea source decrypt-v1mmwx-wxapkg <AppID> ./encrypted.wxapkg ./game.wxapkg
+```
+
+## Analyse the technology and scale of a package
+
+Only for packages that you own or are allowed to analyse. One command reads the engine and its version, the scripting backend, UI and network frameworks, third-party SDKs and traces of encryption or hardening, as well as platform facts such as the package name, version, permissions and signature. It then counts Prefabs, scenes, pictures, sounds, animations, code and protocols, and writes a local HTML report:
+
+```sh
+uv run grea workflow analyze --source ./game.apk --output outputs/game-analysis
+```
+
+The source can be an APK, an XAPK, a plain wxapkg or an unpacked folder. The package is only read, never unpacked. The report is a folder: `product.path` in the receipt is `report/index.html`, with its styles, script and pictures beside it in `assets/`. It opens in any browser and needs no network. `report.zip` in `product.files` is the same folder as an archive; to pass the report on, send the archive and open `index.html` after unpacking. The page has charts, sorting and search, and a dark mode that follows the system. With scripts off, the overview, the figures and the main tables still show, and the page prints. `report.md` has the same content as text.
+
+Most assets of a mini game are downloaded from a server after it starts. Give the downloaded files as well and the remote bundles are counted exactly from their configs: `--remote` takes the WeChat `gamecaches` folder, a JSON index of `url` and `path`, or a CDN mirror folder, and can be repeated:
+
+```sh
+uv run grea workflow analyze --source ./packages --remote ./gamecaches --output outputs/game-analysis
+```
+
+The report also analyses the game's own code: the number and size of its classes, a list of systems derived from the class names, the network layer and the number of messages, the platform APIs and third-party libraries it calls, and the configs its code declares and downloads at run time (which of them the given material holds, and in what format). What the engine itself brings is named once, with the engine. The report states conclusions only; what was not covered is summed up at the end with the reason and the material that would cover it. How each conclusion was derived, and where its evidence is, stays in `analysis.json`.
+
+Unity and Cocos Creator are counted in full; LayaAir and Egret are only identified for now. Unity counts come from the object tables of the asset files without reading object contents, so the number of UI texts is unknown. An encrypted WeChat package stops with the command that decrypts it.
+
+You can also run the two steps on their own, or add your analysis judgments to the report:
+
+```sh
+uv run grea analyze scan-package --source ./game.apk --output outputs/game-scan
+uv run grea analyze report --analysis outputs/game-scan/analysis.json --evidence evidence.json --output outputs/game-report
 ```
 
 ## Convert a Cocos package to Unity
@@ -160,7 +188,7 @@ The ARM64 steps, in order:
 5. `grea code recover-arm64-report`: measure coverage and list why methods were not recovered.
 6. `grea code verify-arm64-methods`: run the original instructions and the generated C#, and compare the results.
 
-These commands ask for the SHA-256 of their input files to make sure every step uses the same files. `research inspect-target` prints it.
+These commands ask for the SHA-256 of their input files to make sure every step uses the same files. `analyze inspect-target` prints it.
 
 ## Check and repair a converted project
 

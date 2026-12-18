@@ -5,7 +5,7 @@ from importlib import import_module
 MODULES = {
     "system": "版本、能力、工具发现和环境诊断",
     "workflow": "工作流、案例和验收范围",
-    "research": "原版调研和来源证据",
+    "analyze": "原包分析、分析证据和分析报告",
     "source": "包体、资源清单、转换和交接",
     "project": "工程上下文、采用、工作区和原生事务",
     "prefab": "Prefab 恢复、脚本挂载、采用和冷读",

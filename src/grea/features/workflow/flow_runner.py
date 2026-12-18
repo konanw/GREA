@@ -375,12 +375,13 @@ class Flow:
         complete = all(value == "ok" for value in statuses)
         # A run the user asked to stop early is a successful command without a finished product.
         unfinished = "planned" in statuses or failed is not None
-        facts, follow_ups, product = {}, [], None
+        facts, follow_ups, product, files = {}, [], None, {}
         for _, row in rows:
             facts.update(row.get("facts", {}))
             follow_ups.extend(row.get("followUps", []))
             outputs = row.get("outputs", {})
-            product = outputs.get("player") or outputs.get("project", product)
+            product = outputs.get("player") or outputs.get("project") or outputs.get("product") or product
+            files.update(outputs.get("productFiles", {}))
         steps = [dict(id="identify", status="ok", attempts=1, command=[], outputs=dict(sourceSha256=self.source["sha256"])
                       if "sha256" in self.source else dict(projectStateSha256=self.source["stateSha256"]))]
         for step, row in rows:
@@ -391,7 +392,7 @@ class Flow:
                                                     "inputs", "outputs", "failures") if key in row} | dict(id=step.id))
         resume = ["grea", "workflow", "run-resume", "--run", str(self.root)]
         result = dict(contract=REPORT, flow=self.document["flow"], status=status, greaVersion=__version__, run=str(self.root),
-                      product=dict(complete=complete, path=product, facts=facts),
+                      product=dict(complete=complete, path=product, facts=facts, **(dict(files=files) if files else {})),
                       inferred=[row for row in self.document["inferred"] if row["name"] not in self.state["settings"]]
                       + [dict(name=name, value=value, basis="declared") for name, value in self.state["settings"].items()],
                       steps=steps, followUps=follow_ups, notVerified=self.document["notVerified"],
@@ -427,6 +428,8 @@ def markdown(result):
         lines += [f"原因：`{reason['code']}` {reason['message']}", ""]
     if product["path"]:
         lines += [f"{'产物' if product['complete'] else '目前的产物（未完成）'}：`{product['path']}`", ""]
+    for name, path in (product.get("files") or {}).items():
+        lines += [f"{name}：`{path}`", ""]
     if product.get("facts"):
         lines += ["；".join(f"{name} {value}" for name, value in product["facts"].items()), ""]
     if result["next"]:

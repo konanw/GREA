@@ -1,4 +1,12 @@
-"""Finite evidence normalization input; semantic judgments remain analyst supplied."""
+"""Input of the analysis evidence report; semantic judgments remain analyst supplied.
+
+The schema is exported as ``analysis-evidence-input.schema.json``. Its earlier file name (see
+``grea.kernel.legacy_names.RETIRED_SCHEMAS``) is exported as an identical copy; documents of both names are the same
+``schema_version`` 1 and are read alike.
+"""
+from grea.kernel.legacy_names import RETIRED_SCHEMAS
+
+FILENAME = "analysis-evidence-input.schema.json"
 KINDS=['prefab','scene','eui','spine','character','level','config_row','system']
 STAGES=['declared','acquired','parsed','reference_closed','runtime']
 def documents():
@@ -13,4 +21,5 @@ def documents():
     estimate=obj(dict(role=text,active_hours=interval,collaboration_days=interval,backend_included={'type':'boolean'},assumptions=arr(text),confidence={'enum':['low','medium','high']}),['role','active_hours','collaboration_days','backend_included','assumptions','confidence'])
     media=obj(dict(kind={'enum':['screenshot','video']},source_id=text,timecode=text),['kind','source_id'])
     coverage=obj(dict(area={'enum':['core_loop','tutorial','progression','ui_comparison']},system=text,status={'enum':['played','observed','partial','locked','blocked','static_only','not_run','not_applicable']},identity=text,operator=text,entry=text,actions=text,result=text,understanding=text,next_step=text,media=arr(media)),['area','system','status','identity','operator','entry','actions','result','understanding','next_step','media'])
-    return {'research-input.schema.json':dict(obj(dict(schema_version={'const':1},game=text,sources=arr(source),items=arr(item),protocols=arr(proto),complete_kinds={'type':'array','uniqueItems':True,'items':{'enum':KINDS}},judgments=arr(judgment),estimates=arr(estimate),play_coverage=arr(coverage)),['schema_version','game','sources','items','protocols']),**{'$schema':'https://json-schema.org/draft/2020-12/schema'})}
+    schema=dict(obj(dict(schema_version={'const':1},game=text,sources=arr(source),items=arr(item),protocols=arr(proto),complete_kinds={'type':'array','uniqueItems':True,'items':{'enum':KINDS}},judgments=arr(judgment),estimates=arr(estimate),play_coverage=arr(coverage)),['schema_version','game','sources','items','protocols']),**{'$schema':'https://json-schema.org/draft/2020-12/schema'})
+    return {FILENAME: schema, **{old: schema for old, new in RETIRED_SCHEMAS.items() if new == FILENAME}}

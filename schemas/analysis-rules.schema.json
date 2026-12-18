@@ -1,0 +1,171 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "grea-analysis-rules/1",
+  "type": "object",
+  "required": [
+    "contract",
+    "rules"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "contract": {
+      "const": "grea-analysis-rules/1"
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "category",
+          "name",
+          "basis",
+          "confidence"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9.-]*$"
+          },
+          "category": {
+            "enum": [
+              "engine",
+              "language",
+              "scripting-backend",
+              "ui",
+              "network",
+              "resource-loading",
+              "packing",
+              "hot-update",
+              "render-pipeline",
+              "animation",
+              "audio",
+              "sdk.ads",
+              "sdk.analytics",
+              "sdk.payment",
+              "sdk.login",
+              "sdk.push",
+              "sdk.crash",
+              "sdk.other",
+              "protection.encryption",
+              "protection.obfuscation",
+              "protection.tamper"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "any": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "in"
+              ],
+              "minProperties": 2,
+              "maxProperties": 2,
+              "properties": {
+                "in": {
+                  "enum": [
+                    "path",
+                    "file",
+                    "class",
+                    "string",
+                    "manifest-component",
+                    "manifest-meta",
+                    "permission",
+                    "native-lib"
+                  ]
+                },
+                "equals": {
+                  "type": "string"
+                },
+                "contains": {
+                  "type": "string"
+                },
+                "prefix": {
+                  "type": "string"
+                },
+                "suffix": {
+                  "type": "string"
+                },
+                "glob": {
+                  "type": "string"
+                },
+                "regex": {
+                  "type": "string",
+                  "maxLength": 200
+                }
+              }
+            }
+          },
+          "all": {
+            "type": "array",
+            "minItems": 2,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "in"
+              ],
+              "minProperties": 2,
+              "maxProperties": 2,
+              "properties": {
+                "in": {
+                  "enum": [
+                    "path",
+                    "file",
+                    "class",
+                    "string",
+                    "manifest-component",
+                    "manifest-meta",
+                    "permission",
+                    "native-lib"
+                  ]
+                },
+                "equals": {
+                  "type": "string"
+                },
+                "contains": {
+                  "type": "string"
+                },
+                "prefix": {
+                  "type": "string"
+                },
+                "suffix": {
+                  "type": "string"
+                },
+                "glob": {
+                  "type": "string"
+                },
+                "regex": {
+                  "type": "string",
+                  "maxLength": 200
+                }
+              }
+            }
+          },
+          "basis": {
+            "enum": [
+              "fact",
+              "inference"
+            ]
+          },
+          "confidence": {
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

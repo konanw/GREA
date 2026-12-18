@@ -46,7 +46,7 @@ class WorkflowReadinessTests(unittest.TestCase):
     def test_all_22_audit_requests(self):
         self.assertEqual(len(AUDIT_REQUESTS), 22)
         read_only = {
-            'grea research inspect-target', 'grea system doctor', 'grea project inspect',
+            'grea analyze inspect-target', 'grea system doctor', 'grea project inspect',
             'grea code inspect', 'grea server inspect', 'grea build payload-verify',
             'grea server verify-local-run', 'grea workflow plan-workflow',
             'grea project unity-inspect-move',
@@ -133,7 +133,7 @@ class WorkflowReadinessTests(unittest.TestCase):
             with self.subTest(mode=mode):
                 result = self.plan(mode=mode, source_engine='unknown')
                 self.assertEqual(result['next_decision'], 'identify_source_engine')
-                self.assertEqual(result['steps'][0]['command'], 'grea research inspect-target')
+                self.assertEqual(result['steps'][0]['command'], 'grea analyze inspect-target')
                 for step in result['steps']:
                     self.assertNotIn('grea source convert', step.get('commands_when_ready', []))
 
@@ -145,7 +145,7 @@ class WorkflowReadinessTests(unittest.TestCase):
             with self.subTest(source_format=source_format):
                 result = self.plan(mode='recover', source_engine=engine, source_format=source_format)
                 inventory, dependencies, extraction, *_ = result['steps']
-                self.assertEqual(inventory['command'], 'grea research inspect-target')
+                self.assertEqual(inventory['command'], 'grea analyze inspect-target')
                 self.assertEqual(dependencies['command'], 'grea system doctor')
                 self.assertIn(tool, extraction['tool_ids'])
                 self.assertEqual(extraction['commands_when_ready'], [f'grea source {action}'])

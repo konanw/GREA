@@ -4,7 +4,8 @@ from pathlib import Path
 
 from grea.kernel.errors import fail
 
-STEP_NAMES = {"to-project": ("convert", "import", "check"), "to-player": ("copy", "build", "package", "smoke", "suite")}
+STEP_NAMES = {"to-project": ("convert", "import", "check"), "to-player": ("copy", "build", "package", "smoke", "suite"),
+              "analyze": ("scan", "report")}
 
 
 def step_names():
@@ -20,6 +21,10 @@ def module_of(name):
         from . import to_player
 
         return to_player
+    if name == "analyze":
+        from . import analyze
+
+        return analyze
     fail("FLOW_UNKNOWN", name, "这个版本的 GREA 没有该流程。")
 
 
@@ -37,7 +42,7 @@ def resume(run, start=None, editor_path=None, detach=False):
     flow = opened(root)
     module = module_of(flow.document["flow"])
     flow.known_step(start)
-    if reason := settle(flow, editor_path):
+    if getattr(module, "EDITOR", True) and (reason := settle(flow, editor_path)):
         return module.blocked(reason, run=str(root), inferred=flow.document["inferred"])
     if not detach:
         return flow.run(start=start)

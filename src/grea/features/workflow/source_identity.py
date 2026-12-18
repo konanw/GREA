@@ -115,7 +115,7 @@ def _container(source):
         names, suffix = _wxapkg_names(source), ".wxapkg"
         if names is None:
             raise Stop("SOURCE_UNKNOWN", "无法识别这个文件。支持 wxapkg、APK 和解包后的目录。", evidence=[head[:16].hex()],
-                       next=["research", "inspect-target", "--path", str(source)])
+                       next=["analyze", "inspect-target", "--path", str(source)])
     if source.suffix.lower() != suffix:
         raise Stop("SOURCE_SUFFIX", f"内容是 {suffix[1:]} 包，但扩展名不是 {suffix}。请复制一份并改为 {suffix}。",
                    evidence=[source.name])
@@ -194,7 +194,7 @@ def _creator(source, names, declared):
             evidence.extend(_entry_evidence(name, raw, temporary))
     if not evidence:
         raise Stop("SOURCE_UNKNOWN", "没有找到 Cocos、Unity 等引擎的标记，无法判断来源。", evidence=names[:5],
-                   next=["research", "inspect-target", "--path", str(source)])
+                   next=["analyze", "inspect-target", "--path", str(source)])
     route = select(evidence, declared)
     profile, basis = declared, "declared" if declared else "evidence"
     if route is None:

@@ -831,7 +831,7 @@
     },
     {
       "name": "plan_workflow",
-      "description": "Select source/target-specific research, client or Go backend steps, dimensions and references; does not execute the plan.",
+      "description": "Select source/target-specific analysis, client or Go backend steps, dimensions and references; does not execute the plan.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -5002,5 +5002,5 @@
       }
     }
   ],
-  "sha256": "e57d7de49b94c3cbe9930c97d1f87aff2d2f90a00751dfba21a31dd4776eb691"
+  "sha256": "17e6d899a262c9733c4ecf54fc6b9dd67e9eabf40a99ae809525fa08464e05da"
 }

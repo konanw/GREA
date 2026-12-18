@@ -22,8 +22,10 @@ COMMON = (
         ("code", "draft", "把来源里的 JavaScript 代码导出为 C# 草稿"),
     )),
     ("分析材料", (
-        ("research", "inspect-target", "清点文件或目录的内容、大小和校验值"),
-        ("research", "research-report", "把调研证据整理成报告"),
+        ("workflow", "analyze", "一条命令从原包生成技术栈和量级分析报告"),
+        ("analyze", "scan-package", "识别原包的技术栈、平台信息和量级，结论附证据"),
+        ("analyze", "report", "把原包分析和分析判断汇成一份本地 HTML 报告"),
+        ("analyze", "inspect-target", "清点文件或目录的内容、大小和校验值"),
         ("code", "query-methods", "在来源代码里查方法"),
         ("evidence", "video-manifest", "登记录屏文件的校验值、时长和音轨"),
         ("evidence", "video-sheet", "从录屏抽取带时间的画面拼图"),
@@ -74,7 +76,6 @@ COMMON = (
         ("qa", "steps-check", "检查测试步骤写得对不对"),
         ("qa", "steps-stage", "生成在游戏内执行测试步骤的组件"),
         ("qa", "viewport-stage", "生成后台测试需要的视口组件"),
-        ("qa", "viewport-player", "生成固定画面尺寸的后台测试包"),
         ("qa", "player-run", "启动构建好的游戏做冒烟测试"),
         ("qa", "progression-suite", "按清单在后台批量运行测试"),
         ("qa", "ui-smoke-run", "逐个打开窗口做冒烟测试"),
@@ -102,6 +103,5 @@ COMMON = (
         ("system", "version", "查看版本号"),
         ("system", "doctor", "检查外部工具是否已安装"),
         ("system", "toolchain-check", "检查恢复和开发功能能否使用"),
-        ("system", "space-preview", "估算可以清理的磁盘空间，不删除文件"),
     )),
 )
