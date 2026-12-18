@@ -621,7 +621,7 @@ public static class GreaDevelopmentBatch {
         try {
             var file=JobPath();if(String.IsNullOrEmpty(file))throw new Exception("Explicit job required");
             job=JsonUtility.FromJson<Job>(File.ReadAllText(file));report=new Report{status="running",planSha256=job.planSha256,mode=job.mode,editorVersion=Application.unityVersion};
-            if(Application.unityVersion!="6000.6.2f1")throw new Exception("Unexpected native Editor version");
+            if(Application.unityVersion!="6000.7.1f1")throw new Exception("Unexpected native Editor version");
             if(Path.GetFullPath(job.projectRoot)!=Path.GetFullPath(Directory.GetCurrentDirectory()))throw new Exception("Target project identity mismatch");
             if(!String.IsNullOrEmpty(job.checkpointPolicy)) {
                 if(job.checkpointPolicy!="move-delta-v1"||job.steps==null||job.steps.Length==0||job.steps.Any(s=>s==null||s.kind!="asset.move"||String.IsNullOrEmpty(s.source)||String.IsNullOrEmpty(s.target)||s.source.EndsWith(".unity",StringComparison.OrdinalIgnoreCase)||s.target.EndsWith(".unity",StringComparison.OrdinalIgnoreCase))||

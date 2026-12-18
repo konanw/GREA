@@ -68,7 +68,7 @@ class IncrementalTests(unittest.TestCase):
             self.assertTrue(any(c['reason']=='modified-or-missing' for c in inc.diff_data(a,b)['manualConflicts']))
             (a/'assets/generated/new.txt').unlink();(a/'assets/generated/new.txt').symlink_to(b/'assets/generated/new.txt')
             with self.assertRaises(ParseError):inc.diff_data(a,b)
-            different=candidate(w/'outputs/different',{'Assets/Generated/a.txt':b'x'},profile='unity-6000.6.2f1-ugui')
+            different=candidate(w/'outputs/different',{'Assets/Generated/a.txt':b'x'},profile='unity-6000.7.1f1-ugui')
             with self.assertRaises(ParseError):inc.diff_data(b,different)
 
     def test_mid_apply_failure_rolls_back_and_records_recoverable_backup(self):
@@ -104,8 +104,8 @@ class IncrementalTests(unittest.TestCase):
     def test_unity_manual_scaffold_is_never_overwritten_or_adopted(self):
         with tempfile.TemporaryDirectory() as temp:
             w=Path(temp).resolve()
-            a=candidate(w/'outputs/a',{'Assets/Generated/a.txt':b'a','Assets/Manual/README.md':b'original'},profile='unity-6000.6.2f1-ugui')
-            b=candidate(w/'outputs/b',{'Assets/Generated/a.txt':b'b','Assets/Manual/README.md':b'new template'},profile='unity-6000.6.2f1-ugui')
+            a=candidate(w/'outputs/a',{'Assets/Generated/a.txt':b'a','Assets/Manual/README.md':b'original'},profile='unity-6000.7.1f1-ugui')
+            b=candidate(w/'outputs/b',{'Assets/Generated/a.txt':b'b','Assets/Manual/README.md':b'new template'},profile='unity-6000.7.1f1-ugui')
             inc.register(a,w);expected=sha(read(a/'manifest.json'))
             (a/'Assets/Manual/README.md').write_bytes(b'human work')
             inc.apply(a,b,expected,w/'dry',w)

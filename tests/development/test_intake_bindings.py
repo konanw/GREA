@@ -136,7 +136,7 @@ class BindingTests(unittest.TestCase):
         from .helpers import finish
         with tempfile.TemporaryDirectory() as d:
             s,t,p,doc=self.fixture(Path(d).resolve())
-            finish(s,dict(schemaVersion=1,targetProfile='unity-6000.6.2f1-ugui',namespace='neutral-source',native='verified',diagnostics=[]))
+            finish(s,dict(schemaVersion=1,targetProfile='unity-6000.7.1f1-ugui',namespace='neutral-source',native='verified',diagnostics=[]))
             origin=build_plan(s,t,p)['sourceOrigin'];self.assertEqual(origin['owningStatus'],'verified')
             self.assertEqual(origin['owningManifest']['sha256'],sha((s/'manifest.json').read_bytes()))
             (s/'Library').mkdir();(s/'Library/cache.txt').write_text('unowned working cache')
@@ -147,7 +147,7 @@ class BindingTests(unittest.TestCase):
         from .helpers import finish
         with tempfile.TemporaryDirectory() as d:
             root=Path(d).resolve();s,t,p,doc=self.fixture(root)
-            finish(s,dict(schemaVersion=1,targetProfile='unity-6000.6.2f1-ugui',namespace='neutral-source'))
+            finish(s,dict(schemaVersion=1,targetProfile='unity-6000.7.1f1-ugui',namespace='neutral-source'))
             result=preview(s,t,p,root/'plan');manifest=json.loads((s/'manifest.json').read_text());manifest['namespace']='changed-origin';write_json(s/'manifest.json',manifest)
             self.error('INTAKE_BINDING_PRECONDITION',execute,result['report'],result['planSha256'],root/'uncreated','unused')
             self.assertFalse((root/'uncreated').exists())

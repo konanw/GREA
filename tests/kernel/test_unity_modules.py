@@ -13,7 +13,7 @@ def project(root, manifest, lock=None):
 
 
 def test_scripts_and_saved_components_are_found(tmp_path):
-    root = project(tmp_path, {"com.unity.ugui": "2.6.0"})
+    root = project(tmp_path, {"com.unity.ugui": "2.7.0"})
     (root / "Assets/Hit.cs").write_text("class Hit { UnityEngine.Rigidbody2D body; }")
     (root / "Assets/Room.prefab").write_text("%YAML 1.1\n--- !u!82 &1\nAudioSource:\n--- !u!65 &2\nBoxCollider:\n")
     assert modules.used(root) == {modules.PHYSICS_2D: "Assets/Hit.cs", modules.AUDIO: "Assets/Room.prefab",
@@ -22,7 +22,7 @@ def test_scripts_and_saved_components_are_found(tmp_path):
 
 def test_modules_that_only_ugui_brought_in_are_undeclared(tmp_path):
     lock = {"com.unity.ugui": {}, modules.PHYSICS_2D: {}, "com.unity.modules.ui": {}}
-    root = project(tmp_path, {"com.unity.ugui": "2.6.0", modules.AUDIO: "1.0.0"}, lock)
+    root = project(tmp_path, {"com.unity.ugui": "2.7.0", modules.AUDIO: "1.0.0"}, lock)
     (root / "Assets/Hit.cs").write_text("class Hit { UnityEngine.BoxCollider2D box; UnityEngine.AudioSource a; }")
     assert modules.PHYSICS_2D in modules.resolved(root)
     assert modules.undeclared(root) == {modules.PHYSICS_2D: "Assets/Hit.cs"}

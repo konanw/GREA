@@ -73,7 +73,7 @@ class IntakeAssetReuseTests(unittest.TestCase):
             plan_raw = (json.dumps(plan, sort_keys=True, indent=2) + "\n").encode()
             plan_sha = sha(plan_raw)
             write(root / "batch-plan.json", plan_raw)
-            report = {"status": "verified", "planSha256": plan_sha, "editorVersion": "6000.6.2f1",
+            report = {"status": "verified", "planSha256": plan_sha, "editorVersion": "6000.7.1f1",
                       "completedSteps": 1, "assets": [asset_row]}
             write(root / "native-result.json", (json.dumps(report, sort_keys=True, indent=2) + "\n").encode())
             journal = {"status": "complete", "projectRoot": str(project), "planSha256": plan_sha,

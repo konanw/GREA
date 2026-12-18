@@ -26,7 +26,7 @@ from recovery.test_package import wxpackage
 
 from .sample import generate
 
-EDITOR = "6000.6.2f1"
+EDITOR = "6000.7.1f1"
 
 
 def cli(*args):

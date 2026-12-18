@@ -102,7 +102,7 @@ public static class GreaRecoveryAdoption {
         int code=1;
         try {
             var jobPath=Environment.GetEnvironmentVariable("GREA_RECOVERY_ADOPT_JOB");
-            if(Application.unityVersion!="6000.6.2f1")throw new Exception("Unexpected Unity version");
+            if(Application.unityVersion!="6000.7.1f1")throw new Exception("Unexpected Unity version");
             job=JsonUtility.FromJson<Job>(File.ReadAllText(jobPath));root=Path.GetFullPath(job.targetRoot).TrimEnd(Path.DirectorySeparatorChar);
             if(root!=Path.GetFullPath(Directory.GetParent(Application.dataPath).FullName).TrimEnd(Path.DirectorySeparatorChar))throw new Exception("Wrong target project");
             foreach(var op in job.operations) {

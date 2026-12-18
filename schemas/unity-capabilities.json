@@ -5,9 +5,9 @@
   "scope": "Combination observations describe static planning only; executable create-only generation is exposed separately. Named reference game evidence is scoped separately and never applied to arbitrary projects.",
   "combinations": [
     {
-      "id": "unity-6000.6.2f1-urp17.6-ugui2.6-macos-arm64-mono",
+      "id": "unity-6000.7.1f1-urp17.7-ugui2.7-macos-arm64-mono",
       "toolchain": {
-        "editorVersion": "6000.6.2f1",
+        "editorVersion": "6000.7.1f1",
         "renderPipeline": "urp",
         "ui": "ugui",
         "input": "legacy",
@@ -15,8 +15,8 @@
         "architecture": "arm64",
         "scriptingBackend": "Mono",
         "packages": {
-          "com.unity.render-pipelines.universal": "17.6.0",
-          "com.unity.ugui": "2.6.0"
+          "com.unity.render-pipelines.universal": "17.7.0",
+          "com.unity.ugui": "2.7.0"
         }
       },
       "assetBackend": "catalog",
@@ -25,7 +25,7 @@
         "version": "0.1.0"
       },
       "evidence": {
-        "editorAndPackageMetadata": "observed_on_2026-10-13",
+        "editorAndPackageMetadata": "observed_on_2026-12-18",
         "staticPlanning": "synthetic_tests",
         "editor": "not_run",
         "playMode": "not_run",
@@ -34,14 +34,14 @@
       }
     },
     {
-      "id": "unity-6000.6.2f1-builtin-recovered-assets",
+      "id": "unity-6000.7.1f1-builtin-recovered-assets",
       "template": {
         "id": "unity-recovered-assets",
         "version": "1.0.0"
       },
       "assetBackend": "resources",
       "toolchain": {
-        "editorVersion": "6000.6.2f1",
+        "editorVersion": "6000.7.1f1",
         "renderPipeline": "builtin",
         "ui": "ugui",
         "input": "legacy",
@@ -49,7 +49,7 @@
         "architecture": "arm64",
         "scriptingBackend": "Mono",
         "packages": {
-          "com.unity.ugui": "2.6.0"
+          "com.unity.ugui": "2.7.0"
         }
       },
       "scope": "Existing recovered asset collections only. Project-specific native receipts remain separate."
@@ -63,7 +63,7 @@
       "renderPipeline": "builtin",
       "ui": "ugui-tmp",
       "input": "input-system",
-      "editor": "6000.6.2f1",
+      "editor": "6000.7.1f1",
       "definition": "tools/unity/profiles/modern-ui/profile.json",
       "scope": "Opt-in sample preparation only; not a supported plan_unity_project generation override."
     }

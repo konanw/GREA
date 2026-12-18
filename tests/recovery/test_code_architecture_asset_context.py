@@ -38,7 +38,7 @@ class ArchitectureAssetContextTests(unittest.TestCase):
             target + '.meta': b'fileFormatVersion: 2\nguid: 0123456789abcdef0123456789abcdef\nPrefabImporter:\n',
             preview: b'%YAML 1.1\n--- !u!1 &77\nGameObject: {}\n',
             preview + '.meta': b'fileFormatVersion: 2\nguid: fedcba9876543210fedcba9876543210\nPrefabImporter:\n',
-            'Analysis/Readback/editor-readback.json': encoded({'status': 'partial', 'unityVersion': '6000.6.2f1',
+            'Analysis/Readback/editor-readback.json': encoded({'status': 'partial', 'unityVersion': '6000.7.1f1',
                 'nativeScope': 'source-node-subset', 'sourceGraphVerification': 'saved-source-node-subset',
                 'prefabGuid': 'fedcba9876543210fedcba9876543210', 'sceneGuid': '11111111111111111111111111111111',
                 'nodeCount': 1, 'missingScripts': 0, 'editableRoundtrip': True, 'sceneReopened': True,
@@ -54,7 +54,7 @@ class ArchitectureAssetContextTests(unittest.TestCase):
             path = candidate / rel
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(raw)
-        manifest_raw = encoded({'schemaVersion': 1, 'targetProfile': 'unity-6000.6.2f1-ugui',
+        manifest_raw = encoded({'schemaVersion': 1, 'targetProfile': 'unity-6000.7.1f1-ugui',
             'namespace': 'Fixture', 'scopeMode': 'whole-input', 'files': [
                 {'path': path, 'sha256': sha(raw), 'bytes': len(raw), 'owner': 'generated'}
                 for path, raw in files.items()]})

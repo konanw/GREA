@@ -149,7 +149,7 @@ class NativeProgressTests(unittest.TestCase):
             write_json(root/'Source/import'/PREFAB[:2]/(PREFAB+'.a.json'),normal(source))
             commands=[['inspect','--source',str(config),'--source-profile','cocos-2.4.15-bundle','--asset-index','2','--out',str(root/'Inspect')],
                 ['normalize','--manifest',str(root/'Inspect/source-manifest.json'),'--out',str(root/'IR')],
-                ['plan','--ir',str(root/'IR/ir.json'),'--namespace','progress-test','--target-profile','unity-6000.6.2f1-ugui','--out',str(root/'Plan')],
+                ['plan','--ir',str(root/'IR/ir.json'),'--namespace','progress-test','--target-profile','unity-6000.7.1f1-ugui','--out',str(root/'Plan')],
                 ['export','--plan',str(root/'Plan/plan.json'),'--out',str(root/'Candidate')]]
             for command in commands:
                 with contextlib.redirect_stdout(io.StringIO()):self.assertEqual(main(command),0)

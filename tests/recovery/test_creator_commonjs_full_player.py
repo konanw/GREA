@@ -16,7 +16,7 @@ from recovery.test_cocos38 import fixture38
 from recovery.test_creator_dynamic_canvas_player import _foreground_pid
 
 HERE=Path(__file__).resolve().parent
-EDITOR=os.environ.get('GREA_UNITY_EDITOR','/Applications/Unity/Hub/Editor/6000.6.2f1/Unity.app/Contents/MacOS/Unity')
+EDITOR=os.environ.get('GREA_UNITY_EDITOR','/Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents/MacOS/Unity')
 
 
 @pytest.mark.skipif(os.environ.get('GREA_RUN_UNITY_PLAYER_TESTS')!='1' or sys.platform!='darwin',

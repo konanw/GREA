@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 HELPER = ROOT / "src/grea/recovery/targets/UnityStaticSortVertexPrecision.cs"
-UNITY_EDITOR = Path("/Applications/Unity/Hub/Editor/6000.6.2f1/Unity.app/Contents")
+UNITY_EDITOR = Path("/Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents")
 UNITY_CSC = UNITY_EDITOR / "Resources/Scripting/DotNetSdk/sdk/8.0.318/Roslyn/bincore/csc.dll"
 UNITY_ENGINE = UNITY_EDITOR / "Resources/Scripting/Managed/UnityEngine"
 DOTNET = shutil.which("dotnet")
@@ -223,7 +223,7 @@ static class Check
 
 @unittest.skipUnless(DOTNET and UNITY_CSC.is_file() and
                      (UNITY_ENGINE / "UnityEngine.CoreModule.dll").is_file(),
-                     "Unity 6000.6.2f1 CoreModule and dotnet are required")
+                     "Unity 6000.7.1f1 CoreModule and dotnet are required")
 class UnityStaticSortVertexPrecisionTests(unittest.TestCase):
     def test_helper_against_unity_vector_and_matrix_types_without_editor(self):
         with tempfile.TemporaryDirectory() as temporary:

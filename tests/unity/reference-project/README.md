@@ -4,7 +4,7 @@ Collect five mint signals, pause/resume, finish a run, return to the menu and pl
 
 This source directory is maintained inside grea. Materialize it with `./bin/grea legacy unity_reference prepare --output <new-directory>` before opening: the helper embeds the canonical framework packages instead of maintaining duplicate implementations here. A distributed ZIP already contains those packages and needs no GREA checkout.
 
-Use **Unity 6000.6.2f1** with macOS support, URP 17.6.0, uGUI 2.6.0 and Test Framework 1.8.0. The Editor restores official dependencies using Packages/manifest.json and packages-lock.json. Library, Temp, local credentials and preinstalled private packages are not distributed. Do not open this unmaterialized repository directory directly in Unity.
+Use **Unity 6000.7.1f1** with macOS support, URP 17.7.0, uGUI 2.7.0 and Test Framework 1.8.0. The Editor restores official dependencies using Packages/manifest.json and packages-lock.json. Library, Temp, local credentials and preinstalled private packages are not distributed. Do not open this unmaterialized repository directory directly in Unity.
 
 From a restored project:
 

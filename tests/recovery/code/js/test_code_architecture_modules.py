@@ -145,8 +145,8 @@ class ArchitectureModuleWorkflowTests(unittest.TestCase):
         candidate = root / 'FrozenCandidate'
         (candidate / 'Packages').mkdir(parents=True)
         (candidate / 'ProjectSettings').mkdir()
-        package_raw = b'{"dependencies":{"com.unity.ugui":"2.6.0"}}\n'
-        version_raw = b'm_EditorVersion: 6000.6.2f1\n'
+        package_raw = b'{"dependencies":{"com.unity.ugui":"2.7.0"}}\n'
+        version_raw = b'm_EditorVersion: 6000.7.1f1\n'
         source = b'function recipe(){ return 7; }'
         source_path = 'SourceRecovery/Code/Source/Source.js'
         config_raw = b'{"items":[1,2]}'
@@ -159,7 +159,7 @@ class ArchitectureModuleWorkflowTests(unittest.TestCase):
         config_file = candidate / config_path
         config_file.parent.mkdir(parents=True, exist_ok=True)
         config_file.write_bytes(config_raw)
-        candidate_manifest = encoded({'schemaVersion': 1, 'targetProfile': 'unity-6000.6.2f1-ugui',
+        candidate_manifest = encoded({'schemaVersion': 1, 'targetProfile': 'unity-6000.7.1f1-ugui',
             'namespace': 'Demo', 'scopeMode': 'whole-input', 'files': [
                 {'path': 'Packages/manifest.json', 'sha256': sha(package_raw), 'bytes': len(package_raw), 'owner': 'generated'},
                 {'path': 'ProjectSettings/ProjectVersion.txt', 'sha256': sha(version_raw), 'bytes': len(version_raw), 'owner': 'generated'},

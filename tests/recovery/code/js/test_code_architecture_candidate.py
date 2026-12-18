@@ -31,8 +31,8 @@ class ArchitectureCandidateTests(unittest.TestCase):
             'Assets/Game/Content/Config/Base/values.json.meta': b'fileFormatVersion: 2\nguid: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n',
             'Assets/Game/Content/Scenes/Main.unity': b'%YAML 1.1\n',
             'Assets/Game/Content/Prefabs/Layout.prefab': b'--- !u!114 &1\nMonoBehaviour:\n  m_Script: {fileID: 11500000, guid: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb}\n',
-            'ProjectSettings/ProjectVersion.txt': b'm_EditorVersion: 6000.6.2f1\n',
-            'Packages/manifest.json': b'{"dependencies":{"com.unity.ugui":"2.6.0"}}\n',
+            'ProjectSettings/ProjectVersion.txt': b'm_EditorVersion: 6000.7.1f1\n',
+            'Packages/manifest.json': b'{"dependencies":{"com.unity.ugui":"2.7.0"}}\n',
             'Assets/Game/Scripts/Gameplay/OldDraft.cs': b'class OldDraft {}\n',
             'SourceRecovery/Code/old.js': b'function old() {}\n',
             'Assets/Game/Scripts/Presentation/Common/Layout/NativeLinearLayoutGroup.cs': b'public sealed class NativeLinearLayoutGroup {}\npublic sealed class NativeChildLayoutGroup {}\n',
@@ -44,7 +44,7 @@ class ArchitectureCandidateTests(unittest.TestCase):
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(raw)
             self.candidate_rows.append(dict(path=path, sha256=sha(raw), bytes=len(raw), owner='generated'))
-        manifest_raw = encoded(dict(schemaVersion=1, targetProfile='unity-6000.6.2f1-ugui',
+        manifest_raw = encoded(dict(schemaVersion=1, targetProfile='unity-6000.7.1f1-ugui',
                                     namespace='Fixture.Native', scopeMode='whole-input', files=self.candidate_rows))
         (self.candidate / 'manifest.json').write_bytes(manifest_raw)
         self.candidate_pin = sha(manifest_raw)
@@ -133,7 +133,7 @@ class ArchitectureCandidateTests(unittest.TestCase):
         root, manifest, files, digest = snapshot(self.output)
         verify(root, files)
         self.assertEqual(manifest['schemaVersion'], 1)
-        self.assertEqual(manifest['targetProfile'], 'unity-6000.6.2f1-ugui')
+        self.assertEqual(manifest['targetProfile'], 'unity-6000.7.1f1-ugui')
         self.assertEqual(manifest['namespace'], 'Fixture.Native')
         self.assertEqual(manifest['scopeMode'], 'whole-input')
         self.assertEqual(manifest['architectureSchemaVersion'], 'grea-recovery-native-architecture-candidate/1')
@@ -187,7 +187,7 @@ class ArchitectureCandidateTests(unittest.TestCase):
         self.assertFalse(self.output.exists())
 
     def _pin_candidate_update(self, module_source=None):
-        raw = encoded(dict(schemaVersion=1, targetProfile='unity-6000.6.2f1-ugui',
+        raw = encoded(dict(schemaVersion=1, targetProfile='unity-6000.7.1f1-ugui',
                            namespace='Fixture.Native', scopeMode='whole-input', files=self.candidate_rows))
         (self.candidate / 'manifest.json').write_bytes(raw)
         self.candidate_pin = sha(raw)
@@ -296,8 +296,8 @@ namespace Game.Domain.Core { public record PlayerState(int Coins); }'''
             '"/reference:', '"-reference:', '"/langversion:', '"-langversion:',
             '"/nostdlib', '"-nostdlib', '"/define:', '"-define:', '"/unsafe', '"-unsafe'))]
         refs = [line.split(':', 1)[1] for line in switches if line.startswith(('/reference:', '-reference:'))]
-        if not any('/Applications/Unity/Hub/Editor/6000.6.2f1/' in ref for ref in refs):
-            self.skipTest('Response does not pin Unity 6000.6.2f1 managed references')
+        if not any('/Applications/Unity/Hub/Editor/6000.7.1f1/' in ref for ref in refs):
+            self.skipTest('Response does not pin Unity 6000.7.1f1 managed references')
         if not any('/ref/netstandard2.1/' in ref for ref in refs):
             self.skipTest('Response does not pin netstandard2.1 reference assemblies')
         if any(not Path(ref).is_file() for ref in refs):

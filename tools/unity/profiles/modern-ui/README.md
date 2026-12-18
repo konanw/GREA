@@ -1,6 +1,6 @@
 # Modern UI v1（独立候选配方）
 
-Unity 6000.6.2f1 / uGUI 2.6.0（内含 TMP）/ Input System 1.20.0，macOS arm64 Mono。旧 legacy UI 配方保持独立；不会批量转换现有游戏。
+Unity 6000.7.1f1 / uGUI 2.7.0（内含 TMP）/ Input System 6.7.0（6000.7 内置），macOS arm64 Mono。旧 legacy UI 配方保持独立；不会批量转换现有游戏。
 
 1. `scripts/testing/prepare-modern-ui.py --output NEW_PROJECT --sample numeric-combat|grid-puzzle --font LICENSED_FONT` 创建自包含工程。字体来源、SHA 和许可由使用者明确；仓库不打包游戏字体。
 2. 首次导入后，通过 `unity assets import` 导入该工程已解析 UGUI 包中的 `Package Resources/TMP Essential Resources.unitypackage`。不得自行重建 TMP Shader/Settings。

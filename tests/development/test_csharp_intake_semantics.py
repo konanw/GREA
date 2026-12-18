@@ -12,7 +12,7 @@ class CSharpIntakeSemanticsTests(unittest.TestCase):
     def test_source_types_fields_dependencies_and_editor_domain(self):
         sdk = require_sdk()
         refs = list(sdk.references)
-        unity_editor_ref = Path("/Applications/Unity/Hub/Editor/6000.6.2f1/Unity.app/Contents/Resources/Scripting/Managed/UnityEngine/UnityEditor.CoreModule.dll")
+        unity_editor_ref = Path("/Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents/Resources/Scripting/Managed/UnityEngine/UnityEditor.CoreModule.dll")
         if unity_editor_ref.is_file():
             refs.append(str(unity_editor_ref))
         with tempfile.TemporaryDirectory(prefix="grea-development-semantic-fixture-") as temp:

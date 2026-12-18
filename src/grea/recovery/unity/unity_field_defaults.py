@@ -5,7 +5,7 @@ source layout lacks. It also writes the target serializedVersion, so the Editor 
 and never applies its own default: trails stop tiling, 2D colliders stop reporting contacts.
 
 FIELDS was measured, not transcribed: files in the 2019.4.40, 2020.3.48, 2021.3.30 and 2022.3.62 layouts
-were loaded and saved by Unity 6000.6.2f1. A row exists only when every source version that lacks the field
+were loaded and saved by Unity 6000.7.1f1. A row exists only when every source version that lacks the field
 gives the same nonzero value. Renamed fields (Rigidbody damping, PhysicsMaterial friction), references,
 packed arrays and fields whose upgraded value is 0 (m_ApplyActiveColorSpace) are deliberately absent.
 """

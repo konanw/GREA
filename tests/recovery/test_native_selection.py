@@ -46,7 +46,7 @@ def _fixture(tmp_path, monkeypatch):
         elif path == "Packages/packages-lock.json":
             data = b'{"dependencies":{"com.unity.ugui":{"version":"2.0.0"}}}\n'
         elif path == "ProjectSettings/ProjectVersion.txt":
-            data = b"m_EditorVersion: 6000.6.2f1\n"
+            data = b"m_EditorVersion: 6000.7.1f1\n"
         elif path.endswith(".cs"):
             template_root = Path(__file__).parents[2] / "src/grea/recovery/targets"
             if Path(path).name.startswith("UnitySpine"):
@@ -63,14 +63,14 @@ def _fixture(tmp_path, monkeypatch):
     for row in rows:
         if row["path"] == "Assets/Selected.prefab":
             row.update(sha256=sha(prefab), bytes=len(prefab))
-    manifest = dict(schemaVersion=1, targetProfile="unity-6000.6.2f1-ugui", namespace="fixture", files=rows)
+    manifest = dict(schemaVersion=1, targetProfile="unity-6000.7.1f1-ugui", namespace="fixture", files=rows)
     manifest_raw = (json.dumps(manifest, sort_keys=True) + "\n").encode()
     _put(root, "manifest.json", manifest_raw)
     native_rows = []
     for path in ("Assets/Selected.prefab", "Assets/Selected.prefab.meta"):
         data = (root / path).read_bytes()
         native_rows.append(dict(path=path, sha256=sha(data)))
-    rb = dict(unityVersion="6000.6.2f1", status="partial", missingScripts=0,
+    rb = dict(unityVersion="6000.7.1f1", status="partial", missingScripts=0,
               nativeScope="saved-source-node-subset", sourceGraphVerification="saved-source-node-subset",
               editableRoundtrip=True, sceneReopened=True, nativeFiles=native_rows)
     rb_raw = json.dumps(rb).encode()
@@ -164,7 +164,7 @@ def test_freeze_registers_unowned_package_lock_as_exact_supplemental_authority(t
 def test_freeze_records_normalized_unity_editor_revision(tmp_path, monkeypatch):
     root, manifest_sha, _ = _fixture(tmp_path, monkeypatch)
     path = "ProjectSettings/ProjectVersion.txt"
-    saved = b"m_EditorVersion: 6000.6.2f1\nm_EditorVersionWithRevision: 6000.6.2f1 (0123456789ab)\n"
+    saved = b"m_EditorVersion: 6000.7.1f1\nm_EditorVersionWithRevision: 6000.7.1f1 (0123456789ab)\n"
     _put(root, path, saved)
     rb = json.loads((root / "Analysis/Readback/editor-readback.json").read_text())
     rb_raw = json.dumps(rb).encode()

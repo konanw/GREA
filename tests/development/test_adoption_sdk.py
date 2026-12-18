@@ -75,8 +75,8 @@ class AdoptionSdkTests(unittest.TestCase):
         player = put_dll(incoming, PLAYER_DLL, PLAYER_GUID, "player")
         license_path = incoming / "Assets/Plugins/Spine38/LICENSE"; license_path.parent.mkdir(parents=True, exist_ok=True); license_path.write_text("MIT License\n")
         incoming_object=incoming/"Assets/Game/IncomingObject.asset";incoming_object.parent.mkdir(parents=True,exist_ok=True);incoming_object.write_text("serialized object fixture\n")
-        finish(incoming, dict(schemaVersion=1, targetProfile="unity-6000.6.2f1-ugui", namespace="game", projectLayout=LAYOUT_V2, scopeMode="whole-input", diagnostics=[]))
-        finish(target, dict(schemaVersion=1, targetProfile="unity-6000.6.2f1-ugui", namespace="game", projectLayout=LAYOUT_V2, scopeMode="whole-input", diagnostics=[]))
+        finish(incoming, dict(schemaVersion=1, targetProfile="unity-6000.7.1f1-ugui", namespace="game", projectLayout=LAYOUT_V2, scopeMode="whole-input", diagnostics=[]))
+        finish(target, dict(schemaVersion=1, targetProfile="unity-6000.7.1f1-ugui", namespace="game", projectLayout=LAYOUT_V2, scopeMode="whole-input", diagnostics=[]))
         return baseline, incoming, target, old, editor, player, ref
 
     def spec(self, root, incoming, target, old, editor, player, ref, *, bad_guid=False, mapped_script=False, retained_inactive_paths=None):
@@ -89,9 +89,9 @@ class AdoptionSdkTests(unittest.TestCase):
             return {"guid": guid, "sha256": digest_file(path), "metaSha256": digest_file(Path(str(path) + ".meta")),
                     "version": [1, 0, 0, 0], "culture": "neutral", "publicKeySha256": None, **new_info}
         spec = {
-            "schemaVersion": 1, "contract": "grea-development-sdk-migration/1", "unityVersion": "6000.6.2f1",
+            "schemaVersion": 1, "contract": "grea-development-sdk-migration/1", "unityVersion": "6000.7.1f1",
             "candidateManifestSha256": digest_file(incoming / "manifest.json"),
-            "targetAssetsSha256": sha(encoded(project_files(target, "unity-6000.6.2f1-ugui"))),
+            "targetAssetsSha256": sha(encoded(project_files(target, "unity-6000.7.1f1-ugui"))),
             "referenceCoverage": "all-sdk-references-in-adopted-assets",
             "licenses": [{"id": "spine", "root": "candidate", "path": "Assets/Plugins/Spine38/LICENSE", "sha256": digest_file(incoming / "Assets/Plugins/Spine38/LICENSE")}],
             "assemblies": [{"role": "spine-runtime", "assemblyName": "Spine.Unity", "licenseId": "spine", "monoScriptPolicy": "capture-before-preserve-and-pair-localids", "variants": [
@@ -200,10 +200,10 @@ class AdoptionSdkTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp).resolve();base,incoming,target,old,editor,player,ref=self.fixture(root)
             Path(str(old)+".meta").write_text("fileFormatVersion: 2\nguid: "+EDITOR_GUID+"\n")
-            finish(target,dict(schemaVersion=1,targetProfile="unity-6000.6.2f1-ugui",namespace="game",projectLayout=LAYOUT_V2,scopeMode="whole-input",diagnostics=[]))
+            finish(target,dict(schemaVersion=1,targetProfile="unity-6000.7.1f1-ugui",namespace="game",projectLayout=LAYOUT_V2,scopeMode="whole-input",diagnostics=[]))
             spec,expected=self.spec(root,incoming,target,old,editor,player,ref)
             doc=load(read(spec));before=doc["assemblies"][0]["variants"][0]["before"];before["roles"]=["native-required"]
-            doc["targetAssetsSha256"]=sha(encoded(project_files(target,"unity-6000.6.2f1-ugui")))
+            doc["targetAssetsSha256"]=sha(encoded(project_files(target,"unity-6000.7.1f1-ugui")))
             write_json(spec,doc);expected=digest_file(spec)
             plan=build_plan(incoming,target,base,sdk_migration=spec,expected_sdk_migration_sha256=expected)
             self.assertFalse(plan["conflicts"])
@@ -234,7 +234,7 @@ class AdoptionSdkTests(unittest.TestCase):
                 build_plan(incoming,target,base,sdk_migration=spec,expected_sdk_migration_sha256=digest_file(spec))
 
             player.write_bytes(old.read_bytes())
-            finish(incoming,dict(schemaVersion=1,targetProfile="unity-6000.6.2f1-ugui",namespace="game",projectLayout=LAYOUT_V2,scopeMode="whole-input",diagnostics=[]))
+            finish(incoming,dict(schemaVersion=1,targetProfile="unity-6000.7.1f1-ugui",namespace="game",projectLayout=LAYOUT_V2,scopeMode="whole-input",diagnostics=[]))
             spec,expected=self.spec(root,incoming,target,old,editor,player,ref)
             doc=load(read(spec));doc["assemblies"][0]["monoScriptPolicy"]="capture-before-preserve-and-attest-inactive-player"
             write_json(spec,doc)
@@ -275,7 +275,7 @@ class AdoptionSdkTests(unittest.TestCase):
             unity_guid=uuid.uuid5(uuid.NAMESPACE_URL,INACTIVE_UNITY).hex
             put_inactive_dll(target,INACTIVE_CSHARP,csharp_guid,name="Spine.Unity",type_name="Spine.Animation").write_bytes(editor.read_bytes())
             put_inactive_dll(target,INACTIVE_UNITY,unity_guid,name="Spine.Unity",type_name="SkeletonGraphic").write_bytes(editor.read_bytes())
-            finish(target,dict(schemaVersion=1,targetProfile="unity-6000.6.2f1-ugui",namespace="game",projectLayout=LAYOUT_V2,scopeMode="whole-input",diagnostics=[]))
+            finish(target,dict(schemaVersion=1,targetProfile="unity-6000.7.1f1-ugui",namespace="game",projectLayout=LAYOUT_V2,scopeMode="whole-input",diagnostics=[]))
 
             unpinned,sha_unpinned=self.spec(root,incoming,target,old,editor,player,ref)
             plan=build_plan(incoming,target,base,sdk_migration=unpinned,expected_sdk_migration_sha256=sha_unpinned)
@@ -301,17 +301,17 @@ class AdoptionSdkTests(unittest.TestCase):
             root=Path(temp).resolve();base,incoming,target,old,editor,player,ref=self.fixture(root)
             inactive_guid=uuid.uuid5(uuid.NAMESPACE_URL,INACTIVE_CSHARP).hex
             put_inactive_dll(target,INACTIVE_CSHARP,inactive_guid,name="Spine.Unity",type_name="Spine.Animation").write_bytes(editor.read_bytes())
-            finish(target,dict(schemaVersion=1,targetProfile="unity-6000.6.2f1-ugui",namespace="game",projectLayout=LAYOUT_V2,scopeMode="whole-input",diagnostics=[]))
+            finish(target,dict(schemaVersion=1,targetProfile="unity-6000.7.1f1-ugui",namespace="game",projectLayout=LAYOUT_V2,scopeMode="whole-input",diagnostics=[]))
             spec,expected=self.spec(root,incoming,target,old,editor,player,ref,retained_inactive_paths=[INACTIVE_CSHARP])
             dll=target/INACTIVE_CSHARP;meta=Path(str(dll)+".meta")
             meta.write_bytes(importer_meta(inactive_guid,"editor"))
-            finish(target,dict(schemaVersion=1,targetProfile="unity-6000.6.2f1-ugui",namespace="game",projectLayout=LAYOUT_V2,scopeMode="whole-input",diagnostics=[]))
+            finish(target,dict(schemaVersion=1,targetProfile="unity-6000.7.1f1-ugui",namespace="game",projectLayout=LAYOUT_V2,scopeMode="whole-input",diagnostics=[]))
             spec,expected=self.spec(root,incoming,target,old,editor,player,ref,retained_inactive_paths=[INACTIVE_CSHARP])
             with self.assertRaises(DevelopmentError):
                 build_plan(incoming,target,base,sdk_migration=spec,expected_sdk_migration_sha256=expected)
 
             meta.write_bytes(disabled_importer_meta(inactive_guid))
-            finish(target,dict(schemaVersion=1,targetProfile="unity-6000.6.2f1-ugui",namespace="game",projectLayout=LAYOUT_V2,scopeMode="whole-input",diagnostics=[]))
+            finish(target,dict(schemaVersion=1,targetProfile="unity-6000.7.1f1-ugui",namespace="game",projectLayout=LAYOUT_V2,scopeMode="whole-input",diagnostics=[]))
             spec,expected=self.spec(root,incoming,target,old,editor,player,ref,retained_inactive_paths=[INACTIVE_CSHARP])
             doc=load(read(spec));asset=incoming/"Assets/Game/IncomingObject.asset"
             doc["references"].append({"root":"candidate","assetPath":"Assets/Game/IncomingObject.asset","assetSha256":digest_file(asset),"objectLocalId":777,
@@ -328,7 +328,7 @@ class AdoptionSdkTests(unittest.TestCase):
                  "propertyPath":"skeletonDataAsset","action":"preserve",
                  "source":{"guid":EDITOR_GUID,"localId":456,"type":"Spine.Unity.SkeletonDataAsset"},
                  "canonical":{"guid":EDITOR_GUID,"localId":456,"type":"Spine.Unity.SkeletonDataAsset"}}
-            doc={"schemaVersion":1,"contract":"grea-development-sdk-migration/1","unityVersion":"6000.6.2f1",
+            doc={"schemaVersion":1,"contract":"grea-development-sdk-migration/1","unityVersion":"6000.7.1f1",
                  "candidateManifestSha256":"a"*64,"targetAssetsSha256":"b"*64,
                  "referenceCoverage":"all-sdk-references-in-adopted-assets","licenses":[],"assemblies":[],
                  "references":[dict(row,propertyPath=f"skeletonDataAsset[{i}]") for i in range(4055)]}

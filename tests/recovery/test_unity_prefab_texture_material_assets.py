@@ -51,7 +51,7 @@ class TextureMaterialPlannerTests(unittest.TestCase):
         for p in sorted(candidate.rglob('*')):
             if p.is_file():
                 rel=p.relative_to(candidate).as_posix(); raw=p.read_bytes(); files.append(dict(path=rel,sha256=sha(raw),bytes=len(raw)))
-        manifest=dict(contract='grea-recovery-unity-prefab-recovery/1',targetProfile='unity-6000.6.2f1-ugui',files=files)
+        manifest=dict(contract='grea-recovery-unity-prefab-recovery/1',targetProfile='unity-6000.7.1f1-ugui',files=files)
         write_json(candidate/'manifest.json',manifest)
         # 2x2 bottom-up source RGBA; export PNG is vertically flipped by the exporter.
         rgba=bytes([1,2,3,4, 5,6,7,8, 9,10,11,12, 13,14,15,16])

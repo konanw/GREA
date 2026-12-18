@@ -29784,7 +29784,7 @@
     {
       "module": "source",
       "action": "convert",
-      "usage": "usage: grea source convert [-h] [--unity-system-fonts {coretext}] [--native-unity-controls] [--source SOURCE] [--format {none,grea}] [--layout LAYOUT] [--source-family {auto,cocos,unity,laya,layaair,egret,eraget,custom,other}] [--provider-python PROVIDER_PYTHON] [--asset-ripper ASSET_RIPPER] [--unity-editable-shaders] [--provider-budget-seconds PROVIDER_BUDGET_SECONDS] [--unity-object-value-limit UNITY_OBJECT_VALUE_LIMIT] [--unity-container-value-limit UNITY_CONTAINER_VALUE_LIMIT] [--unity-texture-cache UNITY_TEXTURE_CACHE] [--unity-quarantine-invalid-textures] [--unity-dependency-manifest UNITY_DEPENDENCY_MANIFEST] [--unity-export-scope {reachable,all}] [--unity-prepared-textures UNITY_PREPARED_TEXTURES] [--unity-reuse-provider-export UNITY_REUSE_PROVIDER_EXPORT] [--unity-reuse-inspection UNITY_REUSE_INSPECTION] [--unity-code-evidence UNITY_CODE_EVIDENCE] [--unity-schema-manifest UNITY_SCHEMA_MANIFEST] [--code-source CODE_SOURCE] [--module-contract MODULE_CONTRACT] [--module-selectors MODULE_SELECTORS] [--configuration-table CONFIGURATION_TABLE] [--reuse-candidate REUSE_CANDIDATE] [--expected-candidate EXPECTED_CANDIDATE] [--numeric-code-contract NUMERIC_CODE_CONTRACT] [--reuse-source-stages REUSE_SOURCE_STAGES] [--input-set INPUT_SET] [--target {unity,unity6,unity-6000.6.2f1-ugui}] [--package] [--out OUT] [--resume RESUME] [--recipe RECIPE] [--offline] [--namespace NAMESPACE] [--source-profile PROFILE] [--asset-index ASSET_INDEX | --all-assets] [--dependency-source DEPENDENCY_SOURCE] [--evidence-source EVIDENCE_SOURCE] [--bindings BINDINGS] [--animation ANIMATION] [--native] [--native-out NATIVE_OUT] [--unity-editor UNITY_EDITOR] [--native-budget-seconds NATIVE_BUDGET_SECONDS] [--remote-manifest REMOTE_MANIFEST] [--remote-cache-root REMOTE_CACHE_ROOT] [--acquisition-out ACQUISITION_OUT] [--remote-budget-seconds REMOTE_BUDGET_SECONDS]",
+      "usage": "usage: grea source convert [-h] [--unity-system-fonts {coretext}] [--native-unity-controls] [--source SOURCE] [--format {none,grea}] [--layout LAYOUT] [--source-family {auto,cocos,unity,laya,layaair,egret,eraget,custom,other}] [--provider-python PROVIDER_PYTHON] [--asset-ripper ASSET_RIPPER] [--unity-editable-shaders] [--provider-budget-seconds PROVIDER_BUDGET_SECONDS] [--unity-object-value-limit UNITY_OBJECT_VALUE_LIMIT] [--unity-container-value-limit UNITY_CONTAINER_VALUE_LIMIT] [--unity-texture-cache UNITY_TEXTURE_CACHE] [--unity-quarantine-invalid-textures] [--unity-dependency-manifest UNITY_DEPENDENCY_MANIFEST] [--unity-export-scope {reachable,all}] [--unity-prepared-textures UNITY_PREPARED_TEXTURES] [--unity-reuse-provider-export UNITY_REUSE_PROVIDER_EXPORT] [--unity-reuse-inspection UNITY_REUSE_INSPECTION] [--unity-code-evidence UNITY_CODE_EVIDENCE] [--unity-schema-manifest UNITY_SCHEMA_MANIFEST] [--code-source CODE_SOURCE] [--module-contract MODULE_CONTRACT] [--module-selectors MODULE_SELECTORS] [--configuration-table CONFIGURATION_TABLE] [--reuse-candidate REUSE_CANDIDATE] [--expected-candidate EXPECTED_CANDIDATE] [--numeric-code-contract NUMERIC_CODE_CONTRACT] [--reuse-source-stages REUSE_SOURCE_STAGES] [--input-set INPUT_SET] [--target {unity,unity6,unity-6000.7.1f1-ugui}] [--package] [--out OUT] [--resume RESUME] [--recipe RECIPE] [--offline] [--namespace NAMESPACE] [--source-profile PROFILE] [--asset-index ASSET_INDEX | --all-assets] [--dependency-source DEPENDENCY_SOURCE] [--evidence-source EVIDENCE_SOURCE] [--bindings BINDINGS] [--animation ANIMATION] [--native] [--native-out NATIVE_OUT] [--unity-editor UNITY_EDITOR] [--native-budget-seconds NATIVE_BUDGET_SECONDS] [--remote-manifest REMOTE_MANIFEST] [--remote-cache-root REMOTE_CACHE_ROOT] [--acquisition-out ACQUISITION_OUT] [--remote-budget-seconds REMOTE_BUDGET_SECONDS]",
       "description": "Convert local sources into an isolated project candidate. Expanded inputs default to 2048 MiB per batch and 128 MiB per package entry. An explicit input set can set its combined budget.",
       "parameters": [
         {
@@ -30212,7 +30212,7 @@
           "choices": [
             "unity",
             "unity6",
-            "unity-6000.6.2f1-ugui"
+            "unity-6000.7.1f1-ugui"
           ],
           "default": null,
           "help": "Candidate engine/profile; every conversion targets Unity 6"
@@ -31589,7 +31589,7 @@
     {
       "module": "source",
       "action": "plan",
-      "usage": "usage: grea source plan [-h] --ir IR [--static-source-bundle STATIC_SOURCE_BUNDLE] [--expected-static-source-bundle EXPECTED_STATIC_SOURCE_BUNDLE] [--system-font-resolution SYSTEM_FONT_RESOLUTION] [--expected-system-font-resolution EXPECTED_SYSTEM_FONT_RESOLUTION] [--static-font-generation STATIC_FONT_GENERATION] [--expected-static-font-generation EXPECTED_STATIC_FONT_GENERATION] --namespace NAMESPACE [--bindings BINDINGS] [--animation ANIMATION] --target-profile {unity-6000.6.2f1-ugui} --output OUT",
+      "usage": "usage: grea source plan [-h] --ir IR [--static-source-bundle STATIC_SOURCE_BUNDLE] [--expected-static-source-bundle EXPECTED_STATIC_SOURCE_BUNDLE] [--system-font-resolution SYSTEM_FONT_RESOLUTION] [--expected-system-font-resolution EXPECTED_SYSTEM_FONT_RESOLUTION] [--static-font-generation STATIC_FONT_GENERATION] [--expected-static-font-generation EXPECTED_STATIC_FONT_GENERATION] --namespace NAMESPACE [--bindings BINDINGS] [--animation ANIMATION] --target-profile {unity-6000.7.1f1-ugui} --output OUT",
       "description": "",
       "parameters": [
         {
@@ -31730,7 +31730,7 @@
           "nargs": null,
           "repeatable": false,
           "choices": [
-            "unity-6000.6.2f1-ugui"
+            "unity-6000.7.1f1-ugui"
           ],
           "default": null
         },

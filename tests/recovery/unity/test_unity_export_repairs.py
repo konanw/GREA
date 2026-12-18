@@ -203,7 +203,7 @@ def test_check_counts_what_it_read_and_skips_an_unknown_source_version(project):
                                          reason="unknown --source-version: not-a-version")
     assert rows["materialCurves"]["examined"] == 1 and rows["spineTextures"]["examined"] == 1
     assert rows["missingReferences"]["examined"] == 4 and rows["clipPaths"]["examined"] == 1
-    assert check(project, versions=["6000.6.2f1"])["fieldDefaults"]["status"] in ("clean", "not_checked")
+    assert check(project, versions=["6000.7.1f1"])["fieldDefaults"]["status"] in ("clean", "not_checked")
 
 
 def test_spine_material_slots_are_read_in_the_exporter_layout_too(project):

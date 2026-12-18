@@ -15,7 +15,7 @@ def frozen_candidate(root, binding_inventory=None):
     report = 'Analysis/Code/Drafts/game.json'
     document = lambda value: json.dumps(value).encode()
     files = {
-        'ProjectSettings/ProjectVersion.txt': b'm_EditorVersion: 6000.6.2f1\n',
+        'ProjectSettings/ProjectVersion.txt': b'm_EditorVersion: 6000.7.1f1\n',
         'Assets/Game/Content/Config/Rules.json': b'{}',
         'Assets/Game/Content/Config/Rules.json.meta': b'fileFormatVersion: 2\nguid: 0123456789abcdef0123456789abcdef\n',
         'Assets/Game/Scripts/SourcePackage/Startup.cs': b'class Startup {}',
@@ -95,7 +95,7 @@ def test_unity_component_uses_importable_namespace(tmp_path):
 def test_playable_mode_keeps_scene_code_meta_and_bundled_service(tmp_path):
     source, runtime, output = (tmp_path / name for name in ('package', 'runtime', 'handoff'))
     identity, original = frozen_candidate(source)
-    files = {'ProjectSettings/ProjectVersion.txt': b'm_EditorVersion: 6000.6.2f1\n',
+    files = {'ProjectSettings/ProjectVersion.txt': b'm_EditorVersion: 6000.7.1f1\n',
              'ProjectSettings/EditorBuildSettings.asset': b'  m_Scenes:\n  - enabled: 1\n    path: Assets/Main.unity\n    guid: abcd\n',
              'Packages/manifest.json': b'{"dependencies":{}}',
              'Assets/Main.unity': b'saved scene', 'Assets/Main.unity.meta': b'guid: abcd',

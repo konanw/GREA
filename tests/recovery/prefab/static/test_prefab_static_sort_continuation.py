@@ -38,7 +38,7 @@ def _fixture(stage_root: Path):
     manifest_path.write_bytes(raw_manifest)
     manifest_sha = hashlib.sha256(raw_manifest).hexdigest()
     plan = {
-        "targetProfile": "unity-6000.6.2f1-ugui",
+        "targetProfile": "unity-6000.7.1f1-ugui",
         "namespace": DEFAULT_NAMESPACE,
         "sourceProfile": None,
         "sourceManifestPath": str(manifest_path),

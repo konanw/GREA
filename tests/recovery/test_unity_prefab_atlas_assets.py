@@ -114,7 +114,7 @@ Sprite:
         source="Assets/uiraw/renamed-source.asset", target="Assets/Relocated/neutral.asset",
         guid="1" * 32, kind="sprite", reason="neutral-fixture")]))
     manifest_sha = dump(candidate / "manifest.json", dict(contract="grea-recovery-unity-prefab-recovery/1",
-        sourceVersion="2021.3.30f1", targetProfile="unity-6000.6.2f1-ugui", files=[
+        sourceVersion="2021.3.30f1", targetProfile="unity-6000.7.1f1-ugui", files=[
             dict(path="Analysis/Evidence/source-graph.json", sha256=graph_sha, bytes=(candidate / "Analysis/Evidence/source-graph.json").stat().st_size),
             dict(path="Analysis/Evidence/source-inputs.json", sha256=inputs_sha, bytes=(candidate / "Analysis/Evidence/source-inputs.json").stat().st_size),
             dict(path="Analysis/Mappings/unity-relocation.json", sha256=relocation_sha, bytes=relocation_path.stat().st_size),

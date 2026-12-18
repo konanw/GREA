@@ -6,7 +6,7 @@ using UnityEngine;
 // Explicit repair for the owned LC1 sample. Not a source-engine converter.
 public static class NativeAdoption {
  public static void Import() {
-  if(Application.unityVersion!="6000.6.2f1" || File.Exists("Assets/Generated/Views/Candidate.prefab"))throw new Exception("Pinned fresh isolated candidate required");
+  if(Application.unityVersion!="6000.7.1f1" || File.Exists("Assets/Generated/Views/Candidate.prefab"))throw new Exception("Pinned fresh isolated candidate required");
   foreach(string path in Directory.GetFiles("Assets/Generated/Art","*.png")) {
    var importer=(TextureImporter)AssetImporter.GetAtPath(path);
    importer.textureShape=TextureImporterShape.Texture2D;importer.textureType=TextureImporterType.Sprite;importer.spriteImportMode=SpriteImportMode.Single;

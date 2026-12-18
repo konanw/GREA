@@ -13,17 +13,21 @@ Saved plans, manifests and projects record the version they were made with. Read
 import re
 from pathlib import Path
 
-UNITY_EDITOR = "6000.6.2f1"
+UNITY_EDITOR = "6000.7.1f1"
 """Exact Editor build that GREA installs, opens projects with and verifies against."""
 
 UNITY_LINE = UNITY_EDITOR.rsplit(".", 1)[0]
-"""Release line (``6000.6``): the minimum declared by GREA's own Unity packages."""
+"""Release line (``6000.7``): the minimum declared by GREA's own Unity packages."""
 
-UGUI_VERSION = "2.6.0"
+UGUI_VERSION = "2.7.0"
 """``com.unity.ugui`` (with TextMesh Pro) built into ``UNITY_EDITOR``."""
 
-URP_VERSION = "17.6.0"
+URP_VERSION = "17.7.0"
 """``com.unity.render-pipelines.universal`` built into ``UNITY_EDITOR``."""
+
+INPUT_SYSTEM_VERSION = "6.7.0"
+"""``com.unity.inputsystem`` built into ``UNITY_EDITOR``. Unity 6000.7 resolves any other requested version to this one
+without a message, so manifests name it as it is."""
 
 UNITY_PROFILE = f"unity-{UNITY_EDITOR}-ugui"
 """``targetProfile`` of generated Unity candidates and plans."""
@@ -34,7 +38,7 @@ PROJECT_VERSION_TEXT = f"m_EditorVersion: {UNITY_EDITOR}\n"
 PROJECT_VERSION_ERROR = "UNITY_PROJECT_VERSION"
 """Code of the failure for a project saved with another Unity version."""
 
-LAST_GREA_FOR = {}
+LAST_GREA_FOR = {"6000.6.2f1": "2.1.x"}
 """Unity Editor GREA used to target -> the last GREA release line that supports it."""
 
 _VERSION = re.compile(r"^m_EditorVersion: *(\S+)", re.M)

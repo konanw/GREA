@@ -48,7 +48,7 @@ class SpriteOutlinePipelineTests(unittest.TestCase):
         self.source = self.root / "source-stage"
         self.source.mkdir()
         self.plan = {
-            "targetProfile": "unity-6000.6.2f1-ugui",
+            "targetProfile": "unity-6000.7.1f1-ugui",
             "sourceManifestSha256": self.manifest_sha,
             "nodes": [{"sourceId": "fixture:prefab#node4"}],
             "components": [{"sourceId": "fixture:prefab#4", "type": "cc.Sprite",

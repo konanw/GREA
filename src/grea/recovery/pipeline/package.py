@@ -18,6 +18,7 @@ from grea.recovery.sources.code import modules, drafts
 from grea.recovery.targets import unity
 from grea.recovery.layout.standard import find_analysis
 from grea.kernel.legacy_names import DEFAULT_NAMESPACE
+from grea.kernel.unity_version import PROJECT_VERSION_TEXT, UGUI_VERSION, UNITY_PROFILE
 
 SCRIPT_SUFFIXES = {'.js', '.cjs', '.mjs', '.ts'}
 
@@ -78,9 +79,9 @@ def _write(root, relative, raw):
 
 
 def _base(root, profile, namespace):
-    _write(root,'ProjectSettings/ProjectVersion.txt',b'm_EditorVersion: 6000.6.2f1\n')
+    _write(root,'ProjectSettings/ProjectVersion.txt',PROJECT_VERSION_TEXT.encode())
     (root/'Packages').mkdir(parents=True)
-    write_json(root/'Packages/manifest.json',dict(dependencies={'com.unity.ugui':'2.6.0'}))
+    write_json(root/'Packages/manifest.json',dict(dependencies={'com.unity.ugui':UGUI_VERSION}))
     (root/'Assets/Game').mkdir(parents=True)
 
 
@@ -106,7 +107,7 @@ def convert_package(source, target, output, namespace=DEFAULT_NAMESPACE,offline=
         from grea.recovery.pipeline.package_code import declaration
         code_spec=declaration(code_contract,cocos_code_language)
         if resume_state or reuse_source_stages:fail('PACKAGE_CODE_FRESH_ONLY',str(code_contract),'Code projection currently requires fresh source stages')
-    if typed_modules and (target not in ('unity','unity6','unity-6000.6.2f1-ugui') or code_spec or resume_state):
+    if typed_modules and (target not in ('unity','unity6',UNITY_PROFILE) or code_spec or resume_state):
         fail('PACKAGE_MODULE_TARGET','$','Typed modules require a fresh Unity6 package candidate')
     selection=input_set(input_set_path) if input_set_path else None
     source=safe(input_set_path or source)
@@ -328,7 +329,7 @@ def convert_package(source, target, output, namespace=DEFAULT_NAMESPACE,offline=
                            closure_bytes=selection['maxInputBytes'] if directory_override else None)
         report['structuredRecovery']=structured
         full_drafts=[]
-        if target in ('unity','unity6','unity-6000.6.2f1-ugui'):
+        if target in ('unity','unity6',UNITY_PROFILE):
             stage='full-csharp-drafts'
             from grea.recovery.pipeline.package_modules import prepare_drafts, cached_drafts
             from grea.recovery.pipeline import package_startup
@@ -544,7 +545,7 @@ Remote packages absent from the supplied input remain unknown/missing. No downlo
             _write(project,'Docs/DEPENDENCIES.md',(f'''# Dependencies
 
 Target engine: {profile}; not bundled, installed, activated or validated by this export.
-Unity package seed: com.unity.ugui 2.6.0, matching the supported installed Editor builtin.
+Unity package seed: com.unity.ugui {UGUI_VERSION}, matching the supported installed Editor builtin.
 TMP Essential resources must resolve from this exact registered package and pass native shader/settings readback;
 Analysis/Readback/tmp-resources.json records the archive and asset identities. No alternate fonts or shaders are substituted.
 Creator uses its declared built-in importers.

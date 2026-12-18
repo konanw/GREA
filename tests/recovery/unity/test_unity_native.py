@@ -48,7 +48,7 @@ def fixture(root):
 
 
 def seal(root):
-    write_json(root/'recovery-manifest.json',dict(targetVersion='6000.6.2f1',validation={'editor':'not_run'},files=[dict(path=p.relative_to(root).as_posix(),bytes=p.stat().st_size,sha256=fingerprint(p))for p in sorted(root.rglob('*'))if p.is_file()and p.name!='recovery-manifest.json']))
+    write_json(root/'recovery-manifest.json',dict(targetVersion='6000.7.1f1',validation={'editor':'not_run'},files=[dict(path=p.relative_to(root).as_posix(),bytes=p.stat().st_size,sha256=fingerprint(p))for p in sorted(root.rglob('*'))if p.is_file()and p.name!='recovery-manifest.json']))
 
 
 class UnityNativeTests(unittest.TestCase):
@@ -103,7 +103,7 @@ class UnityNativeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t:
             root=Path(t).resolve();(root/'UnityProject').mkdir()
             conversion=dict(completed=True,validation=dict(editor='not_run'),format=dict(profile='none',applied=False))
-            settings=dict(candidate=root,output=root/'native',editors={'unity-6000.6.2f1-ugui':root/'Unity'},budget=1200)
+            settings=dict(candidate=root,output=root/'native',editors={'unity-6000.7.1f1-ugui':root/'Unity'},budget=1200)
             with patch('grea.recovery.unity.unity_native.execute',side_effect=ParseError('UNSUPPORTED','$','multiple classes')):
                 result=finish_conversion(conversion,settings,'grea')
             self.assertTrue(result['completed']);self.assertEqual(result['nativeExecution']['status'],'blocked');self.assertFalse((root/'native').exists())

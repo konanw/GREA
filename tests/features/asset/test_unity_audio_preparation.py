@@ -21,7 +21,7 @@ def preparation(tmp_path):
         sha256=digest(payload),channels=2,frequency=48000,length=1)],failures=[])))
     decoder=tmp_path/'ffmpeg';decoder.write_bytes(b'fixed decoder')
     return SimpleNamespace(source=str(source),receipt=str(receipt),expected_receipt=digest(receipt),
-        ffmpeg=str(decoder),expected_ffmpeg=digest(decoder),editor_version='6000.6.2f1',output=str(tmp_path/'out'))
+        ffmpeg=str(decoder),expected_ffmpeg=digest(decoder),editor_version='6000.7.1f1',output=str(tmp_path/'out'))
 
 
 def test_preparation_preserves_source_and_checks_pcm_format(tmp_path,monkeypatch):
@@ -63,7 +63,7 @@ def test_wrong_decoded_channel_count_is_not_success(tmp_path,monkeypatch):
 
 def native_args(tmp_path):
     p=tmp_path/'Unity';(p/'ProjectSettings').mkdir(parents=True)
-    (p/'ProjectSettings/ProjectVersion.txt').write_text('m_EditorVersion: 6000.6.2f1')
+    (p/'ProjectSettings/ProjectVersion.txt').write_text('m_EditorVersion: 6000.7.1f1')
     (p/'Assets').mkdir();audio=p/'Assets/test.wav';audio.write_bytes(b'wave')
     plan=tmp_path/'plan.json';plan.write_text(json.dumps(dict(records=[dict(target='Assets/test.wav',sha256=digest(audio))])))
     editor=tmp_path/'UnityEditor';editor.write_text('editor')

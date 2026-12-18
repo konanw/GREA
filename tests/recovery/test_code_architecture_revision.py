@@ -23,11 +23,11 @@ class ArchitectureRevisionTests(unittest.TestCase):
         self._write_source('Assets/Game/Content/Config/Base/values.json.meta',
                            b'fileFormatVersion: 2\nguid: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n',
                            owner='retained', sourceKind='candidate-resource')
-        self._write_source('Packages/manifest.json', b'{"dependencies":{"com.unity.ugui":"2.6.0"}}\n', owner='retained')
-        self._write_source('ProjectSettings/ProjectVersion.txt', b'm_EditorVersion: 6000.6.2f1\n', owner='retained')
+        self._write_source('Packages/manifest.json', b'{"dependencies":{"com.unity.ugui":"2.7.0"}}\n', owner='retained')
+        self._write_source('ProjectSettings/ProjectVersion.txt', b'm_EditorVersion: 6000.7.1f1\n', owner='retained')
         self.architecture_sha = 'b' * 64
         self.manifest_raw = encoded({
-            'schemaVersion': 1, 'targetProfile': 'unity-6000.6.2f1-ugui',
+            'schemaVersion': 1, 'targetProfile': 'unity-6000.7.1f1-ugui',
             'namespace': 'Fixture.NativeRevision', 'scopeMode': 'whole-input',
             'architectureSchemaVersion': 'grea-recovery-native-architecture-candidate/1',
             'status': 'partial', 'compileStatus': 'not_run', 'runtimeStatus': 'not_run',
@@ -193,7 +193,7 @@ namespace Game.Domain.Core {
         meta_raw = b'fileFormatVersion: 2\nguid: cccccccccccccccccccccccccccccccc\n'
         self._write_source(meta_path, meta_raw, owner='generated', sourceKind='existing-meta')
         self.manifest_raw = encoded({
-            'schemaVersion': 1, 'targetProfile': 'unity-6000.6.2f1-ugui',
+            'schemaVersion': 1, 'targetProfile': 'unity-6000.7.1f1-ugui',
             'namespace': 'Fixture.NativeRevision', 'scopeMode': 'whole-input',
             'architectureSchemaVersion': 'grea-recovery-native-architecture-candidate/1',
             'status': 'partial', 'compileStatus': 'not_run', 'runtimeStatus': 'not_run',

@@ -27,9 +27,9 @@ def prepare(output,sample,font,font_license=None):
     (output/'font-source.marker').write_text(asset.relative_to(output).as_posix(), encoding='utf-8')
     (output/'font-source.json').write_text(json.dumps({'sha256':hashlib.sha256(font.read_bytes()).hexdigest(),'source_name':font.name}), encoding='utf-8')
     (output/'modern-profile.marker').write_text(sample, encoding='utf-8')
-    dependencies={'com.unity.ugui':'2.6.0','com.unity.inputsystem':'1.20.0','com.unity.render-pipelines.universal':'17.6.0','com.unity.test-framework':'1.8.0','com.unity.modules.audio':'1.0.0','com.unity.modules.particlesystem':'1.0.0','com.unity.modules.animation':'1.0.0'}
+    dependencies={'com.unity.ugui':'2.7.0','com.unity.inputsystem':'6.7.0','com.unity.render-pipelines.universal':'17.7.0','com.unity.test-framework':'1.9.0','com.unity.modules.audio':'1.0.0','com.unity.modules.particlesystem':'1.0.0','com.unity.modules.animation':'1.0.0'}
     (output/'Packages/manifest.json').write_text(json.dumps({'dependencies':dependencies,'testables':[p.name for p in (output/'Packages').iterdir() if p.is_dir()]},indent=2), encoding='utf-8')
-    (output/'ProjectSettings').mkdir();(output/'ProjectSettings/ProjectVersion.txt').write_text('m_EditorVersion: 6000.6.2f1\n', encoding='utf-8')
+    (output/'ProjectSettings').mkdir();(output/'ProjectSettings/ProjectVersion.txt').write_text('m_EditorVersion: 6000.7.1f1\n', encoding='utf-8')
     snapshot={p.relative_to(output).as_posix():hashlib.sha256(p.read_bytes()).hexdigest() for p in output.rglob('*') if p.is_file()}
     (output/'prepared-inputs.json').write_text(json.dumps(snapshot,indent=2), encoding='utf-8');return {'project':str(output),'profile':'modern-ui-v1','sample':sample,'unityExecuted':False}
 

@@ -37,7 +37,7 @@ class EnginePlanTests(unittest.TestCase):
    c,t,s=self.fixture(Path(tmp));meta=c/'Assets/Candidate/Panel.txt.meta';meta.write_bytes(meta.read_bytes()+b'external: '+P)
    # Re-seal only the synthetic static candidate, never a native asset.
    from .helpers import finish
-   finish(c,dict(schemaVersion=1,targetProfile='unity-6000.6.2f1-ugui',namespace='test-game',projectLayout=LAYOUT_V2,scopeMode='whole-input',diagnostics=[]))
+   finish(c,dict(schemaVersion=1,targetProfile='unity-6000.7.1f1-ugui',namespace='test-game',projectLayout=LAYOUT_V2,scopeMode='whole-input',diagnostics=[]))
    from grea.kernel.io import load, write_json, sha
    doc=load(s.read_bytes());doc['candidateManifestSha256']=sha((c/'manifest.json').read_bytes());write_json(s,doc)
    with self.assertRaises(DevelopmentError) as e:build_plan(c,t,s)

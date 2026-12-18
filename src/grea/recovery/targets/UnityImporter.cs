@@ -505,7 +505,7 @@ public static partial class GreaRecoveryImporter
     }
     static bool TmpFilesPresent() {return File.Exists(bitmap) && File.Exists(distance) && File.Exists(mobile) && File.Exists(settings);}
     static string ResolveTmpArchive(TmpResourceSpec spec) {
-        if(spec==null || spec.importMode!="package-completion-callback" || spec.packageName!="com.unity.ugui" || spec.packageVersion!="2.6.0" || spec.resource!="Package Resources/TMP Essential Resources.unitypackage")
+        if(spec==null || spec.importMode!="package-completion-callback" || spec.packageName!="com.unity.ugui" || spec.packageVersion!="2.7.0" || spec.resource!="Package Resources/TMP Essential Resources.unitypackage")
             throw new InvalidOperationException("TMP_RESOURCE_CONTRACT_MISMATCH: regenerate the supported candidate");
         var package=UnityEditor.PackageManager.PackageInfo.FindForAssetPath("Packages/com.unity.ugui/package.json");
         if(package==null || string.IsNullOrEmpty(package.resolvedPath))
@@ -548,8 +548,8 @@ public static partial class GreaRecoveryImporter
     }
 
     static void ValidateEditorContext(bool createScene=true) {
-        if (Application.unityVersion != "6000.6.2f1")
-            throw new InvalidOperationException("Candidate requires Unity 6000.6.2f1; no automatic version migration");
+        if (Application.unityVersion != "6000.7.1f1")
+            throw new InvalidOperationException("Candidate requires Unity 6000.7.1f1; no automatic version migration");
         if (EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling)
             throw new InvalidOperationException("Editor must be idle");
         if (createScene && (File.Exists(PrefabPath) || File.Exists(ScenePath) || File.Exists(BootstrapPath)))

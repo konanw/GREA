@@ -13,7 +13,7 @@ def inputs(tmp_path):
     report=tmp_path/'audit/draft-audit.json'
     template=tmp_path/'template'
     (template/'ProjectSettings').mkdir(parents=True)
-    (template/'ProjectSettings/ProjectVersion.txt').write_text('m_EditorVersion: 6000.6.2f1\n')
+    (template/'ProjectSettings/ProjectVersion.txt').write_text('m_EditorVersion: 6000.7.1f1\n')
     (template/'Packages').mkdir()
     (template/'Packages/manifest.json').write_text('{"dependencies":{}}')
     return candidate,report,template

@@ -22,7 +22,7 @@ from grea.recovery.targets import unity
 REPO = Path(__file__).resolve().parents[2]
 UNITY_RESOURCES = Path(os.environ.get(
     "GREA_RECOVERY_GREA65_UNITY_RESOURCES",
-    "/Applications/Unity/Hub/Editor/6000.6.2f1/Unity.app/Contents/Resources",
+    "/Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents/Resources",
 )).resolve()
 UNITY_CSC = UNITY_RESOURCES / "Scripting/DotNetSdk/sdk/8.0.318/Roslyn/bincore/csc.dll"
 UNITY_REFERENCE_RESPONSE_ENV = os.environ.get("GREA_RECOVERY_GREA65_UNITY_REFERENCE_RESPONSE")
@@ -100,14 +100,14 @@ def _manifest_sources(project: Path) -> list[Path]:
 
 
 def _standard_references(*, reference_root: Path | None = None) -> list[Path]:
-    """Build the pinned Unity 6000.6.2f1 + uGUI/TMP reference set.
+    """Build the pinned Unity 6000.7.1f1 + uGUI/TMP reference set.
 
     The existing Unity compiler response contributes only editor-install refs;
     project ScriptAssemblies are explicitly selected from the named reference
     root so case 1/2 cannot inherit a Spine DLL from an unrelated project.
     """
     if not UNITY_CSC.is_file():
-        pytest.skip("fixed Unity 6000.6.2f1 Roslyn response/compiler is unavailable")
+        pytest.skip("fixed Unity 6000.7.1f1 Roslyn response/compiler is unavailable")
     reference_root = reference_root or STANDARD_REFERENCE_ROOT
     if reference_root is None or not reference_root.is_dir():
         pytest.skip("set GREA_RECOVERY_GREA65_STANDARD_REFERENCE_ROOT to the no-Spine Unity project's Library/ScriptAssemblies")

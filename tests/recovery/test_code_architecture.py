@@ -23,7 +23,7 @@ class ArchitectureStageTests(unittest.TestCase):
         for path,raw in files.items():
             p=self.root/path;p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(raw)
             rows.append(dict(path=path,sha256=sha(raw),bytes=len(raw),owner='generated'))
-        self.manifest=encoded(dict(schemaVersion=1,targetProfile='unity-6000.6.2f1-ugui',namespace='own-source',files=rows))
+        self.manifest=encoded(dict(schemaVersion=1,targetProfile='unity-6000.7.1f1-ugui',namespace='own-source',files=rows))
         (self.root/'manifest.json').write_bytes(self.manifest);self.pin=sha(self.manifest)
 
     def test_catalog_preserves_every_source_byte_and_exact_registered_members(self):

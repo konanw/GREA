@@ -71,7 +71,7 @@ def test_native_import_records_generated_metadata_once_and_can_freeze(tmp_path):
     script = next(path for path in originals if path.startswith('Assets/Game/Scripts/SourcePackage/') and path.endswith('.cs'))
     now = datetime.now(timezone.utc)
     stamp = lambda minutes: (now + timedelta(minutes=minutes)).strftime('%Y-%m-%dT%H:%M:%SZ')
-    editor = os.environ.get('GREA_UNITY_EDITOR', '/Applications/Unity/Hub/Editor/6000.6.2f1/Unity.app/Contents/MacOS/Unity')
+    editor = os.environ.get('GREA_UNITY_EDITOR', '/Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents/MacOS/Unity')
     out = tmp_path / 'native'
     cmd = [str(Path(sys.executable).parent / 'grea'), 'project', 'native-import', '--candidate', str(candidate),
            '--expected-manifest', hashlib.sha256(raw_manifest).hexdigest(), '--output', str(out),

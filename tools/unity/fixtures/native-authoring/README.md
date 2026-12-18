@@ -2,7 +2,7 @@
 
 本目录仅含独立合成输入与断言，不包含游戏代码/素材。`Enemy` 是 int key/有范围数值表，`Hint` 是 string key/bool/可空 string 表；后者专门验证 null 与空串保存后仍能区分。
 
-在明确授权的隔离 Unity 工程中执行。实测 Editor 6000.6.2f1、macOS arm64/Mono；项目需启用内置 `com.unity.modules.animation: 1.0.0`、测试框架，不能用 Editor 能编译推断 Player 运行模块齐全。准备一个自有 2×3 RGBA 色块 atlas.png，颜色从左上按行依次为 red/green、blue/yellow、magenta/cyan；运行两个 config candidate 和 native prepare。
+在明确授权的隔离 Unity 工程中执行。实测 Editor 6000.6.2f1（6000.7.1f1 上没有重跑）、macOS arm64/Mono；项目需启用内置 `com.unity.modules.animation: 1.0.0`、测试框架，不能用 Editor 能编译推断 Player 运行模块齐全。准备一个自有 2×3 RGBA 色块 atlas.png，颜色从左上按行依次为 red/green、blue/yellow、magenta/cyan；运行两个 config candidate 和 native prepare。
 
 将两张 Table 与 NativeProofReceiver 放同一 `Own.Runtime` asmdef；两张 Import、NativeProofEditor、两个产品 audit/converter 放 Editor 编译域。authoring 候选保留在 Assets 外。`NativeProofEditor.Create` 使用 `-greaFixture` 指向含 Enemy/Hint/native 候选的父目录，同时接受产品转换器的 request/root/receipt 参数；目标为 `Assets/NativeOwned`。`ReadAndEdit` 验证 Sprite 像素/九宫格、类型化表、非单位 scale、曲线/事件/循环后，把 x 曲线终点从 4 人工改为 8 并创建 Scene/Resources Prefab。`Reopen` 在新的 Editor 进程验证保存保持。
 

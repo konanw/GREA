@@ -9,7 +9,7 @@ import sys
 from grea.development import __version__
 
 from grea.contracts.command import StageActions
-from grea.kernel.unity_version import UNITY_EDITOR
+from grea.kernel.unity_version import INPUT_SYSTEM_VERSION, UNITY_EDITOR
 
 actions = StageActions("development")
 
@@ -425,28 +425,28 @@ def capabilities():
         dict(
             id="qa.virtual-bind",
             state="requires_provider",
-            provider=f"macOS Unity{UNITY_EDITOR}/InputSystem1.20.1 explicit development companion",
+            provider=f"macOS Unity{UNITY_EDITOR}/InputSystem{INPUT_SYSTEM_VERSION} explicit development companion",
             effects="owned-application-internal-virtual-device-only",
             verification="neutral real Player click/drag/scroll/idle/disconnect/stop verified; natural human parallel and formal consumer separate; no native fallback",
         ),
         dict(
             id="qa.virtual-input",
             state="requires_provider",
-            provider=f"macOS Unity{UNITY_EDITOR}/InputSystem1.20.1 explicit development companion",
+            provider=f"macOS Unity{UNITY_EDITOR}/InputSystem{INPUT_SYSTEM_VERSION} explicit development companion",
             effects="owned-application-internal-virtual-device-only",
             verification="neutral real Player click/drag/scroll/idle/disconnect/stop verified; natural human parallel and formal consumer separate; no native fallback",
         ),
         dict(
             id="qa.virtual-status",
             state="requires_provider",
-            provider=f"macOS Unity{UNITY_EDITOR}/InputSystem1.20.1 explicit development companion",
+            provider=f"macOS Unity{UNITY_EDITOR}/InputSystem{INPUT_SYSTEM_VERSION} explicit development companion",
             effects="owned-application-internal-virtual-device-only",
             verification="neutral real Player click/drag/scroll/idle/disconnect/stop verified; natural human parallel and formal consumer separate; no native fallback",
         ),
         dict(
             id="qa.virtual-stop",
             state="requires_provider",
-            provider=f"macOS Unity{UNITY_EDITOR}/InputSystem1.20.1 explicit development companion",
+            provider=f"macOS Unity{UNITY_EDITOR}/InputSystem{INPUT_SYSTEM_VERSION} explicit development companion",
             effects="owned-application-internal-virtual-device-only",
             verification="neutral real Player click/drag/scroll/idle/disconnect/stop verified; natural human parallel and formal consumer separate; no native fallback",
         ),

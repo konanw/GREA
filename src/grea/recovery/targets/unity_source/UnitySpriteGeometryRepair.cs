@@ -91,7 +91,7 @@ namespace Grea.UnitySource
                 var job = JsonUtility.FromJson<Job>(new UTF8Encoding(false, true).GetString(bytes));
                 string project = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
                 if (job == null || job.schemaVersion != 1 || job.contract != "grea-recovery-unity-sprite-geometry-job/1" ||
-                    job.targetUnityVersion != "6000.6.2f1" || Application.unityVersion != job.targetUnityVersion ||
+                    job.targetUnityVersion != "6000.7.1f1" || Application.unityVersion != job.targetUnityVersion ||
                     Path.GetFullPath(job.projectRoot) != project || job.assets == null || job.assets.Length < 1 || job.assets.Length > 64)
                     throw new InvalidOperationException("Geometry job/project/Editor identity differs");
                 bool cold = report.phase == "read";

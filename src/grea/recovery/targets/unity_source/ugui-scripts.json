@@ -30,7 +30,6 @@
       "UnityEngine.EventSystems.PhysicsRaycaster": "c49b4cc203aa6414fae5c798d1d0e7d6",
       "UnityEngine.EventSystems.PointerInputModule": "cbab8835092323a4389f2dc7d8f6c781",
       "UnityEngine.EventSystems.StandaloneInputModule": "4f231c4fb786f3946a6b90b886c48677",
-      "UnityEngine.EventSystems.TouchInputModule": "2d49b7c1bcd2e07499844da127be038d",
       "UnityEngine.EventSystems.UIBehaviour": "0aaa057ce5566e940b18a0ccd0344693",
       "UnityEngine.UI.AspectRatioFitter": "86710e43de46f6f4bac7c8e50813a599",
       "UnityEngine.UI.BaseMeshEffect": "718966f960cb50643986195e5fe953ca",
@@ -67,6 +66,6 @@
     }
   },
   "package": "com.unity.ugui",
-  "unityVersion": "6000.6.2f1",
-  "version": "2.6.0"
+  "unityVersion": "6000.7.1f1",
+  "version": "2.7.0"
 }

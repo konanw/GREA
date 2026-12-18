@@ -110,7 +110,7 @@ def test_worker_rejects_source_drift_object_drift_missing_schema_and_bad_version
         with unittest.TestCase().assertRaisesRegex(ValueError, "Serialized file SHA256 drift"):
             extract(job)
         job["wantedObjects"][0]["serializedFileSha256"] = serialized_sha
-        env.assets[0].unity_version = "6000.6.2f1"
+        env.assets[0].unity_version = "6000.7.1f1"
         with unittest.TestCase().assertRaisesRegex(ValueError, "Unsupported source Unity version"):
             extract(job)
         env.assets[0].unity_version = "2021.3.30f1"

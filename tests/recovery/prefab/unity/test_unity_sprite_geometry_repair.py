@@ -24,7 +24,7 @@ def fixture(tmp_path):
     project = tmp_path / "project"
     (project / "Assets").mkdir(parents=True)
     (project / "ProjectSettings").mkdir()
-    (project / "ProjectSettings/ProjectVersion.txt").write_text("m_EditorVersion: 6000.6.2f1\n")
+    (project / "ProjectSettings/ProjectVersion.txt").write_text("m_EditorVersion: 6000.7.1f1\n")
     source, render = source_geometry()
     key = [{"data[0]": 1, "data[1]": 2, "data[2]": 3, "data[3]": 4}, 21300000]
     source.update(m_RenderDataKey=key, m_SpriteAtlas={"fileId": "0", "pathId": "700"})

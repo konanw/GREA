@@ -13,7 +13,7 @@ from grea.recovery.pipeline.creator_spine43 import provider
 def test_native_spine43_pose_cache(tmp_path):
     root = Path(__file__).resolve().parents[2]
     runtime = provider()
-    editor = Path(os.environ.get('UNITY_EDITOR_CONTENTS', '/Applications/Unity/Hub/Editor/6000.6.2f1/Unity.app/Contents'))
+    editor = Path(os.environ.get('UNITY_EDITOR_CONTENTS', '/Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents'))
     core = editor / 'Resources/Scripting/Managed/UnityEngine/UnityEngine.CoreModule.dll'
     dotnet = shutil.which('dotnet')
     if not (dotnet and core.is_file() and runtime and (runtime / 'spine-csharp').is_dir()):

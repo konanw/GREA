@@ -20,7 +20,7 @@ from recovery.test_cocos38 import fixture38
 from recovery.test_cocos38_prefabs import info, patch, placeholder, ref, target, value
 
 
-EDITOR = '/Applications/Unity/Hub/Editor/6000.6.2f1/Unity.app/Contents/MacOS/Unity'
+EDITOR = '/Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents/MacOS/Unity'
 IMPORT_PLAN = 'Assets/Game/Editor/Conversion/import-plan.json'
 HOST = '00000000-0000-4000-8000-000000000041'
 VARIANT = '00000000-0000-4000-8000-000000000042'

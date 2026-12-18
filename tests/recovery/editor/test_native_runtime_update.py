@@ -25,7 +25,7 @@ class NativeRuntimeUpdateTests(unittest.TestCase):
             self.add('Assets/Runtime/' + name + '.meta', f'fileFormatVersion: 2\nguid: {index + 1:032x}\n'.encode())
         self.add('Assets/UI.prefab', b'%YAML 1.1\n--- !u!1 &100\nGameObject: {m_Name: Example}\n')
         self.add('Assets/UI.prefab.meta', b'fileFormatVersion: 2\nguid: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n')
-        self.manifest = dict(schemaVersion=1, targetProfile='unity-6000.6.2f1-ugui', namespace='neutral',
+        self.manifest = dict(schemaVersion=1, targetProfile='unity-6000.7.1f1-ugui', namespace='neutral',
             sourceNativeReadbackSha256='b' * 64, selection={'prefabs': ['Assets/UI.prefab']}, files=self.files)
 
     def add(self, path, raw):

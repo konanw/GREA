@@ -30,7 +30,7 @@ class StaticAssetCompletionTests(unittest.TestCase):
         path.write_bytes(raw)
         return raw
 
-    def _fixture(self, root, target_profile="unity-6000.6.2f1-ugui"):
+    def _fixture(self, root, target_profile="unity-6000.7.1f1-ugui"):
         original = root / "original"
         source_root = original / "cdn/remote/gameAsset"
         cache_root = original / "resource-cache"

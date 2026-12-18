@@ -11,7 +11,7 @@ from grea.recovery.sources.compiled import ParseError
 from grea.recovery.unity.unity_code_sources import MAX_SOURCE_BYTES, inspect
 
 
-UNITY_CSC = Path("/Applications/Unity/Hub/Editor/6000.6.2f1/Unity.app/Contents/Resources/Scripting/DotNetSdk/sdk/8.0.318/Roslyn/bincore/csc.dll")
+UNITY_CSC = Path("/Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents/Resources/Scripting/DotNetSdk/sdk/8.0.318/Roslyn/bincore/csc.dll")
 UNITY_RESPONSE = Path(__file__).resolve().parents[3] / ".private/v050-resources-20261026/clip-compile.rsp"
 ILSPY = Path(__file__).resolve().parents[3] / "grea/bin/ilspy"
 DOTNET = shutil.which("dotnet")
@@ -39,7 +39,7 @@ FIXTURE = """namespace GreaRecoveryFixture.Economy {
 
 
 @unittest.skipUnless(UNITY_CSC.is_file() and UNITY_RESPONSE.is_file() and ILSPY.is_file() and DOTNET,
-                     "Unity 6000.6.2f1 SDK and registered ILSpy provider are required for the legal Mono fixture")
+                     "Unity 6000.7.1f1 SDK and registered ILSpy provider are required for the legal Mono fixture")
 class UnityCodeSourceTests(unittest.TestCase):
     def _compile_fixture(self, root: Path) -> tuple[Path, str]:
         source = root / "OrderModule.cs"

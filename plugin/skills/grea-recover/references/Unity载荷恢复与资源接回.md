@@ -8,7 +8,7 @@
 
 用 `grea source convert --source-family unity --target unity6` 转换原容器。通过 `--unity-schema-manifest` 提供固定摘要的同布局供体，或清单内绑定该资源的 IL2CPP 字段元数据。对于序列化文件版本 22，每种脚本类型都有可复核布局时，转换器生成派生输入，复查源对象字节、外部文件表、资源流和字段读值，再交给工程导出器。无法覆盖的文件及原因记入 `exportTrees[].gaps`。显式复用旧 provider 导出会沿用其原输入。
 
-追加 `--native --unity-editor <Unity可执行文件> --native-out <新目录>` 可在 Unity 6000.6.2f1 上验收。转换器将匹配的 uGUI 和 TextMeshPro 脚本绑定到固定包，将有元数据证明的自定义字段及继承关系写成可编译声明。Editor 核对场景组件、Prefab 层级与同类型组件序号、独立资产的 GUID 和局部 ID，保存后退出，再启动独立 Editor 进程核对字段、引用及持久监听槽位。
+追加 `--native --unity-editor <Unity可执行文件> --native-out <新目录>` 可在 Unity 6000.7.1f1 上验收。转换器将匹配的 uGUI 和 TextMeshPro 脚本绑定到固定包，将有元数据证明的自定义字段及继承关系写成可编译声明。Editor 核对场景组件、Prefab 层级与同类型组件序号、独立资产的 GUID 和局部 ID，保存后退出，再启动独立 Editor 进程核对字段、引用及持久监听槽位。
 
 `--native-out` 下的 `UnityProject` 是保存重开的工程。`execution-result.json` 分布局来源统计，`field-verification.json` 逐对象列出结果。`nativeFields` 只计两次读回都完整匹配的顶层字段。`fieldsWithCompatibility` 表示字段含目标版本已移除的标量或空数组，原值随对应 ScriptableObject 的子资产保存。未知引用、数值变化和进程日志诊断单独记录。原方法、监听触发及玩法运行需要各自的证据。
 
@@ -46,7 +46,7 @@ grea asset check-conversion --project /absolute/UnityProject --source-version 20
 
 `grea asset use-package-tmp-shaders` 把还原的 TextMesh Pro Shader 换成工程当前 TMP 版本自带的同名 Shader。Unity 6 的 TMP（`com.unity.ugui` 2.x）把字形的 SDF 缩放从第二套 UV 的 y 挪到第一套 UV 的 w，从旧版播放器还原的 Shader 仍读旧位置，文字完全看不见且不报错。命令从包内 `TMP Essential Resources.unitypackage` 取出同名 Shader 和它需要的 include，保留原 `.meta`，材质引用不变；包里没有的 TMP 变体只报告。要求工程已由 Unity 6 解析过包。默认只预览，加 `--apply` 才写入，原文件保留在 `before/`。
 
-`grea asset keep-layout-sizes` 关闭 ugui 2.6 新增的最大布局尺寸。新版布局组把子节点尺寸之和当作自己的最大值，并据此截断同一节点上 Image、Text、LayoutElement 的首选尺寸；子节点全部隐藏时，带背景图的一行高度变成 0，多行叠在一起，没有报错。旧界面没有这个概念，命令在 `--destination`（默认 `Assets/GreaCompatibility/`）加入一个 C# 文件，启动时让所有布局元素报告“没有最大值”，恢复旧算法。回执列出受影响的 Prefab、场景和节点数。工程不是 ugui 2.6 以上、已有代码处理、有布局元素专门设置了最大值，或没有受影响的节点时不写入，并说明原因。启用后整个工程都不能使用 `maxWidth`、`maxHeight` 和 Clamped 模式。默认只预览，加 `--apply` 才写入。该文件按名称改写 ugui 的私有字段，ugui 升级后字段消失会在启动时报错；只在 Mono 的 Editor 和 macOS Player 上验证过，IL2CPP 未验证。
+`grea asset keep-layout-sizes` 关闭 ugui 2.6 新增的最大布局尺寸。新版布局组把子节点尺寸之和当作自己的最大值，并据此截断同一节点上 Image、Text、LayoutElement 的首选尺寸；子节点全部隐藏时，带背景图的一行高度变成 0，多行叠在一起，没有报错。旧界面没有这个概念，命令在 `--destination`（默认 `Assets/GreaCompatibility/`）加入一个 C# 文件，启动时让所有布局元素报告“没有最大值”，恢复旧算法。回执列出受影响的 Prefab、场景和节点数。工程的 ugui 不是 2.6、已有代码处理、有布局元素专门设置了最大值，或没有受影响的节点时不写入，并说明原因。ugui 2.7（Unity 6000.7）不再让没有可见子节点的布局组塌成 0，不需要这个文件；已经加过的可以保留，在 6000.7.1f1 上实测结果相同。启用后整个工程都不能使用 `maxWidth`、`maxHeight` 和 Clamped 模式。默认只预览，加 `--apply` 才写入。该文件按名称改写 ugui 的私有字段，ugui 升级后字段消失会在启动时报错；只在 Mono 的 Editor 和 macOS Player 上验证过，IL2CPP 未验证。
 
 ### 引擎升级后会变的行为
 
@@ -56,9 +56,10 @@ grea asset check-conversion --project /absolute/UnityProject --source-version 20
 | --- | --- | --- | --- |
 | Unity 2020.1 至 6000.4，各字段不同 | 序列化格式新增字段，导出器写成 0 | 拖尾贴图被拉成一条、2D 碰撞没有回调等 | `source convert` 自动补；旧工程用 `asset plan-unity-field-defaults` |
 | ugui 2.0（Unity 6） | TMP 的 SDF 缩放换了顶点通道 | 还原 Shader 的文字完全看不见 | 合并时自动换；旧工程用 `asset use-package-tmp-shaders` |
-| ugui 2.6 | 布局组新增最大尺寸，并截断首选尺寸 | 带背景的行高度变成 0，互相重叠 | `asset keep-layout-sizes`，不自动写入 |
+| ugui 2.6（2.7 起不再出现） | 布局组新增最大尺寸，并截断首选尺寸 | 带背景的行高度变成 0，互相重叠 | `asset keep-layout-sizes`，不自动写入 |
+| ugui 2.7（Unity 6000.7） | 不再带入 physics、physics2d、audio 模块 | 用到这些模块的脚本编译失败，保存的碰撞体、音源组件丢失 | `source convert` 按用到的类型自动声明；自己的工程在 `Packages/manifest.json` 里补上 |
 
-`asset check-conversion` 一次检查这三项。清单只收在真实工程里确认过的差异，没列出的不等于没有变化：升级后仍要用[窗口截图与前后对比](../../grea-test/references/Player自动化验收与虚拟输入.md#窗口截图与前后对比)核对画面。确认新的差异后，在 `unity_conversion_check.py` 增加检查，并在本表补一行。
+`asset check-conversion` 检查前三项，第四项由转换自动处理。清单只收在真实工程里确认过的差异，没列出的不等于没有变化：升级后仍要用[窗口截图与前后对比](../../grea-test/references/Player自动化验收与虚拟输入.md#窗口截图与前后对比)核对画面。确认新的差异后，在 `unity_conversion_check.py` 增加检查，并在本表补一行。
 
 `grea asset prepare-unity-mixer` 接受源 `--bundle`、`--expected-bundle` 和 provider 已导出的 `--asset`、`--expected-asset`，只支持无插件特效、无暴露参数、无过渡覆盖的 Mixer 子集。逐组核源 GUID、层级、静音/solo、快照音量和音高，按 `Assets/Game/Content/Audio/Mixers/<模块>/<PascalCase>.mixer` 输出原生资产及 `mixer-plan.json`。复制已核对的 provider 资产，不外部生成或修改 YAML。
 

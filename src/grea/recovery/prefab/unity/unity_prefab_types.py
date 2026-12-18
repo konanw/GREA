@@ -84,7 +84,7 @@ _UI_INHERITED_FIELDS = {
 
 
 # Bounded source 2021.3 declaration/TypeTree profiles. Common Graphic fields
-# were checked in original DummyDLL declarations and target uGUI 2.6.0 sources.
+# were checked in original DummyDLL declarations and target uGUI 2.7.0 sources.
 _UI_INHERITED_FIELDS["UnityEngine.UI.Graphic"] = {
     k: v for k, v in _UI_INHERITED_FIELDS["UnityEngine.UI.Image"].items()
     if k in ("m_Material", "m_Color", "m_RaycastTarget", "m_RaycastPadding")

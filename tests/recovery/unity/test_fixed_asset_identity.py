@@ -50,7 +50,7 @@ def test_native_sprite_and_each_prefab_object_across_clean_exports(tmp_path):
     source_tree(source)
     projects = []
     all_metadata = []
-    editor = os.environ.get('GREA_UNITY_EDITOR', '/Applications/Unity/Hub/Editor/6000.6.2f1/Unity.app/Contents/MacOS/Unity')
+    editor = os.environ.get('GREA_UNITY_EDITOR', '/Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents/MacOS/Unity')
     for name in ('first', 'second'):
         out = tmp_path / name
         convert_package(source, 'unity6', out, offline=True)

@@ -11,7 +11,7 @@ from grea.kernel.errors import DevelopmentError
 from grea.kernel.io import sha, encoded, write_json
 from grea.development.project_profile import setup_plan, setup_apply
 
-UNITY = Path('/Applications/Unity/Hub/Editor/6000.6.2f1/Unity.app/Contents')
+UNITY = Path('/Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents')
 MONO = UNITY / 'Resources/Scripting/MonoBleedingEdge/lib/mono/unityjit-macos'
 CORE = UNITY / 'Resources/Scripting/Managed/UnityEngine/UnityEngine.CoreModule.dll'
 
@@ -26,7 +26,7 @@ class RewriteTests(unittest.TestCase):
         p = cls.project
         (p / 'Assets/Scripts').mkdir(parents=True)
         (p / 'Packages').mkdir(); (p / 'ProjectSettings').mkdir()
-        (p / 'ProjectSettings/ProjectVersion.txt').write_text('m_EditorVersion: 6000.6.2f1\n')
+        (p / 'ProjectSettings/ProjectVersion.txt').write_text('m_EditorVersion: 6000.7.1f1\n')
         write_json(p / 'Packages/manifest.json', dict(dependencies={}))
         cls.path = 'Assets/Scripts/Widget.cs'
         cls.code = 'using UnityEngine; public sealed class Widget : MonoBehaviour { public float amount; public void Show() { transform.localScale = Vector3.one; } }\n'
@@ -146,7 +146,7 @@ class EditorStaticRewriteTests(unittest.TestCase):
         p = cls.project
         (p / 'Assets/Editor').mkdir(parents=True)
         (p / 'Packages').mkdir(); (p / 'ProjectSettings').mkdir()
-        (p / 'ProjectSettings/ProjectVersion.txt').write_text('m_EditorVersion: 6000.6.2f1\n')
+        (p / 'ProjectSettings/ProjectVersion.txt').write_text('m_EditorVersion: 6000.7.1f1\n')
         write_json(p / 'Packages/manifest.json', dict(dependencies={}))
         cls.path = 'Assets/Editor/Preview.cs'
         cls.code = '''using System;

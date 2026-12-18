@@ -14,7 +14,7 @@ namespace Grea.UnitySource
 {
     public static class UnityPrefabEmbeddedAssets
     {
-        const string RequiredUnityVersion = "6000.6.2f1";
+        const string RequiredUnityVersion = "6000.7.1f1";
         const int MaxSprites = 64;
         const long MaxPixels = 16 * 1024 * 1024;
         const int MaxVerticesPerSprite = 10_000;

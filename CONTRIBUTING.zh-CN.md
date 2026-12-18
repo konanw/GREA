@@ -32,7 +32,7 @@ uv run grea system version
 | .NET 8 SDK | 编译和检查生成的 C# |
 | Node.js 22 以上 | 解析 JavaScript。先运行 `npm ci --prefix tools/cocos --ignore-scripts --no-audit --no-fund` |
 | Go | 服务端框架 |
-| Unity 6000.6.2f1 | 需要真实 Unity 的检查，默认不运行 |
+| Unity 6000.7.1f1 | 需要真实 Unity 的检查，默认不运行 |
 
 ## 运行测试
 

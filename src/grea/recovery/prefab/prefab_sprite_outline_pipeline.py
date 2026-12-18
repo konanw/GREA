@@ -19,6 +19,7 @@ from typing import Any
 from grea.recovery import io
 from grea.recovery.prefab.prefab_sprite_outline_materials import PROFILE, SpriteOutlineProfileError, _validate_binding_spec, owned_source_bytes
 from grea.kernel.legacy_names import IDENTITY_SALT
+from grea.kernel.unity_version import UNITY_PROFILE
 
 
 class SpriteOutlinePipelineError(ValueError):
@@ -75,7 +76,7 @@ def _resource_row(plan: dict, source_id: str) -> dict | None:
 
 
 def _target_name(target_profile: str) -> str:
-    if target_profile == "unity-6000.6.2f1-ugui":
+    if target_profile == UNITY_PROFILE:
         return "unity"
     if target_profile == "cocos-3.8.8":
         return "creator"

@@ -56,21 +56,21 @@ class RetainedDependencyTests(unittest.TestCase):
 
     def package(self,t):
         root=t/'Library/PackageCache/com.unity.ugui@abc';root.mkdir(parents=True)
-        write_json(root/'package.json',dict(name='com.unity.ugui',version='2.6.0'))
+        write_json(root/'package.json',dict(name='com.unity.ugui',version='2.7.0'))
         _write_asset(root,'Runtime/Button.cs',b'// official neutral fixture',PACKAGE)
-        write_json(t/'Packages/manifest.json',dict(dependencies={'com.unity.ugui':'2.6.0'}))
-        write_json(t/'Packages/packages-lock.json',dict(dependencies={'com.unity.ugui':dict(version='2.6.0',source='builtin')}))
+        write_json(t/'Packages/manifest.json',dict(dependencies={'com.unity.ugui':'2.7.0'}))
+        write_json(t/'Packages/packages-lock.json',dict(dependencies={'com.unity.ugui':dict(version='2.7.0',source='builtin')}))
         return dict(target='Packages/com.unity.ugui/Runtime/Button.cs',guid=PACKAGE,type='UnityEngine.UI.Button',assembly='UnityEngine.UI',
-                    localId=11500000,name='Button',packageName='com.unity.ugui',packageVersion='2.6.0',packageSource='builtin',
+                    localId=11500000,name='Button',packageName='com.unity.ugui',packageVersion='2.7.0',packageSource='builtin',
                     packageJsonSha256=sha((root/'package.json').read_bytes()),sha256=sha((root/'Runtime/Button.cs').read_bytes()),
                     metaSha256=sha((root/'Runtime/Button.cs.meta').read_bytes()),reason='Pinned official package')
 
     def test_exact_package_and_cache_tree_are_guarded(self):
         with tempfile.TemporaryDirectory() as d:
             c,t,s,p=self.fixture(Path(d).resolve());row=self.package(t)
-            write_json(c/'Packages/manifest.json',dict(dependencies={'com.unity.ugui':'2.6.0'}))
+            write_json(c/'Packages/manifest.json',dict(dependencies={'com.unity.ugui':'2.7.0'}))
             from .helpers import finish
-            finish(c, dict(schemaVersion=1,targetProfile='unity-6000.6.2f1-ugui',namespace='test-game',projectLayout=LAYOUT_V2,scopeMode='whole-input',diagnostics=[]))
+            finish(c, dict(schemaVersion=1,targetProfile='unity-6000.7.1f1-ugui',namespace='test-game',projectLayout=LAYOUT_V2,scopeMode='whole-input',diagnostics=[]))
             s['candidateManifestSha256']=sha((c/'manifest.json').read_bytes());s['packageScripts']=[row];write_json(p,s)
             plan=build_plan(c,t,p);recheck_packages(plan)
             (t/'Library/PackageCache/com.unity.ugui@abc/Other.cs').write_text('// later change')
@@ -79,7 +79,7 @@ class RetainedDependencyTests(unittest.TestCase):
     def test_nonofficial_registry_rejected(self):
         with tempfile.TemporaryDirectory() as d:
             c,t,s,p=self.fixture(Path(d).resolve());row=self.package(t);row['packageSource']='registry'
-            write_json(t/'Packages/packages-lock.json',dict(dependencies={'com.unity.ugui':dict(version='2.6.0',source='registry',url='https://other.invalid')}))
+            write_json(t/'Packages/packages-lock.json',dict(dependencies={'com.unity.ugui':dict(version='2.7.0',source='registry',url='https://other.invalid')}))
             from grea.development.intake_external import package_scripts
             self.error('INTAKE_PACKAGE_SOURCE',package_scripts,dict(packageScripts=[row]),t,{})
 

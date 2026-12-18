@@ -10,7 +10,7 @@ GREA 把你有权使用的游戏包还原成可以继续开发的 Unity 工程�
 
 ## 快速开始
 
-需要 Git、[uv](https://docs.astral.sh/uv/getting-started/installation/) 和 Unity 6000.6.2f1。Python 与依赖由 uv 自动准备，安装在默认位置的 Unity 会自动找到。
+需要 Git、[uv](https://docs.astral.sh/uv/getting-started/installation/) 和 Unity 6000.7.1f1。Python 与依赖由 uv 自动准备，安装在默认位置的 Unity 会自动找到。
 
 ```sh
 git clone https://github.com/konanw/GREA.git
@@ -76,7 +76,7 @@ uv run grea build verify-payload-tree examples/cocos-shop outputs/shop/steps/02-
 | 微信小游戏包、APK、XAPK | 解包后按其中的引擎处理 |
 | Egret | 仅部分资源格式 |
 
-输出只支持 Unity，当前使用 6000.6.2f1 验证。
+输出只支持 Unity，当前使用 6000.7.1f1 验证。
 
 ## 不能做什么
 
@@ -90,7 +90,8 @@ uv run grea build verify-payload-tree examples/cocos-shop outputs/shop/steps/02-
 
 - 换一个游戏，恢复效果可能差别很大。ARM64 代码恢复在一个测试包上覆盖了 94.73% 的方法，这个数字只代表该样本。
 - 完整项目的回归只在 macOS 上做过。Linux 和 Windows 运行自动测试，没有做过完整项目回归。
-- Unity 6000.6 的 AssetBundle 只用一个自制的小包验证过。AssetRipper 2.0.0 读不了这个版本的文件格式，转换时先生成一份旧格式的副本交给它导出。GREA 读不了的更新格式会直接报来源版本不受支持。
+- 只支持 Unity 6000.7.1f1。用 6000.6 保存的工程，GREA 会停下并提示：继续用 GREA 2.1.x，或者先复制工程、在副本里升级到 6000.7.1f1。升级后的工程不能再用 6000.6 打开。
+- Unity 6000.6 的 AssetBundle 只用一个自制的小包验证过。AssetRipper 2.0.0 读不了这个版本的文件格式，转换时先生成一份旧格式的副本交给它导出。Unity 6000.7 打出的包（UnityFS 格式 9）GREA 还读不了，会直接报来源版本不受支持。
 - 使用系统字体的文字默认不会转换，需要自己指定字体。
 - Spine 动画的播放画面，以及转换后控件的点击和滚动，还没有逐项验证。
 

@@ -5,7 +5,7 @@ from grea.recovery.editor.native_readback_contract import saved_readback_admissi
 
 
 def observation():
-    return dict(status='imported',unityVersion='6000.6.2f1',missingScripts=0,
+    return dict(status='imported',unityVersion='6000.7.1f1',missingScripts=0,
                 editableRoundtrip=True,sceneReopened=True,nativeScope='source-node-subset',
                 sourceGraphVerification='saved-source-node-subset',
                 nativeFiles=[dict(path='Assets/Native.prefab',sha256='a'*64)])

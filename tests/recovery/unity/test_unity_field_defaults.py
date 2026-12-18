@@ -58,7 +58,7 @@ def test_explicit_zero_from_a_source_that_has_the_field_is_kept():
     assert 'm_ColorSpace: 0' in text
     # Later fields are still missing from that source.
     assert counts == {'TrailRenderer.m_SmallMeshCulling': 1, 'TrailRenderer.m_ForceMeshLod': 1}
-    assert filled(TRAIL, '6000.6.2f1') == (TRAIL, {})
+    assert filled(TRAIL, '6000.7.1f1') == (TRAIL, {})
 
 
 def test_nonzero_values_survive_and_the_fill_is_idempotent():

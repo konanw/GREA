@@ -61,7 +61,7 @@ namespace Grea.Editor
         }
         public static void Generate(Request request, string journalPath, Action<string> checkpoint = null)
         {
-            if (Application.unityVersion != "6000.6.2f1" || request.generatorVersion != Version)
+            if (Application.unityVersion != "6000.7.1f1" || request.generatorVersion != Version)
                 throw new InvalidOperationException("UNSUPPORTED_VERSION");
             SafeAssetPath(request.bootstrapScene, ".unity"); SafeAssetPath(request.entryScene, ".unity");
             if (request.bootstrapScene == request.entryScene) throw new InvalidOperationException("SCENE_CONFLICT");

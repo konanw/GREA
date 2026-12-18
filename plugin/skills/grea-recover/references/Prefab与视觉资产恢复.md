@@ -113,7 +113,7 @@ grea asset recover-unity-editable-consumers --request request.json --expected-re
 
 独立 `.asset` Sprite 可以显示，却未必能提供图集打包所需的原始图像。`--packable-sprites` 额外输出 `SpriteAtlasRecovery.cs`，要求候选先由 Package Manager 安装编辑器自带 `com.unity.2d.sprite@1.0.0`。调用 `Grea.VisualRecovery.SpriteAtlasRecovery.Run(完整图集计划路径,新回执目录)`，经 Sprite Editor Data Provider 的能力检查创建原像素副本和可编辑切片，再接入图集。先撤销源 Sprite 的水平/垂直翻转或 180° 打包旋转，像素与切片矩形同步变换；逐顶点校验源 UV 与该变换吻合，未知旋转或取样变换拒绝。原 Sprite GUID、精确网格和原 Prefab 引用保持不变；新增制作副本位于 `Assets/Game/Content/Sprites/Sheets/`，按源纹理、PPU、源打包翻转和同名冲突分组，身份取源成员集合摘要。已有副本须证明所有权和像素一致，才能读回或继续处理。若升级既有图集制作副本，第三个可选参数传入独立的上一轮回执目录；图集只允许从原成员、已证明的上一轮成员或本轮成员切换，不覆盖陌生引用。
 
-轮廓取原始三角形的并集，使用 Unity Sprite Editor 同一原生多边形接口，并检查当前接口签名。本能力已实际验证的版本是 6000.6.2f1，不声明其他版本兼容。原生导入会重新三角化；回执记录轮廓偏移和必要时的填充面积差异；像素网格容差为半像素对角线，退化细边以原轮廓周长推导的像素量化面积上限检查，超限停止。原独立 Sprite 保留完整原几何。制作副本的原生像素网格量化不冒充源网格逐顶点一致。
+轮廓取原始三角形的并集，使用 Unity Sprite Editor 同一原生多边形接口，并检查当前接口签名。本能力已实际验证的版本是 6000.6.2f1，6000.7.1f1 上没有单独验证，不声明其他版本兼容。原生导入会重新三角化；回执记录轮廓偏移和必要时的填充面积差异；像素网格容差为半像素对角线，退化细边以原轮廓周长推导的像素量化面积上限检查，超限停止。原独立 Sprite 保留完整原几何。制作副本的原生像素网格量化不冒充源网格逐顶点一致。
 
 打包验收必须监听 Unity Error/Exception 并读取实际成员、尺寸、Pivot、边框和像素；报错后的缓存 `spriteCount` 不能作为成功证据。
 
@@ -183,7 +183,7 @@ Shader 验证包括实际源关键词变体，而不仅默认 Pass。源矩阵�
 
 请求合同为 `grea-recovery-unity-sprite-geometry-request/1`，`schemaVersion: 1`，字段如下：
 
-- `projectRoot`：现有 Unity 工程绝对路径，当前只验证 6000.6.2f1。
+- `projectRoot`：现有 Unity 工程绝对路径，当前只验证 6000.7.1f1。
 - `source`：`bundle`、`inspection`、`typedObjects` 三项，每项为绝对 `path` 与 `sha256`。检查回执必须来自 `source inspect-unity`，成功退出、原件未变、未执行源代码，typed 文档与回执散列一致。当前只接受 UnityPy 1.25.4、Unity 2021.3.30f1、无外部引用的源对象。
 - `sprites`：1–64 个明确选择，每项含源 `file`、`pathId`、`rawSha256`，目标 `assetPath`、`assetSha256`、`metaSha256`，现有纹理 `texturePath`、`textureSha256`、`textureMetaSha256`。目标路径为规范的 `Assets/...`，保留现有绑定；同像素的另一纹理也不能替代。
 

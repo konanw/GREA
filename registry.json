@@ -3330,7 +3330,7 @@
       "side_effects": "Read-only; JSON plan to stdout.",
       "usage": "Unity generation: see docs/Unity工程生成与恢复.md.",
       "output_schema": "schemas/result.schema.json",
-      "tested_samples": "Own generated projects in Unity 6000.6.2f1 on macOS; no other platform or existing game project.",
+      "tested_samples": "Generator EditMode tests in Unity 6000.7.1f1 on macOS; complete generated projects were last run in 6000.6.2f1; no other platform or existing game project.",
       "host_support": {
         "systems": [
           "Darwin",
@@ -3394,7 +3394,7 @@
       "side_effects": "Creates an isolated staged project, restores Unity dependencies and runs Editor; publishes only a new target.",
       "usage": "Unity generation: see docs/Unity工程生成与恢复.md.",
       "output_schema": "schemas/result.schema.json",
-      "tested_samples": "Own generated projects in Unity 6000.6.2f1 on macOS; no other platform or existing game project.",
+      "tested_samples": "Generator EditMode tests in Unity 6000.7.1f1 on macOS; complete generated projects were last run in 6000.6.2f1; no other platform or existing game project.",
       "host_support": {
         "systems": [
           "Darwin",
@@ -3460,7 +3460,7 @@
       "side_effects": "Creates an isolated staged project, restores Unity dependencies and runs Editor; publishes only a new target.",
       "usage": "Unity generation: see docs/Unity工程生成与恢复.md.",
       "output_schema": "schemas/result.schema.json",
-      "tested_samples": "Own generated projects in Unity 6000.6.2f1 on macOS; no other platform or existing game project.",
+      "tested_samples": "Generator EditMode tests in Unity 6000.7.1f1 on macOS; complete generated projects were last run in 6000.6.2f1; no other platform or existing game project.",
       "host_support": {
         "systems": [
           "Darwin",
