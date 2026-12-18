@@ -103,7 +103,7 @@ def judged_items(rows):
 # -- sections -------------------------------------------------------------------------------------------------------
 
 
-def gameplay(analysis, evidence, judgments):
+def gameplay(analysis, evidence, judgments, animations=None):
     Section = _section()
     cards, md = [], []
     genre, loop = (judgments or {}).get("genre"), (judgments or {}).get("coreLoop")
@@ -164,7 +164,7 @@ def gameplay(analysis, evidence, judgments):
     return Section("gameplay", "玩法", ui.stack(*cards), md, icon="target", lede=lede)
 
 
-def progression(analysis, evidence, judgments):
+def progression(analysis, evidence, judgments, animations=None):
     Section = _section()
     cards, md = [], []
     judged = (judgments or {}).get("progression")
@@ -192,7 +192,7 @@ def progression(analysis, evidence, judgments):
     return Section("progression", "养成", ui.stack(*cards), md, icon="trend", lede="养成线与货币")
 
 
-def monetization(analysis, evidence, judgments):
+def monetization(analysis, evidence, judgments, animations=None):
     Section = _section()
     cards, md = [], []
     judged = (judgments or {}).get("monetization")
@@ -246,7 +246,7 @@ def monetization(analysis, evidence, judgments):
                    lede=(judgments or {}).get("monetization", {}).get("model") or "付费点与价格")
 
 
-def art(analysis, evidence, judgments):
+def art(analysis, evidence, judgments, animations=None):
     Section = _section()
     cards, md = [], []
     judged = (judgments or {}).get("art")
@@ -287,13 +287,43 @@ def art(analysis, evidence, judgments):
         md.append("")
         if blocks or screen_block:
             cards.append(ui.counted_card(ui.stack(screen_block, ui.grid(*blocks, cols=3) if blocks else ""), "包内图片与截图", "image"))
+    if animations and animations["items"]:
+        body, lines = animation_examples(animations)
+        cards.append(ui.counted_card(body, "动画示例", "spine"))
+        md += lines
     if not cards:
         return None
     return Section("art", "美术风格", ui.stack(*cards), md, icon="palette", lede="界面、场景、图标与角色",
-                   files=pictures(evidence))
+                   files={**pictures(evidence), **animation_files(animations)})
 
 
-def competitors(analysis, evidence, judgments):
+def animation_examples(animations):
+    """(html, Markdown lines) of the animated previews, characters and effects apart."""
+    totals, body, md = animations["totals"], "", ["### 动画示例", ""]
+    for part, title in (("character", "角色 Spine"), ("effect", "特效")):
+        rows = [row for row in animations["items"] if row["part"] == part]
+        if not rows:
+            continue
+        counted = [f"{totals[part]:,} 个 Spine"] if totals.get(part) else []
+        counted += [f"{totals['particles']:,} 个粒子 Prefab"] if part == "effect" and totals.get("particles") else []
+        note = (f"共 {'、'.join(counted)}，" if counted else "") + f"示例 {len(rows)} 个"
+        body += f'<h3>{e(title)} <span class="faint" style="font-weight:400;font-size:12px">{e(note)}</span></h3>' + ui.animations([
+            dict(gif=f"assets/{row['gif']}", still=f"assets/{row['still']}", caption="/".join(row["path"].split("/")[-3:-1] or row["path"].split("/")[-1:]),
+                 note=("、".join(row.get("played") or []) or ("粒子" if row["kind"] == "particles" else "")) + f" · {row['seconds']:g} 秒")
+            for row in rows])
+        md += [f"{title}：{note}", "", *(f"- {row['path']}（{row['seconds']:g} 秒）" for row in rows), ""]
+    return body, md
+
+
+def animation_files(animations):
+    """The GIF files and their still pictures, report path -> bytes."""
+    if not animations:
+        return {}
+    folder = Path(animations["_folder"])
+    return {f"assets/{row[key]}": (folder / row[key]).read_bytes() for row in animations["items"] for key in ("gif", "still")}
+
+
+def competitors(analysis, evidence, judgments, animations=None):
     Section = _section()
     judged = (judgments or {}).get("competitors")
     if not judged or not judged.get("items"):
@@ -327,9 +357,10 @@ SECTIONS = (gameplay, progression, monetization, art, competitors)
 
 def sections(analysis, gameplay):
     evidence, judgments = (gameplay or {}).get("evidence"), (gameplay or {}).get("judgments")
-    if not evidence and not judgments:
+    animations = (gameplay or {}).get("animations")
+    if not evidence and not judgments and not animations:
         return []
-    return [row for row in (render(analysis, evidence, judgments) for render in SECTIONS) if row]
+    return [row for row in (render(analysis, evidence, judgments, animations) for render in SECTIONS) if row]
 
 
 def decoded_tables(gameplay):
@@ -352,6 +383,7 @@ def not_covered(gameplay):
         if missing:
             rows.append(dict(item="分析判断：" + "、".join(missing), reason="judgments.json 里没有这些部分", need="补写后重新生成报告"))
         rows += judgments.get("notCovered") or []
+    rows += ((gameplay or {}).get("animations") or {}).get("coverage") or []
     if judgments and not evidence:
         rows.append(dict(item="玩法证据的程序统计", reason="没有给出 gameplay-evidence.json",
                          need="用 grea analyze gameplay-evidence 抽取后，用 --gameplay 给出"))

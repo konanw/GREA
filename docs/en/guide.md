@@ -132,6 +132,12 @@ uv run grea analyze gameplay-evidence --source ./packages --analysis outputs/gam
 uv run grea analyze report --analysis outputs/game-scan/analysis.json --gameplay outputs/game-gameplay/gameplay-evidence.json --judgments judgments.json --output outputs/game-report
 ```
 
+With a project (`--project` or `--convert`) the flow also plays a sample of the Spine skeletons and particle effects and puts them into the art section as GIF pictures, at most 24 by default. The skeleton data comes from the package and is played with the Spine runtime the project already has, in the background. Without a Spine runtime in the project, or with one of another version and no Spine assets of its own, the closing part of the report says it was not covered. The step also runs on its own:
+
+```sh
+uv run grea analyze animation-previews --source ./packages --analysis outputs/game-scan/analysis.json --project ./GameProject --output outputs/game-animations
+```
+
 The report adds five sections after the scale and the interface pictures: gameplay, progression, monetization, art style and competitors. The analyst's conclusions are marked as judgments, with who made them and when; what GREA counted is marked as program statistics. Before the report is written, GREA checks that the evidence the judgments cite exists, that every competitor has a source, and that no image prompt names the game or a competitor. Encoded configs are not decoded; plain tables decoded by the project's own tools can be given as a `--configs` folder (one JSON file per table).
 
 ## Convert a Cocos package to Unity

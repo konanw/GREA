@@ -234,6 +234,7 @@ Turn an original Creator package into a Unity project that opens: identify, conv
 
 | 动作 | 必需参数 | 可选参数 |
 |---|---|---|
+| `animation-previews` | `--source` `--analysis` `--project` `--output` | `--remote…` `--limit` `--editor-path` |
 | `captures` | `--output` | `--analysis` `--source` `--project` `--recording…` `--crop` `--windows` `--editor-path` |
 | `confirm-pairs` | `--pairs` `--decisions` `--output` | — |
 | `evidence-report` | `--input` `--output` | — |
@@ -242,10 +243,30 @@ Turn an original Creator package into a Unity project that opens: identify, conv
 | `matrix` | `--root` `--output` | — |
 | `pair-screens` | `--keyframes` `--shots` `--output` | `--top` `--prefilter` |
 | `prefab-shots` | `--project` `--output` | `--candidates` `--windows` `--all` `--limit` `--size` `--editor-path` `--timeout` `--keep-copy` |
-| `report` | `--output` | `--analysis` `--evidence` `--captures…` `--gameplay` `--judgments` |
+| `report` | `--output` | `--analysis` `--evidence` `--captures…` `--gameplay` `--animations` `--judgments` |
 | `scan-package` | `--source` `--output` | `--remote…` |
 | `ui-candidates` | `--project` `--output` | `--code…` `--windows` |
 | `video-keyframes` | `--recording…` `--output` | `--crop` `--sample-fps` `--frame-width` `--min-segment` `--cut` `--drift` `--timeout` |
+
+### `analyze animation-previews`
+
+Play a sample of the Spine skeletons and particle effects offscreen and write them as GIF files for the report.
+
+**条件**
+
+- Exit code 0 means previews were written; 1 means a part was not covered, listed in coverage; 3 means there was nothing to play or Unity could not run.
+
+**输入产物**
+
+- Spine skeletons come from the package; when the project's Spine runtime has another version, from the project's own Spine assets. Particle effects are the project's Prefabs with a ParticleSystem.
+
+**副作用**
+
+- Renders a sample in a copy of the project with Unity in the background, then removes the copy. Writes animations.json and one GIF and one still picture per preview.
+
+**下一步**
+
+- grea analyze report --animations animations.json puts them into the art section.
 
 ### `analyze captures`
 

@@ -12,9 +12,11 @@ from .qa_smoke import closed
 EVIDENCE_CONTRACT = "grea-gameplay-evidence/1"
 JUDGMENTS_CONTRACT = "grea-analysis-judgments/1"
 TERMS_CONTRACT = "grea-gameplay-terms/1"
+ANIMATIONS_CONTRACT = "grea-analysis-animations/1"
 EVIDENCE_FILENAME = "gameplay-evidence.schema.json"
 JUDGMENTS_FILENAME = "analysis-judgments.schema.json"
 TERMS_FILENAME = "gameplay-terms.schema.json"
+ANIMATIONS_FILENAME = "analysis-animations.schema.json"
 
 GROUPS = ("monetization", "currency", "progression", "content", "social", "retention", "meta")
 ART_PARTS = ("ui", "scene", "icon", "character", "effect")
@@ -147,6 +149,28 @@ TERMS_DOCUMENT = {
                                                    words={"type": "array", "items": _TEXT})}),
 }
 
+# Animated previews (GIF) of a sample of the Spine skeletons and particle effects; paths are relative to the document.
+_ISSUE = closed(["code", "message"], code=_TEXT, message=_TEXT, count=_COUNT, details={})
+ANIMATIONS_DOCUMENT = {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": ANIMATIONS_CONTRACT,
+    **closed(["contract", "greaVersion", "status", "generatedUtc", "items", "totals", "coverage"],
+             contract={"const": ANIMATIONS_CONTRACT}, greaVersion=_TEXT, status={"enum": ["ok", "partial", "not_checked"]},
+             generatedUtc=_TEXT,
+             items={"type": "array", "items": closed(
+                 ["id", "path", "kind", "part", "gif", "still", "size", "bytes", "frames", "seconds"], id=_TEXT, path=_TEXT,
+                 kind={"enum": ["spine", "particles"]}, part={"enum": ["character", "effect"]}, gif=_TEXT, still=_TEXT,
+                 size={"type": "array", "items": _COUNT, "minItems": 2, "maxItems": 2}, bytes=_COUNT, frames=_COUNT,
+                 seconds={"type": "number", "minimum": 0},
+                 # Names of the animations played, and how many the skeleton has.
+                 played=_IDS, animations=_COUNT)},
+             totals={"type": "object", "additionalProperties": _COUNT},
+             project=closed(["path"], path=_TEXT, copy=_TEXT), coverage={"type": "array", "items": _NOTE},
+             followUps={"type": "array", "items": _ISSUE}, limitations=_IDS,
+             timings={"type": "object", "additionalProperties": {"type": "number"}}),
+}
+
 
 def documents():
-    return {EVIDENCE_FILENAME: EVIDENCE_DOCUMENT, JUDGMENTS_FILENAME: JUDGMENTS_DOCUMENT, TERMS_FILENAME: TERMS_DOCUMENT}
+    return {EVIDENCE_FILENAME: EVIDENCE_DOCUMENT, JUDGMENTS_FILENAME: JUDGMENTS_DOCUMENT, TERMS_FILENAME: TERMS_DOCUMENT,
+            ANIMATIONS_FILENAME: ANIMATIONS_DOCUMENT}

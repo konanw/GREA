@@ -20,6 +20,118 @@
   "commands": [
     {
       "module": "analyze",
+      "action": "animation-previews",
+      "usage": "usage: grea analyze animation-previews [-h] --source SOURCE --analysis ANALYSIS [--remote PATH] --project PROJECT [--limit LIMIT] [--editor-path EDITOR_PATH] --output OUTPUT",
+      "description": "Play a sample of the Spine skeletons and particle effects offscreen and write them as GIF files for the report.",
+      "parameters": [
+        {
+          "name": "source",
+          "flags": [
+            "--source"
+          ],
+          "dest": "source",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "The same original package that scan-package read"
+        },
+        {
+          "name": "analysis",
+          "flags": [
+            "--analysis"
+          ],
+          "dest": "analysis",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "analysis.json from grea analyze scan-package for that package"
+        },
+        {
+          "name": "remote",
+          "flags": [
+            "--remote"
+          ],
+          "dest": "remote",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "Remote resources as for scan-package; repeatable. Without it the remote files named in analysis.json are used"
+        },
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Converted or recovered Unity project of this game; it is only read, and its Spine runtime is used"
+        },
+        {
+          "name": "limit",
+          "flags": [
+            "--limit"
+          ],
+          "dest": "limit",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 24,
+          "help": "Most previews to keep, characters and effects together (default 24)"
+        },
+        {
+          "name": "editor-path",
+          "flags": [
+            "--editor-path"
+          ],
+          "dest": "editor_path",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Unity Editor executable; default: the installed supported version"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for animations.json and gifs/"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Exit code 0 means previews were written; 1 means a part was not covered, listed in coverage; 3 means there was nothing to play or Unity could not run."
+      ],
+      "inputs": [
+        "Spine skeletons come from the package; when the project's Spine runtime has another version, from the project's own Spine assets. Particle effects are the project's Prefabs with a ParticleSystem."
+      ],
+      "effects": [
+        "Renders a sample in a copy of the project with Unity in the background, then removes the copy. Writes animations.json and one GIF and one still picture per preview."
+      ],
+      "nextSteps": [
+        "grea analyze report --animations animations.json puts them into the art section."
+      ]
+    },
+    {
+      "module": "analyze",
       "action": "captures",
       "usage": "usage: grea analyze captures [-h] --output OUTPUT [--analysis ANALYSIS] [--source SOURCE] [--project PROJECT] [--recording RECORDING] [--crop CROP] [--windows WINDOWS] [--editor-path EDITOR_PATH]",
       "description": "Interface pictures and recording comparison in one step: candidates, offscreen pictures, keyframes and pairs, as far as covered.",
@@ -683,7 +795,7 @@
     {
       "module": "analyze",
       "action": "report",
-      "usage": "usage: grea analyze report [-h] [--analysis ANALYSIS] [--evidence EVIDENCE] [--captures CAPTURES] [--gameplay GAMEPLAY] [--judgments JUDGMENTS] --output OUTPUT",
+      "usage": "usage: grea analyze report [-h] [--analysis ANALYSIS] [--evidence EVIDENCE] [--captures CAPTURES] [--gameplay GAMEPLAY] [--animations ANIMATIONS] [--judgments JUDGMENTS] --output OUTPUT",
       "description": "Combine the package analysis and the analyst's evidence into one local HTML report.",
       "parameters": [
         {
@@ -737,6 +849,19 @@
           "repeatable": false,
           "default": null,
           "help": "gameplay-evidence.json from grea analyze gameplay-evidence"
+        },
+        {
+          "name": "animations",
+          "flags": [
+            "--animations"
+          ],
+          "dest": "animations",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "animations.json from grea analyze animation-previews"
         },
         {
           "name": "judgments",
@@ -36033,7 +36158,7 @@
           "nargs": null,
           "repeatable": false,
           "default": null,
-          "help": "Repeat this step and the following ones: build, captures, check, convert, copy, gameplay, import, package, report, scan, smoke, suite"
+          "help": "Repeat this step and the following ones: animations, build, captures, check, convert, copy, gameplay, import, package, report, scan, smoke, suite"
         },
         {
           "name": "editor-path",
