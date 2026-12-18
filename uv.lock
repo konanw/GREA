@@ -487,6 +487,7 @@ name = "grea"
 version = "2.1.1"
 source = { editable = "." }
 dependencies = [
+    { name = "brotli" },
     { name = "capstone" },
     { name = "jsonschema" },
     { name = "mcp" },
@@ -513,6 +514,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "brotli", specifier = "==1.2.1" },
     { name = "capstone", specifier = "==5.0.9" },
     { name = "jsonschema", specifier = "==4.26.0" },
     { name = "mcp", specifier = "==2.3.0" },

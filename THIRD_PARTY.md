@@ -8,6 +8,8 @@ GREA 自有代码与文档采用 [MIT](LICENSE)。第三方依赖保留各自许
 
 通用插件使用用户环境中的 uv，由 uv.lock 锁定 Python 包。按需获取的原生工具遵循各自的许可证，版本、来源和可用制品见 [providers.lock.json](providers.lock.json)。上游归档的原始许可随安装内容保留。Unity CLI 和 Editor 遵循 Unity 条款。
 
+网页版构建用 uv.lock 安装的 [Brotli](https://github.com/google/brotli) 计算压缩后体积。
+
 ARM64 方法恢复通过 uv.lock 安装 Capstone 和 pyelftools，分别用于指令解码与 ELF 解析。两者的来源与许可见 [Capstone](https://github.com/capstone-engine/capstone) 和 [pyelftools](https://github.com/eliben/pyelftools)。
 
 ## 可选提供方

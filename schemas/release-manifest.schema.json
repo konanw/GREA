@@ -221,10 +221,7 @@
               "minimum": 0
             },
             "compressedBytes": {
-              "type": [
-                "integer",
-                "null"
-              ],
+              "type": "integer",
               "minimum": 0
             }
           }
@@ -244,10 +241,7 @@
                 "minimum": 0
               },
               "compressedBytes": {
-                "type": [
-                  "integer",
-                  "null"
-                ],
+                "type": "integer",
                 "minimum": 0
               }
             }
