@@ -11,6 +11,7 @@ from .io import safe,inside,read,load,sha,encoded,write_json
 from .sources.compiled import fail
 from .output_limits import digest_file
 from .adoption import prepare,commit_state,project_files,checked_plan,STATE,native_lock
+from grea.kernel.unity_version import UNITY_EDITOR
 
 HELPER_ROOT = 'Assets/GreaRecoveryAdoption'
 HELPER = HELPER_ROOT+'/Editor/GreaRecoveryAdoption.cs'
@@ -88,8 +89,8 @@ def execute(plan_path,output,editor,budget=1200,expected=None):
     if editor.name not in ('Unity','Unity.exe') or not editor.is_file():fail('ADOPT_EDITOR',str(editor),'Expected existing Unity Editor executable')
     if os.name=='posix' and editor.parent.name=='MacOS':
         metadata=editor.parent.parent/'Info.plist'
-        if not metadata.is_file() or plistlib.loads(metadata.read_bytes()).get('CFBundleVersion')!='6000.6.2f1':
-            fail('ADOPT_EDITOR_VERSION',str(editor),'Expected installed Unity 6000.6.2f1; no project upgrade is performed')
+        if not metadata.is_file() or plistlib.loads(metadata.read_bytes()).get('CFBundleVersion')!=UNITY_EDITOR:
+            fail('ADOPT_EDITOR_VERSION',str(editor),f'Expected installed Unity {UNITY_EDITOR}; no project upgrade is performed')
     plan,_=checked_plan(plan_path,expected)
     if not plan['targetProfile'].startswith('unity-'):fail('ADOPT_NATIVE_UNSUPPORTED',plan['targetProfile'],'Creator execution requires its asset-db adapter; preview is available')
     stage,plan,journal=prepare(plan_path,output,expected);target=safe(plan['targetRoot'])

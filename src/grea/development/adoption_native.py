@@ -12,6 +12,7 @@ from grea.kernel.io import safe, inside, read, load, sha, encoded, write_json
 from grea.kernel.errors import fail
 from grea.kernel.output_limits import digest_file
 from .adoption import prepare,commit_state,project_files,checked_plan,STATE,native_lock,compile_operation
+from grea.kernel.unity_version import UNITY_EDITOR
 
 HELPER_ROOT = 'Assets/GreaDevelopmentAdoption'
 HELPER = HELPER_ROOT+'/Editor/GreaDevelopmentAdoption.cs'
@@ -97,8 +98,8 @@ def execute(plan_path,output,editor,budget=1200,expected=None):
     if editor.name not in ('Unity','Unity.exe') or not editor.is_file():fail('ADOPT_EDITOR',str(editor),'Expected existing Unity Editor executable')
     if os.name=='posix' and editor.parent.name=='MacOS':
         metadata=editor.parent.parent/'Info.plist'
-        if not metadata.is_file() or plistlib.loads(metadata.read_bytes()).get('CFBundleVersion')!='6000.6.2f1':
-            fail('ADOPT_EDITOR_VERSION',str(editor),'Expected installed Unity 6000.6.2f1; no project upgrade is performed')
+        if not metadata.is_file() or plistlib.loads(metadata.read_bytes()).get('CFBundleVersion')!=UNITY_EDITOR:
+            fail('ADOPT_EDITOR_VERSION',str(editor),f'Expected installed Unity {UNITY_EDITOR}; no project upgrade is performed')
     stage,plan,journal=prepare(plan_path,output,expected);target=safe(plan['targetRoot'])
     from .transaction_fs import lock
     with lock(target):
@@ -141,8 +142,8 @@ def finalize(transaction,editor,budget=1200,canonicalize_parent_case=False):
     if not plan['targetProfile'].startswith('unity-'):fail('ADOPT_NATIVE_UNSUPPORTED',plan['targetProfile'],'Unity target required')
     if os.name=='posix' and editor.parent.name=='MacOS':
         metadata=editor.parent.parent/'Info.plist'
-        if not metadata.is_file() or plistlib.loads(metadata.read_bytes()).get('CFBundleVersion')!='6000.6.2f1':
-            fail('ADOPT_EDITOR_VERSION',str(editor),'Expected installed Unity 6000.6.2f1')
+        if not metadata.is_file() or plistlib.loads(metadata.read_bytes()).get('CFBundleVersion')!=UNITY_EDITOR:
+            fail('ADOPT_EDITOR_VERSION',str(editor),f'Expected installed Unity {UNITY_EDITOR}')
     applied=load(read(stage/'native-apply.json',max_bytes=128*1024**2),max_nodes=8_000_000)
     previous=load(read(stage/'native-verify.json',max_bytes=128*1024**2),max_nodes=8_000_000)
     if any(r.get('status')!='verified' or r.get('planSha256')!=digest or len(r.get('assets',[]))!=len(plan['operations']) for r in (applied,previous)):

@@ -9,6 +9,7 @@ from grea.recovery.io import inside, safe, read, load, sha, encoded, write_json,
 from grea.recovery.sources.compiled import fail
 from grea.recovery.prefab.unity.unity_prefab_embedded_assets import plan_embedded_sprite_rebuild
 from grea.recovery.unity.unity_sprite import unpacked_tight_geometry
+from grea.kernel.unity_version import PROJECT_VERSION_TEXT, UNITY_EDITOR, UNITY_PROFILE
 
 REQUEST = 'grea-recovery-unity-prefab-native-assets-request/1'
 CONTRACT = 'grea-recovery-unity-prefab-native-assets/1'
@@ -81,7 +82,7 @@ def execute(request_path, expected_request, output, editor, budget_seconds=600):
     candidate = safe(request['candidate']['path'])
     _, manifest_raw = pinned(dict(path=str(candidate / 'manifest.json'), sha256=request['candidate']['manifestSha256']))
     manifest = load(manifest_raw)
-    if manifest.get('contract') != 'grea-recovery-unity-prefab-recovery/1' or manifest.get('targetProfile') != 'unity-6000.6.2f1-ugui':
+    if manifest.get('contract') != 'grea-recovery-unity-prefab-recovery/1' or manifest.get('targetProfile') != UNITY_PROFILE:
         fail('UNITY_PREFAB_ASSET_CANDIDATE', '$', 'Exact source Prefab candidate required')
     for row in manifest['files']:
         pinned(dict(row, path=str(inside(candidate, row['path']))), 128 * 1024 * 1024)
@@ -108,7 +109,7 @@ def execute(request_path, expected_request, output, editor, budget_seconds=600):
     project = out / 'UnityProject'
     (project / 'Assets/Editor').mkdir(parents=True)
     (project / 'ProjectSettings').mkdir()
-    (project / 'ProjectSettings/ProjectVersion.txt').write_text('m_EditorVersion: 6000.6.2f1\n', newline='\n')
+    (project / 'ProjectSettings/ProjectVersion.txt').write_text(PROJECT_VERSION_TEXT, newline='\n')
     write_json(project / 'Packages/manifest.json', dict(dependencies={}))
     helper = Path(__file__).parents[2] / 'targets/unity_source/UnityPrefabEmbeddedAssets.cs'
     shutil.copyfile(helper, project / 'Assets/Editor/UnityPrefabEmbeddedAssets.cs')
@@ -164,7 +165,7 @@ def execute(request_path, expected_request, output, editor, budget_seconds=600):
                 vertexBytesBase64=rd['m_VertexData']['m_DataSize']['base64'], indexBytes=rd['m_IndexBuffer'], channels=rd['m_VertexData']['m_Channels'],
                 subMeshes=rd['m_SubMeshes'], meshVertices=geometry['meshVertices'], triangleIndices=geometry['triangleIndices'], meshUv=geometry['meshUv']))
             plans.append(plan)
-    plan = dict(schemaVersion=1, targetUnityVersion='6000.6.2f1', allowSharedTextures=atlas_mode, assets=specs)
+    plan = dict(schemaVersion=1, targetUnityVersion=UNITY_EDITOR, allowSharedTextures=atlas_mode, assets=specs)
     first_process, first = _run(project, editor, plan, 'first', budget_seconds)
     before = _files(project, ['Assets', 'Packages', 'ProjectSettings'])
     cold_process, cold = _run(project, editor, plan, 'cold', budget_seconds)
@@ -208,7 +209,7 @@ def execute(request_path, expected_request, output, editor, budget_seconds=600):
         shutil.copytree(out / 'AtlasPixelEvidence', evidence / 'selected-atlas-pixels')
     files = _files(artifact, ['Assets', 'Analysis'])
     result = dict(schemaVersion=1, contract=CONTRACT, toolVersion=__version__, status='native-assets-verified-subset',
-        targetVersion='6000.6.2f1', sourceVersion='2021.3.30f1', files=files, mappings=mappings, firstProcess=first_process, coldProcess=cold_process,
+        targetVersion=UNITY_EDITOR, sourceVersion='2021.3.30f1', files=files, mappings=mappings, firstProcess=first_process, coldProcess=cold_process,
         helperSha256=sha(read(helper)), requestSha256=expected_request, sourceCandidateManifestSha256=sha(manifest_raw),
         nativeIdentityAndBytesStable=True, visual='not_run_headless', sourceCodeExecuted=False,
         assetProfile='preserved-rectangle-atlas' if atlas_mode else 'new-unpacked-tight',
@@ -235,7 +236,7 @@ def load_supplement(pin, graph, lineage):
         from grea.recovery.prefab.unity.unity_prefab_texture_material_rebuild import load_supplement as load_texture_material
         return load_texture_material(pin, graph, lineage)
     if (result.get('contract') != CONTRACT or result.get('status') != 'native-assets-verified-subset'
-            or result.get('targetVersion') != '6000.6.2f1' or result.get('sourceVersion') != '2021.3.30f1'
+            or result.get('targetVersion') != UNITY_EDITOR or result.get('sourceVersion') != '2021.3.30f1'
             or result.get('nativeIdentityAndBytesStable') is not True):
         fail('UNITY_PREFAB_ASSET_SUPPLEMENT', str(root), 'Actual independently reopened native source assets required')
     for process in [result['firstProcess'], result['coldProcess']]:

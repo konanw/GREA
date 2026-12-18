@@ -17,6 +17,7 @@ import uuid
 from PIL import Image, ImageChops
 
 from grea.kernel.io import encoded, load, safe
+from grea.kernel.unity_version import UNITY_PROFILE
 
 
 _SCHEMA = "grea-recovery-font-atlas-compaction/1"
@@ -344,7 +345,7 @@ def finish(stage_dir, expected_stage, readback_path, expected_readback, out):
     evidence_path = output / "font-atlas-compaction.json"
     manifest_files = inventory + [{"path": "font-atlas-compaction.json", "sha256": report_sha,
                                    "bytes": evidence_path.stat().st_size, "owner": "generated"}]
-    manifest = {"schemaVersion": 1, "targetProfile": "unity-6000.6.2f1-ugui",
+    manifest = {"schemaVersion": 1, "targetProfile": UNITY_PROFILE,
                 "namespace": "font-atlas-compaction/" + stage["requestSha256"], "files": manifest_files,
                 "nativeFontAtlasCompaction": {"receipt": "font-atlas-compaction.json", "sha256": report_sha,
                                                "nativeReadbackSha256": expected_readback}}

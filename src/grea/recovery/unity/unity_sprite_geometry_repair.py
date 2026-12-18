@@ -15,6 +15,7 @@ from grea.recovery.prefab.unity.unity_prefab_atlas_assets import (
     GUID_RE, _target_identity, _verify_target_shape, _yaml_rect, _yaml_vector,
 )
 from grea.recovery.prefab.unity.unity_prefab_trimmed_atlas import trimmed_rectangle_atlas_geometry
+from grea.kernel.unity_version import UNITY_EDITOR
 
 REQUEST = "grea-recovery-unity-sprite-geometry-request/1"
 JOB = "grea-recovery-unity-sprite-geometry-job/1"
@@ -38,7 +39,7 @@ def prepare(request_path, expected_request, output):
          and type(request["schemaVersion"]) is int and request["schemaVersion"] == 1 and request["contract"] == REQUEST, "Exact geometry request required")
     project = safe(request["projectRoot"])
     need((project / "Assets").is_dir() and (project / "ProjectSettings/ProjectVersion.txt").is_file(), "Existing Unity project required")
-    need("m_EditorVersion: 6000.6.2f1" in (project / "ProjectSettings/ProjectVersion.txt").read_text().splitlines(), "Exact supported project version required")
+    need(f"m_EditorVersion: {UNITY_EDITOR}" in (project / "ProjectSettings/ProjectVersion.txt").read_text().splitlines(), "Exact supported project version required")
     pins = request["source"]
     need(isinstance(pins, dict) and set(pins) == {"bundle", "inspection", "typedObjects"}, "Three immutable source pins required")
     bundle, bundle_raw = pinned(pins["bundle"])
@@ -133,7 +134,7 @@ def prepare(request_path, expected_request, output):
         source = source_helpers / name
         shutil.copyfile(source, helpers / name)
         helper_rows.append(dict(path="NativeHelpers/" + name, sha256=sha(read(source))))
-    job = dict(schemaVersion=1, contract=JOB, targetUnityVersion="6000.6.2f1", projectRoot=str(project), assets=assets,
+    job = dict(schemaVersion=1, contract=JOB, targetUnityVersion=UNITY_EDITOR, projectRoot=str(project), assets=assets,
                sourcePins=pins, nativeHelpers=helper_rows, pixelIdentity="not-reverified-existing-textures-preserved")
     need(len(encoded(job)) <= 16 * 1024 * 1024, "Native geometry job exceeds16MiB")
     write_json(out / "job.json", job)

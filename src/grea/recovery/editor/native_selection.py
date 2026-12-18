@@ -13,6 +13,7 @@ from pathlib import Path, PurePosixPath
 
 from grea.recovery.io import encoded, inside, load, new_output, read, safe, sha, write_json
 from grea.recovery.sources.compiled import fail
+from grea.kernel.unity_version import UNITY_EDITOR, UNITY_PROFILE
 
 _GUID_REF = re.compile(r"\bguid:\s*([0-9a-fA-F]{32})\b")
 _ZERO_GUIDS = {"0" * 32, "0" * 16 + "e000000000000000"}
@@ -358,8 +359,8 @@ def freeze(candidate, prefabs, output, expected_manifest, expected_readback):
     if sha(manifest_raw) != expected_manifest:
         fail("CANDIDATE_SHA_MISMATCH", str(manifest_path), "Candidate manifest differs from the pinned SHA256")
     manifest = load(manifest_raw, max_nodes=8_000_000)
-    if manifest.get("schemaVersion") != 1 or manifest.get("targetProfile") != "unity-6000.6.2f1-ugui":
-        fail("UNSUPPORTED_CANDIDATE", str(manifest_path), "Expected Unity 6000.6.2f1 uGUI candidate schema 1")
+    if manifest.get("schemaVersion") != 1 or manifest.get("targetProfile") != UNITY_PROFILE:
+        fail("UNSUPPORTED_CANDIDATE", str(manifest_path), f"Expected Unity {UNITY_EDITOR} uGUI candidate schema 1")
     rows = {}
     folded = set()
     for row in manifest.get("files", []):
@@ -389,13 +390,13 @@ def freeze(candidate, prefabs, output, expected_manifest, expected_readback):
         normalized_version = False
         if path == "ProjectSettings/ProjectVersion.txt" and path not in native and actual != row["sha256"]:
             from grea.recovery.targets.common import normalized_unity_version
-            normalized_version = normalized_unity_version(read(inside(root, path)), "6000.6.2f1")
+            normalized_version = normalized_unity_version(read(inside(root, path)), UNITY_EDITOR)
         if ((actual != expected and not normalized_version)
                 or (path not in native and size != row["bytes"] and not normalized_version)):
             fail("CANDIDATE_FILE_DRIFT", path, "File differs from its generated or native-saved authority")
         if normalized_version:
             normalized_native_files.append(dict(path=path, generatedSha256=row["sha256"], savedSha256=actual,
-                                                normalizedEditorVersion="6000.6.2f1"))
+                                                normalizedEditorVersion=UNITY_EDITOR))
     native_only = set(native) - set(rows)
     for path in native_only:
         if not path.startswith("Assets/"):
@@ -645,7 +646,7 @@ def freeze(candidate, prefabs, output, expected_manifest, expected_readback):
         packageVersions=package_versions,
         shaderDependencies=dict(coverage='literal-project-includes+declared-unity-builtins',
             edges=sorted(shader_edges, key=lambda e:e['path']),
-            builtinIncludes=sorted(shader_builtins), targetUnityVersion='6000.6.2f1',
+            builtinIncludes=sorted(shader_builtins), targetUnityVersion=UNITY_EDITOR,
             targetShaderCompilation='not_run'),
         packageDependencyPins=dependency_pins,
         supplementalFileAuthorities=supplemental,

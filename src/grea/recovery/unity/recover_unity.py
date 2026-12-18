@@ -17,6 +17,7 @@ from grea.recovery.unity.unity_field_defaults import fill_candidate
 from grea.recovery.unity.unity_layout import relocate, resource_text_origins
 from grea.recovery.unity.unity_code_model import model as code_model
 from grea.recovery.unity.unity_schemas import frozen_pool, input_paths, layout_pins
+from grea.kernel.unity_version import UNITY_EDITOR
 
 CODE_SUFFIXES={'.cs','.dll','.js','.jsc','.wasm','.lua','.so','.dylib'}
 
@@ -260,7 +261,7 @@ def convert(source,output,provider_python,asset_ripper,budget_seconds=600,depend
     package=load(read(package_path));shutil.copy2(package_path,analysis('provider-packages.json'))
     removed=[]
     if 'com.unity.modules.vr' in package.get('dependencies',{}):
-        removed.append(dict(id='com.unity.modules.vr',sourceVersion=package['dependencies'].pop('com.unity.modules.vr'),reason='Legacy module absent from exact installed Unity 6000.6.2f1 built-in package catalog'))
+        removed.append(dict(id='com.unity.modules.vr',sourceVersion=package['dependencies'].pop('com.unity.modules.vr'),reason=f'Legacy module absent from exact installed Unity {UNITY_EDITOR} built-in package catalog'))
         write_json(package_path,package)
     write_json(analysis('package-migration.json'),dict(schemaVersion=1,targetVersion=TARGET_VERSION,removed=removed,vrBehavior='not_recovered'))
     if removed:report['diagnostics'].append(dict(code='UNITY_OBSOLETE_SOURCE_PACKAGE',items=removed))
@@ -378,7 +379,7 @@ Schema-derived C# fields preserve known types; they do not restore original meth
 ''', newline="\n")
     layout_version=standard.VERSION
     (project/'Docs').mkdir();(project/'Docs/START-HERE.md').write_text(f'''# Start here
-Target Unity 6000.6.2f1. Native import, save/reopen, original visuals and gameplay have not run.
+Target Unity {UNITY_EDITOR}. Native import, save/reopen, original visuals and gameplay have not run.
 See Analysis/Evidence/unity-typed-objects.json for exact source objects/PPtr identities and embedded schemas.
 See Analysis/Code/unity-code-model.json and unity-code-quarantine.json for named fields, original script identity and unknown method bodies.
 Analysis/Code/unity-event-calls.json retains serialized listener slots and their managed receiver identities for code prepare-method-fragments.

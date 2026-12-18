@@ -8,8 +8,9 @@ from grea.host.provider_tools import installed_editor
 from grea.kernel.errors import fail
 
 from .flow_runner import issue
+from grea.kernel.unity_version import UNITY_EDITOR
 
-EDITOR_VERSION = "6000.6.2f1"
+EDITOR_VERSION = UNITY_EDITOR
 DOWNLOAD_MARKERS = ("ENOTFOUND", "ETIMEDOUT", "ECONNRESET", "ECONNREFUSED", "EAI_AGAIN", "Could not resolve host",
                     "Failed to connect to", "Connection timed out", "unable to access 'https://", "Operation timed out",
                     "socket hang up", "early EOF", "RPC failed")

@@ -2,15 +2,16 @@
 from copy import deepcopy
 
 from grea.recovery.sources.compiled import fail
+from grea.kernel.unity_version import UNITY_EDITOR
 
-PROFILE = 'ParticleSystem-Bounce-Constant-disabled-2021.3.30f1-to-6000.6.2f1-v2'
+PROFILE = f'ParticleSystem-Bounce-Constant-disabled-2021.3.30f1-to-{UNITY_EDITOR}-v2'
 PREFIX = 'CollisionModule.m_Bounce'
 
 
 def bounce_constant_profile(obj, source_versions, target_version, fields):
     if obj.get('type') != 'ParticleSystem' or 'm_Bounce' not in obj.get('data', {}).get('CollisionModule', {}):
         return fields, None
-    if obj.get('classId') != 198 or source_versions != ['2021.3.30f1'] or target_version != '6000.6.2f1':
+    if obj.get('classId') != 198 or source_versions != ['2021.3.30f1'] or target_version != UNITY_EDITOR:
         fail('UNITY_PREFAB_PARTICLE_PROFILE_VERSION', obj.get('sourceObjectId', '$'), 'Exact builtin/source/target profile required')
     collision = obj['data']['CollisionModule']
     bounce = collision['m_Bounce']

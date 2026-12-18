@@ -7,6 +7,7 @@ import re
 import uuid
 from pathlib import Path
 from typing import Any
+from grea.kernel.unity_version import PROJECT_VERSION_TEXT, UNITY_EDITOR
 
 
 PROFILE = "cocos-2.4.15/builtin-2d-sprite/texture-vertex-color-v1"
@@ -238,9 +239,9 @@ def prepare_probe(candidate: Path, expected_manifest: Path | dict[str, Any], sou
     probe_source = probe_source.replace("__GREA_RECOVERY_MATERIAL_ASSET_PATH__", _csharp_literal_content(expected_paths["material"]))
     (project / "Assets" / "Editor" / "UnityShaderProbe.cs").write_text(probe_source, "utf-8", newline="\n")
     (project / "Packages" / "manifest.json").write_text('{"dependencies":{}}\n', "utf-8", newline="\n")
-    (project / "ProjectSettings" / "ProjectVersion.txt").write_text("m_EditorVersion: 6000.6.2f1\n", "utf-8", newline="\n")
+    (project / "ProjectSettings" / "ProjectVersion.txt").write_text(PROJECT_VERSION_TEXT, "utf-8", newline="\n")
     plan = {"schemaVersion": 1, "status": "prepared-not-run", "sourceId": source_id,
-            "candidateShaderSha256": expected_shader, "editor": "Unity 6000.6.2f1",
+            "candidateShaderSha256": expected_shader, "editor": f"Unity {UNITY_EDITOR}",
             "executionBudgetSeconds": 1200, "externalWindowLimitMinutes": 30,
             "method": "GreaRecoveryShaderProbe.Run", "probeProject": str(project),
             "checks": ["ShaderUtil shader compilation", "deterministic shader/material GUID readback", "material save/reimport shader-reference readback", "controlled RenderTexture render", "GPU pixel readback compared with CPU texture*vertexColor + source blend oracle"],

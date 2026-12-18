@@ -11,6 +11,7 @@ from typing import Any
 from grea.recovery.unity.unity_code_il import _pairs, _scopes, _ident, tokenize_csharp
 from grea.recovery.unity.unity_code_model import CORE_FIELDS, CS_KEYWORDS, field_type, identifier
 from grea.recovery.sources.compiled import fail
+from grea.kernel.unity_version import UGUI_VERSION, UNITY_EDITOR
 
 
 MAX_SOURCE_BYTES = 8 * 1024 * 1024
@@ -20,7 +21,7 @@ MAX_DECLARATIONS = 100_000
 # the source's UnityEngine.UI namespace; they are never shadowed by generated code.
 # Source version is part of this allowlist identity; expanding it requires
 # reviewed TypeTree metadata from that exact engine version.
-NATIVE_SCHEMA_VERSION = "source-2021.3.30f1_target-6000.6.2f1_ugui-2.6.0"
+NATIVE_SCHEMA_VERSION = f"source-2021.3.30f1_target-{UNITY_EDITOR}_ugui-{UGUI_VERSION}"
 NATIVE_BASES = {
     "UnityEngine.MonoBehaviour": "UnityEngine.MonoBehaviour",
     "UnityEngine.ScriptableObject": "UnityEngine.ScriptableObject",

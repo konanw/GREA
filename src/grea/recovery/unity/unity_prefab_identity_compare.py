@@ -6,6 +6,7 @@ from grea.recovery.pipeline.export_plan import read_import_instruction
 from grea.recovery.sources.compiled import fail
 from grea.recovery.sources.containers import fingerprint
 from grea.recovery.unity.unity_aggregate_readback import independent_prefabs
+from grea.kernel.unity_version import UNITY_PROFILE
 
 
 def transform_identity(node):
@@ -49,7 +50,7 @@ def compare_rows(before, after):
 
 def read_saved(project, expected_manifest):
     root, manifest, _, pin = snapshot(project)
-    if pin != expected_manifest or manifest.get('targetProfile') != 'unity-6000.6.2f1-ugui':
+    if pin != expected_manifest or manifest.get('targetProfile') != UNITY_PROFILE:
         fail('PREFAB_IDENTITY_INPUT', str(root), 'Exact Unity native candidate manifest required')
     plan_path = inside(root, standard.locate(manifest, 'importPlan'))
     plan, plan_pin = read_import_instruction(root, manifest, standard.locate(manifest, 'importPlan'))

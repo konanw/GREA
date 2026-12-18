@@ -12,6 +12,7 @@ from pathlib import Path
 
 from grea.kernel.errors import DevelopmentError, fail
 from grea.kernel.io import inside, load, read, safe
+from grea.kernel.unity_version import UNITY_EDITOR
 
 _GUID = re.compile(rb"^guid:\s*([a-f0-9]{32})\s*$", re.M)
 _IMPORTER = re.compile(rb"^([A-Za-z][A-Za-z0-9]*)Importer:\s*$", re.M)
@@ -149,7 +150,7 @@ def _batch_stage(stage: Path, expected_project: Path | None = None):
     if (journal.get("status") != "complete" or journal.get("projectRoot") != str(project)
             or journal.get("planSha256") != plan_sha or native.get("planSha256") != plan_sha
             or journal.get("native") != native or native.get("status") != "verified"
-            or native.get("editorVersion") != "6000.6.2f1"
+            or native.get("editorVersion") != UNITY_EDITOR
             or journal.get("recoveryWitnessMatches") is not True or journal.get("unplannedPaths") != []
             or journal.get("unplannedDirectories", []) != []):
         fail("ASSET_REUSE_BATCH_RECEIPT", str(stage), "Plan, complete journal, and verified Editor result do not bind")

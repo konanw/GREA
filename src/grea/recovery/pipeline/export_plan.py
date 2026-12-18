@@ -7,6 +7,7 @@ from pathlib import Path
 
 from grea.recovery.byte_budgets import GENERATED_DOCUMENT_NODES, UNITY_INSTRUCTION, enforce
 from grea.recovery.io import fail, inside, load, read, safe, sha, new_output
+from grea.kernel.unity_version import UNITY_PROFILE
 
 DOCUMENT_NODES = GENERATED_DOCUMENT_NODES
 DOCUMENT_LIMIT = 256 * 1024**2
@@ -93,7 +94,7 @@ def shard(path, output, expected_manifest, max_new=None):
     plan, entries, manifest_hash = open_plan(path)
     if manifest_hash != expected_manifest:
         fail('EXPORT_SHARD_IDENTITY', str(path), 'Owning manifest differs from expected fingerprint')
-    if plan.get('targetProfile') != 'unity-6000.6.2f1-ugui' or plan.get('schemaVersion') != 1:
+    if plan.get('targetProfile') != UNITY_PROFILE or plan.get('schemaVersion') != 1:
         fail('UNSUPPORTED_PLAN', str(path), 'Expected a Unity export plan')
     for field in ('copies', 'staticFieldScripts', 'behaviorScripts'):
         for resource in plan.get(field, []):

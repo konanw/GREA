@@ -16,10 +16,11 @@ from .transaction_fs import lock
 from .context import inspect
 from grea.kernel.output_limits import BUILD_FILE_BYTES
 from .asset_names import validate_destination
+from grea.kernel.unity_version import UNITY_EDITOR, UNITY_PROFILE
 
 HELPER_ROOT = "Assets/GreaDevelopmentTools"
 HELPER = HELPER_ROOT + "/Editor/GreaDevelopmentNative.cs"
-VERSION = "6000.6.2f1"
+VERSION = UNITY_EDITOR
 MOVE_MANIFEST_ENTRIES = 10000
 MOVE_MANIFEST_BYTES = 256 * 1024**2
 # Only a caller inside GREA that states it may exceed the 1200 seconds of the public commands.
@@ -419,7 +420,7 @@ def validate_spec(doc):
 
 
 def source_files(project):
-    files = project_files(project, "unity-6000.6.2f1-ugui")
+    files = project_files(project, UNITY_PROFILE)
     for name in ("ProjectSettings", "Packages"):
         for p in sorted(inside(project, name).rglob("*")):
             if p.is_symlink():

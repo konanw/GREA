@@ -14,6 +14,7 @@ from .output_limits import digest_file,copy_verified,MANIFEST_BYTES,MANIFEST_NOD
 from .sources.compiled import fail
 from .owned_fs import RootReader
 from grea.kernel.legacy_names import STATE_PATHS
+from grea.kernel.unity_version import UNITY_EDITOR
 
 STATE = '.grea-recovery/adoption/state.json'
 
@@ -107,7 +108,7 @@ def project_requirements(incoming,target,profile):
         version_file=inside(target,'ProjectSettings/ProjectVersion.txt')
         version=version_file.read_text() if version_file.is_file() else ''
         if not re.search(r'^m_EditorVersion: 6000\.6\.2f1\s*$',version,re.M):
-            conflicts.append(dict(identity='project-version',reason='target-editor-version',current=None,desired='6000.6.2f1'))
+            conflicts.append(dict(identity='project-version',reason='target-editor-version',current=None,desired=UNITY_EDITOR))
         for relative in ('Packages/manifest.json','ProjectSettings/ProjectVersion.txt'):
             file=inside(target,relative);observed[relative]=digest_file(file) if file.is_file() else None
         source=inside(incoming,'Packages/manifest.json');local=inside(target,'Packages/manifest.json')

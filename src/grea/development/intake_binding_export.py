@@ -20,11 +20,12 @@ from .intake_contract import _engine_object_rows, _owner_rows
 from grea.kernel.io import encoded, inside, load, new_output, read, safe, sha, write_json
 from grea.kernel.output_limits import copy_verified, digest_file
 from .unity import source_files
+from grea.kernel.unity_version import UNITY_PROFILE
 
 
 CONTRACT = "grea-development-intake-bindings-export/1"
 PREPARATION_CONTRACT = "grea-development-intake-bindings/1"
-TARGET_PROFILE = "unity-6000.6.2f1-ugui"
+TARGET_PROFILE = UNITY_PROFILE
 PROJECT_LAYOUT = "grea-development-intake-prepared/1"
 BRIDGE_ROOT = "Assets/GreaDevelopmentIntakeBindings"
 MAX_SNAPSHOT_BYTES = 64 * 1024 * 1024

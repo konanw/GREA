@@ -15,6 +15,7 @@ from grea.recovery.output_limits import FILE_BYTES, WHOLE_BYTES, copy_verified
 from grea.recovery.sources.compiled import fail
 from grea.kernel.legacy_names import IDENTITY_SALT
 from grea.kernel.legacy_names import LAYOUT_V2
+from grea.kernel.unity_version import UNITY_PROFILE
 
 LAYERS = ('Domain', 'Gameplay', 'Presentation', 'Services', 'Bootstrap')
 LAYER_REFS = {
@@ -33,7 +34,7 @@ NATIVE_LAYOUT_SUPPORT = frozenset({
 })
 EXTERNAL_INIT_PROFILE_EVIDENCE = {
     'schemaVersion': 1,
-    'targetProfile': 'unity-6000.6.2f1-ugui',
+    'targetProfile': UNITY_PROFILE,
     'languageVersion': 9,
     'apiCompatibility': 'netstandard2.1',
     'defines': [],
@@ -264,7 +265,7 @@ def assemble_native_candidate(candidate_root, candidate_manifest_sha256,
     if plan.get('schemaVersion') != 'grea-recovery-native-code-architecture/1':
         _fail('PLAN', plan_path, 'Unsupported architecture plan schema')
     if (candidate_manifest.get('schemaVersion') != 1
-            or candidate_manifest.get('targetProfile') != 'unity-6000.6.2f1-ugui'
+            or candidate_manifest.get('targetProfile') != UNITY_PROFILE
             or not isinstance(candidate_manifest.get('namespace'), str)
             or not candidate_manifest['namespace'].strip()):
         _fail('CANDIDATE_PROFILE', candidate, 'Pinned input must be a schema-1 Unity candidate with a non-empty namespace')

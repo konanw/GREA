@@ -20,6 +20,7 @@ from grea.recovery.providers.assetripper import fingerprint, TARGET_VERSION
 from grea.recovery.unity.recover_unity import CODE_SUFFIXES
 from grea.recovery.layout.standard import VERSION
 from grea.recovery.layout.standard import find_analysis
+from grea.kernel.unity_version import UNITY_PROFILE
 
 PROFILE = 'unity-leaf-prefab-sprite-array-v1'
 
@@ -336,7 +337,7 @@ def finish_conversion(conversion, settings, format_profile='none'):
     else:
         try:
             exports = conversion.get('exportTrees', [])
-            editor = settings['editors']['unity-6000.6.2f1-ugui']
+            editor = settings['editors'][UNITY_PROFILE]
             if any(r['objectsWithLayout'] for r in exports):
                 from grea.recovery.unity import unity_field_native
                 proof = unity_field_native.execute(candidate, settings['output'], editor, settings['budget'], exports)

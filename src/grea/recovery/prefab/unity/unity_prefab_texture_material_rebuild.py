@@ -6,6 +6,7 @@ from grea.recovery import __version__
 from grea.recovery.io import read, load, sha, encoded, inside, safe, new_output, write_json
 from grea.recovery.sources.compiled import fail
 from grea.recovery.prefab.unity.unity_prefab_asset_rebuild import _run, _files
+from grea.kernel.unity_version import PROJECT_VERSION_TEXT, UNITY_EDITOR, UNITY_PROFILE
 
 REQUEST = 'grea-recovery-unity-prefab-texture-material-request/1'
 CONTRACT = 'grea-recovery-unity-prefab-texture-material-assets/1'
@@ -21,7 +22,7 @@ def execute(request_path, expected_request, output, editor, budget_seconds=600):
     candidate = safe(request['candidate']['path'])
     _, manifest_raw = pinned(dict(path=str(candidate / 'manifest.json'), sha256=request['candidate']['manifestSha256']))
     manifest = load(manifest_raw)
-    if manifest.get('contract') != 'grea-recovery-unity-prefab-recovery/1' or manifest.get('targetProfile') != 'unity-6000.6.2f1-ugui':
+    if manifest.get('contract') != 'grea-recovery-unity-prefab-recovery/1' or manifest.get('targetProfile') != UNITY_PROFILE:
         fail('UNITY_PREFAB_TEXTURE_MATERIAL_CANDIDATE', '$', 'Pinned native-source candidate required')
     for row in manifest['files']:
         pinned(dict(row, path=str(inside(candidate, row['path']))), 128 * 1024 * 1024)
@@ -38,7 +39,7 @@ def execute(request_path, expected_request, output, editor, budget_seconds=600):
     project = out / 'UnityProject'
     (project / 'Assets/Editor').mkdir(parents=True)
     (project / 'ProjectSettings').mkdir()
-    (project / 'ProjectSettings/ProjectVersion.txt').write_text('m_EditorVersion: 6000.6.2f1\n', newline='\n')
+    (project / 'ProjectSettings/ProjectVersion.txt').write_text(PROJECT_VERSION_TEXT, newline='\n')
     write_json(project / 'Packages/manifest.json', dict(dependencies={}))
     helper = Path(__file__).parents[2] / 'targets/unity_source/UnityPrefabTextureMaterialAssets.cs'
     shutil.copyfile(helper, project / 'Assets/Editor/UnityPrefabTextureMaterialAssets.cs')
@@ -113,7 +114,7 @@ def execute(request_path, expected_request, output, editor, budget_seconds=600):
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(inside(pixel_path.parent, row['path']), dest)
     result = dict(contract=CONTRACT, schemaVersion=1, toolVersion=__version__, status='native-assets-verified-subset',
-        sourceVersion='2021.3.30f1', targetVersion='6000.6.2f1', files=_files(artifact, ['Assets', 'Analysis']), mappings=mappings,
+        sourceVersion='2021.3.30f1', targetVersion=UNITY_EDITOR, files=_files(artifact, ['Assets', 'Analysis']), mappings=mappings,
         firstProcess=first_process, coldProcess=cold_process, nativeIdentityAndBytesStable=True, helperSha256=sha(read(helper)),
         sourceCandidateManifestSha256=sha(manifest_raw), selectedPixelManifestSha256=sha(pixel_raw), sourceCodeExecuted=False,
         shaderSemanticSupport='native-reference-closure-only;source shader/visual equivalence unverified', visual='not_run_headless')
@@ -129,7 +130,7 @@ def load_supplement(pin, graph, lineage):
     manifest_path, raw = pinned(pin)
     root, result = manifest_path.parent, load(raw)
     if (result.get('contract') != CONTRACT or result.get('status') != 'native-assets-verified-subset'
-            or result.get('nativeIdentityAndBytesStable') is not True or result.get('targetVersion') != '6000.6.2f1'
+            or result.get('nativeIdentityAndBytesStable') is not True or result.get('targetVersion') != UNITY_EDITOR
             or result.get('sourceVersion') != '2021.3.30f1'):
         fail('UNITY_PREFAB_TEXTURE_MATERIAL_SUPPLEMENT', '$', 'Actual first/cold native resource evidence required')
     for row in result['files']:

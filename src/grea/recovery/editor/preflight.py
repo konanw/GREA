@@ -6,6 +6,7 @@ import re
 from grea.host.provider_tools import installed_editor
 from grea.recovery.io import safe, stage_manifest, new_output, finish, write_json, read, sha, diagnostic, inside, load
 from grea.recovery.sources.containers import fingerprint
+from grea.kernel.unity_version import UNITY_EDITOR, UNITY_PROFILE
 
 
 def classify_log(text):
@@ -65,20 +66,20 @@ def preflight(candidate,output,log=None,progress=None,*,cli=None):
         p=inside(root,row['path'])
         if not p.is_file() or fingerprint(p)!=row['sha256']:
             diagnostics.append(diagnostic('GENERATED_FILE_CHANGED',row['path'],'Candidate differs from frozen ownership manifest'))
-    profile=manifest.get('targetProfile');unity=profile=='unity-6000.6.2f1-ugui'
+    profile=manifest.get('targetProfile');unity=profile==UNITY_PROFILE
     version=root/'ProjectSettings/ProjectVersion.txt'
     if not unity:diagnostics.append(diagnostic('PREFLIGHT_TARGET_UNSUPPORTED',str(profile),'This preflight currently checks only the declared Unity profile'))
-    if not version.exists() or '6000.6.2f1' not in version.read_text():diagnostics.append(diagnostic('EDITOR_VERSION_MISMATCH','ProjectVersion.txt','Expected Unity 6000.6.2f1'))
+    if not version.exists() or UNITY_EDITOR not in version.read_text():diagnostics.append(diagnostic('EDITOR_VERSION_MISMATCH','ProjectVersion.txt',f'Expected Unity {UNITY_EDITOR}'))
     if cli is None:
         local = shutil.which('unity')
         cli = [local] if local else None
     editor = None
     try:
         if cli:
-            editor = installed_editor(cli, '6000.6.2f1')
+            editor = installed_editor(cli, UNITY_EDITOR)
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         diagnostics.append(diagnostic('EDITOR_DISCOVERY_FAILED','Unity CLI',str(exc)))
-    if not editor:diagnostics.append(diagnostic('EDITOR_NOT_INSTALLED','Unity6000.6.2f1','Required local Editor was not detected'))
+    if not editor:diagnostics.append(diagnostic('EDITOR_NOT_INSTALLED',f'Unity{UNITY_EDITOR}','Required local Editor was not detected'))
     if not cli:diagnostics.append(diagnostic('UNITY_CLI_NOT_FOUND','PATH','Local Unity CLI absent; no installation attempted'))
     locks=[str(p.relative_to(root)) for p in (root/'Temp/UnityLockfile',root/'Library/EditorInstance.json') if p.exists()]
     if locks:diagnostics.append(diagnostic('EDITOR_OWNERSHIP_REQUIRES_CHECK',','.join(locks),'Existing Editor state; check exact project/process before a new invocation, never delete locks'))
