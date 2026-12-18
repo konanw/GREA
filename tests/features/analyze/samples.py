@@ -256,10 +256,11 @@ def unityfs(nodes, *, unity="2022.3.0f1", compression=2):
     return whole[:size_at] + struct.pack(">q", len(whole)) + whole[size_at + 8:]
 
 
-def metadata_v29(names, *, types=3, methods=5, literals=4):
+def metadata_v29(names, *, types=3, methods=5, literals=4, data=b""):
     strings = b"\0".join(name.encode() for name in names) + b"\0"
     tables = [b""] * 31
     tables[0] = bytes(8 * literals)
+    tables[1] = data  # string literal data, stored without separators
     tables[2] = strings
     tables[5] = b"".join(struct.pack("<IiiiiIHHHH", 0, 0, 0, 0, -1, 0x06000001 + i, 0, 0, 0, 0) for i in range(methods))
     tables[19] = b"".join(bytes(84) + struct.pack("<I", 0x02000001 + i) for i in range(types))
@@ -528,3 +529,82 @@ def digest_bytes(data):
 def copy(source, target):
     shutil.copytree(source, target)
     return target
+
+
+# -- gameplay evidence ----------------------------------------------------------------------------------------------
+
+
+def _picture(size, colour, alpha=255):
+    from PIL import Image
+
+    stream = io.BytesIO()
+    Image.new("RGBA", size, (*colour, alpha)).save(stream, "PNG")
+    return stream.getvalue()
+
+
+def _label_prefab(*texts):
+    document = [{"__type__": "cc.Prefab", "data": {"__id__": 1}}, {"__type__": "cc.Node", "_name": "Root", "_components": []}]
+    for text in texts:
+        document[1]["_components"].append({"__id__": len(document)})
+        document.append({"__type__": "cc.Label", "_string": text, "node": {"__id__": 1}})
+    return json.dumps(document).encode()
+
+
+GAMEPLAY_SERVER = "https://cdn.example.org/sample/versions/2.0.0/"
+
+
+def gameplay_game(root):
+    """A Creator 3 mini game with remote Prefabs that carry interface text, bundle pictures of every art part, a
+    declared encoded config and a JSON one, screenshots and one decoded table. Returns (package, remote, screens, configs)."""
+    root.mkdir(parents=True)
+    folder = root / "packages"
+    folder.mkdir()
+    settings = {"CocosEngine": "3.4.1", "platform": "wechatgame", "designResolution": {"width": 720, "height": 1280},
+                "server": GAMEPLAY_SERVER, "remoteBundles": ["main"], "bundleVers": {"main": "c0ffe"}}
+    texts = ('System.register("chunks:///_virtual/ShopView.ts",["cc"],(function(e){return{execute:function(){'
+             'n._RF.push({},"d0001xxxxxxxxxxxxxxxxx","ShopView",void 0);var a="首充送豪华礼包",b="购买月卡立得 ¥30",'
+             'c="通关第8章开启竞技场",d="\\u89c2\\u770b\\u89c6\\u9891";var s=ConfigMgr.getCfg("hero_cfg");s.star_max;s.star_max;'
+             's.break_level;n._RF.pop()}}}));\n')
+    code = creator3_code().replace(b'define("src/chunks/bundle.js", function(require, module, exports){\n',
+                                   b'define("src/chunks/bundle.js", function(require, module, exports){\n' + texts.encode())
+    wxapkg(folder / "main.wxapkg", {"game.json": json.dumps({"deviceOrientation": "portrait"}).encode(),
+                                    "game.js": b"require('./src/game.js');\n"})
+    wxapkg(folder / "_src_.wxapkg", {"src/settings.json": json.dumps(settings).encode(), "src/game.js": code})
+    uuids = [f"a1000000-0000-4000-8000-0000000000{index:02d}" for index in range(8)]
+    assets = [("ui/shop/shop_view", "cc.Prefab"), ("ui/arena/arena_view", "cc.Prefab"), ("icon/item_1", "cc.ImageAsset"),
+              ("hero/hero_1", "cc.ImageAsset"), ("map/bg_1", "cc.ImageAsset"), ("ui/common/btn_ok", "cc.ImageAsset"),
+              ("hero/hero_1/spriteFrame", "cc.SpriteFrame"), ("eff/fire/fire_1", "cc.ImageAsset")]
+    types = sorted({kind for _, kind in assets})
+    config = {"importBase": "import", "nativeBase": "native", "name": "main", "deps": [], "uuids": uuids,
+              "paths": {str(i): [path, types.index(kind)] for i, (path, kind) in enumerate(assets)}, "scenes": {}, "packs": {},
+              "versions": {"import": [], "native": []}, "redirect": [], "debug": False, "types": types, "extensionMap": {}}
+    base = GAMEPLAY_SERVER + "remote/main/"
+    files = {base + "config.c0ffe.json": json.dumps(config).encode(),
+             base + f"import/a1/{uuids[0]}.json": _label_prefab("首充礼包", "¥6 立即购买", "VIP 3 特权"),
+             base + f"import/a1/{uuids[1]}.json": _label_prefab("竞技场", "第12章", "挑战次数"),
+             base + f"native/a1/{uuids[2]}.png": _picture((64, 64), (220, 180, 40), 120),
+             base + f"native/a1/{uuids[3]}.png": _picture((512, 768), (120, 60, 160)),
+             base + f"native/a1/{uuids[4]}.png": _picture((720, 1280), (30, 50, 90)),
+             base + f"native/a1/{uuids[5]}.png": _picture((180, 72), (200, 60, 40)),
+             base + f"native/a1/{uuids[7]}.png": _picture((1, 1), (0, 0, 0), 0),
+             GAMEPLAY_SERVER + "config/item_cfg.bin?v=1": json.dumps({"1": {"name": "金币", "type": 1}, "2": {"name": "钻石", "type": 2}}).encode(),
+             GAMEPLAY_SERVER + "config/hero_cfg.bin?v=1": bytes(range(256)) * 4}
+    cache = root / "gamecaches"
+    cache.mkdir()
+    entries = {}
+    for index, (url, data) in enumerate(files.items()):
+        name = f"main/{2000 + index}.bin"
+        (cache / name).parent.mkdir(exist_ok=True)
+        (cache / name).write_bytes(data)
+        entries[url] = {"bundle": "main", "url": "wxfile://usr/gamecaches/" + name}
+    (cache / "cacheList.json").write_text(json.dumps({"files": entries, "version": "1.0"}), encoding="utf-8")
+    screens = root / "screens"
+    screens.mkdir()
+    for index, colour in enumerate(((20, 24, 40), (60, 30, 30))):
+        (screens / f"{index}.png").write_bytes(_picture((75, 133), colour))
+    configs = root / "decoded"
+    configs.mkdir()
+    (configs / "charge_cfg.json").write_text(json.dumps({"1": {"id": 101, "name": "首充礼包", "price": 6, "type": 1},
+                                                         "2": {"id": 102, "name": "月卡", "price": 30, "type": 2}},
+                                                        ensure_ascii=False), encoding="utf-8")
+    return folder, cache, screens, configs

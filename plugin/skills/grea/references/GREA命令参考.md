@@ -123,7 +123,7 @@
 
 | 动作 | 必需参数 | 可选参数 |
 |---|---|---|
-| `analyze` | `--source` `--output` | `--evidence` `--remote…` `--recording…` `--project` `--convert` `--crop` `--editor-path` `--detach` `--dry-run` |
+| `analyze` | `--source` `--output` | `--evidence` `--remote…` `--recording…` `--project` `--convert` `--crop` `--editor-path` `--screens…` `--configs` `--judgments` `--detach` `--dry-run` |
 | `case-status` | `--case-dir` | `--revision-id` `--max-hash-bytes` |
 | `init-case` | `--project-dir` `--source` `--mode` | `--required-dimensions…` `--source-engine` `--engine-version` `--source-format` `--target-platform` `--acceptance-profile` `--target-engine` `--backend` `--lifecycle-stage` `--work-mode` `--delivery-level` `--change-contract` |
 | `plan-workflow` | `--mode` | `--source-engine` `--engine-version` `--source-format` `--target-platform` `--acceptance-profile` `--target-engine` `--backend` `--legacy-steps` `--lifecycle-stage` `--work-mode` `--delivery-level` `--change-contract` |
@@ -142,6 +142,7 @@ Turn an original game package into a local analysis report: technology stack, pl
 
 - Unity and Cocos Creator are counted in full; LayaAir and Egret are only identified. An encrypted WeChat package stops with the command that decrypts it.
 - With --recording, --project or --convert a captures step adds interface pictures and the recording comparison.
+- The gameplay step extracts interface text, configs, products and picture statistics; the pictures of the captures step are used like --screens. The judgments are written afterwards and passed with --judgments, in a new run or to analyze report.
 
 **副作用**
 
@@ -236,11 +237,12 @@ Turn an original Creator package into a Unity project that opens: identify, conv
 | `captures` | `--output` | `--analysis` `--source` `--project` `--recording…` `--crop` `--windows` `--editor-path` |
 | `confirm-pairs` | `--pairs` `--decisions` `--output` | — |
 | `evidence-report` | `--input` `--output` | — |
+| `gameplay-evidence` | `--source` `--analysis` `--output` | `--remote…` `--screens…` `--configs` |
 | `inspect-target` | `--path` | `--max-files` `--max-bytes` |
 | `matrix` | `--root` `--output` | — |
 | `pair-screens` | `--keyframes` `--shots` `--output` | `--top` `--prefilter` |
 | `prefab-shots` | `--project` `--output` | `--candidates` `--windows` `--all` `--limit` `--size` `--editor-path` `--timeout` `--keep-copy` |
-| `report` | `--output` | `--analysis` `--evidence` `--captures…` |
+| `report` | `--output` | `--analysis` `--evidence` `--captures…` `--gameplay` `--judgments` |
 | `scan-package` | `--source` `--output` | `--remote…` |
 | `ui-candidates` | `--project` `--output` | `--code…` `--windows` |
 | `video-keyframes` | `--recording…` `--output` | `--crop` `--sample-fps` `--frame-width` `--min-segment` `--cut` `--drift` `--timeout` |
@@ -278,6 +280,27 @@ Record which interface picture a person (or a model, marked as such) confirmed f
 **副作用**
 
 - Records each decision next to the scores; a person's decision is never replaced by a model's.
+
+### `analyze gameplay-evidence`
+
+Extract the evidence for gameplay, progression, monetization and art analysis: interface text, config tables, products, system terms, content counts and picture statistics.
+
+**条件**
+
+- Exit code 0 means everything given was read; 1 means a part was not covered, listed in coverage; 3 means no text or code was found.
+
+**输入产物**
+
+- Cocos Creator: Prefab and scene text, bundle pictures and code strings. Unity: string literals of the code; give screenshots for the art.
+- Encoded configs are not decoded; their fields are taken from the code that reads them.
+
+**副作用**
+
+- Reads the package, the remote files, the screenshots and the plain configs where they are. Writes gameplay-evidence.json and one contact sheet per art part below samples/.
+
+**下一步**
+
+- Judge genre, loop, progression, monetization, art and competitors as the grea-analyze skill describes, write judgments.json, then grea analyze report --analysis A --gameplay gameplay-evidence.json --judgments judgments.json --output DIR.
 
 ### `analyze pair-screens`
 

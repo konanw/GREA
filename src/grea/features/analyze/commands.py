@@ -14,6 +14,12 @@ def _scan_package(args):
     return scan_package(args)
 
 
+def _gameplay_evidence(args):
+    from .analysis import gameplay_evidence
+
+    return gameplay_evidence(args)
+
+
 def _report(args):
     from .analysis import report
 
@@ -42,11 +48,40 @@ def analysis_commands():
                   structured(_scan_package))
 
     parser = argparse.ArgumentParser()
+    parser.add_argument("--source", required=True, help="The same original package that scan-package read")
+    parser.add_argument("--analysis", required=True, help="analysis.json from grea analyze scan-package for that package")
+    parser.add_argument("--remote", action="append", metavar="PATH",
+                        help="Remote resources as for scan-package; repeatable. Without it the remote files named in "
+                             "analysis.json are used")
+    parser.add_argument("--screens", action="append", metavar="DIR",
+                        help="Folder of screenshots or recording frames (PNG, JPEG) for the art statistics; repeatable")
+    parser.add_argument("--configs", metavar="DIR",
+                        help="Plain config tables decoded by the project's own tools, one JSON file per table named after it")
+    parser.add_argument("--output", required=True, help="New directory for gameplay-evidence.json and samples/")
+    command_help(parser, inputs=("Cocos Creator: Prefab and scene text, bundle pictures and code strings. Unity: string "
+                                 "literals of the code; give screenshots for the art.",
+                                 "Encoded configs are not decoded; their fields are taken from the code that reads them."),
+                 effects=("Reads the package, the remote files, the screenshots and the plain configs where they are. Writes "
+                          "gameplay-evidence.json and one contact sheet per art part below samples/.",),
+                 conditions=("Exit code 0 means everything given was read; 1 means a part was not covered, listed in coverage; "
+                             "3 means no text or code was found.",),
+                 next_steps=("Judge genre, loop, progression, monetization, art and competitors as the grea-analyze skill "
+                             "describes, write judgments.json, then grea analyze report --analysis A --gameplay "
+                             "gameplay-evidence.json --judgments judgments.json --output DIR.",))
+    yield Command("analyze", "gameplay-evidence", ("gameplay-evidence",), parser, {},
+                  "Extract the evidence for gameplay, progression, monetization and art analysis: interface text, "
+                  "config tables, products, system terms, content counts and picture statistics.",
+                  structured(_gameplay_evidence))
+
+    parser = argparse.ArgumentParser()
     parser.add_argument("--analysis", help="analysis.json from grea analyze scan-package")
     parser.add_argument("--evidence", help="evidence.json from grea analyze evidence-report, or its input file")
     parser.add_argument("--captures", action="append",
                         help="captures.json, pairs.json, keyframes.json or prefab-shots.json of the interface pictures and "
                              "recording; default: the path in the analysis' sections.captures")
+    parser.add_argument("--gameplay", help="gameplay-evidence.json from grea analyze gameplay-evidence")
+    parser.add_argument("--judgments", help="judgments.json (grea-analysis-judgments/1): genre, loop, progression, "
+                                            "monetization, art and competitors as judged by the analyst")
     parser.add_argument("--output", required=True, help="New directory for report/, report.zip and report.md")
     command_help(parser, effects=("Writes the report folder report/ (index.html with assets/ for styles, script and pictures), the same "
                                   "folder as report.zip, and report.md. The page loads nothing from the network.",
