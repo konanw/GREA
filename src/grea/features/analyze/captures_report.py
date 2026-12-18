@@ -304,6 +304,55 @@ class _Files:
         return "compare/compare.html"
 
 
+class Pictures:
+    """Screens of the recording and main windows that stand for a section of the report.
+
+    The analyst names them in ``judgments.pictures``; without that, the page head and the art section take the screens
+    matched to a main window, then the fixed main windows."""
+
+    def __init__(self, found, named=()):
+        self._out, self.missing = _Files(), 0
+        screens = {row["id"]: found["keyframes"][0].parent / row["image"] for row in found["keyframes"][1]["screens"]} if "keyframes" in (found or {}) else {}
+        windows, fixed = {}, []
+        if "shots" in (found or {}):
+            base, document = found["shots"][0].parent, found["shots"][1]
+            by_prefab = {row.get("prefab"): row for row in document["shots"] if row["status"] == "ok"}
+            for row in document.get("features", []):
+                if row.get("selected") and row.get("main") in by_prefab:
+                    windows[row["feature"]] = base / by_prefab[row["main"]]["image"]
+                    if row.get("role"):
+                        fixed.append((row["feature"], windows[row["feature"]]))
+        self._chosen = {}
+        for row in named or ():
+            path = screens.get(row["screen"]) if "screen" in row else windows.get(row["window"])
+            if path and path.is_file():
+                self._chosen.setdefault(row["section"], []).append((row.get("caption") or row.get("window") or "", path))
+            else:
+                self.missing += 1
+        if found and not self._chosen:
+            matched = conclusions(found)["matched"] if "pairs" in found else []
+            seen = [(name_of(dict(id=chosen)), screens[row["screen"]]) for row, chosen, _ in matched if row["screen"] in screens]
+            chosen = [row for row in dict((path, (caption, path)) for caption, path in [*seen, *fixed]).values() if row[1].is_file()]
+            self._chosen = {"overview": chosen[:3], "art": chosen[:8]}
+
+    def of(self, section):
+        """[dict(src, full, caption)] of one section, paths below the report folder."""
+        rows = []
+        for caption, path in self._chosen.get(section, []):
+            src, full = self._out.pair(path, COMPARE_WIDTH if section == "overview" else THUMB_WIDTH)
+            if src and full:
+                rows.append(dict(src=src, full=full, caption=caption, ratio=self._ratio(path)))
+        return rows
+
+    def _ratio(self, path):
+        with Image.open(path) as image:
+            return image.width / image.height
+
+    @property
+    def files(self):
+        return self._out.files
+
+
 def render(found):
     """(html, markdown lines, files, not-covered rows) of the section."""
     from . import report_components as ui

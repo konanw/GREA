@@ -3,6 +3,7 @@
 import copy
 import json
 import os
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -10,6 +11,7 @@ from pathlib import Path
 from jsonschema import Draft202012Validator
 
 from grea.contracts.analysis_gameplay import ANIMATIONS_DOCUMENT, EVIDENCE_DOCUMENT, JUDGMENTS_DOCUMENT, TERMS_DOCUMENT
+from grea.features.analyze import loops
 from grea.features.analyze.gameplay import TERMS, load_terms
 
 from . import samples
@@ -30,8 +32,78 @@ JUDGMENTS = {
         "name": "某同类游戏", "developer": "某公司", "similarity": "同为放置卡牌", "difference": "题材不同",
         "market": {"rank": {"value": "畅销榜第 30 名", "source": 0, "asOf": "2026-01-04"}},
         "sources": [{"title": "榜单页面", "url": "https://example.org/rank", "accessed": "2026-01-05", "publisher": "示例榜单"}]}]},
+    "overview": {"name": "示例游戏", "theme": "奇幻", "positioning": "靠收集角色变强的放置卡牌。", "gameplay": "自动战斗推关。",
+                 "business": "卖礼包和月卡。", "verdict": "循环清楚，内容偏少。", "conclusions": ["主线短，靠竞技拉长。"]},
+    "playLoop": {"nodes": [
+        {"id": "push", "name": "推关卡", "kind": "core", "amount": "2 章", "detail": "自动战斗"}, {"id": "gain", "name": "领奖励", "kind": "core"},
+        {"id": "grow", "name": "养角色", "kind": "core"}, {"id": "arena", "name": "竞技场", "kind": "outer", "detail": "和其他玩家对战"}],
+        "links": [{"from": "push", "to": "gain", "label": "打赢"}, {"from": "grow", "to": "arena"},
+                  {"from": "arena", "to": "grow", "detail": "荣誉换角色碎片"}]},
+    "resourceLoop": {"nodes": [
+        {"id": "stage", "name": "主线关卡", "kind": "play"}, {"id": "charge", "name": "充值", "kind": "pay", "amount": "6 元起"},
+        {"id": "gem", "name": "钻石", "kind": "resource"}, {"id": "ticket", "name": "招募券", "kind": "resource"},
+        {"id": "draw", "name": "招募角色", "kind": "sink"}],
+        "links": [{"from": "stage", "to": "gem", "kind": "produce", "detail": "首次通关"}, {"from": "charge", "to": "gem", "kind": "produce"},
+                  {"from": "gem", "to": "ticket", "kind": "exchange"}, {"from": "ticket", "to": "draw", "kind": "consume", "detail": "一张一次"},
+                  {"from": "draw", "to": "stage", "kind": "back"}]},
+    "content": {"summary": "主线加竞技。", "systems": [{"name": "主线", "kind": "stage", "amount": "2 章", "detail": "十二关"},
+                                                {"name": "好友", "kind": "social", "detail": "互赠体力"}]},
+    "highlights": {"strengths": [{"name": "上手快", "detail": "第一关就能抽角色"}], "weaknesses": [{"name": "内容少", "detail": "只有两章"}],
+                   "lessons": [{"name": "券换抽", "detail": "钻石先换券再抽"}]},
     "notCovered": [{"item": "付费深度", "reason": "没有实玩数据", "need": "付费账号录屏"}],
 }
+
+
+def sections(html):
+    return re.findall(r'<section id="([^"]+)"', html)
+
+
+class Loops(unittest.TestCase):
+    """The diagrams at their limits: nodes stay inside the picture and never cover each other."""
+
+    def boxes(self, svg):
+        return [tuple(map(float, row)) for row in re.findall(
+            r'<g class="node[^>]*><rect x="([-\d.]+)" y="([-\d.]+)" width="([-\d.]+)" height="([-\d.]+)"', svg)]
+
+    def check(self, html, nodes):
+        for svg in re.findall(r"<svg.*?</svg>", html, re.S):
+            width, height = map(float, re.search(r'viewBox="0 0 ([\d.]+) ([\d.]+)"', svg).groups())
+            boxes = self.boxes(svg)
+            self.assertEqual(len(boxes), nodes)
+            for index, (x, y, w, h) in enumerate(boxes):
+                self.assertTrue(x >= 0 and y >= 0 and x + w <= width and y + h <= height + 1, (x, y, w, h, width, height))
+                for a, b, c, d in boxes[index + 1:]:
+                    self.assertFalse(x < a + c and a < x + w and y < b + d and b < y + h, "two nodes overlap")
+            self.assertNotIn("nan", svg)
+
+    def test_play_loop_of_every_size(self):
+        for core in range(3, 9):
+            for outer in (0, 1, 5, 10):
+                nodes = [dict(id=f"c{index}", name=f"核心步骤{index}", kind="core") for index in range(core)]
+                nodes += [dict(id=f"o{index}", name="名字很长的外围玩法一二三四五六", kind="outer", amount="100 层") for index in range(outer)]
+                links = [{"from": f"o{index}", "to": f"c{index * 3 % core}"} for index in range(outer)]
+                links += [{"from": f"c{index % core}", "to": f"o{index}"} for index in range(outer)]
+                spec = dict(nodes=nodes, links=links)
+                with self.subTest(core=core, outer=outer):
+                    self.assertIsNone(loops.problem("playLoop", spec))
+                    self.check(loops.play(spec)[0], core + outer)
+
+    def test_resource_loop_of_every_size(self):
+        for left, middle, right in ((1, 1, 1), (9, 2, 5), (4, 9, 9)):
+            nodes = [dict(id=f"p{index}", name="产出玩法", kind="pay" if index == 8 else "play") for index in range(left)]
+            nodes += [dict(id=f"r{index}", name=f"资源{index}", kind="resource") for index in range(middle)]
+            nodes += [dict(id=f"s{index}", name="消耗", kind="sink") for index in range(right)]
+            links = [{"from": f"p{index % left}", "to": f"r{index % middle}", "kind": "produce"} for index in range(max(left, middle))]
+            links += [{"from": f"r{index % middle}", "to": f"s{index % right}", "kind": "consume"} for index in range(max(middle, right))]
+            links += [{"from": f"s{index}", "to": "p0", "kind": "back"} for index in range(right)]
+            spec = dict(nodes=nodes, links=links)
+            with self.subTest(left=left, middle=middle, right=right):
+                self.assertIsNone(loops.problem("resourceLoop", spec))
+                self.check(loops.resources(spec)[0], left + middle + right)
+
+    def test_long_names_are_cut(self):
+        self.assertEqual(loops.wrap("一二三四五六七八", 48, 12), ["一二三四", "五六七八"])
+        self.assertEqual(loops.wrap("一二三四五六七八九", 48, 12), ["一二三四", "五六七…"])
 
 
 class Gameplay(unittest.TestCase):
@@ -124,11 +196,17 @@ class Gameplay(unittest.TestCase):
         self.assertEqual(report["exit_code"], 0, report)
         html = check_folder(self, dict(folder=Path(report["result"]["report"]).parent, index=report["result"]["report"],
                                        zip=report["result"]["zip"]))
-        for anchor in ('id="gameplay"', 'id="progression"', 'id="monetization"', 'id="art"'):
-            self.assertIn(anchor, html)
-        self.assertNotIn('id="competitors"', html)
+        # It says so on the first page, with the next steps, and does not pass for a game analysis.
+        self.assertEqual(sections(html), ["overview", "content", "progression", "monetization", "art", "appendix", "platform", "stack", "game", "scale",
+                                          "systems", "products", "picture-figures", "not-covered"])
+        markdown = Path(report["result"]["markdown"]).read_text(encoding="utf-8")
+        for text in ("只有技术统计，游戏分析未完成", "grea analyze report --analysis analysis.json --gameplay gameplay-evidence.json --judgments judgments.json"):
+            self.assertIn(text, html)
+            self.assertIn(text, markdown)
+        self.assertIn("技术统计</h1>", html)
+        self.assertNotIn("游戏分析报告</div>", html)
+        self.assertNotIn("玩法循环图", html[:html.index('id="not-covered"')])
         self.assertIn("程序统计", html)
-        self.assertNotIn("pill judged", html)
         self.assertIn("没有给出 judgments.json", html)
         for text in ("2 章，12 条", "12 关", "第 12 关", "包里与各系统相关的文字、类和配置"):
             self.assertIn(text, html)
@@ -153,13 +231,48 @@ class Gameplay(unittest.TestCase):
         self.assertEqual(report["exit_code"], 0, report)
         html = check_folder(self, dict(folder=Path(report["result"]["report"]).parent, index=report["result"]["report"],
                                        zip=report["result"]["zip"]))
-        for text in ("分析判断", "测试分析者 · 2026-01-05", "放置卡牌 RPG", "推关卡", "ornate gold-trimmed", "data-copy",
+        order = ["overview", "gameplay", "content", "progression", "monetization", "art", "competitors", "highlights", "appendix", "technical",
+                 "platform", "stack", "game", "scale", "systems", "products", "picture-figures", "not-covered"]
+        self.assertEqual(sections(html), order)
+        self.assertNotIn("只有技术统计", html)
+        # The first page answers what it is, how it plays, how it earns and how good it is, before any technical word.
+        first = html[html.index("<header"):html.index('id="gameplay"')]
+        for text in ("<h1>示例游戏</h1>", "靠收集角色变强的放置卡牌。", "自动战斗推关。", "卖礼包和月卡。", "循环清楚，内容偏少。", "单笔价格", "主要结论"):
+            self.assertIn(text, first)
+        for text in ("Prefab", "Spine", "Cocos", "包体", "消息"):
+            self.assertNotIn(text, first)
+        # Table, class and interface names are in the appendix only, and nothing the package gave is lost.
+        main, appendix = html[html.index("<header"):html.index('id="appendix"')], html[html.index('id="appendix"'):]
+        for text in ("charge_cfg", "MonthlyCardView", "requestMidasPayment", "相关 Prefab", "product-table", "配置表（按主题）"):
+            self.assertNotIn(text, main)
+            self.assertIn(text, appendix)
+        for text in ("测试分析者", "放置卡牌 RPG", "推关卡", "ornate gold-trimmed", "data-copy",
                      'id="competitors"', "https://example.org/rank", "2026-01-05", "畅销榜第 30 名", "付费深度"):
             self.assertIn(text, html)
         self.assertNotIn("没有给出 judgments.json", html)
-        self.assertNotIn("示例游戏", html)  # names are only for checking prompts
         markdown = Path(report["result"]["markdown"]).read_text(encoding="utf-8")
-        self.assertIn("## 竞品", markdown)
+        titles = [line[3:] for line in markdown.splitlines() if line.startswith("## ")]
+        self.assertEqual(titles, ["概览与结论", "核心玩法与循环", "内容与系统", "养成与数值", "商业化", "美术与界面", "竞品对比",
+                                  "亮点、不足与可借鉴之处", "技术附录", "运行信息"])
+        # Both diagrams: drawn for wide and narrow boxes, with notes, and as tables for print and Markdown.
+        self.assertEqual((html.count('class="viz loop-svg for-wide"'), html.count('class="viz loop-svg for-narrow"')), (2, 2))
+        for text in ('data-node="arena"', 'data-from="arena" data-to="grow"', "接回 养角色", "荣誉换角色碎片", 'class="link pay"', 'class="link back"'):
+            self.assertIn(text, html)
+        for text in ("### 玩法循环图", "| 竞技场 | 外围玩法 | 养角色 | 养角色 | 和其他玩家对战 |", "### 资源产出与消耗循环图", "| 钻石 | 主线关卡、充值 | 招募券 |  |"):
+            self.assertIn(text, markdown)
+
+        # Judgments of an earlier version have none of the new parts: the page leaves them out, without empty columns.
+        earlier = {key: value for key, value in judgments.items() if key not in ("overview", "playLoop", "resourceLoop", "content", "highlights")}
+        file.write_text(json.dumps(earlier, ensure_ascii=False), encoding="utf-8")
+        report = grea("analyze", "report", "--analysis", analysis, "--gameplay", path, "--judgments", file, "--output", self.root / "r3")
+        self.assertEqual(report["exit_code"], 0, report)
+        html = Path(report["result"]["report"]).read_text(encoding="utf-8")
+        self.assertEqual(sections(html), [name for name in order if name != "highlights"])
+        self.assertIn("<h1>放置卡牌 RPG</h1>", html)
+        self.assertIn('class="flow"', html)  # the steps are drawn plainly
+        self.assertNotIn('class="loop"><div', html)
+        self.assertNotIn("总体评价</span>", html)
+        self.assertNotIn("示例游戏", html)  # names are only for checking prompts
 
         def rejected(change, code):
             broken = copy.deepcopy(judgments)
@@ -178,6 +291,9 @@ class Gameplay(unittest.TestCase):
         rejected(lambda value: value.update(gameplayEvidence={"sha256": "0" * 64}), "JUDGMENT_EVIDENCE_STALE")
         rejected(lambda value: value.update(gameplayEvidence={"source": "0" * 64}), "JUDGMENT_EVIDENCE_STALE")
         rejected(lambda value: value["competitors"]["items"][0].update(sources=[]), "minItems")
+        rejected(lambda value: value["playLoop"]["links"].pop(), "LOOP_INVALID")  # the arena no longer leads back
+        rejected(lambda value: value["resourceLoop"]["links"][0].update(to="nothing"), "LOOP_INVALID")
+        rejected(lambda value: value["resourceLoop"]["links"][0].update(kind="consume"), "LOOP_INVALID")
 
     @unittest.skipIf(os.name == "nt", "The stand-in editor is a script with a #! line, which Windows cannot start")
     def test_animations_are_played_into_gifs_for_the_report(self):
@@ -213,7 +329,7 @@ class Gameplay(unittest.TestCase):
         self.assertEqual(report["exit_code"], 0, report)
         html = check_folder(self, dict(folder=Path(report["result"]["report"]).parent, index=report["result"]["report"],
                                        zip=report["result"]["zip"]))
-        for text in ("动画示例", "角色 Spine", "共 1 个 Spine，示例 1 个", "共 2 个 Spine、1 个粒子 Prefab，示例 2 个", "spine/knight",
+        for text in ("动画示例", "全部 1 个，示例 1 个", "全部 3 个，示例 2 个", "共 3 个 Spine、1 个粒子 Prefab", "spine/knight",
                      "prefers-reduced-motion: reduce", "idle、attack"):
             self.assertIn(text, html)
         self.assertEqual(html.count('.gif" loading="lazy"'), 3)
@@ -290,7 +406,7 @@ class Gameplay(unittest.TestCase):
                        "--output", self.root / "run")
         self.assertEqual((receipt["exit_code"], receipt["result"]["status"]), (0, "ok"), receipt)
         html = Path(receipt["result"]["product"]["path"]).read_text(encoding="utf-8")
-        self.assertIn("分析判断", html)
+        self.assertIn("游戏分析报告</div>", html)
         self.assertNotIn("玩法、美术、商业化与竞品的分析判断", " ".join(receipt["result"]["notVerified"]))
 
 

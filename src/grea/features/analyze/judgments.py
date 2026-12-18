@@ -2,7 +2,7 @@
 
 The checks keep a report honest: every evidence id a judgment names must exist in the evidence it was made on, a
 competitor needs a source with an address and the date it was read, a market figure needs the source it comes from,
-and an image prompt must not name the original game, its makers or a competitor.
+the two loop diagrams must hold together, and an image prompt must not name the original game, its makers or a competitor.
 """
 
 from pathlib import Path
@@ -14,6 +14,8 @@ from grea.contracts.analysis_gameplay import (ANIMATIONS_CONTRACT, ANIMATIONS_DO
                                               JUDGMENTS_DOCUMENT)
 from grea.kernel.errors import fail
 from grea.kernel.io import load, read, sha
+
+from .loops import problem
 
 FIGURES = ("downloads", "revenue", "rank", "rating")
 
@@ -41,6 +43,8 @@ def _ids(value):
 
 def _names(judgments, analysis):
     names = list(judgments.get("names") or [])
+    if (judgments.get("overview") or {}).get("name"):
+        names.append(judgments["overview"]["name"])
     for field in ("label", "packageName"):
         row = ((analysis or {}).get("platform") or {}).get(field)
         if row and row.get("basis") != "unknown" and isinstance(row.get("value"), str):
@@ -68,6 +72,9 @@ def check(judgments, evidence=None, analysis=None, location="judgments.json"):
             if value and value["source"] >= len(item["sources"]):
                 fail("MARKET_FIGURE_SOURCE", f"{location}#competitors.items[{index}].market.{figure}",
                      "A market figure must name one of the competitor's sources")
+    for loop in ("playLoop", "resourceLoop"):
+        if judgments.get(loop) and (wrong := problem(loop, judgments[loop])):
+            fail("LOOP_INVALID", f"{location}#{loop}", wrong)
     names = _names(judgments, analysis)
     for index, part in enumerate((judgments.get("art") or {}).get("parts", [])):
         text = (part["prompt"] + " " + part.get("negative", "")).lower()
