@@ -71,7 +71,7 @@ def vector_float(lower, op, args, regs, shape):
     else:
         values = lanes(lower, regs, source, shape)
         if op in ("scvtf", "ucvtf"):
-            results = [integer_to_float(op, x, width, kind, rest) for x in values]
+            results = [integer_to_float(lower, op, x, width, kind, rest) for x in values]
         elif op in ("fcvtzs", "fcvtzu"):
             scale = fixed_scale(rest, width)
             word = "int" if width == 32 else "long"

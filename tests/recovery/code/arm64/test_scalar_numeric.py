@@ -2,6 +2,7 @@
 
 import os
 import shutil
+import struct
 import subprocess
 
 import capstone
@@ -263,6 +264,39 @@ def argument(kind, value):
     if kind == "double":
         return f"BitConverter.Int64BitsToDouble((long){value}UL)"
     return f"({kind}){value}UL"
+
+
+def single_bits(value):
+    """IEEE single bits of a non-negative integer, rounded once to nearest even."""
+    shift = max(value.bit_length() - 24, 0)
+    kept, dropped = divmod(value, 1 << shift)
+    half = (1 << shift) >> 1
+    if shift and (dropped > half or dropped == half and kept & 1):
+        kept += 1
+    return struct.unpack("<I", struct.pack("<f", float(kept << shift)))[0]
+
+
+# Above 2**53, converting through double first rounds twice; x64 .NET 8 does that.
+ULONG_TO_SINGLE = [0, 1, (1 << 24) + 1, (1 << 53) - 1, (1 << 53) + (1 << 29) + 1, 0x8000008000000001,
+                   0x8000008000000000, 0x8000018000000000, 0x80000080000007ff, 0xfffffe0000000001,
+                   0xffffff7fffffffff, 0xffffff8000000000, 0xffffffffffffffff, 0xfedcba9876543210]
+
+
+def test_unsigned_long_to_single_rounds_once_on_any_host(tmp_path):
+    from dotnet_sdk import require_sdk
+
+    sdk = require_sdk()
+    layout = Layout()
+    layout.names, layout.assembly = [("", "Example")], ["Fixture"]
+    lift, body = lower(["ucvtf s0, x0", "ret"], method=definition(inputs=("ulong",), result="float"))
+    assert any("NativeFloat.UlongToSingle" in line for line in body)
+    render(layout, {0: [("public static float Test0(ulong p0)", body, "ucvtf s0, x0")]}, set(), {0}, lift.fp_ops, tmp_path)
+    (tmp_path / "Harness.cs").write_text(
+        "using GreaRecovered.Arm64; class Check { static void Main(string[] args) { foreach (var text in args) System.Console.WriteLine("
+        "(uint)System.BitConverter.SingleToInt32Bits(Example_T0.Test0(ulong.Parse(text)))); } }", encoding="utf-8")
+    done = sdk.run(sdk.compile(tmp_path / "Check.exe", *sorted(tmp_path.rglob("*.cs"))),
+                   arguments=[str(value) for value in ULONG_TO_SINGLE])
+    assert [int(line) for line in done.stdout.split()] == [single_bits(value) for value in ULONG_TO_SINGLE]
 
 
 @pytest.mark.skipif(os.environ.get("GREA_ARM64_DIFFERENTIAL") != "1", reason="requires Unicorn and .NET 8")

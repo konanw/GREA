@@ -24,11 +24,15 @@ def fixed_scale(rest, width):
     return scale
 
 
-def integer_to_float(op, bits, width, kind, rest):
+def integer_to_float(lower, op, bits, width, kind, rest):
     word = "int" if width == 32 else "long"
     if op == "ucvtf":
         word = "u" + word
     expression = f"({kind})({word})({bits})"
+    if (word, kind) == ("ulong", "float"):
+        # x64 .NET converts ulong to float through double and so rounds twice.
+        lower.fp_ops.add(("float", "UlongToSingle"))
+        expression = f"NativeFloat.UlongToSingle((ulong)({bits}))"
     scale = fixed_scale(rest, width)
     if not scale:
         return expression
@@ -58,7 +62,7 @@ def scalar_float(lower, op, args, regs, lines):
             if width != a.width:
                 raise Gap("integer lane width mismatch")
             a = lower.bitcast(a, "w0" if width == 32 else "x0")
-        expression = integer_to_float(op, unsigned(a, a.width), a.width, kind, rest)
+        expression = integer_to_float(lower, op, unsigned(a, a.width), a.width, kind, rest)
     elif op in _TO_INTEGER:
         if a.kind not in ("float", "double") or len(rest) > 1:
             raise Gap("invalid floating conversion source")
@@ -109,6 +113,17 @@ def scalar_float(lower, op, args, regs, lines):
 
 def float_helper(kind, name):
     """Emit only required NativeFloat overloads, each behind the existing rounding barrier."""
+    if name == "UlongToSingle":
+        # Below 2**53 the double is exact, so the float conversion rounds once. Above it,
+        # keep 53 bits and fold the dropped low bits into a sticky bit (round to odd):
+        # the double is then exact too and still tells the float rounding about them.
+        return [
+            "internal static float UlongToSingle(ulong x)",
+            "{",
+            "    if (x < 0x20000000000000UL) return (float)(double)(long)x;",
+            "    return (float)((double)(long)((x >> 11) | ((x & 0x7ffUL) != 0 ? 1UL : 0UL)) * 2048.0);",
+            "}",
+        ]
     if name.startswith("To"):
         word = name[2:].lower()
         limit = 1 << ((32 if "int" in word else 64) - int(not word.startswith("u")))
