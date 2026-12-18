@@ -399,6 +399,7 @@ class Candidates(unittest.TestCase):
         self.assertTrue(credible)
 
 
+@unittest.skipIf(os.name == "nt", "The stand-in editor is a script with a #! line, which Windows cannot start")
 class Shots(unittest.TestCase):
     def setUp(self):
         self.temp = Path(tempfile.mkdtemp()).resolve()
