@@ -15,7 +15,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from grea.host.provider_tools import executable_or_install, resolve
+from grea.host.provider_tools import executable_or_install, go_environment, resolve
 
 # Retired seed actions keep their parameters and explain the framework replacement.
 RETIRED = {
@@ -228,7 +228,8 @@ def toolchain_inspect() -> dict[str, Any]:
             found[key] = {"status": "needs_action", "reason": "executable_missing"}
             continue
         try:
-            result = subprocess.run([binary, *command[1:]], capture_output=True, text=True, timeout=8)
+            result = subprocess.run([binary, *command[1:]], capture_output=True, text=True, timeout=8,
+                                    env=go_environment() if key == "go" else None)
             found[key] = {"status": "available" if result.returncode == 0 else "unavailable",
                           "version": (result.stdout or result.stderr).strip()[:400], "exitCode": result.returncode}
         except (OSError, subprocess.TimeoutExpired) as exc:
@@ -258,7 +259,7 @@ def prepare_protocol_tools(output: str | os.PathLike[str]) -> dict[str, Any]:
     # Digests are read before the temporary build directory is removed.
     sources = {"sourceGoModSha256": _sha(mod_path.read_bytes()), "sourceGoSumSha256": _sha(sum_path.read_bytes())}
     cache = tempfile.TemporaryDirectory(prefix="grea-development-proto-cache-")
-    env = dict(os.environ, GOTOOLCHAIN="local", GOPROXY="off", GOSUMDB="off", GOCACHE=cache.name)
+    env = go_environment(GOTOOLCHAIN="local", GOPROXY="off", GOSUMDB="off", GOCACHE=cache.name)
     built = []
     try:
         for package, filename, mode in (("google.golang.org/protobuf/cmd/protoc-gen-go", "protoc-gen-go", "readonly"),

@@ -126,6 +126,57 @@ def test_go_tool_install_keeps_go_directories_in_the_managed_root(tools_home, mo
     for name in ('GOPATH', 'GOBIN', 'GOCACHE', 'GOMODCACHE'):
         assert Path(env[name]).is_relative_to(root), name
     assert (env['GOTOOLCHAIN'], env['GOWORK'], env['GOFLAGS']) == ('local', 'off', '')
+    assert Path(env['TEST_TELEMETRY_DIR']) == acquisition.home()/'go-telemetry'
+
+
+def home_files(root):
+    return sorted(p.relative_to(root).as_posix() for p in root.rglob('*') if p.is_file())
+
+
+def test_go_commands_leave_no_telemetry_and_keep_the_settings_of_the_user(tools_home, monkeypatch):
+    go = provider_tools.shutil.which('go')
+    if not go:
+        pytest.skip('go is not installed')
+    user = tools_home/'user'
+    for name in ('HOME', 'USERPROFILE'):
+        monkeypatch.setenv(name, str(user))
+    for name, folder in (('XDG_CONFIG_HOME', '.config'), ('APPDATA', 'AppData/Roaming'), ('LOCALAPPDATA', 'AppData/Local')):
+        monkeypatch.setenv(name, str(user/folder))
+    for name in ('GOENV', 'GOPROXY', 'GONOSUMDB', 'TEST_TELEMETRY_DIR'):
+        monkeypatch.delenv(name, raising=False)
+
+    def run(env, *arguments):
+        return provider_tools.subprocess.run([go, *arguments], env=env, capture_output=True, text=True, check=True).stdout
+
+    environment = provider_tools.go_environment(GOTOOLCHAIN='local')
+    run(environment, 'env', '-w', 'GOPROXY=https://proxy.invalid', 'GONOSUMDB=modules.invalid')
+    settings = home_files(user)
+    assert len(settings) == 1 and settings[0].endswith('go/env')
+    assert run(environment, 'env', 'GOPROXY', 'GONOSUMDB').split() == ['https://proxy.invalid', 'modules.invalid']
+    assert home_files(user) == settings
+    assert home_files(acquisition.home()/'go-telemetry') == ['mode']
+    # Without it the same command does write there, so a Go release that drops the variable is noticed above.
+    run(dict(environment, TEST_TELEMETRY_DIR=''), 'version')
+    assert any('telemetry' in name for name in home_files(user))
+
+
+def test_managed_programs_unpack_and_cache_inside_the_managed_root(tools_home, monkeypatch):
+    monkeypatch.delenv('DOTNET_BUNDLE_EXTRACT_BASE_DIR', raising=False)
+    monkeypatch.delenv('RATTLER_CACHE_DIR', raising=False)
+    monkeypatch.setattr(provider_tools, 'resolve', lambda name: '/bin/pixi')
+    for tool_id in ('cpp2il', 'assetripper', 'il2cpp-inspector'):
+        assert Path(provider_tools.environment(tool_id)['DOTNET_BUNDLE_EXTRACT_BASE_DIR']).is_relative_to(acquisition.home())
+    seen = []
+    monkeypatch.setattr(provider_tools, 'run', lambda args, **kwargs: seen.append(kwargs['env']))
+    row = provider_tools.catalog()['pngquant']
+    root = provider_tools.directory(row)
+    root.mkdir(parents=True)
+    with pytest.raises(ValueError, match='Missing conda executable'):
+        provider_tools.install_file(row, root)
+    assert Path(seen[0]['RATTLER_CACHE_DIR']).is_relative_to(acquisition.home())
+    # A folder the user chose stays in use.
+    monkeypatch.setenv('DOTNET_BUNDLE_EXTRACT_BASE_DIR', '/chosen')
+    assert provider_tools.environment('cpp2il')['DOTNET_BUNDLE_EXTRACT_BASE_DIR'] == '/chosen'
 
 
 @pytest.mark.skipif(os.name != 'posix', reason='POSIX conda SDK layout')

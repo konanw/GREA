@@ -58,6 +58,11 @@ def identity(row):
     return value.hexdigest()
 
 
+def pixi_environment(env):
+    """Keep the packages Pixi downloads for managed tools in the managed root instead of the user's Rattler cache."""
+    return {'RATTLER_CACHE_DIR': str(home() / 'pixi-cache'), **env}
+
+
 def install_file(row, root):
     kind = row['kind']
     if kind == 'download':
@@ -96,7 +101,7 @@ def install_file(row, root):
                 manifest = Path(build)/'pixi.toml'
                 manifest.write_text('[workspace]\nchannels=["conda-forge"]\nplatforms=["linux-aarch64"]\n'
                                     '[dependencies]\nc-compiler="==2.0.0"\ncxx-compiler="==2.0.0"\n',encoding='utf-8', newline="\n")
-                run([resolve('pixi'), 'run', '--manifest-path', manifest, '--', *command], env=env)
+                run([resolve('pixi'), 'run', '--manifest-path', manifest, '--', *command], env=pixi_environment(env))
         else:
             run(command, env=env)
         return runtime_python(root/'venv')
@@ -112,7 +117,7 @@ def install_file(row, root):
         manifest = root / 'pixi.toml'
         manifest.write_text(f'[workspace]\nchannels = ["conda-forge"]\nplatforms = ["{conda_platform}"]\n'
                             f'[dependencies]\n{row["package"]} = "=={row["version"]}"\n', encoding='utf-8', newline="\n")
-        run([resolve('pixi'),'install','--manifest-path',manifest], cwd=root)
+        run([resolve('pixi'),'install','--manifest-path',manifest], cwd=root, env=pixi_environment(os.environ))
         prefix = root / '.pixi/envs/default'
         names = [row['binary']]
         if row['tool_id']=='7zz':
@@ -126,8 +131,8 @@ def install_file(row, root):
     if kind == 'go-tool':
         dest = root / 'bin'
         # GOPATH holds the checksum database (pkg/sumdb); its default is under the user's home.
-        env = dict(os.environ, GOBIN=str(dest), GOPATH=str(root/'gopath'), GOCACHE=str(root/'build-cache'),
-                   GOMODCACHE=str(root/'modules'), GOTOOLCHAIN='local', GOWORK='off', GOFLAGS='')
+        env = go_environment(GOBIN=str(dest), GOPATH=str(root/'gopath'), GOCACHE=str(root/'build-cache'),
+                             GOMODCACHE=str(root/'modules'), GOTOOLCHAIN='local', GOWORK='off', GOFLAGS='')
         run([resolve('go'), 'install', row['package']+'@v'+row['version']], cwd=root, env=env)
         return dest / (row['tool_id'] + ('.exe' if os.name == 'nt' else ''))
     sdk = resolve('dotnet8')
@@ -219,7 +224,8 @@ def executable_or_install(name, tool_id=None):
     if local and (tool_id or name) == 'go':
         go = shutil.which('go')
         pin = catalog()['go']['version']
-        if not go or ('go'+pin) not in subprocess.run([go, 'version'], capture_output=True, text=True, timeout=10).stdout.split():
+        if not go or ('go'+pin) not in subprocess.run([go, 'version'], capture_output=True, text=True, timeout=10,
+                                                     env=go_environment()).stdout.split():
             local = None
     if local:
         return local
@@ -250,10 +256,26 @@ def argv(tool_id, *, install=True, verify_runtime=True):
     return [path]
 
 
+def go_environment(**values):
+    """Environment for every Go command GREA starts, with Go's local telemetry kept under the managed root.
+
+    Go 1.23+ counts each go, gofmt, compile and link run in the user's configuration directory, and GOTELEMETRY is
+    read-only. Moving HOME or the configuration directory would also hide the user's `go env -w` settings, .netrc and
+    Git configuration. The Go commands read this one variable for the telemetry directory alone."""
+    folder = home() / 'go-telemetry'
+    mode = folder / 'mode'
+    if not mode.is_file():
+        folder.mkdir(parents=True, exist_ok=True)
+        mode.write_text('off', encoding='utf-8', newline='\n')
+    return {**os.environ, 'TEST_TELEMETRY_DIR': str(folder), **values}
+
+
 def environment(tool_id):
     env = dict(os.environ)
     providers = catalog()
     row = providers.get(tool_id, {})
+    # Single-file .NET programs such as Cpp2IL unpack their native libraries here, by default into ~/.net.
+    env.setdefault('DOTNET_BUNDLE_EXTRACT_BASE_DIR', str(home() / 'dotnet-bundles'))
     runtime = tool_id if tool_id in ('dotnet8', 'dotnet10') else row.get('host_runtime')
     if row.get('kind') in ('dotnet-tool', 'dotnet-project') or row.get('runtime') == 'dotnet8':
         runtime = 'dotnet8'

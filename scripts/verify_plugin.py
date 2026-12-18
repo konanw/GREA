@@ -19,6 +19,7 @@ import threading
 import time
 
 from plugin_bundle import check, encoded, inventory, sha256, verify_archive
+import home_writes
 import plugin_conversions
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -101,6 +102,22 @@ def deny_runtime_checkout(env):
     env.update(GIT_ALLOW_PROTOCOL='', GIT_TERMINAL_PROMPT='0', GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL=os.devnull)
 
 
+def detects_home_writes(root, home, base, command, work, env):
+    """Failure of the home check once the plugin lets Cpp2IL unpack itself where .NET does by default."""
+    if os.name == 'nt':
+        # A fresh temporary folder: an earlier run on this machine may already have unpacked the program in the usual one.
+        temporary = base/'temp'
+        temporary.mkdir()
+        env = dict(env, TEMP=str(temporary), TMP=str(temporary))
+    line = "    env.setdefault('DOTNET_BUNDLE_EXTRACT_BASE_DIR', str(home() / 'dotnet-bundles'))\n"
+    with plugin_conversions.replaced(root/'src/grea/host/provider_tools.py', line, ''):
+        probe = subprocess.run([*command, 'doctor', json.dumps(dict(probe=True, tool_ids=['cpp2il']))], cwd=work, env=env,
+                               stdout=subprocess.PIPE, timeout=120)
+    check(probe.returncode == 0, 'Cpp2IL did not run, so the home check was not put to the test')
+    return plugin_conversions.must_fail(
+        lambda: home_writes.verify(home, unpacked=home_writes.unpacked_programs(env)), '.net')
+
+
 def check_session(session, manifest, root):
     check(session['status'] == 'ok' and session['result']['version'] == manifest['version'], 'Session/version failed')
     check(os.path.samefile(session['result']['package_root'], root), 'Session depends on original checkout')
@@ -127,7 +144,9 @@ def acceptance(bundle, install_providers=False):
         check(installed_skills==sorted(json.loads(skill_layout.read_text(encoding='utf-8'))['canonical_skills']),'Stale Skill entries')
         work = base/'work'
         work.mkdir()
-        env = dict(os.environ, GREA_TOOLS_HOME=str(base/'user tools'))
+        home = base/'home'
+        env = dict(home_writes.isolated(os.environ, home), GREA_TOOLS_HOME=str(base/'user tools'))
+        unpacked = home_writes.unpacked_programs(env)
         bundled = manifest.get('runtime') == 'bundled'
         if bundled:
             deny_runtime_checkout(env)
@@ -247,7 +266,7 @@ def acceptance(bundle, install_providers=False):
                                    'checks':['initialize','catalog_parity','session','bundled_workflow','core_subprocess',
                                              'evidence_manifest','config_preflight','presentation_audit','performance_compare','case_revision_invalidation','legacy_launch','cocos_core_subprocess','native_exit_core_subprocess','typed_config_core_subprocess','native_authoring_core_subprocess','structured_failure','external_provider_missing']}
             finally: rpc.close()
-        providers, conversions = {}, {}
+        providers, conversions, unregistered = {}, {}, None
         if install_providers:
             # After confirming empty-cache discovery, run the shipped installer and probe the same tools offline.
             command, _ = client_command(root, 'codex')
@@ -270,12 +289,17 @@ def acceptance(bundle, install_providers=False):
                 folder = work/'转换 conversions'; folder.mkdir()
                 conversions = plugin_conversions.verify(root, Path(env['GREA_TOOLS_HOME']), folder, command[:-1], env, call)
             finally: rpc.close()
+        # After everything above: installation, both clients, provider probes and conversions.
+        home_files = home_writes.verify(home, unpacked=home_writes.unpacked_programs(env)-unpacked)
+        if install_providers:
+            unregistered = detects_home_writes(root, home, base, command[:-1], work, env)
         check(inventory(root)==before,'Installed plugin changed during use')
         if bundled:
             check(not (Path(env['GREA_TOOLS_HOME'])/'sources').exists(), 'Bundled plugin created a source checkout')
         return dict(status='pass',target='portable',host=platform.system(),architecture=platform.machine(),
                     version=manifest['version'],source_kind=manifest['source_kind'],source_tree_sha256=manifest['source_tree_sha256'],
-                    archive_sha256=sha256(bundle),clients=results,tool_timeouts=waits,provider_probes=providers,conversions=conversions,isolation=dict(moved_unicode_space_path=True,
+                    archive_sha256=sha256(bundle),clients=results,tool_timeouts=waits,provider_probes=providers,conversions=conversions,
+                    home_writes=dict(registered_files=home_files,unregistered_write_failure=unregistered),isolation=dict(moved_unicode_space_path=True,
                     independent_tools_home=True,cold_start_without_checkout=bundled,offline_after_setup=True,installation_unchanged=True))
 
 
