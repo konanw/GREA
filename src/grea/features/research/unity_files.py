@@ -4,6 +4,11 @@ The object table of a serialized file names every object's class and size, which
 clips, meshes and the like and to add up their bytes. Script classes come from MonoScript objects and AssetBundle
 paths from the AssetBundle object, both read with their stable leading fields only. Object contents are not read.
 Formats 9 to 23 of serialized files (Unity 5 to 6000.6) and UnityFS 6 to 8 are supported; others raise ValueError.
+
+Scope, decided by the maintainer: this reader stays limited to containers, serialized file headers and object tables,
+plus the leading fields of MonoScript, AssetBundle and ResourceManager that it reads today. Do not extend it to read
+object contents (texts, Prefab hierarchies, type trees and the like). Such work uses UnityPy, which reads format 23
+from version 1.25.4 on, through the managed UnityPy environment (``grea.features.unitypy_commands``).
 """
 
 import lzma
