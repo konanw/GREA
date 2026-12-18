@@ -24,7 +24,10 @@ class ConvertTests(unittest.TestCase):
                     code = main(['convert', '--source', str(source), '--target', target,
                                  '--asset-index', '2', '--out', str(root/target)])
                 summary = json.loads(stdout.getvalue())
-                self.assertEqual(code, 1)  # Missing original font remains a real gap.
+                # The candidate is complete; the original font the source lacks is follow-up work.
+                self.assertEqual(code, 0)
+                self.assertTrue(summary['product']['complete'])
+                self.assertIn('CONVERSION_DIAGNOSTICS', [row['code'] for row in summary['followUps']])
                 self.assertTrue(summary['completed'])
                 self.assertEqual(summary['validation']['static'], 'pass')
                 self.assertEqual(summary['validation']['editor'], 'not_run')

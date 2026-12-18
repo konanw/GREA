@@ -93,10 +93,8 @@ def run(conversion, settings):
             stage.update(status='failed', reason=str(error)[:4096])
             report['status'] = 'stopped'
             break
-        verification = result.get('verification', {})
-        if (result.get('processExited') is not True or
-                result.get('nativeProgress', {}).get('status') not in ('completed', 'completed_partial') or
-                verification.get('diagnostics') != 0 or verification.get('editor') not in ('pass', 'partial')):
+        # A stage continues only after its project imported and passed its checks; see native_outcome.
+        if result.get('processExited') is not True or result.get('product', {}).get('complete') is not True:
             report['status'] = 'stopped'
             break
         write_json(receipt, report)

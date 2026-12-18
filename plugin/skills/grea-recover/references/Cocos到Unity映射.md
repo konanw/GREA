@@ -41,7 +41,7 @@ Creator 3.4.1 的非反相矩形遮罩可转成 Unity 的 `RectMask2D`。运行�
 
 Creator 3.4.1 的 `cc.SpriteAtlas` 以已固定的 TexturePacker format 3 PLIST 核对编译包中的全部帧名，并按 bundle 重定向解析实际 Sprite。Unity 导入后生成 `CreatorNamedSpriteAtlas` 资产，保留原 `getSpriteFrame` 名称供 `GetSpriteFrame(name)` 查询。`Analysis/Readback/named-sprite-atlases.json` 记录保存、重开并逐名核验的图集数、帧数和输入索引哈希。
 
-Unity 汇总回执超过 128 MiB 且未显式提供一对聚合回执哈希时，`grea source verify --level editor` 自动逐份核对已完成的 Prefab 保存回执，包括导入计划、来源节点集合、缺失脚本、Prefab 及 .meta 的哈希。输出 `prefab-files.json` 的计数属于已保存的独立 Prefab，整场景汇总验收状态仍为 `partial`。
+Unity 汇总回执超过 128 MiB 且未显式提供一对聚合回执哈希时，`grea source verify --level editor` 自动逐份核对已完成的 Prefab 保存回执，包括导入计划、来源节点集合、缺失脚本、Prefab 及 .meta 的哈希。输出 `prefab-files.json` 的计数属于已保存的独立 Prefab。全部 Prefab 通过时读回视为通过，汇总文件过大只记为 `NATIVE_AGGREGATE_READBACK_LIMIT` 说明，不再降级；Unity 导入时自己记录的问题（如 `SPRITE_MISSING`）从汇总文件中单独读出，仍会使核对不通过。没有逐个核对引用的 Prefab 列入后续工作。
 
 有明确客户端读取证据的二进制 JSON 配置可在整包输入集声明 `configJsonFrame`。目前支持 `u32le-xor16-utf8-json`。四字节小端长度按掩码低字节还原，UTF-8 正文按掩码低、高字节交替还原。声明含 `bundle`、`logicalPrefix`（如 `config/`）、可选的额外精确路径 `logicalKeys`、十六位整数 `mask`、尾字节的 `trailerHex` 及 `evidence`。每份 evidence 指明输入集中的 `path`（含根 ID）及原脚本 `sha256`。GREA 核对源代码身份、完整长度和结尾，保留 JSON 原文，并将落盘文件重新编码与原始二进制哈希比对。索引位于 `Analysis/Mappings/config.json`。
 

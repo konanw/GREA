@@ -154,7 +154,8 @@ class AcquisitionTests(unittest.TestCase):
                 self.assertEqual(fingerprint(candidate/'manifest.json'),identity)
                 self.assertEqual(json.loads((candidate/'Analysis/Ledger/acquisition.json').read_text())['summary']['downloadedFiles'],1)
                 seen.append(candidate)
-                return dict(processExited=True,nativeProgress=dict(status='completed'),verification=dict(editor='pass',diagnostics=0))
+                return dict(processExited=True,nativeProgress=dict(status='completed'),verification=dict(editor='pass',diagnostics=0),
+                            product=dict(complete=True,path='UnityProject'),followUps=[])
             stream=io.StringIO()
             original_write_text=Path.write_text
             def portable_write_text(path,data,*args,**kwargs):
@@ -164,7 +165,7 @@ class AcquisitionTests(unittest.TestCase):
             with contextlib.redirect_stdout(stream),patch.object(Path,'write_text',portable_write_text),patch.object(acquisition,'build_opener',return_value=Opener()),patch.object(orchestration,'native_import',side_effect=native):
                 code=main(['convert','--input-set',str(selection['path']),'--remote-manifest',str(manifest),'--target','unity6','--out',str(root/'candidate'),
                            '--native','--unity-editor',editors[0]])
-            result=json.loads(stream.getvalue());self.assertEqual(code,1);self.assertEqual(len(seen),1)
+            result=json.loads(stream.getvalue());self.assertEqual(code,0);self.assertEqual(len(seen),1)
             self.assertEqual(result['remoteAcquisition']['downloadedFiles'],1)
             self.assertEqual(result['nativeExecution']['status'],'completed_native_stages')
             self.assertEqual(unity.verify(root/'candidate/UnityProject',root/'unity-check')['staticValidation'],'pass')

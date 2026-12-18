@@ -147,7 +147,7 @@ class EgretBinaryTests(unittest.TestCase):
             remote=root/'remote.json';write_json(remote,dict(schemaVersion=1,files=[dict(path='resource/assets/page.hash.png',url='https://example.invalid/resource/assets/page.hash.png',sha256=sha(raw),bytes=len(raw))]))
             with patch('grea.recovery.cocos.egret_recovery.source_facts',return_value=dict(profile='fixture',sourceExecuted=False)),redirect_stdout(StringIO()):
                 exit_code=main(['convert','--input-set',str(inputs),'--target','unity6','--out',str(root/'out'),'--remote-manifest',str(remote),'--remote-cache-root',str(cache),'--format','grea','--offline'])
-            self.assertEqual(exit_code,1);result=load(read(root/'out/conversion-result.json'));self.assertEqual(result['acquisition']['localVerifiedFiles'],1);self.assertEqual(result['acquisition']['downloadedFiles'],0)
+            self.assertEqual(exit_code,0);result=load(read(root/'out/conversion-result.json'));self.assertEqual(result['acquisition']['localVerifiedFiles'],1);self.assertEqual(result['acquisition']['downloadedFiles'],0)
             self.assertEqual(result['sourceData']['sheetsWithLocalTexture'],1);self.assertTrue((root/'out/UnityProject/Analysis/Ledger/acquisition.json').exists())
 
 

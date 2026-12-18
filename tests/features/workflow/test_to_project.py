@@ -260,6 +260,25 @@ def test_per_prefab_verification_has_its_own_report_shape(tmp_path):
     assert to_project.import_judge({}, None, directory).status == "partial"
 
 
+def test_large_reports_list_their_blocking_rows(tmp_path):
+    """The per-Prefab report keeps the size note in its diagnostics and the Editor's own findings in its blocking list."""
+    saved = dict(count=2, nodes=9, referencesVerified=2)
+    judged(tmp_path, saved=saved)
+    directory = tmp_path / "attempt"
+    report = {"verifiedPrefabSet": saved, "diagnostics": [LIMIT, ECHO], "blockingDiagnostics": [ECHO]}
+    write(directory / "output/Verification/verification.json", report)
+    assert to_project.import_judge({}, None, directory).status == "ok"
+    sprite = dict(code="SPRITE_MISSING", origin="native-readback", message="SPRITE_MISSING: n1")
+    write(directory / "output/Verification/verification.json", dict(report, blockingDiagnostics=[ECHO, sprite]))
+    outcome = to_project.import_judge({}, None, directory)
+    assert outcome.status == "partial" and outcome.failure["details"] == {"SPRITE_MISSING": 1}
+
+
+def test_compiler_errors_fail_an_import_that_otherwise_passed(tmp_path):
+    outcome = judged(tmp_path, log="Assets/A.cs(1,2): error CS0103: x\n")
+    assert outcome.status == "partial" and outcome.failure["details"] == {"NATIVE_SCRIPT_COMPILE_FAILED": 1}
+
+
 def test_compressed_verification_reports_are_read(tmp_path):
     import gzip
 
@@ -457,8 +476,19 @@ def test_skipped_structured_recovery_fails_although_the_converter_reports_comple
     receipt = flow_runner.execute(["source", "convert", "--source", str(source), "--target", "unity6",
                                    "--output", str(directory / "output")], directory)
     assert receipt["result"]["completed"] is True
+    # The command itself no longer reads as finished: its product is incomplete.
+    assert receipt["exit_code"] == 1 and receipt["result"]["product"]["complete"] is False
     outcome = to_project.convert_judge(receipt, None, directory)
     assert (outcome.status, outcome.failure["code"]) == ("error", "SOURCE_PROFILE_REQUIRED")
+
+
+def test_a_finished_conversion_exits_zero_and_the_step_agrees(tmp_path):
+    source, directory = fixture(tmp_path / "source").parent, tmp_path / "attempt"
+    directory.mkdir()
+    receipt = flow_runner.execute(["source", "convert", "--source", str(source), "--target", "unity6",
+                                   "--output", str(directory / "output")], directory)
+    assert (receipt["exit_code"], receipt["status"]) == (0, "ok") and receipt["result"]["product"]["complete"]
+    assert to_project.convert_judge(receipt, None, directory).status == "ok"
 
 
 def test_an_unreadable_result_fails_the_step_and_keeps_a_report(tmp_path, editor, monkeypatch):
