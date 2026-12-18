@@ -36,8 +36,10 @@ class OrchestrationTests(unittest.TestCase):
             def execute(candidate, output, editor, identity, budget, deadline, end, enabled):
                 calls.append((candidate.name, identity, budget, deadline, end, enabled))
                 clock[0] += timedelta(seconds=15)
+                # Findings such as source gaps remain, but the project is complete.
                 return dict(processExited=True, nativeProgress=dict(status='completed_partial'),
-                            verification=dict(editor='partial', diagnostics=0), status='partial')
+                            verification=dict(editor='partial', diagnostics=3), status='candidate',
+                            product=dict(complete=True, path=str(output / 'UnityProject')), followUps=[])
             with patch.object(orchestration, 'now', side_effect=lambda:clock[0]), patch.object(orchestration, 'native_import', side_effect=execute):
                 result = orchestration.run(converted, settings)
             self.assertEqual(result['status'], 'completed_native_stages')
@@ -51,7 +53,8 @@ class OrchestrationTests(unittest.TestCase):
 
     def test_unreleased_child_or_readback_difference_stops_the_stage(self):
         for native_result in [dict(processExited=False, requiresAttention=True),
-                              dict(processExited=True, nativeProgress=dict(status='completed'), verification=dict(editor='fail',diagnostics=1))]:
+                              dict(processExited=True, nativeProgress=dict(status='completed'), verification=dict(editor='fail',diagnostics=1),
+                                   product=dict(complete=False, path='UnityProject'))]:
             with self.subTest(result=native_result), tempfile.TemporaryDirectory() as temp:
                 _, _, settings, converted = self.setup_package(Path(temp).resolve())
                 with patch.object(orchestration, 'native_import', return_value=native_result) as launch:
@@ -79,14 +82,16 @@ class OrchestrationTests(unittest.TestCase):
             source = fixture(root/'source').parent
             editor=root/'Unity';editor.write_text('not executed')
             stream=io.StringIO()
-            result=dict(processExited=True,nativeProgress=dict(status='completed'),verification=dict(editor='pass',diagnostics=0))
+            result=dict(processExited=True,nativeProgress=dict(status='completed'),verification=dict(editor='pass',diagnostics=0),
+                        product=dict(complete=True,path='UnityProject'),followUps=[])
             with contextlib.redirect_stdout(stream),patch.object(orchestration,'native_import',return_value=result) as launch:
                 exit_code=main(['convert','--source',str(source),'--target','unity6','--out',str(root/'candidate'),
                                 '--native','--unity-editor',str(editor)])
             output=json.loads(stream.getvalue())
             self.assertEqual(launch.call_count,1)
             self.assertEqual(output['nativeExecution']['status'],'completed_native_stages')
-            self.assertEqual(exit_code,1)  # Source/business gaps still require work.
+            self.assertEqual(exit_code,0)  # The project is complete; source and business gaps are follow-up work.
+            self.assertTrue(output['product']['complete'])
 
     def test_native_flags_are_explicit_and_cannot_be_used_in_offline_mode(self):
         for flags in [['--unity-editor','/unused/Unity'],['--native','--offline']]:

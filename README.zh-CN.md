@@ -93,7 +93,6 @@ uv run grea build verify-payload-tree examples/cocos-shop outputs/shop/steps/02-
 - Unity 6000.6 打出的 AssetBundle 目前读不了。
 - 使用系统字体的文字默认不会转换，需要自己指定字体。
 - Spine 动画的播放画面，以及转换后控件的点击和滚动，还没有逐项验证。
-- 转换和导入即使完成，也常返回 `partial`，见 [#4](https://github.com/konanw/GREA/issues/4)。
 
 ## 在 Codex 或 Claude 中使用
 

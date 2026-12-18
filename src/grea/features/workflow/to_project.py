@@ -4,7 +4,6 @@ The flow fills in what a user otherwise computes by hand (source profile, manife
 and continues a failed import without repeating the conversion. It writes only below its own output directory.
 """
 
-import re
 import shutil
 from collections import Counter
 from datetime import datetime, timedelta, timezone
@@ -14,7 +13,12 @@ from grea import __version__
 from grea.contracts.flow import EXIT, REPORT
 from grea.kernel.errors import fail
 from grea.kernel.io import load, read
+from grea.recovery.editor import native_outcome
+# The import's verdict is shared with `project native-import`; these names remain importable from here.
+from grea.recovery.editor.native_outcome import APPEARANCE, blockers, removed_draft, source_gap  # noqa: F401
 from grea.recovery.sources.containers import fingerprint
+
+from ..source.conversion_outcome import package_reason
 
 from .background import launch
 from .editors import EDITOR_VERSION, Missing, declared_editor, find_editor, log_failure, missing_editor
@@ -29,11 +33,6 @@ WINDOW, CLOSING = timedelta(minutes=60), timedelta(minutes=2)
 DOCUMENT_BYTES, DOCUMENT_NODES = 1024 * 1024 * 1024, 50_000_000
 # Measured on one 0.8 GB package: 9 GB for the conversion and 38 GB for the imported project with its Library.
 SPACE = 60
-# Text measurements that need a comparison with the original picture. They do not affect whether the project opens.
-# Every other unresolved finding counts as a failed check: the receipts' severity is derived from the code's name and
-# marks a wrong Prefab reference as a warning too.
-APPEARANCE = {"LABEL_LINE_METRICS_REQUIRE_REFERENCE", "BITMAP_QUAD_READBACK_MISMATCH", "NATIVE_TTF_LINEBOX_HEIGHT"}
-DRAFT_META = re.compile(r"Assets/GreaSerializationDraft( \d+)?\.meta")
 
 
 # -- steps -------------------------------------------------------------------------------------------------------
@@ -57,16 +56,16 @@ def source_unchanged(flow):
 def convert_judge(receipt, flow, directory):
     output = directory / "output"
     result = receipt.get("result") or {}
+    # `source convert` exits 0 for a complete project and 1 for kept files without one; both are judged here.
     if receipt.get("exit_code") not in (0, 1) or result.get("completed") is not True:
         return Outcome("error", failure=receipt_failure(receipt, "CONVERSION_FAILED"))
     structured = load(read(output / "Structured/recovery.json"))
     project = next((row for row in result.get("projects", []) if row.get("path") == "UnityProject"), None)
-    native = (project or {}).get("coverage", {}).get("nativeObjects")
-    if project is None or structured.get("status") != "partial" or native != "planned_native_import":
-        # The converter still reports completed=true here: the files are kept, but no Prefab or scene was recovered.
-        reason = structured.get("reason") or "STRUCTURED_RECOVERY_SKIPPED"
-        return Outcome("error", failure=issue(reason, "文件已保留，但没有恢复出场景和 Prefab："
-                                              + str(structured.get("message") or reason)))
+    # The same judgement as the convert command's `product.complete`, read from the files the step kept.
+    reason = package_reason(True, structured, [project] if project else [])
+    if reason and reason["code"] != "NOTHING_RECOVERED":
+        # The files are kept, but no Prefab or scene was recovered.
+        return Outcome("error", failure=reason)
     root = output / "UnityProject"
     if fingerprint(root / "manifest.json") != project["manifestSha256"]:
         return Outcome("error", failure=issue("CANDIDATE_CHANGED", "转换结果在写出后被改动。"))
@@ -84,11 +83,9 @@ def convert_judge(receipt, flow, directory):
     if project.get("unresolvedSources"):
         follow_ups.append(issue("CODE_UNRESOLVED", "这些源代码没有解析出来，原文已保留。", count=project["unresolvedSources"]))
     # An importable project without a single recovered resource must not read as a success.
-    empty = not any(counts.get(name) for name in ("nodes", "spriteFrames", "fonts", "jsonAssets"))
-    return Outcome("partial" if empty else "ok", facts=facts, follow_ups=follow_ups, outputs=dict(
+    return Outcome("partial" if reason else "ok", facts=facts, follow_ups=follow_ups, outputs=dict(
         project=str(root), manifest=str(root / "manifest.json"), manifestSha256=project["manifestSha256"]),
-        failure=issue("NOTHING_RECOVERED", "没有恢复出任何场景、Prefab、图片、字体或数据。来源可能不完整，例如缺少分包或远程资源。")
-        if empty else None)
+        failure=reason)
 
 
 def import_command(flow, directory):
@@ -102,33 +99,6 @@ def import_command(flow, directory):
 
 def stamp(value):
     return value.isoformat(timespec="seconds").replace("+00:00", "Z")
-
-
-def blockers(verification):
-    """Blocking rows of the Editor verification; a large report keeps them in its compressed full copy."""
-    summary = load(read(verification / "verification.json", max_bytes=DOCUMENT_BYTES), max_nodes=DOCUMENT_NODES)
-    if "verifiedPrefabSet" in summary:  # Prefabs of a large project were verified one by one; its report has one list.
-        return summary["diagnostics"]
-    if "fullVerificationReport" not in summary:
-        return summary["blockingDiagnostics"]
-    import gzip
-
-    with gzip.open(verification / summary["fullVerificationReport"]["path"], "rb") as stream:
-        raw = stream.read(DOCUMENT_BYTES + 1)
-    if len(raw) > DOCUMENT_BYTES:
-        return [dict(code="VERIFICATION_REPORT_SIZE", message="核对报告过大，没有逐项读取。")]
-    return load(raw, max_nodes=DOCUMENT_NODES)["blockingDiagnostics"]
-
-
-def source_gap(row):
-    """Something the source package lacks or the converter could not express; the convert step reports these."""
-    return row.get("code") == "SOURCE_GAPS" or row.get("origins") == ["source"]
-
-
-def removed_draft(row, project):
-    """The importer lists its own scratch folder and deletes it when the Editor quits, so it always reads as changed."""
-    place = str(row.get("location"))
-    return row.get("code") == "NATIVE_FILE_CHANGED" and bool(DRAFT_META.fullmatch(place)) and not (project / place).exists()
 
 
 def import_judge(receipt, flow, directory):
@@ -151,26 +121,15 @@ def import_judge(receipt, flow, directory):
     if not (verification / "verification.json").is_file():
         return Outcome("error", failure=issue(str(result.get("reason") or "VERIFICATION_FAILED"),
                                               str(result.get("error") or "导入完成，但核对没有执行。")))
-    rows, saved = blockers(verification), result.get("verification", {}).get("verifiedPrefabSet")
-    # The combined readback of a large project exceeds its size limit; then every Prefab was verified on its own.
-    rows = [row for row in rows if not removed_draft(row, output / "UnityProject")
-            and not (row.get("code") == "NATIVE_AGGREGATE_READBACK_LIMIT" and saved)]
-    failed = [row for row in rows if not source_gap(row) and row.get("code") not in APPEARANCE]
-    looks = Counter(row["code"] for row in rows if row.get("code") in APPEARANCE)
-    follow_ups = []
-    if looks:
-        follow_ups.append(issue("TEXT_APPEARANCE", "文字的行高或字形位置需要对照原版画面确认。",
-                                count=sum(looks.values()), details=dict(looks.most_common())))
-    if saved and saved["referencesVerified"] < saved["count"]:
-        follow_ups.append(issue("PREFAB_REFERENCES", "这些 Prefab 的节点已核对，引用没有逐个核对。",
-                                count=saved["count"] - saved["referencesVerified"]))
+    # The same judgement as the import command's `product.complete`. Large projects verify every Prefab on its own.
+    found = native_outcome.judge(output, dict(result, redactedLog=log.name))
     outputs = dict(project=str(output / "UnityProject"), result=str(path), resultSha256=fingerprint(path))
-    if failed:
-        codes = Counter(str(row.get("code")) for row in failed)
-        return Outcome("partial", outputs=outputs, follow_ups=follow_ups, failure=issue(
-            "IMPORT_VERIFICATION", "工程已生成，但有核对没通过：" + str(failed[0].get("message"))[:400],
-            count=len(failed), details=dict(codes.most_common())))
-    return Outcome("ok", outputs=outputs, follow_ups=follow_ups)
+    if not found["complete"]:
+        failed = found["failures"] or [issue(str(result.get("reason") or "IMPORT_INCOMPLETE"), "Unity 导入没有完成。")]
+        return Outcome("partial", outputs=outputs, follow_ups=found["followUps"], failure=issue(
+            "IMPORT_VERIFICATION", "工程已生成，但有核对没通过：" + failed[0]["message"],
+            count=sum(row.get("count", 1) for row in failed), details={row["code"]: row.get("count", 1) for row in failed}))
+    return Outcome("ok", outputs=outputs, follow_ups=found["followUps"])
 
 
 def check_command(flow, directory):

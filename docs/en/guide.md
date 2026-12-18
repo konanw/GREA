@@ -38,12 +38,12 @@ These list the common commands by task with the number of commands in each modul
 
 | `status` | Exit code | Meaning |
 | --- | --- | --- |
-| `ok` | 0 | Finished |
-| `partial` | 1 | The output was created or the check ran, but something was not covered or needs work |
+| `ok` | 0 | The main output is complete and passed the command's own checks. Work that remains is listed in `followUps` and does not change the status |
+| `partial` | 1 | The command ran, but its main output is not complete: a check failed, something essential is missing, or only part was checked. What was written is kept |
 | `error` | 2 | Failed, or the check found errors |
-| `blocked` | 3 | A requirement is not met; nothing was run |
+| `blocked` | 3 | A requirement is not met; nothing was run. A check that found nothing to check (`not_checked`) also returns 3 |
 
-Conversions often return `partial` even when they finish. Check that `completed` is `true`, then read `nextAction` and the report named in `report`. `not_run` under `verification` means that the item was not checked. It does not mean that it passed.
+Conversion and import commands (`source convert`, `project native-import`) and the `workflow` flows describe their main output in `result.product`: `complete` says whether it is finished and `path` where it is. `followUps` lists the work that remains afterwards, such as importing in Unity or comparing with the original screens; when the output is not complete, `reason` or `failures` says why. The old fields are kept: `completed: true` only means that the conversion ran to the end and kept its files, not that the project is usable. `not_run` under `verification` means that the item was not checked. It does not mean that it passed.
 
 **Output folders.** The output must be a new folder. If it exists, the command refuses to run and never overwrites it. Input files are not changed.
 
@@ -113,7 +113,7 @@ Main content of the project:
 | `Analysis/Tasks/` | Content that was not converted automatically and needs manual work |
 | `Analysis/Mappings/` | Which original file became which new file |
 
-For the options below, use `source convert` and run the steps yourself. Its exit code is always 1; only `"completed": true` means that the conversion finished. Also check `Structured/recovery.json`: if its `status` is `needs_action`, no UI was recovered.
+For the options below, use `source convert` and run the steps yourself. It returns `ok` when scenes and Prefabs were recovered; `product.path` is the project and `followUps` lists the next steps. It returns `partial` when it only kept the files and recovered no UI; `reason` says why. With `--native`, it returns `ok` only after the Unity import finished and passed its checks.
 
 ```sh
 uv run grea source convert --source ./MyCocosPackage --target unity6 --out outputs/my-game-manual

@@ -36,7 +36,7 @@ class NativeLauncherTests(unittest.TestCase):
                 self.assertFalse((out/'UnityProject').exists())
 
     def test_cli_passes_render_preview_to_launcher(self):
-        with patch('grea.recovery.editor.native.native_import',return_value={'status':'planned'}) as launch, contextlib.redirect_stdout(io.StringIO()):
+        with patch('grea.recovery.editor.native.native_import',return_value={'status':'planned','product':{'complete':True,'path':'native-plan.json'}}) as launch, contextlib.redirect_stdout(io.StringIO()):
             code=main(['native-import','--candidate','candidate','--out','output','--editor-path','Unity',
                 '--expected-manifest','a'*64,'--deadline-utc','2026-10-29T10:00:00Z',
                 '--window-end-utc','2026-10-29T10:10:00Z','--render-preview'])

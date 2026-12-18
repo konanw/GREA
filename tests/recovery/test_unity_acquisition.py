@@ -93,7 +93,7 @@ class UnityAcquisitionTests(unittest.TestCase):
             with contextlib.redirect_stdout(stream),patch('grea.recovery.unity.recover_unity.convert',side_effect=convert),patch.object(acquisition,'build_opener',side_effect=AssertionError('no GET')):
                 status=main(['convert','--source',str(source),'--target','unity6','--out',str(root/'out'),'--provider-python',str(provider),'--asset-ripper',str(provider),
                     '--remote-manifest',str(remote),'--remote-cache-root',str(cache),'--offline'])
-            self.assertEqual(status,1);result=json.loads(stream.getvalue());self.assertEqual(result['remoteAcquisition']['localVerifiedFiles'],1)
+            self.assertEqual(status,0);result=json.loads(stream.getvalue());self.assertEqual(result['remoteAcquisition']['localVerifiedFiles'],1)
             owned(root/'out/UnityProject')
 
 

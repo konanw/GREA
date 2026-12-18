@@ -44,7 +44,7 @@ class PackageCodeTests(unittest.TestCase):
             root=Path(tmp).resolve();source,contract=numeric_fixture(root)
             with contextlib.redirect_stdout(io.StringIO()):
                 result=main(['convert','--source',str(source),'--target','unity6','--numeric-code-contract',str(contract),'--format','grea','--out',str(root/'out')])
-            self.assertEqual(result,1)
+            self.assertEqual(result,0)
             report=load(read(root/'out/conversion-result.json'));self.assertTrue(report['completed'])
             self.assertEqual((report['codeEmission']['implementedMethods'],report['codeEmission']['pendingMethods']),(2,1))
             for target,plan_rel,code_rel in [('UnityProject','Assets/Game/Editor/Conversion/import-plan.json','Assets/Game/Scripts/Presentation/UI/Meter.cs')]:
