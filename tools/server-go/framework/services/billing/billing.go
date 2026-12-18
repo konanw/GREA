@@ -18,9 +18,12 @@
 // Every verified callback is recorded once under (provider, callback key); a
 // repeated callback replays the recorded answer without settling again.
 //
-// A second payment of an order already paid (another transaction) is accepted,
-// so that the provider stops resending it, but grants nothing: it is an anomaly
-// recorded in grea_payment_refunds as due for a refund.
+// Money that does not buy anything is accepted, so that the provider stops
+// resending it, but grants nothing: a second payment of an order already paid,
+// and a payment whose amount or currency differs from the order. It is an
+// anomaly recorded once per transaction in grea_payment_refunds as due for a
+// refund. The order stays as it was: one still pending can be paid correctly
+// with another transaction, and expires like any other without that.
 package billing
 
 import (
@@ -94,6 +97,7 @@ type Provider interface {
 // Querier is a provider that can look an order up on its side. found is false
 // while the provider has no conclusion (not paid yet, still processing); the
 // statement then is ignored. An error means the provider could not be asked.
+// Where an order has several payments, answer the one that matches its amount.
 type Querier interface {
 	Query(ctx context.Context, o *v1.Order) (p Payment, found bool, err error)
 }
@@ -332,12 +336,14 @@ func (s *Service) QueryOrder(ctx context.Context, q *v1.QueryOrderRequest) (*v1.
 	}
 	asking, cancel := context.WithTimeout(ctx, s.ClientQueries.Timeout)
 	defer cancel()
-	settled, err := s.ask(asking, querier, o)
+	out, err := s.ask(asking, querier, o)
 	if err != nil {
 		s.Log.Warn("billing: provider query failed", "order", o.OrderId, "error", err)
-	}
-	if !settled {
 		return o, nil
+	}
+	// A refused statement is left to reconciliation to report: clients ask often.
+	if out.refundDue {
+		s.report(o.OrderId, out)
 	}
 	return s.load(ctx, q.OrderId, c.AccountId)
 }
@@ -415,27 +421,34 @@ const (
 	resultApplied = "applied"
 	// The same callback came again; its recorded answer is replayed.
 	resultRepeated = "repeated"
-	// The statement contradicts the order (unknown order, other amount, a
-	// second payment); nothing moved. The provider is told so, except about a
-	// second payment: that one is taken and due for a refund.
+	// The statement contradicts the order; nothing moved. The provider is told
+	// so, unless it is about money that arrived and is due for a refund.
 	resultAnomaly = "anomaly"
 )
 
-// RefundDue is the state of a recorded second payment until it is handled.
+// RefundDue is the state of a recorded refund until it is handled.
 const RefundDue = "due"
+
+// Why a payment is due for a refund.
+const (
+	RefundPaidTwice   = "order paid twice"
+	RefundOtherAmount = "paid amount differs from the order"
+)
 
 type settlement struct {
 	result    string
 	reason    string
 	refundDue bool
+	// known: the refund was recorded (and reported) before.
+	known bool
 }
 
 func (r settlement) accepted() bool { return r.result != resultAnomaly || r.refundDue }
 
-// report logs what an operator has to look at.
-func (s *Service) report(p Payment, r settlement) {
-	if r.result == resultAnomaly {
-		s.Log.Warn("billing: payment statement contradicts the order", "order", p.OrderID, "reason", r.reason, "refundDue", r.refundDue)
+// report logs what an operator has to look at, a refund only once.
+func (s *Service) report(order string, r settlement) {
+	if r.result == resultAnomaly && !r.known {
+		s.Log.Warn("billing: payment statement contradicts the order", "order", order, "reason", r.reason, "refundDue", r.refundDue)
 	}
 }
 
@@ -493,7 +506,7 @@ func (s *Service) HandleProviderCallback(ctx context.Context, q *v1.ProviderCall
 		return nil, kernel.Public(err)
 	}
 	if outcome.reason != repeatedAnomaly {
-		s.report(payment, outcome)
+		s.report(payment.OrderID, outcome)
 	}
 	return s.provider.Acknowledge(outcome.accepted()), nil
 }
@@ -553,14 +566,16 @@ func (s *Service) settle(ctx context.Context, tx *store.Tx, p Payment) (settleme
 	}
 	same := txn.Valid && txn.String == p.TransactionID
 	late := 0
+	if same && (o.Status == Paid || o.Status == Granted) {
+		return settlement{result: resultApplied, reason: "repeats the settlement"}, nil
+	}
+	if p.Outcome == OutcomePaid {
+		if out, err := s.unusable(ctx, tx, &o, p); err != nil || out.result != "" {
+			return out, err
+		}
+	}
 	switch o.Status {
 	case Paid, Granted:
-		if same {
-			return settlement{result: resultApplied, reason: "repeats the settlement"}, nil
-		}
-		if p.Outcome == OutcomePaid {
-			return s.secondPayment(ctx, tx, &o, p)
-		}
 		return settlement{result: resultAnomaly, reason: "order already paid"}, nil
 	case Rejected, Cancelled, Expired:
 		if p.Outcome != OutcomePaid {
@@ -577,9 +592,6 @@ func (s *Service) settle(ctx context.Context, tx *store.Tx, p Payment) (settleme
 		status = Cancelled
 	}
 	if p.Outcome == OutcomePaid {
-		if p.AmountMinor != o.AmountMinor || p.Currency != o.Currency {
-			return settlement{result: resultAnomaly, reason: "paid amount differs from the order"}, nil
-		}
 		status = Paid
 		grant, err := anypb.New(&v1.GrantPurchaseRequest{Player: o.Player, GrantId: command.DerivedID("grant", p.OrderID), OrderId: p.OrderID,
 			Sku: o.Sku, Quantity: 1, CatalogVersion: o.CatalogVersion, Provider: o.Provider, Currency: o.Currency, AmountMinor: o.AmountMinor,
@@ -608,27 +620,47 @@ func (s *Service) settle(ctx context.Context, tx *store.Tx, p Payment) (settleme
 	return settlement{result: resultApplied}, nil
 }
 
-// secondPayment records another transaction that paid an order already paid.
-// The money arrived, so the statement is accepted; the order keeps its first
-// payment, nothing is granted and the transaction is due for a refund.
-func (s *Service) secondPayment(ctx context.Context, tx *store.Tx, o *v1.Order, p Payment) (settlement, error) {
+// unusable answers a paid statement that cannot pay the order: one without an
+// amount, a transaction that belongs to another order, and money that arrived
+// and is due for a refund. An empty result means the statement pays the order.
+func (s *Service) unusable(ctx context.Context, tx *store.Tx, o *v1.Order, p Payment) (settlement, error) {
 	if p.AmountMinor <= 0 || !kernel.ValidKey(p.Currency, 16) {
-		return settlement{result: resultAnomaly, reason: "second payment without an amount"}, nil
+		return settlement{result: resultAnomaly, reason: "payment without a valid amount"}, nil
 	}
 	var other string
-	err := tx.QueryRowContext(ctx, `SELECT order_id FROM grea_orders WHERE provider=? AND transaction_id=?`, o.Provider, p.TransactionID).Scan(&other)
+	err := tx.QueryRowContext(ctx, `SELECT order_id FROM grea_orders WHERE provider=? AND transaction_id=? AND order_id<>?`, o.Provider, p.TransactionID, p.OrderID).Scan(&other)
 	if err == nil {
-		return settlement{result: resultAnomaly, reason: "transaction paid another order"}, nil
+		return settlement{result: resultAnomaly, reason: "transaction belongs to another order"}, nil
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
 		return settlement{}, err
 	}
-	const reason = "order paid twice"
+	// One transaction either pays an order or is refunded, never both, whatever
+	// a later statement about it says.
+	var reason string
+	err = tx.QueryRowContext(ctx, `SELECT order_id, reason FROM grea_payment_refunds WHERE provider=? AND transaction_id=?`, o.Provider, p.TransactionID).Scan(&other, &reason)
+	if err == nil {
+		if other != p.OrderID {
+			return settlement{result: resultAnomaly, reason: "transaction belongs to another order"}, nil
+		}
+		return settlement{result: resultAnomaly, reason: reason, refundDue: true, known: true}, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return settlement{}, err
+	}
+	switch {
+	case o.Status == Paid || o.Status == Granted:
+		reason = RefundPaidTwice
+	case p.AmountMinor != o.AmountMinor || p.Currency != o.Currency:
+		reason = RefundOtherAmount
+	default:
+		return settlement{}, nil
+	}
 	var receipt any
 	if p.ReceiptSHA256 != "" {
 		receipt = p.ReceiptSHA256
 	}
-	_, err = tx.ExecContext(ctx, tx.InsertIgnore()+` INTO grea_payment_refunds(provider, transaction_id, order_id, amount_minor, currency, receipt_sha256, reason, status, created_ms)
+	_, err = tx.ExecContext(ctx, `INSERT INTO grea_payment_refunds(provider, transaction_id, order_id, amount_minor, currency, receipt_sha256, reason, status, created_ms)
  VALUES(?,?,?,?,?,?,?,?,?)`, o.Provider, p.TransactionID, p.OrderID, p.AmountMinor, p.Currency, receipt, reason, RefundDue, tx.NowMs())
 	if err != nil {
 		return settlement{}, err
@@ -636,22 +668,17 @@ func (s *Service) secondPayment(ctx context.Context, tx *store.Tx, o *v1.Order, 
 	return settlement{result: resultAnomaly, reason: reason, refundDue: true}, nil
 }
 
-// ask queries the provider about a pending order and settles what it says.
-// settled is false while the provider has no conclusion.
-func (s *Service) ask(ctx context.Context, q Querier, o *v1.Order) (settled bool, err error) {
+// ask queries the provider about a pending order and settles what it says. The
+// result is empty while the provider has no conclusion.
+func (s *Service) ask(ctx context.Context, q Querier, o *v1.Order) (settlement, error) {
 	p, found, err := q.Query(ctx, o)
 	if err != nil || !found {
-		return false, err
+		return settlement{}, err
 	}
 	if p.OrderID != o.OrderId {
-		return false, errors.New("provider answered for another order")
+		return settlement{}, errors.New("provider answered for another order")
 	}
-	out, err := s.apply(ctx, p)
-	if err != nil {
-		return false, err
-	}
-	s.report(p, out)
-	return out.accepted(), nil
+	return s.apply(ctx, p)
 }
 
 // Reconcile asks the provider about orders left pending (a callback lost or
@@ -693,7 +720,7 @@ func (s *Service) Reconcile(ctx context.Context) error {
 	var failures []error
 	for _, d := range batch {
 		if querier != nil {
-			settled, err := s.ask(ctx, querier, d.order)
+			out, err := s.ask(ctx, querier, d.order)
 			if err != nil {
 				failures = append(failures, err)
 				if err := s.backoff(ctx, d.order.OrderId, d.attempts); err != nil {
@@ -701,9 +728,12 @@ func (s *Service) Reconcile(ctx context.Context) error {
 				}
 				continue
 			}
-			if settled {
+			s.report(d.order.OrderId, out)
+			if out.result == resultApplied {
 				continue
 			}
+			// Money due for a refund leaves the order pending: it goes on
+			// waiting for a correct payment and expires without one.
 		}
 		if now.UnixMilli()-d.created >= r.ExpireAfter.Milliseconds() {
 			_, err := s.db.ExecContext(ctx, `UPDATE grea_orders SET status=?, updated_ms=? WHERE order_id=? AND status=?`, Expired, now.UnixMilli(), d.order.OrderId, Pending)

@@ -4,7 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"path/filepath"
+	"log/slog"
+	"os"
 	"slices"
 	"testing"
 	"time"
@@ -17,6 +18,7 @@ import (
 	"github.com/konanw/GREA/tools/server-go/framework/kernel"
 	"github.com/konanw/GREA/tools/server-go/framework/services/billing"
 	"github.com/konanw/GREA/tools/server-go/framework/store"
+	"github.com/konanw/GREA/tools/server-go/framework/testkit"
 )
 
 // game prices every SKU at 600 XTS and counts grants; failing > 0 makes the
@@ -70,15 +72,47 @@ type fixture struct {
 	caller   *v1.CallContext
 }
 
+// openStore is the dialect the tests run on; TestBillingOnMySQL changes it.
+var openStore = testkit.SQLite
+
+// TestBillingOnMySQL runs every billing test again on MySQL (skipped without
+// testkit.MySQLDSNEnv).
+func TestBillingOnMySQL(t *testing.T) {
+	if os.Getenv(testkit.MySQLDSNEnv) == "" {
+		t.Skip("set " + testkit.MySQLDSNEnv)
+	}
+	openStore = testkit.MySQL
+	defer func() { openStore = testkit.SQLite }()
+	for _, c := range []struct {
+		name string
+		test func(*testing.T)
+	}{
+		{"RepeatedCallbackIsAnsweredOnceAndGrantedOnce", TestRepeatedCallbackIsAnsweredOnceAndGrantedOnce},
+		{"CancelledPaymentIsKeptApartAndALatePaymentIsStillGranted", TestCancelledPaymentIsKeptApartAndALatePaymentIsStillGranted},
+		{"ALostCreateReplyIsRetriedIntoTheSameOrderWithItsPayload", TestALostCreateReplyIsRetriedIntoTheSameOrderWithItsPayload},
+		{"ALostCallbackIsRecoveredByQueryingTheProvider", TestALostCallbackIsRecoveredByQueryingTheProvider},
+		{"AnOrderWithNoConclusionExpiresAndALatePaymentRevivesIt", TestAnOrderWithNoConclusionExpiresAndALatePaymentRevivesIt},
+		{"AGrantTheGameMissedIsRedeliveredUntilAcknowledged", TestAGrantTheGameMissedIsRedeliveredUntilAcknowledged},
+		{"ContradictingStatementsAreRefusedAndRecorded", TestContradictingStatementsAreRefusedAndRecorded},
+		{"ASecondPaymentIsAcceptedOnceGrantsNothingAndIsDueForARefund", TestASecondPaymentIsAcceptedOnceGrantsNothingAndIsDueForARefund},
+		{"APaymentOfAnotherAmountIsTakenGrantsNothingAndTheOrderCanStillBePaid", TestAPaymentOfAnotherAmountIsTakenGrantsNothingAndTheOrderCanStillBePaid},
+		{"AnOrderPaidWithAnotherAmountExpiresWithoutACorrectPayment", TestAnOrderPaidWithAnotherAmountExpiresWithoutACorrectPayment},
+		{"AQueryThatFindsAnotherAmountRecordsItOnceAndTheOrderGoesOn", TestAQueryThatFindsAnotherAmountRecordsItOnceAndTheOrderGoesOn},
+		{"ATransactionThatPaidAnotherOrderIsNotRefunded", TestATransactionThatPaidAnotherOrderIsNotRefunded},
+		{"ExpiryAndPeriodComeFromTheConfiguration", TestExpiryAndPeriodComeFromTheConfiguration},
+		{"AClientQueryHurriesTheProviderQueryWithinLimits", TestAClientQueryHurriesTheProviderQueryWithinLimits},
+		{"OnePlayerCannotExhaustTheProviderQueries", TestOnePlayerCannotExhaustTheProviderQueries},
+		{"ListOrdersAnswersOnlyThePlayersUnsettledOrders", TestListOrdersAnswersOnlyThePlayersUnsettledOrders},
+	} {
+		t.Run(c.name, c.test)
+	}
+}
+
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
 	f := &fixture{t: t, ctx: context.Background(), now: time.Date(2026, 12, 18, 10, 0, 0, 0, time.UTC)}
 	clock := kernel.ClockFunc(func() time.Time { return f.now })
-	db, err := store.OpenSQLite(f.ctx, filepath.Join(t.TempDir(), "billing.sqlite3"), kernel.BillingData)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := openStore(t, kernel.BillingData)
 	if _, err := store.Apply(f.ctx, db, f.now.UnixMilli(), billing.Migrations(), store.OutboxMigrations("grea.billing.outbox")); err != nil {
 		t.Fatal(err)
 	}
@@ -87,6 +121,7 @@ func newFixture(t *testing.T) *fixture {
 	f.provider = &ledger{Sandbox: billing.NewSandbox([]byte("0123456789abcdef0123456789abcdef"), false, clock), statements: map[string]billing.Payment{}}
 	cfg := &config.Config{Billing: config.BillingConfig{Provider: &config.BillingProvider{Type: "sandbox"}}}
 	factories := map[string]billing.ProviderFactory{"sandbox": func(*config.Config, config.BillingProvider) (billing.Provider, error) { return f.provider, nil }}
+	var err error
 	f.svc, err = billing.New(cfg, db, clock, f.game, factories)
 	if err != nil {
 		t.Fatal(err)
@@ -106,7 +141,11 @@ func (f *fixture) order(intent string) *v1.Order {
 }
 
 func (f *fixture) callbackRequest(order, transaction, outcome string, amount int64) *v1.ProviderCallbackRequest {
-	body := []byte(fmt.Sprintf(`{"orderId":%q,"transactionId":%q,"outcome":%q,"amountMinor":"%d","currency":"XTS"}`, order, transaction, outcome, amount))
+	return f.callbackIn(order, transaction, outcome, amount, "XTS")
+}
+
+func (f *fixture) callbackIn(order, transaction, outcome string, amount int64, currency string) *v1.ProviderCallbackRequest {
+	body := []byte(fmt.Sprintf(`{"orderId":%q,"transactionId":%q,"outcome":%q,"amountMinor":"%d","currency":%q}`, order, transaction, outcome, amount, currency))
 	q := &v1.ProviderCallbackRequest{Provider: "sandbox", Method: "POST", Target: "/billing/sandbox", Body: body}
 	for name, value := range f.provider.Sign(q.Method, q.Target, body, f.now) {
 		q.Headers = append(q.Headers, &v1.Header{Name: name, Values: []string{value}})
@@ -336,11 +375,16 @@ func TestAGrantTheGameMissedIsRedeliveredUntilAcknowledged(t *testing.T) {
 func TestContradictingStatementsAreRefusedAndRecorded(t *testing.T) {
 	f := newFixture(t)
 	o := f.order(kernel.NewID())
-	if f.callback(f.callbackRequest(o.OrderId, "txn-1", "paid", 599)) {
-		t.Fatal("a payment of another amount was accepted")
+	for _, amount := range []int64{0, -600} {
+		if f.callback(f.callbackRequest(o.OrderId, "txn-0", "paid", amount)) {
+			t.Fatalf("a payment of %d was accepted", amount)
+		}
+	}
+	if f.callback(f.callbackIn(o.OrderId, "txn-0", "paid", 600, "")) || f.callback(f.callbackIn(o.OrderId, "txn-0", "paid", 600, "no currency")) {
+		t.Fatal("a payment without a valid currency was accepted")
 	}
 	if status, _ := f.state(o.OrderId); status != billing.Pending {
-		t.Fatalf("status %s after a wrong amount", status)
+		t.Fatalf("status %s after payments without an amount", status)
 	}
 	f.callback(f.callbackRequest(o.OrderId, "txn-1", "paid", 600))
 	// Another transaction that did not pay a paid order contradicts it.
@@ -357,8 +401,8 @@ func TestContradictingStatementsAreRefusedAndRecorded(t *testing.T) {
 	for _, r := range results {
 		kinds[r]++
 	}
-	// Wrong amount, the settlement, and the contradiction delivered twice.
-	if rows != 3 || attempts != 4 || kinds["anomaly"] != 2 || kinds["applied"] != 1 {
+	// Four without an amount, the settlement, and the contradiction delivered twice.
+	if rows != 6 || attempts != 7 || kinds["anomaly"] != 5 || kinds["applied"] != 1 {
 		t.Fatalf("callback records: %d rows, %d attempts, %v", rows, attempts, results)
 	}
 	if f.callback(f.callbackRequest(kernel.NewID(), "txn-3", "paid", 600)) {
@@ -370,7 +414,7 @@ func TestContradictingStatementsAreRefusedAndRecorded(t *testing.T) {
 	if _, err := f.svc.HandleProviderCallback(f.ctx, forged); kernel.Code(err) != codes.PermissionDenied {
 		t.Fatalf("forged callback: %v", err)
 	}
-	if rows, _, _ := f.callbacks(o.OrderId); rows != 3 {
+	if rows, _, _ := f.callbacks(o.OrderId); rows != 6 {
 		t.Fatalf("%d callback records", rows)
 	}
 	if due := f.refunds(); len(due) != 0 {
@@ -378,21 +422,21 @@ func TestContradictingStatementsAreRefusedAndRecorded(t *testing.T) {
 	}
 }
 
-// refunds lists "order transaction amount currency status" of every record.
+// refunds lists "order transaction amount currency status: reason" of every record.
 func (f *fixture) refunds() (list []string) {
 	f.t.Helper()
-	r, err := f.db.QueryContext(f.ctx, `SELECT order_id, transaction_id, amount_minor, currency, status FROM grea_payment_refunds ORDER BY transaction_id`)
+	r, err := f.db.QueryContext(f.ctx, `SELECT order_id, transaction_id, amount_minor, currency, status, reason FROM grea_payment_refunds ORDER BY transaction_id`)
 	if err != nil {
 		f.t.Fatal(err)
 	}
 	defer r.Close()
 	for r.Next() {
-		var order, txn, currency, status string
+		var order, txn, currency, status, reason string
 		var amount int64
-		if err := r.Scan(&order, &txn, &amount, &currency, &status); err != nil {
+		if err := r.Scan(&order, &txn, &amount, &currency, &status, &reason); err != nil {
 			f.t.Fatal(err)
 		}
-		list = append(list, fmt.Sprintf("%s %s %d %s %s", order, txn, amount, currency, status))
+		list = append(list, fmt.Sprintf("%s %s %d %s %s: %s", order, txn, amount, currency, status, reason))
 	}
 	return
 }
@@ -420,7 +464,7 @@ func TestASecondPaymentIsAcceptedOnceGrantsNothingAndIsDueForARefund(t *testing.
 		if status, _ := f.state(o.OrderId); status != billing.Granted || f.game.grants[o.OrderId] != 1 {
 			t.Fatalf("status %s grants %d", status, f.game.grants[o.OrderId])
 		}
-		if due := f.refunds(); len(due) != 1 || due[0] != o.OrderId+" txn-2 600 XTS "+billing.RefundDue {
+		if due := f.refunds(); len(due) != 1 || due[0] != o.OrderId+" txn-2 600 XTS due: "+billing.RefundPaidTwice {
 			t.Fatalf("refunds due %v", due)
 		}
 		if _, _, results := f.callbacks(o.OrderId); !slices.Contains(results, "anomaly") {
@@ -437,6 +481,149 @@ func TestASecondPaymentIsAcceptedOnceGrantsNothingAndIsDueForARefund(t *testing.
 	}
 }
 
+// warnings counts what the service logs for operators.
+type warnings struct {
+	slog.Handler
+	n int
+}
+
+func (w *warnings) Enabled(context.Context, slog.Level) bool { return true }
+func (w *warnings) Handle(context.Context, slog.Record) error {
+	w.n++
+	return nil
+}
+
+func (f *fixture) warnings() *warnings {
+	w := &warnings{Handler: slog.DiscardHandler}
+	f.svc.Log = slog.New(w)
+	return w
+}
+
+func TestAPaymentOfAnotherAmountIsTakenGrantsNothingAndTheOrderCanStillBePaid(t *testing.T) {
+	f := newFixture(t)
+	w := f.warnings()
+	o := f.order(kernel.NewID())
+	short := f.callbackRequest(o.OrderId, "txn-1", "paid", 599)
+	// Resent, also in another body, and once claiming the right amount: still
+	// one refund, of what arrived first, and no payment.
+	for i, q := range []*v1.ProviderCallbackRequest{short, short, f.callbackRequest(o.OrderId, "txn-1", "paid", 598), f.callbackRequest(o.OrderId, "txn-1", "paid", 600)} {
+		if !f.callback(q) {
+			t.Fatalf("notification %d was refused: the provider keeps resending it", i)
+		}
+	}
+	if !f.callback(f.callbackIn(o.OrderId, "txn-2", "paid", 600, "USD")) {
+		t.Fatal("a payment in another currency was refused")
+	}
+	f.deliver()
+	if status, _ := f.state(o.OrderId); status != billing.Pending || f.game.grants[o.OrderId] != 0 {
+		t.Fatalf("status %s grants %d", status, f.game.grants[o.OrderId])
+	}
+	// The client sees an order that still waits, with what is needed to pay it.
+	if status := f.query(o.OrderId); status != billing.Pending {
+		t.Fatalf("the client sees %s", status)
+	}
+	want := []string{o.OrderId + " txn-1 599 XTS due: " + billing.RefundOtherAmount, o.OrderId + " txn-2 600 USD due: " + billing.RefundOtherAmount}
+	if due := f.refunds(); !slices.Equal(due, want) {
+		t.Fatalf("refunds due %v, want %v", due, want)
+	}
+	if w.n != 2 {
+		t.Fatalf("%d warnings for two payments", w.n)
+	}
+	// Paid correctly, the order is delivered as usual; the refunds stay due.
+	if !f.callback(f.callbackRequest(o.OrderId, "txn-3", "paid", 600)) {
+		t.Fatal("the correct payment was refused")
+	}
+	f.deliver()
+	if status, late := f.state(o.OrderId); status != billing.Granted || late != 0 || f.game.grants[o.OrderId] != 1 {
+		t.Fatalf("status %s late %d grants %d", status, late, f.game.grants[o.OrderId])
+	}
+	if due := f.refunds(); !slices.Equal(due, want) {
+		t.Fatalf("refunds due %v", due)
+	}
+	// Neither payment can be used for another order.
+	if f.callback(f.callbackRequest(f.order(kernel.NewID()).OrderId, "txn-1", "paid", 600)) || len(f.refunds()) != 2 {
+		t.Fatal("a payment due for a refund was taken for another order")
+	}
+}
+
+func TestAnOrderPaidWithAnotherAmountExpiresWithoutACorrectPayment(t *testing.T) {
+	f := newFixture(t)
+	o := f.order(kernel.NewID())
+	f.callback(f.callbackRequest(o.OrderId, "txn-1", "paid", 599))
+	f.now = f.now.Add(24 * time.Hour)
+	if err := f.svc.Reconcile(f.ctx); err != nil {
+		t.Fatal(err)
+	}
+	if status, _ := f.state(o.OrderId); status != billing.Expired {
+		t.Fatalf("status %s, want expired", status)
+	}
+	// A payment of another amount does not revive it either; a correct one does.
+	if !f.callback(f.callbackRequest(o.OrderId, "txn-2", "paid", 1)) || len(f.refunds()) != 2 {
+		t.Fatalf("refunds due %v", f.refunds())
+	}
+	if status, _ := f.state(o.OrderId); status != billing.Expired {
+		t.Fatalf("status %s, want expired", status)
+	}
+	f.callback(f.callbackRequest(o.OrderId, "txn-3", "paid", 600))
+	f.deliver()
+	if status, late := f.state(o.OrderId); status != billing.Granted || late != 1 {
+		t.Fatalf("status %s late %d", status, late)
+	}
+}
+
+func TestAQueryThatFindsAnotherAmountRecordsItOnceAndTheOrderGoesOn(t *testing.T) {
+	f := newFixture(t)
+	w := f.warnings()
+	answer := func(o *v1.Order, txn string, amount int64) {
+		f.provider.statements[o.OrderId] = billing.Payment{OrderID: o.OrderId, TransactionID: txn, Outcome: "paid", AmountMinor: amount, Currency: "XTS"}
+	}
+	paid, expired := f.order(kernel.NewID()), f.order(kernel.NewID())
+	answer(paid, "txn-1", 599)
+	answer(expired, "txn-2", 601)
+	// Found by the client's query first, then by every reconciliation.
+	for range 3 {
+		if status := f.query(paid.OrderId); status != billing.Pending {
+			t.Fatalf("the client sees %s", status)
+		}
+		f.now = f.now.Add(f.svc.ClientQueries.Interval)
+	}
+	for range 5 {
+		f.now = f.now.Add(time.Hour)
+		if err := f.svc.Reconcile(f.ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f.callback(f.callbackRequest(paid.OrderId, "txn-1", "paid", 599))
+	want := []string{paid.OrderId + " txn-1 599 XTS due: " + billing.RefundOtherAmount, expired.OrderId + " txn-2 601 XTS due: " + billing.RefundOtherAmount}
+	if due := f.refunds(); !slices.Equal(due, want) {
+		t.Fatalf("refunds due %v, want %v", due, want)
+	}
+	if w.n != 2 {
+		t.Fatalf("%d warnings for two payments", w.n)
+	}
+	if f.provider.queries > 3+5*2 {
+		t.Fatalf("%d provider queries: the backoff is gone", f.provider.queries)
+	}
+	// One is then paid correctly, the other never.
+	answer(paid, "txn-3", 600)
+	for range 20 {
+		f.now = f.now.Add(time.Hour)
+		if err := f.svc.Reconcile(f.ctx); err != nil {
+			t.Fatal(err)
+		}
+		f.deliver()
+	}
+	if status, _ := f.state(paid.OrderId); status != billing.Granted || f.game.grants[paid.OrderId] != 1 {
+		t.Fatalf("status %s grants %d", status, f.game.grants[paid.OrderId])
+	}
+	if status, _ := f.state(expired.OrderId); status != billing.Expired || f.game.grants[expired.OrderId] != 0 {
+		t.Fatalf("status %s grants %d", status, f.game.grants[expired.OrderId])
+	}
+	if due := f.refunds(); !slices.Equal(due, want) || w.n != 2 {
+		t.Fatalf("refunds due %v, %d warnings", due, w.n)
+	}
+}
+
 func TestATransactionThatPaidAnotherOrderIsNotRefunded(t *testing.T) {
 	f := newFixture(t)
 	a, b := f.order(kernel.NewID()), f.order(kernel.NewID())
@@ -444,6 +631,11 @@ func TestATransactionThatPaidAnotherOrderIsNotRefunded(t *testing.T) {
 	f.callback(f.callbackRequest(b.OrderId, "txn-b", "paid", 600))
 	if f.callback(f.callbackRequest(b.OrderId, "txn-a", "paid", 600)) {
 		t.Fatal("the payment of one order was accepted for another")
+	}
+	// Neither for a paid order nor for one still pending, whatever the amount.
+	c := f.order(kernel.NewID())
+	if f.callback(f.callbackRequest(c.OrderId, "txn-a", "paid", 600)) || f.callback(f.callbackRequest(c.OrderId, "txn-a", "paid", 599)) {
+		t.Fatal("the payment of one order was accepted for a pending one")
 	}
 	if due := f.refunds(); len(due) != 0 {
 		t.Fatalf("a payment that was delivered is due for a refund: %v", due)
