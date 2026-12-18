@@ -7,6 +7,7 @@ import re
 
 from grea.recovery.unity.unity_object_dependencies import pointer
 from grea.recovery.unity.unity_visual_repair import write_owned
+from grea.recovery.unity.unity_source_formats import load as load_unity_source
 
 
 def collect(roots, resolve):
@@ -89,7 +90,7 @@ def prepare(manifest, output, project=None):
         raw = (manifest.parent / row['path']).read_bytes()
         if hashlib.sha256(raw).hexdigest() != row['sha256']:
             raise ValueError(f'Source bundle changed: {cab}')
-        matches = [f for f in UnityPy.load(raw).assets if f.name.lower() == cab]
+        matches = [f for f in load_unity_source(raw).assets if f.name.lower() == cab]
         if len(matches) != 1:
             raise ValueError(f'Expected exactly one serialized file: {cab}')
         return matches[0]

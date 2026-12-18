@@ -9,6 +9,7 @@ import json
 import re
 from grea.kernel.io import safe, new_output, write_json
 from grea.features.asset.pinned_bundles import pinned_bundles
+from grea.recovery.unity.unity_source_formats import load as load_unity_source
 
 
 def layout_node(base,fields):
@@ -75,7 +76,7 @@ def decode(args):
     for path,pin in sources:
         raw=path.read_bytes()
         if hashlib.sha256(raw).hexdigest()!=pin['sha256']:raise ValueError('Source changed')
-        env=UnityPy.load(raw)
+        env=load_unity_source(raw)
         for obj in env.objects:
             key=type_identity(obj.assets_file,obj.serialized_type)
             if key not in models:continue

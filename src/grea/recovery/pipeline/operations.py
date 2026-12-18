@@ -14,6 +14,7 @@ import sys
 from grea.recovery import __version__
 from grea.recovery.io import safe, read, load, sha, write_json, new_output
 from grea.recovery.sources.compiled import fail
+from grea.recovery.sources.unity_worker import PROVIDER_VERSION
 
 
 def doctor(output,unity_editor=None,creator_editor=None,provider_python=None):
@@ -44,7 +45,7 @@ def doctor(output,unity_editor=None,creator_editor=None,provider_python=None):
         try:
             run=subprocess.run([str(p),'-I','-B','-X','utf8','-c',script],capture_output=True,text=True,timeout=10,check=False)
             actual=json.loads(run.stdout) if run.returncode==0 and len(run.stdout)<4096 else {}
-            checks.append(dict(name='unitypy-provider',path=str(p),actual=actual,status='pass' if actual.get('UnityPy')=='1.25.3' else 'fail',
+            checks.append(dict(name='unitypy-provider',path=str(p),actual=actual,status='pass' if actual.get('UnityPy')==PROVIDER_VERSION else 'fail',
                                sourceCodeExecuted=False,action='Reuse the pinned provider; no dependency installation was attempted.'))
         except (subprocess.TimeoutExpired,ValueError,OSError):checks.append(dict(name='unitypy-provider',status='fail',action='Provider metadata probe failed; no source code was loaded.'))
     else:checks.append(dict(name='unitypy-provider',status='not_checked',action='Pass --provider-python only for Unity-source recovery.'))

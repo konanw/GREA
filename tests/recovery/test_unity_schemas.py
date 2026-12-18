@@ -66,7 +66,7 @@ class SchemaBorrowingTests(unittest.TestCase):
                 calls.append((nodes,check_read))
                 raise ValueError('trailing bytes')
             obj.read_typetree=read
-            provider=NS(__version__='1.25.3',load=lambda raw:NS(assets=[target] if raw==b'primary' else [asset(typ(node))]))
+            provider=NS(__version__='1.25.4',load=lambda raw:NS(assets=[target] if raw==b'primary' else [asset(typ(node))]))
             with patch.dict('sys.modules',UnityPy=provider):result=inspect_bytes(b'primary',job)
             row=result['objects'][0]
             self.assertEqual(calls,[(node,True)])
@@ -91,7 +91,7 @@ class SchemaBorrowingTests(unittest.TestCase):
             values=dict(m_GameObject=dict(m_FileID=0,m_PathID=3),m_Script=dict(m_FileID=0,m_PathID=2),value=1.25)
             obj.read_typetree=lambda **kwargs:copy.deepcopy(values)
             obj.parse_monobehaviour_head=lambda:NS(m_GameObject=NS(m_FileID=0,m_PathID=3),m_Script=NS(m_FileID=0,m_PathID=2))
-            provider=NS(__version__='1.25.3',load=lambda raw:NS(assets=[target] if raw==b'primary' else [asset(typ(node))]))
+            provider=NS(__version__='1.25.4',load=lambda raw:NS(assets=[target] if raw==b'primary' else [asset(typ(node))]))
             with patch.dict('sys.modules',UnityPy=provider):
                 row=inspect_bytes(b'primary',job)['objects'][0]
                 self.assertEqual(row['status'],'parsed');self.assertFalse(row['semanticValidation']['writable'])

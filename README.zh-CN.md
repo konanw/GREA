@@ -71,7 +71,7 @@ uv run grea build verify-payload-tree examples/cocos-shop outputs/shop/steps/02-
 | --- | --- |
 | Cocos Creator 2.4 | 发布包和工程，验证版本为 2.4.11、2.4.15 |
 | Cocos Creator 3.x | 发布包，验证版本为 3.4.1、3.8.7 |
-| Unity | AssetBundle 等资源文件，验证样本来自 Unity 2021.3，资源导出使用 AssetRipper |
+| Unity | AssetBundle 等资源文件，验证样本来自 Unity 2021.3 和 6000.6，资源导出使用 AssetRipper |
 | Unity IL2CPP 代码 | ARM64 和 WebAssembly，只支持 v29 版元数据，验证样本来自 Unity 2021.3 |
 | 微信小游戏包、APK、XAPK | 解包后按其中的引擎处理 |
 | Egret | 仅部分资源格式 |
@@ -90,7 +90,7 @@ uv run grea build verify-payload-tree examples/cocos-shop outputs/shop/steps/02-
 
 - 换一个游戏，恢复效果可能差别很大。ARM64 代码恢复在一个测试包上覆盖了 94.73% 的方法，这个数字只代表该样本。
 - 完整项目的回归只在 macOS 上做过。Linux 和 Windows 运行自动测试，没有做过完整项目回归。
-- Unity 6000.6 打出的 AssetBundle 目前读不了。
+- Unity 6000.6 的 AssetBundle 只用一个自制的小包验证过。AssetRipper 2.0.0 读不了这个版本的文件格式，转换时先生成一份旧格式的副本交给它导出。GREA 读不了的更新格式会直接报来源版本不受支持。
 - 使用系统字体的文字默认不会转换，需要自己指定字体。
 - Spine 动画的播放画面，以及转换后控件的点击和滚动，还没有逐项验证。
 

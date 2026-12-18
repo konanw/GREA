@@ -4,6 +4,7 @@ import hashlib
 
 from grea.kernel.io import new_output, write_json
 from grea.recovery.layout import LayoutPlanner
+from grea.recovery.unity.unity_source_formats import load as load_unity_source
 
 
 def audio_extension(raw):
@@ -28,7 +29,7 @@ def extract(args):
         data = path.read_bytes()
         if hashlib.sha256(data).hexdigest() != source["sha256"]:
             raise ValueError("Audio source changed during extraction")
-        env = UnityPy.load(data)
+        env = load_unity_source(data)
         found = 0
         addresses = {}
         for obj in env.objects:

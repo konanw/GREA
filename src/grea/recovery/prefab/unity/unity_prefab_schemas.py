@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any, Mapping, Sequence
 
 from grea.recovery.io import new_output, safe, write_json
+from grea.recovery.sources.unity_worker import PROVIDER_VERSION
 
 
 MAX_SOURCE_BYTES = 128 * 1024 * 1024
@@ -91,8 +92,8 @@ def _validate_report(report: dict, wanted: list[dict], source_sha: str) -> None:
         raise BuiltinSchemaError("Worker did not return a completed schema read")
     if report.get("source", {}).get("sha256") != source_sha or report.get("sourceCodeExecuted") is not False:
         raise BuiltinSchemaError("Worker result source identity or execution declaration differs")
-    if report.get("provider") != {"name": "UnityPy", "version": "1.25.3"}:
-        raise BuiltinSchemaError("Worker provider identity differs from pinned UnityPy 1.25.3")
+    if report.get("provider") != {"name": "UnityPy", "version": PROVIDER_VERSION}:
+        raise BuiltinSchemaError("Worker provider identity differs from pinned UnityPy " + PROVIDER_VERSION)
     if "not asserted equivalent" not in report.get("schemaReadRelation", ""):
         raise BuiltinSchemaError("Worker did not distinguish this schema read from prior cache evidence")
     rows = report.get("objects")
@@ -135,7 +136,7 @@ def extract_builtin_schemas(
     budget_seconds: int = 120,
     prior_reader_evidence: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Read exact built-in TypeTrees in a fresh, isolated UnityPy 1.25.3 process.
+    """Read exact built-in TypeTrees in a fresh, isolated pinned UnityPy process.
 
     This operation never runs source assemblies or game methods. It accepts only
     Unity 2021.3.30f1, non-MonoBehaviour objects, and a fresh output directory.

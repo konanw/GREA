@@ -8,6 +8,7 @@ from grea.host.paths import Path
 from grea.common import hash_file
 from grea.kernel.data_io import decode, encode, sha
 from grea.kernel.safe_paths import relative_name, unique_paths, disjoint, write_bytes_new
+from grea.recovery.unity.unity_source_formats import load as load_unity_source
 
 ADAPTERS = ('generic', 'level-datas-v1')
 
@@ -150,7 +151,7 @@ def main(argv=None):
         import contextlib
         import sys
         with contextlib.redirect_stdout(sys.stderr):
-            environment = UnityPy.load(str(args.bundle))
+            environment = load_unity_source(str(args.bundle))
     except (ValueError, IndexError, KeyError, NotImplementedError) as error:
         print(json.dumps(dict(status='provider_decode_failed',provider='UnityPy',provider_version=UnityPy.__version__,
                               source_sha256=hash_file(args.bundle)['sha256'],error_type=type(error).__name__,

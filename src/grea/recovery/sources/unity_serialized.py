@@ -6,8 +6,10 @@ from .compiled import fail
 
 from grea.recovery.unity.unity_parse_limits import parse_limits as resolve_limits, reader_fingerprint, MAX_DOCUMENT_NODES
 from grea.recovery.unity.unity_payloads import validate_payloads
+from grea.recovery.sources.unity_worker import PROVIDER_VERSION
+from grea.recovery.unity.unity_source_formats import UNSUPPORTED_EXIT
 
-PROFILE = 'unity-serialized-unitypy-1.25.3'
+PROFILE = 'unity-serialized-unitypy-' + PROVIDER_VERSION
 MAX_BYTES = 128 * 1024 * 1024
 
 
@@ -73,6 +75,8 @@ def inspect(source, provider_python, output, budget_seconds=120, schema_manifest
         receipt['performance']=load(read(out/'reader-runtime.json'))
         receipt.update(status='partial' if typed['summary']['unparsed'] else 'inspected',
                        summary=typed['summary'], typedObjectsSha256=sha(typed_raw), provider=typed['provider'])
+    elif receipt.get('exitCode') == UNSUPPORTED_EXIT and (out/'unsupported-source.json').is_file():
+        receipt.update(status='unsupported_source', unsupported=load(read(out/'unsupported-source.json')))
     elif receipt['status'] == 'started':
         receipt['status'] = 'provider_failed'
     receipt['sourceUnchanged'] = sha(read(source,max_bytes=MAX_BYTES)) == receipt['source']['sha256']

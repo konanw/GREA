@@ -3,6 +3,7 @@ import hashlib,json,sys,time
 from pathlib import Path
 if not __package__:sys.path.insert(0,str(Path(__file__).resolve().parents[3]))
 from grea.recovery.sources.unity_worker import digest,identifier,texture_payload,astc_header,PROVIDER_VERSION,MAX_BYTES
+from grea.recovery.unity.unity_source_formats import load as load_unity_source
 
 
 def checked(row):
@@ -23,7 +24,7 @@ def objects(env):
 
 def one(row,pool,missing,dest):
     import UnityPy,texture2ddecoder
-    raw=checked(row);env=UnityPy.load(raw);before=objects(env);modified={};removed=[];resolved=[]
+    raw=checked(row);env=load_unity_source(raw);before=objects(env);modified={};removed=[];resolved=[]
     for asset in env.assets:
         if not asset.unity_version.startswith('2021.3.'):raise ValueError('Only proven Unity2021.3 texture token profile supported')
         for obj in list(asset.objects.values()):
@@ -61,7 +62,7 @@ def one(row,pool,missing,dest):
 def run(job_path,budget):
     from importlib.metadata import version
     import UnityPy
-    if UnityPy.__version__!=PROVIDER_VERSION or version('texture2ddecoder')!='1.0.6':raise RuntimeError('Pinned UnityPy1.25.3/texture2ddecoder1.0.6 required')
+    if UnityPy.__version__!=PROVIDER_VERSION or version('texture2ddecoder')!='1.0.6':raise RuntimeError('Pinned UnityPy'+PROVIDER_VERSION+'/texture2ddecoder1.0.6 required')
     root=job_path.parent;job=json.loads(job_path.read_text());deadline=time.monotonic()+budget
     pool={r['logicalPath']:r for r in job['cache']};missing=set(job['missingKeys']);ledger=root/'prepared.jsonl';done={}
     # Validate all acquired bytes once per bounded run; object use is also pinned.

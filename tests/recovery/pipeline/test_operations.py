@@ -68,7 +68,7 @@ class OperationsTests(unittest.TestCase):
     def test_doctor_keeps_the_explicit_venv_python_invocation_path(self):
         with tempfile.TemporaryDirectory() as temp:
             r=Path(temp).resolve();exe=r/'venv/bin/python';exe.parent.mkdir(parents=True);exe.symlink_to(sys.executable)
-            result=type('Result',(),dict(returncode=0,stdout=json.dumps(dict(python='3.14.7',UnityPy='1.25.3'))))()
+            result=type('Result',(),dict(returncode=0,stdout=json.dumps(dict(python='3.14.7',UnityPy='1.25.4'))))()
             with patch('grea.recovery.pipeline.operations.subprocess.run',return_value=result)as probe:doctor(r/'out',provider_python=exe)
             self.assertEqual(probe.call_args.args[0][0],str(exe))
             self.assertIn('-B',probe.call_args.args[0])

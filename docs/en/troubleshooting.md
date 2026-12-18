@@ -28,6 +28,7 @@ Look at `status`, `diagnostics` and `report` in the command output first. To rep
 | `PROJECT_UNKNOWN` | The folder is not the root of a Unity project. It should contain `Assets` and `ProjectSettings` |
 | `INVALID_JSON`, or broken non-English text | Save the request file as UTF-8. Windows paths can use forward slashes |
 | `TIMEOUT` | The task took too long. Raise the time option of the command, or split the input |
+| `UNITY_SOURCE_VERSION_UNSUPPORTED` | The Unity version of the source uses a file format that GREA cannot read. The message names the version and the format number. Report the version in an [issue](https://github.com/konanw/GREA/issues), without the game's asset packages |
 | `OUTPUT_LIMIT` | The task was stopped because its log was too large. The saved log is in the run folder named in the report |
 | `CLEANUP_INCOMPLETE` | GREA could not confirm that a program it started has ended. Check the processes before you try again |
 | Codex cancels a task after about 300 seconds | Set the timeout of a manually registered MCP server to 3700 seconds; see [installation](installation.md#install-the-plugin) |
