@@ -50,7 +50,12 @@ namespace Grea.Game.Platform
     public interface IOrderBackend
     {
         Task<PlatformReply<OrderView>> CreateOrderAsync(string intentId, string sku, CancellationToken cancel = default);
+        // The state the server has; for a pending order the server may ask the provider first. An order this player does
+        // not have is Failed/InvalidArgument.
         Task<PlatformReply<OrderView>> QueryOrderAsync(string orderId, CancellationToken cancel = default);
+        // The player's orders that are not settled yet (pending or paid), newest first. Unavailable: this server cannot
+        // list them.
+        Task<PlatformReply<IReadOnlyList<OrderView>>> ListOrdersAsync(CancellationToken cancel = default);
     }
 
     // A purchase the client has started and not seen settled. OrderId is null until the server's order is known.
@@ -79,7 +84,8 @@ namespace Grea.Game.Platform
         }
     }
 
-    // Where purchases wait until they settle. It must survive a restart for ResumeAsync to find them.
+    // This device's record of the purchases it started, so that ResumeAsync can say what became of them. It is a cache:
+    // the server's list of unsettled orders counts, and a lost record loses the message, not the purchase.
     public interface IPendingOrderStore
     {
         IReadOnlyList<PendingPurchase> Load();
@@ -182,6 +188,7 @@ namespace Grea.Game.Platform
         }
 
         public PurchaseState State { get; }
+        // The order id for an order ResumeAsync learned of from the server alone.
         public string IntentId { get; }
         // The last order the server reported, null when none was obtained.
         public OrderView Order { get; }
@@ -202,7 +209,7 @@ namespace Grea.Game.Platform
     // The one way game code buys: record the intent, create the server order (retrying with the same intent id, so a
     // lost reply never makes a second order), pay through the channel, then wait for the server to settle. The
     // channel's answer is only a hint; Granted comes from the server's order alone. A purchase left Pending is asked
-    // about again by ResumeAsync, which the game calls at start and when it returns to the foreground. The flow does
+    // about again by ResumeAsync, which the game calls after login and when it returns to the foreground. The flow does
     // not change game state: the grant itself arrives through the server.
     public sealed class PurchaseFlow
     {
@@ -212,7 +219,11 @@ namespace Grea.Game.Platform
         readonly PlatformCalls calls;
         readonly PurchaseFlowOptions options;
         readonly Func<string> newIntentId;
+        // Orders made elsewhere or given up that one ResumeAsync asks about.
+        const int StrangersAsked = 5;
         bool busy;
+        // The purchase BuyAsync is working on; ResumeAsync leaves it alone.
+        PendingPurchase active;
 
         public PurchaseFlow(IPlatform platform, IOrderBackend orders, IPendingOrderStore pending, PlatformCalls calls = null,
                             PurchaseFlowOptions options = null, Func<string> newIntentId = null)
@@ -233,18 +244,20 @@ namespace Grea.Game.Platform
             try
             {
                 var intent = newIntentId();
-                var purchase = new PendingPurchase(intent, sku);
+                var purchase = active = new PendingPurchase(intent, sku);
                 if (!Store(() => pending.Save(purchase))) return new PurchaseOutcome(PurchaseState.Failed, intent, null, PlatformError.Storage);
                 var created = await Create(purchase, options.CreateAttempts, cancel);
                 if (!created.IsOk)
                 {
-                    if (created.Error == PlatformError.Network || created.Error == PlatformError.CallerCanceled)
+                    if (Passing(created.Error) || created.Error == PlatformError.CallerCanceled)
                         return new PurchaseOutcome(PurchaseState.Pending, intent, null, created.Error);
                     Store(() => pending.Remove(intent));
                     return new PurchaseOutcome(PurchaseState.Failed, intent, null, created.Error);
                 }
                 var order = created.Value;
-                Store(() => pending.Save(new PendingPurchase(intent, sku, order.OrderId)));
+                active = new PendingPurchase(intent, sku, order.OrderId);
+                // A record without an order id means nothing was paid, so a payment needs the id recorded first.
+                if (!Store(() => pending.Save(active))) return new PurchaseOutcome(PurchaseState.Failed, intent, order, PlatformError.Storage);
                 if (order.Status != OrderStatus.Pending) return await Settle(intent, order, cancel);
 
                 var paid = await platform.Payment.PayAsync(new PaymentRequest(order.OrderId, order.Sku ?? sku, order.AmountMinor, order.Currency, order.ClientPayload),
@@ -267,11 +280,14 @@ namespace Grea.Game.Platform
             finally
             {
                 busy = false;
+                active = null;
             }
         }
 
-        // Asks once about every pending purchase. A purchase whose order was never obtained creates it again with its
-        // own intent id (the server returns the same order) but is not paid again: the player starts a new purchase.
+        // Asks the server once what became of the purchases not seen settled: those this device recorded, and the orders
+        // the server lists that it did not (the record was lost, or they were made on another device). Of the latter only
+        // paid ones are reported; an unpaid one may be a purchase the player canceled. Without the server everything
+        // stays Pending.
         public async Task<IReadOnlyList<PurchaseOutcome>> ResumeAsync(CancellationToken cancel = default)
         {
             var result = new List<PurchaseOutcome>();
@@ -282,15 +298,50 @@ namespace Grea.Game.Platform
             }
             catch (Exception)
             {
-                return result;
+                waiting = new PendingPurchase[0];
             }
+            waiting = waiting.Where(p => p.IntentId != active?.IntentId).ToArray();
+            var listed = await orders.ListOrdersAsync(cancel);
+            if (!listed.IsOk && listed.Status != PlatformStatus.Unavailable)
+                return waiting.Select(p => new PurchaseOutcome(PurchaseState.Pending, p.IntentId, null, listed.Error)).ToArray();
+            var open = listed.IsOk ? listed.Value : new OrderView[0];
+
             foreach (var purchase in waiting)
             {
-                if (cancel.IsCancellationRequested) break;
-                PlatformReply<OrderView> reply = purchase.OrderId == null
-                    ? await Create(purchase, 1, cancel)
-                    : await orders.QueryOrderAsync(purchase.OrderId, cancel);
+                if (cancel.IsCancellationRequested) return result;
+                if (purchase.OrderId == null)
+                {
+                    // The server's order never became known here, so it was never paid.
+                    Store(() => pending.Remove(purchase.IntentId));
+                    result.Add(new PurchaseOutcome(PurchaseState.Failed, purchase.IntentId, null, PlatformError.Network));
+                    continue;
+                }
+                var order = open.FirstOrDefault(o => o.OrderId == purchase.OrderId);
+                var reply = order?.Status == OrderStatus.Paid ? PlatformReply<OrderView>.Ok(order) : await orders.QueryOrderAsync(purchase.OrderId, cancel);
+                if (reply.Error == PlatformError.InvalidArgument)
+                {
+                    // Not this player's order (another account on this device); its own list will show it.
+                    Store(() => pending.Remove(purchase.IntentId));
+                    continue;
+                }
                 result.Add(Conclude(purchase.IntentId, reply, keepOpen: true));
+            }
+
+            int asked = 0;
+            foreach (var order in open)
+            {
+                if (cancel.IsCancellationRequested) return result;
+                if (order.OrderId == active?.OrderId || waiting.Any(p => p.OrderId == order.OrderId)) continue;
+                var view = order;
+                if (order.Status != OrderStatus.Paid)
+                {
+                    if (asked++ >= StrangersAsked) continue;
+                    var reply = await orders.QueryOrderAsync(order.OrderId, cancel);
+                    if (!reply.IsOk || reply.Value.Status != OrderStatus.Paid && reply.Value.Status != OrderStatus.Granted) continue;
+                    view = reply.Value;
+                }
+                // Recorded from now on, so that the next call can report the grant.
+                result.Add(Conclude(order.OrderId, PlatformReply<OrderView>.Ok(view), keepOpen: true));
             }
             return result;
         }
@@ -304,10 +355,14 @@ namespace Grea.Game.Platform
                 if (attempt > 0 && !await Pause(wait, cancel)) return PlatformReply<OrderView>.Canceled(PlatformError.CallerCanceled);
                 if (attempt > 0) wait = Next(wait);
                 reply = await orders.CreateOrderAsync(purchase.IntentId, purchase.Sku, cancel);
-                if (reply.IsOk || reply.Error != PlatformError.Network) return reply;
+                if (reply.IsOk || !Passing(reply.Error)) return reply;
             }
             return reply;
         }
+
+        // Trouble that passes by itself: the same call with the same ids may be made again.
+        static bool Passing(PlatformError error) =>
+            error == PlatformError.Network || error == PlatformError.RateLimited || error == PlatformError.TimedOut;
 
         async Task<PurchaseOutcome> Settle(string intent, OrderView order, CancellationToken cancel)
         {
@@ -323,7 +378,7 @@ namespace Grea.Game.Platform
                 if (!reply.IsOk)
                 {
                     error = reply.Error;
-                    if (reply.Error == PlatformError.Network) continue;
+                    if (Passing(reply.Error)) continue;
                     return new PurchaseOutcome(PurchaseState.Pending, intent, last, reply.Error);
                 }
                 last = reply.Value;

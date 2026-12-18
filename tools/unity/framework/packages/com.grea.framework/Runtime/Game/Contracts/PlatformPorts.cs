@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Grea.Foundation.Contracts;
+using Grea.Game.Platform;
 
 namespace Grea.Game.Contracts
 {
@@ -49,6 +50,7 @@ namespace Grea.Game.Contracts
         void SetUserOnce(IReadOnlyDictionary<string, object> fields);
     }
 
+    [Obsolete("Use IPlatformLogin in Grea.Game.Platform. This port stays for code already written for it, over IPlatform through PlatformPortAdapter, and will be removed.")]
     public interface IAccount
     {
         Task<PlatformResult> Login(object options);
@@ -57,6 +59,7 @@ namespace Grea.Game.Contracts
         Task<PlatformResult> OpenUserCenter();
     }
 
+    [Obsolete("Use PurchaseFlow in Grea.Game.Platform. This port stays for code already written for it, over IPlatform through PlatformPortAdapter, and will be removed.")]
     public interface IPayment
     {
         Task<PlatformResult> Pay(string product, object options);
@@ -65,11 +68,13 @@ namespace Grea.Game.Contracts
     }
 
     // Succeeded: watched to the end (a rewarded video earns its reward); Canceled: closed early.
+    [Obsolete("Use IPlatformAds in Grea.Game.Platform. This port stays for code already written for it, over IPlatform through PlatformPortAdapter, and will be removed.")]
     public interface IAds
     {
         Task<PlatformResult> Show(AdKind kind, string placement);
     }
 
+    [Obsolete("Use IPlatformShare in Grea.Game.Platform. This port stays for code already written for it, over IPlatform through PlatformPortAdapter, and will be removed.")]
     public interface IShare
     {
         Task<PlatformResult> Share(object content);
@@ -77,6 +82,7 @@ namespace Grea.Game.Contracts
         void OnShareRequested(Func<object> content);
     }
 
+    [Obsolete("Use IPlatformSubscriptions in Grea.Game.Platform. This port stays for code already written for it, over IPlatform through PlatformPortAdapter, and will be removed.")]
     public interface INotifications
     {
         Task<PlatformResult> Schedule(string id, object content, TimeSpan delay);
@@ -125,10 +131,11 @@ namespace Grea.Game.Contracts
 
     // Every port for a project without a platform SDK. Each call is kept in Calls (arguments included, in memory
     // only) and, when a DiagnosticBuffer is given, recorded there by operation and outcome alone. Operations that
-    // could give the player something (login, payment, ads, share, notifications) are unavailable: a stand-in that
-    // succeeded would hand out rewards and orders with no platform behind them. A test or a local run that needs
-    // other results scripts them per operation; once a script runs out, the operation is unavailable again. Device
+    // could give the player something (login, payment, ads, share, notifications) go to the IPlatform behind Forward;
+    // without one they are unavailable: a stand-in that succeeded would hand out rewards and orders with no platform
+    // behind them. A test or a local run that needs other results scripts them per operation, ahead of both. Device
     // operations only record: a stand-in never touches the system clipboard, the screen or the process.
+    [Obsolete("Use Grea.Game.Platform.SimulatedPlatform for login, payment, ads, share and subscriptions. These stand-ins stay for code already written for them and will be removed.")]
     public sealed class PlatformStandIns : IAnalytics, IAccount, IPayment, IAds, IShare, INotifications, IDevice, IAppLifecycle, IPlatformExtension
     {
         public const string Module = "platform";
@@ -146,6 +153,9 @@ namespace Grea.Game.Contracts
             this.capacity = capacity;
         }
 
+        // What answers the account, payment, ads, share and notification operations that have no script; null: unavailable.
+        public PlatformPortAdapter Forward { get; set; }
+
         // The most recent calls, oldest first, at most the capacity.
         public IReadOnlyList<PlatformCall> Calls => calls;
 
@@ -158,13 +168,13 @@ namespace Grea.Game.Contracts
             foreach (var result in results) queue.Enqueue(result ?? throw new ArgumentNullException(nameof(results)));
         }
 
-        Task<PlatformResult> Answer(string operation, params object[] arguments)
+        async Task<PlatformResult> Answer(string operation, Func<PlatformPortAdapter, Task<PlatformResult>> forward, params object[] arguments)
         {
-            var result = scripts.TryGetValue(operation, out var queue) && queue.Count > 0
-                ? queue.Dequeue()
+            var result = scripts.TryGetValue(operation, out var queue) && queue.Count > 0 ? queue.Dequeue()
+                : Forward != null && forward != null ? await forward(Forward)
                 : PlatformResult.Unavailable("no platform SDK");
             Record(operation, arguments, result.Outcome);
-            return Task.FromResult(result);
+            return result;
         }
 
         void Record(string operation, object[] arguments, PlatformOutcome? outcome)
@@ -180,29 +190,30 @@ namespace Grea.Game.Contracts
         public void SetUser(IReadOnlyDictionary<string, object> fields) => Record("analytics.SetUser", new object[] { fields }, null);
         public void SetUserOnce(IReadOnlyDictionary<string, object> fields) => Record("analytics.SetUserOnce", new object[] { fields }, null);
 
-        public Task<PlatformResult> Login(object options) => Answer("account.Login", options);
-        public Task<PlatformResult> Logout() => Answer("account.Logout");
-        public Task<PlatformResult> Bind(string platform) => Answer("account.Bind", platform);
-        public Task<PlatformResult> OpenUserCenter() => Answer("account.OpenUserCenter");
+        public Task<PlatformResult> Login(object options) => Answer("account.Login", f => f.Login(options), options);
+        public Task<PlatformResult> Logout() => Answer("account.Logout", f => f.Logout());
+        public Task<PlatformResult> Bind(string platform) => Answer("account.Bind", f => f.Bind(platform), platform);
+        public Task<PlatformResult> OpenUserCenter() => Answer("account.OpenUserCenter", f => f.OpenUserCenter());
 
-        public Task<PlatformResult> Pay(string product, object options) => Answer("payment.Pay", product, options);
-        public Task<PlatformResult> Supplement() => Answer("payment.Supplement");
+        public Task<PlatformResult> Pay(string product, object options) => Answer("payment.Pay", f => f.Pay(product, options), product, options);
+        public Task<PlatformResult> Supplement() => Answer("payment.Supplement", f => f.Supplement());
 
-        public Task<PlatformResult> Show(AdKind kind, string placement) => Answer("ads.Show", kind, placement);
+        public Task<PlatformResult> Show(AdKind kind, string placement) => Answer("ads.Show", f => f.Show(kind, placement), kind, placement);
 
-        public Task<PlatformResult> Share(object content) => Answer("share.Share", content);
+        public Task<PlatformResult> Share(object content) => Answer("share.Share", f => f.Share(content), content);
         public void OnShareRequested(Func<object> content)
         {
             shareContent = content;
+            Forward?.OnShareRequested(content);
             Record("share.OnShareRequested", new object[0], null);
         }
         // The player shares from the platform menu: what the project gave, or null.
         public object RequestShare() => shareContent?.Invoke();
 
-        public Task<PlatformResult> Schedule(string id, object content, TimeSpan delay) => Answer("notifications.Schedule", id, content, delay);
-        public Task<PlatformResult> Cancel(string id) => Answer("notifications.Cancel", id);
-        public Task<PlatformResult> RequestSubscription(string topic) => Answer("notifications.RequestSubscription", topic);
-        public async Task<bool> HasPermission() => (await Answer("notifications.HasPermission")).Succeeded;
+        public Task<PlatformResult> Schedule(string id, object content, TimeSpan delay) => Answer("notifications.Schedule", f => f.Schedule(id, content, delay), id, content, delay);
+        public Task<PlatformResult> Cancel(string id) => Answer("notifications.Cancel", f => f.Cancel(id), id);
+        public Task<PlatformResult> RequestSubscription(string topic) => Answer("notifications.RequestSubscription", f => f.RequestSubscription(topic), topic);
+        public async Task<bool> HasPermission() => (await Answer("notifications.HasPermission", null)).Succeeded;
 
         public Task<PlatformResult> SetClipboard(string text)
         {
@@ -225,6 +236,6 @@ namespace Grea.Game.Contracts
         public void RaiseResized(int width, int height) => Resized?.Invoke(width, height);
 
         public Task<PlatformResult> Invoke(string name, object[] arguments) =>
-            Answer("extension." + (name ?? throw new ArgumentNullException(nameof(name))), arguments ?? new object[0]);
+            Answer("extension." + (name ?? throw new ArgumentNullException(nameof(name))), null, arguments ?? new object[0]);
     }
 }

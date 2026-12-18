@@ -113,6 +113,13 @@ namespace Grea.ServerClient
         public Task<S.Order> QueryOrderAsync(string playerId, string orderId, CancellationToken cancel = default) =>
             CallAsync<S.Order>("QueryOrder", new QueryOrderRequest { PlayerId = playerId, OrderId = orderId }, cancel);
 
+        /// <summary>The player's orders not settled yet (pending or paid), newest first; limit 0 is the server's default.</summary>
+        public Task<S.ListOrdersReply> ListOrdersAsync(string playerId, int limit = 0, CancellationToken cancel = default) =>
+            CallAsync<S.ListOrdersReply>("ListOrders", new ListOrdersRequest { PlayerId = playerId, Limit = (uint)limit }, cancel);
+
+        /// <summary>ProtoJSON of a message, with the game's types resolved inside Any.</summary>
+        public string ToJson(IMessage message) => formatter.Format(message);
+
         /// <summary>New 32-hex operation / intent / player id.</summary>
         public static string NewId() => Guid.NewGuid().ToString("N");
 
