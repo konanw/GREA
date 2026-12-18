@@ -94,8 +94,8 @@ def test_descriptors_accept_windows_line_endings(tmp_path, monkeypatch):
     def windows_text_mode(argv, *args, **kwargs):
         run = real(argv, *args, **kwargs)
         if any(str(arg).startswith("--decode=") for arg in argv):
-            assert b"\r" not in run.stdout
-            run.stdout = run.stdout.replace(b"\n", b"\r\n")
+            # Windows already writes CRLF; elsewhere the test turns every line ending into CRLF.
+            run.stdout = run.stdout.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
         return run
 
     monkeypatch.setattr(proto_client.subprocess, "run", windows_text_mode)
