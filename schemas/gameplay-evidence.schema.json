@@ -418,6 +418,20 @@
                 "items": {
                   "type": "string"
                 }
+              },
+              "unit": {
+                "type": "string"
+              },
+              "highest": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "table": {
+                "type": "string"
+              },
+              "entries": {
+                "type": "integer",
+                "minimum": 0
               }
             }
           }

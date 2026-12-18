@@ -413,6 +413,32 @@ def code_fields(name, game_text, limit=24):
     return [token for token, hits in counted.most_common(limit) if hits >= 2 or "_" in token]
 
 
+def numbered_content(table, sheets, row, names):
+    """Amount of content in a table whose rows are named "第 N 关 / 层 / 章": one entry per page and unit. Rows are counted,
+    except for chapters, where many rows (the stages) share one chapter: those count the different chapters and keep the
+    rows as ``entries``. Reward and setting pages carry no such names and are left out."""
+    found = []
+    for sheet, rows, _ in sheets:
+        named = {}
+        for item in rows:
+            for key, value in item.items():
+                if isinstance(value, str) and (match := CHAPTER.search(value)):
+                    named.setdefault(match[2], {}).setdefault(key, []).append(int(match[1]))
+        for unit, fields in named.items():
+            numbers = max(fields.values(), key=len)
+            if len(numbers) < 10:
+                continue
+            modes = [id for id in ("tower", "dungeon", "world-boss", "stage", "guild-war", "mini-game", "idle", "arena")
+                     if id in row.get("terms", [])]
+            entry = dict(id=f"table.{table}.{sheet}.{unit}", label="章节" if unit == "章" else names[modes[0]] if modes else "内容",
+                         count=len(set(numbers)) if unit == "章" else len(numbers), unit=unit, highest=max(numbers), table=table,
+                         method=f"配置表里名为“第 N {unit}”的行", evidence=row["evidence"][:1])
+            if unit == "章":
+                entry["entries"] = len(numbers)
+            found.append(entry)
+    return found
+
+
 # -- the extraction -------------------------------------------------------------------------------------------------
 
 
@@ -798,21 +824,19 @@ def assemble(work, tables, classes, screens, output, evidence, terms):
                     apis=apis)
     # Content.
     counts = []
-    chapters = {}
-    for text, where in all_texts:
-        for number, unit in CHAPTER.findall(text):
-            chapters.setdefault(unit, Counter())[int(number)] += 1
-    for unit, numbers in chapters.items():
-        if numbers:
-            counts.append(dict(id=f"text.{unit}", label=f"界面文字里出现的最大“第 N {unit}”", count=max(numbers),
-                               method=f"界面和代码文字里“第 N {unit}”的最大 N（{len(numbers)} 个不同的 N）",
-                               evidence=[cite(f"texts#第{max(numbers)}{unit}", "interface-text")]))
     for name, sheets, row in work.tables:
         if row.get("topic") == "content":
-            largest = max(len(rows) for _, rows, _ in sheets)
-            counts.append(dict(id=f"table.{name}", label=f"{name} 行数", count=largest,
-                               method="可读配置表的行数" if len(sheets) == 1 else f"可读配置表最大一页的行数（共 {len(sheets)} 页）",
-                               evidence=row["evidence"][:1]))
+            counts += numbered_content(name, sheets, row, {item["id"]: item["name"] for item in terms["systems"]})
+    if not counts:
+        # Without readable tables only the interface hints at the amount; such a text may be a placeholder.
+        mentioned = {}
+        for text, where in [(text, row["asset"]) for row in by_asset for text in row["texts"]] + list(work.code_strings):
+            for number, unit in CHAPTER.findall(text):
+                mentioned[unit] = max(mentioned.get(unit, 0), int(number))
+        for unit, number in mentioned.items():
+            counts.append(dict(id=f"text.{unit}", label="界面文字提到的最大编号", count=number, unit=unit, highest=number,
+                               method=f"界面和代码文字里“第 N {unit}”的最大 N，可能是占位文字",
+                               evidence=[cite(f"texts#第{number}{unit}", "interface-text")]))
     prefabs = list(dict.fromkeys(work.prefabs))
     if prefabs:
         counts.append(dict(id="prefabs", label="Prefab", count=len(prefabs), method="资源包配置里的 Prefab 路径",
