@@ -39,10 +39,10 @@ font-size:13px;color:var(--muted)}}
 .cover .meta b{{color:var(--ink);font-weight:550;margin-left:6px}}
 .cover .head{{display:flex;gap:20px;align-items:center}}
 .cover .head img{{width:68px;height:68px;border-radius:16px;border:1px solid var(--line)}}
-.kpis{{display:grid;grid-template-columns:repeat(auto-fit,minmax(108px,1fr));gap:10px;margin:18px 0}}
-.kpi{{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px}}
+.kpis{{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:10px;margin:18px 0}}
+.kpi{{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px 14px;min-width:0}}
 .kpi .label{{font-size:12px;color:var(--muted)}}
-.kpi .value{{font-size:22px;font-weight:620;line-height:1.35;margin-top:2px;white-space:nowrap}}
+.kpi .value{{font-size:20px;font-weight:620;line-height:1.4;margin-top:2px;white-space:nowrap}}
 .kpi .note{{font-size:12px;color:var(--faint)}}
 section{{margin-top:44px;scroll-margin-top:16px}}
 section>h2{{font-size:20px;font-weight:650;margin:0 0 14px;letter-spacing:-.005em}}
