@@ -15,7 +15,9 @@ SOURCES = [
     PACKAGE / 'Runtime/Game/Contracts/Json.cs',
     PACKAGE / 'Runtime/Game/Contracts/KeyValueStore.cs',
     PACKAGE / 'Runtime/Foundation/Contracts/DiagnosticBuffer.cs',
+    PACKAGE / 'Runtime/Game/Contracts/PlatformPorts.cs',
     PACKAGE / 'Tests/Game/Editor/PlatformAdapterTests.cs',
+    PACKAGE / 'Tests/Game/Editor/PlatformPortsTests.cs',
 ]
 
 NUNIT = r'''
@@ -43,6 +45,7 @@ namespace NUnit.Framework
         public static void IsTrue(bool value, string message = null) { if (!value) Fail("expected true", message); }
         public static void IsFalse(bool value, string message = null) { if (value) Fail("expected false", message); }
         public static void IsNull(object value, string message = null) { if (value != null) Fail($"expected null but was <{value}>", message); }
+        public static void AreSame(object expected, object actual, string message = null) { if (!ReferenceEquals(expected, actual)) Fail($"expected the same object as <{expected}>", message); }
         public static void IsNotNull(object value, string message = null) { if (value == null) Fail("expected a value", message); }
         public static T Throws<T>(TestDelegate code) where T : Exception
         {
@@ -106,7 +109,9 @@ def test_platform_adapter_cases_pass_on_dotnet(tmp_path):
     # The scenarios the issue requires stay covered.
     for case in ('Canceling_the_payment_grants_nothing_and_forgets_the_purchase',
                  'A_lost_order_reply_is_retried_with_the_same_intent_and_makes_one_order',
-                 'A_network_cut_after_paying_leaves_the_purchase_pending_until_resume_finds_it_granted'):
+                 'A_network_cut_after_paying_leaves_the_purchase_pending_until_resume_finds_it_granted',
+                 'Canceled_bought_again_cut_off_and_granted_after_a_restart',
+                 'The_old_ports_forward_to_the_platform_and_grant_only_what_the_server_granted'):
         assert case in names, done.stdout
     assert 'FAIL' not in done.stdout, done.stdout
 

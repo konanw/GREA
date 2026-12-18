@@ -1,0 +1,16 @@
+{
+    "name": "Grea.ServerClient.Platform",
+    "rootNamespace": "Grea.ServerClient",
+    "references": ["Grea.ServerClient", "Grea.Game.Contracts"],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": ["Google.Protobuf.dll"],
+    "autoReferenced": true,
+    "defineConstraints": ["GREA_GAME_PLATFORM"],
+    "versionDefines": [
+        {"name": "com.grea.framework", "expression": "0.17.0", "define": "GREA_GAME_PLATFORM"}
+    ],
+    "noEngineReferences": true
+}

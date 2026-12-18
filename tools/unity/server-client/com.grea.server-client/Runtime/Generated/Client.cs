@@ -43,50 +43,53 @@ namespace Grea.Client.V1 {
             "cm90b2J1Zi5BbnkiRwoSQ3JlYXRlT3JkZXJSZXF1ZXN0EhEKCXBsYXllcl9p",
             "ZBgBIAEoCRIRCglpbnRlbnRfaWQYAiABKAkSCwoDc2t1GAMgASgJIjgKEVF1",
             "ZXJ5T3JkZXJSZXF1ZXN0EhEKCXBsYXllcl9pZBgBIAEoCRIQCghvcmRlcl9p",
-            "ZBgCIAEoCSJaCg9DaGF0U2VuZFJlcXVlc3QSEQoJcGxheWVyX2lkGAEgASgJ",
-            "EhIKCmNoYW5uZWxfaWQYAiABKAkSEgoKbWVzc2FnZV9pZBgDIAEoCRIMCgR0",
-            "ZXh0GAQgASgJImIKEkNoYXRIaXN0b3J5UmVxdWVzdBIRCglwbGF5ZXJfaWQY",
-            "ASABKAkSEgoKY2hhbm5lbF9pZBgCIAEoCRIWCg5hZnRlcl9zZXF1ZW5jZRgD",
-            "IAEoBBINCgVsaW1pdBgEIAEoDSI6CgVFcnJvchIMCgRjb2RlGAEgASgJEg8K",
-            "B21lc3NhZ2UYAiABKAkSEgoKcmVxdWVzdF9pZBgDIAEoCSJACgVIZWxsbxIU",
-            "CgxhY2Nlc3NfdG9rZW4YASABKAkSEQoJcGxheWVyX2lkGAIgASgJEg4KBnRv",
-            "cGljcxgDIAMoCSKGAgoLQ2xpZW50RnJhbWUSCwoDc2VxGAEgASgEEiYKBWhl",
-            "bGxvGAIgASgLMhUuZ3JlYS5jbGllbnQudjEuSGVsbG9IABIxCgdleGVjdXRl",
-            "GAMgASgLMh4uZ3JlYS5jbGllbnQudjEuRXhlY3V0ZVJlcXVlc3RIABIrCgRy",
-            "ZWFkGAQgASgLMhsuZ3JlYS5jbGllbnQudjEuUmVhZFJlcXVlc3RIABI0Cglj",
-            "aGF0X3NlbmQYBSABKAsyHy5ncmVhLmNsaWVudC52MS5DaGF0U2VuZFJlcXVl",
-            "c3RIABIkCgRwaW5nGAYgASgLMhQuZ3JlYS5jbGllbnQudjEuUGluZ0gAQgYK",
-            "BGJvZHkiBgoEUGluZyIGCgRQb25nImEKB1dlbGNvbWUSEgoKc2Vzc2lvbl9p",
-            "ZBgBIAEoCRIRCglwbGF5ZXJfaWQYAiABKAkSLwoLc2VydmVyX3RpbWUYAyAB",
-            "KAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIjwKBFB1c2gSDQoFdG9w",
-            "aWMYASABKAkSJQoHcGF5bG9hZBgCIAEoCzIULmdvb2dsZS5wcm90b2J1Zi5B",
-            "bnkiywIKC1NlcnZlckZyYW1lEgsKA3NlcRgBIAEoBBIqCgd3ZWxjb21lGAIg",
-            "ASgLMhcuZ3JlYS5jbGllbnQudjEuV2VsY29tZUgAEi8KBnJlc3VsdBgDIAEo",
-            "CzIdLmdyZWEuc2VydmVyLnYxLkNvbW1hbmRSZXN1bHRIABIpCgRyZWFkGAQg",
-            "ASgLMhkuZ3JlYS5zZXJ2ZXIudjEuUmVhZFJlcGx5SAASKwoEY2hhdBgFIAEo",
-            "CzIbLmdyZWEuc2VydmVyLnYxLkNoYXRNZXNzYWdlSAASJAoEcHVzaBgGIAEo",
-            "CzIULmdyZWEuY2xpZW50LnYxLlB1c2hIABImCgVlcnJvchgHIAEoCzIVLmdy",
-            "ZWEuY2xpZW50LnYxLkVycm9ySAASJAoEcG9uZxgIIAEoCzIULmdyZWEuY2xp",
-            "ZW50LnYxLlBvbmdIAEIGCgRib2R5MuQFCgZDbGllbnQSRAoGU2lnbkluEh0u",
-            "Z3JlYS5jbGllbnQudjEuU2lnbkluUmVxdWVzdBobLmdyZWEuY2xpZW50LnYx",
-            "LlNpZ25JblJlcGx5EkgKCFJlZ2lzdGVyEh8uZ3JlYS5jbGllbnQudjEuUmVn",
-            "aXN0ZXJSZXF1ZXN0GhsuZ3JlYS5jbGllbnQudjEuU2lnbkluUmVwbHkSRgoH",
-            "UmVmcmVzaBIeLmdyZWEuY2xpZW50LnYxLlJlZnJlc2hSZXF1ZXN0GhsuZ3Jl",
-            "YS5jbGllbnQudjEuU2lnbkluUmVwbHkSRwoHU2lnbk91dBIeLmdyZWEuY2xp",
-            "ZW50LnYxLlNpZ25PdXRSZXF1ZXN0GhwuZ3JlYS5jbGllbnQudjEuU2lnbk91",
-            "dFJlcGx5EkgKB0V4ZWN1dGUSHi5ncmVhLmNsaWVudC52MS5FeGVjdXRlUmVx",
-            "dWVzdBodLmdyZWEuc2VydmVyLnYxLkNvbW1hbmRSZXN1bHQSPgoEUmVhZBIb",
-            "LmdyZWEuY2xpZW50LnYxLlJlYWRSZXF1ZXN0GhkuZ3JlYS5zZXJ2ZXIudjEu",
-            "UmVhZFJlcGx5EkgKC0NyZWF0ZU9yZGVyEiIuZ3JlYS5jbGllbnQudjEuQ3Jl",
-            "YXRlT3JkZXJSZXF1ZXN0GhUuZ3JlYS5zZXJ2ZXIudjEuT3JkZXISRgoKUXVl",
-            "cnlPcmRlchIhLmdyZWEuY2xpZW50LnYxLlF1ZXJ5T3JkZXJSZXF1ZXN0GhUu",
-            "Z3JlYS5zZXJ2ZXIudjEuT3JkZXISSAoIQ2hhdFNlbmQSHy5ncmVhLmNsaWVu",
-            "dC52MS5DaGF0U2VuZFJlcXVlc3QaGy5ncmVhLnNlcnZlci52MS5DaGF0TWVz",
-            "c2FnZRJTCgtDaGF0SGlzdG9yeRIiLmdyZWEuY2xpZW50LnYxLkNoYXRIaXN0",
-            "b3J5UmVxdWVzdBogLmdyZWEuc2VydmVyLnYxLkNoYXRIaXN0b3J5UmVwbHlC",
-            "WVpGZ2l0aHViLmNvbS9rb25hbncvR1JFQS90b29scy9zZXJ2ZXItZ28vZnJh",
-            "bWV3b3JrL2FwaS9jbGllbnR2MTtjbGllbnR2MaoCDkdyZWEuQ2xpZW50LlYx",
-            "YgZwcm90bzM="));
+            "ZBgCIAEoCSI1ChFMaXN0T3JkZXJzUmVxdWVzdBIRCglwbGF5ZXJfaWQYASAB",
+            "KAkSDQoFbGltaXQYAiABKA0iWgoPQ2hhdFNlbmRSZXF1ZXN0EhEKCXBsYXll",
+            "cl9pZBgBIAEoCRISCgpjaGFubmVsX2lkGAIgASgJEhIKCm1lc3NhZ2VfaWQY",
+            "AyABKAkSDAoEdGV4dBgEIAEoCSJiChJDaGF0SGlzdG9yeVJlcXVlc3QSEQoJ",
+            "cGxheWVyX2lkGAEgASgJEhIKCmNoYW5uZWxfaWQYAiABKAkSFgoOYWZ0ZXJf",
+            "c2VxdWVuY2UYAyABKAQSDQoFbGltaXQYBCABKA0iOgoFRXJyb3ISDAoEY29k",
+            "ZRgBIAEoCRIPCgdtZXNzYWdlGAIgASgJEhIKCnJlcXVlc3RfaWQYAyABKAki",
+            "QAoFSGVsbG8SFAoMYWNjZXNzX3Rva2VuGAEgASgJEhEKCXBsYXllcl9pZBgC",
+            "IAEoCRIOCgZ0b3BpY3MYAyADKAkihgIKC0NsaWVudEZyYW1lEgsKA3NlcRgB",
+            "IAEoBBImCgVoZWxsbxgCIAEoCzIVLmdyZWEuY2xpZW50LnYxLkhlbGxvSAAS",
+            "MQoHZXhlY3V0ZRgDIAEoCzIeLmdyZWEuY2xpZW50LnYxLkV4ZWN1dGVSZXF1",
+            "ZXN0SAASKwoEcmVhZBgEIAEoCzIbLmdyZWEuY2xpZW50LnYxLlJlYWRSZXF1",
+            "ZXN0SAASNAoJY2hhdF9zZW5kGAUgASgLMh8uZ3JlYS5jbGllbnQudjEuQ2hh",
+            "dFNlbmRSZXF1ZXN0SAASJAoEcGluZxgGIAEoCzIULmdyZWEuY2xpZW50LnYx",
+            "LlBpbmdIAEIGCgRib2R5IgYKBFBpbmciBgoEUG9uZyJhCgdXZWxjb21lEhIK",
+            "CnNlc3Npb25faWQYASABKAkSEQoJcGxheWVyX2lkGAIgASgJEi8KC3NlcnZl",
+            "cl90aW1lGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCI8CgRQ",
+            "dXNoEg0KBXRvcGljGAEgASgJEiUKB3BheWxvYWQYAiABKAsyFC5nb29nbGUu",
+            "cHJvdG9idWYuQW55IssCCgtTZXJ2ZXJGcmFtZRILCgNzZXEYASABKAQSKgoH",
+            "d2VsY29tZRgCIAEoCzIXLmdyZWEuY2xpZW50LnYxLldlbGNvbWVIABIvCgZy",
+            "ZXN1bHQYAyABKAsyHS5ncmVhLnNlcnZlci52MS5Db21tYW5kUmVzdWx0SAAS",
+            "KQoEcmVhZBgEIAEoCzIZLmdyZWEuc2VydmVyLnYxLlJlYWRSZXBseUgAEisK",
+            "BGNoYXQYBSABKAsyGy5ncmVhLnNlcnZlci52MS5DaGF0TWVzc2FnZUgAEiQK",
+            "BHB1c2gYBiABKAsyFC5ncmVhLmNsaWVudC52MS5QdXNoSAASJgoFZXJyb3IY",
+            "ByABKAsyFS5ncmVhLmNsaWVudC52MS5FcnJvckgAEiQKBHBvbmcYCCABKAsy",
+            "FC5ncmVhLmNsaWVudC52MS5Qb25nSABCBgoEYm9keTK2BgoGQ2xpZW50EkQK",
+            "BlNpZ25JbhIdLmdyZWEuY2xpZW50LnYxLlNpZ25JblJlcXVlc3QaGy5ncmVh",
+            "LmNsaWVudC52MS5TaWduSW5SZXBseRJICghSZWdpc3RlchIfLmdyZWEuY2xp",
+            "ZW50LnYxLlJlZ2lzdGVyUmVxdWVzdBobLmdyZWEuY2xpZW50LnYxLlNpZ25J",
+            "blJlcGx5EkYKB1JlZnJlc2gSHi5ncmVhLmNsaWVudC52MS5SZWZyZXNoUmVx",
+            "dWVzdBobLmdyZWEuY2xpZW50LnYxLlNpZ25JblJlcGx5EkcKB1NpZ25PdXQS",
+            "Hi5ncmVhLmNsaWVudC52MS5TaWduT3V0UmVxdWVzdBocLmdyZWEuY2xpZW50",
+            "LnYxLlNpZ25PdXRSZXBseRJICgdFeGVjdXRlEh4uZ3JlYS5jbGllbnQudjEu",
+            "RXhlY3V0ZVJlcXVlc3QaHS5ncmVhLnNlcnZlci52MS5Db21tYW5kUmVzdWx0",
+            "Ej4KBFJlYWQSGy5ncmVhLmNsaWVudC52MS5SZWFkUmVxdWVzdBoZLmdyZWEu",
+            "c2VydmVyLnYxLlJlYWRSZXBseRJICgtDcmVhdGVPcmRlchIiLmdyZWEuY2xp",
+            "ZW50LnYxLkNyZWF0ZU9yZGVyUmVxdWVzdBoVLmdyZWEuc2VydmVyLnYxLk9y",
+            "ZGVyEkYKClF1ZXJ5T3JkZXISIS5ncmVhLmNsaWVudC52MS5RdWVyeU9yZGVy",
+            "UmVxdWVzdBoVLmdyZWEuc2VydmVyLnYxLk9yZGVyElAKCkxpc3RPcmRlcnMS",
+            "IS5ncmVhLmNsaWVudC52MS5MaXN0T3JkZXJzUmVxdWVzdBofLmdyZWEuc2Vy",
+            "dmVyLnYxLkxpc3RPcmRlcnNSZXBseRJICghDaGF0U2VuZBIfLmdyZWEuY2xp",
+            "ZW50LnYxLkNoYXRTZW5kUmVxdWVzdBobLmdyZWEuc2VydmVyLnYxLkNoYXRN",
+            "ZXNzYWdlElMKC0NoYXRIaXN0b3J5EiIuZ3JlYS5jbGllbnQudjEuQ2hhdEhp",
+            "c3RvcnlSZXF1ZXN0GiAuZ3JlYS5zZXJ2ZXIudjEuQ2hhdEhpc3RvcnlSZXBs",
+            "eUJZWkZnaXRodWIuY29tL2tvbmFudy9HUkVBL3Rvb2xzL3NlcnZlci1nby9m",
+            "cmFtZXdvcmsvYXBpL2NsaWVudHYxO2NsaWVudHYxqgIOR3JlYS5DbGllbnQu",
+            "VjFiBnByb3RvMw=="));
       descriptor = pbr::FileDescriptor.FromGeneratedCode(descriptorData,
           new pbr::FileDescriptor[] { global::Google.Protobuf.WellKnownTypes.AnyReflection.Descriptor, global::Google.Protobuf.WellKnownTypes.TimestampReflection.Descriptor, global::Grea.Server.V1.ServerReflection.Descriptor, },
           new pbr::GeneratedClrTypeInfo(null, null, new pbr::GeneratedClrTypeInfo[] {
@@ -100,6 +103,7 @@ namespace Grea.Client.V1 {
             new pbr::GeneratedClrTypeInfo(typeof(global::Grea.Client.V1.ReadRequest), global::Grea.Client.V1.ReadRequest.Parser, new[]{ "PlayerId", "Kind", "Payload" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Grea.Client.V1.CreateOrderRequest), global::Grea.Client.V1.CreateOrderRequest.Parser, new[]{ "PlayerId", "IntentId", "Sku" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Grea.Client.V1.QueryOrderRequest), global::Grea.Client.V1.QueryOrderRequest.Parser, new[]{ "PlayerId", "OrderId" }, null, null, null, null),
+            new pbr::GeneratedClrTypeInfo(typeof(global::Grea.Client.V1.ListOrdersRequest), global::Grea.Client.V1.ListOrdersRequest.Parser, new[]{ "PlayerId", "Limit" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Grea.Client.V1.ChatSendRequest), global::Grea.Client.V1.ChatSendRequest.Parser, new[]{ "PlayerId", "ChannelId", "MessageId", "Text" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Grea.Client.V1.ChatHistoryRequest), global::Grea.Client.V1.ChatHistoryRequest.Parser, new[]{ "PlayerId", "ChannelId", "AfterSequence", "Limit" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Grea.Client.V1.Error), global::Grea.Client.V1.Error.Parser, new[]{ "Code", "Message", "RequestId" }, null, null, null, null),
@@ -2696,6 +2700,244 @@ namespace Grea.Client.V1 {
   }
 
   [global::System.Diagnostics.DebuggerDisplayAttribute("{ToString(),nq}")]
+  public sealed partial class ListOrdersRequest : pb::IMessage<ListOrdersRequest>
+  #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      , pb::IBufferMessage
+  #endif
+  {
+    private static readonly pb::MessageParser<ListOrdersRequest> _parser = new pb::MessageParser<ListOrdersRequest>(() => new ListOrdersRequest());
+    private pb::UnknownFieldSet _unknownFields;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public static pb::MessageParser<ListOrdersRequest> Parser { get { return _parser; } }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public static pbr::MessageDescriptor Descriptor {
+      get { return global::Grea.Client.V1.ClientReflection.Descriptor.MessageTypes[10]; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    pbr::MessageDescriptor pb::IMessage.Descriptor {
+      get { return Descriptor; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public ListOrdersRequest() {
+      OnConstruction();
+    }
+
+    partial void OnConstruction();
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public ListOrdersRequest(ListOrdersRequest other) : this() {
+      playerId_ = other.playerId_;
+      limit_ = other.limit_;
+      _unknownFields = pb::UnknownFieldSet.Clone(other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public ListOrdersRequest Clone() {
+      return new ListOrdersRequest(this);
+    }
+
+    /// <summary>Field number for the "player_id" field.</summary>
+    public const int PlayerIdFieldNumber = 1;
+    private string playerId_ = "";
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public string PlayerId {
+      get { return playerId_; }
+      set {
+        playerId_ = pb::ProtoPreconditions.CheckNotNull(value, "value");
+      }
+    }
+
+    /// <summary>Field number for the "limit" field.</summary>
+    public const int LimitFieldNumber = 2;
+    private uint limit_;
+    /// <summary>
+    /// At most this many; 0 asks for the server's default.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public uint Limit {
+      get { return limit_; }
+      set {
+        limit_ = value;
+      }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override bool Equals(object other) {
+      return Equals(other as ListOrdersRequest);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public bool Equals(ListOrdersRequest other) {
+      if (ReferenceEquals(other, null)) {
+        return false;
+      }
+      if (ReferenceEquals(other, this)) {
+        return true;
+      }
+      if (PlayerId != other.PlayerId) return false;
+      if (Limit != other.Limit) return false;
+      return Equals(_unknownFields, other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override int GetHashCode() {
+      int hash = 1;
+      if (PlayerId.Length != 0) hash ^= PlayerId.GetHashCode();
+      if (Limit != 0) hash ^= Limit.GetHashCode();
+      if (_unknownFields != null) {
+        hash ^= _unknownFields.GetHashCode();
+      }
+      return hash;
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override string ToString() {
+      return pb::JsonFormatter.ToDiagnosticString(this);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void WriteTo(pb::CodedOutputStream output) {
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      output.WriteRawMessage(this);
+    #else
+      if (PlayerId.Length != 0) {
+        output.WriteRawTag(10);
+        output.WriteString(PlayerId);
+      }
+      if (Limit != 0) {
+        output.WriteRawTag(16);
+        output.WriteUInt32(Limit);
+      }
+      if (_unknownFields != null) {
+        _unknownFields.WriteTo(output);
+      }
+    #endif
+    }
+
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    void pb::IBufferMessage.InternalWriteTo(ref pb::WriteContext output) {
+      if (PlayerId.Length != 0) {
+        output.WriteRawTag(10);
+        output.WriteString(PlayerId);
+      }
+      if (Limit != 0) {
+        output.WriteRawTag(16);
+        output.WriteUInt32(Limit);
+      }
+      if (_unknownFields != null) {
+        _unknownFields.WriteTo(ref output);
+      }
+    }
+    #endif
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public int CalculateSize() {
+      int size = 0;
+      if (PlayerId.Length != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeStringSize(PlayerId);
+      }
+      if (Limit != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeUInt32Size(Limit);
+      }
+      if (_unknownFields != null) {
+        size += _unknownFields.CalculateSize();
+      }
+      return size;
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void MergeFrom(ListOrdersRequest other) {
+      if (other == null) {
+        return;
+      }
+      if (other.PlayerId.Length != 0) {
+        PlayerId = other.PlayerId;
+      }
+      if (other.Limit != 0) {
+        Limit = other.Limit;
+      }
+      _unknownFields = pb::UnknownFieldSet.MergeFrom(_unknownFields, other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void MergeFrom(pb::CodedInputStream input) {
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      input.ReadRawMessage(this);
+    #else
+      uint tag;
+      while ((tag = input.ReadTag()) != 0) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
+          default:
+            _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, input);
+            break;
+          case 10: {
+            PlayerId = input.ReadString();
+            break;
+          }
+          case 16: {
+            Limit = input.ReadUInt32();
+            break;
+          }
+        }
+      }
+    #endif
+    }
+
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    void pb::IBufferMessage.InternalMergeFrom(ref pb::ParseContext input) {
+      uint tag;
+      while ((tag = input.ReadTag()) != 0) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
+          default:
+            _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, ref input);
+            break;
+          case 10: {
+            PlayerId = input.ReadString();
+            break;
+          }
+          case 16: {
+            Limit = input.ReadUInt32();
+            break;
+          }
+        }
+      }
+    }
+    #endif
+
+  }
+
+  [global::System.Diagnostics.DebuggerDisplayAttribute("{ToString(),nq}")]
   public sealed partial class ChatSendRequest : pb::IMessage<ChatSendRequest>
   #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
       , pb::IBufferMessage
@@ -2710,7 +2952,7 @@ namespace Grea.Client.V1 {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Grea.Client.V1.ClientReflection.Descriptor.MessageTypes[10]; }
+      get { return global::Grea.Client.V1.ClientReflection.Descriptor.MessageTypes[11]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -3019,7 +3261,7 @@ namespace Grea.Client.V1 {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Grea.Client.V1.ClientReflection.Descriptor.MessageTypes[11]; }
+      get { return global::Grea.Client.V1.ClientReflection.Descriptor.MessageTypes[12]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -3331,7 +3573,7 @@ namespace Grea.Client.V1 {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Grea.Client.V1.ClientReflection.Descriptor.MessageTypes[12]; }
+      get { return global::Grea.Client.V1.ClientReflection.Descriptor.MessageTypes[13]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -3609,7 +3851,7 @@ namespace Grea.Client.V1 {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Grea.Client.V1.ClientReflection.Descriptor.MessageTypes[13]; }
+      get { return global::Grea.Client.V1.ClientReflection.Descriptor.MessageTypes[14]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -3873,7 +4115,7 @@ namespace Grea.Client.V1 {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Grea.Client.V1.ClientReflection.Descriptor.MessageTypes[14]; }
+      get { return global::Grea.Client.V1.ClientReflection.Descriptor.MessageTypes[15]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -4366,7 +4608,7 @@ namespace Grea.Client.V1 {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Grea.Client.V1.ClientReflection.Descriptor.MessageTypes[15]; }
+      get { return global::Grea.Client.V1.ClientReflection.Descriptor.MessageTypes[16]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -4527,7 +4769,7 @@ namespace Grea.Client.V1 {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Grea.Client.V1.ClientReflection.Descriptor.MessageTypes[16]; }
+      get { return global::Grea.Client.V1.ClientReflection.Descriptor.MessageTypes[17]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -4688,7 +4930,7 @@ namespace Grea.Client.V1 {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Grea.Client.V1.ClientReflection.Descriptor.MessageTypes[17]; }
+      get { return global::Grea.Client.V1.ClientReflection.Descriptor.MessageTypes[18]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -4969,7 +5211,7 @@ namespace Grea.Client.V1 {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Grea.Client.V1.ClientReflection.Descriptor.MessageTypes[18]; }
+      get { return global::Grea.Client.V1.ClientReflection.Descriptor.MessageTypes[19]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -5213,7 +5455,7 @@ namespace Grea.Client.V1 {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Grea.Client.V1.ClientReflection.Descriptor.MessageTypes[19]; }
+      get { return global::Grea.Client.V1.ClientReflection.Descriptor.MessageTypes[20]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]

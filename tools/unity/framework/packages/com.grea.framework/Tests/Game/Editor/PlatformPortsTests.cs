@@ -3,8 +3,11 @@ using System.Collections.Generic;
 using System.Linq;
 using Grea.Foundation.Contracts;
 using Grea.Game.Contracts;
+using Grea.Game.Platform;
 using NUnit.Framework;
 
+// The old platform ports stay covered until they are removed.
+#pragma warning disable 618
 namespace Grea.Game.Tests
 {
     public sealed class PlatformPortsTests
@@ -102,6 +105,58 @@ namespace Grea.Game.Tests
             platform.Invoke("问卷.submit", new object[0]);
             Assert.AreEqual("extension.other", diagnostics.Snapshot().Last().OperationId);
             Assert.AreEqual("extension.问卷.submit", platform.Calls.Last().Operation);
+        }
+
+        [Test]
+        public void The_old_ports_forward_to_the_platform_and_grant_only_what_the_server_granted()
+        {
+            var instant = new PlatformCalls((time, cancel) => System.Threading.Tasks.Task.CompletedTask);
+            var channel = new SimulatedPlatform(instant);
+            var orders = new SimulatedOrderBackend(channel);
+            var flow = new PurchaseFlow(channel, orders, new MemoryPendingOrderStore(), instant, new PurchaseFlowOptions { QueryAttempts = 1 });
+            var ports = new PlatformStandIns { Forward = new PlatformPortAdapter(channel, flow) };
+
+            var login = ports.Login(null).Result;
+            Assert.IsTrue(login.Succeeded);
+            Assert.AreEqual("devtoken", ((LoginCredential)login.Data).Provider);
+            // Nothing scripted: the channel grants nothing, so neither do the old ports.
+            Assert.AreEqual(PlatformOutcome.Unavailable, ports.Pay("gem_60", null).Result.Outcome);
+            Assert.AreEqual(PlatformOutcome.Unavailable, ports.Show(AdKind.RewardedVideo, "energy").Result.Outcome);
+
+            channel.Script("payment.pay", SimulatedOutcome.Canceled(), SimulatedOutcome.Ok(), SimulatedOutcome.Ok().ThenNetwork(false));
+            Assert.AreEqual(PlatformOutcome.Canceled, ports.Pay("gem_60", null).Result.Outcome);
+            var bought = ports.Pay("gem_60", null).Result;
+            Assert.IsTrue(bought.Succeeded);
+            Assert.AreEqual(PurchaseState.Granted, ((PurchaseOutcome)bought.Data).State);
+            // Paid, then cut off: not a success, and not lost either.
+            var cut = ports.Pay("gem_60", null).Result;
+            Assert.AreEqual(PlatformOutcome.Failed, cut.Outcome);
+            Assert.AreEqual("pending", cut.Error);
+            channel.Online = true;
+            var again = (IReadOnlyList<PurchaseOutcome>)ports.Supplement().Result.Data;
+            Assert.AreEqual(PurchaseState.Granted, again.Single().State);
+
+            channel.Script("ads.show", SimulatedOutcome.Canceled(), SimulatedOutcome.Ok(), SimulatedOutcome.Failed(PlatformError.NoFill));
+            Assert.AreEqual(PlatformOutcome.Canceled, ports.Show(AdKind.RewardedVideo, "energy").Result.Outcome);
+            Assert.IsTrue(ports.Show(AdKind.Interstitial, "level").Result.Succeeded);
+            Assert.AreEqual("NoFill", ports.Show(AdKind.RewardedVideo, "energy").Result.Error);
+            Assert.IsTrue(ports.Share("come").Result.Succeeded);
+            Assert.AreEqual(PlatformOutcome.Failed, ports.Share(7).Result.Outcome);
+            ports.OnShareRequested(() => "invite");
+            Assert.AreEqual("invite", channel.RequestMenuShare().Title);
+            channel.Script("subscriptions.request", SimulatedOutcome.Ok());
+            Assert.IsTrue(ports.RequestSubscription("daily").Result.Succeeded);
+
+            // What the new interface does not have stays unavailable.
+            foreach (var missing in new[] { ports.Logout(), ports.Bind("x"), ports.OpenUserCenter(), ports.Show(AdKind.Native, "feed"),
+                                            ports.Schedule("id", "text", TimeSpan.FromHours(1)), ports.Cancel("id") })
+                Assert.AreEqual(PlatformOutcome.Unavailable, missing.Result.Outcome);
+            // A script for the old port comes first and leaves the platform alone.
+            int calls = channel.Calls.Count;
+            ports.Script("account.Login", PlatformResult.Failure("scripted"));
+            Assert.AreEqual("scripted", ports.Login(null).Result.Error);
+            Assert.AreEqual(calls, channel.Calls.Count);
+            Assert.AreEqual(PlatformOutcome.Unavailable, new PlatformPortAdapter(channel).Pay("gem_60", null).Result.Outcome);
         }
     }
 }

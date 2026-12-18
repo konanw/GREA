@@ -221,22 +221,196 @@ namespace Grea.Game.Tests
         }
 
         [Test]
-        public async Task An_order_never_created_is_found_again_on_resume_without_paying_twice()
+        public async Task A_purchase_without_an_order_was_never_paid_so_resume_drops_it()
         {
             var (platform, orders, pending, flow) = Shop();
             platform.Script("orders.create", SimulatedOutcome.ReplyLost(), SimulatedOutcome.Offline(), SimulatedOutcome.Offline());
             var bought = await flow.BuyAsync("gem_60");
             Assert.AreEqual(PurchaseState.Pending, bought.State);
             Assert.IsNull(pending.Load().Single().OrderId);
-            var resumed = await flow.ResumeAsync();
-            Assert.AreEqual(PurchaseState.Pending, resumed.Single().State);
-            Assert.AreEqual(1, orders.Orders.Count, "the same intent found the order the lost reply made");
-            Assert.AreEqual(orders.Orders[0].OrderId, pending.Load().Single().OrderId);
-            Assert.IsFalse(platform.Calls.Any(c => c.Operation == "payment.pay"));
-            // Never paid: the server expires it and the next resume forgets it.
-            orders.Settle(orders.Orders[0].OrderId, OrderStatus.Expired);
-            Assert.AreEqual(PurchaseState.Failed, (await flow.ResumeAsync()).Single().State);
+            // Still no server: it stays.
+            platform.Online = false;
+            Assert.AreEqual(PurchaseState.Pending, (await flow.ResumeAsync()).Single().State);
+            platform.Online = true;
+            var resumed = (await flow.ResumeAsync()).Single();
+            Assert.AreEqual(PurchaseState.Failed, resumed.State);
+            Assert.AreEqual(PlatformError.Network, resumed.Error);
             Assert.AreEqual(0, pending.Load().Count);
+            Assert.IsFalse(platform.Calls.Any(c => c.Operation == "payment.pay"));
+            // The order the lost reply made is the server's to expire; nobody is told about it again.
+            Assert.AreEqual(1, orders.Orders.Count);
+            Assert.AreEqual(0, (await flow.ResumeAsync()).Count);
+        }
+
+        [Test]
+        public async Task The_servers_list_finds_a_paid_order_this_device_has_no_record_of()
+        {
+            var (platform, orders, pending, flow) = Shop();
+            orders.GrantOnPayment = false;
+            platform.Script("payment.pay", SimulatedOutcome.Canceled(), SimulatedOutcome.Ok().ThenNetwork(false));
+            var canceled = await flow.BuyAsync("gem_60");
+            var bought = await flow.BuyAsync("gem_300");
+            Assert.AreEqual(PurchaseState.Pending, bought.State);
+            pending.Remove(bought.IntentId);
+
+            platform.Online = true;
+            var first = (await flow.ResumeAsync()).Single();
+            Assert.AreEqual(PurchaseState.Pending, first.State);
+            Assert.AreEqual(bought.Order.OrderId, first.Order.OrderId, "the canceled order is asked about but not reported");
+            Assert.AreEqual("gem_300", pending.Load().Single().Sku);
+            orders.Settle(bought.Order.OrderId, OrderStatus.Granted);
+            Assert.AreEqual(PurchaseState.Granted, (await flow.ResumeAsync()).Single().State);
+
+            // The canceled payment arrived after all: the query about it finds that out.
+            platform.Script("orders.query", SimulatedOutcome.Order(OrderStatus.Granted));
+            var late = (await flow.ResumeAsync()).Single();
+            Assert.AreEqual(canceled.Order.OrderId, late.Order.OrderId);
+            Assert.AreEqual(PurchaseState.Granted, late.State);
+            Assert.AreEqual(0, (await flow.ResumeAsync()).Count);
+            Assert.AreEqual(0, pending.Load().Count);
+        }
+
+        [Test]
+        public async Task A_server_that_cannot_list_orders_is_asked_about_the_recorded_ones()
+        {
+            var (platform, orders, pending, flow) = Shop();
+            platform.Script("payment.pay", SimulatedOutcome.Ok().ThenNetwork(false));
+            Assert.AreEqual(PurchaseState.Pending, (await flow.BuyAsync("gem_60")).State);
+            platform.Online = true;
+            // An order of another account on this device is forgotten without a message.
+            pending.Save(new PendingPurchase("intent9", "gem_60", "someone-elses-order"));
+            platform.Script("orders.list", SimulatedOutcome.Unavailable());
+            Assert.AreEqual(PurchaseState.Granted, (await flow.ResumeAsync()).Single().State);
+            Assert.AreEqual(0, pending.Load().Count);
+        }
+
+        [Test]
+        public async Task Resume_leaves_the_purchase_under_way_alone()
+        {
+            var (platform, orders, pending, flow) = Shop();
+            platform.Script("payment.pay", SimulatedOutcome.Hanging());
+            using (var cancel = new CancellationTokenSource())
+            {
+                var buying = flow.BuyAsync("gem_60", cancel.Token);
+                // The payment screen closes and the game comes back to the foreground.
+                Assert.AreEqual(0, (await flow.ResumeAsync()).Count);
+                Assert.AreEqual(1, pending.Load().Count);
+                cancel.Cancel();
+                Assert.AreEqual(PurchaseState.Pending, (await buying).State);
+            }
+            Assert.AreEqual(1, (await flow.ResumeAsync()).Count);
+        }
+
+        [Test]
+        public async Task Without_a_record_of_the_order_nothing_is_paid()
+        {
+            var platform = new SimulatedPlatform(Instant);
+            platform.Script("payment.pay", SimulatedOutcome.Ok());
+            var flow = new PurchaseFlow(platform, new SimulatedOrderBackend(platform), new FullDisk(), Instant);
+            Assert.AreEqual(PlatformError.Storage, (await flow.BuyAsync("gem_60")).Error);
+            Assert.IsFalse(platform.Calls.Any(c => c.Operation == "payment.pay"));
+        }
+
+        // Takes the first write and fails from then on.
+        sealed class FullDisk : IPendingOrderStore
+        {
+            int writes;
+            public IReadOnlyList<PendingPurchase> Load() => new PendingPurchase[0];
+            public void Save(PendingPurchase purchase) { if (++writes > 1) throw new InvalidOperationException("disk full"); }
+            public void Remove(string intentId) { }
+        }
+
+        [Test]
+        public async Task Canceled_bought_again_cut_off_and_granted_after_a_restart()
+        {
+            var disk = new MemorySave();
+            var granted = new List<string>();
+            (SimulatedPlatform, SimulatedOrderBackend, PurchaseFlow) Start()
+            {
+                var save = new KeyValueStore(disk);
+                var channel = new SimulatedPlatform(Instant);
+                var server = new SimulatedOrderBackend(channel, save) { GrantOnPayment = false };
+                server.Granted += order => granted.Add(order.Sku);
+                return (channel, server, new PurchaseFlow(channel, server, new KeyValuePendingOrderStore(save), Instant, new PurchaseFlowOptions { QueryAttempts = 2 }));
+            }
+            var (platform, _, flow) = Start();
+            platform.Apply(PlatformScript.FromJson(@"{""results"": {""payment.pay"": [""canceled"", {""status"": ""ok"", ""network"": ""offline""}]}}"));
+            Assert.AreEqual(PurchaseState.Canceled, (await flow.BuyAsync("gem_60")).State);
+            Assert.AreEqual(PurchaseState.Pending, (await flow.BuyAsync("gem_60")).State);
+            Assert.AreEqual(0, granted.Count);
+
+            // Cold start: only the save is left, and the server delivers meanwhile.
+            var (_, orders, restarted) = Start();
+            orders.Settle(orders.Orders.Single(o => o.Status == OrderStatus.Paid).OrderId, OrderStatus.Granted);
+            Assert.AreEqual(PurchaseState.Granted, (await restarted.ResumeAsync()).Single().State);
+            CollectionAssert.AreEqual(new[] { "gem_60" }, granted);
+            Assert.AreEqual(0, (await restarted.ResumeAsync()).Count);
+        }
+
+        [Test]
+        public async Task Scripts_stand_in_front_of_another_order_backend()
+        {
+            var server = new SimulatedOrderBackend(new SimulatedPlatform(Instant));
+            var platform = new SimulatedPlatform(Instant);
+            var orders = new ScriptedOrderBackend(platform, server);
+            platform.Script("orders.create", SimulatedOutcome.ReplyLost());
+            Assert.AreEqual(PlatformError.Network, (await orders.CreateOrderAsync("intent1", "gem_60")).Error);
+            Assert.AreEqual(1, server.Orders.Count, "the server did the work, only the reply was lost");
+            var order = await orders.CreateOrderAsync("intent1", "gem_60");
+            Assert.AreEqual(server.Orders[0].OrderId, order.Value.OrderId);
+            platform.Online = false;
+            Assert.AreEqual(PlatformError.Network, (await orders.ListOrdersAsync()).Error);
+            platform.Online = true;
+            Assert.AreEqual(1, (await orders.ListOrdersAsync()).Value.Count);
+            platform.Script("orders.query", SimulatedOutcome.Order(OrderStatus.Granted));
+            Assert.Throws<InvalidOperationException>(() => orders.QueryOrderAsync(order.Value.OrderId).GetAwaiter().GetResult());
+            platform.Script("orders.query", SimulatedOutcome.Hanging());
+            using (var cancel = new CancellationTokenSource())
+            {
+                var waiting = orders.QueryOrderAsync(order.Value.OrderId, cancel.Token);
+                Assert.IsFalse(waiting.IsCompleted);
+                cancel.Cancel();
+                Assert.AreEqual(PlatformError.CallerCanceled, (await waiting).Error);
+            }
+        }
+
+        [Test]
+        public async Task Scenario_sections_reach_the_platform_of_the_running_game()
+        {
+            PlatformSimulation.Use(null);
+            try
+            {
+                // The scenario starts before the game has made its platform.
+                PlatformSimulation.Begin(@"{""network"": ""offline"", ""results"": {""ads.show"": [""ok"", ""ok""], ""payment.pay"": ""ok""}}");
+                Assert.IsNull(PlatformSimulation.Current);
+                var platform = new SimulatedPlatform(Instant);
+                PlatformSimulation.Use(platform);
+                Assert.IsFalse(platform.Online);
+                Assert.AreEqual(2, platform.Remaining("ads.show"));
+
+                // A step switches one operation and leaves the others.
+                PlatformSimulation.Apply(@"{""network"": ""online"", ""results"": {""ads.show"": [""canceled""]}}");
+                var ad = new AdRequest(AdFormat.Rewarded, "energy");
+                Assert.AreEqual(PlatformError.UserCanceled, (await platform.Ads.ShowAsync(ad)).Error);
+                Assert.AreEqual(PlatformStatus.Unavailable, (await platform.Ads.ShowAsync(ad)).Status);
+                CollectionAssert.AreEqual(new[] { "ads.show Canceled/UserCanceled", "ads.show Unavailable/NotSupported" }, PlatformSimulation.TakeCalls());
+                Assert.AreEqual(0, PlatformSimulation.TakeCalls().Length);
+                CollectionAssert.AreEqual(new[] { "payment.pay 1" }, PlatformSimulation.Unused());
+                PlatformSimulation.Apply(@"{""results"": {""payment.pay"": []}}");
+                Assert.AreEqual(0, PlatformSimulation.Unused().Length);
+
+                // The next case starts clean, with the privacy state the player left.
+                PlatformSimulation.Apply(@"{""privacy"": ""authorized"", ""network"": ""offline"", ""results"": {""login.login"": [""timeout""]}}");
+                PlatformSimulation.Begin(null);
+                Assert.IsTrue(platform.Online);
+                Assert.AreEqual(PrivacyState.Authorized, platform.PrivacyState);
+                Assert.AreEqual(0, PlatformSimulation.Unused().Length);
+                Assert.Throws<FormatException>(() => PlatformSimulation.Check(@"{""results"": {""payment.pay"": [{""status"": ""ok"", ""network"": ""slow""}]}}"));
+            }
+            finally
+            {
+                PlatformSimulation.Use(null);
+            }
         }
 
         [Test]

@@ -3,7 +3,8 @@
 Unity 端连接 GREA 服务器框架的客户端包：
 
 - `LocalServer`：启动随包的本地服务（`companion -bundle -data -watch-stdin`），读取 `GREA_SERVER_READY` 就绪行与凭据，TCP 启用时从 `TcpAddress` 取得实际监听地址。`Dispose` 关闭 stdin，服务按序退出。
-- `GreaClient`：HTTP 调用（ProtoJSON）`SignIn`、`Execute`、`Read`、`CreateOrder`、`QueryOrder`；`ConnectAsync` 默认打开 WebSocket，`ConnectWithOptionsAsync` 可选择 TCP。两种连接都使用二进制 protobuf，`GreaSocket` 按序号对应应答，`OnPush` 接收推送。游戏消息放在 `Any` 中，构造客户端时传入游戏 proto 的文件描述符。
+- `GreaClient`：HTTP 调用（ProtoJSON）`SignIn`、`Execute`、`Read`、`CreateOrder`、`QueryOrder`、`ListOrders`；`ConnectAsync` 默认打开 WebSocket，`ConnectWithOptionsAsync` 可选择 TCP。两种连接都使用二进制 protobuf，`GreaSocket` 按序号对应应答，`OnPush` 接收推送。游戏消息放在 `Any` 中，构造客户端时传入游戏 proto 的文件描述符。
+- `GreaOrderBackend`（程序集 `Grea.ServerClient.Platform`）：把服务端订单接到 `com.grea.framework` 的 `PurchaseFlow`，工程里有该包时才编译。
 - `Runtime/Generated`：框架协议的 C# 类型，由 `api/grea/server/v1`、`api/grea/client/v1` 用 protoc 生成，勿手改。
 
 依赖 `Google.Protobuf` 3.34.1（与 protoc 34.1 对应）和 `System.Runtime.CompilerServices.Unsafe` 4.5.3，二者不随包分发，用 `grea server unity-client --project <Unity 工程>` 从锁定的 NuGet 来源（哈希校验）装入 `Assets/Plugins/GreaServerClient/`，同时把本包复制到 `Packages/com.grea.server-client`。

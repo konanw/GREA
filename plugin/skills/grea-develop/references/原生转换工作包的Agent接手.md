@@ -119,7 +119,8 @@
 在此之前，源 decode 经镜像继续填充 C# 表，转换后的代码照常读表。
 
 第五种是 **`platform-sdk`**：按模块分组的平台 SDK 门面（如 `user`、`ad`、`share`、`track`），方法引用同一个未声明的全局 SDK 对象。包里列出每个模块的方法、按名称推断的端口（`port`，只是起点）、是否带记名、调用的 SDK 成员与游戏的调用次数。桥接时：
-- 为项目需要的端口在 SDK 之上实现框架接口（`IAccount`、`IPayment`、`IAds`、`IShare`、`IAnalytics`、`INotifications`、`IDevice`、`IAppLifecycle`），其余方法经 `IPlatformExtension` 按 `模块.方法` 名称调用；
+- 登录、支付、广告、分享和订阅在 SDK 之上实现[平台 SDK 适配层](平台SDK适配层.md)的 `IPlatform`。工作包里建议的 `IAccount`、`IPayment`、`IAds`、`IShare`、`INotifications` 已过时，需要它们时用 `PlatformPortAdapter` 接到 `IPlatform` 上；
+- `IAnalytics`、`IDevice`、`IAppLifecycle` 按需实现，其余方法经 `IPlatformExtension` 按 `模块.方法` 名称调用；
 - 没有 SDK 时用 `PlatformStandIns`：它记录每次调用，账号、支付、广告、分享返回不可用。不要写返回成功的替身，否则奖励和订单会在没有平台时发生；测试需要成功结果时用 `Script` 显式给出；
 - 在门面上安装转发会改变导出工程看到的结果（被拒绝的 Promise 变为不可用），这是单独的一步。
 

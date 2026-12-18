@@ -3,6 +3,8 @@ using System.Threading.Tasks;
 using Grea.Game.Contracts;
 using UnityEngine;
 
+// The record is a PlatformStandIns until those are removed with the old platform ports.
+#pragma warning disable 618
 namespace Grea.Game.Runtime
 {
     // IDevice on Unity: the system clipboard, the screen sleep timeout, handheld vibration and quitting. In an
