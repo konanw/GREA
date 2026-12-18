@@ -258,6 +258,41 @@ Step files are described in [the in-game step runner](../../plugin/skills/grea-t
 
 A check that finds nothing to look at returns `not_checked`, which is not a pass. For example, `text-audit` can only read the logs of step scenarios; if some cases have no text to check, it lists them.
 
+## Build a web version and check it
+
+Build a Unity project as a plain web (WebGL) version to see whether it starts and how large it is. This is the first step towards a mini-game package. It needs Unity 6000.6.2f1 with the WebGL module. The check also needs Chrome, Edge or Chromium:
+
+```sh
+uv run grea build release-build --project ./MyUnityProject --platform web --output outputs/web-1
+uv run grea build release-smoke --build outputs/web-1
+```
+
+The build runs in a copy of the project, so your project is not changed. The first build imports every asset again, which is slow for a large project. Close Unity and add `--reuse-library` to start from the existing import results. The copy stays in `workspace` below the output directory. It can be large, so delete it when you no longer need it.
+
+The check starts a separate browser in the background. It passes only when the game loads, reports no errors and shows a picture in the screenshots. **A successful Unity build may still not start**, so do not skip this step. The screenshots, the result and the page log are in `smoke/attempt-1` below the output directory, and every further run gets a new folder. Passing only shows that the web version starts. It does not show that the gameplay works, or that the game runs in WeChat, Douyin or on a phone.
+
+By default the enabled scenes of the build settings are built. If asset bundles or the entry scene have to be generated first, add `Release/release.json` to the project:
+
+```json
+{
+  "contract": "grea-release-config/1",
+  "scenes": ["Assets/Game/Scenes/Boot.unity"],
+  "viewport": "750x1334",
+  "contentBuild": "MyGame.Editor.ReleaseContent.Build",
+  "extraInputs": ["Tools/Content"]
+}
+```
+
+Only `contract` is required. `contentBuild` is a static method without parameters that runs before the build. `extraInputs` lists files it reads outside the three standard folders.
+
+`release-manifest.json` records the source commit, tool versions, and the size and checksum of every file. To find out whether two builds have the same content:
+
+```sh
+uv run grea build release-compare --left outputs/web-1 --right outputs/web-2
+```
+
+If they differ, the result lists the files, inputs and tool versions that differ.
+
 ## Check and package deliveries
 
 Compare file names, sizes and SHA-256 checksums of two folders to confirm that you deliver what you tested:
