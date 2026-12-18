@@ -102,6 +102,21 @@ uv run grea analyze scan-package --source ./game.apk --output outputs/game-scan
 uv run grea analyze report --analysis outputs/game-scan/analysis.json --evidence evidence.json --output outputs/game-report
 ```
 
+### Interface pictures and the recording
+
+With a converted Unity project or a recording of the original, the report gets one more section: pictures of the main window of each feature, the screens seen in the recording, and the pairs between them.
+
+```sh
+uv run grea workflow analyze --source ./game.wxapkg --project ./GameProject --recording ./play.mp4 --output outputs/game-analysis
+```
+
+- `--project` is a converted or recovered Unity project and is only read. The pictures are rendered in a copy of the project inside the output directory; Unity runs in the background without a window. Pictures are 750×1334 portrait. Interfaces are grouped into features by first-level folder and one main window is chosen per feature, at most 50 by default. Login, main city and main menu bar are told from the start scene, the recording and the layout and always kept; the other features are ranked by the game classes on their interfaces, so the limit leaves out the smallest; inside a feature a window seen in the recording comes first; almost empty pictures are skipped; a feature without a credible main window gets none, and a pick that may be wrong is marked for a person to check.
+- A Cocos package without a project can use `--convert` instead, which converts it first; most of the time goes into the conversion and the first import. A Unity package needs `--project`. LayaAir, Egret and unidentified engines get no pictures and are marked not covered.
+- `--recording` can be given more than once. The recording is cut into scenes, one keyframe is kept per screen, and screens are paired with pictures by image similarity. The recording part works for any engine.
+- Scores only order the candidates. Confirm each pair in `compare/compare.html` of the report folder (also in `report.zip`), export `decisions.json`, then run `uv run grea analyze confirm-pairs --pairs PAIRS --decisions decisions.json --output NEW`.
+
+Measured on an Apple M5 Pro: for a project with 58 first-level features and 898 interface Prefabs, pictures of every interface take about 85 s (about 40 s Editor start); keyframes of a 32-minute 1290×2796 HEVC recording about 2 minutes; the rough pairing with every interface and the pairing with the 50 chosen main windows about 25 s each; the whole flow about 4 minutes.
+
 ## Convert a Cocos package to Unity
 
 This works with the published output of Cocos Creator 2.4 and 3.x: folders that contain `config.json` and the `import` and `native` folders. When you run from source, install the texture decoder first. Without it, the conversion stops with `DEPENDENCY_MISSING` at the first ASTC texture. The plugin already includes the decoder.

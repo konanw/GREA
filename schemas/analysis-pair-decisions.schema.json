@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "grea-analysis-pair-decisions/1",
+  "type": "object",
+  "required": [
+    "contract",
+    "pairsSha256",
+    "decisions"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "contract": {
+      "const": "grea-analysis-pair-decisions/1"
+    },
+    "pairsSha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "decisions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "screen",
+          "shot",
+          "by"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "screen": {
+            "type": "string"
+          },
+          "shot": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "by": {
+            "enum": [
+              "human",
+              "model"
+            ]
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

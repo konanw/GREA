@@ -20,6 +20,187 @@
   "commands": [
     {
       "module": "analyze",
+      "action": "captures",
+      "usage": "usage: grea analyze captures [-h] --output OUTPUT [--analysis ANALYSIS] [--source SOURCE] [--project PROJECT] [--recording RECORDING] [--crop CROP] [--windows WINDOWS] [--editor-path EDITOR_PATH]",
+      "description": "Interface pictures and recording comparison in one step: candidates, offscreen pictures, keyframes and pairs, as far as covered.",
+      "parameters": [
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for captures.json and the results of each part"
+        },
+        {
+          "name": "analysis",
+          "flags": [
+            "--analysis"
+          ],
+          "dest": "analysis",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "analysis.json from grea analyze scan-package; its engine decides what is covered"
+        },
+        {
+          "name": "source",
+          "flags": [
+            "--source"
+          ],
+          "dest": "source",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Original package; a Cocos package is converted with workflow to-project when no --project is given"
+        },
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Converted or recovered Unity project; it is copied before rendering and never written"
+        },
+        {
+          "name": "recording",
+          "flags": [
+            "--recording"
+          ],
+          "dest": "recording",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "Gameplay recording; repeatable, joined into one timeline"
+        },
+        {
+          "name": "crop",
+          "flags": [
+            "--crop"
+          ],
+          "dest": "crop",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Game area of the recordings as fractions l,t,r,b, or auto"
+        },
+        {
+          "name": "windows",
+          "flags": [
+            "--windows"
+          ],
+          "dest": "windows",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 50,
+          "help": "Most main windows chosen and rendered, one per feature (default 50)"
+        },
+        {
+          "name": "editor-path",
+          "flags": [
+            "--editor-path"
+          ],
+          "dest": "editor_path",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Unity Editor executable (default: the installed GREA Editor version)"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Exit code 1 means a part is missing (not covered, no Editor, or the Editor stopped early); the reason is in captures.json.",
+        "Exit code 3 means nothing could be checked or covered."
+      ],
+      "inputs": [
+        "Interface pictures need a Unity project: given with --project, or converted from a Cocos package. Other engines are marked not covered; the recording part works for any engine."
+      ],
+      "effects": [
+        "Runs ui-candidates, prefab-shots, video-keyframes and pair-screens as far as the inputs allow, each in its own folder.",
+        "Only the chosen main windows are rendered and paired; recorded screens without one are listed as not found."
+      ],
+      "nextSteps": [
+        "grea analyze report --analysis analysis.json --captures captures.json --output DIR"
+      ]
+    },
+    {
+      "module": "analyze",
+      "action": "confirm-pairs",
+      "usage": "usage: grea analyze confirm-pairs [-h] --pairs PAIRS --decisions DECISIONS --output OUTPUT",
+      "description": "Record which interface picture a person (or a model, marked as such) confirmed for each recorded screen.",
+      "parameters": [
+        {
+          "name": "pairs",
+          "flags": [
+            "--pairs"
+          ],
+          "dest": "pairs",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "pairs.json from grea analyze pair-screens, or its directory"
+        },
+        {
+          "name": "decisions",
+          "flags": [
+            "--decisions"
+          ],
+          "dest": "decisions",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "decisions.json exported from compare.html, or written by an agent with by: model"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for the confirmed pairs.json and compare.html"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Decisions made on another pairs.json are refused."
+      ],
+      "effects": [
+        "Records each decision next to the scores; a person's decision is never replaced by a model's."
+      ]
+    },
+    {
+      "module": "analyze",
       "action": "evidence-report",
       "usage": "usage: grea analyze evidence-report [-h] --input INPUT --output OUTPUT",
       "description": "Normalize bounded local evidence and create a new JSON/Markdown/HTML evidence report.",
@@ -164,8 +345,245 @@
     },
     {
       "module": "analyze",
+      "action": "pair-screens",
+      "usage": "usage: grea analyze pair-screens [-h] --keyframes KEYFRAMES --shots SHOTS --output OUTPUT [--top TOP] [--prefilter PREFILTER]",
+      "description": "Pair recorded screens with interface pictures by computed similarity, for a person to confirm.",
+      "parameters": [
+        {
+          "name": "keyframes",
+          "flags": [
+            "--keyframes"
+          ],
+          "dest": "keyframes",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "keyframes.json from grea analyze video-keyframes, or its directory"
+        },
+        {
+          "name": "shots",
+          "flags": [
+            "--shots"
+          ],
+          "dest": "shots",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "prefab-shots.json, or a directory of interface pictures (PNG with transparency)"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for pairs.json, compare.html and thumbs/"
+        },
+        {
+          "name": "top",
+          "flags": [
+            "--top"
+          ],
+          "dest": "top",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Candidates kept per recorded screen (default 3)"
+        },
+        {
+          "name": "prefilter",
+          "flags": [
+            "--prefilter"
+          ],
+          "dest": "prefilter",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Pictures scored in full per screen after the quick pass (default 30)"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Exit code 3 means there was no recorded screen or no usable picture."
+      ],
+      "effects": [
+        "Scores every recorded screen against the pictures with SSIM, edges, colour and a hash; no model is used.",
+        "Writes pairs.json and compare.html, where a person picks the right picture and exports decisions.json."
+      ],
+      "nextSteps": [
+        "grea analyze confirm-pairs --pairs pairs.json --decisions decisions.json --output DIR"
+      ]
+    },
+    {
+      "module": "analyze",
+      "action": "prefab-shots",
+      "usage": "usage: grea analyze prefab-shots [-h] --project PROJECT --output OUTPUT [--candidates CANDIDATES] [--windows WINDOWS] [--all] [--limit LIMIT] [--size SIZE] [--editor-path EDITOR_PATH] [--timeout TIMEOUT] [--keep-copy]",
+      "description": "Render the chosen main windows of a converted project offscreen, in a copy of the project, as transparent pictures.",
+      "parameters": [
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Converted Unity project; it is copied first and never written"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for prefab-shots.json and shots/"
+        },
+        {
+          "name": "candidates",
+          "flags": [
+            "--candidates"
+          ],
+          "dest": "candidates",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "ui-candidates.json; without it the main windows are chosen first"
+        },
+        {
+          "name": "windows",
+          "flags": [
+            "--windows"
+          ],
+          "dest": "windows",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 50,
+          "help": "Most main windows chosen when --candidates is not given (default 50)"
+        },
+        {
+          "name": "all",
+          "flags": [
+            "--all"
+          ],
+          "dest": "all",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Render every interface Prefab instead of the chosen main windows"
+        },
+        {
+          "name": "limit",
+          "flags": [
+            "--limit"
+          ],
+          "dest": "limit",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 500,
+          "help": "Most Prefabs rendered with --all (default 500)"
+        },
+        {
+          "name": "size",
+          "flags": [
+            "--size"
+          ],
+          "dest": "size",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": "750x1334",
+          "help": "Picture size WIDTHxHEIGHT (default 750x1334, portrait)"
+        },
+        {
+          "name": "editor-path",
+          "flags": [
+            "--editor-path"
+          ],
+          "dest": "editor_path",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Unity Editor executable (default: the installed GREA Editor version)"
+        },
+        {
+          "name": "timeout",
+          "flags": [
+            "--timeout"
+          ],
+          "dest": "timeout",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Seconds allowed for the Editor run (default 600 + 3 per Prefab)"
+        },
+        {
+          "name": "keep-copy",
+          "flags": [
+            "--keep-copy"
+          ],
+          "dest": "keep_copy",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Keep the project copy in the output directory"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Exit code 1 means some pictures are missing because the Editor stopped early.",
+        "Exit code 3 with status blocked means no Unity Editor was found."
+      ],
+      "inputs": [
+        "A project converted by GREA (Cocos) or recovered from Unity; other engines are not covered."
+      ],
+      "effects": [
+        "Clones the project into the output directory (APFS clone on macOS), adds the renderer there and runs Unity in batch mode without a window.",
+        "Pictures are transparent outside the interface; a Prefab that fails is recorded and the batch goes on."
+      ],
+      "nextSteps": [
+        "grea analyze pair-screens --keyframes KEYFRAMES --shots prefab-shots.json --output DIR"
+      ]
+    },
+    {
+      "module": "analyze",
       "action": "report",
-      "usage": "usage: grea analyze report [-h] [--analysis ANALYSIS] [--evidence EVIDENCE] --output OUTPUT",
+      "usage": "usage: grea analyze report [-h] [--analysis ANALYSIS] [--evidence EVIDENCE] [--captures CAPTURES] --output OUTPUT",
       "description": "Combine the package analysis and the analyst's evidence into one local HTML report.",
       "parameters": [
         {
@@ -195,6 +613,19 @@
           "help": "evidence.json from grea analyze evidence-report, or its input file"
         },
         {
+          "name": "captures",
+          "flags": [
+            "--captures"
+          ],
+          "dest": "captures",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "captures.json, pairs.json, keyframes.json or prefab-shots.json of the interface pictures and recording; default: the path in the analysis' sections.captures"
+        },
+        {
           "name": "output",
           "flags": [
             "--output"
@@ -210,7 +641,8 @@
       ],
       "exclusiveGroups": [],
       "effects": [
-        "Writes the report folder report/ (index.html with assets/ for styles, script and pictures), the same folder as report.zip, and report.md. The page loads nothing from the network."
+        "Writes the report folder report/ (index.html with assets/ for styles, script and pictures), the same folder as report.zip, and report.md. The page loads nothing from the network.",
+        "With --captures the interface pictures, recorded screens and compare.html go into the folder too; with --analysis it also writes analysis.json whose sections.captures points at the pairing."
       ],
       "nextSteps": [
         "Open report/index.html in a browser, or pass report.zip on and open index.html after unpacking."
@@ -277,6 +709,216 @@
       ],
       "nextSteps": [
         "grea analyze report --analysis analysis.json --output DIR writes the HTML report."
+      ]
+    },
+    {
+      "module": "analyze",
+      "action": "ui-candidates",
+      "usage": "usage: grea analyze ui-candidates [-h] --project PROJECT --output OUTPUT [--code CODE] [--windows WINDOWS]",
+      "description": "Choose the main window of each feature of a converted Unity project by name, size and references, each reason scored.",
+      "parameters": [
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Converted Unity project; it is only read"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for ui-candidates.json"
+        },
+        {
+          "name": "code",
+          "flags": [
+            "--code"
+          ],
+          "dest": "code",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "Folder whose code and configuration are searched for Prefab names (default: the project's Assets, without Editor folders)"
+        },
+        {
+          "name": "windows",
+          "flags": [
+            "--windows"
+          ],
+          "dest": "windows",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 50,
+          "help": "Most main windows chosen, one per feature (default 50)"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Exit code 3 means the project has no interface Prefab."
+      ],
+      "effects": [
+        "Reads Prefab text only; no Editor runs and nothing is written to the project.",
+        "Groups interfaces into features by folder and chooses one main window per feature, only where one is credible; every score lists its reasons."
+      ],
+      "nextSteps": [
+        "grea analyze prefab-shots --project PROJECT --candidates ui-candidates.json --output DIR"
+      ]
+    },
+    {
+      "module": "analyze",
+      "action": "video-keyframes",
+      "usage": "usage: grea analyze video-keyframes [-h] --recording RECORDING --output OUTPUT [--crop CROP] [--sample-fps SAMPLE_FPS] [--frame-width FRAME_WIDTH] [--min-segment MIN_SEGMENT] [--cut CUT] [--drift DRIFT] [--timeout TIMEOUT]",
+      "description": "Cut gameplay recordings into scenes and keep one steady keyframe per distinct screen.",
+      "parameters": [
+        {
+          "name": "recording",
+          "flags": [
+            "--recording"
+          ],
+          "dest": "recording",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "Gameplay recording; give it more than once to join several recordings into one timeline"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for keyframes.json and frames/"
+        },
+        {
+          "name": "crop",
+          "flags": [
+            "--crop"
+          ],
+          "dest": "crop",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Game area as fractions l,t,r,b of the picture, or auto to drop plain borders"
+        },
+        {
+          "name": "sample-fps",
+          "flags": [
+            "--sample-fps"
+          ],
+          "dest": "sample_fps",
+          "type": "float",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Pictures read per second (default 2)"
+        },
+        {
+          "name": "frame-width",
+          "flags": [
+            "--frame-width"
+          ],
+          "dest": "frame_width",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Width the recording is read at (default 540)"
+        },
+        {
+          "name": "min-segment",
+          "flags": [
+            "--min-segment"
+          ],
+          "dest": "min_segment",
+          "type": "float",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Shortest scene in seconds; shorter ones are transitions (default 1)"
+        },
+        {
+          "name": "cut",
+          "flags": [
+            "--cut"
+          ],
+          "dest": "cut",
+          "type": "float",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Mean grey difference to the previous picture that starts a scene (default 18)"
+        },
+        {
+          "name": "drift",
+          "flags": [
+            "--drift"
+          ],
+          "dest": "drift",
+          "type": "float",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Mean grey difference to the scene's first picture that starts a scene (default 28)"
+        },
+        {
+          "name": "timeout",
+          "flags": [
+            "--timeout"
+          ],
+          "dest": "timeout",
+          "type": "float",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 3600,
+          "help": "Seconds allowed to decode each recording"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Exit code 3 means no scene stayed steady long enough to keep a keyframe."
+      ],
+      "inputs": [
+        "Any engine: the keyframes do not need a converted project."
+      ],
+      "effects": [
+        "Reads each recording once with the locked ffmpeg; writes one keyframe per steady scene and keyframes.json.",
+        "The recordings and keyframes stay in the output directory and are never published."
+      ],
+      "nextSteps": [
+        "grea analyze pair-screens --keyframes keyframes.json --shots PICTURES --output DIR"
       ]
     },
     {
@@ -33462,7 +34104,7 @@
     {
       "module": "workflow",
       "action": "analyze",
-      "usage": "usage: grea workflow analyze [-h] --source SOURCE --output OUTPUT [--evidence EVIDENCE] [--remote PATH] [--detach | --dry-run]",
+      "usage": "usage: grea workflow analyze [-h] --source SOURCE --output OUTPUT [--evidence EVIDENCE] [--remote PATH] [--recording RECORDING] [--project PROJECT] [--convert] [--crop CROP] [--editor-path EDITOR_PATH] [--detach | --dry-run]",
       "description": "Turn an original game package into a local analysis report: technology stack, platform facts and scale, each with its evidence.",
       "parameters": [
         {
@@ -33518,6 +34160,71 @@
           "help": "Remote resources: a WeChat gamecaches folder, a JSON index of url and path, or a CDN mirror folder; repeatable"
         },
         {
+          "name": "recording",
+          "flags": [
+            "--recording"
+          ],
+          "dest": "recording",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "Gameplay recording to cut into screens and pair with interface pictures; repeatable"
+        },
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Converted or recovered Unity project of this game, for interface pictures; it is only read"
+        },
+        {
+          "name": "convert",
+          "flags": [
+            "--convert"
+          ],
+          "dest": "convert",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Convert a Cocos package to a Unity project for interface pictures (slow)"
+        },
+        {
+          "name": "crop",
+          "flags": [
+            "--crop"
+          ],
+          "dest": "crop",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Game area of the recordings as fractions l,t,r,b, or auto"
+        },
+        {
+          "name": "editor-path",
+          "flags": [
+            "--editor-path"
+          ],
+          "dest": "editor_path",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Unity Editor executable for interface pictures; default: the installed supported version"
+        },
+        {
           "name": "detach",
           "flags": [
             "--detach"
@@ -33554,10 +34261,11 @@
         }
       ],
       "inputs": [
-        "Unity and Cocos Creator are counted in full; LayaAir and Egret are only identified. An encrypted WeChat package stops with the command that decrypts it."
+        "Unity and Cocos Creator are counted in full; LayaAir and Egret are only identified. An encrypted WeChat package stops with the command that decrypts it.",
+        "With --recording, --project or --convert a captures step adds interface pictures and the recording comparison."
       ],
       "effects": [
-        "Reads the package where it is and writes the output directory. Nothing is unpacked or run."
+        "Reads the package where it is and writes the output directory. The package is never unpacked in place or run; interface pictures are rendered in a copy of the project."
       ],
       "nextSteps": [
         "Open product.path from the receipt (report/index.html) in a browser; product.files names report.zip.",
@@ -35156,7 +35864,7 @@
           "nargs": null,
           "repeatable": false,
           "default": null,
-          "help": "Repeat this step and the following ones: build, check, convert, copy, import, package, report, scan, smoke, suite"
+          "help": "Repeat this step and the following ones: build, captures, check, convert, copy, import, package, report, scan, smoke, suite"
         },
         {
           "name": "editor-path",

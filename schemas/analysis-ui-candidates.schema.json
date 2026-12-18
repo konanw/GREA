@@ -1,0 +1,399 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "grea-analysis-ui-candidates/1",
+  "type": "object",
+  "required": [
+    "contract",
+    "greaVersion",
+    "status",
+    "generatedUtc",
+    "project",
+    "canvas",
+    "prefabs"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "contract": {
+      "const": "grea-analysis-ui-candidates/1"
+    },
+    "greaVersion": {
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "ok",
+        "partial",
+        "not_checked"
+      ]
+    },
+    "generatedUtc": {
+      "type": "string"
+    },
+    "followUps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "details": {},
+          "command": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "limitations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "project": {
+      "type": "object",
+      "required": [
+        "path",
+        "prefabs",
+        "interfaces"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "prefabs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "interfaces": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "other": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "canvas": {
+      "type": "object",
+      "required": [
+        "reference",
+        "method"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "reference": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "match": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "method": {
+          "enum": [
+            "scene CanvasScaler",
+            "default"
+          ]
+        }
+      }
+    },
+    "parameters": {
+      "type": "object"
+    },
+    "root": {
+      "type": "string"
+    },
+    "features": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "feature",
+          "system",
+          "prefabs",
+          "selected"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "feature": {
+            "type": "string"
+          },
+          "system": {
+            "type": "string"
+          },
+          "prefabs": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "main": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "best": {
+            "type": "string"
+          },
+          "score": {
+            "type": "number"
+          },
+          "selected": {
+            "type": "boolean"
+          },
+          "role": {
+            "enum": [
+              "login",
+              "mainCity",
+              "navBar"
+            ]
+          },
+          "why": {
+            "type": "string"
+          },
+          "seen": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "replaced": {
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "limit",
+              "noCredibleMain",
+              "emptyOnly"
+            ]
+          },
+          "classes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "doubts": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "replacedEmpty",
+                "subFolder",
+                "subWindowName"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "startScene": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "core": {
+      "type": "object",
+      "required": [],
+      "additionalProperties": false,
+      "properties": {
+        "login": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "mainCity": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "navBar": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "coreMissing": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "login",
+          "mainCity",
+          "navBar"
+        ]
+      }
+    },
+    "prefabs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "path",
+          "guid",
+          "name",
+          "score",
+          "reasons",
+          "rank",
+          "key"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "guid": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "feature": {
+            "type": "string"
+          },
+          "common": {
+            "type": "boolean"
+          },
+          "credible": {
+            "type": "boolean"
+          },
+          "startup": {
+            "type": "boolean"
+          },
+          "classes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "empty": {
+            "type": "boolean"
+          },
+          "depth": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "size": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "number"
+            }
+          },
+          "stretch": {
+            "type": "boolean"
+          },
+          "nodes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "buttons": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "labels": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "images": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "texts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "pictures": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "missingScripts": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "references": {
+            "type": "object",
+            "required": [
+              "code",
+              "nested"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "nested": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "score": {
+            "type": "number"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "reason",
+                "points"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "reason": {
+                  "type": "string"
+                },
+                "points": {
+                  "type": "number"
+                }
+              }
+            }
+          },
+          "rank": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "key": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "timings": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "number"
+      }
+    }
+  }
+}

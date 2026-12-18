@@ -123,7 +123,7 @@
 
 | 动作 | 必需参数 | 可选参数 |
 |---|---|---|
-| `analyze` | `--source` `--output` | `--evidence` `--remote…` `--detach` `--dry-run` |
+| `analyze` | `--source` `--output` | `--evidence` `--remote…` `--recording…` `--project` `--convert` `--crop` `--editor-path` `--detach` `--dry-run` |
 | `case-status` | `--case-dir` | `--revision-id` `--max-hash-bytes` |
 | `init-case` | `--project-dir` `--source` `--mode` | `--required-dimensions…` `--source-engine` `--engine-version` `--source-format` `--target-platform` `--acceptance-profile` `--target-engine` `--backend` `--lifecycle-stage` `--work-mode` `--delivery-level` `--change-contract` |
 | `plan-workflow` | `--mode` | `--source-engine` `--engine-version` `--source-format` `--target-platform` `--acceptance-profile` `--target-engine` `--backend` `--legacy-steps` `--lifecycle-stage` `--work-mode` `--delivery-level` `--change-contract` |
@@ -141,10 +141,11 @@ Turn an original game package into a local analysis report: technology stack, pl
 **输入产物**
 
 - Unity and Cocos Creator are counted in full; LayaAir and Egret are only identified. An encrypted WeChat package stops with the command that decrypts it.
+- With --recording, --project or --convert a captures step adds interface pictures and the recording comparison.
 
 **副作用**
 
-- Reads the package where it is and writes the output directory. Nothing is unpacked or run.
+- Reads the package where it is and writes the output directory. The package is never unpacked in place or run; interface pictures are rendered in a copy of the project.
 
 **下一步**
 
@@ -232,11 +233,90 @@ Turn an original Creator package into a Unity project that opens: identify, conv
 
 | 动作 | 必需参数 | 可选参数 |
 |---|---|---|
+| `captures` | `--output` | `--analysis` `--source` `--project` `--recording…` `--crop` `--windows` `--editor-path` |
+| `confirm-pairs` | `--pairs` `--decisions` `--output` | — |
 | `evidence-report` | `--input` `--output` | — |
 | `inspect-target` | `--path` | `--max-files` `--max-bytes` |
 | `matrix` | `--root` `--output` | — |
-| `report` | `--output` | `--analysis` `--evidence` |
+| `pair-screens` | `--keyframes` `--shots` `--output` | `--top` `--prefilter` |
+| `prefab-shots` | `--project` `--output` | `--candidates` `--windows` `--all` `--limit` `--size` `--editor-path` `--timeout` `--keep-copy` |
+| `report` | `--output` | `--analysis` `--evidence` `--captures…` |
 | `scan-package` | `--source` `--output` | `--remote…` |
+| `ui-candidates` | `--project` `--output` | `--code…` `--windows` |
+| `video-keyframes` | `--recording…` `--output` | `--crop` `--sample-fps` `--frame-width` `--min-segment` `--cut` `--drift` `--timeout` |
+
+### `analyze captures`
+
+Interface pictures and recording comparison in one step: candidates, offscreen pictures, keyframes and pairs, as far as covered.
+
+**条件**
+
+- Exit code 1 means a part is missing (not covered, no Editor, or the Editor stopped early); the reason is in captures.json.
+- Exit code 3 means nothing could be checked or covered.
+
+**输入产物**
+
+- Interface pictures need a Unity project: given with --project, or converted from a Cocos package. Other engines are marked not covered; the recording part works for any engine.
+
+**副作用**
+
+- Runs ui-candidates, prefab-shots, video-keyframes and pair-screens as far as the inputs allow, each in its own folder.
+- Only the chosen main windows are rendered and paired; recorded screens without one are listed as not found.
+
+**下一步**
+
+- grea analyze report --analysis analysis.json --captures captures.json --output DIR
+
+### `analyze confirm-pairs`
+
+Record which interface picture a person (or a model, marked as such) confirmed for each recorded screen.
+
+**条件**
+
+- Decisions made on another pairs.json are refused.
+
+**副作用**
+
+- Records each decision next to the scores; a person's decision is never replaced by a model's.
+
+### `analyze pair-screens`
+
+Pair recorded screens with interface pictures by computed similarity, for a person to confirm.
+
+**条件**
+
+- Exit code 3 means there was no recorded screen or no usable picture.
+
+**副作用**
+
+- Scores every recorded screen against the pictures with SSIM, edges, colour and a hash; no model is used.
+- Writes pairs.json and compare.html, where a person picks the right picture and exports decisions.json.
+
+**下一步**
+
+- grea analyze confirm-pairs --pairs pairs.json --decisions decisions.json --output DIR
+
+### `analyze prefab-shots`
+
+Render the chosen main windows of a converted project offscreen, in a copy of the project, as transparent pictures.
+
+**条件**
+
+- Exit code 1 means some pictures are missing because the Editor stopped early.
+- Exit code 3 with status blocked means no Unity Editor was found.
+
+**输入产物**
+
+- A project converted by GREA (Cocos) or recovered from Unity; other engines are not covered.
+
+**副作用**
+
+- Clones the project into the output directory (APFS clone on macOS), adds the renderer there and runs Unity in batch mode without a window.
+- Pictures are transparent outside the interface; a Prefab that fails is recorded and the batch goes on.
+
+**下一步**
+
+- grea analyze pair-screens --keyframes KEYFRAMES --shots prefab-shots.json --output DIR
 
 ### `analyze report`
 
@@ -245,6 +325,7 @@ Combine the package analysis and the analyst's evidence into one local HTML repo
 **副作用**
 
 - Writes the report folder report/ (index.html with assets/ for styles, script and pictures), the same folder as report.zip, and report.md. The page loads nothing from the network.
+- With --captures the interface pictures, recorded screens and compare.html go into the folder too; with --analysis it also writes analysis.json whose sections.captures points at the pairing.
 
 **下一步**
 
@@ -272,6 +353,44 @@ Identify the technology stack, platform facts and scale of an original game pack
 **下一步**
 
 - grea analyze report --analysis analysis.json --output DIR writes the HTML report.
+
+### `analyze ui-candidates`
+
+Choose the main window of each feature of a converted Unity project by name, size and references, each reason scored.
+
+**条件**
+
+- Exit code 3 means the project has no interface Prefab.
+
+**副作用**
+
+- Reads Prefab text only; no Editor runs and nothing is written to the project.
+- Groups interfaces into features by folder and chooses one main window per feature, only where one is credible; every score lists its reasons.
+
+**下一步**
+
+- grea analyze prefab-shots --project PROJECT --candidates ui-candidates.json --output DIR
+
+### `analyze video-keyframes`
+
+Cut gameplay recordings into scenes and keep one steady keyframe per distinct screen.
+
+**条件**
+
+- Exit code 3 means no scene stayed steady long enough to keep a keyframe.
+
+**输入产物**
+
+- Any engine: the keyframes do not need a converted project.
+
+**副作用**
+
+- Reads each recording once with the locked ffmpeg; writes one keyframe per steady scene and keyframes.json.
+- The recordings and keyframes stay in the output directory and are never published.
+
+**下一步**
+
+- grea analyze pair-screens --keyframes keyframes.json --shots PICTURES --output DIR
 
 ## source · 包体、资源清单、转换和交接
 

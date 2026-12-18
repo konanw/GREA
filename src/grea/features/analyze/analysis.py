@@ -64,11 +64,42 @@ def report(args):
         path = Path(args.evidence).expanduser().resolve()
         evidence = _evidence(path)
         inputs.append(path)
+    captures, sources = None, list(getattr(args, "captures", None) or [])
+    if not sources and analysis and analysis.get("sections", {}).get("captures", {}).get("path"):
+        sources = [inputs[0].parent / analysis["sections"]["captures"]["path"]]
+    if sources:
+        from .captures_report import load as load_captures
+
+        captures = load_captures(sources)
+        inputs += [path for path, _ in captures.values()]
     if not inputs:
-        fail("REPORT_INPUT_REQUIRED", "--analysis", "Give --analysis, --evidence or both")
-    output = new_output(args.output, inputs)
-    paths = write(output, analysis, evidence)
+        fail("REPORT_INPUT_REQUIRED", "--analysis", "Give --analysis, --evidence, --captures or several of them")
+    output = new_output(args.output, list(dict.fromkeys(inputs)))
+    if analysis and captures:
+        analysis = merge_captures(analysis, captures, output)
+        Draft202012Validator(DOCUMENT).validate(analysis)
+        (output / "analysis.json").write_text(json.dumps(analysis, ensure_ascii=False, indent=1) + "\n", encoding="utf-8",
+                                              newline="\n")
+    paths = write(output, analysis, evidence, captures)
     status = analysis["status"] if analysis else "ok"
     status = status if status in ("ok", "partial") else "partial"
-    return dict(status=status, report=paths["index"], zip=paths["zip"], markdown=paths["markdown"],
-                sections=dict(analysis=bool(analysis), evidence=bool(evidence))), 0
+    result = dict(status=status, report=paths["index"], zip=paths["zip"], markdown=paths["markdown"],
+                  sections=dict(analysis=bool(analysis), evidence=bool(evidence), captures=bool(captures)))
+    if analysis and captures:
+        result["analysis"] = str(output / "analysis.json")
+    return result, 0
+
+
+def merge_captures(analysis, captures, output):
+    """analysis with sections.captures holding the status, headline counts and the path of the phase's main result."""
+    import os
+
+    from .captures_report import main_path, reason, status, summary
+
+    main = main_path(captures)
+    merged = dict(analysis, sections=dict(analysis.get("sections", {})))
+    row = dict(status=status(captures), path=os.path.relpath(main, output).replace(os.sep, "/"), summary=summary(captures))
+    if why := reason(captures):
+        row["reason"] = why
+    merged["sections"]["captures"] = row
+    return merged

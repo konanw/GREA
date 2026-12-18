@@ -14,4 +14,6 @@ description: 游戏分析与立项。从有权分析的原包生成技术栈和�
 
 **交付**研究结论、来源/覆盖表、成本前提、未知项，以及哪些证据会改变结论。**何时停下**：报告推荐不是开发授权；用户决定恢复后转 `grea-recover`，已有可维护工程或已批准的原创设计转 `grea-develop`。
 
+有转换工程或实玩录屏时，给 `grea workflow analyze` 加 `--project`、`--convert` 或 `--recording`，报告会多出界面截图与录屏对照；配对由人在 `compare.html` 确认后用 `grea analyze confirm-pairs` 记录，见[界面截图与录屏对照](references/界面截图与录屏对照.md)。
+
 命令：`grea workflow analyze` 从原包生成分析报告，`grea analyze inspect-target` 检查输入，`grea analyze evidence-report` 处理分析证据，`grea analyze report` 把两者汇成一份 HTML；参数见[GREA 命令参考](../grea/references/GREA命令参考.md)。
