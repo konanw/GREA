@@ -84,10 +84,15 @@ def test_independent_prefab_check_requires_completed_hashes_and_exact_nodes(nati
         specs.append(dict(path=row['path'],sourceId=row['sourceId'],nodeCount=1,nodes=[source]))
         (directory/'Prefabs'/(row['guid']+'.json')).write_bytes(pretty(row))
     plan=dict(sourceManifestSha256='a'*64,sourcePrefabs=specs)
+    paths[0].write_bytes(pretty(dict(doc,diagnostics=[])))
     output=root.parent/(root.name+'-checked')
     result=verify_prefab_files(root,output,plan,'f'*64,'unity')
     assert result['verifiedPrefabSet']['nodes']==2 and result['aggregateValidation']=='not_run'
-    assert result['status']=='partial' and result['businessValidation']=='not_run'
+    # Every Prefab passed on its own: the size of the combined readback is a note, not a failed check.
+    assert result['status']=='candidate' and result['editorValidation']=='pass' and result['businessValidation']=='not_run'
+    assert [row['code'] for row in result['diagnostics']]==['NATIVE_AGGREGATE_READBACK_LIMIT'] and result['blockingDiagnostics']==[]
+    saved=json.loads((output/'verification.json').read_bytes())
+    assert saved['blockingDiagnostics']==[] and saved['editorDiagnostics']==0
     bad=directory/'Prefabs'/(row['guid']+'.json')
     row['nodes'][0]['sourceId']='different-saved-node'
     bad.write_bytes(pretty(row))
@@ -132,3 +137,31 @@ def test_compressed_report_preserves_every_row_and_status(tmp_path):
     assert sha(packed)==manifest['fullVerificationReport']['sha256']
     assert json.loads(gzip.decompress(packed))==result
     assert manifest['diagnosticCount']==manifest['blockingCodes']['UNRESOLVED']==2
+
+
+def test_independent_prefab_check_reads_the_editors_own_findings(native_pair,tmp_path):
+    """The Editor records missing sprites or fonts in the combined readback; they still fail the check."""
+    from grea.recovery.unity.unity_aggregate_readback import verify_prefab_files
+    paths,doc,_=native_pair
+    root=tmp_path.resolve();directory=paths[0].parent
+    (root/'manifest.json').write_bytes(pretty({'targetProfile':'unity'}))
+    (directory/'native-progress.json').write_bytes(pretty(dict(phase='complete',status='completed_partial',planSha256='f'*64)))
+    specs=[]
+    for row in doc['sourcePrefabs']:
+        source=row['sourceId']+'#0'
+        row.update(savedReloaded=True,missingScripts=0,referencesVerified=True,nodeCount=1,nodes=[dict(sourceId=source)])
+        specs.append(dict(path=row['path'],sourceId=row['sourceId'],nodeCount=1,nodes=[source]))
+        (directory/'Prefabs'/(row['guid']+'.json')).write_bytes(pretty(row))
+    plan=dict(sourceManifestSha256='a'*64,sourcePrefabs=specs)
+    def checked(name,findings):
+        paths[0].write_bytes(pretty(dict(doc,diagnostics=findings)))
+        return verify_prefab_files(root,root.parent/(root.name+'-'+name),plan,'f'*64,'unity')
+    gaps=checked('gaps',['SOURCE_GAPS: 4'])
+    assert gaps['status']=='partial' and [row['code'] for row in gaps['blockingDiagnostics']]==['SOURCE_GAPS']
+    assert gaps['editorDiagnostics']==1
+    missing=checked('missing',['SOURCE_GAPS: 4','SPRITE_MISSING: '+specs[0]['nodes'][0]])
+    assert sorted(row['code'] for row in missing['blockingDiagnostics'])==['SOURCE_GAPS','SPRITE_MISSING']
+    assert missing['editorValidation']=='partial'
+    paths[0].write_bytes(pretty(doc))  # No diagnostics field: the Editor's findings are unknown.
+    unknown=verify_prefab_files(root,root.parent/(root.name+'-unknown'),plan,'f'*64,'unity')
+    assert [row['code'] for row in unknown['blockingDiagnostics']]==['NATIVE_DIAGNOSTICS_INVALID']

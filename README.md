@@ -93,7 +93,6 @@ Unity is the only output. Results are checked with 6000.6.2f1.
 - AssetBundles built with Unity 6000.6 have only been checked with one small self-made bundle. AssetRipper 2.0.0 cannot read the file format of this version, so conversion gives it a copy in the older format. Newer formats that GREA cannot read are reported as an unsupported source version.
 - Text that uses a system font is not converted by default. You have to choose a font.
 - The playback of converted Spine animations, and clicking and scrolling in converted controls, have not been checked item by item.
-- Conversion and import often return `partial` even when they finish. See [#4](https://github.com/konanw/GREA/issues/4).
 
 ## Use with Codex or Claude
 

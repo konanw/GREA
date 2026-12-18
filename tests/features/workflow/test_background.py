@@ -41,6 +41,7 @@ if "native-import" in sys.orig_argv:
     (output / "execution-result.json").write_text(json.dumps(
         {"processExitCode": 0, "nativeProgress": {"status": "completed"}}), encoding="utf-8")
     (output / "Verification/verification.json").write_text('{"blockingDiagnostics": []}', encoding="utf-8")
+    (output / "import.redacted.log").write_text("", encoding="utf-8")
     print('{"status": "partial", "exit_code": 1, "result": {}}', flush=True)
     import os
     os._exit(1)

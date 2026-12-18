@@ -93,7 +93,6 @@ uv run grea build verify-payload-tree examples/cocos-shop outputs/shop/steps/02-
 - Unity 6000.6 的 AssetBundle 只用一个自制的小包验证过。AssetRipper 2.0.0 读不了这个版本的文件格式，转换时先生成一份旧格式的副本交给它导出。GREA 读不了的更新格式会直接报来源版本不受支持。
 - 使用系统字体的文字默认不会转换，需要自己指定字体。
 - Spine 动画的播放画面，以及转换后控件的点击和滚动，还没有逐项验证。
-- 转换和导入即使完成，也常返回 `partial`，见 [#4](https://github.com/konanw/GREA/issues/4)。
 
 ## 在 Codex 或 Claude 中使用
 

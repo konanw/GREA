@@ -31,7 +31,7 @@ class PackageModulesTests(unittest.TestCase):
             root=Path(temp);source,js,contract=inputs(root)
             with contextlib.redirect_stdout(io.StringIO()):
                 result=main(['convert','--source',str(source),'--target','unity6','--code-source',str(js),'--module-contract',str(contract),'--out',str(root/'out'),'--offline'])
-            self.assertEqual(result,1)
+            self.assertEqual(result,0)
             project=root/'out/UnityProject';report=load(read(root/'out/conversion-result.json'))
             self.assertTrue(report['completed']);m=load(read(project/'manifest.json'))
             self.assertEqual(m['scopeMode'],'whole-input');self.assertEqual(m['codeModules']['implementedMethods'],1)
@@ -52,7 +52,7 @@ class PackageModulesTests(unittest.TestCase):
             base=root/'base/UnityProject';raw=read(base/'manifest.json');before=load(raw)
             with contextlib.redirect_stdout(io.StringIO()):
                 code=main(['convert','--reuse-candidate',str(base),'--expected-candidate',sha(raw),'--target','unity6','--code-source',str(js),'--module-contract',str(contract),'--out',str(root/'out')])
-            self.assertEqual(code,1);self.assertEqual(read(base/'manifest.json'),raw)
+            self.assertEqual(code,0);self.assertEqual(read(base/'manifest.json'),raw)
             project=root/'out/UnityProject';m=load(read(project/'manifest.json'))
             self.assertEqual(m['resourceBase']['mode'],'exact_frozen_resources_no_redecode')
             draft_paths=set(before['codeDrafts']['files'])

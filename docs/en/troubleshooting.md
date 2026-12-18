@@ -22,7 +22,7 @@ Look at `status`, `diagnostics` and `report` in the command output first. To rep
 
 | Symptom | What to do |
 | --- | --- |
-| A finished conversion returns `partial` | This is normal. Look at `completed` and the report; see the [user guide](guide.md#before-you-start) |
+| A conversion returns `partial` | Its main output is not complete; `result.reason` says why. `completed: true` only means that the files were kept; see the [user guide](guide.md#before-you-start) |
 | `OUTPUT_EXISTS` | Choose a new output folder. GREA never overwrites existing content, not even an empty folder |
 | `SYMLINK_PATH` | The path contains a symbolic link. Use the real path |
 | `PROJECT_UNKNOWN` | The folder is not the root of a Unity project. It should contain `Assets` and `ProjectSettings` |
@@ -51,4 +51,4 @@ Look at `status`, `diagnostics` and `report` in the command output first. To rep
 | --- | --- |
 | Unity is not found | `--unity-editor` must point to the executable: `Unity.app/Contents/MacOS/Unity` on macOS, `Editor/Unity.exe` on Windows |
 | Unity exits right after it starts | Check that the Unity license is valid and that the project is not open in another Unity |
-| `NATIVE_ACCEPTANCE_PARTIAL` | The import finished, but some content differs or has not been checked. Go through `Verification/verification.json` |
+| `NATIVE_ACCEPTANCE_PARTIAL` | The import finished, but a check failed, for example a missing Prefab or a compile error. `result.failures` lists them; the details are in `Verification/verification.json` |

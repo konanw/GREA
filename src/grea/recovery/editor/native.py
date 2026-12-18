@@ -10,6 +10,7 @@ from grea.recovery.sources.compiled import fail
 from grea.recovery.targets import unity
 from grea.recovery.layout import locate
 from grea.recovery.editor.preflight import validate_progress
+from grea.recovery.editor import native_outcome
 from grea.recovery.layout.standard import find_analysis
 from grea.kernel.legacy_names import with_legacy_environment
 
@@ -107,9 +108,14 @@ def native_import(candidate,output,editor,expected_manifest,budget_seconds,deadl
     else:
         out=new_output(out,[root,executable])
         write_json(out/'native-plan.json',spec);write_json(out/'plan-identity.json',dict(schemaVersion=1,sha256=fingerprint(out/'native-plan.json')))
-    if not execute:return dict(status='planned',processStarted=False,report=str(out/'native-plan.json'))
+    if not execute:
+        # Planning is the whole product here: the plan, which an explicit --execute imports.
+        return dict(status='planned',processStarted=False,report=str(out/'native-plan.json'),
+                    product=dict(complete=True,path=str(out/'native-plan.json')),
+                    followUps=[native_outcome.issue('NATIVE_IMPORT_PENDING','Run the same command with --execute to import.')])
     result=dict(schemaVersion=1,status='partial',processStarted=False,processExited=True,sourceManifestSha256=expected_manifest,
-                importPlanSha256=plan_hash,project='UnityProject',nativeResumeSupported=False,startedUtc=stamp(now()))
+                importPlanSha256=plan_hash,project='UnityProject',nativeResumeSupported=False,startedUtc=stamp(now()),
+                product=dict(complete=False,path=str(out/'UnityProject')),followUps=[])
     project=out/'UnityProject';shutil.copytree(root,project)
     if identity_seed:
         identities.stage(identity_seed, out/'IdentitySeed', project)
@@ -165,7 +171,7 @@ def native_import(candidate,output,editor,expected_manifest,budget_seconds,deadl
                       processExitCode=process.poll() if process else None)
     finally:
         for signum,handler in old_handlers.items():signal.signal(signum,handler)
-    phase='native-progress';control_exception=None;finalization_exception=None
+    phase='native-progress';control_exception=None;finalization_exception=None;verified=False
     try:
         progress=find_analysis(project,'native-progress.json')
         if progress.exists():
@@ -181,8 +187,7 @@ def native_import(candidate,output,editor,expected_manifest,budget_seconds,deadl
             result.update(verification=dict(editor=checked.get('editorValidation'),diagnostics=len(checked['diagnostics'])))
             if 'verifiedPrefabSet' in checked:
                 result['verification']['verifiedPrefabSet']=checked['verifiedPrefabSet']
-            if not checked['diagnostics'] and result['nativeProgress']['status']=='completed':result['status']='candidate'
-            else:result['reason']='NATIVE_ACCEPTANCE_PARTIAL'
+            verified=True  # Whether the product is complete is decided once the log is redacted.
         else:result.setdefault('reason','NATIVE_STOPPED' if stopped else 'NATIVE_IMPORT_FAILED')
     except Exception as error:
         result.update(status='partial',reason='NATIVE_VERIFICATION_EXCEPTION' if phase=='verification' else 'NATIVE_POST_IMPORT_EXCEPTION',
@@ -217,8 +222,17 @@ def native_import(candidate,output,editor,expected_manifest,budget_seconds,deadl
             result.update(processExited=actual_code is not None,processExitCode=actual_code)
         try:result['redactedLog']=redact_log(out/'import.log')
         except Exception as error:
+            verified=False
             result.update(status='partial',reason=result.get('reason') or 'NATIVE_FINALIZATION_EXCEPTION',
                           redactionError=f'{type(error).__name__}: {error}')
+        if verified:
+            try:outcome=native_outcome.judge(out,result)
+            except Exception as error:
+                outcome=dict(complete=False,followUps=[],failures=[native_outcome.issue(
+                    'NATIVE_OUTCOME_UNREADABLE',f'{type(error).__name__}: {error}'[:400])])
+            result['product']['complete']=outcome['complete'];result['followUps']=outcome['followUps']
+            if outcome['complete']:result['status']='candidate'
+            else:result.update(reason='NATIVE_ACCEPTANCE_PARTIAL',failures=outcome['failures'])
         result.update(endedUtc=stamp(now()))
         result_path=out/'execution-result.json';journal_path=out/'execution-journal.json'
         try:

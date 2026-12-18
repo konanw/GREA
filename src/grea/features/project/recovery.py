@@ -229,10 +229,13 @@ def _native_import(args, *, usage_parser):
         prefab_identity_baseline=args.prefab_identity_baseline,
         expected_prefab_identity_baseline=args.expected_prefab_identity_baseline,
     )
-    return (
-        {k: result.get(k) for k in ("status", "processStarted", "processExited", "pid", "reason", "report")},
-        0 if result["status"] in ("planned", "candidate") else 1,
-    )
+    # The exit code states only whether the main product is complete: the plan, or the imported and checked project.
+    # Work that remains after it is in followUps; failed checks of an incomplete import are in failures.
+    summary = {k: result.get(k) for k in ("status", "processStarted", "processExited", "pid", "reason", "report")}
+    summary.update(product=result["product"], followUps=result.get("followUps", []))
+    if result.get("failures"):
+        summary["failures"] = result["failures"]
+    return summary, 0 if result["product"]["complete"] else 1
 
 
 @actions.declare("recover-native-execution")

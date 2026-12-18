@@ -16,6 +16,11 @@ from grea.contracts.command import StageActions, command_help
 from grea.contracts.project_layout import VERSION as LAYOUT_VERSION
 from grea.kernel.legacy_names import DEFAULT_NAMESPACE
 
+from . import conversion_outcome as outcome
+
+# A Unity-source import with --native ends in one of these when every check passed.
+UNITY_SOURCE_IMPORTED = ("resource_subset_verified", "serialized_fields_verified")
+
 actions = StageActions("recovery")
 
 
@@ -359,7 +364,7 @@ def _convert_typed_settings(cv, args, usage_parser):
             drafts = result.get("codeDrafts") or {}
             draft_summary = {k: v for k, v in drafts.items() if k != "files"}
             draft_summary["generatedFiles"] = len(drafts.get("files", []))
-            return _Converted((
+            return _Converted(outcome.finish(
                 dict(
                     status=result["status"],
                     completed=result["completed"],
@@ -368,7 +373,9 @@ def _convert_typed_settings(cv, args, usage_parser):
                     codeDrafts=draft_summary,
                     report=str(Path(args.out).resolve() / "conversion-result.json"),
                 ),
-                1,
+                Path(args.out).resolve(),
+                outcome.simple_reason(result),
+                result["status"],
             ))
         if args.expected_candidate:
             usage_parser.error("--expected-candidate requires --reuse-candidate")
@@ -545,7 +552,11 @@ def _convert_generic_family(cv, args, usage_parser):
             from grea.recovery.editor.orchestration import run
 
             summary["nativeExecution"] = run(result, settings)
-        return _Converted((summary, 1))
+        reason = outcome.simple_reason(result) or outcome.native_reason(summary.get("nativeExecution"))
+        if reason is None and not result["projects"]:
+            reason = outcome.issue("NO_PROJECT", "没有生成工程。")
+        path = Path(args.out).resolve() / result["projects"][0]["path"] if result["projects"] else None
+        return _Converted(outcome.finish(summary, path, reason, result["workflowStatus"]))
 
 
 def _convert_unity_source(cv, args, usage_parser):
@@ -692,7 +703,11 @@ def _convert_unity_source(cv, args, usage_parser):
             from grea.recovery.unity.unity_native import finish_conversion
 
             result = finish_conversion(result, native_settings, args.format or "none")
-        return _Converted((
+        native = result.get("nativeExecution")
+        reason = outcome.simple_reason(result)
+        if reason is None and native is not None and native.get("status") not in UNITY_SOURCE_IMPORTED:
+            reason = outcome.issue("NATIVE_IMPORT_INCOMPLETE", "Unity 导入没有完成或有核对没通过，见 nativeExecution 的报告。")
+        return _Converted(outcome.finish(
             dict(
                 status=result["status"],
                 completed=result["completed"],
@@ -707,7 +722,9 @@ def _convert_unity_source(cv, args, usage_parser):
                 format=result["format"],
                 report=str(Path(args.out).resolve() / "conversion-result.json"),
             ),
-            1,
+            Path(args.out).resolve() / "UnityProject",
+            reason,
+            result["status"],
         ))
 
 
@@ -775,7 +792,7 @@ def _convert_option_checks(cv, args, usage_parser):
         from grea.recovery.pipeline.package import resume_package
 
         result = resume_package(args.resume, args.input_set, args.offline, layout_path=args.layout)
-        return _Converted((
+        return _Converted(outcome.finish(
             dict(
                 status=result["workflowStatus"],
                 resultKind=result["resultKind"],
@@ -783,7 +800,9 @@ def _convert_option_checks(cv, args, usage_parser):
                 projects=result["projects"],
                 report=str(Path(args.resume).resolve() / "conversion-result.json"),
             ),
-            1,
+            Path(args.resume).resolve(),
+            outcome.package_reason(result["completed"], result.get("structuredRecovery"), result["projects"]),
+            result["workflowStatus"],
         ))
 
 
@@ -917,7 +936,12 @@ def _convert_package(cv, args, usage_parser):
                     code="REVIEW_NATIVE_AND_SOURCE_GAPS",
                     message="Review native receipt; source/visual/business gaps remain separate",
                 )
-        return _Converted((summary, 1))
+        reason = outcome.package_reason(result["completed"], result.get("structuredRecovery"), result["projects"],
+                                        summary.get("nativeExecution"))
+        project = next((row["path"] for row in result["projects"] if row.get("path") == "UnityProject"),
+                       result["projects"][0]["path"] if result["projects"] else None)
+        path = Path(args.out).resolve() / project if project else None
+        return _Converted(outcome.finish(summary, path, reason, result["workflowStatus"]))
 
 
 def _convert_pipeline(cv, args, usage_parser):
@@ -984,7 +1008,7 @@ def _convert_pipeline(cv, args, usage_parser):
             args.offline,
             system_fonts=bool(args.unity_system_fonts),
         )
-    return (
+    return outcome.finish(
         dict(
             status=result["workflowStatus"],
             resultKind=result["resultKind"],
@@ -995,7 +1019,9 @@ def _convert_pipeline(cv, args, usage_parser):
             nextAction=result["nextAction"],
             report=result.get("report") or str(Path(args.out).resolve() / "manifest.json"),
         ),
-        2 if result["workflowStatus"] == "failed" else 1,
+        result["project"],
+        outcome.simple_reason(result, failed=("failed",)),
+        result["workflowStatus"],
     )
 
 
