@@ -1,0 +1,11 @@
+{
+  "id": "buy-cut", "phase": "operate", "assertSeconds": 15,
+  "steps": [
+    {"root": "ShopWindow", "label": "启动完成，没有订单", "waitForText": true, "text": ["没有待补订单", "金币 0"]},
+    {"root": "ShopWindow", "label": "打开支付后取消", "click": "BuyButton",
+     "platform": {"results": {"payment.pay": ["canceled"]}}, "text": ["已取消", "金币 0"]},
+    {"root": "ShopWindow", "label": "重新购买，付款成功后断网", "click": "BuyButton",
+     "platform": {"results": {"payment.pay": [{"status": "ok", "network": "offline"}]}},
+     "text": ["待确认", "金币 0"], "captureViewport": true}
+  ]
+}

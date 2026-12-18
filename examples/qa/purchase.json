@@ -1,0 +1,12 @@
+{
+  "id": "example-purchase",
+  "phase": "operate",
+  "steps": [
+    {"root": "ShopWindow", "label": "取消支付", "click": "BuyButton", "text": ["已取消"],
+     "platform": {"results": {"payment.pay": ["canceled"]}}},
+    {"root": "ShopWindow", "label": "重新购买", "click": "BuyButton", "text": ["已到账"],
+     "platform": {"results": {"payment.pay": ["ok"]}}},
+    {"root": "ShopWindow", "label": "付款成功后断网", "click": "BuyButton", "text": ["待确认"],
+     "platform": {"results": {"payment.pay": [{"status": "ok", "network": "offline"}]}}}
+  ]
+}

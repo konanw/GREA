@@ -316,6 +316,8 @@ Tests simulate clicks inside the game, so they do not take your mouse or window 
 
    `--rerun` runs failed cases again and separates occasional failures from constant ones. `--workers` runs several games at the same time.
 
+   You do not need a real platform SDK to test purchases, ads and login. If the project uses the framework's platform adapter, a `platform` section in a step can cancel a payment, let it time out or cut the network after it. See [`purchase.json`](../../examples/qa/purchase.json) for an example and [the platform SDK adapter](../../plugin/skills/grea-develop/references/平台SDK适配层.md) for the setup.
+
 4. **Read the results.** `grea qa report` combines several runs, `grea qa text-audit` finds untranslated IDs and placeholders, and `grea qa captures-compare` compares the screenshots of two runs.
 
 Step files are described in [the in-game step runner](../../plugin/skills/grea-test/references/游戏内步骤执行器.md), and manifests in [automated Player tests](../../plugin/skills/grea-test/references/Player自动化验收与虚拟输入.md#按清单运行存档功能套件).
@@ -423,6 +425,14 @@ uv run grea server framework-sync --project outputs/my-server
 ```
 
 Servers created with GREA 2.1 or earlier keep the framework in `third_party/`. The same `framework-sync` command migrates them to the direct reference. If the copy was edited, it refuses and leaves the project unchanged.
+
+The server owns the orders: the client creates one, the channel's callback or a query confirms the payment, and then the server delivers the goods. An order without a conclusion expires after 24 hours and is checked every 30 seconds by default. Both can be changed in the configuration:
+
+```json
+"billing": {"provider": {"type": "sandbox", "keyFile": "sandbox.key"}, "expireAfter": "24h", "reconcileEvery": "30s"}
+```
+
+The built-in `sandbox` is for development only, and there is no real channel yet. An order paid twice is delivered once, and the extra payment is recorded as due for a refund. The rules are in [orders and payment callbacks](../../plugin/skills/grea-develop/references/服务器命令事务与回执.md#订单与支付回调).
 
 Read [the Go server framework](../../plugin/skills/grea-develop/references/Go服务端六服框架.md) for development, and the [framework README](../../tools/server-go/framework/README.md) for its source code.
 

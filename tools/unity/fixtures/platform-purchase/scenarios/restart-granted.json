@@ -1,0 +1,9 @@
+{
+  "id": "restart-granted", "phase": "cold", "assertSeconds": 15,
+  "steps": [
+    {"root": "ShopWindow", "label": "重启后补单到账", "waitForText": true, "text": ["补单已到账", "金币 100"], "captureViewport": true},
+    {"root": "ShopWindow", "label": "再次补单没有剩余，金币不变", "click": "ResumeButton", "text": ["没有待补订单", "金币 100"]},
+    {"root": "ShopWindow", "label": "断网时补单，不报错", "platform": {"network": "offline"}, "click": "ResumeButton",
+     "text": ["没有待补订单", "金币 100"]}
+  ]
+}
