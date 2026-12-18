@@ -86,7 +86,7 @@
 | 测试和验收 | `grea workflow case-status` | 查看验收结论和缺少的证据 |
 | 构建和交付 | `grea build release-build` | 把 Unity 工程构建成网页版，并记录来源和体积 |
 | 构建和交付 | `grea build release-smoke` | 在后台浏览器里启动网页版并检查 |
-| 构建和交付 | `grea build release-compare` | 比较两次构建的内容是否相同 |
+| 构建和交付 | `grea build release-size` | 按分区统计网页版体积、找出最大的资源，并按预算判定 |
 | 构建和交付 | `grea build payload-verify` | 按清单核对交付文件 |
 | 构建和交付 | `grea build verify-payload-tree` | 确认两个目录的文件完全一致 |
 | 构建和交付 | `grea build package-windows-portable` | 把已构建的 Windows 版本封装成单个文件 |
@@ -1008,6 +1008,7 @@ Re-check one item after a manual fix and merge it when every check passes.
 | `player-smoke` | `--manifest` `--expected-manifest` `--output` | `--viewport` `--duration` |
 | `release-build` | `--project` `--platform` `--output` | `--scene…` `--development` `--reuse-library` `--editor-path` `--timeout` |
 | `release-compare` | `--left` `--right` | — |
+| `release-size` | `--build` | `--platform` `--config` |
 | `release-smoke` | `--build` | `--viewport` `--seconds` `--start-timeout` `--browser-path` |
 | `verify-payload-tree` | `expected` `actual` | `--exclude…` `--output` |
 
@@ -1090,7 +1091,7 @@ Start a background test Player, photograph it and count exceptions. Needs no pro
 
 ### `build release-build`
 
-Build a WebGL Player from a copy of a Unity project and record its source, tools, sizes and content identity.
+Build a WebGL Player from a copy of a Unity project and record its source, tools, sizes, packed assets and content identity.
 
 **条件**
 
@@ -1098,7 +1099,7 @@ Build a WebGL Player from a copy of a Unity project and record its source, tools
 
 **输入产物**
 
-- A Unity project, optionally with Release/release.json (release-config.schema.json): scenes, viewport, contentBuild and extraInputs.
+- A Unity project, optionally with Release/release.json (release-config.schema.json): scenes, viewport, contentBuild, extraInputs, budget, startupData and remote.
 
 **副作用**
 
@@ -1115,6 +1116,22 @@ Tell whether two builds contain the same bytes, and otherwise which files, input
 **副作用**
 
 - Only reads both directories. Exit code 0: the same bytes; 1: different.
+
+### `build release-size`
+
+Report a web build's sizes by partition and the largest assets with the scenes that use them, and check them against the platform's hard limits and the project's targets.
+
+**条件**
+
+- The platform's hard limits are built in, with their source and date. Targets are main, package and startup in Release/release.json, as bytes or e.g. 3.5MiB; missing one only reminds. Both apply to the delivered (compressed) bytes.
+
+**副作用**
+
+- Only reads the build and writes size/attempt-N/size.json below it. Exit code 0: within the hard limits; 1: over one; 3: no hard limit could be measured (not_checked).
+
+**下一步**
+
+- Over a limit: shrink the named file or asset. A target can be changed in the project, or given with --config without a new build.
 
 ### `build release-smoke`
 
