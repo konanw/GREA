@@ -294,6 +294,8 @@ class Candidates(unittest.TestCase):
         self.assertEqual(facts["components"], {"Image": 3, "Text": 3, "Button": 2})
         self.assertEqual(facts["texts"], ["Shop", "100", "3"])
         self.assertEqual(facts["nested"], {"d" * 32: 2})
+        # The close button's Image has no picture: set at run time.
+        self.assertEqual(facts["emptyImages"], 1)
         result, code = grea("analyze", "ui-candidates", "--project", self.project, "--output", self.temp / "c")
         self.assertEqual(code, 0, result)
         self.assertEqual((result["result"]["features"], result["result"]["windows"], result["result"]["withoutMain"]), (4, 2, 2))
@@ -322,6 +324,9 @@ class Candidates(unittest.TestCase):
         # The conversion record in an Editor folder is not a reference by the game.
         self.assertEqual(rows["CoinItem"]["references"], dict(code=0, nested=2))
         self.assertEqual(rows["ShopWindow"]["pictures"], ["Assets/Art/panel.png"])
+        self.assertEqual((rows["ShopWindow"]["emptyImages"], rows["ShopWindow"]["missingPictures"]), (1, 0))
+        # The reward window's button names a picture the project does not hold.
+        self.assertEqual(rows["RewardPopup"]["missingPictures"], 1)
         self.assertEqual(rows["ShopWindow"]["score"], sum(r["points"] for r in rows["ShopWindow"]["reasons"]))
 
     def test_window_limit_systems_and_recording(self):
@@ -479,6 +484,15 @@ class SectionsAndReport(unittest.TestCase):
                          ["not_run", "ok", "partial", "not_checked", "not_covered", "blocked"])
         self.assertIn("summary", sections["properties"])
 
+    def test_pictures_open_large_or_fall_back_to_themselves(self):
+        from grea.features.analyze import report_components as ui
+
+        self.assertIn('href="a-large.jpg" data-zoom', ui.thumbnails([dict(src="a.jpg", full="a-large.jpg", caption="A")]))
+        self.assertIn('href="a.jpg" data-zoom', ui.thumbnails([dict(src="a.jpg", caption="A")]))
+        pair = ui.compare(dict(src="l.jpg", full="l-large.jpg", caption="L"), dict(src="r.jpg", caption="R"))
+        self.assertIn('href="l-large.jpg" data-zoom', pair)
+        self.assertIn('href="r.jpg" data-zoom', pair)
+
     def shots_document(self):
         """prefab-shots.json over the self-made pictures, as prefab-shots writes it for chosen main windows."""
         from grea.contracts.analysis_captures import SHOTS, SHOTS_DOCUMENT
@@ -487,6 +501,8 @@ class SectionsAndReport(unittest.TestCase):
         names = ("home", "shop", "popup")
         shots = [dict(id=f"UI/{n.title()}/{n.title()}View", prefab=f"Assets/UI/{n.title()}/{n.title()}View.prefab", status="ok",
                       image=f"{n}.png", size=[375, 667], opaqueShare=0.5, feature=n.title()) for n in names]
+        shots[1].update(emptyImages=4, missingPictures=2)
+        shots[2]["opaqueShare"] = 0.2
         features = [dict(feature=n.title(), system=n.title(), prefabs=2, classes=3, main=f"Assets/UI/{n.title()}/{n.title()}View.prefab",
                          selected=True) for n in names]
         features[0].update(role="login", why="startupScene")
@@ -522,6 +538,12 @@ class SectionsAndReport(unittest.TestCase):
         self.assertIn("待人工确认：名字像子窗口", section)
         self.assertIn('class="compare"', section)
         self.assertIn('data-zoom', section)
+        # Pictures open as their large copy, in the grid and in the side-by-side comparison.
+        self.assertRegex(section, r'<a href="assets/captures/[0-9a-f]+-large\.jpg" data-zoom')
+        self.assertRegex(section, r'<div class="pair"><figure><a href="assets/captures/[0-9a-f]+-large\.jpg" data-zoom')
+        self.assertIn("缺少图片 2 张", section)
+        self.assertIn("运行时才填的图片位 4 个", section)
+        self.assertIn("透明 80%（叠在场景上显示）", section)
         self.assertIn("2 个录屏画面对应到了界面 Prefab", section)
         # Readers get conclusions; scores, parts and evidence stay in pairs.json.
         for word in ("SSIM", "哈希", "置信度", "依据", "confident", "分数", "data:image"):
@@ -546,6 +568,9 @@ class SectionsAndReport(unittest.TestCase):
         self.assertIn("主城或大厅", closing)
         self.assertIn("一段实玩录屏（--recording）", closing)
         self.assertIn("Tiny（1 个类）", closing)
+        self.assertIn("1 个主窗口缺少图片（共 2 张）：ShopView", closing)
+        self.assertIn("补上后重新转换再截图", closing)
+        self.assertIn("1 个主窗口有运行时才填的图片位（共 4 个）：ShopView", closing)
         self.assertNotIn("属于后续分析阶段", closing[:closing.index("玩法")] if "玩法" in closing else closing)
         merged = json.loads((self.temp / "out" / "analysis.json").read_text(encoding="utf-8"))
         captured = merged["sections"]["captures"]

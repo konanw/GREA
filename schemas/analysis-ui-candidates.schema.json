@@ -288,6 +288,14 @@
               "type": "string"
             }
           },
+          "emptyImages": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "missingPictures": {
+            "type": "integer",
+            "minimum": 0
+          },
           "empty": {
             "type": "boolean"
           },

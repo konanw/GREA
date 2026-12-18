@@ -198,6 +198,9 @@ def render(project, candidates, output, *, editor, limit=500, size=(750, 1334), 
         shot.update(rank=source["rank"], key=source["key"], score=source["score"])
         if source.get("feature"):
             shot["feature"] = source["feature"]
+        for key in ("emptyImages", "missingPictures"):
+            if source.get(key):
+                shot[key] = source[key]
         shots.append(shot)
     each = sum(row.get("milliseconds", 0) for row in native.values()) / 1000
     failed = [s for s in shots if s["status"] != "ok"]

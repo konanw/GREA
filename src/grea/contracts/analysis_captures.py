@@ -49,6 +49,8 @@ SHOTS_DOCUMENT = _document(
         texts={"type": "array", "items": _TEXT}, feature=_TEXT,
         # Share of the opaque part on an edge (little for a plain panel or a bare frame) and a top or bottom bar.
         detail={"type": "number", "minimum": 0}, spread={"type": "number", "minimum": 0, "maximum": 1},
+        # Image slots without a picture (set at run time) and pictures the project does not hold.
+        emptyImages={"type": "integer", "minimum": 0}, missingPictures={"type": "integer", "minimum": 0},
         band={"enum": ["top", "bottom"]})},
     features={"type": "array", "items": {"$ref": "#/$defs/feature"}},
     selection=closed([], windows={"type": ["integer", "null"]}, every={"type": "boolean"}, recording={"type": "boolean"}),
@@ -84,7 +86,8 @@ CANDIDATES_DOCUMENT = _document(
     prefabs={"type": "array", "items": closed(
         ["path", "guid", "name", "score", "reasons", "rank", "key"], path=_TEXT, guid=_TEXT, name=_TEXT,
         feature=_TEXT, common={"type": "boolean"}, credible={"type": "boolean"}, startup={"type": "boolean"},
-        classes={"type": "array", "items": _TEXT},
+        classes={"type": "array", "items": _TEXT}, emptyImages={"type": "integer", "minimum": 0},
+        missingPictures={"type": "integer", "minimum": 0},
         empty={"type": "boolean"}, depth={"type": "integer", "minimum": 0},
         size={"type": ["array", "null"], "items": {"type": "number"}}, stretch={"type": "boolean"},
         nodes={"type": "integer", "minimum": 0}, buttons={"type": "integer", "minimum": 0},

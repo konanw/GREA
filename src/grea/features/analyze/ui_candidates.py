@@ -224,6 +224,11 @@ def candidates(project, code=(), key=50, system_of=None):
         graphics = sum(n for name, n in facts["components"].items() if name in refs.GRAPHICS)
         prefabs.append(dict(path=path, guid=guid, name=facts["name"], interface=facts["rect"] and graphics > 0,
                             classes=sorted(name for name in facts["components"] if name in game_classes),
+                            emptyImages=facts["emptyImages"],
+                            # Pictures an Image or RawImage names that the project does not hold (Unity's built-in
+                            # resources have GUIDs starting with zeros and are always there).
+                            missingPictures=sum(n for g, n in facts["imagePictures"].items()
+                                                if g not in index and not g.startswith("0000000000000000")),
                             size=facts["size"], stretch=facts["stretch"], nodes=facts["nodes"],
                             buttons=sum(n for name, n in facts["components"].items() if name in refs.BUTTONS or name.endswith("Button")),
                             labels=sum(n for name, n in facts["components"].items() if name in refs.TEXTS),

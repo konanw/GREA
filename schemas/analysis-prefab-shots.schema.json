@@ -221,6 +221,14 @@
             "minimum": 0,
             "maximum": 1
           },
+          "emptyImages": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "missingPictures": {
+            "type": "integer",
+            "minimum": 0
+          },
           "band": {
             "enum": [
               "top",
