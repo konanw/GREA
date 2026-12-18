@@ -302,7 +302,7 @@ def art(view):
                 sheets.append(ui.card(palette + picture, row["label"], "image"))
                 md.append(f"- {row['label']}主色：" + "、".join(item["hex"] for item in row.get("palette", [])[:5]))
         if sheets:
-            blocks.append("<h3>素材样张与主色</h3>" + ui.grid(*sheets, cols=3))
+            blocks.append("<h3>素材样张与主色</h3>" + ui.grid(*sheets, cols=3).replace('class="grid"', 'class="grid sheets"', 1))
             md.append("")
     if not any(blocks):
         return None

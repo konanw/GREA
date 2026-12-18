@@ -23,6 +23,7 @@ NOT_VERIFIED = ["运行后下载的内容", "游戏实际使用了哪些识别�
 WITHOUT_CAPTURES = "界面截图与录屏对照（没有给出 --recording、--project 或 --convert）"
 WITHOUT_JUDGMENTS = "玩法、美术、商业化与竞品的分析判断（没有给出 --judgments）"
 CAPTURE_NOT_VERIFIED = "录屏界面和界面截图的配对（分数只用来排序，配对要人在 compare.html 里确认）"
+RECORDING_NOT_VERIFIED = "录屏里有没有非游戏画面，例如其他应用或消息（外发报告前看一遍，用 --exclude 去掉后重跑）"
 
 
 def wants_captures(request):
@@ -95,6 +96,8 @@ def captures_command(flow, directory):
         argv += ["--recording", recording]
     if request.get("crop"):
         argv += ["--crop", request["crop"]]
+    for span in request.get("exclude") or []:
+        argv += ["--exclude", span]
     if editor := flow.state["settings"].get("editor") or request.get("editor"):
         argv += ["--editor-path", editor]
     return argv
@@ -248,6 +251,7 @@ def steps(document=None):
                          inputs=lambda flow: dict(analysisSha256=flow.outputs("scan")["analysisSha256"],
                                                   recordings=_recordings_identity(flow), project=flow.request.get("project"),
                                                   convert=flow.request.get("convert"), crop=flow.request.get("crop"),
+                                                  **({"exclude": flow.request["exclude"]} if flow.request.get("exclude") else {}),
                                                   editor=flow.state["settings"].get("editor")),
                          verify=lambda outputs: {outputs["captures"]: outputs["capturesSha256"]}))
     rows.append(Step("gameplay", gameplay_command, gameplay_judge,
@@ -290,6 +294,7 @@ def planned(document, output):
         for recording in request.get("recordings") or []:
             command += ["--recording", recording]
         command += ["--crop", request["crop"]] if request.get("crop") else []
+        command += [part for span in request.get("exclude") or [] for part in ("--exclude", span)]
         rows.append(dict(id="captures", status="planned", attempts=0, command=command))
         number = 4
     gameplay = output / f"steps/{number:02d}-gameplay/attempt-1/output"
@@ -370,12 +375,21 @@ def run(args):
         request["convert"] = True
     if getattr(args, "crop", None):
         request["crop"] = args.crop
+    if getattr(args, "exclude", None):
+        from grea.features.analyze.keyframes import MediaError, parse_exclude
+
+        try:
+            parse_exclude(args.exclude)
+        except MediaError as error:
+            return blocked(issue(error.code, "--exclude 的写法是画面编号（S012）、编号范围（S012-S015）或时间段（12:30-12:45）。"), dry_run=args.dry_run)
+        request["exclude"] = args.exclude
     if getattr(args, "editor_path", None):
         request["editor"] = str(Path(args.editor_path).expanduser().resolve())
     for key, value in (("screens", screens), ("configs", configs), ("judgments", judgments)):
         if value:
             request[key] = value
-    not_verified = NOT_VERIFIED + ([] if judgments else [WITHOUT_JUDGMENTS]) + ([CAPTURE_NOT_VERIFIED] if wants_captures(request) else [WITHOUT_CAPTURES])
+    not_verified = NOT_VERIFIED + ([] if judgments else [WITHOUT_JUDGMENTS]) + ([CAPTURE_NOT_VERIFIED] if wants_captures(request) else [WITHOUT_CAPTURES]) + (
+        [RECORDING_NOT_VERIFIED] if recordings else [])
     document = dict(flow=NAME, request=request, source=found, inferred=inferred, notVerified=not_verified)
     if args.dry_run:
         return dict(contract=REPORT, flow=NAME, status="ok", greaVersion=__version__, run=str(output), dryRun=True,

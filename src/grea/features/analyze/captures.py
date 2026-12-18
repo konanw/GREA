@@ -34,7 +34,7 @@ def video_keyframes(args):
     output = new_output(args.output, recordings)
     try:
         document = extract(recordings, output, ffmpeg=executable_or_install("ffmpeg"),
-                           ffprobe=executable_or_install("ffprobe"), crop=args.crop, timeout=args.timeout,
+                           ffprobe=executable_or_install("ffprobe"), crop=args.crop, exclude=args.exclude, timeout=args.timeout,
                            sampleFps=args.sample_fps, frameWidth=args.frame_width, minSegment=args.min_segment,
                            cut=args.cut, drift=args.drift)
     except MediaError as error:
@@ -253,7 +253,7 @@ def captures(args):
     from grea.features.workflow.editors import declared_editor, find_editor, missing_editor
     from grea.kernel.io import load, read
 
-    from .keyframes import MediaError, extract
+    from .keyframes import MediaError, extract, parse_exclude
     from .pairing import PairError, pair, write
     from .prefab_shots import ShotError, render
     from .ui_candidates import candidates
@@ -266,6 +266,10 @@ def captures(args):
         analysis = load(read(path, max_bytes=512 * 1024 * 1024), max_nodes=50_000_000)
         inputs.append(path)
     recordings = _recordings(args.recording or [])
+    try:
+        parse_exclude(args.exclude)
+    except MediaError as error:
+        fail(error.code, "--exclude", error.message)
     project = _project(args.project) if args.project else None
     source = Path(args.source).expanduser().resolve() if args.source else None
     output = new_output(args.output, [*inputs, *recordings, *([project] if project else []), *([source] if source else [])])
@@ -298,7 +302,7 @@ def captures(args):
         (output / "keyframes").mkdir()
         try:
             document = extract(recordings, output / "keyframes", ffmpeg=executable_or_install("ffmpeg"),
-                               ffprobe=executable_or_install("ffprobe"), crop=args.crop)
+                               ffprobe=executable_or_install("ffprobe"), crop=args.crop, exclude=args.exclude)
             Draft202012Validator(KEYFRAMES_DOCUMENT).validate(document)
             _write(output / "keyframes" / "keyframes.json", document)
             keyframes_path = output / "keyframes" / "keyframes.json"

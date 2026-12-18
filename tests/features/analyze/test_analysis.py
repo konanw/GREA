@@ -302,6 +302,12 @@ class Packages(unittest.TestCase):
         long = ui.data_table(["名称", "数量"], [(f"r{index}", str(index)) for index in range(15)], numeric=(1,), fold=10, table_id="t")
         self.assertIn('data-fold="10"', long)
         self.assertEqual(long.count("<tr"), 16)  # every row is in the page; the script only hides the rest
+        # Print shows the start of a very long table and says so; the page itself still holds every row.
+        self.assertNotIn("print-note", long)
+        huge = ui.data_table(["名称"], [(f"r{index}",) for index in range(ui.LONG_TABLE + 1)], table_id="t")
+        self.assertIn(f"打印版只列前 {ui.PRINTED_ROWS} 行，全部 {ui.LONG_TABLE + 1} 行见网页版", huge)
+        self.assertEqual(huge.count("<tr"), ui.LONG_TABLE + 2)
+        self.assertIn(f"table.data.long tbody tr:nth-child(n+{ui.PRINTED_ROWS + 1}){{display:none}}", style)
         self.assertIn("按资源包分布", markdown(document))
 
     def test_laya_and_egret_are_identified(self):

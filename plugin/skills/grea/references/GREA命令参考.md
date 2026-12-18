@@ -123,7 +123,7 @@
 
 | 动作 | 必需参数 | 可选参数 |
 |---|---|---|
-| `analyze` | `--source` `--output` | `--evidence` `--remote…` `--recording…` `--project` `--convert` `--crop` `--editor-path` `--screens…` `--configs` `--judgments` `--detach` `--dry-run` |
+| `analyze` | `--source` `--output` | `--evidence` `--remote…` `--recording…` `--project` `--convert` `--crop` `--exclude…` `--editor-path` `--screens…` `--configs` `--judgments` `--detach` `--dry-run` |
 | `case-status` | `--case-dir` | `--revision-id` `--max-hash-bytes` |
 | `init-case` | `--project-dir` `--source` `--mode` | `--required-dimensions…` `--source-engine` `--engine-version` `--source-format` `--target-platform` `--acceptance-profile` `--target-engine` `--backend` `--lifecycle-stage` `--work-mode` `--delivery-level` `--change-contract` |
 | `plan-workflow` | `--mode` | `--source-engine` `--engine-version` `--source-format` `--target-platform` `--acceptance-profile` `--target-engine` `--backend` `--legacy-steps` `--lifecycle-stage` `--work-mode` `--delivery-level` `--change-contract` |
@@ -235,7 +235,7 @@ Turn an original Creator package into a Unity project that opens: identify, conv
 | 动作 | 必需参数 | 可选参数 |
 |---|---|---|
 | `animation-previews` | `--source` `--analysis` `--project` `--output` | `--remote…` `--limit` `--editor-path` |
-| `captures` | `--output` | `--analysis` `--source` `--project` `--recording…` `--crop` `--windows` `--editor-path` |
+| `captures` | `--output` | `--analysis` `--source` `--project` `--recording…` `--crop` `--exclude…` `--windows` `--editor-path` |
 | `confirm-pairs` | `--pairs` `--decisions` `--output` | — |
 | `evidence-report` | `--input` `--output` | — |
 | `gameplay-evidence` | `--source` `--analysis` `--output` | `--remote…` `--screens…` `--configs` |
@@ -246,7 +246,7 @@ Turn an original Creator package into a Unity project that opens: identify, conv
 | `report` | `--output` | `--analysis` `--evidence` `--captures…` `--gameplay` `--animations` `--judgments` |
 | `scan-package` | `--source` `--output` | `--remote…` |
 | `ui-candidates` | `--project` `--output` | `--code…` `--windows` |
-| `video-keyframes` | `--recording…` `--output` | `--crop` `--sample-fps` `--frame-width` `--min-segment` `--cut` `--drift` `--timeout` |
+| `video-keyframes` | `--recording…` `--output` | `--crop` `--exclude…` `--sample-fps` `--frame-width` `--min-segment` `--cut` `--drift` `--timeout` |
 
 ### `analyze animation-previews`
 
@@ -431,6 +431,7 @@ Cut gameplay recordings into scenes and keep one steady keyframe per distinct sc
 
 - Reads each recording once with the locked ffmpeg; writes one keyframe per steady scene and keyframes.json.
 - The recordings and keyframes stay in the output directory and are never published.
+- Look through frames/ before passing anything on: a recording can show other apps or messages; leave them out with --exclude.
 
 **下一步**
 

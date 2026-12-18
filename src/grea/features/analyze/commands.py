@@ -174,6 +174,9 @@ def capture_commands():
                         help="Gameplay recording; give it more than once to join several recordings into one timeline")
     parser.add_argument("--output", required=True, help="New directory for keyframes.json and frames/")
     parser.add_argument("--crop", help="Game area as fractions l,t,r,b of the picture, or auto to drop plain borders")
+    parser.add_argument("--exclude", action="append", metavar="SPAN",
+                        help="Leave out what is not the game: a screen (S012), screens (S012-S015) or a time span "
+                             "(12:30-12:45); the pictures are deleted, the other screens keep their ids; repeatable")
     parser.add_argument("--sample-fps", type=float, help="Pictures read per second (default 2)")
     parser.add_argument("--frame-width", type=int, help="Width the recording is read at (default 540)")
     parser.add_argument("--min-segment", type=float, help="Shortest scene in seconds; shorter ones are transitions (default 1)")
@@ -182,7 +185,8 @@ def capture_commands():
     parser.add_argument("--timeout", type=float, default=3600, help="Seconds allowed to decode each recording")
     command_help(parser, inputs=("Any engine: the keyframes do not need a converted project.",),
                  effects=("Reads each recording once with the locked ffmpeg; writes one keyframe per steady scene and keyframes.json.",
-                          "The recordings and keyframes stay in the output directory and are never published."),
+                          "The recordings and keyframes stay in the output directory and are never published.",
+                          "Look through frames/ before passing anything on: a recording can show other apps or messages; leave them out with --exclude."),
                  conditions=("Exit code 3 means no scene stayed steady long enough to keep a keyframe.",),
                  next_steps=("grea analyze pair-screens --keyframes keyframes.json --shots PICTURES --output DIR",))
     yield Command("analyze", "video-keyframes", ("video-keyframes",), parser, {},
@@ -224,6 +228,9 @@ def captures_command():
     parser.add_argument("--project", help="Converted or recovered Unity project; it is copied before rendering and never written")
     parser.add_argument("--recording", action="append", help="Gameplay recording; repeatable, joined into one timeline")
     parser.add_argument("--crop", help="Game area of the recordings as fractions l,t,r,b, or auto")
+    parser.add_argument("--exclude", action="append", metavar="SPAN",
+                        help="Leave out what is not the game: a screen (S012), screens (S012-S015) or a time span "
+                             "(12:30-12:45); the pictures are deleted, the other screens keep their ids; repeatable")
     parser.add_argument("--windows", type=int, default=50, help="Most main windows chosen and rendered, one per feature (default 50)")
     parser.add_argument("--editor-path", help="Unity Editor executable (default: the installed GREA Editor version)")
     command_help(parser, inputs=("Interface pictures need a Unity project: given with --project, or converted from a Cocos package. "

@@ -171,6 +171,9 @@
           "screen": {
             "type": "string"
           },
+          "excluded": {
+            "type": "boolean"
+          },
           "keyframe": {
             "type": "object",
             "required": [

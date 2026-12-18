@@ -110,6 +110,9 @@ def flow_commands():
     parser.add_argument("--project", help="Converted or recovered Unity project of this game, for interface pictures; it is only read")
     parser.add_argument("--convert", action="store_true", help="Convert a Cocos package to a Unity project for interface pictures (slow)")
     parser.add_argument("--crop", help="Game area of the recordings as fractions l,t,r,b, or auto")
+    parser.add_argument("--exclude", action="append", metavar="SPAN",
+                        help="Leave out what is not the game: a screen (S012), screens (S012-S015) or a time span "
+                             "(12:30-12:45); the pictures are deleted, the other screens keep their ids; repeatable")
     parser.add_argument("--editor-path", help="Unity Editor executable for interface pictures; default: the installed supported version")
     parser.add_argument("--screens", action="append", metavar="DIR",
                         help="Folder of screenshots or recording frames for the art statistics; repeatable")

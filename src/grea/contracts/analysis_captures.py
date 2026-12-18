@@ -113,6 +113,8 @@ KEYFRAMES_DOCUMENT = _document(
         ["index", "recording", "start", "end", "transition"],
         index={"type": "integer", "minimum": 0}, recording={"type": "integer", "minimum": 0}, start=_SECONDS,
         end=_SECONDS, transition={"type": "boolean"}, screen=_TEXT,
+        # Left out on request (--exclude): no keyframe is kept.
+        excluded={"type": "boolean"},
         keyframe=closed(["time", "image", "stability"], time=_SECONDS, image=_TEXT, stability={"type": "number"}))},
     screens={"type": "array", "items": closed(
         ["id", "image", "firstSeen", "seconds", "segments"], id=_TEXT, image=_TEXT, firstSeen=_SECONDS,
