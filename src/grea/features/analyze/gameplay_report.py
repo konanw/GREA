@@ -10,12 +10,14 @@ evidence; those stay in gameplay-evidence.json and judgments.json. What was not 
 from pathlib import Path
 
 from . import report_components as ui
+from .gameplay import load_terms
 
 GROUPS = {"monetization": "商业化", "currency": "货币与资源", "progression": "养成", "content": "玩法与内容",
           "social": "社交", "retention": "留存与活动", "meta": "引导与剧情"}
 PARTS = {"ui": "界面", "scene": "场景与背景", "icon": "图标", "character": "角色与立绘", "effect": "特效", "other": "其他"}
 TOPICS = {**GROUPS, "art": "美术", "system": "系统", "other": "其他"}
 APIS = {"支付": "支付接口", "广告": "广告接口", "分享": "分享接口", "登录": "登录接口"}
+PRODUCT_ROWS = 3000  # rows of the product table in the page; every product stays in gameplay-evidence.json
 MARKET = (("downloads", "下载量"), ("revenue", "收入"), ("rank", "榜单"), ("rating", "评分"))
 
 
@@ -175,7 +177,11 @@ def monetization(analysis, evidence, judgments):
         products = evidence["products"]
         bars = term_bars(terms(evidence, "monetization"), "按命中次数，点开一行看命中的文字、类和表")
         side = ""
-        if products["pricePoints"]:
+        if products.get("tiers"):
+            side += ui.bar_list("商品的价格档", "个商品", [(f"¥{row['price']:g}", row["products"], "") for row in products["tiers"]
+                                                    if row["products"] >= max(1, products.get("total", 0) // 500)])
+            md += ["商品价格档：" + "、".join(f"¥{row['price']:g}（{row['products']} 个）" for row in products["tiers"]), ""]
+        elif products["pricePoints"]:
             points = sorted(products["pricePoints"], key=lambda row: row["price"])
             side += ui.bar_list("界面文字里的价格", "次", [(f"¥{row['price']:g}", row["mentions"], ui.tags(row.get("examples", []), plain=True))
                                                     for row in points])
@@ -187,10 +193,14 @@ def monetization(analysis, evidence, judgments):
         cards.append(ui.grid(ui.counted_card(bars, "商业化系统", "coin") if bars else "",
                              ui.counted_card(side, "价格与接口", "chart") if side else "", widths=(3, 2)))
         if products["items"]:
-            rows = [(e(row["id"]), e(row.get("name", "")), f"{row['price']:g}", e(row["table"]), e(row.get("kind", "")))
-                    for row in products["items"]]
+            names = {row["id"]: row["name"] for row in evidence["terms"]}
+            names.update({row["id"]: row["name"] for row in load_terms()["systems"]})
+            rows = [(e(row["id"]), e(row.get("name", "")), f"{row['price']:g}", e(row["table"]), e(names.get(row.get("kind"), row.get("kind", ""))))
+                    for row in products["items"][:PRODUCT_ROWS]]
+            total = products.get("total", len(rows))
+            more = (f'<p class="faint" style="font-size:12px">表中列出前 {len(rows):,} 个。</p>' if total > len(rows) else "")
             cards.append(ui.counted_card(ui.data_table(["编号", "名称", "价格", "表", "类别"], rows, numeric=(2,), search="搜索商品",
-                                                       fold=15, table_id="product-table"), f"商品（{len(rows):,} 个）", "package"))
+                                                       fold=15, table_id="product-table") + more, f"商品（{total:,} 个）", "package"))
             md += ["### 商品", "", *(f"- {row['id']} {row.get('name', '')}：{row['price']:g}（{row['table']}）" for row in products["items"][:60]), ""]
         tables = table_list(tables_of(evidence, "monetization"), "money-tables", "商业化相关配置表")
         if tables:

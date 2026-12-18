@@ -92,7 +92,11 @@ class Gameplay(unittest.TestCase):
         self.assertIn("star_max", tables["hero_cfg"]["fields"])
         self.assertEqual((tables["charge_cfg"]["format"], tables["charge_cfg"]["topic"]), ("decoded", "monetization"))
         products = document["products"]
-        self.assertEqual([(row["id"], row["price"]) for row in products["items"]], [("101", 6.0), ("102", 30.0)])
+        self.assertEqual([(row["table"], row["id"], row["price"]) for row in products["items"]],
+                         [("charge_cfg", "101", 6.0), ("charge_cfg", "102", 30.0), ("gift_cfg", "7", 30.0)])
+        self.assertEqual((products["items"][2]["charge"], products["items"][2]["name"]), ("102", "成长礼包"))
+        self.assertEqual((products["total"], products["tiers"]), (3, [dict(price=6.0, products=1), dict(price=30.0, products=2)]))
+        self.assertEqual((tables["charge_cfg"]["sheets"], tables["charge_cfg"]["rows"]), (2, 3))
         self.assertEqual({row["price"] for row in products["pricePoints"]}, {6.0, 30.0})
         self.assertEqual(products["apis"]["支付"], ["requestMidasPayment"])
         counts = {row["id"]: row["count"] for row in document["content"]["counts"]}

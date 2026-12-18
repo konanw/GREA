@@ -61,12 +61,15 @@ EVIDENCE_DOCUMENT = {
             hits=_COUNT, texts=_IDS, classes=_IDS, configs=_IDS, assets=_IDS, evidence=_IDS)},
         configs=closed(["tables"], tables={"type": "array", "items": closed(
             ["name", "topic", "format", "evidence"], name=_TEXT, topic={"enum": list(TOPICS)}, terms=_IDS,
-            format={"enum": ["json", "text", "encoded", "binary", "missing", "decoded"]}, bytes=_COUNT, rows=_COUNT,
+            format={"enum": ["json", "text", "encoded", "binary", "missing", "decoded"]}, bytes=_COUNT, rows=_COUNT, sheets=_COUNT,
             fields=_IDS, fieldsFrom={"enum": ["table", "code"]}, sample={"type": "array"}, evidence=_IDS)}),
-        products=closed(["items", "pricePoints", "apis"],
+        products=closed(["items", "pricePoints", "apis"], total=_COUNT,
+                        # Products by price, over every product found (items may be cut to a budget).
+                        tiers={"type": "array", "items": closed(["price", "products"], price={"type": "number"}, products=_COUNT)},
                         items={"type": "array", "items": closed(
-                            ["id", "table", "evidence"], id=_TEXT, table=_TEXT, name=_TEXT, price={"type": "number"},
-                            kind=_TEXT, fields={"type": "object"}, evidence=_IDS)},
+                            ["id", "table", "evidence"], id=_TEXT, table=_TEXT, sheet=_TEXT, name=_TEXT, price={"type": "number"},
+                            # charge: the priced row this product is bought through.
+                            kind=_TEXT, charge=_TEXT, fields={"type": "object"}, evidence=_IDS)},
                         pricePoints={"type": "array", "items": closed(["price", "mentions"], price={"type": "number"},
                                                                       mentions=_COUNT, examples=_IDS)},
                         apis={"type": "object"}),

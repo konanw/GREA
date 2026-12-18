@@ -604,7 +604,12 @@ def gameplay_game(root):
         (screens / f"{index}.png").write_bytes(_picture((75, 133), colour))
     configs = root / "decoded"
     configs.mkdir()
-    (configs / "charge_cfg.json").write_text(json.dumps({"1": {"id": 101, "name": "首充礼包", "price": 6, "type": 1},
-                                                         "2": {"id": 102, "name": "月卡", "price": 30, "type": 2}},
-                                                        ensure_ascii=False), encoding="utf-8")
+    # A workbook: sheet -> rows. Sheet 2 holds settings, not products.
+    (configs / "charge_cfg.json").write_text(json.dumps({"1": {"101": {"id": 101, "name": "元宝(6元)", "cny": 6, "type": 1},
+                                                               "102": {"id": 102, "name": "元宝(30元)", "cny": 30, "type": 2}},
+                                                         "2": {"1": {"key": "rate", "val": 10}}}, ensure_ascii=False), encoding="utf-8")
+    # Gift packs bought through a recharge entry, and an arena shop priced in game currency.
+    (configs / "gift_cfg.json").write_text(json.dumps({"giftInfo": {"7": {"gift_name": "成长礼包", "charge_id": 102}}},
+                                                      ensure_ascii=False), encoding="utf-8")
+    (configs / "arena_shop_cfg.json").write_text(json.dumps([{"id": 1, "price": 500}]), encoding="utf-8")
     return folder, cache, screens, configs

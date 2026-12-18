@@ -237,6 +237,10 @@
                 "type": "integer",
                 "minimum": 0
               },
+              "sheets": {
+                "type": "integer",
+                "minimum": 0
+              },
               "fields": {
                 "type": "array",
                 "items": {
@@ -272,6 +276,30 @@
       ],
       "additionalProperties": false,
       "properties": {
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "tiers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "price",
+              "products"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "price": {
+                "type": "number"
+              },
+              "products": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        },
         "items": {
           "type": "array",
           "items": {
@@ -289,6 +317,9 @@
               "table": {
                 "type": "string"
               },
+              "sheet": {
+                "type": "string"
+              },
               "name": {
                 "type": "string"
               },
@@ -296,6 +327,9 @@
                 "type": "number"
               },
               "kind": {
+                "type": "string"
+              },
+              "charge": {
                 "type": "string"
               },
               "fields": {
