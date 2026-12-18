@@ -1261,9 +1261,13 @@ class Scan:
         parts = [f"配置共 {summary['total']} 个"]
         if summary["declared"]:
             where = "、".join(f"{row['folder']}<名字>{row['extension']}" for row in summary["templates"]) or "运行时加载"
+            formats = summary["formats"]
+            if summary["obtained"] and formats.get("encoded") == summary["obtained"]:
+                kinds = "全部编码过，无法直接读取"
+            else:
+                kinds = "、".join(f"{FORMATS.get(k, k)} {v}" for k, v in formats.items())
             parts.append(f"配置 {summary['declared']} 个由代码声明，运行时从 CDN 下载（{where}）；给出的材料里取得 {summary['obtained']} 个"
-                         + (f"（{_mb(summary['obtainedBytes'])}，" + "、".join(f"{FORMATS.get(k, k)} {v}" for k, v in summary["formats"].items()) + "）"
-                            if summary["obtained"] else ""))
+                         + (f"（{_mb(summary['obtainedBytes'])}，{kinds}）" if summary["obtained"] else ""))
         data = summary["bundleData"]
         extra = []
         if data["json"]:
@@ -1277,7 +1281,7 @@ class Scan:
             extra.append(f"二进制 {data['binary']} 个" + (f"（{'，'.join(notes)}）" if notes else ""))
         if extra:
             parts.append("另有资源包里 " + "、".join(extra))
-        if summary["encoded"]:
+        if summary["encoded"] and summary["encoded"] != summary["obtained"]:
             parts.append(f"取得的运行时配置中 {summary['encoded']} 个编码过，无法直接读取")
         if summary["dataEncoded"]:
             parts.append(f"资源包里的 {summary['dataEncoded']} 个二进制文件编码过，无法直接读取")
