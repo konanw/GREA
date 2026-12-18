@@ -569,7 +569,15 @@ def gameplay_game(root):
                                    b'define("src/chunks/bundle.js", function(require, module, exports){\n' + texts.encode())
     wxapkg(folder / "main.wxapkg", {"game.json": json.dumps({"deviceOrientation": "portrait"}).encode(),
                                     "game.js": b"require('./src/game.js');\n"})
-    wxapkg(folder / "_src_.wxapkg", {"src/settings.json": json.dumps(settings).encode(), "src/game.js": code})
+    wxapkg(folder / "_src_.wxapkg", {"src/settings.json": json.dumps(settings).encode(), "src/game.js": code,
+                                     # A bundle inside the package beside the remote one, with a picture of its own.
+                                     "assets/local/config.json": json.dumps({
+                                         "importBase": "import", "nativeBase": "native", "name": "local", "deps": [],
+                                         "uuids": ["b2000000-0000-4000-8000-000000000001"], "paths": {"0": ["icon/local_1", 0]},
+                                         "types": ["cc.ImageAsset"], "scenes": {}, "packs": {}, "redirect": [], "debug": False,
+                                         "versions": {"import": [], "native": []}}).encode(),
+                                     "assets/local/native/b2/b2000000-0000-4000-8000-000000000001.png":
+                                         _picture((32, 32), (10, 200, 90))})
     uuids = [f"a1000000-0000-4000-8000-0000000000{index:02d}" for index in range(8)]
     assets = [("ui/shop/shop_view", "cc.Prefab"), ("ui/arena/arena_view", "cc.Prefab"), ("icon/item_1", "cc.ImageAsset"),
               ("hero/hero_1", "cc.ImageAsset"), ("map/bg_1", "cc.ImageAsset"), ("ui/common/btn_ok", "cc.ImageAsset"),

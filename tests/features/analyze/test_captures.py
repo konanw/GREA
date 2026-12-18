@@ -609,6 +609,9 @@ class CapturesStep(unittest.TestCase):
         self.assertEqual({k: v["status"] for k, v in document["steps"].items()},
                          dict(project="ok", candidates="ok", shots="ok", keyframes="ok", pairs="ok"))
         self.assertEqual(document["main"], "pairs/pairs.json")
+        from grea.features.workflow.analyze import captured_pictures
+        self.assertEqual(captured_pictures(self.temp / "cap" / "captures.json"),
+                         [str(self.temp / "cap" / "shots" / "shots"), str(self.temp / "cap" / "keyframes" / "frames")])
 
     def test_engine_without_a_project_is_not_covered_but_the_recording_still_counts(self):
         analysis = json.loads(self.analysis.read_text(encoding="utf-8"))
@@ -640,14 +643,24 @@ class CapturesStep(unittest.TestCase):
         package = self.temp / "shop.apk"
         result, code = grea("workflow", "analyze", "--source", package, "--recording", self.temp / "play.mp4",
                             "--output", self.temp / "run")
-        self.assertEqual([row["id"] for row in result["result"]["steps"]], ["identify", "scan", "captures", "report"])
+        self.assertEqual([row["id"] for row in result["result"]["steps"]], ["identify", "scan", "captures", "gameplay", "report"])
         self.assertEqual(result["result"]["status"], "partial", result)
         self.assertEqual(result["result"]["reason"]["code"], "SHOTS_NOT_COVERED")
         self.assertTrue(result["result"]["product"]["path"].endswith("report/index.html"))
         page = Path(result["result"]["product"]["path"]).read_text(encoding="utf-8")
         self.assertIn("录屏里出现过的画面", page)
+        # The recorded screens are used for the art statistics without being named again, and their section comes first.
+        steps = {row["id"]: row for row in result["result"]["steps"]}
+        frames = self.temp / "run" / steps["captures"]["directory"] / "output" / "keyframes" / "frames"
+        self.assertIn(str(frames), steps["gameplay"]["command"])
+        evidence = json.loads(Path(steps["gameplay"]["outputs"]["gameplay"]).read_text(encoding="utf-8"))
+        self.assertEqual(evidence["art"]["screens"]["images"], len(list(frames.iterdir())))
+        self.assertLess(page.index('<section id="captures"'), page.index('<section id="gameplay"'))
+        merged = json.loads((Path(result["result"]["product"]["path"]).parents[1] / "analysis.json").read_text(encoding="utf-8"))
+        self.assertEqual(set(merged["sections"]), {"captures", "gameplay"})
+        self.assertFalse(merged["sections"]["gameplay"]["summary"]["judgments"])
         result, code = grea("workflow", "analyze", "--source", package, "--dry-run", "--output", self.temp / "plain")
-        self.assertEqual([row["id"] for row in result["result"]["steps"]], ["scan", "report"])
+        self.assertEqual([row["id"] for row in result["result"]["steps"]], ["scan", "gameplay", "report"])
 
 
 if __name__ == "__main__":
