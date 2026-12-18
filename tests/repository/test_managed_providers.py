@@ -109,6 +109,25 @@ def test_arm64_compiler_uses_temporary_prefix_but_keeps_the_requested_venv(tools
     assert len(manifests) == 1 and not manifests[0].parent.exists()
 
 
+def test_go_tool_install_keeps_go_directories_in_the_managed_root(tools_home, monkeypatch):
+    # Without GOPATH, go install writes its checksum database to ~/go/pkg/sumdb (#17).
+    for name in ('GOPATH', 'GOBIN', 'GOCACHE', 'GOMODCACHE'):
+        monkeypatch.setenv(name, str(tools_home/'user'/name))
+    monkeypatch.setattr(provider_tools, 'resolve', lambda name: '/bin/go')
+    seen = []
+    monkeypatch.setattr(provider_tools, 'run', lambda args, **kwargs: seen.append((args, kwargs)))
+    row = provider_tools.catalog()['protoc-gen-go']
+    root = provider_tools.directory(row)
+    entry = provider_tools.install_file(row, root)
+    assert entry.parent == root/'bin'
+    [(args, kwargs)] = seen
+    assert args[1:] == ['install', row['package']+'@v'+row['version']] and kwargs['cwd'] == root
+    env = kwargs['env']
+    for name in ('GOPATH', 'GOBIN', 'GOCACHE', 'GOMODCACHE'):
+        assert Path(env[name]).is_relative_to(root), name
+    assert (env['GOTOOLCHAIN'], env['GOWORK'], env['GOFLAGS']) == ('local', 'off', '')
+
+
 @pytest.mark.skipif(os.name != 'posix', reason='POSIX conda SDK layout')
 def test_conda_sdk_finds_host_in_lib_dotnet_without_a_bin_link(tools_home, monkeypatch):
     monkeypatch.setattr(provider_tools, 'target', lambda: 'linux-arm64')

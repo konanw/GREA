@@ -125,7 +125,8 @@ def install_file(row, root):
         raise ValueError('Missing conda executable: ' + row['binary'])
     if kind == 'go-tool':
         dest = root / 'bin'
-        env = dict(os.environ, GOBIN=str(dest), GOCACHE=str(root/'build-cache'),
+        # GOPATH holds the checksum database (pkg/sumdb); its default is under the user's home.
+        env = dict(os.environ, GOBIN=str(dest), GOPATH=str(root/'gopath'), GOCACHE=str(root/'build-cache'),
                    GOMODCACHE=str(root/'modules'), GOTOOLCHAIN='local', GOWORK='off', GOFLAGS='')
         run([resolve('go'), 'install', row['package']+'@v'+row['version']], cwd=root, env=env)
         return dest / (row['tool_id'] + ('.exe' if os.name == 'nt' else ''))
