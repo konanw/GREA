@@ -1,5 +1,5 @@
 """Shared contracts and thin routing for the GREA CLI, MCP and game recovery workflows."""
-__version__ = "2.1.1"
+__version__ = "2.2.0"
 
 # GREA reads, hashes and copies its own files through the same strict path checks
 # that reject symbolic links in user input.  When GREA itself is installed below
