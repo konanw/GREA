@@ -37,7 +37,7 @@ def seconds(minimum, maximum):
 def _build(args):
     from grea.development.release.build import build
     from grea.features.workflow.flow_runner import announce
-    from grea.features.workflow.to_project import declared_editor, find_editor, missing_editor
+    from grea.features.workflow.editors import declared_editor, find_editor, missing_editor
 
     editor = declared_editor(args.editor_path) if args.editor_path else find_editor()
     if not editor:
