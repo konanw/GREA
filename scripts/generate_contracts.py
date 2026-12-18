@@ -54,6 +54,8 @@ from grea.contracts.unity_reference_repairs import documents as reference_repair
 outputs.update(reference_repair_documents())
 from grea.contracts.flow import documents as flow_documents
 outputs.update(flow_documents())
+from grea.contracts.release import documents as release_documents
+outputs.update(release_documents())
 outputs['unity-capabilities.json']=capability_matrix()
 # Input documents authored from Skills ship the same generated schema bytes.
 # Runtime contracts remain canonical here, never manually copied into references.
