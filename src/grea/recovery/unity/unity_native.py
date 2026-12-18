@@ -20,7 +20,7 @@ from grea.recovery.providers.assetripper import fingerprint, TARGET_VERSION
 from grea.recovery.unity.recover_unity import CODE_SUFFIXES
 from grea.recovery.layout.standard import VERSION
 from grea.recovery.layout.standard import find_analysis
-from grea.kernel.unity_version import UNITY_PROFILE
+from grea.kernel.unity_version import UNITY_PROFILE, require_project
 
 PROFILE = 'unity-leaf-prefab-sprite-array-v1'
 
@@ -265,6 +265,7 @@ def execute(project, output, editor, budget_seconds=1200, format_profile='none')
     handlers = {}
     try:
         with console.open('w', newline="\n") as stream:
+            require_project(work, fail)
             child = subprocess.Popen([str(editor),'-batchmode','-nographics','-quit','-projectPath',str(work),'-executeMethod','Grea.UnityRecovery.SourceVerifier.Run','-logFile',str(log)],
                                      cwd=work,stdout=stream,stderr=subprocess.STDOUT)
             result['pid'] = child.pid

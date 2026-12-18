@@ -18,6 +18,7 @@ from grea.recovery.unity.unity_field_native import check_code
 from grea.recovery.unity.unity_field_scripts import script_path
 from grea.recovery.unity.unity_export_object_map import HEADER
 from grea.recovery.unity.unity_native import owned
+from grea.kernel.unity_version import require_project
 
 TEMPLATES = Path(__file__).parent
 ROOT = 'Assets/GreaEditableRecovery'
@@ -347,6 +348,7 @@ def recover(request, expected, editor, output, budget):
         log = out/(phase+'.log')
         env = dict(os.environ,GREA_EDITABLE_JOB=str(out/'job.json'),GREA_EDITABLE_PHASE=phase,GREA_EDITABLE_OUTPUT=str(out))
         try:
+            require_project(work)
             proc = subprocess.run([str(editor),'-batchmode','-quit','-projectPath',str(work),'-executeMethod',
                                'Grea.VisualRecovery.EditableConsumers.Run','-logFile',str(log)],env=env,timeout=budget,check=False)
         except subprocess.TimeoutExpired as error:

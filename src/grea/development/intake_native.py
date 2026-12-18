@@ -15,6 +15,7 @@ from .intake import checked_plan, recheck, CONTRACT
 from .adoption import native_lock
 from .adoption_native import run_child, restore_code
 from .intake_external import recheck_packages
+from grea.kernel.unity_version import require_project
 
 HELPER_ROOT = 'Assets/GreaDevelopmentIntakeTools'
 
@@ -108,6 +109,7 @@ def _gate(stage, plan, journal, editor, mode, budget):
         fail('INTAKE_SIGNAL_OWNER', str(stage), 'Main-thread owned process required')
     path = stage/('intake-job-'+mode+'.json')
     write_json(path,_job(stage,plan,journal,mode))
+    require_project(plan['targetRoot'])
     args=[str(editor),'-batchmode','-nographics','-projectPath',plan['targetRoot'],'-executeMethod','GreaDevelopmentIntake.Run','-logFile',str(stage/('intake-'+mode+'.log'))]
     interrupted=[];handlers={};process=None
     native_lock(safe(plan['targetRoot']))

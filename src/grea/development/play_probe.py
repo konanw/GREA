@@ -22,6 +22,7 @@ from grea.host.interactive import probe_pid
 
 from grea.kernel.errors import fail
 from grea.kernel.io import inside, new_output, safe, write_json
+from grea.kernel.unity_version import require_project
 
 CONTRACT = 'grea-development-play-probe/1'
 ROOT = 'Assets/GreaDevelopmentPlayProbe'
@@ -178,6 +179,7 @@ class Session:
         if self.route:
             env['GREA_DEVELOPMENT_PLAY_ROUTE'] = str(self.route)
         # Graphics stay on (no -nographics): captures render the frame off-screen.
+        require_project(self.project)
         args = [str(self.editor), '-batchmode', '-projectPath', str(self.project), '-executeMethod',
                 'GreaDevelopment.PlayProbe.Editor.Probe.Run', '-logFile', str(self.stage / 'editor.log')]
         self.proc = subprocess.Popen(args, cwd=self.project, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)

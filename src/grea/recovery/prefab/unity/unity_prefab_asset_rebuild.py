@@ -9,7 +9,7 @@ from grea.recovery.io import inside, safe, read, load, sha, encoded, write_json,
 from grea.recovery.sources.compiled import fail
 from grea.recovery.prefab.unity.unity_prefab_embedded_assets import plan_embedded_sprite_rebuild
 from grea.recovery.unity.unity_sprite import unpacked_tight_geometry
-from grea.kernel.unity_version import PROJECT_VERSION_TEXT, UNITY_EDITOR, UNITY_PROFILE
+from grea.kernel.unity_version import PROJECT_VERSION_TEXT, UNITY_EDITOR, UNITY_PROFILE, require_project
 
 REQUEST = 'grea-recovery-unity-prefab-native-assets-request/1'
 CONTRACT = 'grea-recovery-unity-prefab-native-assets/1'
@@ -44,6 +44,7 @@ def _run(project, editor, plan, label, budget, *, method='Grea.UnitySource.Unity
     child = None
     try:
         with (stage / (label + '-console.log')).open('wb') as log:
+            require_project(project, fail)
             child = subprocess.Popen([str(editor), '-batchmode', '-nographics', '-quit', '-projectPath', str(project),
                 '-executeMethod', method, '-logFile', str(stage / (label + '-editor.log'))],
                 cwd=project, env=env, stdout=log, stderr=subprocess.STDOUT)

@@ -7,6 +7,7 @@ import re
 import subprocess
 from pathlib import Path
 from grea.kernel.io import safe, new_output
+from grea.kernel.unity_version import require_project
 
 
 def verify(args):
@@ -38,6 +39,7 @@ def verify(args):
         for folder in reversed(created):folder.mkdir()
         probe.write_bytes(template)
         with (out/'process.log').open('wb') as log:
+            require_project(project)
             result=subprocess.run([str(editor),'-batchmode','-nographics','-projectPath',str(project),'-executeMethod',
                 'Grea.ConfigurationVerification.TableReadback.Run','-logFile',str(out/'unity.log')],
                 env=dict(os.environ,GREA_TABLE_OUT=str(out),GREA_TABLE_PLAN=str(out/'runtime-plan.json'),GREA_TABLE_PHASE=args.phase),

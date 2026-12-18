@@ -6,7 +6,7 @@ import re
 from grea.host.provider_tools import installed_editor
 from grea.recovery.io import safe, stage_manifest, new_output, finish, write_json, read, sha, diagnostic, inside, load
 from grea.recovery.sources.containers import fingerprint
-from grea.kernel.unity_version import UNITY_EDITOR, UNITY_PROFILE
+from grea.kernel.unity_version import PROJECT_VERSION_ERROR, UNITY_EDITOR, UNITY_PROFILE, project_editor, version_message
 
 
 def classify_log(text):
@@ -69,7 +69,7 @@ def preflight(candidate,output,log=None,progress=None,*,cli=None):
     profile=manifest.get('targetProfile');unity=profile==UNITY_PROFILE
     version=root/'ProjectSettings/ProjectVersion.txt'
     if not unity:diagnostics.append(diagnostic('PREFLIGHT_TARGET_UNSUPPORTED',str(profile),'This preflight currently checks only the declared Unity profile'))
-    if not version.exists() or UNITY_EDITOR not in version.read_text():diagnostics.append(diagnostic('EDITOR_VERSION_MISMATCH','ProjectVersion.txt',f'Expected Unity {UNITY_EDITOR}'))
+    if project_editor(root)!=UNITY_EDITOR:diagnostics.append(diagnostic(PROJECT_VERSION_ERROR,'ProjectSettings/ProjectVersion.txt',version_message(project_editor(root))))
     if cli is None:
         local = shutil.which('unity')
         cli = [local] if local else None

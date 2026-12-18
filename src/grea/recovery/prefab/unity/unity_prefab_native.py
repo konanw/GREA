@@ -13,7 +13,7 @@ from grea.recovery.prefab.unity.unity_prefab_recovery import source_inputs
 from grea.recovery.editor.native_selection import _guid_meta
 from grea.recovery.prefab.unity.unity_prefab_renderer_profiles import renderer_scalar_mapping
 from grea.recovery.prefab.unity.unity_prefab_particle_profiles import bounce_constant_profile
-from grea.kernel.unity_version import UNITY_EDITOR, UNITY_PROFILE
+from grea.kernel.unity_version import UNITY_EDITOR, UNITY_PROFILE, require_project
 
 
 _ASSEMBLIES = {
@@ -144,6 +144,7 @@ def cold_reopen(native_output, editor, budget_seconds=600):
     child = None
     try:
         with (stage / "console.log").open("wb") as log:
+            require_project(work, fail)
             child = subprocess.Popen([str(editor), "-batchmode", "-nographics", "-quit", "-projectPath", str(work),
                 "-executeMethod", "Grea.UnitySource.UnityPrefabStaticReadback.Run", "-logFile", str(stage / "editor.log")],
                 cwd=work, env=env, stdout=log, stderr=subprocess.STDOUT)
@@ -571,6 +572,7 @@ def execute(project, expected_manifest, output, editor, budget_seconds=600, head
     child = None
     try:
         with console.open("wb") as stream:
+            require_project(work, fail)
             child = subprocess.Popen([str(editor), "-batchmode", *( ["-nographics"] if headless else []), "-quit", "-projectPath", str(work),
                 "-executeMethod", "Grea.UnitySource.UnityPrefabStaticReadback.Run", "-logFile", str(log)],
                 env=env, cwd=work, stdout=stream, stderr=subprocess.STDOUT)

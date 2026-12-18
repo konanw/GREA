@@ -7,6 +7,7 @@ import subprocess
 from pathlib import Path
 
 from grea.kernel.io import new_output, safe, write_json
+from grea.kernel.unity_version import require_project
 
 
 def verify(args):
@@ -69,6 +70,7 @@ def verify(args):
         with probe.open('xb') as stream:
             stream.write(source)
         owned = True
+        require_project(project)
         command = [str(editor), '-batchmode', '-projectPath', str(project), '-logFile', str(out / 'unity.log')]
         # Audio DSP requires the normal audio device; never use -nographics for Play Mode.
         if args.phase != 'play':

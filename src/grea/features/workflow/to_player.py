@@ -19,6 +19,7 @@ from grea.development.viewport import size
 from grea.kernel.errors import fail
 from grea.kernel.io import encoded, load, read, sha
 from grea.kernel.output_limits import digest_file
+from grea.kernel.unity_version import PROJECT_VERSION_ERROR, version_message
 
 from .background import launch
 from .editors import EDITOR_VERSION, Missing, declared_editor, find_editor, log_failure, missing_editor
@@ -254,7 +255,7 @@ def prepare(args, project, output):
         raise Missing(issue("PROJECT_UNKNOWN", "这不是 Unity 工程目录。原包请先用 workflow to-project 转成工程。"), inferred)
     version = inspect(project)["editorVersion"]
     if version != EDITOR_VERSION:
-        raise Missing(issue("UNITY_VERSION", f"工程使用 Unity {version}，目前只支持 {EDITOR_VERSION}，不会自动升级。"), inferred)
+        raise Missing(issue(PROJECT_VERSION_ERROR, version_message(version)), inferred)
     inferred.append(dict(name="Unity 版本", value=version, basis="evidence", evidence=["ProjectSettings/ProjectVersion.txt"]))
     if args.scene:
         chosen = list(dict.fromkeys(args.scene))

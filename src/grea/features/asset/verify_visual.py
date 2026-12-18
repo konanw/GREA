@@ -5,6 +5,7 @@ import subprocess
 from pathlib import Path
 
 from grea.kernel.io import safe, new_output
+from grea.kernel.unity_version import require_project
 
 
 def verify(args):
@@ -44,6 +45,7 @@ def verify(args):
             stream.write(source)
         owned = True
         report = out / 'native.tsv'
+        require_project(project)
         run = subprocess.run([str(editor), '-batchmode', '-nographics', '-quit', '-projectPath', str(project),
                               '-executeMethod', 'Grea.VisualReadbackProbe.AssetReadback.Inspect',
                               '-logFile', str(out / 'unity.log')],

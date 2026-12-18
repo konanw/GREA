@@ -13,6 +13,7 @@ from grea.recovery.editor.preflight import validate_progress
 from grea.recovery.editor import native_outcome
 from grea.recovery.layout.standard import find_analysis
 from grea.kernel.legacy_names import with_legacy_environment
+from grea.kernel.unity_version import require_project
 
 
 def recover_execution(request_path,expected_request_sha256,out):
@@ -126,6 +127,7 @@ def native_import(candidate,output,editor,expected_manifest,budget_seconds,deadl
     env.pop('GREA_RECOVERY_PREFAB_IDENTITY_SEED_SHA256', None)
     if identity_seed:
         env['GREA_RECOVERY_PREFAB_IDENTITY_SEED_SHA256'] = spec['prefabIdentity']['seedSha256']
+    require_project(project, fail)
     args=[str(executable),'-batchmode']+([] if render_preview else ['-nographics'])+['-projectPath',str(project),'-executeMethod',spec['method'],'-logFile',str(out/'import.log')]
     console=out/'console.log';console.touch(mode=0o600);(out/'import.log').touch(mode=0o600)
     process=None;stopped=None;old_handlers={};interrupted=[]

@@ -223,7 +223,7 @@ def test_preconditions_are_refused_before_anything_is_written(project, editor, t
     (editor.parent / "Data/PlaybackEngines/WebGLSupport").rename(editor.parent / "Data/PlaybackEngines/Other")
     refused("RELEASE_WEBGL_MODULE", project, editor)
     (project / "ProjectSettings/ProjectVersion.txt").write_text("m_EditorVersion: 2022.3.1f1\n")
-    refused("RELEASE_UNITY_VERSION", project, editor)
+    refused("UNITY_PROJECT_VERSION", project, editor)
 
 
 @unix

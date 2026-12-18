@@ -19,6 +19,7 @@ import uuid
 from pathlib import Path
 
 from grea.kernel.errors import fail
+from grea.kernel.unity_version import require_project
 
 REQUEST_SCHEMA = "grea-recovery-runtime-component-references-request/1"
 RECEIPT_SCHEMA = "grea-recovery-runtime-component-references/1"
@@ -68,6 +69,7 @@ def link(project, plan, editor, out, dry_run=False, pass_='references'):
     (out / "request.json").write_text(json.dumps(request, indent=1), encoding="utf-8", newline="\n")
     log = out / "unity.log"
     env = dict(os.environ, GREA_RUNTIME_REFERENCE_REQUEST=str(out / "request.json"))
+    require_project(project)
     exit_code = subprocess.run([str(editor), "-batchmode", "-nographics", "-projectPath", str(project),
                                 "-executeMethod", method, "-logFile", str(log)], env=env, cwd=project).returncode
     if not receipt_path.is_file():

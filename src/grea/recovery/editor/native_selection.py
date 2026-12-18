@@ -380,6 +380,10 @@ def freeze(candidate, prefabs, output, expected_manifest, expected_readback):
 
     rb, rb_raw, verification = _native_verification(root, output, expected_manifest, expected_readback)
     native = {row["path"]: row["sha256"] for row in rb["nativeFiles"]}
+    from grea.recovery.editor.native_readback_contract import volatile_native_file
+    # Package font assets that Unity rewrites after the readback are taken as they are now.
+    volatile = sorted(path for path in native if volatile_native_file(path, root))
+    native.update({path: _hash_file(root, path)[0] for path in volatile})
 
     # Every manifest-owned file is checked. Native-saved files use the exact
     # readback digest; all others must remain byte-identical to the generation.

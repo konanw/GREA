@@ -29,6 +29,7 @@ from grea.recovery.unity.unity_native import document, owned
 from grea.recovery.unity.unity_project_runtime import add_libraries, known_scripts
 from grea.recovery.unity.unity_replay_sources import assembly_files, replay_inputs, require
 from grea.features.project.third_party_scripts import remap_third_party
+from grea.kernel.unity_version import require_project
 
 KEYS = {'schemaVersion', 'project', 'manifestSha256', 'inputs', 'replay', 'scriptsRoot', 'providers', 'replacedRoots'}
 QUARANTINE_PREFIX = 'Assets/Scripts/'
@@ -215,6 +216,7 @@ def import_and_compile(project, work, editor, deadline):
     clone(project, work)
     log = work.parent/(work.name + '.log')
     with log.with_suffix('.console').open('w', newline="\n") as console:
+        require_project(work)
         result = subprocess.run([str(editor), '-batchmode', '-nographics', '-quit', '-projectPath', str(work), '-logFile', str(log)],
                                 stdout=console, stderr=subprocess.STDOUT, timeout=max(.01, deadline-time.monotonic()))
     text = log.read_text(encoding='utf-8', errors='replace')

@@ -14,8 +14,8 @@ from pathlib import Path
 from grea.kernel.errors import fail
 from grea.kernel.io import encoded, load, read, safe, sha
 from grea.kernel.output_limits import BUILD_FILE_BYTES, digest_file
+from grea.kernel.unity_version import require_project
 
-from ..unity import VERSION
 
 ROOTS = ("Assets", "Packages", "ProjectSettings")
 IGNORED = (".DS_Store",)
@@ -27,9 +27,7 @@ def unity_project(path):
     marker = project / "ProjectSettings/ProjectVersion.txt"
     if not marker.is_file() or not all((project / name).is_dir() for name in ROOTS):
         fail("RELEASE_PROJECT", project, "这不是 Unity 工程目录，需要有 Assets、Packages 和 ProjectSettings。")
-    version = marker.read_text(encoding="utf-8").splitlines()[0].partition(":")[2].strip()
-    if version != VERSION:
-        fail("RELEASE_UNITY_VERSION", project, f"工程使用 Unity {version}，目前只支持 {VERSION}。")
+    require_project(project)
     return project
 
 

@@ -16,7 +16,7 @@ from .transaction_fs import lock
 from .context import inspect
 from grea.kernel.output_limits import BUILD_FILE_BYTES
 from .asset_names import validate_destination
-from grea.kernel.unity_version import UNITY_EDITOR, UNITY_PROFILE
+from grea.kernel.unity_version import UNITY_EDITOR, UNITY_PROFILE, require_project
 
 HELPER_ROOT = "Assets/GreaDevelopmentTools"
 HELPER = HELPER_ROOT + "/Editor/GreaDevelopmentNative.cs"
@@ -643,6 +643,7 @@ def run(editor, project, stage, mode, plan, timeout):
         job['sourceDirectoryPaths']=(plan.get('sourceDirectoryGuard') or {}).get('paths',[])
     jobfile=stage/('job-'+mode+'.json')
     write_json(jobfile,job)
+    require_project(project)
     args=[str(editor),'-batchmode','-nographics','-projectPath',str(project),'-executeMethod','GreaDevelopmentNative.Run','-logFile',str(stage/(mode+'.log'))]
     with (stage/(mode+'-console.log')).open('w', newline="\n") as log:
         process=subprocess.Popen(args,cwd=project,env=editor_environment('GREA_DEVELOPMENT_NATIVE_JOB',jobfile),stdout=log,stderr=subprocess.STDOUT)

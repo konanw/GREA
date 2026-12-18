@@ -13,6 +13,7 @@ from grea.recovery.unity.unity_export_object_map import source_plan
 from grea.recovery.unity.unity_field_readback import editor_request, evaluate
 from grea.recovery.unity.unity_field_scripts import CATALOG
 from grea.recovery.unity.unity_native import document, owned, require
+from grea.kernel.unity_version import require_project
 
 
 def check_code(project):
@@ -60,6 +61,7 @@ def execute(project, output, editor, budget, exports):
         for phase in ('save', 'reopen'):
             log = out/(phase+'.log')
             with (out/(phase+'-console.log')).open('w', newline="\n") as console:
+                require_project(work)
                 process = subprocess.run([str(editor), '-batchmode', '-nographics', '-quit', '-projectPath', str(work),
                     '-executeMethod', 'Grea.Recovery.SerializedFieldReadback.'+phase.title(), '-logFile', str(log)],
                     cwd=work, stdout=console, stderr=subprocess.STDOUT, timeout=max(.01, deadline-time.monotonic()))

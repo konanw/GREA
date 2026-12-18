@@ -8,6 +8,7 @@ from .native_environment import editor_environment
 from grea.kernel.errors import fail, DevelopmentError
 from grea.kernel.io import safe, inside, load, write_json, sha
 from .unity import editor_path
+from grea.kernel.unity_version import require_project
 
 
 def _validate_spec(spec):
@@ -170,6 +171,7 @@ def inspect(project, spec_path, output, editor, timeout=600):
             job={'schemaVersion':1,'projectRoot':str(project),'stage':str(stage),'mode':spec['mode'],'assets':spec['assets'],'resources':spec.get('resources',[])}
             job_path=stage/'ui-job.json';write_json(job_path,job)
             env=editor_environment('GREA_DEVELOPMENT_UI_JOB',job_path)
+            require_project(project)
             result=subprocess.run([str(editor),'-batchmode','-nographics','-projectPath',str(project),'-executeMethod','GreaDevelopmentUIInspection.Run','-logFile',str(stage/'editor.log')],env=env,capture_output=True,text=True,timeout=timeout)
             if result.returncode!=0: fail('UI_EDITOR_FAILED',str(stage/'editor.log'),'Unity Editor batch collector failed with exit code '+str(result.returncode))
             snap=load((stage/'ui-snapshot.json').read_bytes())

@@ -19,6 +19,7 @@ from grea.features.config.unity_data import META
 from grea.recovery.layout import LayoutPlanner
 from grea.recovery.unity.unity_code_model import CS_KEYWORDS
 from grea.recovery.unity.unity_source_formats import load as load_unity_source
+from grea.kernel.unity_version import require_project
 
 
 def curve_check(value):
@@ -149,6 +150,7 @@ def verify(args):
         for folder in reversed(created):folder.mkdir()
         probe.write_bytes(template)
         with (out/'process.log').open('wb') as log:
+            require_project(project)
             result=subprocess.run([str(editor),'-batchmode','-nographics','-projectPath',str(project),'-executeMethod','Grea.CurveVerification.CurveReadback.Run','-logFile',str(out/'unity.log')],env=dict(os.environ,GREA_CURVE_OUT=str(out),GREA_CURVE_PHASE=args.phase),stdout=log,stderr=subprocess.STDOUT,timeout=args.budget_seconds)
         if result.returncode:raise ValueError('Native curve verification failed; inspect '+str(out))
         report=json.loads((out/'result.json').read_bytes())
