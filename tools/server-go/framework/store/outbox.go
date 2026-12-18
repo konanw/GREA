@@ -8,7 +8,7 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/anypb"
 
-	"grea.dev/server/kernel"
+	"github.com/konanw/GREA/tools/server-go/framework/kernel"
 )
 
 // OutboxMigrations creates the transactional outbox and the idempotent inbox

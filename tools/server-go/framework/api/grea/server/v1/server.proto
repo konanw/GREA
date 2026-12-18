@@ -7,7 +7,7 @@ syntax = "proto3";
 
 package grea.server.v1;
 
-option go_package = "grea.dev/server/api/serverv1;serverv1";
+option go_package = "github.com/konanw/GREA/tools/server-go/framework/api/serverv1;serverv1";
 
 import "google/protobuf/timestamp.proto";
 import "google/protobuf/empty.proto";

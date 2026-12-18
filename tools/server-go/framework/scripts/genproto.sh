@@ -6,6 +6,6 @@ set -eu
 cd "$(dirname "$0")/.."
 include="${PROTOC_INCLUDE:-$(dirname "$(dirname "$(command -v protoc)")")/include}"
 protoc -I api -I "$include" \
-  --go_out=. --go_opt=module=grea.dev/server \
-  --go-grpc_out=. --go-grpc_opt=module=grea.dev/server \
+  --go_out=. --go_opt=module=github.com/konanw/GREA/tools/server-go/framework \
+  --go-grpc_out=. --go-grpc_opt=module=github.com/konanw/GREA/tools/server-go/framework \
   grea/server/v1/server.proto grea/client/v1/client.proto grea/config/v1/options.proto

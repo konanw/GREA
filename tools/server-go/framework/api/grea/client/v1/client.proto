@@ -20,7 +20,7 @@ syntax = "proto3";
 
 package grea.client.v1;
 
-option go_package = "grea.dev/server/api/clientv1;clientv1";
+option go_package = "github.com/konanw/GREA/tools/server-go/framework/api/clientv1;clientv1";
 option csharp_namespace = "Grea.Client.V1";
 
 import "google/protobuf/any.proto";

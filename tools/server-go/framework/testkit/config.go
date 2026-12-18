@@ -3,8 +3,8 @@ package testkit
 import (
 	"time"
 
-	"grea.dev/server/config"
-	"grea.dev/server/kernel"
+	"github.com/konanw/GREA/tools/server-go/framework/config"
+	"github.com/konanw/GREA/tools/server-go/framework/kernel"
 )
 
 func mysqlTestConfig(dir string) *config.Config {

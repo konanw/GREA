@@ -12,7 +12,7 @@ import (
 	"google.golang.org/protobuf/types/descriptorpb"
 	"google.golang.org/protobuf/types/dynamicpb"
 
-	configv1 "grea.dev/server/api/configv1"
+	configv1 "github.com/konanw/GREA/tools/server-go/framework/api/configv1"
 )
 
 func field(name string, n int32, typ descriptorpb.FieldDescriptorProto_Type, typeName string, repeated bool, ext func(*descriptorpb.FieldOptions)) *descriptorpb.FieldDescriptorProto {

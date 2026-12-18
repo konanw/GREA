@@ -9,7 +9,7 @@ syntax = "proto3";
 
 package grea.config.v1;
 
-option go_package = "grea.dev/server/api/configv1;configv1";
+option go_package = "github.com/konanw/GREA/tools/server-go/framework/api/configv1;configv1";
 option csharp_namespace = "Grea.Config.V1";
 
 import "google/protobuf/descriptor.proto";

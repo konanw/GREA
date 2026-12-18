@@ -1102,7 +1102,7 @@ Re-check one item after a manual fix and merge it when every check passes.
 | `config-build` | `--schema` `--root` `--data` `--output` | `--csharp-out` |
 | `config-excel` | `direction` `--data` `--workbook` | — |
 | `framework-check` | `--project` | — |
-| `framework-sync` | `--project` | `--allow-dirty-source` |
+| `framework-sync` | `--project` | `--version` |
 | `generate` | `--spec` `--output` | — |
 | `inspect` | `--project` | — |
 | `local-bundle` | `--project` `--package` `--bundle` `--target` `--output` | — |

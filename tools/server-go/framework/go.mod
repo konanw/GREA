@@ -1,4 +1,4 @@
-module grea.dev/server
+module github.com/konanw/GREA/tools/server-go/framework
 
 go 1.26.0
 

@@ -7,11 +7,11 @@ import (
 
 	"google.golang.org/grpc/codes"
 
-	v1 "grea.dev/server/api/serverv1"
-	"grea.dev/server/kernel"
-	"grea.dev/server/services/world"
-	"grea.dev/server/store"
-	"grea.dev/server/testkit"
+	v1 "github.com/konanw/GREA/tools/server-go/framework/api/serverv1"
+	"github.com/konanw/GREA/tools/server-go/framework/kernel"
+	"github.com/konanw/GREA/tools/server-go/framework/services/world"
+	"github.com/konanw/GREA/tools/server-go/framework/store"
+	"github.com/konanw/GREA/tools/server-go/framework/testkit"
 )
 
 func TestReacquireNeedsTheCurrentExpiredLease(t *testing.T) {

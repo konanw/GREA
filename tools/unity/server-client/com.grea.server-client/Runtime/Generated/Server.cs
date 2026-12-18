@@ -164,8 +164,9 @@ namespace Grea.Server.V1 {
             "aXN0b3J5UmVwbHkykgEKB0dhdGV3YXkSPgoEUHVzaBIbLmdyZWEuc2VydmVy",
             "LnYxLlB1c2hSZXF1ZXN0GhkuZ3JlYS5zZXJ2ZXIudjEuUHVzaFJlcGx5EkcK",
             "CkRpc2Nvbm5lY3QSIS5ncmVhLnNlcnZlci52MS5EaXNjb25uZWN0UmVxdWVz",
-            "dBoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eUInWiVncmVhLmRldi9zZXJ2ZXIv",
-            "YXBpL3NlcnZlcnYxO3NlcnZlcnYxYgZwcm90bzM="));
+            "dBoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eUJIWkZnaXRodWIuY29tL2tvbmFu",
+            "dy9HUkVBL3Rvb2xzL3NlcnZlci1nby9mcmFtZXdvcmsvYXBpL3NlcnZlcnYx",
+            "O3NlcnZlcnYxYgZwcm90bzM="));
       descriptor = pbr::FileDescriptor.FromGeneratedCode(descriptorData,
           new pbr::FileDescriptor[] { global::Google.Protobuf.WellKnownTypes.TimestampReflection.Descriptor, global::Google.Protobuf.WellKnownTypes.EmptyReflection.Descriptor, global::Google.Protobuf.WellKnownTypes.AnyReflection.Descriptor, },
           new pbr::GeneratedClrTypeInfo(new[] {typeof(global::Grea.Server.V1.Outcome), }, null, new pbr::GeneratedClrTypeInfo[] {

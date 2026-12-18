@@ -17,9 +17,9 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/emptypb"
 
-	v1 "grea.dev/server/api/serverv1"
-	"grea.dev/server/config"
-	"grea.dev/server/kernel"
+	v1 "github.com/konanw/GREA/tools/server-go/framework/api/serverv1"
+	"github.com/konanw/GREA/tools/server-go/framework/config"
+	"github.com/konanw/GREA/tools/server-go/framework/kernel"
 )
 
 // ProbeResult is one isolation check against a peer's internal listener.

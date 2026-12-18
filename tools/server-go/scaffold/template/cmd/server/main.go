@@ -7,7 +7,7 @@
 package main
 
 import (
-	"grea.dev/server/stack"
+	"github.com/konanw/GREA/tools/server-go/framework/stack"
 
 	"__MODULE__/internal/game"
 )

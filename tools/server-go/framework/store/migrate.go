@@ -13,7 +13,7 @@ import (
 	"sort"
 	"strings"
 
-	"grea.dev/server/config"
+	"github.com/konanw/GREA/tools/server-go/framework/config"
 )
 
 // Migration is one versioned schema step. Statements may use the

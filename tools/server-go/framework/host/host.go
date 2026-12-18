@@ -18,9 +18,9 @@ import (
 
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 
-	"grea.dev/server/config"
-	"grea.dev/server/kernel"
-	"grea.dev/server/rpc"
+	"github.com/konanw/GREA/tools/server-go/framework/config"
+	"github.com/konanw/GREA/tools/server-go/framework/kernel"
+	"github.com/konanw/GREA/tools/server-go/framework/rpc"
 )
 
 // Component implements one role.

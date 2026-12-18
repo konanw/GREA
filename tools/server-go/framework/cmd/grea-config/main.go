@@ -12,7 +12,7 @@ import (
 	"fmt"
 	"os"
 
-	"grea.dev/server/configpack"
+	"github.com/konanw/GREA/tools/server-go/framework/configpack"
 )
 
 func main() {

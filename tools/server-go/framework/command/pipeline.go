@@ -11,9 +11,9 @@ import (
 	"google.golang.org/protobuf/types/known/anypb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	v1 "grea.dev/server/api/serverv1"
-	"grea.dev/server/kernel"
-	"grea.dev/server/store"
+	v1 "github.com/konanw/GREA/tools/server-go/framework/api/serverv1"
+	"github.com/konanw/GREA/tools/server-go/framework/kernel"
+	"github.com/konanw/GREA/tools/server-go/framework/store"
 )
 
 // Migrations creates the framework tables of the game owner.

@@ -28,8 +28,8 @@ import (
 	mysqldriver "github.com/go-sql-driver/mysql"
 	_ "modernc.org/sqlite"
 
-	"grea.dev/server/config"
-	"grea.dev/server/kernel"
+	"github.com/konanw/GREA/tools/server-go/framework/config"
+	"github.com/konanw/GREA/tools/server-go/framework/kernel"
 )
 
 type Dialect int

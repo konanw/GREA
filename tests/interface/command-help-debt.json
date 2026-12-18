@@ -288,8 +288,6 @@
   "server compose-plan": "$description !spec !output",
   "server config-build": "!schema !root !data !output csharp-out",
   "server config-excel": "!direction !data !workbook",
-  "server framework-check": "!project",
-  "server framework-sync": "!project allow-dirty-source",
   "server generate": "$description !spec !output",
   "server inspect": "$description !project",
   "server local-bundle": "!project !package !output",

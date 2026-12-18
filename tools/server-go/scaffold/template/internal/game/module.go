@@ -13,13 +13,13 @@ import (
 	"google.golang.org/protobuf/types/known/anypb"
 	"google.golang.org/protobuf/types/known/wrapperspb"
 
-	v1 "grea.dev/server/api/serverv1"
-	"grea.dev/server/command"
-	"grea.dev/server/config"
-	"grea.dev/server/services/chat"
-	"grea.dev/server/services/game"
-	"grea.dev/server/stack"
-	"grea.dev/server/store"
+	v1 "github.com/konanw/GREA/tools/server-go/framework/api/serverv1"
+	"github.com/konanw/GREA/tools/server-go/framework/command"
+	"github.com/konanw/GREA/tools/server-go/framework/config"
+	"github.com/konanw/GREA/tools/server-go/framework/services/chat"
+	"github.com/konanw/GREA/tools/server-go/framework/services/game"
+	"github.com/konanw/GREA/tools/server-go/framework/stack"
+	"github.com/konanw/GREA/tools/server-go/framework/store"
 )
 
 // State is one player's aggregate.

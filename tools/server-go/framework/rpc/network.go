@@ -29,8 +29,8 @@ import (
 	"google.golang.org/grpc/peer"
 	"google.golang.org/grpc/test/bufconn"
 
-	"grea.dev/server/config"
-	"grea.dev/server/kernel"
+	"github.com/konanw/GREA/tools/server-go/framework/config"
+	"github.com/konanw/GREA/tools/server-go/framework/kernel"
 )
 
 // Caller is the authenticated identity of the role on the other side.

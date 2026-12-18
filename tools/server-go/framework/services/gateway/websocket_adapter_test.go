@@ -8,8 +8,8 @@ import (
 
 	"google.golang.org/protobuf/types/known/anypb"
 
-	v1 "grea.dev/server/api/serverv1"
-	"grea.dev/server/command"
+	v1 "github.com/konanw/GREA/tools/server-go/framework/api/serverv1"
+	"github.com/konanw/GREA/tools/server-go/framework/command"
 )
 
 func TestLegacyCommandIDAndPayload(t *testing.T) {

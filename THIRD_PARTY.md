@@ -53,7 +53,7 @@ AssemblySanitizer 使用 [Mono.Cecil 0.11.6](https://github.com/jbevain/cecil)�
 
 ## Go 服务器框架
 
-`tools/server-go/framework`（`grea.dev/server`）的依赖由 `go.mod`/`go.sum` 固定，构建时从 Go 模块代理获取，源码不随 Git 分发。下表列出编译进框架二进制的模块（`go list -deps ./...` 去掉测试依赖），许可证按模块缓存中的许可文件核对：
+`tools/server-go/framework`（Go 模块 `github.com/konanw/GREA/tools/server-go/framework`）的依赖由 `go.mod`/`go.sum` 固定，构建时从 Go 模块代理获取，源码不随 Git 分发。下表列出编译进框架二进制的模块（`go list -deps ./...` 去掉测试依赖），许可证按模块缓存中的许可文件核对：
 
 | 模块 | 版本 | 许可 |
 | --- | --- | --- |

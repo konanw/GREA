@@ -8,11 +8,11 @@ import (
 	"google.golang.org/protobuf/types/known/anypb"
 	"google.golang.org/protobuf/types/known/wrapperspb"
 
-	v1 "grea.dev/server/api/serverv1"
-	"grea.dev/server/command"
-	"grea.dev/server/kernel"
-	"grea.dev/server/services/game"
-	"grea.dev/server/store"
+	v1 "github.com/konanw/GREA/tools/server-go/framework/api/serverv1"
+	"github.com/konanw/GREA/tools/server-go/framework/command"
+	"github.com/konanw/GREA/tools/server-go/framework/kernel"
+	"github.com/konanw/GREA/tools/server-go/framework/services/game"
+	"github.com/konanw/GREA/tools/server-go/framework/store"
 )
 
 // CounterState is the state of the conformance module.

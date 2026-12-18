@@ -8,9 +8,9 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	v1 "grea.dev/server/api/serverv1"
-	"grea.dev/server/command"
-	"grea.dev/server/kernel"
+	v1 "github.com/konanw/GREA/tools/server-go/framework/api/serverv1"
+	"github.com/konanw/GREA/tools/server-go/framework/command"
+	"github.com/konanw/GREA/tools/server-go/framework/kernel"
 )
 
 // CompatibilityMemo coalesces requests routed to a legacy owner and keeps a

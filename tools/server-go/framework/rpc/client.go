@@ -11,7 +11,7 @@ import (
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 	"google.golang.org/grpc/metadata"
 
-	"grea.dev/server/kernel"
+	"github.com/konanw/GREA/tools/server-go/framework/kernel"
 )
 
 // Clients owns one lazily connected client connection per target role for a

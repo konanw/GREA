@@ -11,11 +11,11 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 
-	v1 "grea.dev/server/api/serverv1"
-	"grea.dev/server/config"
-	"grea.dev/server/kernel"
-	"grea.dev/server/services/billing"
-	"grea.dev/server/store"
+	v1 "github.com/konanw/GREA/tools/server-go/framework/api/serverv1"
+	"github.com/konanw/GREA/tools/server-go/framework/config"
+	"github.com/konanw/GREA/tools/server-go/framework/kernel"
+	"github.com/konanw/GREA/tools/server-go/framework/services/billing"
+	"github.com/konanw/GREA/tools/server-go/framework/store"
 )
 
 // game prices every SKU at 600 XTS and counts grants; failing > 0 makes the

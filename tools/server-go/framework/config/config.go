@@ -18,7 +18,7 @@ import (
 	"strings"
 	"time"
 
-	"grea.dev/server/kernel"
+	"github.com/konanw/GREA/tools/server-go/framework/kernel"
 )
 
 // Profile selects the deployment form.

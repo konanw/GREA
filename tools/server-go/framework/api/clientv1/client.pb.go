@@ -26,11 +26,11 @@
 package clientv1
 
 import (
+	serverv1 "github.com/konanw/GREA/tools/server-go/framework/api/serverv1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	anypb "google.golang.org/protobuf/types/known/anypb"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
-	serverv1 "grea.dev/server/api/serverv1"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -1475,7 +1475,7 @@ const file_grea_client_v1_client_proto_rawDesc = "" +
 	"\n" +
 	"QueryOrder\x12!.grea.client.v1.QueryOrderRequest\x1a\x15.grea.server.v1.Order\x12H\n" +
 	"\bChatSend\x12\x1f.grea.client.v1.ChatSendRequest\x1a\x1b.grea.server.v1.ChatMessage\x12S\n" +
-	"\vChatHistory\x12\".grea.client.v1.ChatHistoryRequest\x1a .grea.server.v1.ChatHistoryReplyB8Z%grea.dev/server/api/clientv1;clientv1\xaa\x02\x0eGrea.Client.V1b\x06proto3"
+	"\vChatHistory\x12\".grea.client.v1.ChatHistoryRequest\x1a .grea.server.v1.ChatHistoryReplyBYZFgithub.com/konanw/GREA/tools/server-go/framework/api/clientv1;clientv1\xaa\x02\x0eGrea.Client.V1b\x06proto3"
 
 var (
 	file_grea_client_v1_client_proto_rawDescOnce sync.Once

@@ -1,8 +1,8 @@
 package rpc
 
 import (
-	v1 "grea.dev/server/api/serverv1"
-	"grea.dev/server/kernel"
+	v1 "github.com/konanw/GREA/tools/server-go/framework/api/serverv1"
+	"github.com/konanw/GREA/tools/server-go/framework/kernel"
 )
 
 func svc(name string) string          { return "/" + name + "/" }

@@ -11,6 +11,8 @@ from tempfile import TemporaryDirectory
 from grea.host.provider_tools import executable_or_install
 from grea.kernel.io import inside, safe, sha, write_json
 from .payload import promote
+from .server_framework import state as framework_state
+from .server_module import offline_environment
 
 
 GO_INPUTS = ("GoFiles", "CgoFiles", "CFiles", "CXXFiles", "MFiles", "HFiles",
@@ -25,25 +27,20 @@ def file_identity(path, root):
 
 
 def local_inputs(raw, root):
-    """Source files of the main module, plus the GREA server framework copy when go.mod replaces the
-    framework with it (the copy is checked against its lock before building). Any other local
-    replacement is mutable input and is refused."""
-    from .server_framework import COPY, MODULE
+    """Source files of the main module. go.mod and go.sum fix every other module, the GREA server framework
+    included; a local replacement is mutable input and is refused."""
     decoder = json.JSONDecoder()
     offset = 0
     files = {"go.mod"}
     if (root/"go.sum").is_file():
         files.add("go.sum")
-    framework = (root/COPY).resolve()
     while (offset := SPACE.match(raw, offset).end()) < len(raw):
         package, offset = decoder.raw_decode(raw, offset)
         module = package.get("Module") or {}
         replacement = module.get("Replace")
-        locked_copy = (replacement and module.get("Path") == MODULE and not replacement.get("Version")
-                       and Path(replacement.get("Dir", "")).resolve() == framework)
-        if replacement and not replacement.get("Version") and not locked_copy:
+        if replacement and not replacement.get("Version"):
             raise ValueError("Build input has a mutable local module replacement: " + module["Path"])
-        if module.get("Main") or locked_copy:
+        if module.get("Main"):
             directory = Path(package["Dir"]).relative_to(root)
             for field in GO_INPUTS:
                 files.update((directory/name).as_posix() for name in package.get(field) or [])
@@ -79,7 +76,7 @@ def linked_modules(run, binary):
     while (offset := SPACE.match(raw, offset).end()) < len(raw):
         module, offset = decoder.raw_decode(raw, offset)
         replacement = module.get("Replace") or {}
-        version = replacement.get("Version") or ("local copy" if replacement else module.get("Version", ""))
+        version = replacement.get("Version") or module.get("Version", "")
         modules.append(dict(module=module["Path"], version=version, dir=replacement.get("Dir") or module.get("Dir")))
     return modules
 
@@ -160,8 +157,7 @@ def build(project, package, output, platform=None, bundle=None):
     if target.exists() or target.is_relative_to(root) or root.is_relative_to(target):
         raise ValueError("Expected a new output directory outside the project")
     go = executable_or_install("go")
-    env = dict(os.environ, GOENV="off", GOFLAGS="", GOWORK="off", GOTOOLCHAIN="local",
-               GOPROXY="off", GOSUMDB="off", GONOPROXY="none", GOVCS="*:off", CGO_ENABLED="0")
+    env = offline_environment(GOENV="off", CGO_ENABLED="0")
     for name in ("GOOS", "GOARCH"):
         env.pop(name, None)
     if platform:
@@ -176,12 +172,9 @@ def build(project, package, output, platform=None, bundle=None):
             raise ValueError(f"Go {args[0]} failed: {result.stderr.strip()[-4000:]}")
         return result.stdout
 
-    from .server_framework import LOCK, check as framework_check
-    if (root/LOCK).is_file():
-        lock_state = framework_check(root)
-        if lock_state["status"] != "ok":
-            raise ValueError("The GREA server framework copy differs from its lock: " +
-                             ", ".join((lock_state["modified"] + lock_state["missing"] + lock_state["extra"])[:5]))
+    framework = framework_state(root)
+    if framework["state"] == "old_copy":
+        raise ValueError(framework["issues"][0]["detail"])
     os_name, architecture = run("env", "GOOS", "GOARCH", timeout=10).split()
     toolchain = run("version", timeout=10).strip()
     if run("list", "-mod=readonly", "-f", "{{.Name}}", package).strip() != "main":
@@ -200,7 +193,7 @@ def build(project, package, output, platform=None, bundle=None):
         payload = copy_bundle(root, bundle, staged/"bundle") if bundle else None
         receipt = dict(schemaVersion=1, status="built_candidate", platform=os_name, architecture=architecture,
                        package=package, toolchain=toolchain, binary=file_identity(staged/filename, staged),
-                       notices=notices,
+                       notices=notices, framework=framework["version"],
                        sourceFiles=inputs, sourceSha256=sha(json.dumps(inputs, sort_keys=True).encode()),
                        networkAccess="disabled", integration="not_run")
         if payload is not None:

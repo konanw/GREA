@@ -20,11 +20,11 @@ import (
 	"google.golang.org/protobuf/types/known/emptypb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	v1 "grea.dev/server/api/serverv1"
-	"grea.dev/server/config"
-	"grea.dev/server/kernel"
-	"grea.dev/server/rpc"
-	"grea.dev/server/store"
+	v1 "github.com/konanw/GREA/tools/server-go/framework/api/serverv1"
+	"github.com/konanw/GREA/tools/server-go/framework/config"
+	"github.com/konanw/GREA/tools/server-go/framework/kernel"
+	"github.com/konanw/GREA/tools/server-go/framework/rpc"
+	"github.com/konanw/GREA/tools/server-go/framework/store"
 )
 
 // Provider verifies one kind of credential and returns a stable account key.

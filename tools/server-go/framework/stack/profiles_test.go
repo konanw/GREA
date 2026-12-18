@@ -14,12 +14,12 @@ import (
 
 	_ "github.com/go-sql-driver/mysql"
 
-	clientv1 "grea.dev/server/api/clientv1"
-	"grea.dev/server/config"
-	"grea.dev/server/host"
-	"grea.dev/server/kernel"
-	"grea.dev/server/rpc"
-	"grea.dev/server/testkit"
+	clientv1 "github.com/konanw/GREA/tools/server-go/framework/api/clientv1"
+	"github.com/konanw/GREA/tools/server-go/framework/config"
+	"github.com/konanw/GREA/tools/server-go/framework/host"
+	"github.com/konanw/GREA/tools/server-go/framework/kernel"
+	"github.com/konanw/GREA/tools/server-go/framework/rpc"
+	"github.com/konanw/GREA/tools/server-go/framework/testkit"
 )
 
 // GREA_TEST_REDIS is host:port of a disposable Redis server.

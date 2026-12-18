@@ -13,10 +13,10 @@ import (
 	"syscall"
 	"time"
 
-	"grea.dev/server/config"
-	"grea.dev/server/kernel"
-	"grea.dev/server/rpc"
-	"grea.dev/server/store"
+	"github.com/konanw/GREA/tools/server-go/framework/config"
+	"github.com/konanw/GREA/tools/server-go/framework/kernel"
+	"github.com/konanw/GREA/tools/server-go/framework/rpc"
+	"github.com/konanw/GREA/tools/server-go/framework/store"
 )
 
 // Main is the command line of a game server binary. Every game binary
