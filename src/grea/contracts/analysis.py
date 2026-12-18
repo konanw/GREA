@@ -87,6 +87,8 @@ DOCUMENT = {
         # What this run did not cover, why, and what to give to cover it.
         coverage={"type": "array", "items": closed(["item", "reason", "need"], item=_TEXT, reason=_TEXT, need=_TEXT)},
         overview={"type": "array", "items": _TEXT},
+        # Configs declared in the game code and loaded at run time, and data assets of the bundles.
+        configs={"type": ["object", "null"]},
         # Small pictures taken from the package, such as the app icon, embedded in the report.
         media={"type": "array", "items": closed(["id", "kind", "mime", "data", "evidence"], id=_TEXT,
                                                  kind={"enum": ["icon", "screenshot"]}, mime=_TEXT, data=_TEXT,

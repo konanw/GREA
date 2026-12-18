@@ -91,7 +91,7 @@ Most assets of a mini game are downloaded from a server after it starts. Give th
 uv run grea workflow analyze --source ./packages --remote ./gamecaches --output outputs/game-analysis
 ```
 
-The report also analyses the game's own code: the number and size of its classes, a list of systems derived from the class names, the network layer and the number of messages, and the platform APIs and third-party libraries it calls. What the engine itself brings is named once, with the engine. The report states conclusions only; what was not covered is summed up at the end with the reason and the material that would cover it. How each conclusion was derived, and where its evidence is, stays in `analysis.json`.
+The report also analyses the game's own code: the number and size of its classes, a list of systems derived from the class names, the network layer and the number of messages, the platform APIs and third-party libraries it calls, and the configs its code declares and downloads at run time (which of them the given material holds, and in what format). What the engine itself brings is named once, with the engine. The report states conclusions only; what was not covered is summed up at the end with the reason and the material that would cover it. How each conclusion was derived, and where its evidence is, stays in `analysis.json`.
 
 Unity and Cocos Creator are counted in full; LayaAir and Egret are only identified for now. Unity counts come from the object tables of the asset files without reading object contents, so the number of UI texts is unknown. An encrypted WeChat package stops with the command that decrypts it.
 

@@ -54,6 +54,7 @@ def issue(code, message, **extra):
 # Creator parts every build carries; they are reported with the engine, not as findings of the game.
 COCOS_DEFAULTS = ("language.typescript", "resource-loading.cocos-bundle", "animation.particle-cocos", "language.javascript",
                   "packing.cocos-bundle", "network.websocket")
+FORMATS = {"json": "JSON", "text": "文本", "protobuf-descriptor": "protobuf 描述", "encoded": "编码过"}
 MINIGAME_RULES = ("sdk.ads.wechat", "sdk.payment.wechat-minigame", "sdk.login.wechat-minigame", "sdk.ads.bytedance-minigame")
 # What to give so that an uncovered item is covered next time.
 NEEDS = {"COCOS_BUNDLES_REMOTE": "用 --remote 给出远程资源缓存（微信 gamecaches 目录、URL 索引文件）或 CDN 镜像目录",
@@ -663,7 +664,27 @@ class Scan:
                 counts, _ = cocos_files.kind_counts(row["types"])
                 counts["image"] = cocos_files.images(counts)
                 row["counts"] = dict(counts)
+            for item in row.get("data", []):
+                self.locate_data(row, item)
         self.bundles = rows
+
+    def locate_data(self, bundle, item):
+        """Size and format of one data asset (JsonAsset, TextAsset, BufferAsset) where its file can be found."""
+        found = None
+        if bundle["where"] == "package":
+            found = next((m for m in self.package.members if item["uuid"] in m.path and "/native/" in "/" + m.path), None)
+            raw = found.read() if found else None
+        else:
+            _, server, _ = self.facts.get("remoteBundles", ([], None, None))
+            prefix = (server or "").rstrip("/") + f"/remote/{bundle['name']}/native/"
+            urls = sorted((url for url in self.remote.files if item["uuid"] in url and "/native/" in url),
+                          key=lambda url: not url.startswith(prefix))
+            found = urls[0] if urls else None
+            raw = self.remote.files[found][0].read_bytes() if found else None
+        if raw is not None:
+            item.update(bytes=len(raw), format=cocos_files.sniff(raw))
+        elif item["type"] in ("cc.JsonAsset", "cc.TextAsset"):
+            item["format"] = "json" if item["type"] == "cc.JsonAsset" else "text"  # kept inside the import file
 
     # -- conclusions -----------------------------------------------------------------------------------------------
 
@@ -865,6 +886,7 @@ class Scan:
 
     def scale(self, engine):
         kind = engine["value"]
+        self.facts["configs"] = self.configs()
         self.code_metrics()
         self.protocols()
         if kind == "unity":
@@ -873,6 +895,22 @@ class Scan:
             self.cocos_scale()
         else:
             self.file_scale(kind)
+        self.config_metric()
+
+    def config_metric(self):
+        """One config line that counts what the code declares and what the bundles keep as data."""
+        summary = self.facts.get("configs")
+        if not summary:
+            return
+        old = next((row for row in self.metrics if row["id"] == "config"), None)
+        if old:
+            self.metrics.remove(old)
+        exact = not summary["declared"] or summary["obtained"] == summary["declared"]
+        evidence = [self.cite(row["module"], "config-declaration") for row in summary["groups"][:3]]
+        self.metric("config", "config", "配置", count=summary["total"], bytes=summary["obtainedBytes"] or None,
+                    basis="exact" if summary["declared"] else "estimate", confidence="high" if exact else "medium",
+                    method=self.config_sentence(summary), evidence=evidence,
+                    breakdown={key: value for key, value in summary.items() if key != "obtainedFiles"})
 
     def code_metrics(self):
         if "il2cpp" in self.facts:
@@ -950,10 +988,12 @@ class Scan:
         encoders = [row for row in encoders if row[1]]
         if encoders:
             sources.append((sum(n for _, n in encoders), "medium", "protobuf.js 静态代码中的 encode 函数", [location for location, _ in encoders[:3]]))
+        definitions = (self.facts.get("configs") or {}).get("protocolFiles") or []
         messages = ((self.facts.get("game") or {}).get("network") or {}).get("messages") or {}
         if messages.get("count"):
             functions = "、".join(messages["functions"]) or "处理函数名"
-            sources.append((messages["count"], "medium", f"游戏代码里按消息号收发的调用（{functions}）",
+            note = "；另有协议定义文件 " + "、".join(f"{row['path']}（{FORMATS.get(row.get('format'), '未取得')}）" for row in definitions) if definitions else ""
+            sources.append((messages["count"], "medium", f"游戏代码里按消息号收发的调用（{functions}）{note}",
                             [location for location, kind in self.regions.items() if kind == "game"][:1]))
         names = sorted({token for token in self.tokens if PROTOCOL_NAME.fullmatch(token)})
         serializer = [item["name"] for item in self.stack if item["id"] in SERIALIZERS]
@@ -971,7 +1011,8 @@ class Scan:
                     method=method, evidence=[self.cite(location, "protocol") for location in locations],
                     breakdown={row[2]: row[0] for row in sources} | ({"examples": names[:10]} if names else {})
                     | ({"sent": messages.get("sent"), "registered": messages.get("registered"), "range": messages.get("range")}
-                       if messages.get("count") else {}))
+                       if messages.get("count") else {})
+                    | ({"definitionFiles": definitions} if definitions else {}))
 
     def unity_scale(self):
         state = self.unity_state
@@ -1167,7 +1208,7 @@ class Scan:
                     engine=with_engine, platform=self.platform, stack=unique, scale=self.metrics,
                     volumes=[dict(row, label=LABELS.get(row["kind"], row["kind"])) for row in self.census.as_rows()],
                     evidence=self.evidence, followUps=self.follow, media=self.media,
-                    bundles=self.bundles, sizes=self.sizes(source), game=self.facts.get("game"),
+                    bundles=self.bundles, sizes=self.sizes(source), game=self.facts.get("game"), configs=self.facts.get("configs"),
                     coverage=self.not_covered(), overview=self.overview(with_engine, source),
                     limitations=["只读原包里的文件和声明，不运行游戏；运行后下载的内容不在统计内。",
                                  "技术栈按类名、文件名和字符串识别，存在只说明包里带着它，不说明游戏实际使用。",
@@ -1175,6 +1216,72 @@ class Scan:
                                  *(f"跳过的条目：{', '.join(self.package.skipped[:5])}" for _ in [0] if self.package.skipped)],
                     sections=dict(captures=dict(status="not_run"), gameplay=dict(status="not_run")))
 
+
+    def configs(self):
+        """Every config of the game: declared in its code and loaded at run time, or kept as data in a bundle."""
+        declared = ((self.facts.get("game") or {}).get("configs") or {})
+        names = declared.get("declared") or []
+        _, server, _ = self.facts.get("remoteBundles", ([], None, None))
+        obtained, formats, size = [], Counter(), 0
+        templates = declared.get("urls") or []
+        for name in names:
+            for template in templates or [dict(folder="", extension="")]:
+                suffix = f"/{template['folder']}{name}{template['extension']}"
+                urls = [url for url in self.remote.files if url.split("?", 1)[0].endswith(suffix)]
+                if not urls:
+                    continue
+                url = sorted(urls, key=lambda url: not (server and url.startswith(server)))[0]
+                path, known = self.remote.files[url]
+                raw = path.read_bytes()
+                obtained.append(dict(name=name, url=url, bytes=len(raw), format=cocos_files.sniff(raw)))
+                formats[obtained[-1]["format"]] += 1
+                size += len(raw)
+                break
+        data = [dict(item, bundle=bundle["name"]) for bundle in self.bundles for item in bundle.get("data", [])]
+        configs = [item for item in data if item["role"] == "config"]
+        protocols = [item for item in data if item["role"] == "protocol"]
+        stems = {item["path"].rsplit("/", 1)[-1] for item in configs + protocols}
+        same = sorted(stems & set(names))
+        if not names and not data:
+            return None
+        total = len(set(names) | {item["path"] for item in configs if item["path"].rsplit("/", 1)[-1] not in names})
+        summary = dict(total=total, declared=len(names), groups=declared.get("groups", []), templates=templates,
+                       bundleFolders=declared.get("bundleFolders", []), obtained=len(obtained), obtainedBytes=size,
+                       formats=dict(formats), obtainedFiles=obtained[:200],
+                       bundleData=dict(json=sum(1 for item in configs if item["type"] != "cc.BufferAsset"),
+                                       binary=sum(1 for item in data if item["type"] == "cc.BufferAsset"),
+                                       protocols=len(protocols), sameAsDeclared=same, other=sum(1 for item in data if item["role"] == "other")),
+                       protocolFiles=[dict(path=item["path"], bundle=item["bundle"], bytes=item.get("bytes"), format=item.get("format"))
+                                      for item in protocols],
+                       encoded=sum(1 for item in obtained if item["format"] == "encoded"),
+                       dataEncoded=sum(1 for item in data if item.get("format") == "encoded"))
+        return summary
+
+    def config_sentence(self, summary):
+        parts = [f"配置共 {summary['total']} 个"]
+        if summary["declared"]:
+            where = "、".join(f"{row['folder']}<名字>{row['extension']}" for row in summary["templates"]) or "运行时加载"
+            parts.append(f"配置 {summary['declared']} 个由代码声明，运行时从 CDN 下载（{where}）；给出的材料里取得 {summary['obtained']} 个"
+                         + (f"（{_mb(summary['obtainedBytes'])}，" + "、".join(f"{FORMATS.get(k, k)} {v}" for k, v in summary["formats"].items()) + "）"
+                            if summary["obtained"] else ""))
+        data = summary["bundleData"]
+        extra = []
+        if data["json"]:
+            extra.append(f"JSON 与文本 {data['json']} 个")
+        if data["binary"]:
+            notes = []
+            if data["protocols"]:
+                notes.append(f"其中 {data['protocols']} 个是协议定义")
+            if data["sameAsDeclared"]:
+                notes.append(f"{len(data['sameAsDeclared'])} 个与代码声明的配置同名")
+            extra.append(f"二进制 {data['binary']} 个" + (f"（{'，'.join(notes)}）" if notes else ""))
+        if extra:
+            parts.append("另有资源包里 " + "、".join(extra))
+        if summary["encoded"]:
+            parts.append(f"取得的运行时配置中 {summary['encoded']} 个编码过，无法直接读取")
+        if summary["dataEncoded"]:
+            parts.append(f"资源包里的 {summary['dataEncoded']} 个二进制文件编码过，无法直接读取")
+        return "：".join(parts[:2]) + ("；" + "；".join(parts[2:]) if len(parts) > 2 else "") + "。"
 
     # -- summaries for the report -----------------------------------------------------------------------------------
 
@@ -1242,6 +1349,18 @@ class Scan:
                 rows.append(dict(item="；".join(map(str, (row.get("details") or {}).get("packages")
                                                       or (row.get("details") or {}).get("roots") or [])) or row["code"],
                                  reason=row["message"], need=NEEDS[row["code"]]))
+        configs = self.facts.get("configs") or {}
+        if configs.get("declared") and configs["obtained"] < configs["declared"]:
+            rows.append(dict(item=f"运行时配置 {configs['declared'] - configs['obtained']} 个",
+                             reason=f"代码声明了 {configs['declared']} 个，给出的材料里只有 {configs['obtained']} 个",
+                             need="用 --remote 给出含这些配置文件的缓存、索引或 CDN 镜像"))
+        if configs.get("encoded") or configs.get("dataEncoded"):
+            rows.append(dict(item=f"配置内容（{configs['encoded'] + configs['dataEncoded']} 个文件）", reason="文件编码过，无法直接读取",
+                             need="解码方式因游戏而异，以后由项目通过 GREA_CODE_EXTENSIONS 扩展"))
+        for item in configs.get("protocolFiles") or []:
+            if item.get("format") in (None, "encoded"):
+                rows.append(dict(item=f"协议定义 {item['path']}", reason="文件编码过，看不出格式" if item.get("format") else "给出的材料里没有这个文件",
+                                 need="解码方式以后由项目通过 GREA_CODE_EXTENSIONS 扩展；消息数暂取代码里的统计"))
         minigame = "minigame" in self.platform
         for field, label in (("packageName", "包名或 AppID"), ("versionName", "版本号")):
             if self.platform.get(field, {}).get("basis") == "unknown" and minigame:
@@ -1289,6 +1408,8 @@ class Scan:
                   if id in metric and metric[id]["count"]]
         if counts:
             lines.append("资源：" + "、".join(f"{label} {count:,}" for label, count in counts) + "。")
+        if self.facts.get("configs"):
+            lines.append(self.config_sentence(self.facts["configs"]))
         if game and game["systems"]:
             main = [row for row in game["systems"] if row["name"] != game_code.FRAMEWORK][:8]
             lines.append("主要系统：" + "、".join(f"{row['name']}（{row['classes']} 个类）" for row in main) + "。")

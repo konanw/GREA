@@ -98,6 +98,12 @@ CALL = re.compile(r"\.(\w+)\(\s*(\d{3,6})\s*[,)]")
 SENDING = re.compile(r"(?i)^(send|req|request|rpc|emit|ask)\w*$|^\w*(send|req|request|rpc)\w*$|^\w*(net|msg|proto|cmd)$")
 REGISTERING = re.compile(r"(?i)^(reg|register|listen|handle|bind|on|add|sub)\w*(net|msg|proto|cmd|handler|listener)\w*$|^(reg|listen)\w*$")
 HANDLER = re.compile(r"[.,{]\s*([a-zA-Z]{1,6})(\d{4,6})\s*[=:]\s*function")
+CONFIG_NAME = re.compile(r"(?i)^[a-z][\w/.-]{0,80}?(_cfg|_config|_conf|_table|_tbl|cfg|config|conf)$|^(cfg|config|configs|conf)/[\w/.-]+$")
+STRINGS = re.compile(r'\[\s*"[^"\\\n]{1,80}"(?:\s*,\s*"[^"\\\n]{1,80}"){2,}\s*\]')
+ARRAY_NAME = re.compile(r'(?:\(\s*"(\w+)"\s*,|(\w+)\s*[=:])\s*$')
+CONFIG_USE = re.compile(r'\.(get\w*(?:Cfg|Config|Conf|Table)\w*|\w*(?:Cfg|Config)Data)\(\s*"([\w/.-]{2,80})"')
+CONFIG_URL = re.compile(r'"([\w./-]*(?:config|cfg|conf|table)s?/)"\s*\+\s*[\w.$]+\s*\+\s*"(\.\w{2,5})')
+CONFIG_BUNDLE = re.compile(r'\.load\w*\(\s*[\w.$]+\s*,\s*"([\w/]*(?:config|cfg|conf)s?/)"\s*\+')
 NAMED = re.compile(r"\.(\w*(?:[Ss]end|[Rr]equest|[Rr]pc)\w*)\(\s*\"([A-Za-z][\w.]{2,40})\"\s*,")
 
 
@@ -198,7 +204,7 @@ def analyse(texts):
                  for system in sorted(systems, key=lambda key: (-len(systems[key]), order.index(key)))],
         unclassified=[dict(prefix=prefix, classes=len(rows), examples=rows[:8])
                       for prefix, rows in sorted(unclassified.items(), key=lambda item: (-len(item[1]), item[0]))],
-        network=network(game_text, other_text), platform=platform(game_text, other_text, names),
+        network=network(game_text, other_text), platform=platform(game_text, other_text, names), configs=configs(game_text),
         libraries=libraries(game_text, other_text),
         modules=dict(Counter(kind for (_, kind, _, _, _), _ in pieces)))
 
@@ -238,6 +244,29 @@ def network(game_text, other_text):
                 messages=dict(count=len(ids) + len(named), ids=len(ids), sent=len(sent), registered=len(registered),
                               handlers=len(handled), named=len(named), functions=dict(functions.most_common(6)),
                               range=[min(ids), max(ids)] if ids else None, examples=sorted(ids)[:12] + sorted(named)[:6]))
+
+
+def configs(game_text):
+    """Configs the game declares in its code: string tables of config names, the names it reads, and the address
+    patterns it loads them from (for example ``"config/" + name + ".bin"``)."""
+    groups, used, urls, bundles = [], set(), set(), set()
+    for location, text in game_text:
+        for match in STRINGS.finditer(text):
+            values = re.findall(r'"([^"]+)"', match.group(0))
+            if sum(bool(CONFIG_NAME.match(value)) for value in values) < 0.8 * len(values):
+                continue
+            label = ARRAY_NAME.search(text, max(0, match.start() - 60), match.start())
+            groups.append(dict(name=(label and (label.group(1) or label.group(2))) or location.rsplit("#", 1)[-1],
+                               module=location.rsplit("#", 1)[-1], names=values))
+        used.update(name for _, name in CONFIG_USE.findall(text))
+        urls.update((folder.lstrip("/"), extension) for folder, extension in CONFIG_URL.findall(text))
+        bundles.update(folder.lstrip("/") for folder in CONFIG_BUNDLE.findall(text))
+    declared = sorted({name for group in groups for name in group["names"]})
+    return dict(declared=declared, groups=[dict(name=group["name"], module=group["module"], count=len(set(group["names"])))
+                                           for group in groups],
+                used=len(used), usedNotDeclared=sorted(used - set(declared))[:50],
+                urls=[dict(folder=folder, extension=extension) for folder, extension in sorted(urls)],
+                bundleFolders=sorted(bundles))
 
 
 def platform(game_text, other_text, names):

@@ -689,6 +689,12 @@
         "type": "string"
       }
     },
+    "configs": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
     "media": {
       "type": "array",
       "items": {

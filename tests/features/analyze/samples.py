@@ -430,6 +430,7 @@ def remote_minigame(folder):
     return folder
 
 
+CONFIGS = ("item_cfg", "hero_cfg", "shop_cfg", "mail_cfg", "server_cfg")
 GAME_CLASSES = ("MonthlyCardView", "ArenaBattleView", "wishrecruitpop", "TalentTreeView", "BaseView", "zzqxpanel", "zzqxitem")
 
 
@@ -446,6 +447,10 @@ def creator3_code():
     sdk = ('define("wechat_sdk/sdk.js", function(require, module, exports){ wx.login({}); wx.shareAppMessage({});'
            ' function hex_md5(s){return s;} });\n')
     engine = 'define("cocos-js/cc.js", function(require, module, exports){ var w=new WebSocket(u); });\n'
+    names = ",".join(f'"{name}"' for name in CONFIGS)
+    chunks.append(f'System.register("chunks:///_virtual/cfgconst.ts",["cc"],(function(e){{return{{execute:function(){{'
+                  f'n._RF.push({{}},"c0000xxxxxxxxxxxxxxxxx","cfgconst",void 0);e("ALL_CFG",[{names}]);'
+                  f'var u=base+"versions/"+v+"/config/"+name+".bin?v="+v;n._RF.pop()}}}}}}));\n')
     return (engine + network + sdk + 'define("src/chunks/bundle.js", function(require, module, exports){\n'
             + "".join(chunks) + "});\n").encode()
 
@@ -466,10 +471,12 @@ def remote_cache(folder, server):
     entries = {}
     files = {f"{server}remote/main/config.a1b2c.json": creator3_config(
                  [("ui/shop", "cc.Prefab"), ("ui/hero", "cc.Prefab"), ("ui/icon/spriteFrame", "cc.SpriteFrame"),
-                  ("ui/icon", "cc.ImageAsset"), ("spine/hero", "sp.SkeletonData"), ("bgm", "cc.AudioClip")],
+                  ("ui/icon", "cc.ImageAsset"), ("spine/hero", "sp.SkeletonData"), ("bgm", "cc.AudioClip"),
+                  ("config/server_cfg", "cc.BufferAsset"), ("proto/net_protocol", "cc.BufferAsset"), ("text/terms", "cc.JsonAsset")],
                  scenes=("db://assets/main.scene",)),
              server.replace("1.0.3", "1.0.2") + "remote/main/config.99999.json": creator3_config([("old", "cc.Prefab")]),
-             f"{server}remote/main/native/ab/abc.mp3": b"ID3" + bytes(100)}
+             f"{server}remote/main/native/ab/abc.mp3": b"ID3" + bytes(100),
+             f"{server}remote/main/native/b0/b00070000-0000-4000-8000-000000000000.abcde.bin": bytes(range(256)) * 4}
     folder.mkdir(parents=True)
     for index, (url, data) in enumerate(files.items()):
         name = f"main/{1000 + index}.bin"
@@ -477,6 +484,16 @@ def remote_cache(folder, server):
         (folder / name).write_bytes(data)
         entries[url] = {"bundle": "main", "url": "wxfile://usr/gamecaches/" + name}
     (folder / "cacheList.json").write_text(json.dumps({"files": entries, "version": "1.0"}), encoding="utf-8")
+    return folder
+
+
+def config_index(folder, server):
+    """A JSON index of downloaded runtime configs: two of the declared five, one JSON and one encoded."""
+    folder.mkdir(parents=True)
+    (folder / "item_cfg.bin").write_bytes(json.dumps({"1": {"name": "Sample"}}).encode())
+    (folder / "hero_cfg.bin").write_bytes(bytes(range(256)) * 8)
+    rows = [dict(url=f"{server}config/{name}.bin?v=1", path=f"{name}.bin") for name in ("item_cfg", "hero_cfg")]
+    (folder / "url-map.json").write_text(json.dumps({"files": rows}), encoding="utf-8")
     return folder
 
 

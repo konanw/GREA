@@ -175,13 +175,48 @@ def config_tables(raw, version=None):
             return dict(error=f"{type(error).__name__}: {error}"[:200])
     config = bundle.config
     types = config.get("types") or []
-    counted = Counter()
-    for entry in (config.get("paths") or {}).values():
+    counted, data = Counter(), []
+    for key, entry in (config.get("paths") or {}).items():
         if isinstance(entry, list) and len(entry) >= 2 and isinstance(entry[1], int) and 0 <= entry[1] < len(types):
             counted[types[entry[1]]] += 1
+            if types[entry[1]] in DATA_TYPES and str(key).isdigit() and int(key) < len(bundle.keys):
+                data.append(dict(path=str(entry[0]), type=types[entry[1]], uuid=str(bundle.keys[int(key)]),
+                                 role=data_role(str(entry[0]), types[entry[1]])))
     natives = (config.get("versions") or {}).get("native") or []
     return dict(assets=len(bundle.keys), scenes=len(config.get("scenes") or {}), natives=len(natives) // 2,
-                packs=len(config.get("packs") or {}), types=dict(counted))
+                packs=len(config.get("packs") or {}), types=dict(counted), data=data)
+
+
+DATA_TYPES = ("cc.JsonAsset", "cc.TextAsset", "cc.BufferAsset")
+PROTOCOL_WORDS = re.compile(r"(?i)(^|[/_.-])(proto|protos|protocol|protobuf|pb|message|messages|msgdef)([/_.-]|$)")
+CONFIG_WORDS = re.compile(r"(?i)(^|[/_.-])(config|configs|cfg|conf|table|tables|data|json|i18n|lang|language|text|texts|locale)([/_.-]|$)")
+
+
+def data_role(path, kind):
+    """What a data asset is, judged by its path: a protocol definition, a config, or other data."""
+    if PROTOCOL_WORDS.search(path):
+        return "protocol"
+    if CONFIG_WORDS.search(path) or kind in ("cc.JsonAsset", "cc.TextAsset"):
+        return "config"
+    return "other"
+
+
+def sniff(raw):
+    """Format of a data file from its first bytes: json, text, protobuf-descriptor or encoded (not directly readable)."""
+    head = raw[:4096]
+    stripped = head.lstrip()
+    if stripped[:1] in (b"{", b"["):
+        try:
+            json.loads(raw)
+            return "json"
+        except (ValueError, UnicodeError):
+            pass
+    if b".proto" in head and head[:1] == b"\n":
+        return "protobuf-descriptor"
+    text = head.decode("utf-8", errors="replace")
+    if sum(ch != "\ufffd" and (ch.isprintable() or ch in "\r\n\t") for ch in text) >= 0.95 * max(1, len(text)):
+        return "text"
+    return "encoded"
 
 
 def images(counts):

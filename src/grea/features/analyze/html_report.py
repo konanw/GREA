@@ -214,12 +214,14 @@ def scale(analysis, evidence):
     if not analysis:
         return None
     has_game = any(row["id"] == "code.game" for row in analysis["scale"])
-    rows = [(row["label"], f"{row['count']:,}", size(row["bytes"])) for row in analysis["scale"]
+    explained = ("config", "protocols")  # rows whose number needs its sentence
+    rows = [(row["label"], f"{row['count']:,}", size(row["bytes"]), row["method"] if row["id"] in explained else "")
+            for row in analysis["scale"]
             if row["basis"] != "unknown" and row["count"] and row["id"] != "systems" and not (has_game and row["id"] == "code.js")]
     parts, md = [], []
     if rows:
-        parts.append(table(["项目", "数量", "体积"], [(e(a), b, c) for a, b, c in rows], numeric=(1, 2)))
-        md += md_table(["项目", "数量", "体积"], rows)
+        parts.append(table(["项目", "数量", "体积", "说明"], [(e(a), b, c, e(d)) for a, b, c, d in rows], numeric=(1, 2)))
+        md += md_table(["项目", "数量", "体积", "说明"], rows)
     sizes = analysis.get("sizes") or {}
     volume = [("包内", size(sizes.get("package")))]
     if sizes.get("firstPackage"):

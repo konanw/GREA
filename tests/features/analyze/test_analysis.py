@@ -202,7 +202,8 @@ class Packages(unittest.TestCase):
         samples.wxapkg(folder / "_src_.wxapkg", {"src/settings.json": json.dumps(settings).encode(),
                                                  "src/game.js": samples.creator3_code()})
         cache = samples.remote_cache(self.root / "gamecaches", settings["server"])
-        document = analyse(folder, remote=[cache])
+        index = samples.config_index(self.root / "configs", settings["server"])
+        document = analyse(folder, remote=[cache, index / "url-map.json"])
         Draft202012Validator(DOCUMENT).validate(document)
         bundles = {row["name"]: row for row in document["bundles"]}
         self.assertEqual((bundles["main"]["where"], bundles["resources"]["where"]), ("remote", "missing"))
@@ -212,11 +213,20 @@ class Packages(unittest.TestCase):
         self.assertEqual(metric(document, "prefab")["basis"], "estimate")  # one bundle is not covered
         self.assertIn("资源包 resources", [row["item"] for row in document["coverage"]])
         game = document["game"]
-        self.assertEqual(game["classes"], len(samples.GAME_CLASSES))
+        self.assertEqual(game["classes"], len(samples.GAME_CLASSES) + 1)  # and the config table module
+        configs = document["configs"]
+        self.assertEqual((configs["declared"], configs["obtained"], configs["formats"]), (5, 2, {"json": 1, "encoded": 1}))
+        self.assertEqual(configs["templates"], [dict(folder="config/", extension=".bin")])
+        self.assertEqual(configs["bundleData"]["protocols"], 1)
+        self.assertEqual(configs["bundleData"]["sameAsDeclared"], ["server_cfg"])
+        self.assertEqual(configs["protocolFiles"][0]["format"], "encoded")
+        self.assertEqual(metric(document, "config")["count"], 6)  # five declared and one JSON asset of a bundle
+        self.assertIn("配置共 6 个：配置 5 个由代码声明", metric(document, "config")["method"])
+        self.assertIn("运行时配置 3 个", [row["item"] for row in document["coverage"]])
         systems = {row["name"]: row["classes"] for row in game["systems"]}
         self.assertEqual((systems["月卡与特权"], systems["战斗"], systems["招募与抽卡"], systems["装备与养成"]), (1, 1, 1, 1))
         self.assertEqual(systems["界面框架与通用组件"], 1)
-        self.assertEqual([row["prefix"] for row in game["unclassified"]], ["zzqxitem", "zzqxpanel"])
+        self.assertEqual([row["prefix"] for row in game["unclassified"]], ["cfgconst", "zzqxitem", "zzqxpanel"])
         messages = game["network"]["messages"]
         self.assertEqual((messages["count"], messages["sent"], messages["registered"]), (3, 2, 1))
         self.assertEqual([row["module"] for row in game["network"]["transports"] if row["code"] != "engine"], ["src/assets/libs/netcore.js"])
