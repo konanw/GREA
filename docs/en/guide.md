@@ -119,7 +119,7 @@ Measured on an Apple M5 Pro: for a project with 58 first-level features and 898 
 
 ### Gameplay, art, monetization and competitors
 
-After the scan, `workflow analyze` also extracts the gameplay evidence: interface text of the Prefabs and scenes, Chinese strings in the code, the names and fields of the config tables, products that carry a price, the systems named in text and names (first purchase, monthly card, battle pass, gacha, arena, guild and so on), stages and play-mode entries, and the pictures of the package by part (UI, scene, icon, character, effect) with their sizes, dominant colours and contact sheets. Screenshots or recording frames can be given with `--screens`:
+After the scan, `workflow analyze` also extracts the gameplay evidence: interface text of the Prefabs and scenes, Chinese strings in the code, the names and fields of the config tables, products that carry a price, the systems named in text and names (first purchase, monthly card, battle pass, gacha, arena, guild and so on), stages and play-mode entries, and the pictures of the package by part (UI, scene, icon, character, effect) with their sizes, dominant colours and contact sheets. With `--project`, `--convert` or `--recording`, the interface pictures and recording keyframes are used for the art statistics automatically; other screenshots can be given with `--screens`:
 
 ```sh
 uv run grea workflow analyze --source ./packages --remote ./gamecaches --screens ./screenshots --output outputs/game-analysis
@@ -132,7 +132,7 @@ uv run grea analyze gameplay-evidence --source ./packages --analysis outputs/gam
 uv run grea analyze report --analysis outputs/game-scan/analysis.json --gameplay outputs/game-gameplay/gameplay-evidence.json --judgments judgments.json --output outputs/game-report
 ```
 
-The report adds five sections after the scale: gameplay, progression, monetization, art style and competitors. The analyst's conclusions are marked as judgments, with who made them and when; what GREA counted is marked as program statistics. Before the report is written, GREA checks that the evidence the judgments cite exists, that every competitor has a source, and that no image prompt names the game or a competitor. Encoded configs are not decoded; plain tables decoded by the project's own tools can be given as a `--configs` folder (one JSON file per table).
+The report adds five sections after the scale and the interface pictures: gameplay, progression, monetization, art style and competitors. The analyst's conclusions are marked as judgments, with who made them and when; what GREA counted is marked as program statistics. Before the report is written, GREA checks that the evidence the judgments cite exists, that every competitor has a source, and that no image prompt names the game or a competitor. Encoded configs are not decoded; plain tables decoded by the project's own tools can be given as a `--configs` folder (one JSON file per table).
 
 ## Convert a Cocos package to Unity
 

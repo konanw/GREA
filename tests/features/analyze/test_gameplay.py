@@ -105,7 +105,9 @@ class Gameplay(unittest.TestCase):
         parts = {row["id"]: row for row in document["art"]["parts"]}
         self.assertEqual(set(parts), {"ui", "icon", "character", "scene"})  # the only effect picture is a blank 1×1 placeholder
         self.assertEqual(parts["character"]["size"], [512, 768])
-        self.assertEqual(parts["icon"]["transparent"], 1.0)  # half-transparent pixels are see-through
+        # Pictures of the bundle in the package and of the remote bundle are both read.
+        self.assertEqual((parts["icon"]["images"], parts["icon"]["sampled"]), (2, 2))
+        self.assertEqual(parts["icon"]["transparent"], 0.5)  # one of the two is half-transparent, which counts as see-through
         self.assertTrue((path.parent / "samples" / parts["ui"]["sheet"]).is_file())
         screens = document["art"]["screens"]
         self.assertEqual((screens["images"], screens["resolutions"]), (2, {"75x133": 2}))

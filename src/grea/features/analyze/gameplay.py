@@ -19,6 +19,7 @@ form with ``configs`` (one JSON file per table, named after it), produced by the
 """
 
 import colorsys
+import hashlib
 import io
 import json
 import math
@@ -71,13 +72,17 @@ def load_terms(path=TERMS):
 
 
 class Evidence:
+    """Evidence rows with ids derived from their content: the same evidence keeps its id in every run, whatever else was
+    given, so judgments stay valid; an id that is gone is refused when the report is written."""
+
     def __init__(self):
         self.rows, self.keys = [], {}
 
     def cite(self, location, kind, detail=None):
         key = (location, kind, detail)
         if key not in self.keys:
-            row = dict(id=f"g{len(self.rows) + 1}", location=str(location)[:600], kind=kind)
+            digest = hashlib.sha256("\0".join((kind, str(location), str(detail or ""))).encode()).hexdigest()
+            row = dict(id="g" + digest[:10], location=str(location)[:600], kind=kind)
             if detail:
                 row["detail"] = str(detail)[:400]
             self.rows.append(row)
@@ -472,7 +477,7 @@ class Extraction:
                     if native is None:
                         continue
                     part = "character" if str(PurePosixPath(path).parent) in spines and part_of(path, self.terms["art"]) in ("other", "effect") else part_of(path, self.terms["art"])
-                    self.pictures.setdefault(part, []).append((f"{row['name']}/{path}", lambda native=native: opener(native)))
+                    self.pictures.setdefault(part, []).append((f"{row['name']}/{path}", lambda native=native, opener=opener: opener(native)))
         if unread:
             self.limitations.append(f"{unread} 个 import 文件读不出，其中的界面文字没有计入。")
         if not self.assets and scan.facts.get("cocos"):
@@ -654,7 +659,7 @@ def extract(source, analysis, remote=(), screens=(), configs=None, output=None):
             work.cocos()
         elif scan.unity_marked():
             work.coverage.append(dict(item="Unity 界面文字和图片", reason="Prefab 和纹理在序列化资源里，本命令只读代码里的字符串",
-                                      need="转成工程后用第 2 期截图（--screens），或安装 unity-visuals 扩展后的后续版本"))
+                                      need="转成工程后用 --project 截图，或用 --screens 给出截图"))
         work.code()
         for member in package.members:  # loose pictures of engines without bundles (Laya, Egret, plain folders)
             if member.name.lower().endswith(IMAGES) and "/native/" not in "/" + member.path:
