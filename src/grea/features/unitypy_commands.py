@@ -16,6 +16,7 @@ COMMANDS = frozenset({
     ("asset", "prepare-unity-scenes"),
     ("asset", "rebuild-serialized-shaders"),
     ("asset", "repair-unity-visuals"),
+    ("build", "release-art"),
     ("config", "decode-unity-data"),
     ("config", "export-config-tables"),
     ("prefab", "prepare-hosts"),

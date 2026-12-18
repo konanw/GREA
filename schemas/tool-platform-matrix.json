@@ -170,6 +170,30 @@
       }
     },
     {
+      "id": "art",
+      "canonical_id": "art",
+      "platforms": {
+        "Darwin": {
+          "adapter": "implemented",
+          "requires_provider": false,
+          "native_validation": "not_run_per_tool",
+          "verification_scope": "See run-specific native CI and business reports; declarations are not proof."
+        },
+        "Windows": {
+          "adapter": "implemented",
+          "requires_provider": false,
+          "native_validation": "not_run_per_tool",
+          "verification_scope": "See run-specific native CI and business reports; declarations are not proof."
+        },
+        "Linux": {
+          "adapter": "implemented",
+          "requires_provider": false,
+          "native_validation": "not_run_per_tool",
+          "verification_scope": "See run-specific native CI and business reports; declarations are not proof."
+        }
+      }
+    },
+    {
       "id": "assembly-sanitizer",
       "canonical_id": "assembly-sanitizer",
       "platforms": {
@@ -2474,6 +2498,6 @@
       }
     }
   ],
-  "count": 103,
+  "count": 104,
   "scope": "Static routing declarations, no probes or native/business success inference."
 }

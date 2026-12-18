@@ -45,7 +45,7 @@ COMMON = (
     )),
     ("资源、界面和动画", (
         ("asset", "references", "列出工程里的资源引用"),
-        ("asset", "image-inspect", "查看图片信息"),
+        ("art", "inventory", "列出工程里要替换的素材：尺寸、用途和分批"),
         ("asset", "image-compress", "无损压缩 PNG"),
         ("asset", "spine-upgrade", "把 Spine 3.8 数据升级到 4.3"),
         ("ui", "inspect", "读取 Prefab 的界面结构"),
@@ -94,7 +94,7 @@ COMMON = (
         ("build", "release-smoke", "在后台浏览器里启动网页版并检查"),
         ("build", "release-size", "按分区统计网页版体积、找出最大的资源，并按预算判定"),
         ("build", "payload-verify", "按清单核对交付文件"),
-        ("build", "verify-payload-tree", "确认两个目录的文件完全一致"),
+        ("build", "release-art", "检查网页版里还有没有没换掉的原图"),
         ("build", "package-windows-portable", "把已构建的 Windows 版本封装成单个文件"),
         ("build", "package-backup-snapshot", "备份工程用到的 Unity 包，供离线安装"),
     )),

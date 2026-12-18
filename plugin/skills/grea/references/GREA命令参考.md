@@ -1,6 +1,6 @@
 # GREA 命令参考
 
-> **用途**：列出 15 个功能模块的全部公开动作、必填参数与可选参数。  
+> **用途**：列出 16 个功能模块的全部公开动作、必填参数与可选参数。  
 > **何时阅读**：选定模块后核对参数时查阅；内容由脚本从实际解析器生成，不手工编辑。  
 > **所属技能**：`grea`；共同规则见[执行规则与术语](执行规则与术语.md)，调用与回执语义见[工具调用与证据契约](工具调用与证据契约.md)。
 
@@ -48,7 +48,7 @@
 | 接收和修改工程 | `grea project unity-apply` | 执行 Unity 操作计划 |
 | 接收和修改工程 | `grea project unity-recover` | 恢复中断的 Unity 操作 |
 | 资源、界面和动画 | `grea asset references` | 列出工程里的资源引用 |
-| 资源、界面和动画 | `grea asset image-inspect` | 查看图片信息 |
+| 资源、界面和动画 | `grea art inventory` | 列出工程里要替换的素材：尺寸、用途和分批 |
 | 资源、界面和动画 | `grea asset image-compress` | 无损压缩 PNG |
 | 资源、界面和动画 | `grea asset spine-upgrade` | 把 Spine 3.8 数据升级到 4.3 |
 | 资源、界面和动画 | `grea ui inspect` | 读取 Prefab 的界面结构 |
@@ -89,7 +89,7 @@
 | 构建和交付 | `grea build release-smoke` | 在后台浏览器里启动网页版并检查 |
 | 构建和交付 | `grea build release-size` | 按分区统计网页版体积、找出最大的资源，并按预算判定 |
 | 构建和交付 | `grea build payload-verify` | 按清单核对交付文件 |
-| 构建和交付 | `grea build verify-payload-tree` | 确认两个目录的文件完全一致 |
+| 构建和交付 | `grea build release-art` | 检查网页版里还有没有没换掉的原图 |
 | 构建和交付 | `grea build package-windows-portable` | 把已构建的 Windows 版本封装成单个文件 |
 | 构建和交付 | `grea build package-backup-snapshot` | 备份工程用到的 Unity 包，供离线安装 |
 | 环境和诊断 | `grea system session` | 查看 GREA 的版本、安装位置和能力 |
@@ -870,6 +870,50 @@ Roll back the owned changes in a recorded additive intake transaction.
 | `verify-unity-resource-replay` | `--catalog` `--expected-catalog` `--trace…` `--output` | — |
 | `verify-visual-assets` | `--project` `--paths` `--unity-editor` `--output` | `--budget-seconds` |
 
+## art · 素材清单、原素材指纹和替换
+
+| 动作 | 必需参数 | 可选参数 |
+|---|---|---|
+| `inventory` | `--project` `--output` | `--analysis` `--configs…` |
+| `library` | `--inventory` `--output` | `--project` |
+
+### `art inventory`
+
+List the pictures, Spine skeletons, sounds, fonts and effects of a Unity project once each, with size, use and the batch to replace them in.
+
+**条件**
+
+- Exit code 0: complete; 1: some pictures or Prefabs could not be read; 3: no art was found.
+- A picture loaded by name has no reference; its folder and name are given as clues, not as a use.
+
+**输入产物**
+
+- A Unity project whose Prefabs and scenes are saved as text (Force Text).
+
+**副作用**
+
+- Reads files only; no Editor runs. Writes the list, a page to filter it and small pictures. They show the original art: keep them local.
+
+**下一步**
+
+- Before replacing anything: grea art library --inventory inventory.json --output DIR
+
+### `art library`
+
+Record fingerprints of the original art before it is replaced, so that a build can be searched for what is left of it.
+
+**输入产物**
+
+- The project must still hold the original files the inventory lists; changed files are refused.
+
+**副作用**
+
+- Writes two files that belong together. Keep them in the game project's own private repository: they hold a 24x24 likeness of every original.
+
+**下一步**
+
+- After a release build: grea build release-art --build BUILD --library DIR --purpose release
+
 ## code · C#、WASM、程序集和方法恢复
 
 | 动作 | 必需参数 | 可选参数 |
@@ -1225,6 +1269,7 @@ Re-check one item after a manual fix and merge it when every check passes.
 | `player-copy` | `--project` `--output` | `--editor-path` `--timeout` |
 | `player-package` | `--manifest` `--expected-manifest` `--output` | `--viewport` |
 | `player-smoke` | `--manifest` `--expected-manifest` `--output` | `--viewport` `--duration` |
+| `release-art` | `--build` `--library` `--purpose` | `--decisions` |
 | `release-build` | `--project` `--platform` `--output` | `--scene…` `--development` `--reuse-library` `--editor-path` `--timeout` |
 | `release-compare` | `--left` `--right` | — |
 | `release-size` | `--build` | `--platform` `--config` |
@@ -1307,6 +1352,23 @@ Start a background test Player, photograph it and count exceptions. Needs no pro
 **下一步**
 
 - Look at screen.jpg; gameplay needs a test suite.
+
+### `build release-art`
+
+Search a web build for original art that was not replaced: packed files, exact pixels and likeness after compression, shrinking or atlas packing.
+
+**条件**
+
+- Exit code 0: clean, or with --purpose daily only likenesses left to confirm; 1: original art, or with --purpose release an unresolved likeness; 3: part of the build could not be read (not_checked).
+- It finds forgotten originals, not disguised ones: recoloured, mirrored or repainted art can pass.
+
+**副作用**
+
+- Only reads the build and writes art/attempt-N/art.json, index.html and thumbs/ below it.
+
+**下一步**
+
+- Open index.html, replace what is named, or record a decision with its reason and who confirmed it.
 
 ### `build release-build`
 

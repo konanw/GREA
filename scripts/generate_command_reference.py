@@ -7,6 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from grea.commands.interface import inventory
+from grea.features.catalog import MODULES
 from grea.features.common_commands import COMMON
 
 
@@ -30,7 +31,7 @@ def generate(root=ROOT):
     lines = [
         "# GREA 命令参考",
         "",
-        "> **用途**：列出 15 个功能模块的全部公开动作、必填参数与可选参数。  ",
+        f"> **用途**：列出 {len(MODULES)} 个功能模块的全部公开动作、必填参数与可选参数。  ",
         "> **何时阅读**：选定模块后核对参数时查阅；内容由脚本从实际解析器生成，不手工编辑。  ",
         "> **所属技能**：`grea`；共同规则见[执行规则与术语](执行规则与术语.md)，调用与回执语义见[工具调用与证据契约](工具调用与证据契约.md)。",
         "",

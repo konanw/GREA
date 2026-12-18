@@ -5548,6 +5548,44 @@
       "configuration_source": "grea-builtin"
     },
     {
+      "id": "art",
+      "category": "builtin",
+      "probe": [
+        "{python}",
+        "-m",
+        "grea.cli",
+        "art",
+        "--help"
+      ],
+      "execution": {
+        "command": [
+          "{python}",
+          "-m",
+          "grea.cli",
+          "art"
+        ],
+        "finding_exit_codes": [
+          1
+        ]
+      },
+      "formats": "素材清单、原素材指纹和替换",
+      "usage": "grea commands art",
+      "effects": [
+        "process",
+        "explicit_output_write"
+      ],
+      "host_support": {
+        "systems": [
+          "Darwin",
+          "Windows",
+          "Linux"
+        ],
+        "architectures": []
+      },
+      "required_files": [],
+      "configuration_source": "grea-builtin"
+    },
+    {
       "id": "server",
       "category": "builtin",
       "probe": [
@@ -5712,6 +5750,7 @@
     "project",
     "prefab",
     "asset",
+    "art",
     "code",
     "config",
     "ui",

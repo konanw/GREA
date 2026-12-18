@@ -285,6 +285,19 @@ The generated C# needs Newtonsoft Json. To check that every text ID and error co
 
 ## Replace UI artwork
 
+Start with a list of the art in the project, where it is used and the order to replace it in:
+
+```sh
+uv run grea art inventory --project ./GameProject --output outputs/art-list
+uv run grea art library --inventory outputs/art-list --output outputs/art-library
+```
+
+- `art inventory` only reads files and does not start Unity. Open `outputs/art-list/index.html` to filter by batch, kind and feature. Pictures come with their size, transparent margin, nine-slice border, display size and the interfaces that use them. Spine skeletons come with their animation and event names. Sounds, fonts and particle effects are listed too. Files with the same content count as one item.
+- **Batches**: replace shared parts first, then the pictures of each feature and the icon sets. The later shared parts change, the more accepted interfaces have to be done again.
+- **Pictures loaded by name** have no reference. The list only gives clues from folder and file names, and a person has to confirm them. If config tables live outside the project, name their folder with `--configs` to find more clues.
+- `--analysis analysis.json`, the result of `grea analyze scan-package`, compares the counts with the original package. Art that the project lacks does not appear in the list.
+- `art library` records fingerprints of the original art. **Create it before you replace anything**; changed files are refused. It holds a 24×24 likeness of every original, so keep it in the game project's own private repository and do not publish it. The list folder contains small pictures of the originals and should stay local as well.
+
 `grea ui theme-assets` replaces PNG files in bulk from a mapping file, checks their sizes and records where they came from. The project only changes when you apply the result in Unity as a separate step. The mapping format is described in [reskinning and theme assets](../../plugin/skills/grea-develop/references/换皮美术与主题资源.md).
 
 GREA does not create images. Prepare the new artwork yourself and make sure you are allowed to use it.
@@ -385,6 +398,37 @@ A project can set its own targets in `Release/release.json`. A target stricter t
 ```
 
 Give a target as a byte count or as a binary unit such as `512KiB` or `3.5MiB` (1 MiB = 1,048,576 bytes). `remote` lists the folders, relative to the project, where `contentBuild` writes content served from a server. Their files are counted separately. A changed target needs no new build: pass the new settings file with `--config`. The result is saved in `size/attempt-1` below the output directory. All sizes are compressed bytes and a local estimate; the platform's developer tools decide its package limits.
+
+### Check for original art that was not replaced
+
+Before you release a project whose art was replaced, check the build against the fingerprints taken before the replacement:
+
+```sh
+uv run grea build release-art --build outputs/web-1 --library outputs/art-library --purpose release
+```
+
+It looks in three ways: pictures packed from unchanged original files, textures with identical pixels, and textures that look alike after compression, shrinking or atlas packing. The result names the original's path, its place in the build and the scenes that use it. Pictures side by side are in `art/attempt-1/index.html` below the output directory.
+
+| Result | Meaning | Exit code |
+| --- | --- | --- |
+| `clean` | No original was found | 0 |
+| `residue` | Originals remain (likeness of 0.85 or more, identical pixels or the original file) | 1 |
+| `review` | Only pictures with a likeness of 0.70–0.85, which a person has to confirm | 1 with `--purpose release`; 0 and a reminder with `--purpose daily` |
+| `not_checked` | Some textures or files could not be read; this does not mean there are no originals | 3 |
+
+**Data files and bundles built by Unity 6000.7 cannot be read yet** (UnityFS format 9). The pictures inside are not compared, so the result is never `clean`. Unchanged original files that Unity lists as packed are still named. Originals that were saved again, and originals in remote bundles, are not found and need a check by hand.
+
+Record confirmed pictures in a decisions file and pass it with `--decisions`. `original` alone means that this original may stay. With `picture` it means that this picture in the build is not that original. `files` lists files in unknown formats that hold no pictures:
+
+```json
+{
+  "contract": "grea-art-decisions/1",
+  "pictures": [{"original": "art-0123456789abcdef", "reason": "平台标志", "confirmedBy": "负责人"}],
+  "files": [{"path": "StreamingAssets/*.dat", "reason": "关卡数据", "confirmedBy": "程序"}]
+}
+```
+
+It finds forgotten originals, not disguised ones: recoloured, mirrored, cropped or repainted art can pass. Very small or nearly plain pictures are not compared by likeness. Once their file was saved again and compressed, they cannot be recognised; `notes` gives their number. Effect textures such as glows and sparks often resemble each other and make up most of the pictures to confirm. For now it checks pictures only, in web builds made by `release-build`.
 
 ## Check and package deliveries
 
