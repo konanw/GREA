@@ -15,6 +15,7 @@ from grea.recovery import __version__
 from grea.recovery.io import safe, read, load, sha, write_json, new_output
 from grea.recovery.sources.compiled import fail
 from grea.recovery.sources.unity_worker import PROVIDER_VERSION
+from grea.kernel.unity_version import UNITY_EDITOR, UNITY_PROFILE
 
 
 def doctor(output,unity_editor=None,creator_editor=None,provider_python=None):
@@ -25,7 +26,7 @@ def doctor(output,unity_editor=None,creator_editor=None,provider_python=None):
         except PackageNotFoundError:actual=None
         checks.append(dict(name=package,status='pass' if actual==expected else 'fail',actual=actual,required=expected))
     protected=[]
-    for kind,location,expected in [('unity',unity_editor,'6000.6.2f1'),('creator',creator_editor,'3.8.8')]:
+    for kind,location,expected in [('unity',unity_editor,UNITY_EDITOR),('creator',creator_editor,'3.8.8')]:
         if not location:
             checks.append(dict(name=kind,status='not_checked',action='Pass an explicit installed Editor path; no Editor is launched.'));continue
         p=safe(location);protected.append(p);info=p.parent.parent/'Info.plist';actual=None;identity=None
@@ -95,7 +96,7 @@ def space_preview(root,output,protect=(),max_files=500000):
         if size>32*1024*1024 or marker_bytes+size>64*1024*1024:continue
         try:
             d=load(read(p),max_nodes=8_000_000);marker_bytes+=size
-            if d.get('schemaVersion')==1 and (d.get('targetProfile')in ('unity-6000.6.2f1-ugui','cocos-3.8.8') or d.get('targetVersion')=='6000.6.2f1') and isinstance(d.get('files'),list):owned.add(p.parent)
+            if d.get('schemaVersion')==1 and (d.get('targetProfile')in (UNITY_PROFILE,'cocos-3.8.8') or d.get('targetVersion')==UNITY_EDITOR) and isinstance(d.get('files'),list):owned.add(p.parent)
         except Exception:continue
     rows=[]
     for (relative,is_cache),values in sorted(groups.items()):

@@ -6,6 +6,7 @@ import subprocess
 
 from grea.common import GreaError, package_root
 from grea.host.provider_tools import argv as provider_command, installed_editor, resolve, run
+from grea.kernel.unity_version import UNITY_EDITOR
 
 
 def install_tools(ids):
@@ -45,7 +46,7 @@ def unitypy_python():
     return provider_path('unitypy')
 
 
-def unity_editor(version='6000.6.2f1'):
+def unity_editor(version=UNITY_EDITOR):
     from grea.registry import command, tool
     cli = command(tool('unity_cli'))
     try:

@@ -11,6 +11,7 @@ import string
 
 from grea.kernel.errors import fail
 from grea.kernel.io import safe, read as bounded_read, load as bounded_load
+from grea.kernel.unity_version import UNITY_EDITOR
 
 KINDS = {"resource.sprites", "resource.atlas", "resource.font", "resource.spine", "resource.import", "resource.project-settings", "resource.serialized-asset"}
 _PROJECT_SETTINGS_PATH = "ProjectSettings/EditorSettings.asset"
@@ -120,7 +121,7 @@ def validate_step(step):
         if step.get("assetPath") != _PROJECT_SETTINGS_PATH or step.get("setting") != "spritePackerMode":
             fail("RESOURCE_PROJECT_SETTING", "step", "Only ProjectSettings/EditorSettings.asset:spritePackerMode is supported")
         if step.get("expectedValue") not in _SPRITE_PACKER_MODES or step.get("value") not in _SPRITE_PACKER_MODES:
-            fail("RESOURCE_PROJECT_SETTING_VALUE", "step", "Use an exact Unity 6000.6.2f1 SpritePackerMode enum name")
+            fail("RESOURCE_PROJECT_SETTING_VALUE", "step", f"Use an exact Unity {UNITY_EDITOR} SpritePackerMode enum name")
         return out
     if kind == "resource.serialized-asset":
         out["assetPath"] = _path(step["assetPath"], "assetPath")

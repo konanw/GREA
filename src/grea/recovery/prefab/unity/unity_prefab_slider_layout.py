@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any, Mapping, Sequence
 
 from grea.recovery.prefab.unity.unity_prefab_types import parse_declarations
+from grea.kernel.unity_version import UGUI_VERSION
 
 CONTRACT = "grea-recovery-unity-prefab-slider-layout-plan/1"
 MAX_GRAPH_OBJECTS = 50_000
@@ -166,8 +167,8 @@ def _verify_slider_sdk(binding_plan: Mapping[str, Any], sdk_root: str | Path | N
         package = json.loads(package_raw)
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise SliderLayoutError("SLIDER_LAYOUT_PACKAGE: invalid package.json") from exc
-    _need(package.get("name") == "com.unity.ugui" and package.get("version") == "2.6.0",
-          "SLIDER_LAYOUT_PACKAGE", "target package must be the pinned uGUI 2.6.0 source")
+    _need(package.get("name") == "com.unity.ugui" and package.get("version") == UGUI_VERSION,
+          "SLIDER_LAYOUT_PACKAGE", f"target package must be the pinned uGUI {UGUI_VERSION} source")
     asmdef_raw = _read_pinned(root, target["assemblyDefinition"], hashlib.sha256(
         (root / target["assemblyDefinition"]).read_bytes()).hexdigest(), MAX_SDK_BYTES)
     try:
@@ -755,7 +756,7 @@ def planned_slider_overrides(
             fillImageType=driver_evidence["fillImageTypeName"] or "null", handleRect=None,
             sdkTarget=dict(identity=binding_rows[0]["identity"], expectedTuple=binding_rows[0]["expectedTuple"],
                            source=binding_rows[0]["targetSource"]), overrides=overrides))
-    return dict(schemaVersion=1, contract=CONTRACT, status="offline-source-driven-plan", profile="ugui-2.6.0-slider-fill-v1",
+    return dict(schemaVersion=1, contract=CONTRACT, status="offline-source-driven-plan", profile=f"ugui-{UGUI_VERSION}-slider-fill-v1",
         sourceUnityVersion="2021.3.30f1", targetPackageVersion=sdk_proof["packageVersion"], targetAssembly="UnityEngine.UI",
         sourceCodeExecuted=False, nativeGetClass="not_run; SDK expected tuple evidence only", sdkEvidence=sdk_proof,
         sliders=planned)

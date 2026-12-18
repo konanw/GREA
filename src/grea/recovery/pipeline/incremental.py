@@ -10,8 +10,9 @@ from grea.recovery.output_limits import digest_file, check_inventory, copy_verif
 from grea.recovery.layout import standard
 from grea.recovery.layout.standard import find_analysis
 from grea.kernel import legacy_names as legacy
+from grea.kernel.unity_version import UNITY_PROFILE
 
-PROFILES={'unity-6000.6.2f1-ugui','cocos-3.8.8'}
+PROFILES={UNITY_PROFILE,'cocos-3.8.8'}
 # the 2.x project layout has no manual folder: ownership is the manifest owner field (PROJECT-SPEC 4.1).
 CURRENT_ROOTS={'unity':('Assets/Game/','Assets/TextMesh Pro/','Packages/','ProjectSettings/','Analysis/','Docs/','SourceRecovery/'),
                'creator':('assets/','extensions/grea-recovery-import/',legacy.CREATOR_CONVERSION+'/','settings/','Analysis/','Docs/','SourceRecovery/')}

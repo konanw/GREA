@@ -5,6 +5,7 @@ from grea.recovery import __version__
 from grea.recovery.io import inside, load, new_output, read, safe, sha, write_json
 from grea.recovery.editor.native_selection import _relative, _template_profile, _carrier_profiles
 from grea.recovery.sources.compiled import fail
+from grea.kernel.unity_version import UNITY_PROFILE
 
 def audit(candidate, expected_manifest, producer_candidate, expected_producer_manifest, output):
     root, producer = safe(candidate), safe(producer_candidate)
@@ -14,7 +15,7 @@ def audit(candidate, expected_manifest, producer_candidate, expected_producer_ma
         fail("CANDIDATE_SHA_MISMATCH", str(root), "Supplement requires exact target and original producer manifests")
     manifest, source = load(raw, max_nodes=8_000_000), load(source_raw, max_nodes=8_000_000)
     if (manifest.get("sourceCandidateManifestSha256") != expected_producer_manifest
-            or manifest.get("targetProfile") != "unity-6000.6.2f1-ugui"
+            or manifest.get("targetProfile") != UNITY_PROFILE
             or source.get("targetProfile") != manifest.get("targetProfile")):
         fail("PRODUCER_LINEAGE_MISMATCH", str(root), "Target must retain this exact original producer identity")
     files, names, folded = {}, {}, set()

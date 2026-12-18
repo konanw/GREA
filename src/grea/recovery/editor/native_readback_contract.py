@@ -3,6 +3,7 @@ import re
 from pathlib import PurePosixPath
 
 from grea.recovery.unity.unity_verification_contract import NATIVE_IMPORT_STATUSES, SAVED_SOURCE_SCOPES
+from grea.kernel.unity_version import UNITY_EDITOR
 
 _UNSET=object()
 
@@ -21,7 +22,7 @@ def saved_readback_admission(readback, *, gallery=False, expected_plan_sha256=_U
         return dict(valid=False,issues=issues,nativeFiles={})
     if readback.get('status') not in NATIVE_IMPORT_STATUSES:
         issue('NATIVE_READBACK_STATUS_INVALID','status','Unsupported native import status')
-    if (readback.get('unityVersion')!='6000.6.2f1' or
+    if (readback.get('unityVersion')!=UNITY_EDITOR or
             type(readback.get('missingScripts'))is not int or readback['missingScripts']!=0):
         issue('EDITOR_READBACK_FAILED','unityVersion/missingScripts','Exact Editor version and integer zero missing scripts required')
     valid_scope=(readback.get('nativeScope')=='resources-and-gallery-only' and readback.get('sourceGraphVerification')=='not_run')if gallery else (

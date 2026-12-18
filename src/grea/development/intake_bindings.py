@@ -17,12 +17,13 @@ from grea.kernel.output_limits import digest_file, copy_verified
 from .unity import source_files, editor_path
 from .intake import GUID, REFERENCES, guid
 from .intake_contract import _exact, _array, _asset_path, _hash, _guid, _string, _simple_assembly, _unique
+from grea.kernel.unity_version import UNITY_EDITOR
 
 CONTRACT = 'grea-development-intake-bindings/1'
 BRIDGE = 'Assets/GreaDevelopmentIntakeBindings'
 ASSEMBLY = 'GreaDevelopment.IntakeBindings'
 HELPER = 'Assets/GreaDevelopmentIntakeBindingTools'
-VERSION = '6000.6.2f1'
+VERSION = UNITY_EDITOR
 SNAPSHOT_BYTES = 64*1024*1024
 SNAPSHOT_NODES = 8_000_000
 REPORT_BYTES = 1024*1024

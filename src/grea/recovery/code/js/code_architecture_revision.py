@@ -15,6 +15,7 @@ from grea.recovery.io import encoded, inside, load, read, safe, sha, write_json
 from grea.recovery.output_limits import FILE_BYTES, WHOLE_BYTES, copy_verified
 from grea.recovery.sources.compiled import fail
 from grea.kernel.legacy_names import IDENTITY_SALT
+from grea.kernel.unity_version import UNITY_PROFILE
 
 SCHEMA = 'grea-recovery-native-architecture-revision/1'
 LAYERS = frozenset({'Bootstrap', 'Domain', 'Gameplay', 'Presentation', 'Services'})
@@ -174,7 +175,7 @@ def _verify_native_candidate(root, expected_manifest_sha256):
     if current_sha != expected_manifest_sha256:
         _fail('BASE_PIN', base, 'Candidate manifest differs from the supplied base pin')
     provenance = manifest.get('provenance')
-    if (manifest.get('schemaVersion') != 1 or manifest.get('targetProfile') != 'unity-6000.6.2f1-ugui'
+    if (manifest.get('schemaVersion') != 1 or manifest.get('targetProfile') != UNITY_PROFILE
             or manifest.get('architectureSchemaVersion') != 'grea-recovery-native-architecture-candidate/1'
             or not isinstance(provenance, dict)
             or provenance.get('kind') != 'native-architecture-assembly'):

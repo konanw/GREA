@@ -13,6 +13,7 @@ import re
 import shutil
 import uuid
 from typing import Any, Mapping
+from grea.kernel.unity_version import UNITY_PROFILE
 
 
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
@@ -186,7 +187,7 @@ def stage(
     manifest_path = source / "manifest.json"
     source_manifest, source_manifest_raw = _read_json(manifest_path, expected_manifest, "saved selection manifest")
     if (source_manifest.get("schemaVersion") != 1
-            or source_manifest.get("targetProfile") != "unity-6000.6.2f1-ugui"
+            or source_manifest.get("targetProfile") != UNITY_PROFILE
             or not isinstance(source_manifest.get("files"), list)):
         raise NativeFontStageError("candidate manifest is not a schema-1 frozen file inventory")
     completion_root = Path(completion_dir).expanduser().resolve()

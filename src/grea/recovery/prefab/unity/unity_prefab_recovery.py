@@ -16,6 +16,7 @@ from grea.recovery.unity.unity_payloads import validate_payloads
 from grea.recovery.prefab.unity.unity_prefab_graph import build
 from grea.recovery.prefab.unity.unity_prefab_types import parse_declarations, propose_schema, emit_schema, emit_disabled_carrier
 from grea.recovery.unity.unity_code_model import identifier
+from grea.kernel.unity_version import PROJECT_VERSION_TEXT, UGUI_VERSION, UNITY_EDITOR, UNITY_PROFILE
 
 
 CONTRACT = "grea-recovery-unity-prefab-recovery-request/1"
@@ -210,7 +211,7 @@ def provider_lineage(provider, source_evidence):
     job = load(job_raw, max_nodes=8_000_000)
     if (binding.get("preparedJobSha256") != sha(job_raw) or binding.get("preparedSha256") != sha(prepared_raw)
             or prepared.get("jobSha256") != sha(job_raw) or prepared.get("status") != "prepared"
-            or exported.get("status") != "exported_partial" or exported.get("targetVersion") != "6000.6.2f1"
+            or exported.get("status") != "exported_partial" or exported.get("targetVersion") != UNITY_EDITOR
             or exported.get("processExited") is not True or exported.get("sourceUnchanged") is not True
             or binding.get("sourceCodeExecuted") is not False):
         fail("UNITY_PREFAB_PROVIDER_LINEAGE", str(prepared_path), "Frozen provider/preparation binding differs")
@@ -247,7 +248,7 @@ def provider_lineage(provider, source_evidence):
 def recover(request_path, expected_request, output):
     request_path, raw = pinned(dict(path=str(request_path), sha256=expected_request))
     request = load(raw, max_nodes=8_000_000)
-    if request.get("contract") != CONTRACT or request.get("schemaVersion") != 1 or request.get("targetUnityVersion") != "6000.6.2f1":
+    if request.get("contract") != CONTRACT or request.get("schemaVersion") != 1 or request.get("targetUnityVersion") != UNITY_EDITOR:
         fail("UNITY_PREFAB_REQUEST", str(request_path), "Exact versioned Unity Prefab request required")
     request_evidence = {}
     for name in ("selectionEvidence", "sourceMetadata"):
@@ -461,8 +462,8 @@ def recover(request_path, expected_request, output):
     tags = "ExportedProject/ProjectSettings/TagManager.asset"
     if tags in rows:
         (project / "ProjectSettings/TagManager.asset").write_bytes(payload(tags))
-    (project / "ProjectSettings/ProjectVersion.txt").write_text("m_EditorVersion: 6000.6.2f1\n", newline='\n')
-    write_json(project / "Packages/manifest.json", dict(dependencies={"com.unity.ugui": "2.6.0"}))
+    (project / "ProjectSettings/ProjectVersion.txt").write_text(PROJECT_VERSION_TEXT, newline='\n')
+    write_json(project / "Packages/manifest.json", dict(dependencies={"com.unity.ugui": UGUI_VERSION}))
     write_json(project / "Analysis/Evidence/source-graph.json", graph)
     write_json(project / "Analysis/Evidence/source-inputs.json", source_evidence)
     write_json(project / "Analysis/Evidence/type-evidence.json", type_evidence)
@@ -542,7 +543,7 @@ def recover(request_path, expected_request, output):
     from grea.recovery.unity.unity_layout import relocate
     relocation = relocate(project)
     report = dict(schemaVersion=1, contract="grea-recovery-unity-prefab-recovery/1", toolVersion=__version__,
-        requestSha256=expected_request, sourceUnityVersions=graph["sourceUnityVersions"], targetVersion="6000.6.2f1",
+        requestSha256=expected_request, sourceUnityVersions=graph["sourceUnityVersions"], targetVersion=UNITY_EDITOR,
         roots=selected_roots, codeCarriers=code_records, sourceGraphGaps=graph["gaps"], diagnostics=gaps,
         providerInventorySha256=sha(inventory_raw), reusedProvider=True, relocation=relocation,
         sourceCodeExecuted=False, methodsRecovered=0, native="not_run", staticPresentation="not_run", business="not_run",
@@ -553,7 +554,7 @@ def recover(request_path, expected_request, output):
     from grea.recovery.io import encoded
     source_namespace = "unity-source/" + sha(encoded(sorted(roots, key=lambda r: (r["sourceSha256"], r["file"], r["pathId"]))))[:24]
     write_json(project / "manifest.json", dict(schemaVersion=1, contract=report["contract"], toolVersion=__version__, namespace=source_namespace,
-        targetProfile="unity-6000.6.2f1-ugui", projectLayout=relocation["layout"], sourceFamily="unity", requestSha256=expected_request,
+        targetProfile=UNITY_PROFILE, projectLayout=relocation["layout"], sourceFamily="unity", requestSha256=expected_request,
         selectedSourceRoots=roots, files=files, diagnostics=gaps, native="not_run", business="not_run"))
     write_json(out / "result.json", report)
     return report

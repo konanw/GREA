@@ -22,6 +22,7 @@ import json
 import re
 from collections import deque
 from typing import Any
+from grea.kernel.unity_version import UNITY_EDITOR
 
 
 CONTRACT = "grea-recovery-unity-prefab-source-graph/1"
@@ -576,7 +577,7 @@ def build(inputs: list[dict], roots: list[dict]) -> dict:
     return {
         "contract": CONTRACT,
         "sourceUnityVersions": sorted({f.get("unityVersion") for f in file_rows.values() if f.get("unityVersion")}),
-        "targetVersion": "6000.6.2f1",
+        "targetVersion": UNITY_EDITOR,
         "roots": sorted(root_records, key=lambda r: r["sourceObjectId"]),
         "reachableObjects": records,
         "referenceEdges": sorted(edges.values(), key=lambda e: (e["sourceObjectId"], e["location"], e["fileId"], e["pathId"])),

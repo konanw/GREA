@@ -14,6 +14,7 @@ from grea.recovery.providers.assetripper import TARGET_VERSION, fingerprint
 from grea.recovery.sources.compiled import fail
 from grea.recovery.sources.containers import relative
 from grea.recovery.unity.unity_payloads import load_typed, validate_payloads
+from grea.kernel.unity_version import UNITY_EDITOR
 
 _MANIFEST = 'recovery-manifest.json'
 _JOURNAL = 'freeze-journal.json'
@@ -25,7 +26,7 @@ _LIMIT = 128 * 1024**2
 _TEXTURES = 'SourceRecovery/TextureCache/'
 _HANDOFF = 'Docs/BULK-INITIAL-HANDOFF.md'
 _LEDGERS = ('initial-handoff.json', 'full-input-disposition.json', 'all-texture-inputs.json')
-_HANDOFF_TEXT = """# Editable Unity6 initial handoff
+_HANDOFF_TEXT = f"""# Editable Unity6 initial handoff
 
 Start with Analysis/Tasks/initial-handoff.json, full-resource-handoff.json, full-input-disposition.json and code-evidence-handoff.json.
 Every frozen original source file and acquired texture has retained byte/hash evidence; unused textures remain raw inputs. Retained archives, schema copies and metadata declarations are not extra native assets.
@@ -34,7 +35,7 @@ Large source Font.m_FontData and AssetBundle.m_PreloadTable may use UnityArrayCh
 Exact source container paths map only to unique exported asset paths/GUIDs; unresolved mappings/references are explicit. Do not reuse by first matching name. Sprite localIDs/importer/Editor compilation and save/reload have not run for this candidate.
 Original HTTP404 texture objects were quarantined from derived provider inputs, leaving original references unresolved; no placeholder pixels were fabricated. Source containers remain unchanged.
 Runtime numeric configuration must use UTF-8 JSON as the sole editable source and be parsed at runtime. Raw binary/config evidence is retained; implement typed loaders without silent fallback before gameplay acceptance.
-Open in Unity6000.6.2f1 for development; this is an initial recovery project with missing dependency/field/runtime work. Editor, Player, visuals and gameplay remain separate unrun gates.
+Open in Unity {UNITY_EDITOR} for development; this is an initial recovery project with missing dependency/field/runtime work. Editor, Player, visuals and gameplay remain separate unrun gates.
 """
 _AGENTS_NOTE = "\nStart bulk development with Docs/BULK-INITIAL-HANDOFF.md. Formal runtime numeric data is UTF-8 JSON as sole editable source; parse it at runtime. Raw source/config evidence is immutable, and unavailable logic is an explicit TODO.\n"
 

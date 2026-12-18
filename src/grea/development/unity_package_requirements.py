@@ -15,9 +15,10 @@ from pathlib import Path
 
 from grea.kernel.errors import DevelopmentError, fail
 from grea.kernel.io import load, read, safe
+from grea.kernel.unity_version import UNITY_EDITOR, UNITY_PROFILE
 
 _UGUI = "com.unity.ugui"
-_PROFILE_VERSION = "6000.6.2f1"
+_PROFILE_VERSION = UNITY_EDITOR
 _STABLE_VERSION = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
 _MAX_PACKAGE_FILES = 20000
 _MAX_FILE_BYTES = 128 * 1024 * 1024
@@ -299,7 +300,7 @@ def resolve_requirements(incoming: Path, target: Path, profile: str, *,
         source = safe(source_project if source_project is not None else incoming)
         incoming_root = safe(incoming)
         destination = safe(target)
-        if profile not in (_PROFILE_VERSION, "unity-6000.6.2f1-ugui"):
+        if profile not in (_PROFILE_VERSION, UNITY_PROFILE):
             fail("PACKAGE_PROFILE", "profile", f"Unity package profile must be {_PROFILE_VERSION}")
         incoming_hashes, _, _, _ = _project_inputs(incoming_root)
         source_hashes, source_manifest, source_lock, source_version_text = _project_inputs(source)

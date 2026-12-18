@@ -9,6 +9,7 @@ from grea.recovery.providers.assetripper import fingerprint
 from grea.recovery.sources.compiled import fail
 from grea.recovery.layout.standard import find_analysis, find_output_paths
 from grea.kernel.legacy_names import IDENTITY_SALT
+from grea.kernel.unity_version import UGUI_VERSION, UNITY_EDITOR
 
 LIMIT=128*1024**2
 
@@ -463,7 +464,7 @@ def bundle(delta_directory,output):
         copy(relative,'Evidence/'+relative)
     package=dict(schemaVersion=1,status='verified-layout-delta-not-applied',baseManifestSha256=delta['sourceManifestSha256'],candidateManifestSha256=delta['candidateManifestSha256'],
         operations=operations,payload=files,sourcePrefabs=48,assets=50,componentMappings=189,reusedNativeAssets=delta.get('reusedNativeAssets',0),assetMappings=delta['assetMappings'],retiredScriptGuid=plan['flowScriptGuid'],
-        requiredEnvironment=dict(unity='6000.6.2f1',ugui='2.6.0'),retainedDependency='NativeLinearLayoutGroup and NativeChildLayoutGroup remain unchanged; do not delete their source file',
+        requiredEnvironment=dict(unity=UNITY_EDITOR,ugui=UGUI_VERSION),retainedDependency='NativeLinearLayoutGroup and NativeChildLayoutGroup remain unchanged; do not delete their source file',
         guards=['Resolve exact existing asset GUIDs and old hashes; changed/manual content requires merge','Preserve all existing asset meta GUIDs and unrelated native component/object local IDs','Verify all legacy script GUID references and C# type users in the actual game before deleting the retired source/meta','Apply all coupled Prefabs and the IntrinsicGridLayoutGroup adapter together, then perform the game owner native compile/readback','This package contains no Library, original media pool or full project reimport; no game was modified'],
         limitations=delta.get('probeLimitations',[]),player='not_run',business='not_run',pixelParity='not_run')
     write_json(out/'adoption-manifest.json',package)

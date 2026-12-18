@@ -5,6 +5,7 @@ from grea.recovery.io import safe, inside, read, load, sha, new_output, write_js
 from grea.recovery.providers.assetripper import fingerprint
 from grea.recovery.sources.compiled import fail
 from grea.recovery.layout.standard import find_analysis
+from grea.kernel.unity_version import UNITY_EDITOR
 
 
 def freeze(candidate,contract,verification,output,expected_manifest,apply_owned=False):
@@ -28,9 +29,9 @@ def freeze(candidate,contract,verification,output,expected_manifest,apply_owned=
     write_json(out/'initial-handoff.json',report)
     if not apply_owned:return dict(status='planned',report=str(out/'initial-handoff.json'))
     shutil.copy2(contract,root/additions[0]);shutil.copy2(verification,root/additions[1]);write_json(root/additions[2],report)
-    (root/additions[3]).write_text('''# Editable bulk initial handoff
+    (root/additions[3]).write_text(f'''# Editable bulk initial handoff
 
-Open this folder in Unity 6000.6.2f1. Start with Docs/AI-ENTRY.md and Analysis/Tasks/initial-handoff.json.
+Open this folder in Unity {UNITY_EDITOR}. Start with Docs/AI-ENTRY.md and Analysis/Tasks/initial-handoff.json.
 Source SceneAssets are Assets/Game/Scenes/Sources/main/main.unity and room16_test.unity; the latter remains an original test scene, not completed mainline gameplay. The mini-game Scene is excluded with original evidence retained.
 Analysis/Readback/native-identity-contract.json binds source IDs to actual Sprite/Prefab/Scene GUIDs and local fileIDs, importer settings, geometry and saved PPtrs. Preserve existing game-side manual border/geometry; byte or GUID equality alone does not authorize replacement.
 SourceRecovery/CodeDrafts/NamedCSharp contains named, noncompiled TODO drafts; Analysis/Code/named-code-handoff.json links literal source modules, members and exact byte/hash evidence. No original business method is claimed implemented.

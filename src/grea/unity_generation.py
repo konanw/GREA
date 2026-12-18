@@ -15,6 +15,7 @@ from .unity_project_files import Reader, relative, overlaps, strict_json, KEYWOR
 from grea.contracts.unity_project import PROFILE, REFERENCE, MANIFEST as MANIFEST_SCHEMA
 from . import unity_framework_audit
 from .unity_framework_audit import inspect as inspect_framework
+from grea.kernel.unity_version import PROJECT_VERSION_TEXT, UGUI_VERSION, UNITY_EDITOR, URP_VERSION
 
 def boundary_implementation_hash():
     return hashlib.sha256(Path(unity_framework_audit.__file__).read_bytes()).hexdigest()
@@ -107,11 +108,11 @@ def build_recipe(p):
     files[assembly_path] = encoded(assembly)
     seed = root / 'tools/unity/templates/minimal-project/ProjectBootstrap.cs.txt'
     files['Assets/Game/Scripts/Bootstrap/ProjectBootstrap.cs'] = seed.read_text(encoding='utf-8').replace('__NAMESPACE__', p['namespace']).encode()
-    files['Packages/manifest.json'] = encoded({'dependencies': {'com.unity.render-pipelines.universal': '17.6.0', 'com.unity.ugui': '2.6.0', 'com.unity.modules.audio': '1.0.0'}})
+    files['Packages/manifest.json'] = encoded({'dependencies': {'com.unity.render-pipelines.universal': URP_VERSION, 'com.unity.ugui': UGUI_VERSION, 'com.unity.modules.audio': '1.0.0'}})
     # Unity resolves the same pinned built-in package graph; tests are opt-in, not player dependencies.
     lock = json.loads((root / 'tools/unity/framework/test-packages-lock.json').read_text(encoding='utf-8'))
     files['Packages/packages-lock.json'] = encoded(lock)
-    files['ProjectSettings/ProjectVersion.txt'] = b'm_EditorVersion: 6000.6.2f1\n'
+    files['ProjectSettings/ProjectVersion.txt'] = PROJECT_VERSION_TEXT.encode()
     files['.gitignore'] = b'/Library/\n/Temp/\n/Logs/\n/Obj/\n/UserSettings/\n/Build/\n*.csproj\n*.sln\n.DS_Store\n'
     for name in files:
         relative(name)
@@ -356,7 +357,7 @@ def _advance(root, out, p, state, timeout, output_budget, inline_budget, cancel)
             raise GreaError('OWNERSHIP_CONFLICT', 'Unrecorded staged files appeared before Editor execution.')
         state['phase'] = 'editor_running'; state['attempts'] += 1; _atomic(out / 'state.json', state)
         _checkpoint('editor_running')
-        args = ['run', str(stage), '--editor-version', '6000.6.2f1', '--format', 'json', '--', '-nographics', '-logFile', '-', '-executeMethod', 'Grea.Editor.ProjectGenerator.Run']
+        args = ['run', str(stage), '--editor-version', UNITY_EDITOR, '--format', 'json', '--', '-nographics', '-logFile', '-', '-executeMethod', 'Grea.Editor.ProjectGenerator.Run']
         receipt, _, failure = runner.execute('unity_cli', args, str(out / ('editor-' + str(state['attempts']))),
                                              timeout_seconds=timeout, max_output_bytes=output_budget, max_inline_bytes=inline_budget, cancel=cancel)
         if failure or receipt['exit_code'] != 0:

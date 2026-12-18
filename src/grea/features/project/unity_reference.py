@@ -11,6 +11,7 @@ import unicodedata
 import zipfile
 
 from grea.common import package_root
+from grea.kernel.unity_version import UNITY_EDITOR
 ROOT = package_root()
 SOURCE = ROOT / 'tests/unity/reference-project'
 FRAMEWORK = ROOT / 'tools/unity/framework/packages'
@@ -60,7 +61,7 @@ def source_files():
     files['LICENSE.md']=(ROOT/'LICENSE').read_bytes()
     files['.gitignore']=b'/Library/\n/Temp/\n/Logs/\n/Obj/\n/UserSettings/\n/Build/\n*.csproj\n*.sln\n.DS_Store\n'
     if sum(map(len,files.values()))>MAX_BYTES: raise ValueError('Source budget exceeded')
-    manifest={'schemaVersion':1,'product':'grea-signal-garden','version':'1.0.2-candidate','editor':'6000.6.2f1','target':'macOS-arm64-Mono',
+    manifest={'schemaVersion':1,'product':'grea-signal-garden','version':'1.0.2-candidate','editor':UNITY_EDITOR,'target':'macOS-arm64-Mono',
               'files':{name:{'bytes':len(data),'sha256':sha(data)} for name,data in sorted(files.items())}}
     files[MANIFEST]=(json.dumps(manifest,indent=2)+'\n').encode()
     return files

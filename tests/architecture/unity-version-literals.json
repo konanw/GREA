@@ -1,0 +1,113 @@
+{
+ "comment": "Files that still spell the Unity target of grea.kernel.unity_version, with the number of occurrences. See tests/architecture/test_unity_version_literals.py. The list may only shrink.",
+ "files": {
+  "src/grea/development/play_probe.py": {
+   "count": 1,
+   "reason": "fact"
+  },
+  "src/grea/development/targets/GreaDevelopmentAdoption.cs": {
+   "count": 2,
+   "reason": "verbatim"
+  },
+  "src/grea/development/targets/GreaDevelopmentBatch.cs": {
+   "count": 1,
+   "reason": "verbatim"
+  },
+  "src/grea/development/targets/GreaDevelopmentIntake.cs": {
+   "count": 1,
+   "reason": "verbatim"
+  },
+  "src/grea/development/targets/GreaDevelopmentIntakeBindings.cs": {
+   "count": 1,
+   "reason": "verbatim"
+  },
+  "src/grea/development/targets/GreaDevelopmentLegacyUiText.cs": {
+   "count": 1,
+   "reason": "fact"
+  },
+  "src/grea/development/targets/GreaDevelopmentNative.cs": {
+   "count": 1,
+   "reason": "verbatim"
+  },
+  "src/grea/development/targets/GreaDevelopmentVirtualPointer.md": {
+   "count": 1,
+   "reason": "fact"
+  },
+  "src/grea/features/asset/spine_official.py": {
+   "count": 1,
+   "reason": "fact"
+  },
+  "src/grea/recovery/pipeline/package.py": {
+   "count": 5,
+   "reason": "signature"
+  },
+  "src/grea/recovery/prefab/prefab_sprite_outline_pipeline.py": {
+   "count": 1,
+   "reason": "signature"
+  },
+  "src/grea/recovery/prefab/static/prefab_static_continuation.py": {
+   "count": 1,
+   "reason": "signature"
+  },
+  "src/grea/recovery/prefab/unity/unity_prefab_types.py": {
+   "count": 1,
+   "reason": "fact"
+  },
+  "src/grea/recovery/targets/GreaRecoveryAdoption.cs": {
+   "count": 1,
+   "reason": "signature"
+  },
+  "src/grea/recovery/targets/UnityBulkFinish.cs": {
+   "count": 1,
+   "reason": "signature"
+  },
+  "src/grea/recovery/targets/UnityImporter.cs": {
+   "count": 3,
+   "reason": "signature"
+  },
+  "src/grea/recovery/targets/UnityLayoutPatch.cs": {
+   "count": 1,
+   "reason": "signature"
+  },
+  "src/grea/recovery/targets/UnitySourceVerifier.cs": {
+   "count": 2,
+   "reason": "signature"
+  },
+  "src/grea/recovery/targets/UnitySystemFonts.cs": {
+   "count": 2,
+   "reason": "signature"
+  },
+  "src/grea/recovery/targets/unity.py": {
+   "count": 5,
+   "reason": "signature"
+  },
+  "src/grea/recovery/targets/unity_source/UnityPrefabEmbeddedAssets.cs": {
+   "count": 2,
+   "reason": "signature"
+  },
+  "src/grea/recovery/targets/unity_source/UnityPrefabReconstruction.cs": {
+   "count": 1,
+   "reason": "signature"
+  },
+  "src/grea/recovery/targets/unity_source/UnityPrefabStaticReadback.cs": {
+   "count": 8,
+   "reason": "signature"
+  },
+  "src/grea/recovery/targets/unity_source/UnityPrefabTextureMaterialAssets.cs": {
+   "count": 1,
+   "reason": "signature"
+  },
+  "src/grea/recovery/targets/unity_source/UnitySpriteGeometryRepair.cs": {
+   "count": 1,
+   "reason": "signature"
+  },
+  "src/grea/recovery/targets/unity_source/ugui-scripts.json": {
+   "count": 1,
+   "reason": "verbatim"
+  },
+  "src/grea/recovery/unity/unity_field_defaults.py": {
+   "count": 1,
+   "reason": "fact"
+  }
+ }
+}

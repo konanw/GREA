@@ -13,6 +13,7 @@ from grea.recovery.prefab.unity.unity_prefab_recovery import source_inputs
 from grea.recovery.editor.native_selection import _guid_meta
 from grea.recovery.prefab.unity.unity_prefab_renderer_profiles import renderer_scalar_mapping
 from grea.recovery.prefab.unity.unity_prefab_particle_profiles import bounce_constant_profile
+from grea.kernel.unity_version import UNITY_EDITOR, UNITY_PROFILE
 
 
 _ASSEMBLIES = {
@@ -185,7 +186,7 @@ def prepare(project, expected_manifest):
     if sha(raw) != expected_manifest:
         fail("UNITY_PREFAB_CANDIDATE_SHA", str(project), "Exact generated candidate manifest required")
     manifest = load(raw, max_nodes=8_000_000)
-    if manifest.get("contract") != "grea-recovery-unity-prefab-recovery/1" or manifest.get("targetProfile") != "unity-6000.6.2f1-ugui":
+    if manifest.get("contract") != "grea-recovery-unity-prefab-recovery/1" or manifest.get("targetProfile") != UNITY_PROFILE:
         fail("UNITY_PREFAB_NATIVE_PROFILE", str(project), "Not a selected Unity-source candidate")
     for row in manifest["files"]:
         body = read(inside(project, row["path"]), max_bytes=256 * 1024 * 1024)
@@ -481,7 +482,7 @@ def prepare(project, expected_manifest):
                 children = {c["name"]: c for c in shapes.get(cid, {}).get("children", [])}
                 for key, value in obj["data"].items():
                     renderer_field = renderer_scalar_mapping(obj["type"], obj.get("classId"), graph["sourceUnityVersions"],
-                        "6000.6.2f1", key, value, children.get(key))
+                        UNITY_EDITOR, key, value, children.get(key))
                     if renderer_field is not None:
                         fields.append(renderer_field)
                         continue
@@ -500,7 +501,7 @@ def prepare(project, expected_manifest):
                         fields.append(dict(path=key, kind="boolean", boolValue=bool(value)))
                         continue
                     fields.extend(flatten(cid, value, key, "$/" + key, children.get(key)))
-                fields, particle_mapping = bounce_constant_profile(obj, graph["sourceUnityVersions"], "6000.6.2f1", fields)
+                fields, particle_mapping = bounce_constant_profile(obj, graph["sourceUnityVersions"], UNITY_EDITOR, fields)
                 if particle_mapping is not None:
                     particle_mappings.append(particle_mapping)
                 component_plans.append(dict(sourceId=cid, type=comp_type, assembly=assembly,
@@ -513,7 +514,7 @@ def prepare(project, expected_manifest):
 
         visit(source_id, [])
         root_plans.append(dict(path=path, sourceId=source_id, isRepresentative=index == 0, nodes=node_plans))
-    result = dict(schemaVersion=1, targetUnityVersion="6000.6.2f1", outputRelative="Analysis/Readback/unity-prefab-static.json",
+    result = dict(schemaVersion=1, targetUnityVersion=UNITY_EDITOR, outputRelative="Analysis/Readback/unity-prefab-static.json",
                 sourceCandidateManifestSha256=expected_manifest, roots=root_plans,
                 sourceUiEvidenceIndices=[i for i, carrier in enumerate(code) if "sourceUiStaticEvidence" in carrier["proposal"]],
                 reconstructRoots=bool(sdk_bindings or native_asset_bindings or particle_mappings),

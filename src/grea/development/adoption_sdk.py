@@ -12,6 +12,7 @@ from grea.kernel.errors import fail
 from grea.kernel.io import encoded, load, read, safe, sha
 from .managed_metadata import inspect_managed
 from grea.kernel.owned_fs import RootReader
+from grea.kernel.unity_version import UNITY_EDITOR
 
 CONTRACT = "grea-development-sdk-migration/1"
 GUID = re.compile(r"^[a-f0-9]{32}$")
@@ -61,7 +62,7 @@ def load_spec(path, expected_sha256):
     if (not isinstance(doc, dict) or set(doc) not in (required,required|{"retainedInactiveAssemblies"}) or type(doc.get("schemaVersion")) is not int
             or doc["schemaVersion"] != 1 or doc.get("contract") != CONTRACT):
         fail("ADOPT_SDK_SPEC", str(path), "Expected closed grea-development-sdk-migration/1 spec")
-    if doc["unityVersion"] != "6000.6.2f1": fail("ADOPT_SDK_SPEC",str(path),"This implementation supports Unity 6000.6.2f1 only")
+    if doc["unityVersion"] != UNITY_EDITOR: fail("ADOPT_SDK_SPEC",str(path),f"This implementation supports Unity {UNITY_EDITOR} only")
     if doc["referenceCoverage"]!="all-sdk-references-in-adopted-assets": fail("ADOPT_SDK_SPEC",str(path),"Schema v1 requires a complete adopted-asset reference inventory")
     return path, doc, digest
 

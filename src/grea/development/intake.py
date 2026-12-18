@@ -11,6 +11,7 @@ from .intake_contract import validate_spec
 from .unity import source_files, source_directories
 from .implementation import identity
 from grea.kernel.legacy_names import HELPER_ROOTS, STATE_PATHS
+from grea.kernel.unity_version import UNITY_EDITOR, UNITY_PROFILE
 
 CONTRACT = 'grea-development-additive-intake/1'
 CONTRACT_V2 = 'grea-development-additive-intake/2'
@@ -93,8 +94,8 @@ def build_plan(candidate, target, spec_path, package_evidence=None, expected_pac
     spec = validate_spec(load(read(spec_path, max_bytes=MANIFEST_BYTES), max_nodes=MANIFEST_NODES))
     if manifest_hash != spec['candidateManifestSha256']:
         fail('INTAKE_CANDIDATE_DRIFT', str(incoming), 'Candidate manifest differs from reviewed input')
-    if manifest['targetProfile'] != 'unity-6000.6.2f1-ugui':
-        fail('INTAKE_PROFILE', str(incoming), 'Unity 6000.6.2f1 only')
+    if manifest['targetProfile'] != UNITY_PROFILE:
+        fail('INTAKE_PROFILE', str(incoming), f'Unity {UNITY_EDITOR} only')
     target = safe(target)
     if incoming == target or incoming.is_relative_to(target) or target.is_relative_to(incoming):
         fail('OUTPUT_OVERLAP', str(target), 'Independent candidate and target required')

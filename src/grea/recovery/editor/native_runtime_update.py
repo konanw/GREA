@@ -13,6 +13,7 @@ from grea.recovery import __version__
 from grea.recovery.io import encoded, inside, load, new_output, read, safe, sha, write_json
 from grea.recovery.editor.native_selection import _relative, _template_profile, _CURRENT_TEMPLATE_DEPENDENCIES
 from grea.recovery.sources.compiled import fail
+from grea.kernel.unity_version import UNITY_PROFILE
 
 
 def upgrade(candidate, expected_manifest, output):
@@ -21,7 +22,7 @@ def upgrade(candidate, expected_manifest, output):
     if sha(original) != expected_manifest:
         fail('CANDIDATE_SHA_MISMATCH', str(root), 'Frozen selection manifest differs')
     manifest = load(original, max_nodes=8_000_000)
-    if (manifest.get('schemaVersion') != 1 or manifest.get('targetProfile') != 'unity-6000.6.2f1-ugui'
+    if (manifest.get('schemaVersion') != 1 or manifest.get('targetProfile') != UNITY_PROFILE
             or not manifest.get('sourceNativeReadbackSha256') or not manifest.get('selection', {}).get('prefabs')):
         fail('RUNTIME_UPDATE_REQUIRES_NATIVE_SELECTION', str(root), 'Use a saved native selection as the immutable input')
     files = {}; names = {}; folded = set()

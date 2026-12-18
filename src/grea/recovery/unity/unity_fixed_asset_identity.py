@@ -6,6 +6,7 @@ import re
 from grea.recovery.candidate_snapshot import snapshot
 from grea.recovery.io import inside, load, new_output, read, sha, write_json
 from grea.recovery.sources.compiled import fail
+from grea.kernel.unity_version import UNITY_PROFILE
 
 READBACK = 'Analysis/Readback/'
 SLOTS = 'Analysis/Mappings/authored-asset-slots.json'
@@ -15,7 +16,7 @@ GUID = re.compile(rb'^guid: ([0-9a-f]{32})\r?$', re.MULTILINE)
 
 def _saved(project, expected_manifest):
     root, manifest, files, pin = snapshot(project)
-    if pin != expected_manifest or manifest['targetProfile'] != 'unity-6000.6.2f1-ugui' or SLOTS not in files:
+    if pin != expected_manifest or manifest['targetProfile'] != UNITY_PROFILE or SLOTS not in files:
         fail('FIXED_IDENTITY_INPUT', str(root), 'Expected the pinned Unity candidate with authored slots')
 
     def receipt(name):

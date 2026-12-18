@@ -5,8 +5,9 @@ Derived from the original recovery tool's frozen source; MIT notice in licenses/
 import re
 import unicodedata
 from grea.kernel.output_limits import MANIFEST_BYTES, MANIFEST_NODES
+from grea.kernel.unity_version import UNITY_EDITOR, UNITY_PROFILE
 
-PROFILES = {'unity-6000.6.2f1-ugui', 'cocos-3.8.8'}
+PROFILES = {UNITY_PROFILE, 'cocos-3.8.8'}
 
 
 class CandidateSnapshots:
@@ -25,9 +26,9 @@ class CandidateSnapshots:
         manifest = dict(original)
         if names[0] == 'recovery-manifest.json':
             identity = original.get('source',{}).get('sha256')
-            if original.get('targetVersion') != '6000.6.2f1' or not re.fullmatch('[0-9a-f]{64}', identity or ''):
+            if original.get('targetVersion') != UNITY_EDITOR or not re.fullmatch('[0-9a-f]{64}', identity or ''):
                 self.fail('UNSUPPORTED_CANDIDATE', str(root), 'Unity recovery requires exact source identity and target version')
-            manifest.update(targetProfile='unity-6000.6.2f1-ugui', namespace=original.get('namespace') or 'unity-source/'+identity, scopeMode='whole-input')
+            manifest.update(targetProfile=UNITY_PROFILE, namespace=original.get('namespace') or 'unity-source/'+identity, scopeMode='whole-input')
         if manifest.get('targetProfile') not in PROFILES or not isinstance(manifest.get('namespace'),str) or not manifest['namespace']:
             self.fail('UNSUPPORTED_CANDIDATE', str(root), 'Expected a supported target profile and namespace')
         manifest['_manifestName'] = names[0]

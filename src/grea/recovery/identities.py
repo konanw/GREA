@@ -1,11 +1,12 @@
 """Seal IDs that already exist before native import; distinguish first-generation IDs."""
 import re
 from .sources.compiled import fail
+from grea.kernel.unity_version import UNITY_PROFILE
 
 
 def assigned(root,manifest):
     from .io import inside,read,load
-    profile=manifest.get('targetProfile');prefix='Assets/'if profile=='unity-6000.6.2f1-ugui'else'assets/'if profile=='cocos-3.8.8'else None
+    profile=manifest.get('targetProfile');prefix='Assets/'if profile==UNITY_PROFILE else'assets/'if profile=='cocos-3.8.8'else None
     if prefix is None:return manifest
     entries=[]
     for row in manifest.get('files',[]):
@@ -25,7 +26,7 @@ def assigned(root,manifest):
 
 def verify(root,manifest):
     from .io import inside,read,load,diagnostic
-    errors=[];unity=manifest.get('targetProfile')=='unity-6000.6.2f1-ugui'
+    errors=[];unity=manifest.get('targetProfile')==UNITY_PROFILE
     for entry in manifest.get('assignedAssetIdentities',[]):
         path=entry['path']+'.meta'
         try:

@@ -4,6 +4,7 @@ from grea.recovery.io import safe, inside, read, load, sha, stage_manifest, writ
 from grea.recovery.sources.containers import fingerprint
 from grea.recovery.sources.compiled import fail
 from grea.recovery.layout.standard import find_analysis
+from grea.kernel.unity_version import UNITY_PROFILE
 
 
 def prepare_shader(candidate,expected_manifest,source_id,output):
@@ -31,7 +32,7 @@ def prepare_shader(candidate,expected_manifest,source_id,output):
     proof=dict(schemaVersion=1,sourceCandidateManifestSha256=expected_manifest,sourceId=source_id,effectSha256=sha(raw),
                catalogSha256=fingerprint(root/catalog_path),originalSourceCodeExecuted=False,sourceHierarchyIncluded=False,gameplayIncluded=False)
     write_json(subset/'Analysis/Evidence/resource-probe-input.json',proof)
-    finish(subset,dict(schemaVersion=1,targetProfile='unity-6000.6.2f1-ugui',scopeMode='resource-probe-only',diagnostics=[]))
+    finish(subset,dict(schemaVersion=1,targetProfile=UNITY_PROFILE,scopeMode='resource-probe-only',diagnostics=[]))
     plan=prepare_probe(subset,exported['profile'],source_id,out/'NativeProbe')
     receipt=dict(proof,status='prepared',profile=exported['profile']['profile'],candidate=str(subset),
                  candidateManifestSha256=fingerprint(subset/'manifest.json'),probeProject=plan['probeProject'],method=plan['method'],editorValidation='not_run')

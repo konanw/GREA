@@ -13,9 +13,10 @@ from pathlib import Path
 from ..io import safe,read,load,sha,new_output,write_json
 from ..sources.compiled import fail
 from ..sources.unity_serialized import container_kind
+from grea.kernel.unity_version import UNITY_EDITOR
 
 VERSION='2.0.0+1ac666f47d8e9dedf96afb0b914c70d7656151ea'
-TARGET_VERSION='6000.6.2f1'
+TARGET_VERSION=UNITY_EDITOR
 MAX_INPUT=128*1024*1024
 
 

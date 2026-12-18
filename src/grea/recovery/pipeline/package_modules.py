@@ -11,8 +11,9 @@ from grea.recovery.sources.compiled import fail
 from grea.recovery.candidate_snapshot import snapshot
 from grea.recovery.output_limits import check_inventory, CHUNK_BYTES, FILE_BYTES
 from grea.recovery.owned_fs import RootReader
+from grea.kernel.unity_version import PROJECT_VERSION_TEXT, UNITY_PROFILE
 
-PROFILE = 'unity-6000.6.2f1-ugui'
+PROFILE = UNITY_PROFILE
 READBACK_INLINE_LIMIT = 128 * 1024**2
 READBACK_ARCHIVE_THRESHOLD = FILE_BYTES
 
@@ -290,7 +291,7 @@ def freeze_native_resources(candidate, expected_manifest_sha256, expected_readba
             actual=digest.hexdigest()
             if expected is not None and actual!=expected:fail('RESOURCE_FREEZE_DRIFT',rel,'Saved/current bytes differ from the original or native readback identity')
             if previous and proof is None and not capture_settings and size!=previous['bytes']:fail('RESOURCE_FREEZE_DRIFT',rel,'Original owned byte length changed')
-            if rel=='ProjectSettings/ProjectVersion.txt' and b'm_EditorVersion: 6000.6.2f1' not in read(target,max_bytes=65536):
+            if rel=='ProjectSettings/ProjectVersion.txt' and PROJECT_VERSION_TEXT.rstrip('\n').encode() not in read(target,max_bytes=65536):
                 fail('RESOURCE_FREEZE_EDITOR_VERSION',rel,'Captured Editor version must match the exact readback target')
             state='native' if proof else 'original' if previous and not capture_settings else 'retainedEditorState';counts[state]+=1
             owner='retained' if state=='retainedEditorState' else (previous or {}).get('owner','generated')
