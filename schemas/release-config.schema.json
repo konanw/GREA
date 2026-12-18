@@ -34,6 +34,65 @@
         "minLength": 1
       },
       "uniqueItems": true
+    },
+    "budget": {
+      "type": "object",
+      "required": [],
+      "additionalProperties": false,
+      "properties": {
+        "main": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "string",
+              "pattern": "^[0-9]+(\\.[0-9]+)?(KiB|MiB|GiB)$"
+            }
+          ]
+        },
+        "package": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "string",
+              "pattern": "^[0-9]+(\\.[0-9]+)?(KiB|MiB|GiB)$"
+            }
+          ]
+        },
+        "startup": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "string",
+              "pattern": "^[0-9]+(\\.[0-9]+)?(KiB|MiB|GiB)$"
+            }
+          ]
+        }
+      },
+      "minProperties": 1
+    },
+    "startupData": {
+      "enum": [
+        "package",
+        "remote"
+      ]
+    },
+    "remote": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true,
+      "minItems": 1
     }
   }
 }
