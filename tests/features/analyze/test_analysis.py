@@ -45,6 +45,8 @@ def check_folder(test, paths):
 
     folder = Path(paths["folder"])
     html = Path(paths["index"]).read_text(encoding="utf-8")
+    # Competitor sources are links the reader may follow; nothing is loaded from them.
+    page = re.sub(r'<a class="source" href="https?://[^"]+"', '<a class="source"', html)
     test.assertEqual(Path(paths["index"]), folder / "index.html")
     on_disk = sorted(path.relative_to(folder).as_posix() for path in folder.rglob("*") if path.is_file())
     test.assertIn("assets/report.css", on_disk)
@@ -54,13 +56,14 @@ def check_folder(test, paths):
         test.assertEqual(names, sorted(f"report/{name}" for name in on_disk))
         for name in names:
             test.assertEqual(bundle.read(name), (folder.parent / name).read_bytes())
-        texts = [bundle.read(name).decode("utf-8") for name in names if name.endswith((".html", ".css", ".js"))]
-    referenced = set(re.findall(r'(?:src|href)="(?!#|data:)([^"]+)"', html))
+        texts = [page if name == "report/index.html" else bundle.read(name).decode("utf-8")
+                 for name in names if name.endswith((".html", ".css", ".js"))]
+    referenced = set(re.findall(r'(?:src|href)="(?!#|data:)([^"]+)"', page))
     test.assertTrue({"assets/report.css", "assets/report.js"} <= referenced)
     for name in referenced:
         test.assertIn(f"report/{name}", names)
     for text in texts:
-        test.assertNotRegex(text, EXTERNAL.replace("|https?://", "") if text is html else EXTERNAL)
+        test.assertNotRegex(text, EXTERNAL.replace("|https?://", "") if text is page else EXTERNAL)
     test.assertNotIn("<script>", html)  # behaviour lives in assets/report.js
     return html
 
@@ -376,7 +379,7 @@ class Packages(unittest.TestCase):
     def test_workflow_analyze_and_resume(self):
         package = samples.unity_apk(self.root / "unity.apk")
         plan = grea("workflow", "analyze", "--source", package, "--output", self.root / "run", "--dry-run")
-        self.assertEqual([row["id"] for row in plan["result"]["steps"]], ["scan", "report"])
+        self.assertEqual([row["id"] for row in plan["result"]["steps"]], ["scan", "gameplay", "report"])
         self.assertFalse((self.root / "run").exists())
         receipt = grea("workflow", "analyze", "--source", package, "--output", self.root / "run")
         result = receipt["result"]
@@ -386,7 +389,7 @@ class Packages(unittest.TestCase):
         self.assertTrue(Path(result["product"]["files"]["报告压缩包"]).is_file())
         again = grea("workflow", "run-resume", "--run", self.root / "run")
         self.assertEqual(again["result"]["status"], "ok")
-        self.assertEqual([row.get("attempts") for row in again["result"]["steps"][1:]], [1, 1])
+        self.assertEqual([row.get("attempts") for row in again["result"]["steps"][1:]], [1, 1, 1])
         status = grea("workflow", "run-status", "--run", self.root / "run")
         self.assertEqual(status["result"]["state"], "ok")
         locked = self.root / "locked.wxapkg"

@@ -1,0 +1,182 @@
+"""Gameplay evidence and judgments (#26 phase 3) on self-made samples."""
+
+import copy
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from jsonschema import Draft202012Validator
+
+from grea.contracts.analysis_gameplay import EVIDENCE_DOCUMENT, JUDGMENTS_DOCUMENT, TERMS_DOCUMENT
+from grea.features.analyze.gameplay import TERMS, load_terms
+
+from . import samples
+from .test_analysis import check_folder, grea
+
+JUDGMENTS = {
+    "contract": "grea-analysis-judgments/1", "analyst": "测试分析者", "judgedUtc": "2026-01-05", "names": ["示例游戏"],
+    "genre": {"primary": "放置卡牌 RPG", "secondary": ["竞技"], "tags": ["竖屏"], "summary": "战斗自动进行，成长靠角色收集。"},
+    "coreLoop": {"summary": "推关拿资源再养角色。", "steps": [{"name": "推关卡", "detail": "自动战斗"},
+                                                       {"name": "养角色", "detail": "升级、升星"}]},
+    "progression": {"summary": "角色升星为主线。", "lines": [{"name": "升星", "detail": "消耗碎片"}],
+                    "currencies": [{"name": "钻石", "detail": "付费货币"}]},
+    "monetization": {"summary": "首充和月卡拉首付。", "model": "内购为主", "systems": [{"name": "首充", "kind": "首充", "detail": "6 元"}]},
+    "art": {"summary": "暖色描金界面。", "palette": ["#c23d1e", "#f9e4ae"],
+            "parts": [{"part": "ui", "style": "描金边框", "prompt": "ornate gold-trimmed fantasy game UI panel, warm red and cream palette",
+                       "negative": "photo, text"}]},
+    "competitors": {"searched": "2026-01-05", "summary": "同类放置卡牌较多。", "items": [{
+        "name": "某同类游戏", "developer": "某公司", "similarity": "同为放置卡牌", "difference": "题材不同",
+        "market": {"rank": {"value": "畅销榜第 30 名", "source": 0, "asOf": "2026-01-04"}},
+        "sources": [{"title": "榜单页面", "url": "https://example.org/rank", "accessed": "2026-01-05", "publisher": "示例榜单"}]}]},
+    "notCovered": [{"item": "付费深度", "reason": "没有实玩数据", "need": "付费账号录屏"}],
+}
+
+
+class Gameplay(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.root = Path(self.temporary.name)
+
+    def tearDown(self):
+        self.temporary.cleanup()
+
+    def test_terms_follow_their_schema(self):
+        terms = load_terms()
+        Draft202012Validator(TERMS_DOCUMENT).validate(terms)
+        ids = [row["id"] for row in terms["systems"]]
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertTrue(TERMS.is_file())
+
+    def test_unity_code_strings(self):
+        from grea.features.analyze.gameplay import metadata_strings
+
+        raw = samples.metadata_v29(["Player"], data="Start首充礼包OK月卡30天".encode())
+        self.assertEqual(metadata_strings(raw), ["首充礼包", "月卡30天"])
+        self.assertEqual(metadata_strings(b"not metadata" * 10), [])
+        package = samples.unity_apk(self.root / "unity.apk")
+        scan = grea("analyze", "scan-package", "--source", package, "--output", self.root / "scan")
+        receipt = grea("analyze", "gameplay-evidence", "--source", package, "--analysis", scan["result"]["analysis"],
+                       "--output", self.root / "unity")
+        self.assertIn(receipt["exit_code"], (1, 3), receipt)
+        self.assertIn("Unity 界面文字和图片", [row["item"] for row in receipt["result"].get("coverage", [])] or
+                      [row["item"] for row in json.loads(Path(receipt["result"]["gameplay"]).read_text(encoding="utf-8"))["coverage"]])
+
+    def evidence(self):
+        package, cache, screens, configs = samples.gameplay_game(self.root / "game")
+        scan = grea("analyze", "scan-package", "--source", package, "--remote", cache, "--output", self.root / "scan")
+        analysis = scan["result"]["analysis"]
+        receipt = grea("analyze", "gameplay-evidence", "--source", package, "--analysis", analysis, "--screens", screens,
+                       "--configs", configs, "--output", self.root / "gameplay")
+        return analysis, receipt
+
+    def test_extract_report_and_judgments(self):
+        analysis, receipt = self.evidence()
+        self.assertEqual(receipt["exit_code"], 1, receipt)  # one declared config is encoded
+        path = Path(receipt["result"]["gameplay"])
+        document = json.loads(path.read_text(encoding="utf-8"))
+        Draft202012Validator(EVIDENCE_DOCUMENT).validate(document)
+        texts = document["texts"]
+        self.assertEqual((texts["total"], texts["assets"]), (6, 2))
+        self.assertEqual({row["asset"] for row in texts["byAsset"]}, {"ui/shop/shop_view", "ui/arena/arena_view"})
+        self.assertIn("首充送豪华礼包", texts["codeStrings"])
+        self.assertIn("观看视频", texts["codeStrings"])  # escaped literals are read as text
+        terms = {row["id"]: row for row in document["terms"]}
+        for id in ("first-charge", "month-card", "vip", "arena", "rewarded-ads", "premium-currency"):
+            self.assertIn(id, terms)
+        self.assertIn("MonthlyCardView", terms["month-card"]["classes"])
+        self.assertIn("ui/arena/arena_view", terms["arena"]["assets"])
+        tables = {row["name"]: row for row in document["configs"]["tables"]}
+        self.assertEqual((tables["item_cfg"]["format"], tables["item_cfg"]["rows"], tables["item_cfg"]["fields"]), ("json", 2, ["name", "type"]))
+        self.assertEqual((tables["hero_cfg"]["format"], tables["hero_cfg"]["fieldsFrom"]), ("encoded", "code"))
+        self.assertIn("star_max", tables["hero_cfg"]["fields"])
+        self.assertEqual((tables["charge_cfg"]["format"], tables["charge_cfg"]["topic"]), ("decoded", "monetization"))
+        products = document["products"]
+        self.assertEqual([(row["id"], row["price"]) for row in products["items"]], [("101", 6.0), ("102", 30.0)])
+        self.assertEqual({row["price"] for row in products["pricePoints"]}, {6.0, 30.0})
+        self.assertEqual(products["apis"]["支付"], ["requestMidasPayment"])
+        counts = {row["id"]: row["count"] for row in document["content"]["counts"]}
+        self.assertEqual((counts["text.章"], counts["prefabs"]), (12, 2))
+        self.assertIn("arena", [row["id"] for row in document["content"]["modes"]])
+        parts = {row["id"]: row for row in document["art"]["parts"]}
+        self.assertEqual(set(parts), {"ui", "icon", "character", "scene"})  # the only effect picture is a blank 1×1 placeholder
+        self.assertEqual(parts["character"]["size"], [512, 768])
+        self.assertEqual(parts["icon"]["transparent"], 1.0)  # half-transparent pixels are see-through
+        self.assertTrue((path.parent / "samples" / parts["ui"]["sheet"]).is_file())
+        screens = document["art"]["screens"]
+        self.assertEqual((screens["images"], screens["resolutions"]), (2, {"75x133": 2}))
+        self.assertIn("配置表内容（1 张编码过）", [row["item"] for row in document["coverage"]])
+        ids = {row["id"] for row in document["evidence"]}
+        self.assertTrue(all(set(row["evidence"]) <= ids for row in document["terms"]))
+
+        # The report without judgments: counted facts only, the judgments listed as not covered.
+        report = grea("analyze", "report", "--analysis", analysis, "--gameplay", path, "--output", self.root / "r1")
+        self.assertEqual(report["exit_code"], 0, report)
+        html = check_folder(self, dict(folder=Path(report["result"]["report"]).parent, index=report["result"]["report"],
+                                       zip=report["result"]["zip"]))
+        for anchor in ('id="gameplay"', 'id="progression"', 'id="monetization"', 'id="art"'):
+            self.assertIn(anchor, html)
+        self.assertNotIn('id="competitors"', html)
+        self.assertIn("程序统计", html)
+        self.assertNotIn("pill judged", html)
+        self.assertIn("没有给出 judgments.json", html)
+        self.assertIn("assets/gameplay/ui.png", html)
+        for word in ("依据", "置信度", "证据"):
+            self.assertNotIn(word, html)
+
+        # With judgments: marked as judgments, with who and when; competitors with sources and dates.
+        judgments = copy.deepcopy(JUDGMENTS)
+        judgments["genre"]["evidence"] = [document["terms"][0]["evidence"][0]]
+        judgments["gameplayEvidence"] = {"sha256": samples.digest(path)}
+        Draft202012Validator(JUDGMENTS_DOCUMENT).validate(judgments)
+        file = self.root / "judgments.json"
+        file.write_text(json.dumps(judgments, ensure_ascii=False), encoding="utf-8")
+        report = grea("analyze", "report", "--analysis", analysis, "--gameplay", path, "--judgments", file, "--output", self.root / "r2")
+        self.assertEqual(report["exit_code"], 0, report)
+        html = check_folder(self, dict(folder=Path(report["result"]["report"]).parent, index=report["result"]["report"],
+                                       zip=report["result"]["zip"]))
+        for text in ("分析判断", "测试分析者 · 2026-01-05", "放置卡牌 RPG", "推关卡", "ornate gold-trimmed", "data-copy",
+                     'id="competitors"', "https://example.org/rank", "2026-01-05", "畅销榜第 30 名", "付费深度"):
+            self.assertIn(text, html)
+        self.assertNotIn("没有给出 judgments.json", html)
+        self.assertNotIn("示例游戏", html)  # names are only for checking prompts
+        markdown = Path(report["result"]["markdown"]).read_text(encoding="utf-8")
+        self.assertIn("## 竞品", markdown)
+
+        def rejected(change, code):
+            broken = copy.deepcopy(judgments)
+            change(broken)
+            target = self.root / f"{code}.json"
+            target.write_text(json.dumps(broken, ensure_ascii=False), encoding="utf-8")
+            result = grea("analyze", "report", "--analysis", analysis, "--gameplay", path, "--judgments", target,
+                          "--output", self.root / f"out-{code}")
+            self.assertNotEqual(result["exit_code"], 0)
+            self.assertIn(code, json.dumps(result, ensure_ascii=False))
+
+        rejected(lambda value: value["genre"].update(evidence=["g99999"]), "JUDGMENT_EVIDENCE_UNKNOWN")
+        rejected(lambda value: value["art"]["parts"][0].update(prompt="in the style of 示例游戏"), "PROMPT_NAMES_WORK")
+        rejected(lambda value: value["art"]["parts"][0].update(prompt="like 某同类游戏 menus"), "PROMPT_NAMES_WORK")
+        rejected(lambda value: value["competitors"]["items"][0]["market"]["rank"].update(source=3), "MARKET_FIGURE_SOURCE")
+        rejected(lambda value: value.update(gameplayEvidence={"sha256": "0" * 64}), "JUDGMENT_EVIDENCE_STALE")
+        rejected(lambda value: value["competitors"]["items"][0].update(sources=[]), "minItems")
+
+    def test_workflow_runs_the_gameplay_step(self):
+        package, cache, screens, configs = samples.gameplay_game(self.root / "game")
+        judgments = self.root / "judgments.json"
+        judgments.write_text(json.dumps(JUDGMENTS, ensure_ascii=False), encoding="utf-8")
+        plan = grea("workflow", "analyze", "--source", package, "--remote", cache, "--screens", screens, "--judgments", judgments,
+                    "--output", self.root / "run", "--dry-run")
+        steps = {row["id"]: row["command"] for row in plan["result"]["steps"]}
+        self.assertEqual(list(steps), ["scan", "gameplay", "report"])
+        self.assertIn("--screens", steps["gameplay"])
+        self.assertIn("--judgments", steps["report"])
+        receipt = grea("workflow", "analyze", "--source", package, "--remote", cache, "--screens", screens, "--judgments", judgments,
+                       "--output", self.root / "run")
+        self.assertEqual((receipt["exit_code"], receipt["result"]["status"]), (0, "ok"), receipt)
+        html = Path(receipt["result"]["product"]["path"]).read_text(encoding="utf-8")
+        self.assertIn("分析判断", html)
+        self.assertNotIn("玩法、美术、商业化与竞品的分析判断", " ".join(receipt["result"]["notVerified"]))
+
+
+if __name__ == "__main__":
+    unittest.main()

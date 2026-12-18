@@ -111,12 +111,20 @@ def flow_commands():
     parser.add_argument("--convert", action="store_true", help="Convert a Cocos package to a Unity project for interface pictures (slow)")
     parser.add_argument("--crop", help="Game area of the recordings as fractions l,t,r,b, or auto")
     parser.add_argument("--editor-path", help="Unity Editor executable for interface pictures; default: the installed supported version")
+    parser.add_argument("--screens", action="append", metavar="DIR",
+                        help="Folder of screenshots or recording frames for the art statistics; repeatable")
+    parser.add_argument("--configs", metavar="DIR", help="Plain config tables decoded by the project's own tools, one JSON per table")
+    parser.add_argument("--judgments", help="judgments.json of the analyst (grea-analysis-judgments/1): genre, loop, "
+                                            "progression, monetization, art and competitors")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--detach", action="store_true", help=DETACH)
     mode.add_argument("--dry-run", action="store_true", help="Identify the source and print the planned commands without writing anything")
     command_help(parser, inputs=("Unity and Cocos Creator are counted in full; LayaAir and Egret are only identified. "
                                  "An encrypted WeChat package stops with the command that decrypts it.",
-                                 "With --recording, --project or --convert a captures step adds interface pictures and the recording comparison."),
+                                 "With --recording, --project or --convert a captures step adds interface pictures and the recording comparison.",
+                                 "The gameplay step extracts interface text, configs, products and picture statistics; the pictures of "
+                                 "the captures step are used like --screens. The judgments are written afterwards and passed with "
+                                 "--judgments, in a new run or to analyze report."),
                  effects=("Reads the package where it is and writes the output directory. The package is never unpacked in place or run; "
                           "interface pictures are rendered in a copy of the project.",),
                  next_steps=("Open product.path from the receipt (report/index.html) in a browser; product.files names report.zip.",

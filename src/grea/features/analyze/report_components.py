@@ -185,6 +185,29 @@ svg.viz [data-drill]{cursor:zoom-in}
 .callout td{padding:7px 12px 7px 0;border-top:1px solid var(--line);vertical-align:top}
 .callout tr:first-child td{border-top:0}.callout td:first-child{color:var(--ink);white-space:nowrap}.callout td.need{color:var(--faint)}
 .footer{margin-top:30px;font-size:12px;color:var(--faint);word-break:break-all}
+.pill{display:inline-flex;align-items:center;gap:5px;padding:1px 9px;border-radius:999px;font-size:11.5px;font-weight:600;
+letter-spacing:.02em;white-space:nowrap;background:var(--raised);color:var(--muted);border:1px solid var(--line)}
+.pill.judged{background:var(--accent-soft);color:var(--accent-ink);border-color:transparent}
+.card.judged{border-left:3px solid var(--accent)}
+.card .card-title .pill{margin-left:auto;font-weight:600}.card .card-title .by{font-size:12px;color:var(--faint);font-weight:400}
+.lead{font-size:15px;line-height:1.7;margin:0 0 10px}.lead b{font-weight:650}
+.flow{display:flex;flex-wrap:wrap;align-items:stretch;gap:8px;margin:12px 0 4px;counter-reset:step}
+.flow .step{flex:1 1 150px;position:relative;background:var(--raised);border:1px solid var(--line);border-radius:10px;padding:10px 12px 10px 38px;font-size:13px}
+.flow .step::before{counter-increment:step;content:counter(step);position:absolute;left:10px;top:10px;width:20px;height:20px;border-radius:50%;
+background:var(--accent);color:#fff;font-size:11.5px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.flow .step b{display:block;font-size:13.5px;margin-bottom:2px}.flow .step span{color:var(--muted)}
+.flow .loop{flex:0 0 100%;font-size:12px;color:var(--faint);text-align:right}
+.swatches{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
+.swatch{display:flex;flex-direction:column;width:68px;font:11.5px/1.4 MONO;color:var(--muted)}
+.swatch i{display:block;height:38px;border-radius:8px;border:1px solid rgba(0,0,0,.08);margin-bottom:4px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.swatches.wide{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}.swatch.wide{width:auto}.swatch.wide i{height:26px}
+.prompt{position:relative;background:var(--raised);border:1px solid var(--line);border-radius:10px;padding:12px 14px 12px;margin:8px 0 0;
+font:12.5px/1.65 MONO;white-space:pre-wrap;word-break:break-word}
+.prompt .label{display:block;font:600 11.5px/1.4 FONT;color:var(--faint);margin-bottom:4px}
+.prompt button{position:absolute;top:8px;right:8px}
+.facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px 16px;margin:4px 0 8px}
+.facts div{font-size:12px;color:var(--faint)}.facts b{display:block;font-size:17px;font-weight:650;color:var(--ink);font-variant-numeric:tabular-nums}
+a.source{color:var(--accent-ink);text-decoration:none}a.source:hover{text-decoration:underline}
 .js .grow{transform-box:fill-box;transform-origin:left center;animation:grow .7s cubic-bezier(.2,.7,.2,1) both}
 .js .fade{animation:fade .6s ease both}
 @keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
@@ -202,7 +225,7 @@ background:var(--bg);border-bottom:1px solid var(--line)}
 .bars .detail{padding-left:0}.compare .pair{grid-template-columns:1fr}.groups{columns:1}
 .group .row{grid-template-columns:64px minmax(0,1fr)}.table-tools{flex-wrap:wrap}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.js .grow,.js .fade{animation:none}}
-@media print{@page{size:A4;margin:13mm 11mm}:root{color-scheme:light}body{background:#fff;font-size:11.5px}
+@media print{@page{size:A4;margin:13mm 11mm}.prompt button{display:none}:root{color-scheme:light}body{background:#fff;font-size:11.5px}
 .layout{display:block}.nav,.progress,.switch,.table-tools,.more,button.chip,.drill-head{display:none!important}.page{padding:0}
 .hero{-webkit-print-color-adjust:exact;print-color-adjust:exact}.card,.kpi,.thumb,.compare{box-shadow:none;border-color:#d7d7d7}
 section{margin-top:20px}.card,.kpi,figure.chart,.thumb,.compare,table.data tr,.group{break-inside:avoid}.section-head,h3{break-after:avoid}
@@ -276,6 +299,11 @@ var dlg=document.querySelector('dialog.lightbox');
 $('a[data-zoom]').forEach(function(a){a.addEventListener('click',function(ev){if(!dlg||!dlg.showModal)return;ev.preventDefault();
 dlg.querySelector('img').src=a.getAttribute('href');dlg.querySelector('p').textContent=a.getAttribute('data-caption')||'';dlg.showModal();});});
 if(dlg)dlg.addEventListener('click',function(){dlg.close();});
+// Prompts copy to the clipboard.
+$('button[data-copy]').forEach(function(b){b.addEventListener('click',function(){var box=b.closest('.prompt'),text=box?box.getAttribute('data-text'):'';
+var done=function(){var old=b.textContent;b.textContent='已复制';setTimeout(function(){b.textContent=old;},1400);};
+if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(done,function(){});}
+else{var area=document.createElement('textarea');area.value=text;document.body.appendChild(area);area.select();try{document.execCommand('copy');done();}catch(e){}area.remove();}});});
 $('.compare').forEach(function(c){var t=c.querySelector('[data-slide]'),r=c.querySelector('input[type=range]'),top=c.querySelector('.slide .top');
 if(t)t.addEventListener('click',function(){c.classList.toggle('sliding');t.setAttribute('aria-pressed',c.classList.contains('sliding'));});
 if(r&&top)r.addEventListener('input',function(){top.style.clipPath='inset(0 '+(100-r.value)+'% 0 0)';});});
@@ -304,6 +332,11 @@ ICONS = {
     "moon": '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
     "compare": '<rect x="3" y="5" width="8" height="14" rx="1.5"/><rect x="13" y="5" width="8" height="14" rx="1.5"/>',
     "calendar": '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+    "loop": '<path d="M4 12a8 8 0 0 1 13.7-5.6L20 9"/><path d="M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-13.7 5.6L4 15"/><path d="M4 20v-5h5"/>',
+    "trend": '<path d="M4 18 10 12l4 4 6-8"/><path d="M15 8h5v5"/>',
+    "coin": '<ellipse cx="12" cy="7" rx="7" ry="3"/><path d="M5 7v5c0 1.7 3.1 3 7 3s7-1.3 7-3V7"/><path d="M5 12v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5"/>',
+    "palette": '<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.8-.8 1.8-1.7 0-1.3-1-1.6-1-2.6 0-.9.7-1.6 1.6-1.6H17a3.5 3.5 0 0 0 3.5-3.5c0-4.3-3.8-7.6-8.5-7.6z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7.5" r="1"/><circle cx="14.5" cy="7.5" r="1"/>',
+    "target": '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".8"/>',
 }
 
 
@@ -377,14 +410,14 @@ def section(anchor, title, body, lede=None, cls=""):
     return f'<section id="{e(anchor)}" class="{e(cls)}"><div class="section-head"><h2>{e(title)}</h2>{lede}</div>{body}</section>'
 
 
-def hero(title, badges, corner, inputs, art="", picture=None):
+def hero(title, badges, corner, inputs, art="", picture=None, eyebrow="GREA · 技术栈与量级分析"):
     """The page head. ``badges``: [(icon name, text)]; ``corner``: [(label, value)]; ``inputs``: one line; ``art``: an
     SVG figure; ``picture``: a path below assets/."""
     corner = "".join(f"<div>{e(label)}<b>{e(value)}</b></div>" for label, value in corner if value)
     badges = "".join(f'<span class="badge">{icon(name)}{e(text)}</span>' for name, text in badges if text)
     picture = f'<img class="app" alt="" src="{e(picture)}">' if picture else ""
     inputs = f'<div class="inputs">输入 <b>{e(inputs)}</b></div>' if inputs else ""
-    return (f'<header class="hero"><div class="top"><div class="eyebrow">GREA · 技术栈与量级分析</div><div class="corner">{corner}</div>'
+    return (f'<header class="hero"><div class="top"><div class="eyebrow">{e(eyebrow)}</div><div class="corner">{corner}</div>'
             f'</div><div class="body"><div>{picture}<h1>{e(title)}</h1><div class="badges">{badges}</div>{inputs}</div>'
             f'<div class="art">{art}</div></div></header>')
 
@@ -713,3 +746,52 @@ def compare(left, right, title=None):
     slide = (f'<div class="slide"><img alt="" src="{e(right["src"])}"><img class="top" alt="" src="{e(left["src"])}">'
              '<input type="range" min="0" max="100" value="50" aria-label="对比位置"></div>')
     return f'<div class="compare">{head}<div class="pair">{pair}</div>{slide}</div>'
+
+
+# -- judged content and style (gameplay, art, competitors) ----------------------------------------------------------
+
+
+def judged_card(body, title, icon_name=None, by=None):
+    """A card whose content is the analyst's judgment, marked so it reads apart from counted facts."""
+    by = f'<span class="by">{e(by)}</span>' if by else ""
+    head = (f'<div class="card-title">{icon(icon_name) if icon_name else ""}<span>{e(title)}</span>{by}'
+            f'<span class="pill judged">分析判断</span></div>')
+    return f'<div class="card judged">{head}{body}</div>'
+
+
+def counted_card(body, title, icon_name=None):
+    """A card of counted facts, marked as program statistics."""
+    head = (f'<div class="card-title">{icon(icon_name) if icon_name else ""}<span>{e(title)}</span>'
+            f'<span class="pill">程序统计</span></div>')
+    return f'<div class="card">{head}{body}</div>'
+
+
+def flow(steps, loop=True):
+    """Numbered steps of a loop: [(name, detail)]."""
+    body = "".join(f'<div class="step"><b>{e(name)}</b><span>{e(detail)}</span></div>' for name, detail in steps)
+    return f'<div class="flow">{body}' + ('<div class="loop">↻ 回到第 1 步</div>' if loop else "") + "</div>"
+
+
+def swatches(colors, wide=False):
+    """Colour chips: [(hex, caption)]."""
+    return '<div class="swatches">' + "".join(
+        f'<div class="swatch{" wide" if wide else ""}" title="{e(caption)}"><i style="background:{e(hex)}"></i>{e(caption)}</div>'
+        for hex, caption in colors) + "</div>"
+
+
+def prompt(text, label="出图提示词", negative=None):
+    """A prompt to copy; ``negative`` is shown below it."""
+    full = text + (f"\n\nNegative: {negative}" if negative else "")
+    neg = f'\n<span class="label">反向提示词</span>{e(negative)}' if negative else ""
+    return (f'<div class="prompt" data-text="{e(full)}"><span class="label">{e(label)}</span>{e(text)}{neg}'
+            '<button class="chip" type="button" data-copy>复制</button></div>')
+
+
+def facts(rows):
+    """Small figure list: [(label, value)]."""
+    return '<div class="facts">' + "".join(f"<div><b>{e(value)}</b>{e(label)}</div>" for label, value in rows if value not in (None, "")) + "</div>"
+
+
+def link(url, text):
+    return f'<a class="source" href="{e(url)}" rel="noreferrer noopener" target="_blank">{e(text)}</a>'
+

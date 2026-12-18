@@ -1,7 +1,8 @@
-"""Original package -> local analysis report: identify, scan the package, optionally capture interfaces, write the report.
+"""Original package -> local analysis report: identify, scan the package, optionally capture interfaces, extract the
+gameplay evidence, write the report.
 
 The captures step (interface pictures and the recording comparison) runs only when a recording, a project or --convert is
-given; the report step then reads its result too.
+given; the gameplay step then uses its pictures for the art statistics, and the report step reads its result too.
 The flow writes only below its own output directory and never changes the package.
 """
 
@@ -16,10 +17,11 @@ from .background import launch
 from .flow_runner import Flow, Outcome, Step, blocked_result, issue, receipt_failure
 
 NAME = "analyze"
-STEPS = ("scan", "captures", "report")
+STEPS = ("scan", "captures", "gameplay", "report")
 EDITOR = False  # run-resume needs no Unity Editor for this flow
-NOT_VERIFIED = ["运行后下载的内容", "游戏实际使用了哪些识别出的 SDK 和框架", "玩法、美术、商业化与竞品（第 3 期）"]
+NOT_VERIFIED = ["运行后下载的内容", "游戏实际使用了哪些识别出的 SDK 和框架"]
 WITHOUT_CAPTURES = "界面截图与录屏对照（没有给出 --recording、--project 或 --convert）"
+WITHOUT_JUDGMENTS = "玩法、美术、商业化与竞品的分析判断（没有给出 --judgments）"
 CAPTURE_NOT_VERIFIED = "录屏界面和界面截图的配对（分数只用来排序，配对要人在 compare.html 里确认）"
 
 
@@ -117,10 +119,53 @@ def captures_judge(receipt, flow, directory):
     return Outcome("partial", outputs=outputs, facts=facts, follow_ups=follow, failure=reason)
 
 
+def captured_pictures(captures):
+    """Picture folders of a captures result: the interface pictures and the recording's keyframes."""
+    document = load(read(Path(captures), max_bytes=64 * 1024 * 1024))
+    folders = []
+    for step, name in (("shots", "shots"), ("keyframes", "frames")):
+        path = (document["steps"].get(step) or {}).get("path")
+        folder = Path(captures).parent / path if path else None
+        folder = folder.parent / name if folder else None
+        if folder and folder.is_dir() and any(folder.iterdir()):
+            folders.append(str(folder))
+    return folders
+
+
+def gameplay_command(flow, directory):
+    request = flow.request
+    argv = ["analyze", "gameplay-evidence", "--source", request["source"], "--analysis", flow.outputs("scan")["analysis"],
+            "--output", directory / "output"]
+    for path in request.get("remote") or []:
+        argv += ["--remote", path]
+    captures = flow.outputs("captures").get("captures")
+    for path in [*(request.get("screens") or []), *(captured_pictures(captures) if captures else [])]:
+        argv += ["--screens", path]
+    return argv + (["--configs", request["configs"]] if request.get("configs") else [])
+
+
+def gameplay_judge(receipt, flow, directory):
+    from grea.kernel.io import sha
+
+    result = receipt.get("result") or {}
+    path = directory / "output" / "gameplay-evidence.json"
+    if result.get("status") not in ("ok", "partial", "not_checked") or not path.is_file():
+        return Outcome("error", failure=receipt_failure(receipt, "GAMEPLAY_FAILED"))
+    facts = {key: value for key, value in (("界面与代码文字", result.get("texts")), ("系统词", result.get("terms")),
+                                           ("配置表", result.get("configs")), ("商品", result.get("products"))) if value is not None}
+    # Missing text or encoded configs leave the evidence partial; the report still states what was not covered.
+    return Outcome("ok", outputs=dict(gameplay=str(path), gameplaySha256=sha(path.read_bytes())), facts=facts,
+                   follow_ups=[issue("GAMEPLAY_NOT_COVERED", row["item"] + "：" + row["reason"]) for row in result.get("coverage") or []])
+
+
 def report_command(flow, directory):
     argv = ["analyze", "report", "--analysis", flow.outputs("scan")["analysis"], "--output", directory / "output"]
     if flow.outputs("captures").get("captures"):
         argv += ["--captures", flow.outputs("captures")["captures"]]
+    if flow.outputs("gameplay").get("gameplay"):
+        argv += ["--gameplay", flow.outputs("gameplay")["gameplay"]]
+    if flow.request.get("judgments"):
+        argv += ["--judgments", flow.request["judgments"]]
     return argv + (["--evidence", flow.request["evidence"]] if flow.request.get("evidence") else [])
 
 
@@ -132,6 +177,14 @@ def report_judge(receipt, flow, directory):
         return Outcome("error", failure=receipt_failure(receipt, "REPORT_FAILED"))
     return Outcome("ok", outputs=dict(product=str(path), productFiles={"报告压缩包": str(archive)},
                                              markdown=str(result.get("markdown"))))
+
+
+def _judgments_identity(flow):
+    """Path and content, so an edited judgments file writes a new report on resume."""
+    from grea.kernel.io import sha
+
+    path = flow.request.get("judgments")
+    return [path, sha(Path(path).read_bytes()) if Path(path).is_file() else None] if path else None
 
 
 def _recordings_identity(flow):
@@ -157,9 +210,16 @@ def steps(document=None):
                                                   convert=flow.request.get("convert"), crop=flow.request.get("crop"),
                                                   editor=flow.state["settings"].get("editor")),
                          verify=lambda outputs: {outputs["captures"]: outputs["capturesSha256"]}))
+    rows.append(Step("gameplay", gameplay_command, gameplay_judge,
+                     inputs=lambda flow: dict(analysisSha256=flow.outputs("scan")["analysisSha256"],
+                                              captures=flow.outputs("captures").get("capturesSha256"),
+                                              screens=flow.request.get("screens"), configs=flow.request.get("configs")),
+                     verify=lambda outputs: {outputs["gameplay"]: outputs["gameplaySha256"]}, recheck=source_unchanged))
     rows.append(Step("report", report_command, report_judge,
                      inputs=lambda flow: dict(analysisSha256=flow.outputs("scan")["analysisSha256"],
                                               captures=flow.outputs("captures").get("capturesSha256"),
+                                              gameplay=flow.outputs("gameplay").get("gameplaySha256"),
+                                              judgments=_judgments_identity(flow),
                                               evidence=flow.request.get("evidence"))))
     return rows
 
@@ -184,10 +244,23 @@ def planned(document, output):
         command += ["--crop", request["crop"]] if request.get("crop") else []
         rows.append(dict(id="captures", status="planned", attempts=0, command=command))
         number = 4
+    gameplay = output / f"steps/{number:02d}-gameplay/attempt-1/output"
+    screens = list(request.get("screens") or [])
+    if wants_captures(request):  # the folders exist only once the captures step has run
+        screens += [str(captures / "shots/shots")] if request.get("project") or request.get("convert") else []
+        screens += [str(captures / "keyframes/frames")] if request.get("recordings") else []
+    command = ["grea", "analyze", "gameplay-evidence", "--source", request["source"], "--analysis", str(scan / "analysis.json"),
+               "--output", str(gameplay), *remote, *[part for path in screens for part in ("--screens", path)]]
+    command += ["--configs", request["configs"]] if request.get("configs") else []
+    rows.append(dict(id="gameplay", status="planned", attempts=0, command=command))
+    number += 1
     report = ["grea", "analyze", "report", "--analysis", str(scan / "analysis.json"), "--output",
               str(output / f"steps/{number:02d}-report/attempt-1/output")]
     if wants_captures(request):
         report += ["--captures", str(output / "steps/03-captures/attempt-1/output/captures.json")]
+    report += ["--gameplay", str(gameplay / "gameplay-evidence.json")]
+    if request.get("judgments"):
+        report += ["--judgments", request["judgments"]]
     if request.get("evidence"):
         report += ["--evidence", request["evidence"]]
     rows.append(dict(id="report", status="planned", attempts=0, command=report))
@@ -215,6 +288,13 @@ def run(args):
     project = str(Path(args.project).expanduser().resolve()) if getattr(args, "project", None) else None
     if project and not (Path(project) / "Assets").is_dir():
         return blocked(issue("PROJECT_MISSING", "--project 不是 Unity 工程（没有 Assets）。"), dry_run=args.dry_run)
+    judgments = str(Path(args.judgments).expanduser().resolve()) if getattr(args, "judgments", None) else None
+    if judgments and not Path(judgments).is_file():
+        return blocked(issue("JUDGMENTS_MISSING", "--judgments 指定的文件不存在。"), dry_run=args.dry_run)
+    screens = [str(Path(path).expanduser().resolve()) for path in getattr(args, "screens", None) or []]
+    configs = str(Path(args.configs).expanduser().resolve()) if getattr(args, "configs", None) else None
+    if absent := [path for path in [*screens, *([configs] if configs else [])] if not Path(path).is_dir()]:
+        return blocked(issue("FOLDER_MISSING", "--screens 或 --configs 指定的目录不存在：" + "、".join(absent)), dry_run=args.dry_run)
     try:
         found = source_identity(source)
     except Blocked as stop:
@@ -235,7 +315,10 @@ def run(args):
         request["crop"] = args.crop
     if getattr(args, "editor_path", None):
         request["editor"] = str(Path(args.editor_path).expanduser().resolve())
-    not_verified = NOT_VERIFIED + ([CAPTURE_NOT_VERIFIED] if wants_captures(request) else [WITHOUT_CAPTURES])
+    for key, value in (("screens", screens), ("configs", configs), ("judgments", judgments)):
+        if value:
+            request[key] = value
+    not_verified = NOT_VERIFIED + ([] if judgments else [WITHOUT_JUDGMENTS]) + ([CAPTURE_NOT_VERIFIED] if wants_captures(request) else [WITHOUT_CAPTURES])
     document = dict(flow=NAME, request=request, source=found, inferred=inferred, notVerified=not_verified)
     if args.dry_run:
         return dict(contract=REPORT, flow=NAME, status="ok", greaVersion=__version__, run=str(output), dryRun=True,

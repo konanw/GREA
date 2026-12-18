@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "grea-gameplay-terms/1",
+  "type": "object",
+  "required": [
+    "contract",
+    "systems",
+    "art"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "contract": {
+      "const": "grea-gameplay-terms/1"
+    },
+    "systems": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "group"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "group": {
+            "enum": [
+              "monetization",
+              "currency",
+              "progression",
+              "content",
+              "social",
+              "retention",
+              "meta"
+            ]
+          },
+          "text": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "mode": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "art": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "part",
+          "words"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "part": {
+            "enum": [
+              "ui",
+              "scene",
+              "icon",
+              "character",
+              "effect"
+            ]
+          },
+          "words": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}

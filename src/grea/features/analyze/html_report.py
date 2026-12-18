@@ -118,18 +118,18 @@ def composition(analysis):
 # -- head and figures -----------------------------------------------------------------------------------------------
 
 
-def heading(analysis, evidence):
+def heading(analysis, evidence, gameplay=None):
     if not analysis:
         return (evidence or {}).get("game", "分析证据报告"), ""
     rows = analysis["platform"]
     platform = (rows.get("buildPlatform") or {}).get("value")
     kind = PLATFORMS.get(platform, platform) or ("Android 游戏" if analysis["source"]["kind"] in ("apk", "xapk") else "游戏")
     title = next((rows[name]["value"] for name in ("label", "packageName") if known(rows.get(name))), None)
-    return title or f"{kind}技术栈与量级分析", kind
+    return title or (f"{kind}分析" if gameplay else f"{kind}技术栈与量级分析"), kind
 
 
-def head(analysis, evidence):
-    title, kind = heading(analysis, evidence)
+def head(analysis, evidence, gameplay=None):
+    title, kind = heading(analysis, evidence, gameplay)
     if not analysis:
         return ui.hero(title, [], [], "")
     engine = analysis["engine"]
@@ -150,7 +150,8 @@ def head(analysis, evidence):
     parts = composition(analysis)
     art = ui.donut(parts, center=ui.compact(sum(v for _, v in parts)), caption="个资源", radius=46, thickness=13) if parts else ""
     picture = "assets/icon.png" if any(row["kind"] == "icon" for row in analysis.get("media", [])) else None
-    return ui.hero(title, badges, [("分析日期", analysis["generatedUtc"][:10]), ("GREA", analysis["greaVersion"])], inputs, art, picture)
+    return ui.hero(title, badges, [("分析日期", analysis["generatedUtc"][:10]), ("GREA", analysis["greaVersion"])], inputs, art, picture,
+                   eyebrow="GREA · 游戏分析" if gameplay else "GREA · 技术栈与量级分析")
 
 
 def figures(analysis):
@@ -445,14 +446,20 @@ def captures(found):
     return (Section("captures", LATER["captures"], body, md, icon="image", files=files) if body else None), gaps
 
 
-def not_covered(analysis, evidence, extra=()):
+def not_covered(analysis, evidence, extra=(), gameplay=None):
+    from .gameplay_report import not_covered as gameplay_gaps
+
     rows = list((analysis or {}).get("coverage") or [])
     rows += [dict(item=item, reason=reason, need=need) for item, reason, need in extra]
     for key, title in LATER.items():
-        if key == "captures" and extra:
+        if key == "captures" and extra or key == "gameplay" and gameplay:
             continue
         if analysis and ((analysis.get("sections") or {}).get(key, {}).get("status", "not_run") == "not_run"):
             rows.append(dict(item=title, reason="属于后续分析阶段，本次没有运行", need=""))
+    if gameplay:
+        # The package analysis already names its encoded configs; the gameplay evidence then only adds what is new.
+        encoded = any(row["item"].startswith("配置内容") for row in rows)
+        rows += [row for row in gameplay_gaps(gameplay) if not (encoded and row["item"].startswith("配置表内容"))]
     if evidence and not analysis:
         rows += [dict(item=gap, reason="", need="") for gap in evidence.get("play_coverage_gaps", [])]
     if not rows:
@@ -466,26 +473,31 @@ def not_covered(analysis, evidence, extra=()):
 SECTIONS = [overview, platform, stack, game, scale, judgments, not_covered]
 
 
-def sections(analysis=None, evidence=None, found=None):
-    """The sections in order. ``found``: the interface pictures and recording results, shown before the analyst's
-    judgments; what they did not cover joins the closing list."""
+def sections(analysis=None, evidence=None, found=None, gameplay=None):
+    """The sections in order. After the scale come the interface pictures and recording results (``found``), then the
+    gameplay analysis (``gameplay``: 玩法、养成、商业化、美术风格、竞品), then the analyst's other judgments; what they did
+    not cover joins the closing list."""
+    from .gameplay_report import sections as gameplay_sections
+
     rendered, extra = [], []
     for render in SECTIONS:
-        if render is judgments and found:
-            section, extra = captures(found)
-            if section:
-                rendered.append(section)
-        section = not_covered(analysis, evidence, extra) if render is not_covered else render(analysis, evidence)
+        if render is judgments:
+            if found:
+                section, extra = captures(found)
+                if section:
+                    rendered.append(section)
+            rendered += gameplay_sections(analysis, gameplay)
+        section = not_covered(analysis, evidence, extra, gameplay) if render is not_covered else render(analysis, evidence)
         if section:
             rendered.append(section)
     return rendered
 
 
-def page(analysis=None, evidence=None, found=None, rendered=None):
+def page(analysis=None, evidence=None, found=None, rendered=None, gameplay=None):
     """index.html of the report folder."""
-    title, _ = heading(analysis, evidence)
-    rendered = rendered if rendered is not None else sections(analysis, evidence, found)
-    body = [head(analysis, evidence)]
+    title, _ = heading(analysis, evidence, gameplay)
+    rendered = rendered if rendered is not None else sections(analysis, evidence, found, gameplay)
+    body = [head(analysis, evidence, gameplay)]
     body += [ui.section(row.id, row.title, row.html, row.lede, row.cls) for row in rendered]
     if analysis:
         body.append(f'<div class="footer">GREA {e(analysis["greaVersion"])} · 生成于 {e(analysis["generatedUtc"])} · 来源 SHA-256 '
@@ -493,10 +505,10 @@ def page(analysis=None, evidence=None, found=None, rendered=None):
     return ui.page(f"{title} · GREA 分析报告", [(row.id, row.title, row.icon) for row in rendered], "".join(body))
 
 
-def markdown(analysis=None, evidence=None, found=None, rendered=None):
-    title, _ = heading(analysis, evidence)
+def markdown(analysis=None, evidence=None, found=None, rendered=None, gameplay=None):
+    title, _ = heading(analysis, evidence, gameplay)
     lines = [f"# {title}", ""]
-    for section in rendered if rendered is not None else sections(analysis, evidence, found):
+    for section in rendered if rendered is not None else sections(analysis, evidence, found, gameplay):
         lines += [f"## {section.title}", "", *section.markdown]
     if analysis:
         lines += ["## 运行信息", "", f"GREA {analysis['greaVersion']} · 生成于 {analysis['generatedUtc']} · 来源 "
@@ -504,10 +516,10 @@ def markdown(analysis=None, evidence=None, found=None, rendered=None):
     return "\n".join(lines).rstrip() + "\n"
 
 
-def files(analysis=None, evidence=None, found=None, rendered=None):
+def files(analysis=None, evidence=None, found=None, rendered=None, gameplay=None):
     """Every file of the report folder, relative path -> bytes."""
-    rendered = rendered if rendered is not None else sections(analysis, evidence, found)
-    result = {"index.html": page(analysis, evidence, rendered=rendered).encode(), **ui.assets()}
+    rendered = rendered if rendered is not None else sections(analysis, evidence, found, gameplay)
+    result = {"index.html": page(analysis, evidence, rendered=rendered, gameplay=gameplay).encode(), **ui.assets()}
     for section in rendered:
         result.update(section.files)
     for row in (analysis or {}).get("media", []):
@@ -516,11 +528,11 @@ def files(analysis=None, evidence=None, found=None, rendered=None):
     return result
 
 
-def write_folder(output, analysis=None, evidence=None, found=None, rendered=None):
+def write_folder(output, analysis=None, evidence=None, found=None, rendered=None, gameplay=None):
     """Write report/ and report.zip below ``output``; returns their paths."""
     output = Path(output)
     folder = output / "report"
-    content = files(analysis, evidence, found, rendered)
+    content = files(analysis, evidence, found, rendered, gameplay)
     for name, data in content.items():
         path = folder / name
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -532,11 +544,12 @@ def write_folder(output, analysis=None, evidence=None, found=None, rendered=None
     return dict(index=str(folder / "index.html"), folder=str(folder), zip=str(archive))
 
 
-def write(output, analysis=None, evidence=None, found=None):
+def write(output, analysis=None, evidence=None, found=None, gameplay=None):
     """Write report/, report.zip and report.md below ``output``; returns their paths. ``found``: the interface
-    pictures and recording results (``captures_report.load``)."""
-    rendered = sections(analysis, evidence, found)
-    paths = write_folder(output, analysis, evidence, found, rendered)
+    pictures and recording results (``captures_report.load``); ``gameplay``: the gameplay evidence and the analyst's
+    judgments (``judgments.load_gameplay``)."""
+    rendered = sections(analysis, evidence, found, gameplay)
+    paths = write_folder(output, analysis, evidence, found, rendered, gameplay)
     path = Path(output) / "report.md"
-    path.write_text(markdown(analysis, evidence, rendered=rendered), encoding="utf-8", newline="\n")
+    path.write_text(markdown(analysis, evidence, rendered=rendered, gameplay=gameplay), encoding="utf-8", newline="\n")
     return dict(paths, markdown=str(path))

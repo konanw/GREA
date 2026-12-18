@@ -7,7 +7,7 @@ from jsonschema import Draft202012Validator
 
 from grea.contracts.analysis import CONTRACT, DOCUMENT, EXIT
 from grea.kernel.errors import fail
-from grea.kernel.io import load, new_output, read
+from grea.kernel.io import load, new_output, read, sha
 
 
 def _write(path, text):
@@ -38,6 +38,50 @@ def scan_package(args):
     return result, EXIT[document["status"]]
 
 
+def _analysis(path):
+    analysis = load(read(path, max_bytes=512 * 1024 * 1024), max_nodes=50_000_000)
+    if analysis.get("contract") != CONTRACT:
+        fail("ANALYSIS_CONTRACT", str(path), f"Expected {CONTRACT}")
+    Draft202012Validator(DOCUMENT).validate(analysis)
+    return analysis
+
+
+def gameplay_evidence(args):
+    from grea.contracts.analysis_gameplay import EVIDENCE_DOCUMENT
+
+    from .gameplay import extract
+
+    source = Path(args.source).expanduser().resolve()
+    path = Path(args.analysis).expanduser().resolve()
+    analysis = _analysis(path)
+    remote = args.remote or [row["path"] for row in ((analysis.get("sizes") or {}).get("remote") or {}).get("sources") or []
+                             if Path(row["path"]).exists()]
+    screens = [Path(folder).expanduser().resolve() for folder in args.screens or []]
+    for folder in screens:
+        if not folder.is_dir():
+            fail("SCREENS_MISSING", str(folder), "--screens needs an existing folder of pictures")
+    configs = Path(args.configs).expanduser().resolve() if args.configs else None
+    if configs and not configs.is_dir():
+        fail("CONFIGS_MISSING", str(configs), "--configs needs an existing folder of JSON tables")
+    if not source.exists():
+        fail("SOURCE_MISSING", str(source), "The package does not exist")
+    output = new_output(args.output, [source, path, *screens, *([configs] if configs else [])])
+    document = extract(source, analysis, remote=remote, screens=screens, configs=configs, output=output)
+    document["source"]["analysisSha256"] = sha(path.read_bytes())
+    Draft202012Validator(EVIDENCE_DOCUMENT).validate(document)
+    target = output / "gameplay-evidence.json"
+    _write(target, json.dumps(document, ensure_ascii=False, indent=1) + "\n")
+    texts = document["texts"]
+    result = dict(status=document["status"], gameplay=str(target), samples=str(output / "samples"),
+                  texts=texts["total"] + texts["code"], terms=len(document["terms"]), configs=len(document["configs"]["tables"]),
+                  products=len(document["products"]["items"]), pricePoints=len(document["products"]["pricePoints"]),
+                  artParts=[row["id"] for row in document["art"]["parts"]], screens=bool(document["art"]["screens"]),
+                  coverage=document["coverage"],
+                  next=["grea", "analyze", "report", "--analysis", str(path), "--gameplay", str(target), "--judgments",
+                        "JUDGMENTS.json", "--output", str(output.parent / (output.name + "-report"))])
+    return result, {"ok": 0, "partial": 1, "not_checked": 3}[document["status"]]
+
+
 def _evidence(path):
     """A normalized evidence result (evidence.json, or its earlier name), or an input normalized here."""
     from .evidence_report import normalize
@@ -55,10 +99,7 @@ def report(args):
     inputs = []
     if args.analysis:
         path = Path(args.analysis).expanduser().resolve()
-        analysis = load(read(path, max_bytes=512 * 1024 * 1024), max_nodes=50_000_000)
-        if analysis.get("contract") != CONTRACT:
-            fail("ANALYSIS_CONTRACT", str(path), f"Expected {CONTRACT}")
-        Draft202012Validator(DOCUMENT).validate(analysis)
+        analysis = _analysis(path)
         inputs.append(path)
     if args.evidence:
         path = Path(args.evidence).expanduser().resolve()
@@ -72,20 +113,33 @@ def report(args):
 
         captures = load_captures(sources)
         inputs += [path for path, _ in captures.values()]
+    gameplay, extracted = None, getattr(args, "gameplay", None)
+    if not extracted and analysis and analysis.get("sections", {}).get("gameplay", {}).get("path"):
+        extracted = inputs[0].parent / analysis["sections"]["gameplay"]["path"]
+    if extracted or getattr(args, "judgments", None):
+        from .judgments import load_gameplay
+
+        gameplay = load_gameplay(extracted, getattr(args, "judgments", None), analysis)
+        inputs += gameplay["inputs"]
     if not inputs:
-        fail("REPORT_INPUT_REQUIRED", "--analysis", "Give --analysis, --evidence, --captures or several of them")
+        fail("REPORT_INPUT_REQUIRED", "--analysis", "Give --analysis, --evidence, --captures, --gameplay or several of them")
     output = new_output(args.output, list(dict.fromkeys(inputs)))
+    extracted = bool(gameplay and gameplay["evidence"])
     if analysis and captures:
         analysis = merge_captures(analysis, captures, output)
+    if analysis and extracted:
+        analysis = merge_gameplay(analysis, gameplay, output)
+    if analysis and (captures or extracted):
         Draft202012Validator(DOCUMENT).validate(analysis)
         (output / "analysis.json").write_text(json.dumps(analysis, ensure_ascii=False, indent=1) + "\n", encoding="utf-8",
                                               newline="\n")
-    paths = write(output, analysis, evidence, captures)
+    paths = write(output, analysis, evidence, captures, gameplay)
     status = analysis["status"] if analysis else "ok"
     status = status if status in ("ok", "partial") else "partial"
     result = dict(status=status, report=paths["index"], zip=paths["zip"], markdown=paths["markdown"],
-                  sections=dict(analysis=bool(analysis), evidence=bool(evidence), captures=bool(captures)))
-    if analysis and captures:
+                  sections=dict(analysis=bool(analysis), evidence=bool(evidence), captures=bool(captures), gameplay=extracted,
+                                judgments=bool(gameplay and gameplay["judgments"])))
+    if analysis and (captures or extracted):
         result["analysis"] = str(output / "analysis.json")
     return result, 0
 
@@ -103,3 +157,16 @@ def merge_captures(analysis, captures, output):
         row["reason"] = why
     merged["sections"]["captures"] = row
     return merged
+
+
+def merge_gameplay(analysis, gameplay, output):
+    """analysis with sections.gameplay holding the status, headline counts and the path of the gameplay evidence."""
+    import os
+
+    evidence = gameplay["evidence"]
+    path = os.path.relpath(evidence["_path"], output).replace(os.sep, "/")
+    row = dict(status=evidence["status"], path=path, summary=dict(
+        texts=evidence["texts"]["total"] + evidence["texts"]["code"], systems=len(evidence["terms"]),
+        configs=len(evidence["configs"]["tables"]), products=evidence["products"].get("total", len(evidence["products"]["items"])),
+        judgments=bool(gameplay["judgments"])))
+    return dict(analysis, sections=dict(analysis.get("sections", {}), gameplay=row))

@@ -236,6 +236,106 @@
     },
     {
       "module": "analyze",
+      "action": "gameplay-evidence",
+      "usage": "usage: grea analyze gameplay-evidence [-h] --source SOURCE --analysis ANALYSIS [--remote PATH] [--screens DIR] [--configs DIR] --output OUTPUT",
+      "description": "Extract the evidence for gameplay, progression, monetization and art analysis: interface text, config tables, products, system terms, content counts and picture statistics.",
+      "parameters": [
+        {
+          "name": "source",
+          "flags": [
+            "--source"
+          ],
+          "dest": "source",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "The same original package that scan-package read"
+        },
+        {
+          "name": "analysis",
+          "flags": [
+            "--analysis"
+          ],
+          "dest": "analysis",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "analysis.json from grea analyze scan-package for that package"
+        },
+        {
+          "name": "remote",
+          "flags": [
+            "--remote"
+          ],
+          "dest": "remote",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "Remote resources as for scan-package; repeatable. Without it the remote files named in analysis.json are used"
+        },
+        {
+          "name": "screens",
+          "flags": [
+            "--screens"
+          ],
+          "dest": "screens",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "Folder of screenshots or recording frames (PNG, JPEG) for the art statistics; repeatable"
+        },
+        {
+          "name": "configs",
+          "flags": [
+            "--configs"
+          ],
+          "dest": "configs",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Plain config tables decoded by the project's own tools, one JSON file per table named after it"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for gameplay-evidence.json and samples/"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Exit code 0 means everything given was read; 1 means a part was not covered, listed in coverage; 3 means no text or code was found."
+      ],
+      "inputs": [
+        "Cocos Creator: Prefab and scene text, bundle pictures and code strings. Unity: string literals of the code; give screenshots for the art.",
+        "Encoded configs are not decoded; their fields are taken from the code that reads them."
+      ],
+      "effects": [
+        "Reads the package, the remote files, the screenshots and the plain configs where they are. Writes gameplay-evidence.json and one contact sheet per art part below samples/."
+      ],
+      "nextSteps": [
+        "Judge genre, loop, progression, monetization, art and competitors as the grea-analyze skill describes, write judgments.json, then grea analyze report --analysis A --gameplay gameplay-evidence.json --judgments judgments.json --output DIR."
+      ]
+    },
+    {
+      "module": "analyze",
       "action": "inspect-target",
       "usage": "usage: grea analyze inspect-target [-h] --path PATH [--max-files MAX_FILES] [--max-bytes MAX_BYTES]",
       "description": "Inventory a supplied artifact with content digests and explicit partial coverage; never execute it.",
@@ -583,7 +683,7 @@
     {
       "module": "analyze",
       "action": "report",
-      "usage": "usage: grea analyze report [-h] [--analysis ANALYSIS] [--evidence EVIDENCE] [--captures CAPTURES] --output OUTPUT",
+      "usage": "usage: grea analyze report [-h] [--analysis ANALYSIS] [--evidence EVIDENCE] [--captures CAPTURES] [--gameplay GAMEPLAY] [--judgments JUDGMENTS] --output OUTPUT",
       "description": "Combine the package analysis and the analyst's evidence into one local HTML report.",
       "parameters": [
         {
@@ -624,6 +724,32 @@
           "repeatable": true,
           "default": null,
           "help": "captures.json, pairs.json, keyframes.json or prefab-shots.json of the interface pictures and recording; default: the path in the analysis' sections.captures"
+        },
+        {
+          "name": "gameplay",
+          "flags": [
+            "--gameplay"
+          ],
+          "dest": "gameplay",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "gameplay-evidence.json from grea analyze gameplay-evidence"
+        },
+        {
+          "name": "judgments",
+          "flags": [
+            "--judgments"
+          ],
+          "dest": "judgments",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "judgments.json (grea-analysis-judgments/1): genre, loop, progression, monetization, art and competitors as judged by the analyst"
         },
         {
           "name": "output",
@@ -34107,7 +34233,7 @@
     {
       "module": "workflow",
       "action": "analyze",
-      "usage": "usage: grea workflow analyze [-h] --source SOURCE --output OUTPUT [--evidence EVIDENCE] [--remote PATH] [--recording RECORDING] [--project PROJECT] [--convert] [--crop CROP] [--editor-path EDITOR_PATH] [--detach | --dry-run]",
+      "usage": "usage: grea workflow analyze [-h] --source SOURCE --output OUTPUT [--evidence EVIDENCE] [--remote PATH] [--recording RECORDING] [--project PROJECT] [--convert] [--crop CROP] [--editor-path EDITOR_PATH] [--screens DIR] [--configs DIR] [--judgments JUDGMENTS] [--detach | --dry-run]",
       "description": "Turn an original game package into a local analysis report: technology stack, platform facts and scale, each with its evidence.",
       "parameters": [
         {
@@ -34228,6 +34354,45 @@
           "help": "Unity Editor executable for interface pictures; default: the installed supported version"
         },
         {
+          "name": "screens",
+          "flags": [
+            "--screens"
+          ],
+          "dest": "screens",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "Folder of screenshots or recording frames for the art statistics; repeatable"
+        },
+        {
+          "name": "configs",
+          "flags": [
+            "--configs"
+          ],
+          "dest": "configs",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Plain config tables decoded by the project's own tools, one JSON per table"
+        },
+        {
+          "name": "judgments",
+          "flags": [
+            "--judgments"
+          ],
+          "dest": "judgments",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "judgments.json of the analyst (grea-analysis-judgments/1): genre, loop, progression, monetization, art and competitors"
+        },
+        {
           "name": "detach",
           "flags": [
             "--detach"
@@ -34265,7 +34430,8 @@
       ],
       "inputs": [
         "Unity and Cocos Creator are counted in full; LayaAir and Egret are only identified. An encrypted WeChat package stops with the command that decrypts it.",
-        "With --recording, --project or --convert a captures step adds interface pictures and the recording comparison."
+        "With --recording, --project or --convert a captures step adds interface pictures and the recording comparison.",
+        "The gameplay step extracts interface text, configs, products and picture statistics; the pictures of the captures step are used like --screens. The judgments are written afterwards and passed with --judgments, in a new run or to analyze report."
       ],
       "effects": [
         "Reads the package where it is and writes the output directory. The package is never unpacked in place or run; interface pictures are rendered in a copy of the project."
@@ -35867,7 +36033,7 @@
           "nargs": null,
           "repeatable": false,
           "default": null,
-          "help": "Repeat this step and the following ones: build, captures, check, convert, copy, import, package, report, scan, smoke, suite"
+          "help": "Repeat this step and the following ones: build, captures, check, convert, copy, gameplay, import, package, report, scan, smoke, suite"
         },
         {
           "name": "editor-path",

@@ -1,0 +1,144 @@
+"""Gameplay, art and monetization analysis: the evidence GREA extracts and the judgments an analyst writes on it.
+
+``grea-gameplay-evidence/1`` is written by ``grea analyze gameplay-evidence``: interface text, config tables, products,
+system terms, content counts and art statistics, each row naming its evidence by id. ``grea-analysis-judgments/1`` is
+written by the analyst (a model or a person) following the analysis skill: genre, core loop, progression,
+monetization, art style with image prompts, and competitors with their sources. ``grea analyze report`` combines both
+with the package analysis; the report shows conclusions only, judgments marked as such.
+"""
+
+from .qa_smoke import closed
+
+EVIDENCE_CONTRACT = "grea-gameplay-evidence/1"
+JUDGMENTS_CONTRACT = "grea-analysis-judgments/1"
+TERMS_CONTRACT = "grea-gameplay-terms/1"
+EVIDENCE_FILENAME = "gameplay-evidence.schema.json"
+JUDGMENTS_FILENAME = "analysis-judgments.schema.json"
+TERMS_FILENAME = "gameplay-terms.schema.json"
+
+GROUPS = ("monetization", "currency", "progression", "content", "social", "retention", "meta")
+ART_PARTS = ("ui", "scene", "icon", "character", "effect")
+TOPICS = (*GROUPS, "art", "system", "other")
+
+_TEXT = {"type": "string"}
+_SHORT = {"type": "string", "minLength": 1, "maxLength": 400}
+_LONG = {"type": "string", "minLength": 1, "maxLength": 4000}
+_IDS = {"type": "array", "items": _TEXT}
+_COUNT = {"type": "integer", "minimum": 0}
+_HEX = {"type": "string", "pattern": "^#[0-9a-fA-F]{6}$"}
+_DATE = {"type": "string", "pattern": r"^\d{4}-\d{2}-\d{2}"}
+_PERIOD = {"type": "string", "pattern": r"^\d{4}(-\d{2}){0,2}$"}  # a day, a month or a year
+_SHA = {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+_NOTE = closed(["item", "reason", "need"], item=_TEXT, reason=_TEXT, need=_TEXT)
+
+_PALETTE = {"type": "array", "items": closed(["hex", "share"], hex=_HEX, share={"type": "number", "minimum": 0, "maximum": 1})}
+_PICTURES = closed(
+    ["id", "label", "images", "sampled"],
+    id=_TEXT, label=_TEXT, images=_COUNT, sampled=_COUNT, placeholders=_COUNT,
+    # Median width and height, and the share of pictures by size class.
+    size={"type": "array", "items": _COUNT}, sizes={"type": "object"}, transparent={"type": "number"},
+    brightness={"type": "number"}, saturation={"type": "number"}, colorfulness={"type": "number"},
+    edges={"type": "number"}, palette=_PALETTE, resolutions={"type": "object"},
+    # The contact sheet below the output folder, for looking at the style.
+    sheet=_TEXT, examples=_IDS, evidence=_IDS)
+
+EVIDENCE_DOCUMENT = {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": EVIDENCE_CONTRACT,
+    **closed(
+        ["contract", "greaVersion", "status", "generatedUtc", "source", "texts", "terms", "configs", "products",
+         "content", "art", "evidence", "coverage", "limitations"],
+        contract={"const": EVIDENCE_CONTRACT}, greaVersion=_TEXT, status={"enum": ["ok", "partial", "not_checked"]},
+        generatedUtc=_TEXT,
+        source=closed(["name", "sha256"], name=_TEXT, sha256=_SHA, engine=_TEXT, analysisSha256=_SHA),
+        texts=closed(["total", "unique", "assets", "code"], total=_COUNT, unique=_COUNT, assets=_COUNT, code=_COUNT,
+                     # Texts by asset: [{asset, bundle, kind, texts: [..]}], cut to a budget.
+                     byAsset={"type": "array"}, codeStrings=_IDS, data=_COUNT, truncated={"type": "boolean"},
+                     evidence=_IDS),
+        # System terms found in texts, class names, config names and asset paths.
+        terms={"type": "array", "items": closed(
+            ["id", "name", "group", "hits", "evidence"], id=_TEXT, name=_TEXT, group={"enum": list(GROUPS)},
+            hits=_COUNT, texts=_IDS, classes=_IDS, configs=_IDS, assets=_IDS, evidence=_IDS)},
+        configs=closed(["tables"], tables={"type": "array", "items": closed(
+            ["name", "topic", "format", "evidence"], name=_TEXT, topic={"enum": list(TOPICS)}, terms=_IDS,
+            format={"enum": ["json", "text", "encoded", "binary", "missing", "decoded"]}, bytes=_COUNT, rows=_COUNT,
+            fields=_IDS, fieldsFrom={"enum": ["table", "code"]}, sample={"type": "array"}, evidence=_IDS)}),
+        products=closed(["items", "pricePoints", "apis"],
+                        items={"type": "array", "items": closed(
+                            ["id", "table", "evidence"], id=_TEXT, table=_TEXT, name=_TEXT, price={"type": "number"},
+                            kind=_TEXT, fields={"type": "object"}, evidence=_IDS)},
+                        pricePoints={"type": "array", "items": closed(["price", "mentions"], price={"type": "number"},
+                                                                      mentions=_COUNT, examples=_IDS)},
+                        apis={"type": "object"}),
+        content=closed(["counts", "modes"],
+                       counts={"type": "array", "items": closed(["id", "label", "count", "method", "evidence"], id=_TEXT,
+                                                                label=_TEXT, count=_COUNT, method=_TEXT, evidence=_IDS)},
+                       modes={"type": "array", "items": closed(["id", "name", "assets"], id=_TEXT, name=_TEXT, prefabs=_COUNT,
+                                                               assets=_IDS, classes=_IDS, evidence=_IDS)}),
+        art=closed(["parts", "screens"], parts={"type": "array", "items": _PICTURES},
+                   screens={"oneOf": [{"type": "null"}, _PICTURES]}),
+        evidence={"type": "array", "items": closed(["id", "location", "kind"], id=_TEXT, location=_TEXT, kind=_TEXT,
+                                                    detail=_TEXT)},
+        coverage={"type": "array", "items": _NOTE},
+        limitations=_IDS),
+}
+
+_JUDGED = {"evidence": _IDS}
+_ITEM = closed(["name", "detail"], name=_SHORT, detail=_LONG, kind=_SHORT, evidence=_IDS)
+_SOURCE = closed(["title", "url", "accessed"], title=_SHORT, url={"type": "string", "pattern": "^https?://"},
+                 accessed=_DATE, publisher=_SHORT)
+_FIGURE = {"oneOf": [{"type": "null"}, closed(["value", "source"], value=_SHORT, source={"type": "integer", "minimum": 0},
+                                              asOf=_PERIOD)]}
+
+JUDGMENTS_DOCUMENT = {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": JUDGMENTS_CONTRACT,
+    **closed(
+        ["contract", "analyst", "judgedUtc"],
+        contract={"const": JUDGMENTS_CONTRACT}, analyst=_SHORT, judgedUtc=_DATE,
+        # Names of the original game and its makers. Not shown; image prompts must not contain them.
+        names={"type": "array", "items": _SHORT},
+        # The gameplay evidence the judgments were made on.
+        gameplayEvidence=closed(["sha256"], sha256=_SHA),
+        genre=closed(["primary", "summary"], primary=_SHORT, secondary={"type": "array", "items": _SHORT},
+                     tags={"type": "array", "items": _SHORT}, summary=_LONG, audience=_LONG, **_JUDGED),
+        coreLoop=closed(["summary", "steps"], summary=_LONG, steps={"type": "array", "minItems": 2, "items": _ITEM},
+                        session=_LONG, **_JUDGED),
+        progression=closed(["summary"], summary=_LONG, lines={"type": "array", "items": _ITEM},
+                           currencies={"type": "array", "items": _ITEM}, **_JUDGED),
+        monetization=closed(["summary", "model"], summary=_LONG, model=_SHORT,
+                            systems={"type": "array", "items": _ITEM}, **_JUDGED),
+        art=closed(["summary", "parts"], summary=_LONG, palette={"type": "array", "items": _HEX},
+                   parts={"type": "array", "items": closed(["part", "style", "prompt"], part={"enum": list(ART_PARTS[:4])},
+                                                           style=_LONG, prompt=_LONG, negative=_LONG, evidence=_IDS)}),
+        competitors=closed(["searched", "items"], searched=_DATE, summary=_LONG, queries={"type": "array", "items": _SHORT},
+                           items={"type": "array", "items": closed(
+                               ["name", "similarity", "sources"], name=_SHORT, developer=_SHORT, platform=_SHORT,
+                               similarity=_LONG, difference=_LONG,
+                               # A market figure is shown only with the index of the source it comes from.
+                               market=closed([], downloads=_FIGURE, revenue=_FIGURE, rank=_FIGURE, rating=_FIGURE),
+                               sources={"type": "array", "minItems": 1, "items": _SOURCE})}),
+        notCovered={"type": "array", "items": _NOTE}),
+}
+
+TERMS_DOCUMENT = {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": TERMS_CONTRACT,
+    **closed(["contract", "systems", "art"], contract={"const": TERMS_CONTRACT},
+             systems={"type": "array", "items": closed(
+                 ["id", "name", "group"], id={"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$"}, name=_TEXT,
+                 group={"enum": list(GROUPS)},
+                 # Words looked for in interface text, matched as substrings.
+                 text={"type": "array", "items": _TEXT},
+                 # English words matched against the words of class, config and asset names ("month card").
+                 names={"type": "array", "items": _TEXT},
+                 # A config of this system that lists products.
+                 mode={"type": "boolean"})},
+             # Words of asset paths that tell the art part of a picture, tried in this order.
+             art={"type": "array", "items": closed(["part", "words"], part={"enum": list(ART_PARTS)},
+                                                   words={"type": "array", "items": _TEXT})}),
+}
+
+
+def documents():
+    return {EVIDENCE_FILENAME: EVIDENCE_DOCUMENT, JUDGMENTS_FILENAME: JUDGMENTS_DOCUMENT, TERMS_FILENAME: TERMS_DOCUMENT}
