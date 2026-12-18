@@ -213,6 +213,12 @@ def test_preconditions_are_refused_before_anything_is_written(project, editor, t
 
 
 @unix
+def test_a_missing_compressor_is_refused_before_the_build(project, editor, monkeypatch):
+    monkeypatch.setitem(sys.modules, "brotli", None)  # What an environment without the base dependencies sees.
+    assert "brotli" in str(refused("RELEASE_COMPRESSOR", project, editor))
+
+
+@unix
 def test_release_settings_choose_scenes_and_extra_inputs(project, editor, tmp_path):
     (project / "Tools").mkdir()
     (project / "Tools/startup.json").write_text("{}")
@@ -298,8 +304,16 @@ def test_sizes_by_role_and_inside_the_data_file(tmp_path):
     assert set(sizes["roles"]) == {"code", "data", "streaming", "page"} and sizes["data"][0] == dict(name="large", bytes=5000)
     assert sizes["largest"][0] == dict(path="Build/player.wasm", bytes=10000)
     assert sizes["total"]["bytes"] == sum(row["bytes"] for row in sizes["roles"].values())
-    if sizes["total"]["compressedBytes"] is not None:
-        assert sizes["roles"]["code"]["compressedBytes"] < 100 and sizes["roles"]["streaming"] == dict(bytes=300, compressedBytes=300)
+    assert sizes["roles"]["code"]["compressedBytes"] < 100 and sizes["roles"]["streaming"] == dict(bytes=300, compressedBytes=300)
+    assert sizes["total"]["compressedBytes"] == sum(row["compressedBytes"] for row in sizes["roles"].values())
+
+
+def test_brotli_is_a_base_dependency():
+    # Delivered sizes are part of every manifest, so the plugin's main environment must have the compressor.
+    import tomllib
+
+    project = tomllib.loads((Path(__file__).parents[2] / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    assert any(item.split("==")[0].strip() == "brotli" for item in project["dependencies"])
 
 
 # -- browser check -----------------------------------------------------------------------------------------------

@@ -55,6 +55,7 @@ def web_support(editor):
 
 def plan(project, editor, scenes=(), development=False):
     """Everything that can be decided and checked before the first copy."""
+    artifact.compressor()
     project = copies.unity_project(project)
     config = read_config(project)
     editor = editor_path(editor)

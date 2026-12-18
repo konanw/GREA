@@ -75,10 +75,17 @@ def content_sha256(rows):
     return sha(encoded(sorted(rows, key=lambda row: row["path"])))
 
 
-def compressed_size(path):
-    import brotli
+def compressor():
+    """The Brotli module, a base dependency: every manifest gives delivered sizes."""
+    try:
+        import brotli
+    except ImportError:
+        fail("RELEASE_COMPRESSOR", "brotli", "GREA 的运行环境缺少 brotli，算不出压缩后体积。请重新安装插件，或在源码目录运行 uv sync --frozen。")
+    return brotli
 
-    total, encoder = 0, brotli.Compressor(quality=11, lgwin=22)
+
+def compressed_size(path):
+    total, encoder = 0, compressor().Compressor(quality=11, lgwin=22)
     with path.open("rb") as stream:
         while chunk := stream.read(1024**2):
             total += len(encoder.process(chunk))
@@ -88,23 +95,17 @@ def compressed_size(path):
 def sizes(root, rows):
     """Bytes by role, raw and as delivered, and what the data file consists of."""
     chosen = [row["path"] for row in rows if role(row["path"]) in COMPRESSED]
-    try:
-        import brotli  # noqa: F401  Part of the Unity component; without it only raw sizes are known.
-
-        with ThreadPoolExecutor() as pool:
-            small = dict(zip(chosen, pool.map(lambda name: compressed_size(root / name), chosen)))
-    except ImportError:
-        small = None
+    with ThreadPoolExecutor() as pool:
+        small = dict(zip(chosen, pool.map(lambda name: compressed_size(root / name), chosen)))
     roles = {}
     for row in rows:
-        item = roles.setdefault(role(row["path"]), dict(bytes=0, compressedBytes=None if small is None else 0))
+        item = roles.setdefault(role(row["path"]), dict(bytes=0, compressedBytes=0))
         item["bytes"] += row["bytes"]
-        if small is not None:
-            item["compressedBytes"] += small.get(row["path"], row["bytes"])
+        item["compressedBytes"] += small.get(row["path"], row["bytes"])
     data = [dict(name=name, bytes=size) for path in sorted(root.glob("Build/*.data")) for name, _, size in data_entries(path) or ()]
     return dict(
         total=dict(bytes=sum(row["bytes"] for row in rows),
-                   compressedBytes=None if small is None else sum(item["compressedBytes"] for item in roles.values())),
+                   compressedBytes=sum(item["compressedBytes"] for item in roles.values())),
         roles=roles, data=sorted(data, key=lambda row: -row["bytes"]),
         largest=[dict(path=row["path"], bytes=row["bytes"]) for row in sorted(rows, key=lambda row: -row["bytes"])[:20]])
 

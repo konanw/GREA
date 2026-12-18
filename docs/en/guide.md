@@ -285,7 +285,7 @@ By default the enabled scenes of the build settings are built. If asset bundles 
 
 Only `contract` is required. `contentBuild` is a static method without parameters that runs before the build. `extraInputs` lists files it reads outside the three standard folders.
 
-`release-manifest.json` records the source commit, tool versions, and the size and checksum of every file. To find out whether two builds have the same content:
+`release-manifest.json` records the source commit, tool versions, and the size and checksum of every file. It also lists raw and compressed bytes by category. Only code, data and scripts are compressed with Brotli for this figure. Other files count at their raw size. To find out whether two builds have the same content:
 
 ```sh
 uv run grea build release-compare --left outputs/web-1 --right outputs/web-2

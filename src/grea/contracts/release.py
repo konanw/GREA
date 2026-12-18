@@ -14,7 +14,7 @@ _TEXT = {"type": "string", "minLength": 1}
 _MAYBE = {"type": ["string", "null"]}
 _COUNT = {"type": "integer", "minimum": 0}
 _PATHS = {"type": "array", "items": _TEXT, "uniqueItems": True}
-_SIZE = closed(["bytes", "compressedBytes"], bytes=_COUNT, compressedBytes={"type": ["integer", "null"], "minimum": 0})
+_SIZE = closed(["bytes", "compressedBytes"], bytes=_COUNT, compressedBytes=_COUNT)
 
 # Written by the project's owner and kept in the game project. Credentials have no field here on purpose.
 CONFIG_DOCUMENT = {
