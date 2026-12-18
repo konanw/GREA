@@ -110,8 +110,11 @@ def check(project, versions=(), directories=(), jobs=4, python=None):
         add("layoutLimits", "asset keep-layout-sizes", list(layout["objects"].items()),
             dict(objects=sum(layout["objects"].values()), handledBy=layout["handledBy"], authored=len(layout["authored"])),
             examined, "Prefab or scene")
+    elif layout["version"]:
+        # Only ugui 2.6 cuts the size of a group without visible children; other versions have nothing to repair.
+        skip("layoutLimits", f"com.unity.ugui {layout['version']} has no such limit; only 2.6 has", NO_CONTENT)
     else:
-        skip("layoutLimits", "com.unity.ugui 2.6 or newer is not resolved in this project")
+        skip("layoutLimits", "com.unity.ugui is not resolved in this project")
     unknown = [version for version in versions if not unity_field_defaults.version_key(version)]
     if not versions:
         skip("fieldDefaults", "pass --source-version")
