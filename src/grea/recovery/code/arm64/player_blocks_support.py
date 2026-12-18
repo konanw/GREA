@@ -170,6 +170,33 @@ def floating_extreme(flow, op, left, right, width):
     return flow.local(kind, f"global::System.BitConverter.{decode}(unchecked(({signed}){selected}))")
 
 
+def floating_arithmetic(flow, op, left, right, width):
+    """Round once and select the result bits by the A64 NaN rules, which x64 hosts do not share."""
+    kind, signed, unsigned, encode, decode, infinity, quiet, default = {
+        32: ("float", "int", "uint", "SingleToInt32Bits", "Int32BitsToSingle", 0x7f800000, 0x00400000, 0x7fc00000),
+        64: ("double", "long", "ulong", "DoubleToInt64Bits", "Int64BitsToDouble",
+             0x7ff0000000000000, 0x0008000000000000, 0x7ff8000000000000),
+    }[width]
+    suffix = "u" if width == 32 else "UL"
+    magnitude_mask, infinity_bits, quiet_bit, default_bits = (
+        f"{value:#x}{suffix}" for value in ((1 << (width - 1)) - 1, infinity, quiet, default))
+    a, b = (flow.local(kind, as_value(flow.layout, value, kind)).text for value in (left, right))
+    a_bits, b_bits = (
+        flow.local(unsigned, f"unchecked(({unsigned})global::System.BitConverter.{encode}({value}))").text
+        for value in (a, b))
+    a_nan, b_nan = (flow.local("bool", f"({bits} & {magnitude_mask}) > {infinity_bits}").text for bits in (a_bits, b_bits))
+    symbol = {"fadd": "+", "fsub": "-", "fmul": "*", "fdiv": "/"}[op]
+    result = flow.local(kind, f"{a} {symbol} {b}").text
+    # A signalling NaN wins and is quieted, then the first NaN operand. An invalid
+    # operation gives the positive default NaN; x64 would give a negative one.
+    selected = flow.local(unsigned,
+        f"{a_nan} && ({a_bits} & {quiet_bit}) == 0 ? {a_bits} | {quiet_bit} : "
+        f"{b_nan} && ({b_bits} & {quiet_bit}) == 0 ? {b_bits} | {quiet_bit} : "
+        f"{a_nan} ? {a_bits} : {b_nan} ? {b_bits} : {kind}.IsNaN({result}) ? {default_bits} : "
+        f"unchecked(({unsigned})global::System.BitConverter.{encode}({result}))").text
+    return flow.local(kind, f"global::System.BitConverter.{decode}(unchecked(({signed}){selected}))")
+
+
 def condition(flow, flags, cond):
     if flags is None: raise Gap("unproven ARM64 condition flags")
     op,a,b,width=flags

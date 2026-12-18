@@ -4079,3 +4079,55 @@ def test_indexed_class_test_preserves_only_proven_ancestor_index(cached, fault, 
         assert ("g11" in edges[200]) == cached
     else:
         assert not edges
+
+
+# A64 results with the default FPCR. A signalling NaN wins over a quiet one and is quieted,
+# then the first NaN operand wins; an invalid operation gives the positive default NaN.
+# x64 instead keeps the first NaN operand and produces the negative default NaN 0xffc00000.
+SCALAR_NAN_CASES = [
+    ("fmul", 0x7fc00123, 0xff800123, 0xffc00123),
+    ("fmul", 0x7f800001, 0xffc00002, 0x7fc00001),
+    ("fadd", 0x7fc00001, 0xffc00002, 0x7fc00001),
+    ("fsub", 0x3f800000, 0xff800123, 0xffc00123),
+    ("fdiv", 0xff800005, 0x3f800000, 0xffc00005),
+    ("fmul", 0x7f800000, 0x00000000, 0x7fc00000),
+    ("fadd", 0x7f800000, 0xff800000, 0x7fc00000),
+    ("fsub", 0xff800000, 0xff800000, 0x7fc00000),
+    ("fdiv", 0x80000000, 0x00000000, 0x7fc00000),
+    ("fmul", 0x3fc00000, 0x40000000, 0x40400000),
+    ("fdiv", 0x3f800000, 0x80000000, 0xff800000),
+]
+
+
+def test_scalar_single_arithmetic_follows_a64_nan_rules_on_any_host(tmp_path):
+    from dotnet_sdk import require_sdk
+    from grea.recovery.code.arm64.player_blocks import Blocks
+
+    sdk = require_sdk()
+    methods = []
+    for index, (op, _, _, _) in enumerate(SCALAR_NAN_CASES):
+        flow = SimpleNamespace(layout=SimpleNamespace(), regs={}, lines=[])
+        flow.read = lambda source: Operand("float", "a" if source == "s1" else "b", width=32)
+
+        def local(kind, expression, flow=flow):
+            name = f"value{len(flow.lines)}"
+            flow.lines.append(f"{kind} {name} = {expression};")
+            return Operand(kind, name, width=32)
+
+        flow.local = local
+        graph = Blocks.__new__(Blocks)
+        graph.flow = flow
+        assert graph.arithmetic(op, ["s0", "s1", "s2"])
+        result = flow.regs["v0"]
+        assert result.kind == "float"
+        methods.append(f"static float Case{index}(float a, float b) {{ {' '.join(flow.lines)} return {result.text}; }}")
+    calls = [f"System.Console.WriteLine((uint)System.BitConverter.SingleToInt32Bits(Case{i}("
+             f"Bits(args[{2 * i}]), Bits(args[{2 * i + 1}]))));" for i in range(len(SCALAR_NAN_CASES))]
+    source = tmp_path / "Check.cs"
+    source.write_text("class Check { static float Bits(string text) => System.BitConverter.Int32BitsToSingle("
+                      "unchecked((int)uint.Parse(text))); " + " ".join(methods)
+                      + " static void Main(string[] args) { " + " ".join(calls) + " } }", encoding="utf-8")
+    # Pass the operands at run time: constant folding could quiet a signalling NaN before the operation.
+    operands = [str(value) for _, a, b, _ in SCALAR_NAN_CASES for value in (a, b)]
+    done = sdk.run(sdk.compile(tmp_path / "Check.exe", source), arguments=operands)
+    assert [int(line) for line in done.stdout.split()] == [expected for *_, expected in SCALAR_NAN_CASES]

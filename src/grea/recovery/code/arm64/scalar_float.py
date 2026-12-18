@@ -130,6 +130,8 @@ def float_helper(kind, name):
     default = "0x7fc00000" if single else "0x7ff8000000000000L"
     signed = "int" if single else "long"
     op = name.lower()
+    if op not in _UNARY | _BINARY | set(_ARITHMETIC) and name not in ("Narrow", "Widen"):
+        raise ValueError(f"Unknown NativeFloat helper: {name}")
     result = {"Narrow": "float", "Widen": "double"}.get(name, kind)
     params = f"{kind} x" + (f", {kind} y" if op in _BINARY or op in _ARITHMETIC else "")
     lines = [f"internal static {result} {name}({params})", "{",

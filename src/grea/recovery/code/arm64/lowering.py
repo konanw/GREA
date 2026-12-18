@@ -1422,7 +1422,8 @@ class Lowerer:
                 a, b = read_reg(regs, first), read_reg(regs, second)
                 if dest[0] not in "sd" or a.kind != b.kind or reg_width(dest) != a.width:
                     raise Gap("non-scalar floating arithmetic")
-                operation = {"fadd": "Add", "fsub": "Subtract", "fmul": "Multiply", "fdiv": "Divide"}[op]
+                # The helpers apply the A64 NaN rules, which x64 hosts do not share.
+                operation = op.capitalize()
                 self.fp_ops.add((a.kind, operation))
                 self.locals += 1
                 name = f"{self.local_prefix}{self.locals}"

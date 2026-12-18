@@ -10,7 +10,8 @@ from .player_blocks_support import scalar_field_bitcast
 
 _LANE = re.compile(r"(v\d+)\.s\[([0-3])\]")
 _PAIR = re.compile(r"(v\d+)\.2s")
-_BINARY = {"fadd": "Add", "fsub": "Subtract", "fmul": "Multiply"}
+# Each lane follows the A64 NaN rules (NativeFloat.F*), not those of the host CPU.
+_BINARY = {"fadd": "Fadd", "fsub": "Fsub", "fmul": "Fmul"}
 
 
 def single_lane(lower, regs, key, index):

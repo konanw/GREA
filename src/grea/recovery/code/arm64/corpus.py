@@ -180,19 +180,16 @@ def render(layout, methods, fields, types, fp_ops, out, receiver_bases=None, *, 
     if fp_ops:
         # Each source instruction rounds once. A separately compiled operation
         # prevents Unity Mono from contracting consecutive operations to an FMA.
-        symbols = {"Add": "+", "Subtract": "-", "Multiply": "*", "Divide": "/"}
+        from .scalar_float import float_helper
+
         lines = ["namespace GreaRecovered.Arm64", "{", "    internal static class NativeFloat", "    {"]
         for kind, op in sorted(fp_ops):
             lines.append("        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]")
             if op == "FromBits":
                 signed, convert = ("int", "Int32BitsToSingle") if kind == "float" else ("long", "Int64BitsToDouble")
                 lines.append(f"        internal static {kind} FromBits({signed} bits) => System.BitConverter.{convert}(bits);")
-            elif op not in symbols:
-                from .scalar_float import float_helper
-
-                lines.extend("        " + line for line in float_helper(kind, op))
             else:
-                lines.append(f"        internal static {kind} {op}({kind} left, {kind} right) => left {symbols[op]} right;")
+                lines.extend("        " + line for line in float_helper(kind, op))
         lines += ["    }", "}"]
         path = "Sources/_GreaRuntime/NativeFloat.cs"
         content = ("\n".join(lines) + "\n").encode()

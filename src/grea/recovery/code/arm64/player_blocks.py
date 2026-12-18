@@ -11,7 +11,7 @@ from .layout import ClosedReference, OutStruct, RefClass, ReferenceVector, Value
 from .lowering import reg_key, reg_width
 from .player_calls import Operand, as_value, number
 from .player_enumerators import transfer
-from .player_blocks_support import array_type_mismatch_exit, live_inputs, word, floating_extreme, condition
+from .player_blocks_support import array_type_mismatch_exit, live_inputs, word, floating_arithmetic, floating_extreme, condition
 from .player_blocks_float_steps import FloatSteps
 from .player_blocks_compare_steps import CompareSteps
 from .player_blocks_exit_steps import ExitSteps
@@ -761,8 +761,7 @@ class Blocks(FloatSteps, CompareSteps, ExitSteps, ValueSteps):
         if op in ("fadd","fsub","fdiv","fmul") and len(args)==3 and all(re.fullmatch(r"s\d+",reg) for reg in args):
             a,b=(f.read(reg) for reg in args[1:])
             if any(v.kind!="float" and not (v.kind=="bits" and v.width==32) for v in (a,b)): return False
-            symbol={"fadd":"+","fsub":"-","fdiv":"/","fmul":"*"}[op]
-            f.regs[reg_key(args[0])]=f.local("float",f"({as_value(f.layout,a,'float')} {symbol} {as_value(f.layout,b,'float')})")
+            f.regs[reg_key(args[0])]=floating_arithmetic(f,op,a,b,32)
             return True
         if op in ("fmin", "fmax") and re.fullmatch(r"([sd])\d+, \1\d+, \1\d+", ", ".join(args)):
             left, right = (f.read(reg) for reg in args[1:])

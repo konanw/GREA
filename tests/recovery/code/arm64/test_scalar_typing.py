@@ -370,7 +370,7 @@ def test_reverse_halfword_must_discard_the_undefined_bytes():
 def test_float_lane_requires_a_defining_write_for_each_source():
     method = definition(inputs=("double", "float"), result="double")
     _, body = lower(["fmul v0.2s, v0.2s, v1.s[0]", "ret"], method=method)
-    assert sum("NativeFloat.Multiply" in line for line in body) == 2
+    assert sum("NativeFloat.Fmul" in line for line in body) == 2
     for operand in ("v1.s[1]", "v0.s[2]", "v1.2s"):
         with pytest.raises(Gap, match="SIMD lane"):
             lower([f"fmul v0.2s, v0.2s, {operand}", "ret"], method=method)

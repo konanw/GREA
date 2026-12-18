@@ -132,11 +132,14 @@ def test_standard_cie_pointer_encoding_is_required():
 def test_float_instructions_keep_separate_rounding_boundaries_in_unity(tmp_path):
     lift, lines = lower(["fmul s0, s0, s1", "fadd s0, s0, s2", "ret"],
                         method=definition(inputs=("float", "float", "float"), result="float"))
-    assert lines == ["var v1 = NativeFloat.Multiply(@p0, @p1);",
-                     "var v2 = NativeFloat.Add(v1, @p2);", "return v2;"]
+    assert lines == ["var v1 = NativeFloat.Fmul(@p0, @p1);",
+                     "var v2 = NativeFloat.Fadd(v1, @p2);", "return v2;"]
     _, files = render(Layout(), {}, set(), set(), lift.fp_ops, tmp_path)
     support = (tmp_path/files[0]).read_text()
     assert support.count("MethodImplOptions.NoInlining") == 2
+    # The host's NaN rules differ on x64: a signalling NaN wins and the default NaN is positive.
+    assert support.count("bool nx = float.IsNaN(x), ny = float.IsNaN(y);") == 2
+    assert support.count("float.IsNaN(z) ? 0x7fc00000") == 2
 
 
 def test_proven_nonnull_branch_allows_only_the_correct_direct_call_arm():

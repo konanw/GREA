@@ -68,12 +68,12 @@ class Sdk:
         assert done.returncode == 0, describe(done)
         return assembly
 
-    def run(self, assembly, timeout=30):
+    def run(self, assembly, timeout=30, arguments=()):
         """Run a compiled program; a non-zero exit code fails the test with the complete output."""
         assembly = Path(assembly)
         assembly.with_suffix('.runtimeconfig.json').write_text(json.dumps(dict(runtimeOptions=dict(
             tfm=self.framework, framework=dict(name='Microsoft.NETCore.App', version=self.runtime)))), encoding='utf-8')
-        done = _run([self.dotnet, str(assembly)], timeout, cwd=assembly.parent)
+        done = _run([self.dotnet, str(assembly), *arguments], timeout, cwd=assembly.parent)
         assert done.returncode == 0, describe(done)
         return done
 

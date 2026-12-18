@@ -153,7 +153,7 @@ def test_partial_q_reload_needs_both_s_lanes_before_simd_math():
     ops = ["sub sp, sp, #32", "str d0, [sp, #16]", "str d1, [sp]", "ldp q2, q1, [sp]"]
     tail = ["fmul v0.2s, v1.2s, v1.2s", "add sp, sp, #32", "ret"]
     _, body = instructions([*ops, "mov v1.s[1], v2.s[0]", *tail], method=method)
-    assert any("NativeFloat.Multiply" in line for line in body)
+    assert any("NativeFloat.Fmul" in line for line in body)
     with pytest.raises(Gap):
         instructions([*ops, *tail], method=method)
     with pytest.raises(Gap):
