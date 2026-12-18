@@ -193,10 +193,14 @@ def figures(analysis):
 # -- sections -------------------------------------------------------------------------------------------------------
 
 
-def overview(analysis, evidence):
+def overview(analysis, evidence, gameplay=None):
     if not analysis:
         return None
-    lines = analysis.get("overview") or []
+    from .gameplay_report import decoded_tables
+
+    lines = list(analysis.get("overview") or [])
+    if plain := decoded_tables(gameplay):
+        lines.append(f"另外给出了 {len(plain)} 张明文配置表，共 {sum(row.get('rows', 0) for row in plain):,} 行，已读取字段和内容。")
     body = "".join(f"<p>{e(line)}</p>" for line in lines)
     return Section("overview", "概览", figures(analysis) + ui.card(body, cls="overview"), [*lines, ""], icon="chart")
 
@@ -457,7 +461,12 @@ def not_covered(analysis, evidence, extra=(), gameplay=None):
         if analysis and ((analysis.get("sections") or {}).get(key, {}).get("status", "not_run") == "not_run"):
             rows.append(dict(item=title, reason="属于后续分析阶段，本次没有运行", need=""))
     if gameplay:
-        # The package analysis already names its encoded configs; the gameplay evidence then only adds what is new.
+        from .gameplay_report import decoded_tables
+
+        # With plain tables given, the gameplay evidence says which ones are still encoded; otherwise the package
+        # analysis already names its encoded configs.
+        if decoded_tables(gameplay):
+            rows = [row for row in rows if not row["item"].startswith("配置内容")]
         encoded = any(row["item"].startswith("配置内容") for row in rows)
         rows += [row for row in gameplay_gaps(gameplay) if not (encoded and row["item"].startswith("配置表内容"))]
     if evidence and not analysis:
@@ -487,7 +496,8 @@ def sections(analysis=None, evidence=None, found=None, gameplay=None):
                 if section:
                     rendered.append(section)
             rendered += gameplay_sections(analysis, gameplay)
-        section = not_covered(analysis, evidence, extra, gameplay) if render is not_covered else render(analysis, evidence)
+        section = (not_covered(analysis, evidence, extra, gameplay) if render is not_covered else
+                   overview(analysis, evidence, gameplay) if render is overview else render(analysis, evidence))
         if section:
             rendered.append(section)
     return rendered

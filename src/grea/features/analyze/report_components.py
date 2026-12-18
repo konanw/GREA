@@ -204,7 +204,7 @@ background:var(--accent);color:#fff;font-size:11.5px;font-weight:700;display:fle
 .prompt{position:relative;background:var(--raised);border:1px solid var(--line);border-radius:10px;padding:12px 14px 12px;margin:8px 0 0;
 font:12.5px/1.65 MONO;white-space:pre-wrap;word-break:break-word}
 .prompt .label{display:block;font:600 11.5px/1.4 FONT;color:var(--faint);margin-bottom:4px}
-.prompt button{position:absolute;top:8px;right:8px}
+.prompt .label:first-child{min-height:22px}.prompt button{position:absolute;top:8px;right:8px}
 .facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px 16px;margin:4px 0 8px}
 .facts div{font-size:12px;color:var(--faint)}.facts b{display:block;font-size:17px;font-weight:650;color:var(--ink);font-variant-numeric:tabular-nums}
 a.source{color:var(--accent-ink);text-decoration:none}a.source:hover{text-decoration:underline}
@@ -774,7 +774,7 @@ def flow(steps, loop=True):
 
 def swatches(colors, wide=False):
     """Colour chips: [(hex, caption)]."""
-    return '<div class="swatches">' + "".join(
+    return f'<div class="swatches{" wide" if wide else ""}">' + "".join(
         f'<div class="swatch{" wide" if wide else ""}" title="{e(caption)}"><i style="background:{e(hex)}"></i>{e(caption)}</div>'
         for hex, caption in colors) + "</div>"
 
