@@ -132,5 +132,6 @@ def enrich_handoff(project):
            'Exact source ranges, SHA256, helper context and method mappings: `../Analysis/Code/code-contract.json`. Original module, reviewed helper and typeof dependency: `../SourceRecovery/Original/`.',
            'This generated candidate has no compile, numeric runtime, Player or gameplay acceptance yet. External validation receipts must name this candidate and exact code hashes.','']
     (project/'Docs/STATIC-NUMERIC-UTILITY.md').write_text('\n'.join(lines),encoding='utf-8', newline='\n')
-    start=project/'Docs/START-HERE.md';start.write_text(start.read_text(encoding='utf-8')+'\nAn evidenced static utility is available: [calls, domain and pending methods](STATIC-NUMERIC-UTILITY.md). Its generated methods are separate from the uncompiled original code drafts.\n',encoding='utf-8', newline='\n')
+    from grea.recovery.layout.records import add_note
+    start=project/'Docs/START-HERE.md';start.write_bytes(add_note(start.read_bytes(),'工程里有一个有依据的静态数值工具：调用、取值范围和还没实现的方法见 `Docs/STATIC-NUMERIC-UTILITY.md`。它生成的方法和不参与编译的原始代码草稿是分开的。'))
     return len(work['tasks'])

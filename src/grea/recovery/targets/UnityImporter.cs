@@ -209,7 +209,7 @@ public static partial class GreaRecoveryImporter
     }
     // Editor-only typed output locations. Original game source and text are never rewritten.
     [Serializable] public class OutputPaths {
-        // the 2.x project layout defaults (docs/PROJECT-SPEC.md); candidates declare their own copy in output-paths.json.
+        // the 2.x project layout defaults (Docs/PROJECT-STRUCTURE.md of a converted project); candidates declare their own copy in output-paths.json.
         public string plan="Assets/Game/Editor/Conversion/import-plan.json";
         public string prefab="Assets/Game/Scenes/Preview/ContentPreview.prefab",scene="Assets/Game/Scenes/Preview/ContentPreview.unity",bootstrap="Assets/Game/Scenes/Boot.unity";
         public string artRoot="Assets/Game/Content",controllersRoot="Assets/Game/Content/Animations",materialsRoot="Assets/Game/Content/Materials",animationsRoot="Assets/Game/Content",sourcePrefabsRoot="Assets/Game/Content";

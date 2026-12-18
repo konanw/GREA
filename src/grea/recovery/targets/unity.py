@@ -857,12 +857,12 @@ def _export_verified(plan_path, output, p, plan_hash, label_profile=None):
                'com.unity.modules.audio':'1.0.0'}))
     embed_framework(out)
     (out/'ProjectSettings/ProjectVersion.txt').write_text(PROJECT_VERSION_TEXT, newline='\n')
-    (out/'README.md').write_text('Unity 原生资源/UI候选，非可玩游戏。目录规范 '+VERSION+'（grea-recovery docs/PROJECT-SPEC.md）。\n\n'
-        '打开后执行 Tools > GreaRecovery > Import Candidate。\n'
-        '仅首次导入新候选；已生成 Prefab/Scene 存在时拒绝覆盖。\n'
-        '或用独立 batchmode -projectPath 此目录 -executeMethod Grea.GreaRecoveryImporter.ImportBatch。\n'
-        '导入成功后删除 '+standard.ROOTS['unity']['conversion']+' 仍保留原生可编辑资产；Player 不读取转换 JSON。\n'
-        '真实编辑器/画面对照/业务尚未验证，见 Analysis。\n',encoding='utf-8', newline='\n')
+    from ..layout.records import UNFINISHED, readme, start_here, unity_steps
+    what='这是 GREA 从原游戏包转换出的 Unity 工程。图片、字体、音频和界面已经转成工程资源，还不是能玩的游戏。'
+    readme(out,what,f'用 Unity {UNITY_EDITOR} 打开这个文件夹，等脚本编译完，选菜单 **Tools > GreaRecovery > Import Candidate** 生成 Prefab 和场景。')
+    if not (out/'Docs/START-HERE.md').exists():
+        start_here(out,[what],unity_steps(UNITY_EDITOR,standard.ROOTS['unity']['conversion']),UNFINISHED,
+                   [('Analysis/candidate.json','这次转换的摘要，`diagnostics` 列出没能还原的内容')])
     from ..assets.animation import module_report
     write_json(find_analysis(out,'animation-module.json'),module_report(p.get('animations',[])))
     groups={}

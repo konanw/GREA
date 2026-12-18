@@ -18,7 +18,7 @@ from grea.recovery.sources.code import modules, drafts
 from grea.recovery.targets import unity
 from grea.recovery.layout.standard import find_analysis
 from grea.kernel.legacy_names import DEFAULT_NAMESPACE
-from grea.kernel.unity_version import PROJECT_VERSION_TEXT, UGUI_VERSION, UNITY_PROFILE
+from grea.kernel.unity_version import PROJECT_VERSION_TEXT, UGUI_VERSION, UNITY_EDITOR, UNITY_PROFILE
 
 SCRIPT_SUFFIXES = {'.js', '.cjs', '.mjs', '.ts'}
 
@@ -524,24 +524,22 @@ Follow Docs/PROJECT-STRUCTURE.md (grea-project-layout/2.2.0): five-layer code fo
 reintroduce source bundle, Original/Recovered or GUID-named paths. Formal numeric data uses UTF-8 JSON as sole source.
 Generated file ownership is recorded by manifest; explicitly transfer ownership before manually changing a generated path.
 ''').encode())
-            _write(project,'Docs/START-HERE.md',(f'''# Recovery start
-
-Target: {profile}. Tool: grea-recovery {__version__}. Open this directory in the exact supported engine.
-Layout and modules: PROJECT-STRUCTURE.md (grea-project-layout/2.2.0) and CONTENT-INDEX.md. Analysis/README.md indexes every receipt.
-Resource ledger: ../Analysis/Ledger/resource-ledger.json. Module tasks: ../Analysis/Tasks/agent-work.json.
-Source/module mapping: ../Analysis/Code/code-index.json. UUID/logical-key mapping: ../Analysis/Mappings/cocos-assets.json.
-Game configuration JSON tables: CONFIGURATION.md and ../Analysis/Mappings/config.json.
-Source path -> target path for every asset: ../Analysis/Mappings/package-name-map.json and name-map.json.
-
-All {len(rows)} supplied input files are accounted for ({report['inputBytes']} bytes). This proves file retention,
-not complete native restoration. Supported Scene/Prefab graphs, SpriteFrames, fonts and JSON payloads have
-structured native import plans when Structured/recovery.json records a target. Spine and unsupported components
-remain explicit gaps. Native save/readback is still required. Original code is never installed into the target runtime. Drafts are compilation-excluded contracts,
-not translated gameplay. Inspect sourceEvidence and syntax facts before moving an implemented module into the five layers.
-Unknown data remains in SourceRecovery; no source IR interpreter, implicit original-server connection or fake success.
-No startup scene/gameplay has been accepted. Engine import, compile, editing, visuals and behavior are not_run.
-Remote packages absent from the supplied input remain unknown/missing. No downloads or key recovery are performed.
-''').encode())
+            from grea.recovery.layout import standard
+            from grea.recovery.layout.records import UNFINISHED, start_here, unity_steps
+            engine_name=f'Unity {UNITY_EDITOR}' if profile==unity.PROFILE else profile
+            steps=(unity_steps(UNITY_EDITOR,standard.ROOTS['unity']['conversion']) if profile==unity.PROFILE else
+                   [f'用 {profile} 对应的编辑器打开这个文件夹。','按 `Analysis/Tasks/agent-work.json` 逐项补完缺的内容。'])
+            start_here(project,
+                [f'GREA {__version__} 从原游戏包转换出的工程，目标是 {engine_name}。原包里的图片、字体、音频、界面和配置表已经转成工程资源；'
+                 '原游戏代码只作为参考保留，没有运行，也不参与编译。',
+                 '它还不是能玩的游戏：界面要导入后才会生成 Prefab 和场景，玩法还没有实现。',
+                 f'原包里的 {len(rows)} 个文件（{report["inputBytes"]} 字节）都已登记。这只说明文件一个不少，不代表都已还原。'],
+                steps,
+                UNFINISHED,
+                [('Analysis/README.md','所有记录文件的索引'),('Analysis/Tasks/agent-work.json','还要做的工作，按模块列出'),
+                 ('Analysis/Ledger/resource-ledger.json','原包每个文件的去向'),
+                 ('Analysis/Mappings/package-name-map.json','原包路径对应到工程里的哪个路径'),
+                 ('Docs/PROJECT-STRUCTURE.md',f'目录结构（{standard.VERSION}）和模块'),('Docs/CONTENT-INDEX.md','资源清单')])
             _write(project,'Docs/DEPENDENCIES.md',(f'''# Dependencies
 
 Target engine: {profile}; not bundled, installed, activated or validated by this export.
