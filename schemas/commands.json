@@ -219,7 +219,7 @@
     {
       "module": "analyze",
       "action": "scan-package",
-      "usage": "usage: grea analyze scan-package [-h] --source SOURCE --output OUTPUT",
+      "usage": "usage: grea analyze scan-package [-h] --source SOURCE --output OUTPUT [--remote PATH]",
       "description": "Identify the technology stack, platform facts and scale of an original game package, each with its evidence.",
       "parameters": [
         {
@@ -247,6 +247,19 @@
           "repeatable": false,
           "default": null,
           "help": "New directory for analysis.json; the package is only read"
+        },
+        {
+          "name": "remote",
+          "flags": [
+            "--remote"
+          ],
+          "dest": "remote",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "Remote resources downloaded after start: a WeChat gamecaches folder with cacheList.json, a JSON index of url and path, or a CDN mirror folder; repeatable. They are only read"
         }
       ],
       "exclusiveGroups": [],
@@ -256,6 +269,7 @@
       ],
       "inputs": [
         "Unity and Cocos Creator are counted in full; LayaAir and Egret are only identified.",
+        "Creator bundles that live on a server are counted from --remote; without it they are listed as not covered.",
         "An encrypted WeChat package stops with the command that decrypts it."
       ],
       "effects": [
@@ -33388,7 +33402,7 @@
     {
       "module": "workflow",
       "action": "analyze",
-      "usage": "usage: grea workflow analyze [-h] --source SOURCE --output OUTPUT [--evidence EVIDENCE] [--detach | --dry-run]",
+      "usage": "usage: grea workflow analyze [-h] --source SOURCE --output OUTPUT [--evidence EVIDENCE] [--remote PATH] [--detach | --dry-run]",
       "description": "Turn an original game package into a local analysis report: technology stack, platform facts and scale, each with its evidence.",
       "parameters": [
         {
@@ -33429,6 +33443,19 @@
           "repeatable": false,
           "default": null,
           "help": "Input or evidence.json of grea analyze evidence-report, to add the analyst's judgments to the report"
+        },
+        {
+          "name": "remote",
+          "flags": [
+            "--remote"
+          ],
+          "dest": "remote",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "Remote resources: a WeChat gamecaches folder, a JSON index of url and path, or a CDN mirror folder; repeatable"
         },
         {
           "name": "detach",

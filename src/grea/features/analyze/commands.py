@@ -27,7 +27,11 @@ def analysis_commands():
     parser = argparse.ArgumentParser()
     parser.add_argument("--source", required=True, help="Original package you may analyse: APK, XAPK, plain wxapkg or an unpacked directory")
     parser.add_argument("--output", required=True, help="New directory for analysis.json; the package is only read")
+    parser.add_argument("--remote", action="append", metavar="PATH",
+                        help="Remote resources downloaded after start: a WeChat gamecaches folder with cacheList.json, a JSON "
+                             "index of url and path, or a CDN mirror folder; repeatable. They are only read")
     command_help(parser, inputs=("Unity and Cocos Creator are counted in full; LayaAir and Egret are only identified.",
+                                 "Creator bundles that live on a server are counted from --remote; without it they are listed as not covered.",
                                  "An encrypted WeChat package stops with the command that decrypts it."),
                  effects=("Reads the package where it is; nothing is unpacked or run. Writes only analysis.json.",),
                  conditions=("Exit code 0 means the analysis is complete; unknown values and their reasons are in the result.",

@@ -20,8 +20,9 @@ from grea import __version__
 from grea.contracts.analysis import CONTRACT
 from grea.kernel.asset_census import Census, LABELS
 
-from . import android, cocos_files, unity_files
+from . import android, cocos_files, game_code, unity_files
 from .package_reader import Blocked, Package, sha256_file
+from .remote import RemoteFiles, bundle_configs
 
 RULES = Path(__file__).with_name("stack-rules.json")
 TEXT_FILE, TEXT_TOTAL = 32 * 1024 ** 2, 512 * 1024 ** 2
@@ -50,9 +51,28 @@ def issue(code, message, **extra):
     return dict(code=code, message=message, **{key: value for key, value in extra.items() if value is not None})
 
 
+# Creator parts every build carries; they are reported with the engine, not as findings of the game.
+COCOS_DEFAULTS = ("language.typescript", "resource-loading.cocos-bundle", "animation.particle-cocos", "language.javascript",
+                  "packing.cocos-bundle", "network.websocket")
+MINIGAME_RULES = ("sdk.ads.wechat", "sdk.payment.wechat-minigame", "sdk.login.wechat-minigame", "sdk.ads.bytedance-minigame")
+# What to give so that an uncovered item is covered next time.
+NEEDS = {"COCOS_BUNDLES_REMOTE": "用 --remote 给出远程资源缓存（微信 gamecaches 目录、URL 索引文件）或 CDN 镜像目录",
+         "REMOTE_BUNDLE_MISSING": "用 --remote 给出含这个资源包配置的缓存或 CDN 镜像",
+         "COCOS_BUNDLES_MISSING": "给出含资源包配置（config.json）的完整包或远程资源",
+         "TEXT_NEEDS_IMPORTS": "给出含 Prefab import 文件的 CDN 镜像（--remote）",
+         "PROTOCOL_NOT_FOUND": "给出协议定义、抓包记录或带消息号的游戏代码",
+         "UNITY_OBJECT_CONTENT_NOT_READ": "需要读取对象内容，后续版本用 UnityPy 实现",
+         "ENGINE_IDENTIFY_ONLY": "这个引擎的资源计数尚未实现",
+         "MINIGAME_FIELD_MISSING": "从小游戏发布平台核对",
+         "PACKAGES_ENCRYPTED": "用 grea source decrypt-v1mmwx-wxapkg 解密后重新分析",
+         "SUBPACKAGES_MISSING": "把主包和分包放进同一个目录再分析"}
+
+
 class Scan:
-    def __init__(self, package):
+    def __init__(self, package, remote=None):
         self.package = package
+        self.remote = remote or RemoteFiles()
+        self.bundles, self.regions = [], {}
         self.evidence, self._evidence = [], {}
         self.tokens = {}          # class-like names -> first location
         self.texts = []           # (location, text) of script files
@@ -78,10 +98,10 @@ class Scan:
             self.tokens.setdefault(name, location)
 
     def finding(self, category, name, *, basis, confidence, evidence=(), value=None, version=None, rule=None,
-                reason=None, id=None):
+                reason=None, id=None, origin=None):
         row = dict(id=id or f"{category}.{len(self.stack) + 1}", category=category, name=name, basis=basis,
                    confidence=confidence, evidence=list(evidence))
-        for key, item in (("value", value), ("version", version), ("rule", rule), ("reason", reason)):
+        for key, item in (("value", value), ("version", version), ("rule", rule), ("reason", reason), ("origin", origin)):
             if item is not None:
                 row[key] = item
         return row
@@ -490,6 +510,55 @@ class Scan:
                 head = member.read(4)
                 lua.append((member, head.startswith((b"\x1bLua", b"\x1bLJ")) or not lower.endswith((".luac", ".bytes"))))
         self.facts["js"], self.facts["lua"] = js, lua
+        # String rules look at module pieces, so a hit can tell engine code from the game's own code.
+        self.pieces = []
+        for location, text in self.texts:
+            for piece, kind, _, start, end in game_code.regions(location, text):
+                self.regions[piece] = kind
+                self.pieces.append((piece, text, start, end))
+
+    def game(self):
+        """The game's own code: classes, systems, network, platform SDK and libraries."""
+        facts = game_code.analyse(self.texts)
+        if not facts:
+            return
+        self.facts["game"] = facts
+        where = [self.cite(location, "game-code") for location, kind in list(self.regions.items()) if kind == "game"][:3]
+        self.metric("code.game", "code", "游戏代码（类）", count=facts["classes"], bytes=facts["bytes"], basis="exact",
+                    confidence="high", method="代码里注册的 Creator 类（_RF.push），不含引擎、适配层和第三方库",
+                    evidence=where, breakdown=dict(lines=facts["lines"], statements=facts["statements"],
+                                                   bytesByKind=facts["bytesByKind"]))
+        self.metric("systems", "code", "系统", count=len(facts["systems"]), basis="estimate", confidence="medium",
+                    method="按类名里的英文词归类；对不出含义的类按前缀原样列出", evidence=where,
+                    breakdown=dict(systems={row["name"]: row["classes"] for row in facts["systems"]},
+                                   unclassified=sum(row["classes"] for row in facts["unclassified"])))
+        network = facts["network"]
+        for row in network["transports"]:
+            if row["code"] == "engine":
+                continue
+            detail = "，".join(filter(None, ["二进制帧" if row["binary"] else "", "自定义封包" if row["customPacking"] else ""]))
+            self.stack.append(self.finding("network", row["kind"] + (f"（{detail}）" if detail else ""), basis="inference",
+                                           confidence="high", value=row["module"], origin=row["code"],
+                                           evidence=[self.cite(row["module"], "network-module")]))
+        for name in network["serialization"]:
+            self.stack.append(self.finding("network", "消息格式：" + name, basis="inference", confidence="medium",
+                                           origin="game", evidence=where[:1]))
+        categories = {"登录": "sdk.login", "支付": "sdk.payment", "广告": "sdk.ads", "统计上报": "sdk.analytics"}
+        for kind, apis in facts["platform"]["apis"].items():
+            self.stack.append(self.finding(categories.get(kind, "sdk.other"), "小游戏平台" + kind, basis="inference",
+                                           confidence="high", value=apis, origin="game", evidence=where[:1]))
+        if facts["platform"]["sdkModules"]:
+            self.stack.append(self.finding("sdk.other", "发行方 SDK 与桥接", basis="inference", confidence="medium",
+                                           value=facts["platform"]["sdkModules"], origin="sdk",
+                                           evidence=[self.cite(name, "sdk-module") for name in facts["platform"]["sdkModules"][:3]]))
+        if facts["platform"]["wrappers"]:
+            self.stack.append(self.finding("sdk.other", "平台封装类", basis="inference", confidence="medium",
+                                           value=dict(classes=facts["platform"]["wrappers"], capabilities=facts["platform"]["capabilities"]),
+                                           origin="game", evidence=where[:1]))
+        for row in facts["libraries"]["found"]:
+            self.stack.append(self.finding("library", row["name"], basis="inference", confidence="medium",
+                                           value=dict(modules=row["modules"], gameUses=row["gameUses"]), origin="library",
+                                           evidence=[self.cite(name, "library-module") for name in row["modules"][:2]] or where[:1]))
 
     def cocos(self):
         from grea.features.workflow.source_identity import _entry_evidence
@@ -521,6 +590,7 @@ class Scan:
         self.facts["cocosVersion"] = (version, exact or evidence)
         self.facts["cocos"] = cocos_files.census(self.package.members)
         self.cocos_settings()
+        self.collect_bundles(version)
 
     def cocos_settings(self):
         """Build settings of a published Creator package: platform, design size and where the bundles live."""
@@ -545,6 +615,7 @@ class Scan:
             server = assets.get("server")
             remote = [str(name) for name in assets.get("remoteBundles") or []]
             self.facts["remoteBundles"] = (remote, server, where)
+            self.facts["bundleVers"] = assets.get("bundleVers") if isinstance(assets.get("bundleVers"), dict) else {}
             if isinstance(server, str) and server:
                 match = re.search(r"/v(?:ersions?)?/?(\d+(?:\.\d+){1,3})/?$", server)
                 if match:
@@ -553,10 +624,46 @@ class Scan:
                         evidence=[self.cite(where + "#server", "creator-settings", server)],
                         reason=issue("VERSION_FROM_URL", "取自远程资源地址里的版本段，不是包的版本号。"))
             if remote:
-                self.stack.append(self.finding("resource-loading", "远程 Asset Bundle", basis="fact", confidence="high",
-                                               value=dict(bundles=remote, server=server),
+                self.stack.append(self.finding("resource-loading", f"远程资源包 {len(remote)} 个", basis="fact", confidence="high",
+                                               value=dict(bundles=remote, server=server), origin="game",
                                                evidence=[self.cite(where + "#remoteBundles", "creator-settings", ", ".join(remote))]))
             return
+
+    def collect_bundles(self, version):
+        """Every Creator bundle the package has or names: in the package, in the remote files given, or missing."""
+        cocos = self.facts.get("cocos") or dict(bundles=[])
+        members = {m.location: m for m in self.package.members}
+        rows = []
+        for bundle in cocos["bundles"]:
+            member = members.get(bundle["location"])
+            tables = cocos_files.config_tables(member.read(), version) if member else dict(error="config missing")
+            if bundle["kinds"] and "types" in tables:
+                # The import files of a bundle in the package name every asset, also those without a path.
+                tables["types"] = dict(bundle["kinds"])
+            rows.append(dict(name=bundle["name"], where="package", config=bundle["location"], **tables))
+        remote, server, _ = self.facts.get("remoteBundles", ([], None, None))
+        local = {row["name"] for row in rows}
+        names = [name for name in remote if name not in local]
+        found = bundle_configs(self.remote, server, names, self.facts.get("bundleVers")) if names else {}
+        for name in names:
+            info = found.get(name) or {}
+            if info.get("current"):
+                url, path = info["current"]
+                tables = cocos_files.config_tables(path.read_bytes(), version)
+                rows.append(dict(name=name, where="remote", config=url, history=info["history"], **tables))
+                self.cite(url, "remote-bundle-config", str(path))
+            else:
+                rows.append(dict(name=name, where="missing", config=info.get("url"), history=info.get("history", [])))
+        if server:
+            for row in rows:
+                files = self.remote.under(server.rstrip("/") + f"/remote/{row['name']}/")
+                row["cachedFiles"], row["cachedBytes"] = len(files), sum(size or 0 for _, _, size in files)
+        for row in rows:
+            if "types" in row:
+                counts, _ = cocos_files.kind_counts(row["types"])
+                counts["image"] = cocos_files.images(counts)
+                row["counts"] = dict(counts)
+        self.bundles = rows
 
     # -- conclusions -----------------------------------------------------------------------------------------------
 
@@ -584,7 +691,7 @@ class Scan:
             marker = [m.location for m in self.package.members if m.name.lower() in COCOS2_NAMES + COCOS3_NAMES][:3]
             evidence += [self.cite(location, "cocos-engine-file") for location in marker]
             exact = any(row.get("version") == version for row in rows) if version else False
-            return self.finding("engine", "Cocos Creator" + (f" {major}.x" if major else ""), id="engine",
+            return self.finding("engine", "Cocos Creator" + (f" {major}.x" if major and not version else ""), id="engine",
                                 value="cocos3" if major == "3" else "cocos2" if major == "2" else "unknown",
                                 version=version, basis="fact" if exact else "inference",
                                 confidence="high" if exact else "medium", evidence=evidence,
@@ -624,8 +731,10 @@ class Scan:
             evidence = [self.cite(location, matcher["in"], text) for hit, matcher in zip(hits, matchers) if hit
                         for text, location in hit[:3]][:5]
             count = sum(len(hit) for hit in detail)
+            kinds = {self.regions.get(location, "package") for hit in detail for _, location in hit}
+            origin = "engine" if kinds == {"engine"} else "game" if "game" in kinds else next(iter(sorted(kinds - {"engine"})), "package")
             self.stack.append(self.finding(rule["category"], rule["name"], id=rule["id"], rule=rule["id"],
-                                           basis=rule["basis"], confidence=rule["confidence"], evidence=evidence,
+                                           basis=rule["basis"], confidence=rule["confidence"], evidence=evidence, origin=origin,
                                            value=f"{count} 处命中", reason=issue("RULE_NOTE", rule["note"]) if "note" in rule else None))
 
     def match(self, matcher, tokens, sources):
@@ -643,10 +752,9 @@ class Scan:
                 return hits
             rows = [(token, self.tokens[token]) for token in tokens]
         elif where == "string":
-            for location, text in self.texts:
-                if op == "contains" and pattern in text:
-                    hits.append((pattern, location))
-                elif op == "regex" and re.search(pattern, text):
+            compiled = re.compile(pattern) if op == "regex" else None
+            for location, text, start, end in self.pieces:
+                if (text.find(pattern, start, end) >= 0) if compiled is None else compiled.search(text, start, end):
                     hits.append((pattern, location))
                 if len(hits) >= 20:
                     break
@@ -691,7 +799,7 @@ class Scan:
                                  reason=issue("PIPELINE_BY_ABSENCE", "没有找到 URP 或 HDRP 的类型名，按缺少推断。")))
         elif engine["value"] in ("cocos2", "cocos3", "unknown", "laya", "egret") and self.facts.get("js"):
             js = self.facts["js"]
-            add(self.finding("language", "JavaScript", basis="fact", confidence="high",
+            add(self.finding("language", "JavaScript", id="language.javascript", basis="fact", confidence="high",
                              evidence=[self.cite(m.location, "script") for m, _, _ in js[:3]]))
         if self.facts.get("lua") and not any(item["id"] == "language.lua" for item in self.stack):
             add(self.finding("language", "Lua", basis="fact", confidence="high",
@@ -703,7 +811,7 @@ class Scan:
                              evidence=[self.cite(m.location, "lua") for m in encrypted[:3]]))
         cocos = self.facts.get("cocos")
         if cocos and cocos["bundles"]:
-            add(self.finding("packing", "Cocos Asset Bundle", basis="fact", confidence="high",
+            add(self.finding("packing", "Cocos Asset Bundle", id="packing.cocos-bundle", basis="fact", confidence="high",
                              value=[row["name"] for row in cocos["bundles"]],
                              evidence=[self.cite(row["location"], "cocos-bundle-config") for row in cocos["bundles"][:5]]))
             if cocos["packed"]:
@@ -842,6 +950,11 @@ class Scan:
         encoders = [row for row in encoders if row[1]]
         if encoders:
             sources.append((sum(n for _, n in encoders), "medium", "protobuf.js 静态代码中的 encode 函数", [location for location, _ in encoders[:3]]))
+        messages = ((self.facts.get("game") or {}).get("network") or {}).get("messages") or {}
+        if messages.get("count"):
+            functions = "、".join(messages["functions"]) or "处理函数名"
+            sources.append((messages["count"], "medium", f"游戏代码里按消息号收发的调用（{functions}）",
+                            [location for location, kind in self.regions.items() if kind == "game"][:1]))
         names = sorted({token for token in self.tokens if PROTOCOL_NAME.fullmatch(token)})
         serializer = [item["name"] for item in self.stack if item["id"] in SERIALIZERS]
         if names and serializer:
@@ -856,7 +969,9 @@ class Scan:
         count, confidence, method, locations = max(sources, key=lambda row: ({"high": 2, "medium": 1, "low": 0}[row[1]], row[0]))
         self.metric("protocols", "network", "通信协议（消息数）", count=count, basis="estimate", confidence=confidence,
                     method=method, evidence=[self.cite(location, "protocol") for location in locations],
-                    breakdown={row[2]: row[0] for row in sources} | ({"examples": names[:10]} if names else {}))
+                    breakdown={row[2]: row[0] for row in sources} | ({"examples": names[:10]} if names else {})
+                    | ({"sent": messages.get("sent"), "registered": messages.get("registered"), "range": messages.get("range")}
+                       if messages.get("count") else {}))
 
     def unity_scale(self):
         state = self.unity_state
@@ -937,51 +1052,62 @@ class Scan:
 
     def cocos_scale(self):
         cocos = self.facts["cocos"]
-        remote, server, where = self.facts.get("remoteBundles", ([], None, None))
-        local = {row["name"] for row in cocos["bundles"]}
-        missing = [name for name in remote if name not in local]
-        if missing:
-            self.follow.append(issue("REMOTE_BUNDLES_NOT_COUNTED", "这些资源包在远程服务器上，不在包内，里面的 Prefab、场景、图片等没有统计。",
-                                     count=len(missing), details=dict(bundles=missing, server=server)))
-        if not cocos["bundles"]:
-            if missing:
-                return self.file_scale("cocos", issue("COCOS_BUNDLES_REMOTE", f"包内没有资源包配置；{len(missing)} 个资源包（"
-                                                      + "、".join(missing[:8]) + "）在远程服务器上，没有统计。"))
-            return self.file_scale("cocos", issue("COCOS_BUNDLES_MISSING", "包内没有找到 Creator 资源包配置（config.json），资源对象没有计数。"))
-        counts, classes = cocos_files.kind_counts(cocos["kinds"])
-        evidence = [self.cite(row["location"], "cocos-bundle-config") for row in cocos["bundles"][:3]]
-        partial = bool(cocos["unread"])
-        basis, confidence = ("estimate", "medium") if partial else ("exact", "high")
-        method = "bundle 的 import 文件按根对象类型计数" + (f"；{len(cocos['unread'])} 个文件读不出" if partial else "")
-        if partial:
-            self.follow.append(issue("COCOS_IMPORTS_UNREAD", "这些 import 文件没有解析出来，相关数量偏少。",
-                                     count=len(cocos["unread"]), details=dict(examples=[row["location"] for row in cocos["unread"][:5]])))
+        rows = self.bundles
+        covered = [row for row in rows if "counts" in row]
+        missing = [row for row in rows if "counts" not in row]
+        remote_missing = [row["name"] for row in missing if row["where"] == "missing"]
+        if remote_missing:
+            self.follow.append(issue("REMOTE_BUNDLES_NOT_COUNTED", "这些资源包在远程服务器上，给出的材料里没有它们的配置，里面的资源没有统计。",
+                                     count=len(remote_missing), details=dict(bundles=remote_missing,
+                                                                             server=self.facts.get("remoteBundles", ([], None, None))[1])))
+        for row in missing:
+            if row.get("error"):
+                self.follow.append(issue("BUNDLE_CONFIG_UNREADABLE", f"资源包 {row['name']} 的配置读不出：{row['error']}"))
+        if not covered:
+            names = "、".join(remote_missing[:8])
+            reason = (issue("COCOS_BUNDLES_REMOTE", f"资源包（{names}）都在远程服务器上，没有给出远程资源，资源对象没有计数。")
+                      if remote_missing else issue("COCOS_BUNDLES_MISSING", "包内没有找到 Creator 资源包配置（config.json），资源对象没有计数。"))
+            return self.file_scale("cocos", reason)
+        exact = not missing
+        basis, confidence = ("exact", "high") if exact else ("estimate", "medium")
+        method = (f"{len(covered)} 个资源包配置的 paths 与 types" + ("" if exact else f"；另有 {len(missing)} 个资源包没有覆盖"))
+        evidence = [self.cite(row["config"], "cocos-bundle-config") for row in covered[:5] if row.get("config")]
 
-        def files_of(kind):
-            row = self.census.get(kind)
-            return row["files"], row["bytes"]
-
-        for id, label, kinds, census_kind in (
-                ("prefab", "Prefab", ("prefab",), None), ("image", "图片纹理", ("image", "sprite", "atlas"), "image"),
-                ("audio", "声音", ("audio",), "audio"), ("material", "材质", ("material",), None),
-                ("shader", "Shader（Effect）", ("shader",), None), ("animation", "动画", ("animation",), None),
-                ("effect", "特效（粒子）", ("effect",), None), ("video", "视频", ("video",), "video"),
-                ("model", "模型", ("model",), "model"), ("config", "配置文件", ("config",), None),
-                ("font", "字体", ("font",), "font")):
-            files, size = files_of(census_kind) if census_kind else (None, None)
-            self.metric(id, id, label, count=sum(counts.get(kind, 0) for kind in kinds), bytes=size, files=files,
-                        basis=basis, confidence=confidence, method=method + ("；体积为原生文件" if census_kind else ""),
-                        evidence=evidence, breakdown={name: n for kind in kinds for name, n in classes.get(kind, {}).items()})
-        scenes = cocos["scenes"] or counts.get("scene", 0)
+        def total(kind):
+            return sum(row["counts"].get(kind, 0) for row in covered), {row["name"]: row["counts"][kind] for row in covered
+                                                                         if row["counts"].get(kind)}
+        native = {kind: self.census.get(kind) for kind in ("image", "audio", "video", "font", "model", "spine")}
+        for id, label, kind in (("prefab", "Prefab", "prefab"), ("image", "图片", "image"), ("sprite", "SpriteFrame", "sprite"),
+                                ("atlas", "图集", "atlas"), ("spine", "Spine 骨骼数据", "spine"),
+                                ("dragonbones", "DragonBones", "dragonbones"), ("audio", "音频", "audio"), ("font", "字体", "font"),
+                                ("material", "材质", "material"), ("shader", "Effect（Shader）", "shader"),
+                                ("animation", "动画剪辑", "animation"), ("effect", "粒子特效", "effect"), ("video", "视频", "video"),
+                                ("model", "模型", "model"), ("config", "JSON 与文本配置", "config")):
+            count, by_bundle = total(kind)
+            files = native.get(kind)
+            self.metric(id, kind, label, count=count, bytes=(files["bytes"] or None) if files and all(row["where"] == "package" for row in covered) else None,
+                        basis=basis, confidence=confidence, method=method, evidence=evidence,
+                        breakdown=dict(bundles=by_bundle) if by_bundle else None)
+        scenes = sum(row.get("scenes", 0) for row in covered)
         self.metric("scene", "scene", "场景", count=scenes, basis=basis, confidence=confidence,
-                    method="bundle 配置的 scenes 列表", evidence=evidence)
-        spine_files = self.census.get("spine")
-        self.metric("spine", "spine", "Spine 骨骼数据", count=counts.get("spine", 0), bytes=spine_files["bytes"] or None,
-                    files=spine_files["files"] or None, basis=basis, confidence=confidence, method=method, evidence=evidence,
-                    breakdown=dict(dragonBones=counts.get("dragonbones", 0)))
-        self.metric("text", "text", "界面文本条数", count=cocos["texts"], basis=basis, confidence=confidence,
-                    method=f"{cocos['textFiles']} 个 Prefab 和场景里有文字的 Label/RichText/EditBox；不含配置表和代码里的文字",
-                    evidence=evidence)
+                    method="资源包配置的 scenes 列表", evidence=evidence,
+                    breakdown=dict(bundles={row["name"]: row["scenes"] for row in covered if row.get("scenes")}) or None)
+        texts, read = cocos["texts"], cocos["textFiles"]
+        _, server, _ = self.facts.get("remoteBundles", ([], None, None))
+        if server:
+            files = [(url, path) for url, path, _ in self.remote.under(server.rstrip("/") + "/remote/")
+                     if "/import/" in url and url.endswith(".json")]
+            remote_texts, remote_read, _ = cocos_files.import_texts((url, path.read_bytes()) for url, path in files)
+            texts, read = texts + remote_texts, read + remote_read
+        prefabs = sum(row["counts"].get("prefab", 0) + row.get("scenes", 0) for row in covered)
+        if read:
+            self.metric("text", "text", "界面文本条数（Prefab 和场景里的文字）", count=texts, basis="exact" if read >= prefabs else "estimate",
+                        confidence="high" if read >= prefabs else "medium", evidence=evidence,
+                        method=f"读到的 {read} 个 Prefab 和场景（共 {prefabs} 个）里有文字的 Label/RichText/EditBox；不含配置表和代码里的文字",
+                        breakdown=dict(read=read, total=prefabs))
+        else:
+            self.unknown("text", "text", "界面文本条数", "TEXT_NEEDS_IMPORTS",
+                         "界面文字在 Prefab 的 import 文件里；给出的材料里没有这些文件。")
 
     def file_scale(self, engine, reason=None):
         reason = reason or issue("ENGINE_IDENTIFY_ONLY", "这个引擎目前只做识别，Prefab、场景等资源对象没有计数。")
@@ -1024,6 +1150,9 @@ class Scan:
                 status = "partial"  # the engine is most likely in a subpackage that was not given
             else:
                 status = "ok"
+        self.mark_engine_parts(with_engine)
+        for problem in self.remote.problems:
+            self.follow.append(issue("REMOTE_INPUT_UNUSED", f"远程资源材料没有用上：{problem['path']}（{problem['reason']}）"))
         source = self.package.source
         stack = sorted(self.stack, key=lambda row: (row["category"], row["name"]))
         seen, unique = set(), []
@@ -1038,11 +1167,142 @@ class Scan:
                     engine=with_engine, platform=self.platform, stack=unique, scale=self.metrics,
                     volumes=[dict(row, label=LABELS.get(row["kind"], row["kind"])) for row in self.census.as_rows()],
                     evidence=self.evidence, followUps=self.follow, media=self.media,
+                    bundles=self.bundles, sizes=self.sizes(source), game=self.facts.get("game"),
+                    coverage=self.not_covered(), overview=self.overview(with_engine, source),
                     limitations=["只读原包里的文件和声明，不运行游戏；运行后下载的内容不在统计内。",
                                  "技术栈按类名、文件名和字符串识别，存在只说明包里带着它，不说明游戏实际使用。",
                                  "保护和加密只报告痕迹，没有解密或绕过。",
                                  *(f"跳过的条目：{', '.join(self.package.skipped[:5])}" for _ in [0] if self.package.skipped)],
                     sections=dict(captures=dict(status="not_run"), gameplay=dict(status="not_run")))
+
+
+    # -- summaries for the report -----------------------------------------------------------------------------------
+
+    def mark_engine_parts(self, engine):
+        """Findings that every build of this engine carries are listed with the engine, not as findings of the game."""
+        spine = next((row["count"] for row in self.metrics if row["id"] == "spine" and row["count"]), 0)
+        game_network = any(row["category"] == "network" and row.get("rule") is None and row.get("origin") != "engine"
+                           for row in self.stack)
+        includes = []
+        for row in self.stack:
+            if engine["value"] in ("cocos2", "cocos3") and row["id"] in COCOS_DEFAULTS:
+                if row["id"] != "network.websocket" or game_network or row.get("origin") == "engine":
+                    row["origin"] = "engine"
+            if row["id"] == "animation.spine":
+                row["origin"] = "game" if spine else "engine"
+                if spine:
+                    row["value"] = f"{spine} 个骨骼数据"
+            if row.get("origin") == "engine":
+                includes.append(row["name"])
+        if includes:
+            engine["includes"] = sorted(set(includes))
+        if (self.facts.get("game") or {}).get("platform", {}).get("apis"):
+            # The game code's own calls name these more precisely than the string rules.
+            self.stack = [row for row in self.stack if row["id"] not in MINIGAME_RULES]
+
+    def first_package(self, source):
+        """Bytes of the package a mini game starts with, when it can be told."""
+        configs = [m for m in self.package.members if m.name in ("game.json", "app-config.json")]
+        if not configs:
+            return None
+        config = min(configs, key=lambda m: (m.location.count("/") + m.location.count("!"), m.name != "game.json"))
+        if self.package.kind == "wxapkg":
+            return source.stat().st_size
+        if config.container:
+            member = self.package.find(config.container, "")
+            return member.size if member else None
+        folder = config.path.rsplit("/", 1)[0] + "/" if "/" in config.path else ""
+        return sum(m.size for m in self.package.members if not m.container and m.path.startswith(folder)) if folder else None
+
+    def sizes(self, source):
+        package = source.stat().st_size if source.is_file() else sum(m.size for m in self.package.members if not m.container)
+        _, server, _ = self.facts.get("remoteBundles", ([], None, None))
+        remote = None
+        if server:
+            files = self.remote.under(server.rstrip("/") + "/")
+            declared = sum(row.get("natives", 0) for row in self.bundles if row["where"] != "package")
+            remote = dict(files=len(files), bytes=sum(size or 0 for _, _, size in files), declaredNativeFiles=declared,
+                          bundles=len([row for row in self.bundles if row["where"] != "package"]),
+                          covered=len([row for row in self.bundles if row["where"] == "remote"]),
+                          sources=self.remote.sources)
+        return dict(package=package, firstPackage=self.first_package(source), remote=remote)
+
+    def not_covered(self):
+        rows = []
+        for metric in self.metrics:
+            if metric["basis"] == "unknown":
+                code = metric["reason"]["code"]
+                rows.append(dict(item=metric["label"], reason=metric["reason"]["message"], need=NEEDS.get(code, "")))
+        for bundle in self.bundles:
+            if "counts" not in bundle:
+                rows.append(dict(item=f"资源包 {bundle['name']}", reason=bundle.get("error") or "给出的材料里没有它的配置",
+                                 need=NEEDS["REMOTE_BUNDLE_MISSING"]))
+        for row in self.follow:
+            if row["code"] in ("PACKAGES_ENCRYPTED", "SUBPACKAGES_MISSING"):
+                rows.append(dict(item="；".join(map(str, (row.get("details") or {}).get("packages")
+                                                      or (row.get("details") or {}).get("roots") or [])) or row["code"],
+                                 reason=row["message"], need=NEEDS[row["code"]]))
+        minigame = "minigame" in self.platform
+        for field, label in (("packageName", "包名或 AppID"), ("versionName", "版本号")):
+            if self.platform.get(field, {}).get("basis") == "unknown" and minigame:
+                rows.append(dict(item=label, reason=self.platform[field]["reason"]["message"], need=NEEDS["MINIGAME_FIELD_MISSING"]))
+        return rows
+
+    def overview(self, engine, source):
+        """A few lines that say what the game is made of."""
+        value = lambda field: (self.platform.get(field) or {}).get("value") if (self.platform.get(field) or {}).get("basis") != "unknown" else None
+        metric = {row["id"]: row for row in self.metrics if row["basis"] != "unknown"}
+        lines = []
+        platform = value("buildPlatform") or ("Android" if self.package.apks else None)
+        first = [f"{engine['name']} {engine.get('version') or ''}".strip()]
+        if platform:
+            first.append({"wechatgame": "微信小游戏", "bytedance": "抖音小游戏"}.get(platform, platform))
+        if value("orientation"):
+            first.append({"portrait": "竖屏", "landscape": "横屏"}.get(value("orientation")[0], value("orientation")[0]))
+        if value("designResolution"):
+            first.append("设计分辨率 " + value("designResolution").replace("x", "×"))
+        if value("resourceVersion"):
+            first.append("资源版本 " + value("resourceVersion"))
+        if value("packageName"):
+            first.append("包名 " + value("packageName"))
+        lines.append("，".join(first) + "。")
+        sizes = self.sizes(source)
+        size = [f"包体 {_mb(sizes['package'])}"]
+        if sizes["firstPackage"]:
+            size.append(f"首包 {_mb(sizes['firstPackage'])}")
+        if sizes["remote"]:
+            remote = sizes["remote"]
+            size.append(f"远程资源包 {remote['bundles']} 个（覆盖 {remote['covered']} 个，声明原生文件 {remote['declaredNativeFiles']:,} 个"
+                        + (f"，已取得 {remote['files']:,} 个文件 {_mb(remote['bytes'])}" if remote["files"] else "") + "）")
+        lines.append("，".join(size) + "。")
+        game = self.facts.get("game")
+        if game:
+            messages = game["network"]["messages"]
+            code = f"游戏代码 {_mb(game['bytes'])}，{game['classes']:,} 个游戏类"
+            if messages["count"]:
+                transport = next((row for row in game["network"]["transports"] if row["kind"] == "WebSocket" and row["code"] != "engine"), None)
+                code += f"；通信 {messages['count']:,} 个消息号" + (f"，经 {transport['module'].rsplit('/', 1)[-1]} 的 WebSocket" if transport else "")
+            lines.append(code + "。")
+        counts = [(label, metric[id]["count"]) for id, label in (("prefab", "Prefab"), ("scene", "场景"), ("spine", "Spine"),
+                                                                ("audio", "音频"), ("atlas", "图集"), ("sprite", "SpriteFrame"),
+                                                                ("image", "图片"), ("font", "字体"))
+                  if id in metric and metric[id]["count"]]
+        if counts:
+            lines.append("资源：" + "、".join(f"{label} {count:,}" for label, count in counts) + "。")
+        if game and game["systems"]:
+            main = [row for row in game["systems"] if row["name"] != game_code.FRAMEWORK][:8]
+            lines.append("主要系统：" + "、".join(f"{row['name']}（{row['classes']} 个类）" for row in main) + "。")
+        return lines
+
+
+def _mb(value):
+    if value is None:
+        return "未知"
+    for unit in ("B", "KB", "MB"):
+        if value < 1024:
+            return f"{value:,.0f} {unit}" if unit == "B" else f"{value:,.1f} {unit}"
+        value /= 1024
+    return f"{value:,.1f} GB"
 
 
 def _serialized_head(head, size):
@@ -1067,13 +1327,13 @@ def directory_digest(package):
     return digest.hexdigest()
 
 
-def analyse(source):
-    """The analysis document of one package, or raise Blocked."""
+def analyse(source, remote=()):
+    """The analysis document of one package, or raise Blocked. ``remote``: caches, URL indexes or CDN mirrors."""
     source = Path(source).expanduser().resolve()
     if not source.exists():
         raise Blocked("SOURCE_MISSING", "来源不存在。")
     with Package(source) as package:
-        scan = Scan(package)
+        scan = Scan(package, RemoteFiles(remote))
         scan.source_sha = sha256_file(source) if source.is_file() else directory_digest(package)
         if package.encrypted:
             plain = [m for m in package.members if m.path not in package.encrypted]
@@ -1092,5 +1352,6 @@ def analyse(source):
             scan.unity()
         if not scan.unity_marked():
             scan.cocos()
+            scan.game()
         scan.minigame()
         return scan.document()

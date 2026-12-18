@@ -34,7 +34,10 @@ def source_identity(source):
 
 
 def scan_command(flow, directory):
-    return ["analyze", "scan-package", "--source", flow.request["source"], "--output", directory / "output"]
+    argv = ["analyze", "scan-package", "--source", flow.request["source"], "--output", directory / "output"]
+    for path in flow.request.get("remote") or []:
+        argv += ["--remote", path]
+    return argv
 
 
 def source_unchanged(flow):
@@ -88,7 +91,8 @@ def report_judge(receipt, flow, directory):
 
 def steps(document=None):
     return [
-        Step("scan", scan_command, scan_judge, inputs=lambda flow: dict(sourceSha256=flow.source["sha256"]),
+        Step("scan", scan_command, scan_judge, inputs=lambda flow: dict(sourceSha256=flow.source["sha256"],
+                                                                         remote=flow.request.get("remote") or []),
              verify=lambda outputs: {outputs["analysis"]: outputs["analysisSha256"]}, recheck=source_unchanged),
         Step("report", report_command, report_judge,
              inputs=lambda flow: dict(analysisSha256=flow.outputs("scan")["analysisSha256"],
@@ -106,8 +110,9 @@ def planned(document, output):
               str(output / "steps/03-report/attempt-1/output")]
     if document["request"].get("evidence"):
         report += ["--evidence", document["request"]["evidence"]]
+    remote = [part for path in document["request"].get("remote") or [] for part in ("--remote", path)]
     return [dict(id="scan", status="planned", attempts=0,
-                 command=["grea", "analyze", "scan-package", "--source", document["request"]["source"], "--output", str(scan)]),
+                 command=["grea", "analyze", "scan-package", "--source", document["request"]["source"], "--output", str(scan), *remote]),
             dict(id="report", status="planned", attempts=0, command=report)]
 
 
@@ -131,7 +136,11 @@ def run(args):
     except Blocked as stop:
         return blocked(issue(stop.code, stop.message, command=stop.command), dry_run=args.dry_run)
     inferred = [dict(name="来源类型", value=found["kind"], basis="evidence", evidence=[source.name])]
-    document = dict(flow=NAME, request=dict(source=str(source), evidence=evidence), source=found, inferred=inferred,
+    remote = [str(Path(path).expanduser().resolve()) for path in args.remote or []]
+    missing = [path for path in remote if not Path(path).exists()]
+    if missing:
+        return blocked(issue("REMOTE_MISSING", "--remote 指定的路径不存在：" + "、".join(missing)), dry_run=args.dry_run)
+    document = dict(flow=NAME, request=dict(source=str(source), evidence=evidence, remote=remote), source=found, inferred=inferred,
                     notVerified=NOT_VERIFIED)
     if args.dry_run:
         return dict(contract=REPORT, flow=NAME, status="ok", greaVersion=__version__, run=str(output), dryRun=True,

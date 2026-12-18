@@ -7,21 +7,23 @@ signed recovery files stay unchanged. Label text is counted from the decoded Pre
 
 import json
 import re
-from pathlib import PurePosixPath
+import tempfile
+from collections import Counter
+from pathlib import Path, PurePosixPath
 
-from grea.recovery.sources.compiled import ADAPTERS, ParseError, decode_document
+from grea.recovery.sources.compiled import ADAPTERS, ParseError, decode_document, decode_pack_section
 
 CONFIG = re.compile(r"(^|/)config(\.[0-9a-f]{5,})?\.json$")
 UUID = re.compile(r"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-zA-Z+/]{22,23})(@[0-9a-f]+)?")
 # Asset class -> analysis kind.
-TYPES = {"cc.Prefab": "prefab", "cc.SceneAsset": "scene", "cc.AudioClip": "audio", "cc.Texture2D": "image",
-         "cc.SpriteFrame": "sprite", "cc.SpriteAtlas": "atlas", "cc.ImageAsset": "image", "cc.TextureCube": "image",
+TYPES = {"cc.Prefab": "prefab", "cc.SceneAsset": "scene", "cc.AudioClip": "audio", "cc.Texture2D": "texture",
+         "cc.SpriteFrame": "sprite", "cc.SpriteAtlas": "atlas", "cc.ImageAsset": "image", "cc.TextureCube": "texture",
          "sp.SkeletonData": "spine", "dragonBones.DragonBonesAsset": "dragonbones",
          "dragonBones.DragonBonesAtlasAsset": "dragonbones-atlas", "cc.JsonAsset": "config", "cc.TextAsset": "config",
          "cc.Material": "material", "cc.EffectAsset": "shader", "cc.AnimationClip": "animation",
          "cc.ParticleAsset": "effect", "cc.VideoClip": "video", "cc.TTFFont": "font", "cc.BitmapFont": "font",
          "cc.LabelAtlas": "font", "cc.Mesh": "model", "cc.Skeleton": "model", "cc.TiledMapAsset": "config",
-         "cc.AnimationGraph": "animation", "cc.Asset": "other", "cc.BufferAsset": "other", "cc.RenderTexture": "image"}
+         "cc.AnimationGraph": "animation", "cc.Asset": "other", "cc.BufferAsset": "other", "cc.RenderTexture": "texture"}
 LABELS = ("cc.Label", "cc.RichText", "cc.EditBox")
 TEXT_FIELDS = ("_string", "_N$string", "string", "_placeholder", "_N$placeholder")
 
@@ -56,9 +58,11 @@ def _instances(document):
 
 
 def _texts(instances):
+    """Text components with text: Label, RichText and EditBox, and project components derived from them, which keep
+    the same serialized text field under a class id of their own."""
     count = 0
     for item in instances:
-        if isinstance(item, dict) and item.get("__type__") in LABELS:
+        if isinstance(item, dict) and (item.get("__type__") in LABELS or "_string" in item or "_N$string" in item):
             if any(isinstance(item.get(name), str) and item[name].strip() for name in TEXT_FIELDS):
                 count += 1
     return count
@@ -72,8 +76,9 @@ def census(members):
         prefix = folder + "/" if folder not in ("", ".") else ""
         base = config.get("importBase", "import")
         name = config.get("name") or PurePosixPath(folder).name
+        kinds = {}
         result["bundles"].append(dict(name=name, location=config_member.location, assets=len(config["uuids"]),
-                                      version=config.get("engineVersion")))
+                                      version=config.get("engineVersion"), kinds=kinds))
         scenes = config.get("scenes")
         result["scenes"] += len(scenes) if isinstance(scenes, dict) else 0
         packs = config.get("packs") if isinstance(config.get("packs"), dict) else {}
@@ -83,28 +88,56 @@ def census(members):
             stem = PurePosixPath(path).name.split(".")[0]
             result["imports"] += 1
             try:
-                document = json.loads(member.read())
-                if stem in packs or (isinstance(document, list) and len(document) == 6 and isinstance(document[0], int)):
-                    sections = decode_document(document, ADAPTERS[1])["sections"]
-                    rows = [(row["document"].get("instances", [])[row["document"].get("root", 0)].get("__type__"),
-                             row["document"].get("instances", [])) for row in sections]
-                    result["packed"] += len(rows)
-                elif isinstance(document, dict) and document.get("type") == "cc.Texture2D":
-                    rows = [("cc.Texture2D", [])] * len(str(document.get("data", "")).split("|"))
-                    result["packed"] += len(rows)
-                else:
-                    rows = [_instances(document)]
+                rows, packed = import_rows(member.read(), stem in packs)
+                result["packed"] += packed
             except (ParseError, ValueError, UnicodeError, RecursionError, KeyError, IndexError, TypeError,
                     AttributeError) as error:
                 result["unread"].append(dict(location=member.location, reason=type(error).__name__ + ": " + str(error)[:200]))
                 continue
             for kind, instances in rows:
                 result["kinds"][kind or "unknown"] = result["kinds"].get(kind or "unknown", 0) + 1
+                kinds[kind or "unknown"] = kinds.get(kind or "unknown", 0) + 1
                 if kind in ("cc.Prefab", "cc.SceneAsset"):
                     texts = _texts(instances)
                     result["texts"] += texts
                     result["textFiles"] += 1
     return result
+
+
+def import_rows(raw, packed=False):
+    """([(root class, instances)], packed members) of one import file; a pack file holds several assets."""
+    document = json.loads(raw)
+    if packed or (isinstance(document, list) and len(document) == 6 and isinstance(document[0], int)):
+        # One section at a time, so a large pack stays within the reader's per-document budget.
+        rows = []
+        for ordinal in range(len(document[5]) if isinstance(document[5], list) else 0):
+            decoded = decode_pack_section(document, ordinal)
+            instances = decoded.get("instances", [])
+            root = decoded.get("root", 0)
+            rows.append((instances[root].get("__type__") if isinstance(root, int) and 0 <= root < len(instances)
+                         and isinstance(instances[root], dict) else None, instances))
+        return rows, len(rows)
+    if isinstance(document, dict) and document.get("type") == "cc.Texture2D":
+        rows = [("cc.Texture2D", [])] * len(str(document.get("data", "")).split("|"))
+        return rows, len(rows)
+    return [_instances(document)], 0
+
+
+def import_texts(files):
+    """Label texts of the Prefabs and scenes in import files [(location, bytes)]: (texts, prefabs read, unread)."""
+    texts = prefabs = 0
+    unread = []
+    for location, raw in files:
+        try:
+            rows, _ = import_rows(raw)
+        except (ParseError, ValueError, UnicodeError, RecursionError, KeyError, IndexError, TypeError, AttributeError) as error:
+            unread.append(dict(location=location, reason=type(error).__name__))
+            continue
+        for kind, instances in rows:
+            if kind in ("cc.Prefab", "cc.SceneAsset"):
+                prefabs += 1
+                texts += _texts(instances)
+    return texts, prefabs, unread
 
 
 def kind_counts(kinds):
@@ -115,3 +148,42 @@ def kind_counts(kinds):
         counts[kind] = counts.get(kind, 0) + count
         classes.setdefault(kind, {})[name] = count
     return counts, classes
+
+
+def config_tables(raw, version=None):
+    """Asset counts of one bundle config by its paths and types, read with the converter's bundle reader.
+
+    Returns dict(assets, scenes, natives, packs, types) or dict(error=...). Only the config is read."""
+    from grea.recovery.sources.bundle import Bundle
+    from grea.recovery.sources.compiled import ParseError
+    from grea.recovery.sources.creator_versions import DEFAULT
+
+    try:
+        value = json.loads(raw)
+    except (ValueError, UnicodeError, RecursionError) as error:
+        return dict(error=f"{type(error).__name__}: {error}"[:200])
+    if not isinstance(value, dict):
+        return dict(error="not a bundle config")
+    profile = f"cocos-{version}-bundle" if version else DEFAULT["3" if "importBase" in value or "nativeBase" in value else "2"]
+    with tempfile.TemporaryDirectory(prefix="grea-bundle-") as folder:
+        path = Path(folder).resolve() / "bundle" / "config.json"
+        path.parent.mkdir()
+        path.write_bytes(raw if isinstance(raw, bytes) else raw.encode())
+        try:
+            bundle = Bundle(path, profile)
+        except (ParseError, ValueError, KeyError, TypeError) as error:
+            return dict(error=f"{type(error).__name__}: {error}"[:200])
+    config = bundle.config
+    types = config.get("types") or []
+    counted = Counter()
+    for entry in (config.get("paths") or {}).values():
+        if isinstance(entry, list) and len(entry) >= 2 and isinstance(entry[1], int) and 0 <= entry[1] < len(types):
+            counted[types[entry[1]]] += 1
+    natives = (config.get("versions") or {}).get("native") or []
+    return dict(assets=len(bundle.keys), scenes=len(config.get("scenes") or {}), natives=len(natives) // 2,
+                packs=len(config.get("packs") or {}), types=dict(counted))
+
+
+def images(counts):
+    """Pictures of a bundle: image assets in 3.x, textures in 2.x (where every texture is one picture)."""
+    return counts.get("image") or counts.get("texture", 0)

@@ -430,6 +430,56 @@ def remote_minigame(folder):
     return folder
 
 
+GAME_CLASSES = ("MonthlyCardView", "ArenaBattleView", "wishrecruitpop", "TalentTreeView", "BaseView", "zzqxpanel", "zzqxitem")
+
+
+def creator3_code():
+    """A Creator 3 game script file: one chunk per class, a network library and an SDK module, as published."""
+    chunks = []
+    for index, name in enumerate(GAME_CLASSES):
+        call = "this.sendNet(10001,{id:1});t.regNet(10002,this.onLogin);" if index == 0 else (
+            "this.sendNet(10003,{});wx.requestMidasPayment({});" if index == 1 else "")
+        chunks.append(f'System.register("chunks:///_virtual/{name}.ts",["cc"],(function(e){{return{{execute:function(){{'
+                      f'n._RF.push({{}},"a{index:04d}xxxxxxxxxxxxxxxxx","{name}",void 0);{call}n._RF.pop()}}}}}}));\n')
+    network = ('define("src/assets/libs/netcore.js", function(require, module, exports){ var s=new WebSocket(url);'
+               's.binaryType="arraybuffer";this._packStream.writeUint32(1);});\n')
+    sdk = ('define("wechat_sdk/sdk.js", function(require, module, exports){ wx.login({}); wx.shareAppMessage({});'
+           ' function hex_md5(s){return s;} });\n')
+    engine = 'define("cocos-js/cc.js", function(require, module, exports){ var w=new WebSocket(u); });\n'
+    return (engine + network + sdk + 'define("src/chunks/bundle.js", function(require, module, exports){\n'
+            + "".join(chunks) + "});\n").encode()
+
+
+def creator3_config(paths, scenes=()):
+    """A Creator 3 release bundle config whose assets are [(path, type)]."""
+    types = sorted({kind for _, kind in paths})
+    uuids = [f"b{index:04d}0000-0000-4000-8000-000000000000" for index in range(len(paths) + len(scenes))]
+    return json.dumps({"importBase": "import", "nativeBase": "native", "name": "x", "deps": [], "uuids": uuids,
+                       "paths": {str(i): [path, types.index(kind)] for i, (path, kind) in enumerate(paths)},
+                       "scenes": {name: len(paths) + i for i, name in enumerate(scenes)}, "packs": {},
+                       "versions": {"import": [], "native": [0, "abcde"]}, "redirect": [], "debug": False,
+                       "types": types, "extensionMap": {}}).encode()
+
+
+def remote_cache(folder, server):
+    """A WeChat file cache: cacheList.json maps the URLs of downloaded files to the files kept beside it."""
+    entries = {}
+    files = {f"{server}remote/main/config.a1b2c.json": creator3_config(
+                 [("ui/shop", "cc.Prefab"), ("ui/hero", "cc.Prefab"), ("ui/icon/spriteFrame", "cc.SpriteFrame"),
+                  ("ui/icon", "cc.ImageAsset"), ("spine/hero", "sp.SkeletonData"), ("bgm", "cc.AudioClip")],
+                 scenes=("db://assets/main.scene",)),
+             server.replace("1.0.3", "1.0.2") + "remote/main/config.99999.json": creator3_config([("old", "cc.Prefab")]),
+             f"{server}remote/main/native/ab/abc.mp3": b"ID3" + bytes(100)}
+    folder.mkdir(parents=True)
+    for index, (url, data) in enumerate(files.items()):
+        name = f"main/{1000 + index}.bin"
+        (folder / name).parent.mkdir(exist_ok=True)
+        (folder / name).write_bytes(data)
+        entries[url] = {"bundle": "main", "url": "wxfile://usr/gamecaches/" + name}
+    (folder / "cacheList.json").write_text(json.dumps({"files": entries, "version": "1.0"}), encoding="utf-8")
+    return folder
+
+
 def cocos2_minigame(path):
     members = {"game.json": b'{"deviceOrientation":"landscape"}', "game.js": b"require('cocos2d-js-min.js');\n",
                "cocos2d-js-min.js": b"/* engine stub */\n"}

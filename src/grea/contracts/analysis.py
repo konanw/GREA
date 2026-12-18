@@ -40,7 +40,12 @@ FINDING = closed(
     id=_TEXT, category=_TEXT, name=_TEXT, value={}, version={"type": ["string", "null"]},
     basis={"enum": list(BASIS)}, confidence={"enum": list(CONFIDENCE)}, rule=_TEXT, evidence=_IDS,
     # Why a value is unknown, or what limits an inference.
-    reason=_ISSUE, coverage={"enum": ["full", "identify"]})
+    reason=_ISSUE, coverage={"enum": ["full", "identify"]},
+    # engine: every build of the engine carries it; game, library, sdk: the game's own code or the libraries it ships;
+    # package: a file, class or declaration of the package.
+    origin={"enum": ["engine", "game", "library", "sdk", "package"]},
+    # The engine finding lists what the engine itself brings, so the report names it once.
+    includes={"type": "array", "items": _TEXT})
 
 METRIC = closed(
     ["id", "category", "label", "count", "bytes", "files", "basis", "confidence", "method", "evidence"],
@@ -70,6 +75,18 @@ DOCUMENT = {
         evidence={"type": "array", "items": closed(["id", "location", "kind"], id=_TEXT, location=_TEXT, kind=_TEXT,
                                                     detail=_TEXT)},
         followUps={"type": "array", "items": _ISSUE},
+        # Creator bundles in the package, in the remote files given or missing, with their asset counts by type.
+        bundles={"type": "array", "items": {"type": "object", "required": ["name", "where"], "properties": {
+            "name": _TEXT, "where": {"enum": ["package", "remote", "missing"]}, "config": {"type": ["string", "null"]},
+            "assets": {"type": "integer"}, "scenes": {"type": "integer"}, "natives": {"type": "integer"},
+            "types": {"type": "object"}, "counts": {"type": "object"}, "history": {"type": "array", "items": _TEXT}}}},
+        # Bytes of the package, of the package a mini game starts with, and of the remote files that were given.
+        sizes={"type": "object"},
+        # The game's own code: classes, systems, network and messages, platform SDK and libraries.
+        game={"type": ["object", "null"]},
+        # What this run did not cover, why, and what to give to cover it.
+        coverage={"type": "array", "items": closed(["item", "reason", "need"], item=_TEXT, reason=_TEXT, need=_TEXT)},
+        overview={"type": "array", "items": _TEXT},
         # Small pictures taken from the package, such as the app icon, embedded in the report.
         media={"type": "array", "items": closed(["id", "kind", "mime", "data", "evidence"], id=_TEXT,
                                                  kind={"enum": ["icon", "screenshot"]}, mime=_TEXT, data=_TEXT,

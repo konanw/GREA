@@ -123,7 +123,7 @@
 
 | 动作 | 必需参数 | 可选参数 |
 |---|---|---|
-| `analyze` | `--source` `--output` | `--evidence` `--detach` `--dry-run` |
+| `analyze` | `--source` `--output` | `--evidence` `--remote…` `--detach` `--dry-run` |
 | `case-status` | `--case-dir` | `--revision-id` `--max-hash-bytes` |
 | `init-case` | `--project-dir` `--source` `--mode` | `--required-dimensions…` `--source-engine` `--engine-version` `--source-format` `--target-platform` `--acceptance-profile` `--target-engine` `--backend` `--lifecycle-stage` `--work-mode` `--delivery-level` `--change-contract` |
 | `plan-workflow` | `--mode` | `--source-engine` `--engine-version` `--source-format` `--target-platform` `--acceptance-profile` `--target-engine` `--backend` `--legacy-steps` `--lifecycle-stage` `--work-mode` `--delivery-level` `--change-contract` |
@@ -236,7 +236,7 @@ Turn an original Creator package into a Unity project that opens: identify, conv
 | `inspect-target` | `--path` | `--max-files` `--max-bytes` |
 | `matrix` | `--root` `--output` | — |
 | `report` | `--output` | `--analysis` `--evidence` |
-| `scan-package` | `--source` `--output` | — |
+| `scan-package` | `--source` `--output` | `--remote…` |
 
 ### `analyze report`
 
@@ -262,6 +262,7 @@ Identify the technology stack, platform facts and scale of an original game pack
 **输入产物**
 
 - Unity and Cocos Creator are counted in full; LayaAir and Egret are only identified.
+- Creator bundles that live on a server are counted from --remote; without it they are listed as not covered.
 - An encrypted WeChat package stops with the command that decrypts it.
 
 **副作用**

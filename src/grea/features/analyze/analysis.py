@@ -20,7 +20,7 @@ def scan_package(args):
 
     source = Path(args.source).expanduser().resolve()
     try:
-        document = analyse(source)
+        document = analyse(source, remote=args.remote or ())
     except Blocked as blocked:
         result = dict(status="blocked", reason=dict(code=blocked.code, message=blocked.message),
                       next=blocked.command)

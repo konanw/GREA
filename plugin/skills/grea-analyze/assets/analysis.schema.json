@@ -162,6 +162,21 @@
             "full",
             "identify"
           ]
+        },
+        "origin": {
+          "enum": [
+            "engine",
+            "game",
+            "library",
+            "sdk",
+            "package"
+          ]
+        },
+        "includes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       }
     },
@@ -269,6 +284,21 @@
               "full",
               "identify"
             ]
+          },
+          "origin": {
+            "enum": [
+              "engine",
+              "game",
+              "library",
+              "sdk",
+              "package"
+            ]
+          },
+          "includes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       }
@@ -358,6 +388,21 @@
               "full",
               "identify"
             ]
+          },
+          "origin": {
+            "enum": [
+              "engine",
+              "game",
+              "library",
+              "sdk",
+              "package"
+            ]
+          },
+          "includes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       }
@@ -555,6 +600,93 @@
             }
           }
         }
+      }
+    },
+    "bundles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "where"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "where": {
+            "enum": [
+              "package",
+              "remote",
+              "missing"
+            ]
+          },
+          "config": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "assets": {
+            "type": "integer"
+          },
+          "scenes": {
+            "type": "integer"
+          },
+          "natives": {
+            "type": "integer"
+          },
+          "types": {
+            "type": "object"
+          },
+          "counts": {
+            "type": "object"
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "sizes": {
+      "type": "object"
+    },
+    "game": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "coverage": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "item",
+          "reason",
+          "need"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "item": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "need": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "overview": {
+      "type": "array",
+      "items": {
+        "type": "string"
       }
     },
     "media": {

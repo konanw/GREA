@@ -145,7 +145,7 @@ class Packages(unittest.TestCase):
         engine = document["engine"]
         self.assertEqual((engine["value"], engine["version"], engine["basis"]), ("cocos2", "2.4.15", "fact"))
         self.assertEqual(metric(document, "prefab")["count"], 1)
-        self.assertEqual(metric(document, "image")["count"], 12)
+        self.assertEqual((metric(document, "image")["count"], metric(document, "sprite")["count"]), (6, 6))
         self.assertEqual(metric(document, "font")["count"], 1)
         self.assertEqual(metric(document, "text")["count"], 7)
         self.assertEqual(metric(document, "protocols")["basis"], "unknown")
@@ -191,6 +191,50 @@ class Packages(unittest.TestCase):
         self.assertEqual((receipt["exit_code"], receipt["result"]["status"], receipt["result"]["reason"]["code"]),
                          (3, "blocked", "SOURCE_ENCRYPTED"))
 
+    def test_remote_bundles_and_game_code(self):
+        folder = self.root / "packages"
+        folder.mkdir()
+        settings = {"CocosEngine": "3.4.1", "platform": "wechatgame", "designResolution": {"width": 720, "height": 1280},
+                    "server": "https://cdn.example.org/sample/versions/1.0.3/", "remoteBundles": ["main", "resources"],
+                    "bundleVers": {"main": "a1b2c", "resources": "d4e5f"}}
+        samples.wxapkg(folder / "main.wxapkg", {"game.json": json.dumps({"deviceOrientation": "portrait"}).encode(),
+                                                "game.js": b"require('./src/game.js');\n"})
+        samples.wxapkg(folder / "_src_.wxapkg", {"src/settings.json": json.dumps(settings).encode(),
+                                                 "src/game.js": samples.creator3_code()})
+        cache = samples.remote_cache(self.root / "gamecaches", settings["server"])
+        document = analyse(folder, remote=[cache])
+        Draft202012Validator(DOCUMENT).validate(document)
+        bundles = {row["name"]: row for row in document["bundles"]}
+        self.assertEqual((bundles["main"]["where"], bundles["resources"]["where"]), ("remote", "missing"))
+        self.assertEqual(len(bundles["main"]["history"]), 1)  # the config of an earlier version is not counted
+        self.assertEqual((metric(document, "prefab")["count"], metric(document, "spine")["count"], metric(document, "audio")["count"],
+                          metric(document, "scene")["count"], metric(document, "image")["count"]), (2, 1, 1, 1, 1))
+        self.assertEqual(metric(document, "prefab")["basis"], "estimate")  # one bundle is not covered
+        self.assertIn("资源包 resources", [row["item"] for row in document["coverage"]])
+        game = document["game"]
+        self.assertEqual(game["classes"], len(samples.GAME_CLASSES))
+        systems = {row["name"]: row["classes"] for row in game["systems"]}
+        self.assertEqual((systems["月卡与特权"], systems["战斗"], systems["招募与抽卡"], systems["装备与养成"]), (1, 1, 1, 1))
+        self.assertEqual(systems["界面框架与通用组件"], 1)
+        self.assertEqual([row["prefix"] for row in game["unclassified"]], ["zzqxitem", "zzqxpanel"])
+        messages = game["network"]["messages"]
+        self.assertEqual((messages["count"], messages["sent"], messages["registered"]), (3, 2, 1))
+        self.assertEqual([row["module"] for row in game["network"]["transports"] if row["code"] != "engine"], ["src/assets/libs/netcore.js"])
+        self.assertTrue(game["network"]["transports"][0]["binary"])
+        self.assertEqual(game["platform"]["apis"]["支付"], ["requestMidasPayment"])
+        self.assertIn("登录", game["platform"]["apis"])
+        self.assertEqual(metric(document, "protocols")["count"], 3)
+        self.assertIn("MD5", [row["name"] for row in game["libraries"]["found"]])
+        self.assertIn("WebSocket", " ".join(document["engine"].get("includes", [])))  # the engine's own socket is not a finding
+        self.assertTrue(any(line.startswith("游戏代码") for line in document["overview"]))
+        self.assertEqual(document["sizes"]["remote"]["covered"], 1)
+        from grea.features.analyze.html_report import markdown, page
+        html = page(document)
+        for word in ("依据", "置信度", 'href="#e'):
+            self.assertNotIn(word, html)
+        self.assertIn("本次没有覆盖", html)
+        self.assertIn("按资源包分布", markdown(document))
+
     def test_laya_and_egret_are_identified(self):
         for engine, version in (("laya", "2.13.1"), ("egret", "5.4.1")):
             with self.subTest(engine=engine):
@@ -227,7 +271,7 @@ class Packages(unittest.TestCase):
                        "--output", self.root / "d")
         self.assertEqual(receipt["exit_code"], 0)
         page = (self.root / "d/report.html").read_text(encoding="utf-8")
-        self.assertIn("Cocos Creator 2.x", page)
+        self.assertIn("Cocos Creator 2.4.15", page)
         self.assertIn("Buy and sell", page)
         self.assertNotRegex(page, r"""(src|href)=["']?(https?:)?//|url\(\s*["']?https?:|@import""")
         for anchor in re.findall(r'href="#(e\d+)"', page):
