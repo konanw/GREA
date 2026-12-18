@@ -108,9 +108,13 @@ def check_conversion(run, inputs, output, project):
     result = _finished(run('asset', 'check-conversion', '--project', project, '--source-version', samples.UNITY_VERSION,
                            '--bundles', inputs / 'bundles', '--output', output))['data']
     check(not result['found'], 'asset check-conversion reports defects in a sound project: ' + ', '.join(result['found']))
-    # Two checks need packages that only Unity resolves. The third found no packed Sprite, so it did read the bundle.
-    check(set(result['notChecked']) <= {'layoutLimits', 'tmpShaders', 'trimmedSprites'},
-          'asset check-conversion skipped more than expected: ' + ', '.join(result['notChecked']))
+    # Checks for content the sample does not have are skipped as no-content. Of those that lack an input, two need
+    # packages that only Unity resolves; the third found no packed Sprite, so it did read the bundle (checked below).
+    check(set(result['missingInput']) <= {'layoutLimits', 'tmpShaders', 'trimmedSprites'},
+          'asset check-conversion lacked more inputs than expected: ' + ', '.join(result['missingInput']))
+    unexplained = [name for name in result['notChecked']
+                   if result['checks'][name].get('cause') not in ('no-content', 'needs-input')]
+    check(not unexplained, 'asset check-conversion skipped checks without a cause: ' + ', '.join(unexplained))
     sprites = result['checks']['trimmedSprites']
     check(sprites.get('reason') == 'no packed Sprite in the 1 files of --bundles',
           'asset check-conversion did not read the source bundle: ' + json.dumps(sprites))
