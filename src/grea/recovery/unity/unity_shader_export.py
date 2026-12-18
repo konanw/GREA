@@ -11,6 +11,7 @@ from grea.recovery.unity.unity_asset_references import remap_pointers
 from grea.recovery.unity.unity_gles_shader import shaderlab
 from grea.recovery.unity.unity_layout import YAML_SUFFIXES
 from grea.recovery.unity.unity_material_curves import property_bindings, restore
+from grea.recovery.unity.unity_source_formats import load as load_unity_source
 
 _SHADER = re.compile(rb'^--- !u!48 &(-?\d+)\s*$', re.M)
 _GUID = re.compile(rb'^guid: ([0-9a-f]{32})\r?$', re.M)
@@ -42,7 +43,7 @@ def _sources(inspections):
         raw = read(path, max_bytes=128 * 1024**2)
         if sha(raw) != expected_sha:
             raise ValueError(f'Shader source container changed: {path}')
-        for obj in UnityPy.load(raw).objects:
+        for obj in load_unity_source(raw).objects:
             if obj.type.name != 'Shader':
                 continue
             origin = dict(containerSha256=expected_sha, serializedFile=obj.assets_file.name, pathId=str(obj.path_id))

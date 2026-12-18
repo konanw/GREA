@@ -29,7 +29,7 @@ class TextureExportTests(unittest.TestCase):
         return rows,export_job
     def worker(self,root,job):
         job_path=root/'export-job.json';job_path.write_text(json.dumps(job));output=root/'pixel-readback.json'
-        with patch.dict('sys.modules',{'UnityPy':SimpleNamespace(__version__='1.25.3',load=lambda raw:Env(decode(raw)))}):export_selected_textures(job_path,output)
+        with patch.dict('sys.modules',{'UnityPy':SimpleNamespace(__version__='1.25.4',load=lambda raw:Env(decode(raw)))}):export_selected_textures(job_path,output)
         return json.loads(output.read_text())
     def repin_derivative(self,job):
         job['proof']['derivedBundleSha256']=job['pins']['derivative'];path=Path(job['paths']['hydrationReport']);path.write_text(json.dumps(job['proof']));job['pins']['hydrationReport']=digest(path.read_bytes())

@@ -82,7 +82,7 @@ def worker_fixture(root, *, version="2021.3.30f1", node=None, objects=None, asse
 
 def test_worker_returns_exact_identity_and_both_schema_hashes_without_coercion(tmp_path):
     source, job, env, serialized_sha, _ = worker_fixture(tmp_path)
-    unitypy = NS(__version__="1.25.3", load=lambda raw: env)
+    unitypy = NS(__version__="1.25.4", load=lambda raw: env)
     with patch.dict("sys.modules", UnityPy=unitypy):
         result = extract(job)
     _validate_report(result, validate_wanted_objects(job["wantedObjects"]), job["sourceSha256"])
@@ -101,7 +101,7 @@ def test_worker_returns_exact_identity_and_both_schema_hashes_without_coercion(t
 
 def test_worker_rejects_source_drift_object_drift_missing_schema_and_bad_version(tmp_path):
     _, job, env, serialized_sha, obj = worker_fixture(tmp_path)
-    unitypy = NS(__version__="1.25.3", load=lambda raw: env)
+    unitypy = NS(__version__="1.25.4", load=lambda raw: env)
     with patch.dict("sys.modules", UnityPy=unitypy):
         bad_source = dict(job, sourceSha256="0" * 64)
         with unittest.TestCase().assertRaisesRegex(ValueError, "Source bundle SHA256 drift"):
@@ -125,7 +125,7 @@ def test_worker_rejects_source_drift_object_drift_missing_schema_and_bad_version
 
 def test_worker_rejects_missing_or_ambiguous_exact_object_and_serialized_file(tmp_path):
     _, job, env, _, obj = worker_fixture(tmp_path)
-    unitypy = NS(__version__="1.25.3", load=lambda raw: env)
+    unitypy = NS(__version__="1.25.4", load=lambda raw: env)
     with patch.dict("sys.modules", UnityPy=unitypy):
         env.assets[0].objects = {}
         with unittest.TestCase().assertRaisesRegex(ValueError, "Typed object not found"):

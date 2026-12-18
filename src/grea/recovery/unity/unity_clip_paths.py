@@ -21,6 +21,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 from grea.recovery.unity.unity_repair_files import map_bundles
+from grea.recovery.unity.unity_source_formats import load as load_unity_source
 
 DOCUMENT = re.compile(r"^--- !u!(\d+) &(-?\d+)( stripped)?$", re.M)
 FILE_ID = re.compile(r"\{fileID: (-?\d+)")
@@ -88,7 +89,7 @@ class Tree:
 def source_trees(path):
     """Serializable hierarchies of every Animator/Animation node in one source bundle."""
     import UnityPy
-    objects = {o.path_id: o for o in UnityPy.load(Path(path).read_bytes()).objects}
+    objects = {o.path_id: o for o in load_unity_source(Path(path).read_bytes()).objects}
     owners = [o for o in objects.values() if o.type.name in ("Animator", "Animation")]
     if not owners:
         return []

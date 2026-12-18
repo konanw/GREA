@@ -23,10 +23,10 @@ BUNDLE_READERS = {f"recovery/unity/{name}.py" for name in (
     "unity_clip_paths", "unity_merged_curves", "unity_missing_references", "unity_shader_export", "unity_trimmed_sprites")}
 PROVIDER_WORKERS = {
     "recovery/sources/unity_hydrate_worker.py", "recovery/sources/unity_prefab_schema_worker.py",
-    "recovery/sources/unity_typetree_envelope.py", "recovery/sources/unity_worker.py",
+    "recovery/sources/unity_worker.py",
     *(f"recovery/unity/{name}.py" for name in (
         "conversion_texture_scan", "unity_export_trees", "unity_object_dependencies", "unity_payloads",
-        "unity_resource_members", "unity_serialized_shader", "unity_stripped_layouts")),
+        "unity_resource_members", "unity_serialized_shader", "unity_source_formats", "unity_stripped_layouts")),
 }
 
 

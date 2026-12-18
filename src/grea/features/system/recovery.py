@@ -7,6 +7,7 @@ from grea.features.catalog import stage_modules
 from grea.recovery import __version__
 from grea.recovery.sources.bundle import PROFILE
 from grea.recovery.sources.project import PROFILE as PROJECT_PROFILE
+from grea.recovery.sources.unity_worker import PROVIDER_VERSION as UNITYPY_VERSION
 from grea.recovery.targets.unity import PROFILE as UNITY_PROFILE
 from grea.recovery.byte_budgets import defaults as default_byte_budgets
 
@@ -244,7 +245,7 @@ def _capabilities(args, *, usage_parser):
                     chunkElements=8192,
                     maxPayloadBytes=268435456,
                 ),
-                name="unityfs-unitypy-1.25.3-assetripper-2.0.0",
+                name="unityfs-unitypy-" + UNITYPY_VERSION + "-assetripper-2.0.0",
                 status="partial",
                 inputs="explicit-unity-bundle-or-webdata-files-and-exact-local-texture-cache",
                 additionalContainers=["UnityWebData1.0"],

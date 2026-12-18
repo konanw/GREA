@@ -17,6 +17,7 @@ from collections import Counter
 from pathlib import Path
 
 from grea.recovery.unity.unity_repair_files import map_bundles
+from grea.recovery.unity.unity_source_formats import load as load_unity_source
 
 PIVOT_TOLERANCE = 0.05  # atlas pixels
 NAME = re.compile(r"^  m_Name: (.*)$", re.M)
@@ -78,7 +79,7 @@ def shortened_match(index, name, texture_name, x, y):
 def read_bundle(path):
     """Atlas render data of every packed Sprite in one source bundle."""
     import UnityPy
-    env, rows = UnityPy.load(Path(path).read_bytes()), []
+    env, rows = load_unity_source(Path(path).read_bytes()), []
     textures = {o.path_id: o for o in env.objects if o.type.name == "Texture2D"}
     render = {}
     for obj in env.objects:

@@ -7,6 +7,7 @@ from collections import Counter
 from grea.kernel.io import new_output, write_json
 from grea.recovery.layout import LayoutPlanner
 from .pinned_bundles import pinned_bundles
+from grea.recovery.unity.unity_source_formats import load as load_unity_source
 
 
 def classify(payload):
@@ -48,7 +49,7 @@ def extract(args):
         raw = path.read_bytes()
         if hashlib.sha256(raw).hexdigest() != source['sha256']:
             raise ValueError('TextAsset source changed during extraction')
-        environment = UnityPy.load(raw)
+        environment = load_unity_source(raw)
         addresses = {}
         # Environment.container eagerly dereferences every preload dependency and
         # can scan unrelated directories. Read only serialized address declarations.

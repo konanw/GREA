@@ -1,0 +1,35 @@
+using System.IO;
+using UnityEditor;
+using UnityEngine;
+
+public static class BuildFixture
+{
+    public static void Build()
+    {
+        const string prefabPath = "Assets/Fixture/Box.prefab";
+        var root = new GameObject("Box");
+        var child = new GameObject("Lid");
+        child.transform.SetParent(root.transform, false);
+        child.transform.localPosition = new Vector3(0f, 1f, 0f);
+        PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
+        Object.DestroyImmediate(root);
+        AssetDatabase.Refresh();
+
+        var output = Path.Combine(Directory.GetCurrentDirectory(), "Bundles");
+        Directory.CreateDirectory(output);
+        var builds = new[]
+        {
+            new AssetBundleBuild
+            {
+                assetBundleName = "fixture",
+                assetNames = new[] { "Assets/Fixture/note.txt", "Assets/Fixture/tone.wav", prefabPath },
+            },
+        };
+        var manifest = BuildPipeline.BuildAssetBundles(
+            output, builds, BuildAssetBundleOptions.ChunkBasedCompression, BuildTarget.StandaloneOSX);
+        if (manifest == null)
+        {
+            EditorApplication.Exit(1);
+        }
+    }
+}

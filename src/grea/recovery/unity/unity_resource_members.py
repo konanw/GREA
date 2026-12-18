@@ -150,7 +150,7 @@ def locate(job):
     """Find which pinned carriers list the requested asset paths. Unreadable carriers are reported, not guessed."""
     import UnityPy
     from grea.recovery.sources.unity_worker import PROVIDER_VERSION
-    from grea.recovery.sources.unity_typetree_envelope import read_bundle
+    from grea.recovery.unity.unity_source_formats import load as read_bundle
     if UnityPy.__version__ != PROVIDER_VERSION:
         raise ValueError(f'Expected UnityPy {PROVIDER_VERSION}')
     tables, unreadable = {}, {}
@@ -169,7 +169,7 @@ def export_text(job):
     """Write original TextAsset payloads, each checked against the content digest its source catalog recorded."""
     import UnityPy
     from grea.recovery.sources.unity_worker import PROVIDER_VERSION
-    from grea.recovery.sources.unity_typetree_envelope import read_bundle
+    from grea.recovery.unity.unity_source_formats import load as read_bundle
     if UnityPy.__version__ != PROVIDER_VERSION:
         raise ValueError(f'Expected UnityPy {PROVIDER_VERSION}')
     paths = {carrier['sha256']: Path(carrier['path']) for carrier in job['carriers']}
@@ -199,7 +199,7 @@ def export_text(job):
 def run(job):
     import UnityPy
     from grea.recovery.sources.unity_worker import PROVIDER_VERSION
-    from grea.recovery.sources.unity_typetree_envelope import read_bundle
+    from grea.recovery.unity.unity_source_formats import load as read_bundle
     if UnityPy.__version__ != PROVIDER_VERSION:
         raise ValueError(f'Expected UnityPy {PROVIDER_VERSION}')
     rows, native_types, files = {}, set(), defaultdict(set)

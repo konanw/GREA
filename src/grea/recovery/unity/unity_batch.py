@@ -35,6 +35,7 @@ def inspect_all(rows, provider_python, output, schema_pool, budget, parse_limits
     receipts=[]
     for expected,record in zip(rows,body['files']):
         r=record['receipt']
+        if r.get('status')=='unsupported_source':fail('UNITY_SOURCE_VERSION_UNSUPPORTED',record['path'],r['unsupported']['message'])
         if r.get('status')not in ('partial','inspected')or not r.get('sourceUnchanged')or r.get('source',{}).get('sha256')!=expected['sha256']:
             fail('UNITY_BATCH_SOURCE',record['path'],'A container failed inspection or changed; see batch.json')
         typed=Path(record['inspection'])/'typed-objects.json'

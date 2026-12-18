@@ -10,6 +10,7 @@ from grea.recovery.unity.unity_payloads import load_typed, copy_payloads
 from grea.recovery.io import encoded, safe, read, load, sha, new_output, write_json
 from grea.recovery.sources.compiled import fail
 from grea.recovery.sources.unity_serialized import inspect as inspect_unity, container_kind
+from grea.recovery.sources.unity_worker import PROVIDER_VERSION
 from grea.recovery.providers.assetripper import export as export_unity, fingerprint, TARGET_VERSION
 from grea.recovery.unity.unity_animation_guids import animation_origins, stabilize_animation_guids
 from grea.recovery.unity.unity_field_defaults import fill_candidate
@@ -22,6 +23,10 @@ CODE_SUFFIXES={'.cs','.dll','.js','.jsc','.wasm','.lua','.so','.dylib'}
 
 
 def _unread(inspection, folder):
+    if inspection.get('status') == 'unsupported_source':
+        unsupported = inspection['unsupported']
+        return dict(code='UNITY_SOURCE_VERSION_UNSUPPORTED', details={k: v for k, v in unsupported.items() if k not in ('code', 'message')},
+                    message=unsupported['message'])
     return dict(code='UNITY_SOURCE_INSPECTION_FAILED', details={k: inspection.get(k) for k in ('status', 'exitCode', 'sourceUnchanged', 'processExited')},
                 message='The UnityPy process could not read the source; see '+folder+'/provider.log in the output directory')
 
@@ -55,7 +60,7 @@ def convert(source,output,provider_python,asset_ripper,budget_seconds=600,depend
         from grea.recovery.unity.unity_code_handoff import declared
         _,_,code_rows=declared(code_evidence)
     out=new_output(output,[*([safe(prepared_textures)]if prepared_textures else []),*([safe(reuse_export)]if reuse_export else []),source,exe.parent,python.parent,*dependencies,*([safe(code_evidence),*[Path(r['path'])for r in code_rows]]if code_evidence else []),*([safe(dependency_manifest),*input_paths(dependency_pool)]if dependency_pool else []),*([safe(texture_cache)]if texture_cache else []),*([safe(schema_manifest),*input_paths(schema_pool)]if schema_pool else [])])
-    report=dict(schemaVersion=1,toolVersion=__version__,sourceFamily='unity',sourceProfile=kind+'-unitypy-1.25.3-assetripper-2.0.0',
+    report=dict(schemaVersion=1,toolVersion=__version__,sourceFamily='unity',sourceProfile=kind+'-unitypy-'+PROVIDER_VERSION+'-assetripper-2.0.0',
                 status='partial',workflowStatus='needs_action',completed=False,resultKind='candidate',
                 format=dict(profile='none',applied=False),completionScope='all-explicit-unity-containers'if export_scope=='all'else'explicit-unity-containers-and-consumed-texture-cache',inputFiles=1+len(dependencies),inputBytes=source.stat().st_size+sum(p.stat().st_size for p in dependencies),projects=[],
                 validation=dict(source='not_run',editor='not_run',visual='not_run',business='not_run'),diagnostics=[])
@@ -175,6 +180,19 @@ def convert(source,output,provider_python,asset_ripper,budget_seconds=600,depend
             field_inputs.append((folder, receipt))
     if tree_reports:
         report['exportTrees'] = tree_reports
+    if not reuse_export:
+        from grea.recovery.unity.unity_source_formats import provider_input
+        provider_inputs = []
+        def recorded_revisions(index):
+            typed = out / ('DependencyInspection-' + str(index-1) if index else 'SourceInspection') / 'typed-objects.json'
+            return [f.get('unityVersion') for f in load_typed(typed)['files']] if typed.is_file() else []
+        for index, path in enumerate(active):
+            active[index], row = provider_input(path, requested_python, out / ('ProviderInput-' + str(index)), budget_seconds,
+                                                lambda index=index: recorded_revisions(index))
+            if row:
+                provider_inputs.append(dict(row, sourceIndex=index))
+        if provider_inputs:
+            report['providerInputs'] = provider_inputs
     provider_stage=out/'ProviderExport'
     if reuse_export:
         previous=safe(reuse_export);exported=load(read(previous/'export.json'));binding=load(read(previous/'bulk-export-binding.json'))

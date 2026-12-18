@@ -64,7 +64,7 @@ class UnityIdentityTests(unittest.TestCase):
                 get_raw_data=lambda:b'x',read_typetree=lambda **kwargs:values)
         objects={1:obj(1,list(range(20))),2:obj(2,[1]),3:obj(3,list(range(8))),4:obj(4,[2])}
         asset=NS(name='known',unity_version='2022.3.61t9',target_platform=20,objects=objects,externals=[],_enable_type_tree=False)
-        provider=NS(__version__='1.25.3',load=lambda raw:NS(assets=[asset]))
+        provider=NS(__version__='1.25.4',load=lambda raw:NS(assets=[asset]))
         with patch.dict('sys.modules',UnityPy=provider),patch('grea.recovery.sources.unity_worker.MAX_VALUES',10),patch('grea.recovery.sources.unity_worker.MAX_TYPED_VALUES',5):
             result=inspect_bytes(b'own fixture')
         self.assertEqual([r['status']for r in result['objects']],['unparsed','parsed','unparsed','parsed'])

@@ -11,6 +11,7 @@ import re
 from grea.kernel.io import safe, new_output, write_json
 from grea.recovery.layout import LayoutPlanner
 from grea.recovery.unity.unity_saved_meta import parse_yaml
+from grea.recovery.unity.unity_source_formats import load as load_unity_source
 
 
 def unity_hash(value):
@@ -103,7 +104,7 @@ def prepare(args):
     if hashlib.sha256(raw).hexdigest() != args.expected_bundle or hashlib.sha256(exported).hexdigest() != args.expected_asset:
         raise ValueError('Mixer source or provider asset identity changed')
     source = [dict(id=str(obj.path_id), file=obj.assets_file.name, kind=obj.type.name, data=obj.read_typetree())
-              for obj in UnityPy.load(raw).objects if obj.type.name in ('AudioMixerController','AudioMixerGroupController','AudioMixerSnapshotController')]
+              for obj in load_unity_source(raw).objects if obj.type.name in ('AudioMixerController','AudioMixerGroupController','AudioMixerSnapshotController')]
     result = audit(source, exported)
     controller = next(row for row in source if row['kind'] == 'AudioMixerController')
     identity = controller['file'].lower() + ':' + controller['id']

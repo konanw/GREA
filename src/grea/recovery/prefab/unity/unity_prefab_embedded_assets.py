@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from grea.recovery.io import encoded, load, safe, read
+from grea.recovery.sources.unity_worker import PROVIDER_VERSION
 
 
 MAX_GRAPH_BYTES = 64 * 1024 * 1024
@@ -218,8 +219,8 @@ def plan_embedded_sprite_rebuild(
         raise EmbeddedSpritePlanError("prior typed-object receipt is invalid JSON") from exc
     if not isinstance(typed_receipt, dict) or typed_receipt.get("source", {}).get("sha256") != source_id["containerSha256"]:
         raise EmbeddedSpritePlanError("prior typed-object receipt container identity differs")
-    if typed_receipt.get("provider") != {"name": "UnityPy", "version": "1.25.3"}:
-        raise EmbeddedSpritePlanError("prior typed-object reader is not the pinned UnityPy 1.25.3")
+    if typed_receipt.get("provider") != {"name": "UnityPy", "version": PROVIDER_VERSION}:
+        raise EmbeddedSpritePlanError("prior typed-object reader is not the pinned UnityPy " + PROVIDER_VERSION)
     typed_files = [row for row in typed_receipt.get("files", []) if row.get("name") == source_id["serializedFile"]]
     if len(typed_files) != 1 or typed_files[0].get("serializedFileSha256") != source_id["serializedFileSha256"]:
         raise EmbeddedSpritePlanError("prior typed receipt lacks exact serializedFile SHA")

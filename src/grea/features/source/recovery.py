@@ -8,6 +8,7 @@ from grea.recovery.sources.project import inspect as inspect_project, catalog, P
 from grea.recovery.normalize import normalize
 from grea.recovery.targets.unity import plan, verify, handoff, PROFILE as UNITY_PROFILE
 from grea.recovery.pipeline import incremental
+from grea.recovery.sources.unity_worker import PROVIDER_VERSION as UNITYPY_VERSION
 from pathlib import Path
 
 from grea.providers import provider_path, unity_editor
@@ -1081,7 +1082,7 @@ def _inspect_unity_parameters(sub):
         help="Frozen TypeTree donors matched by version, platform, script and layout hashes, plus optional pinned IL2CPP layout sources",
     )
     p.add_argument(
-        "--provider-python", help="Override the managed Python with UnityPy 1.25.3"
+        "--provider-python", help="Override the managed Python with UnityPy " + UNITYPY_VERSION
     )
     p.add_argument("--out", required=True, help="Fresh directory for typed object evidence and the inspection receipt")
     p.add_argument("--budget-seconds", type=int, default=120, help="Maximum provider runtime in seconds")
