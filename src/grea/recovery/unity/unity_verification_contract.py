@@ -522,23 +522,31 @@ def unresolved_diagnostics(diagnostics,coverage):
 
 
 def statuses(editor,diagnostics,coverage,level):
-    """Editor execution supplies no Player evidence, including a clean import."""
+    """Editor execution supplies no Player evidence, including a clean import.
+
+    The status fields agree with the import's verdict (``native_outcome``): the importer's own deleted draft folder,
+    content the source lacks and text measurements that need the original picture are follow-up work, not failed
+    checks. They stay in ``blockingDiagnostics``, where that verdict reads them."""
+    from grea.recovery.editor.native_outcome import not_failed
     if level!='editor' or editor=='not_run':
         return dict(editorValidation=editor,nativeStaticValidation='not_run',
                     retentionValidation='not_run',staticPresentationValidation='not_run',
                     runtimeCheck='not_run',playerValidation='not_run')
     state=unresolved_diagnostics(diagnostics,coverage)
     blocking=state['blocking'];resolved=state['resolved']
+    checked=[row for row in blocking if not (isinstance(row,dict) and not_failed(row))]
+    # The Editor stage fails on any finding at all; once every finding is resolved or follow-up work, none is left.
+    if editor=='fail' and diagnostics and not checked:editor='pass'
     mismatch=any(any(token in str(row.get('code',''))for token in ('MISMATCH','CHANGED','INVALID','FAILED','CONFLICT'))
-                 for row in blocking if isinstance(row,dict))
+                 for row in checked if isinstance(row,dict))
     native=coverage.get('nativeStaticValidation','partial')
     presentation=coverage.get('staticPresentationValidation','partial')
     if isinstance(presentation,dict):presentation=presentation.get('status','partial')
     if editor=='fail' or mismatch:native='fail';presentation='fail'
-    elif blocking:
+    elif checked:
         native='partial' if native=='pass' else native
         presentation='partial' if presentation=='pass' else presentation
-    completed_editor='fail' if editor=='fail' else 'pass' if not blocking and native=='pass' else 'partial'
+    completed_editor='fail' if editor=='fail' else 'pass' if not checked and native=='pass' else 'partial'
     return dict(editorValidation=completed_editor,nativeStaticValidation=native,
                 retentionValidation='fail' if mismatch else coverage.get('retentionValidation','not_run'),
                 staticPresentationValidation=presentation,runtimeCheck='not_run',playerValidation='not_run',

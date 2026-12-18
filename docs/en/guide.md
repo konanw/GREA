@@ -198,7 +198,7 @@ Some conversion defects give no error. Animations do not play, images are distor
 uv run grea asset check-conversion --project ./MyUnityProject --output outputs/check
 ```
 
-If the project came from Unity packages, add the original packages with `--bundles` and the original Unity version with `--source-version`. Otherwise atlas images and the default values of new fields are not checked. `notChecked` lists what was not checked; those items may still have problems.
+If the project came from Unity packages, add the original packages with `--bundles` and the original Unity version with `--source-version`. Otherwise atlas images and the default values of new fields are not checked. `notChecked` lists what was not checked; those items may still have problems. A kind of content the project does not have (no animations or Spine, for example) is listed there too but does not change the result; checks that lack one of the inputs above are also listed in `missingInput` and make the result `partial`. When nothing could be checked at all, the result is `not_checked` (exit code 3).
 
 The report names the command that repairs each problem. Repair commands only create a preview by default. Add `--apply` to write to the project; the original files are kept in `before/` in the output folder. Commit or back up the project first anyway.
 

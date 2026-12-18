@@ -301,6 +301,60 @@ def test_failed_imports_name_their_cause(tmp_path, log, result, code, retry):
     assert outcome.failure.get("count", 1) == 1
 
 
+# -- health check ------------------------------------------------------------------------------------------------
+
+
+class FakeFlow:
+    def __init__(self, engine="cocos"):
+        self.source = {"engine": engine}
+
+    def outputs(self, step):
+        return {"project": "/project"}
+
+
+def health(exit_code, **data):
+    return {"exit_code": exit_code, "result": {"data": {"report": "/x.json", "found": [], **data}}}
+
+
+def test_health_findings_and_checks_missing_an_input_are_follow_up_work(tmp_path):
+    needs = lambda reason: {"status": "not_checked", "cause": "needs-input", "reason": reason}
+    checks = {"clipPaths": {"status": "found", "files": 2},
+              "spineTextures": {"status": "not_checked", "cause": "no-content", "reason": "no Spine"},
+              "tmpShaders": needs("ugui is not resolved"), "fieldDefaults": needs("pass --source-version"),
+              "trimmedSprites": needs("pass --bundles")}
+    data = dict(found=["clipPaths"], notChecked=sorted(checks.keys() - {"clipPaths"}), checks=checks, status="partial")
+    outcome = to_project.check_judge(health(1, **data), FakeFlow(), tmp_path)
+    assert outcome.status == "ok"
+    assert [row["code"] for row in outcome.follow_ups] == ["HEALTH_CLIPPATHS", "HEALTH_NOT_CHECKED"]
+    # A Cocos source has no Unity version or AssetBundles, and a project without Spine leaves no work.
+    assert outcome.follow_ups[1]["details"] == {"tmpShaders": "ugui is not resolved"}
+    unity = to_project.check_judge(health(1, **data), FakeFlow("unity"), tmp_path)
+    assert unity.follow_ups[1]["details"] == {"fieldDefaults": "pass --source-version", "tmpShaders": "ugui is not resolved",
+                                              "trimmedSprites": "pass --bundles"}
+
+
+def test_a_cocos_project_whose_only_gaps_need_unity_inputs_has_no_unchecked_work(tmp_path):
+    checks = {"clipPaths": {"status": "clean", "files": 0},
+              "fieldDefaults": {"status": "not_checked", "cause": "needs-input", "reason": "pass --source-version"}}
+    outcome = to_project.check_judge(health(1, notChecked=["fieldDefaults"], checks=checks, status="partial"),
+                                     FakeFlow(), tmp_path)
+    assert (outcome.status, outcome.follow_ups) == ("ok", [])
+
+
+def test_a_health_check_with_nothing_to_read_is_no_pass(tmp_path):
+    checks = {"clipPaths": {"status": "not_checked", "reason": "no AnimationClip"}}
+    outcome = to_project.check_judge(health(3, status="not_checked", notChecked=["clipPaths"], checks=checks),
+                                     FakeFlow(), tmp_path)
+    assert (outcome.status, outcome.failure["code"]) == ("partial", "HEALTH_NOT_CHECKED")
+    assert outcome.failure["details"] == {"clipPaths": "no AnimationClip"}
+
+
+def test_a_clean_health_check_adds_no_follow_up_work(tmp_path):
+    outcome = to_project.check_judge(health(0, status="clean", notChecked=[], checks={"clipPaths": {"status": "clean"}}),
+                                     FakeFlow(), tmp_path)
+    assert (outcome.status, outcome.follow_ups, outcome.failure) == ("ok", [], None)
+
+
 # -- running and continuing --------------------------------------------------------------------------------------
 
 

@@ -136,15 +136,34 @@ def check_command(flow, directory):
     return ["asset", "check-conversion", "--project", flow.outputs("import")["project"], "--output", directory / "output"]
 
 
+# Checks that need the source's Unity version or AssetBundles, which a Cocos source does not have.
+UNITY_SOURCE_CHECKS = ("fieldDefaults", "trimmedSprites")
+
+
 def check_judge(receipt, flow, directory):
     data = (receipt.get("result") or {}).get("data") or {}
-    if receipt.get("exit_code") not in (0, 1) or "checks" not in data:
+    # Exit 3 is a check that had nothing to read: neither a pass nor a defect.
+    if receipt.get("exit_code") not in (0, 1, 3) or "checks" not in data:
         return Outcome("error", failure=receipt_failure(receipt, "HEALTH_CHECK_FAILED"))
+    unchecked = {name: data["checks"][name].get("reason") for name in data.get("notChecked", ())}
+    outputs = dict(project=flow.outputs("import")["project"], report=str(data["report"]))
+    if data.get("status") == "not_checked":
+        return Outcome("partial", outputs=outputs, failure=issue(
+            "HEALTH_NOT_CHECKED", "体检没有读到可查的内容，工程没有经过检查，原因见体检报告。", count=len(unchecked),
+            details=unchecked))
     follow_ups = [issue("HEALTH_" + name.upper(), "体检发现问题，处理方法见体检报告。",
                         count=data["checks"][name].get("files"), details=data["checks"][name].get("handledBy"))
                   for name in data["found"]]
+    # Content the project does not have leaves no work; inputs a Cocos source cannot give are not asked for.
+    omitted = UNITY_SOURCE_CHECKS if flow.source.get("engine") == "cocos" else ()
+    unchecked = {name: reason for name, reason in unchecked.items()
+                 if data["checks"][name].get("cause") != "no-content" and name not in omitted}
+    if unchecked:
+        follow_ups.append(issue("HEALTH_NOT_CHECKED", "这几项体检缺少需要的输入，没有检查：" + "、".join(unchecked)
+                                + "。原因见体检报告。没检查不等于没有问题。",
+                                count=len(unchecked), details=unchecked))
     # The last step repeats the project path: the product is complete only after every step.
-    return Outcome("ok", outputs=dict(project=flow.outputs("import")["project"], report=str(data["report"])), follow_ups=follow_ups)
+    return Outcome("ok", outputs=outputs, follow_ups=follow_ups)
 
 
 def steps(document=None):

@@ -28,7 +28,7 @@
 grea asset check-conversion --project /absolute/UnityProject --source-version 2021.3.30f1 --bundles /absolute/source-bundles --output /absolute/new-check
 ```
 
-`conversion-check.json` 按 `clipPaths`、`materialCurves`、`missingReferences`、`shaderVariants`、`spineTextures`、`tmpShaders`、`layoutLimits`、`fieldDefaults`、`trimmedSprites` 给出状态、文件数、样例和对应的修复命令。这些问题在 Editor 和 Player 里都不报错。字段默认值需要 `--source-version`，图集 Sprite 需要 `--bundles`，文字 Shader 需要工程已解析 ugui 2.x，布局尺寸需要 ugui 2.6 以上；源包读不出来，或 `--bundles` 里没有图集 Sprite 可对照时，图集 Sprite 记为 `not_checked` 并写明原因，不算 `clean`；缺少条件的项目记为 `not_checked`，不算通过。全部检查通过也不代表画面正确。
+`conversion-check.json` 按 `clipPaths`、`materialCurves`、`missingReferences`、`shaderVariants`、`spineTextures`、`tmpShaders`、`layoutLimits`、`fieldDefaults`、`trimmedSprites` 给出状态、文件数、样例和对应的修复命令。这些问题在 Editor 和 Player 里都不报错。字段默认值需要 `--source-version`，图集 Sprite 需要 `--bundles`，文字 Shader 需要工程已解析 ugui 2.x，布局尺寸需要 ugui 2.6 以上；源包读不出来，或 `--bundles` 里没有图集 Sprite 可对照时，图集 Sprite 记为 `not_checked` 并写明原因，不算 `clean`；缺少条件的项目记为 `not_checked`，不算通过。每项的 `examined` 是实际读到的同类内容数量（动画片段、Shader、Spine 图集页、TextMesh Pro Shader 等）；没查的项记为 `not_checked`，`cause` 说明原因的类别：工程里没有这类内容为 `no-content`，缺少需要的输入或条件（`--source-version`、`--bundles`、可识别的版本号、已解析的 ugui 等）为 `needs-input`。`notChecked` 列出全部没查的项，`missingInput` 只列缺少输入的项。工程里没有某类内容不影响整体结论，其余各项都 `clean` 时整体仍是 `clean`；有项目缺少输入或有发现时为 `partial`；一项都没能检查时为 `not_checked`（退出码 3）。全部检查通过也不代表画面正确。
 
 下面带 `--bundles` 的修复命令由受管 UnityPy 读取源包，首次使用时自动安装，GREA 自身环境不需要 UnityPy。回执的 `applied` 表示是否写入工程；有源包没读到时 `status` 为 `partial`，`unreadableBundles` 列出文件和原因，先处理这些包再采用结果。
 

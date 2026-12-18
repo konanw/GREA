@@ -86,7 +86,8 @@ def inspect_code(project):
                             compileScope=_source_scope(p,scopes),
                             usingNamespaces=sorted(set(re.findall(r'^using\s+([A-Za-z_][\w.]*)\s*;',source,re.M)))))
     definitions=sorted((row for rows in assemblies.values() for row in rows),key=lambda row:row['path'])
-    return dict(status='partial' if diagnostics else 'ok',assemblies=len(assemblies),sources=sources,
+    # Declarations alone prove nothing about scripts: a project without one is not checked, unless a declaration is wrong.
+    return dict(status='partial' if diagnostics else 'ok' if sources else 'not_checked',assemblies=len(assemblies),sources=sources,
                 assemblyDefinitions=definitions,
                 diagnostics=diagnostics,nativeCompilation='not_run',
                 scope='Static asmdef/asmref declarations and closest scope for scripts in Assets; '

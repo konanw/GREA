@@ -101,6 +101,23 @@ class UnityVerificationContractTests(unittest.TestCase):
             self.assertEqual(result['runtimeCheck'],'not_run')
             self.assertEqual(result['playerValidation'],'not_run')
 
+    def test_editor_validation_follows_the_import_verdict(self):
+        """The importer's own draft folder and text measurements are follow-up work in native_outcome, not failures."""
+        from grea.recovery.io import diagnostic
+        coverage={'nativeStaticValidation':'pass','staticPresentationValidation':'pass','retentionValidation':'pass'}
+        draft=diagnostic('NATIVE_FILE_CHANGED','Assets/GreaSerializationDraft 2.meta','Native file differs from saved readback')
+        looks=diagnostic('LABEL_LINE_METRICS_REQUIRE_REFERENCE','label','needs the original picture')
+        result=statuses('fail',[draft,looks],coverage,'editor')
+        self.assertEqual({key:result[key] for key in ('editorValidation','nativeStaticValidation',
+                                                      'staticPresentationValidation','retentionValidation')},
+                         dict(editorValidation='pass',nativeStaticValidation='pass',
+                              staticPresentationValidation='pass',retentionValidation='pass'))
+        # native_outcome reads these rows to list the follow-up work, so they stay in the report.
+        self.assertEqual(result['blockingDiagnostics'],[draft,looks])
+        changed=diagnostic('NATIVE_FILE_CHANGED','Assets/Hero.prefab','Native file differs from saved readback')
+        result=statuses('fail',[draft,changed],coverage,'editor')
+        self.assertEqual((result['editorValidation'],result['nativeStaticValidation']),('fail','fail'))
+
     def test_verified_retention_is_distinct_from_source_presentation(self):
         result=statuses('partial',[],{'nativeStaticValidation':'partial','staticPresentationValidation':'partial',
                                       'retentionValidation':'pass'},'editor')
