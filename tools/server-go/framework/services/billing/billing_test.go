@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -342,10 +343,10 @@ func TestContradictingStatementsAreRefusedAndRecorded(t *testing.T) {
 		t.Fatalf("status %s after a wrong amount", status)
 	}
 	f.callback(f.callbackRequest(o.OrderId, "txn-1", "paid", 600))
-	// A second payment of a paid order: refused, not granted twice.
-	second := f.callbackRequest(o.OrderId, "txn-2", "paid", 600)
+	// Another transaction that did not pay a paid order contradicts it.
+	second := f.callbackRequest(o.OrderId, "txn-2", "failed", 600)
 	if f.callback(second) || f.callback(second) {
-		t.Fatal("a second payment was accepted")
+		t.Fatal("a refusal of a paid order was accepted")
 	}
 	f.deliver()
 	if f.game.grants[o.OrderId] != 1 {
@@ -356,7 +357,7 @@ func TestContradictingStatementsAreRefusedAndRecorded(t *testing.T) {
 	for _, r := range results {
 		kinds[r]++
 	}
-	// Wrong amount, the settlement, and the second payment delivered twice.
+	// Wrong amount, the settlement, and the contradiction delivered twice.
 	if rows != 3 || attempts != 4 || kinds["anomaly"] != 2 || kinds["applied"] != 1 {
 		t.Fatalf("callback records: %d rows, %d attempts, %v", rows, attempts, results)
 	}
@@ -371,5 +372,226 @@ func TestContradictingStatementsAreRefusedAndRecorded(t *testing.T) {
 	}
 	if rows, _, _ := f.callbacks(o.OrderId); rows != 3 {
 		t.Fatalf("%d callback records", rows)
+	}
+	if due := f.refunds(); len(due) != 0 {
+		t.Fatalf("refunds due %v", due)
+	}
+}
+
+// refunds lists "order transaction amount currency status" of every record.
+func (f *fixture) refunds() (list []string) {
+	f.t.Helper()
+	r, err := f.db.QueryContext(f.ctx, `SELECT order_id, transaction_id, amount_minor, currency, status FROM grea_payment_refunds ORDER BY transaction_id`)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	defer r.Close()
+	for r.Next() {
+		var order, txn, currency, status string
+		var amount int64
+		if err := r.Scan(&order, &txn, &amount, &currency, &status); err != nil {
+			f.t.Fatal(err)
+		}
+		list = append(list, fmt.Sprintf("%s %s %d %s %s", order, txn, amount, currency, status))
+	}
+	return
+}
+
+func TestASecondPaymentIsAcceptedOnceGrantsNothingAndIsDueForARefund(t *testing.T) {
+	for _, delivered := range []bool{false, true} {
+		f := newFixture(t)
+		o := f.order(kernel.NewID())
+		f.callback(f.callbackRequest(o.OrderId, "txn-1", "paid", 600))
+		if delivered {
+			f.deliver()
+		}
+		before, _ := f.state(o.OrderId)
+		second := f.callbackRequest(o.OrderId, "txn-2", "paid", 600)
+		// The provider may resend it, also in another body: still one refund.
+		if !f.callback(second) || !f.callback(second) || !f.callback(f.callbackRequest(o.OrderId, "txn-2", "paid", 600)) {
+			t.Fatal("a second payment was refused: the provider keeps resending it")
+		}
+		if status, late := f.state(o.OrderId); status != before || late != 0 {
+			t.Fatalf("status %s (was %s) late %d", status, before, late)
+		}
+		f.now = f.now.Add(time.Minute)
+		f.deliver()
+		f.deliver()
+		if status, _ := f.state(o.OrderId); status != billing.Granted || f.game.grants[o.OrderId] != 1 {
+			t.Fatalf("status %s grants %d", status, f.game.grants[o.OrderId])
+		}
+		if due := f.refunds(); len(due) != 1 || due[0] != o.OrderId+" txn-2 600 XTS "+billing.RefundDue {
+			t.Fatalf("refunds due %v", due)
+		}
+		if _, _, results := f.callbacks(o.OrderId); !slices.Contains(results, "anomaly") {
+			t.Fatalf("no anomaly recorded: %v", results)
+		}
+		var txn string
+		if err := f.db.QueryRowContext(f.ctx, `SELECT transaction_id FROM grea_orders WHERE order_id=?`, o.OrderId).Scan(&txn); err != nil || txn != "txn-1" {
+			t.Fatalf("the order names transaction %s (%v)", txn, err)
+		}
+		// The first payment again is no second payment.
+		if !f.callback(f.callbackRequest(o.OrderId, "txn-1", "paid", 600)) || len(f.refunds()) != 1 {
+			t.Fatal("the first payment was taken for another one")
+		}
+	}
+}
+
+func TestATransactionThatPaidAnotherOrderIsNotRefunded(t *testing.T) {
+	f := newFixture(t)
+	a, b := f.order(kernel.NewID()), f.order(kernel.NewID())
+	f.callback(f.callbackRequest(a.OrderId, "txn-a", "paid", 600))
+	f.callback(f.callbackRequest(b.OrderId, "txn-b", "paid", 600))
+	if f.callback(f.callbackRequest(b.OrderId, "txn-a", "paid", 600)) {
+		t.Fatal("the payment of one order was accepted for another")
+	}
+	if due := f.refunds(); len(due) != 0 {
+		t.Fatalf("a payment that was delivered is due for a refund: %v", due)
+	}
+}
+
+func TestExpiryAndPeriodComeFromTheConfiguration(t *testing.T) {
+	f := newFixture(t)
+	if r := f.svc.Reconciliation; r.ExpireAfter != 24*time.Hour || r.Every != 30*time.Second {
+		t.Fatalf("defaults %+v", r)
+	}
+	svc, err := billing.New(&config.Config{Billing: config.BillingConfig{ExpireAfter: config.Duration(2 * time.Hour), ReconcileEvery: config.Duration(5 * time.Second)}},
+		f.db, kernel.SystemClock, f.game, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := svc.Reconciliation; r.ExpireAfter != 2*time.Hour || r.Every != 5*time.Second {
+		t.Fatalf("configured %+v", r)
+	}
+	f.svc.Reconciliation.ExpireAfter = 2 * time.Hour
+	o := f.order(kernel.NewID())
+	for _, step := range []struct {
+		after time.Duration
+		want  string
+	}{{time.Hour, billing.Pending}, {90 * time.Minute, billing.Expired}} {
+		f.now = f.now.Add(step.after)
+		if err := f.svc.Reconcile(f.ctx); err != nil {
+			t.Fatal(err)
+		}
+		if status, _ := f.state(o.OrderId); status != step.want {
+			t.Fatalf("status %s, want %s", status, step.want)
+		}
+	}
+}
+
+func (f *fixture) query(order string) string {
+	f.t.Helper()
+	o, err := f.svc.QueryOrder(f.ctx, &v1.QueryOrderRequest{Context: f.caller, OrderId: order})
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	return o.Status
+}
+
+func TestAClientQueryHurriesTheProviderQueryWithinLimits(t *testing.T) {
+	f := newFixture(t)
+	o := f.order(kernel.NewID())
+	// Nothing known yet: the recorded state, and no second query right away.
+	for range 5 {
+		if status := f.query(o.OrderId); status != billing.Pending {
+			t.Fatalf("status %s", status)
+		}
+	}
+	if f.provider.queries != 1 {
+		t.Fatalf("%d provider queries within the interval", f.provider.queries)
+	}
+	// The provider cannot be reached: still an answer, not an error.
+	f.now = f.now.Add(f.svc.ClientQueries.Interval)
+	f.provider.err = errors.New("provider unreachable")
+	if status := f.query(o.OrderId); status != billing.Pending || f.provider.queries != 2 {
+		t.Fatalf("status %s after %d queries", status, f.provider.queries)
+	}
+	// The provider took the payment and its callback was lost.
+	f.provider.err = nil
+	f.provider.statements[o.OrderId] = billing.Payment{OrderID: o.OrderId, TransactionID: "txn-1", Outcome: "paid", AmountMinor: 600, Currency: "XTS"}
+	f.now = f.now.Add(f.svc.ClientQueries.Interval)
+	if status := f.query(o.OrderId); status != billing.Paid {
+		t.Fatalf("status %s, want paid", status)
+	}
+	f.deliver()
+	f.now = f.now.Add(f.svc.ClientQueries.Interval)
+	if status := f.query(o.OrderId); status != billing.Granted || f.provider.queries != 3 || f.game.grants[o.OrderId] != 1 {
+		t.Fatalf("status %s, %d queries, %d grants", status, f.provider.queries, f.game.grants[o.OrderId])
+	}
+}
+
+func TestOnePlayerCannotExhaustTheProviderQueries(t *testing.T) {
+	f := newFixture(t)
+	f.svc.ClientQueries.PerPlayer = 3
+	var orders []string
+	for range 5 {
+		orders = append(orders, f.order(kernel.NewID()).OrderId)
+	}
+	for _, o := range orders {
+		f.query(o)
+	}
+	if f.provider.queries != 3 {
+		t.Fatalf("%d provider queries in a minute", f.provider.queries)
+	}
+	// Another player has its own allowance.
+	first := f.caller
+	f.caller = &v1.CallContext{Player: &v1.PlayerRef{GameId: "game", RealmId: "realm", PlayerId: kernel.NewID()}, AccountId: "dev:other"}
+	f.query(f.order(kernel.NewID()).OrderId)
+	if f.provider.queries != 4 {
+		t.Fatal("one player's queries used up another's")
+	}
+	f.caller = first
+	f.now = f.now.Add(time.Minute)
+	f.query(orders[4])
+	if f.provider.queries != 5 {
+		t.Fatal("the allowance did not return after a minute")
+	}
+}
+
+func TestListOrdersAnswersOnlyThePlayersUnsettledOrders(t *testing.T) {
+	f := newFixture(t)
+	list := func(limit uint32) (ids []string) {
+		t.Helper()
+		r, err := f.svc.ListOrders(f.ctx, &v1.ListOrdersRequest{Context: f.caller, Limit: limit})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, o := range r.Orders {
+			if o.Sku != "gem_60" || o.AmountMinor != 600 || o.Player.PlayerId != f.caller.Player.PlayerId || o.ClientPayload != nil {
+				t.Fatalf("listed %v", o)
+			}
+			ids = append(ids, o.OrderId+" "+o.Status)
+		}
+		return
+	}
+	if got := list(0); len(got) != 0 {
+		t.Fatalf("a new player has orders %v", got)
+	}
+	var orders []string
+	for range 4 {
+		orders = append(orders, f.order(kernel.NewID()).OrderId)
+		f.now = f.now.Add(time.Second)
+	}
+	f.callback(f.callbackRequest(orders[0], "txn-0", "paid", 600))
+	f.deliver()
+	f.callback(f.callbackRequest(orders[1], "txn-1", "paid", 600))
+	f.callback(f.callbackRequest(orders[2], "txn-2", "cancelled", 600))
+	want := []string{orders[3] + " pending", orders[1] + " paid"}
+	if got := list(0); !slices.Equal(got, want) {
+		t.Fatalf("listed %v, want %v", got, want)
+	}
+	if got := list(1); !slices.Equal(got, want[:1]) {
+		t.Fatalf("listed %v", got)
+	}
+	if f.provider.queries != 0 {
+		t.Fatal("listing asked the provider")
+	}
+	// The same player id under another account sees nothing.
+	f.caller = &v1.CallContext{Player: f.caller.Player, AccountId: "dev:other"}
+	if got := list(1000); len(got) != 0 {
+		t.Fatalf("another account sees %v", got)
+	}
+	if _, err := f.svc.ListOrders(f.ctx, &v1.ListOrdersRequest{}); kernel.Code(err) != codes.InvalidArgument {
+		t.Fatalf("without a player: %v", err)
 	}
 }

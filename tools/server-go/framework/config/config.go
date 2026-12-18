@@ -217,6 +217,11 @@ type BillingConfig struct {
 	Provider *BillingProvider `json:"provider,omitempty"`
 	// Public origin providers call back on (https://pay.example.com).
 	CallbackOrigin string `json:"callbackOrigin,omitempty"`
+	// A pending order nobody can say was paid expires this long after its
+	// creation. A payment that still arrives later is delivered all the same.
+	ExpireAfter Duration `json:"expireAfter,omitempty"`
+	// How often pending orders are checked with the provider and expired.
+	ReconcileEvery Duration `json:"reconcileEvery,omitempty"`
 }
 
 type Limits struct {
@@ -378,6 +383,12 @@ func (c *Config) applyDefaults() {
 	}
 	def(&c.Login.FailuresPerMinute, 10)
 	def(&c.Login.MaxSessionsPerAccount, 8)
+	if c.Billing.ExpireAfter == 0 {
+		c.Billing.ExpireAfter = Duration(24 * time.Hour)
+	}
+	if c.Billing.ReconcileEvery == 0 {
+		c.Billing.ReconcileEvery = Duration(30 * time.Second)
+	}
 	l := &c.Limits
 	if l.RPCTimeout == 0 {
 		l.RPCTimeout = Duration(5 * time.Second)
@@ -680,6 +691,9 @@ func (c *Config) Validate() error {
 		}
 		if c.Billing.CallbackOrigin != "" && !validOrigin(c.Billing.CallbackOrigin) {
 			bad("billing.callbackOrigin must be an origin")
+		}
+		if c.Billing.ReconcileEvery.D() < time.Second || c.Billing.ExpireAfter.D() < time.Minute || c.Billing.ReconcileEvery > c.Billing.ExpireAfter {
+			bad("billing.reconcileEvery must be at least 1s and billing.expireAfter at least 1m and not shorter than it")
 		}
 	}
 

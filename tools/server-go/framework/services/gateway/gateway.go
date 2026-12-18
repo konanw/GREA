@@ -296,6 +296,14 @@ func (s *Service) QueryOrder(ctx context.Context, token string, q *clientv1.Quer
 	return s.o.Billing.QueryOrder(ctx, &v1.QueryOrderRequest{Context: s.call(c), OrderId: q.OrderId})
 }
 
+func (s *Service) ListOrders(ctx context.Context, token string, q *clientv1.ListOrdersRequest) (*v1.ListOrdersReply, error) {
+	c, err := s.Authorize(ctx, token, q.PlayerId, false)
+	if err != nil {
+		return nil, err
+	}
+	return s.o.Billing.ListOrders(ctx, &v1.ListOrdersRequest{Context: s.call(c), Limit: q.Limit})
+}
+
 func (s *Service) ChatSend(ctx context.Context, token string, q *clientv1.ChatSendRequest) (*v1.ChatMessage, error) {
 	c, err := s.Authorize(ctx, token, q.PlayerId, false)
 	if err != nil {
@@ -404,6 +412,11 @@ func (s *Service) serveCall(w http.ResponseWriter, r *http.Request) {
 		q := &clientv1.QueryOrderRequest{}
 		if err = decode(q); err == nil {
 			reply, err = s.QueryOrder(ctx, token, q)
+		}
+	case "ListOrders":
+		q := &clientv1.ListOrdersRequest{}
+		if err = decode(q); err == nil {
+			reply, err = s.ListOrders(ctx, token, q)
 		}
 	case "ChatSend":
 		q := &clientv1.ChatSendRequest{}

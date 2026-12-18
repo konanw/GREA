@@ -21,7 +21,8 @@ import (
 //
 //	sign in → create the player with a command → replay → operation conflict
 //	→ revision conflict → read → open a socket → buy (sandbox autoPay) →
-//	receive the grant push → read the granted total → another account is denied
+//	receive the grant push → read the granted total → no order left unsettled →
+//	another account is denied
 func Scenario(ctx context.Context, base string, signIn *clientv1.SignInRequest, otherSignIn *clientv1.SignInRequest) (string, error) {
 	c := NewClient(base)
 	var sess clientv1.SignInReply
@@ -106,6 +107,11 @@ func Scenario(ctx context.Context, base string, signIn *clientv1.SignInRequest, 
 	q := &v1.Order{}
 	if err := c.Call(ctx, "QueryOrder", &clientv1.QueryOrderRequest{PlayerId: player, OrderId: order.OrderId}, q); err != nil || q.Status != "granted" {
 		return "", fmt.Errorf("order status: %v %v", q, err)
+	}
+
+	open := &v1.ListOrdersReply{}
+	if err := c.Call(ctx, "ListOrders", &clientv1.ListOrdersRequest{PlayerId: player}, open); err != nil || len(open.Orders) != 0 {
+		return "", fmt.Errorf("unsettled orders after the grant: %v %v", open, err)
 	}
 
 	if otherSignIn != nil {
