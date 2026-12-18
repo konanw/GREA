@@ -133,7 +133,7 @@
     {
       "module": "analyze",
       "action": "captures",
-      "usage": "usage: grea analyze captures [-h] --output OUTPUT [--analysis ANALYSIS] [--source SOURCE] [--project PROJECT] [--recording RECORDING] [--crop CROP] [--windows WINDOWS] [--editor-path EDITOR_PATH]",
+      "usage": "usage: grea analyze captures [-h] --output OUTPUT [--analysis ANALYSIS] [--source SOURCE] [--project PROJECT] [--recording RECORDING] [--crop CROP] [--exclude SPAN] [--windows WINDOWS] [--editor-path EDITOR_PATH]",
       "description": "Interface pictures and recording comparison in one step: candidates, offscreen pictures, keyframes and pairs, as far as covered.",
       "parameters": [
         {
@@ -213,6 +213,19 @@
           "repeatable": false,
           "default": null,
           "help": "Game area of the recordings as fractions l,t,r,b, or auto"
+        },
+        {
+          "name": "exclude",
+          "flags": [
+            "--exclude"
+          ],
+          "dest": "exclude",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "Leave out what is not the game: a screen (S012), screens (S012-S015) or a time span (12:30-12:45); the pictures are deleted, the other screens keep their ids; repeatable"
         },
         {
           "name": "windows",
@@ -1036,7 +1049,7 @@
     {
       "module": "analyze",
       "action": "video-keyframes",
-      "usage": "usage: grea analyze video-keyframes [-h] --recording RECORDING --output OUTPUT [--crop CROP] [--sample-fps SAMPLE_FPS] [--frame-width FRAME_WIDTH] [--min-segment MIN_SEGMENT] [--cut CUT] [--drift DRIFT] [--timeout TIMEOUT]",
+      "usage": "usage: grea analyze video-keyframes [-h] --recording RECORDING --output OUTPUT [--crop CROP] [--exclude SPAN] [--sample-fps SAMPLE_FPS] [--frame-width FRAME_WIDTH] [--min-segment MIN_SEGMENT] [--cut CUT] [--drift DRIFT] [--timeout TIMEOUT]",
       "description": "Cut gameplay recordings into scenes and keep one steady keyframe per distinct screen.",
       "parameters": [
         {
@@ -1077,6 +1090,19 @@
           "repeatable": false,
           "default": null,
           "help": "Game area as fractions l,t,r,b of the picture, or auto to drop plain borders"
+        },
+        {
+          "name": "exclude",
+          "flags": [
+            "--exclude"
+          ],
+          "dest": "exclude",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "Leave out what is not the game: a screen (S012), screens (S012-S015) or a time span (12:30-12:45); the pictures are deleted, the other screens keep their ids; repeatable"
         },
         {
           "name": "sample-fps",
@@ -1166,7 +1192,8 @@
       ],
       "effects": [
         "Reads each recording once with the locked ffmpeg; writes one keyframe per steady scene and keyframes.json.",
-        "The recordings and keyframes stay in the output directory and are never published."
+        "The recordings and keyframes stay in the output directory and are never published.",
+        "Look through frames/ before passing anything on: a recording can show other apps or messages; leave them out with --exclude."
       ],
       "nextSteps": [
         "grea analyze pair-screens --keyframes keyframes.json --shots PICTURES --output DIR"
@@ -34358,7 +34385,7 @@
     {
       "module": "workflow",
       "action": "analyze",
-      "usage": "usage: grea workflow analyze [-h] --source SOURCE --output OUTPUT [--evidence EVIDENCE] [--remote PATH] [--recording RECORDING] [--project PROJECT] [--convert] [--crop CROP] [--editor-path EDITOR_PATH] [--screens DIR] [--configs DIR] [--judgments JUDGMENTS] [--detach | --dry-run]",
+      "usage": "usage: grea workflow analyze [-h] --source SOURCE --output OUTPUT [--evidence EVIDENCE] [--remote PATH] [--recording RECORDING] [--project PROJECT] [--convert] [--crop CROP] [--exclude SPAN] [--editor-path EDITOR_PATH] [--screens DIR] [--configs DIR] [--judgments JUDGMENTS] [--detach | --dry-run]",
       "description": "Turn an original game package into a local analysis report: technology stack, platform facts and scale, each with its evidence.",
       "parameters": [
         {
@@ -34464,6 +34491,19 @@
           "repeatable": false,
           "default": null,
           "help": "Game area of the recordings as fractions l,t,r,b, or auto"
+        },
+        {
+          "name": "exclude",
+          "flags": [
+            "--exclude"
+          ],
+          "dest": "exclude",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "Leave out what is not the game: a screen (S012), screens (S012-S015) or a time span (12:30-12:45); the pictures are deleted, the other screens keep their ids; repeatable"
         },
         {
           "name": "editor-path",

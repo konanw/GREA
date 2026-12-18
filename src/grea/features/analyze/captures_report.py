@@ -79,7 +79,7 @@ def summary(found):
     if "keyframes" in found:
         keyframes = found["keyframes"][1]
         counts.update(recordingSeconds=round(sum(r["duration"] for r in keyframes["recordings"])),
-                      scenes=sum(not s["transition"] for s in keyframes["segments"]), screens=len(keyframes["screens"]))
+                      scenes=sum(not s["transition"] and not s.get("excluded") for s in keyframes["segments"]), screens=len(keyframes["screens"]))
     if "pairs" in found:
         counts.update({k: v for k, v in found["pairs"][1]["summary"].items() if k != "screens" and k != "shots"})
     return counts
@@ -412,7 +412,7 @@ def render(found):
                                            dict(src=right, full=right_large, caption=name(chosen)),
                                            title=f"{_clock(row.get('firstSeen'))} · {name(chosen)}"))
         if compares:
-            body.append(ui.grid(*compares, cols=2))
+            body.append(ui.grid(*compares, cols=2).replace('class="grid"', 'class="grid compares"', 1))
         blocks.append(ui.card("".join(body), title=f"录屏画面对应的主窗口（{len(matched)}）", icon_name="compare"))
     if "keyframes" in found:
         path, keyframes = found["keyframes"]

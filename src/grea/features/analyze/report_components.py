@@ -23,6 +23,7 @@ FONT = '-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Micro
 MONO = 'ui-monospace,"SF Mono",Menlo,Consolas,monospace'
 SLOTS = 6  # categorical slots a chart may use; past that, parts fold into "other"
 CSS, JS = "assets/report.css", "assets/report.js"
+PRINTED_ROWS, LONG_TABLE = 100, 300  # a table with more than LONG_TABLE rows prints its first PRINTED_ROWS
 
 _DARK = """color-scheme:dark;--bg:#0e1014;--surface:#161920;--raised:#1c2029;--ink:#e7e9ee;--muted:#a3a9b4;--faint:#7c838f;
 --line:#2a2f39;--grid:#262b35;--accent:#4b97ee;--accent-ink:#86b9f4;--accent-soft:#18263b;--other:#4a505b;
@@ -117,6 +118,7 @@ table.data tr:last-child td{border-bottom:0}
 table.data .num{text-align:right;white-space:nowrap}
 table.data td.key{color:var(--muted);white-space:nowrap;width:1%}
 table.data tr.folded{display:none}
+.print-note{display:none;margin:6px 0 0;font-size:12px;color:var(--faint)}
 .more{margin-top:8px;border:0;background:none;color:var(--accent-ink);font:inherit;font-size:13px;cursor:pointer;padding:4px 0}
 .list{margin:4px 0;padding-left:18px}.list li{margin:5px 0}
 .muted{color:var(--muted)}.faint{color:var(--faint)}
@@ -185,7 +187,7 @@ svg.viz [data-drill]{cursor:zoom-in}
 .callout .title{display:flex;align-items:center;gap:8px;font-weight:600;margin-bottom:6px}
 .callout table{width:100%;border-collapse:collapse}
 .callout td{padding:7px 12px 7px 0;border-top:1px solid var(--line);vertical-align:top}
-.callout tr:first-child td{border-top:0}.callout td:first-child{color:var(--ink);white-space:nowrap}.callout td.need{color:var(--faint)}
+.callout tr:first-child td{border-top:0}.callout td:first-child{color:var(--ink);width:30%;min-width:9em;word-break:break-word}.callout td.need{color:var(--faint)}
 .footer{margin-top:30px;font-size:12px;color:var(--faint);word-break:break-all}
 .pill{display:inline-flex;align-items:center;gap:5px;padding:1px 9px;border-radius:999px;font-size:11.5px;font-weight:600;
 letter-spacing:.02em;white-space:nowrap;background:var(--raised);color:var(--muted);border:1px solid var(--line)}
@@ -282,12 +284,17 @@ background:var(--bg);border-bottom:1px solid var(--line)}
 .layout{display:block}.nav,.progress,.switch,.table-tools,.more,button.chip,.drill-head{display:none!important}.page{padding:0}
 .hero{-webkit-print-color-adjust:exact;print-color-adjust:exact}.card,.kpi,.thumb,.compare{box-shadow:none;border-color:#d7d7d7}
 section{margin-top:20px}.card,.kpi,figure.chart,.thumb,.compare,table.data tr,.group{break-inside:avoid}.section-head,h3{break-after:avoid}
-.grid{--cols:1!important;--tpl:minmax(0,1fr)!important}.kpis.big{grid-template-columns:repeat(4,1fr)}.kpis.small{grid-template-columns:repeat(var(--n,5),minmax(0,1fr))}
+.grid{--cols:1!important;--tpl:minmax(0,1fr)!important}.grid.even{--tpl:repeat(2,minmax(0,1fr))!important;gap:10px}.grid.verdicts,.grid.sheets{--tpl:repeat(3,minmax(0,1fr))!important;gap:10px}
+.kpis.big{grid-template-columns:repeat(4,1fr)}.kpi{padding:11px 13px}.kpi .value{font-size:21px}.kpi .value small{font-size:12px}
+.card{padding:13px 15px}.points{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.even .points{grid-template-columns:minmax(0,1fr)}
+.thumbs{grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}.appendix .thumbs{grid-template-columns:repeat(9,minmax(0,1fr));gap:6px}
+.appendix .grid.compares{--tpl:repeat(3,minmax(0,1fr))!important}.thumb figcaption{padding:4px 6px;font-size:9.5px}.thumb figcaption .note{font-size:9px}
+table.data{font-size:11px}table.data td,table.data th{padding:5px 8px}table.data.long tbody tr:nth-child(n+LONG){display:none}.print-note{display:block}.kpis.small{grid-template-columns:repeat(var(--n,5),minmax(0,1fr))}
 table.data tr.folded{display:table-row}.views .view{display:block!important}.drill{display:none!important}
 .js .loop-notes,.js .loop-tools,.link .run{display:none}.js .loop-table{display:block}
 .loop .loop-svg.for-wide{display:block}.loop .loop-svg.for-narrow{display:none}.answers{--cols:3!important}.appendix-head{break-before:page}
 .js .grow,.js .fade{animation:none}a{color:inherit;text-decoration:none}.card.sticky{position:static}}
-""".replace("DARK", _DARK).replace("FONT", FONT).replace("MONO", MONO)
+""".replace("LONG", str(PRINTED_ROWS + 1)).replace("DARK", _DARK).replace("FONT", FONT).replace("MONO", MONO)
 
 SCRIPT = r"""
 (function(){
@@ -578,9 +585,11 @@ def data_table(head, rows, numeric=(), key_column=False, sortable=True, search=N
         for index, cell in enumerate(row)) + "</tr>" for row in rows)
     tools = (f'<div class="table-tools"><input type="search" placeholder="{e(search)}" data-search="{e(table_id)}" aria-label="{e(search)}">'
              f'<span class="faint">{len(rows):,} 行</span></div>') if search else ""
+    long = len(rows) > LONG_TABLE
+    note = f'<p class="print-note">打印版只列前 {PRINTED_ROWS} 行，全部 {len(rows):,} 行见网页版。</p>' if long else ""
     fold_attr = f' data-fold="{fold}"' if fold and len(rows) > fold else ""
-    return (f'<div class="table-block">{tools}<div class="table-wrap"><table class="data" id="{e(table_id)}"{fold_attr}>'
-            f'<thead><tr>{cells}</tr></thead><tbody>{body}</tbody></table></div></div>')
+    return (f'<div class="table-block">{tools}<div class="table-wrap"><table class="data{" long" if long else ""}" id="{e(table_id)}"{fold_attr}>'
+            f'<thead><tr>{cells}</tr></thead><tbody>{body}</tbody></table></div>{note}</div>')
 
 
 def callout(title, rows):

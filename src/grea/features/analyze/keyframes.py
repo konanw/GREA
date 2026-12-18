@@ -4,10 +4,12 @@ Each recording is decoded once, at a low sample rate, through a pipe; nothing is
 starts where a sample differs much from the previous one (a cut) or has drifted far from the scene's first sample (a
 fade, a slide or a scroll). Scenes shorter than ``min_segment`` are transitions and keep no keyframe. Inside a scene the
 keyframe is the sample after the settle time that differs least from its neighbours. Keyframes that look alike are one
-screen that was visited more than once. Every threshold is in the result, and the same input gives the same result.
+screen that was visited more than once. What the recording shows besides the game (another app, a message) can be left
+out by time or by screen id: those pictures are deleted, and the other screens keep their ids. Every threshold is in the result, and the same input gives the same result.
 """
 
 import json
+import re
 import subprocess
 import tempfile
 import time
@@ -29,6 +31,58 @@ class MediaError(Exception):
     def __init__(self, code, message):
         super().__init__(message)
         self.code, self.message = code, message
+
+
+def _seconds(text):
+    """Seconds of '95', '95.5', '1:35' or '0:01:35'."""
+    value = 0.0
+    for part in text.split(":"):
+        value = value * 60 + float(part)
+    return value
+
+
+def parse_exclude(values):
+    """(screen ids, [(start, end) in seconds]) of --exclude values: S012, S012-S015, 12:30-12:45 or 750-765."""
+    ids, spans = [], []
+    clock = r"\d+(?::\d{1,2}){0,2}(?:\.\d+)?"
+    for value in values or []:
+        text = value.strip()
+        if found := re.fullmatch(r"S(\d+)(?:-S(\d+))?", text):
+            first, last = int(found[1]), int(found[2] or found[1])
+            if first <= last:
+                ids += [f"S{number:03d}" for number in range(first, last + 1)]
+                continue
+        elif found := re.fullmatch(f"({clock})-({clock})", text):
+            start, end = _seconds(found[1]), _seconds(found[2])
+            if start < end:
+                spans.append((start, end))
+                continue
+        raise MediaError("RECORDING_EXCLUDE", f"--exclude takes a screen (S012), screens (S012-S015) or a time span (12:30-12:45): {value!r}")
+    return ids, spans
+
+
+def leave_out(segments, screens, output, ids, spans):
+    """Drop the excluded scenes: their pictures are deleted, a screen without any scene left goes, the others keep their
+    ids. A scene that only touches an excluded time span goes as a whole. Returns the screens that stay."""
+    unknown = sorted(set(ids) - {screen["id"] for screen in screens})
+    if unknown:
+        raise MediaError("RECORDING_EXCLUDE", "No such screen in this recording: " + ", ".join(unknown[:10]))
+    for row in segments:
+        if row.get("screen") in ids or any(row["start"] < end and row["end"] > start for start, end in spans):
+            row["excluded"] = True
+            row.pop("screen", None)
+            if keyframe := row.pop("keyframe", None):
+                (output / keyframe["image"]).unlink()
+    kept = []
+    for screen in screens:
+        left = [index for index in screen["segments"] if not segments[index].get("excluded")]
+        if left and len(left) < len(screen["segments"]):
+            rows = [segments[index] for index in left]
+            screen.update(image=rows[0]["keyframe"]["image"], firstSeen=rows[0]["start"], segments=left,
+                          seconds=sum(row["end"] - row["start"] for row in rows))
+        if left:
+            kept.append(screen)
+    return kept
 
 
 def _now():
@@ -183,8 +237,9 @@ class _Scene:
                 self.best = (2 * before if before is not None else 0.0, t, thumb, picture)
 
 
-def extract(recordings, output, *, ffmpeg, ffprobe, crop=None, timeout=3600, **options):
-    """Write keyframes and return the keyframes document."""
+def extract(recordings, output, *, ffmpeg, ffprobe, crop=None, exclude=None, timeout=3600, **options):
+    """Write keyframes and return the keyframes document. ``exclude``: see ``parse_exclude``."""
+    ids, spans = parse_exclude(exclude)
     p = dict(DEFAULTS, **{k: v for k, v in options.items() if v is not None})
     frames_dir = output / "frames"
     frames_dir.mkdir()
@@ -268,6 +323,9 @@ def extract(recordings, output, *, ffmpeg, ffprobe, crop=None, timeout=3600, **o
         rows.append(dict(name=path.name, sha256=_sha256(path), bytes=path.stat().st_size, offset=round(offset, 3),
                          duration=round(duration, 3), size=list(size), crop=list(box), cropMethod=method, samples=count))
         offset += duration
+    if ids or spans:
+        screens = leave_out(segments, screens, output, ids, spans)
+        p["exclude"] = list(exclude)
     for screen in screens:
         screen.pop("hash")
         screen.pop("thumb")

@@ -271,6 +271,30 @@ class Recordings(unittest.TestCase):
         # The second recording shows the same screens again.
         self.assertEqual(len(joined["screens"]), 3)
 
+    def test_what_is_not_the_game_is_left_out(self):
+        whole = self.keyframes("whole", "--crop", "auto", "--sample-fps", "4")
+        steady = [row for row in whole["segments"] if not row["transition"]]
+        pictures = lambda name: sorted(path.name for path in (self.temp / name / "frames").iterdir())
+        # A screen goes with all its scenes; the others keep their ids, so judgments that name them stay right.
+        document = self.keyframes("by-id", "--crop", "auto", "--sample-fps", "4", "--exclude", "S002")
+        self.assertEqual([row["id"] for row in document["screens"]], ["S001", "S003"])
+        gone = {Path(row["keyframe"]["image"]).name for row in steady if row["screen"] == "S002"}
+        self.assertEqual(pictures("by-id"), sorted(set(pictures("whole")) - gone))
+        self.assertEqual([row["index"] for row in document["segments"] if row.get("excluded")],
+                         [row["index"] for row in steady if row["screen"] == "S002"])
+        self.assertEqual(document["parameters"]["exclude"], ["S002"])
+        # A time span takes the scenes it touches; a screen seen again elsewhere stays, shown by its other scene.
+        end = steady[0]["end"]
+        document = self.keyframes("by-time", "--crop", "auto", "--sample-fps", "4", "--exclude", f"0:00-0:0{end / 2:.1f}")
+        first = document["screens"][0]
+        self.assertEqual((first["id"], first["image"], first["firstSeen"]), ("S001", steady[4]["keyframe"]["image"], steady[4]["start"]))
+        self.assertNotIn(Path(steady[0]["keyframe"]["image"]).name, pictures("by-time"))
+        for wrong in ("S099", "S003-S001", "soon"):
+            result, code = grea("analyze", "video-keyframes", "--recording", self.temp / "recording.mp4", "--exclude", wrong,
+                                "--output", self.temp / f"wrong-{wrong}")
+            self.assertNotEqual(code, 0)
+            self.assertIn("RECORDING_EXCLUDE", json.dumps(result))
+
     def test_refuses_missing_recording(self):
         result, code = grea("analyze", "video-keyframes", "--recording", self.temp / "absent.mp4", "--output", self.temp / "x")
         self.assertNotEqual(code, 0)
