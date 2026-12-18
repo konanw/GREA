@@ -13,7 +13,8 @@ AUTOPLAY_RESULT_CONTRACT = "grea-autoplay-result/1"
 SCENARIO_FILENAME = "qa-steps-scenario.schema.json"
 EXTENSION_FILENAME = "qa-steps-extension.schema.json"
 
-SCENARIO_KEYS = ("id", "phase", "steps", "cases", "startupWait", "assertSeconds", "stripRichText", "note", "autoplay")
+SCENARIO_KEYS = ("id", "phase", "steps", "cases", "startupWait", "assertSeconds", "stripRichText", "note", "autoplay",
+                 "platform")
 AUTOPLAY_KEYS = ("tickSeconds", "stallSeconds", "startupStallSeconds", "timeoutSeconds", "rules", "flows", "closeUnknown", "note")
 RULE_KEYS = ("id", "when", "do", "capture", "captureAfter", "captureEach", "holdFor", "once", "progress", "cooldown",
              "waitAfter", "max", "note")
@@ -27,8 +28,19 @@ STEP_KEYS = (
     "inputText", "waitClickRoot", "waitClick", "waitClickDelay", "waitClickPriority", "dismissWaitClickRoot",
     "wait", "timeout", "assertSeconds", "waitForText", "captureViewport", "stripRichText", "text",
     "absentText", "textPath", "textTarget", "visible", "hidden", "active", "subtree", "toggle", "toggleOn",
-    "slider", "sliderValue",
+    "slider", "sliderValue", "platform",
 )
+# The simulated platform SDK of com.grea.framework (SimulatedPlatform.cs); a test keeps these equal to it.
+PLATFORM_OPERATIONS = (
+    "privacy.state", "privacy.request", "login.login", "payment.pay", "ads.preload", "ads.show", "share.share",
+    "subscriptions.request", "orders.create", "orders.query", "orders.list",
+)
+PLATFORM_WORDS = ("ok", "canceled", "failed", "offline", "unavailable", "unknown", "timeout", "hang", "lostReply")
+PLATFORM_STATUSES = ("ok", "canceled", "failed", "unavailable", "unknown")
+PLATFORM_ERRORS = ("none", "userCanceled", "callerCanceled", "timedOut", "network", "notSupported", "privacyNotAuthorized",
+                   "notLoggedIn", "busy", "noFill", "rateLimited", "invalidArgument", "resultUnknown", "storage",
+                   "channelError")
+ORDER_STATUSES = ("pending", "paid", "granted", "rejected", "cancelled", "expired")
 
 _TEXT = {"type": "string", "maxLength": 4096}
 _NAME = {"type": "string", "minLength": 1, "maxLength": 1024}
@@ -37,6 +49,27 @@ _NAMES = {"type": "array", "items": _NAME, "maxItems": 256}
 _FLAG = {"type": "boolean"}
 _SECONDS = {"type": "number", "minimum": 0, "maximum": 3600}
 _COUNT = {"type": "integer", "minimum": 0, "maximum": 10000}
+
+_NETWORK = {"enum": ["online", "offline"]}
+_OUTCOME = {"$ref": "#/$defs/platformOutcome"}
+PLATFORM_OUTCOME = {"oneOf": [
+    {"enum": [*PLATFORM_WORDS, *ORDER_STATUSES]},
+    {"type": "object", "required": ["status"], "additionalProperties": False,
+     "properties": {"status": {"enum": list(PLATFORM_STATUSES)}, "error": {"enum": list(PLATFORM_ERRORS)},
+                    "channelCode": _TEXT, "message": _TEXT, "network": _NETWORK}},
+    {"type": "object", "required": ["orderStatus"], "additionalProperties": False,
+     "properties": {"orderStatus": {"enum": list(ORDER_STATUSES)}, "network": _NETWORK}},
+]}
+PLATFORM = {
+    "type": "object", "additionalProperties": False,
+    "properties": {
+        "privacy": {"enum": ["notRequired", "authorized", "notAuthorized"]},
+        "network": _NETWORK,
+        "results": {"type": "object", "additionalProperties": False, "properties": {
+            name: {"oneOf": [_OUTCOME, {"type": "array", "items": _OUTCOME, "maxItems": 200}]}
+            for name in PLATFORM_OPERATIONS}},
+    },
+}
 
 STEP_TYPES = {
     "root": _NAME, "label": _TEXT, "note": _TEXT, "observe": _NAME,
@@ -54,6 +87,7 @@ STEP_TYPES = {
     "text": _TEXTS, "absentText": _TEXTS, "textPath": _NAME, "textTarget": _NAME,
     "visible": _NAMES, "hidden": _NAMES, "active": _NAMES, "subtree": _NAME,
     "toggle": _NAME, "toggleOn": _FLAG, "slider": _NAME, "sliderValue": {"type": "number", "minimum": 0, "maximum": 1},
+    "platform": {"$ref": "#/$defs/platform"},
 }
 
 assert tuple(STEP_TYPES) == STEP_KEYS
@@ -100,6 +134,7 @@ def _scenario(depth):
         "phase": {"type": "string", "maxLength": 200},
         "steps": {"type": "array", "items": {"$ref": "#/$defs/step"}, "maxItems": 2000},
         "startupWait": _SECONDS, "assertSeconds": _SECONDS, "stripRichText": _FLAG, "note": _TEXT,
+        "platform": {"$ref": "#/$defs/platform"},
     }
     if depth == 0:
         properties["cases"] = {"type": "array", "items": {"$ref": "#/$defs/case"}, "minItems": 1, "maxItems": 500}
@@ -118,6 +153,8 @@ def documents():
             "case": {**_scenario(1), "required": ["id", "steps"]},
             "condition": CONDITION,
             "autoplay": AUTOPLAY,
+            "platform": PLATFORM,
+            "platformOutcome": PLATFORM_OUTCOME,
         },
     }
     key = {"type": "string", "pattern": r"^[A-Za-z][A-Za-z0-9_]*$", "maxLength": 80}

@@ -4,12 +4,15 @@ from pathlib import Path
 
 import pytest
 
-from grea.contracts.qa_steps import AUTOPLAY_KEYS, CONDITION_KEYS, FLOW_KEYS, RULE_KEYS, SCENARIO_KEYS, STEP_KEYS
+from grea.contracts.qa_steps import (
+    AUTOPLAY_KEYS, CONDITION_KEYS, FLOW_KEYS, ORDER_STATUSES, PLATFORM_ERRORS, PLATFORM_OPERATIONS, PLATFORM_STATUSES, PLATFORM_WORDS,
+    RULE_KEYS, SCENARIO_KEYS, STEP_KEYS)
 from grea.development import qa_captures, qa_steps
 from grea.kernel.errors import DevelopmentError
 
 RUNTIME = Path(qa_steps.__file__).with_name("targets") / qa_steps.RUNTIME
 AUTOPLAY = RUNTIME.with_name("GreaStepAutoplay.cs")
+PLATFORM = Path(__file__).resolve().parents[3] / "tools/unity/framework/packages/com.grea.framework/Runtime/Game/Contracts/Platform"
 
 
 def write(path, value):
@@ -31,6 +34,29 @@ def test_core_keys_match_the_player_runtime():
     assert csharp_keys("RuleKeys", AUTOPLAY) == RULE_KEYS
     assert csharp_keys("FlowKeys", AUTOPLAY) == FLOW_KEYS
     assert csharp_keys("ConditionKeys", AUTOPLAY) == CONDITION_KEYS
+
+
+def test_the_platform_section_names_what_the_simulated_platform_knows():
+    simulated = (PLATFORM / "SimulatedPlatform.cs").read_text(encoding="utf-8")
+    block = re.search(r"string\[\] Operations =\s*\{(.*?)\};", simulated, re.S).group(1)
+    assert tuple(re.findall(r'"([a-z.]+)"', block)) == PLATFORM_OPERATIONS
+    assert tuple(re.findall(r'case "(\w+)": return \w+\(\);', simulated)) == PLATFORM_WORDS
+
+    def members(name):
+        text = re.sub(r"//.*", "", (PLATFORM / "PlatformReply.cs").read_text(encoding="utf-8"))
+        names = re.findall(r"\w+", re.search(r"enum " + name + r"\s*\{(.*?)\}", text, re.S).group(1))
+        return tuple(n[0].lower() + n[1:] for n in names)
+    assert members("PlatformStatus") == PLATFORM_STATUSES
+    assert members("PlatformError") == PLATFORM_ERRORS
+    flow = (PLATFORM / "PurchaseFlow.cs").read_text(encoding="utf-8")
+    assert tuple(re.findall(r'public const string \w+ = "([a-z]+)";', flow)) == ORDER_STATUSES
+
+
+def test_the_runner_finds_the_simulated_platform_by_name():
+    runner, bridge = RUNTIME.read_text(encoding="utf-8"), (PLATFORM / "PlatformSimulation.cs").read_text(encoding="utf-8")
+    assert '"Grea.Game.Platform.PlatformSimulation, Grea.Game.Contracts"' in runner and "namespace Grea.Game.Platform" in bridge
+    for member in set(re.findall(r'Platform\("(\w+)"', runner)) | {"Current"}:
+        assert re.search(r"\[Preserve\] public static [\w\[\]]+ " + member + r"\b", bridge), member
 
 
 def test_runtime_declares_its_activation_and_exit_codes():
@@ -70,6 +96,9 @@ def test_check_accepts_core_scenarios_and_counts_key_usage(tmp_path):
     (scenario(scrollTarget="List"), "non-zero wheel"),
     (scenario(waitClosed=True), "waitClosed needs click"),
     (scenario(visible="Panel"), "is not of type 'array'"),
+    (scenario(platform={"network": "flaky"}), "is not one of ['online', 'offline']"),
+    (scenario(platform={"results": {"payment.refund": ["ok"]}}), "'payment.refund' was unexpected"),
+    ({**scenario(), "platform": {"results": {"payment.pay": ["maybe"]}}}, "is not valid under any of the given schemas"),
     ({"id": "s", "phase": "operate"}, "needs steps, cases or autoplay"),
     ({"id": "s", "steps": [{"root": "r"}], "extra": 1}, "unknown scenario keys extra"),
     ({"id": "c", "cases": [{"id": "c1", "steps": [{"root": "r"}], "cases": []}]}, "cases cannot nest"),
@@ -82,6 +111,15 @@ def test_check_reports_each_problem_per_file(tmp_path, doc, message):
     assert report["status"] == "failed" and report["passed"] == 1 and report["failed"] == 1
     messages = [error["message"] for row in report["failures"] for error in row["errors"]]
     assert any(message in text for text in messages), messages
+
+
+def test_platform_sections_are_accepted_on_scenario_case_and_step(tmp_path):
+    write(tmp_path / "a.json", {"id": "buy", "platform": {"privacy": "notAuthorized", "results": {"login.login": "ok"}}, "cases": [
+        {"id": "cancel", "platform": {"results": {"payment.pay": ["canceled"]}}, "steps": [{"root": "r"}]},
+        {"id": "cut", "steps": [{"root": "r", "platform": {"network": "online", "results": {
+            "payment.pay": [{"status": "ok", "network": "offline"}], "orders.create": ["lostReply", "timeout"],
+            "orders.query": [{"orderStatus": "granted", "network": "online"}, "pending"], "ads.show": []}}}]}]})
+    assert qa_steps.check([tmp_path])["failures"] == []
 
 
 def test_extension_declares_project_keys_and_owned_phases(tmp_path):

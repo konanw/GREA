@@ -36,6 +36,9 @@
       "type": "string",
       "maxLength": 4096
     },
+    "platform": {
+      "$ref": "#/$defs/platform"
+    },
     "cases": {
       "type": "array",
       "items": {
@@ -300,6 +303,9 @@
           "type": "number",
           "minimum": 0,
           "maximum": 1
+        },
+        "platform": {
+          "$ref": "#/$defs/platform"
         }
       },
       "required": [
@@ -341,6 +347,9 @@
         "note": {
           "type": "string",
           "maxLength": 4096
+        },
+        "platform": {
+          "$ref": "#/$defs/platform"
         }
       },
       "required": [
@@ -624,6 +633,284 @@
         "flows"
       ],
       "additionalProperties": false
+    },
+    "platform": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "privacy": {
+          "enum": [
+            "notRequired",
+            "authorized",
+            "notAuthorized"
+          ]
+        },
+        "network": {
+          "enum": [
+            "online",
+            "offline"
+          ]
+        },
+        "results": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "privacy.state": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/platformOutcome"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/platformOutcome"
+                  },
+                  "maxItems": 200
+                }
+              ]
+            },
+            "privacy.request": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/platformOutcome"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/platformOutcome"
+                  },
+                  "maxItems": 200
+                }
+              ]
+            },
+            "login.login": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/platformOutcome"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/platformOutcome"
+                  },
+                  "maxItems": 200
+                }
+              ]
+            },
+            "payment.pay": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/platformOutcome"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/platformOutcome"
+                  },
+                  "maxItems": 200
+                }
+              ]
+            },
+            "ads.preload": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/platformOutcome"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/platformOutcome"
+                  },
+                  "maxItems": 200
+                }
+              ]
+            },
+            "ads.show": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/platformOutcome"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/platformOutcome"
+                  },
+                  "maxItems": 200
+                }
+              ]
+            },
+            "share.share": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/platformOutcome"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/platformOutcome"
+                  },
+                  "maxItems": 200
+                }
+              ]
+            },
+            "subscriptions.request": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/platformOutcome"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/platformOutcome"
+                  },
+                  "maxItems": 200
+                }
+              ]
+            },
+            "orders.create": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/platformOutcome"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/platformOutcome"
+                  },
+                  "maxItems": 200
+                }
+              ]
+            },
+            "orders.query": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/platformOutcome"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/platformOutcome"
+                  },
+                  "maxItems": 200
+                }
+              ]
+            },
+            "orders.list": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/platformOutcome"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/platformOutcome"
+                  },
+                  "maxItems": 200
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "platformOutcome": {
+      "oneOf": [
+        {
+          "enum": [
+            "ok",
+            "canceled",
+            "failed",
+            "offline",
+            "unavailable",
+            "unknown",
+            "timeout",
+            "hang",
+            "lostReply",
+            "pending",
+            "paid",
+            "granted",
+            "rejected",
+            "cancelled",
+            "expired"
+          ]
+        },
+        {
+          "type": "object",
+          "required": [
+            "status"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "canceled",
+                "failed",
+                "unavailable",
+                "unknown"
+              ]
+            },
+            "error": {
+              "enum": [
+                "none",
+                "userCanceled",
+                "callerCanceled",
+                "timedOut",
+                "network",
+                "notSupported",
+                "privacyNotAuthorized",
+                "notLoggedIn",
+                "busy",
+                "noFill",
+                "rateLimited",
+                "invalidArgument",
+                "resultUnknown",
+                "storage",
+                "channelError"
+              ]
+            },
+            "channelCode": {
+              "type": "string",
+              "maxLength": 4096
+            },
+            "message": {
+              "type": "string",
+              "maxLength": 4096
+            },
+            "network": {
+              "enum": [
+                "online",
+                "offline"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "orderStatus"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "orderStatus": {
+              "enum": [
+                "pending",
+                "paid",
+                "granted",
+                "rejected",
+                "cancelled",
+                "expired"
+              ]
+            },
+            "network": {
+              "enum": [
+                "online",
+                "offline"
+              ]
+            }
+          }
+        }
+      ]
     }
   }
 }
