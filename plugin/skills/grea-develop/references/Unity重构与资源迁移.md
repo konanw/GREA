@@ -133,7 +133,7 @@ Unity生成的YAML/meta可能含合法行尾空格；源码/文档格式检查�
 
 用 `grea workflow plan-workflow --mode refactor --target-engine unity` 读取工作顺序和证据要求。按同一已采用工程执行以下四步。
 
-1. 固定分支、启动入口和运行基线。用 `grea code inspect --project <Unity工程>` 记录 `assemblyDefinitions` 的引用与平台声明，以及每个脚本由最近的程序集声明决定的 `compileScope`。两项均是静态证据，实际编译和运行另行核对。按调用链确定规则、会话、显示和服务的 C# 所有者，记录仍在运行的兼容入口。移动运行脚本时保留 GUID、序列化类型和引擎调用顺序。存在 Creator 注册程序集时，可用 `grea code csharp-registration-layout --source <目录> --source-type <类型> --output-type <新类型> --families <映射JSON> --out <独立目录>` 在工程外按源注册名分区。映射是由 `Prefix` 和 `Directory` 字符串对象组成的数组，目录使用相对模块路径。工具保留初始化调用顺序，输出源指纹和方法映射。分区结果记录为兼容代码布局，原生化进度以实际切换到强类型所有者的调用为准。
+1. 固定分支、启动入口和运行基线。用 `grea code inspect --project <Unity工程>` 记录 `assemblyDefinitions` 的引用与平台声明，以及每个脚本由最近的程序集声明决定的 `compileScope`。两项均是静态证据，实际编译和运行另行核对。`Assets` 下没有脚本时返回 `not_checked`（退出码 3），不是通过。按调用链确定规则、会话、显示和服务的 C# 所有者，记录仍在运行的兼容入口。移动运行脚本时保留 GUID、序列化类型和引擎调用顺序。存在 Creator 注册程序集时，可用 `grea code csharp-registration-layout --source <目录> --source-type <类型> --output-type <新类型> --families <映射JSON> --out <独立目录>` 在工程外按源注册名分区。映射是由 `Prefix` 和 `Directory` 字符串对象组成的数组，目录使用相对模块路径。工具保留初始化调用顺序，输出源指纹和方法映射。分区结果记录为兼容代码布局，原生化进度以实际切换到强类型所有者的调用为准。
 2. 从同一候选构建目标 Player，使用用户指定范围的真实入口和隔离档案执行冒烟。每个检查记录可见入口、操作结果和适用的持久化回执。修复重构回归后重跑受影响链路。
 3. 把经过真实项目验证且与产品无关的判定、参数和安全边界提升为 GREA 工具，并把调用顺序写进工作流。项目专有映射、玩法和 QA 数据留在产品仓库。按[复盘规范与工具晋升](../../grea/references/复盘规范与工具晋升.md)验收通用工具。
 4. 以 Unity 原生引用、加载键、反射和编译合同识别中间产物。先保存文件和 `.meta` 指纹及回退路径，再清退已证实无运行消费者的条目，重建并复核相同冒烟出口。参与构建或动态加载的生成内容按运行依赖管理。

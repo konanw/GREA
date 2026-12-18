@@ -44,6 +44,26 @@ class DiagnosticsTests(unittest.TestCase):
             feature = diagnostics.collect(root, scopes=['Assets/App/Feature/'], refresh=False)
             self.assertEqual((feature['status'], feature['scopeErrors']), ('errors', 2))
 
+    def test_nothing_compiled_or_a_scope_without_files_is_not_a_pass(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            folder = root / 'GreaRewrite/.build/Empty'
+            folder.mkdir(parents=True)
+            (folder / 'Empty.csproj').write_text(_csproj('Empty', []), encoding='utf-8')
+            empty = diagnostics.collect(root, refresh=False)
+            self.assertEqual((empty['status'], empty['files']), ('not_checked', 0))
+            source = root / 'Assets/App/App.cs'
+            source.parent.mkdir(parents=True)
+            source.write_text('namespace A { class Fine { } }\n', encoding='utf-8')
+            folder = root / 'GreaRewrite/.build/App'
+            folder.mkdir(parents=True)
+            (folder / 'App.csproj').write_text(_csproj('App', [source]), encoding='utf-8')
+            self.assertEqual(diagnostics.collect(root, refresh=False)['status'], 'ok')
+            typo = diagnostics.collect(root, scopes=['Assets/Typo'], refresh=False)
+            self.assertEqual((typo['status'], typo['scopesWithoutFiles']), ('not_checked', ['Assets/Typo']))
+            some = diagnostics.collect(root, scopes=['Assets/App', 'Assets/Typo'], refresh=False)
+            self.assertEqual((some['status'], some['scopesWithoutFiles']), ('partial', ['Assets/Typo']))
+
 
 STUB_GATE = '''import pathlib
 root = pathlib.Path(__file__).resolve().parent.parent

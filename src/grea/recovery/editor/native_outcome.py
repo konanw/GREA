@@ -50,10 +50,22 @@ def source_gap(row):
     return row.get("code") == "SOURCE_GAPS" or row.get("origins") == ["source"]
 
 
+def draft_folder(row):
+    """A row about the importer's own scratch folder, which the Editor deletes when it quits."""
+    return row.get("code") == "NATIVE_FILE_CHANGED" and bool(DRAFT_META.fullmatch(str(row.get("location"))))
+
+
 def removed_draft(row, project):
     """The importer lists its own scratch folder and deletes it when the Editor quits, so it always reads as changed."""
-    place = str(row.get("location"))
-    return row.get("code") == "NATIVE_FILE_CHANGED" and bool(DRAFT_META.fullmatch(place)) and not (project / place).exists()
+    return draft_folder(row) and not (project / str(row.get("location"))).exists()
+
+
+def not_failed(row):
+    """A blocking row that this judgement does not count as a failed check, decided from the row alone.
+
+    The Editor verification has no project path; there a draft folder that still exists cannot be told apart, and
+    ``findings`` checks that it was really removed."""
+    return draft_folder(row) or source_gap(row) or row.get("code") in APPEARANCE
 
 
 def findings(verification, project, saved=None):

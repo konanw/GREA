@@ -79,7 +79,8 @@ def _check(args):
     found = sorted(name for name, row in checks.items() if row["status"] == "found")
     skipped = sorted(name for name, row in checks.items() if row["status"] == "not_checked")
     report = out / "conversion-check.json"
-    status = "partial" if found or skipped else "clean"
+    # Nothing of any kind to read is no pass; some checks without content are listed and make the result partial.
+    status = "not_checked" if len(skipped) == len(checks) else "partial" if found or skipped else "clean"
     write_json(report, dict(schemaVersion=1, status=status, project=str(project), projectWritten=False, found=found,
                             notChecked=skipped, checks=checks, native="not_run", visual="not_run"))
     return dict(status=status, report=str(report), found=found, notChecked=skipped, checks=checks, native="not_run")

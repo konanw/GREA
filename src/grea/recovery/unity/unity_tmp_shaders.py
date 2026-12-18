@@ -55,12 +55,13 @@ def replace(changes, package):
     resources = read_resources(package / RESOURCES)
     shaders = {NAME.search(content.decode("utf-8-sig"))[1]: content for name, (content, _) in resources.items()
                if name.endswith(".shader")}
-    records, left, writes = [], [], {}
+    records, left, writes, seen = [], [], {}, 0
     for path in sorted((changes.project / "Assets").rglob("*.shader")):
         raw = path.read_bytes()
         name = NAME.search(raw.decode("utf-8-sig", "replace"))
         if not name or not name[1].startswith("TextMeshPro/"):
             continue
+        seen += 1
         new = shaders.get(name[1])
         if new is None:
             left.append(dict(path=path.relative_to(changes.project).as_posix(), shader=name[1], reason="not-in-package"))
@@ -75,5 +76,5 @@ def replace(changes, package):
                 if resources[file][1]:
                     writes[Path(str(target) + ".meta")] = resources[file][1]
     added = [changes.replace(path, None, content) for path, content in writes.items()]
-    return dict(package=package.name, counts=dict(replaced=len(records), includesAdded=len(added), unresolved=len(left)),
+    return dict(package=package.name, shaders=seen, counts=dict(replaced=len(records), includesAdded=len(added), unresolved=len(left)),
                 records=records, added=added, unresolved=left)
