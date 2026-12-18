@@ -196,6 +196,14 @@ def test_one_forgotten_original_is_found_in_every_form_and_located(left, reader,
     assert (folder / seen["thumbnail"]).is_file() and (folder / row["thumbnail"]).is_file() and PATHS[left] in (folder / "index.html").read_text(encoding="utf-8")
 
 
+def test_of_files_with_one_name_only_the_unchanged_original_is_reported(reader, originals, tmp_path, capsys):
+    objects = [texture("plain", astc(originals["plain"])), texture("plain", astc(draw("new plain", (96, 96))))]
+    project = {**hashes(plain=originals["plain"]), "Assets/Shop/plain.png": "1" * 64}
+    report, code = gate(capsys, tmp_path, web_build(tmp_path / "build", reader.add(objects), project))
+    row, = report["residue"]
+    assert code == 1 and [place["sources"] for place in row["places"]] == [[PATHS["plain"]]] * 2
+
+
 def test_the_built_picture_is_found_even_when_the_project_file_was_saved_again(reader, originals, tmp_path, capsys):
     build = web_build(tmp_path / "build", reader.add(forms(originals)), {})
     report, code = gate(capsys, tmp_path, build)

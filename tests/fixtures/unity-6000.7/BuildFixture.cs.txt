@@ -1,0 +1,56 @@
+using System.IO;
+using UnityEditor;
+using UnityEditor.U2D;
+using UnityEngine;
+
+public class FixtureImport : AssetPostprocessor
+{
+    void OnPreprocessTexture()
+    {
+        var importer = (TextureImporter)assetImporter;
+        var name = Path.GetFileNameWithoutExtension(assetPath);
+        importer.textureType = TextureImporterType.Sprite;
+        importer.spriteImportMode = SpriteImportMode.Single;
+        importer.mipmapEnabled = false;
+        importer.alphaIsTransparency = true;
+        importer.SetPlatformTextureSettings(new TextureImporterPlatformSettings
+        {
+            name = "WebGL", overridden = true, maxTextureSize = name == "small" ? 64 : 2048,
+            format = name == "plain" ? TextureImporterFormat.RGBA32 : TextureImporterFormat.ASTC_6x6
+        });
+    }
+}
+
+public static class BuildFixture
+{
+    public static void Build()
+    {
+        EditorSettings.spritePackerMode = SpritePackerMode.SpriteAtlasV2;
+        const string path = "Assets/Fixture/Pack.spriteatlasv2";
+        var atlas = new SpriteAtlasAsset();
+        atlas.Add(new Object[] { AssetDatabase.LoadAssetAtPath<Object>("Assets/Fixture/Atlas") });
+        SpriteAtlasAsset.Save(atlas, path);
+        AssetDatabase.ImportAsset(path);
+        var importer = (SpriteAtlasImporter)AssetImporter.GetAtPath(path);
+        importer.includeInBuild = true;
+        var web = importer.GetPlatformSettings("WebGL");
+        web.overridden = true;
+        web.format = TextureImporterFormat.ASTC_6x6;
+        importer.SetPlatformSettings(web);
+        importer.SaveAndReimport();
+        var build = new[] { new AssetBundleBuild { assetBundleName = "fixture.bundle", assetNames = new[] {
+            "Assets/Fixture/plain.png", "Assets/Fixture/astc.png", "Assets/Fixture/small.png",
+            "Assets/Fixture/Atlas/one.png", "Assets/Fixture/Atlas/two.png", path } } };
+        Pack("trees", build, BuildAssetBundleOptions.ChunkBasedCompression);
+        Pack("no-trees", build, BuildAssetBundleOptions.ChunkBasedCompression | BuildAssetBundleOptions.DisableWriteTypeTree);
+        Pack("lzma", build, BuildAssetBundleOptions.None);
+        Pack("plain", build, BuildAssetBundleOptions.UncompressedAssetBundle);
+    }
+
+    static void Pack(string name, AssetBundleBuild[] build, BuildAssetBundleOptions options)
+    {
+        Directory.CreateDirectory("Bundles/" + name);
+        if (BuildPipeline.BuildAssetBundles("Bundles/" + name, build, options, BuildTarget.WebGL) == null)
+            throw new System.Exception(name);
+    }
+}

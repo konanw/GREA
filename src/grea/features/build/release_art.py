@@ -29,6 +29,7 @@ BUNDLES = (b"UnityFS\0", b"UnityWeb\0", b"UnityRaw\0")
 WEB_DATA = b"UnityWebData1.0\0"
 PICTURE_MAGIC = (b"\x89PNG", b"\xff\xd8\xff", b"GIF8", b"BM")
 PICTURE_NAMES = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".tga", ".ico")
+IL2CPP_METADATA = b"\xaf\x1b\xb1\xfa"
 HARMLESS = ("audio", "video", "font", "code", "native-code", "text", "shader")  # kinds that hold no pictures
 BUILTIN = ("unity default resources", "unity_builtin_extra")
 OTHER_TEXTURES = ("Cubemap", "Texture2DArray", "Texture3D", "CubemapArray")
@@ -64,18 +65,38 @@ def _too_new(facts):
     return f"GREA 还读不了 Unity {facts.get('unityRevision') or '（版本不明）'} 打出的这种文件" + (f"（{'，'.join(formats)}）" if formats else "")
 
 
-def _newer_entries(path):
-    """(name, facts) of the Unity containers inside a web data file that are newer than the reader."""
-    from grea.recovery.unity.unity_source_formats import MAX_BUNDLE_FORMAT, container_facts
+def _facts(source):
+    """What the header of a file or of its bytes says about the container."""
+    from grea.recovery.unity.unity_source_formats import container_facts
 
-    rows = []
-    with path.open("rb") as stream:
-        for name, offset, _ in artifact.data_entries(path) or ():
-            stream.seek(offset)
-            facts = container_facts(stream.read(256))
-            if (facts.get("bundleFormat") or 0) > MAX_BUNDLE_FORMAT:
-                rows.append((name, facts))
-    return rows
+    if isinstance(source, Path):
+        with source.open("rb") as stream:
+            return container_facts(stream.read(256))
+    return container_facts(source[:256])
+
+
+def _newer(facts):
+    from grea.recovery.unity.unity_source_formats import MAX_BUNDLE_FORMAT
+
+    return (facts.get("bundleFormat") or 0) > MAX_BUNDLE_FORMAT
+
+
+def _open(source, into=None):
+    """A Unity file as a UnityPy environment; ``into`` adds it to the environment of a file that refers to it."""
+    from grea.recovery.unity.unity_source_formats import UnsupportedUnitySource, load as open_unity
+
+    from . import unity_67_files
+
+    facts = _facts(source)
+    if _newer(facts):
+        if not unity_67_files.supported(facts):
+            raise UnsupportedUnitySource(facts, "this combination of formats was never verified")
+        return unity_67_files.open_file(source.read_bytes() if isinstance(source, Path) else source, into)
+    if into is None:
+        return open_unity(source)
+    with contextlib.redirect_stdout(sys.stderr):
+        into.load_file(str(source))
+    return into
 
 
 class Search:
@@ -124,6 +145,10 @@ class Search:
             # Variants of one picture score alike; the one called like the picture in the build is the likely source.
             original = next((key for key in keys if place.get("name") in self.library.names[key]), keys[0])
             self.found[original, mark.pixels] = how, score
+            # Files of one name in one data file cannot be told apart by the build's list; the unchanged original can.
+            own = [path for path in place.get("sources", ()) if self.unchanged.get(path.lower(), (None, None))[1] == original]
+            if own and len(own) < len(place["sources"]):
+                place = self.with_sources(place, own)
             self.hits[original, mark.pixels].append(dict(place, size=[mark.width, mark.height], picture=mark.pixels))
 
     def compare(self, mark):
@@ -145,6 +170,11 @@ class Search:
         elif _is_picture(name, head):
             self.image_file(name, path)
         else:
+            self.other_file(name, head)
+
+    def other_file(self, name, head):
+        """A file that is neither a Unity container nor a picture: known to hold no pictures, or not checked."""
+        if not head.startswith(IL2CPP_METADATA):
             kind = kind_of(name, head)
             if kind == "bundle" or kind == "archive":
                 self.unread(name, "扩展名是资源包，内容却不是可读的 Unity 格式，可能经过加密或压缩" if kind == "bundle" else "压缩文件，里面的内容没有检查")
@@ -161,18 +191,15 @@ class Search:
 
     def unity(self, name, source, needed=None):
         """Textures and cut-out sprites of one Unity file. Sprites whose atlas lies in another file wait for it."""
-        from grea.recovery.unity.unity_source_formats import UnsupportedUnitySource, load as open_unity
+        from grea.recovery.unity.unity_source_formats import UnsupportedUnitySource
 
-        if isinstance(source, Path) and (newer := _newer_entries(source)):
-            for entry, facts in newer:
-                self.unread(f"{name}/{entry}", _too_new(facts))
+        if isinstance(source, Path) and _facts(source)["container"] == "UnityWebData1.0" and self.newer_web_data(name, source):
             return None
         try:
-            env = open_unity(source)
+            env = _open(source)
             own = {id(file) for file in self.members(env.file)}
             for other in sorted(needed or ()):
-                with contextlib.redirect_stdout(sys.stderr):
-                    env.load_file(str(other))
+                _open(other, env)
         except UnsupportedUnitySource as error:
             return self.unread(name, _too_new(error.facts))
         except Exception as error:  # the reader raises what it meets in a damaged file
@@ -182,9 +209,12 @@ class Search:
         atlases = {}
         for obj in env.objects:
             if obj.type.name == "SpriteAtlas":
-                with contextlib.suppress(Exception):
+                try:
                     atlas = obj.read()
                     atlases.update({str(key): (atlas.m_Name, data) for key, data in atlas.m_RenderDataMap})
+                except Exception as error:
+                    if needed is None:
+                        self.unread(name, "图集读不出：" + _reason(error))
         if needed is None:
             if isinstance(source, Path):
                 self.serialized.update({file.name.lower(): source for file in self.members(env.file)})
@@ -205,6 +235,24 @@ class Search:
                 self.waiting.append((name, source, wanted))
             else:
                 self.unread(name, f"{len(waiting)} 个精灵的图集不在这个文件里")
+
+    def newer_web_data(self, name, path):
+        """Look at the files inside a web data file one by one when its Unity container is newer than UnityPy's format.
+        False for an older one, which UnityPy opens as a whole."""
+        rows = []
+        with path.open("rb") as stream:
+            for entry, offset, size in artifact.data_entries(path) or ():
+                stream.seek(offset)
+                rows.append((entry, offset, size, stream.read(min(size, 4096))))
+            if not any(_newer(_facts(head)) for *_, head in rows):
+                return False
+            for entry, offset, size, head in rows:
+                if head.startswith(BUNDLES):
+                    stream.seek(offset)
+                    self.unity(f"{name}/{entry}", stream.read(size))
+                elif head and entry.rsplit("/", 1)[-1] not in BUILTIN:
+                    self.other_file(f"{name}/{entry}", head)
+        return True
 
     @staticmethod
     def members(file):
@@ -231,11 +279,11 @@ class Search:
         path, original = self.unchanged.get(place.get("loadPath", "").lower(), (None, None))
         if original:
             self.direct[original].append(dict(place, sources=[path]))
-        if sources:
-            place["sources"] = sources
-            if scenes := sorted({scene for path in sources for scene in self.usage.get(path, ())}):
-                place["scenes"] = scenes
-        return place
+        return self.with_sources(place, sources) if sources else place
+
+    def with_sources(self, place, sources):
+        scenes = sorted({scene for path in sources for scene in self.usage.get(path, ())})
+        return dict({key: value for key, value in place.items() if key != "scenes"}, sources=sources, **({"scenes": scenes} if scenes else {}))
 
     def texture(self, name, obj):
         title = None
