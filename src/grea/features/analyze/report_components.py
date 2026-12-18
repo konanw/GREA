@@ -224,7 +224,7 @@ a.source{color:var(--accent-ink);text-decoration:none}a.source:hover{text-decora
 .appendix-head{margin-top:64px;padding-top:26px;border-top:2px solid var(--line)}.appendix-head h2{font-size:22px}
 .appendix-head p{margin:0;color:var(--muted)}section.appendix h2{font-size:17px}section.appendix{margin-top:34px}
 .nav .group-label{display:block;font-size:11.5px;letter-spacing:.06em;color:var(--faint);margin:16px 0 4px 12px;padding:0;border:0}
-.nav a.group-label:hover{background:none}
+.nav a.group-label:hover,.nav a.group-label.active{background:none;box-shadow:none}
 .notice{border:1px solid var(--s4);border-left-width:4px;border-radius:var(--radius);background:var(--surface);padding:16px 20px;box-shadow:var(--shadow)}
 .notice b.title{display:block;font-size:16px;margin-bottom:6px}.notice ol{margin:8px 0 0;padding-left:20px}.notice li{margin:5px 0}
 .notice code{font:12.5px/1.6 MONO;background:var(--raised);padding:1px 6px;border-radius:5px;word-break:break-all}
