@@ -13,6 +13,7 @@ from jsonschema import Draft202012Validator
 from grea.contracts.analysis_gameplay import ANIMATIONS_DOCUMENT, EVIDENCE_DOCUMENT, JUDGMENTS_DOCUMENT, TERMS_DOCUMENT
 from grea.features.analyze import loops
 from grea.features.analyze.gameplay import TERMS, load_terms
+from grea.features.analyze.judgments import check
 
 from . import samples
 from .test_analysis import check_folder, grea
@@ -100,6 +101,44 @@ class Loops(unittest.TestCase):
             with self.subTest(left=left, middle=middle, right=right):
                 self.assertIsNone(loops.problem("resourceLoop", spec))
                 self.check(loops.resources(spec)[0], left + middle + right)
+
+    def test_every_broken_diagram_is_named(self):
+        """What the analyst can get wrong, and the words of the message that says it."""
+        play, resource = JUDGMENTS["playLoop"], JUDGMENTS["resourceLoop"]
+        self.assertIsNone(loops.problem("playLoop", play))
+        self.assertIsNone(loops.problem("resourceLoop", resource))
+
+        def node(id, kind):
+            return dict(id=id, name=id, kind=kind)
+
+        def outer(count):
+            rows = [f"o{index}" for index in range(count)]
+            return dict(nodes=play["nodes"][:3] + [node(id, "outer") for id in rows], links=[{"from": id, "to": "grow"} for id in rows])
+
+        cases = (
+            ("playLoop", dict(play, nodes=play["nodes"] + [play["nodes"][0]]), "share an id"),
+            ("playLoop", dict(play, links=play["links"] + [{"from": "arena", "to": "shop"}]), "does not exist: shop"),
+            ("playLoop", dict(play, nodes=play["nodes"][1:], links=play["links"][1:]), "3 to 8 core nodes"),
+            ("playLoop", dict(play, nodes=play["nodes"] + [node(f"c{index}", "core") for index in range(6)]), "3 to 8 core nodes"),
+            ("playLoop", outer(loops.OUTER + 1), "At most 10 outer nodes"),
+            ("playLoop", dict(play, links=play["links"][:2]), "arena has no link back"),
+            ("resourceLoop", dict(resource, links=resource["links"] + [{"from": "gem", "to": "stage", "kind": "produce"}]), "produce link cannot join gem and stage"),
+            ("resourceLoop", dict(resource, links=resource["links"] + [{"from": "draw", "to": "charge", "kind": "back"}]), "back link cannot join"),
+            ("resourceLoop", dict(resource, nodes=[row for row in resource["nodes"] if row["kind"] != "sink"], links=resource["links"][:3]), "nodes of kind sink"),
+            ("resourceLoop", dict(resource, nodes=resource["nodes"] + [node(f"r{index}", "resource") for index in range(9)]), "nodes of kind resource"),
+            ("resourceLoop", dict(resource, nodes=resource["nodes"] + [node("idle", "play")]), "without a link: idle"))
+        for name, spec, words in cases:
+            with self.subTest(words):
+                self.assertIn(words, loops.problem(name, spec) or "nothing wrong")
+                with self.assertRaisesRegex(Exception, re.escape(words)) as raised:
+                    check(dict(JUDGMENTS, **{name: spec}))
+                self.assertIn("LOOP_INVALID", repr(vars(raised.exception)) + str(raised.exception))
+
+    def test_the_example_of_the_skill_is_valid(self):
+        text = (samples.ROOT / "plugin/skills/grea-analyze/references/玩法美术与商业化分析.md").read_text(encoding="utf-8")
+        example = json.loads(text[text.index("```json") + 7:text.index("```", text.index("```json") + 7)])
+        check(example)
+        self.assertTrue({"overview", "playLoop", "resourceLoop"} <= set(example))
 
     def test_long_names_are_cut(self):
         self.assertEqual(loops.wrap("一二三四五六七八", 48, 12), ["一二三四", "五六七八"])
