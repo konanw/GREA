@@ -85,6 +85,14 @@ uv run grea workflow analyze --source ./game.apk --output outputs/game-analysis
 
 The source can be an APK, an XAPK, a plain wxapkg or an unpacked folder. The package is only read, never unpacked. `product.path` in the receipt is `report.html`: one file with embedded pictures that needs no network and opens in any browser. Every conclusion says whether it is a fact, an inference or unknown, and links to its location in the package in the evidence appendix. A quantity that cannot be read is shown as unknown with the reason, never as 0.
 
+Most assets of a mini game are downloaded from a server after it starts. Give the downloaded files as well and the remote bundles are counted exactly from their configs: `--remote` takes the WeChat `gamecaches` folder, a JSON index of `url` and `path`, or a CDN mirror folder, and can be repeated:
+
+```sh
+uv run grea workflow analyze --source ./packages --remote ./gamecaches --output outputs/game-analysis
+```
+
+The report also analyses the game's own code: the number and size of its classes, a list of systems derived from the class names, the network layer and the number of messages, and the platform APIs and third-party libraries it calls. What the engine itself brings is named once, with the engine. The report states conclusions only; what was not covered is summed up at the end with the reason and the material that would cover it. How each conclusion was derived, and where its evidence is, stays in `analysis.json`.
+
 Unity and Cocos Creator are counted in full; LayaAir and Egret are only identified for now. Unity counts come from the object tables of the asset files without reading object contents, so the number of UI texts is unknown. An encrypted WeChat package stops with the command that decrypts it.
 
 You can also run the two steps on their own, or add your analysis judgments to the report:
