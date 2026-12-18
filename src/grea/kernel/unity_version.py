@@ -38,7 +38,7 @@ PROJECT_VERSION_TEXT = f"m_EditorVersion: {UNITY_EDITOR}\n"
 PROJECT_VERSION_ERROR = "UNITY_PROJECT_VERSION"
 """Code of the failure for a project saved with another Unity version."""
 
-LAST_GREA_FOR = {"6000.6.2f1": "2.1.x"}
+LAST_GREA_FOR = {"6000.6.2f1": "2.2.x"}
 """Unity Editor GREA used to target -> the last GREA release line that supports it."""
 
 _VERSION = re.compile(r"^m_EditorVersion: *(\S+)", re.M)
