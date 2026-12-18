@@ -5,7 +5,7 @@ from pathlib import Path
 from grea.kernel.errors import fail
 
 STEP_NAMES = {"to-project": ("convert", "import", "check"), "to-player": ("copy", "build", "package", "smoke", "suite"),
-              "analyze": ("scan", "report")}
+              "analyze": ("scan", "captures", "report")}
 
 
 def step_names():

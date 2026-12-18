@@ -760,11 +760,52 @@
             "enum": [
               "not_run",
               "ok",
-              "partial"
+              "partial",
+              "not_checked",
+              "not_covered",
+              "blocked"
             ]
           },
           "path": {
             "type": "string"
+          },
+          "reason": {
+            "type": "object",
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "details": {},
+              "command": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "summary": {
+            "type": "object",
+            "additionalProperties": {
+              "type": [
+                "integer",
+                "number",
+                "string",
+                "boolean"
+              ]
+            }
           }
         }
       }

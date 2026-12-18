@@ -1,0 +1,352 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "grea-analysis-prefab-shots/1",
+  "type": "object",
+  "required": [
+    "contract",
+    "greaVersion",
+    "status",
+    "generatedUtc",
+    "shots"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "contract": {
+      "const": "grea-analysis-prefab-shots/1"
+    },
+    "greaVersion": {
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "ok",
+        "partial",
+        "not_checked"
+      ]
+    },
+    "generatedUtc": {
+      "type": "string"
+    },
+    "followUps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "details": {},
+          "command": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "limitations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "canvas": {
+      "type": "object",
+      "required": [
+        "size"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "size": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "reference": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "minItems": 2,
+          "maxItems": 2
+        }
+      }
+    },
+    "project": {
+      "type": "object",
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "copy": {
+          "enum": [
+            "clone",
+            "copy"
+          ]
+        },
+        "kept": {
+          "type": "boolean"
+        }
+      }
+    },
+    "shots": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "status"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "image": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "failed"
+            ]
+          },
+          "prefab": {
+            "type": "string"
+          },
+          "size": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "opaqueShare": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "error": {
+            "type": "object",
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "details": {},
+              "command": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "rank": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "key": {
+            "type": "boolean"
+          },
+          "score": {
+            "type": "number"
+          },
+          "nodes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "missingScripts": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "bounds": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 4,
+            "maxItems": 4
+          },
+          "texts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "feature": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "number",
+            "minimum": 0
+          },
+          "spread": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "band": {
+            "enum": [
+              "top",
+              "bottom"
+            ]
+          }
+        }
+      }
+    },
+    "features": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/feature"
+      }
+    },
+    "selection": {
+      "type": "object",
+      "required": [],
+      "additionalProperties": false,
+      "properties": {
+        "windows": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "every": {
+          "type": "boolean"
+        },
+        "recording": {
+          "type": "boolean"
+        }
+      }
+    },
+    "coreMissing": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "login",
+          "mainCity",
+          "navBar"
+        ]
+      }
+    },
+    "timings": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "number"
+      }
+    }
+  },
+  "$defs": {
+    "feature": {
+      "type": "object",
+      "required": [
+        "feature",
+        "system",
+        "prefabs",
+        "selected"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "feature": {
+          "type": "string"
+        },
+        "system": {
+          "type": "string"
+        },
+        "prefabs": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "main": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "best": {
+          "type": "string"
+        },
+        "score": {
+          "type": "number"
+        },
+        "selected": {
+          "type": "boolean"
+        },
+        "role": {
+          "enum": [
+            "login",
+            "mainCity",
+            "navBar"
+          ]
+        },
+        "why": {
+          "type": "string"
+        },
+        "seen": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "replaced": {
+          "type": "string"
+        },
+        "reason": {
+          "enum": [
+            "limit",
+            "noCredibleMain",
+            "emptyOnly"
+          ]
+        },
+        "classes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "doubts": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "replacedEmpty",
+              "subFolder",
+              "subWindowName"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

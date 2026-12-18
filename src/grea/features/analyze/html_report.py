@@ -59,6 +59,7 @@ class Section:
     icon: str = "info"
     lede: str = ""
     cls: str = ""
+    files: dict = field(default_factory=dict)  # pictures and pages of the section, path below the report folder -> bytes
 
 
 def e(value):
@@ -436,9 +437,20 @@ def judgments(analysis, evidence):
     return Section("judgments", "分析判断", ui.card("".join(parts)), md, icon="message")
 
 
-def not_covered(analysis, evidence):
+def captures(found):
+    """The interface pictures and recording section, from the results of ``analyze captures`` (see captures_report)."""
+    from .captures_report import render
+
+    body, md, files, gaps = render(found)
+    return (Section("captures", LATER["captures"], body, md, icon="image", files=files) if body else None), gaps
+
+
+def not_covered(analysis, evidence, extra=()):
     rows = list((analysis or {}).get("coverage") or [])
+    rows += [dict(item=item, reason=reason, need=need) for item, reason, need in extra]
     for key, title in LATER.items():
+        if key == "captures" and extra:
+            continue
         if analysis and ((analysis.get("sections") or {}).get(key, {}).get("status", "not_run") == "not_run"):
             rows.append(dict(item=title, reason="属于后续分析阶段，本次没有运行", need=""))
     if evidence and not analysis:
@@ -454,14 +466,25 @@ def not_covered(analysis, evidence):
 SECTIONS = [overview, platform, stack, game, scale, judgments, not_covered]
 
 
-def sections(analysis=None, evidence=None):
-    return [section for section in (render(analysis, evidence) for render in SECTIONS) if section]
+def sections(analysis=None, evidence=None, found=None):
+    """The sections in order. ``found``: the interface pictures and recording results, shown before the analyst's
+    judgments; what they did not cover joins the closing list."""
+    rendered, extra = [], []
+    for render in SECTIONS:
+        if render is judgments and found:
+            section, extra = captures(found)
+            if section:
+                rendered.append(section)
+        section = not_covered(analysis, evidence, extra) if render is not_covered else render(analysis, evidence)
+        if section:
+            rendered.append(section)
+    return rendered
 
 
-def page(analysis=None, evidence=None):
+def page(analysis=None, evidence=None, found=None, rendered=None):
     """index.html of the report folder."""
     title, _ = heading(analysis, evidence)
-    rendered = sections(analysis, evidence)
+    rendered = rendered if rendered is not None else sections(analysis, evidence, found)
     body = [head(analysis, evidence)]
     body += [ui.section(row.id, row.title, row.html, row.lede, row.cls) for row in rendered]
     if analysis:
@@ -470,10 +493,10 @@ def page(analysis=None, evidence=None):
     return ui.page(f"{title} · GREA 分析报告", [(row.id, row.title, row.icon) for row in rendered], "".join(body))
 
 
-def markdown(analysis=None, evidence=None):
+def markdown(analysis=None, evidence=None, found=None, rendered=None):
     title, _ = heading(analysis, evidence)
     lines = [f"# {title}", ""]
-    for section in sections(analysis, evidence):
+    for section in rendered if rendered is not None else sections(analysis, evidence, found):
         lines += [f"## {section.title}", "", *section.markdown]
     if analysis:
         lines += ["## 运行信息", "", f"GREA {analysis['greaVersion']} · 生成于 {analysis['generatedUtc']} · 来源 "
@@ -481,20 +504,23 @@ def markdown(analysis=None, evidence=None):
     return "\n".join(lines).rstrip() + "\n"
 
 
-def files(analysis=None, evidence=None):
+def files(analysis=None, evidence=None, found=None, rendered=None):
     """Every file of the report folder, relative path -> bytes."""
-    result = {"index.html": page(analysis, evidence).encode(), **ui.assets()}
+    rendered = rendered if rendered is not None else sections(analysis, evidence, found)
+    result = {"index.html": page(analysis, evidence, rendered=rendered).encode(), **ui.assets()}
+    for section in rendered:
+        result.update(section.files)
     for row in (analysis or {}).get("media", []):
         if row["kind"] == "icon":
             result["assets/icon.png"] = base64.b64decode(row["data"])
     return result
 
 
-def write_folder(output, analysis=None, evidence=None):
+def write_folder(output, analysis=None, evidence=None, found=None, rendered=None):
     """Write report/ and report.zip below ``output``; returns their paths."""
     output = Path(output)
     folder = output / "report"
-    content = files(analysis, evidence)
+    content = files(analysis, evidence, found, rendered)
     for name, data in content.items():
         path = folder / name
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -506,9 +532,11 @@ def write_folder(output, analysis=None, evidence=None):
     return dict(index=str(folder / "index.html"), folder=str(folder), zip=str(archive))
 
 
-def write(output, analysis=None, evidence=None):
-    """Write report/, report.zip and report.md below ``output``; returns their paths."""
-    paths = write_folder(output, analysis, evidence)
+def write(output, analysis=None, evidence=None, found=None):
+    """Write report/, report.zip and report.md below ``output``; returns their paths. ``found``: the interface
+    pictures and recording results (``captures_report.load``)."""
+    rendered = sections(analysis, evidence, found)
+    paths = write_folder(output, analysis, evidence, found, rendered)
     path = Path(output) / "report.md"
-    path.write_text(markdown(analysis, evidence), encoding="utf-8", newline="\n")
+    path.write_text(markdown(analysis, evidence, rendered=rendered), encoding="utf-8", newline="\n")
     return dict(paths, markdown=str(path))

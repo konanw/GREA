@@ -15,6 +15,8 @@ RULES_FILENAME = "analysis-rules.schema.json"
 # not_checked: nothing analysable was found. blocked: the package must be prepared first, for example decrypted.
 STATUS = ("ok", "partial", "not_checked", "blocked")
 EXIT = {"ok": 0, "partial": 1, "not_checked": 3, "blocked": 3}
+# A later phase may also not have run, or not cover the engine (for example interface pictures of a LayaAir game).
+SECTION_STATUS = ("not_run", "ok", "partial", "not_checked", "not_covered", "blocked")
 BASIS = ("fact", "inference", "unknown")
 METRIC_BASIS = ("exact", "estimate", "unknown")
 CONFIDENCE = ("high", "medium", "low")
@@ -96,9 +98,11 @@ DOCUMENT = {
                                                  kind={"enum": ["icon", "screenshot"]}, mime=_TEXT, data=_TEXT,
                                                  evidence=_IDS)},
         limitations={"type": "array", "items": _TEXT},
-        # Later phases of the analysis add their results here; until then they are not_run.
-        sections={"type": "object", "additionalProperties": closed(["status"], status={"enum": ["not_run", "ok", "partial"]},
-                                                                   path=_TEXT)},
+        # Later phases of the analysis add their results here; until then they are not_run. path is relative to this
+        # document and names the phase's own result; summary holds its headline counts.
+        sections={"type": "object", "additionalProperties": closed(
+            ["status"], status={"enum": list(SECTION_STATUS)}, path=_TEXT, reason=_ISSUE,
+            summary={"type": "object", "additionalProperties": {"type": ["integer", "number", "string", "boolean"]}})},
     ),
 }
 
