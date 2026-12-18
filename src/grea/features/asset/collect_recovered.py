@@ -5,6 +5,7 @@ from pathlib import Path
 
 from grea.kernel.io import new_output, safe
 from .recovered_layout import inventory
+from grea.kernel.unity_version import require_project
 
 
 def collect(args):
@@ -37,6 +38,7 @@ def collect(args):
         path = out/'inventory.tsv'
         env = dict(os.environ, GREA_ASSET_INVENTORY=str(path),
                    GREA_LAYOUT_HELPER=probe.relative_to(project).as_posix())
+        require_project(project)
         run = subprocess.run([str(editor), '-batchmode', '-nographics', '-quit', '-projectPath', str(project),
                         '-executeMethod', 'Grea.AssetLayout.Inventory.Run', '-logFile', str(out/'unity.log')],
                        env=env, timeout=args.budget_seconds)

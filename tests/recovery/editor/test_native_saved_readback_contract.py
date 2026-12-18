@@ -58,3 +58,24 @@ def test_saved_producer_pins_bind_the_actual_owned_plan_and_original_manifest():
         result=saved_readback_admission(rb,expected_plan_sha256=plan,expected_source_manifest_sha256=source)
         assert not result['valid']
         assert any(row['code']=='NATIVE_READBACK_PLAN_IDENTITY_INVALID'for row in result['issues'])
+
+
+FONT = 'Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF.asset'
+
+
+def test_package_font_assets_are_not_held_to_their_saved_bytes():
+    rb=observation();rb['nativeFiles'].append(dict(path=FONT,sha256='b'*64))
+    result=saved_readback_admission(rb)
+    assert result['valid'] and result['volatileFiles']==[FONT]
+    assert result['nativeFiles']=={'Assets/Native.prefab':'a'*64}
+
+
+def test_only_a_dynamic_package_font_counts_as_rewritten(tmp_path):
+    from grea.recovery.editor.native_readback_contract import volatile_native_file
+    font=tmp_path.joinpath(*FONT.split('/'));font.parent.mkdir(parents=True)
+    assert volatile_native_file(FONT) and not volatile_native_file('Assets/Game/Fonts/Shop.asset')
+    assert not volatile_native_file(FONT,tmp_path)
+    font.write_bytes(b'MonoBehaviour:\n  m_AtlasPopulationMode: 0\n')
+    assert not volatile_native_file(FONT,tmp_path)
+    font.write_bytes(b'MonoBehaviour:\n  m_AtlasPopulationMode: 1\n')
+    assert volatile_native_file(FONT,tmp_path)

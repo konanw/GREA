@@ -9,7 +9,7 @@ from grea.recovery.providers.assetripper import fingerprint
 from grea.recovery.sources.compiled import fail
 from grea.recovery.layout.standard import find_analysis, find_output_paths
 from grea.kernel.legacy_names import IDENTITY_SALT
-from grea.kernel.unity_version import UGUI_VERSION, UNITY_EDITOR
+from grea.kernel.unity_version import UGUI_VERSION, UNITY_EDITOR, require_project
 
 LIMIT=128*1024**2
 
@@ -308,6 +308,7 @@ def execute(preparation,output,editor,budget_seconds,deadline_utc,window_end_utc
         for number in (signal.SIGINT,signal.SIGTERM):handlers[number]=signal.getsignal(number);signal.signal(number,lambda number,frame:interrupted.append(number))
         with (out/'console.log').open('wb')as log:
             (out/'console.log').chmod(0o600);(out/'editor.log').touch(mode=0o600)
+            require_project(root, fail)
             child=subprocess.Popen([str(executable),'-batchmode','-nographics','-projectPath',str(root),'-executeMethod',spec['method'],'-logFile',str(out/'editor.log')],cwd=root,stdout=log,stderr=subprocess.STDOUT)
             result.update(processStarted=True,processExited=False,pid=child.pid);write_json(out/'execution-result.json',result)
             while child.poll()is None:

@@ -13,6 +13,7 @@ from .context import inspect
 from .unity import VERSION, identity, asset_path, editor_path
 from .adoption import native_lock
 from .asset_names import validate_destination
+from grea.kernel.unity_version import require_project
 
 HELPER_ROOT = 'Assets/GreaDevelopmentBatchTools'
 SCENE_BUILD_SETTINGS = 'ProjectSettings/EditorBuildSettings.asset'
@@ -461,6 +462,7 @@ def check_plan(path,expected):
 def launch(editor,project,stage,job,timeout):
     if type(timeout)is not int or not 1<=timeout<=1200:fail('BATCH_TIMEOUT_BUDGET','timeout','1..1200 seconds required')
     write_json(stage/'native-job.json',job)
+    require_project(project)
     args=[str(editor),'-batchmode','-nographics','-projectPath',str(project),'-executeMethod','GreaDevelopmentBatch.Run','-logFile',str(stage/'editor.log')]
     from .native_environment import editor_environment
     env=editor_environment('GREA_DEVELOPMENT_BATCH_JOB',stage/'native-job.json')

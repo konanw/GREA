@@ -18,6 +18,7 @@ from grea.kernel.io import encoded, load, new_output, read, sha, write_json
 from ..native_environment import editor_environment
 from ..unity import VERSION, editor_path
 from . import artifact, workspace as copies
+from grea.kernel.unity_version import require_project
 
 TARGET = Path(__file__).resolve().parent.parent / "targets/GreaReleaseBuild.cs"
 OVERLAY = "Assets/GreaRelease"
@@ -100,6 +101,7 @@ def stop(process):
 
 
 def run_editor(editor, workspace, job, log, timeout):
+    require_project(workspace)
     command = [str(editor), "-batchmode", "-nographics", "-projectPath", str(workspace), "-buildTarget", "WebGL",
                "-executeMethod", "GreaReleaseBuild.Run", "-logFile", str(log)]
     with exit_on_terminate(), log.with_name("unity-console.log").open("wb") as console:

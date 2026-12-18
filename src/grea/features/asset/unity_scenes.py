@@ -11,6 +11,7 @@ import re
 import subprocess
 from pathlib import Path
 from grea.kernel.io import safe, new_output
+from grea.kernel.unity_version import require_project
 
 
 def native_version_reorder(before,after):
@@ -116,6 +117,7 @@ def verify(args):
         for folder in reversed(created):folder.mkdir()
         probe.write_bytes(template)
         with (out/'process.log').open('wb') as log:
+            require_project(project)
             r=subprocess.run([str(editor),'-batchmode','-projectPath',str(project),'-executeMethod','Grea.SceneRecovery.SceneReadback.Run','-logFile',str(out/'unity.log')],env=dict(os.environ,GREA_SCENE_OUT=str(out),GREA_SCENE_PHASE=args.phase),stdout=log,stderr=subprocess.STDOUT,timeout=args.budget_seconds)
         if r.returncode:raise ValueError('Native scene validation failed: '+str(out))
         result=json.loads((out/'result.json').read_bytes())

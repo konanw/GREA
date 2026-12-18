@@ -2,10 +2,11 @@ import argparse,hashlib,json,subprocess
 from pathlib import Path
 import pytest
 from grea.features.code import native_validation as mod
+from grea.kernel.unity_version import PROJECT_VERSION_TEXT
 
 
 def request(tmp_path):
-    project=tmp_path/'Unity';(project/'ProjectSettings').mkdir(parents=True);(project/'ProjectSettings/ProjectVersion.txt').write_text('6000.6.2f1');(project/'Assets/Game/Editor').mkdir(parents=True);(project/'Assets/Game/Scripts').mkdir();(project/'Assets/Game/Scripts/Owner.cs').write_text('class Owner {}');editor=tmp_path/'UnityEditor';editor.write_text('fake');fixture=tmp_path/'Probe.cs';fixture.write_text('class Probe {}');pin=lambda p:dict(path=str(p),sha256=hashlib.sha256(p.read_bytes()).hexdigest());spec=dict(schemaVersion=1,editor=pin(editor),executeMethod='Probe.Run',fixtures=[dict(source=pin(fixture),asset='Assets/Game/Editor/Probe.cs')],expectedResult=dict(passed=True,playMode=True));p=tmp_path/'request.json';p.write_text(json.dumps(spec));return project,spec,p
+    project=tmp_path/'Unity';(project/'ProjectSettings').mkdir(parents=True);(project/'ProjectSettings/ProjectVersion.txt').write_text(PROJECT_VERSION_TEXT);(project/'Assets/Game/Editor').mkdir(parents=True);(project/'Assets/Game/Scripts').mkdir();(project/'Assets/Game/Scripts/Owner.cs').write_text('class Owner {}');editor=tmp_path/'UnityEditor';editor.write_text('fake');fixture=tmp_path/'Probe.cs';fixture.write_text('class Probe {}');pin=lambda p:dict(path=str(p),sha256=hashlib.sha256(p.read_bytes()).hexdigest());spec=dict(schemaVersion=1,editor=pin(editor),executeMethod='Probe.Run',fixtures=[dict(source=pin(fixture),asset='Assets/Game/Editor/Probe.cs')],expectedResult=dict(passed=True,playMode=True));p=tmp_path/'request.json';p.write_text(json.dumps(spec));return project,spec,p
 
 
 def arguments(tmp_path,project,p):return argparse.Namespace(project=str(project),manifest=str(p),expected_manifest=hashlib.sha256(p.read_bytes()).hexdigest(),output=str(tmp_path/'result'))

@@ -6,6 +6,21 @@ from grea.recovery.unity.unity_verification_contract import NATIVE_IMPORT_STATUS
 from grea.kernel.unity_version import UNITY_EDITOR
 
 _UNSET=object()
+# TMP Essential Resources come from the ugui package, not from the conversion. Since ugui 2.7 their font assets are
+# dynamic: Unity adds glyphs and saves the asset again after the readback, so their bytes are no stable record.
+_PACKAGE_FONT=re.compile(r'Assets/TextMesh Pro/Resources/Fonts & Materials/[^/]+\.asset')
+_DYNAMIC_FONT=re.compile(rb'^  m_AtlasPopulationMode: 1\s*$',re.M)
+
+
+def volatile_native_file(path, root=None):
+    """Whether Unity may rewrite this saved file after the readback; with ``root``, also that it is such a file now."""
+    if not isinstance(path,str) or not _PACKAGE_FONT.fullmatch(path):
+        return False
+    if root is None:
+        return True
+    file=PurePosixPath(path)
+    current=root.joinpath(*file.parts)
+    return current.is_file() and bool(_DYNAMIC_FONT.search(current.read_bytes()[:1<<20]))
 
 
 def saved_readback_admission(readback, *, gallery=False, expected_plan_sha256=_UNSET, expected_source_manifest_sha256=_UNSET):
@@ -38,7 +53,7 @@ def saved_readback_admission(readback, *, gallery=False, expected_plan_sha256=_U
         if expected is not _UNSET and (not isinstance(expected,str)or re.fullmatch(r'[0-9a-f]{64}',expected)is None
                 or readback.get(field)!=expected):
             issue('NATIVE_READBACK_PLAN_IDENTITY_INVALID',field,'Saved observation must match the current owned import plan and source manifest pins')
-    native={}
+    native={};volatile=[]
     rows=readback.get('nativeFiles')
     if not isinstance(rows,list)or not rows:
         issue('NATIVE_FILE_INVENTORY_INVALID','nativeFiles','A nonempty saved native file inventory is required')
@@ -53,6 +68,9 @@ def saved_readback_admission(readback, *, gallery=False, expected_plan_sha256=_U
                     or re.fullmatch(r'[0-9a-f]{64}',digest)is None):
                 issue('NATIVE_FILE_INVENTORY_INVALID',f'nativeFiles[{index}]','Unique canonical Assets path and lowercase SHA256 required')
                 continue
+            if volatile_native_file(path):
+                volatile.append(path)
+                continue
             native[path]=digest
-    return dict(valid=not issues,issues=issues,nativeFiles=native,
+    return dict(valid=not issues,issues=issues,nativeFiles=native,volatileFiles=volatile,
                 scope='resource-gallery'if gallery else'saved-source-node-subset')

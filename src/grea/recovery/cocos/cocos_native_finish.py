@@ -4,6 +4,7 @@ from grea.recovery.io import safe, inside, read, load, sha, new_output, write_js
 from grea.recovery.targets.unity_namespaces import generated_source
 from grea.recovery.sources.compiled import fail
 from grea.recovery.layout.standard import find_analysis, analysis_rel, find_output_paths
+from grea.kernel.unity_version import require_project
 
 
 def finish_helper(root):
@@ -100,6 +101,7 @@ def execute(candidate,preparation,output,editor,expected_manifest,budget_seconds
         for number in (signal.SIGINT,signal.SIGTERM):handlers[number]=signal.getsignal(number);signal.signal(number,signal_handler)
         with (out/'console.log').open('wb')as log:
             (out/'console.log').chmod(0o600);(out/'editor.log').touch(mode=0o600)
+            require_project(root, fail)
             child=subprocess.Popen([str(executable),'-batchmode','-projectPath',str(root),'-executeMethod',spec['method'],'-logFile',str(out/'editor.log')],cwd=root,stdout=log,stderr=subprocess.STDOUT)
             result.update(processStarted=True,processExited=False,pid=child.pid);write_json(out/'execution-result.json',result)
             while child.poll()is None:

@@ -10,6 +10,7 @@ from pathlib import Path
 from grea.kernel.io import safe, new_output, write_json
 from grea.development.adoption import native_lock
 from grea.recovery.code.wasm.unity_method_overlay import pinned
+from grea.kernel.unity_version import require_project
 
 
 def run(args):
@@ -51,6 +52,7 @@ def run(args):
         for target,data in prepared.items():target.write_bytes(data);installed.append(target)
         env=dict(os.environ,GREA_VALIDATION_OUTPUT=str(out),GREA_VALIDATION_INPUT=str(out),GREA_PLATFORM_OUTPUT=str(out),GREA_PLATFORM_INPUT=str(out))
         with(out/'process.log').open('w', newline="\n")as log:
+            require_project(project)
             process=subprocess.Popen([str(editor),'-batchmode','-nographics','-projectPath',str(project),'-executeMethod',method,'-logFile',str(out/'unity.log')],env=env,stdout=log,stderr=subprocess.STDOUT)
             try:exit_code=process.wait(timeout=timeout);timed_out=False
             except subprocess.TimeoutExpired:process.kill();exit_code=process.wait();timed_out=True

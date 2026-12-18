@@ -1,15 +1,20 @@
 """Keep the layout sizes a converted interface had before ugui 2.6 added a maximum size.
 
-Since com.unity.ugui 2.6 a layout group reports the sum of its children as its maximum, and that cuts the preferred size
+In com.unity.ugui 2.6 a layout group reports the sum of its children as its maximum, and that cuts the preferred size
 of every other layout element on the same object. A row with a background Image whose children are all hidden gets
 height 0, so rows overlap, without an error. Interfaces made for an older ugui never set a maximum, so reporting none
-restores the old calculation for the whole project."""
+restores the old calculation for the whole project.
+
+ugui 2.7 (Unity 6000.7) reports no maximum for a group without visible children, so the row keeps its Image's height
+without this component. Measured on 6000.6.2f1 and 6000.7.1f1 with rows whose children are all hidden, partly shown or
+absent; the component changes nothing there and may stay. Nested groups and authored maximums were not measured."""
 import json
 from pathlib import Path
 import re
 
 PACKAGE = "com.unity.ugui"
 SINCE = (2, 6)
+UNTIL = (2, 7)
 GROUPS = {
     "30649d3a9faa99c48a7b1166b86bf2a0": "HorizontalLayoutGroup",
     "59f8146938fff824cb5fd77236b75775": "VerticalLayoutGroup",
@@ -54,7 +59,7 @@ def _scripts(project):
 def examine(project):
     """What the maximum size does to this project: {version, handledBy, authored, objects: {path: count}}."""
     found = package_version(project)
-    result = dict(version=found and found[0], applies=bool(found and found[1] >= SINCE), handledBy=None, authored=[], objects={})
+    result = dict(version=found and found[0], applies=bool(found and SINCE <= found[1] < UNTIL), handledBy=None, authored=[], objects={})
     if not result["applies"]:
         return result
     for path in _scripts(project):
@@ -89,7 +94,8 @@ def keep_sizes(changes, destination=DESTINATION):
     state = examine(changes.project)
     reason = None
     if not state["applies"]:
-        reason = f"{PACKAGE} {state['version'] or 'is not resolved'}: the maximum size exists since 2.6"
+        reason = (f"{PACKAGE} {state['version'] or 'is not resolved'}: only 2.6 cuts the size of a group "
+                  "without visible children")
     elif state["handledBy"]:
         reason = f"already handled by {state['handledBy']}"
     elif state["authored"]:

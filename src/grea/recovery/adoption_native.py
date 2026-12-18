@@ -11,7 +11,7 @@ from .io import safe,inside,read,load,sha,encoded,write_json
 from .sources.compiled import fail
 from .output_limits import digest_file
 from .adoption import prepare,commit_state,project_files,checked_plan,STATE,native_lock
-from grea.kernel.unity_version import UNITY_EDITOR
+from grea.kernel.unity_version import UNITY_EDITOR, require_project
 
 HELPER_ROOT = 'Assets/GreaRecoveryAdoption'
 HELPER = HELPER_ROOT+'/Editor/GreaRecoveryAdoption.cs'
@@ -59,6 +59,7 @@ def run_child(stage,plan,journal,editor,mode,budget):
     if threading.current_thread() is not threading.main_thread():raise ValueError('Adoption child requires main-thread signal ownership')
     target=safe(plan['targetRoot']);native_lock(target)
     spec=job_spec(stage,plan,journal,mode,budget);path=stage/('job-'+mode+'.json');write_json(path,spec)
+    require_project(target, fail)
     env=dict(os.environ,GREA_RECOVERY_ADOPT_JOB=str(path));args=[str(editor),'-batchmode','-nographics','-projectPath',str(target),'-executeMethod','GreaRecoveryAdoption.Run','-logFile',str(stage/(mode+'.log'))]
     interrupted=[];handlers={};process=None;end=time.monotonic()+budget+90
     try:

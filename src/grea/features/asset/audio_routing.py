@@ -8,6 +8,7 @@ import subprocess
 from grea.kernel.io import safe, new_output, write_json
 from grea.development.configuration_v3 import generate_sources, check_schema, schema_errors, parse_json
 from .recovered_layout import copy_asset
+from grea.kernel.unity_version import require_project
 
 CONFIG='Assets/Game/Content/Config/Audio/AudioSettings.json'
 CATALOG='Assets/Game/Content/Audio/Common/AudioCatalog.asset'
@@ -146,6 +147,7 @@ def verify(args):
         for p in reversed(created):p.mkdir()
         probe.write_bytes(raw)
         with (out/'process.log').open('wb') as log:
+            require_project(project)
             run=subprocess.run([str(editor),'-batchmode','-projectPath',str(project),'-logFile',str(out/'unity.log'),'-executeMethod','Grea.AudioRecovery.AudioRoutingReadback.Run'],
                 env=dict(os.environ,GREA_AUDIO_ROUTING_OUT=str(out),GREA_AUDIO_ROUTING_PHASE=args.phase),stdout=log,stderr=log,timeout=args.budget_seconds)
         if run.returncode:raise ValueError('Native routing verification failed: '+str(out))

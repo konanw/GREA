@@ -10,6 +10,7 @@ import subprocess
 
 from grea.common import hash_file
 from grea.kernel.safe_paths import canonical_path, disjoint, relative_name
+from grea.kernel.unity_version import require_project
 
 GUID = re.compile(r"[a-f0-9]{32}")
 DIGEST = re.compile(r"[a-f0-9]{64}")
@@ -178,6 +179,7 @@ def run(args):
     receipts = {}
     has_images = any(row.get("capture") for row in rows)
     for phase in ("save","cold","repeat"):
+        require_project(work)
         command = [str(editor),"-batchmode","-projectPath",str(work),"-executeMethod","Grea.StaticVerification.StaticSetProbe.Run",
                    "-logFile",str(output/(phase+".log"))]
         if not has_images or phase=="repeat":

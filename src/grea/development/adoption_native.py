@@ -12,7 +12,7 @@ from grea.kernel.io import safe, inside, read, load, sha, encoded, write_json
 from grea.kernel.errors import fail
 from grea.kernel.output_limits import digest_file
 from .adoption import prepare,commit_state,project_files,checked_plan,STATE,native_lock,compile_operation
-from grea.kernel.unity_version import UNITY_EDITOR
+from grea.kernel.unity_version import UNITY_EDITOR, require_project
 
 HELPER_ROOT = 'Assets/GreaDevelopmentAdoption'
 HELPER = HELPER_ROOT+'/Editor/GreaDevelopmentAdoption.cs'
@@ -63,6 +63,7 @@ def run_child(stage,plan,journal,editor,mode,budget):
     target=safe(plan['targetRoot']);native_lock(target)
     spec=job_spec(stage,plan,journal,mode,budget);path=stage/('job-'+mode+'.json');write_json(path,spec)
     from .native_environment import editor_environment
+    require_project(target)
     env=editor_environment('GREA_DEVELOPMENT_ADOPT_JOB',path);args=[str(editor),'-batchmode','-nographics','-projectPath',str(target),'-executeMethod','GreaDevelopmentAdoption.Run','-logFile',str(stage/(mode+'.log'))]
     interrupted=[];handlers={};process=None;end=time.monotonic()+budget+90
     try:

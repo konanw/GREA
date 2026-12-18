@@ -34,7 +34,8 @@ def test_row_with_background_is_found_and_the_component_is_added(tmp_path):
 
 
 @pytest.mark.parametrize("changed, reason", [
-    (dict(version="2.0.0"), "exists since 2.6"),
+    (dict(version="2.0.0"), "only 2.6 cuts"),
+    (dict(version="2.7.0"), "only 2.6 cuts"),
     (dict(second_owner=2), "no object combines"),
     (dict(extra="  m_MaxWidth: 200\n"), "set a maximum on purpose"),
 ])

@@ -17,7 +17,7 @@ from grea.kernel.output_limits import digest_file, copy_verified
 from .unity import source_files, editor_path
 from .intake import GUID, REFERENCES, guid
 from .intake_contract import _exact, _array, _asset_path, _hash, _guid, _string, _simple_assembly, _unique
-from grea.kernel.unity_version import UNITY_EDITOR
+from grea.kernel.unity_version import UNITY_EDITOR, require_project
 
 CONTRACT = 'grea-development-intake-bindings/1'
 BRIDGE = 'Assets/GreaDevelopmentIntakeBindings'
@@ -189,6 +189,7 @@ def _run(stage, project, editor, mode, budget):
     from .native_environment import editor_environment
     path = stage/'binding-job.json'
     job = load(read(path)); job['mode'] = mode; write_json(path, job)
+    require_project(project)
     args = [str(editor), '-batchmode', '-nographics', '-projectPath', str(project), '-executeMethod',
             'GreaDevelopmentIntakeBindings.Run', '-logFile', str(stage/(mode+'.log'))]
     handlers = {}; interrupted = []

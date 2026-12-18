@@ -18,6 +18,7 @@ from grea.kernel.io import encoded, inside, load, new_output, read, safe, sha, w
 from grea.kernel.output_limits import BUILD_FILE_BYTES, digest_file
 from . import unity, viewport
 from .context import inspect
+from grea.kernel.unity_version import require_project
 
 COPY, PACKAGE, SMOKE = ("grea-development-player-copy/1", "grea-development-player-package/1",
                         "grea-development-player-smoke/1")
@@ -140,6 +141,7 @@ def _run_editor(editor, project, log, budget, method=None):
     from .native_environment import editor_environment
     environment = editor_environment("GREA_DEVELOPMENT_NATIVE_JOB", log)
     environment.pop("GREA_DEVELOPMENT_NATIVE_JOB_BASE64")
+    require_project(project)
     arguments = [str(editor), "-batchmode", "-nographics", "-quit", "-buildTarget", "OSXUniversal",
                  "-projectPath", str(project), "-logFile", str(log), *(["-executeMethod", method] if method else [])]
     process = subprocess.Popen(arguments, cwd=project, env=environment, stdin=subprocess.DEVNULL,
@@ -168,8 +170,9 @@ def copy_project(project, output, editor, timeout=OPEN_SECONDS):
         fail("UNITY_TIMEOUT", timeout, f"Expected 60..{OPEN_SECONDS} seconds")
     source = safe(project)
     context = inspect(source)
-    if (context["engine"], context["editorVersion"]) != ("unity", unity.VERSION):
-        fail("UNITY_VERSION", source, f"Only Unity {unity.VERSION} projects can be built; no upgrade is made")
+    if context["engine"] != "unity":
+        fail("PROJECT_UNKNOWN", source, "Expected a Unity project")
+    require_project(source)
     editor = unity.editor_path(editor)
     before = project_state(source)
     output = new_output(output, [source])

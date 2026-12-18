@@ -69,7 +69,7 @@ def test_it_stops_before_the_first_step_when_something_is_unclear(bench, monkeyp
         code, receipt = call(bench, *extra)
         assert code == 2 and name in receipt["diagnostics"]
     write(project / "ProjectSettings/ProjectVersion.txt", "m_EditorVersion: 2022.3.1f1\n")
-    assert reason(bench)["code"] == "UNITY_VERSION"
+    assert reason(bench)["code"] == "UNITY_PROJECT_VERSION"
     (project / "ProjectSettings/ProjectVersion.txt").unlink()
     assert reason(bench)["code"] == "PROJECT_UNKNOWN"
     monkeypatch.setattr(to_player, "supported", lambda: False)

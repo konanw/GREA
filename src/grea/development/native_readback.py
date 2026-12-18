@@ -9,6 +9,7 @@ from .native_environment import editor_environment
 from .adoption import native_lock
 from .transaction_fs import lock
 from .unity import editor_path
+from grea.kernel.unity_version import require_project
 
 
 def asset_path(value):
@@ -98,6 +99,7 @@ def run_collector(project, request, output, editor, companion, entry, report_nam
                 if job['hasCapture']:
                     job['capture'] = dict(request['capture'], temporaryCamera='camera' in request['capture'])
             job_path = stage / 'job.json'; write_json(job_path, job)
+            require_project(project)
             args = [str(editor), '-batchmode'] + ([] if graphics else ['-nographics']) + ['-projectPath', str(project), '-executeMethod', entry, '-logFile', str(stage / 'editor.log')]
             process = subprocess.run(args, env=editor_environment('GREA_DEVELOPMENT_NATIVE_JOB', job_path), capture_output=True, timeout=timeout)
             from grea.kernel.output_limits import MANIFEST_BYTES, MANIFEST_NODES

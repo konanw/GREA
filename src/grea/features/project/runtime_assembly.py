@@ -14,6 +14,7 @@ from grea.recovery.unity.unity_editable_bindings import pin_missing_metadata
 from grea.recovery.unity.unity_native import owned
 from grea.recovery.unity.unity_project_runtime import add_libraries, add_sources, compare_bindings, known_scripts
 from grea.recovery.unity.unity_replay_sources import assembly_files, replay_inputs, require, source_methods
+from grea.kernel.unity_version import require_project
 
 
 def template(name):
@@ -56,6 +57,7 @@ def observe(candidate, work, scripts, editor, deadline, **dependency_job):
     write_json(work/'runtime-job.json', dict(scripts=scripts, **dependency_job))
     log = work.parent/(work.name+'.log')
     with log.with_suffix('.console').open('w', newline="\n") as console:
+        require_project(work)
         result = subprocess.run([str(editor), '-batchmode', '-nographics', '-quit', '-projectPath', str(work),
                                  '-executeMethod', 'Grea.Recovery.RuntimeBindings.Observe', '-logFile', str(log)],
                                 stdout=console, stderr=subprocess.STDOUT, timeout=max(.01, deadline-time.monotonic()))
