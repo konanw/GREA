@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 from jsonschema import Draft202012Validator
@@ -697,6 +698,27 @@ class CapturesStep(unittest.TestCase):
         page = Path(report["result"]["report"]).read_text(encoding="utf-8")
         self.assertEqual(page[:page.index("</header>")].count('data-caption="主城"'), 1)
         self.assertIn("1 张指定的代表画面", page)
+
+        # A screen that is not the game is left out of everything the flow writes: keyframes, report, comparison and zip.
+        left_out = keyframes["screens"][1]["id"]
+        result, code = grea("workflow", "analyze", "--source", package, "--recording", self.temp / "play.mp4", "--exclude", left_out,
+                            "--output", self.temp / "clean")
+        steps = {row["id"]: row for row in result["result"]["steps"]}
+        self.assertEqual(steps["captures"]["command"][-2:], ["--exclude", left_out])
+        kept = json.loads((self.temp / "clean" / steps["captures"]["directory"] / "output" / "keyframes" / "keyframes.json").read_text(encoding="utf-8"))
+        self.assertEqual([row["id"] for row in kept["screens"]], [row["id"] for row in keyframes["screens"] if row["id"] != left_out])
+        evidence = json.loads(Path(steps["gameplay"]["outputs"]["gameplay"]).read_text(encoding="utf-8"))
+        self.assertEqual(evidence["art"]["screens"]["images"], sum(len(row["segments"]) for row in kept["screens"]))
+        page = Path(result["result"]["product"]["path"])
+        self.assertEqual(page.read_text(encoding="utf-8").count("首次出现</figcaption>") + page.read_text(encoding="utf-8").count("首次出现<span"),
+                         len(kept["screens"]))
+        with zipfile.ZipFile(result["result"]["product"]["files"]["报告压缩包"]) as archive:
+            pictures = [name for name in archive.namelist() if "/captures/" in name and name.endswith("-320.jpg")]
+        self.assertEqual(len(pictures), len(kept["screens"]))
+        result, code = grea("workflow", "analyze", "--source", package, "--recording", self.temp / "play.mp4", "--exclude", "later",
+                            "--output", self.temp / "wrong", "--dry-run")
+        self.assertEqual((code, result["result"]["reason"]["code"]), (3, "RECORDING_EXCLUDE"))
+
         result, code = grea("workflow", "analyze", "--source", package, "--dry-run", "--output", self.temp / "plain")
         self.assertEqual([row["id"] for row in result["result"]["steps"]], ["scan", "gameplay", "report"])
 

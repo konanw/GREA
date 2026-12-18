@@ -71,7 +71,7 @@ def analysis_commands():
                           "gameplay-evidence.json and one contact sheet per art part below samples/.",),
                  conditions=("Exit code 0 means everything given was read; 1 means a part was not covered, listed in coverage; "
                              "3 means no text or code was found.",),
-                 next_steps=("Judge genre, loop, progression, monetization, art and competitors as the grea-analyze skill "
+                 next_steps=("Write the verdict, loops, content, progression, monetization, art, competitors, strengths and weaknesses as the grea-analyze skill "
                              "describes, write judgments.json, then grea analyze report --analysis A --gameplay "
                              "gameplay-evidence.json --judgments judgments.json --output DIR.",))
     yield Command("analyze", "gameplay-evidence", ("gameplay-evidence",), parser, {},
