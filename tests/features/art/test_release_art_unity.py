@@ -1,5 +1,4 @@
 """The gate on web builds made by a real Unity Editor, with pictures drawn here: one original left in each form.
-While the reader does not know the file format of the supported Editor, the same builds prove that nothing passes unread.
 Runs only with GREA_RUN_UNITY_PLAYER_TESTS=1 and the supported Editor with its WebGL module; it builds twice, which takes
 about two minutes."""
 
@@ -14,7 +13,6 @@ from pathlib import Path
 
 from grea.features.workflow.editors import find_editor
 from grea.kernel.unity_version import UNITY_EDITOR
-from grea.recovery.unity.unity_source_formats import MAX_BUNDLE_FORMAT, container_facts
 
 from . import samples
 
@@ -58,20 +56,8 @@ class RealBuild(unittest.TestCase):
             self.assertEqual((code, result["verdict"]), (1, "residue"), receipt)
         report = json.loads(Path(result["report"]).read_text(encoding="utf-8"))
         found = {path: row for row in report["residue"] for path in row["originalPaths"]}
-        facts = container_facts((temp / "left/workspace/ServerData/remote").read_bytes()[:256])
-        self.assertEqual(facts["unityRevision"], UNITY_EDITOR)
-        readable = facts["bundleFormat"] <= MAX_BUNDLE_FORMAT
-        self.assertEqual(sorted(found), sorted(KEPT if readable else [path for path in KEPT if "/Remote/" not in path]))
+        self.assertEqual(sorted(found), sorted(KEPT))
         self.assertEqual(report["review"], [])
-        if not readable:  # Unity's own list still names what it packed into the player; a bundle has no such list
-            self.assertLessEqual({"Build/player.data/data.unity3d", "ServerData/remote"}, {row["file"] for row in report["notChecked"]})
-            for path, row in found.items():
-                self.assertTrue(any(place["sources"] == [path] and place["scenes"] == [samples.SCENE] for place in row["places"]), row)
-            self.replaced(temp)
-            for purpose in ("release", "daily"):
-                result, code, receipt = grea("build", "release-art", "--build", temp / "new", "--library", temp / "library", "--purpose", purpose)
-                self.assertEqual((code, result["verdict"], result["residue"]), (3, "not_checked", []), receipt)
-            return
         self.assertEqual(report["notChecked"], [])
         for path, row in found.items():
             form = Path(path).parent.name

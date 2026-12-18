@@ -416,7 +416,7 @@ It looks in three ways: pictures packed from unchanged original files, textures 
 | `review` | Only pictures with a likeness of 0.70–0.85, which a person has to confirm | 1 with `--purpose release`; 0 and a reminder with `--purpose daily` |
 | `not_checked` | Some textures or files could not be read; this does not mean there are no originals | 3 |
 
-**Data files and bundles built by Unity 6000.7 cannot be read yet** (UnityFS format 9). The pictures inside are not compared, so the result is never `clean`. Unchanged original files that Unity lists as packed are still named. Originals that were saved again, and originals in remote bundles, are not found and need a check by hand.
+Builds made by Unity 6000.7 can be read. Files in a newer Unity format, damaged files and encrypted files cannot; they are listed in `notChecked`, and the result is then never `clean`.
 
 Record confirmed pictures in a decisions file and pass it with `--decisions`. `original` alone means that this original may stay. With `picture` it means that this picture in the build is not that original. `files` lists files in unknown formats that hold no pictures:
 

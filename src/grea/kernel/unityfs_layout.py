@@ -1,0 +1,124 @@
+"""Rewrite the block table of a UnityFS format 9 container as format 8, for readers that only know format 8.
+
+Format 9 (Unity 6.7) changed the container alone: every block names its place in the file and starts on a 16-byte
+boundary. The blocks, their compression and what they hold stay as they are, so the rewrite moves bytes and decodes none.
+The input is untrusted: every count, size and offset is checked against the file before it is used, anything that was not
+seen in files made by Unity is refused, and nothing is guessed. No Unity library is needed; the caller brings the LZ4
+decoder for the block table.
+"""
+
+import struct
+from dataclasses import dataclass
+
+SIGNATURE = b"UnityFS\0"
+OLD, NEW = 8, 9
+TABLE_BYTES = 64 * 1024**2  # block tables are a few KiB; this bounds what a false size can ask for
+CONTENT_BYTES = 8 * 1024**3
+COMPRESSION, COMBINED, PADDED = 0x3F, 0x40, 0x200
+NONE, LZMA, LZ4, LZ4HC = range(4)
+HEADER = struct.Struct(">qIII")
+OLD_BLOCK, BLOCK, NODE = struct.Struct(">IIH"), struct.Struct(">IIHq"), struct.Struct(">qqI")
+
+
+class LayoutError(ValueError):
+    """The container is damaged, or not laid out the way this module has verified."""
+
+
+@dataclass(frozen=True)
+class Container:
+    start: int       # of the header fields after the two version strings
+    revision: str
+    flags: int
+    table: bytes     # the decoded block table
+    blocks: tuple    # (uncompressed size, compressed size, flags, offset from the data)
+    nodes: tuple     # (name, offset, size) of the files inside, in the decoded content
+    data: int        # where the blocks start
+
+
+def _aligned(value):
+    return (value + 15) // 16 * 16
+
+
+def _require(condition, reason):
+    if not condition:
+        raise LayoutError(reason)
+
+
+def _string(raw, start, limit):
+    end = raw.find(b"\0", start, start + limit)
+    _require(end >= 0, "a name does not end")
+    return raw[start:end], end + 1
+
+
+def parse(raw, lz4):
+    """The checked layout of a format 9 container. ``lz4(data, size)`` decodes one LZ4 block."""
+    _require(raw[:8] == SIGNATURE and len(raw) >= 12, "not a UnityFS container")
+    _require(struct.unpack_from(">I", raw, 8)[0] == NEW, f"not UnityFS format {NEW}")
+    _, at = _string(raw, 12, 64)
+    revision, start = _string(raw, at, 64)
+    _require(start + HEADER.size <= len(raw), "the header is cut off")
+    size, packed, unpacked, flags = HEADER.unpack_from(raw, start)
+    _require(size == len(raw), "the recorded size is not the size of the file")
+    _require(flags & ~COMPRESSION == COMBINED | PADDED, f"unknown container flags {flags:#x}")
+    at = _aligned(start + HEADER.size)
+    _require(0 < unpacked <= TABLE_BYTES and at + packed <= len(raw), "the block table does not fit")
+    table = raw[at:at + packed]
+    if flags & COMPRESSION in (LZ4, LZ4HC):
+        try:
+            table = lz4(table, unpacked)
+        except Exception as error:  # whatever the caller's decoder raises for damaged data
+            raise LayoutError("the block table cannot be decoded") from error
+    else:
+        _require(flags & COMPRESSION == NONE, "unknown compression of the block table")
+    _require(len(table) == unpacked, "the block table has another length than recorded")
+    data = _aligned(at + packed)
+    blocks, content, at = _blocks(raw, table, data)
+    return Container(start, revision.decode("ascii", "replace"), flags, table, blocks, _nodes(table, at, content), data)
+
+
+def _blocks(raw, table, data):
+    _require(len(table) >= 24, "the block table is cut off")
+    count = struct.unpack_from(">i", table, 16)[0]
+    _require(0 < count <= (len(table) - 24) // BLOCK.size, "the number of blocks does not fit the table")
+    blocks = tuple(BLOCK.iter_unpack(table[20:20 + count * BLOCK.size]))
+    content = expected = 0
+    for unpacked, packed, flags, offset in blocks:
+        _require(offset == _aligned(expected), "a block does not follow the one before it")
+        expected, content = offset + packed, content + unpacked
+        _require(flags & ~(COMPRESSION | COMBINED) == 0 and flags & COMPRESSION <= LZ4HC, f"unknown block flags {flags:#x}")
+        _require(unpacked > 0 and packed > 0 and data + expected <= len(raw), "a block lies outside the file")
+        _require(flags & COMPRESSION != NONE or unpacked == packed, "an uncompressed block has two sizes")
+        _require(content <= CONTENT_BYTES, "the content is larger than supported")
+    _require(len(raw) in (data + expected, _aligned(data + expected)), "there is data after the last block")
+    return blocks, content, 20 + count * BLOCK.size
+
+
+def _nodes(table, at, content):
+    _require(at + 4 <= len(table), "the file list is cut off")
+    count = struct.unpack_from(">i", table, at)[0]
+    at += 4
+    _require(0 < count <= (len(table) - at) // (NODE.size + 1), "the number of files does not fit the table")
+    nodes = []
+    for _ in range(count):
+        _require(at + NODE.size < len(table), "the file list is cut off")
+        offset, size, _ = NODE.unpack_from(table, at)
+        _require(offset >= 0 and size >= 0 and offset + size <= content, "a file lies outside the content")
+        name, at = _string(table, at + NODE.size, 4096)
+        nodes.append((name.decode("utf-8", "replace"), offset, size))
+    _require(at == len(table), "there is data after the file list")
+    return tuple(nodes)
+
+
+def to_format_8(raw, lz4):
+    """The same container with a format 8 block table. Raises LayoutError for everything not verified."""
+    found = parse(raw, lz4)
+    blocks_end = 20 + len(found.blocks) * BLOCK.size
+    table = found.table[:20] + b"".join(OLD_BLOCK.pack(*block[:3]) for block in found.blocks) + found.table[blocks_end:]
+    start = _aligned(found.start + HEADER.size)
+    data = _aligned(start + len(table))
+    body = b"".join(raw[found.data + offset:found.data + offset + packed] for _, packed, _, offset in found.blocks)
+    head = raw[:8] + struct.pack(">I", OLD) + raw[12:found.start]
+    head += HEADER.pack(data + len(body), len(table), len(table), found.flags & ~COMPRESSION)
+    result = b"".join((head.ljust(start, b"\0"), table.ljust(data - start, b"\0"), body))
+    _require(len(result) == data + sum(block[1] for block in found.blocks), "the rewritten container has the wrong length")
+    return result

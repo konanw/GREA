@@ -17,7 +17,7 @@ COMMAND_MODULES = {
     "features/asset/rebuild_shaders.py", "features/asset/unity_audio.py", "features/asset/unity_curves.py",
     "features/asset/unity_mixer.py", "features/asset/unity_scene_source.py", "features/asset/unity_text.py",
     "features/config/export_config_tables.py", "features/config/unity_data.py", "features/source/mono_layouts.py",
-    "recovery/unity/unity_runtime_hosts.py", "recovery/unity/unity_visual_repair.py",
+    "features/build/unity_67_files.py", "recovery/unity/unity_runtime_hosts.py", "recovery/unity/unity_visual_repair.py",
 }
 BUNDLE_READERS = {f"recovery/unity/{name}.py" for name in (
     "unity_clip_paths", "unity_merged_curves", "unity_missing_references", "unity_shader_export", "unity_trimmed_sprites")}
