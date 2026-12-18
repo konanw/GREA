@@ -11,10 +11,10 @@ import (
 
 	"google.golang.org/grpc/codes"
 
-	v1 "grea.dev/server/api/serverv1"
-	"grea.dev/server/config"
-	"grea.dev/server/kernel"
-	"grea.dev/server/store"
+	v1 "github.com/konanw/GREA/tools/server-go/framework/api/serverv1"
+	"github.com/konanw/GREA/tools/server-go/framework/config"
+	"github.com/konanw/GREA/tools/server-go/framework/kernel"
+	"github.com/konanw/GREA/tools/server-go/framework/store"
 )
 
 type stepClock struct {

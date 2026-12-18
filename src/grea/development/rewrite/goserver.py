@@ -12,9 +12,8 @@ The items come from an architecture spec written for the project (JSON):
 
 Every workspace is a git copy of the whole Go module. The gate builds, vets and tests offline with the
 module cache read-only and a per-workspace build cache; the scope check keeps each item inside its folders;
-the framework copy (third_party/grea-server) must stay byte-identical to its lock.
+go.mod must keep the framework version the run started from.
 """
-import hashlib
 import json
 import os
 import re
@@ -27,6 +26,7 @@ from pathlib import Path
 from grea.common import package_root
 from grea.kernel.errors import fail
 
+from ..server_framework import MODULE, pins, state as framework_state
 from . import ASSETS, workspace
 
 PROFILE = 'go-server'
@@ -36,8 +36,6 @@ SKIP_DIRS = {'.git', 'node_modules', '.gocache', 'GreaRewrite'}
 SKIP_ROOT = {'bin', 'data', '.private'}
 SKIP_SUFFIXES = ('.sqlite3', '.sqlite3-wal', '.sqlite3-shm', '.log')
 GITIGNORE = '/GreaRewrite/.gocache/\n/GreaRewrite/.gate/\n/bin/\n'
-FRAMEWORK = 'third_party/grea-server'
-FRAMEWORK_LOCK = 'grea-server.lock.json'
 DEFAULTS = dict(agent='codex', model='gpt-6.2-sol', effort='high', jobs=4, timeoutMinutes=180, idleMinutes=25, reworkLimit=2)
 ID = re.compile(r'^[A-Z][0-9]{2,3}-[A-Za-z0-9+-]{2,60}$')
 
@@ -66,9 +64,6 @@ def _spec(path):
         for p in item['scope'] + item.get('read', []) + item.get('removes', []) + item.get('keeps', []):
             if p.startswith(('/', '..')):
                 fail('REWRITE_SPEC', item['id'], f'Path {p!r} must be project-relative')
-        for p in item['scope']:
-            if p.startswith(FRAMEWORK) or p == FRAMEWORK_LOCK:
-                fail('REWRITE_SPEC', item['id'], f'Scope path {p!r} may not include the framework copy (it is read only)')
     if 'removal' in phases and [i for i in spec['items'] if i['phase'] == 'removal'][1:]:
         fail('REWRITE_SPEC', 'removal', 'At most one removal item')
     return spec, phases
@@ -133,6 +128,9 @@ def create(project, spec_path, output, settings=None):
     spec, phases = _spec(spec_path)
     if spec.get('architecture') and not (project / spec['architecture']).is_file():
         fail('REWRITE_SPEC', spec['architecture'], 'The architecture document is not in the project')
+    framework = framework_state(project)
+    if framework['state'] == 'old_copy':
+        fail('REWRITE_PROJECT', str(project), framework['issues'][0]['detail'])
     externals = {}
     for name in spec.get('externals', []):
         target = project.parent / name
@@ -183,20 +181,13 @@ def gate(work, timeout=2400):
                 seconds=round(time.time() - started))
 
 
-def _sha(path):
-    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
-
-
 def framework_changes(work):
+    """What the workspace changed about the framework it uses: the required version, a replacement, a go.work."""
     work = Path(work)
-    lock = work / FRAMEWORK_LOCK
-    if not lock.is_file():
-        return []
-    expected = {e['path']: e['sha256'] for e in json.loads(lock.read_text(encoding='utf-8'))['files']}
-    copy = work / FRAMEWORK
-    present = {p.relative_to(copy).as_posix() for p in copy.rglob('*') if p.is_file()} if copy.is_dir() else set()
-    changed = [p for p in expected if p not in present or _sha(copy / p) != expected[p]]
-    return sorted(changed + sorted(present - set(expected)))
+    before = pins(workspace.git(work, 'show', 'HEAD:go.mod').stdout)
+    after = pins((work / 'go.mod').read_text(encoding='utf-8')) if (work / 'go.mod').is_file() else dict(version=None, replaced=None)
+    changes = [f'go.mod {key}: {before[key]} -> {after[key]}' for key in before if before['version'] and before[key] != after[key]]
+    return changes + (['go.work'] if (work / 'go.work').exists() else [])
 
 
 MARKERS = re.compile(r'^(<{7}|>{7}) ', re.M)
@@ -222,14 +213,13 @@ def measure(work, item, settings):
               and MARKERS.search((work / p).read_text(encoding='utf-8', errors='replace'))]
     if marked:
         failures.append('文件中仍有冲突标记：' + ', '.join(marked[:10]))
-    framework = framework_changes(work) + [p for p in touched if p == FRAMEWORK_LOCK]
+    framework = framework_changes(work)
     if framework:
-        failures.append('修改了框架副本（框架问题回到 GREA 修，不改副本）：' + ', '.join(framework[:10]))
+        failures.append(f'改动了框架 {MODULE} 的引用（版本由 framework-sync 统一升级，框架问题回到 GREA 修）：' + ', '.join(framework))
     allowed = list(item['scope']) + list(item.get('shared', []))
     if item['kind'] == 'removal':
         allowed = ['']
-    outside = [p for p in touched if not p.startswith(FRAMEWORK) and p != FRAMEWORK_LOCK
-               and not any(p == a or p.startswith(a) for a in allowed)]
+    outside = [p for p in touched if not any(p == a or p.startswith(a) for a in allowed)]
     if outside:
         failures.append('修改了改写项范围之外的文件：' + ', '.join(outside[:12]))
     remaining = still_present(work, item)

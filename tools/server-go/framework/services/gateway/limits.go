@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"grea.dev/server/kernel"
+	"github.com/konanw/GREA/tools/server-go/framework/kernel"
 )
 
 // buckets is a bounded set of token buckets keyed by client IP or session.

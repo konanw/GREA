@@ -286,7 +286,7 @@ const file_grea_config_v1_options_proto_rawDesc = "" +
 	"\x0fAUDIENCE_SERVER\x10\x01\x12\x13\n" +
 	"\x0fAUDIENCE_CLIENT\x10\x02:Q\n" +
 	"\x05table\x12\x1d.google.protobuf.FieldOptions\x18\xf4\x93\x03 \x01(\v2\x1a.grea.config.v1.TableRulesR\x05table:Q\n" +
-	"\x05field\x12\x1d.google.protobuf.FieldOptions\x18\xf5\x93\x03 \x01(\v2\x1a.grea.config.v1.FieldRulesR\x05fieldB8Z%grea.dev/server/api/configv1;configv1\xaa\x02\x0eGrea.Config.V1b\x06proto3"
+	"\x05field\x12\x1d.google.protobuf.FieldOptions\x18\xf5\x93\x03 \x01(\v2\x1a.grea.config.v1.FieldRulesR\x05fieldBYZFgithub.com/konanw/GREA/tools/server-go/framework/api/configv1;configv1\xaa\x02\x0eGrea.Config.V1b\x06proto3"
 
 var (
 	file_grea_config_v1_options_proto_rawDescOnce sync.Once

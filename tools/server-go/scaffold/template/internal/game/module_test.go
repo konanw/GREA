@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	clientv1 "grea.dev/server/api/clientv1"
-	"grea.dev/server/config"
-	"grea.dev/server/host"
-	"grea.dev/server/stack"
-	"grea.dev/server/testkit"
+	clientv1 "github.com/konanw/GREA/tools/server-go/framework/api/clientv1"
+	"github.com/konanw/GREA/tools/server-go/framework/config"
+	"github.com/konanw/GREA/tools/server-go/framework/host"
+	"github.com/konanw/GREA/tools/server-go/framework/stack"
+	"github.com/konanw/GREA/tools/server-go/framework/testkit"
 )
 
 // TestLocalProfileScenario runs the framework's end-to-end scenario against

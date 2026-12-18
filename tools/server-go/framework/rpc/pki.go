@@ -13,7 +13,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"grea.dev/server/kernel"
+	"github.com/konanw/GREA/tools/server-go/framework/kernel"
 )
 
 // DevPKI writes a throw-away CA and one certificate per role into dir, for the

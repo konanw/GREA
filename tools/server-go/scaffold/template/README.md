@@ -1,6 +1,6 @@
 # __GAME__ 服务端
 
-基于 GREA 服务器框架（副本在 `third_party/grea-server`，只读；用 `grea server framework-sync --project .` 更新）。
+基于 GREA 服务器框架（Go 模块 `github.com/konanw/GREA/tools/server-go/framework`，版本锁在 `go.mod`；用 `grea server framework-sync --project .` 升级）。
 
 - `internal/game`：游戏规则（示例为计数器与购买发货，替换为你的命令）。
 - `cmd/server`：唯一入口，`serve` / `migrate` / `check` / `companion` / `pki`。

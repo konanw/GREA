@@ -1,5 +1,4 @@
 """Go server profile of the rewrite scheduler, end to end with a scripted agent and the real Go gate."""
-import hashlib
 import json
 import os
 import shutil
@@ -10,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from grea.development.rewrite import goserver, merge, scheduler
+from grea.development.server_framework import sync
 
 pytestmark = pytest.mark.skipif(shutil.which('go') is None, reason='needs the Go toolchain')
 FAKE = Path(__file__).with_name('server_rewrite_fake_agent.py')
@@ -25,11 +25,7 @@ def make_project(root):
     (project / 'internal/a/a_test.go').write_text('package a\n\nimport "testing"\n\nfunc TestA(t *testing.T) {\n\tif A() != 1 {\n\t\tt.Fatal(A())\n\t}\n}\n')
     (project / 'internal/b/b.go').write_text('package b\n\nfunc B() int { return 2 }\n')
     (project / 'docs/ARCHITECTURE.md').write_text('# target\n')
-    fw = project / 'third_party/grea-server'
-    fw.mkdir(parents=True)
-    (fw / 'kernel.go').write_text('package kernel\n')
-    sha = hashlib.sha256((fw / 'kernel.go').read_bytes()).hexdigest()
-    (project / 'grea-server.lock.json').write_text(json.dumps(dict(files=[dict(path='kernel.go', sha256=sha)])))
+    sync(project, build=False)
     spec = root / 'spec.json'
     spec.write_text(json.dumps(dict(schemaVersion=1, architecture='docs/ARCHITECTURE.md', shared=['go.sum'],
                                     phases=['core', 'feature'],
@@ -85,14 +81,14 @@ def test_out_of_scope_edit_is_reworked_in_the_same_session(env, monkeypatch):
     assert not (root / 'run/integration/outside.txt').exists()
 
 
-def test_framework_copy_edits_fail_the_item(env, monkeypatch):
+def test_a_changed_framework_reference_fails_the_item(env, monkeypatch):
     root, project, spec = env
     monkeypatch.setenv('FAKE_AGENT_MODE', 'framework')
     plan(root, project, spec)
     result = scheduler.execute_all(root / 'run', phase='core')
     assert result['counts'].get('failed') == 1
     failures = result['failed']['C01-Alpha']
-    assert any('框架副本' in f for f in failures), failures
+    assert any('framework-sync' in f and 'go.work' in f and 'replaced' in f for f in failures), failures
 
 
 def test_plan_refuses_a_project_that_fails_the_gate(env):

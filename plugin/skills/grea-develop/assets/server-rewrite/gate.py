@@ -32,7 +32,7 @@ def step(name, args, timeout):
 
 def unformatted():
     r = subprocess.run(['gofmt', '-l', '.'], cwd=root, env=env, capture_output=True, text=True)
-    files = [f for f in r.stdout.split() if not f.startswith(('third_party/', 'GreaRewrite/')) and not f.endswith('.pb.go')]
+    files = [f for f in r.stdout.split() if not f.startswith('GreaRewrite/') and not f.endswith('.pb.go')]
     if files:
         print('FAIL gofmt: ' + ', '.join(files[:20]))
     return not files

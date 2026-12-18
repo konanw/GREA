@@ -19,12 +19,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884
         with:
           version: '0.12.21'
           python-version: '3.12'
       - run: uv sync --frozen --extra unity-visuals
       - run: uv run python scripts/audit_public_tree.py
+      - run: uv run python scripts/framework_version.py
+      - name: Compare the Go framework's version, sources and tag for a release
+        if: startsWith(github.ref, 'refs/tags/')
+        run: uv run python scripts/framework_version.py --release
       - run: uv run python scripts/generate_contracts.py --check
       - run: uv run python scripts/generate_platform_matrix.py --check
       - run: uv run python scripts/generate_command_reference.py --check

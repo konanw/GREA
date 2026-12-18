@@ -4,8 +4,8 @@ import (
 	"context"
 	"net"
 
-	"grea.dev/server/config"
-	"grea.dev/server/internal/streamframe"
+	"github.com/konanw/GREA/tools/server-go/framework/config"
+	"github.com/konanw/GREA/tools/server-go/framework/internal/streamframe"
 )
 
 type tcpSocket struct {

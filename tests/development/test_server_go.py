@@ -46,7 +46,7 @@ def test_generate_uses_the_framework_scaffold_and_inspect_reads_it(tmp_path):
     generate(root, **scaffold_identity({"game": "sample", "modulePath": "example.invalid/sample/server"}))
     assert scaffold_identity({"modulePath": "example.invalid/Pet-Shop"})["game"] == "petshop"
     found = inspect(root)
-    assert found["module"] == "example.invalid/sample/server" and found["framework"] == "ok"
+    assert found["module"] == "example.invalid/sample/server" and found["framework"] == "ok" and found["frameworkVersion"]
     assert found["mainPackages"] == ["cmd/server"]
     assert set(found["profiles"]) == {"local", "single", "distributed"}
     report = build_diagnostics(root)

@@ -1,6 +1,6 @@
 # GREA 服务器框架
 
-`grea.dev/server` 是 GREA 维护的 Go 游戏服务器框架，长期作为多个项目共用的底座。它只包含与具体游戏无关的部分：六个角色的服务、统一的命令事务管线、存储与缓存、内部通信，以及三种部署形态的装配。游戏规则全部由项目实现的 `command.Module` 提供。
+`github.com/konanw/GREA/tools/server-go/framework` 是 GREA 维护的 Go 游戏服务器框架，长期作为多个项目共用的底座。它只包含与具体游戏无关的部分：六个角色的服务、统一的命令事务管线、存储与缓存、内部通信，以及三种部署形态的装配。游戏规则全部由项目实现的 `command.Module` 提供。
 
 | 目录 | 内容 |
 | --- | --- |
@@ -14,8 +14,10 @@
 ## 在项目中使用
 
 ```bash
-grea server framework-sync --project <Server>   # 复制到 third_party/grea-server 并锁定
+grea server framework-sync --project <Server>   # 在 go.mod 中引用 GREA 自带的版本，不联网
 ```
+
+没有安装 GREA 时，也可以像其他 Go 模块一样用 `go get github.com/konanw/GREA/tools/server-go/framework@<版本>` 引用已发布的版本。版本是 GREA 仓库里形如 `tools/server-go/framework/v0.1.0` 的标签。主版本为 0 时，次版本升级可能不兼容。
 
 游戏的 main：
 
@@ -38,7 +40,7 @@ MySQL 与 Redis 相关测试默认跳过。要运行它们，先起一次性的�
 
 修改协议后，用固定版本的插件运行 `scripts/genproto.sh` 重新生成代码；插件可以用 `grea server protocol-tools --out <dir>` 构建。
 
-框架的改动在 GREA 仓库完成并提交，再由各项目重新同步副本。项目内的副本只读。
+框架的改动在 GREA 仓库完成，各项目再用 `framework-sync` 升级版本，不在项目里改框架。发布版本的步骤见仓库 `docs/维护与发布.md`。
 
 ## 许可
 

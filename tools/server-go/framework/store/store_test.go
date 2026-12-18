@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"grea.dev/server/kernel"
-	"grea.dev/server/store"
+	"github.com/konanw/GREA/tools/server-go/framework/kernel"
+	"github.com/konanw/GREA/tools/server-go/framework/store"
 )
 
 func TestSQLiteFileIsCreatedAtAPathWithURIMetacharacters(t *testing.T) {

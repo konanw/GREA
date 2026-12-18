@@ -392,12 +392,14 @@ go build -o bin/server ./cmd/server
 
 The server is running when a line starting with `GREA_SERVER_READY` appears. The other two forms need MySQL and Redis; see the `README.md` in the new folder.
 
-The framework is in `third_party/`. Do not edit it directly. To check whether it was changed, or to update it to the current version:
+The framework is an ordinary Go module, pinned in `go.mod`. To check the reference, or to move to the version this GREA carries (no network access needed):
 
 ```sh
 uv run grea server framework-check --project outputs/my-server
 uv run grea server framework-sync --project outputs/my-server
 ```
+
+Servers created with GREA 2.1 or earlier keep the framework in `third_party/`. The same `framework-sync` command migrates them to the direct reference. If the copy was edited, it refuses and leaves the project unchanged.
 
 Read [the Go server framework](../../plugin/skills/grea-develop/references/Go服务端六服框架.md) for development, and the [framework README](../../tools/server-go/framework/README.md) for its source code.
 

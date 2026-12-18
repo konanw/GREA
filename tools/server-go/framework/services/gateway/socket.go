@@ -8,9 +8,9 @@ import (
 
 	"github.com/gorilla/websocket"
 
-	"grea.dev/server/config"
-	"grea.dev/server/internal/streamframe"
-	"grea.dev/server/kernel"
+	"github.com/konanw/GREA/tools/server-go/framework/config"
+	"github.com/konanw/GREA/tools/server-go/framework/internal/streamframe"
+	"github.com/konanw/GREA/tools/server-go/framework/kernel"
 )
 
 type webSocket struct {

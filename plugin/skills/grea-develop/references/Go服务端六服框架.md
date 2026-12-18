@@ -6,7 +6,7 @@
 
 ## 服务器框架
 
-新服务端以 GREA 服务器框架（Go 模块 `grea.dev/server`，源码 `tools/server-go/framework`）为底座：一套代码、一条命令管线，服务三种形态——本地随客户端打包（SQLite + 内存缓存）、Linux 单进程六服（MySQL + Redis）、六服分布式（MySQL + Redis + mTLS）。项目以哈希锁定的同步副本引用框架，不复制粘贴框架代码。
+新服务端以 GREA 服务器框架（Go 模块 `github.com/konanw/GREA/tools/server-go/framework`）为底座：一套代码、一条命令管线，服务三种形态——本地随客户端打包（SQLite + 内存缓存）、Linux 单进程六服（MySQL + Redis）、六服分布式（MySQL + Redis + mTLS）。项目以哈希锁定的同步副本引用框架，不复制粘贴框架代码。
 
 | 专题 | 内容 |
 | --- | --- |
@@ -30,8 +30,8 @@
 | `grea server local-bundle` | 模块命令 | Cross-compile the local-profile server for one platform and assemble its bundle beside it. |
 | `grea server stack` | 模块命令 | Write a development deployment kit (image, Compose, configs, scripts) for single and distributed profiles. |
 | `grea server server-go-project` | 模块命令 | Generate a minimal game server on the GREA server framework (scaffold); never deploy. |
-| `grea server framework-sync` | 模块命令 | Copy the GREA Go server framework into a project as a hash-locked third_party copy. |
-| `grea server framework-check` | 模块命令 | Compare a project's framework copy with its lock file. |
+| `grea server framework-sync` | 模块命令 | Require the GREA Go server framework version this GREA carries in a project's go.mod and go.sum, without network access; migrate a project that still uses a third_party copy. |
+| `grea server framework-check` | 模块命令 | Report a project's framework version, its checksum, leftovers of older setups, and whether every Go module is available offline. |
 | `grea server rewrite-plan` | 模块命令 | Plan a Go server rewrite run from an architecture spec; run it with grea code rewrite-run. |
 | `grea server config-build` | 模块命令 | Build server/client configuration bundles from a protobuf schema and JSON tables. |
 | `grea server config-excel` | 模块命令 | Convert configuration JSON tables to or from one .xlsx workbook. |

@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"grea.dev/server/kernel"
-	"grea.dev/server/store"
+	"github.com/konanw/GREA/tools/server-go/framework/kernel"
+	"github.com/konanw/GREA/tools/server-go/framework/store"
 )
 
 // Clock is a manual clock for tests.

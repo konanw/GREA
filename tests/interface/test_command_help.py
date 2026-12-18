@@ -15,7 +15,7 @@ from grea.recovery.layout.standard import VERSION as RECOVERY_LAYOUT
 
 
 # ! marks a historically required parameter with blank help. Lower the ceiling when removing allowances.
-MAX_HELP_DEBT = 1423
+MAX_HELP_DEBT = 1420
 DEBT_FILE = Path(__file__).with_name("command-help-debt.json")
 
 

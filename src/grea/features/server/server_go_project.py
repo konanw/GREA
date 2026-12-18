@@ -1,7 +1,7 @@
 """Generate a minimal game server on the GREA server framework (scaffold); never deploy.
 
 The scaffold has one entry (stack.Main), an example module, local/single/distributed configurations and
-an end-to-end test; the framework is synced into third_party/grea-server with its lock.
+an end-to-end test; go.mod requires the framework version this GREA carries.
 """
 import argparse
 import json
@@ -21,10 +21,10 @@ def generate(output, game='example', module='example.invalid/game', sync=True):
     framework = None
     if sync:
         from grea.development.server_framework import sync as framework_sync
-        framework = framework_sync(root, allow_dirty_source=True)
+        framework = framework_sync(root, build=False)
     return receipt(root, 'server-go-scaffold', dict(
         game=game, module=module, profiles=['local', 'single', 'distributed'],
-        roles=['gateway', 'login', 'world', 'game', 'billing', 'chat'], framework=framework and framework['treeSha256'],
+        roles=['gateway', 'login', 'world', 'game', 'billing', 'chat'], framework=framework and framework['version'],
         payment='sandbox (development only)', actual_runtime='not_run'))
 
 

@@ -15,9 +15,9 @@ import (
 
 	"github.com/gofrs/flock"
 
-	"grea.dev/server/config"
-	"grea.dev/server/host"
-	"grea.dev/server/kernel"
+	"github.com/konanw/GREA/tools/server-go/framework/config"
+	"github.com/konanw/GREA/tools/server-go/framework/host"
+	"github.com/konanw/GREA/tools/server-go/framework/kernel"
 )
 
 // ReadyPrefix starts the single stdout line a companion prints when it

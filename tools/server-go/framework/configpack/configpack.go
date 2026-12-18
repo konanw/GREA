@@ -30,7 +30,7 @@ import (
 	"google.golang.org/protobuf/types/descriptorpb"
 	"google.golang.org/protobuf/types/dynamicpb"
 
-	configv1 "grea.dev/server/api/configv1"
+	configv1 "github.com/konanw/GREA/tools/server-go/framework/api/configv1"
 )
 
 // Manifest describes one build.

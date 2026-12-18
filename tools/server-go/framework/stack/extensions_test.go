@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"grea.dev/server/host"
-	"grea.dev/server/kernel"
-	"grea.dev/server/rpc"
+	"github.com/konanw/GREA/tools/server-go/framework/host"
+	"github.com/konanw/GREA/tools/server-go/framework/kernel"
+	"github.com/konanw/GREA/tools/server-go/framework/rpc"
 )
 
 func TestSeveralExtensionsOfOneRoleAllRegister(t *testing.T) {

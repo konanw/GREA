@@ -16,8 +16,8 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 
-	clientv1 "grea.dev/server/api/clientv1"
-	"grea.dev/server/internal/streamframe"
+	clientv1 "github.com/konanw/GREA/tools/server-go/framework/api/clientv1"
+	"github.com/konanw/GREA/tools/server-go/framework/internal/streamframe"
 )
 
 // Client speaks the client contract the way a game client does: ProtoJSON

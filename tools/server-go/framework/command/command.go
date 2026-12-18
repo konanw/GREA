@@ -22,9 +22,9 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/anypb"
 
-	v1 "grea.dev/server/api/serverv1"
+	v1 "github.com/konanw/GREA/tools/server-go/framework/api/serverv1"
 
-	"grea.dev/server/store"
+	"github.com/konanw/GREA/tools/server-go/framework/store"
 )
 
 // Business codes the pipeline itself produces. Modules add their own

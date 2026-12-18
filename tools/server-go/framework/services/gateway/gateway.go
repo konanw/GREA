@@ -21,12 +21,12 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	clientv1 "grea.dev/server/api/clientv1"
-	v1 "grea.dev/server/api/serverv1"
-	"grea.dev/server/cache"
-	"grea.dev/server/config"
-	"grea.dev/server/kernel"
-	"grea.dev/server/rpc"
+	clientv1 "github.com/konanw/GREA/tools/server-go/framework/api/clientv1"
+	v1 "github.com/konanw/GREA/tools/server-go/framework/api/serverv1"
+	"github.com/konanw/GREA/tools/server-go/framework/cache"
+	"github.com/konanw/GREA/tools/server-go/framework/config"
+	"github.com/konanw/GREA/tools/server-go/framework/kernel"
+	"github.com/konanw/GREA/tools/server-go/framework/rpc"
 )
 
 // Adapter mounts an additional client protocol (for example a legacy client

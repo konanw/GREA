@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 
 from grea.application import dispatch
+from grea.development.server_framework import pins
 from grea.features.server.server_go_project import generate
 
 
@@ -17,9 +18,8 @@ class ServerGoScaffold(unittest.TestCase):
             r = generate(root, game='sample', module='example.invalid/sample')
             self.assertEqual(r['options']['profiles'], ['local', 'single', 'distributed'])
             self.assertTrue((root / 'cmd/server/main.go').is_file())
-            self.assertTrue((root / 'third_party/grea-server/command/pipeline.go').is_file())
-            self.assertTrue((root / 'grea-server.lock.json').is_file())
-            self.assertIn('replace grea.dev/server => ./third_party/grea-server', (root / 'go.mod').read_text())
+            self.assertFalse((root / 'third_party').exists())
+            self.assertEqual(pins((root / 'go.mod').read_text()), dict(version=r['options']['framework'], replaced=None))
             self.assertNotIn('__GAME__', (root / 'internal/game/module_test.go').read_text())
             self.assertFalse((root / '.local').exists())
             env = dict(os.environ, GOFLAGS='-mod=readonly', GOPROXY='off', GOTOOLCHAIN='local', GOWORK='off')

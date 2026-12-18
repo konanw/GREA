@@ -2932,7 +2932,7 @@ const file_grea_server_v1_server_proto_rawDesc = "" +
 	"\aGateway\x12>\n" +
 	"\x04Push\x12\x1b.grea.server.v1.PushRequest\x1a\x19.grea.server.v1.PushReply\x12G\n" +
 	"\n" +
-	"Disconnect\x12!.grea.server.v1.DisconnectRequest\x1a\x16.google.protobuf.EmptyB'Z%grea.dev/server/api/serverv1;serverv1b\x06proto3"
+	"Disconnect\x12!.grea.server.v1.DisconnectRequest\x1a\x16.google.protobuf.EmptyBHZFgithub.com/konanw/GREA/tools/server-go/framework/api/serverv1;serverv1b\x06proto3"
 
 var (
 	file_grea_server_v1_server_proto_rawDescOnce sync.Once

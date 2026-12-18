@@ -46,7 +46,19 @@ def identity(tag, require_tag=False):
     sha = git('rev-parse', 'HEAD').decode().strip()
     if require_tag and git('rev-parse', f'refs/tags/{tag}^{{commit}}').decode().strip() != sha:
         raise ValueError('Tag does not point to the checked-out commit.')
+    server_framework(require_tag)
     return package, prerelease, sha, project['requires-python']
+
+
+def server_framework(require_tag=False):
+    """The Go framework is released from the same commit under its own version and tag."""
+    if not (ROOT / 'tools/server-go/framework').is_dir():
+        return None
+    from framework_version import inspect as framework
+    found = framework(ROOT, release=require_tag)
+    if not found['released']:
+        raise ValueError('The Go framework sources are not its recorded version; see scripts/framework_version.py.')
+    return {key: found[key] for key in ('module', 'version', 'tag', 'sum')}
 
 
 def source_files():
@@ -81,7 +93,7 @@ def prepare(tag, out, require_tag=False):
     out.mkdir(parents=True, exist_ok=False)
     manifest = {'schema_version':2,'product':'grea','release_version':tag,
                 'package_version':package,'prerelease':prerelease,'source_revision':sha,
-                'source_dirty':False,'plugin_targets':[],'artifacts':[],
+                'source_dirty':False,'server_framework':server_framework(),'plugin_targets':[],'artifacts':[],
                 'validation':{'plugin_acceptances':{},'client_acceptances':{},
                               'workflow':'.github/workflows/ci.yml',
                               'workflow_run':('https://github.com/'+os.environ['GITHUB_REPOSITORY']+'/actions/runs/'+os.environ['GITHUB_RUN_ID']) if all(os.environ.get(k) for k in ('GITHUB_REPOSITORY','GITHUB_RUN_ID')) else None,

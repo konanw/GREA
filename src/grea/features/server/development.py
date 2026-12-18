@@ -54,11 +54,11 @@ def _server_parameters(sub):
     fixture = server.add_parser("verify-local-run", help="Verify a completed HTTP fixture trace against its manifest.")
     fixture.add_argument("--manifest", required=True)
     fixture.add_argument("--trace", required=True)
-    fsync = server.add_parser("framework-sync", help="Copy the GREA Go server framework into a project as a hash-locked third_party copy.")
-    fsync.add_argument("--project", required=True)
-    fsync.add_argument("--allow-dirty-source", action="store_true")
-    fcheck = server.add_parser("framework-check", help="Compare a project's framework copy with its lock file.")
-    fcheck.add_argument("--project", required=True)
+    fsync = server.add_parser("framework-sync", help="Require the GREA Go server framework version this GREA carries in a project's go.mod and go.sum, without network access; migrate a project that still uses a third_party copy.")
+    fsync.add_argument("--project", required=True, help="Go module of the game server")
+    fsync.add_argument("--version", help="Another framework version (vX.Y.Z) that is already in the Go module cache")
+    fcheck = server.add_parser("framework-check", help="Report a project's framework version, its checksum, leftovers of older setups, and whether every Go module is available offline.")
+    fcheck.add_argument("--project", required=True, help="Go module of the game server")
     srp = server.add_parser("rewrite-plan", help="Plan a Go server rewrite run from an architecture spec; run it with grea code rewrite-run.")
     srp.add_argument("--project", required=True)
     srp.add_argument("--spec", required=True)
@@ -157,7 +157,7 @@ def _server(a):
         return verify(a.manifest, a.trace)
     if a.action == "framework-sync":
         from grea.development.server_framework import sync
-        return sync(a.project, allow_dirty_source=a.allow_dirty_source)
+        return sync(a.project, a.version)
     if a.action == "framework-check":
         from grea.development.server_framework import check
         return check(a.project)

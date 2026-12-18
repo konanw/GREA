@@ -28573,7 +28573,7 @@
       "module": "server",
       "action": "framework-check",
       "usage": "usage: grea server framework-check [-h] --project PROJECT",
-      "description": "Compare a project's framework copy with its lock file.",
+      "description": "Report a project's framework version, its checksum, leftovers of older setups, and whether every Go module is available offline.",
       "parameters": [
         {
           "name": "project",
@@ -28585,7 +28585,8 @@
           "required": true,
           "nargs": null,
           "repeatable": false,
-          "default": null
+          "default": null,
+          "help": "Go module of the game server"
         }
       ],
       "exclusiveGroups": []
@@ -28593,8 +28594,8 @@
     {
       "module": "server",
       "action": "framework-sync",
-      "usage": "usage: grea server framework-sync [-h] --project PROJECT [--allow-dirty-source]",
-      "description": "Copy the GREA Go server framework into a project as a hash-locked third_party copy.",
+      "usage": "usage: grea server framework-sync [-h] --project PROJECT [--version VERSION]",
+      "description": "Require the GREA Go server framework version this GREA carries in a project's go.mod and go.sum, without network access; migrate a project that still uses a third_party copy.",
       "parameters": [
         {
           "name": "project",
@@ -28606,19 +28607,21 @@
           "required": true,
           "nargs": null,
           "repeatable": false,
-          "default": null
+          "default": null,
+          "help": "Go module of the game server"
         },
         {
-          "name": "allow-dirty-source",
+          "name": "version",
           "flags": [
-            "--allow-dirty-source"
+            "--version"
           ],
-          "dest": "allow_dirty_source",
-          "type": "boolean",
+          "dest": "version",
+          "type": "str",
           "required": false,
-          "nargs": 0,
+          "nargs": null,
           "repeatable": false,
-          "default": false
+          "default": null,
+          "help": "Another framework version (vX.Y.Z) that is already in the Go module cache"
         }
       ],
       "exclusiveGroups": []
@@ -29213,7 +29216,7 @@
       "module": "server",
       "action": "server-go-project",
       "usage": "usage: grea server server-go-project [-h] --output OUTPUT [--game GAME] [--module MODULE]",
-      "description": "Generate a minimal game server on the GREA server framework (scaffold); never deploy.\n\nThe scaffold has one entry (stack.Main), an example module, local/single/distributed configurations and\nan end-to-end test; the framework is synced into third_party/grea-server with its lock.",
+      "description": "Generate a minimal game server on the GREA server framework (scaffold); never deploy.\n\nThe scaffold has one entry (stack.Main), an example module, local/single/distributed configurations and\nan end-to-end test; go.mod requires the framework version this GREA carries.",
       "parameters": [
         {
           "name": "output",

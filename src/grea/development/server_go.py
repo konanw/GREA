@@ -44,7 +44,7 @@ SKIP = {".git", "node_modules", "vendor", "bin", ".gocache", "GreaRewrite"}
 
 def inspect(project: str | os.PathLike[str]) -> dict[str, Any]:
     """Inspect a Go server built on the GREA framework without executing Go, protoc, Docker or project code."""
-    from .server_framework import LOCK, check as framework_check
+    from .server_framework import state as framework_state
     root = Path(project).expanduser().resolve(strict=True)
     if not (root / "go.mod").is_file():
         raise ValueError("project must be a Go module (go.mod)")
@@ -63,8 +63,10 @@ def inspect(project: str | os.PathLike[str]) -> dict[str, Any]:
                 continue
             if isinstance(doc, dict) and doc.get("profile") in ("local", "single", "distributed"):
                 profiles.setdefault(doc["profile"], []).append(r)
-    framework = framework_check(root) if (root / LOCK).is_file() else {"status": "missing"}
-    return {"schemaVersion": 2, "project": str(root), "module": module, "framework": framework.get("status"),
+    framework = framework_state(root)
+    return {"schemaVersion": 2, "project": str(root), "module": module,
+            "framework": framework["status"] if framework["state"] == "required" else framework["state"],
+            "frameworkVersion": framework["version"],
             "mainPackages": mains, "profiles": profiles,
             "protos": [r for r in rels if r.endswith(".proto") and not r.startswith("third_party/")],
             "deploy": sorted(r for r in rels if r.startswith("deploy/")),
@@ -178,7 +180,8 @@ def build_diagnostics(project: str | os.PathLike[str], packages: list[str] | Non
         raise ValueError("invalid package scope")
     import tempfile
     cache = tempfile.TemporaryDirectory(prefix="grea-development-go-build-cache-")
-    env = dict(os.environ, GOTOOLCHAIN="local", GOPROXY="off", GOSUMDB="off", GOCACHE=cache.name)
+    from .server_module import offline_environment
+    env = offline_environment(GOCACHE=cache.name, GOWORK=os.environ.get("GOWORK", ""), GOFLAGS=os.environ.get("GOFLAGS", ""))
     build_output = Path(cache.name) / "artifacts"
     build_output.mkdir()
     results = []

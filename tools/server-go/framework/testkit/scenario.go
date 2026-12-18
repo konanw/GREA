@@ -9,10 +9,10 @@ import (
 	"google.golang.org/protobuf/types/known/anypb"
 	"google.golang.org/protobuf/types/known/wrapperspb"
 
-	clientv1 "grea.dev/server/api/clientv1"
-	v1 "grea.dev/server/api/serverv1"
-	"grea.dev/server/command"
-	"grea.dev/server/kernel"
+	clientv1 "github.com/konanw/GREA/tools/server-go/framework/api/clientv1"
+	v1 "github.com/konanw/GREA/tools/server-go/framework/api/serverv1"
+	"github.com/konanw/GREA/tools/server-go/framework/command"
+	"github.com/konanw/GREA/tools/server-go/framework/kernel"
 )
 
 // Scenario is the end-to-end script every profile must pass against a

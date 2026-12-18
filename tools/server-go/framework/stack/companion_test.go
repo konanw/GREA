@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	clientv1 "grea.dev/server/api/clientv1"
-	"grea.dev/server/config"
-	"grea.dev/server/kernel"
-	"grea.dev/server/testkit"
+	clientv1 "github.com/konanw/GREA/tools/server-go/framework/api/clientv1"
+	"github.com/konanw/GREA/tools/server-go/framework/config"
+	"github.com/konanw/GREA/tools/server-go/framework/kernel"
+	"github.com/konanw/GREA/tools/server-go/framework/testkit"
 )
 
 func TestCompanionReadyLineCredentialAndSingleInstance(t *testing.T) {

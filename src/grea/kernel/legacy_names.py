@@ -144,3 +144,11 @@ RETIRED_SCHEMAS = {"research-input.schema.json": "analysis-evidence-input.schema
 # Output files of earlier versions that readers still accept.
 RETIRED_OUTPUTS = {"research.json": "evidence.json"}
 
+
+
+# ------------------------------------------------------- server framework
+# Up to 2.1 the Go server framework was a module of its own name, copied into each project as a hash-locked
+# folder that go.mod pointed at. `grea server framework-sync` still recognizes such projects and migrates them.
+SERVER_FRAMEWORK_MODULE = "grea.dev/server"
+SERVER_FRAMEWORK_COPY = "third_party/grea-server"
+SERVER_FRAMEWORK_LOCK = "grea-server.lock.json"
