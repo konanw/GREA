@@ -432,7 +432,7 @@ The server owns the orders: the client creates one, the channel's callback or a 
 "billing": {"provider": {"type": "sandbox", "keyFile": "sandbox.key"}, "expireAfter": "24h", "reconcileEvery": "30s"}
 ```
 
-The built-in `sandbox` is for development only, and there is no real channel yet. An order paid twice is delivered once, and the extra payment is recorded as due for a refund. The rules are in [orders and payment callbacks](../../plugin/skills/grea-develop/references/服务器命令事务与回执.md#订单与支付回调).
+The built-in `sandbox` is for development only, and there is no real channel yet. An order paid twice is delivered once, and the extra payment is recorded as due for a refund. A payment whose amount or currency differs from the order is not delivered and is recorded the same way. The rules are in [orders and payment callbacks](../../plugin/skills/grea-develop/references/服务器命令事务与回执.md#订单与支付回调).
 
 Read [the Go server framework](../../plugin/skills/grea-develop/references/Go服务端六服框架.md) for development, and the [framework README](../../tools/server-go/framework/README.md) for its source code.
 
