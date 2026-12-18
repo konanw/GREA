@@ -714,6 +714,7 @@ var Game_ServiceDesc = grpc.ServiceDesc{
 const (
 	Billing_CreateOrder_FullMethodName            = "/grea.server.v1.Billing/CreateOrder"
 	Billing_QueryOrder_FullMethodName             = "/grea.server.v1.Billing/QueryOrder"
+	Billing_ListOrders_FullMethodName             = "/grea.server.v1.Billing/ListOrders"
 	Billing_HandleProviderCallback_FullMethodName = "/grea.server.v1.Billing/HandleProviderCallback"
 )
 
@@ -722,7 +723,10 @@ const (
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 type BillingClient interface {
 	CreateOrder(ctx context.Context, in *CreateOrderRequest, opts ...grpc.CallOption) (*Order, error)
+	// Answers the recorded state. For a pending order it first asks the provider,
+	// within the limits of the billing role.
 	QueryOrder(ctx context.Context, in *QueryOrderRequest, opts ...grpc.CallOption) (*Order, error)
+	ListOrders(ctx context.Context, in *ListOrdersRequest, opts ...grpc.CallOption) (*ListOrdersReply, error)
 	HandleProviderCallback(ctx context.Context, in *ProviderCallbackRequest, opts ...grpc.CallOption) (*ProviderCallbackReply, error)
 }
 
@@ -754,6 +758,16 @@ func (c *billingClient) QueryOrder(ctx context.Context, in *QueryOrderRequest, o
 	return out, nil
 }
 
+func (c *billingClient) ListOrders(ctx context.Context, in *ListOrdersRequest, opts ...grpc.CallOption) (*ListOrdersReply, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListOrdersReply)
+	err := c.cc.Invoke(ctx, Billing_ListOrders_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *billingClient) HandleProviderCallback(ctx context.Context, in *ProviderCallbackRequest, opts ...grpc.CallOption) (*ProviderCallbackReply, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ProviderCallbackReply)
@@ -769,7 +783,10 @@ func (c *billingClient) HandleProviderCallback(ctx context.Context, in *Provider
 // for forward compatibility.
 type BillingServer interface {
 	CreateOrder(context.Context, *CreateOrderRequest) (*Order, error)
+	// Answers the recorded state. For a pending order it first asks the provider,
+	// within the limits of the billing role.
 	QueryOrder(context.Context, *QueryOrderRequest) (*Order, error)
+	ListOrders(context.Context, *ListOrdersRequest) (*ListOrdersReply, error)
 	HandleProviderCallback(context.Context, *ProviderCallbackRequest) (*ProviderCallbackReply, error)
 	mustEmbedUnimplementedBillingServer()
 }
@@ -786,6 +803,9 @@ func (UnimplementedBillingServer) CreateOrder(context.Context, *CreateOrderReque
 }
 func (UnimplementedBillingServer) QueryOrder(context.Context, *QueryOrderRequest) (*Order, error) {
 	return nil, status.Error(codes.Unimplemented, "method QueryOrder not implemented")
+}
+func (UnimplementedBillingServer) ListOrders(context.Context, *ListOrdersRequest) (*ListOrdersReply, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListOrders not implemented")
 }
 func (UnimplementedBillingServer) HandleProviderCallback(context.Context, *ProviderCallbackRequest) (*ProviderCallbackReply, error) {
 	return nil, status.Error(codes.Unimplemented, "method HandleProviderCallback not implemented")
@@ -847,6 +867,24 @@ func _Billing_QueryOrder_Handler(srv interface{}, ctx context.Context, dec func(
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Billing_ListOrders_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListOrdersRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(BillingServer).ListOrders(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Billing_ListOrders_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(BillingServer).ListOrders(ctx, req.(*ListOrdersRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _Billing_HandleProviderCallback_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ProviderCallbackRequest)
 	if err := dec(in); err != nil {
@@ -879,6 +917,10 @@ var Billing_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "QueryOrder",
 			Handler:    _Billing_QueryOrder_Handler,
+		},
+		{
+			MethodName: "ListOrders",
+			Handler:    _Billing_ListOrders_Handler,
 		},
 		{
 			MethodName: "HandleProviderCallback",

@@ -86,6 +86,12 @@ message QueryOrderRequest {
   string order_id = 2;
 }
 
+message ListOrdersRequest {
+  string player_id = 1;
+  // At most this many; 0 asks for the server's default.
+  uint32 limit = 2;
+}
+
 message ChatSendRequest {
   string player_id = 1;
   string channel_id = 2;
@@ -120,6 +126,7 @@ service Client {
   rpc Read(ReadRequest) returns (grea.server.v1.ReadReply);
   rpc CreateOrder(CreateOrderRequest) returns (grea.server.v1.Order);
   rpc QueryOrder(QueryOrderRequest) returns (grea.server.v1.Order);
+  rpc ListOrders(ListOrdersRequest) returns (grea.server.v1.ListOrdersReply);
   rpc ChatSend(ChatSendRequest) returns (grea.server.v1.ChatMessage);
   rpc ChatHistory(ChatHistoryRequest) returns (grea.server.v1.ChatHistoryReply);
 }

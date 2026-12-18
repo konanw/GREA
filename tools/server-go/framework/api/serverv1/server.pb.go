@@ -1929,6 +1929,106 @@ func (x *QueryOrderRequest) GetOrderId() string {
 	return ""
 }
 
+type ListOrdersRequest struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Context *CallContext           `protobuf:"bytes,1,opt,name=context,proto3" json:"context,omitempty"`
+	// At most this many; 0 asks for the default (50), the most is 100.
+	Limit         uint32 `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListOrdersRequest) Reset() {
+	*x = ListOrdersRequest{}
+	mi := &file_grea_server_v1_server_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListOrdersRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListOrdersRequest) ProtoMessage() {}
+
+func (x *ListOrdersRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_grea_server_v1_server_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListOrdersRequest.ProtoReflect.Descriptor instead.
+func (*ListOrdersRequest) Descriptor() ([]byte, []int) {
+	return file_grea_server_v1_server_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *ListOrdersRequest) GetContext() *CallContext {
+	if x != nil {
+		return x.Context
+	}
+	return nil
+}
+
+func (x *ListOrdersRequest) GetLimit() uint32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+// The player's orders that are not settled yet (pending or paid), newest
+// first, without a client payload: a listed order is asked about with
+// QueryOrder, not paid again.
+type ListOrdersReply struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Orders        []*Order               `protobuf:"bytes,1,rep,name=orders,proto3" json:"orders,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListOrdersReply) Reset() {
+	*x = ListOrdersReply{}
+	mi := &file_grea_server_v1_server_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListOrdersReply) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListOrdersReply) ProtoMessage() {}
+
+func (x *ListOrdersReply) ProtoReflect() protoreflect.Message {
+	mi := &file_grea_server_v1_server_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListOrdersReply.ProtoReflect.Descriptor instead.
+func (*ListOrdersReply) Descriptor() ([]byte, []int) {
+	return file_grea_server_v1_server_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *ListOrdersReply) GetOrders() []*Order {
+	if x != nil {
+		return x.Orders
+	}
+	return nil
+}
+
 type Order struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	OrderId        string                 `protobuf:"bytes,1,opt,name=order_id,json=orderId,proto3" json:"order_id,omitempty"`
@@ -1948,7 +2048,7 @@ type Order struct {
 
 func (x *Order) Reset() {
 	*x = Order{}
-	mi := &file_grea_server_v1_server_proto_msgTypes[26]
+	mi := &file_grea_server_v1_server_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1960,7 +2060,7 @@ func (x *Order) String() string {
 func (*Order) ProtoMessage() {}
 
 func (x *Order) ProtoReflect() protoreflect.Message {
-	mi := &file_grea_server_v1_server_proto_msgTypes[26]
+	mi := &file_grea_server_v1_server_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1973,7 +2073,7 @@ func (x *Order) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Order.ProtoReflect.Descriptor instead.
 func (*Order) Descriptor() ([]byte, []int) {
-	return file_grea_server_v1_server_proto_rawDescGZIP(), []int{26}
+	return file_grea_server_v1_server_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *Order) GetOrderId() string {
@@ -2049,7 +2149,7 @@ type Header struct {
 
 func (x *Header) Reset() {
 	*x = Header{}
-	mi := &file_grea_server_v1_server_proto_msgTypes[27]
+	mi := &file_grea_server_v1_server_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2061,7 +2161,7 @@ func (x *Header) String() string {
 func (*Header) ProtoMessage() {}
 
 func (x *Header) ProtoReflect() protoreflect.Message {
-	mi := &file_grea_server_v1_server_proto_msgTypes[27]
+	mi := &file_grea_server_v1_server_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2074,7 +2174,7 @@ func (x *Header) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Header.ProtoReflect.Descriptor instead.
 func (*Header) Descriptor() ([]byte, []int) {
-	return file_grea_server_v1_server_proto_rawDescGZIP(), []int{27}
+	return file_grea_server_v1_server_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *Header) GetName() string {
@@ -2105,7 +2205,7 @@ type ProviderCallbackRequest struct {
 
 func (x *ProviderCallbackRequest) Reset() {
 	*x = ProviderCallbackRequest{}
-	mi := &file_grea_server_v1_server_proto_msgTypes[28]
+	mi := &file_grea_server_v1_server_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2117,7 +2217,7 @@ func (x *ProviderCallbackRequest) String() string {
 func (*ProviderCallbackRequest) ProtoMessage() {}
 
 func (x *ProviderCallbackRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_grea_server_v1_server_proto_msgTypes[28]
+	mi := &file_grea_server_v1_server_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2130,7 +2230,7 @@ func (x *ProviderCallbackRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProviderCallbackRequest.ProtoReflect.Descriptor instead.
 func (*ProviderCallbackRequest) Descriptor() ([]byte, []int) {
-	return file_grea_server_v1_server_proto_rawDescGZIP(), []int{28}
+	return file_grea_server_v1_server_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ProviderCallbackRequest) GetRequestId() string {
@@ -2186,7 +2286,7 @@ type ProviderCallbackReply struct {
 
 func (x *ProviderCallbackReply) Reset() {
 	*x = ProviderCallbackReply{}
-	mi := &file_grea_server_v1_server_proto_msgTypes[29]
+	mi := &file_grea_server_v1_server_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2198,7 +2298,7 @@ func (x *ProviderCallbackReply) String() string {
 func (*ProviderCallbackReply) ProtoMessage() {}
 
 func (x *ProviderCallbackReply) ProtoReflect() protoreflect.Message {
-	mi := &file_grea_server_v1_server_proto_msgTypes[29]
+	mi := &file_grea_server_v1_server_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2211,7 +2311,7 @@ func (x *ProviderCallbackReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProviderCallbackReply.ProtoReflect.Descriptor instead.
 func (*ProviderCallbackReply) Descriptor() ([]byte, []int) {
-	return file_grea_server_v1_server_proto_rawDescGZIP(), []int{29}
+	return file_grea_server_v1_server_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *ProviderCallbackReply) GetHttpStatus() uint32 {
@@ -2248,7 +2348,7 @@ type ChatSendRequest struct {
 
 func (x *ChatSendRequest) Reset() {
 	*x = ChatSendRequest{}
-	mi := &file_grea_server_v1_server_proto_msgTypes[30]
+	mi := &file_grea_server_v1_server_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2260,7 +2360,7 @@ func (x *ChatSendRequest) String() string {
 func (*ChatSendRequest) ProtoMessage() {}
 
 func (x *ChatSendRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_grea_server_v1_server_proto_msgTypes[30]
+	mi := &file_grea_server_v1_server_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2273,7 +2373,7 @@ func (x *ChatSendRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChatSendRequest.ProtoReflect.Descriptor instead.
 func (*ChatSendRequest) Descriptor() ([]byte, []int) {
-	return file_grea_server_v1_server_proto_rawDescGZIP(), []int{30}
+	return file_grea_server_v1_server_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *ChatSendRequest) GetContext() *CallContext {
@@ -2318,7 +2418,7 @@ type ChatMessage struct {
 
 func (x *ChatMessage) Reset() {
 	*x = ChatMessage{}
-	mi := &file_grea_server_v1_server_proto_msgTypes[31]
+	mi := &file_grea_server_v1_server_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2330,7 +2430,7 @@ func (x *ChatMessage) String() string {
 func (*ChatMessage) ProtoMessage() {}
 
 func (x *ChatMessage) ProtoReflect() protoreflect.Message {
-	mi := &file_grea_server_v1_server_proto_msgTypes[31]
+	mi := &file_grea_server_v1_server_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2343,7 +2443,7 @@ func (x *ChatMessage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChatMessage.ProtoReflect.Descriptor instead.
 func (*ChatMessage) Descriptor() ([]byte, []int) {
-	return file_grea_server_v1_server_proto_rawDescGZIP(), []int{31}
+	return file_grea_server_v1_server_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *ChatMessage) GetChannelId() string {
@@ -2400,7 +2500,7 @@ type ChatHistoryRequest struct {
 
 func (x *ChatHistoryRequest) Reset() {
 	*x = ChatHistoryRequest{}
-	mi := &file_grea_server_v1_server_proto_msgTypes[32]
+	mi := &file_grea_server_v1_server_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2412,7 +2512,7 @@ func (x *ChatHistoryRequest) String() string {
 func (*ChatHistoryRequest) ProtoMessage() {}
 
 func (x *ChatHistoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_grea_server_v1_server_proto_msgTypes[32]
+	mi := &file_grea_server_v1_server_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2425,7 +2525,7 @@ func (x *ChatHistoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChatHistoryRequest.ProtoReflect.Descriptor instead.
 func (*ChatHistoryRequest) Descriptor() ([]byte, []int) {
-	return file_grea_server_v1_server_proto_rawDescGZIP(), []int{32}
+	return file_grea_server_v1_server_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *ChatHistoryRequest) GetContext() *CallContext {
@@ -2466,7 +2566,7 @@ type ChatHistoryReply struct {
 
 func (x *ChatHistoryReply) Reset() {
 	*x = ChatHistoryReply{}
-	mi := &file_grea_server_v1_server_proto_msgTypes[33]
+	mi := &file_grea_server_v1_server_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2478,7 +2578,7 @@ func (x *ChatHistoryReply) String() string {
 func (*ChatHistoryReply) ProtoMessage() {}
 
 func (x *ChatHistoryReply) ProtoReflect() protoreflect.Message {
-	mi := &file_grea_server_v1_server_proto_msgTypes[33]
+	mi := &file_grea_server_v1_server_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2491,7 +2591,7 @@ func (x *ChatHistoryReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChatHistoryReply.ProtoReflect.Descriptor instead.
 func (*ChatHistoryReply) Descriptor() ([]byte, []int) {
-	return file_grea_server_v1_server_proto_rawDescGZIP(), []int{33}
+	return file_grea_server_v1_server_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *ChatHistoryReply) GetMessages() []*ChatMessage {
@@ -2521,7 +2621,7 @@ type PushRequest struct {
 
 func (x *PushRequest) Reset() {
 	*x = PushRequest{}
-	mi := &file_grea_server_v1_server_proto_msgTypes[34]
+	mi := &file_grea_server_v1_server_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2533,7 +2633,7 @@ func (x *PushRequest) String() string {
 func (*PushRequest) ProtoMessage() {}
 
 func (x *PushRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_grea_server_v1_server_proto_msgTypes[34]
+	mi := &file_grea_server_v1_server_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2546,7 +2646,7 @@ func (x *PushRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PushRequest.ProtoReflect.Descriptor instead.
 func (*PushRequest) Descriptor() ([]byte, []int) {
-	return file_grea_server_v1_server_proto_rawDescGZIP(), []int{34}
+	return file_grea_server_v1_server_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *PushRequest) GetPlayer() *PlayerRef {
@@ -2580,7 +2680,7 @@ type PushReply struct {
 
 func (x *PushReply) Reset() {
 	*x = PushReply{}
-	mi := &file_grea_server_v1_server_proto_msgTypes[35]
+	mi := &file_grea_server_v1_server_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2592,7 +2692,7 @@ func (x *PushReply) String() string {
 func (*PushReply) ProtoMessage() {}
 
 func (x *PushReply) ProtoReflect() protoreflect.Message {
-	mi := &file_grea_server_v1_server_proto_msgTypes[35]
+	mi := &file_grea_server_v1_server_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2605,7 +2705,7 @@ func (x *PushReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PushReply.ProtoReflect.Descriptor instead.
 func (*PushReply) Descriptor() ([]byte, []int) {
-	return file_grea_server_v1_server_proto_rawDescGZIP(), []int{35}
+	return file_grea_server_v1_server_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *PushReply) GetAccepted() uint32 {
@@ -2625,7 +2725,7 @@ type DisconnectRequest struct {
 
 func (x *DisconnectRequest) Reset() {
 	*x = DisconnectRequest{}
-	mi := &file_grea_server_v1_server_proto_msgTypes[36]
+	mi := &file_grea_server_v1_server_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2637,7 +2737,7 @@ func (x *DisconnectRequest) String() string {
 func (*DisconnectRequest) ProtoMessage() {}
 
 func (x *DisconnectRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_grea_server_v1_server_proto_msgTypes[36]
+	mi := &file_grea_server_v1_server_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2650,7 +2750,7 @@ func (x *DisconnectRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DisconnectRequest.ProtoReflect.Descriptor instead.
 func (*DisconnectRequest) Descriptor() ([]byte, []int) {
-	return file_grea_server_v1_server_proto_rawDescGZIP(), []int{36}
+	return file_grea_server_v1_server_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *DisconnectRequest) GetPlayer() *PlayerRef {
@@ -2840,7 +2940,12 @@ const file_grea_server_v1_server_proto_rawDesc = "" +
 	"\x03sku\x18\x03 \x01(\tR\x03sku\"e\n" +
 	"\x11QueryOrderRequest\x125\n" +
 	"\acontext\x18\x01 \x01(\v2\x1b.grea.server.v1.CallContextR\acontext\x12\x19\n" +
-	"\border_id\x18\x02 \x01(\tR\aorderId\"\xc0\x02\n" +
+	"\border_id\x18\x02 \x01(\tR\aorderId\"`\n" +
+	"\x11ListOrdersRequest\x125\n" +
+	"\acontext\x18\x01 \x01(\v2\x1b.grea.server.v1.CallContextR\acontext\x12\x14\n" +
+	"\x05limit\x18\x02 \x01(\rR\x05limit\"@\n" +
+	"\x0fListOrdersReply\x12-\n" +
+	"\x06orders\x18\x01 \x03(\v2\x15.grea.server.v1.OrderR\x06orders\"\xc0\x02\n" +
 	"\x05Order\x12\x19\n" +
 	"\border_id\x18\x01 \x01(\tR\aorderId\x121\n" +
 	"\x06player\x18\x02 \x01(\v2\x19.grea.server.v1.PlayerRefR\x06player\x12\x10\n" +
@@ -2920,11 +3025,13 @@ const file_grea_server_v1_server_proto_rawDesc = "" +
 	"\aExecute\x12\x1e.grea.server.v1.ExecuteRequest\x1a\x1d.grea.server.v1.CommandResult\x12>\n" +
 	"\x04Read\x12\x1b.grea.server.v1.ReadRequest\x1a\x19.grea.server.v1.ReadReply\x12Y\n" +
 	"\rQuotePurchase\x12$.grea.server.v1.QuotePurchaseRequest\x1a\".grea.server.v1.QuotePurchaseReply\x12Y\n" +
-	"\rGrantPurchase\x12$.grea.server.v1.GrantPurchaseRequest\x1a\".grea.server.v1.GrantPurchaseReply2\x85\x02\n" +
+	"\rGrantPurchase\x12$.grea.server.v1.GrantPurchaseRequest\x1a\".grea.server.v1.GrantPurchaseReply2\xd7\x02\n" +
 	"\aBilling\x12H\n" +
 	"\vCreateOrder\x12\".grea.server.v1.CreateOrderRequest\x1a\x15.grea.server.v1.Order\x12F\n" +
 	"\n" +
-	"QueryOrder\x12!.grea.server.v1.QueryOrderRequest\x1a\x15.grea.server.v1.Order\x12h\n" +
+	"QueryOrder\x12!.grea.server.v1.QueryOrderRequest\x1a\x15.grea.server.v1.Order\x12P\n" +
+	"\n" +
+	"ListOrders\x12!.grea.server.v1.ListOrdersRequest\x1a\x1f.grea.server.v1.ListOrdersReply\x12h\n" +
 	"\x16HandleProviderCallback\x12'.grea.server.v1.ProviderCallbackRequest\x1a%.grea.server.v1.ProviderCallbackReply2\x9d\x01\n" +
 	"\x04Chat\x12D\n" +
 	"\x04Send\x12\x1f.grea.server.v1.ChatSendRequest\x1a\x1b.grea.server.v1.ChatMessage\x12O\n" +
@@ -2947,7 +3054,7 @@ func file_grea_server_v1_server_proto_rawDescGZIP() []byte {
 }
 
 var file_grea_server_v1_server_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_grea_server_v1_server_proto_msgTypes = make([]protoimpl.MessageInfo, 37)
+var file_grea_server_v1_server_proto_msgTypes = make([]protoimpl.MessageInfo, 39)
 var file_grea_server_v1_server_proto_goTypes = []any{
 	(Outcome)(0),                    // 0: grea.server.v1.Outcome
 	(*PlayerRef)(nil),               // 1: grea.server.v1.PlayerRef
@@ -2976,103 +3083,109 @@ var file_grea_server_v1_server_proto_goTypes = []any{
 	(*GrantPurchaseReply)(nil),      // 24: grea.server.v1.GrantPurchaseReply
 	(*CreateOrderRequest)(nil),      // 25: grea.server.v1.CreateOrderRequest
 	(*QueryOrderRequest)(nil),       // 26: grea.server.v1.QueryOrderRequest
-	(*Order)(nil),                   // 27: grea.server.v1.Order
-	(*Header)(nil),                  // 28: grea.server.v1.Header
-	(*ProviderCallbackRequest)(nil), // 29: grea.server.v1.ProviderCallbackRequest
-	(*ProviderCallbackReply)(nil),   // 30: grea.server.v1.ProviderCallbackReply
-	(*ChatSendRequest)(nil),         // 31: grea.server.v1.ChatSendRequest
-	(*ChatMessage)(nil),             // 32: grea.server.v1.ChatMessage
-	(*ChatHistoryRequest)(nil),      // 33: grea.server.v1.ChatHistoryRequest
-	(*ChatHistoryReply)(nil),        // 34: grea.server.v1.ChatHistoryReply
-	(*PushRequest)(nil),             // 35: grea.server.v1.PushRequest
-	(*PushReply)(nil),               // 36: grea.server.v1.PushReply
-	(*DisconnectRequest)(nil),       // 37: grea.server.v1.DisconnectRequest
-	(*timestamppb.Timestamp)(nil),   // 38: google.protobuf.Timestamp
-	(*anypb.Any)(nil),               // 39: google.protobuf.Any
-	(*emptypb.Empty)(nil),           // 40: google.protobuf.Empty
+	(*ListOrdersRequest)(nil),       // 27: grea.server.v1.ListOrdersRequest
+	(*ListOrdersReply)(nil),         // 28: grea.server.v1.ListOrdersReply
+	(*Order)(nil),                   // 29: grea.server.v1.Order
+	(*Header)(nil),                  // 30: grea.server.v1.Header
+	(*ProviderCallbackRequest)(nil), // 31: grea.server.v1.ProviderCallbackRequest
+	(*ProviderCallbackReply)(nil),   // 32: grea.server.v1.ProviderCallbackReply
+	(*ChatSendRequest)(nil),         // 33: grea.server.v1.ChatSendRequest
+	(*ChatMessage)(nil),             // 34: grea.server.v1.ChatMessage
+	(*ChatHistoryRequest)(nil),      // 35: grea.server.v1.ChatHistoryRequest
+	(*ChatHistoryReply)(nil),        // 36: grea.server.v1.ChatHistoryReply
+	(*PushRequest)(nil),             // 37: grea.server.v1.PushRequest
+	(*PushReply)(nil),               // 38: grea.server.v1.PushReply
+	(*DisconnectRequest)(nil),       // 39: grea.server.v1.DisconnectRequest
+	(*timestamppb.Timestamp)(nil),   // 40: google.protobuf.Timestamp
+	(*anypb.Any)(nil),               // 41: google.protobuf.Any
+	(*emptypb.Empty)(nil),           // 42: google.protobuf.Empty
 }
 var file_grea_server_v1_server_proto_depIdxs = []int32{
 	1,  // 0: grea.server.v1.CallContext.player:type_name -> grea.server.v1.PlayerRef
-	38, // 1: grea.server.v1.Session.expires_at:type_name -> google.protobuf.Timestamp
+	40, // 1: grea.server.v1.Session.expires_at:type_name -> google.protobuf.Timestamp
 	1,  // 2: grea.server.v1.ValidateSessionRequest.player:type_name -> grea.server.v1.PlayerRef
-	38, // 3: grea.server.v1.ValidateSessionReply.expires_at:type_name -> google.protobuf.Timestamp
+	40, // 3: grea.server.v1.ValidateSessionReply.expires_at:type_name -> google.protobuf.Timestamp
 	10, // 4: grea.server.v1.NodeReacquisition.node:type_name -> grea.server.v1.NodeRegistration
-	38, // 5: grea.server.v1.NodeLease.expires_at:type_name -> google.protobuf.Timestamp
+	40, // 5: grea.server.v1.NodeLease.expires_at:type_name -> google.protobuf.Timestamp
 	1,  // 6: grea.server.v1.ResolveRequest.player:type_name -> grea.server.v1.PlayerRef
 	1,  // 7: grea.server.v1.Route.player:type_name -> grea.server.v1.PlayerRef
-	38, // 8: grea.server.v1.Route.expires_at:type_name -> google.protobuf.Timestamp
-	39, // 9: grea.server.v1.Command.payload:type_name -> google.protobuf.Any
+	40, // 8: grea.server.v1.Route.expires_at:type_name -> google.protobuf.Timestamp
+	41, // 9: grea.server.v1.Command.payload:type_name -> google.protobuf.Any
 	2,  // 10: grea.server.v1.ExecuteRequest.context:type_name -> grea.server.v1.CallContext
 	16, // 11: grea.server.v1.ExecuteRequest.command:type_name -> grea.server.v1.Command
 	0,  // 12: grea.server.v1.CommandResult.outcome:type_name -> grea.server.v1.Outcome
-	39, // 13: grea.server.v1.CommandResult.result:type_name -> google.protobuf.Any
-	39, // 14: grea.server.v1.CommandResult.view:type_name -> google.protobuf.Any
-	38, // 15: grea.server.v1.CommandResult.server_time:type_name -> google.protobuf.Timestamp
+	41, // 13: grea.server.v1.CommandResult.result:type_name -> google.protobuf.Any
+	41, // 14: grea.server.v1.CommandResult.view:type_name -> google.protobuf.Any
+	40, // 15: grea.server.v1.CommandResult.server_time:type_name -> google.protobuf.Timestamp
 	2,  // 16: grea.server.v1.ReadRequest.context:type_name -> grea.server.v1.CallContext
-	39, // 17: grea.server.v1.ReadRequest.payload:type_name -> google.protobuf.Any
-	39, // 18: grea.server.v1.ReadReply.view:type_name -> google.protobuf.Any
-	38, // 19: grea.server.v1.ReadReply.server_time:type_name -> google.protobuf.Timestamp
+	41, // 17: grea.server.v1.ReadRequest.payload:type_name -> google.protobuf.Any
+	41, // 18: grea.server.v1.ReadReply.view:type_name -> google.protobuf.Any
+	40, // 19: grea.server.v1.ReadReply.server_time:type_name -> google.protobuf.Timestamp
 	1,  // 20: grea.server.v1.QuotePurchaseRequest.player:type_name -> grea.server.v1.PlayerRef
 	1,  // 21: grea.server.v1.GrantPurchaseRequest.player:type_name -> grea.server.v1.PlayerRef
-	38, // 22: grea.server.v1.GrantPurchaseRequest.ordered_at:type_name -> google.protobuf.Timestamp
-	38, // 23: grea.server.v1.GrantPurchaseRequest.paid_at:type_name -> google.protobuf.Timestamp
+	40, // 22: grea.server.v1.GrantPurchaseRequest.ordered_at:type_name -> google.protobuf.Timestamp
+	40, // 23: grea.server.v1.GrantPurchaseRequest.paid_at:type_name -> google.protobuf.Timestamp
 	2,  // 24: grea.server.v1.CreateOrderRequest.context:type_name -> grea.server.v1.CallContext
 	2,  // 25: grea.server.v1.QueryOrderRequest.context:type_name -> grea.server.v1.CallContext
-	1,  // 26: grea.server.v1.Order.player:type_name -> grea.server.v1.PlayerRef
-	39, // 27: grea.server.v1.Order.client_payload:type_name -> google.protobuf.Any
-	28, // 28: grea.server.v1.ProviderCallbackRequest.headers:type_name -> grea.server.v1.Header
-	2,  // 29: grea.server.v1.ChatSendRequest.context:type_name -> grea.server.v1.CallContext
-	38, // 30: grea.server.v1.ChatMessage.sent_at:type_name -> google.protobuf.Timestamp
-	2,  // 31: grea.server.v1.ChatHistoryRequest.context:type_name -> grea.server.v1.CallContext
-	32, // 32: grea.server.v1.ChatHistoryReply.messages:type_name -> grea.server.v1.ChatMessage
-	1,  // 33: grea.server.v1.PushRequest.player:type_name -> grea.server.v1.PlayerRef
-	39, // 34: grea.server.v1.PushRequest.payload:type_name -> google.protobuf.Any
-	1,  // 35: grea.server.v1.DisconnectRequest.player:type_name -> grea.server.v1.PlayerRef
-	3,  // 36: grea.server.v1.Login.Authenticate:input_type -> grea.server.v1.AuthenticateRequest
-	4,  // 37: grea.server.v1.Login.Register:input_type -> grea.server.v1.RegisterRequest
-	6,  // 38: grea.server.v1.Login.ValidateSession:input_type -> grea.server.v1.ValidateSessionRequest
-	8,  // 39: grea.server.v1.Login.Refresh:input_type -> grea.server.v1.RefreshRequest
-	9,  // 40: grea.server.v1.Login.Revoke:input_type -> grea.server.v1.RevokeRequest
-	10, // 41: grea.server.v1.World.RegisterNode:input_type -> grea.server.v1.NodeRegistration
-	11, // 42: grea.server.v1.World.ReacquireNode:input_type -> grea.server.v1.NodeReacquisition
-	13, // 43: grea.server.v1.World.Heartbeat:input_type -> grea.server.v1.HeartbeatRequest
-	14, // 44: grea.server.v1.World.ResolveRole:input_type -> grea.server.v1.ResolveRequest
-	17, // 45: grea.server.v1.Game.Execute:input_type -> grea.server.v1.ExecuteRequest
-	19, // 46: grea.server.v1.Game.Read:input_type -> grea.server.v1.ReadRequest
-	21, // 47: grea.server.v1.Game.QuotePurchase:input_type -> grea.server.v1.QuotePurchaseRequest
-	23, // 48: grea.server.v1.Game.GrantPurchase:input_type -> grea.server.v1.GrantPurchaseRequest
-	25, // 49: grea.server.v1.Billing.CreateOrder:input_type -> grea.server.v1.CreateOrderRequest
-	26, // 50: grea.server.v1.Billing.QueryOrder:input_type -> grea.server.v1.QueryOrderRequest
-	29, // 51: grea.server.v1.Billing.HandleProviderCallback:input_type -> grea.server.v1.ProviderCallbackRequest
-	31, // 52: grea.server.v1.Chat.Send:input_type -> grea.server.v1.ChatSendRequest
-	33, // 53: grea.server.v1.Chat.History:input_type -> grea.server.v1.ChatHistoryRequest
-	35, // 54: grea.server.v1.Gateway.Push:input_type -> grea.server.v1.PushRequest
-	37, // 55: grea.server.v1.Gateway.Disconnect:input_type -> grea.server.v1.DisconnectRequest
-	5,  // 56: grea.server.v1.Login.Authenticate:output_type -> grea.server.v1.Session
-	5,  // 57: grea.server.v1.Login.Register:output_type -> grea.server.v1.Session
-	7,  // 58: grea.server.v1.Login.ValidateSession:output_type -> grea.server.v1.ValidateSessionReply
-	5,  // 59: grea.server.v1.Login.Refresh:output_type -> grea.server.v1.Session
-	40, // 60: grea.server.v1.Login.Revoke:output_type -> google.protobuf.Empty
-	12, // 61: grea.server.v1.World.RegisterNode:output_type -> grea.server.v1.NodeLease
-	12, // 62: grea.server.v1.World.ReacquireNode:output_type -> grea.server.v1.NodeLease
-	12, // 63: grea.server.v1.World.Heartbeat:output_type -> grea.server.v1.NodeLease
-	15, // 64: grea.server.v1.World.ResolveRole:output_type -> grea.server.v1.Route
-	18, // 65: grea.server.v1.Game.Execute:output_type -> grea.server.v1.CommandResult
-	20, // 66: grea.server.v1.Game.Read:output_type -> grea.server.v1.ReadReply
-	22, // 67: grea.server.v1.Game.QuotePurchase:output_type -> grea.server.v1.QuotePurchaseReply
-	24, // 68: grea.server.v1.Game.GrantPurchase:output_type -> grea.server.v1.GrantPurchaseReply
-	27, // 69: grea.server.v1.Billing.CreateOrder:output_type -> grea.server.v1.Order
-	27, // 70: grea.server.v1.Billing.QueryOrder:output_type -> grea.server.v1.Order
-	30, // 71: grea.server.v1.Billing.HandleProviderCallback:output_type -> grea.server.v1.ProviderCallbackReply
-	32, // 72: grea.server.v1.Chat.Send:output_type -> grea.server.v1.ChatMessage
-	34, // 73: grea.server.v1.Chat.History:output_type -> grea.server.v1.ChatHistoryReply
-	36, // 74: grea.server.v1.Gateway.Push:output_type -> grea.server.v1.PushReply
-	40, // 75: grea.server.v1.Gateway.Disconnect:output_type -> google.protobuf.Empty
-	56, // [56:76] is the sub-list for method output_type
-	36, // [36:56] is the sub-list for method input_type
-	36, // [36:36] is the sub-list for extension type_name
-	36, // [36:36] is the sub-list for extension extendee
-	0,  // [0:36] is the sub-list for field type_name
+	2,  // 26: grea.server.v1.ListOrdersRequest.context:type_name -> grea.server.v1.CallContext
+	29, // 27: grea.server.v1.ListOrdersReply.orders:type_name -> grea.server.v1.Order
+	1,  // 28: grea.server.v1.Order.player:type_name -> grea.server.v1.PlayerRef
+	41, // 29: grea.server.v1.Order.client_payload:type_name -> google.protobuf.Any
+	30, // 30: grea.server.v1.ProviderCallbackRequest.headers:type_name -> grea.server.v1.Header
+	2,  // 31: grea.server.v1.ChatSendRequest.context:type_name -> grea.server.v1.CallContext
+	40, // 32: grea.server.v1.ChatMessage.sent_at:type_name -> google.protobuf.Timestamp
+	2,  // 33: grea.server.v1.ChatHistoryRequest.context:type_name -> grea.server.v1.CallContext
+	34, // 34: grea.server.v1.ChatHistoryReply.messages:type_name -> grea.server.v1.ChatMessage
+	1,  // 35: grea.server.v1.PushRequest.player:type_name -> grea.server.v1.PlayerRef
+	41, // 36: grea.server.v1.PushRequest.payload:type_name -> google.protobuf.Any
+	1,  // 37: grea.server.v1.DisconnectRequest.player:type_name -> grea.server.v1.PlayerRef
+	3,  // 38: grea.server.v1.Login.Authenticate:input_type -> grea.server.v1.AuthenticateRequest
+	4,  // 39: grea.server.v1.Login.Register:input_type -> grea.server.v1.RegisterRequest
+	6,  // 40: grea.server.v1.Login.ValidateSession:input_type -> grea.server.v1.ValidateSessionRequest
+	8,  // 41: grea.server.v1.Login.Refresh:input_type -> grea.server.v1.RefreshRequest
+	9,  // 42: grea.server.v1.Login.Revoke:input_type -> grea.server.v1.RevokeRequest
+	10, // 43: grea.server.v1.World.RegisterNode:input_type -> grea.server.v1.NodeRegistration
+	11, // 44: grea.server.v1.World.ReacquireNode:input_type -> grea.server.v1.NodeReacquisition
+	13, // 45: grea.server.v1.World.Heartbeat:input_type -> grea.server.v1.HeartbeatRequest
+	14, // 46: grea.server.v1.World.ResolveRole:input_type -> grea.server.v1.ResolveRequest
+	17, // 47: grea.server.v1.Game.Execute:input_type -> grea.server.v1.ExecuteRequest
+	19, // 48: grea.server.v1.Game.Read:input_type -> grea.server.v1.ReadRequest
+	21, // 49: grea.server.v1.Game.QuotePurchase:input_type -> grea.server.v1.QuotePurchaseRequest
+	23, // 50: grea.server.v1.Game.GrantPurchase:input_type -> grea.server.v1.GrantPurchaseRequest
+	25, // 51: grea.server.v1.Billing.CreateOrder:input_type -> grea.server.v1.CreateOrderRequest
+	26, // 52: grea.server.v1.Billing.QueryOrder:input_type -> grea.server.v1.QueryOrderRequest
+	27, // 53: grea.server.v1.Billing.ListOrders:input_type -> grea.server.v1.ListOrdersRequest
+	31, // 54: grea.server.v1.Billing.HandleProviderCallback:input_type -> grea.server.v1.ProviderCallbackRequest
+	33, // 55: grea.server.v1.Chat.Send:input_type -> grea.server.v1.ChatSendRequest
+	35, // 56: grea.server.v1.Chat.History:input_type -> grea.server.v1.ChatHistoryRequest
+	37, // 57: grea.server.v1.Gateway.Push:input_type -> grea.server.v1.PushRequest
+	39, // 58: grea.server.v1.Gateway.Disconnect:input_type -> grea.server.v1.DisconnectRequest
+	5,  // 59: grea.server.v1.Login.Authenticate:output_type -> grea.server.v1.Session
+	5,  // 60: grea.server.v1.Login.Register:output_type -> grea.server.v1.Session
+	7,  // 61: grea.server.v1.Login.ValidateSession:output_type -> grea.server.v1.ValidateSessionReply
+	5,  // 62: grea.server.v1.Login.Refresh:output_type -> grea.server.v1.Session
+	42, // 63: grea.server.v1.Login.Revoke:output_type -> google.protobuf.Empty
+	12, // 64: grea.server.v1.World.RegisterNode:output_type -> grea.server.v1.NodeLease
+	12, // 65: grea.server.v1.World.ReacquireNode:output_type -> grea.server.v1.NodeLease
+	12, // 66: grea.server.v1.World.Heartbeat:output_type -> grea.server.v1.NodeLease
+	15, // 67: grea.server.v1.World.ResolveRole:output_type -> grea.server.v1.Route
+	18, // 68: grea.server.v1.Game.Execute:output_type -> grea.server.v1.CommandResult
+	20, // 69: grea.server.v1.Game.Read:output_type -> grea.server.v1.ReadReply
+	22, // 70: grea.server.v1.Game.QuotePurchase:output_type -> grea.server.v1.QuotePurchaseReply
+	24, // 71: grea.server.v1.Game.GrantPurchase:output_type -> grea.server.v1.GrantPurchaseReply
+	29, // 72: grea.server.v1.Billing.CreateOrder:output_type -> grea.server.v1.Order
+	29, // 73: grea.server.v1.Billing.QueryOrder:output_type -> grea.server.v1.Order
+	28, // 74: grea.server.v1.Billing.ListOrders:output_type -> grea.server.v1.ListOrdersReply
+	32, // 75: grea.server.v1.Billing.HandleProviderCallback:output_type -> grea.server.v1.ProviderCallbackReply
+	34, // 76: grea.server.v1.Chat.Send:output_type -> grea.server.v1.ChatMessage
+	36, // 77: grea.server.v1.Chat.History:output_type -> grea.server.v1.ChatHistoryReply
+	38, // 78: grea.server.v1.Gateway.Push:output_type -> grea.server.v1.PushReply
+	42, // 79: grea.server.v1.Gateway.Disconnect:output_type -> google.protobuf.Empty
+	59, // [59:80] is the sub-list for method output_type
+	38, // [38:59] is the sub-list for method input_type
+	38, // [38:38] is the sub-list for extension type_name
+	38, // [38:38] is the sub-list for extension extendee
+	0,  // [0:38] is the sub-list for field type_name
 }
 
 func init() { file_grea_server_v1_server_proto_init() }
@@ -3087,7 +3200,7 @@ func file_grea_server_v1_server_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_grea_server_v1_server_proto_rawDesc), len(file_grea_server_v1_server_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   37,
+			NumMessages:   39,
 			NumExtensions: 0,
 			NumServices:   6,
 		},

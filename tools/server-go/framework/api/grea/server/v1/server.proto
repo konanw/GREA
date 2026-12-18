@@ -267,6 +267,19 @@ message QueryOrderRequest {
   string order_id = 2;
 }
 
+message ListOrdersRequest {
+  CallContext context = 1;
+  // At most this many; 0 asks for the default (50), the most is 100.
+  uint32 limit = 2;
+}
+
+// The player's orders that are not settled yet (pending or paid), newest
+// first, without a client payload: a listed order is asked about with
+// QueryOrder, not paid again.
+message ListOrdersReply {
+  repeated Order orders = 1;
+}
+
 message Order {
   string order_id = 1;
   PlayerRef player = 2;
@@ -303,7 +316,10 @@ message ProviderCallbackReply {
 
 service Billing {
   rpc CreateOrder(CreateOrderRequest) returns (Order);
+  // Answers the recorded state. For a pending order it first asks the provider,
+  // within the limits of the billing role.
   rpc QueryOrder(QueryOrderRequest) returns (Order);
+  rpc ListOrders(ListOrdersRequest) returns (ListOrdersReply);
   rpc HandleProviderCallback(ProviderCallbackRequest) returns (ProviderCallbackReply);
 }
 

@@ -47,6 +47,7 @@ const (
 	Client_Read_FullMethodName        = "/grea.client.v1.Client/Read"
 	Client_CreateOrder_FullMethodName = "/grea.client.v1.Client/CreateOrder"
 	Client_QueryOrder_FullMethodName  = "/grea.client.v1.Client/QueryOrder"
+	Client_ListOrders_FullMethodName  = "/grea.client.v1.Client/ListOrders"
 	Client_ChatSend_FullMethodName    = "/grea.client.v1.Client/ChatSend"
 	Client_ChatHistory_FullMethodName = "/grea.client.v1.Client/ChatHistory"
 )
@@ -63,6 +64,7 @@ type ClientClient interface {
 	Read(ctx context.Context, in *ReadRequest, opts ...grpc.CallOption) (*serverv1.ReadReply, error)
 	CreateOrder(ctx context.Context, in *CreateOrderRequest, opts ...grpc.CallOption) (*serverv1.Order, error)
 	QueryOrder(ctx context.Context, in *QueryOrderRequest, opts ...grpc.CallOption) (*serverv1.Order, error)
+	ListOrders(ctx context.Context, in *ListOrdersRequest, opts ...grpc.CallOption) (*serverv1.ListOrdersReply, error)
 	ChatSend(ctx context.Context, in *ChatSendRequest, opts ...grpc.CallOption) (*serverv1.ChatMessage, error)
 	ChatHistory(ctx context.Context, in *ChatHistoryRequest, opts ...grpc.CallOption) (*serverv1.ChatHistoryReply, error)
 }
@@ -155,6 +157,16 @@ func (c *clientClient) QueryOrder(ctx context.Context, in *QueryOrderRequest, op
 	return out, nil
 }
 
+func (c *clientClient) ListOrders(ctx context.Context, in *ListOrdersRequest, opts ...grpc.CallOption) (*serverv1.ListOrdersReply, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(serverv1.ListOrdersReply)
+	err := c.cc.Invoke(ctx, Client_ListOrders_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *clientClient) ChatSend(ctx context.Context, in *ChatSendRequest, opts ...grpc.CallOption) (*serverv1.ChatMessage, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(serverv1.ChatMessage)
@@ -187,6 +199,7 @@ type ClientServer interface {
 	Read(context.Context, *ReadRequest) (*serverv1.ReadReply, error)
 	CreateOrder(context.Context, *CreateOrderRequest) (*serverv1.Order, error)
 	QueryOrder(context.Context, *QueryOrderRequest) (*serverv1.Order, error)
+	ListOrders(context.Context, *ListOrdersRequest) (*serverv1.ListOrdersReply, error)
 	ChatSend(context.Context, *ChatSendRequest) (*serverv1.ChatMessage, error)
 	ChatHistory(context.Context, *ChatHistoryRequest) (*serverv1.ChatHistoryReply, error)
 	mustEmbedUnimplementedClientServer()
@@ -222,6 +235,9 @@ func (UnimplementedClientServer) CreateOrder(context.Context, *CreateOrderReques
 }
 func (UnimplementedClientServer) QueryOrder(context.Context, *QueryOrderRequest) (*serverv1.Order, error) {
 	return nil, status.Error(codes.Unimplemented, "method QueryOrder not implemented")
+}
+func (UnimplementedClientServer) ListOrders(context.Context, *ListOrdersRequest) (*serverv1.ListOrdersReply, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListOrders not implemented")
 }
 func (UnimplementedClientServer) ChatSend(context.Context, *ChatSendRequest) (*serverv1.ChatMessage, error) {
 	return nil, status.Error(codes.Unimplemented, "method ChatSend not implemented")
@@ -394,6 +410,24 @@ func _Client_QueryOrder_Handler(srv interface{}, ctx context.Context, dec func(i
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Client_ListOrders_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListOrdersRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ClientServer).ListOrders(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Client_ListOrders_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ClientServer).ListOrders(ctx, req.(*ListOrdersRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _Client_ChatSend_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ChatSendRequest)
 	if err := dec(in); err != nil {
@@ -468,6 +502,10 @@ var Client_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "QueryOrder",
 			Handler:    _Client_QueryOrder_Handler,
+		},
+		{
+			MethodName: "ListOrders",
+			Handler:    _Client_ListOrders_Handler,
 		},
 		{
 			MethodName: "ChatSend",

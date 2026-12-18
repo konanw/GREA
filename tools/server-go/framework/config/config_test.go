@@ -98,6 +98,9 @@ func TestSecurityBaseline(t *testing.T) {
 		{"distributed role missing a peer address", func(c map[string]any) {
 			delete(c["transport"].(map[string]any)["peers"].(map[string]any), "world")
 		}, "peers needs an address for role world"},
+		{"orders expiring before billing looks", func(c map[string]any) {
+			c["billing"] = map[string]any{"provider": map[string]any{"type": "pay", "keyFile": "k"}, "expireAfter": "2m", "reconcileEvery": "5m"}
+		}, "billing.expireAfter"},
 		{"unknown field", func(c map[string]any) { c["gatewya"] = 1 }, "unknown field"},
 	}
 	for _, tc := range cases {
