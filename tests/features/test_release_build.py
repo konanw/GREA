@@ -14,8 +14,8 @@ import pytest
 from jsonschema import Draft202012Validator
 
 from grea.commands.interface import route
-from grea.contracts.release import CONFIG, CONFIG_DOCUMENT, MANIFEST_DOCUMENT
-from grea.development.release import artifact, build, smoke, workspace
+from grea.contracts.release import CONFIG, CONFIG_DOCUMENT, MANIFEST_DOCUMENT, SIZE_DOCUMENT
+from grea.development.release import artifact, build, size, smoke, workspace
 from grea.development.release.compare import compare
 from grea.development.unity import VERSION
 from grea.host.browser import Browser, WebSocket, find_browser
@@ -47,8 +47,22 @@ else:
     (project / "ProjectSettings/ProjectSettings.asset").write_text("rewritten by the build")
     out = Path(job["output"]) / "Build"
     out.mkdir(parents=True)
+    # Every *.png below Assets is packed with the first scene; the ones outside Resources are used by it.
+    images = sorted(path.relative_to(project).as_posix() for path in (project / "Assets").rglob("*.png"))
+    content = (project / job["scenes"][0]).read_bytes() + b"".join((project / name).read_bytes() for name in images)
     files = {"boot.config": b"player-connection-debug=0\\nbuild-guid=" + secrets.token_hex(16).encode() + b"\\nx=1\\n",
-             "data.unity3d": (project / job["scenes"][0]).read_bytes()}
+             "data.unity3d": content}
+    packed = [dict(path=name, type="Texture2D", bytes=(project / name).stat().st_size) for name in images]
+    packed.append(dict(path=job["scenes"][0], type="GameObject", bytes=(project / job["scenes"][0]).stat().st_size))
+    Path(job["assets"]).write_text(json.dumps(dict(contract="grea-release-assets/1", scenes=[
+        dict(asset=name, scenes=[f"Scene 0 ({job['scenes'][0]})"]) for name in images if "/Resources/" not in name],
+        files=[dict(file="sharedassets0.assets", overhead=100, assets=packed), dict(file="globalgamemanagers", overhead=50,
+               assets=[dict(path="", type="PlayerSettings", bytes=40)])])))
+    # Stands in for a contentBuild that writes bundles to a remote folder.
+    for root in (project / "Assets/remote.txt").read_text().split() if (project / "Assets/remote.txt").is_file() else ():
+        (project / root / "bundles").mkdir(parents=True)
+        for index in range(3):
+            (project / root / "bundles" / f"b{index}.bundle").write_bytes(bytes([index]) * (1000 * (index + 1)))
     head = 16 + 4 + sum(12 + len(name) for name in files)
     table, body = b"", b""
     for name, raw in files.items():
@@ -314,6 +328,117 @@ def test_brotli_is_a_base_dependency():
 
     project = tomllib.loads((Path(__file__).parents[2] / "pyproject.toml").read_text(encoding="utf-8"))["project"]
     assert any(item.split("==")[0].strip() == "brotli" for item in project["dependencies"])
+
+
+# -- sizes and budget --------------------------------------------------------------------------------------------
+
+
+def image(project, name, count):
+    """Stands in for a large texture: bytes that do not compress. No real image is committed."""
+    path = project / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(os.urandom(count))
+
+
+@unix
+def test_a_large_image_over_the_hard_limit_is_named_with_its_scene(project, editor, tmp_path):
+    image(project, "Assets/Art/Big.png", 31 * 1024**2)
+    image(project, "Assets/Resources/Font.png", 200_000)
+    (project / "Assets/remote.txt").write_text("ServerData/WebGL")
+    configure(project, budget={"main": "3MiB", "startup": "2.5MiB", "package": "40MiB"}, startupData="package",
+              remote=["ServerData/WebGL"])
+    code, receipt = cli("build", "release-build", "--project", project, "--platform", "web", "--editor-path", editor,
+                        "--output", tmp_path / "one")
+    assert code == 0, receipt
+    manifest = json.loads((tmp_path / "one/release-manifest.json").read_text())
+    assert manifest["assets"]["path"] == "release-assets.json" and len(manifest["remote"]["files"]) == 3
+    code, receipt = cli("build", "release-size", "--build", tmp_path / "one")
+    result = receipt["result"]
+    assert code == 1 and receipt["status"] == "partial" and result["verdict"] == "exceeded", receipt
+    Draft202012Validator(SIZE_DOCUMENT).validate({key: value for key, value in result.items() if key != "report"})
+    [over] = result["problems"]  # The data file is in the package, which is over the 30 MiB hard limit.
+    assert over["code"] == "BUDGET_EXCEEDED" and over["budget"] == "package" and over["file"] == "Build/player.data"
+    assert over["source"]["path"] == "Assets/Art/Big.png" and over["source"]["scenes"] == [SCENE]
+    assert "Assets/Art/Big.png" in over["message"] and SCENE in over["message"] and "超出微信的硬上限 30.00 MiB" in over["message"]
+    [late] = result["warnings"]  # A target only reminds.
+    assert late["code"] == "BUDGET_TARGET_MISSED" and late["budget"] == "startup" and "超出工程目标 2.50 MiB" in late["message"]
+    states = {row["budget"]: row["state"] for row in result["checks"]}
+    assert states == dict(main="not_checked", package="exceeded", startup="target_missed")
+    assert any("不低于微信的硬上限" in note for note in result["notes"])  # The 40 MiB target cannot relax 30 MiB.
+    assert result["limits"]["values"] == dict(main=4 * 1024**2, package=30 * 1024**2) and result["limits"]["sources"]
+    sources = {row["path"]: row for row in result["sources"]}
+    assert sources["Assets/Resources/Font.png"]["reason"] == "resources" and sources[size.NO_SOURCE]["reason"] == "builtin"
+    assert [row["file"] for row in result["data"]["packed"]] == ["sharedassets0.assets", "globalgamemanagers"]
+    parts = result["partitions"]
+    assert parts["startup"] == parts["package"] and parts["package"]["compressedBytes"] > 30 * 1024**2
+    assert parts["remote"]["files"] == 3 and parts["remote"]["largest"][0]["path"] == "ServerData/WebGL/bundles/b2.bundle"
+    assert Path(result["report"]).is_file() and Path(result["report"]).parent.name == "attempt-1"
+    # With the data file on the content server the package is small; settings in another file need no new build.
+    served = tmp_path / "served.json"
+    served.write_text(json.dumps(dict(contract=CONFIG, budget={"startup": "64MiB"})))
+    code, receipt = cli("build", "release-size", "--build", tmp_path / "one", "--config", served)
+    result = receipt["result"]
+    assert code == 0 and result["verdict"] == "within" and not result["problems"] and not result["warnings"], receipt
+    assert "Build/player.data" in [row["path"] for row in result["partitions"]["remote"]["largest"]]
+    assert Path(result["report"]).parent.name == "attempt-2"
+
+
+@unix
+def test_without_targets_the_hard_limits_still_apply(project, editor, tmp_path):
+    configure(project, remote=["ServerData"])  # contentBuild never writes it.
+    build.build(project, tmp_path / "one", editor)
+    code, receipt = cli("build", "release-size", "--build", tmp_path / "one")
+    result = receipt["result"]
+    assert code == 0 and receipt["status"] == "ok" and result["verdict"] == "within", receipt
+    assert [row["budget"] for row in result["checks"]] == ["main", "package"] and result["checks"][0]["state"] == "not_checked"
+    assert result["sources"] and any("ServerData" in note for note in result["notes"])
+    code, receipt = cli("build", "release-size", "--build", tmp_path / "one", "--config", tmp_path / "missing.json")
+    assert code == 3 and receipt["error"]["code"] == "RELEASE_CONFIG"
+
+
+def test_only_the_main_package_of_a_web_build_is_not_measured():
+    parts = {name: dict(compressedBytes=10, largest=[]) for name in ("main", "package", "startup")}
+    verdict, checks, problems, warnings = size.judge(parts, dict(main=4), {}, None, "weixin", [])
+    assert verdict == "not_checked" and checks[0]["state"] == "not_checked" and not problems
+
+
+@unix
+def test_a_changed_asset_list_is_refused_and_an_old_build_has_no_sources(project, editor, tmp_path):
+    build.build(project, tmp_path / "one", editor)
+    (tmp_path / "one/release-assets.json").write_text("{}")
+    with pytest.raises(DevelopmentError) as caught:
+        size.size(tmp_path / "one")
+    assert caught.value.code == "RELEASE_ASSETS_CHANGED"
+    path = tmp_path / "one/release-manifest.json"
+    manifest = json.loads(path.read_text())
+    for key in ("assets",):
+        del manifest[key]
+    del manifest["sizes"]["compressed"]  # Builds from before this record are measured again.
+    path.write_text(json.dumps(manifest))
+    result = size.size(tmp_path / "one")
+    assert result["sources"] is None and any("资源清单" in note for note in result["notes"])
+    assert result["partitions"]["startup"]["compressedBytes"] == manifest["sizes"]["total"]["compressedBytes"]
+
+
+def test_budget_units_and_scene_names():
+    assert size.budget_bytes("3.5MiB") == 3_670_016 and size.budget_bytes("512KiB") == 524_288 and size.budget_bytes(10) == 10
+    for bad in ("20MB", "20 MiB", 0, "-1MiB"):
+        assert next(Draft202012Validator(CONFIG_DOCUMENT).iter_errors(dict(contract=CONFIG, budget={"main": bad})), None)
+    assert not list(Draft202012Validator(CONFIG_DOCUMENT).iter_errors(dict(contract=CONFIG, budget={"main": "4MiB"})))
+    assert size.scene_path("Scene 0 (Assets/Game/Boot.unity)") == "Assets/Game/Boot.unity"  # As Unity 6000.6 writes it.
+    assert size.scene_path("Scene 1 (Packages/com.example/Demo.unity)") == "Packages/com.example/Demo.unity"
+    assert size.reason("Resources/unity_builtin_extra", []) == "builtin"
+    assert size.reason("Built-in Texture2D: Splash Screen Unity Logo", []) == "builtin"
+    assert size.reason("Assets/UI/Resources/Icon.png", []) == "resources" and size.reason("Assets/A.mat", []) == "other"
+    # Referenced from a Resources folder: Unity packs it into resources.assets.
+    assert size.reason("Assets/Map/floor.png", [], {"resources.assets"}) == "resources"
+
+
+@unix
+def test_remote_folders_stay_inside_the_project(project, editor):
+    for bad in ("../outside", "Library/bundles", "/tmp/bundles"):
+        configure(project, remote=[bad])
+        refused("RELEASE_REMOTE_PATH", project, editor)
 
 
 # -- browser check -----------------------------------------------------------------------------------------------

@@ -7705,7 +7705,7 @@
       "module": "build",
       "action": "release-build",
       "usage": "usage: grea build release-build [-h] --project PROJECT --platform {web} --output OUTPUT [--scene ASSET] [--development] [--reuse-library] [--editor-path EDITOR_PATH] [--timeout TIMEOUT]",
-      "description": "Build a WebGL Player from a copy of a Unity project and record its source, tools, sizes and content identity.",
+      "description": "Build a WebGL Player from a copy of a Unity project and record its source, tools, sizes, packed assets and content identity.",
       "parameters": [
         {
           "name": "project",
@@ -7820,7 +7820,7 @@
         "The Editor needs its WebGL module. Git LFS files must be downloaded."
       ],
       "inputs": [
-        "A Unity project, optionally with Release/release.json (release-config.schema.json): scenes, viewport, contentBuild and extraInputs."
+        "A Unity project, optionally with Release/release.json (release-config.schema.json): scenes, viewport, contentBuild, extraInputs, budget, startupData and remote."
       ],
       "effects": [
         "Writes only the output directory and starts Unity on a copy of the project. The copy with its Library stays there; delete it when it is no longer needed."
@@ -7865,6 +7865,66 @@
       "exclusiveGroups": [],
       "effects": [
         "Only reads both directories. Exit code 0: the same bytes; 1: different."
+      ]
+    },
+    {
+      "module": "build",
+      "action": "release-size",
+      "usage": "usage: grea build release-size [-h] --build BUILD [--platform {weixin}] [--config CONFIG]",
+      "description": "Report a web build's sizes by partition and the largest assets with the scenes that use them, and check them against the platform's hard limits and the project's targets.",
+      "parameters": [
+        {
+          "name": "build",
+          "flags": [
+            "--build"
+          ],
+          "dest": "build",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Output directory of release-build"
+        },
+        {
+          "name": "platform",
+          "flags": [
+            "--platform"
+          ],
+          "dest": "platform",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "choices": [
+            "weixin"
+          ],
+          "default": "weixin",
+          "help": "Platform whose hard package limits apply"
+        },
+        {
+          "name": "config",
+          "flags": [
+            "--config"
+          ],
+          "dest": "config",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Release settings with the project's targets; default: the Release/release.json the build used"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "The platform's hard limits are built in, with their source and date. Targets are main, package and startup in Release/release.json, as bytes or e.g. 3.5MiB; missing one only reminds. Both apply to the delivered (compressed) bytes."
+      ],
+      "effects": [
+        "Only reads the build and writes size/attempt-N/size.json below it. Exit code 0: within the hard limits; 1: over one; 3: no hard limit could be measured (not_checked)."
+      ],
+      "nextSteps": [
+        "Over a limit: shrink the named file or asset. A target can be changed in the project, or given with --config without a new build."
       ]
     },
     {

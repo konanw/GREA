@@ -1,4 +1,4 @@
-"""Release build commands: a web Player with a content identity, its browser check and the comparison of two builds."""
+"""Release build commands: a web Player with a content identity, its sizes and budget, its browser check and the comparison of two builds."""
 
 import argparse
 import json
@@ -63,6 +63,13 @@ def _smoke(args):
     return result, 0 if result["status"] == "passed" else 1
 
 
+def _size(args):
+    from grea.development.release.size import size
+
+    result = size(args.build, args.config, args.platform)
+    return result, {"within": 0, "exceeded": 1, "not_checked": 3}[result["verdict"]]
+
+
 def _compare(args):
     from grea.development.release.compare import compare
 
@@ -82,11 +89,11 @@ def release_commands():
     parser.add_argument("--editor-path", help="Unity Editor executable; default: the installed supported version")
     parser.add_argument("--timeout", type=seconds(60, 86400), default=7200, help="Limit for the Unity run in seconds")
     command_help(parser, conditions=("The Editor needs its WebGL module. Git LFS files must be downloaded.",),
-                 inputs=("A Unity project, optionally with Release/release.json (release-config.schema.json): scenes, viewport, contentBuild and extraInputs.",),
+                 inputs=("A Unity project, optionally with Release/release.json (release-config.schema.json): scenes, viewport, contentBuild, extraInputs, budget, startupData and remote.",),
                  effects=("Writes only the output directory and starts Unity on a copy of the project. The copy with its Library stays there; delete it when it is no longer needed.",),
                  next_steps=("Run grea build release-smoke: a successful Unity build may still not start.",))
     yield Command("build", "release-build", ("release-build",), parser, {}, "Build a WebGL Player from a copy of a Unity project "
-                  "and record its source, tools, sizes and content identity.", outcome(_build))
+                  "and record its source, tools, sizes, packed assets and content identity.", outcome(_build))
 
     parser = argparse.ArgumentParser()
     parser.add_argument("--build", required=True, help="Output directory of release-build")
@@ -99,6 +106,21 @@ def release_commands():
                  next_steps=("Read smoke.json and the screenshots. Use release-build --development for readable stack traces.",))
     yield Command("build", "release-smoke", ("release-smoke",), parser, {}, "Start a web build in a headless browser and check loading, "
                   "errors and the picture. It proves nothing about a mini-game platform or a device.", outcome(_smoke))
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--build", required=True, help="Output directory of release-build")
+    parser.add_argument("--platform", choices=["weixin"], default="weixin", help="Platform whose hard package limits apply")
+    parser.add_argument("--config", help="Release settings with the project's targets; default: the Release/release.json the build used")
+    command_help(parser, conditions=("The platform's hard limits are built in, with their source and date. Targets are main, "
+                                     "package and startup in Release/release.json, as bytes or e.g. 3.5MiB; missing one only "
+                                     "reminds. Both apply to the delivered (compressed) bytes.",),
+                 effects=("Only reads the build and writes size/attempt-N/size.json below it. Exit code 0: within the hard "
+                          "limits; 1: over one; 3: no hard limit could be measured (not_checked).",),
+                 next_steps=("Over a limit: shrink the named file or asset. A target can be changed in the project, or given "
+                             "with --config without a new build.",))
+    yield Command("build", "release-size", ("release-size",), parser, {}, "Report a web build's sizes by partition and the largest "
+                  "assets with the scenes that use them, and check them against the platform's hard limits and the project's "
+                  "targets.", outcome(_size))
 
     parser = argparse.ArgumentParser()
     parser.add_argument("--left", required=True, help="Output directory of one release-build")
