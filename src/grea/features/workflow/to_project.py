@@ -136,6 +136,10 @@ def check_command(flow, directory):
     return ["asset", "check-conversion", "--project", flow.outputs("import")["project"], "--output", directory / "output"]
 
 
+# Checks that need the source's Unity version or AssetBundles, which a Cocos source does not have.
+UNITY_SOURCE_CHECKS = ("fieldDefaults", "trimmedSprites")
+
+
 def check_judge(receipt, flow, directory):
     data = (receipt.get("result") or {}).get("data") or {}
     # Exit 3 is a check that had nothing to read: neither a pass nor a defect.
@@ -150,9 +154,13 @@ def check_judge(receipt, flow, directory):
     follow_ups = [issue("HEALTH_" + name.upper(), "体检发现问题，处理方法见体检报告。",
                         count=data["checks"][name].get("files"), details=data["checks"][name].get("handledBy"))
                   for name in data["found"]]
+    # Content the project does not have leaves no work; inputs a Cocos source cannot give are not asked for.
+    omitted = UNITY_SOURCE_CHECKS if flow.source.get("engine") == "cocos" else ()
+    unchecked = {name: reason for name, reason in unchecked.items()
+                 if data["checks"][name].get("cause") != "no-content" and name not in omitted}
     if unchecked:
-        follow_ups.append(issue("HEALTH_NOT_CHECKED", "这几项体检没有检查：" + "、".join(unchecked) + "。工程里没有这类内容，"
-                                "或需要原包的 Unity 版本、AssetBundle 等输入，原因见体检报告。没检查不等于没有问题。",
+        follow_ups.append(issue("HEALTH_NOT_CHECKED", "这几项体检缺少需要的输入，没有检查：" + "、".join(unchecked)
+                                + "。原因见体检报告。没检查不等于没有问题。",
                                 count=len(unchecked), details=unchecked))
     # The last step repeats the project path: the product is complete only after every step.
     return Outcome("ok", outputs=outputs, follow_ups=follow_ups)

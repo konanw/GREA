@@ -78,12 +78,15 @@ def _check(args):
     checks = check(project, args.source_version, directories, args.jobs, unitypy_python() if directories else None)
     found = sorted(name for name, row in checks.items() if row["status"] == "found")
     skipped = sorted(name for name, row in checks.items() if row["status"] == "not_checked")
+    missing = sorted(name for name in skipped if checks[name].get("cause") != "no-content")
     report = out / "conversion-check.json"
-    # Nothing of any kind to read is no pass; some checks without content are listed and make the result partial.
-    status = "not_checked" if len(skipped) == len(checks) else "partial" if found or skipped else "clean"
+    # Nothing of any kind to read is no pass. A kind of content the project does not have is only listed; a check that
+    # lacks an input it needs leaves the result partial.
+    status = "not_checked" if len(skipped) == len(checks) else "partial" if found or missing else "clean"
     write_json(report, dict(schemaVersion=1, status=status, project=str(project), projectWritten=False, found=found,
-                            notChecked=skipped, checks=checks, native="not_run", visual="not_run"))
-    return dict(status=status, report=str(report), found=found, notChecked=skipped, checks=checks, native="not_run")
+                            notChecked=skipped, missingInput=missing, checks=checks, native="not_run", visual="not_run"))
+    return dict(status=status, report=str(report), found=found, notChecked=skipped, missingInput=missing, checks=checks,
+                native="not_run")
 
 
 def _check_command():
