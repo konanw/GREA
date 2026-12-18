@@ -293,6 +293,30 @@ uv run grea build release-compare --left outputs/web-1 --right outputs/web-2
 
 If they differ, the result lists the files, inputs and tool versions that differ.
 
+### Check sizes
+
+```sh
+uv run grea build release-size --build outputs/web-1
+```
+
+- **Hard limits** are built in from the official WeChat mini-game documentation: 30M for the main package and all subpackages together, and 4M for the main package. The result names the documents and the date they were read. Over a hard limit the exit code is 1, and `problems` gives the excess, the largest file, and the largest asset in the data file with the scenes that use it.
+- **A web build has no platform project yet**, so the main package cannot be measured and is `not_checked`. The package counts the page, scripts and code. By default the data file is served from a server; add `"startupData": "package"` to count it in the package.
+- **The first download** is the page, scripts, code and data file. It excludes `StreamingAssets` and anything the game downloads after it starts. The platform sets no hard limit for it.
+- **Asset attribution**: the build records every asset Unity packs into the data file. The result lists the 20 largest and why each one is included: the scenes that use it, the `Resources` folder or an asset there that references it, Unity's built-in assets, or a reference from other assets or settings. Asset sizes are uncompressed packed bytes, so do not add them to compressed file sizes.
+
+A project can set its own targets in `Release/release.json`. A target stricter than the hard limit only gives a reminder (`warnings`) and never fails the check. A target looser than the hard limit has no effect:
+
+```json
+{
+  "contract": "grea-release-config/1",
+  "budget": {"main": "3.5MiB", "package": "20MiB", "startup": "10MiB"},
+  "startupData": "remote",
+  "remote": ["ServerData/WebGL"]
+}
+```
+
+Give a target as a byte count or as a binary unit such as `512KiB` or `3.5MiB` (1 MiB = 1,048,576 bytes). `remote` lists the folders, relative to the project, where `contentBuild` writes content served from a server. Their files are counted separately. A changed target needs no new build: pass the new settings file with `--config`. The result is saved in `size/attempt-1` below the output directory. All sizes are compressed bytes and a local estimate; the platform's developer tools decide its package limits.
+
 ## Check and package deliveries
 
 Compare file names, sizes and SHA-256 checksums of two folders to confirm that you deliver what you tested:
