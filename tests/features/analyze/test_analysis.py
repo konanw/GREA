@@ -180,6 +180,9 @@ class Packages(unittest.TestCase):
         self.assertIn("sdk.ads.wechat", stack(document))
         # Members of readable packages are counted once, not again as the package files; the encrypted one stays a file.
         self.assertEqual([row["files"] for row in document["volumes"] if row["kind"] == "archive"], [1])
+        main_only = self.scan(folder / "main.wxapkg")
+        self.assertEqual((main_only["status"], main_only["engine"]["value"]), ("partial", "unknown"))
+        self.assertEqual({row["code"]: row for row in main_only["followUps"]}["SUBPACKAGES_MISSING"]["details"]["roots"], ["src"])
         locked = self.root / "locked"
         locked.mkdir()
         (locked / "a.wxapkg").write_bytes(b"V1MMWX" + bytes(64))

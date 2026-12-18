@@ -731,6 +731,13 @@ class Scan:
         subpackages = value.get("subpackages") or value.get("subPackages") or []
         summary["subpackages"] = len(subpackages) if isinstance(subpackages, list) else 0
         evidence = [self.cite(config.location, "minigame-config")]
+        roots = [str(row.get("root", "")).strip("/") for row in subpackages if isinstance(row, dict)] if isinstance(subpackages, list) else []
+        missing = [root for root in roots if root and not any(m.path.startswith(root + "/") for m in self.package.members)]
+        if missing:
+            self.facts["missingSubpackages"] = missing
+            self.follow.append(issue("SUBPACKAGES_MISSING", "小游戏配置声明的这些分包不在来源里，其中的代码和资源没有分析。"
+                                     "请把主包和分包放进同一个目录，再分析这个目录。", count=len(missing),
+                                     details=dict(roots=missing)))
         self.platform["minigame"] = self.finding("platform", "minigame", basis="fact", confidence="high",
                                                  value=summary, evidence=evidence)
         if "deviceOrientation" in value:
@@ -1013,6 +1020,8 @@ class Scan:
                 status = "not_checked"
             elif with_engine["value"] == "unity" and not self.unity_state["read"]:
                 status = "partial"
+            elif with_engine["value"] == "unknown" and self.facts.get("missingSubpackages"):
+                status = "partial"  # the engine is most likely in a subpackage that was not given
             else:
                 status = "ok"
         source = self.package.source
