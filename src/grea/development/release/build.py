@@ -10,7 +10,7 @@ from pathlib import Path
 from jsonschema import Draft202012Validator
 
 from grea import __version__
-from grea.contracts.release import CONFIG_DOCUMENT, CONFIG_PATH, MANIFEST, MANIFEST_DOCUMENT
+from grea.contracts.release import ASSETS_DOCUMENT, CONFIG_DOCUMENT, CONFIG_PATH, MANIFEST, MANIFEST_DOCUMENT
 from grea.host.signals import exit_on_terminate
 from grea.kernel.errors import fail
 from grea.kernel.io import encoded, load, new_output, read, sha, write_json
@@ -34,8 +34,10 @@ def overlay():
 
 def read_config(project):
     path = project / CONFIG_PATH
-    if not path.is_file():
-        return {}
+    return load_config(path) if path.is_file() else {}
+
+
+def load_config(path):
     document = load(read(path))
     if error := next(Draft202012Validator(CONFIG_DOCUMENT).iter_errors(document), None):
         where = "/".join(map(str, error.absolute_path)) or "$"
@@ -62,6 +64,10 @@ def plan(project, editor, scenes=(), development=False):
     support = web_support(editor)
     extra = config.get("extraInputs", [])
     copies.check(project, extra)
+    for name in config.get("remote", []):
+        place = Path(name)
+        if place.is_absolute() or ".." in place.parts or place.parts[0] in ("Library", "Temp", "Logs"):
+            fail("RELEASE_REMOTE_PATH", name, "remote 写工程内的相对路径，例如 ServerData/WebGL。")
     chosen = list(scenes) or config.get("scenes") or copies.enabled_scenes(project)
     if not chosen:
         found = sorted(path.relative_to(project).as_posix() for path in (project / "Assets").rglob("*.unity"))
@@ -71,7 +77,7 @@ def plan(project, editor, scenes=(), development=False):
             if not (project / scene).is_file():
                 fail("RELEASE_SCENES", scene, "找不到这个场景。")
     version = support / "BuildTools/Emscripten/emscripten/emscripten-version.txt"
-    return dict(project=project, editor=editor, extra=extra, scenes=chosen, development=development,
+    return dict(project=project, editor=editor, extra=extra, scenes=chosen, development=development, config=config,
                 contentBuild=config.get("contentBuild"), viewport=config.get("viewport"),
                 emscripten=version.read_text(encoding="utf-8").strip().strip('"') if version.is_file() else None)
 
@@ -122,6 +128,18 @@ def explain(report, log, code):
     fail("RELEASE_BUILD_FAILED", log, f"{step}失败：{report['error'][:1500]}")
 
 
+def remote_files(workspace, roots):
+    """What contentBuild left in the project's remote folders; a folder it did not create is listed as missing."""
+    missing, rows = [], []
+    for name in roots:
+        place = workspace / name
+        if not place.is_dir():
+            missing.append(name)
+            continue
+        rows.extend(dict(row, path=f"{name.rstrip('/')}/{row['path']}") for row in artifact.inventory(place))
+    return dict(roots=list(roots), missing=missing, files=sorted(rows, key=lambda row: row["path"]))
+
+
 def build(project, output, editor, *, scenes=(), development=False, reuse_library=False, timeout=7200, progress=lambda text: None):
     request = plan(project, editor, scenes, development)
     project = request["project"]
@@ -143,9 +161,9 @@ def build(project, output, editor, *, scenes=(), development=False, reuse_librar
                  buildScriptsSha256=sha(encoded({name: sha(raw) for name, raw in scripts.items()})))
     parameters = dict(platform="web", development=development, scenes=request["scenes"], contentBuild=request["contentBuild"],
                       viewport=request["viewport"], library="reused" if reuse_library else "cold")
-    job, result, player = logs / "job.json", logs / "build-result.json", output / PLAYER
-    write_json(job, dict(output=str(player), report=str(result), scenes=request["scenes"], development=development,
-                         contentBuild=request["contentBuild"] or ""))
+    job, result, player, assets = logs / "job.json", logs / "build-result.json", output / PLAYER, logs / "assets.json"
+    write_json(job, dict(output=str(player), report=str(result), assets=str(assets), scenes=request["scenes"],
+                         development=development, contentBuild=request["contentBuild"] or ""))
     log = logs / "unity.log"
     progress(f"Unity 开始构建，日志：{log}")
     code = run_editor(request["editor"], workspace, job, log, timeout)
@@ -166,6 +184,16 @@ def build(project, output, editor, *, scenes=(), development=False, reuse_librar
                     createdUtc=created.isoformat(timespec="seconds").replace("+00:00", "Z"), source=source, tools=tools,
                     parameters=parameters, artifact=dict(root=PLAYER, contentSha256=content, normalized=normalized),
                     sizes=artifact.sizes(player, files), files=files)
+    if assets.is_file():
+        raw = read(assets, max_bytes=512 * 1024**2)
+        Draft202012Validator(ASSETS_DOCUMENT).validate(load(raw, max_nodes=50_000_000))
+        (output / "release-assets.json").write_bytes(raw)
+        manifest["assets"] = dict(path="release-assets.json", sha256=sha(raw))
+    if request["config"].get("remote"):
+        manifest["remote"] = remote_files(workspace, request["config"]["remote"])
+    if request["config"]:
+        # The settings as built: release-size reads the budget from here unless it is given another file.
+        write_json(output / "release-config.json", request["config"])
     Draft202012Validator(MANIFEST_DOCUMENT).validate(manifest)
     write_json(output / "release-manifest.json", manifest)
     return dict(manifest=str(output / "release-manifest.json"), player=str(player), workspace=str(workspace), log=str(log),

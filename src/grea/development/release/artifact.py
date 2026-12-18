@@ -107,7 +107,8 @@ def sizes(root, rows):
         total=dict(bytes=sum(row["bytes"] for row in rows),
                    compressedBytes=sum(item["compressedBytes"] for item in roles.values())),
         roles=roles, data=sorted(data, key=lambda row: -row["bytes"]),
-        largest=[dict(path=row["path"], bytes=row["bytes"]) for row in sorted(rows, key=lambda row: -row["bytes"])[:20]])
+        largest=[dict(path=row["path"], bytes=row["bytes"]) for row in sorted(rows, key=lambda row: -row["bytes"])[:20]],
+        compressed=[dict(path=name, compressedBytes=small[name]) for name in sorted(small)])
 
 
 def read_manifest(build):
