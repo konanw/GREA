@@ -789,8 +789,10 @@ def assemble(work, tables, classes, screens, output, evidence, terms):
     apis = {kind: names for kind, names in ((game.get("platform") or {}).get("apis") or {}).items() if kind in ("支付", "广告", "分享", "登录")}
     sizes = Counter(row["table"] for row in items)
     items.sort(key=lambda row: -sizes[row["table"]])  # the main recharge table first
-    tiers = Counter(row["price"] for row in items)
-    products = dict(total=len(items), tiers=[dict(price=price, products=count) for price, count in sorted(tiers.items())],
+    # A pack bought through a priced row is the same purchase, so totals and tiers count the priced rows only.
+    priced = [row for row in items if "charge" not in row]
+    tiers = Counter(row["price"] for row in priced)
+    products = dict(total=len(priced), linked=len(items) - len(priced), tiers=[dict(price=price, products=count) for price, count in sorted(tiers.items())],
                     items=items[:BUDGET["products"]], pricePoints=[dict(price=value, mentions=count, examples=examples[value])
                                                      for value, count in sorted(points.items(), key=lambda kv: (-kv[1], kv[0]))[:40]],
                     apis=apis)

@@ -63,8 +63,9 @@ EVIDENCE_DOCUMENT = {
             ["name", "topic", "format", "evidence"], name=_TEXT, topic={"enum": list(TOPICS)}, terms=_IDS,
             format={"enum": ["json", "text", "encoded", "binary", "missing", "decoded"]}, bytes=_COUNT, rows=_COUNT, sheets=_COUNT,
             fields=_IDS, fieldsFrom={"enum": ["table", "code"]}, sample={"type": "array"}, evidence=_IDS)}),
-        products=closed(["items", "pricePoints", "apis"], total=_COUNT,
-                        # Products by price, over every product found (items may be cut to a budget).
+        # total: rows with a price of their own; linked: packs of other tables that are bought through one of them.
+        products=closed(["items", "pricePoints", "apis"], total=_COUNT, linked=_COUNT,
+                        # Priced rows by price, over every one found (items may be cut to a budget).
                         tiers={"type": "array", "items": closed(["price", "products"], price={"type": "number"}, products=_COUNT)},
                         items={"type": "array", "items": closed(
                             ["id", "table", "evidence"], id=_TEXT, table=_TEXT, sheet=_TEXT, name=_TEXT, price={"type": "number"},

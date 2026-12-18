@@ -197,10 +197,11 @@ def monetization(analysis, evidence, judgments):
             names.update({row["id"]: row["name"] for row in load_terms()["systems"]})
             rows = [(e(row["id"]), e(row.get("name", "")), f"{row['price']:g}", e(row["table"]), e(names.get(row.get("kind"), row.get("kind", ""))))
                     for row in products["items"][:PRODUCT_ROWS]]
-            total = products.get("total", len(rows))
-            more = (f'<p class="faint" style="font-size:12px">表中列出前 {len(rows):,} 个。</p>' if total > len(rows) else "")
+            total, linked = products.get("total", len(rows)), products.get("linked", 0)
+            title = f"商品（{total:,} 个" + (f"，另有 {linked:,} 个礼包经由它们购买" if linked else "") + "）"
+            more = (f'<p class="faint" style="font-size:12px">表中列出前 {len(rows):,} 行。</p>' if total + linked > len(rows) else "")
             cards.append(ui.counted_card(ui.data_table(["编号", "名称", "价格", "表", "类别"], rows, numeric=(2,), search="搜索商品",
-                                                       fold=15, table_id="product-table") + more, f"商品（{total:,} 个）", "package"))
+                                                       fold=15, table_id="product-table") + more, title, "package"))
             md += ["### 商品", "", *(f"- {row['id']} {row.get('name', '')}：{row['price']:g}（{row['table']}）" for row in products["items"][:60]), ""]
         tables = table_list(tables_of(evidence, "monetization"), "money-tables", "商业化相关配置表")
         if tables:
