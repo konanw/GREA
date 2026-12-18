@@ -22,8 +22,9 @@ from PIL import Image, ImageChops
 
 from grea import __version__
 from grea.contracts.analysis_gameplay import ANIMATIONS_CONTRACT
+from grea.kernel.unity_version import require_project
 
-from .prefab_shots import ShotError, clone
+from .prefab_shots import ShotError, _stop, clone
 
 TARGETS = Path(__file__).with_name("targets")
 FILES = {"GreaAnalyzeAnimations.cs": "Assets/GreaAnalyze/Editor/GreaAnalyzeAnimations.cs",
@@ -308,6 +309,7 @@ def render(project, skeletons, output, *, editor, limit=24, timeout=None):
     if not (chosen or assets or effects):
         return document(output, [], skeletons, own, particles, kinds, coverage, follow, started)
 
+    require_project(project, _stop)
     method = clone(project, copy)
     for name, where in FILES.items():
         (copy / where).parent.mkdir(parents=True, exist_ok=True)
