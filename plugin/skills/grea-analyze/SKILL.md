@@ -1,6 +1,6 @@
 ---
 name: grea-analyze
-description: 游戏分析与立项。体验原版，分析核心循环、系统与变现，比较同类产品，评估客户端/服务端边界、恢复可行性和开发成本，给出有来源的建议。只做分析和决策，不解包或转换包体，不修改工程，不代替用户批准开发。Use to study a game before deciding what to build, by playing the original, analyzing its core loop, systems and monetization, comparing competitors, and estimating feasibility and cost with cited evidence; not for unpacking or converting packages (grea-recover), changing a project (grea-develop) or building it (grea-release).
+description: 游戏分析与立项。体验原版，分析核心循环、系统与变现，比较同类产品，评估客户端/服务端边界、包体值不值得恢复和开发成本，给出有来源的建议；手头没有游戏文件时也用。只做分析和决策，不解包或转换包体，不修改工程，不代替用户批准开发。Use whenever the user wants a game studied before deciding what to build, even with no game files at hand, such as playing the original, analyzing its core loop, systems and monetization, comparing competitors, judging whether a package is worth recovering, or estimating feasibility and cost with cited evidence; not for unpacking or converting packages (grea-recover), changing a project (grea-develop) or building it (grea-release).
 ---
 
 # GREA · 游戏分析

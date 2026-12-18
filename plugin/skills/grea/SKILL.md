@@ -1,6 +1,6 @@
 ---
 name: grea
-description: GREA 游戏工作流总入口。目标或工程状态不明、任务跨多个阶段，或询问 GREA 自身的命令、参数、安装与插件时使用；按目标转到分析、恢复、开发、测试或发布技能，阶段明确时直接用对应技能。Use as the entry point for GREA game workflows when the goal or project state is unclear, the task spans several stages, or the question is about GREA itself (its commands, parameters, installation or plugin); a task that clearly belongs to one stage goes to grea-analyze, grea-recover, grea-develop, grea-test or grea-release instead.
+description: GREA 游戏工作流总入口。目标或工程状态不明、任务跨多个阶段，或询问 GREA 自身的命令、参数、安装、插件与 MCP 连接时使用，没有对应阶段时先加载本技能再调用 GREA 工具；阶段明确时直接用对应技能。Use as the entry point for GREA game workflows, and load it before calling GREA tools when no stage skill fits, whenever the goal or project state is unclear, the task spans several stages, or the question is about GREA itself (its commands, parameters, installation, plugin or MCP connection); a task that clearly belongs to one stage goes to grea-analyze, grea-recover, grea-develop, grea-test or grea-release instead.
 ---
 
 # GREA · 分析、恢复、开发、测试与发布
