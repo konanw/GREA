@@ -3,6 +3,8 @@
 
     uv run python tools/unity/fixtures/platform-purchase/run.py --out <new directory> [--unity <Unity executable>]
 
+--unity names another installation of the same Unity version.
+
 Steps (each can be skipped once its output exists, so a repaired step continues in the same directory):
   project  the template project (counter-composition on com.grea.framework) with this fixture, the step runner, the
            viewport runtime and the server client
@@ -24,7 +26,10 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
-UNITY = '/Applications/Unity/Hub/Editor/6000.6.2f1/Unity.app/Contents/MacOS/Unity'
+sys.path.insert(0, str(ROOT / 'src'))
+from grea.kernel.unity_version import UNITY_EDITOR  # noqa: E402
+
+UNITY = f'/Applications/Unity/Hub/Editor/{UNITY_EDITOR}/Unity.app/Contents/MacOS/Unity'
 STEPS = ('project', 'tests', 'server', 'player', 'suite', 'alone')
 
 
@@ -52,7 +57,6 @@ def unity(args, *arguments, log, **env):
 def project(args):
     target = args.out / 'Project'
     call(sys.executable, ROOT / 'scripts/testing/prepare-unity-framework.py', '--output', target)
-    (target / 'ProjectSettings/ProjectVersion.txt').write_text(f'm_EditorVersion: {args.editor}\n', encoding='utf-8')
     manifest = json.loads((target / 'Packages/manifest.json').read_text(encoding='utf-8'))
     for module in ('screencapture', 'imageconversion'):
         manifest['dependencies'][f'com.unity.modules.{module}'] = '1.0.0'
@@ -152,7 +156,6 @@ def main():
     args = parser.parse_args()
     args.out = args.out.resolve()
     args.out.mkdir(parents=True, exist_ok=True)
-    args.editor = Path(args.unity).parents[3].name
     for step in STEPS:
         if step in args.only:
             print('==', step, flush=True)

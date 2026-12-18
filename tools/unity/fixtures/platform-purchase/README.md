@@ -2,7 +2,7 @@
 
 一个只有一件商品的游戏，装在模板工程（`tools/unity/templates/counter-composition`）里，用来在真实的后台 Player 中验收平台适配层、步骤场景的 `platform` 段、`com.grea.server-client` 的订单后端和服务端的补单。
 
-需要 macOS、Unity 6000.6.2f1 和 Go 1.26。在仓库根目录运行，输出目录必须是新的：
+需要 macOS、GREA 支持的 Unity 版本和 Go 1.26。在仓库根目录运行，输出目录必须是新的：
 
 ```sh
 uv run python tools/unity/fixtures/platform-purchase/run.py --out <输出目录>
