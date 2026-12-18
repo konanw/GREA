@@ -225,6 +225,14 @@ class Gameplay(unittest.TestCase):
         self.assertEqual([row["kind"] for row in json.loads(Path(receipt["result"]["animations"]).read_text(encoding="utf-8"))["items"]], ["particles"])
         self.assertEqual((receipt["exit_code"], receipt["result"]["coverage"][0]["item"]), (1, "Spine 动画示例（3 个）"))
 
+        # A project saved with another Unity version is not opened, not even in a copy.
+        (other / "ProjectSettings").mkdir()
+        (other / "ProjectSettings/ProjectVersion.txt").write_text("m_EditorVersion: 2022.3.0f1\n", encoding="utf-8")
+        receipt = grea("analyze", "animation-previews", "--source", package, "--analysis", analysis, "--project", other,
+                       "--editor-path", editor, "--output", self.root / "c")
+        self.assertEqual((receipt["exit_code"], receipt["result"]["reason"]["code"]), (3, "UNITY_PROJECT_VERSION"), receipt)
+        self.assertFalse((self.root / "c/project").exists())
+
         plan = grea("workflow", "analyze", "--source", package, "--remote", cache, "--project", project, "--output", self.root / "run", "--dry-run")
         self.assertEqual([row["id"] for row in plan["result"]["steps"]], ["scan", "captures", "gameplay", "animations", "report"])
 
