@@ -8963,7 +8963,7 @@ namespace Grea.Server.V1 {
     public const int StatusFieldNumber = 8;
     private string status_ = "";
     /// <summary>
-    /// pending, paid, granted, rejected
+    /// pending, paid, granted, rejected, cancelled, expired
     /// </summary>
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]

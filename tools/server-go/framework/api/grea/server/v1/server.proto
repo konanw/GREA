@@ -275,7 +275,7 @@ message Order {
   string currency = 5;
   int64 amount_minor = 6;
   string catalog_version = 7;
-  // pending, paid, granted, rejected
+  // pending, paid, granted, rejected, cancelled, expired
   string status = 8;
   // Provider-specific message the client needs to start payment.
   google.protobuf.Any client_payload = 9;

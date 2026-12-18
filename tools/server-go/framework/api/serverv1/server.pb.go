@@ -1938,7 +1938,7 @@ type Order struct {
 	Currency       string                 `protobuf:"bytes,5,opt,name=currency,proto3" json:"currency,omitempty"`
 	AmountMinor    int64                  `protobuf:"varint,6,opt,name=amount_minor,json=amountMinor,proto3" json:"amount_minor,omitempty"`
 	CatalogVersion string                 `protobuf:"bytes,7,opt,name=catalog_version,json=catalogVersion,proto3" json:"catalog_version,omitempty"`
-	// pending, paid, granted, rejected
+	// pending, paid, granted, rejected, cancelled, expired
 	Status string `protobuf:"bytes,8,opt,name=status,proto3" json:"status,omitempty"`
 	// Provider-specific message the client needs to start payment.
 	ClientPayload *anypb.Any `protobuf:"bytes,9,opt,name=client_payload,json=clientPayload,proto3" json:"client_payload,omitempty"`

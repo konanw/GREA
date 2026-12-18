@@ -346,6 +346,7 @@ func (c *component[S]) Start(ctx context.Context, env *host.Env, server *rpc.Ser
 		v1.RegisterBillingServer(server, svc)
 		d := &store.Dispatcher{DB: db, Clock: env.Clock, Deliver: svc.Deliver, Batch: 20, Lease: 30 * time.Second, MaxBackoff: 10 * time.Minute}
 		env.Every(ctx, "billing.grants", time.Second, func(ctx context.Context) error { _, err := d.Pass(ctx); return err })
+		env.Every(ctx, "billing.reconcile", 30*time.Second, svc.Reconcile)
 	case kernel.Chat:
 		db, _ := c.res.DB(kernel.ChatData)
 		v1.RegisterChatServer(server, chat.New(db, env.Clock, c.game.ChatAuthorizer, v1.NewGatewayClient(clients.MustConn(kernel.Gateway))))
