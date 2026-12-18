@@ -138,6 +138,8 @@ class UnityRouteTests(unittest.TestCase):
                 self.assertEqual(VERSION, json.loads(path.read_text(encoding="utf-8"))["projectLayout"])
             self.assertIn(VERSION, (output / "README.md").read_text(encoding="utf-8"))
             self.assertIn(VERSION, (project / "Docs/START-HERE.md").read_text(encoding="utf-8"))
+            from recovery.test_project_guides import assert_guides
+            assert_guides(project)
 
     def test_public_settings_form_distinguishes_disabled_and_disk_save_flags(self):
         p=Form();p.feed('<input name="TargetVersion" value="6000.7.1f1"><input type="checkbox" name="Premium" checked disabled><input type="checkbox" name="SaveSettingsToDisk"><select name="ScriptContentLevel"><option value="Level2">x</option><option value="Level0" selected>y</option></select>')

@@ -111,7 +111,8 @@ def install(prepared, project, manifest):
     files['Docs/RECOVERED-MODULES.md']='\n'.join(docs).encode()
     start=project/'Docs/START-HERE.md'
     start_raw=read(start) if start.exists() else b'# Recovery start\n'
-    files['Docs/START-HERE.md']=start_raw+b'\nRecovered C# modules are included: [entry, source and unresolved bindings](RECOVERED-MODULES.md).\n'
+    from grea.recovery.layout.records import add_note
+    files['Docs/START-HERE.md']=add_note(start_raw,'工程里有恢复出的 C# 模块：入口、来源和还没接上的绑定见 `Docs/RECOVERED-MODULES.md`。')
     previous_rows={row['path']:row for row in manifest.get('files',[])}
     for rel,raw in files.items():
         if rel not in reused and rel in existing.values() and rel!='Docs/START-HERE.md':
@@ -426,7 +427,8 @@ def install_drafts(batch,project,manifest):
     changes['Analysis/Code/package-csharp-drafts.json']=encoded(summary)
     changes['Docs/CSHARP-DRAFTS.md']=b'# Full C# drafts\n\nSourceRecovery/CSharp contains actual best-effort C# source, excluded from Unity compilation. Syntax/type/API errors are repair tasks, not export blockers. Read Analysis/Code/package-csharp-drafts.json for each original source and method mapping. Keep source JSON/config/resource maps and saved Scene/Prefab identities together. Strict compiled modules, if present, are an enhancement and do not replace these full drafts. Use grea-development/game developers for adoption and repair. No original code/runtime executes.\n'
     start=project/'Docs/START-HERE.md';start_raw=changes.get('Docs/START-HERE.md') or (read(start) if start.exists() else b'# Recovery start\n')
-    changes['Docs/START-HERE.md']=start_raw+b'\nFull C# drafts are included: [coverage, quality and repair entry](CSHARP-DRAFTS.md).\n'
+    from grea.recovery.layout.records import add_note
+    changes['Docs/START-HERE.md']=add_note(start_raw,'工程里有完整的 C# 草稿，不参与编译：覆盖范围、质量和修复入口见 `Docs/CSHARP-DRAFTS.md`。')
     previous_rows={r['path']:r for r in manifest.get('files',[])}
     previous_drafts=set((manifest.get('codeDrafts') or {}).get('files',[]))
     for rel,raw in changes.items():

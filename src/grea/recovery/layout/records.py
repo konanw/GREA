@@ -1,4 +1,4 @@
-"""Mappings, indexes and docs for the 2.x project layout outputs (PROJECT-SPEC 6, 7, 10)."""
+"""Mappings, indexes and docs for the 2.x project layout outputs, including the two guides a person reads first."""
 import re
 from collections import Counter,defaultdict
 from pathlib import Path
@@ -6,6 +6,54 @@ from ..io import read,load,write_json,new_output,safe,inside
 from ..output_limits import digest_file
 from ..sources.compiled import fail
 from . import standard
+
+MORE = '## 其他说明'
+_PATHS = '下面的路径都从工程根目录算起。'
+
+
+def unity_steps(editor, conversion):
+    """Next steps for a converted Unity project that has not been imported yet."""
+    return [f'用 Unity {editor} 打开这个文件夹。GREA 只支持这个版本；用其他版本打开，Unity 会升级工程，升级后不能退回。',
+            '等脚本编译完，选菜单 **Tools > GreaRecovery > Import Candidate**，生成 Prefab 和场景，导入结果写在 `Analysis/Readback/`。'
+            '工程里已经有生成的 Prefab 和场景时，说明已经导入过，跳过这一步；导入器不会覆盖它们。',
+            '也可以不打开编辑器：`grea workflow to-project --source 原包 --output 新目录` 会一次完成转换、导入和体检，并写一份报告。',
+            f'导入成功后，`{conversion}` 里的转换脚本可以删掉，生成的资源不受影响。',
+            '按 `Analysis/Tasks/agent-work.json` 逐项补完缺的内容；没有这个文件时，看 `Analysis/candidate.json` 里的 `diagnostics`。']
+
+
+UNFINISHED = ['原游戏的逻辑没有转成能运行的代码。`SourceRecovery/` 里是原始代码和数据，只供参考。',
+              'Spine 动画和 GREA 不支持的组件没有还原，列在转换记录里。',
+              '画面和玩法没有和原游戏对照过；导入、编译和运行结果要在编辑器里另外确认。',
+              '原包里没有提供的远程资源不在工程里，GREA 不会下载。']
+
+
+def readme(project, what, first_step):
+    """README.md: what the project is and the one next step, for someone who has never used GREA."""
+    text = '\n'.join(['# GREA 转换出的工程', '', what, '', '下一步：' + first_step, '',
+                      '完整说明、还没完成的内容和详细报告见 [Docs/START-HERE.md](Docs/START-HERE.md)。', ''])
+    (Path(project) / 'README.md').write_text(text, encoding='utf-8', newline='\n')
+
+
+def start_here(project, what, steps, unfinished, reports):
+    """Docs/START-HERE.md. ``reports`` lists (path, purpose); every path must exist when the conversion ends."""
+    project = Path(project)
+    lines = ['# 从这里开始', '', _PATHS, '', '## 这是什么', '']
+    for paragraph in what:
+        lines += [paragraph, '']
+    lines += ['## 下一步', '']
+    lines += [f'{number}. {step}' for number, step in enumerate(steps, 1)]
+    lines += ['', '## 还没完成', ''] + ['- ' + item for item in unfinished]
+    lines += ['', '## 详细报告', ''] + [f'- `{path}`：{purpose}' for path, purpose in reports]
+    (project / 'Docs').mkdir(exist_ok=True)
+    (project / 'Docs/START-HERE.md').write_text('\n'.join(lines) + '\n', encoding='utf-8', newline='\n')
+
+
+def add_note(guide, note):
+    """Docs/START-HERE.md bytes with one more line under MORE; the section is added the first time."""
+    text = (guide.decode('utf-8') if isinstance(guide, bytes) else guide).rstrip('\n')
+    if MORE not in text:
+        text += '\n\n' + MORE + '\n'
+    return (text + '\n- ' + note + '\n').encode('utf-8')
 
 
 def modules(paths,engine):

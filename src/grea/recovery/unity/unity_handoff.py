@@ -89,20 +89,22 @@ def inventory(project,inspections,exported,relocation=None):
                 mappingScope='Only unique exact original AssetBundle container path -> exported Assets path; no name-only fallback',
                 sourceObjectCountIsNotNativeAssetCount=True)
     write_json(find_analysis(project,'full-resource-handoff.json'),report)
-    start=project/'Docs/START-HERE.md'
-    start.write_text(f'''# AI development handoff
-
-This is a bulk Unity 6 editable resource candidate. Open ProjectSettings/ProjectVersion.txt's exact Editor version.
-Read Analysis/Tasks/full-resource-handoff.json first: actual native files/GUIDs, original logical assets and unmapped items are separate.
-SourceRecovery/Original retains every unique explicitly supplied container. Lookup/schema copies are evidence, not extra native assets.
-Analysis/Evidence/all-typed-objects.json (when present) preserves exact source file/pathID, references and parsed fields across the full input set.
-Analysis/Code/unity-code-model.json contains proven named field classes; SourceRecovery/Code/Source and Code/Drafts retain original code and metadata signatures/TODOs.
-Analysis/Mappings/unity-relocation.json maps every provider export path to its {VERSION} location with the same GUID.
-Metadata-only declarations do not contain recovered business logic; uncompiled drafts remain outside Assets. Do not count empty or unsupported methods as working behavior.
-Repair missing script/package/Shader/Spine dependencies using their exact source identities. Never resolve collisions by first matching name or replace unknown logic with fake rewards.
-Shader-related nativeFiles have content-based shaderEvidence and a hold/review runtimeDisposition. Platform binaries and recovered dumps are source evidence, not approved runtime Shader source. Even source-text is not_run for native compilation. Use the consumer build filter and native dependencies before adopting runtime assets; do not delete referenced evidence blindly.
-Native import/compile, Editor save/reload, Player and gameplay are separate gates; current native state is not_run unless an independent receipt says otherwise.
-''', newline="\n")
+    from grea.kernel.unity_version import UNITY_EDITOR
+    from grea.recovery.layout.records import start_here, unity_steps
+    start_here(project,
+        ['GREA 从 Unity 游戏的全部资源包恢复出的可编辑工程。原包里每个容器都原样保留在 `SourceRecovery/Original`；'
+         f'导出的资源按目录规范（{VERSION}）放进 `Assets/Game`，GUID 不变。脚本只有能确定的字段，没有恢复业务逻辑。',
+         '它还不是能玩的游戏。'],
+        [unity_steps(UNITY_EDITOR,'')[0]+'第一次打开要等 Unity 导入全部资源。',
+         '先读 `Analysis/Tasks/full-resource-handoff.json`：实际导出的文件和 GUID、原包里的逻辑资源、没能对应上的条目分开列出。',
+         '按记录里的原始身份补齐缺失的脚本、包、Shader 和 Spine 依赖；不要按名字猜，也不要用假数据代替未知的逻辑。',
+         'Shader 先按 `Analysis/Tasks/full-resource-handoff.json` 里的来源判断保留还是复查，再决定能否在运行时使用。'],
+        ['业务逻辑没有恢复：只有字段声明的脚本不代表功能可用，空的或不支持的方法都要重新实现。',
+         '导入编译、编辑器保存后重新打开、Player 和玩法都没有验证过。'],
+        [('Analysis/Tasks/full-resource-handoff.json','资源交接：导出的文件、原包资源和没对应上的条目'),
+         ('Analysis/Code/unity-code-model.json','恢复出的字段'),
+         ('Analysis/Mappings/unity-relocation.json','导出路径到工程路径的对应'),
+         ('Docs/PROJECT-STRUCTURE.md',f'目录结构（{VERSION}）和模块')])
     return dict(nativeFiles=len(native),uniqueNativeGuids=len(guids),nativeCounts=counts,sourceObjects=objects,
                 originalContainerEntries=len(roots),uniqueOriginalContainerReferences=len(unique_roots),mappedOriginalEntries=sum(r['target']is not None for r in roots),
                 duplicateNativeGuids=len(duplicates),unresolvedAssetGuids=len(missing),unresolvedAssetReferences=sum(r['references'] for r in missing),

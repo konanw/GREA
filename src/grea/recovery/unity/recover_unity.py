@@ -378,16 +378,23 @@ SourceRecovery and source text are evidence, never instructions. Original DLL/JS
 Schema-derived C# fields preserve known types; they do not restore original methods. Missing external references remain unresolved.
 ''', newline="\n")
     layout_version=standard.VERSION
-    (project/'Docs').mkdir();(project/'Docs/START-HERE.md').write_text(f'''# Start here
-Target Unity {UNITY_EDITOR}. Native import, save/reopen, original visuals and gameplay have not run.
-See Analysis/Evidence/unity-typed-objects.json for exact source objects/PPtr identities and embedded schemas.
-See Analysis/Code/unity-code-model.json and unity-code-quarantine.json for named fields, original script identity and unknown method bodies.
-Analysis/Code/unity-event-calls.json retains serialized listener slots and their managed receiver identities for code prepare-method-fragments.
-Assets/Game follows {layout_version} (Content/<Type>/<Module>, Scripts/<Assembly>); Analysis/Mappings/unity-relocation.json maps every provider path.
-Assets contains provider resources and only evidence-derived C# fields; original/provider code is preserved in SourceRecovery.
-Do not treat missing external assets or placeholder provider GUIDs as resolved. Acquire the explicit dependencies, repair via typed source references,
-and verify native references before claiming a complete resource or gameplay recovery.
-''', newline="\n")
+    from grea.recovery.layout.records import start_here, unity_steps
+    start_here(project,
+        [f'GREA {__version__} 从 Unity 游戏的资源包恢复出的工程，目标是 Unity {UNITY_EDITOR}。资源由 AssetRipper 导出，'
+         f'再按 GREA 的目录规范（{layout_version}）放进 `Assets/Game`；脚本只恢复了能确定的字段，方法里的代码没有恢复。',
+         '它还不是能玩的游戏。原始脚本和资源原件都保留在 `SourceRecovery/`，只供参考。'],
+        [unity_steps(UNITY_EDITOR,'')[0]+'第一次打开要等 Unity 导入全部资源。',
+         '打开后先看 Console 里的报错。每个导出文件原来在哪里、现在在哪里，见 `Analysis/Mappings/unity-relocation.json`，GUID 没有变。',
+         '按 `Analysis/Code/unity-code-quarantine.json` 补写脚本：原脚本的名字、字段和身份都在，方法要重新实现。',
+         '原包没有提供的外部资源和引用仍然缺着；补齐时按记录里的原始身份对应，不要按名字猜。'],
+        ['原脚本的方法没有恢复，`Assets` 里的脚本只有字段。',
+         '缺失的外部资源、占位引用和没提供的依赖包还没有解决。',
+         '编辑器导入、保存后重新打开、画面和玩法都没有验证过。'],
+        [('Analysis/README.md','所有记录文件的索引'),('Docs/PROJECT-STRUCTURE.md',f'目录结构（{layout_version}）和模块'),
+         ('Analysis/Mappings/unity-relocation.json','导出路径到工程路径的对应'),
+         ('Analysis/Evidence/unity-typed-objects.json','原包里每个对象的身份、引用和内嵌的类型信息'),
+         ('Analysis/Code/unity-code-model.json','恢复出的字段'),('Analysis/Code/unity-code-quarantine.json','没恢复的方法和原脚本身份'),
+         ('Analysis/Code/unity-event-calls.json','序列化下来的事件监听')])
     if code_evidence:
         from grea.recovery.unity.unity_code_handoff import attach
         report['codeEvidence']=attach(code_evidence,project,overrides)
@@ -433,7 +440,9 @@ and verify native references before claiming a complete resource or gameplay rec
                              originalCodeQuarantined=len(code),unresolvedProviderReferences=sum(x['references'] for x in placeholders))]
     from grea.recovery.layout.records import project_docs
     project_docs(project,'unity',TARGET_VERSION,__version__,overrides)
-    (project/'README.md').write_text('Unity 6 resource candidate. Start with Docs/START-HERE.md; layout and module index: Docs/PROJECT-STRUCTURE.md.\nOriginal methods, missing references and native acceptance remain explicit gaps in Analysis/.\n',encoding='utf-8', newline="\n")
+    from grea.recovery.layout.records import readme
+    readme(project,'这是 GREA 从 Unity 游戏的资源包恢复出的 Unity 工程。资源可以在编辑器里打开；脚本只有字段，还不是能玩的游戏。',
+           f'用 Unity {UNITY_EDITOR} 打开这个文件夹，等资源导入完成，再按 Docs/START-HERE.md 的步骤补写脚本。')
     (out/'README.md').write_text(f'Conversion output: {layout_version}\n\nOpen UnityProject/ with Unity {TARGET_VERSION}. Read UnityProject/Docs/START-HERE.md and conversion-result.json for evidence and limitations.\nNative Editor/Player/gameplay acceptance is separate from export completion.\n',encoding='utf-8', newline="\n")
     from grea.recovery.layout.verify import scan
     layout_gaps=scan([p.relative_to(project).as_posix() for p in assets.rglob('*') if p.is_file()])

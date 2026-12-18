@@ -189,15 +189,14 @@ def install(project, scene, candidates, drafts, identity, *, rows, spool, config
         target.write_bytes(data)
     creator_asset_packages.enable_image_module(project)
     guide = project / 'Docs/START-HERE.md'
-    with guide.open('a', encoding='utf-8', newline='\n') as stream:
-        stream.write('\n## Default desktop Player\n\n'
-            'The generated SourcePackage assembly runs the source entry before the first scene. '
-            'See sourceStartup in manifest.json for the original file, call span and assembly. '
-            'Build the enabled scenes after native import. The Player log records the source entry and first runtime stop.\n')
-        if scene_plan:
-            stream.write('For the launch scene alone, open a fresh copy with Unity '
-                         '`-batchmode -projectPath <copy> -executeMethod Grea.GreaRecoveryImporter.ImportLaunchSceneBatch`. '
-                         'Read Analysis/Readback/launch-scene-readback.json for its saved identity.\n')
+    from grea.recovery.layout.records import add_note
+    guide.write_bytes(add_note(guide.read_bytes() if guide.exists() else b'',
+        '桌面版 Player：生成的 SourcePackage 程序集会在第一个场景之前运行原游戏的入口，原文件和调用位置见 `manifest.json` 的 '
+        '`sourceStartup`。导入后构建已启用的场景即可运行；Player 日志会记下入口和第一次停下的位置。'))
+    if scene_plan:
+        guide.write_bytes(add_note(guide.read_bytes(),
+            '只导入启动场景：复制一份工程，用 Unity 批处理运行 `-batchmode -projectPath <副本> -executeMethod '
+            'Grea.GreaRecoveryImporter.ImportLaunchSceneBatch`，保存后的结果见 `Analysis/Readback/launch-scene-readback.json`。'))
     return dict(status='installed', sourceScene=scene['sourceId'], scenePath=scene['path'],
                 sourceMember=row['path'], sourceSha256=row['sha256'], entry=host['entry'],
                 assembly=assembly, nativeDecisions=dict(report=REPORT, methods=native_decisions['nativeMethods']), animationPlayback=playback, bundleCache=bundle_receipt, hostProfile=host['name'], engineApi=engine_api, generatedSources=sum(p.endswith('.cs') and '/Generated/' in p for p in writes),
