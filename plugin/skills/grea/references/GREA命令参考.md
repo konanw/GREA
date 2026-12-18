@@ -321,7 +321,7 @@ Extract the evidence for gameplay, progression, monetization and art analysis: i
 
 **下一步**
 
-- Write the verdict, loops, content, progression, monetization, art, competitors, strengths and weaknesses as the grea-analyze skill describes, write judgments.json, then grea analyze report --analysis A --gameplay gameplay-evidence.json --judgments judgments.json --output DIR.
+- Write the verdict, loops, content, progression, monetization, art, competitors, strengths and weaknesses into judgments.json as the grea-analyze skill describes, then grea analyze report --analysis A --gameplay gameplay-evidence.json --judgments judgments.json --output DIR.
 
 ### `analyze pair-screens`
 
