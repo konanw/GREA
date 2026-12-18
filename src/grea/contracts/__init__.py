@@ -72,7 +72,7 @@ CONTRACTS = {
           'max_bytes': integer(268435456, 1, 17179869184, description='Total byte budget for content hashing.')},
          ['path']), ['filesystem_read']),
  'plan_workflow': (
-     'Select source/target-specific research, client or Go backend steps, dimensions and references; does not execute the plan.',
+     'Select source/target-specific analysis, client or Go backend steps, dimensions and references; does not execute the plan.',
      obj(dict(_WORKFLOW_INPUT), ['mode']), []),
  'run_tool': (
      'Run one exact registered command with explicit argv and a new log directory; preserve nonzero/timeout/partial outcomes. Does not grant approval or assert game parity.',

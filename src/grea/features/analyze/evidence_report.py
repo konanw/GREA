@@ -1,16 +1,16 @@
-"""Normalize bounded local evidence and create a new JSON/Markdown/HTML research report."""
+"""Normalize bounded local evidence and create a new JSON/Markdown/HTML evidence report."""
 import argparse,hashlib,json
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
 from grea.host.paths import Path
 from grea.kernel.safe_paths import canonical_path, disjoint, relative_name
-from grea.contracts.research import documents, KINDS, STAGES
+from grea.contracts.analysis_evidence import FILENAME, documents, KINDS, STAGES
 
 def normalize(source):
     source=canonical_path(source)
     if source.stat().st_size>8*1024**2:raise ValueError('Input exceeds 8 MiB')
     value=json.loads(source.read_text(encoding='utf-8'),parse_constant=lambda _:(_ for _ in ()).throw(ValueError('Nonfinite JSON')))
-    Draft202012Validator(documents()['research-input.schema.json']).validate(value)
+    Draft202012Validator(documents()[FILENAME]).validate(value)
     sources={};remaining=64*1024**2
     for row in value['sources']:
         if row['id'] in sources:raise ValueError('Duplicate source ID')
@@ -54,7 +54,7 @@ def report(source,output):
     for row in value['sources']:disjoint(output,source.parent/row['path'])
     if output.exists():raise ValueError('Use a new output directory')
     output.mkdir()
-    (output/'research.json').write_text(json.dumps(value,ensure_ascii=False,indent=2)+'\n',encoding='utf-8', newline="\n")
+    (output/'evidence.json').write_text(json.dumps(value,ensure_ascii=False,indent=2)+'\n',encoding='utf-8', newline="\n")
     lines=['# '+value['game'],'','状态：证据归一；不自动批准开发。','','## 分析判断']
     lines += [f"- [{j['type']}] {j['topic']}: {j['text']}" for j in value['judgments']] or ['尚无分析者判断；事实指标见JSON，不用统计表替代立项判断。']
     lines += ['','## 实玩覆盖（分析者申报，工具不认证机制理解）']+[f"- {c['area']}/{c['system']}: {c['status']}；版本/进度/视口 {c['identity']}；操作者 {c['operator']}；入口 {c['entry']}；动作 {c['actions']}；结果 {c['result']}；理解 {c['understanding']}；媒体 {c['media']}；下一步 {c['next_step']}" for c in value['play_coverage']]
@@ -63,7 +63,7 @@ def report(source,output):
     lines += ['','## 证据边界']+['- '+x for x in value['coverage_gaps']+value['limitations']]
     (output/'report.md').write_text('\n'.join(lines)+'\n',encoding='utf-8', newline="\n")
     from .html_report import page
-    (output/'report.html').write_text(page(research=value),encoding='utf-8', newline="\n");return value
+    (output/'report.html').write_text(page(evidence=value),encoding='utf-8', newline="\n");return value
 
 def build_parser():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--input',type=Path,required=True);p.add_argument('--output',type=Path,required=True)

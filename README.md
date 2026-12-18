@@ -40,7 +40,7 @@ These examples use files from this repository. You can run them after the quick 
 **Analyze**: list what a package or project contains, with the size and checksum of every file. It only reads; it never runs the code inside.
 
 ```sh
-uv run grea research inspect-target --path examples/cocos-shop
+uv run grea analyze inspect-target --path examples/cocos-shop
 ```
 
 **Recover**: take images, fonts, UI, animations, configuration and code out of a published Cocos or Unity package and build a new Unity project. This is the conversion and import in the quick start. The original package is not changed.

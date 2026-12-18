@@ -29,7 +29,7 @@ def main(argv):
     if argv[:1] == ['develop']:
         from grea.compat.develop_cli import main as develop
         return develop(argv[1:])
-    p=argparse.ArgumentParser(prog='grea',description='Game Reverse Engineering and Assembly: game research, explicit Unity/Cocos targets, Go templates and MCP.')
+    p=argparse.ArgumentParser(prog='grea',description='Game Reverse Engineering and Assembly: game analysis, explicit Unity/Cocos targets, Go templates and MCP.')
     p.add_argument('--version',action='version',version=__version__)
     sub=p.add_subparsers(dest='operation',required=True)
     from grea.features.catalog import MODULES

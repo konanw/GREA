@@ -1,4 +1,6 @@
 {
+  "analyze evidence-report": "!input !output",
+  "analyze matrix": "!root !output",
   "anim compare": "!output position no-plots",
   "anim extract-tweens": "!output",
   "anim reference": "!output fps",
@@ -279,8 +281,6 @@
   "qa virtual-prepare": "$description !spec !expected-spec !output",
   "qa virtual-status": "$description !session !expected-session !output",
   "qa virtual-stop": "$description !session !expected-session !output",
-  "research matrix": "!root !output",
-  "research research-report": "!input !output",
   "server build": "$description !project architecture",
   "server build-local": "!project !package !output",
   "server check": "$description !project package",

@@ -40,7 +40,7 @@ uv run grea workflow to-project --source examples/cocos-shop --output outputs/sh
 **分析**：清点一个包或工程里有什么，为每个文件记录大小和校验值。只读取，不执行其中的代码。
 
 ```sh
-uv run grea research inspect-target --path examples/cocos-shop
+uv run grea analyze inspect-target --path examples/cocos-shop
 ```
 
 **恢复**：从 Cocos 或 Unity 的发布包中取出图片、字体、界面、动画、配置和代码，生成新的 Unity 工程。快速开始里的转换和导入就是这一步，原包不会被改动。

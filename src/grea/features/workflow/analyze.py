@@ -23,8 +23,8 @@ NOT_VERIFIED = ["运行后下载的内容", "游戏实际使用了哪些识别�
 
 def source_identity(source):
     """Kind and content digest of the package; raises the reason when it cannot be analysed as given."""
-    from grea.features.research.package_reader import Package, kind_of_source, sha256_file
-    from grea.features.research.scan import directory_digest
+    from grea.features.analyze.package_reader import Package, kind_of_source, sha256_file
+    from grea.features.analyze.scan import directory_digest
 
     kind = kind_of_source(source)
     if source.is_file():
@@ -34,7 +34,7 @@ def source_identity(source):
 
 
 def scan_command(flow, directory):
-    return ["research", "scan-package", "--source", flow.request["source"], "--output", directory / "output"]
+    return ["analyze", "scan-package", "--source", flow.request["source"], "--output", directory / "output"]
 
 
 def source_unchanged(flow):
@@ -74,8 +74,8 @@ def scan_judge(receipt, flow, directory):
 
 
 def report_command(flow, directory):
-    argv = ["research", "analysis-report", "--analysis", flow.outputs("scan")["analysis"], "--output", directory / "output"]
-    return argv + (["--research", flow.request["research"]] if flow.request.get("research") else [])
+    argv = ["analyze", "report", "--analysis", flow.outputs("scan")["analysis"], "--output", directory / "output"]
+    return argv + (["--evidence", flow.request["evidence"]] if flow.request.get("evidence") else [])
 
 
 def report_judge(receipt, flow, directory):
@@ -92,7 +92,7 @@ def steps(document=None):
              verify=lambda outputs: {outputs["analysis"]: outputs["analysisSha256"]}, recheck=source_unchanged),
         Step("report", report_command, report_judge,
              inputs=lambda flow: dict(analysisSha256=flow.outputs("scan")["analysisSha256"],
-                                      research=flow.request.get("research"))),
+                                      evidence=flow.request.get("evidence"))),
     ]
 
 
@@ -102,17 +102,17 @@ def blocked(reason, **options):
 
 def planned(document, output):
     scan = output / "steps/02-scan/attempt-1/output"
-    report = ["grea", "research", "analysis-report", "--analysis", str(scan / "analysis.json"), "--output",
+    report = ["grea", "analyze", "report", "--analysis", str(scan / "analysis.json"), "--output",
               str(output / "steps/03-report/attempt-1/output")]
-    if document["request"].get("research"):
-        report += ["--research", document["request"]["research"]]
+    if document["request"].get("evidence"):
+        report += ["--evidence", document["request"]["evidence"]]
     return [dict(id="scan", status="planned", attempts=0,
-                 command=["grea", "research", "scan-package", "--source", document["request"]["source"], "--output", str(scan)]),
+                 command=["grea", "analyze", "scan-package", "--source", document["request"]["source"], "--output", str(scan)]),
             dict(id="report", status="planned", attempts=0, command=report)]
 
 
 def run(args):
-    from grea.features.research.package_reader import Blocked
+    from grea.features.analyze.package_reader import Blocked
 
     source = Path(args.source).expanduser().resolve()
     output = Path(args.output).expanduser().absolute()
@@ -123,15 +123,15 @@ def run(args):
         fail("FLOW_OUTPUT_EXISTS", output, "输出目录已存在。继续上次的流程用 run-resume，重新开始请换一个新目录。")
     if not source.exists():
         return blocked(issue("SOURCE_MISSING", "来源不存在。"), dry_run=args.dry_run)
-    research = str(Path(args.research).expanduser().resolve()) if args.research else None
-    if research and not Path(research).is_file():
-        return blocked(issue("RESEARCH_MISSING", "--research 指定的文件不存在。"), dry_run=args.dry_run)
+    evidence = str(Path(args.evidence).expanduser().resolve()) if args.evidence else None
+    if evidence and not Path(evidence).is_file():
+        return blocked(issue("EVIDENCE_MISSING", "--evidence 指定的文件不存在。"), dry_run=args.dry_run)
     try:
         found = source_identity(source)
     except Blocked as stop:
         return blocked(issue(stop.code, stop.message, command=stop.command), dry_run=args.dry_run)
     inferred = [dict(name="来源类型", value=found["kind"], basis="evidence", evidence=[source.name])]
-    document = dict(flow=NAME, request=dict(source=str(source), research=research), source=found, inferred=inferred,
+    document = dict(flow=NAME, request=dict(source=str(source), evidence=evidence), source=found, inferred=inferred,
                     notVerified=NOT_VERIFIED)
     if args.dry_run:
         return dict(contract=REPORT, flow=NAME, status="ok", greaVersion=__version__, run=str(output), dryRun=True,

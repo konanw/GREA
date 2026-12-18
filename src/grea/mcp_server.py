@@ -22,7 +22,7 @@ async def call_tool(context,params):
 
 async def serve():
     instructions = (
-        'Evidence-first game research, Unity client targets, and Go services. '
+        'Evidence-first game analysis, Unity client targets, and Go services. '
         'Explicit Cocos/Creator targets are retained for existing compatibility and historical replay only. '
         'Cocos source inputs remain eligible for recovery. '
         'Use command_catalog with module and action for an exact command contract, or action alone to find matching modules. '

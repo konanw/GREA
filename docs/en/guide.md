@@ -53,7 +53,7 @@ Conversion and import commands (`source convert`, `project native-import`) and t
 List a file or folder with sizes and SHA-256 checksums:
 
 ```sh
-uv run grea research inspect-target --path ./MyPackage
+uv run grea analyze inspect-target --path ./MyPackage
 ```
 
 Show the version and packages of a Unity project and count its assets:
@@ -87,11 +87,11 @@ The source can be an APK, an XAPK, a plain wxapkg or an unpacked folder. The pac
 
 Unity and Cocos Creator are counted in full; LayaAir and Egret are only identified for now. Unity counts come from the object tables of the asset files without reading object contents, so the number of UI texts is unknown. An encrypted WeChat package stops with the command that decrypts it.
 
-You can also run the two steps on their own, or add your research judgments to the report:
+You can also run the two steps on their own, or add your analysis judgments to the report:
 
 ```sh
-uv run grea research scan-package --source ./game.apk --output outputs/game-scan
-uv run grea research analysis-report --analysis outputs/game-scan/analysis.json --research research.json --output outputs/game-report
+uv run grea analyze scan-package --source ./game.apk --output outputs/game-scan
+uv run grea analyze report --analysis outputs/game-scan/analysis.json --evidence evidence.json --output outputs/game-report
 ```
 
 ## Convert a Cocos package to Unity
@@ -180,7 +180,7 @@ The ARM64 steps, in order:
 5. `grea code recover-arm64-report`: measure coverage and list why methods were not recovered.
 6. `grea code verify-arm64-methods`: run the original instructions and the generated C#, and compare the results.
 
-These commands ask for the SHA-256 of their input files to make sure every step uses the same files. `research inspect-target` prints it.
+These commands ask for the SHA-256 of their input files to make sure every step uses the same files. `analyze inspect-target` prints it.
 
 ## Check and repair a converted project
 

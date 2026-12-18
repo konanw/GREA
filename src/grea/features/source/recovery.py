@@ -1345,7 +1345,7 @@ def _inspect_parameters(sub):
         p,
         conditions=("Editable projects do not accept bundle dependency or evidence flags.",),
         effects=("Writes inspection evidence to --out.",),
-        next_steps=("For general file inventory use grea research inspect-target. For an explicit Unity file use grea source inspect-unity.",),
+        next_steps=("For general file inventory use grea analyze inspect-target. For an explicit Unity file use grea source inspect-unity.",),
     )
 
 

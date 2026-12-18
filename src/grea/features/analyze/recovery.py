@@ -1,4 +1,4 @@
-"""Research recovery command declarations and orchestration.
+"""Analyze recovery command declarations and orchestration.
 
 Algorithms and transaction guards remain in grea.recovery.
 """
@@ -11,7 +11,7 @@ actions = StageActions("recovery")
 @actions.declare("research-matrix", route="matrix")
 def _research_matrix_parameters(sub):
     p = sub.add_parser(
-        "research-matrix", help="Discover every Research game without converting or following external sources"
+        "research-matrix", help="Discover every game folder of an analysis root without converting or following external sources"
     )
     p.add_argument("--root", required=True)
     p.add_argument("--out", required=True)

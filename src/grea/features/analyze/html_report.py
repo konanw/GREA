@@ -1,4 +1,4 @@
-"""Render the analysis and the research results as one self-contained HTML page and a Markdown twin.
+"""Render the analysis and the analyst evidence as one self-contained HTML page and a Markdown twin.
 
 The page uses no network resource: styles and charts are inline and pictures are data URIs. Every conclusion links to
 its evidence in the appendix. Sections of later analysis phases appear as "not run" until their results exist.
@@ -169,8 +169,8 @@ def sections_html(document):
     return "".join(parts)
 
 
-def research_html(value):
-    parts = ['<h2 id="research">调研判断</h2>', '<p class="note">分析者申报的判断与实玩覆盖；工具只核对来源校验值，不认证结论。</p>',
+def judgments_html(value):
+    parts = ['<h2 id="evidence-judgments">分析判断</h2>', '<p class="note">分析者申报的判断与实玩覆盖；工具只核对来源校验值，不认证结论。</p>',
              '<table><tr><th>类型</th><th>主题</th><th>内容</th><th>来源</th></tr>']
     types = {"fact": "事实", "inference": "推断", "hypothesis": "假设", "experience": "经验", "unknown": "未知"}
     for row in value.get("judgments", []):
@@ -205,26 +205,26 @@ def evidence_html(document):
     return "".join(parts) + "</table>"
 
 
-def page(analysis=None, research=None, title=None):
+def page(analysis=None, evidence=None, title=None):
     body = []
     if analysis:
         body.append(analysis_html(analysis))
-    if research:
+    if evidence:
         if not analysis:
-            body.append(f'<h1>{e(research.get("game", "调研报告"))}</h1><p class="muted">调研证据报告</p>')
-        body.append(research_html(research))
+            body.append(f'<h1>{e(evidence.get("game", "分析证据报告"))}</h1><p class="muted">分析证据报告</p>')
+        body.append(judgments_html(evidence))
     if analysis:
         body.append(sections_html(analysis))
         body.append(evidence_html(analysis))
         body.append(f'<h2 id="run">运行信息</h2><p class="muted">GREA {e(analysis["greaVersion"])} · 生成于 {e(analysis["generatedUtc"])}'
                     f' · 来源 SHA-256 <code>{e(analysis["source"]["sha256"])}</code></p>')
-    name = title or (analysis and analysis["source"]["name"]) or (research and research.get("game")) or "GREA 报告"
+    name = title or (analysis and analysis["source"]["name"]) or (evidence and evidence.get("game")) or "GREA 报告"
     return ('<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width,initial-scale=1">'
             f'<title>{e(name)} · GREA 分析报告</title><style>{STYLE}</style></head><body><main>{"".join(body)}</main></body></html>\n')
 
 
-def markdown(analysis=None, research=None):
+def markdown(analysis=None, evidence=None):
     lines = []
     if analysis:
         engine = analysis["engine"]
@@ -251,6 +251,6 @@ def markdown(analysis=None, research=None):
                                           for key, title in SECTIONS.items()]
         lines += ["", "## 证据", ""] + [f"- {row['id']} `{row['location']}` {row['kind']} {row.get('detail', '')}".rstrip()
                                        for row in analysis["evidence"]]
-    if research:
-        lines += ["", "## 调研判断", ""] + [f"- [{row['type']}] {row['topic']}: {row['text']}" for row in research.get("judgments", [])]
+    if evidence:
+        lines += ["", "## 分析判断", ""] + [f"- [{row['type']}] {row['topic']}: {row['text']}" for row in evidence.get("judgments", [])]
     return "\n".join(lines).strip() + "\n"

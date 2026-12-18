@@ -30,10 +30,10 @@
 | 从原包得到 Unity 工程 | `grea asset check-conversion` | 检查转换后的工程，并给出对应的修复命令 |
 | 从原包得到 Unity 工程 | `grea code draft` | 把来源里的 JavaScript 代码导出为 C# 草稿 |
 | 分析材料 | `grea workflow analyze` | 一条命令从原包生成技术栈和量级分析报告 |
-| 分析材料 | `grea research scan-package` | 识别原包的技术栈、平台信息和量级，结论附证据 |
-| 分析材料 | `grea research analysis-report` | 把分析结果和调研判断汇成一份本地 HTML 报告 |
-| 分析材料 | `grea research inspect-target` | 清点文件或目录的内容、大小和校验值 |
-| 分析材料 | `grea research research-report` | 把调研证据整理成报告 |
+| 分析材料 | `grea analyze scan-package` | 识别原包的技术栈、平台信息和量级，结论附证据 |
+| 分析材料 | `grea analyze report` | 把原包分析和分析判断汇成一份本地 HTML 报告 |
+| 分析材料 | `grea analyze inspect-target` | 清点文件或目录的内容、大小和校验值 |
+| 分析材料 | `grea analyze evidence-report` | 把分析证据和判断整理成报告 |
 | 分析材料 | `grea code query-methods` | 在来源代码里查方法 |
 | 分析材料 | `grea evidence video-manifest` | 登记录屏文件的校验值、时长和音轨 |
 | 分析材料 | `grea evidence video-sheet` | 从录屏抽取带时间的画面拼图 |
@@ -126,7 +126,7 @@
 
 | 动作 | 必需参数 | 可选参数 |
 |---|---|---|
-| `analyze` | `--source` `--output` | `--research` `--detach` `--dry-run` |
+| `analyze` | `--source` `--output` | `--evidence` `--detach` `--dry-run` |
 | `case-status` | `--case-dir` | `--revision-id` `--max-hash-bytes` |
 | `init-case` | `--project-dir` `--source` `--mode` | `--required-dimensions…` `--source-engine` `--engine-version` `--source-format` `--target-platform` `--acceptance-profile` `--target-engine` `--backend` `--lifecycle-stage` `--work-mode` `--delivery-level` `--change-contract` |
 | `plan-workflow` | `--mode` | `--source-engine` `--engine-version` `--source-format` `--target-platform` `--acceptance-profile` `--target-engine` `--backend` `--legacy-steps` `--lifecycle-stage` `--work-mode` `--delivery-level` `--change-contract` |
@@ -231,19 +231,19 @@ Turn an original Creator package into a Unity project that opens: identify, conv
 - After a failure run grea workflow run-resume; finished steps are not repeated.
 - Use --detach when the caller limits the time of one call, for example MCP run_tool.
 
-## research · 原版调研和来源证据
+## analyze · 原包分析、分析证据和分析报告
 
 | 动作 | 必需参数 | 可选参数 |
 |---|---|---|
-| `analysis-report` | `--output` | `--analysis` `--research` |
+| `evidence-report` | `--input` `--output` | — |
 | `inspect-target` | `--path` | `--max-files` `--max-bytes` |
 | `matrix` | `--root` `--output` | — |
-| `research-report` | `--input` `--output` | — |
+| `report` | `--output` | `--analysis` `--evidence` |
 | `scan-package` | `--source` `--output` | — |
 
-### `research analysis-report`
+### `analyze report`
 
-Combine the package analysis and the research results into one local HTML report.
+Combine the package analysis and the analyst's evidence into one local HTML report.
 
 **副作用**
 
@@ -253,7 +253,7 @@ Combine the package analysis and the research results into one local HTML report
 
 - Open report.html in a browser. Every conclusion links to its evidence in the appendix.
 
-### `research scan-package`
+### `analyze scan-package`
 
 Identify the technology stack, platform facts and scale of an original game package, each with its evidence.
 
@@ -273,7 +273,7 @@ Identify the technology stack, platform facts and scale of an original game pack
 
 **下一步**
 
-- grea research analysis-report --analysis analysis.json --output DIR writes the HTML report.
+- grea analyze report --analysis analysis.json --output DIR writes the HTML report.
 
 ## source · 包体、资源清单、转换和交接
 
@@ -350,7 +350,7 @@ Inspect selected entries in a Creator editable project or serialized bundle prof
 
 **下一步**
 
-- For general file inventory use grea research inspect-target. For an explicit Unity file use grea source inspect-unity.
+- For general file inventory use grea analyze inspect-target. For an explicit Unity file use grea source inspect-unity.
 
 ### `source run-conversion-batches`
 

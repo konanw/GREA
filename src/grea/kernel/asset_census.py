@@ -1,6 +1,6 @@
 """Classify asset files by kind and add up their count and bytes.
 
-Shared by the package analysis (``research scan-package``) and the art inventory of a Unity project, so both use the
+Shared by the package analysis (``analyze scan-package``) and the art inventory of a Unity project, so both use the
 same kinds and the same rules. A kind comes from the file name and, where names say nothing, from the first bytes.
 Unity project extensions are included, so a project's ``Assets/`` can be counted with the same table.
 """

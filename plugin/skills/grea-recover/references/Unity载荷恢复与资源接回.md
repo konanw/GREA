@@ -102,7 +102,7 @@ field 使用 name、type，固定数组另加 count；支持 uint8/int8/uint16/i
 
 | 目的 | 入口 |
 |---|---|
-| 未确认格式时盘点文件和内容摘要 | `grea research inspect-target --path PATH`，只读 |
+| 未确认格式时盘点文件和内容摘要 | `grea analyze inspect-target --path PATH`，只读 |
 | 已确认 Creator 工程或 Bundle，检查指定索引 | `grea source inspect --source PATH --source-profile PROFILE --asset-index INDEX --output NEW_DIR` |
 | 检查明确的 Unity 序列化文件或容器 | `grea source inspect-unity --source FILE --output NEW_DIR` |
 | 固定 Unity 容器集合的索引，形成隔离转换候选 | `grea source index-unity`、`grea source convert` |

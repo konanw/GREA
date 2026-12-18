@@ -131,3 +131,16 @@ def with_legacy_environment(env):
 
 # Marker that Creator execution helpers of earlier candidates carry.
 LEGACY_EXECUTE_MARKER = _OLD_RECOVERY.upper() + "_NATIVE_EXECUTE"
+
+
+# ------------------------------------------------------- retired module names
+# The analysis module was named "research" up to 2.1. Old command lines, tool IDs and schema files keep working;
+# catalogs, guides and skills name only the current spelling.
+RETIRED_MODULES = {"research": "analyze"}
+# Actions whose name changed with the module; every other action keeps its name.
+RETIRED_ACTIONS = {("research", "research-report"): "evidence-report"}
+# Schema files exported under an earlier name, kept as identical copies for readers that name the file.
+RETIRED_SCHEMAS = {"research-input.schema.json": "analysis-evidence-input.schema.json"}
+# Output files of earlier versions that readers still accept.
+RETIRED_OUTPUTS = {"research.json": "evidence.json"}
+

@@ -20,7 +20,7 @@ def main():
     argv=sys.argv[1:]
     if not argv or argv in (["--help"], ["-h"]):
         from .features.catalog import MODULES
-        print("GREA — game research, recovery and development")
+        print("GREA — game analysis, recovery and development")
         print("usage: grea [--request FILE|-] MODULE ACTION [parameters]")
         print("       grea commands [MODULE [ACTION]] [--json]")
         print("       grea install [TOOL ...] | grea --version | grea mcp")
@@ -46,6 +46,8 @@ def main():
     if argv==['mcp']:
         from .mcp_server import main as serve
         serve();return 0
+    from .compat.retired_modules import redirect
+    argv = redirect(argv)
     from .commands.interface import route
     routed = route(argv)
     if routed is not None:

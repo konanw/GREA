@@ -126,7 +126,7 @@ def kind_of_source(source):
     if len(head) >= 14 and head[0] == 0xBE and head[13] == 0xED:
         return "wxapkg"
     raise Blocked("SOURCE_UNKNOWN", "无法识别这个文件。支持 APK、XAPK、普通 wxapkg 和解包后的目录。",
-                  ["grea", "research", "inspect-target", "--path", str(source)])
+                  ["grea", "analyze", "inspect-target", "--path", str(source)])
 
 
 def _zip_members(archive, container, skipped):

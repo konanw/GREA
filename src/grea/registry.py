@@ -110,6 +110,7 @@ def presence(entry):
         return {'state':'unavailable' if e.code=='PROVIDER_UNAVAILABLE' else 'manual','level':'presence','runtime':'not_checked','reason':e.code}
 
 def inventory(category=None):
-    return [dict(x,availability=presence(x)) for x in load() if category is None or x.get('category')==category]
+    # Unlisted entries are earlier names of renamed tools: still resolved by ID, no longer offered.
+    return [dict(x,availability=presence(x)) for x in load() if (category is None or x.get('category')==category) and not x.get('unlisted')]
 
 def legacy_command(tool_id):return command(tool(tool_id))

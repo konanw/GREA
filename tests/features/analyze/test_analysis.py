@@ -11,8 +11,8 @@ from pathlib import Path
 from jsonschema import Draft202012Validator
 
 from grea.contracts.analysis import DOCUMENT, RULES_DOCUMENT
-from grea.features.research import android, unity_files
-from grea.features.research.scan import RULES, analyse
+from grea.features.analyze import android, unity_files
+from grea.features.analyze.scan import RULES, analyse
 
 from . import samples
 
@@ -179,25 +179,25 @@ class Packages(unittest.TestCase):
     def test_commands_blocked_not_checked_and_report(self):
         encrypted = self.root / "locked.wxapkg"
         encrypted.write_bytes(b"V1MMWX" + bytes(64))
-        receipt = grea("research", "scan-package", "--source", encrypted, "--output", self.root / "a")
+        receipt = grea("analyze", "scan-package", "--source", encrypted, "--output", self.root / "a")
         self.assertEqual((receipt["exit_code"], receipt["result"]["status"]), (3, "blocked"))
         self.assertEqual(receipt["result"]["next"][:3], ["grea", "source", "decrypt-v1mmwx-wxapkg"])
         self.assertFalse((self.root / "a").exists())
         empty = self.root / "empty"
         empty.mkdir()
         (empty / "readme.txt").write_text("nothing here", encoding="utf-8")
-        receipt = grea("research", "scan-package", "--source", empty, "--output", self.root / "b")
+        receipt = grea("analyze", "scan-package", "--source", empty, "--output", self.root / "b")
         self.assertEqual((receipt["exit_code"], receipt["result"]["status"]), (3, "not_checked"))
         package = samples.cocos_apk(self.root / "shop.apk")
-        receipt = grea("research", "scan-package", "--source", package, "--output", self.root / "c")
+        receipt = grea("analyze", "scan-package", "--source", package, "--output", self.root / "c")
         self.assertEqual(receipt["exit_code"], 0)
-        research = self.root / "research.json"
+        evidence = self.root / "evidence-input.json"
         source = self.root / "note.txt"
         source.write_text("analyst note", encoding="utf-8")
-        research.write_text(json.dumps(dict(schema_version=1, game="Sample", sources=[dict(id="n", path="note.txt", sha256=samples.digest(source))],
+        evidence.write_text(json.dumps(dict(schema_version=1, game="Sample", sources=[dict(id="n", path="note.txt", sha256=samples.digest(source))],
                                             items=[], protocols=[], judgments=[dict(topic="loop", type="hypothesis", text="Buy and sell", source_ids=["n"])])),
                             encoding="utf-8")
-        receipt = grea("research", "analysis-report", "--analysis", self.root / "c/analysis.json", "--research", research,
+        receipt = grea("analyze", "report", "--analysis", self.root / "c/analysis.json", "--evidence", evidence,
                        "--output", self.root / "d")
         self.assertEqual(receipt["exit_code"], 0)
         page = (self.root / "d/report.html").read_text(encoding="utf-8")
@@ -208,6 +208,32 @@ class Packages(unittest.TestCase):
             self.assertIn(f'id="{anchor}"', page)
         self.assertIn("界面截图与录屏对照", page)
         self.assertTrue((self.root / "d/report.md").is_file())
+
+    def test_retired_research_module_still_runs(self):
+        package = samples.cocos_apk(self.root / "shop.apk")
+        import os
+
+        process = subprocess.run([sys.executable, "-m", "grea.cli", "research", "scan-package", "--source", str(package),
+                                  "--output", str(self.root / "old")], capture_output=True, text=True, encoding="utf-8",
+                                 env=dict(os.environ, **ENV))
+        receipt = json.loads(process.stdout)
+        self.assertEqual((receipt["exit_code"], receipt["command"]), (0, "analyze scan-package"))
+        self.assertIn("grea analyze scan-package", process.stderr)
+        source = self.root / "note.txt"
+        source.write_text("analyst note", encoding="utf-8")
+        old = self.root / "old-input.json"
+        old.write_text(json.dumps(dict(schema_version=1, game="Old", sources=[dict(id="n", path="note.txt", sha256=samples.digest(source))],
+                                       items=[], protocols=[])), encoding="utf-8")
+        receipt = grea("research", "research-report", "--input", old, "--output", self.root / "old-report")
+        self.assertEqual((receipt["exit_code"], receipt["command"]), (0, "analyze evidence-report"))
+        self.assertTrue((self.root / "old-report/evidence.json").is_file())
+        # A result written under the earlier file name is still accepted by the report.
+        (self.root / "old-report/evidence.json").rename(self.root / "old-report/research.json")
+        receipt = grea("analyze", "report", "--evidence", self.root / "old-report/research.json", "--output", self.root / "old-html")
+        self.assertEqual(receipt["exit_code"], 0)
+        listing = subprocess.run([sys.executable, "-m", "grea.cli", "commands"], capture_output=True, text=True,
+                                 encoding="utf-8", env=dict(os.environ, **ENV)).stdout
+        self.assertNotIn("research", listing)
 
     def test_workflow_analyze_and_resume(self):
         package = samples.unity_apk(self.root / "unity.apk")

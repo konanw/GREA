@@ -131,7 +131,7 @@ def workflow_step(step_id, name, phase, materials, evidence, *, command=None, co
 def source_preflight(source_format, source_engine, *, recovery=False, extract=True):
     steps = [workflow_step('source_inventory', HANDOFF if recovery else SOURCE_EVIDENCE, 'source_evidence',
                            ('source_path',), ('source_digest_and_inventory',),
-                           command='research inspect-target', kind='source_inventory')]
+                           command='analyze inspect-target', kind='source_inventory')]
     if source_format in PACKAGE_ACTIONS:
         action, tool = PACKAGE_ACTIONS[source_format]
         dependencies = [tool]
@@ -409,9 +409,9 @@ def reference_steps(mode, source_engine, source_format):
 def explicit_target_steps(mode, target_engine, backend):
     steps = []
     if mode in ('assess', 'research'):
-        return [workflow_step('research_assessment', '调研流程与成本判断.md', 'research',
+        return [workflow_step('research_assessment', '分析流程与成本判断.md', 'research',
                               ('scoped_research_evidence', 'isolated_output'),
-                              ('research_report',), tool_ids=('research_report',))]
+                              ('evidence_report',), tool_ids=('evidence_report',))]
     if backend == 'go':
         steps.append(workflow_step('server_inventory', 'Go服务端六服框架.md#六服职责与事务', 'implementation',
                                    ('go_project_path',),

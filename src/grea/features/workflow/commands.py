@@ -103,7 +103,7 @@ def flow_commands():
     parser = argparse.ArgumentParser()
     parser.add_argument("--source", required=True, help="Original package you may analyse: APK, XAPK, plain wxapkg or an unpacked directory")
     parser.add_argument("--output", required=True, help="New directory for the run; every step writes only below it")
-    parser.add_argument("--research", help="Research input or research.json to add the analyst's judgments to the report")
+    parser.add_argument("--evidence", help="Input or evidence.json of grea analyze evidence-report, to add the analyst's judgments to the report")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--detach", action="store_true", help=DETACH)
     mode.add_argument("--dry-run", action="store_true", help="Identify the source and print the planned commands without writing anything")
