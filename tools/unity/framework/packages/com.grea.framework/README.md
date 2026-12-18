@@ -1,6 +1,6 @@
-# Grea Framework 0.17.0
+# Grea Framework 0.18.0
 
-MIT 自有源码；GREA 的标准 Unity 游戏框架，由原 `com.grea.foundation` 0.3.0、`com.grea.game` 0.15.0、`com.grea.ui.ugui` 0.3.2 与 `com.grea.editor` 0.3.2 合并而成。最低声明 Unity 6000.6。安装时把整个目录作为 embedded package 复制到工程的 `Packages/com.grea.framework`，保留全部 meta。
+MIT 自有源码；GREA 的标准 Unity 游戏框架，由原 `com.grea.foundation` 0.3.0、`com.grea.game` 0.15.0、`com.grea.ui.ugui` 0.3.2 与 `com.grea.editor` 0.3.2 合并而成。最低声明 Unity 6000.7。安装时把整个目录作为 embedded package 复制到工程的 `Packages/com.grea.framework`，保留全部 meta。
 
 包内保留原有程序集的边界与名称，使用方按需显式引用：
 
@@ -15,6 +15,15 @@ MIT 自有源码；GREA 的标准 Unity 游戏框架，由原 `com.grea.foundati
 `Grea.UI.UGUI`（界面宿主与模态面板）与 `Grea.Game.UGUI`（窗口导航的 uGUI 实现）职责相邻，合并时各自保留，尚未统一为一套界面层。
 
 ## 更新记录
+
+### 0.18.0
+
+- 步骤场景的 `platform` 段经 `PlatformSimulation` 交给模拟平台，按步骤切换支付、广告、登录和网络的结果；`ThenNetwork` 在应答之后切换网络。
+- `SimulatedOrderBackend` 可以存入存档，重启后订单还在；`ScriptedOrderBackend` 放在真实服务端前面，只模拟网络和应答。
+- 不兼容：`IOrderBackend` 增加 `ListOrdersAsync`，自有实现要补上，做不到时返回 `Unavailable`。
+- `PurchaseFlow.ResumeAsync` 以服务端列出的未完成订单为准，本地记录只是缓存；没有订单号的记录说明从未付款，直接作废，不再重新下单。付款前必须先记下订单号。
+- `IAccount`、`IPayment`、`IAds`、`IShare`、`INotifications` 和 `PlatformStandIns` 标为过时，由 `PlatformPortAdapter` 转到 `IPlatform`。
+- 平台适配层的全部用例已在 Unity 6000.7.1f1 的 EditMode 中运行。
 
 ### 0.17.0
 

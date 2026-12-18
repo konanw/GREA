@@ -1,6 +1,6 @@
 {
   "name": "com.grea.framework",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "displayName": "com.grea.framework",
   "description": "Grea standard Unity game framework: foundation scopes, storage and diagnostics; event bus, timers, task queue, key-value storage, localization, config tables, audio voices, asset leases, window navigation, network and platform ports; uGUI hosts and window views; editor binding validation and project generation (needs URP). See package documentation for validation boundaries.",
   "unity": "6000.7",
