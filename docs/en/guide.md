@@ -410,9 +410,27 @@ uv run grea art library --inventory outputs/art-list --output outputs/art-librar
 - `--analysis analysis.json`, the result of `grea analyze scan-package`, compares the counts with the original package. Art that the project lacks does not appear in the list.
 - `art library` records fingerprints of the original art. **Create it before you replace anything**; changed files are refused. It holds a 24×24 likeness of every original, so keep it in the game project's own private repository and do not publish it. The list folder contains small pictures of the originals and should stay local as well.
 
-`grea ui theme-assets` replaces PNG files in bulk from a mapping file, checks their sizes and records where they came from. The project only changes when you apply the result in Unity as a separate step. The mapping format is described in [reskinning and theme assets](../../plugin/skills/grea-develop/references/换皮美术与主题资源.md).
+With the list and the library in place, replace the pictures in batches. This example takes one interface:
 
-GREA does not create images. Prepare the new artwork yourself and make sure you are allowed to use it.
+```sh
+uv run grea art request --inventory outputs/art-list --interface Assets/Game/UI/Mail/MailWindow.prefab --style style.md --purposes purposes.json --output outputs/mail-request
+uv run grea art check --inventory outputs/art-list --library outputs/art-library --request outputs/mail-request --result outputs/mail-result --output outputs/mail-check
+uv run grea art compare --check outputs/mail-check --contract change-contract.json --output outputs/mail-compare
+uv run grea art confirm --compare outputs/mail-compare --review review.json --output outputs/mail-confirmed
+uv run grea art import --check outputs/mail-check --confirmed outputs/mail-confirmed --contract change-contract.json --output outputs/mail-import
+```
+
+1. **`request` says what to draw**: size, visible area, nine-slice border, purpose and style. It holds no original picture, file path or feature name, so you can hand it to an artist, a script or an image tool. To include the originals, you have to name the person who allowed it.
+2. **Write a `result.json` for the finished pictures** that gives the source and licence of each one, then run `check`. It refuses pictures of the wrong size, pictures without the transparency they need, panels with an empty middle, pictures without a source or licence, and originals. Each refusal comes with the reason. `art request --refused` asks for those pictures again.
+3. **`compare` photographs the interfaces with the old and the new pictures** in a copy of the project, and includes other interfaces that share them. Open `index.html`, pass or return each interface, and export `review.json`.
+4. **`confirm` records the decisions** for exactly the pictures that were seen. If a picture or the project file changes later, its confirmation no longer counts.
+5. **`import` brings in confirmed pictures only**, through Unity, and puts everything back if something fails. To undo it, run `grea art rollback --import outputs/mail-import --output outputs/mail-rollback`.
+
+Only PNG files imported as a single Sprite can be replaced; the others are listed. The screenshots are stills, so check animations and content that is filled in at run time in the game. The format of `result.json` and of the change contract is described in [reskinning and theme assets](../../plugin/skills/grea-develop/references/换皮美术与主题资源.md#从请求到导入).
+
+Automated tests can show where pictures loaded by name are used. Run `grea qa progression-suite` with `--capture-windows`, then create the list again with `grea art inventory --shown <test output folder>`.
+
+GREA does not create images and does not judge whether a licence is valid. To replace pictures from a mapping file of your own, use `grea ui theme-assets`.
 
 ## Test a game automatically
 
@@ -446,7 +464,7 @@ Tests simulate clicks inside the game, so they do not take your mouse or window 
 
    You do not need a real platform SDK to test purchases, ads and login. If the project uses the framework's platform adapter, a `platform` section in a step can cancel a payment, let it time out or cut the network after it. See [`purchase.json`](../../examples/qa/purchase.json) for an example and [the platform SDK adapter](../../plugin/skills/grea-develop/references/平台SDK适配层.md) for the setup. [Firefly Ferry](../../examples/firefly-ferry/README.md) (in Chinese) shows how a complete game handles every way a payment or an ad can end.
 
-4. **Read the results.** `grea qa report` combines several runs, `grea qa text-audit` finds untranslated IDs and placeholders, and `grea qa captures-compare` compares the screenshots of two runs.
+4. **Read the results.** `grea qa report` combines several runs, `grea qa text-audit` finds untranslated IDs and placeholders, and `grea qa captures-compare` compares the screenshots of two runs, including changes in colour only.
 
 Step files are described in [the in-game step runner](../../plugin/skills/grea-test/references/游戏内步骤执行器.md), and manifests in [automated Player tests](../../plugin/skills/grea-test/references/Player自动化验收与虚拟输入.md#按清单运行存档功能套件).
 

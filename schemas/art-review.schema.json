@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "grea-art-review/1",
+  "type": "object",
+  "required": [
+    "contract",
+    "compareSha256",
+    "confirmedBy",
+    "rows"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "contract": {
+      "const": "grea-art-review/1"
+    },
+    "compareSha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "confirmedBy": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096
+    },
+    "rows": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "verdict"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "prefab": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "item": {
+            "type": "string",
+            "pattern": "^art-[0-9a-f]{16}$"
+          },
+          "verdict": {
+            "enum": [
+              "pass",
+              "return"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^art-[0-9a-f]{16}$"
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -180,6 +180,8 @@ namespace GreaDevelopment.Steps
         public const string CaptureEnv = "GREA_STEPS_CAPTURE_DIR";
         /// <summary>Set to 1 to log the text of every open canvas after each step, for the text audit of the suite.</summary>
         public const string ScreenTextEnv = "GREA_STEPS_SCREEN_TEXT";
+        /// <summary>Set to 1 to log which pictures each window shows, for the art inventory of the project.</summary>
+        public const string PicturesEnv = "GREA_STEPS_PICTURES";
         public const string ResultEnv = "GREA_STEPS_RESULT";
         /// <summary>Marks the suite writes in a step's note. A marked picture that cannot be taken is logged as
         /// "capture skipped" and changes neither the result nor the time of the project's steps.</summary>
@@ -689,6 +691,9 @@ namespace GreaDevelopment.Steps
                     yield return new WaitForSecondsRealtime(0.1f);
                 Describe(ObservationRoot(step));
                 DescribeScreen();
+                // Extra information only: whatever goes wrong here must not decide the step.
+                try { DescribePictures(ObservationRoot(step)); }
+                catch (Exception error) { Log($"pictures skipped detail={error.GetType().Name}: {error.Message}"); }
                 if (failure != null)
                 {
                     Fail(i, $"assertion step={i} label={step.Label} {failure}");
@@ -1605,6 +1610,67 @@ namespace GreaDevelopment.Steps
                 .SelectMany(canvas => VisibleText(canvas.gameObject, null, null)).Distinct().Take(400);
             Log($"screen text={string.Join("|", words)}");
         }
+
+        readonly Dictionary<string, string> picturesLogged = new Dictionary<string, string>();
+
+        // Pictures loaded by name have no reference in the project; this is the only place that shows who uses them.
+        void DescribePictures(GameObject root)
+        {
+            if (Environment.GetEnvironmentVariable(PicturesEnv) != "1")
+                return;
+            var windows = new SortedDictionary<string, SortedSet<string>>(StringComparer.Ordinal);
+            void Add(Component owner, string name, float width, float height)
+            {
+                if (string.IsNullOrEmpty(name))
+                    return;
+                var window = WindowOf(owner.transform, root);
+                if (!windows.TryGetValue(window, out var names))
+                    windows[window] = names = new SortedSet<string>(StringComparer.Ordinal);
+                names.Add($"{name.Replace('|', '_').Replace('\r', ' ').Replace('\n', ' ')}@{Mathf.RoundToInt(width)}x{Mathf.RoundToInt(height)}");
+            }
+            void AddSprite(Component owner, Sprite sprite)
+            {
+                // A sprite the game cut from a loaded picture may have no name of its own.
+                if (sprite != null)
+                    Add(owner, string.IsNullOrEmpty(sprite.name) && sprite.texture != null ? sprite.texture.name : sprite.name, sprite.rect.width, sprite.rect.height);
+            }
+            foreach (var canvas in Resources.FindObjectsOfTypeAll<Canvas>()
+                         .Where(canvas => canvas.gameObject.scene.IsValid() && canvas.isActiveAndEnabled && canvas.isRootCanvas))
+                foreach (var graphic in canvas.GetComponentsInChildren<Graphic>(false))
+                {
+                    if (!graphic.isActiveAndEnabled || graphic.canvasRenderer.cull || graphic.color.a * graphic.canvasRenderer.GetInheritedAlpha() < 0.01f)
+                        continue;
+                    if (graphic is Image image)
+                        AddSprite(image, image.overrideSprite);
+                    else if (!graphic.GetType().Name.Contains("Text") && graphic.mainTexture is Texture texture && texture != Texture2D.whiteTexture)
+                        Add(graphic, texture.name, texture.width, texture.height);
+                }
+            foreach (var renderer in Resources.FindObjectsOfTypeAll<SpriteRenderer>()
+                         .Where(renderer => renderer.gameObject.scene.IsValid() && renderer.isVisible && renderer.enabled && renderer.color.a >= 0.01f))
+                AddSprite(renderer, renderer.sprite);
+            foreach (var row in windows)
+            {
+                var list = string.Join("|", row.Value.Take(600));
+                if (picturesLogged.TryGetValue(row.Key, out var last) && last == list)
+                    continue;
+                picturesLogged[row.Key] = list;
+                Log($"pictures window={row.Key} list={list}");
+            }
+        }
+
+        // The window under test, else the path of the parents: the inventory finds the Prefab among their names.
+        static string WindowOf(Transform node, GameObject root)
+        {
+            if (root != null && node.IsChildOf(root.transform))
+                return Plain(root.name);
+            var names = new Stack<string>();
+            for (var at = node.parent != null ? node.parent : node; at != null; at = at.parent)
+                names.Push(Plain(at.name).Replace('/', '_'));
+            return "/" + string.Join("/", names);
+        }
+
+        static string Plain(string name) =>
+            (name.EndsWith("(Clone)", StringComparison.Ordinal) ? name.Substring(0, name.Length - 7) : name).Trim().Replace(' ', '_');
 
         public void Log(string message) => Debug.Log($"GREA-STEPS {DateTime.UtcNow:O} {scope} {message}");
     }

@@ -11,7 +11,7 @@ using UnityEngine.UI;
 
 public static class GreaAnalyzePrefabShots
 {
-    [Serializable] class Spec { public string output; public int width, height; public float referenceWidth, referenceHeight, match; public string[] prefabs; }
+    [Serializable] internal class Spec { public string output; public int width, height; public float referenceWidth, referenceHeight, match; public string[] prefabs; }
     [Serializable] class Row { public int index; public string prefab, image, status, error; public int nodes, missingScripts; public long milliseconds; public float[] bounds; public string[] texts; }
 
     public static void Run()
@@ -30,7 +30,7 @@ public static class GreaAnalyzePrefabShots
         return JsonUtility.FromJson<Spec>(File.ReadAllText(args[at + 1]));
     }
 
-    static void Shoot(Spec spec)
+    internal static void Shoot(Spec spec)
     {
         Directory.CreateDirectory(Path.Combine(spec.output, "shots"));
         EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);

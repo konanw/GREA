@@ -1,0 +1,195 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "grea-art-request/1",
+  "type": "object",
+  "required": [
+    "contract",
+    "batch",
+    "style",
+    "originals",
+    "items"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "contract": {
+      "const": "grea-art-request/1"
+    },
+    "batch": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096
+    },
+    "style": {
+      "type": "object",
+      "required": [
+        "document",
+        "sha256",
+        "references"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "document": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "references": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          }
+        }
+      }
+    },
+    "originals": {
+      "type": "object",
+      "required": [
+        "included"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "included": {
+          "type": "boolean"
+        },
+        "approvedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        }
+      }
+    },
+    "items": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "purpose",
+          "width",
+          "height",
+          "alpha",
+          "visibleBox",
+          "border",
+          "displaySizes",
+          "states",
+          "variants",
+          "reference"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^art-[0-9a-f]{16}$"
+          },
+          "kind": {
+            "enum": [
+              "panel",
+              "background",
+              "icon",
+              "picture"
+            ]
+          },
+          "purpose": {
+            "type": "string",
+            "maxLength": 4096
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "alpha": {
+            "type": "boolean"
+          },
+          "visibleBox": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "minItems": 4,
+            "maxItems": 4
+          },
+          "border": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": 0
+            },
+            "minItems": 4,
+            "maxItems": 4
+          },
+          "displaySizes": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          },
+          "states": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "state"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^art-[0-9a-f]{16}$"
+                },
+                "state": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4096
+                }
+              }
+            }
+          },
+          "set": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "variants": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16
+          },
+          "reference": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "feedback": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            }
+          }
+        }
+      }
+    }
+  }
+}

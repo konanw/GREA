@@ -8,16 +8,17 @@ from concurrent.futures import ThreadPoolExecutor
 import html
 from pathlib import Path
 
-from PIL import Image, ImageChops, ImageStat
+from PIL import Image
 
 from grea.contracts.qa_progression import RESULT_CONTRACT
 from grea.kernel.errors import fail
+from grea.kernel.image_similarity import colour_change
 from grea.kernel.io import load, new_output, read, write_json
 from .qa_captures import collect
 
 CONTRACT = "grea-qa-captures-compare/1"
 SAMPLE = (188, 334)  # small enough to hide antialiasing and text subpixels
-PIXEL = 24  # grey-level difference that counts as changed
+PIXEL = 24  # difference of any colour channel that counts as changed
 
 
 def _pictures(path):
@@ -42,13 +43,12 @@ def _pair(before, after):
 
 
 def measure(old, new):
-    """(share of changed pixels, mean grey difference, sizes differ)."""
+    """(share of changed pixels, mean colour difference, sizes differ)."""
     with Image.open(old) as a, Image.open(new) as b:
         sizes = a.size != b.size
         sample = SAMPLE if a.height >= a.width else SAMPLE[::-1]
-        difference = ImageChops.difference(a.convert("RGB").resize(sample), b.convert("RGB").resize(sample)).convert("L")
-    histogram = difference.histogram()
-    return round(sum(histogram[PIXEL:]) / sum(histogram), 4), round(ImageStat.Stat(difference).mean[0], 2), sizes
+        changed, mean = colour_change(a.convert("RGB"), b.convert("RGB"), sample, PIXEL)
+    return round(changed, 4), round(mean, 2), sizes
 
 
 def _page(rows, folder, total):

@@ -55,12 +55,13 @@ namespace Grea.Tools
             bool Same(float a,float b)=>Mathf.Abs(a-b)<0.00001f;
             if(!Same(pivot.x/rect.width,c.pivot[0]) || !Same(pivot.y/rect.height,c.pivot[1]) || !Same(sprite.pixelsPerUnit,c.pixels_per_unit) || !Same(border.x,c.border[0]) || !Same(border.y,c.border[1]) || !Same(border.z,c.border[2]) || !Same(border.w,c.border[3]))throw new IOException("Pivot/border/PPU mismatch");
         }
-        public static void Run()
+        public static void Run() { Run(Arg("-greaThemeBundle"),Arg("-greaThemeAction"),Arg("-greaThemeReport")); }
+        // One bundle of several that run in the same Editor session.
+        public static void Run(string bundle,string action,string report)
         {
             string root=Path.GetFullPath(Path.Combine(Application.dataPath,".."));
-            string folder=Path.GetFullPath(Arg("-greaThemeBundle"));
-            string output=Path.GetFullPath(Arg("-greaThemeReport"));
-            string action=Arg("-greaThemeAction");
+            string folder=Path.GetFullPath(bundle);
+            string output=Path.GetFullPath(report);
             if(action!="apply" && action!="rollback")throw new ArgumentException("Use apply or rollback");
             if(File.Exists(output) || Directory.Exists(output) || !Directory.Exists(Path.GetDirectoryName(output)) || output.StartsWith(root+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase) || output.StartsWith(folder+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase))throw new IOException("Use a new receipt outside project and bundle");
             if(folder==root || folder.StartsWith(root+Path.DirectorySeparatorChar,StringComparison.Ordinal) || root.StartsWith(folder+Path.DirectorySeparatorChar,StringComparison.Ordinal))throw new IOException("Bundle and project overlap");

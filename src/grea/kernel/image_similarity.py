@@ -34,6 +34,21 @@ def mean_difference(a, b):
     return sum(i * n for i, n in enumerate(histogram)) / max(1, sum(histogram))
 
 
+def colour_change(a, b, size, threshold=24):
+    """(share of pixels that changed, mean change 0..255) of two pictures at ``size``. A pixel counts by the channel that
+    moved most, so a button that only turns from red to blue has changed; transparency counts as a channel."""
+    def sample(image):
+        rgba = image.convert("RGBA").resize(size, Image.Resampling.BOX)
+        return (*flatten(rgba).split(), rgba.getchannel("A"))
+
+    worst = None
+    for one, two in zip(sample(a), sample(b)):
+        difference = ImageChops.difference(one, two)
+        worst = difference if worst is None else ImageChops.lighter(worst, difference)
+    histogram = worst.histogram()
+    return sum(histogram[threshold:]) / sum(histogram), sum(i * n for i, n in enumerate(histogram)) / sum(histogram)
+
+
 def dhash(image, bits=8):
     """Difference hash of ``bits`` x ``bits`` bits: is each cell brighter than its right neighbour."""
     small = image.convert("L").resize((bits + 1, bits), Image.Resampling.BOX)

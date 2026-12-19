@@ -258,6 +258,13 @@
                   "type": "string",
                   "minLength": 1
                 }
+              },
+              "windows": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
               }
             }
           },
@@ -459,6 +466,13 @@
               },
               "named": {
                 "type": "boolean"
+              },
+              "windows": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
               }
             }
           },

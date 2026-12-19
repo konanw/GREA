@@ -20,6 +20,7 @@ from PIL import Image, ImageFont
 
 from grea import __version__
 from grea.contracts.art import INVENTORY
+from grea.contracts.qa_progression import RESULT_CONTRACT
 from grea.features.analyze import ui_candidates
 from grea.kernel import image_fingerprint, unity_prefab_refs as refs
 from grea.kernel.asset_census import LABELS, Census, kind_of
@@ -225,6 +226,12 @@ class Project:
                     self.common.add(path)
                 elif not loose:
                     self.feature[path] = name
+        # A window that was opened is named after its Prefab; two Prefabs of one name in two features say nothing.
+        names = defaultdict(set)
+        for path, name in self.feature.items():
+            names[PurePosixPath(path).stem.replace(" ", "_")].add(name)
+        self.interface_names = {PurePosixPath(path).stem.replace(" ", "_") for path in interfaces}
+        self.windows = {stem: next(iter(found)) for stem, found in names.items() if len(found) == 1}
         self.feature_names = {name.lower(): name for name in self.feature.values()}
         self.shown, self.sliced = defaultdict(set), set()
         for uses in _pool(lambda path: refs.picture_uses((self.root / path).read_text(encoding="utf-8", errors="replace")), prefabs):
@@ -357,6 +364,66 @@ def font_name(path):
         return dict(name=None)
 
 
+def shown_pictures(paths):
+    """({window: {(name, width, height)}}, follow-ups) of suite runs that logged which pictures each window showed."""
+    from grea.development.qa_captures import pictures_shown
+
+    windows, follow = defaultdict(set), []
+    for path in map(Path, paths):
+        path = path / "results.json" if path.is_dir() else path
+        document = load(read(path, max_bytes=256 * 1024**2), max_nodes=8_000_000) if path.is_file() else None
+        if not isinstance(document, dict) or document.get("contract") != RESULT_CONTRACT:
+            fail("ART_SHOWN", path, "这不是 qa progression-suite 写出的 results.json。")
+        found, logged, scenes = pictures_shown(document["cases"], path.parent)
+        for window, rows in found.items():
+            windows[window] |= rows
+        if logged < scenes:
+            follow.append(dict(code="ART_SHOWN_MISSING", count=scenes - logged, message="这些测试场景没有记录显示了哪些图。用 qa progression-suite --capture-windows 运行，"
+                               "并确认 Player 里的步骤组件是这一版 GREA 生成的。"))
+    return windows, follow
+
+
+def named_windows(windows, interfaces):
+    """The same with paths replaced by the outermost object on them that is named after an interface Prefab; a picture
+    under none of these says nothing about its use."""
+    found = defaultdict(set)
+    for window, rows in windows.items():
+        if window.startswith("/"):
+            window = next((name for name in window.split("/") if name in interfaces), None)
+        if window:
+            found[window] |= rows
+    return found
+
+
+def match_shown(items, windows):
+    """Note on every picture the windows that showed it, and return the number found. A name that fits several different
+    pictures stays a clue on each of them."""
+    by_name = defaultdict(list)
+    for item in items:
+        if item["kind"] == "image":
+            for name in {PurePosixPath(file["path"]).stem for file in item["files"]}:
+                by_name[name].append(item)
+
+    def alike(item, width, height):
+        form = item["picture"]
+        # An import limit shrinks a picture, so the shape has to fit, not the size.
+        return width <= form["width"] + 1 and height <= form["height"] + 1 and abs(width * form["height"] - height * form["width"]) <= 2 * max(form["width"], form["height"])
+
+    for window, rows in windows.items():
+        for name, width, height in rows:
+            same = [item for item in by_name.get(name, ()) if alike(item, width, height)]
+            for item in same:
+                item.setdefault("_windows" if len(same) == 1 else "_maybe", set()).add(window)
+    seen = 0
+    for item in items:
+        if found := item.pop("_windows", None):
+            item["use"]["windows"] = sorted(found)
+            seen += 1
+        if (maybe := item.pop("_maybe", set()) - (found or set())):
+            item["_clues"] = sorted(maybe)
+    return seen
+
+
 # -- batches -------------------------------------------------------------------------------------------------------
 
 
@@ -382,7 +449,11 @@ def assign(project, items, pages):
         alike = len(sets[key]) >= SET
         if alike:
             item["set"] = key
-        paths, features = [row["path"] for row in item["files"]], item["use"]["features"]
+        # A window that showed the picture in a test counts as a use, like a Prefab that names it.
+        for window in item["use"].get("windows", ()):
+            if (name := project.windows.get(window)) and name not in item["use"]["features"]:
+                item["use"]["features"] = sorted([*item["use"]["features"], name])
+        paths, features, clues = [row["path"] for row in item["files"]], item["use"]["features"], item.pop("_clues", None)
         if any(path in pages for path in paths):
             item["batch"] = "spine"
         elif any(PurePosixPath(path).parent in font_folders for path in paths):
@@ -402,7 +473,9 @@ def assign(project, items, pages):
             if folder:
                 hints["feature"] = folder
             hints["named"] = any(PurePosixPath(path).stem in words for path in paths)
-            if not item["use"]["prefabs"] + item["use"]["scenes"]:
+            if clues:
+                hints["windows"] = clues
+            if not item["use"]["prefabs"] + item["use"]["scenes"] and not item["use"].get("windows"):
                 item["hints"] = hints
             item["batch"] = "set:" + key if alike else "hint:" + folder if folder else "unplaced"
 
@@ -432,7 +505,7 @@ def package_counts(path):
             if kind in rows}
 
 
-def inventory(project_path, analysis=None, configs=()):
+def inventory(project_path, analysis=None, configs=(), shown=()):
     started = time.monotonic()
     package = package_counts(analysis) if analysis else {}
     project = Project(project_path, configs)
@@ -441,7 +514,13 @@ def inventory(project_path, analysis=None, configs=()):
     spines, pages = project.skeletons()
     items = [*pictures, *spines, *project.others("audio", lambda path: dict(seconds=seconds(path))), *project.others("font", font_name),
              *project.effects()]
+    windows, notes = shown_pictures(shown)
+    project.follow += notes
+    windows = named_windows(windows, project.interface_names)
+    seen = match_shown(items, windows)
     assign(project, items, pages)
+    if shown:
+        project.follow.append(dict(code="ART_SHOWN", count=seen, message=f"测试里有 {len(windows)} 个窗口记录了显示的图，按名称和尺寸对上了这些素材。没有打开过的窗口不在内。"))
     per_kind = Counter(item["kind"] for item in items)
     counts = []
     for kind in ("image", "spine", "audio", "font", "effect"):

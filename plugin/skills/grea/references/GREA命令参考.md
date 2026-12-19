@@ -1005,8 +1005,90 @@ Roll back the owned changes in a recorded additive intake transaction.
 
 | 动作 | 必需参数 | 可选参数 |
 |---|---|---|
-| `inventory` | `--project` `--output` | `--analysis` `--configs…` |
+| `check` | `--request` `--result` `--inventory` `--library` `--output` | `--pick…` `--project` |
+| `compare` | `--check` `--contract` `--output` | `--interface…` `--limit` `--project` `--editor-path` `--timeout` |
+| `confirm` | `--compare` `--review` `--output` | `--confirmed` |
+| `import` | `--check` `--contract` `--output` 任选一项 `--confirmed` / `--unconfirmed` | `--confirmed` `--unconfirmed` `--project` `--editor-path` `--timeout` |
+| `inventory` | `--project` `--output` | `--analysis` `--configs…` `--shown…` |
 | `library` | `--inventory` `--output` | `--project` |
+| `request` | `--inventory` `--style` `--output` | `--batch…` `--interface…` `--item…` `--refused` `--name` `--purposes` `--variants` `--style-reference…` `--confirmed` `--include-originals` `--approved-by` `--project` |
+| `rollback` | `--import` `--output` | `--project` `--editor-path` `--timeout` |
+
+### `art check`
+
+Check returned pictures against the originals they replace and say why one is refused.
+
+**条件**
+
+- Exit code 0: every picture asked for passed; 1: some were refused or are missing.
+- Refused: another shape, no transparency where the original has it, no provenance or licence, an original sent back.
+- Provenance is checked for being there, not for being valid.
+
+**副作用**
+
+- Reads the project only. Writes the accepted pictures at the size of the original, and a page that also shows the originals: keep it local.
+
+**下一步**
+
+- grea art compare --check DIR --contract change-contract.json --output DIR
+
+### `art compare`
+
+Photograph every interface that uses the checked pictures with the old and the new art, side by side.
+
+**条件**
+
+- Exit code 0: every interface was photographed; 1: some were not; 3: none.
+- The stills show no animation and nothing the game fills in at run time.
+
+**副作用**
+
+- Works in a copy of the project, which is removed afterwards. Unity runs once, without a window.
+
+**下一步**
+
+- Open index.html, pass or return each interface and export review.json, then: grea art confirm --compare DIR --review review.json --output DIR
+
+### `art confirm`
+
+Record which pictures a person accepted or returned, bound to exactly what they saw.
+
+**条件**
+
+- Exit code 0: every picture is confirmed; 1: some were returned or not looked at.
+- A picture returned in one interface is returned, however often it passed elsewhere.
+- A confirmation ends when the picture or the project file changes.
+
+**输入产物**
+
+- The decisions must come from a person looking at the page; GREA records the name, it does not judge the pictures.
+
+**副作用**
+
+- Writes the decisions with the hashes of the old file, the new file and both stills, and the provenance of every picture.
+
+**下一步**
+
+- grea art import --check DIR --confirmed confirmations.json --contract change-contract.json --output DIR
+- For returned pictures: grea art request --confirmed confirmations.json ...
+
+### `art import`
+
+Replace the pictures a person accepted in the Unity project, all or none.
+
+**条件**
+
+- The project must be closed and saved with the supported Unity version.
+- When one picture fails, those already replaced go back to the originals.
+
+**副作用**
+
+- Replaces picture files in the project through its Editor, without a window; .meta files stay as they are.
+- Copies two scripts into Assets/GreaArt for the run and removes them again.
+
+**下一步**
+
+- To undo: grea art rollback --import DIR --output DIR
 
 ### `art inventory`
 
@@ -1044,6 +1126,39 @@ Record fingerprints of the original art before it is replaced, so that a build c
 **下一步**
 
 - After a release build: grea build release-art --build BUILD --library DIR --purpose release
+
+### `art request`
+
+Write one batch of pictures to draw as a folder: sizes, uses and style, without the originals.
+
+**条件**
+
+- Only PNG files imported as one Sprite can be replaced; the others are listed as left out.
+- The buttons' pressed and disabled pictures come along with the normal one.
+
+**输入产物**
+
+- The inventory taken before anything was replaced.
+
+**副作用**
+
+- Reads the project only. The request names no path, file or feature of the game and holds no original picture unless a person allowed it.
+
+**下一步**
+
+- Draw the pictures by any means and write result.json, then: grea art check --request DIR --result DIR --inventory DIR --library DIR --output DIR
+
+### `art rollback`
+
+Take an import out of the project again.
+
+**条件**
+
+- A picture that was edited after the import stops the rollback.
+
+**副作用**
+
+- Puts the original files back through the project's Editor.
 
 ## code · C#、WASM、程序集和方法恢复
 

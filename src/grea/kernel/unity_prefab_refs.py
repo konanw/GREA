@@ -164,3 +164,21 @@ def picture_uses(text):
         else:
             uses += [(match[1], owner[1] if owner else None, bool(SLICED.search(body))) for match in PICTURE_SLOT.finditer(body) if match[1]]
     return [(guid, rects.get(owner), sliced) for guid, owner, sliced in uses]
+
+
+TARGET = re.compile(r"^  m_TargetGraphic: \{fileID: (-?[1-9]\d*)\}", re.M)
+STATE = re.compile(r"^    m_(Highlighted|Pressed|Selected|Disabled)Sprite: \{fileID: -?\d+, guid: ([0-9a-f]{32})", re.M)
+
+
+def state_pictures(text):
+    """[(GUID of a button's normal picture, {state: GUID})] of every control that changes its sprite with its state."""
+    sprites, controls = {}, []
+    for klass, ident, stripped, body in _objects(text):
+        if stripped or klass != MONO_BEHAVIOUR:
+            continue
+        if slot := PICTURE_SLOT.search(body):
+            sprites[ident] = slot[1]
+        states = {name.lower(): guid for name, guid in STATE.findall(body)}
+        if states and "\n  m_Transition: 2" in body and (target := TARGET.search(body)):
+            controls.append((target[1], states))
+    return [(sprites[target], states) for target, states in controls if sprites.get(target)]
