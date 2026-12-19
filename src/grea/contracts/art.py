@@ -32,7 +32,9 @@ _PICTURE = closed(
 _SPINE = closed([], version={"type": ["string", "null"]}, bones=_COUNT, slots=_COUNT, skins=_STRINGS, animations=_STRINGS,
                 events=_STRINGS, regions=_COUNT, pages=_STRINGS, unread=_TEXT)
 _USE = closed(["prefabs", "scenes", "assets", "features"], prefabs=_COUNT, scenes=_COUNT, assets=_COUNT, features=_STRINGS,
-              common={"type": "boolean"}, examples=_STRINGS)
+              common={"type": "boolean"}, examples=_STRINGS,
+              # Windows that showed it in a test run, for pictures loaded by name as well.
+              windows=_STRINGS)
 
 INVENTORY_DOCUMENT = {"$schema": SCHEMA, "title": INVENTORY, **closed(
     ["contract", "greaVersion", "status", "generatedUtc", "project", "counts", "batches", "items", "missing", "followUps", "limitations"],
@@ -53,7 +55,7 @@ INVENTORY_DOCUMENT = {"$schema": SCHEMA, "title": INVENTORY, **closed(
         audio=closed(["seconds"], seconds={"type": ["number", "null"], "minimum": 0}), font=closed(["name"], name={"type": ["string", "null"]}),
         effect=closed(["particleSystems"], particleSystems=_COUNT),
         # Clues for a picture no Prefab or scene names: the feature its folder is called after, its name in code or tables.
-        hints=closed([], feature=_TEXT, named={"type": "boolean"}), review=_STRINGS)},
+        hints=closed([], feature=_TEXT, named={"type": "boolean"}, windows=_STRINGS), review=_STRINGS)},
     # Left out of the batches: blank 1x1 pictures that stand for art the project never received.
     missing=closed(["placeholders"], placeholders=_STRINGS),
     unread={"type": "array", "items": closed(["path", "reason"], path=_TEXT, reason=_TEXT)},

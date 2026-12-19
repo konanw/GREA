@@ -130,7 +130,9 @@ grea qa text-audit --results /absolute/suite-out --pattern 'missing-text=项目�
 grea qa captures-compare --old /absolute/before-out --new /absolute/after-out --out /absolute/new-compare
 ```
 
-截图按用例、阶段、窗口和步骤配对，`index.html` 左旧右新，按变化像素的占比从大到小排列，同一窗口默认最多两对。完整数据在 `captures-compare.json`，`unpaired`、`windowsOnlyInOld` 列出没配上的。两轮都要有截图，一对都配不上时返回 `not_checked`。清单原有的 `captureViewport` 截图同样可用。动画、倒计时和随机内容每轮都不同，差异只说明该看哪几张，由人判断；没看过的不能报告为画面正常。
+截图按用例、阶段、窗口和步骤配对，`index.html` 左旧右新，按变化像素的占比从大到小排列；任何一个颜色通道变化明显都算变化，按钮只换颜色也能看出来。同一窗口默认最多两对。完整数据在 `captures-compare.json`，`unpaired`、`windowsOnlyInOld` 列出没配上的。两轮都要有截图，一对都配不上时返回 `not_checked`。清单原有的 `captureViewport` 截图同样可用。动画、倒计时和随机内容每轮都不同，差异只说明该看哪几张，由人判断；没看过的不能报告为画面正常。
+
+`--capture-windows` 还会在 Player 日志里记录每个窗口显示了哪些图（步骤组件的 `GREA_STEPS_PICTURES=1`，`pictures window=` 开头的行）。`grea art inventory --shown <套件输出>` 用它补全按名称加载的图的用途。旧版步骤组件不写这些行，清单会报 `ART_SHOWN_MISSING`；用 `qa steps-stage --replace` 更新后重新构建。
 
 #### 合并结果与覆盖统计
 

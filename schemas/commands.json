@@ -1745,8 +1745,450 @@
     },
     {
       "module": "art",
+      "action": "check",
+      "usage": "usage: grea art check [-h] --request REQUEST --result RESULT --inventory INVENTORY --library LIBRARY --output OUTPUT [--pick ID=N] [--project PROJECT]",
+      "description": "Check returned pictures against the originals they replace and say why one is refused.",
+      "parameters": [
+        {
+          "name": "request",
+          "flags": [
+            "--request"
+          ],
+          "dest": "request",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Request directory or request.json"
+        },
+        {
+          "name": "result",
+          "flags": [
+            "--result"
+          ],
+          "dest": "result",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Result directory or result.json"
+        },
+        {
+          "name": "inventory",
+          "flags": [
+            "--inventory"
+          ],
+          "dest": "inventory",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "inventory.json of the original art, or its directory"
+        },
+        {
+          "name": "library",
+          "flags": [
+            "--library"
+          ],
+          "dest": "library",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Library of the originals from grea art library"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for check.json, index.html and the accepted pictures"
+        },
+        {
+          "name": "pick",
+          "flags": [
+            "--pick"
+          ],
+          "dest": "pick",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "Take the N-th version of a picture instead of the first that passes; repeatable"
+        },
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "The project when it has moved since the inventory"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Exit code 0: every picture asked for passed; 1: some were refused or are missing.",
+        "Refused: another shape, no transparency where the original has it, no provenance or licence, an original sent back.",
+        "Provenance is checked for being there, not for being valid."
+      ],
+      "effects": [
+        "Reads the project only. Writes the accepted pictures at the size of the original, and a page that also shows the originals: keep it local."
+      ],
+      "nextSteps": [
+        "grea art compare --check DIR --contract change-contract.json --output DIR"
+      ]
+    },
+    {
+      "module": "art",
+      "action": "compare",
+      "usage": "usage: grea art compare [-h] --check CHECK --contract CONTRACT --output OUTPUT [--interface PREFAB] [--limit LIMIT] [--project PROJECT] [--editor-path EDITOR_PATH] [--timeout TIMEOUT]",
+      "description": "Photograph every interface that uses the checked pictures with the old and the new art, side by side.",
+      "parameters": [
+        {
+          "name": "check",
+          "flags": [
+            "--check"
+          ],
+          "dest": "check",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Directory or check.json from grea art check"
+        },
+        {
+          "name": "contract",
+          "flags": [
+            "--contract"
+          ],
+          "dest": "contract",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Change contract of the product (change-contract.json); its product_id must be the product name of the project"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for compare.json, index.html and the pictures"
+        },
+        {
+          "name": "interface",
+          "flags": [
+            "--interface"
+          ],
+          "dest": "interface",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "Interface to show first; repeatable"
+        },
+        {
+          "name": "limit",
+          "flags": [
+            "--limit"
+          ],
+          "dest": "limit",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 60,
+          "help": "Interfaces to photograph, the shared ones included (default 60)"
+        },
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "The project when it has moved since the check"
+        },
+        {
+          "name": "editor-path",
+          "flags": [
+            "--editor-path"
+          ],
+          "dest": "editor_path",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Unity executable (default: the supported version installed)"
+        },
+        {
+          "name": "timeout",
+          "flags": [
+            "--timeout"
+          ],
+          "dest": "timeout",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Seconds Unity may take"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Exit code 0: every interface was photographed; 1: some were not; 3: none.",
+        "The stills show no animation and nothing the game fills in at run time."
+      ],
+      "effects": [
+        "Works in a copy of the project, which is removed afterwards. Unity runs once, without a window."
+      ],
+      "nextSteps": [
+        "Open index.html, pass or return each interface and export review.json, then: grea art confirm --compare DIR --review review.json --output DIR"
+      ]
+    },
+    {
+      "module": "art",
+      "action": "confirm",
+      "usage": "usage: grea art confirm [-h] --compare COMPARE --review REVIEW --output OUTPUT [--confirmed CONFIRMED]",
+      "description": "Record which pictures a person accepted or returned, bound to exactly what they saw.",
+      "parameters": [
+        {
+          "name": "compare",
+          "flags": [
+            "--compare"
+          ],
+          "dest": "compare",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Directory or compare.json from grea art compare"
+        },
+        {
+          "name": "review",
+          "flags": [
+            "--review"
+          ],
+          "dest": "review",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "review.json exported from its page by a person"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for confirmations.json"
+        },
+        {
+          "name": "confirmed",
+          "flags": [
+            "--confirmed"
+          ],
+          "dest": "confirmed",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Earlier confirmations.json to continue"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Exit code 0: every picture is confirmed; 1: some were returned or not looked at.",
+        "A picture returned in one interface is returned, however often it passed elsewhere.",
+        "A confirmation ends when the picture or the project file changes."
+      ],
+      "inputs": [
+        "The decisions must come from a person looking at the page; GREA records the name, it does not judge the pictures."
+      ],
+      "effects": [
+        "Writes the decisions with the hashes of the old file, the new file and both stills, and the provenance of every picture."
+      ],
+      "nextSteps": [
+        "grea art import --check DIR --confirmed confirmations.json --contract change-contract.json --output DIR",
+        "For returned pictures: grea art request --confirmed confirmations.json ..."
+      ]
+    },
+    {
+      "module": "art",
+      "action": "import",
+      "usage": "usage: grea art import [-h] --check CHECK --contract CONTRACT --output OUTPUT (--confirmed CONFIRMED | --unconfirmed) [--project PROJECT] [--editor-path EDITOR_PATH] [--timeout TIMEOUT]",
+      "description": "Replace the pictures a person accepted in the Unity project, all or none.",
+      "parameters": [
+        {
+          "name": "check",
+          "flags": [
+            "--check"
+          ],
+          "dest": "check",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Directory or check.json from grea art check"
+        },
+        {
+          "name": "contract",
+          "flags": [
+            "--contract"
+          ],
+          "dest": "contract",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Change contract of the product (change-contract.json); its product_id must be the product name of the project"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory outside the project for the bundles and receipts; keep it, the rollback needs it"
+        },
+        {
+          "name": "confirmed",
+          "flags": [
+            "--confirmed"
+          ],
+          "dest": "confirmed",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "confirmations.json: imports only what a person accepted"
+        },
+        {
+          "name": "unconfirmed",
+          "flags": [
+            "--unconfirmed"
+          ],
+          "dest": "unconfirmed",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Import every checked picture, to try the game in a copy of the project"
+        },
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "The project to change (default: the one that was checked)"
+        },
+        {
+          "name": "editor-path",
+          "flags": [
+            "--editor-path"
+          ],
+          "dest": "editor_path",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Unity executable (default: the supported version installed)"
+        },
+        {
+          "name": "timeout",
+          "flags": [
+            "--timeout"
+          ],
+          "dest": "timeout",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Seconds Unity may take"
+        }
+      ],
+      "exclusiveGroups": [
+        {
+          "required": true,
+          "options": [
+            "confirmed",
+            "unconfirmed"
+          ]
+        }
+      ],
+      "conditions": [
+        "The project must be closed and saved with the supported Unity version.",
+        "When one picture fails, those already replaced go back to the originals."
+      ],
+      "effects": [
+        "Replaces picture files in the project through its Editor, without a window; .meta files stay as they are.",
+        "Copies two scripts into Assets/GreaArt for the run and removes them again."
+      ],
+      "nextSteps": [
+        "To undo: grea art rollback --import DIR --output DIR"
+      ]
+    },
+    {
+      "module": "art",
       "action": "inventory",
-      "usage": "usage: grea art inventory [-h] --project PROJECT --output OUTPUT [--analysis ANALYSIS] [--configs DIR]",
+      "usage": "usage: grea art inventory [-h] --project PROJECT --output OUTPUT [--analysis ANALYSIS] [--configs DIR] [--shown RESULTS]",
       "description": "List the pictures, Spine skeletons, sounds, fonts and effects of a Unity project once each, with size, use and the batch to replace them in.",
       "parameters": [
         {
@@ -1800,6 +2242,19 @@
           "repeatable": true,
           "default": null,
           "help": "Folder of plain config tables outside the project, searched for file names; repeatable"
+        },
+        {
+          "name": "shown",
+          "flags": [
+            "--shown"
+          ],
+          "dest": "shown",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "results.json of a qa progression-suite run with --capture-windows: the windows that showed a picture count as its use; repeatable"
         }
       ],
       "exclusiveGroups": [],
@@ -1872,6 +2327,321 @@
       ],
       "nextSteps": [
         "After a release build: grea build release-art --build BUILD --library DIR --purpose release"
+      ]
+    },
+    {
+      "module": "art",
+      "action": "request",
+      "usage": "usage: grea art request [-h] --inventory INVENTORY --style STYLE --output OUTPUT [--batch ID] [--interface PREFAB] [--item ID] [--refused CHECK] [--name NAME] [--purposes PURPOSES] [--variants 1..16] [--style-reference PICTURE] [--confirmed CONFIRMED] [--include-originals] [--approved-by NAME] [--project PROJECT]",
+      "description": "Write one batch of pictures to draw as a folder: sizes, uses and style, without the originals.",
+      "parameters": [
+        {
+          "name": "inventory",
+          "flags": [
+            "--inventory"
+          ],
+          "dest": "inventory",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "inventory.json of the original art, or its directory"
+        },
+        {
+          "name": "style",
+          "flags": [
+            "--style"
+          ],
+          "dest": "style",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Style document the pictures have to follow; it is copied into the request"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory to hand over: request.json, the style document and its pictures"
+        },
+        {
+          "name": "batch",
+          "flags": [
+            "--batch"
+          ],
+          "dest": "batch",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "Batch of the inventory, for example shared; repeatable"
+        },
+        {
+          "name": "interface",
+          "flags": [
+            "--interface"
+          ],
+          "dest": "interface",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "Every picture of this Prefab, nested Prefabs included; repeatable"
+        },
+        {
+          "name": "item",
+          "flags": [
+            "--item"
+          ],
+          "dest": "item",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "One picture by its id; repeatable"
+        },
+        {
+          "name": "refused",
+          "flags": [
+            "--refused"
+          ],
+          "dest": "refused",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Directory or check.json of an earlier check: asks again for what it refused, with the reasons"
+        },
+        {
+          "name": "name",
+          "flags": [
+            "--name"
+          ],
+          "dest": "name",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Name of the batch (default: the output directory's name); it is sent along"
+        },
+        {
+          "name": "purposes",
+          "flags": [
+            "--purposes"
+          ],
+          "dest": "purposes",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "JSON file {\"art-id\": \"what to draw\"}"
+        },
+        {
+          "name": "variants",
+          "flags": [
+            "--variants"
+          ],
+          "dest": "variants",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "choices": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16
+          ],
+          "default": 1,
+          "help": "Versions wanted of each picture (default 1)"
+        },
+        {
+          "name": "style-reference",
+          "flags": [
+            "--style-reference"
+          ],
+          "dest": "style_reference",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "Picture that shows the new style; an original is refused; repeatable"
+        },
+        {
+          "name": "confirmed",
+          "flags": [
+            "--confirmed"
+          ],
+          "dest": "confirmed",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "confirmations.json: leaves out what is accepted and adds the reasons of what was returned"
+        },
+        {
+          "name": "include-originals",
+          "flags": [
+            "--include-originals"
+          ],
+          "dest": "include_originals",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Put the original pictures into this request; needs --approved-by"
+        },
+        {
+          "name": "approved-by",
+          "flags": [
+            "--approved-by"
+          ],
+          "dest": "approved_by",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Person who allowed the originals to be handed over for this batch"
+        },
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "The project when it has moved since the inventory"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Only PNG files imported as one Sprite can be replaced; the others are listed as left out.",
+        "The buttons' pressed and disabled pictures come along with the normal one."
+      ],
+      "inputs": [
+        "The inventory taken before anything was replaced."
+      ],
+      "effects": [
+        "Reads the project only. The request names no path, file or feature of the game and holds no original picture unless a person allowed it."
+      ],
+      "nextSteps": [
+        "Draw the pictures by any means and write result.json, then: grea art check --request DIR --result DIR --inventory DIR --library DIR --output DIR"
+      ]
+    },
+    {
+      "module": "art",
+      "action": "rollback",
+      "usage": "usage: grea art rollback [-h] --import IMPORTED --output OUTPUT [--project PROJECT] [--editor-path EDITOR_PATH] [--timeout TIMEOUT]",
+      "description": "Take an import out of the project again.",
+      "parameters": [
+        {
+          "name": "import",
+          "flags": [
+            "--import"
+          ],
+          "dest": "imported",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Output directory of grea art import"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for the receipts"
+        },
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "The project when it has moved since the import"
+        },
+        {
+          "name": "editor-path",
+          "flags": [
+            "--editor-path"
+          ],
+          "dest": "editor_path",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Unity executable (default: the supported version installed)"
+        },
+        {
+          "name": "timeout",
+          "flags": [
+            "--timeout"
+          ],
+          "dest": "timeout",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Seconds Unity may take"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "A picture that was edited after the import stops the rollback."
+      ],
+      "effects": [
+        "Puts the original files back through the project's Editor."
       ]
     },
     {

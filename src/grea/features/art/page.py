@@ -71,7 +71,9 @@ def _lines(item):
         found.append(f"{item['effect']['particleSystems']} 个粒子系统")
     if use["prefabs"] or use["scenes"]:
         found.append(f"用在 {use['prefabs']} 个 Prefab、{use['scenes']} 个场景")
-    elif hints := item.get("hints"):
+    if use.get("windows"):
+        found.append("测试里出现在 " + "、".join(use["windows"][:5]))
+    if hints := item.get("hints"):
         found.append("没有直接引用" + (f"；目录像功能 {hints['feature']}" if "feature" in hints else "") + ("；代码或配置里有这个名字" if hints.get("named") else ""))
     if len(item["files"]) > 1 and item["kind"] != "spine":
         found.append(f"同样内容的文件有 {len(item['files'])} 个")

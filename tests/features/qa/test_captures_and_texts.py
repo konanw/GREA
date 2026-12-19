@@ -37,7 +37,7 @@ def test_pictures_are_spread_over_cases_and_stay_out_of_unselected_ones(tmp_path
     cases = [dict(id=name, scenario=scenario(tmp_path, name, [{"root": "shop"}])) for name in "abcd"]
     rows, copies = planned(tmp_path, cases, selected={"b", "c", "d"}, perWindow=2)
     assert [name for name, steps in copies.items() if steps[0].get("captureViewport")] == ["b", "c"]
-    assert rows[1]["env"] == {"GREA_STEPS_CAPTURE_DIR": str(tmp_path / "captures/b")} and "env" not in cases[1]
+    assert rows[1]["env"] == {"GREA_STEPS_CAPTURE_DIR": str(tmp_path / "captures/b"), "GREA_STEPS_PICTURES": "1"} and "env" not in cases[1]
 
 
 def test_nothing_is_photographed_right_before_a_window_that_fades(tmp_path):
@@ -283,3 +283,20 @@ def test_compare_without_pictures_is_not_checked(tmp_path):
     folder = suite_of(tmp_path, dict(a=GOOD))
     result = compare(folder, folder, tmp_path / "page")
     assert (result["status"], result["counts"]["pairs"]) == ("not_checked", 0)
+
+
+def test_a_change_of_colour_alone_counts_as_a_change(tmp_path):
+    from PIL import Image, ImageDraw
+
+    from grea.development.qa_captures_compare import measure
+
+    # A button that turns from red to green of the same brightness: in grey nothing has happened.
+    for name, colour in (("old", (200, 40, 40)), ("new", (40, 121, 40))):
+        image = Image.new("RGB", (750, 1334), (90, 90, 90))
+        ImageDraw.Draw(image).rectangle((0, 0, 749, 666), fill=colour)
+        image.save(tmp_path / f"{name}.png")
+    with Image.open(tmp_path / "old.png") as old, Image.open(tmp_path / "new.png") as new:
+        assert abs(old.convert("L").getpixel((9, 9)) - new.convert("L").getpixel((9, 9))) < 6
+    changed, mean, sizes = measure(tmp_path / "old.png", tmp_path / "new.png")
+    assert 0.49 < changed < 0.51 and mean > 50 and not sizes
+    assert measure(tmp_path / "old.png", tmp_path / "old.png") == (0, 0, False)

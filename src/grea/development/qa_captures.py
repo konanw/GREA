@@ -17,8 +17,11 @@ from grea.kernel.io import write_json
 CONTRACT = "grea-qa-captures/1"
 DEFAULTS = dict(perWindow=2, window=r"[^/@]+", skip=(), settleSeconds=2)
 CAPTURE_ENV = "GREA_STEPS_CAPTURE_DIR"
+PICTURES_ENV = "GREA_STEPS_PICTURES"  # GreaStepRunner.PicturesEnv
 CONTENT = ("text", "visible", "active", "subtree", "textPath", "toggle", "item", "sprite")
 CAPTURE = re.compile(r"capture (?:step=(-?\d+)|(\S+)) size=\d+x\d+ path=(.+\.png)")
+SHOWN = re.compile(r" pictures window=(\S+) list=(.*)$")
+SHOWN_PICTURE = re.compile(r"(.+)@(\d+)x(\d+)")
 SKIPPED = re.compile(r"capture skipped step=(\d+) detail=(.*)")
 STOPPED = re.compile(r"(?:blocked|assertion) step=(\d+) (.*)")
 # First word of a step's note, read by GreaStepRunner: an inserted step, a picture added to a project step, and one added
@@ -102,7 +105,7 @@ def plan(cases, folder, captures, options, selected=None):
     cases = json.loads(json.dumps(cases))
     offers, scenarios = defaultdict(list), {}
     for case in cases:
-        case["env"] = {**case.get("env", {}), CAPTURE_ENV: str(captures / case["id"])}
+        case["env"] = {**case.get("env", {}), CAPTURE_ENV: str(captures / case["id"]), PICTURES_ENV: "1"}
         for phase, owner in (("main", case), ("cold", case.get("cold"))):
             if not owner:
                 continue
@@ -194,6 +197,24 @@ def untaken(log, scenario):
             # An added picture leaves the project's own assertions in charge; an inserted step has none.
             if mark(step) and (pattern is SKIPPED or mark(step) == BEFORE or match[2].startswith("capture ")):
                 yield step.get("observe") or step["root"], match[2].strip(), pattern is STOPPED
+
+
+def pictures_shown(results, root):
+    """({window: {(name, width, height)}}, scenes that wrote such lines, scenes) of a suite: the pictures each window showed.
+    A window is a name, or for one that was not the step's own the path of objects above the picture, starting with "/"."""
+    found, read, total = defaultdict(set), 0, 0
+    for _, _, run, _ in scenes(results, root):
+        total, before = total + 1, read
+        if not (run / "player.log").is_file():
+            continue
+        with (run / "player.log").open(encoding="utf-8", errors="replace") as stream:
+            for line in stream:
+                if line.startswith("GREA-STEPS") and (match := SHOWN.search(line.rstrip("\r\n"))):
+                    read = before + 1
+                    for value in match[2].split("|"):
+                        if part := SHOWN_PICTURE.fullmatch(value):
+                            found[match[1]].add((part[1], int(part[2]), int(part[3])))
+    return dict(found), read, total
 
 
 def scenes(results, root):
