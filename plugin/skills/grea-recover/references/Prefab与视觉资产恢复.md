@@ -223,7 +223,7 @@ Shader 验证包括实际源关键词变体，而不仅默认 Pass。源矩阵�
 
 需要独立验证时，在候选路径运行同一版本 Unity Editor 两次。第一次用 `-batchmode -nographics -projectPath <候选路径> -executeMethod Grea.GreaRecoveryImporter.ImportBatchAsync` 完成整包导入，末尾写入 `Analysis/Readback/native-asset-materialization.json`。已完成整包导入的工程只需补写字段时，改用 `Grea.NativeAssetAdoption.Materialize`，它等待本地 TMP Essential Resources 导入完成，生成原始图集和字形支持的位图字体后自行退出。第二次添加 `-quit` 并将方法名换为 `Grea.NativeAssetAdoption.Verify`，读取 `Analysis/Readback/native-asset-readback.json`。回执按组件与字段记录 GUID、local file ID、未解析字段，并对各类已采用字段清空、保存、重开一次。检验 Player 中的渲染、业务操作或冷启动时，另行记录运行结果。
 
-核对跨导出的引用稳定性时，从同一组原始输入分别导出到两个空目录，在每份工程中独立执行上述保存和冷读。按源组件和字段比对实际目标 GUID、local file ID，再从每份工程的 `Analysis/Readback/native-prefab-identities.json` 按路径、节点和组件逐个比对 Prefab 自身的 GUID 及内部对象的 local file ID。Prefab 的对象身份由完整导入确定；再次处理时沿用工程中保存的身份。
+核对跨导出的引用稳定性时，从同一组原始输入分别导出到两个空目录，在每份工程中独立执行上述保存和冷读。按源组件和字段比对实际目标 GUID、local file ID，再从每份工程的 `Analysis/Readback/native-prefab-identities.json` 按路径、节点和组件逐个比对 Prefab 自身的 GUID 及内部对象的 local file ID。Prefab 内部的 local file ID 由 Unity 在新建时生成，两次全新导出必然不同，报告会把它们列在 `objects`，整体为 `partial`；这时只要求固定字段（`slots`）和 Prefab GUID（`containers`）一致。需要保持 local file ID 时，重新导入要加 `--prefab-identity-baseline`。
 
 业务脚本字段引用的源组件，若其 Unity 组件由运行时绑定才挂上（Spine 骨骼对应 `CreatorSpinePlayback`、Animation 对应 `CreatorAnimationPlayback`，以及标签渲染器、碰撞体等），完整导入在运行时绑定之后补连：只填写仍为空、且字段类型接受该组件的引用，目标取节点 `RecoveredSourceNode` 记录的绑定组件。较早导出的工程这类字段保存为空，运行时读到 `null`。对已导出的工程执行 `grea prefab link-runtime-references --project <工程> --plan <导出时的 plan.json> --editor <Unity> --output <新目录>`，工具把补连步骤装入工程的导入器目录（沿用导入器所在的命名空间），逐个打开计划中的源 Prefab 补连并保存；加 `--dry-run` 只统计不保存。回执列出各组件类型的补连数、仍无法解析的字段，以及节点结构与计划不一致而跳过的 Prefab（`skippedPrefabs`）。
 
