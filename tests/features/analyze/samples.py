@@ -68,7 +68,7 @@ def axml(elements):
     return struct.pack("<HHI", 0x0003, 8, 8 + len(data)) + data
 
 
-def manifest(package, *, permissions=(), meta=(), components=(), version=(3, "1.2.0"), sdk=(24, 34)):
+def manifest(package, *, permissions=(), meta=(), components=(), version=(3, "1.2.0"), sdk=(24, 34), orientations=()):
     rows = [(0, "manifest", {"package": package, "versionCode": version[0], "versionName": version[1]}),
             (1, "uses-sdk", {"minSdkVersion": sdk[0], "targetSdkVersion": sdk[1]})]
     rows += [(1, "uses-permission", {"name": name}) for name in permissions]
@@ -77,6 +77,7 @@ def manifest(package, *, permissions=(), meta=(), components=(), version=(3, "1.
     rows.append((3, "intent-filter", {}))
     rows.append((4, "category", {"name": "android.intent.category.LAUNCHER"}))
     rows += [(2, kind, {"name": name}) for kind, name in components]
+    rows += [(2, "activity", {"name": f"org.example.Other{value}", "screenOrientation": value}) for value in orientations]
     rows += [(2, "meta-data", {"name": name, "value": "x"}) for name in meta]
     return axml(rows)
 
