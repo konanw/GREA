@@ -165,6 +165,8 @@ class Gameplay(unittest.TestCase):
 
         raw = samples.metadata_v29(["Player"], data="Start首充礼包OK月卡30天".encode())
         self.assertEqual(metadata_strings(raw), ["首充礼包", "月卡30天"])
+        exact = samples.metadata_v29(["Player"], strings_of=["首充礼包", "log: ok", "月卡", "每日商店 {0}"])
+        self.assertEqual(metadata_strings(exact), ["首充礼包", "月卡", "每日商店 {0}"])  # not run together
         self.assertEqual(metadata_strings(b"not metadata" * 10), [])
         package = samples.unity_apk(self.root / "unity.apk")
         scan = grea("analyze", "scan-package", "--source", package, "--output", self.root / "scan")

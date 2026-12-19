@@ -124,6 +124,17 @@ def test_the_evidence_holds_products_systems_and_art(tmp_path):
     assert (tmp_path / "out/samples/ui.png").is_file()
 
 
+def test_the_report_takes_the_text_count_from_the_evidence(tmp_path):
+    args = arguments(tmp_path, package(tmp_path / "a", "typed"))
+    result, _ = analysis.gameplay_evidence(args)
+    written, code = analysis.report(SimpleNamespace(analysis=args.analysis, gameplay=result["gameplay"], evidence=None, captures=None,
+                                                    judgments=None, animations=None, output=str(tmp_path / "report")))
+    merged = json.loads(Path(written["analysis"]).read_text(encoding="utf-8"))
+    text = next(row for row in merged["scale"] if row["id"] == "text")
+    assert (code, text["count"], text["basis"]) == (0, 3, "exact")
+    assert "文本条数" not in [row["item"] for row in merged["coverage"]]
+
+
 def test_without_unitypy_the_managed_environment_reads_the_objects(tmp_path, monkeypatch):
     args = arguments(tmp_path, package(tmp_path / "a", "typed"))
     monkeypatch.setattr(unitypy_commands, "_runs_here", lambda: False)
@@ -186,3 +197,19 @@ def test_localization_tables():
     assert unity_content.localized_texts({"m_TableData": [{"m_Id": 1, "m_Localized": "开始"}]}) == ["开始"]
     assert unity_content.localized_texts({"mSource": {"mTerms": [{"Term": "a", "Languages": ["开始", "Start"]}]}}) == ["开始", "Start"]
     assert unity_content.localized_texts({"rows": [1]}) is None
+
+
+def test_player_files_outside_bundles(tmp_path):
+    """Player data of an app lies in loose files, with the pixels in a .resS file beside them."""
+    from grea.features.analyze import unity_files
+
+    raw = (FIXTURES / "typed.bundle").read_bytes()
+    container = unity_files.bundle(lambda offset, size: raw[offset:offset + size])
+    data = tmp_path / "app/assets/bin/Data"
+    data.mkdir(parents=True)
+    for node in container.nodes:
+        name = node.path if node.path.endswith(".resS") else "sharedassets0.assets"
+        (data / name).write_bytes(container.node_bytes(node, node.size))
+    content = read((tmp_path / "app").resolve())
+    assert sorted(content.assets[0][2]) == sorted(WINDOW)
+    assert content.sizes["assets/fixture/gem.png"] == (24, 16)

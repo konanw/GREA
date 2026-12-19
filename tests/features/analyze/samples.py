@@ -284,11 +284,15 @@ def unity_minigame(folder, *, unity="2022.3.16f1", signature=b"UnityWebData1.0\0
     return folder
 
 
-def metadata_v29(names, *, types=3, methods=5, literals=4, data=b""):
+def metadata_v29(names, *, types=3, methods=5, literals=4, data=b"", strings_of=()):
     strings = b"\0".join(name.encode() for name in names) + b"\0"
     tables = [b""] * 31
     tables[0] = bytes(8 * literals)
     tables[1] = data  # string literal data, stored without separators
+    if strings_of:
+        blobs = [text.encode() for text in strings_of]
+        tables[0] = b"".join(struct.pack("<II", len(blob), sum(map(len, blobs[:index]))) for index, blob in enumerate(blobs))
+        tables[1] = b"".join(blobs)
     tables[2] = strings
     tables[5] = b"".join(struct.pack("<IiiiiIHHHH", 0, 0, 0, 0, -1, 0x06000001 + i, 0, 0, 0, 0) for i in range(methods))
     tables[19] = b"".join(bytes(84) + struct.pack("<I", 0x02000001 + i) for i in range(types))
