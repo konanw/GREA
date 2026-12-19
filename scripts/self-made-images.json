@@ -8,5 +8,8 @@
   "examples/cocos-shop/native/00/00000000-0000-4000-8000-000000000035.b.png": "5e1ab3bbd353bab452cadcf93910242ea6f066503ceb8b0ccffac2a71c34bcd1",
   "tests/fixtures/unity-6000.6/fixture.bundle": "2d4116307a9dc6a7b64e911a0826570828459efacceab1b44770ca9f65c91a4a",
   "tests/fixtures/unity-6000.7/pictures-no-type-trees.bundle": "7c227ac43a871f17aaf4e39794efb841c85f0b4283728e0bb99fd105a355309f",
-  "tests/fixtures/unity-6000.7/pictures.bundle": "f255c58313f4d334178a260c425a396967a3321fd6a0333a641e36a77f43e3a1"
+  "tests/fixtures/unity-6000.7/pictures.bundle": "f255c58313f4d334178a260c425a396967a3321fd6a0333a641e36a77f43e3a1",
+  "tests/fixtures/unity-content/unity-6000.6.bundle": "e65771327260e6e91e5f7f71852f0e545e3d2020526acc5c0938184e8398ff1e",
+  "tests/fixtures/unity-content/unity-6000.7-lzma.bundle": "fac6b050d89e930db1e6141beb06f7c117f39f9acdc2ed3d9f5a913e4ad63f70",
+  "tests/fixtures/unity-content/unity-6000.7.bundle": "4a91509a03927e697a32e6775279e4bd5a9139b9e3e2fc9623fc32770f3eae68"
 }

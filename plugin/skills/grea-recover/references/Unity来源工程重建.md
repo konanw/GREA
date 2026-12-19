@@ -39,7 +39,7 @@ Android arm64-v8a 的标准 v29 IL2CPP 包可直接批量生成带方法体与�
 
 ### 类型树与对象身份的校验
 
-- 来源版本：读取层读到序列化格式 23（Unity 6000.5 起）和 UnityFS 格式 8，验证样本来自 2021.3 和 6000.6。Unity 6000.7 打出的包是 UnityFS 格式 9，目前读不了，报 `UNITY_SOURCE_VERSION_UNSUPPORTED`。AssetRipper 2.0.0 只读到格式 22，`source convert` 对 6000.5 起的包先在 `ProviderInput-<序号>` 生成格式 22 副本再导出，副本逐对象核对原始字节、类型树和资源流与原包一致，回执的 `providerInputs` 记录原包与副本散列。更新的格式、类型树存在文件外或读取失败的未验证版本，报 `UNITY_SOURCE_VERSION_UNSUPPORTED` 并写明 Unity 版本与格式号，不要放宽版本号或另写解析器绕过。唯一的例外是残留检查 `grea build release-art`：它自带只读图片的适配，只认已验证的 Unity 6000.7 组合（UnityFS 格式 9、序列化格式 26、类型树格式 33），其他组合仍报 `not_checked`。这个适配读不了脚本对象，不得用于恢复、转换或分析。
+- 来源版本：读取层读到 Unity 6000.7，验证样本来自 2021.3、6000.6 和 6000.7（后两个是自制工程）。6000.7 改了 UnityFS（格式 9）、序列化文件（格式 26）和类型树（格式 33），`[SerializeReference]` 数据也从对象末尾移到最前面；读取前先换回旧的写法，`rawSha256` 等按对象字节算的散列对应换回后的内容。不带类型树的 6000.7 包里，`[SerializeReference]` 字段借用布局也读不出。同样因为没有类型树，6000.7 Player 数据里的 `PlayerSettings`、`GraphicsSettings`、`BuildSettings` 等引擎设置读不出，列为未解析。AssetRipper 2.0.0 只读到格式 22，`source convert` 对 6000.5 起的包先在 `ProviderInput-<序号>` 生成格式 22 副本再导出，副本逐对象核对原始字节、类型树和资源流与原包一致，回执的 `providerInputs` 记录原包与副本散列。更新的格式、类型树存在文件外或读取失败的未验证版本，报 `UNITY_SOURCE_VERSION_UNSUPPORTED` 并写明 Unity 版本与格式号，不要放宽版本号或另写解析器绕过。
 - MonoBehaviour 只有基础字段或读取失败时，先区分类型树缺失与资源缺失。可用匹配版本的程序集/IL2CPP 元数据补组件 schema，并加载承载外部 MonoScript 的依赖文件；一个导出器读不出字段，不证明原包没有该组件。
 - 补 schema 后同时核验字节完整消费、基础头字段、脚本类型及 PPtr 目标。能读完全部字节仍可能存在对齐错误；异常 fileID、无法解释的 pathID 或字段类型应回查原始头和依赖。关闭严格读取仅可辅助定位，不能作为完整恢复的证明。
 - 对象身份包含包、序列化文件和 pathID；PPtr 的 fileID 相对所属文件解析。面向 JavaScript 的清单将 64 位 pathID 写为字符串，在 JSON 解析前保住精度。

@@ -1,0 +1,19 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Fixture.Deep
+{
+    [Serializable] public class Chain : IEffect { public string label; [SerializeReference] public IEffect next; [SerializeReference] public List<IEffect> parts = new List<IEffect>(); }
+    [Serializable] public class Marker : IEffect { }
+    [Serializable] public class Switch : IEffect { public short delay; public bool on; }
+}
+public class FixtureEffects : ScriptableObject
+{
+    public int before;
+    [SerializeReference] public IEffect single;
+    public string middle;
+    [SerializeReference] public List<IEffect> many = new List<IEffect>();
+    [SerializeReference] public IEffect nothing;
+    public Vector2 after;
+}

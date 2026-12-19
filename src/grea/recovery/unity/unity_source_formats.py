@@ -11,14 +11,18 @@ if not __package__:
 
 from grea.recovery.io import read, sha, write_json
 from grea.recovery.sources.compiled import fail
+from grea.recovery.unity import unity_67_source
 
-# UnityPy 1.25.4 reads serialized files up to format 23 (Unity 6000.5 and later) and UnityFS up to format 8.
-MAX_SERIALIZED_FORMAT = 23
-MAX_BUNDLE_FORMAT = 8
+# UnityPy 1.25.4 reads serialized files up to format 23 (Unity 6000.5 and 6000.6) and UnityFS up to format 8.
+READER_SERIALIZED_FORMAT = 23
+READER_BUNDLE_FORMAT = 8
+# unity_67_source rewrites what Unity 6.7 writes, serialized files of format 26 in UnityFS 9, before that reader.
+MAX_SERIALIZED_FORMAT = 26
+MAX_BUNDLE_FORMAT = 9
 # AssetRipper 2.0.0 reads serialized files up to format 22 (Unity 2020.1 to 6000.4).
 EXPORT_SERIALIZED_FORMAT = 22
 FIRST_EXPORT_COMPAT_REVISION = (6000, 5)
-NEWEST_VERIFIED_REVISION = (6000, 6)
+NEWEST_VERIFIED_REVISION = (6000, 7)
 MAX_INPUT = 128 * 1024 * 1024
 UNSUPPORTED_EXIT = 3
 # UnityPy raises these when a type tree blob uses a layout it does not know.
@@ -39,7 +43,7 @@ class UnsupportedUnitySource(ValueError):
             formats.append('UnityFS format ' + str(facts['bundleFormat']))
         super().__init__(
             'Unity source version is not supported: ' + revision + (' (' + ', '.join(formats) + ')' if formats else '')
-            + '. GREA reads serialized files up to format ' + str(MAX_SERIALIZED_FORMAT)
+            + '. GREA reads serialized files up to format ' + str(READER_SERIALIZED_FORMAT) + ', format ' + str(MAX_SERIALIZED_FORMAT)
             + ' and UnityFS bundles up to format ' + str(MAX_BUNDLE_FORMAT) + '; ' + reason)
 
     def __reduce__(self):
@@ -94,16 +98,30 @@ def check(env, facts):
     """Refuse a parsed source whose serialized files the reader only partly understood."""
     for file in _members(env.file if getattr(env, 'file', None) is not None else env):
         current = dict(facts, serializedFormat=file.header.version, unityRevision=str(file.unity_version) or facts.get('unityRevision'))
-        if file.header.version > MAX_SERIALIZED_FORMAT:
+        if file.header.version > READER_SERIALIZED_FORMAT:
             raise UnsupportedUnitySource(current, 'serialized file ' + file.name + ' uses a newer format')
         if file._enable_type_tree and any(t.node is None for t in [*file.types, *(getattr(file, 'ref_types', None) or [])]):
             raise UnsupportedUnitySource(current, 'serialized file ' + file.name + ' stores its type trees outside the file')
     return env
 
 
+def _open(raw):
+    """The UnityPy environment of bytes or a path, with the files of Unity 6.7 in the formats the reader knows."""
+    import UnityPy
+    if not isinstance(raw, str):
+        return UnityPy.load(unity_67_source.rewrite(raw))
+    with open(raw, 'rb') as stream:
+        if not unity_67_source.may_need_rewrite(stream.read(256)):
+            return UnityPy.load(raw)
+    data = Path(raw).read_bytes()
+    # The directory stays known, so that resource streams next to the file are still found.
+    env = UnityPy.Environment(path=str(Path(raw).parent))
+    env.file = env.load_file(unity_67_source.rewrite(data), name=raw)
+    return env
+
+
 def load(raw):
     """UnityPy.load for source bytes or a source path. A format the reader does not know raises UnsupportedUnitySource."""
-    import UnityPy
     if isinstance(raw, (str, Path)):
         with open(raw, 'rb') as stream:
             facts = container_facts(stream.read(256))
@@ -115,7 +133,9 @@ def load(raw):
     try:
         # UnityPy prints parse failures; keep them off a command's JSON output.
         with contextlib.redirect_stdout(sys.stderr):
-            env = UnityPy.load(raw)
+            env = _open(raw)
+    except unity_67_source.LayoutErrors as error:
+        raise UnsupportedUnitySource(facts, 'the file is damaged or laid out in a way GREA has not verified: ' + str(error)) from error
     except Exception as error:
         key = revision_key(facts.get('unityRevision'))
         if (key and key > NEWEST_VERIFIED_REVISION) or any(m in str(error) for m in TYPE_TREE_MARKERS):
@@ -165,10 +185,11 @@ def inventory(env):
 
 
 def export_input(source, directory):
-    """Rewrite format-23 serialized files in the format-22 layout the provider exporter reads.
+    """Rewrite serialized files of format 23 and 26 in the format-22 layout the provider exporter reads.
 
     Format 23 only adds a content hash and size before each type tree and a header inside the blob;
-    object data and type trees are unchanged, and the re-read must prove that.
+    object data and type trees are unchanged, and the re-read must prove that. Files of Unity 6.7
+    (format 26) are written in format 22 by unity_67_source already.
     """
     raw = read(source, max_bytes=MAX_INPUT)
     facts = container_facts(raw)
@@ -179,8 +200,9 @@ def export_input(source, directory):
         write_json(directory / 'provider-input.json', dict(report, status='unsupported_source', unsupported=error.as_dict()))
         return
     files = list(_members(env.file))
-    report['serializedFormats'] = sorted({f.header.version for f in files})
-    if all(f.header.version <= EXPORT_SERIALIZED_FORMAT for f in files):
+    rewritten = unity_67_source.needs_rewrite(raw)
+    report['serializedFormats'] = [unity_67_source.SERIALIZED] if rewritten else sorted({f.header.version for f in files})
+    if not rewritten and all(f.header.version <= EXPORT_SERIALIZED_FORMAT for f in files):
         write_json(directory / 'provider-input.json', dict(report, status='unchanged'))
         return
     before = inventory(env)
@@ -188,7 +210,10 @@ def export_input(source, directory):
         if file.header.version > EXPORT_SERIALIZED_FORMAT:
             file.header.version = EXPORT_SERIALIZED_FORMAT
             file.mark_changed()
-    encoded = env.file.save(packer='none' if raw.startswith(b'UnityWebData1.0') else 'lz4')
+    if any(file.is_changed for file in files):
+        encoded = env.file.save(packer='none' if raw.startswith(b'UnityWebData1.0') else 'lz4')
+    else:
+        encoded = unity_67_source.rewrite(raw)
     reopened = load(encoded)
     if inventory(reopened) != before or any(f.header.version > EXPORT_SERIALIZED_FORMAT for f in _members(reopened.file)):
         raise ValueError('Serialized identities, type trees, objects or resource streams changed in the provider input')

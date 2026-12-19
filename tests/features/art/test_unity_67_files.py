@@ -2,7 +2,6 @@
 
 import json
 import struct
-import threading
 from pathlib import Path
 
 import pytest
@@ -133,34 +132,6 @@ def test_damage_to_headers_and_tables_gives_an_error_or_the_same_pictures(bundle
             continue
         # No object gets lost. One whose class number itself was changed is there as something else.
         assert len(found) == len(expected) or {obj.type.name for obj in env.objects} - {"AssetBundle", "Texture2D", "Sprite", "SpriteAtlas"}, at
-
-
-def test_unitypy_reads_other_files_with_its_own_function_before_during_and_after(monkeypatch):
-    from UnityPy.helpers.TypeTreeNode import TypeTreeNode
-
-    original = TypeTreeNode.__dict__["parse_blob"]
-    older = (FOLDER.parent / "unity-6000.6/fixture.bundle").read_bytes()
-    seen = {}
-
-    def elsewhere():
-        env = unity_source_formats.load(older)
-        seen["trees"] = [kind.node is not None for file in unity_source_formats._members(env.file) for kind in file.types]
-
-    parse = unityfs_layout.to_format_8
-    with unity_67_files._type_trees_skipped():
-        assert TypeTreeNode.__dict__["parse_blob"] is not original
-        thread = threading.Thread(target=elsewhere)
-        thread.start()
-        thread.join()
-    assert seen["trees"] and all(seen["trees"])
-    assert TypeTreeNode.__dict__["parse_blob"] is original
-    monkeypatch.setattr(unityfs_layout, "to_format_8", lambda raw, decode: parse(raw, decode)[:-100])
-    with pytest.raises(Exception):
-        unity_67_files.open_file(BUNDLES["type trees"].read_bytes())
-    assert TypeTreeNode.__dict__["parse_blob"] is original
-    # Recovery and analysis keep refusing these files.
-    with pytest.raises(unity_source_formats.UnsupportedUnitySource):
-        unity_source_formats.load(BUNDLES["type trees"].read_bytes())
 
 
 # -- the gate ------------------------------------------------------------------------------------------------------

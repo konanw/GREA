@@ -1,7 +1,8 @@
-"""Rewrite the block table of a UnityFS format 9 container as format 8, for readers that only know format 8.
+"""Rewrite a UnityFS format 9 container as format 8, for readers that only know format 8.
 
 Format 9 (Unity 6.7) changed the container alone: every block names its place in the file and starts on a 16-byte
-boundary. The blocks, their compression and what they hold stay as they are, so the rewrite moves bytes and decodes none.
+boundary. ``to_format_8`` keeps the blocks, their compression and what they hold, so it moves bytes and decodes none.
+``repack`` also lets the caller replace the files inside, and writes them uncompressed.
 The input is untrusted: every count, size and offset is checked against the file before it is used, anything that was not
 seen in files made by Unity is refused, and nothing is guessed. No Unity library is needed; the caller brings the LZ4
 decoder for the block table.
@@ -14,6 +15,7 @@ SIGNATURE = b"UnityFS\0"
 OLD, NEW = 8, 9
 TABLE_BYTES = 64 * 1024**2  # block tables are a few KiB; this bounds what a false size can ask for
 CONTENT_BYTES = 8 * 1024**3
+BLOCK_BYTES = 1024**3  # of one uncompressed block that repack writes; the size field has 32 bits
 COMPRESSION, COMBINED, PADDED = 0x3F, 0x40, 0x200
 NONE, LZMA, LZ4, LZ4HC = range(4)
 HEADER = struct.Struct(">qIII")
@@ -121,4 +123,49 @@ def to_format_8(raw, lz4):
     head += HEADER.pack(data + len(body), len(table), len(table), found.flags & ~COMPRESSION)
     result = b"".join((head.ljust(start, b"\0"), table.ljust(data - start, b"\0"), body))
     _require(len(result) == data + sum(block[1] for block in found.blocks), "the rewritten container has the wrong length")
+    return result
+
+
+def repack(raw, lz4, lzma, convert):
+    """A format 8 container of ``convert(name, content)`` for every file inside, not compressed.
+
+    ``lzma(data)`` decodes one LZMA block. Offsets change, names and order do not.
+    """
+    found = parse(raw, lz4)
+    content = bytearray()
+    for unpacked, packed, flags, offset in found.blocks:
+        block = raw[found.data + offset:found.data + offset + packed]
+        kind = flags & COMPRESSION
+        if kind != NONE:
+            try:
+                block = lzma(block) if kind == LZMA else lz4(block, unpacked)
+            except Exception as error:  # whatever the caller's decoder raises for damaged data
+                raise LayoutError("a block cannot be decoded") from error
+        _require(len(block) == unpacked, "a block has another length than recorded")
+        content += block
+    flags_of = _node_flags(found.table, len(found.blocks))
+    body, nodes = bytearray(), []
+    for (name, offset, size), (encoded, flags) in zip(found.nodes, flags_of, strict=True):
+        body += bytes(-len(body) % 16)
+        data = convert(name, bytes(content[offset:offset + size]))
+        nodes.append(NODE.pack(len(body), len(data), flags) + encoded + b"\0")
+        body += data
+    _require(0 < len(body) <= CONTENT_BYTES, "the content is larger than supported")
+    sizes = [min(BLOCK_BYTES, len(body) - at) for at in range(0, len(body), BLOCK_BYTES)]
+    table = (found.table[:16] + struct.pack(">i", len(sizes)) + b"".join(OLD_BLOCK.pack(size, size, NONE) for size in sizes)
+             + struct.pack(">i", len(nodes)) + b"".join(nodes))
+    start = _aligned(found.start + HEADER.size)
+    data = _aligned(start + len(table))
+    head = raw[:8] + struct.pack(">I", OLD) + raw[12:found.start]
+    head += HEADER.pack(data + len(body), len(table), len(table), COMBINED | PADDED)
+    return b"".join((head.ljust(start, b"\0"), table.ljust(data - start, b"\0"), body))
+
+
+def _node_flags(table, blocks):
+    """``(encoded name, flags)`` of the files, in order; ``parse`` has checked the table."""
+    at, result = 24 + blocks * BLOCK.size, []
+    while at < len(table):
+        flags = NODE.unpack_from(table, at)[2]
+        name, at = _string(table, at + NODE.size, 4096)
+        result.append((name, flags))
     return result

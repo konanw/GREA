@@ -21,7 +21,8 @@ def parse_limits(value=None):
 def reader_fingerprint():
     root=Path(__file__).parents[1];h=hashlib.sha256()
     for name in ('sources/unity_worker.py','sources/unity_dds.py','unity/unity_texture_selection.py','unity/unity_parse_limits.py',
-                 'unity/unity_payloads.py','unity/unity_semantics.py','unity/unity_source_formats.py','unity/unity_events.py','unity/unity_stripped_layouts.py',
+                 'unity/unity_payloads.py','unity/unity_semantics.py','unity/unity_source_formats.py','unity/unity_67_source.py',
+                 '../kernel/unityfs_layout.py','../kernel/unity_serialized_layout.py','unity/unity_events.py','unity/unity_stripped_layouts.py',
                  'code/wasm/il2cpp_serialization.py','code/wasm/il2cpp_images.py','code/wasm/wasm_metadata.py',
                  'code/wasm/wasm_memory_image.py','code/wasm/wasm_code_sources.py','code/wasm/unity_method_overlay.py'):
         h.update(name.encode()+b'\0');h.update((root/name).read_bytes())

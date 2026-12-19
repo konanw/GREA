@@ -1,0 +1,13 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+public class FixtureView : MonoBehaviour
+{
+    public FixtureTable table;
+    public Texture2D picture;
+    public AudioClip sound;
+    public List<Transform> slots = new List<Transform>();
+    public Cost entry;
+    public Color32 tint;
+    public string caption;
+}

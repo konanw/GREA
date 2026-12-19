@@ -1,0 +1,61 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using UnityEditor;
+using UnityEngine;
+
+public static class BuildFixture
+{
+    const string Folder = "Assets/Fixture/";
+    static Cost C(int n) => new Cost { amount = n, currency = "gem" + n, limit = 5000000000L + n };
+    static Row R(int n) => new Row { id = "row-" + n, rarity = n % 2 == 0 ? Rarity.Rare : Rarity.Epic, price = C(n), refund = C(n + 10),
+        steps = new List<Cost> { C(n + 1), C(n + 2) }, offset = new Vector3(n, 0.5f, -n), weights = new[] { 0.25f, n }, sold = n == 2 };
+
+    static void Content()
+    {
+        var table = ScriptableObject.CreateInstance<FixtureTable>();
+        table.title = "GREA 样本"; table.rows = new List<Row> { R(1), R(2), R(3) }; table.first = R(7); table.total = C(99);
+        table.blob = new byte[] { 1, 2, 3, 250, 255 };
+        table.curve = new AnimationCurve(new Keyframe(0, 0), new Keyframe(0.5f, 2), new Keyframe(1, 1));
+        table.gradient = new Gradient(); table.text = AssetDatabase.LoadAssetAtPath<TextAsset>(Folder + "note.txt");
+        table.effects = new List<IEffect> { new Damage { power = 12, cost = C(4) }, new Heal { ratio = 0.75f, note = "heal" } };
+        AssetDatabase.CreateAsset(table, Folder + "Table.asset");
+        var shared = new Heal { ratio = 1.5f, note = "两次" };
+        var effects = ScriptableObject.CreateInstance<FixtureEffects>();
+        effects.before = 7; effects.single = new Fixture.Deep.Chain { label = "chain", next = shared, parts = new List<IEffect> { new Fixture.Deep.Marker(), null, new Damage { power = 3, cost = C(8) } } };
+        effects.middle = "mid"; effects.many = new List<IEffect> { shared, null, new Fixture.Deep.Switch { delay = 5, on = true }, new Fixture.Deep.Switch { delay = -1 }, new Damage { power = 4, cost = C(9) } }; effects.after = new Vector2(1.5f, -2);
+        AssetDatabase.CreateAsset(effects, Folder + "Effects.asset");
+        AssetDatabase.CreateAsset(ScriptableObject.CreateInstance<FixtureEffects>(), Folder + "NoEffects.asset");
+        var clip = new AnimationClip { legacy = true };
+        clip.SetCurve("Lid", typeof(Transform), "localPosition.y", new AnimationCurve(new Keyframe(0, 0), new Keyframe(1, 3)));
+        AssetDatabase.CreateAsset(clip, Folder + "Open.anim");
+        var root = new GameObject("Box"); var lid = new GameObject("Lid"); lid.transform.SetParent(root.transform, false);
+        lid.transform.localPosition = new Vector3(0f, 1f, 0f);
+        var view = root.AddComponent<FixtureView>();
+        view.table = table; view.picture = AssetDatabase.LoadAssetAtPath<Texture2D>(Folder + "picture.png");
+        view.sound = AssetDatabase.LoadAssetAtPath<AudioClip>(Folder + "tone.wav"); view.slots = new List<Transform> { lid.transform, root.transform };
+        view.entry = C(5); view.tint = new Color32(10, 20, 30, 255); view.caption = "打开盒子";
+        var caster = lid.AddComponent<FixtureCaster>(); caster.effect = new Damage { power = 21, cost = C(6) }; caster.level = 3;
+        root.AddComponent<Animation>().clip = clip;
+        PrefabUtility.SaveAsPrefabAsset(root, Folder + "Box.prefab");
+        UnityEngine.Object.DestroyImmediate(root);
+        AssetDatabase.SaveAssets(); AssetDatabase.Refresh();
+    }
+
+    static void Bundle(string name, BuildAssetBundleOptions options, params string[] assets)
+    {
+        var output = Path.Combine(Directory.GetCurrentDirectory(), "Bundles", name);
+        Directory.CreateDirectory(output);
+        var built = BuildPipeline.BuildAssetBundles(output, new[] { new AssetBundleBuild { assetBundleName = "fixture.bundle", assetNames = assets } }, options, BuildTarget.StandaloneOSX);
+        if (built == null) throw new Exception("bundle " + name);
+    }
+
+    public static void Build()
+    {
+        Content();
+        var all = new[] { "Table.asset", "Effects.asset", "NoEffects.asset", "Open.anim", "Box.prefab", "note.txt", "picture.png", "tone.wav" };
+        for (int i = 0; i < all.Length; i++) all[i] = Folder + all[i];
+        Bundle("lz4", BuildAssetBundleOptions.ChunkBasedCompression, all);
+        Bundle("lzma", BuildAssetBundleOptions.None, all);
+    }
+}
