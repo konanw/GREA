@@ -366,7 +366,7 @@
     },
     {
       "tool_id": "frida",
-      "version": "14.13.1",
+      "version": "14.11.0",
       "kind": "uv-tool",
       "package": "frida-tools",
       "binary": "frida",
