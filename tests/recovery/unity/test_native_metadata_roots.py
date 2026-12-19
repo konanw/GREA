@@ -67,7 +67,7 @@ def test_native_import_records_generated_metadata_once_and_can_freeze(tmp_path):
     raw_manifest = (candidate / 'manifest.json').read_bytes()
     manifest = json.loads(raw_manifest)
     originals = [row['path'] for row in manifest['files']]
-    resource = next(path for path in originals if path.startswith('Assets/Game/Content/SourceData/') and path.endswith('.json'))
+    resource = next(path for path in originals if path.startswith('Assets/Game/Content/Config/ResourcePackages/') and path.endswith('.json'))
     script = next(path for path in originals if path.startswith('Assets/Game/Scripts/SourcePackage/') and path.endswith('.cs'))
     now = datetime.now(timezone.utc)
     stamp = lambda minutes: (now + timedelta(minutes=minutes)).strftime('%Y-%m-%dT%H:%M:%SZ')
