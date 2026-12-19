@@ -26,7 +26,7 @@ PROVIDER_WORKERS = {
     "recovery/sources/unity_worker.py",
     *(f"recovery/unity/{name}.py" for name in (
         "conversion_texture_scan", "unity_export_trees", "unity_object_dependencies", "unity_payloads",
-        "unity_resource_members", "unity_serialized_shader", "unity_source_formats", "unity_stripped_layouts")),
+        "unity_resource_members", "unity_serialized_shader", "unity_67_source", "unity_source_formats", "unity_stripped_layouts")),
 }
 
 

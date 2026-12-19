@@ -66,7 +66,7 @@ class Reader:
 
     def add(self, objects, name="sharedassets0.assets", externals=()):
         # A complete container header of a format the reader knows; the rest only tells the files apart.
-        raw = b"UnityFS\0" + struct.pack(">I", unity_source_formats.MAX_BUNDLE_FORMAT) + b"5.x.x\0" + b"6000.0.1f1\0" + f"file {len(self.files)}".encode()
+        raw = b"UnityFS\0" + struct.pack(">I", unity_source_formats.READER_BUNDLE_FORMAT) + b"5.x.x\0" + b"6000.0.1f1\0" + f"file {len(self.files)}".encode()
         self.files[raw] = objects, name, externals
         return raw
 

@@ -51,10 +51,10 @@ class UnsupportedSourceTests(unittest.TestCase):
     def test_newer_bundle_format_is_refused_before_reading(self):
         with self.fake(AssertionError('must not read')):
             with self.assertRaises(formats.UnsupportedUnitySource) as caught:
-                formats.load(unityfs(9, '6000.7.0a1'))
+                formats.load(unityfs(10, '6000.9.0a1'))
         message = str(caught.exception)
-        self.assertIn('Unity source version is not supported: 6000.7.0a1', message)
-        self.assertIn('UnityFS format 9', message)
+        self.assertIn('Unity source version is not supported: 6000.9.0a1', message)
+        self.assertIn('UnityFS format 10', message)
         self.assertEqual(caught.exception.as_dict()['code'], 'UNITY_SOURCE_VERSION_UNSUPPORTED')
 
     def test_type_tree_layout_errors_become_an_unsupported_version(self):
@@ -73,11 +73,11 @@ class UnsupportedSourceTests(unittest.TestCase):
     def test_any_failure_on_an_unverified_newer_revision_is_unsupported(self):
         with self.fake(IndexError('list index out of range')):
             with self.assertRaises(formats.UnsupportedUnitySource):
-                formats.load(unityfs(8, '6000.7.0f1'))
+                formats.load(unityfs(8, '6000.8.0f1'))
 
     def test_error_crosses_process_boundaries_intact(self):
         import pickle
-        error = formats.UnsupportedUnitySource(dict(unityRevision='6000.9.0f1', bundleFormat=9), 'newer format')
+        error = formats.UnsupportedUnitySource(dict(unityRevision='6000.9.0f1', bundleFormat=10), 'newer format')
         copy = pickle.loads(pickle.dumps(error))
         self.assertEqual((str(copy), copy.as_dict()), (str(error), error.as_dict()))
 

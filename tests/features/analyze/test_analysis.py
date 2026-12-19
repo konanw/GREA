@@ -106,11 +106,44 @@ class Formats(unittest.TestCase):
         with self.assertRaises(ValueError):
             unity_files.serialized(samples.serialized([], version=22)[:8] + b"\0\0\0\x30" + bytes(40))
 
+    def test_unity_6000_7_files_have_the_same_objects_as_6000_6(self):
+        found = []
+        for name in ("6000.6", "6000.7", "6000.7-lzma"):
+            raw = (Path(__file__).resolve().parents[2] / f"fixtures/unity-content/unity-{name}.bundle").read_bytes()
+            container = unity_files.bundle(lambda offset, size, raw=raw: raw[offset:offset + size])
+            node, = [node for node in container.nodes if node.flags & 4]
+            data = container.node_bytes(node)
+            info = unity_files.serialized(data)
+            bundle, = [row for row in info.objects if row[1] == 142]
+            paths = sorted(path for path, _, _ in unity_files.asset_bundle_paths(data[bundle[2]:bundle[2] + bundle[3]]))
+            found.append((info.unity[:6], sorted(row[1] for row in info.objects), paths))
+        self.assertEqual([row[0] for row in found], ["6000.6", "6000.7", "6000.7"])
+        self.assertEqual(found[0][1:], found[1][1:])
+        self.assertEqual(found[0][1:], found[2][1:])
+        self.assertEqual(len(found[0][2]), 8)
+
+    def test_resources_of_unity_packages_are_not_the_games(self):
+        from collections import Counter
+        from types import SimpleNamespace
+
+        from grea.features.analyze.scan import Scan
+        state = dict(classes=Counter({28: 3, 213: 1}), bytes=Counter({28: 600, 213: 50}), resourceSizes={1: 100, 2: 200, 3: 300},
+                     files={"resources.assets": {1: 28, 2: 28, 3: 28}},
+                     resources=[("com.unity.purchasing/brands/logo", "resources.assets", 1, "x"), ("com.unity.purchasing/brands/logo", "resources.assets", 1, "x"),
+                                ("icons/hero", "resources.assets", 2, "x"), ("com.unity.gone/a", "other.assets", 9, "x")])
+        Scan.leave_out_unity_packages(SimpleNamespace(unity_state=state))
+        self.assertEqual((state["classes"][28], state["bytes"][28], state["classes"][213]), (2, 500, 1))
+        self.assertEqual([row[0] for row in state["resources"]], ["icons/hero"])
+
     def test_metadata_layouts_and_dotnet(self):
         old = unity_files.il2cpp_metadata(samples.metadata_v29(["Game", "LoginReq"]))
         self.assertEqual((old["version"], old["types"], old["methods"], old["stringLiterals"]), (29, 3, 5, 4))
         new = unity_files.il2cpp_metadata(samples.metadata_counted(["Game"]))
         self.assertEqual((new["version"], new["types"], new["methods"], new["stringLiterals"], new["assemblies"]), (108, 7, 11, 2, 2))
+        newest = unity_files.il2cpp_metadata(samples.metadata_counted(["Game"], version=112))
+        self.assertEqual((newest["version"], newest["types"], newest["methods"], newest["assemblies"]), (112, 7, 11, 2))
+        unseen = unity_files.il2cpp_metadata(samples.metadata_counted(["Game"], version=113))
+        self.assertEqual((unseen["types"], unseen["methods"], unseen["assemblies"], unseen["stringLiterals"]), (None, None, None, 2))
         with self.assertRaises(ValueError):
             unity_files.il2cpp_metadata(b"\0" * 100)
         self.assertEqual(unity_files.dotnet_tables(samples.dotnet(4, 6, ["Game", "Hero"])), (4, 6, ["Game", "Hero"]))

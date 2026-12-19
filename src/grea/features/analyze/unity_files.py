@@ -3,12 +3,13 @@
 The object table of a serialized file names every object's class and size, which is enough to count textures,
 clips, meshes and the like and to add up their bytes. Script classes come from MonoScript objects and AssetBundle
 paths from the AssetBundle object, both read with their stable leading fields only. Object contents are not read.
-Formats 9 to 23 of serialized files (Unity 5 to 6000.6) and UnityFS 6 to 8 are supported; others raise ValueError.
+Formats 9 to 23 (Unity 5 to 6000.6) and 26 (6.7) of serialized files and UnityFS 6 to 9 are supported; others raise
+ValueError.
 
 Scope, decided by the maintainer: this reader stays limited to containers, serialized file headers and object tables,
 plus the leading fields of MonoScript, AssetBundle and ResourceManager that it reads today. Do not extend it to read
-object contents (texts, Prefab hierarchies, type trees and the like). Such work uses UnityPy, which reads format 23
-from version 1.25.4 on, through the managed UnityPy environment (``grea.features.unitypy_commands``).
+object contents (texts, Prefab hierarchies, type trees and the like). Such work uses UnityPy through
+``grea.recovery.unity.unity_source_formats`` and the managed environment (``grea.features.unitypy_commands``).
 """
 
 import lzma
@@ -160,9 +161,11 @@ class Bundle:
         """Bytes of one node, at most ``size`` from its start; only the blocks that hold them are decompressed."""
         want = node.size if size is None else min(size, node.size)
         start, end, out, position, at = node.offset, node.offset + want, bytearray(), 0, self.data_offset
-        for usize, csize, flags in self.blocks:
+        for usize, csize, flags, *placed in self.blocks:
             if position >= end:
                 break
+            if placed:  # format 9 names the place of every block
+                at = self.data_offset + placed[0]
             if position + usize > start:
                 block = _decompress(flags & 0x3F, self.reader(at, csize), usize)
                 out += block[max(0, start - position):end - position]
@@ -181,6 +184,8 @@ def bundle(read):
         raise ValueError("not a UnityFS container")
     r = Reader(head, 8, big=True)
     version = r.u32()
+    if not 6 <= version <= 9:
+        raise ValueError(f"unsupported UnityFS format {version}")
     r.cstring()
     unity = r.cstring()
     r.i64()
@@ -194,7 +199,7 @@ def bundle(read):
     if flags & 0x200:
         data_offset = (data_offset + 15) // 16 * 16
     b = Reader(info, 16, big=True)
-    blocks = [b.unpack("IIH") for _ in range(b.i32())]
+    blocks = [b.unpack("IIHq" if version >= 9 else "IIH") for _ in range(b.i32())]
     nodes = []
     for _ in range(b.i32()):
         offset, size, node_flags = b.unpack("qqI")
@@ -233,7 +238,7 @@ def serialized(data):
     """Parse the metadata of one serialized file."""
     r = Reader(data, 0, big=True)
     metadata, size, version, offset = r.unpack("IIII")
-    if not 9 <= version <= 23:
+    if not 9 <= version <= 23 and version != 26:
         raise ValueError(f"unsupported serialized format {version}")
     big = r.u8() != 0
     r.skip(3)
@@ -357,15 +362,19 @@ def resource_paths(data):
 # -- IL2CPP metadata ------------------------------------------------------------------------------------------------
 
 METADATA_MAGIC = 0xFAB11BAF
-# Table positions of the metadata versions GREA has seen: 24 to 31, and the counted layout of Unity 6000.6 (108).
-STRING_LITERALS, STRINGS, METHODS, TYPES, ASSEMBLIES = 0, 2, 5, 19, 22
+# Table positions of the metadata versions GREA has seen: 24 to 31 and, with a count for every table, 108 (Unity 6000.6)
+# and 112 (6.7), which has one more table before the methods and another one before the images.
+STRING_LITERALS, STRINGS = 0, 2
+METHODS, TYPES, ASSEMBLIES = 5, 19, 21
+COUNTED = {108: (5, 19, 22), 112: (6, 20, 24)}
 
 
 def il2cpp_metadata(raw):
     """Counts from global-metadata.dat: version, types, methods, string literals, assemblies and identifier names.
 
     Newer layouts store an entry count with every table; older ones are counted by entry size, which is checked
-    against the metadata tokens of the rows. ``exact`` tells which counts were verified."""
+    against the metadata tokens of the rows. ``exact`` tells which counts were verified. In a version newer than those
+    GREA has seen, only the string literals are counted."""
     if len(raw) < 64:
         raise ValueError("metadata too short")
     magic, version = struct.unpack_from("<Ii", raw)
@@ -377,11 +386,14 @@ def il2cpp_metadata(raw):
     for at in range(8, first, step):
         values = struct.unpack_from("<III" if counted else "<II", raw, at)
         tables.append(values if counted else (*values, None))
-    if len(tables) <= ASSEMBLIES:
+    methods, types, assemblies = COUNTED.get(max(version, 108), (None,) * 3) if counted else (METHODS, TYPES, ASSEMBLIES)
+    if len(tables) <= (assemblies or ASSEMBLIES):
         raise ValueError("metadata header too short")
     result = dict(version=version, bytes=len(raw), counted=counted)
 
     def count(index, sizes, token, location):
+        if index is None:  # a newer layout: the tables may have moved
+            return None, False
         offset, size, rows = tables[index]
         if rows is not None:
             return rows, True
@@ -390,12 +402,11 @@ def il2cpp_metadata(raw):
                 return size // entry, True
         return None, False
 
-    result["types"], exact_types = count(TYPES, range(80, 132, 4), 0x02, "types")
-    result["methods"], exact_methods = count(METHODS, range(24, 52, 4), 0x06, "methods")
+    result["types"], exact_types = count(types, range(80, 132, 4), 0x02, "types")
+    result["methods"], exact_methods = count(methods, range(24, 52, 4), 0x06, "methods")
     offset, size, rows = tables[STRING_LITERALS]
     result["stringLiterals"] = rows if rows is not None else (size // 8 if size % 8 == 0 else None)
-    # The counted layout has one more table before the assemblies.
-    offset, size, rows = tables[ASSEMBLIES if counted else ASSEMBLIES - 1]
+    offset, size, rows = tables[assemblies] if assemblies else (0, 1, None)
     result["assemblies"] = rows if rows is not None else (size // 64 if size % 64 == 0 else None)
     offset, size, _ = tables[STRINGS]
     names = raw[offset:offset + size].split(b"\0")

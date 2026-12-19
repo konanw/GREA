@@ -76,9 +76,9 @@ def _facts(source):
 
 
 def _newer(facts):
-    from grea.recovery.unity.unity_source_formats import MAX_BUNDLE_FORMAT
+    from grea.recovery.unity.unity_source_formats import READER_BUNDLE_FORMAT
 
-    return (facts.get("bundleFormat") or 0) > MAX_BUNDLE_FORMAT
+    return (facts.get("bundleFormat") or 0) > READER_BUNDLE_FORMAT
 
 
 def _open(source, into=None):

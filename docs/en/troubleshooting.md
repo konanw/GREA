@@ -41,7 +41,7 @@ Look at `status`, `diagnostics` and `report` in the command output first. To rep
 | The project has no UI | It has not been imported by Unity. Open the project in Unity and choose Tools > GreaRecovery > Import Candidate from the menu |
 | Text is missing and the report has `FONT_NOT_CONVERTIBLE` | The package uses a system font. Choose a font in Unity. Packages from Cocos 2.4.15 can also be converted again on macOS with `--unity-system-fonts coretext` |
 | Animations do not play, images are distorted or layouts collapse | Run `asset check-conversion`; see [check and repair](guide.md#check-and-repair-a-converted-project) |
-| A Unity package returns `failed` and the report has `provider_failed` | Read `SourceInspection/provider.log`. AssetBundles built with Unity 6000.6 cannot be read yet |
+| A Unity package returns `failed` and the report has `provider_failed` | Read `SourceInspection/provider.log`. When the source version is too new, `UNITY_SOURCE_VERSION_UNSUPPORTED` is reported as well |
 | References are lost and the report lists missing dependencies | Add the referenced packages with `--dependency-source` |
 | Spine animations do not appear | The project has no Spine runtime. See [external tools](installation.md#external-tools) for how to provide it |
 | Saved progress from an earlier version cannot continue | Progress can only be continued with the version that saved it. Run again in a new folder |

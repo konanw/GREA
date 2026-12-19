@@ -278,9 +278,9 @@ def metadata_counted(names, *, types=7, methods=11, literals=2, version=108):
     strings = b"\0".join(name.encode() for name in names) + b"\0"
     tables = [(bytes(4 * literals), literals)] + [(b"", 0)] * 40
     tables[2] = (strings, len(names))
-    tables[5] = (bytes(28 * methods), methods)
-    tables[19] = (bytes(61 * types), types)
-    tables[22] = (bytes(68 * 2), 2)
+    places = (6, 20, 24) if version >= 112 else (5, 19, 22)  # version 112 put a table before the methods and one before the images
+    for place, size, count in zip(places, (28, 61, 68), (methods, types, 2), strict=True):
+        tables[place] = (bytes(size * count), count)
     at, header, body = 8 + 41 * 12, b"", b""
     for table, count in tables:
         header += struct.pack("<III", at + len(body), len(table), count)

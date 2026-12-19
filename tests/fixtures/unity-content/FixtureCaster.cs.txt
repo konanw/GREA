@@ -1,0 +1,7 @@
+using UnityEngine;
+
+public class FixtureCaster : MonoBehaviour
+{
+    [SerializeReference] public IEffect effect;
+    public int level;
+}

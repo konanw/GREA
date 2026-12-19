@@ -205,7 +205,7 @@ uv run grea source convert --source ./main.bundle --dependency-source ./shared.b
 
 Add one `--dependency-source` for each package it depends on. References to missing packages are lost. For many packages, convert in batches as described in [batch conversion and merging](../../plugin/skills/grea-recover/references/Unity分批转换与资产合并.md).
 
-The samples used for checking came from Unity 2021.3 and 6000.6; for 6000.6 there is only one small self-made bundle. AssetRipper 2.0.0 cannot read the 6000.6 serialized format, so conversion writes a copy in the older format under `ProviderInput-<index>` in the output folder and gives that copy to AssetRipper. The original package is not changed, and `providerInputs` in `conversion-result.json` lists every copy. When a source uses a format that GREA cannot read, the result reports `UNITY_SOURCE_VERSION_UNSUPPORTED` with the Unity version and file format of the source.
+The samples used for checking came from Unity 2021.3, 6000.6 and 6000.7; for 6000.6 and 6000.7 there are only small self-made projects, and the same content reads the same in both versions. In packages without type trees, script fields need a layout from `--unity-schema-manifest`; `[SerializeReference]` fields of 6000.7 cannot be read even then. AssetRipper 2.0.0 cannot read the serialized format of 6000.5 and later, so conversion writes a copy in the older format under `ProviderInput-<index>` in the output folder and gives that copy to AssetRipper. The original package is not changed, and `providerInputs` in `conversion-result.json` lists every copy. When a source uses a format that GREA cannot read, the result reports `UNITY_SOURCE_VERSION_UNSUPPORTED` with the Unity version and file format of the source.
 
 ## Recover C# code
 

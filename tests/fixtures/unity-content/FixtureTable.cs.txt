@@ -1,0 +1,23 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+public enum Rarity { Common, Rare = 5, Epic = 9 }
+[Serializable] public struct Cost { public int amount; public string currency; public long limit; }
+[Serializable] public class Row { public string id; public Rarity rarity; public Cost price; public Cost refund; public List<Cost> steps = new List<Cost>(); public Vector3 offset; public float[] weights; public bool sold; }
+public interface IEffect { }
+[Serializable] public class Damage : IEffect { public int power; public Cost cost; }
+[Serializable] public class Heal : IEffect { public float ratio; public string note; }
+
+public class FixtureTable : ScriptableObject
+{
+    public string title;
+    public List<Row> rows = new List<Row>();
+    public Row first;
+    public Cost total;
+    public byte[] blob;
+    public AnimationCurve curve;
+    public Gradient gradient;
+    public TextAsset text;
+    [SerializeReference] public List<IEffect> effects = new List<IEffect>();
+}

@@ -305,7 +305,7 @@ class Scan:
         self.webdata()
         self.unity_state = dict(classes=Counter(), bytes=Counter(), scripts={}, behaviours=Counter(), files={},
                                 bundlePaths=[], resources=[], versions=Counter(), platforms=Counter(), failures=[],
-                                levels=0, read=0, streams=Counter(), bundles=0, compression=Counter())
+                                levels=0, read=0, streams=Counter(), bundles=0, compression=Counter(), resourceSizes={})
         files = self.serialized_members()
         for location, data_or_member, joined in files:
             self.read_serialized(location, data_or_member)
@@ -313,8 +313,20 @@ class Scan:
             if member.head.startswith(b"UnityFS") or (member.name.lower().endswith(BUNDLE_SUFFIXES[:-1]) and member.size > 32
                                                       and member.read(8).startswith(b"UnityFS")):
                 self.read_bundle(member)
+        self.leave_out_unity_packages()
         self.il2cpp()
         self.managed()
+
+    def leave_out_unity_packages(self):
+        """Unity 6.7 ships Resources of its own packages in every Player, such as payment logos; they are not the game's."""
+        state = self.unity_state
+        own = {(file, target) for path, file, target, _ in state["resources"] if path.startswith("com.unity.")}
+        for file, target in own:
+            class_id = state["files"].get(file, {}).get(target)
+            if class_id is not None:
+                state["classes"][class_id] -= 1
+                state["bytes"][class_id] -= state["resourceSizes"].get(target, 0) if file == "resources.assets" else 0
+        state["resources"] = [row for row in state["resources"] if not row[0].startswith("com.unity.")]
 
     def webdata(self):
         """Members of WebGL data files (UnityWebData1.0), plain or gzip; brotli is left as a follow-up."""
@@ -428,6 +440,8 @@ class Scan:
                 except (ValueError, struct.error, IndexError):
                     pass
         state["files"][name] = objects
+        if name == "resources.assets" and not builtin:
+            state["resourceSizes"].update({path_id: size for path_id, _, _, size, _ in info.objects})
         if LEVEL.search(location.rsplit("!", 1)[-1]):
             state["levels"] += 1
         if not builtin:
@@ -917,7 +931,12 @@ class Scan:
                     breakdown={key: value for key, value in summary.items() if key != "obtainedFiles"})
 
     def code_metrics(self):
-        if "il2cpp" in self.facts:
+        if "il2cpp" in self.facts and self.facts["il2cpp"][0]["types"] is None:
+            info, location = self.facts["il2cpp"]
+            self.unknown("code.il2cpp", "code", "IL2CPP 托管代码（类型数）", "IL2CPP_METADATA_VERSION",
+                         f"global-metadata.dat 是第 {info['version']} 版，GREA 还不认识它的表，类型和方法数没有统计。",
+                         evidence=[self.cite(location, "il2cpp-metadata")])
+        elif "il2cpp" in self.facts:
             info, location = self.facts["il2cpp"]
             native = {abi: next((m.size for m in rows if m.name == "libil2cpp.so"), None) for abi, rows in self.abis.items()}
             exact = info["exact"]["types"] and info["exact"]["methods"]
