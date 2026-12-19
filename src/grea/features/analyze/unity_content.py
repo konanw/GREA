@@ -251,6 +251,18 @@ def plain_bundle_name(location):
     return HASH.sub("", PurePosixPath(name).stem).strip("_-") or PurePosixPath(name).stem
 
 
+class Stream:
+    """A .resS file beside Player data, as the library reads it: only the part of one picture at a time."""
+
+    def __init__(self, member):
+        self.member, self.Position = member, 0
+
+    def read_bytes(self, size):
+        with self.member.open() as source:
+            source.seek(self.Position)
+            return source.read(size)
+
+
 class Reader:
     def __init__(self, scan, revision=None):
         self.scan, self.revision = scan, revision
@@ -289,6 +301,9 @@ class Reader:
             self.opened.move_to_end(location)
             return self.opened[location]
         environment = load(bytes(self.sources[location]()), self.revision)
+        if location in self.loose:
+            for name, member in self.streams.items():
+                environment.register_cab(name, Stream(member))
         self.opened[location] = environment
         while len(self.opened) > OPEN_CONTAINERS:
             self.opened.popitem(last=False)
@@ -334,19 +349,6 @@ class Reader:
         except Exception:  # noqa: BLE001 - the library raises many kinds for one unreadable object
             self.content.failures[obj.type.name] += 1
             return None
-
-    def stream(self, picture):
-        """Pixels of a texture outside any bundle lie in a .resS file next to it, which is another member of the package."""
-        data = getattr(picture, "m_StreamData", None)
-        if data is None or not data.path:
-            return
-        member = self.streams.get(data.path.replace("\\", "/").rsplit("/", 1)[-1].lower())
-        if member is None:
-            return
-        with member.open() as source:
-            source.seek(data.offset)
-            picture.image_data = source.read(data.size)
-        data.path, data.size, data.offset = "", 0, 0
 
     def scenes(self, file):
         for obj in file.objects.values():
@@ -655,7 +657,6 @@ class File:
             try:
                 file = next(item for item in reader.open(location).assets if item.name == name)
                 picture = file.objects[path_id].read()
-                reader.stream(picture)
                 with contextlib.redirect_stdout(sys.stderr):
                     image = picture.image
                 out = io.BytesIO()
