@@ -2,6 +2,8 @@
 import os
 import stat
 import tempfile
+import threading
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -48,7 +50,7 @@ def test_file_is_closed_before_publication(tmp_path, monkeypatch, write, value, 
     assert list(tmp_path.iterdir()) == [target]
 
 
-@pytest.mark.parametrize("code, retries, succeeds", [(32, 1, True), (32, 3, False), (5, 0, False)])
+@pytest.mark.parametrize("code, retries, succeeds", [(32, 1, True), (32, 3, False), (5, 1, True), (5, 3, False), (19, 0, False)])
 def test_atomic_replace_retries_only_temporary_windows_sharing_errors(
     tmp_path, monkeypatch, code, retries, succeeds,
 ):
@@ -75,6 +77,27 @@ def test_atomic_replace_retries_only_temporary_windows_sharing_errors(
         assert target.read_bytes() == b"old contents"
     assert len(attempts) == retries + 1
     assert len(set(attempts)) == 1
+    assert list(tmp_path.iterdir()) == [target]
+
+
+def test_a_file_being_read_can_still_be_replaced(tmp_path):
+    # On Windows the replacement is refused while the reader has the file open; elsewhere it succeeds at once.
+    target = tmp_path / "state.json"
+    target.write_bytes(b"old")
+    opened = threading.Event()
+
+    def read():
+        with target.open("rb") as stream:
+            opened.set()
+            time.sleep(0.1)
+            assert stream.read() == b"old"
+
+    reader = threading.Thread(target=read)
+    reader.start()
+    opened.wait()
+    files.atomic_write(target, b"new", durable=True)
+    reader.join()
+    assert target.read_bytes() == b"new"
     assert list(tmp_path.iterdir()) == [target]
 
 

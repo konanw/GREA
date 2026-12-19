@@ -73,7 +73,8 @@ def atomic_write(path, content, *, durable=False):
                     os.replace(temporary, path)
                     return
                 except PermissionError as error:
-                    if getattr(error, 'winerror', None) != 32:
+                    # 32: another process holds the new file, 5: somebody is reading the file being replaced.
+                    if getattr(error, 'winerror', None) not in (5, 32):
                         raise
                     time.sleep(delay)
         os.replace(temporary, path)
