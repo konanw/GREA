@@ -11,5 +11,9 @@
   "tests/fixtures/unity-6000.7/pictures.bundle": "f255c58313f4d334178a260c425a396967a3321fd6a0333a641e36a77f43e3a1",
   "tests/fixtures/unity-content/unity-6000.6.bundle": "e65771327260e6e91e5f7f71852f0e545e3d2020526acc5c0938184e8398ff1e",
   "tests/fixtures/unity-content/unity-6000.7-lzma.bundle": "fac6b050d89e930db1e6141beb06f7c117f39f9acdc2ed3d9f5a913e4ad63f70",
-  "tests/fixtures/unity-content/unity-6000.7.bundle": "4a91509a03927e697a32e6775279e4bd5a9139b9e3e2fc9623fc32770f3eae68"
+  "tests/fixtures/unity-content/unity-6000.7.bundle": "4a91509a03927e697a32e6775279e4bd5a9139b9e3e2fc9623fc32770f3eae68",
+  "tests/fixtures/unity-interface/scene.bundle": "e942f043ba17a00e3a0222e95a07be20e40b91877d46e1a78ff79bb63049ec24",
+  "tests/fixtures/unity-interface/stripped.bundle": "3fb3eb769ff32e8ed03d4982c3ec234a5f6b083c470d2b7bfe6353aae7e8f320",
+  "tests/fixtures/unity-interface/typed.bundle": "f79bdac3da7cb9259a34bf88e385e1021ffabf83fbb2b690fae77bde22f89f23",
+  "tests/fixtures/unity-interface/untyped.bundle": "fcd99ea629d4ad4335ce9bc981d4e177451d12caa82a6a8a504225741806d8b6"
 }

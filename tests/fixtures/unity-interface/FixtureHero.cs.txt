@@ -1,0 +1,8 @@
+using UnityEngine;
+
+public class FixtureHero : ScriptableObject
+{
+    public string title;
+    public int star;
+    public float attack;
+}

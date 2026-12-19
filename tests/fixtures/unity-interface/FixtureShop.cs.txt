@@ -1,0 +1,10 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+[Serializable] public class ShopRow { public string goods_id; public string title; public int rmb; public Sprite icon; }
+
+public class FixtureShop : ScriptableObject
+{
+    public List<ShopRow> rows = new List<ShopRow>();
+}

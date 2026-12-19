@@ -171,8 +171,9 @@ class Gameplay(unittest.TestCase):
         receipt = grea("analyze", "gameplay-evidence", "--source", package, "--analysis", scan["result"]["analysis"],
                        "--output", self.root / "unity")
         self.assertIn(receipt["exit_code"], (1, 3), receipt)
-        self.assertIn("Unity 界面文字和图片", [row["item"] for row in receipt["result"].get("coverage", [])] or
-                      [row["item"] for row in json.loads(Path(receipt["result"]["gameplay"]).read_text(encoding="utf-8"))["coverage"]])
+        document = json.loads(Path(receipt["result"]["gameplay"]).read_text(encoding="utf-8"))
+        # The objects of this sample are empty; what could not be read is said, and the code strings are still there.
+        self.assertTrue(any("没有读出" in row["item"] for row in document["coverage"]), document["coverage"])
 
     def evidence(self):
         package, cache, screens, configs = samples.gameplay_game(self.root / "game")

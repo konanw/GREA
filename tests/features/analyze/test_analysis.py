@@ -205,6 +205,37 @@ class Packages(unittest.TestCase):
         self.assertEqual(text["reason"]["code"], "UNITY_OBJECT_CONTENT_NOT_READ")
         self.assertEqual(document["media"][0]["kind"], "icon")
 
+    def test_unity_minigame(self):
+        """Player data in a WebGL data file: block info at the end, and the engine's own resources are not the game's."""
+        document = self.scan(samples.unity_minigame(self.root / "game"))
+        engine = document["engine"]
+        self.assertEqual((engine["name"], engine["version"], engine["basis"]), ("Unity", "2022.3.16f1", "fact"))
+        self.assertNotIn("UNITY_FILES_UNREAD", [row["code"] for row in document["followUps"]])
+        self.assertEqual([(metric(document, id)["count"], metric(document, id)["basis"]) for id in ("scene", "image", "prefab")],
+                         [(1, "exact"), (1, "exact"), (1, "exact")])  # the bundle's address "1f" names a GameObject
+
+    def test_tuanjie_minigame(self):
+        document = self.scan(samples.unity_minigame(self.root / "game", unity="2022.3.61t9", signature=b"TuanjieWebData1.0\0"))
+        self.assertEqual((document["engine"]["name"], document["engine"]["version"]), ("团结引擎（Unity）", "2022.3.61t9"))
+        self.assertEqual(metric(document, "scene")["count"], 1)
+
+    def test_counts_with_unread_files_are_a_lower_bound(self):
+        document = self.scan(samples.unity_minigame(self.root / "game", damaged=True))
+        self.assertIn("UNITY_FILES_UNREAD", [row["code"] for row in document["followUps"]])
+        self.assertEqual((document["engine"]["version"], document["engine"]["basis"]), ("2022.3.15f1", "inference"))
+        for id in ("scene", "image", "prefab", "spine"):
+            row = metric(document, id)
+            self.assertEqual((row["basis"], row["confidence"]), ("estimate", "medium"), id)
+            self.assertIn("没有读出", row["method"])
+
+    def test_loose_files_of_unity_6000_7_are_recognised(self):
+        from grea.features.analyze.scan import _serialized_head
+
+        raw = samples.serialized([(1, 1, b"\0" * 8, -1)])
+        for version, known in ((22, True), (26, True), (24, False), (27, False)):
+            head = raw[:8] + version.to_bytes(4, "big") + raw[12:48]
+            self.assertEqual(_serialized_head(head, len(raw)), known, version)
+
     def test_cocos_apk(self):
         document = self.scan(samples.cocos_apk(self.root / "shop.apk"))
         engine = document["engine"]

@@ -64,8 +64,9 @@ def analysis_commands():
     parser.add_argument("--configs", metavar="DIR",
                         help="Plain config tables decoded by the project's own tools, one JSON file per table named after it")
     parser.add_argument("--output", required=True, help="New directory for gameplay-evidence.json and samples/")
-    command_help(parser, inputs=("Cocos Creator: Prefab and scene text, bundle pictures and code strings. Unity: string "
-                                 "literals of the code; give screenshots for the art.",
+    command_help(parser, inputs=("Cocos Creator and Unity: Prefab and scene text, bundle pictures, config tables and code strings. "
+                                 "Other engines: code strings and loose pictures; give screenshots for the art.",
+                                 "Unity objects are read with UnityPy, which the plugin installs on first use.",
                                  "Encoded configs are not decoded; their fields are taken from the code that reads them."),
                  effects=("Reads the package, the remote files, the screenshots and the plain configs where they are. Writes "
                           "gameplay-evidence.json and one contact sheet per art part below samples/.",),

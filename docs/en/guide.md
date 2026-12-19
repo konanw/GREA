@@ -93,7 +93,7 @@ uv run grea workflow analyze --source ./packages --remote ./gamecaches --output 
 
 The report also analyses the game's own code: the number and size of its classes, a list of systems derived from the class names, the network layer and the number of messages, the platform APIs and third-party libraries it calls, and the configs its code declares and downloads at run time (which of them the given material holds, and in what format). What the engine itself brings is named once, with the engine. The report states conclusions only; what was not covered is summed up at the end with the reason and the material that would cover it. How each conclusion was derived, and where its evidence is, stays in `analysis.json`.
 
-Unity and Cocos Creator are counted in full; LayaAir and Egret are only identified for now. Unity counts come from the object tables of the asset files without reading object contents, so the number of UI texts is unknown. An encrypted WeChat package stops with the command that decrypts it.
+Unity and Cocos Creator are counted in full; LayaAir and Egret are only identified for now. Unity counts come from the object tables of the asset files; when a file could not be read, they are marked as estimates. `scan-package` alone does not read object contents, so it reports the number of UI texts as unknown; the gameplay evidence below fills it in. Packages of the Tuanjie engine are recognised too. An encrypted WeChat package stops with the command that decrypts it.
 
 You can also run the two steps on their own, or add your analysis judgments to the report:
 
@@ -125,6 +125,8 @@ After the scan, `workflow analyze` also extracts the gameplay evidence: interfac
 ```sh
 uv run grea workflow analyze --source ./packages --remote ./gamecaches --screens ./screenshots --output outputs/game-analysis
 ```
+
+The contents of Unity bundles are read directly as well: uGUI and TextMeshPro text belongs to its Prefab or scene, an atlas is counted by the pictures cut from it, and configs are recognised in JSON and CSV text and in the ScriptableObjects of the game itself. What cannot be read is listed at the end of the report: binary or encoded configs appear with name and size only and need their plain form through `--configs`; bundles published without type information do not give the text of custom text components; pictures in the start data of the Tuanjie engine cannot be read yet. The first analysis of a Unity package installs UnityPy once from the network.
 
 The overall verdict, the play loop, content and systems, progression and the resource loop, monetization, the art style with image prompts, the comparison with competitors, and the strengths and weaknesses are judged by the analyst (a model or a person) following the `grea-analyze` skill, written to `judgments.json` and combined into the same report. Competitors need a web search, with every source and the date it was read; market figures without a source stay empty:
 
