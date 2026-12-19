@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import difflib
-from grea.host.files import lock_descriptor
+from grea.host.files import atomic_write, lock_descriptor
 from grea.host import interactive
 import hashlib
 import json
@@ -292,10 +292,7 @@ def _init_isolated_git(workspace: Path) -> None:
 
 def _atomic(path: Path, data: bytes) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(path.name + '.tmp')
-    with temporary.open('xb') as stream:
-        stream.write(data); stream.flush(); os.fsync(stream.fileno())
-    os.replace(temporary, path)
+    atomic_write(path, data, durable=True)
 
 
 def prepare(candidate_root: str | Path, selected_files: Iterable[str],
