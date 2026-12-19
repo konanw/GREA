@@ -12,9 +12,9 @@ ANDROID_NS = "http://schemas.android.com/apk/res/android"
 ATTRIBUTE_IDS = {0x01010003: "name", 0x01010001: "label", 0x01010002: "icon", 0x0101021B: "versionCode",
                  0x0101021C: "versionName", 0x0101020C: "minSdkVersion", 0x01010270: "targetSdkVersion",
                  0x0101001E: "screenOrientation", 0x01010024: "value", 0x01010025: "resource"}
-ORIENTATIONS = {0: "landscape", 1: "portrait", 4: "sensor", 6: "sensorLandscape", 7: "sensorPortrait",
+ORIENTATIONS = {0: "landscape", 1: "portrait", 2: "user", 3: "behind", 4: "sensor", 5: "nosensor", 6: "sensorLandscape", 7: "sensorPortrait",
                 8: "reverseLandscape", 9: "reversePortrait", 10: "fullSensor", 11: "userLandscape", 12: "userPortrait",
-                13: "fullUser", 14: "locked", -1: "unspecified"}
+                13: "fullUser", 14: "locked", -1: "unspecified", 0xFFFFFFFF: "unspecified"}
 COMPONENTS = ("activity", "activity-alias", "service", "receiver", "provider")
 
 
@@ -110,7 +110,7 @@ def manifest_facts(data):
             facts["components"].append(dict(kind=tag, name=current))
             if "screenOrientation" in attributes:
                 value = attributes["screenOrientation"]
-                facts["orientations"].append(ORIENTATIONS.get(value, value) if isinstance(value, int) else value)
+                facts["orientations"].append(str(ORIENTATIONS.get(value, value)))
         elif tag == "meta-data" and attributes.get("name"):
             facts["metaData"].append(str(attributes["name"]))
         elif tag == "category" and attributes.get("name") == "android.intent.category.LAUNCHER" and current:

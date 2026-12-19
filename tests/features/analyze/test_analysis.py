@@ -205,6 +205,10 @@ class Packages(unittest.TestCase):
         self.assertEqual(text["reason"]["code"], "UNITY_OBJECT_CONTENT_NOT_READ")
         self.assertEqual(document["media"][0]["kind"], "icon")
 
+    def test_orientations_of_every_kind_are_listed(self):
+        facts = android.manifest_facts(samples.manifest("org.example.a", orientations=(3, 5, 99)))
+        self.assertEqual(sorted(set(facts["orientations"])), ["99", "behind", "nosensor", "portrait"])
+
     def test_unity_minigame(self):
         """Player data in a WebGL data file: block info at the end, and the engine's own resources are not the game's."""
         document = self.scan(samples.unity_minigame(self.root / "game"))
