@@ -226,10 +226,16 @@
                   "encoded",
                   "binary",
                   "missing",
-                  "decoded"
+                  "decoded",
+                  "csv",
+                  "asset"
                 ]
               },
               "bytes": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "files": {
                 "type": "integer",
                 "minimum": 0
               },

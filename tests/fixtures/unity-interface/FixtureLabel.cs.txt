@@ -1,0 +1,7 @@
+using UnityEngine.UI;
+
+// Games often derive their own text component; the text stays in the inherited field.
+public class FixtureLabel : Text
+{
+    public string key;
+}

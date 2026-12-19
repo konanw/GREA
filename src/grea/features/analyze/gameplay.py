@@ -3,8 +3,8 @@ monetization and art, extracted the same way every time.
 
 ``extract`` reads the package (and the remote files given) a second time, beside the package analysis, and collects:
 
-- interface text: the strings of the Label, RichText and EditBox components of every Prefab and scene, and the
-  string literals of the game's own code that hold Chinese, Japanese or Korean text;
+- interface text: the strings of the text components of every Prefab and scene (Cocos Label, RichText and EditBox;
+  Unity through ``unity_content``), and the string literals of the game's own code that hold Chinese, Japanese or Korean text;
 - system terms: words of a shared table (``gameplay-terms.json``) found in that text, in class names, config names
   and asset paths, grouped as monetization, currency, progression, content, social, retention and meta;
 - configs: every declared table with its topic; fields, rows and sample rows of the readable ones, the fields the
@@ -453,6 +453,8 @@ class Extraction:
         self.pictures = {}       # part -> [(path, opener)]
         self.prefabs = []        # every Prefab path named in the bundle configs
         self.tables = []
+        self.unity_tables = []   # unity_content.Table rows
+        self.asset_source = "cocos-import"
 
     # texts ---------------------------------------------------------------------------------------------------------
 
@@ -510,6 +512,52 @@ class Extraction:
             self.coverage.append(dict(item="界面文字", reason="给出的材料里没有 Prefab 的 import 文件",
                                       need="用 --remote 给出远程资源缓存或 CDN 镜像"))
 
+    def unity(self, revision):
+        """Text, pictures and configs of the Unity objects; ``unity_content`` says how they are read."""
+        from . import unity_content
+
+        content = unity_content.read(self.scan, revision)
+        self.asset_source = "unity-object"
+        self.assets, self.prefabs, self.unity_tables = content.assets, content.prefabs, content.tables
+        for names in self.scan.unity_state["scripts"].values():
+            self.scan.token(names[0], "MonoScript")
+        used = {"spine": "character", "particles": "effect", "sprite": "ui"}
+        for name, opener, use in content.pictures:
+            part = part_of(name, self.terms["art"])
+            if use == "spine" and part == "effect" or part == "other":
+                part = used.get(use, part)
+            self.pictures.setdefault(part, []).append((name, opener))
+        if content.unread:
+            self.coverage.append(dict(item=f"界面文字、图片和配置（{sum(content.unread.values())} 个 Unity 文件没有读出）",
+                                      reason="；".join(f"{reason}：{count} 个" for reason, count in content.unread.most_common(4)),
+                                      need="文件损坏或加密时给出完整的明文文件"))
+        if content.untyped:
+            self.coverage.append(dict(item=f"界面文字（{sum(content.untyped.values())} 个文字组件）",
+                                      reason="发布包里没有这些组件的字段信息，按标准布局也读不出",
+                                      need="给出这个游戏带类型信息的资源包，或用 --screens 给出截图"))
+        if content.unknown:
+            self.limitations.append(f"{content.unknown} 个游戏自己的脚本组件在包里没有字段信息；其中如果有自定义的文字组件，它的文字没有计入。")
+        if missed := content.failures.pop("Texture2D", 0) + content.failures.pop("Sprite", 0):
+            self.coverage.append(dict(item=f"包内图片（{missed} 张）", reason="没有类型信息，图片字段和这个引擎版本的标准布局不同，多见于团结引擎",
+                                      need="用 --screens 给出截图，或给出这个游戏带类型信息的资源包"))
+        if content.failures:
+            self.limitations.append("这些 Unity 对象读不出，没有计入：" + "、".join(
+                f"{name} {count} 个" for name, count in content.failures.most_common(6)) + "。")
+        if content.empty_textures:
+            self.limitations.append(f"{content.empty_textures} 张贴图在包里没有像素数据，内容由游戏另行加载，没有计入美术统计。")
+        self.undecoded = content.undecoded
+
+    def unity_config_rows(self, plain):
+        """(name, row, value) of the config tables found in the Unity objects."""
+        for table in self.unity_tables:
+            if table.name in plain:
+                continue
+            row = dict(name=table.name, topic="other", format=table.format, bytes=table.bytes,
+                       evidence=[self.cite(table.location, "unity-object")])
+            if table.files > 1:
+                row["files"] = table.files
+            yield table.name, row, table.value
+
     def code(self):
         """String literals with CJK text in the game's own code (script sources and IL2CPP or .NET string literals)."""
         seen = set()
@@ -565,12 +613,15 @@ class Extraction:
                     names.append(item["path"].rsplit("/", 1)[-1])
                     obtained.setdefault(item["path"].rsplit("/", 1)[-1], dict(format=item.get("format") or "missing",
                                                                               url=f"{bundle['name']}/{item['path']}", bytes=item.get("bytes")))
+        for name, row, value in self.unity_config_rows(plain):
+            yield self.described(name, self.named(row), value)
+        binary = [table for table in self.unity_tables if table.format == "binary" and table.name not in plain]
+        if binary:
+            self.coverage.append(dict(item=f"配置表内容（{sum(table.files for table in binary)} 个二进制文本资源）",
+                                      reason="内容是二进制或编码过的，GREA 不解码",
+                                      need="用项目自己的工具解出明文，以 --configs 目录（每表一个 JSON）给出"))
         for name in names:
-            row = dict(name=name, topic="other", format="missing")
-            terms = self.match_name(name)
-            if terms:
-                row["terms"] = terms
-                row["topic"] = self.groups[terms[0]]
+            row = self.named(dict(name=name, topic="other", format="missing"))
             source = obtained.get(name)
             value = None
             if name in plain:
@@ -593,31 +644,41 @@ class Extraction:
                         value = None
             else:
                 row["evidence"] = [self.cite(f"code#{name}", "config-declaration")]
-            sheets = table_sheets(value) if value is not None else []
-            rows = [item for _, part, _ in sheets for item in part]
-            if rows:
-                keys = Counter(key for _, part, _ in sheets for item in part[:500] for key in item)
-                row["rows"] = len(rows)
-                if len(sheets) > 1:
-                    row["sheets"] = len(sheets)
-                row["fields"] = [str(key) for key, _ in keys.most_common(40)]
-                row["fieldsFrom"] = "table"
-                row["sample"] = [{str(k): short(v) for k, v in list(item.items())[:12]} for item in rows[:BUDGET["sample_rows"]]]
-                self.tables.append((name, sheets, row))
-                strings = [clean(v) for item in rows for v in item.values() if isinstance(v, str) and CJK.search(v)]
-                self.data_texts += len(strings)
-                self.data_strings += [(text, f"config#{name}") for text in dict.fromkeys(strings)][:20000]
-            elif row["format"] in ("encoded", "binary", "missing") and getattr(self, "game_text", None):
-                fields = code_fields(name, self.game_text)
-                if fields:
-                    row["fields"] = fields
-                    row["fieldsFrom"] = "code"
-            yield row
+            yield self.described(name, row, value)
         encoded = [name for name in names if (obtained.get(name) or {}).get("format") == "encoded" and name not in plain]
         if encoded:
             self.coverage.append(dict(item=f"配置表内容（{len(encoded)} 张编码过）",
                                       reason="表是编码过的，GREA 不解码；字段取自代码里读取它们的地方",
                                       need="用项目自己的工具解出明文，以 --configs 目录（每表一个 JSON）给出"))
+
+    def named(self, row):
+        """The row with the systems its name stands for."""
+        if terms := self.match_name(row["name"]):
+            row["terms"] = terms
+            row["topic"] = self.groups[terms[0]]
+        return row
+
+    def described(self, name, row, value):
+        """The row with the fields, the row count and sample rows of its content, or the fields the code reads from it."""
+        sheets = table_sheets(value) if value is not None else []
+        rows = [item for _, part, _ in sheets for item in part]
+        if rows:
+            keys = Counter(key for _, part, _ in sheets for item in part[:500] for key in item)
+            row["rows"] = len(rows)
+            if len(sheets) > 1:
+                row["sheets"] = len(sheets)
+            row["fields"] = [str(key) for key, _ in keys.most_common(40)]
+            row["fieldsFrom"] = "table"
+            row["sample"] = [{str(k): short(v) for k, v in list(item.items())[:12]} for item in rows[:BUDGET["sample_rows"]]]
+            self.tables.append((name, sheets, row))
+            strings = [clean(v) for item in rows for v in item.values() if isinstance(v, str) and CJK.search(v)]
+            self.data_texts += len(strings)
+            self.data_strings += [(text, f"config#{name}") for text in dict.fromkeys(strings)][:20000]
+        elif row["format"] in ("encoded", "binary", "missing") and getattr(self, "game_text", None):
+            if fields := code_fields(name, self.game_text):
+                row["fields"] = fields
+                row["fieldsFrom"] = "code"
+        return row
 
     # terms -----------------------------------------------------------------------------------------------------------
 
@@ -660,8 +721,9 @@ def metadata_strings(raw):
     return list(dict.fromkeys(clean(run) for run in runs if CJK.search(run)))[:BUDGET["code_strings"]]
 
 
-def extract(source, analysis, remote=(), screens=(), configs=None, output=None):
-    """The gameplay evidence document; contact sheets go below ``output``/samples when it is given."""
+def extract(source, analysis, remote=(), screens=(), configs=None, output=None, unity_reader=None):
+    """The gameplay evidence document; contact sheets go below ``output``/samples when it is given. ``unity_reader`` is
+    the reason why Unity objects cannot be read here, or None."""
     from .scan import Scan, directory_digest
 
     terms = load_terms()
@@ -674,8 +736,7 @@ def extract(source, analysis, remote=(), screens=(), configs=None, output=None):
         scan.scripts()
         engine = (analysis or {}).get("engine", {}).get("value") or "unknown"
         if scan.unity_marked():
-            scan.il2cpp()
-            scan.managed()
+            scan.unity()
         else:
             scan.cocos()
             scan.game()
@@ -684,8 +745,12 @@ def extract(source, analysis, remote=(), screens=(), configs=None, output=None):
         if not scan.unity_marked() and scan.facts.get("cocos"):
             work.cocos()
         elif scan.unity_marked():
-            work.coverage.append(dict(item="Unity 界面文字和图片", reason="Prefab 和纹理在序列化资源里，本命令只读代码里的字符串",
-                                      need="转成工程后用 --project 截图，或用 --screens 给出截图"))
+            if unity_reader is None:
+                version = (analysis or {}).get("engine", {}).get("version")
+                work.unity(version if re.match(r"\d+\.\d+\.\d+", version or "") else None)
+            else:
+                work.coverage.append(dict(item="界面文字、图片和配置（Unity 资源内容）", reason=unity_reader,
+                                          need="联网安装一次 UnityPy 后重新运行，或用 --screens 给出截图"))
         work.code()
         for member in package.members:  # loose pictures of engines without bundles (Laya, Egret, plain folders)
             if member.name.lower().endswith(IMAGES) and "/native/" not in "/" + member.path:
@@ -711,7 +776,7 @@ def assemble(work, tables, classes, screens, output, evidence, terms):
         unique.update(texts)
         if texts and len(by_asset) < BUDGET["assets"]:
             by_asset.append(dict(asset=path, kind=kind, texts=list(dict.fromkeys(texts))[:BUDGET["texts_per_asset"]],
-                                 evidence=[cite(location, "cocos-import", path)]))
+                                 evidence=[cite(location, work.asset_source, path)]))
     all_texts = ([(text, row["asset"]) for row in by_asset for text in row["texts"]] + list(work.code_strings)
                  + list(work.data_strings))
     for text, where in all_texts:
@@ -839,7 +904,7 @@ def assemble(work, tables, classes, screens, output, evidence, terms):
                                evidence=[cite(f"texts#第{number}{unit}", "interface-text")]))
     prefabs = list(dict.fromkeys(work.prefabs))
     if prefabs:
-        counts.append(dict(id="prefabs", label="Prefab", count=len(prefabs), method="资源包配置里的 Prefab 路径",
+        counts.append(dict(id="prefabs", label="Prefab", count=len(prefabs), method="资源包和 Resources 清单里的 Prefab" if work.asset_source == "unity-object" else "资源包配置里的 Prefab 路径",
                            evidence=[cite("bundles#paths", "bundle-config")]))
     modes = []
     for row in terms["systems"]:
@@ -877,6 +942,8 @@ def assemble(work, tables, classes, screens, output, evidence, terms):
     blank = sum(row.get("placeholders", 0) for row in parts)
     if blank:
         work.limitations.append(f"抽样时遇到 {blank} 张 1×1 或 2×2 的空白占位图（给出的材料里没有原图），没有计入美术统计。")
+    if undecoded := sum(getattr(work, "undecoded", {}).values()):
+        work.limitations.append(f"抽样时有 {undecoded} 张图片解不开，用同类的下一张代替。")
     if not parts:
         work.coverage.append(dict(item="包内图片的美术统计", reason="给出的材料里没有能读的图片",
                                   need="用 --remote 给出远程资源，或用 --screens 给出截图"))

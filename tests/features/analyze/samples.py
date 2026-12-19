@@ -237,8 +237,9 @@ def lz4_literals(data):
     return token + extra + data
 
 
-def unityfs(nodes, *, unity="2022.3.0f1", compression=2):
-    """A UnityFS container of ``nodes`` [(path, data, flags)], one block per node."""
+def unityfs(nodes, *, unity="2022.3.0f1", compression=2, at_end=False):
+    """A UnityFS container of ``nodes`` [(path, data, flags)], one block per node; ``at_end`` puts the block info last,
+    as Player data (data.unity3d) does."""
     blocks, data, table = [], b"", []
     offset = 0
     for path, blob, flags in nodes:
@@ -250,10 +251,37 @@ def unityfs(nodes, *, unity="2022.3.0f1", compression=2):
     info = bytes(16) + struct.pack(">i", len(blocks)) + b"".join(blocks) + struct.pack(">i", len(table)) + b"".join(table)
     head = b"UnityFS\0" + struct.pack(">I", 8) + b"5.x.x\0" + unity.encode() + b"\0"
     size_at = len(head)
-    head += struct.pack(">qIII", 0, len(info), len(info), 0x40)
+    head += struct.pack(">qIII", 0, len(info), len(info), 0xC0 if at_end else 0x40)
     head += b"\0" * (-len(head) % 16)
-    whole = head + info + data
+    whole = head + (data + info if at_end else info + data)
     return whole[:size_at] + struct.pack(">q", len(whole)) + whole[size_at + 8:]
+
+
+def web_data(files, *, signature=b"UnityWebData1.0\0"):
+    """A WebGL data file of ``files`` {name: bytes}."""
+    head = len(signature) + 4 + sum(12 + len(name.encode()) for name in files)
+    table, body = signature + struct.pack("<I", head), b""
+    for name, blob in files.items():
+        table += struct.pack("<III", head + len(body), len(blob), len(name.encode())) + name.encode()
+        body += blob
+    return table + body
+
+
+def unity_minigame(folder, *, unity="2022.3.16f1", signature=b"UnityWebData1.0\0", damaged=False):
+    """A folder as a mini game caches it: the Player data in a WebGL data file, and one bundle beside it."""
+    folder.mkdir(parents=True)
+    level = serialized([(1, 1, b"\0" * 16, -1)], unity=unity, platform=20)
+    shared = serialized([(1, 28, b"\1" * 40, -1)], unity=unity, platform=20)
+    builtin = serialized([(1, 28, b"\1" * 40, -1)], unity="2022.3.15f1", platform=20)
+    player = unityfs([("level0", level, 4), ("sharedassets0.assets", shared, 4), ("Resources/unity_default_resources", builtin, 4)],
+                     unity=unity, at_end=True)
+    if damaged:
+        player = player[:-8]
+    (folder / "0123.webgl.data.unityweb.bin").write_bytes(web_data(
+        {"data.unity3d": player, "Resources/unity default resources": builtin}, signature=signature))
+    prefab = serialized([(1, 142, asset_bundle([("1f", 2)]), -1), (2, 1, b"\0" * 8, -1)], unity="0.0.0", platform=20)
+    (folder / "ui.bundle").write_bytes(unityfs([("CAB-ui", prefab, 4)], unity="0.0.0"))
+    return folder
 
 
 def metadata_v29(names, *, types=3, methods=5, literals=4, data=b""):

@@ -1,0 +1,104 @@
+using System;
+using System.IO;
+using System.Linq;
+using TMPro;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEditor.U2D;
+using UnityEngine;
+using UnityEngine.U2D;
+using UnityEngine.UI;
+
+public static class BuildInterface
+{
+    const string Folder = "Assets/Fixture/";
+
+    static void Picture(string name, int width, int height, Color32 colour, TextureImporterType type)
+    {
+        var texture = new Texture2D(width, height, TextureFormat.RGBA32, false);
+        texture.SetPixels32(Enumerable.Range(0, width * height).Select(i => (i % width) < 2 ? new Color32(255, 255, 255, 255) : colour).ToArray());
+        File.WriteAllBytes(Folder + name, texture.EncodeToPNG());
+        AssetDatabase.ImportAsset(Folder + name);
+        var importer = (TextureImporter)AssetImporter.GetAtPath(Folder + name);
+        importer.textureType = type; importer.mipmapEnabled = false; importer.npotScale = TextureImporterNPOTScale.None;
+        importer.textureCompression = TextureImporterCompression.Uncompressed;
+        if (type == TextureImporterType.Sprite) importer.spriteImportMode = SpriteImportMode.Single;
+        importer.SaveAndReimport();
+    }
+
+    static T Asset<T>(string name) where T : UnityEngine.Object => AssetDatabase.LoadAssetAtPath<T>(Folder + name);
+
+    static GameObject Child(GameObject parent, string name, params Type[] parts)
+    {
+        var child = new GameObject(name, parts); child.transform.SetParent(parent.transform, false); return child;
+    }
+
+    static GameObject Window()
+    {
+        var window = new GameObject("ShopWindow", typeof(RectTransform), typeof(Canvas));
+        var body = Child(window, "Body", typeof(RectTransform));
+        Child(body, "Title", typeof(RectTransform)).AddComponent<Text>().text = "每日商店";
+        Child(body, "Hint", typeof(RectTransform)).AddComponent<FixtureLabel>().text = "首充送豪华礼包";
+        Child(body, "Price", typeof(RectTransform)).AddComponent<TextMeshProUGUI>().text = "仅需 6 元";
+        Child(body, "Icon", typeof(RectTransform)).AddComponent<Image>().sprite = Asset<Sprite>("gem.png");
+        return window;
+    }
+
+    static void Content()
+    {
+        Picture("gem.png", 24, 16, new Color32(30, 120, 240, 255), TextureImporterType.Sprite);
+        Picture("coin.png", 16, 20, new Color32(240, 200, 30, 255), TextureImporterType.Sprite);
+        Picture("spark.png", 8, 8, new Color32(250, 80, 20, 255), TextureImporterType.Default);
+        Picture("bump.png", 8, 8, new Color32(128, 128, 255, 255), TextureImporterType.NormalMap);
+        File.WriteAllText(Folder + "item.csv", "编号,名称,数量\nint,string,int\nid,name,count\n1,木剑,3\n2,药水,20\n");
+        File.WriteAllText(Folder + "level.json", "{\"1\": {\"name\": \"第 1 关\", \"power\": 100}, \"2\": {\"name\": \"第 2 关\", \"power\": 180}}");
+        for (int i = 1; i <= 12; i++) File.WriteAllBytes(Folder + $"wave{i}.bytes", new byte[] { 255, 0, 200, (byte)i, 250, 251 });
+        AssetDatabase.Refresh();
+        var atlas = new SpriteAtlas();
+        atlas.SetPackingSettings(new SpriteAtlasPackingSettings { enableRotation = false, enableTightPacking = false, padding = 2 });
+        atlas.SetPlatformSettings(new TextureImporterPlatformSettings { name = "DefaultTexturePlatform", textureCompression = TextureImporterCompression.Uncompressed, format = TextureImporterFormat.Automatic, maxTextureSize = 256 });
+        atlas.Add(new UnityEngine.Object[] { Asset<Texture2D>("gem.png"), Asset<Texture2D>("coin.png") });
+        AssetDatabase.CreateAsset(atlas, Folder + "shop.spriteatlas");
+        var shop = ScriptableObject.CreateInstance<FixtureShop>();
+        shop.rows.Add(new ShopRow { goods_id = "pack-1", title = "首充礼包", rmb = 6, icon = Asset<Sprite>("gem.png") });
+        shop.rows.Add(new ShopRow { goods_id = "pack-2", title = "月卡", rmb = 30, icon = Asset<Sprite>("coin.png") });
+        AssetDatabase.CreateAsset(shop, Folder + "RechargeTable.asset");
+        for (int i = 1; i <= 3; i++)
+        {
+            var hero = ScriptableObject.CreateInstance<FixtureHero>(); hero.title = "英雄" + i; hero.star = i; hero.attack = i * 10.5f;
+            AssetDatabase.CreateAsset(hero, Folder + $"Hero{i}.asset");
+        }
+        var window = Window(); PrefabUtility.SaveAsPrefabAsset(window, Folder + "ShopWindow.prefab"); UnityEngine.Object.DestroyImmediate(window);
+        var material = new Material(Shader.Find("UI/Default")) { mainTexture = Asset<Texture2D>("spark.png") };
+        AssetDatabase.CreateAsset(material, Folder + "Spark.mat");
+        var burst = new GameObject("Burst", typeof(ParticleSystem)); burst.GetComponent<ParticleSystemRenderer>().sharedMaterial = material;
+        PrefabUtility.SaveAsPrefabAsset(burst, Folder + "Burst.prefab"); UnityEngine.Object.DestroyImmediate(burst);
+        var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        Window().name = "Login";
+        EditorSceneManager.SaveScene(scene, Folder + "Start.unity");
+        EditorSettings.spritePackerMode = SpritePackerMode.SpriteAtlasV2;
+        AssetDatabase.SaveAssets(); AssetDatabase.Refresh();
+    }
+
+    static void Bundle(string name, BuildAssetBundleOptions options, AssetBundleBuild build)
+    {
+        var output = Path.Combine(Directory.GetCurrentDirectory(), "Bundles", name);
+        Directory.CreateDirectory(output);
+        build.assetBundleName = name + ".bundle";
+        if (BuildPipeline.BuildAssetBundles(output, new[] { build }, options | BuildAssetBundleOptions.ForceRebuildAssetBundle, BuildTarget.StandaloneOSX) == null)
+            throw new Exception("bundle " + name);
+    }
+
+    public static void Build()
+    {
+        Content();
+        var names = new[] { "ShopWindow.prefab", "Burst.prefab", "shop.spriteatlas", "gem.png", "coin.png", "bump.png", "item.csv", "level.json", "RechargeTable.asset" }
+            .Concat(Enumerable.Range(1, 3).Select(i => $"Hero{i}.asset")).Concat(Enumerable.Range(1, 12).Select(i => $"wave{i}.bytes")).ToArray();
+        var assets = names.Select(name => Folder + name).ToArray();
+        Bundle("typed", BuildAssetBundleOptions.None, new AssetBundleBuild { assetNames = assets });
+        // Shortened addresses and no engine version, as some published games ship their bundles.
+        Bundle("stripped", BuildAssetBundleOptions.AssetBundleStripUnityVersion, new AssetBundleBuild { assetNames = assets, addressableNames = assets.Select((_, i) => i.ToString("x")).ToArray() });
+        Bundle("untyped", BuildAssetBundleOptions.DisableWriteTypeTree, new AssetBundleBuild { assetNames = new[] { Folder + "ShopWindow.prefab" } });
+        Bundle("scene", BuildAssetBundleOptions.None, new AssetBundleBuild { assetNames = new[] { Folder + "Start.unity" } });
+    }
+}

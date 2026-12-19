@@ -312,7 +312,8 @@ Extract the evidence for gameplay, progression, monetization and art analysis: i
 
 **输入产物**
 
-- Cocos Creator: Prefab and scene text, bundle pictures and code strings. Unity: string literals of the code; give screenshots for the art.
+- Cocos Creator and Unity: Prefab and scene text, bundle pictures, config tables and code strings. Other engines: code strings and loose pictures; give screenshots for the art.
+- Unity objects are read with UnityPy, which the plugin installs on first use.
 - Encoded configs are not decoded; their fields are taken from the code that reads them.
 
 **副作用**

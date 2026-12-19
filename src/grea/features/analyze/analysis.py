@@ -5,7 +5,9 @@ from pathlib import Path
 
 from jsonschema import Draft202012Validator
 
+from grea.common import GreaError
 from grea.contracts.analysis import CONTRACT, DOCUMENT, EXIT
+from grea.features import unitypy_commands
 from grea.kernel.errors import fail
 from grea.kernel.io import load, new_output, read, sha
 
@@ -64,8 +66,20 @@ def gameplay_evidence(args):
         fail("CONFIGS_MISSING", str(configs), "--configs needs an existing folder of JSON tables")
     if not source.exists():
         fail("SOURCE_MISSING", str(source), "The package does not exist")
+    unity_reader = None
+    if analysis["engine"].get("value") == "unity":
+        # Only Unity packages need UnityPy, which the plugin keeps in an environment of its own.
+        done = None
+        try:
+            done = unitypy_commands.run_managed("analyze", "gameplay-evidence", _arguments(args))
+        except GreaError as error:
+            unity_reader = f"读取 Unity 对象需要的 UnityPy 没有装上（{error.code}）"
+        if done and done.error:
+            raise GreaError(done.error.get("code", "UNITY_READER_FAILED"), done.error.get("message", ""), details=done.error.get("details"))
+        if done:
+            return done.value, done.exit_code
     output = new_output(args.output, [source, path, *screens, *([configs] if configs else [])])
-    document = extract(source, analysis, remote=remote, screens=screens, configs=configs, output=output)
+    document = extract(source, analysis, remote=remote, screens=screens, configs=configs, output=output, unity_reader=unity_reader)
     document["source"]["analysisSha256"] = sha(path.read_bytes())
     Draft202012Validator(EVIDENCE_DOCUMENT).validate(document)
     target = output / "gameplay-evidence.json"
@@ -79,6 +93,15 @@ def gameplay_evidence(args):
                   next=["grea", "analyze", "report", "--analysis", str(path), "--gameplay", str(target), "--judgments",
                         "JUDGMENTS.json", "--output", str(output.parent / (output.name + "-report"))])
     return result, {"ok": 0, "partial": 1, "not_checked": 3}[document["status"]]
+
+
+def _arguments(args):
+    """The command line of one gameplay-evidence run."""
+    raw = ["--source", args.source, "--analysis", args.analysis, "--output", args.output]
+    for flag, values in (("--remote", args.remote), ("--screens", args.screens), ("--configs", [args.configs] if args.configs else None)):
+        for value in values or ():
+            raw += [flag, value]
+    return [str(value) for value in raw]
 
 
 def animation_previews(args):

@@ -48,7 +48,12 @@ def _managed(arguments):
 
 def delegate(module, name, raw):
     """CommandResult of the managed run, or None when the command runs in this process."""
-    if (module, name) not in COMMANDS or _runs_here():
+    return run_managed(module, name, raw) if (module, name) in COMMANDS else None
+
+
+def run_managed(module, name, raw):
+    """As ``delegate``, for a command that needs UnityPy only for some inputs and finds that out itself."""
+    if _runs_here():
         return None
     from grea.contracts.command import CommandResult
 

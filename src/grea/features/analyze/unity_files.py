@@ -27,6 +27,24 @@ CLASSES = {1: "GameObject", 4: "Transform", 21: "Material", 28: "Texture2D", 43:
 MAX_METADATA = 256 * 1024 * 1024
 
 
+WEB_DATA = (b"UnityWebData1.0\0", b"TuanjieWebData1.0\0")  # Tuanjie is Unity's edition for China
+
+
+def web_data(data):
+    """[(name, bytes)] of the files in a WebGL data file, or None when it is none."""
+    signature = next((item for item in WEB_DATA if data.startswith(item)), None)
+    if signature is None:
+        return None
+    at = len(signature)
+    header = struct.unpack_from("<I", data, at)[0]
+    at, rows = at + 4, []
+    while at < header:
+        offset, size, length = struct.unpack_from("<III", data, at)
+        rows.append((data[at + 12:at + 12 + length].decode("utf-8", errors="replace"), data[offset:offset + size]))
+        at += 12 + length
+    return rows
+
+
 class Reader:
     def __init__(self, data, at=0, big=False):
         self.data, self.at, self.order = data, at, ">" if big else "<"
@@ -188,14 +206,16 @@ def bundle(read):
         raise ValueError(f"unsupported UnityFS format {version}")
     r.cstring()
     unity = r.cstring()
-    r.i64()
+    size = r.i64()
     compressed, uncompressed, flags = r.u32(), r.u32(), r.u32()
     if version >= 7:
         r.align(16)
-    if flags & 0x80:
-        raise ValueError("block info at the end of the file is not supported")
-    info = _decompress(flags & 0x3F, read(r.at, compressed), uncompressed)
-    data_offset = r.at + compressed
+    at_end = flags & 0x80  # Player data (data.unity3d) keeps its block info behind the blocks
+    info = read(size - compressed if at_end else r.at, compressed)
+    if len(info) != compressed:
+        raise ValueError("the container is cut short")
+    info = _decompress(flags & 0x3F, info, uncompressed)
+    data_offset = r.at + (0 if at_end else compressed)
     if flags & 0x200:
         data_offset = (data_offset + 15) // 16 * 16
     b = Reader(info, 16, big=True)

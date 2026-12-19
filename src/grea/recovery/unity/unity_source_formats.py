@@ -1,9 +1,11 @@
 """Unity source format support: the reader's limits, plain unsupported-version errors, provider-compatible inputs."""
 import contextlib
 import json
+import os
 import re
 import subprocess
 import sys
+import warnings
 from pathlib import Path
 
 if not __package__:
@@ -26,6 +28,8 @@ NEWEST_VERIFIED_REVISION = (6000, 7)
 MAX_INPUT = 128 * 1024 * 1024
 UNSUPPORTED_EXIT = 3
 # UnityPy raises these when a type tree blob uses a layout it does not know.
+# Names the engine version of files that were built without it (BuildAssetBundleOptions.AssetBundleStripUnityVersion).
+REVISION_VARIABLE = 'GREA_UNITY_VERSION'
 TYPE_TREE_MARKERS = ('type tree blob magic', 'type tree format version', 'iterative unpacking requires a buffer')
 
 
@@ -74,8 +78,9 @@ def container_facts(raw):
             _, offset = _string(raw, offset + 4)
             revision, _ = _string(raw, offset)
             return dict(container=signature[:-1].decode(), bundleFormat=bundle_format, unityRevision=revision or None)
-    if raw.startswith(b'UnityWebData1.0\0'):
-        return dict(container='UnityWebData1.0')
+    for signature in (b'UnityWebData1.0\0', b'TuanjieWebData1.0\0'):
+        if raw.startswith(signature):
+            return dict(container=signature[:-1].decode())
     return dict(container='serialized')
 
 
@@ -120,8 +125,28 @@ def _open(raw):
     return env
 
 
-def load(raw):
-    """UnityPy.load for source bytes or a source path. A format the reader does not know raises UnsupportedUnitySource."""
+@contextlib.contextmanager
+def _assume_revision(revision):
+    """UnityPy needs an engine version for files that record none."""
+    import UnityPy
+    before = UnityPy.config.FALLBACK_UNITY_VERSION
+    UnityPy.config.FALLBACK_UNITY_VERSION = revision
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter('ignore', UnityPy.exceptions.UnityVersionFallbackWarning)
+            yield
+    finally:
+        UnityPy.config.FALLBACK_UNITY_VERSION = before
+
+
+def load(raw, revision=None):
+    """UnityPy.load for source bytes or a source path. A format the reader does not know raises UnsupportedUnitySource.
+
+    ``revision``, or the environment variable GREA_UNITY_VERSION, is the engine version of files that record none.
+    """
+    revision = revision or os.environ.get(REVISION_VARIABLE) or None
+    if revision and not revision_key(revision):
+        raise ValueError('Not a Unity version: ' + revision + '; write it like 2022.3.16f1')
     if isinstance(raw, (str, Path)):
         with open(raw, 'rb') as stream:
             facts = container_facts(stream.read(256))
@@ -132,11 +157,14 @@ def load(raw):
         raise UnsupportedUnitySource(facts, 'the bundle uses a newer UnityFS format')
     try:
         # UnityPy prints parse failures; keep them off a command's JSON output.
-        with contextlib.redirect_stdout(sys.stderr):
+        with contextlib.redirect_stdout(sys.stderr), _assume_revision(revision):
             env = _open(raw)
     except unity_67_source.LayoutErrors as error:
         raise UnsupportedUnitySource(facts, 'the file is damaged or laid out in a way GREA has not verified: ' + str(error)) from error
     except Exception as error:
+        if type(error).__name__ == 'UnityVersionFallbackError':
+            raise UnsupportedUnitySource(facts, 'the file was built without its engine version; set ' + REVISION_VARIABLE
+                                         + ' to the version of the game, such as 2022.3.16f1') from error
         key = revision_key(facts.get('unityRevision'))
         if (key and key > NEWEST_VERIFIED_REVISION) or any(m in str(error) for m in TYPE_TREE_MARKERS):
             detail = type(error).__name__ + (': ' + str(error).splitlines()[0][:200] if str(error) else '')

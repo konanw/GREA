@@ -29,7 +29,7 @@ TEXT_FILE, TEXT_TOTAL = 32 * 1024 ** 2, 512 * 1024 ** 2
 SERIALIZED_READ = 512 * 1024 ** 2
 BUNDLE_SUFFIXES = (".unity3d", ".ab", ".assetbundle", ".bundle", ".assets", ".unityweb", ".data", ".bytes", "")
 NOT_SERIALIZED = (".json", ".config", ".ress", ".resource", ".txt", ".xml", ".dll", ".dat", ".so", ".manifest")
-BUILTIN = ("unity default resources", "unity_builtin_extra")
+BUILTIN = ("unity default resources", "unity_default_resources", "unity_builtin_extra")
 LEVEL = re.compile(r"(^|/)level\d+$")
 SPLIT = re.compile(r"\.split(\d+)$")
 LOCALE = re.compile(r"^(?:[a-z]{2}|[a-z]{2}[-_][A-Za-z]{2,4})$")
@@ -62,7 +62,7 @@ NEEDS = {"COCOS_BUNDLES_REMOTE": "用 --remote 给出远程资源缓存（微信
          "COCOS_BUNDLES_MISSING": "给出含资源包配置（config.json）的完整包或远程资源",
          "TEXT_NEEDS_IMPORTS": "给出含 Prefab import 文件的 CDN 镜像（--remote）",
          "PROTOCOL_NOT_FOUND": "给出协议定义、抓包记录或带消息号的游戏代码",
-         "UNITY_OBJECT_CONTENT_NOT_READ": "需要读取对象内容，后续版本用 UnityPy 实现",
+         "UNITY_OBJECT_CONTENT_NOT_READ": "运行 grea analyze gameplay-evidence，它读取界面文字并关联到 Prefab 和场景",
          "ENGINE_IDENTIFY_ONLY": "这个引擎的资源计数尚未实现",
          "MINIGAME_FIELD_MISSING": "从小游戏发布平台核对",
          "PACKAGES_ENCRYPTED": "用 grea source decrypt-v1mmwx-wxapkg 解密后重新分析",
@@ -304,7 +304,7 @@ class Scan:
     def unity(self):
         self.webdata()
         self.unity_state = dict(classes=Counter(), bytes=Counter(), scripts={}, behaviours=Counter(), files={},
-                                bundlePaths=[], resources=[], versions=Counter(), platforms=Counter(), failures=[],
+                                bundlePaths=[], bundlePrefabs={}, resources=[], versions=Counter(), builtinVersions=Counter(), platforms=Counter(), failures=[],
                                 levels=0, read=0, streams=Counter(), bundles=0, compression=Counter(), resourceSizes={})
         files = self.serialized_members()
         for location, data_or_member, joined in files:
@@ -329,16 +329,16 @@ class Scan:
         state["resources"] = [row for row in state["resources"] if not row[0].startswith("com.unity.")]
 
     def webdata(self):
-        """Members of WebGL data files (UnityWebData1.0), plain or gzip; brotli is left as a follow-up."""
+        """Members of WebGL data files (UnityWebData1.0 or TuanjieWebData1.0), plain or gzip; brotli is left as a follow-up."""
         from .package_reader import Member
         added = []
         for member in list(self.package.members):
             lower = member.name.lower()
             if not (".data" in lower or "unityweb" in lower) or member.size > 1024 ** 3:
                 continue
-            head = member.read(16)
+            head = member.read(18)
             data = None
-            if head.startswith(b"UnityWebData1.0"):
+            if head.startswith(unity_files.WEB_DATA):
                 data = member.read()
             elif head.startswith(b"\x1f\x8b"):
                 try:
@@ -349,16 +349,13 @@ class Scan:
                 self.follow.append(issue("UNITY_WEBDATA_BROTLI", f"{member.location} 是 brotli 压缩的 WebGL 数据，当前没有解压，"
                                                                    "其中的对象没有计数。"))
                 continue
-            if not data or not data.startswith(b"UnityWebData1.0"):
+            try:
+                files = unity_files.web_data(data) if data else None
+            except struct.error:
+                self.follow.append(issue("UNITY_WEBDATA_DAMAGED", f"{member.location} 的文件表不完整，其中的对象没有计数。"))
                 continue
-            header = struct.unpack_from("<I", data, 16)[0]
-            at = 20
-            while at < header:
-                offset, size, length = struct.unpack_from("<III", data, at)
-                name = data[at + 12:at + 12 + length].decode("utf-8", errors="replace")
-                at += 12 + length
-                blob = data[offset:offset + size]
-                row = Member(name, size, member.location, lambda limit, blob=blob: blob if limit is None else blob[:limit])
+            for name, blob in files or ():
+                row = Member(name, len(blob), member.location, lambda limit, blob=blob: blob if limit is None else blob[:limit])
                 row.head = blob[:16]
                 added.append(row)
         self.package.members.extend(added)
@@ -406,11 +403,12 @@ class Scan:
             state["failures"].append(dict(location=location, reason=str(error)[:200]))
             return
         state["read"] += 1
-        if info.unity and info.unity not in ("0.0.0",):
-            state["versions"][info.unity] += 1
-        state["platforms"][info.platform] += 1
         builtin = any(part in location for part in BUILTIN)
-        objects = {}
+        if info.unity and info.unity not in ("0.0.0",):
+            # The engine's own resource files are older than the engine that ships them.
+            state["builtinVersions" if builtin else "versions"][info.unity] += 1
+        state["platforms"][info.platform] += 1
+        objects, container = {}, []
         for path_id, class_id, start, size, script in info.objects:
             objects[path_id] = class_id
             if builtin:
@@ -429,7 +427,8 @@ class Scan:
                 state["behaviours"][(target, script_id)] += 1
             elif class_id == 142 and blob is not None:
                 try:
-                    state["bundlePaths"].extend((path, location) for path, _, _ in unity_files.asset_bundle_paths(blob))
+                    container = unity_files.asset_bundle_paths(blob)
+                    state["bundlePaths"].extend((path, location) for path, _, _ in container)
                 except (ValueError, struct.error, IndexError):
                     pass
             elif class_id == 147 and blob is not None:
@@ -440,6 +439,10 @@ class Scan:
                 except (ValueError, struct.error, IndexError):
                     pass
         state["files"][name] = objects
+        # Prefabs in the bundle's own list: by extension, or, when the addresses were shortened, by the object they name.
+        for path, index, target in container:
+            if path.endswith(".prefab") or (not PurePosixPath(path).suffix and index == 0 and objects.get(target) == 1):
+                state["bundlePrefabs"][(location, target if index == 0 else path)] = path
         if name == "resources.assets" and not builtin:
             state["resourceSizes"].update({path_id: size for path_id, _, _, size, _ in info.objects})
         if LEVEL.search(location.rsplit("!", 1)[-1]):
@@ -457,7 +460,7 @@ class Scan:
                 container = unity_files.bundle(read)
                 state["bundles"] += 1
                 state["compression"][container.compression] += 1
-                if container.unity:
+                if container.unity and container.unity != "0.0.0":
                     state["versions"][container.unity] += 0
                 for node in container.nodes:
                     lower = node.path.lower()
@@ -709,17 +712,22 @@ class Scan:
     def engine(self):
         names = self.names
         if self.unity_marked():
-            versions = self.unity_state["versions"] if hasattr(self, "unity_state") else Counter()
+            state = self.unity_state if hasattr(self, "unity_state") else {}
+            versions = state.get("versions") or state.get("builtinVersions") or {}
             version = max(versions, key=lambda key: versions[key]) if versions else None
+            exact = bool(version and state["versions"])
             marker = next((m.location for m in self.package.members if m.name in ("libunity.so", "global-metadata.dat")
                            or m.path.startswith(("assets/bin/Data/", "Data/"))), None) or "Unity 文件"
             evidence = [self.cite(marker, "unity-marker")]
             serialized = next((row["location"] for row in self.evidence if row["kind"] == "unity-serialized"), None)
             if version and serialized:
                 evidence.append(self.cite(serialized + "#unityVersion", "unity-version", version))
-            return self.finding("engine", "Unity", id="engine", basis="fact" if version else "inference",
-                                confidence="high", value="unity", version=version, evidence=evidence,
-                                reason=None if version else issue("UNITY_VERSION_UNKNOWN", "找到了 Unity 文件，但没有读出版本。"))
+            # Tuanjie, Unity's edition for China, writes versions such as 2022.3.61t9.
+            name = "团结引擎（Unity）" if version and re.search(r"\dt\d+$", version) else "Unity"
+            return self.finding("engine", name, id="engine", basis="fact" if exact else "inference",
+                                confidence="high" if exact or not version else "medium", value="unity", version=version, evidence=evidence,
+                                reason=None if exact else issue("UNITY_VERSION_INDIRECT", "版本取自引擎自带的资源文件，可能比实际版本旧。")
+                                if version else issue("UNITY_VERSION_UNKNOWN", "找到了 Unity 文件，但没有读出版本。"))
         version, rows = self.facts.get("cocosVersion", (None, []))
         cocos2 = any(name in names for name in COCOS2_NAMES) or any("legacy-creator-settings" == row["kind"] for row in rows)
         cocos3 = any(name in names for name in COCOS3_NAMES) or any(row["kind"] == "creator-published-settings" and
@@ -1038,6 +1046,17 @@ class Scan:
                     | ({"definitionFiles": definitions} if definitions else {}))
 
     def unity_scale(self):
+        first = len(self.metrics)
+        self.unity_metrics()
+        failed = len(self.unity_state["failures"])
+        if not failed:
+            return
+        # What was counted is right, but files are missing from it: the numbers are a lower bound.
+        for row in self.metrics[first:]:
+            if row["basis"] == "exact" and row["id"] != "text.literals":
+                row.update(basis="estimate", confidence="medium", method=row["method"] + f"；有 {failed} 个 Unity 文件没有读出，实际数量更多")
+
+    def unity_metrics(self):
         state = self.unity_state
         evidence = [row["id"] for row in self.evidence if row["kind"] == "unity-serialized"][:3]
         if state["failures"]:
@@ -1073,7 +1092,7 @@ class Scan:
             self.metric(id, category, label, count=count, bytes=size, basis="exact", confidence="high", method=method,
                         evidence=evidence, breakdown=breakdown or {unity_files.CLASSES.get(i, str(i)): classes[i] for i in ids if classes[i]})
         # Prefabs exist as assets only where they can be loaded by name: in bundles and in Resources.
-        bundle_prefabs = [path for path, _ in state["bundlePaths"] if path.endswith(".prefab")]
+        bundle_prefabs = list(state["bundlePrefabs"].values())
         resource_prefabs = [path for path, file, target, _ in state["resources"] if state["files"].get(file, {}).get(target) == 1]
         self.metric("prefab", "prefab", "Prefab（可按名加载的）", count=len(bundle_prefabs) + len(resource_prefabs),
                     basis="exact", confidence="high", method="AssetBundle 容器路径与 Resources 清单；场景里直接引用的 Prefab 构建时已展开，不在此数中",
@@ -1104,7 +1123,7 @@ class Scan:
                     method="Font 对象与 TMP_FontAsset", evidence=evidence,
                     breakdown=dict(font=classes[128], textMeshPro=fonts - classes[128]))
         self.unknown("text", "text", "文本条数", "UNITY_OBJECT_CONTENT_NOT_READ",
-                     "Unity 文字在对象内容里，本期只读对象表，没有读内容。", method="—")
+                     "本命令只读对象表；界面文字由 grea analyze gameplay-evidence 读取。", method="—")
         if "il2cpp" in self.facts:
             info, location = self.facts["il2cpp"]
             self.metric("text.literals", "text", "代码字符串常量", count=info["stringLiterals"], basis="exact" if info["exact"]["stringLiterals"] else "estimate",
@@ -1458,7 +1477,7 @@ def _serialized_head(head, size):
         return False
     try:
         version = struct.unpack_from(">I", head, 8)[0]
-        if not 9 <= version <= 23:
+        if not 9 <= version <= 23 and version != 26:
             return False
         end, declared = unity_files.serialized_size(head)
         return declared == size and 20 < end <= size
