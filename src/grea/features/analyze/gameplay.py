@@ -704,7 +704,8 @@ class Extraction:
 
 
 def metadata_strings(raw):
-    """Runs of CJK text in the string literal data of IL2CPP metadata (the literals are stored without separators)."""
+    """String literals with CJK text in IL2CPP metadata. The literals are stored without separators: the first table holds
+    the length and the position of each. Where that table has another layout, runs of CJK text stand in for them."""
     import struct
 
     from .unity_files import METADATA_MAGIC
@@ -716,6 +717,20 @@ def metadata_strings(raw):
     offset, size = struct.unpack_from("<II", raw, 8 + step)  # table 1: string literal data
     if offset + size > len(raw):
         return []
+    if step == 8:
+        table, length = struct.unpack_from("<II", raw, 8)
+        found = {}
+        if length % 8 == 0 and table + length <= len(raw):
+            for count, at in struct.iter_unpack("<II", raw[table:table + length]):
+                if 0 < count <= 4000 and at + count <= size:
+                    try:
+                        value = raw[offset + at:offset + at + count].decode("utf-8")
+                    except UnicodeDecodeError:
+                        continue
+                    if CJK.search(value) and (value := clean(value)):
+                        found[value] = None
+        if found:
+            return list(found)[:BUDGET["code_strings"]]
     text = raw[offset:offset + size].decode("utf-8", errors="ignore")
     runs = re.findall(r"[　-〿぀-ヿ㐀-䶿一-鿿＀-￯가-힯0-9%（）]{2,120}", text)
     return list(dict.fromkeys(clean(run) for run in runs if CJK.search(run)))[:BUDGET["code_strings"]]

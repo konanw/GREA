@@ -127,7 +127,10 @@ def _open(raw):
 
 @contextlib.contextmanager
 def _assume_revision(revision):
-    """UnityPy needs an engine version for files that record none."""
+    """UnityPy needs an engine version for files that record none; without one it refuses them."""
+    if not revision:
+        yield
+        return
     import UnityPy
     before = UnityPy.config.FALLBACK_UNITY_VERSION
     UnityPy.config.FALLBACK_UNITY_VERSION = revision

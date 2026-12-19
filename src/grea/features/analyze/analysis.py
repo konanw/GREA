@@ -235,4 +235,14 @@ def merge_gameplay(analysis, gameplay, output):
         texts=evidence["texts"]["total"] + evidence["texts"]["code"], systems=len(evidence["terms"]),
         configs=len(evidence["configs"]["tables"]), products=evidence["products"].get("total", len(evidence["products"]["items"])),
         judgments=bool(gameplay["judgments"])))
-    return dict(analysis, sections=dict(analysis.get("sections", {}), gameplay=row))
+    merged = dict(analysis, sections=dict(analysis.get("sections", {}), gameplay=row))
+    text = next((item for item in analysis["scale"] if item["id"] == "text"), None)
+    if text and (text.get("reason") or {}).get("code") == "UNITY_OBJECT_CONTENT_NOT_READ" and evidence["texts"]["total"]:
+        # The scan reads no Unity object contents; the evidence has counted the texts since.
+        count = {key: value for key, value in text.items() if key != "reason"}
+        count.update(count=evidence["texts"]["total"], basis="estimate" if any(
+            item["item"].startswith("界面文字") for item in evidence["coverage"]) else "exact", confidence="medium",
+            method="Prefab 和场景里有文字的文字组件")
+        merged["scale"] = [count if item is text else item for item in analysis["scale"]]
+        merged["coverage"] = [item for item in analysis.get("coverage", []) if item["item"] != text["label"]]
+    return merged
