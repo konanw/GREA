@@ -14,7 +14,7 @@ def enrich(ir):
     if not rows or not ir.get('sourceManifestPath'):return
     raw=io.stage_bytes(Path(ir['sourceManifestPath']))
     if io.sha(raw)!=ir.get('sourceManifestSha256'):fail('BUTTON_SOURCE_CHANGED',ir['sourceManifestPath'],'Frozen source changed')
-    manifest=io.load(raw,max_nodes=8_000_000)
+    manifest=io.load(raw,max_nodes=io.GENERATED_DOCUMENT_NODES)
     for c in rows:
         source,node,_=_resolve_component(manifest,c['sourceId'],'cc.Button')
         if node!=c['node']:fail('BUTTON_NODE_CHANGED',c['sourceId'],'Source node differs')

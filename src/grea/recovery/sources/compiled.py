@@ -81,14 +81,15 @@ class DeclaredSourceIds(frozenset):
 
 
 class CompiledV1:
-    def __init__(self, document, declared_source_ids=()):
+    def __init__(self, document, declared_source_ids=(), *, checked_strings=False):
+        """``checked_strings``: the sections of a pack share one string table, which the caller checked already."""
         d=array(document,'$')
         if not d or type(d[0]) is not int or d[0]!=1: fail('UNSUPPORTED_VERSION','$[0]','Only compiled serialization header 1 is supported')
         if len(d)!=11: fail('INVALID_SHAPE','$','Compiled-v1 requires eleven sections')
         self.uuids,self.strings,self.classes,self.masks,self.values,self.types,self.refs,self.owners,self.keys,self.deps = [
             [] if type(v) is int and v==0 else array(v,f'$[{i}]') for i,v in enumerate(d[1:],1)]
         self.declared_source_ids = DeclaredSourceIds(declared_source_ids)
-        if not all(isinstance(v,str) for v in self.strings): fail('INVALID_SHAPE','$[2]','String table must contain strings')
+        if not checked_strings and not all(isinstance(v,str) for v in self.strings): fail('INVALID_SHAPE','$[2]','String table must contain strings')
         if len(self.owners)!=len(self.keys) or len(self.owners)!=len(self.deps): fail('INVALID_SHAPE','$[8:11]','Dependency tables have different lengths')
         self.ref_owners={}; self.dep_owners={}; self.instances=[]; self.total=0
 
@@ -224,11 +225,12 @@ def decode_document(document, adapter=ADAPTERS[0], max_depth=96, *, declared_sou
 def asset_key(value, location='$'):
     """Native texture keys may be short hex hashes; never conflate with UUIDs."""
     if isinstance(value, str) and '@' in value:
-        match = re.fullmatch(rf'([^@]+)@({_SUBASSET_SUFFIX})', value)
+        # A sub-asset can own sub-assets itself, for example the atlas pages inside a model.
+        match = re.fullmatch(rf'([^@]+)((?:@{_SUBASSET_SUFFIX}){{1,4}})', value)
         if not match:
             fail('INVALID_UUID', location, 'Unsupported subasset suffix')
         base, suffix = match.groups()
-        return f'{asset_key(base, location)}@{suffix}'
+        return asset_key(base, location) + suffix
     if isinstance(value, str) and re.fullmatch(r'[0-9a-f]{8,16}', value):
         return value
     return uuid_full(value, location)

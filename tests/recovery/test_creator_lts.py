@@ -69,6 +69,8 @@ def test_creator38_debug_bundle_keeps_source_uuids_and_hierarchical_subassets(tm
     report=convert_package(source,'unity6',tmp_path/'out')
     assert report['structuredRecovery']['normalized']['spriteFrames']==1
     key=keys[0]+'@1a2bf'
-    assert source_asset_key(key,declared_source_ids=[key])==key
+    assert source_asset_key(key,declared_source_ids=[])==key
+    opaque='shared_page@1a2bf'
+    assert source_asset_key(opaque,declared_source_ids=[opaque])==opaque
     with pytest.raises(ParseError):
-        source_asset_key(key,declared_source_ids=[])
+        source_asset_key(opaque,declared_source_ids=[])

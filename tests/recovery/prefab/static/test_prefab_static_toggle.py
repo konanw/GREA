@@ -79,6 +79,19 @@ class StaticToggleTests(unittest.TestCase):
         self.assertTrue(row['checkMarkSourceDefaultVerified'])
         self.assertIsNone(row['checkMarkSourceId'])
 
+    def test_creator3_toggle_of_a_resolved_prefab_instance_is_named_and_the_others_stay_bound(self):
+        raw, manifest, plan, ids = fixture()
+        manifest['sourceProfile'] = 'cocos-3.8.7-bundle'
+        raw = json.dumps(manifest, separators=(',', ':')).encode()
+        plan['sourceManifestSha256'] = hashlib.sha256(raw).hexdigest()
+        inside = ids['asset'] + '#2/instance/abc/main:template#6'
+        plan['components'].append({'sourceId': inside, 'type': 'cc.Toggle', 'node': ids['asset'] + '#2'})
+        spec, _ = self.run_prepare(raw, plan)
+        self.assertIn(ids['toggle'], spec['bindings'])
+        self.assertNotIn(inside, spec['bindings'])
+        self.assertIn((inside, 'toggle_inside_resolved_prefab_instance_not_bound'),
+                      {(row['sourceId'], row['message']) for row in spec['diagnostics']})
+
     def test_unavailable_unity_graphic_is_retained_as_a_blocked_binding(self):
         raw, manifest, plan, ids = fixture()
         manifest['sourceProfile'] = 'cocos-3.4.1-bundle'

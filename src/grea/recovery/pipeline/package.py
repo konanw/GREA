@@ -250,13 +250,14 @@ def convert_package(source, target, output, namespace=DEFAULT_NAMESPACE,offline=
         for row in rows: by_stem.setdefault(Path(row['path']).name.split('.')[0],[]).append(row['path'])
         for item in configs:
             c=item['data'];bundle=c['name']
-            if c.get('debug') is True and any(str(e.get('version','')).startswith('3.') for e in cocos_evidence):
+            if c.get('debug') is True:
                 from grea.recovery.sources.creator38_debug_config import normalize as normalize_debug
                 c=normalize_debug(c)
-            string_indices=(selection and selection['sourceProfile']=='cocos-3.4.1-bundle')or any(e.get('version')=='3.4.1'for e in cocos_evidence)
+            identities={key:index for index,key in enumerate(c['uuids']) if isinstance(key,str)}
             def pack_index(value):
-                if string_indices and isinstance(value,str)and re.fullmatch(r'0|[1-9][0-9]{0,5}',value):return int(value)
-                return value
+                # Builds write a pack member as a number, as its digits or as the identity itself.
+                if isinstance(value,str)and re.fullmatch(r'0|[1-9][0-9]{0,5}',value):return int(value)
+                return identities.get(value,value)if isinstance(value,str)else value
             if (not isinstance(c.get('paths',{}),dict) or not isinstance(c.get('types',[]),list)
                     or not isinstance(c.get('packs',{}),dict) or len(c['uuids'])>50000
                     or any(not isinstance(v,list) or any(type(pack_index(i)) is not int for i in v) for v in c.get('packs',{}).values())):

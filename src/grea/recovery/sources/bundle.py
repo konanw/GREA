@@ -3,10 +3,13 @@ import re
 from collections import deque
 from pathlib import Path
 from .. import __version__
+from ..byte_budgets import PACKAGE_FILE
 from ..io import safe, inside, read, load, sha, new_output, write_json, finish, diagnostic
 from .compiled import asset_key, source_asset_key, safe_source_asset_identity, decode_document, ADAPTERS, fail, at, array, ParseError, CompiledV1, DeclaredSourceIds, budget
 
 PROFILE = 'cocos-2.4.15-bundle'
+MAX_BUNDLES = 256
+PACK_NODES = 16_000_000  # one pack may hold a whole bundle; each of its assets keeps the budget of a document
 
 
 def pairs(values, location):
@@ -49,9 +52,8 @@ class Bundle:
             fail('UNSUPPORTED_VERSION', '$.engineVersion', 'Source bundle and profile disagree')
         route = select([dict(kind='cocos-bundle-config', version=expected)] if expected.count('.')>=2 else [], declared)
         self.cocos3=route['baseline']=='3.8'
-        if self.cocos3:
-            from .creator38_debug_config import normalize
-            self.config = c = normalize(c)
+        from .creator38_debug_config import normalize
+        self.config = c = normalize(c)
         self.source_profile=route['serializationProfile']
         self.source_version=route['sourceVersion']
         self.bases={}
@@ -79,16 +81,17 @@ class Bundle:
         self.lookup = {key: i for i, key in enumerate(self.keys)}
         self.declared_ids = DeclaredSourceIds(self.keys)
         self.members = {};self.member_candidates={}
-        for pack, indices in c.get('packs', {}).items():
+        packs = {pack: [self.pack_member(index, '$.packs.' + pack) for index in array(indices, '$.packs.' + pack)]
+                 for pack, indices in c.get('packs', {}).items()}
+        if packs:
+            self.config = c = dict(c, packs=packs)
+        for pack, indices in packs.items():
             if not re.fullmatch(r'[A-Za-z0-9_-]+', pack):
                 fail('INVALID_PACK', '$.packs', pack)
-            for ordinal, index in enumerate(array(indices, '$.packs.' + pack)):
-                if self.source_profile=='cocos-3.4.1-bundle' and isinstance(index,str)and re.fullmatch(r'0|[1-9][0-9]{0,5}',index):index=int(index)
+            for ordinal, index in enumerate(indices):
                 at(self.keys, index, '$.packs.' + pack)
                 candidate=(pack,ordinal,len(indices));self.member_candidates.setdefault(index,[]).append(candidate)
                 if len(self.member_candidates[index])>16:fail('PACK_VARIANT_BUDGET','$.packs',str(index))
-                if index in self.members and not self.cocos3:
-                    fail('AMBIGUOUS_PACK', '$.packs', str(index))
                 self.members.setdefault(index,candidate)
         self.versions = {kind: pairs(c.get('versions', {}).get(kind, []), '$.versions.' + kind)
                          for kind in ('import', 'native')}
@@ -104,6 +107,14 @@ class Bundle:
                 fail('DUPLICATE_REDIRECT','$.redirect',str(index))
             self.redirects[index] = c['deps'][ordinal]
         self.cache = {};self.selected_files={}
+
+    def pack_member(self, value, location):
+        """Index of a pack member, which a build writes as a number, as its digits or as the identity itself."""
+        if not isinstance(value, str):
+            return value
+        if re.fullmatch(r'0|[1-9][0-9]{0,5}', value):
+            return int(value)
+        return self.lookup.get(asset_key(value, location), value)
 
     def provided_tree(self,tree,roots):
         """Resolve only explicit input snapshots, retaining their actual paths.
@@ -243,8 +254,14 @@ class Bundle:
         version = self.version('import', None if member else index, identity)
         path = self.select('import', identity, version, '.json')
         if path not in self.cache:
-            self.cache[path] = self.json(path)
+            # A pack that cannot be read is refused once, not parsed again for each of its members.
+            try:
+                self.cache[path] = load(self.record(path, max_bytes=PACKAGE_FILE), max_nodes=PACK_NODES if member else 3_000_000)
+            except ParseError as error:
+                self.cache[path] = error
         raw = self.cache[path]
+        if isinstance(raw, ParseError):
+            raise raw
         if member and isinstance(raw, dict) and raw.get('type') == 'cc.Texture2D':
             from .cocos38 import texture_sections
             if self.source_profile=='cocos-3.4.1-bundle':
@@ -259,13 +276,15 @@ class Bundle:
             if not isinstance(raw,list) or len(raw)!=6 or not isinstance(raw[5],list) or len(raw[5])!=count:
                 fail('PACK_MEMBERSHIP_MISMATCH',str(path),'Pack shape/count differs from config')
             # Decode selected section only: unrelated scripts do not expand this scope.
-            # The header belongs to the immutable pack, while the value/depth
-            # budget still applies to each complete logical document.
+            # The header belongs to the immutable pack and has its own budget; the
+            # value/depth budget of a document applies to each section.
             if path not in self.pack_header_nodes:
-                self.pack_header_nodes[path] = budget(raw[:5])
+                self.pack_header_nodes[path] = budget(raw[:5], max_nodes=PACK_NODES)
+                if not all(isinstance(value, str) for value in (raw[2] if isinstance(raw[2], list) else ())):
+                    fail('INVALID_SHAPE', str(path), 'String table must contain strings')
             section = array(raw[5][ordinal], f'$.sections[{ordinal}]')
-            budget(section, max_nodes=500001 - self.pack_header_nodes[path])
-            decoded = CompiledV1(raw[:5] + section, self.declared_ids).decode()
+            budget(section)
+            decoded = CompiledV1(raw[:5] + section, self.declared_ids, checked_strings=True).decode()
         elif self.source_profile == 'cocos-3.4.1-bundle' and isinstance(raw, dict) and 'chunks' in raw:
             from .cocos34 import read_ccon_json
 
@@ -311,9 +330,10 @@ class Bundle:
 
 
 def inspect(config, selection, output, dependency_sources=(), evidence_sources=(), *, include_all_bundles=False,
-            max_assets=2048, max_bytes=128*1024*1024, resolve_provided=False, source_profile=PROFILE,source_tree=None,provided_roots=(),source_version=None):
-    if len(dependency_sources)>15:
-        fail('BUNDLE_BUDGET','$','At most 16 explicit bundles')
+            max_assets=2048, max_bytes=128*1024*1024, resolve_provided=False, source_profile=PROFILE,source_tree=None,provided_roots=(),source_version=None,skipped=()):
+    """``skipped``: diagnostics of provided bundles that the caller left out because their index is unreadable."""
+    if len(dependency_sources)>=MAX_BUNDLES:
+        fail('BUNDLE_BUDGET','$',f'At most {MAX_BUNDLES} explicit bundles')
     primary = Bundle(config,source_profile,source_version=source_version)
     requested_profile, source_profile = source_profile, primary.source_profile
     bundles = {primary.config['name']:primary}
@@ -344,9 +364,9 @@ def inspect(config, selection, output, dependency_sources=(), evidence_sources=(
                          if isinstance(row, list) and row and row[0] == 'materials/builtin-2d-spine']
     aliases_seen=set()
     seen = set()
-    assets, diagnostics = [], [diagnostic('OPAQUE_SOURCE_ID_PRESERVED', name+f':$.uuids[{i}]',
+    assets, diagnostics = [], [*skipped, *[diagnostic('OPAQUE_SOURCE_ID_PRESERVED', name+f':$.uuids[{i}]',
         'Config-declared safe opaque source identity retained byte-for-byte', name+':'+b.keys[i])
-        for name,b in bundles.items() for i in b.invalid_keys]
+        for name,b in bundles.items() for i in b.invalid_keys]]
     while pending:
         name,index = pending.popleft()
         bundle = bundles[name]

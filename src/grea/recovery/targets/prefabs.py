@@ -1,7 +1,7 @@
 """One source graph per native Prefab, with explicit graph and reference boundaries."""
 from collections import Counter, defaultdict
 from ..io import diagnostic
-from ..sources.compiled import fail
+from ..sources.compiled import ParseError, fail
 
 
 def plan_prefabs(ir,components):
@@ -38,8 +38,8 @@ def native_relationships(ir,prefabs,components=None,*,flattened_gaps=None):
             if component.get('convertible') or script:
                 kind=(component['type'],component.get('nativeType'),script.get('typeName'))
                 projected_by_node[component['node']].append((kind,component['sourceId']))
-    if len(ir.get('prefabInstances',[]))>4096:fail('PREFAB_NATIVE_INSTANCE_BUDGET','$','At most4096 native instance relations per candidate')
-    for link in ir.get('prefabInstances',[]):
+    if len(ir.get('prefabInstances',[]))>4096 and flattened_gaps is None:fail('PREFAB_NATIVE_INSTANCE_BUDGET','$','At most4096 native instance relations per candidate')
+    def relate(link):
         root=link['root'];template=link['template'];owner=root.split('#')[0]
         if root not in nodes or template not in specs:fail('PREFAB_NATIVE_TEMPLATE_MISSING',root,'Resolved template/root not available to native planner')
         if root in seen:fail('PREFAB_INSTANCE_ROOT_DUPLICATE',root,'Two instances claim the same root')
@@ -96,6 +96,16 @@ def native_relationships(ir,prefabs,components=None,*,flattened_gaps=None):
                 template=template,unsupportedComponents=unsupported,missingInheritedComponents=missing_inherited))
         else:
             instances.append(dict(owner=owner,root=root,template=template,nodes=pairs,sourceInstanceFileId=link['sourceInstanceFileId'],mountedChildren=children,mountedComponents=mounted_components))
+    for link in ir.get('prefabInstances',[]):
+        try:
+            if len(instances)>=4096:fail('PREFAB_NATIVE_INSTANCE_BUDGET',link['root'],'At most4096 native instance relations per candidate')
+            relate(link)
+        except ParseError as error:
+            if flattened_gaps is None:raise
+            # The copy already holds the resolved nodes, so only its link to the template is given up.
+            flattened_gaps.append(dict(diagnostic('PREFAB_INSTANCE_FLATTENED',link['root'],
+                'Emitting the resolved node tree because the template relation cannot be reproduced: '+str(error),link['root'].split('#')[0]),
+                template=link['template'],unsupportedComponents=[],missingInheritedComponents=[]))
     roots={x['root']for x in instances}
     for item in instances:
         parent=nodes[item['root']]['parent'];item['outermost']=True

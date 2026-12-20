@@ -66,8 +66,24 @@ def test_whole_package_emits_source_bound_masks_with_a_compiled_engine(tmp_path,
     with pytest.raises(masks.StaticMaskContinuationError, match='STATIC_MASK_IMPORT_CONTRACT_INVALID'):
         masks.validate_import_contract(instruction)
 
-    # An unrelated engine build must supply its own evidence for omitted materials.
+    # Without the proven engine, a plain rectangle still clips from its own serialized fields and no Prefab is lost.
     (source / 'engine.js').write_bytes(script.replace(b'cc.Class', b'cc.Other'))
+    declared = convert_package(source, 'unity6', tmp_path/'declared', offline=True)
+    assert declared['structuredRecovery']['projects']
+    plan = json.loads((tmp_path/'declared/Structured/UnityProject-plan/plan.json').read_bytes())
+    mask, = [c for c in plan['components'] if c['type'] == 'cc.Mask']
+    assert (plan['declaredMasks'], mask['nativeType'], mask['convertible']) == (True, 'UnityEngine.UI.RectMask2D', True)
+    assert len(plan['sourcePrefabs']) == 3 and 'staticMasks' not in plan
+    instruction = json.loads((tmp_path/'declared/UnityProject/Assets/Game/Editor/Conversion/import-plan.json').read_bytes())
+    assert masks.validate_import_contract(instruction)['status'] == 'source-declaration'
+    bound = next(c for c in instruction['components'] if c['type'] == 'cc.Mask')
+    with pytest.raises(masks.StaticMaskContinuationError, match='DECLARED_MASK_SOURCE_BINDING_MISMATCH'):
+        masks.validate_import_contract(dict(instruction, components=[dict(bound, inverted=True)]))
+
+    # With the proven engine, a mask whose material is not in the package keeps its graph and its users out.
+    (source / 'engine.js').write_bytes(script)
+    write_json(source / 'import' / prefab[:2] / (prefab + '.a.json'), normal([
+        objects[0][1][0], node, {'__type__': 'cc.Mask', 'node': {'__id__': 1}, '_materials': [{'__uuid__': prefab[:-1] + '9'}]}]))
     other = convert_package(source, 'unity6', tmp_path/'other', offline=True)
     assert other['structuredRecovery']['projects']
     other_plan = json.loads((tmp_path/'other/Structured/UnityProject-plan/plan.json').read_bytes())

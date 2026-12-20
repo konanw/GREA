@@ -512,7 +512,7 @@ def convert(source_path, entries, rows, chain, tables=None, callbacks=frozenset(
         typed, getters = defaultdict(dict), defaultdict(dict)
         for (cls, name), group in groups.items():
             kinds = {kind for kind, _ in group}
-            types = {row['returns'] if kind == 'get' else row['params'][0]['type'] for kind, row in group if row}
+            types = {row['returns'] if kind == 'get' else setter_type(row) for kind, row in group if row}
             if (kinds == {'get', 'set'} and all(row for _, row in group) and property_type(types)
                     and all(row['returns'] == 'void' for kind, row in group if kind == 'set')):
                 typed[cls][name] = property_type(types)
@@ -710,7 +710,9 @@ def run_converter(source_path, requests, fields, known, references, tables=None,
     proc = subprocess.run([node_executable(), str(CONVERTER), str(source_path)], input=payload,
                           capture_output=True, timeout=600, env=env)
     if proc.returncode:
-        raise ValueError('Cannot convert source methods: ' + proc.stderr.decode(errors='replace')[-1000:])
+        lines = proc.stderr.decode(errors='replace').splitlines()
+        at = next((i for i, line in enumerate(lines) if re.match(r'\w*Error\b|FATAL ERROR', line)), max(0, len(lines) - 6))
+        raise ValueError('Cannot convert source methods: ' + '\n'.join(re.sub(r'\(.*[\\/]', '(', line)[:300] for line in lines[at:at + 6]))
     return {row['key']: row for row in map(json.loads, proc.stdout.decode().splitlines())}
 
 
@@ -725,6 +727,11 @@ def property_type(types):
     return 'value' if len(types) == 2 and 'value' in types else None
 
 
+def setter_type(row):
+    """Type of the value a setter takes; None for a setter that ignores it and declares no parameter."""
+    return row['params'][0]['type'] if row['params'] else None
+
+
 def settle_accessors(entry):
     """A property moves with both accessors, of one type; otherwise both stay in the host."""
     accessors = defaultdict(list)
@@ -736,9 +743,13 @@ def settle_accessors(entry):
         if method['kind'] not in ('get', 'set'):
             kept.append(method)
             continue
+        if method['kind'] == 'set' and not method['params']:
+            entry['hostMethods'].append(dict(name=method['name'], kind='set', start=method.get('start'),
+                                             unresolved='setter without a parameter'))
+            continue
         group = accessors[method['name']]
         declared = [m for m in entry['hostMethods'] if m['name'] == method['name'] and m['kind'] in ('get', 'set')]
-        types = {m['returns'] for m in group if m['kind'] == 'get'} | {m['params'][0]['type'] for m in group if m['kind'] == 'set'}
+        types = {m['returns'] for m in group if m['kind'] == 'get'} | {setter_type(m) for m in group if m['kind'] == 'set'}
         # JavaScript ignores what a setter returns; a C# set accessor cannot return a value.
         returning = any(m['kind'] == 'set' and m['returns'] != 'void' for m in group)
         typ = property_type(types)

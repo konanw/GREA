@@ -86,6 +86,15 @@ public static partial class GreaRecoveryImporter
                     throw new InvalidOperationException("CREATOR341_MASK_SOURCE_BINDING_MISMATCH: " + c.sourceId);
             return;
         }
+        if (plan.declaredMasks)
+        {
+            if (plan.staticMasksPresent || HasStaticMaskContractPayload(contract))
+                throw new InvalidOperationException("DECLARED_MASK_CONTRACT_CONFLICT");
+            foreach (var c in (plan.components ?? Array.Empty<ComponentSpec>()).Where(c => c != null && c.type == "cc.Mask"))
+                if (c.convertible && (c.maskType != 0 || c.inverted || c.nativeType != "UnityEngine.UI.RectMask2D"))
+                    throw new InvalidOperationException("DECLARED_MASK_SOURCE_BINDING_MISMATCH: " + c.sourceId);
+            return;
+        }
         var legacy=IsLegacyStaticMaskContract(contract);
         if(!plan.staticMasksPresent&&!legacy)
         {

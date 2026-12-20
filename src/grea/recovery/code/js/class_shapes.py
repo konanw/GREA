@@ -789,33 +789,44 @@ def export_plan(engine_sources, snapshots, gaps=None, dispatched=frozenset()):
     for digest, path in sorted((engine_sources or {}).items()):
         if b'cc._RF.push' not in Path(path).read_bytes():
             continue
-        frames, rows = scan(path)
-        analysis = Analysis(frames, rows, snapshots)
-        analysis.constructed = constructions(path, [r for r in rows if r['registered']])
-        planned = native_plan(analysis)
-        if gaps is not None:
-            gaps.extend(dict(g, sourceSha256=digest) for g in native_gaps(analysis, planned))
-        # Methods whose every leaf resolves move to the component with the fields (batch 3); they may read the
-        # C# data tables the package stage generates from the same source (batch 4).
-        from .native_methods import convert
-        from .data_tables import converter_tables, tables
-        # Functions the decision lowering makes native whole stay its own; the callback lowering, whose bodies still
-        # call back into the host, skips the functions converted here.
-        from .typed_decisions import definitions
-        decided = definitions(Path(path).read_bytes())
-        lowered = frozenset([*(r['owner'] for r in decided['bodies']), *(r['owner'] for r in decided['predicates'])])
-        found = tables(path, rows)[0]
-        from .data_tables import exports
-        names = source_names(path, [r for r in rows if not r['registered']])
-        names.update({e['classStart']: e['export'] for e in exports(path) if 'export' in e and e.get('classStart') is not None})
-        records = record_plan(analysis, frozenset(t['classStart'] for t in found if t.get('classStart') is not None), names,
-                              {entry['className'] for entry in planned})
-        scopes = module_scopes(path)
-        module_rows, modules = module_plan(path, scopes, {e['className'] for e in planned + records})
-        chain = lambda row: [row['id']] if row.get('module') else analysis.chain(row)
-        convert(path, planned + records + modules, rows + module_rows, chain, converter_tables(found), lowered, frames,
-                dispatched, scopes)
-        for entry in planned + records + modules:
-            entries.append(dict(entry, sourceSha256=digest))
+        try:
+            entries.extend(source_plan(digest, path, snapshots, gaps, dispatched))
+        except (ValueError, OSError, subprocess.SubprocessError) as error:
+            # Its classes stay with the carriers and the source runtime; the scenes and Prefabs do not depend on this.
+            if gaps is None:
+                raise
+            gaps.append(dict(script=None, uuid=None, classId=None, instances=0, sourceSha256=digest,
+                             reasons=[dict(kind='source_not_converted', message=str(error)[:2000])]))
     owners = Counter(script_identity(e['uuid']) for e in entries if not e.get('record'))
     return [e for e in entries if e.get('record') or owners[script_identity(e['uuid'])] == 1]
+
+
+def source_plan(digest, path, snapshots, gaps, dispatched):
+    """The native classes, records and modules of one script."""
+    frames, rows = scan(path)
+    analysis = Analysis(frames, rows, snapshots)
+    analysis.constructed = constructions(path, [r for r in rows if r['registered']])
+    planned = native_plan(analysis)
+    if gaps is not None:
+        gaps.extend(dict(g, sourceSha256=digest) for g in native_gaps(analysis, planned))
+    # Methods whose every leaf resolves move to the component with the fields (batch 3); they may read the
+    # C# data tables the package stage generates from the same source (batch 4).
+    from .native_methods import convert
+    from .data_tables import converter_tables, tables
+    # Functions the decision lowering makes native whole stay its own; the callback lowering, whose bodies still
+    # call back into the host, skips the functions converted here.
+    from .typed_decisions import definitions
+    decided = definitions(Path(path).read_bytes())
+    lowered = frozenset([*(r['owner'] for r in decided['bodies']), *(r['owner'] for r in decided['predicates'])])
+    found = tables(path, rows)[0]
+    from .data_tables import exports
+    names = source_names(path, [r for r in rows if not r['registered']])
+    names.update({e['classStart']: e['export'] for e in exports(path) if 'export' in e and e.get('classStart') is not None})
+    records = record_plan(analysis, frozenset(t['classStart'] for t in found if t.get('classStart') is not None), names,
+                          {entry['className'] for entry in planned})
+    scopes = module_scopes(path)
+    module_rows, modules = module_plan(path, scopes, {e['className'] for e in planned + records})
+    chain = lambda row: [row['id']] if row.get('module') else analysis.chain(row)
+    convert(path, planned + records + modules, rows + module_rows, chain, converter_tables(found), lowered, frames,
+            dispatched, scopes)
+    return [dict(entry, sourceSha256=digest) for entry in planned + records + modules]

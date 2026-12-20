@@ -70,7 +70,9 @@ class Creator38Tests(unittest.TestCase):
     def test_array_texture_pack_does_not_guess_multi_image_or_strip_subassets(self):
         self.assertNotEqual(asset_key(FRAME+'@f9941'),asset_key(FRAME+'@6c48a'))
         self.assertEqual(asset_key('1113c2c5c@6c48a'),'1113c2c5c@6c48a')
-        for value in [FRAME+'@../x',FRAME+'@f9941@6c48a']:
+        # A sub-asset of a sub-asset keeps every suffix.
+        self.assertEqual(asset_key(FRAME+'@f9941@6c48a'),FRAME+'@f9941@6c48a')
+        for value in [FRAME+'@../x',FRAME+'@f9941@../x',FRAME+'@f9941'+'@6c48a'*4]:
             with self.assertRaises(ParseError):asset_key(value)
         for data in [[['2,2,0,0,0,0',[TEXTURE,FRAME]]],[['bad',[TEXTURE]]]]:
             with self.assertRaises(ParseError):texture_sections(dict(type='cc.Texture2D',data=data))
