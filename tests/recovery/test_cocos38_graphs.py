@@ -37,6 +37,20 @@ class Creator38GraphTests(unittest.TestCase):
         self.assertEqual(label['text'],'label');self.assertEqual(label['horizontalAlign'],1);self.assertEqual(label['verticalAlign'],1);self.assertEqual(outline['width'],2);self.assertEqual(outline['outlineColor'],[0,0,0,255])
         self.assertEqual(nodes[0]['rotation'],[0,0,0,1]);self.assertEqual(nodes[0]['name'],'New Node')
 
+    def test_outline_component_without_values_is_the_outline_of_its_label(self):
+        """Since Creator 3.8.2 the component only switches on what the label stores, also when the label has it off."""
+        def outlines(label=None,**outline):
+            own=[{'__type__':'cc.UITransform','node':ref(0)},dict(dict(__type__='cc.Label',node=ref(0)),**(label or {})),dict(dict(__type__='cc.LabelOutline',node=ref(0)),**outline)]
+            rows=graph(asset([{'__type__':'cc.Node','_components':own}]))[1]
+            return [(c['sourceId'],c.get('supported',True),c.get('width'),c.get('outlineColor'))for c in rows if c['type']=='cc.LabelOutline']
+        ink=dict(_outlineWidth=3,_outlineColor=dict(r=9,g=8,b=7,a=255));own='main:original#0/components/2'
+        self.assertEqual(outlines(dict(ink,_enableOutline=True)),[(own,True,3,[9,8,7,255])])
+        self.assertEqual(outlines(ink),[(own,True,3,[9,8,7,255])])
+        # A component with values is an older one: it and the label keep their own rows.
+        self.assertEqual([row[1]for row in outlines(dict(_enableOutline=True),_width=4)],[True,False])
+        # Switched off it changes nothing, and the outline the label stores stays.
+        self.assertEqual(outlines(dict(_enableOutline=True),_enabled=False)[0],('main:original#0/components/1/outline',True,2,[0,0,0,255]))
+
     def test_nested_prefab_instances_and_ambiguous_ui_do_not_emit_guessed_geometry(self):
         for obj in [dict(__type__='cc.Node',_prefab=dict(__type__='cc.PrefabInfo',instance=ref(8))),dict(__type__='cc.Node',_components=[dict(__type__='cc.UITransform',node=ref(0)),dict(__type__='cc.UITransform',node=ref(0))])]:
             with self.assertRaises(ParseError):graph(asset([obj]))

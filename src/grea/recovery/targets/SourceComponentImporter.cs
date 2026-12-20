@@ -8,6 +8,43 @@ using UnityEngine.UI;
 
 public static partial class GreaRecoveryImporter
 {
+    // Creator 3.8 stores an outline in its label, so the node lists no component for it, or one without values. The outline is there before the
+    // label is bound, because a label that sizes its node counts the outline on both sides.
+    static ComponentSpec PrepareLabelOutline(Plan plan, GameObject go, NodeSpec node)
+    {
+        var own = plan.ComponentsOn(new[] {node.sourceId}).ToArray();
+        // An outline component with values of its own is bound in the source's order, which is often after the label.
+        var listed = own.FirstOrDefault(c => c.type == "cc.LabelOutline" && c.enabled && !String.IsNullOrEmpty(c.nativeSourceFields) &&
+            (node.components ?? Array.Empty<string>()).Contains(c.sourceId));
+        if (listed != null && own.Any(c => c.type == "cc.Label" && !c.bitmapLabel) && !go.GetComponent<CreatorLabelOutline>())
+            go.AddComponent<CreatorLabelOutline>().Configure(null, listed.width, Color.black); // Binding sets its colour.
+        var spec = own.FirstOrDefault(c => c.type == "cc.LabelOutline" && c.outlineColor != null && c.outlineColor.Length == 4 &&
+            (String.IsNullOrEmpty(c.nativeSourceFields) || !(node.components ?? Array.Empty<string>()).Contains(c.sourceId)));
+        // Creator draws no outline around a bitmap font.
+        if (spec == null || !own.Any(c => c.type == "cc.Label" && !c.bitmapLabel)) return null;
+        var outline = go.GetComponent<CreatorLabelOutline>();
+        if (!outline) outline = go.AddComponent<CreatorLabelOutline>();
+        outline.Configure(null, spec.width, new Color32((byte)spec.outlineColor[0], (byte)spec.outlineColor[1], (byte)spec.outlineColor[2], (byte)spec.outlineColor[3]));
+        return spec;
+    }
+
+    // A label's text component changes with its font; the outline belongs around the one that is shown.
+    static void FinishLabelOutline(ComponentSpec spec, GameObject go, List<RecoveredSourceNode.Binding> bindings)
+    {
+        if (spec == null) return;
+        var outline = go.GetComponent<CreatorLabelOutline>();
+        if (bindings.FirstOrDefault(b => b.type == "cc.Label")?.native is Text shown) {
+            foreach (var previous in go.GetComponents<NativeStaticTextOutline>()) previous.enabled = false;
+            outline.Configure(shown, spec.width, outline.Ink);
+            outline.enabled = spec.enabled;
+        } else {
+            UnityEngine.Object.DestroyImmediate(outline); // The static import already outlined this label.
+            foreach (var listed in bindings.Where(b => b.id == spec.sourceId)) listed.native = go.GetComponent<TMPro.TextMeshProUGUI>();
+        }
+    }
+
+    static partial void HasSourceRuntime(ref bool present) => present = true;
+
     static partial void IsDeferredSourceRuntimeMarker(Component component,ref bool deferred)
     {
         deferred = component is RecoveredSourceNode;
@@ -54,8 +91,19 @@ public static partial class GreaRecoveryImporter
             IsDeferredSourceRuntimeComponent(stencil,plan,source,previous,ref deferred);
             return;
         }
+        if (component is CreatorLabelOutline around && plan.ComponentsOn(new[] {source.sourceId}).Any(c => c.type == "cc.LabelOutline" &&
+                (String.IsNullOrEmpty(c.nativeSourceFields) || !(source.components ?? Array.Empty<string>()).Contains(c.sourceId)) && Mathf.Approximately(c.width, around.Width))) {
+            // Drawn for an outline the label itself stores. The instance draws its own when its label is bound.
+            deferred=true;
+            return;
+        }
         if (component is CreatorSpriteMesh spriteMesh && spriteMesh.GetComponent<Image>() is Image sprite) {
             IsDeferredSourceRuntimeComponent(sprite,plan,source,previous,ref deferred);
+            return;
+        }
+        if ((component.GetType().Namespace == "Spine.Unity" || component.GetType().FullName == "Grea.CreatorSkeletonMesh") && component.GetComponent<CreatorSpinePlayback>() is CreatorSpinePlayback playback && playback) {
+            // The playback adds the Spine package's renderer and animation to its node; both follow it.
+            IsDeferredSourceRuntimeComponent(playback,plan,source,previous,ref deferred);
             return;
         }
         if (component is CanvasRenderer renderer) {
@@ -119,11 +167,14 @@ public static partial class GreaRecoveryImporter
             var rgba = node.color;
             if (rgba != null && rgba.Length == 4) marker.sourceColor = new Color32((byte)rgba[0], (byte)rgba[1], (byte)rgba[2], (byte)rgba[3]);
             marker.sourceOpacity = (byte)Mathf.Clamp(node.opacity, 0, 255);
+            var outlined = PrepareLabelOutline(plan, go, node);
             var bindings = (node.components ?? Array.Empty<string>()).Select(key => {
                 var c = plan.FindComponent(key);
                 var fields = c.staticFieldBinding?.fields ?? Array.Empty<UnityStaticFields.FieldSpec>();
                 var progress = c.staticProgressBinding;
                 var native=StaticReference(plan,nodes,key);
+                // A sprite that keeps the transparent margin shows the untrimmed picture, which its source frame does not name.
+                var untrimmed = c.type == "cc.Sprite" && c.convertible && !c.trim && native is Image converted ? converted.sprite : null;
                 var runtimeComponent=CreatorComponentState.AttachNative(c.type,go,native as Component);
                 var authored=CreatorAuthored.Import(c.type,c.nativeSourceFields,id=>StaticReference(plan,nodes,id));
                 if (c.type == "cc.Label")
@@ -147,8 +198,11 @@ public static partial class GreaRecoveryImporter
                 if ((c.type=="cc.Label" || c.type=="cc.RichText") && runtimeComponent is UnityEngine.UI.Graphic label)
                     label.color=marker.sourceColor;
                 runtimeComponent=CreatorComponentState.ApplyImported(c.type,go,runtimeComponent,authored);
+                if (untrimmed && runtimeComponent is Image picture) picture.sprite = untrimmed;
                 if (runtimeComponent is Creator24SortOrder || runtimeComponent is Creator24SortRoot || runtimeComponent is CreatorLabelOutline)
                     ((Behaviour)runtimeComponent).enabled = c.enabled;
+                // Switched off in the source: it is saved that way, and switched on when a script switches the source on.
+                if (!c.enabled && (runtimeComponent is Graphic || runtimeComponent is Selectable)) ((Behaviour)runtimeComponent).enabled = false;
                 var binding = new RecoveredSourceNode.Binding {
                     id = c.sourceId, type = c.type, enabled = c.enabled, nativeDefaults=true,
                     authored=authored, native = runtimeComponent ? runtimeComponent : native,
@@ -181,6 +235,7 @@ public static partial class GreaRecoveryImporter
                     plan.authoredReferences[binding.id] = binding.native;
                 return binding;
             }).ToList();
+            FinishLabelOutline(outlined, go, bindings);
             if (!String.IsNullOrEmpty(node.sourceUITransformComponent)) {
                 if (!(go.transform is RectTransform) || node.sourceComponentOrder == null ||
                     !node.sourceComponentOrder.Contains(node.sourceUITransformComponent) ||
@@ -201,5 +256,12 @@ public static partial class GreaRecoveryImporter
             if (PrefabUtility.IsPartOfPrefabInstance(marker))
                 PrefabUtility.RecordPrefabInstancePropertyModifications(marker);
         }
+        // A button whose picture the static import could not make gets it here, after every node has its components.
+        foreach (var id in ids)
+            if (nodes[id].TryGetComponent(out NativeStaticButtonTarget bound) && bound.Target && nodes[id].TryGetComponent(out Button button) &&
+                !button.targetGraphic && bound.Target.TryGetComponent(out Graphic shown)) {
+                button.targetGraphic = shown;
+                if (PrefabUtility.IsPartOfPrefabInstance(button)) PrefabUtility.RecordPrefabInstancePropertyModifications(button);
+            }
     }
 }

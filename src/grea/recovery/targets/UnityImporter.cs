@@ -20,13 +20,22 @@ public static partial class GreaRecoveryImporter
             if(componentsByNode==null)componentsByNode=components.ToLookup(c=>c.node);
             return prefab.nodes.SelectMany(id=>componentsByNode[id]).ToArray();
         }
+        [NonSerialized] Dictionary<string,NodeSpec> nodesById;
+        public NodeSpec FindNode(string sourceId) {
+            if(nodesById==null)nodesById=nodes.ToDictionary(n=>n.sourceId);
+            return sourceId!=null&&nodesById.TryGetValue(sourceId,out var n)?n:null;
+        }
+        public IEnumerable<ComponentSpec> ComponentsOn(IEnumerable<string> nodeIds) {
+            if(componentsByNode==null)componentsByNode=components.ToLookup(c=>c.node);
+            return nodeIds.SelectMany(id=>componentsByNode[id]);
+        }
         public ComponentSpec FindComponent(string sourceId) {
             if(componentsById==null)componentsById=components.ToDictionary(c=>c.sourceId);
             return sourceId!=null&&componentsById.TryGetValue(sourceId,out var c)?c:null;
         }
         public UnityStaticToggle.Spec toggleBinding;
         public bool toggleBindingPresent, staticMasksPresent, declaredMasks;
-        public SourceSceneSpec launchScene;
+        public SourceSceneSpec launchScene; public SourceSceneSpec[] sourceScenes;
         public string wholeImportPlanSha256;
         public StaticLayoutCompletionContract layoutCompletion; public StaticMaskContract staticMasks; public Grea.StaticSortQueueProxy.ProxyQueueSpec[] staticSortQueue;
         public BitmapMissingGlyphContract bitmapMissingGlyphs;
@@ -52,7 +61,7 @@ public static partial class GreaRecoveryImporter
     static Shader tmpBitmapShader,tmpDistanceShader;
     static TmpResourceResult tmpResourceResult;
     [Serializable] public class SourcePrefabSpec { public string sourceId,root,path,guid; public string[] nodes; public int nodeCount; }
-    [Serializable] public class SourceSceneSpec : SourcePrefabSpec { public string sourceUrl; public string[] canvasNodes; }
+    [Serializable] public class SourceSceneSpec : SourcePrefabSpec { public string sourceUrl; public string[] canvasNodes; public bool launch; }
     [Serializable] public class SourceSceneResult {
         public string sourceId,root,path,guid,sha256,buildSettingsSha256;
         public string[] nodeIds,globalObjectIds,enabledBuildScenes;
@@ -60,7 +69,8 @@ public static partial class GreaRecoveryImporter
     }
     static partial void BindSourceRuntime(Plan plan, Dictionary<string,GameObject> nodes, Dictionary<string,NodeSpec> specs, string[] ids);
     static partial void BindAnimationPlayback(Plan plan, Dictionary<string,GameObject> nodes, Dictionary<string,NodeSpec> specs, string[] ids);
-    static partial void SaveSourceScene(Plan plan,Dictionary<string,GameObject> live,ref SourceSceneResult result);
+    static partial void SaveSourceScenes(Plan plan,Dictionary<string,GameObject> live,Func<Dictionary<string,RectTransform>,Dictionary<string,RectTransform>,string[]> referenceFailures,
+        ref SourceSceneResult launch,List<SourcePrefabResult> saved);
     [Serializable] public class SourcePrefabResult {
         public string importPlanSha256,sourceManifestSha256,prefabSha256,prefabMetaSha256;
         public long prepareMilliseconds,layoutMilliseconds,saveMilliseconds,readbackMilliseconds;
@@ -85,7 +95,7 @@ public static partial class GreaRecoveryImporter
     }
     [Serializable] public class AssetSpec { public string id, kind, path, fontAssetPath; }
     [Serializable] public class NodeSpec {
-        public string sourceId, name, parent,sourceGeometryProfile, sourceUITransformComponent, nodeUuid; public int zIndex, sourceGroupIndex; public long sourceLayer = 1L << 30; public float sourceSkewX, sourceSkewY; public bool sourceIs3D, verifyUiColor, sourceUITransformEnabled = true; public string[] children, components, sourceComponentOrder;
+        public string sourceId, name, parent,sourceGeometryProfile, sourceUITransformComponent, nodeUuid; public int zIndex, sourceGroupIndex; public long sourceLayer = 1L << 30; public float sourceSkewX, sourceSkewY; public bool sceneRoot, sourceIs3D, verifyUiColor, sourceUITransformEnabled = true; public string[] children, components, sourceComponentOrder;
         public float[] position, rotation, scale, size, anchor, color;
         public float opacity; public bool active;
     }
@@ -96,7 +106,7 @@ public static partial class GreaRecoveryImporter
         public StaticButtonColors staticButtonBinding; public StaticProgressSpec staticProgressBinding;
         public string nativeStaticTimeMaterialSourceId,nativeStaticTimeSourceComponentId;
         public GreaRecoveryBehaviorBindings.Spec behaviorBinding; public UnityStaticFields.Spec staticFieldBinding; public UnityStaticRichText.Spec staticRichText;
-        public GreaNativeControls.Spec nativeControl; public GreaNativeControls.Call[] persistentCalls;
+        public SubstituteSpec substitute; public GreaNativeControls.Spec nativeControl; public GreaNativeControls.Call[] persistentCalls;
         public string codeClassName,codeNamespace,codeScriptGuid,sourceScriptIdentity; public NumericMethodsSpec numericMethods;
         public string sourceId, type, node, spriteFrame, font, text, nativeType, nativeLayoutMode,staticPresentationPolicy;
         public string bitmapMissingGlyphPolicy,bitmapMissingGlyphDisplayText;
@@ -179,7 +189,7 @@ public static partial class GreaRecoveryImporter
     [Serializable] public class LabelResult { public string sourceId, text, fontGuid, geometryProbe; public bool autoSizeReadback,autoSizing; public float fontSizeMin,fontSizeMax; public float fontSize,lineBoxHeight,lineBoxLineHeight,lineBoxExtra; public string bitmapMissingGlyphPolicy,bitmapDisplayText; public bool bitmapMissingGlyphProofVerified; public int characterCount,lineCount; public bool lineBoxPresent,lineBoxActive; public bool allCharactersPresent; public GlyphBounds[] glyphBounds; }
     [Serializable] public class GlyphBounds { public uint unicode; public float left,top,width,height,quadPadding; }
     [Serializable] public class Readback {
-        public SourceSceneResult launchScene;
+        public SourceSceneResult launchScene; public SourcePrefabResult[] sourceScenes;
         public string buttonMaterialProjectionSha256;
         public SourceComponentCoverage[] components,sceneComponents;
         public string sceneComponentContract,sceneComponentPhase;
@@ -815,6 +825,7 @@ public static partial class GreaRecoveryImporter
             fonts[item.id]=AssetDatabase.LoadAssetAtPath<TMPro.TMP_FontAsset>(path);
         }
         ImportBitmapFonts(plan.bitmapFonts,fonts,fontProgress,fontTotal);
+        var fontFiles=fonts.Where(x=>x.Value).ToDictionary(x=>x.Key,x=>AssetDatabase.GetAssetPath(x.Value));
         // Additive preview scene preserves any previously open scene.
         NativeCheckpoint("hierarchy",0,plan.nodes.Length);
         var previous = SceneManager.GetActiveScene();priorScene=previous;
@@ -877,7 +888,7 @@ public static partial class GreaRecoveryImporter
         {
             if(componentProgress++%128==0)NativeCheckpoint("components",componentProgress-1,plan.components.Length);
             if (!spec.convertible || !nodeMap.ContainsKey(spec.node)) {
-                diagnostics.Add("COMPONENT_NOT_IMPORTED: " + spec.sourceId + " " + spec.type); continue;
+                if (!HasSubstitute(spec)) diagnostics.Add("COMPONENT_NOT_IMPORTED: " + spec.sourceId + " " + spec.type); continue;
             }
             var go = nodeMap[spec.node]; var node = nodeSpecs[spec.node];
             var color = new Color(node.color[0]/255f,node.color[1]/255f,node.color[2]/255f,node.color[3]/255f);
@@ -1082,6 +1093,7 @@ public static partial class GreaRecoveryImporter
         CreateStaticSortIdentities(plan,nodeMap);
         CreateBitmapMissingGlyphs(plan,nodeMap,fonts);
         CreateStaticFields(plan,nodeMap);
+        CreateSubstitutes(plan,nodeMap,nodeSpecs,spriteMap,diagnostics);
         PrepareStaticSpine(plan,nodeMap);
         PrepareStaticSpineRendering(plan,nodeMap);
         // A transparent input surface also occupies the node's single Graphic slot.
@@ -1132,10 +1144,86 @@ public static partial class GreaRecoveryImporter
             EnsureNativeDirectory(Path.GetDirectoryName(spec.path));
         }
         AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+        // An import step can import a texture or font again, and what was loaded before is then another object for the same
+        // file. What counts is the file that the saved reference names.
+        var texturePaths=new Dictionary<string,string>();
+        foreach(var texture in plan.textures)texturePaths[texture.id]=texture.path;
+        bool ShowsTexture(Sprite shown,string id)=>shown&&AssetDatabase.GetAssetPath(shown)==texturePaths[id];
+        bool ShowsFont(TMPro.TMP_FontAsset shown,string id)=>shown&&fontFiles.TryGetValue(id,out var file)&&file!=""&&AssetDatabase.GetAssetPath(shown)==file;
+        // Reads each converted component back from its saved owner, a Prefab or a source scene.
+        string[] ReadReferenceFailures(Dictionary<string,RectTransform> mapped,Dictionary<string,RectTransform> persistentMap,IEnumerable<ComponentSpec> owned) {
+            var referenceFailures=new List<string>();
+            foreach(var c in owned.Where(c=>c.convertible&&mapped.ContainsKey(c.node))) {
+                var go=mapped[c.node].gameObject;bool valid=true;
+                if(c.behaviorBinding!=null&&!string.IsNullOrEmpty(c.behaviorBinding.typeName))valid=GreaRecoveryBehaviorBindings.Read(c.behaviorBinding,go,c.enabled);
+                else if(c.type=="cc.Sprite") {
+                    var image=go.GetComponent<UnityEngine.UI.Image>();
+                    valid=image!=null && image.TryGetComponent<Grea.CreatorSpriteMesh>(out _) && image.enabled==c.enabled &&
+                        (string.IsNullOrEmpty(c.spriteFrame)?image.sprite==null:ShowsTexture(image.sprite,SpriteKey(c)));
+                    if(recoveredMaterial!=null&&plan.materialBinding.spriteBindings.Any(b=>b.sourceId==c.sourceId))
+                        valid=valid&&GreaRecoveryUnityMaterialBindings.ReadBound(plan.materialBinding,recoveredMaterial.asset,image);
+                } else if(c.type=="cc.Label" || c.type=="cc.LabelOutline" || c.type=="cc.RichText") {
+                    var label=go.GetComponent<TMPro.TextMeshProUGUI>();
+                    valid=label!=null && (c.type=="cc.LabelOutline" || (ShowsFont(label.font,c.font)&&label.text==(c.type=="cc.RichText"&&c.staticRichText!=null?c.staticRichText.unityMarkup:c.text)));
+                    if(c.type=="cc.LabelOutline"&&c.staticPresentationPolicy=="source-evidenced-native-renderer-v1") {
+                        var expectedColor=new Color(c.outlineColor[0]/255f,c.outlineColor[1]/255f,c.outlineColor[2]/255f,c.outlineColor[3]/255f);
+                        if(c.staticBitmapOutline) {
+                            var style=go.GetComponent<NativeStaticLabelStyle>();
+                            valid=valid&&style!=null&&!style.enabled&&style.Target==label&&style.SourceOutlinePresent&&style.SourceOutlineEnabled==c.enabled&&style.SourceOutlineComponentId==c.sourceId
+                                &&Mathf.Abs(style.SourceOutlineWidth-c.width)<0.00001f&&style.SourceOutlineColor==expectedColor;
+                        } else {
+                            var outline=go.GetComponent<NativeStaticTextOutline>();
+                            valid=valid&&outline!=null&&outline.Target==label&&outline.enabled==c.enabled&&Mathf.Abs(outline.SourceOutlineWidth-c.width)<0.00001f&&outline.SourceOutlineColor==expectedColor;
+                        }
+                    }
+                    if(c.type=="cc.Label") {
+                        valid=valid&&label.fontStyle==SourceFontStyles(c);
+                        if(c.bitmapLabel&&(c.sourceBold||c.italic||c.underline)) {
+                            var style=go.GetComponent<NativeStaticLabelStyle>();
+                            valid=valid&&style!=null&&!style.enabled&&style.Target==label&&style.SourceBold==c.sourceBold&&style.SourceItalic==c.italic&&style.SourceUnderline==c.underline&&style.Policy=="cocos24-bitmap-styles-not-rendered-v1";
+                        }
+                    }
+                } else if(IsNativeControl(c))valid=GreaNativeControls.Readback(c.nativeControl,go,c.enabled);
+                else if(c.type=="cc.Button") {
+                    var button=go.GetComponent<UnityEngine.UI.Button>();
+                    if(c.staticButtonBinding!=null&&c.staticButtonBinding.renderReady) {
+                        // Selectable.Awake fills a null targetGraphic from its
+                        // own node, even when disabled. Check the authored
+                        // null target on the saved asset plus its exact source
+                        // target marker; no transition behavior is claimed.
+                        var savedNode=persistentMap[c.node].gameObject;
+                        valid=StaticButtonMatches(c,savedNode.GetComponent<UnityEngine.UI.Button>(),string.IsNullOrEmpty(c.target)?savedNode:persistentMap[c.target].gameObject)&&button!=null&&!button.enabled;
+                    } else valid=button!=null&&button.targetGraphic==go.GetComponent<UnityEngine.UI.Graphic>();
+                } else if(c.type=="cc.ScrollView") {
+                    var scroll=go.GetComponent<UnityEngine.UI.ScrollRect>();
+                    var contentSpec=plan.nodes.SingleOrDefault(node=>node.sourceId==c.content);
+                    valid=scroll!=null&&scroll.enabled==c.enabled&&scroll.horizontal==c.horizontal&&scroll.vertical==c.vertical&&
+                        mapped.ContainsKey(c.content)&&scroll.content==mapped[c.content]&&contentSpec!=null&&
+                        !String.IsNullOrEmpty(contentSpec.parent)&&mapped.TryGetValue(contentSpec.parent,out var expectedViewport)&&scroll.viewport==expectedViewport;
+                } else if(c.type=="cc.ProgressBar") {
+                    var slider=go.GetComponent<UnityEngine.UI.Slider>();
+                    var driver=go.GetComponent<NativeHorizontalProgressFill>();
+                    valid=slider!=null&&driver!=null&&driver.Progress==slider&&mapped.ContainsKey(c.barNode)&&
+                        driver.Fill==mapped[c.barNode]&&Mathf.Abs(driver.FullLength-c.totalLength)<.001f&&
+                        Mathf.Abs(slider.normalizedValue-c.progress)<.0001f&&slider.fillRect==null&&slider.handleRect==null&&!slider.interactable;
+                } else if(c.type=="cc.BlockInputEvents")valid=go.GetComponent<NativeInputBlocker>()!=null && go.GetComponent<NativeInputBlocker>().Surface!=null;
+                else if(c.type=="cc.Mask") {
+                    if(HasStaticMaskBinding(plan,c.sourceId)) {
+                        var identity=go.GetComponent<Grea.StaticMaskSort.NativeStaticMaskIdentity>();
+                        valid=go.GetComponent<UnityEngine.UI.Mask>()!=null&&identity!=null&&
+                            identity.sourceId==c.sourceId&&identity.nativeId==c.nativeId;
+                    } else valid=go.GetComponent<UnityEngine.UI.RectMask2D>()!=null;
+                }
+                else if(c.type=="cc.Layout")valid=go.GetComponent<UnityEngine.UI.LayoutGroup>()!=null;
+                if(!valid)referenceFailures.Add(c.sourceId);
+            }
+            return referenceFailures.ToArray();
+        }
+        var savedPrefabs=new Dictionary<string,SavedPrefab>();
         foreach(var spec in plan.sourcePrefabs ?? new SourcePrefabSpec[0]) {
             var timer=System.Diagnostics.Stopwatch.StartNew();
             var owned=plan.ComponentsFor(spec);
-            NativeCheckpoint("source-prefabs",sourcePrefabResults.Count,plan.sourcePrefabs.Length);
+            NativeCheckpoint("source-prefabs",savedPrefabs.Count,plan.sourcePrefabs.Length);
             if(!spec.path.StartsWith(Paths.sourcePrefabsRoot+"/",StringComparison.Ordinal) || spec.path.Contains("..") || File.Exists(spec.path))
                 throw new InvalidOperationException("Invalid or existing source prefab path: "+spec.path);
             PrepareNativeInstances(plan,spec.sourceId,nodeMap,nodeSpecs);
@@ -1173,7 +1261,16 @@ public static partial class GreaRecoveryImporter
             bool rootVariant=(plan.prefabInstances??new PrefabInstanceSpec[0]).Any(p=>p.owner==spec.sourceId&&p.root==spec.root);
             if(nativePrefabType!=(rootVariant?PrefabAssetType.Variant:PrefabAssetType.Regular))throw new InvalidOperationException("Native Prefab/Variant type differs from source relationship");
             prefabTemplateHashes.Add(spec.sourceId,Hash(spec.path));
-            long savedAt=timer.ElapsedMilliseconds;
+            savedPrefabs.Add(spec.sourceId,new SavedPrefab{type=nativePrefabType,initialNodes=initialPrefabNodes,
+                prepared=prepared,settled=settled,savedAt=timer.ElapsedMilliseconds});
+        }
+        // A field can name a Prefab that is saved after its own, or one that names it back. All of them exist now.
+        LinkSavedPrefabReferences(plan,nodeSpecs);
+        foreach(var spec in plan.sourcePrefabs ?? new SourcePrefabSpec[0]) {
+            var timer=System.Diagnostics.Stopwatch.StartNew();
+            NativeCheckpoint("source-prefab-readback",sourcePrefabResults.Count,plan.sourcePrefabs.Length);
+            var savedPrefab=savedPrefabs[spec.sourceId];
+            var sourcePrefab=AssetDatabase.LoadAssetAtPath<GameObject>(spec.path);
             var contents=PrefabUtility.LoadPrefabContents(spec.path);GameObject uiContext=null;
             try {
                 // A UI Prefab has no Canvas in LoadPrefabContents. Supply the
@@ -1206,85 +1303,21 @@ public static partial class GreaRecoveryImporter
                 BindOptionalStaticSpineReadbackOwnerContext(plan,spec.sourceId,
                     persistentMap.ToDictionary(x=>x.Key,x=>x.Value.gameObject),
                     mapped.ToDictionary(x=>x.Key,x=>x.Value.gameObject),uiContext);
-                var referenceFailures=new List<string>();
-                foreach(var c in plan.components.Where(c=>c.convertible&&mapped.ContainsKey(c.node))) {
-                    var go=mapped[c.node].gameObject;bool valid=true;
-                    if(c.behaviorBinding!=null&&!string.IsNullOrEmpty(c.behaviorBinding.typeName))valid=GreaRecoveryBehaviorBindings.Read(c.behaviorBinding,go,c.enabled);
-                    else if(c.type=="cc.Sprite") {
-                        var image=go.GetComponent<UnityEngine.UI.Image>();
-                        valid=image!=null && image.TryGetComponent<Grea.CreatorSpriteMesh>(out _) && image.enabled==c.enabled &&
-                            (string.IsNullOrEmpty(c.spriteFrame)?image.sprite==null:image.sprite==spriteMap[SpriteKey(c)]);
-                        if(recoveredMaterial!=null&&plan.materialBinding.spriteBindings.Any(b=>b.sourceId==c.sourceId))
-                            valid=valid&&GreaRecoveryUnityMaterialBindings.ReadBound(plan.materialBinding,recoveredMaterial.asset,image);
-                    } else if(c.type=="cc.Label" || c.type=="cc.LabelOutline" || c.type=="cc.RichText") {
-                        var label=go.GetComponent<TMPro.TextMeshProUGUI>();
-                        valid=label!=null && (c.type=="cc.LabelOutline" || (label.font==fonts[c.font]&&label.text==(c.type=="cc.RichText"&&c.staticRichText!=null?c.staticRichText.unityMarkup:c.text)));
-                        if(c.type=="cc.LabelOutline"&&c.staticPresentationPolicy=="source-evidenced-native-renderer-v1") {
-                            var expectedColor=new Color(c.outlineColor[0]/255f,c.outlineColor[1]/255f,c.outlineColor[2]/255f,c.outlineColor[3]/255f);
-                            if(c.staticBitmapOutline) {
-                                var style=go.GetComponent<NativeStaticLabelStyle>();
-                                valid=valid&&style!=null&&!style.enabled&&style.Target==label&&style.SourceOutlinePresent&&style.SourceOutlineEnabled==c.enabled&&style.SourceOutlineComponentId==c.sourceId
-                                    &&Mathf.Abs(style.SourceOutlineWidth-c.width)<0.00001f&&style.SourceOutlineColor==expectedColor;
-                            } else {
-                                var outline=go.GetComponent<NativeStaticTextOutline>();
-                                valid=valid&&outline!=null&&outline.Target==label&&outline.enabled==c.enabled&&Mathf.Abs(outline.SourceOutlineWidth-c.width)<0.00001f&&outline.SourceOutlineColor==expectedColor;
-                            }
-                        }
-                        if(c.type=="cc.Label") {
-                            valid=valid&&label.fontStyle==SourceFontStyles(c);
-                            if(c.bitmapLabel&&(c.sourceBold||c.italic||c.underline)) {
-                                var style=go.GetComponent<NativeStaticLabelStyle>();
-                                valid=valid&&style!=null&&!style.enabled&&style.Target==label&&style.SourceBold==c.sourceBold&&style.SourceItalic==c.italic&&style.SourceUnderline==c.underline&&style.Policy=="cocos24-bitmap-styles-not-rendered-v1";
-                            }
-                        }
-                    } else if(IsNativeControl(c))valid=GreaNativeControls.Readback(c.nativeControl,go,c.enabled);
-                    else if(c.type=="cc.Button") {
-                        var button=go.GetComponent<UnityEngine.UI.Button>();
-                        if(c.staticButtonBinding!=null&&c.staticButtonBinding.renderReady) {
-                            // Selectable.Awake fills a null targetGraphic from its
-                            // own node, even when disabled. Check the authored
-                            // null target on the saved asset plus its exact source
-                            // target marker; no transition behavior is claimed.
-                            var savedNode=persistentMap[c.node].gameObject;
-                            valid=StaticButtonMatches(c,savedNode.GetComponent<UnityEngine.UI.Button>(),string.IsNullOrEmpty(c.target)?savedNode:persistentMap[c.target].gameObject)&&button!=null&&!button.enabled;
-                        } else valid=button!=null&&button.targetGraphic==go.GetComponent<UnityEngine.UI.Graphic>();
-                    } else if(c.type=="cc.ScrollView") {
-                        var scroll=go.GetComponent<UnityEngine.UI.ScrollRect>();
-                        var contentSpec=plan.nodes.SingleOrDefault(node=>node.sourceId==c.content);
-                        valid=scroll!=null&&scroll.enabled==c.enabled&&scroll.horizontal==c.horizontal&&scroll.vertical==c.vertical&&
-                            mapped.ContainsKey(c.content)&&scroll.content==mapped[c.content]&&contentSpec!=null&&
-                            !String.IsNullOrEmpty(contentSpec.parent)&&mapped.TryGetValue(contentSpec.parent,out var expectedViewport)&&scroll.viewport==expectedViewport;
-                    } else if(c.type=="cc.ProgressBar") {
-                        var slider=go.GetComponent<UnityEngine.UI.Slider>();
-                        var driver=go.GetComponent<NativeHorizontalProgressFill>();
-                        valid=slider!=null&&driver!=null&&driver.Progress==slider&&mapped.ContainsKey(c.barNode)&&
-                            driver.Fill==mapped[c.barNode]&&Mathf.Abs(driver.FullLength-c.totalLength)<.001f&&
-                            Mathf.Abs(slider.normalizedValue-c.progress)<.0001f&&slider.fillRect==null&&slider.handleRect==null&&!slider.interactable;
-                    } else if(c.type=="cc.BlockInputEvents")valid=go.GetComponent<NativeInputBlocker>()!=null && go.GetComponent<NativeInputBlocker>().Surface!=null;
-                    else if(c.type=="cc.Mask") {
-                        if(HasStaticMaskBinding(plan,c.sourceId)) {
-                            var identity=go.GetComponent<Grea.StaticMaskSort.NativeStaticMaskIdentity>();
-                            valid=go.GetComponent<UnityEngine.UI.Mask>()!=null&&identity!=null&&
-                                identity.sourceId==c.sourceId&&identity.nativeId==c.nativeId;
-                        } else valid=go.GetComponent<UnityEngine.UI.RectMask2D>()!=null;
-                    }
-                    else if(c.type=="cc.Layout")valid=go.GetComponent<UnityEngine.UI.LayoutGroup>()!=null;
-                    if(!valid)referenceFailures.Add(c.sourceId);
-                }
+                var referenceFailures=ReadReferenceFailures(mapped,persistentMap,plan.ComponentsFor(spec));
                 ReadSavedStaticSpine(persistentMap.ToDictionary(x=>x.Key,x=>x.Value.gameObject),spec.sourceId);
                 ReadSavedStaticTextMetrics(plan,persistentMap.ToDictionary(x=>x.Key,x=>x.Value.gameObject),mapped.ToDictionary(x=>x.Key,x=>x.Value.gameObject),spec.sourceId);
                 ReadSavedStaticSpineRendering(plan,persistentMap.ToDictionary(x=>x.Key,x=>x.Value.gameObject),mapped.ToDictionary(x=>x.Key,x=>x.Value.gameObject),spec.sourceId);
                 ReadSavedOptionalSpriteOutline(persistentMap.ToDictionary(x=>x.Key,x=>x.Value.gameObject),spec.sourceId);
                 ReadSavedOptionalStaticTimeMaterials(persistentMap.ToDictionary(x=>x.Key,x=>x.Value.gameObject),spec.sourceId);
-                var numericBindings=plan.components.Where(c=>c.convertible&&!string.IsNullOrEmpty(c.codeClassName)&&persistentMap.ContainsKey(c.node)).Select(c=>GreaRecoveryNumericCode.Read(c,persistentMap[c.node].gameObject)).ToArray();
-                var behaviorBindings=plan.components.Where(c=>c.convertible&&c.behaviorBinding!=null&&!string.IsNullOrEmpty(c.behaviorBinding.typeName)&&persistentMap.ContainsKey(c.node)).Select(c=>GreaRecoveryBehaviorBindings.ReadPersistent(c.behaviorBinding,persistentMap[c.node].gameObject,c.sourceId,c.enabled)).ToArray();
+                var numericBindings=plan.ComponentsFor(spec).Where(c=>c.convertible&&!string.IsNullOrEmpty(c.codeClassName)&&persistentMap.ContainsKey(c.node)).Select(c=>GreaRecoveryNumericCode.Read(c,persistentMap[c.node].gameObject)).ToArray();
+                var behaviorBindings=plan.ComponentsFor(spec).Where(c=>c.convertible&&c.behaviorBinding!=null&&!string.IsNullOrEmpty(c.behaviorBinding.typeName)&&persistentMap.ContainsKey(c.node)).Select(c=>GreaRecoveryBehaviorBindings.ReadPersistent(c.behaviorBinding,persistentMap[c.node].gameObject,c.sourceId,c.enabled)).ToArray();
                 var sourceComponentRows=ReadSourceComponentCoverage(plan,persistentMap.ToDictionary(x=>x.Key,x=>x.Value.gameObject),new HashSet<string>(referenceFailures));
                 sourcePrefabResults.Add(new SourcePrefabResult {components=sourceComponentRows,generatedSortNodeCount=generatedSortNodeCount,staticSortFields=plan.staticSortQueue==null||plan.staticSortQueue.Length==0?null:ReadStaticSortForPrefab(plan,spec,persistentMap.ToDictionary(x=>x.Key,x=>x.Value.gameObject),mapped.ToDictionary(x=>x.Key,x=>x.Value.gameObject)),bitmapMissingGlyphFields=ReadBitmapMissingGlyphs(plan,persistentMap.ToDictionary(x=>x.Key,x=>x.Value.gameObject),mapped.ToDictionary(x=>x.Key,x=>x.Value.gameObject),fonts),staticLayoutProbe=RunStaticLayoutPrefabProbe(plan,spec,contents),staticMaskFields=ReadStaticMasks(plan,mapped.ToDictionary(x=>x.Key,x=>x.Value.gameObject),persistentMap.ToDictionary(x=>x.Key,x=>x.Value.gameObject),spriteMap),staticLayoutFields=ReadStaticLayoutCompletion(plan,persistentMap.ToDictionary(x=>x.Key,x=>x.Value.gameObject)),toggleFields=ReadStaticToggles(plan,persistentMap.ToDictionary(x=>x.Key,x=>x.Value.gameObject)),prefabInstances=ReadNativeInstances(plan,mapped,spec.sourceId),numericCodeBindings=numericBindings,behaviorBindings=behaviorBindings,staticControlFields=plan.staticControlBindings==null?null:ReadStaticControls(plan.staticControlBindings.Where(x=>persistentMap.ContainsKey(x.node)).ToArray(),persistentMap.ToDictionary(x=>x.Key,x=>x.Value.gameObject)),staticAnimationFields=!(plan.staticCompletionEnabled||plan.staticAnimationBindingsEnabled)?null:ReadSavedStaticAnimationBindings(plan,persistentMap.ToDictionary(x=>x.Key,x=>x.Value.gameObject),motionReadback,plan.staticAnimationEvidence,plan.staticAnimationComponentOrigins),staticProgressFields=ReadStaticProgress(plan,persistentMap.ToDictionary(x=>x.Key,x=>x.Value.gameObject)),staticFieldBindings=ReadStaticFields(plan,persistentMap.ToDictionary(x=>x.Key,x=>x.Value.gameObject)),sourceId=spec.sourceId,path=spec.path,
-                    nativePrefabType=nativePrefabType.ToString(),nativeInitialNodes=initialPrefabNodes,
+                    nativePrefabType=savedPrefab.type.ToString(),nativeInitialNodes=savedPrefab.initialNodes,
                     guid=AssetDatabase.AssetPathToGUID(spec.path),nodeCount=reopenedSourceNodeCount,generatedTextStrokeCount=generatedTextStrokeCount,generatedTextSubmeshCount=generatedTextSubmeshCount,generatedSpineSubmeshCount=generatedSpineSubmeshCount,missingScripts=missing,
                     savedReloaded=true,geometryPhase="native-layout-settled-v1",layoutSettlePasses=passes,
                     nodes=spec.nodes.Select(id=>DescribeNode(nodeSpecs[id],mapped[id],sourceComponentRows,persistentMap[id].gameObject,true)).ToArray(),
-                    referencesVerified=referenceFailures.Count==0,referenceFailures=referenceFailures.ToArray()});
+                    referencesVerified=referenceFailures.Length==0,referenceFailures=referenceFailures});
                 BindPhysicalNodeComponents(sourcePrefabResults[sourcePrefabResults.Count-1].nodes,sourceComponentRows);
                 CaptureSourcePrefabPreview(sourcePrefab,spec,plan,sourcePrefabResults[sourcePrefabResults.Count-1]);
                 // Preserve actual per-Prefab readback even if a later Prefab fails.
@@ -1294,10 +1327,10 @@ public static partial class GreaRecoveryImporter
                 measured.sourceManifestSha256=plan.sourceManifestSha256;
                 measured.prefabSha256=prefabTemplateHashes[spec.sourceId];
                 measured.prefabMetaSha256=Hash(spec.path+".meta");
-                measured.prepareMilliseconds=prepared;
-                measured.layoutMilliseconds=settled-prepared;
-                measured.saveMilliseconds=savedAt-settled;
-                measured.readbackMilliseconds=timer.ElapsedMilliseconds-savedAt;
+                measured.prepareMilliseconds=savedPrefab.prepared;
+                measured.layoutMilliseconds=savedPrefab.settled-savedPrefab.prepared;
+                measured.saveMilliseconds=savedPrefab.savedAt-savedPrefab.settled;
+                measured.readbackMilliseconds=timer.ElapsedMilliseconds;
                 var receiptPath="Analysis/Readback/Prefabs/"+AssetDatabase.AssetPathToGUID(spec.path)+".json";
                 Directory.CreateDirectory(Path.GetDirectoryName(receiptPath));
                 var pendingReceipt=receiptPath+".tmp";
@@ -1318,13 +1351,13 @@ public static partial class GreaRecoveryImporter
         AssignStaticFields(plan,nodeMap);
         var view = canvas.AddComponent<ContentPreviewView>();
         SourceSceneResult launchScene=null;
-        if(!String.IsNullOrEmpty(plan.launchScene?.sourceId)){
-            BindAnimationPlayback(plan,nodeMap,nodeSpecs,plan.launchScene.nodes);
-            BindSourceRuntime(plan,nodeMap,nodeSpecs,plan.launchScene.nodes);
-            var sceneNodes=new HashSet<string>(plan.launchScene.nodes);
-            LinkRuntimeComponentReferences(plan,nodeMap,plan.components.Where(c=>c!=null&&sceneNodes.Contains(c.node)),null);
+        foreach(var sourceScene in plan.sourceScenes??Array.Empty<SourceSceneSpec>()) {
+            BindAnimationPlayback(plan,nodeMap,nodeSpecs,sourceScene.nodes);
+            BindSourceRuntime(plan,nodeMap,nodeSpecs,sourceScene.nodes);
+            LinkRuntimeComponentReferences(plan,nodeMap,plan.ComponentsFor(sourceScene),null);
         }
-        SaveSourceScene(plan,nodeMap,ref launchScene);
+        var sourceSceneResults=new List<SourcePrefabResult>();
+        SaveSourceScenes(plan,nodeMap,(mapped,persistent)=>ReadReferenceFailures(mapped,persistent,plan.ComponentsOn(mapped.Keys)),ref launchScene,sourceSceneResults);
         if(!String.IsNullOrEmpty(plan.launchScene?.sourceId)&&launchScene==null)
             throw new InvalidOperationException("Source launch scene adapter missing");
         if(launchOnly) {
@@ -1372,13 +1405,13 @@ public static partial class GreaRecoveryImporter
         var gallery=plan.galleryOnly?ReadSavedGallery(plan,instance):new GalleryResult[0];
         var savedNodeMap=plan.galleryOnly?new Dictionary<string,RectTransform>():SavedNodeMap(plan.nodes,instance);
         foreach(var result in sourcePrefabResults)BindPhysicalNodeComponents(result.nodes,result.components);
-        var sourceComponents=sourcePrefabResults.SelectMany(x=>x.components??Array.Empty<SourceComponentCoverage>()).ToArray();
+        var sourceComponents=sourcePrefabResults.Concat(sourceSceneResults).SelectMany(x=>x.components??Array.Empty<SourceComponentCoverage>()).ToArray();
         // The independently saved source Prefabs and aggregate Candidate asset
         // are separate clones. Observe scene logical roles independently; do
         // not invent an asset correspondence between those two save operations.
         var sceneComponents=ReadSourceComponentCoverage(plan,savedNodeMap.ToDictionary(x=>x.Key,x=>x.Value.gameObject),new HashSet<string>(),true);
         var readback = new Readback {
-            launchScene=launchScene,
+            launchScene=launchScene,sourceScenes=sourceSceneResults.ToArray(),
             components=sourceComponents,staticPresentationValidation=ReadSourcePresentationCoverage(plan,sourceComponents),
             sceneComponents=sceneComponents,sceneComponentContract="grea-recovery-unity-saved-scene-components/1",sceneComponentPhase="saved-scene-reopened",
             importPlanSha256=Hash(Paths.plan),sourceManifestSha256=plan.sourceManifestSha256,
@@ -1445,6 +1478,9 @@ public static partial class GreaRecoveryImporter
         readback.staticPreviews=BuildStaticPreviews(plan);
         readback.staticPreview=readback.staticPreviews.LastOrDefault();
         WriteOptionalStaticSpineOwnerContextLifecycleEvidence();
+        derivedLabels?.Finish();
+        MaterializeNativeAssetFields();
+        // The files are listed as the import leaves them, after its last step that saves a Prefab.
         readback.nativeFiles = Paths.nativeRoots.Where(Directory.Exists).SelectMany(folder=>Directory.GetFiles(folder,"*",SearchOption.AllDirectories))
             .Concat(Paths.metaRoots.Where(Directory.Exists).SelectMany(folder=>Directory.GetFiles(folder,"*.meta",SearchOption.AllDirectories)))
             .Distinct(StringComparer.Ordinal)
@@ -1458,10 +1494,11 @@ public static partial class GreaRecoveryImporter
         readback.staticSpineReadbackFiles=spineAuxiliaryFiles.OrderBy(path=>path,StringComparer.Ordinal).Select(path=>new FileResult{path=path.Replace('\\','/'),sha256=Hash(path)}).ToArray();
         readback.staticTextReadbackFiles=Directory.Exists("Analysis/Readback/TextMetrics")?Directory.GetFiles("Analysis/Readback/TextMetrics","*.json").OrderBy(path=>path,StringComparer.Ordinal).Select(path=>new FileResult{path=path.Replace('\\','/'),sha256=Hash(path)}).ToArray():new FileResult[0];
         readback.staticMaskReadbackFiles=Directory.Exists("Analysis/Readback/MaskClipping")?Directory.GetFiles("Analysis/Readback/MaskClipping").Where(path=>path.EndsWith(".json",StringComparison.Ordinal)||path.EndsWith(".png",StringComparison.Ordinal)).OrderBy(path=>path,StringComparer.Ordinal).Select(path=>new FileResult{path=path.Replace('\\','/'),sha256=Hash(path)}).ToArray():new FileResult[0];
-        derivedLabels?.Finish();
         StampButtonMaterialProjection(readback);
-        MaterializeNativeAssetFields();
         RefreshPrefabReceiptHashes();
+        // The same step saves the source scenes once more.
+        foreach(var saved in readback.sourceScenes??Array.Empty<SourcePrefabResult>())saved.prefabSha256=Hash(saved.path);
+        if(!String.IsNullOrEmpty(readback.launchScene?.path))readback.launchScene.sha256=Hash(readback.launchScene.path);
         WriteAggregateReadback("Analysis/Readback/editor-readback.json",readback);
         nativeProgress.phase="complete";nativeProgress.processed=1;nativeProgress.total=1;WriteNativeProgress(readback.status=="imported"?"completed":"completed_partial");
         Debug.Log("GreaRecovery native import: "+readback.status+"; readback Analysis/Readback/editor-readback.json");
@@ -1512,6 +1549,35 @@ public static partial class GreaRecoveryImporter
         }
         if(File.Exists(path))File.Delete(path);
         File.Move(pending,path);
+    }
+    sealed class SavedPrefab { public PrefabAssetType type; public NodeResult[] initialNodes; public long prepared,settled,savedAt; }
+    // Assign again, on the saved Prefabs, the fields that name another source Prefab, and save what changed.
+    static void LinkSavedPrefabReferences(Plan plan,Dictionary<string,NodeSpec> nodeSpecs) {
+        var targets=new HashSet<string>((plan.sourcePrefabs??Array.Empty<SourcePrefabSpec>()).Select(x=>x.sourceId));
+        bool Names(UnityStaticFields.FieldSpec field)=>field.refValue!=null&&targets.Contains(field.refValue)||
+            (field.refValues??Array.Empty<string>()).Any(targets.Contains)||
+            (field.recordValues??Array.Empty<UnityStaticFields.RecordValueSpec>()).Any(row=>
+                (row.fields??Array.Empty<UnityStaticFields.RecordFieldValueSpec>()).Any(leaf=>leaf.refValue!=null&&targets.Contains(leaf.refValue)));
+        foreach(var spec in plan.sourcePrefabs??Array.Empty<SourcePrefabSpec>()) {
+            var owners=plan.ComponentsFor(spec).Where(c=>c.staticFieldBinding?.fields!=null&&!String.IsNullOrEmpty(c.staticFieldBinding.typeName)&&
+                c.staticFieldBinding.fields.Any(f=>f!=null&&Names(f))).ToArray();
+            if(owners.Length==0)continue;
+            var root=AssetDatabase.LoadAssetAtPath<GameObject>(spec.path);
+            var nodes=SavedNodeMap(plan.nodes,root,spec,nodeSpecs).ToDictionary(x=>x.Key,x=>x.Value.gameObject);
+            bool changed=false;
+            foreach(var c in owners) {
+                var component=StaticComponent(plan,c,nodes[c.node]);
+                if(component==null)continue;
+                var before=EditorJsonUtility.ToJson(component);
+                UnityStaticFields.Assign(c.staticFieldBinding,component,id=>StaticReference(plan,nodes,id));
+                if(EditorJsonUtility.ToJson(component)==before)continue;
+                EditorUtility.SetDirty(component);changed=true;
+            }
+            if(!changed)continue;
+            PrefabUtility.SavePrefabAsset(root,out bool saved);
+            if(!saved)throw new InvalidOperationException("Source prefab references could not be saved: "+spec.path);
+            prefabTemplateHashes[spec.sourceId]=Hash(spec.path);
+        }
     }
     static bool CheckEditableClone() {
         var path=Paths.editableProbe;
@@ -1669,9 +1735,9 @@ public static partial class GreaRecoveryImporter
             pivot=new[]{rect.pivot.x,rect.pivot.y},position=new[]{rect.localPosition.x,rect.localPosition.y,rect.localPosition.z},
             scale=new[]{rect.localScale.x,rect.localScale.y,rect.localScale.z},
             rotation=new[]{rect.localRotation.x,rect.localRotation.y,rect.localRotation.z,rect.localRotation.w},
-            color=color,opacity=opacity,active=rect.gameObject.activeSelf,componentTypes=rect.GetComponents<Component>().Select(c=>c==null?"<missing-script>":c.GetType().FullName).ToArray(),
+            color=color,opacity=opacity,active=rect.gameObject.activeSelf,componentTypes=PresentedComponents(rect.gameObject).Select(c=>c==null?"<missing-script>":c.GetType().FullName).ToArray(),
             physicalInventoryContract="grea-recovery-unity-node-physical-components/1",physicalInventoryPhase=savedReadback?"persistent-saved-reopened-node":"intermediate-node-observation",
-            physicalObservationScope=!savedReadback?"intermediate-node-observation":EditorUtility.IsPersistent(physicalNode??rect.gameObject)?"saved-source-prefab":"saved-scene-correspondence",
+            physicalObservationScope=!savedReadback?"intermediate-node-observation":EditorUtility.IsPersistent(physicalNode??rect.gameObject)?"saved-source-prefab":GreaSavedObject.IsSaved(physicalNode??rect.gameObject)?"saved-source-scene":"saved-scene-correspondence",
             physicalComponents=ReadPhysicalNodeComponents(physicalNode??rect.gameObject,(identitySources??Array.Empty<SourceComponentCoverage>()).Where(row=>row.node==source.sourceId).ToArray())};
     }
     static void WarmNativeUiShaderVariants() {
@@ -1956,7 +2022,7 @@ public static partial class GreaRecoveryImporter
             });
             AssetDatabase.ImportAsset(spec.path,ImportAssetOptions.ForceUpdate);
             var saved=AssetDatabase.LoadAssetAtPath<AnimationClip>(spec.path);
-            results.Add(new MotionResult {id=spec.id,path=spec.path,guid=AssetDatabase.AssetPathToGUID(spec.path),duration=saved.length,
+            results.Add(new MotionResult {id=spec.id,path=spec.path,guid=AssetDatabase.AssetPathToGUID(spec.path),duration=AnimationUtility.GetAnimationClipSettings(saved).stopTime,
                 wrap=AnimationUtility.GetAnimationClipSettings(saved).loopTime?"loop":"normal",eventCount=AnimationUtility.GetAnimationEvents(saved).Length,curveCount=AnimationUtility.GetCurveBindings(saved).Length,
                 tracks=spec.tracks.Select(track=>{
                     var binding=MotionBinding(track);

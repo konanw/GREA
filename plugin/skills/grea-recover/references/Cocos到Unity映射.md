@@ -16,6 +16,8 @@ Creator 2.4.15 整包导出读取应用脚本中 `window._CCSettings.launchScene
 
 Creator 3.4.1 整包导出读取随输入冻结的 `settings.*.json` 中的 `launchScene`。`.scene` 地址必须经 bundle 场景表及显式跨包跳转解析到同一个已读入的 `cc.SceneAsset`。计划记录设置和目标 bundle 配置的 SHA-256。缺失的跳转目标和指向多个场景的声明会分别留下诊断。原生导入沿用首场景保存、重开和构建顺序回读。
 
+整包转换把每个来源场景都保存成 `Assets/Game/Scenes/Source` 下的 Unity 场景，文件名取场景地址，没有地址时取根节点名，重名时加序号。其他 2.4 和 3.8 版本从发布设置的 `launch.launchScene` 认启动场景，认不出时不指定，也不影响场景保存。Creator 2.4 把场景本身存成未激活，运行时才激活；工程没有兼容代码时，GREA 保存的场景直接处于激活状态，打开就能看到内容，计划里用 `sceneRoot` 标出这类根节点。
+
 | Cocos | Unity 目标 | 转换方法 | 对照 |
 | --- | --- | --- | --- |
 | Scene（.fire）、Canvas、设计分辨率 | Unity Scene；Canvas + CanvasScaler（Scale With Screen Size） | reference resolution 取设计分辨率。fitWidth 对应 match=0，fitHeight 对应 match=1；两者都开（SHOW_ALL）用 Expand，都不开（NO_BORDER）用 Shrink | 多个窗口比例下的整屏截图 |
@@ -41,7 +43,13 @@ Creator 3.4.1 的非反相矩形遮罩可转成 Unity 的 `RectMask2D`。运行�
 
 Creator 3.4.1 的 `cc.SpriteAtlas` 以已固定的 TexturePacker format 3 PLIST 核对编译包中的全部帧名，并按 bundle 重定向解析实际 Sprite。Unity 导入后生成 `CreatorNamedSpriteAtlas` 资产，保留原 `getSpriteFrame` 名称供 `GetSpriteFrame(name)` 查询。`Analysis/Readback/named-sprite-atlases.json` 记录保存、重开并逐名核验的图集数、帧数和输入索引哈希。
 
-Unity 汇总回执超过 128 MiB 且未显式提供一对聚合回执哈希时，`grea source verify --level editor` 自动逐份核对已完成的 Prefab 保存回执，包括导入计划、来源节点集合、缺失脚本、Prefab 及 .meta 的哈希。输出 `prefab-files.json` 的计数属于已保存的独立 Prefab。全部 Prefab 通过时读回视为通过，汇总文件过大只记为 `NATIVE_AGGREGATE_READBACK_LIMIT` 说明，不再降级；Unity 导入时自己记录的问题（如 `SPRITE_MISSING`）从汇总文件中单独读出，仍会使核对不通过。没有逐个核对引用的 Prefab 列入后续工作。
+Unity 汇总回执超过 128 MiB 时，`grea source verify --level editor` 和 `project native-import` 按 Prefab 和场景分批读取同一份回执，每批用同样的规则核对，结论与一次读完相同，不会因为文件大而省略。逐组件的明细写到同目录的 `components.jsonl.gz`，`verification.json` 保留汇总和没通过的项。
+
+没通过的项按原因归类，写在 `project native-import` 的 `result.failures` 和 `workflow to-project` 的后续工作里（后者的代码为 `CHECK_` 加类别），每类带对象数、影响和处理办法。处理时先看对象数多的类别；`ASSET_NOT_RECOVERED` 先确认来源里有没有这个文件，来源缺少的另列为 `SOURCE_ASSETS_MISSING`。出现 `UNEXPECTED` 表示报告还不认识这个代码，应当反馈。
+
+工程没有兼容代码时，没有原生对应的组件由替代组件显示，计划里写在 `substitute`，核对时登记为 `substitute-component`：文字和富文本用 uGUI `Text`（字体是 Unity 自带字体），描边和阴影用对应的效果组件，椭圆、图片和反向矩形遮罩用 `Mask`，`sp.Skeleton` 在有 Spine 4.3 提供方时用 `SkeletonGraphic`，场景里的 `cc.Canvas` 用 `Canvas`，`cc.Camera` 只保留层级顺序。替代组件列在后续工作 `SUBSTITUTE_COMPONENTS` 里，每种都写明和来源的差别。兼容代码播放的粒子和拖尾参数没有逐项核对，列在 `EFFECTS_NOT_COMPARED`。同一节点只能有一个图形，第二个文字会列为没有转出。
+
+Creator 3.8 的贴图指向图片资源，图片可能由另一个资源包提供。精灵和 Spine 都沿这条引用找到唯一的图片；几个包给出不同内容时不猜，按缺少处理。贴图的编码以文件头为准：扩展名是 `.pvr`、内容是 ASTC 的文件按 ASTC 解码，真正的 PVR 还不支持。Creator 3.8.2 起 `cc.LabelOutline` 自己没有数值，只打开文字组件里保存的描边，GREA 把两者当成同一个描边。
 
 有明确客户端读取证据的二进制 JSON 配置可在整包输入集声明 `configJsonFrame`。目前支持 `u32le-xor16-utf8-json`。四字节小端长度按掩码低字节还原，UTF-8 正文按掩码低、高字节交替还原。声明含 `bundle`、`logicalPrefix`（如 `config/`）、可选的额外精确路径 `logicalKeys`、十六位整数 `mask`、尾字节的 `trailerHex` 及 `evidence`。每份 evidence 指明输入集中的 `path`（含根 ID）及原脚本 `sha256`。GREA 核对源代码身份、完整长度和结尾，保留 JSON 原文，并将落盘文件重新编码与原始二进制哈希比对。索引位于 `Analysis/Mappings/config.json`。
 

@@ -141,7 +141,7 @@ def test_a_missing_prefab_is_not_complete(tmp_path, candidate, monkeypatch):
     code, receipt, result = run(tmp_path, candidate, monkeypatch, verify=verified([MISSING, GAP]))
     assert (code, receipt["status"]) == (1, "partial") and not receipt["result"]["product"]["complete"]
     assert result["reason"] == "NATIVE_ACCEPTANCE_PARTIAL"
-    assert [(row["code"], row["count"]) for row in result["failures"]] == [("SOURCE_PREFAB_NOT_VERIFIED", 1)]
+    assert [(row["code"], row["count"]) for row in result["failures"]] == [("OWNER_NOT_SAVED", 1)]
 
 
 def test_a_missing_prefab_receipt_of_a_large_import_is_not_complete(tmp_path, candidate, monkeypatch):
@@ -186,3 +186,12 @@ def test_the_judgement_needs_a_verification(tmp_path):
     (tmp_path / "import.redacted.log").write_text("")
     judged = native_outcome.judge(tmp_path, result)
     assert not judged["complete"] and judged["failures"][0]["code"] == "NATIVE_VERIFICATION_MISSING"
+
+
+def test_effects_played_by_the_compatibility_code_are_left_to_a_comparison():
+    from grea.recovery.editor.native_outcome import open_work
+    row = lambda kind, representation: dict(sourceType=kind, representation=representation)
+    found = {work['code']: work['details'] for work in open_work([
+        row('cc.ParticleSystem', 'source-runtime-component'), row('cc.MotionStreak', 'source-runtime-component'),
+        row('cc.Label', 'source-runtime-component'), row('cc.ParticleSystem', 'no-verified-native-counterpart')])}
+    assert found == {'EFFECTS_NOT_COMPARED': {'cc.ParticleSystem': 1, 'cc.MotionStreak': 1}}

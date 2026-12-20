@@ -15,7 +15,7 @@ namespace Grea.StaticMaskSort
             vh.Clear();
             var canvas = GetComponentInParent<Canvas>();
             var canvasRect = canvas == null ? null : canvas.transform as RectTransform;
-            if (canvasRect == null) throw new InvalidOperationException("STATIC_INVERTED_MASK_CANVAS_MISSING: " + name);
+            if (canvasRect == null) return; // A Prefab opened on its own has no Canvas, and nothing is drawn.
             var axisAligned = Mathf.Abs(Vector3.Dot(canvasRect.right.normalized, rectTransform.right.normalized)) > .9999f &&
                               Mathf.Abs(Vector3.Dot(canvasRect.up.normalized, rectTransform.up.normalized)) > .9999f;
             if (!axisAligned) throw new InvalidOperationException("STATIC_INVERTED_MASK_CANVAS_TRANSFORM_UNSUPPORTED: " + name);

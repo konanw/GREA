@@ -93,7 +93,7 @@ Unity is the only output. Results are checked with 6000.7.1f1.
 - Regression on complete projects has only been done on macOS. Linux and Windows run the automated tests, but not complete projects.
 - Only Unity 6000.7.1f1 is supported. For a project saved with 6000.6, GREA stops and offers two ways on: keep using GREA 2.2.x, or copy the project and upgrade the copy to 6000.7.1f1. An upgraded project cannot be opened with 6000.6 again.
 - Assets built with Unity 6000.6 and 6000.7 have only been checked with small self-made projects. AssetRipper 2.0.0 cannot read the file formats of these versions, so conversion gives it a copy in the older format.
-- After a Cocos project is imported into Unity, GREA checks it item by item. Real games still have items that fail, and it is not yet known how many of them are false alarms. Progress: [#59](https://github.com/konanw/GREA/issues/59). Projects of about 30,000 nodes and more cannot be checked completely.
+- After a Cocos project is imported into Unity, GREA checks it item by item and groups what fails by cause, with what to do. Most real games still have content that is not converted, usually particles, motion streaks and images that the package does not contain; see [Reading the result of the check](docs/en/guide.md#reading-the-result-of-the-check).
 - Text that uses a system font is not converted by default. You have to choose a font.
 - The playback of converted Spine animations, and clicking and scrolling in converted controls, have not been checked item by item.
 

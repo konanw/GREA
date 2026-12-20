@@ -48,6 +48,7 @@ public static class NativeSpineControls
         }
         if (!target.TryGetComponent(out SkeletonGraphic graphic)) graphic = target.AddComponent<SkeletonGraphic>();
         if (!target.TryGetComponent(out SkeletonAnimation animation)) animation = target.AddComponent<SkeletonAnimation>();
+        if (!target.GetComponent<Grea.CreatorSkeletonMesh>()) target.AddComponent<Grea.CreatorSkeletonMesh>();
         graphic.raycastTarget = false;
         graphic.material = AssetDatabase.LoadAssetAtPath<Material>(spec.premultipliedAlpha ? PmaMaterial : StraightMaterial);
         var settings = graphic.MeshSettings; settings.pmaVertexColors = spec.premultipliedAlpha; graphic.MeshSettings = settings;

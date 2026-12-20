@@ -109,11 +109,17 @@ def recover_closures(manifest,destination,previous=None,engine='unity',namespace
                 key=ref.get('__uuid__') if isinstance(ref,dict) else None
                 sid=resolve(asset.get('bundle',manifest['bundle'])+':'+str(key))
                 texture=assets.get(sid)
+                if manifest.get('sourceProfile')=='cocos-3.8.7-bundle':
+                    from ..sources.cocos38 import supplied
+                    texture=supplied(assets,str(sid),'cc.Texture2D')
                 if not texture or texture.get('kind')!='cc.Texture2D':fail('SPINE_TEXTURE_MISSING',str(sid),'Explicit texture dependency not provided')
                 image_asset=texture
                 if manifest.get('sourceProfile')=='cocos-3.4.1-bundle':
                     from ..sources.cocos34 import texture_image
                     image_asset,_=texture_image(sid,assets,resolve)
+                elif manifest.get('sourceProfile')=='cocos-3.8.7-bundle':
+                    from ..sources.cocos38 import texture_image
+                    _,_,image_asset=texture_image(texture['sourceId'],assets,resolve)
                 image_raw,image_path=resource(image_asset)
                 prior=old_rows.get(asset['sourceId'])
                 if prior and prior['status']=='closure_recovered':

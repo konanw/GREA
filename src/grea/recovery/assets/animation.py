@@ -775,6 +775,19 @@ def handoff_task(animations,diagnostics):
         gaps=[d for d in diagnostics if d['code'].startswith('ANIMATION_')],verificationScope=['Native clip re-load, bindings, keys and midpoint probes','Unsupported channels and explicit playback/event wiring'])
 
 
+# Cubic easings end in steps a few microseconds long. The Editor stores times as 32-bit floats, so between two such keys
+# it can read any value between theirs; no frame falls in there. The keys themselves are compared exactly.
+INSTANT=1e-4
+
+
+def _between_instant_keys(keys,time,value):
+    for before,after in zip(keys,keys[1:]):
+        if before['time']<=time<=after['time'] and after['time']-before['time']<INSTANT:
+            low,high=sorted((before['value'],after['value']))
+            return low-1e-4<=value<=high+1e-4
+    return False
+
+
 def verify_native(specs,actual,native_files):
     gaps=[];actual=actual or [];by_id={a['id']:a for a in actual};expected={a['id']:a for a in specs if a['convertible']}
     def near(a,b):return type(a) in (int,float) and math.isfinite(a) and abs(a-b)<1e-4
@@ -802,7 +815,7 @@ def verify_native(specs,actual,native_files):
             expected_probes=t['probes']
             good=good and isinstance(actual_probes,list) and len(actual_probes)==len(expected_probes) and all(
                 type(actual) in (int,float) and math.isfinite(actual)
-                and abs(actual-probe['value'])<=_native_probe_float32_bound(t,probe)
+                and (abs(actual-probe['value'])<=max(_native_probe_float32_bound(t,probe),abs(probe['value'])*2**-23) or _between_instant_keys(t['keys'],probe['time'],actual))
                 for probe,actual in zip(expected_probes,actual_probes))
         if not good:gaps.append(diagnostic('ANIMATION_READBACK_MISMATCH',spec['path'],'Saved binding/time/value/interpolation/probes/events differ',sid))
     return gaps

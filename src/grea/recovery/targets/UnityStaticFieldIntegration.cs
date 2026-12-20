@@ -51,7 +51,11 @@ public static partial class GreaRecoveryImporter
             if(!c.convertible) {
                 // Optional native Spine components are created by their pinned
                 // stage even when the generic component adapter is unavailable.
-                UnityEngine.Object optional=null;ResolveStaticSpineReference(id,nodes,ref optional);return optional;
+                UnityEngine.Object optional=null;ResolveStaticSpineReference(id,nodes,ref optional);
+                if(optional==null)optional=SubstituteComponent(c,node);
+                // Last, the component the compatibility code recorded for this source component.
+                if(optional==null)FindSourceRuntimeNative(node,id,ref optional);
+                return optional;
             }
             if(c.behaviorBinding!=null&&!string.IsNullOrEmpty(c.behaviorBinding.typeName))return node.GetComponents<MonoBehaviour>().SingleOrDefault(x=>x!=null&&x.GetType().FullName==c.behaviorBinding.typeName);
             switch(c.type) {
@@ -81,6 +85,9 @@ public static partial class GreaRecoveryImporter
             retained==null?null:retained.assets,entry=>entry.sourceId,id))return ResolveStaticRetainedAsset(plan,id);
         var animation=(plan.staticAnimationAssetReferences??Array.Empty<StaticAnimationAssetRef>()).SingleOrDefault(x=>x.sourceId==id);
         if(animation!=null)return AssetDatabase.LoadAssetAtPath<AnimationClip>(animation.path);
+        // A clip is planned once per component that plays it, as "<asset>@<component>"; any of them is this asset.
+        var clip=(plan.animations??Array.Empty<MotionSpec>()).FirstOrDefault(x=>x.convertible&&(x.id==id||x.id.StartsWith(id+"@",StringComparison.Ordinal)));
+        if(clip!=null)return AssetDatabase.LoadAssetAtPath<AnimationClip>(clip.path);
         var bitmap=(plan.bitmapFonts??Array.Empty<BitmapSpec>()).FirstOrDefault(x=>x.id==id);
         if(bitmap!=null)return AssetDatabase.LoadAssetAtPath<TMPro.TMP_FontAsset>(bitmap.fontPath);
         var texture=(plan.textures??Array.Empty<TextureSpec>()).FirstOrDefault(x=>x.id==id);
@@ -90,7 +97,19 @@ public static partial class GreaRecoveryImporter
         var asset=(plan.assets??Array.Empty<AssetSpec>()).FirstOrDefault(x=>x.id==id);
         if(asset!=null)return AssetDatabase.LoadMainAssetAtPath(asset.path);
         var prefab=(plan.sourcePrefabs??Array.Empty<SourcePrefabSpec>()).FirstOrDefault(x=>x.sourceId==id);
-        return prefab==null?null:AssetDatabase.LoadAssetAtPath<GameObject>(prefab.path);
+        return prefab!=null?AssetDatabase.LoadAssetAtPath<GameObject>(prefab.path):SkeletonData(id);
+    }
+    [Serializable] class SkeletonDescriptor { public string sourceId, path; }
+    [Serializable] class SkeletonDescriptors { public SkeletonDescriptor[] descriptors; }
+    static Dictionary<string,string> skeletonPaths;
+    // The Spine stage lists the data asset it made for each source skeleton.
+    static UnityEngine.Object SkeletonData(string id) {
+        if(skeletonPaths==null) {
+            const string index="Assets/Game/Editor/Conversion/spine-descriptors.json";
+            skeletonPaths=(System.IO.File.Exists(index)?JsonUtility.FromJson<SkeletonDescriptors>(System.IO.File.ReadAllText(index)).descriptors:null)
+                ?.GroupBy(x=>x.sourceId).ToDictionary(x=>x.Key,x=>x.First().path)??new Dictionary<string,string>();
+        }
+        return id!=null&&skeletonPaths.TryGetValue(id,out var path)?AssetDatabase.LoadMainAssetAtPath(path):null;
     }
     static void AssignStaticFields(Plan plan, Dictionary<string,GameObject> nodes, ComponentSpec[] owners=null) {
         foreach(var c in (owners??plan.components).Where(x=>x.staticFieldBinding!=null&&!string.IsNullOrEmpty(x.staticFieldBinding.typeName)&&nodes.ContainsKey(x.node))) {
@@ -116,11 +135,11 @@ public static partial class GreaRecoveryImporter
         return result;
     }
     static StaticFieldResult[] ReadStaticFields(Plan plan, Dictionary<string,GameObject> nodes) {
-        return plan.components.Where(x=>x.staticFieldBinding!=null&&!string.IsNullOrEmpty(x.staticFieldBinding.typeName)&&nodes.ContainsKey(x.node)).Select(c=> {
+        return plan.ComponentsOn(nodes.Keys).Where(x=>x.staticFieldBinding!=null&&!string.IsNullOrEmpty(x.staticFieldBinding.typeName)).Select(c=> {
             var component=StaticComponent(plan,c,nodes[c.node]);
             var read=UnityStaticFields.Read(c.staticFieldBinding,component,id=>StaticReference(plan,nodes,id));
             string guid=null;long localId=0;
-            if(component!=null)AssetDatabase.TryGetGUIDAndLocalFileIdentifier(component,out guid,out localId);
+            if(component!=null)GreaSavedObject.TryGetIdentity(component,out guid,out localId);
             var references=new List<StaticReferenceIdentity>();
             if(component!=null)foreach(var f in c.staticFieldBinding.fields??Array.Empty<UnityStaticFields.FieldSpec>()) {
                 var field=component.GetType().GetField(f.fieldName);
@@ -149,7 +168,7 @@ public static partial class GreaRecoveryImporter
     static void AddStaticReference(List<StaticReferenceIdentity> references,string field,string fieldPath,string sourceId,
         UnityEngine.Object value,int recordIndex,string recordField) {
         string guid=null;long localId=0;
-        bool persistent=value!=null&&EditorUtility.IsPersistent(value)&&AssetDatabase.TryGetGUIDAndLocalFileIdentifier(value,out guid,out localId);
+        bool persistent=GreaSavedObject.IsSaved(value)&&GreaSavedObject.TryGetIdentity(value,out guid,out localId);
         references.Add(new StaticReferenceIdentity{field=field,fieldPath=fieldPath,sourceId=sourceId,recordIndex=recordIndex,
             recordField=recordField,guid=guid,localFileId=localId,persistent=persistent});
     }

@@ -78,7 +78,7 @@ def test_a_missing_receipt_reports_the_compile_errors(tmp_path, monkeypatch):
 def test_the_importer_links_after_the_runtime_binding():
     importer = (TARGETS / "UnityImporter.cs").read_text()
     for binding in ("BindSourceRuntime(plan,nodeMap,nodeSpecs,spec.nodes);",
-                    "BindSourceRuntime(plan,nodeMap,nodeSpecs,plan.launchScene.nodes);"):
+                    "BindSourceRuntime(plan,nodeMap,nodeSpecs,sourceScene.nodes);"):
         following = "\n".join(importer.split(binding, 1)[1].split("\n")[:5])
         assert "LinkRuntimeComponentReferences(" in following
     step = (TARGETS / refs.SCRIPT).read_text()

@@ -36,7 +36,7 @@ TEMPLATES = {
     'Presentation/SceneGraph/Bindings': 'RecoveredSourceNode RecoveredSourceScene CreatorFieldSnapshots SourceComponentViews CreatorComponentTypes CreatorComponentState CreatorAuthored',
     'Presentation/UI/Bindings': 'CreatorWidget CreatorComponentVisuals CreatorComponentControls CreatorComponentMedia CreatorDrawing CreatorMaskShape CreatorCustomGraphic CreatorFrameImage CreatorSpriteMaterial',
     'Presentation/Camera/Bindings': 'CreatorCamera24 CreatorSubtreeCamera CreatorCanvasProjection',
-    'Presentation/Spine/Bindings': 'CreatorSpine43DataAsset CreatorSpine43Driver CreatorSpine43FrameCache CreatorSpinePlayback',
+    'Presentation/Spine/Bindings': 'CreatorSpine43DataAsset CreatorSpine43Driver CreatorSpine43FrameCache CreatorSpinePlayback CreatorSkeletonMesh',
     'Gameplay/Physics/Bindings': 'Creator24CollisionManager',
 }
 TEMPLATE_FOLDERS = {name: folder for folder, names in TEMPLATES.items() for name in names.split()}

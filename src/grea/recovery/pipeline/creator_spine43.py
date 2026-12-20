@@ -28,7 +28,8 @@ PROVIDER = Path('.private/providers/spine/Spine43')
 PACKAGES = ('com.esotericsoftware.spine.spine-csharp', 'com.esotericsoftware.spine.spine-unity')
 DESCRIPTOR_INDEX = 'Assets/Game/Editor/Conversion/spine-descriptors.json'
 UPGRADED_SUFFIX = '.spine43.bytes'
-RUNTIME_FILES = ('CreatorSpinePlayback.cs', 'CreatorSpine43Driver.cs', 'CreatorSpine43DataAsset.cs', 'CreatorSpine43FrameCache.cs')
+RUNTIME_FILES = ('CreatorSpinePlayback.cs', 'CreatorSpine43Driver.cs', 'CreatorSpine43DataAsset.cs', 'CreatorSpine43FrameCache.cs',
+                 'CreatorSkeletonMesh.cs')
 EDITOR_FILES = ('CreatorSpine43Importer.cs', 'NativeSpineControls.cs')
 
 

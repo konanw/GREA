@@ -63,8 +63,8 @@ def _physical_rect(node, *, root_scope):
         return None
     if node.get('physicalInventoryPhase') != 'persistent-saved-reopened-node':
         return None
-    expected_scope = 'saved-scene-correspondence' if root_scope else 'saved-source-prefab'
-    if node.get('physicalObservationScope') != expected_scope:
+    expected_scopes = ('saved-scene-correspondence',) if root_scope else ('saved-source-prefab', 'saved-source-scene')
+    if node.get('physicalObservationScope') not in expected_scopes:
         return None
     rows = node.get('physicalComponents')
     rows = [row for row in rows if isinstance(row, dict)
@@ -144,7 +144,7 @@ def _observed_component_identity(row, scope):
     if row.get('identityOrigin') not in ('direct-observation', 'corresponding-prefab-source'):
         return None
     path = row.get('identityPath')
-    if not isinstance(path, list) or not path or path[-1] != row.get('componentUuid'):
+    if not isinstance(path, list) or row.get('componentUuid') not in path:
         return None
     return identity
 
@@ -192,7 +192,8 @@ def _verify_one(plan, readback, coverage_row, source, plan_nodes):
     else:
         top, owned = root_rows[0], owner_rows[0]
         top_fields, owner_fields = top.get('staticScrollFields'), owned.get('staticScrollFields')
-        owner_identity = _observed_component_identity(owned, 'saved-source-prefab')
+        owner_identity = _observed_component_identity(owned, 'saved-source-scene' if owned.get('observationScope') == 'saved-source-scene'
+                                                      else 'saved-source-prefab')
         if top.get('node') != source.get('node') or owned.get('node') != source.get('node'):
             gaps.append('saved-scroll-component-node-mismatch')
         if (top.get('sourceEnabled') is not source.get('enabled')
@@ -257,7 +258,7 @@ def _verify_one(plan, readback, coverage_row, source, plan_nodes):
             or coverage_row.get('nativeStaticFieldsVerified') is not True
             or not isinstance(native, dict)
             or native.get('nativeType') != 'UnityEngine.UI.ScrollRect'
-            or native.get('representation') != 'native-component'
+            or native.get('representation') not in ('native-component', 'source-runtime-component')
             or native.get('status') not in ('native', 'disabled')
             or native.get('sourceId') != sid or native.get('node') != source.get('node')
             or native.get('sourceEnabled') is not source.get('enabled')
@@ -313,7 +314,7 @@ def _verify_one(plan, readback, coverage_row, source, plan_nodes):
         'guid': scene_identity[0],
         'localFileId': scene_identity[1],
         'nativeType': 'UnityEngine.UI.ScrollRect',
-        'representation': 'native-component',
+        'representation': native['representation'],
         'persistent': True,
         'sourceIdentityVerified': True,
         'requirements': {'scroll-axis': True, 'scroll-content': True, 'scroll-viewport': True},

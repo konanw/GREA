@@ -284,3 +284,16 @@ def test_scroll_owner_path_and_schema_version_are_not_coerced(mutate, reason):
     result = verify(plan, readback, coverage)
     assert not result['familyProofs']
     assert reason in result['diagnostics'][0]['message']
+
+
+@pytest.mark.parametrize('representation,proven', [('source-runtime-component', True), ('disabled-source-data-carrier', False)])
+def test_a_scroll_view_of_the_compatibility_code_is_proven_by_the_same_saved_fields(representation, proven):
+    plan, readback, coverage = fixture()
+    for row in [*readback['sceneComponents'], *readback['components'], *readback['sourcePrefabs'][0]['components'],
+                coverage['components'][0]['nativeComponentReadback']]:
+        row['representation'] = representation
+    result = verify(plan, readback, coverage)
+    assert (SCROLL in result['familyProofs'], not result['diagnostics']) == (proven, proven)
+    # A changed axis is still found.
+    readback['sceneComponents'][0]['staticScrollFields']['horizontal'] = False
+    assert verify(plan, readback, coverage)['diagnostics']

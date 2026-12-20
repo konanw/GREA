@@ -19,7 +19,7 @@ FINAL_FIELDS = {'staticPreview', 'staticPreviews', 'nativeFiles', 'staticSpineRe
 
 # Public fields emitted by the Unity Readback DTO for this pinned format.
 FIELDS = FINAL_FIELDS | set('''components sceneComponents sceneComponentContract sceneComponentPhase
-    launchScene staticPresentationValidation materialBinding prefabInstances candidatePrefabInstances nativeScope
+    launchScene sourceScenes staticPresentationValidation materialBinding prefabInstances candidatePrefabInstances nativeScope
     sourceGraphVerification gallery numericCodeBindings numericCodeExercise status unityVersion prefabGuid
     sceneGuid importPlanSha256 sourceManifestSha256 spriteCount nodeCount missingScripts editableRoundtrip
     sceneReopened previewPath previewSha256 previewError colorSpace staticRetainedAssetReadback dynamicUiProbes
@@ -142,53 +142,6 @@ def saved_prefab_files(root, instruction, plan_sha):
         yield dict(sourceId=spec['sourceId'], path=spec['path'], nodes=len(ids),
                    guid=row['guid'], prefabSha256=row['prefabSha256'], prefabMetaSha256=row['prefabMetaSha256'],
                    receiptSha256=hashlib.sha256(raw).hexdigest(), referencesVerified=row.get('referencesVerified') is True)
-
-
-def editor_diagnostics(root):
-    """The Editor's own findings from a combined readback too large to decode, read without the other fields."""
-    from grea.recovery.unity.unity_verification_contract import native_diagnostics
-    path = inside(root, 'Analysis/Readback/editor-readback.json')
-    with path.open('rb') as stream:
-        require(0 < path.stat().st_size <= MAX_AGGREGATE, 'Native aggregate exceeds 1024 MiB')
-        with mmap.mmap(stream.fileno(), 0, access=mmap.ACCESS_READ) as data:
-            bounds = fields(data).get('diagnostics')
-            # Without the field the findings are unknown, which fails the check like a malformed array.
-            return native_diagnostics(parse_field(data, *bounds) if bounds else None)
-
-
-def verify_prefab_files(root, output, instruction, plan_sha, target_profile, *, additional_diagnostics=(), identity_replay=None):
-    """Verify each native save independently when its combined readback exceeds the decoder budget.
-
-    Saved, reopened Prefabs with the planned identities, nodes and file hashes pass the readback. The size of the
-    combined file is recorded as a note; the Editor's own findings and the other file checks still block.
-    """
-    from grea.recovery import __version__
-    from grea.recovery.io import diagnostic, finish, new_output, write_json
-
-    proof = list(saved_prefab_files(root, instruction, plan_sha))
-    expected = {row['sourceId']: row.get('guid') for row in instruction['sourcePrefabs']}
-    expected.update({key: row['guid'] for key, row in (identity_replay or {}).items()})
-    for row in proof:
-        guid = expected[row['sourceId']]
-        require(not guid or guid == row['guid'], 'Saved Prefab GUID differs: '+row['path'])
-    found = editor_diagnostics(root)
-    issue = diagnostic('NATIVE_AGGREGATE_READBACK_LIMIT', 'Analysis/Readback/editor-readback.json',
-                       'Full aggregate exceeds the decoder limit. Independent Prefab save/reopen identities, nodes and file hashes were verified.')
-    blocking = [*additional_diagnostics, *found]
-    out = new_output(output, [root])
-    write_json(out/'prefab-files.json', dict(importPlanSha256=plan_sha,
-               sourceManifestSha256=instruction['sourceManifestSha256'], prefabs=proof))
-    result = dict(schemaVersion=1, toolVersion=__version__, targetProfile=target_profile,
-                  candidateManifestSha256=fingerprint(inside(root,'manifest.json')),
-                  level='editor', editorValidation='partial' if blocking else 'pass', staticValidation='not_run',
-                  nativeStaticValidation='partial', staticPresentationValidation='not_run',
-                  verificationScope='independent-saved-source-prefabs', aggregateValidation='not_run',
-                  visualValidation='not_run', businessValidation='not_run', diagnostics=[issue, *blocking],
-                  blockingDiagnostics=blocking, editorDiagnostics=len(found),
-                  verifiedPrefabSet=dict(count=len(proof), nodes=sum(row['nodes'] for row in proof),
-                      referencesVerified=sum(row['referencesVerified'] for row in proof), report='prefab-files.json'))
-    write_json(out/'verification.json', result)
-    return finish(out, result, blocking_diagnostics=blocking)
 
 
 def read_pair(root, instruction, plan_sha, editor_pin, source_pin):

@@ -481,3 +481,20 @@ class AnimationTests(unittest.TestCase):
                 with self.assertRaises(ParseError):target.export(r/(prefix+'-plan/plan.json'),r/prefix)
                 (r/(prefix+'-plan/plan.json')).write_text('{}')
                 with self.assertRaises(ParseError):target.export(r/(prefix+'-plan/plan.json'),r/(prefix+'-tampered'))
+
+
+def test_a_step_of_microseconds_is_compared_by_its_keys_only():
+    """Cubic easings end in such steps. Between their keys a 32-bit time cannot be read exactly; a wrong key is found."""
+    from grea.recovery.assets.animation import verify_native
+    keys = [dict(time=t, value=v, interpolation='linear') for t, v in ((0, 0), (1.16666, 240), (1.166666, 235), (2, 235.1))]
+    def found(values, probe, saved):
+        spec = dict(id='c', path='c.anim', convertible=True, duration=2, wrap='normal', tracks=[
+            dict(path='', nativeType='T', nativeProperty='y', keys=keys, probes=[dict(time=probe, value=237.5 if probe < 1.5 else 235.05)])])
+        actual = dict(id='c', path='c.anim', guid='g', duration=2, wrap='normal', eventCount=0, curveCount=1, tracks=[
+            dict(path='', nativeType='T', property='y', offset=0, times=[k['time'] for k in keys], values=values,
+                 interpolations=['linear'] * 4, probeTimes=[probe], probeValues=[saved])])
+        return bool(verify_native([spec], [actual], {'c.anim'}))
+    right = [k['value'] for k in keys]
+    assert not found(right, 1.166663, 239.9) and found(right, 1.166663, 250)
+    assert found([0, 240, 236, 235.1], 1.166663, 239.9)
+    assert found(right, 1.58333, 235.09)  # An ordinary segment is still compared at its middle.

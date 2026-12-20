@@ -9,10 +9,13 @@ that only a comparison with the original picture can settle.
 """
 
 import gzip
+import json
 import re
 from collections import Counter
 
 from grea.recovery.io import load, read
+
+from .outcome_categories import categorise, subject
 
 DOCUMENT_BYTES, DOCUMENT_NODES = 1024 * 1024 * 1024, 50_000_000
 # Text measurements that need a comparison with the original picture. They do not affect whether the project opens.
@@ -47,7 +50,7 @@ def blockers(verification):
 
 def source_gap(row):
     """Something the source package lacks or the converter could not express; the conversion reports these."""
-    return row.get("code") == "SOURCE_GAPS" or row.get("origins") == ["source"]
+    return row.get("code") == "SOURCE_GAPS" or row.get("origins") == ["source"] or bool(row.get("missingSourceAsset"))
 
 
 def draft_folder(row):
@@ -75,6 +78,10 @@ def findings(verification, project, saved=None):
     failed = [row for row in rows if not source_gap(row) and row.get("code") not in APPEARANCE]
     looks = Counter(row["code"] for row in rows if row.get("code") in APPEARANCE)
     follow_ups = []
+    absent = {subject(row) for row in rows if row.get("missingSourceAsset")} - {subject(row) for row in failed}
+    if absent:
+        follow_ups.append(issue("SOURCE_ASSETS_MISSING", "这些位置用到的图片、骨骼或其他文件不在原包和给出的下载里，工程里是空的。"
+                                "用 --remote 补上下载的资源后重新转换，或在工程里换成自己的资源。", count=len(absent)))
     if looks:
         follow_ups.append(issue("TEXT_APPEARANCE", "文字的行高或字形位置需要对照原版画面确认。",
                                 count=sum(looks.values()), details=dict(looks.most_common())))
@@ -84,13 +91,43 @@ def findings(verification, project, saved=None):
     return failed, follow_ups
 
 
-def grouped(rows):
-    """One entry per code with its count and first message, to keep a receipt small."""
-    codes = Counter(str(row.get("code")) for row in rows)
-    first = {}
-    for row in rows:
-        first.setdefault(str(row.get("code")), str(row.get("message"))[:400])
-    return [issue(code, first[code], count=count) for code, count in codes.most_common()]
+def components(verification):
+    """What the report says about each component's saved counterpart, for either form of the report."""
+    summary = load(read(verification / "verification.json", max_bytes=DOCUMENT_BYTES), max_nodes=DOCUMENT_NODES)
+    coverage = summary.get("componentCoverage")
+    if coverage is None and "fullVerificationReport" in summary:
+        with gzip.open(verification / summary["fullVerificationReport"]["path"], "rb") as stream:
+            coverage = load(stream.read(DOCUMENT_BYTES + 1), max_nodes=DOCUMENT_NODES).get("componentCoverage")
+    if not isinstance(coverage, dict):
+        return
+    if "rows" in coverage:
+        with gzip.open(verification / coverage["rows"], "rb") as stream:
+            for line in stream:
+                yield json.loads(line)
+        return
+    for row in coverage.get("components", []):
+        saved = row.get("nativeComponentReadback") or row.get("retainedComponentReadback") or {}
+        yield dict(sourceId=row.get("sourceId"), sourceType=row.get("sourceType"), disabledReason=row.get("disabledReason"),
+                   representation=saved.get("representation"), evidenceGap=saved.get("evidenceGap"))
+
+
+def open_work(rows):
+    """Components that passed and still need the project's own decision."""
+    substitutes = Counter(row["sourceType"] for row in rows if row.get("representation") == "substitute-component"
+                          and row["sourceType"] != "cc.Canvas")
+    disabled = Counter(row["sourceType"] for row in rows
+                       if row.get("disabledReason") in ("static-button-business-safety", "static-toggle-business-safety"))
+    effects = Counter(row["sourceType"] for row in rows if row.get("representation") == "source-runtime-component"
+                      and row["sourceType"] in ("cc.ParticleSystem", "cc.MotionStreak"))
+    if effects:
+        yield issue("EFFECTS_NOT_COMPARED", "这些粒子和拖尾由随工程附带的兼容代码播放，参数没有逐项核对。对照原版画面检查一遍。",
+                    count=sum(effects.values()), details=dict(effects.most_common()))
+    if substitutes:
+        yield issue("SUBSTITUTE_COMPONENTS", "这些组件用相近的 Unity 组件代替：文字用 Unity 自带字体，图片遮罩按不透明度裁剪。"
+                    "换成游戏自己的字体后，对照原版检查一遍。", count=sum(substitutes.values()), details=dict(substitutes.most_common()))
+    if disabled:
+        yield issue("CONTROLS_WAIT_FOR_CODE", "这些按钮和开关已经转出，但默认关闭。接上业务代码后再启用。",
+                    count=sum(disabled.values()), details=dict(disabled.most_common()))
 
 
 def compile_errors(text):
@@ -114,4 +151,7 @@ def judge(out, result):
     if not (verification / "verification.json").is_file():
         return dict(complete=False, followUps=[], failures=[issue("NATIVE_VERIFICATION_MISSING", "导入完成，但核对没有执行。")])
     failed, follow_ups = findings(verification, out / "UnityProject", result.get("verification", {}).get("verifiedPrefabSet"))
-    return dict(complete=not failed, failures=grouped(failed), followUps=follow_ups)
+    rows = list(components(verification))
+    follow_ups.extend(open_work(rows))
+    types = {row["sourceId"]: row for row in rows}
+    return dict(complete=not failed, failures=categorise(failed, types), followUps=follow_ups)

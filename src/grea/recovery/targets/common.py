@@ -1,4 +1,6 @@
 """Target-independent validation of the existing normalize schema and evidence bindings."""
+import re
+
 from ..io import safe, stage_document, stage_manifest, read, load, sha, inside
 from ..sources.compiled import fail
 
@@ -100,6 +102,16 @@ def normalized_unity_version(raw,version):
         revision=fields.get('m_EditorVersionWithRevision')
         return revision is None or re.fullmatch(re.escape(version)+r' \([0-9a-f]{12,40}\)',revision) is not None
     except (UnicodeError,ValueError):return False
+
+
+def completed_player_settings(raw):
+    """The Editor fills in this short file when it first opens the project; what the project chose has to remain."""
+    try:text=raw.decode('utf-8')
+    except UnicodeError:return False
+    lines=set(text.splitlines())
+    return ('PlayerSettings:'in lines and '  companyName: GreaRecovery'in lines and '  activeInputHandler: 0'in lines
+            and any(line.startswith(('  productName: Recovered-','  productName: Creator38-'))for line in lines)
+            and re.search(r'^  apiCompatibilityLevelPerPlatform:\n(?:    \w+: \d+\n)*?    Standalone: 3$',text,re.M)is not None)
 
 
 def native_ink_box(quad):

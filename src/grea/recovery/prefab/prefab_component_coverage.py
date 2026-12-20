@@ -18,7 +18,7 @@ from grea.recovery.io import diagnostic
 SCHEMA = "grea-recovery-prefab-component-coverage/1"
 _VISUAL_TYPES = {
     "cc.Sprite", "cc.Label", "cc.RichText", "cc.LabelOutline", "sp.Skeleton",
-    "cc.Graphics", "cc.ParticleSystem", "cc.TiledMap",
+    "cc.Graphics", "cc.ParticleSystem", "cc.MotionStreak", "cc.TiledMap",
 }
 _UNSUPPORTED_CODES = (
     "UNSUPPORTED", "HANDOFF", "NOT_SUPPORTED", "SOURCE_COMPONENT_PROFILE",
@@ -35,6 +35,38 @@ _UNITY_NATIVE_TYPES={
     'cc.Camera':'UnityEngine.Camera','cc.Canvas':'UnityEngine.Canvas',
     'cc.BlockInputEvents':'NativeInputBlocker','sp.Skeleton':'Spine.Unity.SkeletonGraphic',
 }
+# What the compatibility code puts on a node for a source component (CreatorComponentState.AttachNative).
+_RUNTIME_NATIVE_TYPES = {
+    'cc.Sprite': ('UnityEngine.UI.Image',), 'cc.Label': ('UnityEngine.UI.Text', 'TMPro.TMP_Text'),
+    'cc.RichText': ('UnityEngine.UI.Text', 'TMPro.TMP_Text'), 'cc.LabelOutline': ('CreatorLabelOutline',),
+    'cc.Graphics': ('CreatorDrawing',), 'cc.Mask': ('UnityEngine.UI.Mask', 'UnityEngine.UI.RectMask2D'),
+    'cc.Camera': ('UnityEngine.Camera',), 'cc.Canvas': ('UnityEngine.Canvas',), 'cc.Button': ('UnityEngine.UI.Button',),
+    'cc.Toggle': ('UnityEngine.UI.Toggle',), 'cc.ToggleContainer': ('UnityEngine.UI.ToggleGroup',),
+    'cc.ScrollView': ('UnityEngine.UI.ScrollRect',), 'cc.Slider': ('UnityEngine.UI.Slider',),
+    'cc.EditBox': ('UnityEngine.UI.InputField',), 'cc.ProgressBar': ('UnityEngine.UI.Slider',),
+    'cc.BlockInputEvents': ('NativeInputBlocker',), 'cc.Layout': ('NativeStaticLayoutCompletion',),
+    'cc.Widget': ('NativeStaticLayoutCompletion', 'NativeRectConstraints'), 'cc.Animation': ('CreatorAnimationPlayback',),
+    'cc.SortOrder': ('Creator24SortOrder',), 'cc.SortRoot': ('Creator24SortRoot',),
+    'cc.RigidBody': ('UnityEngine.Rigidbody2D',), 'cc.RigidBody2D': ('UnityEngine.Rigidbody2D',),
+    **{'cc.' + name: ('UnityEngine.' + shape + 'Collider2D',) for shape in ('Box', 'Circle', 'Polygon')
+       for name in (shape + 'Collider', 'Physics' + shape + 'Collider', shape + 'Collider2D')},
+    'cc.AudioSource': ('UnityEngine.AudioSource',), 'cc.ParticleSystem': ('UnityEngine.ParticleSystem',),
+    'cc.ParticleSystem2D': ('UnityEngine.ParticleSystem',), 'cc.MotionStreak': ('UnityEngine.TrailRenderer',),
+    'cc.MeshRenderer': ('UnityEngine.MeshRenderer',), 'sp.Skeleton': ('CreatorSpinePlayback',),
+}
+# What targets/substitutes.py plans for a component without an exact counterpart.
+_SUBSTITUTE_NATIVE_TYPES = {
+    'text': ('UnityEngine.UI.Text',), 'richText': ('UnityEngine.UI.Text',), 'outline': ('CreatorLabelOutline',),
+    'shadow': ('UnityEngine.UI.Shadow',), 'mask': ('UnityEngine.UI.Mask',), 'canvas': ('UnityEngine.Canvas',),
+    'spine': ('Spine.Unity.SkeletonGraphic',), 'camera': ('UnityEngine.Camera',),
+}
+_NATIVE_REPRESENTATIONS = ("native-component", "source-runtime-component", "substitute-component")
+# Graphics that show no source picture of their own, by the source type of the component each one serves.
+_SUPPORTING_GRAPHICS = {'input-blocker-surface': ('cc.BlockInputEvents',), 'stencil-only-graphic': ('cc.Mask',),
+                        'mask-stencil-graphic': ('cc.Mask',), 'spine-graphic': ('sp.Skeleton',),
+                        'replaced-label': ('cc.Label', 'cc.RichText')}
+# Unity has no way to switch these off, so there is no state to compare.
+_WITHOUT_SWITCH = ("UnityEngine.ParticleSystem",)
 _GUID = re.compile(r"^[0-9a-fA-F]{32}$")
 _SIGNED64 = re.compile(r"^-?(?:0|[1-9][0-9]*)$")
 _PHYSICAL_INVENTORY_CONTRACT = "grea-recovery-unity-node-physical-components/1"
@@ -622,6 +654,11 @@ def _strict_unity_component_join(plan: dict, readback: dict) -> tuple[list[dict]
                     invalid_sources.add(sid)
                     role_ok = False
             elif status in ("unsupported", "missing"):
+                if source.get("convertible") is True or source.get("substitute"):
+                    # Planned, yet not in the Prefab or scene the project uses, whatever the preview shows.
+                    diagnostics.append(diagnostic("SOURCE_COMPONENT_WITHOUT_NATIVE_DISPOSITION", sid,
+                        "The component was planned and is not in its saved Prefab or scene", sid))
+                    invalid_sources.add(sid)
                 if _unity_persistent_identity(root) != _unity_persistent_identity(detail):
                     diagnostics.append(diagnostic("COMPONENT_SCOPE_IDENTITY_MISMATCH", sid,
                         "Top-level and owner-local unsupported/missing identity fields differ", sid))
@@ -672,6 +709,13 @@ def _strict_unity_component_join(plan: dict, readback: dict) -> tuple[list[dict]
             # Only exact owner-local evidence can enter the assessor. Top-level
             # summary remains an independent equality check, never a source of
             # missing owner fields.
+            if (detail.get("representation") in ("source-runtime-component", "substitute-component")
+                    and detail.get("nativeStaticFieldsVerified") is not True):
+                # The saved Prefab or scene is what the project uses; a complete preview does not make up for it.
+                diagnostics.append(dict(diagnostic("NATIVE_STATIC_FIELD_READBACK_INCOMPLETE", sid,
+                    "The component saved in its owner lacks content of the source: " + str(detail.get("evidenceGap") or "unknown"), sid),
+                    evidenceGap=detail.get("evidenceGap")))
+                invalid_sources.add(sid)
             if role_ok:
                 pending_joined.append(dict(detail))
         joined.extend(pending_joined)
@@ -767,6 +811,10 @@ def _strict_unity_scene_component_join(plan: dict, readback: dict, owner_rows: l
             diagnostics.append(diagnostic("COMPONENT_SCENE_ROLE_INVALID", sid,
                 "Saved-scene component has no recognized native disposition", sid))
             invalid.add(sid)
+        if (source.get("substitute") or {}).get("kind") == "canvas" and role == "unsupported-component" and len(owner) == 1:
+            # Only the saved source scene has this Canvas; the preview scene shows every screen on a Canvas of its own.
+            joined.append(dict(owner[0]))
+            continue
         matching_owner = [owner_row for owner_row in owner if _component_role(owner_row)[0] == role]
         if len(matching_owner) != 1:
             diagnostics.append(diagnostic("COMPONENT_SCENE_OWNER_JOIN_MISSING", sid,
@@ -892,6 +940,28 @@ def _native_type(row: dict) -> str | None:
         if isinstance(value, str) and value:
             return value
     return None
+
+
+def _is_native_type(row: dict, names) -> bool:
+    """Whether the saved component is one of these types or derives from one.
+
+    GREA's own components are named without a namespace here; a project generated with a root namespace declares the
+    same components as ``Grea.<name>``, and no other namespace is accepted.
+    """
+    wanted = {value for name in names for value in ((name,) if "." in name else (name, "Grea." + name))}
+    bases = row.get("nativeBaseTypes")
+    return _native_type(row) in wanted or isinstance(bases, list) and not wanted.isdisjoint(
+        value for value in bases if isinstance(value, str))
+
+
+def _expected_native_types(component: dict, row: dict, expected: str) -> tuple:
+    """The types that may stand for the component in the representation the saved row reports."""
+    if row.get("representation") == "source-runtime-component":
+        return _RUNTIME_NATIVE_TYPES.get(component.get("type"), ())
+    if row.get("representation") == "substitute-component":
+        substitute = component.get("substitute")
+        return _SUBSTITUTE_NATIVE_TYPES.get(substitute.get("kind"), ()) if isinstance(substitute, dict) else ()
+    return (expected,) if isinstance(expected, str) else ()
 
 
 def _native_identity_verified(row: dict, engine: str = "unity") -> bool:
@@ -1100,6 +1170,10 @@ def _native_disabled_reason(component: dict, row: dict) -> str | None:
                     and button.get("sourceEnabled") is True and source_enabled is True)
     if reason == "static-button-business-safety":
         return "static-button-business-safety" if button_proof else None
+    if reason == "static-toggle-business-safety":
+        # The importer switches the control off until the project's own code owns its callbacks.
+        planned = component.get("type") in ("cc.Toggle", "cc.ToggleContainer") and component.get("staticToggleBinding") is True
+        return reason if planned and source_enabled is True else None
     return None
 
 
@@ -1280,11 +1354,31 @@ def _physical_inventory_key(row: dict):
             if not _GUID.fullmatch(path_guid) or _signed64(path_local) is None:
                 valid_path = False
                 break
-    if not valid_path or path[-1].lower() != row["componentUuid"].lower():
+    # Inside a nested Prefab instance the path goes on to the template's own component, so the identity is one step of
+    # the path and not always its last.
+    if not valid_path or row["componentUuid"].lower() not in {value.lower() for value in path}:
         return None
     if row.get("identityOrigin") not in ("direct-observation", "corresponding-prefab-source"):
         return None
     return identity["guid"], identity["localFileId"]
+
+
+def _serves_source_component(physical: dict, joined: list[dict], source_by_id: dict) -> bool:
+    """A supporting Graphic belongs to one verified source component of the same node and scope."""
+    kind = physical.get("auxiliaryKind")
+    if physical.get("role") != "engine-auxiliary" or kind not in _SUPPORTING_GRAPHICS:
+        return False
+    if kind == "replaced-label" and physical.get("enabled") is not False:
+        return False
+    owners = [row for row in joined if row.get("componentUuid") == physical.get("auxiliaryOwnerComponentUuid")
+              and source_by_id.get(_identity(row), {}).get("type") in _SUPPORTING_GRAPHICS[kind]]
+    # A skeleton that plays without its renderer shows nothing.
+    if kind == "spine-graphic" and any(row.get("nativeEnabled") is True for row in owners) and physical.get("enabled") is not True:
+        return False
+    # The static import's masks carry their own field contract, which is checked below.
+    if kind == "mask-stencil-graphic":
+        owners = [row for row in owners if row.get("representation") in ("source-runtime-component", "substitute-component")]
+    return len(owners) == 1 and _strict_unity_identity(owners[0]) is not None
 
 
 def _valid_mask_contract(plan):
@@ -1380,7 +1474,7 @@ def _validate_unity_physical_inventory(plan: dict, readback: dict, joined: list[
             invalid_sources.update(involved_ids)
         owner_inventory_maps = []
         for owner_node in owner_nodes:
-            if owner_node.get("physicalObservationScope") != "saved-source-prefab":
+            if owner_node.get("physicalObservationScope") not in ("saved-source-prefab", "saved-source-scene"):
                 diagnostics.append(diagnostic("COMPONENT_PHYSICAL_OWNER_SCOPE_INVALID", node_id,
                     "Owner-local physical inventory must come from its saved sourcePrefab", node_id))
                 invalid_sources.update(involved_ids)
@@ -1532,7 +1626,7 @@ def _validate_unity_physical_inventory(plan: dict, readback: dict, joined: list[
                         physical_row.get("nativeType") != logical_rows[0].get("nativeType") or
                         (logical_rows[0].get("nativeBaseTypes") is not None and
                          physical_row.get("nativeBaseTypes") != logical_rows[0].get("nativeBaseTypes")) or
-                        physical_row.get("enabledKnown") is not True or
+                        physical_row.get("enabledKnown") is not (physical_row.get("nativeType") not in _WITHOUT_SWITCH) or
                         physical_row.get("enabled") is not logical_rows[0].get("nativeEnabled") or
                         not logical_physical_state_matches):
                     # A typed saved Spine renderer sidecar can identify one
@@ -1552,6 +1646,8 @@ def _validate_unity_physical_inventory(plan: dict, readback: dict, joined: list[
                 physical = physical_rows[0]
                 if not _is_physical_graphic(physical) or key in joined_identity_rows:
                     continue
+                if _serves_source_component(physical, node_joined, source_by_id):
+                    continue
                 if physical.get("role") == "engine-auxiliary" and physical.get("auxiliaryKind") == "mask-stencil-graphic":
                     owner_uuid = physical.get("auxiliaryOwnerComponentUuid")
                     masks = [row for row in node_joined if source_by_id.get(_identity(row), {}).get("type") == "cc.Mask"
@@ -1569,7 +1665,7 @@ def _validate_unity_physical_inventory(plan: dict, readback: dict, joined: list[
 def _valid_native_disabled(component: dict, row: dict, engine: str,
                            source_components: list[dict] | None = None,
                            target_components: list[dict] | None = None) -> tuple[bool, str | None]:
-    if row.get("status") != "disabled" or row.get("representation") != "native-component":
+    if row.get("status") != "disabled" or row.get("representation") not in _NATIVE_REPRESENTATIONS:
         return False, None
     if row.get("nativeEnabled") is not False:
         return False, None
@@ -1584,8 +1680,8 @@ def _valid_native_disabled(component: dict, row: dict, engine: str,
     expected = component.get("nativeType") or component.get("type")
     if engine == "unity":
         expected = _UNITY_NATIVE_TYPES.get(expected, expected)
-    same_type = (_native_type(row) == expected or engine == "unity" and isinstance(row.get("nativeBaseTypes"), list)
-                 and expected in row["nativeBaseTypes"])
+    same_type = (_is_native_type(row, _expected_native_types(component, row, expected)) if engine == "unity"
+                 else _native_type(row) == expected)
     reason = _native_disabled_reason(component, row)
     if row.get("disabledReason") == "owning-label-disabled":
         reason = ("owning-label-disabled" if _outline_disabled_owner_is_proven(
@@ -1625,7 +1721,7 @@ def _is_source_visible(component: dict, node_map: dict[str, dict],
         node = node_map.get(current)
         if not isinstance(node, dict):
             return None
-        if node.get("active") is False or type(node.get('opacity'))in(int,float)and node['opacity']<=0:
+        if node.get("active") is False and node.get("sceneRoot") is not True or type(node.get('opacity'))in(int,float)and node['opacity']<=0:
             return False
         current = node.get("parent")
     return True
@@ -1653,12 +1749,22 @@ def assess(plan: dict, readback: dict, engine: str) -> dict:
     and ``staticPresentationValidation.components``. No field is inferred from
     ``convertible`` alone.
     """
+    if engine == "unity":
+        plan, readback = with_scene_owners(plan), with_scene_owners(readback)
     ca = _AssessLocals()
     _index_components(ca, plan, readback, engine)
     _classify_observations(ca, plan, readback, engine)
     _visibility_expectations(ca, plan, readback, engine)
     _assess_sources(ca, readback, engine)
     return _coverage_report(ca, engine)
+
+
+def with_scene_owners(document):
+    """A source scene owns its nodes the way a source Prefab does; list both as the owners of the plan or readback."""
+    scenes = document.get("sourceScenes") if isinstance(document, dict) else None
+    if not isinstance(scenes, list) or not scenes:
+        return document
+    return dict(document, sourcePrefabs=[*(document.get("sourcePrefabs") or []), *scenes], sourceScenes=[])
 
 
 def _index_components(ca, plan, readback, engine):
@@ -1917,7 +2023,10 @@ def _visibility_expectations(ca, plan, readback, engine):
     ca.visible_rows = {}
     presentation = readback.get("staticPresentationValidation")
     ca.presentation_incomplete = (isinstance(presentation, dict) and presentation.get("status") in ("partial", "fail")) or creator_presentation_incomplete
-    if ca.presentation_incomplete:
+    # Each visible component that is not proven is reported on its own below; the summary adds a finding only when the
+    # inventory does not say which components it means.
+    itemised = isinstance(presentation, dict) and isinstance(presentation.get("components"), list) and presentation.get("status") != "fail"
+    if ca.presentation_incomplete and not (engine == "unity" and itemised):
         diagnostics.append(diagnostic("STATIC_PRESENTATION_NATIVE_INCOMPLETE", "readback/staticPresentationValidation",
                                       "Native presentation inventory reports incomplete source static semantics"))
     if isinstance(presentation, dict) and isinstance(presentation.get("components"), list):
@@ -1976,6 +2085,8 @@ def _visibility_expectations(ca, plan, readback, engine):
         if (isinstance(row, dict) and isinstance(row.get("staticProgressBinding"), dict)
                 and not(engine=='unity' and row.get('convertible')is True)):
             sid = row.get("sourceId")
+            if any(native.get("representation") == "source-runtime-component" for native in ca.native_by_id.get(sid, [])):
+                continue  # The compatibility code's own control stands for it.
             if isinstance(sid, str) and sid:
                 ca.retention_expected.add(sid)
 
@@ -2014,7 +2125,8 @@ def _assess_sources(ca, readback, engine):
                         (_valid_layout_slot(component,row,engine) if (
                             row.get("representation") == "native-component-slot" or
                             isinstance(component.get("staticLayoutContinuationBinding"), dict)) else
-                         (_native_type(row) == expected_type or engine=='unity'and isinstance(row.get('nativeBaseTypes'),list)and expected_type in row['nativeBaseTypes']))
+                         (_is_native_type(row, _expected_native_types(component, row, expected_type)) if engine == "unity"
+                          else _native_type(row) == expected_type))
                         and row.get("status") not in ("retained", "disabled", "unsupported", "missing")]
         if len(candidates) == 1 and len(valid_native) == 1:
             disposition = "native"
@@ -2052,7 +2164,7 @@ def _assess_sources(ca, readback, engine):
                 field_ok, field_status = _native_fields_verified(component, disabled_row, static_fields_by_id)
                 native_status = "pass" if field_ok and disabled_reason else "partial"
                 disabled_behavior_status = ("disabled_for_business_safety_behavior_not_restored"
-                                            if disabled_reason == "static-button-business-safety" else
+                                            if disabled_reason in ("static-button-business-safety", "static-toggle-business-safety") else
                                             "source_disabled" if disabled_reason == "source-disabled" else
                                             "source_empty_sprite" if disabled_reason == "source-empty-sprite" else
                                             "unproven_disabled_behavior")
@@ -2147,6 +2259,12 @@ def _assess_sources(ca, readback, engine):
                     diagnostics.append(diagnostic("SOURCE_COMPONENT_WITHOUT_NATIVE_DISPOSITION", source_id,
                                                   "No exact native component or verified explicit retention/disabled representation exists; disposition=" + disposition,
                                                   source_id))
+        if (disposition in ("missing", "unsupported") and not any(row.get("code") == "COMPONENT_NOT_IMPORTED"
+                for row in diagnostics_by_source.get(source_id, [])) and not any(
+                row.get("code") == "SOURCE_COMPONENT_WITHOUT_NATIVE_DISPOSITION" and row.get("sourceId") == source_id for row in diagnostics[-2:])):
+            # The Editor notes what it leaves out. A component that is gone without such a note was lost on the way.
+            diagnostics.append(diagnostic("SOURCE_COMPONENT_WITHOUT_NATIVE_DISPOSITION", source_id,
+                "The component was planned and is not in the saved result; disposition=" + disposition, source_id))
         if disposition == "retained":
             retention_expected.add(source_id)
         elif component.get("retainedOnly") is True or component.get("retentionPolicy"):
@@ -2234,7 +2352,7 @@ def _assess_sources(ca, readback, engine):
             "disposition": disposition,
             "nativeStatus": native_status,
             "nativeComponentReadback": valid_native[0] if len(valid_native) == 1 else
-                explicit if isinstance(explicit, dict) and explicit.get("representation") == "native-component" else None,
+                explicit if isinstance(explicit, dict) and explicit.get("representation") in _NATIVE_REPRESENTATIONS else None,
             "nativeSlotId": valid_native[0].get("nativeSlotId") if len(valid_native) == 1 else None,
             "staticLayoutContinuationBinding": dict(component["staticLayoutContinuationBinding"])
                 if isinstance(component.get("staticLayoutContinuationBinding"), dict) else None,

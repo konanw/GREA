@@ -1,5 +1,7 @@
 """Typed conversion-time IR; never a target runtime interpreter."""
+import json
 import math
+import re
 from pathlib import Path
 from PIL import Image
 from . import __version__
@@ -32,14 +34,18 @@ def is_centered_radial_fill(component):
             and type(amount) in (int, float) and -1 <= amount <= 1)
 
 
+ASTC = bytes.fromhex('13aba15c')
+
+
 def open_texture(raw, suffix):
     from io import BytesIO
-    if suffix != '.astc':
+    # Some packages keep the extension of another format; the header says what the file holds.
+    if suffix != '.astc' and raw[:4] != ASTC:
         image = Image.open(BytesIO(raw))
         if image.format not in ('PNG','JPEG'):
             fail('UNSUPPORTED_IMAGE_ENCODING', '$', 'Only PNG/JPEG content is accepted')
         return image
-    if len(raw) < 16 or raw[:4] != bytes.fromhex('13aba15c'):
+    if len(raw) < 16 or raw[:4] != ASTC:
         fail('INVALID_ASTC', '$.header', 'Invalid ASTC header')
     bx, by, bz = raw[4:7]
     w, h, depth = [int.from_bytes(raw[i:i+3], 'little') for i in (7,10,13)]
@@ -104,6 +110,46 @@ def sprite(atlas, frame):
                               colorSpace='unknown', premultipliedAlpha='unknown')
 
 
+def asset_name(row):
+    """The asset's own identity, without its bundle; a single resource is listed by its ID alone."""
+    return row.get('key') or row['sourceId'].partition(':')[2]
+
+
+def shipped_elsewhere(assets):
+    """Asset key -> the one row whose bundle contains the asset.
+
+    Creator looks an asset up by its UUID in every bundle (url-transformer.ts), so a bundle can list or use an asset that
+    another one ships. Where bundles ship different content for one UUID, nothing is chosen."""
+    found = {}
+    for row in assets:
+        if row.get('kind') != 'redirect' and (row.get('document') is not None or row.get('native')):
+            found.setdefault(asset_name(row), []).append(row)
+    same = lambda rows: len(rows) == 1 or all((r.get('document'), r.get('native')) == (rows[0].get('document'), rows[0].get('native')) for r in rows)
+    return {key: min(rows, key=lambda r: r['sourceId']) for key, rows in found.items() if same(rows)}
+
+
+def borrowed_references(records, assets, aliases, shipped):
+    """Aliases for references to assets that their own bundle does not list, as a nested Prefab of another bundle has them."""
+    listed = {}
+    for row in assets:
+        listed.setdefault(asset_name(row), []).append(row['sourceId'])
+    known = {row['sourceId'] for row in assets} | set(aliases)
+    names = '|'.join(re.escape(name) for name in sorted({row['bundle'] for row in assets if row.get('bundle')}, key=len, reverse=True))
+    if not names:
+        return {}
+    # A value can lie in a text that is JSON itself, where its quotes are escaped.
+    reference, found = re.compile(r'"((?:' + names + r'):([^"\\#]+))\\?"'), {}
+    for record in records:
+        for whole, key in reference.findall(json.dumps(record, ensure_ascii=False)):
+            if whole in known or whole in found or key not in listed:
+                continue
+            # Without any file the alias still names the asset, so the report can say that it is missing from the source.
+            target = shipped[key]['sourceId'] if key in shipped else listed[key][0] if len(listed[key]) == 1 else None
+            if target:
+                found[whole] = target
+    return found
+
+
 def normalize(manifest_path, output, *, audio_provider=None):
     manifest_path = safe(manifest_path)
     m = stage_document(manifest_path)
@@ -130,6 +176,10 @@ def normalize(manifest_path, output, *, audio_provider=None):
     diagnostics = list(m['diagnostics'])
     by_id = {a['sourceId']:a for a in m['assets']}
     aliases = {a['sourceId']:a['redirectTarget'] for a in m['assets'] if a.get('redirectTarget')}
+    shipped = shipped_elsewhere(m['assets'])
+    for a in m['assets']:
+        if a['sourceId'] not in aliases and a.get('document') is None and not a.get('native') and not a.get('sourceDocument') and asset_name(a) in shipped:
+            aliases[a['sourceId']] = shipped[asset_name(a)]['sourceId']
     def resolved(key):
         seen=set()
         while key in aliases:
@@ -203,10 +253,11 @@ def normalize(manifest_path, output, *, audio_provider=None):
                 try:
                     if not path:
                         fail('MISSING_TEXTURE', sid, 'No exact native texture binding: ' + str(texture_key))
-                    if Path(path).suffix.lower() not in ('.png', '.jpg', '.jpeg', '.astc'):
+                    raw = checked(path,source.get('bundle',m['bundle']))
+                    if Path(path).suffix.lower() not in ('.png', '.jpg', '.jpeg', '.astc') and raw[:4] != ASTC:
                         fail('UNSUPPORTED_TEXTURE', path, 'Only PNG/JPEG decoders enabled; no ASTC fallback')
                     from io import BytesIO
-                    with open_texture(checked(path,source.get('bundle',m['bundle'])), Path(path).suffix.lower()) as image:
+                    with open_texture(raw, Path(path).suffix.lower()) as image:
                         if image.width * image.height > MAX_PIXELS:
                             fail('PIXEL_BUDGET', path, 'Atlas exceeds pixel budget')
                         trimmed, full, semantic = sprite(image, frame)
@@ -360,9 +411,13 @@ def normalize(manifest_path, output, *, audio_provider=None):
                                           'mapped', 'unmapped', 'unknown')},
             fieldSemantics='unverified', native='not_run', runtime='not_run',
             visual='not_run', complete=False)
+    records = list(result['components'])
     from grea.recovery.prefab.static.prefab_static_pipeline import FIELD_PROFILES24, attach_static_fields
     if m['sourceProfile'] in FIELD_PROFILES24:
-        write_json(out / 'prefab-static-fields.json', attach_static_fields(m, result))
+        static_fields = attach_static_fields(m, result)
+        write_json(out / 'prefab-static-fields.json', static_fields)
+        records.append(static_fields)
+    aliases.update(borrowed_references(records, m['assets'], aliases, shipped))
     write_json(out / 'ir.json', result)
     return finish(out, result)
 
@@ -639,6 +694,12 @@ def component_ir(namespace, index, obj, *, source_profile=None, source_objects=(
     elif typ == 'cc.LabelOutline':
         base.update(width=obj.get('_width',1),outlineColor=vector(obj.get('_color'),['r','g','b','a'],[255]*4))
         known={'_width','_color'}
+    elif typ == 'cc.LabelShadow':
+        # CCLabelShadow.js, Creator 2.4: white, offset (2, 2), blur 2 unless the component stores other values.
+        base.update(supported=False,shadowColor=vector(obj.get('_color'),['r','g','b','a'],[255]*4),
+                    shadowOffset=vector(obj.get('_offset'),['x','y'],[2,2]),shadowBlur=obj.get('_blur',2))
+        known={'_color','_offset','_blur'}
+        gaps.append('component cc.LabelShadow requires adapter or AI implementation')
     else:
         base['supported'] = False
         gaps.append('component '+str(typ)+' requires adapter or AI implementation')

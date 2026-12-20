@@ -144,7 +144,7 @@ namespace Grea
                 },
                     s=>s.Native is TMP_Text t?(double)t.fontSize:((Text)s.Native).fontSize);
                 Property("lineHeight",()=>40,(s,v)=>{
-                    if(!rich && s.Native is Text t && t.fontSize>0)t.lineSpacing=F(v)/t.fontSize;
+                    if(!rich && s.Native is Text t)CreatorTextLayout.SetLineHeight(t,F(v));
                     Refit(s);
                 });
                 if(rich) Property("maxWidth",()=>null,(s,v)=>FitRichText(s),s=>(double)RichTextWidth(s));
@@ -306,13 +306,15 @@ namespace Grea
                 plain.fontSize=Mathf.RoundToInt(styled.fontSize);
                 plain.fontStyle=(FontStyle)((int)styled.fontStyle & 3);
                 plain.supportRichText=styled.richText;
-                if (FieldValue(s,"lineHeight") is object lineHeight && plain.fontSize > 0)
-                    plain.lineSpacing=F(lineHeight)/plain.fontSize;
+                if (FieldValue(s,"lineHeight") is object lineHeight)
+                    CreatorTextLayout.SetLineHeight(plain,F(lineHeight));
             }
             next.color=previous.color;
             next.raycastTarget=previous.raycastTarget;
             next.enabled=previous.enabled;
             previous.enabled=false;
+            // The static import sized the node from its own text, which no longer measures anything. FitLabel sizes it now.
+            if (s.Owner.TryGetComponent<ContentSizeFitter>(out var fitter) && !s.Owner.GetComponent<LayoutGroup>()) fitter.enabled=false;
             if (s.ImportOwner) s.ImportNative=next; else s.Entry.Spec.native=next;
             Align(s);
             BindLabelOutline(s);
@@ -461,7 +463,11 @@ namespace Grea
                 if (mode==2) {text.resizeTextMinSize=1;text.resizeTextMaxSize=text.fontSize;}
                 if (!intrinsicHeight) return;
                 width=text.preferredWidth;
-                height=text.preferredHeight;
+                // Creator sizes the node from its own line height, not from the font's.
+                float lineHeight=F(FieldValue(state,"lineHeight")??40);
+                CreatorTextLayout.SetLineHeight(text,lineHeight);
+                int lines=CreatorTextLayout.Lines(text,mode==0?0:rect.rect.width);
+                height=lines>0 && lineHeight>0?CreatorTextLayout.Height(lines,lineHeight):text.preferredHeight;
             } else if (state.Native is TMP_Text label && label.font) {
                 label.textWrappingMode=wrap?TextWrappingModes.Normal:TextWrappingModes.NoWrap;
                 label.overflowMode=intrinsicHeight?TextOverflowModes.Overflow:TextOverflowModes.Truncate;
@@ -501,7 +507,7 @@ namespace Grea
             if (state.Native is Text text && text.font && text.fontSize > 0) {
                 text.horizontalOverflow = limit > 0 ? HorizontalWrapMode.Wrap : HorizontalWrapMode.Overflow;
                 text.verticalOverflow = VerticalWrapMode.Overflow;
-                text.lineSpacing = lineHeight / text.fontSize;
+                CreatorTextLayout.SetLineHeight(text, lineHeight);
                 if (limit == 0) width = text.preferredWidth;
                 var generator = text.cachedTextGeneratorForLayout;
                 if (!generator.Populate(text.text, text.GetGenerationSettings(new Vector2(width, 0)))) return;
@@ -520,7 +526,7 @@ namespace Grea
                 lines = label.GetTextInfo(label.text).lineCount;
             } else return;
             // Both Creator engines size the node from the rendered line count and baseline allowance.
-            float height = (Mathf.Max(lines, 1) + .26f) * lineHeight;
+            float height = CreatorTextLayout.Height(lines, lineHeight);
             if (!Mathf.Approximately(rect.rect.width, width))
                 rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, width);
             if (!Mathf.Approximately(rect.rect.height, height))

@@ -168,7 +168,7 @@ public static partial class GreaRecoveryImporter
             materials = Array.Empty<StaticControlMaterialReadback>()
         };
         string componentGuid; long componentFileId;
-        if (AssetDatabase.TryGetGUIDAndLocalFileIdentifier(component, out componentGuid, out componentFileId))
+        if (GreaSavedObject.TryGetIdentity(component, out componentGuid, out componentFileId))
         {
             row.carrierGuid=componentGuid;row.carrierLocalFileId=componentFileId;
         }
@@ -430,8 +430,8 @@ public static partial class GreaRecoveryImporter
     static (bool persistent, string guid, long localFileId, string globalId) PersistentIdentity(UnityEngine.Object value)
     {
         if (value == null) return (false, null, 0, null);
-        var persistent = EditorUtility.IsPersistent(value);
-        var hasAssetId = AssetDatabase.TryGetGUIDAndLocalFileIdentifier(value, out var guid, out long fileId);
+        var persistent = GreaSavedObject.IsSaved(value);
+        var hasAssetId = GreaSavedObject.TryGetIdentity(value, out var guid, out long fileId);
         var global = GlobalObjectId.GetGlobalObjectIdSlow(value).ToString();
         return (persistent && hasAssetId, hasAssetId ? guid : null, hasAssetId ? fileId : 0, global);
     }

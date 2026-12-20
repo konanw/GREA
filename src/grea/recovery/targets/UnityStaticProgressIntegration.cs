@@ -149,13 +149,13 @@ public static partial class GreaRecoveryImporter
                 throw new InvalidOperationException("STATIC_PROGRESS_SAVED_FIELDS_OR_REFERENCE_DIFFER: " + component.sourceId);
             string carrierGuid, spriteGuid;
             long carrierId, spriteId;
-            if (!EditorUtility.IsPersistent(carrier) || !AssetDatabase.TryGetGUIDAndLocalFileIdentifier(carrier, out carrierGuid, out carrierId) || carrierId == 0)
+            if (!GreaSavedObject.IsSaved(carrier) || !GreaSavedObject.TryGetIdentity(carrier, out carrierGuid, out carrierId) || carrierId == 0)
                 throw new InvalidOperationException("STATIC_PROGRESS_CARRIER_PERSISTENCE_IDENTITY_MISSING: " + component.sourceId);
-            var persistentSprite = EditorUtility.IsPersistent(carrier.BarSprite);
-            if (!persistentSprite || !AssetDatabase.TryGetGUIDAndLocalFileIdentifier(carrier.BarSprite, out spriteGuid, out spriteId) || spriteId == 0)
+            var persistentSprite = GreaSavedObject.IsSaved(carrier.BarSprite);
+            if (!persistentSprite || !GreaSavedObject.TryGetIdentity(carrier.BarSprite, out spriteGuid, out spriteId) || spriteId == 0)
                 throw new InvalidOperationException("STATIC_PROGRESS_SPRITE_PERSISTENCE_IDENTITY_MISSING: " + component.sourceId);
             string expectedGuid; long expectedId;
-            if (!AssetDatabase.TryGetGUIDAndLocalFileIdentifier(expectedSprite, out expectedGuid, out expectedId) ||
+            if (!GreaSavedObject.TryGetIdentity(expectedSprite, out expectedGuid, out expectedId) ||
                 expectedGuid != spriteGuid || expectedId != spriteId)
                 throw new InvalidOperationException("STATIC_PROGRESS_SPRITE_SOURCE_IDENTITY_DIFFERS: " + component.sourceId);
             return new StaticProgressResult
