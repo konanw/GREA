@@ -91,6 +91,14 @@ class CreatorBundles(Folder):
         self.assertEqual((metric(document, "prefab")["count"], metric(document, "text")["count"]), (1, 1))
         self.assertNotIn("REMOTE_BUNDLE_OTHER_VERSION", codes(document))
 
+    def test_nothing_found_in_a_part_of_the_bundles_is_not_zero(self):
+        source = self.package(bundleVers={"shop": "aaaaa"})
+        write(source, {"assets/main/config.json": self.config("main")})
+        document = self.scan(source)
+        self.assertEqual((metric(document, "prefab")["count"], metric(document, "prefab")["basis"]), (1, "estimate"))
+        audio = metric(document, "audio")
+        self.assertEqual((audio["count"], audio["reason"]["code"]), (None, "COCOS_BUNDLES_NOT_COVERED"))
+
     def test_another_version_stands_in_and_is_named(self):
         remote = self.cache({SERVER + "remote/shop/config.bbbbb.json": self.config("shop", paths={"0": ["a", 0], "1": ["b", 0]}),
                              SERVER + "remote/shop/config.ccccc.json": self.config("shop")})
