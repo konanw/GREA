@@ -1,0 +1,10 @@
+[
+ {"id": "lampkeeper", "tag": "light", "rarity": 1, "unlock": 0, "attack": 26, "pace": 30, "pattern": "beam", "cost": 4, "power": 650, "seconds": 0},
+ {"id": "netter", "tag": "control", "rarity": 1, "unlock": 0, "attack": 18, "pace": 36, "pattern": "net", "cost": 4, "power": 180, "seconds": 5},
+ {"id": "archer", "tag": "light", "rarity": 1, "unlock": 0, "attack": 21, "pace": 24, "pattern": "arrows", "cost": 5, "power": 170, "seconds": 0},
+ {"id": "herbalist", "tag": "support", "rarity": 1, "unlock": 2, "attack": 9, "pace": 50, "pattern": "herbs", "cost": 4, "power": 26, "seconds": 0},
+ {"id": "drummer", "tag": "control", "rarity": 2, "unlock": 3, "attack": 20, "pace": 52, "pattern": "drum", "cost": 5, "power": 260, "seconds": 0},
+ {"id": "mason", "tag": "support", "rarity": 2, "unlock": 5, "attack": 24, "pace": 60, "pattern": "guard", "cost": 5, "power": 32, "seconds": 0},
+ {"id": "swarmer", "tag": "light", "rarity": 3, "unlock": 7, "attack": 15, "pace": 20, "pattern": "swarm", "cost": 5, "power": 110, "seconds": 5},
+ {"id": "whisperer", "tag": "control", "rarity": 3, "unlock": 9, "attack": 28, "pace": 44, "pattern": "mark", "cost": 6, "power": 220, "seconds": 3}
+]

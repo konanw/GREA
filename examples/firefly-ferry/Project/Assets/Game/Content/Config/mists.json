@@ -1,0 +1,10 @@
+[
+ {"id": "wisp", "health": 70, "armor": 0, "speed": 330, "bite": 40, "experience": 3, "size": 100, "trait": "none", "amount": 0},
+ {"id": "swift", "health": 42, "armor": 0, "speed": 620, "bite": 30, "experience": 3, "size": 92, "trait": "none", "amount": 0},
+ {"id": "stone", "health": 300, "armor": 5, "speed": 210, "bite": 90, "experience": 8, "size": 140, "trait": "none", "amount": 0},
+ {"id": "twin", "health": 130, "armor": 0, "speed": 320, "bite": 50, "experience": 4, "size": 118, "trait": "split", "amount": 2},
+ {"id": "umbrella", "health": 120, "armor": 0, "speed": 300, "bite": 55, "experience": 6, "size": 118, "trait": "parry", "amount": 6},
+ {"id": "flute", "health": 150, "armor": 0, "speed": 280, "bite": 40, "experience": 7, "size": 112, "trait": "haste", "amount": 35},
+ {"id": "toad", "health": 2500, "armor": 3, "speed": 160, "bite": 400, "experience": 40, "size": 250, "trait": "boss", "amount": 0, "attack": 110, "rest": 110, "calls": "wisp", "phases": 1},
+ {"id": "queen", "health": 5200, "armor": 4, "speed": 150, "bite": 600, "experience": 60, "size": 270, "trait": "boss", "amount": 0, "attack": 120, "rest": 96, "calls": "swift", "phases": 2}
+]

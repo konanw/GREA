@@ -1,0 +1,38 @@
+{
+ "crewCoins": [60, 110, 170, 260, 360, 480, 610, 770, 940, 1130, 1340, 1570, 1810, 2080, 2360, 2660, 2970, 3310, 3660],
+ "crewGain": 9,
+ "starTokens": [10, 20, 40, 80],
+ "starGain": 25,
+ "parts": [
+  {"id": "lamp", "amount": 10, "stat": "lampDamage", "costs": [{"coins": 80, "parts": 1}, {"coins": 150, "parts": 2}, {"coins": 240, "parts": 4}, {"coins": 350, "parts": 5}, {"coins": 480, "parts": 6}, {"coins": 630, "parts": 8}, {"coins": 800, "parts": 9}, {"coins": 990, "parts": 10}, {"coins": 1200, "parts": 11}, {"coins": 1430, "parts": 13}, {"coins": 1680, "parts": 14}, {"coins": 1950, "parts": 15}, {"coins": 2240, "parts": 17}, {"coins": 2550, "parts": 18}]},
+  {"id": "hull", "amount": 9, "stat": "hullMax", "costs": [{"coins": 70, "parts": 1}, {"coins": 130, "parts": 2}, {"coins": 210, "parts": 4}, {"coins": 300, "parts": 5}, {"coins": 420, "parts": 6}, {"coins": 550, "parts": 8}, {"coins": 690, "parts": 9}, {"coins": 860, "parts": 10}, {"coins": 1040, "parts": 11}, {"coins": 1240, "parts": 13}, {"coins": 1460, "parts": 14}, {"coins": 1690, "parts": 15}, {"coins": 1940, "parts": 17}, {"coins": 2210, "parts": 18}]},
+  {"id": "deck", "amount": 7, "stat": "crewDamage", "costs": [{"coins": 90, "parts": 1}, {"coins": 160, "parts": 2}, {"coins": 250, "parts": 4}, {"coins": 360, "parts": 5}, {"coins": 490, "parts": 6}, {"coins": 640, "parts": 8}, {"coins": 810, "parts": 9}, {"coins": 1000, "parts": 10}, {"coins": 1210, "parts": 11}, {"coins": 1440, "parts": 13}, {"coins": 1690, "parts": 14}, {"coins": 1960, "parts": 15}, {"coins": 2250, "parts": 17}, {"coins": 2560, "parts": 18}]}
+ ],
+ "gear": [
+  {"id": "shade-1", "slot": "shade", "rarity": 1, "stat": "lampDamage", "base": 8, "gain": 2},
+  {"id": "prow-1", "slot": "prow", "rarity": 1, "stat": "hullMax", "base": 8, "gain": 2},
+  {"id": "sail-1", "slot": "sail", "rarity": 1, "stat": "crewHaste", "base": 5, "gain": 1},
+  {"id": "charm-1", "slot": "charm", "rarity": 1, "stat": "experience", "base": 6, "gain": 2},
+  {"id": "shade-2", "slot": "shade", "rarity": 2, "stat": "lampHaste", "base": 10, "gain": 2},
+  {"id": "prow-2", "slot": "prow", "rarity": 2, "stat": "thorns", "base": 30, "gain": 6},
+  {"id": "sail-2", "slot": "sail", "rarity": 2, "stat": "crewDamage", "base": 14, "gain": 3},
+  {"id": "charm-2", "slot": "charm", "rarity": 2, "stat": "energyHaste", "base": 12, "gain": 2},
+  {"id": "shade-3", "slot": "shade", "rarity": 3, "stat": "side", "base": 20, "gain": 3},
+  {"id": "prow-3", "slot": "prow", "rarity": 3, "stat": "armor", "base": 8, "gain": 2},
+  {"id": "sail-3", "slot": "sail", "rarity": 3, "stat": "skillPower", "base": 25, "gain": 4},
+  {"id": "charm-3", "slot": "charm", "rarity": 3, "stat": "crit", "base": 10, "gain": 2}
+ ],
+ "gearCosts": [
+  {"coins": 60, "parts": 3},
+  {"coins": 120, "parts": 5},
+  {"coins": 190, "parts": 7},
+  {"coins": 280, "parts": 9},
+  {"coins": 390, "parts": 11},
+  {"coins": 520, "parts": 13},
+  {"coins": 660, "parts": 15},
+  {"coins": 820, "parts": 17},
+  {"coins": 990, "parts": 19}
+ ],
+ "start": {"coins": 200, "pearls": 20, "parts": 6, "crew": ["lampkeeper", "netter", "archer"]},
+ "idle": {"capHours": 8, "coinsPerHour": 30, "coinsPerLevel": 18, "partsPerHour": 1}
+}

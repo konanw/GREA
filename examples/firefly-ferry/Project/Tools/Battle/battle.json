@@ -1,0 +1,203 @@
+{
+ "contract": "grea-battle-spec/1",
+ "game": "Ferry.Battle.FerryGame",
+ "sources": [
+  "Assets/Game/Scripts/Domain/Battle",
+  "Assets/Game/Scripts/Domain/Config"
+ ],
+ "config": {
+  "rules": "Assets/Game/Content/Config/rules.json",
+  "crew": "Assets/Game/Content/Config/crew.json",
+  "mists": "Assets/Game/Content/Config/mists.json",
+  "boons": "Assets/Game/Content/Config/boons.json",
+  "levels": "Assets/Game/Content/Config/levels.json",
+  "growth": "Assets/Game/Content/Config/growth.json",
+  "goals": "Assets/Game/Content/Config/goals.json",
+  "shop": "Assets/Game/Content/Config/shop.json"
+ },
+ "profiles": {
+  "不升级": {
+   "crew": [
+    {
+     "id": "lampkeeper",
+     "level": 1,
+     "star": 1
+    },
+    {
+     "id": "netter",
+     "level": 1,
+     "star": 1
+    },
+    {
+     "id": "archer",
+     "level": 1,
+     "star": 1
+    }
+   ],
+   "parts": {
+    "lamp": 0,
+    "hull": 0,
+    "deck": 0
+   },
+   "gear": []
+  },
+  "到第 3 关": {
+   "crew": [
+    {
+     "id": "lampkeeper",
+     "level": 3,
+     "star": 1
+    },
+    {
+     "id": "netter",
+     "level": 3,
+     "star": 1
+    },
+    {
+     "id": "archer",
+     "level": 3,
+     "star": 1
+    }
+   ],
+   "parts": {
+    "lamp": 2,
+    "hull": 2,
+    "deck": 2
+   },
+   "gear": [
+    {
+     "id": "shade-1",
+     "level": 3
+    }
+   ]
+  },
+  "到第 5 关": {
+   "crew": [
+    {
+     "id": "lampkeeper",
+     "level": 4,
+     "star": 1
+    },
+    {
+     "id": "drummer",
+     "level": 4,
+     "star": 1
+    },
+    {
+     "id": "archer",
+     "level": 4,
+     "star": 1
+    }
+   ],
+   "parts": {
+    "lamp": 2,
+    "hull": 2,
+    "deck": 2
+   },
+   "gear": [
+    {
+     "id": "shade-1",
+     "level": 4
+    },
+    {
+     "id": "prow-1",
+     "level": 3
+    },
+    {
+     "id": "sail-1",
+     "level": 3
+    }
+   ]
+  },
+  "到第 7 关": {
+   "crew": [
+    {
+     "id": "lampkeeper",
+     "level": 5,
+     "star": 1
+    },
+    {
+     "id": "drummer",
+     "level": 5,
+     "star": 1
+    },
+    {
+     "id": "archer",
+     "level": 5,
+     "star": 1
+    }
+   ],
+   "parts": {
+    "lamp": 2,
+    "hull": 2,
+    "deck": 2
+   },
+   "gear": [
+    {
+     "id": "prow-1",
+     "level": 4
+    },
+    {
+     "id": "sail-1",
+     "level": 4
+    },
+    {
+     "id": "charm-1",
+     "level": 4
+    },
+    {
+     "id": "shade-2",
+     "level": 4
+    }
+   ]
+  },
+  "到第 10 关": {
+   "crew": [
+    {
+     "id": "lampkeeper",
+     "level": 7,
+     "star": 1
+    },
+    {
+     "id": "whisperer",
+     "level": 1,
+     "star": 1
+    },
+    {
+     "id": "archer",
+     "level": 6,
+     "star": 1
+    }
+   ],
+   "parts": {
+    "lamp": 3,
+    "hull": 3,
+    "deck": 2
+   },
+   "gear": [
+    {
+     "id": "shade-2",
+     "level": 4
+    },
+    {
+     "id": "prow-2",
+     "level": 4
+    },
+    {
+     "id": "charm-2",
+     "level": 3
+    },
+    {
+     "id": "sail-3",
+     "level": 3
+    }
+   ]
+  }
+ },
+ "levels": {
+  "first": 1,
+  "last": 10
+ },
+ "battles": 500,
+ "maxSeconds": 240
+}

@@ -1,0 +1,24 @@
+{
+ "hull": 340,
+ "lampAttack": 22,
+ "lampPace": 10,
+ "laneTicks": 4,
+ "energyMax": 10,
+ "energyPace": 44,
+ "energyKill": 10,
+ "energyStart": 3,
+ "critical": 8,
+ "criticalDamage": 200,
+ "experienceFirst": 14,
+ "experienceStep": 10,
+ "offerSize": 3,
+ "resonance": 3,
+ "stars": [1, 50, 80],
+ "resonances": [
+  {"tag": "flame", "stat": "lampDamage", "amount": 30},
+  {"tag": "tide", "stat": "slow", "amount": 20},
+  {"tag": "wind", "stat": "crewHaste", "amount": 25},
+  {"tag": "firefly", "stat": "energyHaste", "amount": 40}
+ ],
+ "endless": {"every": 11, "growth": 30, "boss": 8, "pool": ["wisp", "swift", "stone", "twin", "umbrella", "flute"], "bosses": ["toad", "queen"], "count": 5}
+}

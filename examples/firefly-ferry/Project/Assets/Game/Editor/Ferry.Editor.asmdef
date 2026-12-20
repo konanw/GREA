@@ -1,0 +1,7 @@
+{
+    "name": "Ferry.Editor",
+    "rootNamespace": "Ferry",
+    "references": ["Ferry.Domain", "Ferry.Gameplay", "Ferry.Services", "Ferry.Presentation", "Ferry.Bootstrap", "Grea.Foundation.Runtime", "Grea.UI.UGUI", "Grea.Game.UGUI", "UnityEngine.UI"],
+    "includePlatforms": ["Editor"],
+    "autoReferenced": false
+}

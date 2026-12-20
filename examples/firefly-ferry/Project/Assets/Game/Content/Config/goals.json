@@ -1,0 +1,43 @@
+{
+ "daily": [
+  {"id": "login", "goal": "login", "count": 1, "points": 10},
+  {"id": "win", "goal": "win", "count": 3, "points": 25},
+  {"id": "defeat", "goal": "defeat", "count": 80, "points": 20},
+  {"id": "skill", "goal": "skill", "count": 15, "points": 15},
+  {"id": "boon", "goal": "boon", "count": 8, "points": 15},
+  {"id": "upgrade", "goal": "upgrade", "count": 3, "points": 15}
+ ],
+ "chests": [
+  {"points": 30, "rewards": [{"kind": "coins", "count": 150}, {"kind": "parts", "count": 2}]},
+  {"points": 60, "rewards": [{"kind": "coins", "count": 250}, {"kind": "parts", "count": 4}]},
+  {"points": 100, "rewards": [{"kind": "pearls", "count": 15}, {"kind": "parts", "count": 6}]}
+ ],
+ "achievements": [
+  {"id": "first-crossing", "goal": "level", "count": 1, "rewards": [{"kind": "pearls", "count": 10}]},
+  {"id": "bell-silenced", "goal": "level", "count": 5, "rewards": [{"kind": "pearls", "count": 30}, {"kind": "gear", "count": 1, "id": "charm-1"}]},
+  {"id": "far-shore", "goal": "level", "count": 10, "rewards": [{"kind": "pearls", "count": 80}, {"kind": "gear", "count": 1, "id": "prow-3"}]},
+  {"id": "mist-100", "goal": "defeat", "count": 100, "rewards": [{"kind": "coins", "count": 200}]},
+  {"id": "mist-500", "goal": "defeat", "count": 500, "rewards": [{"kind": "coins", "count": 600}, {"kind": "pearls", "count": 20}]},
+  {"id": "mist-2000", "goal": "defeat", "count": 2000, "rewards": [{"kind": "pearls", "count": 60}]},
+  {"id": "stars-12", "goal": "stars", "count": 12, "rewards": [{"kind": "pearls", "count": 20}]},
+  {"id": "stars-24", "goal": "stars", "count": 24, "rewards": [{"kind": "pearls", "count": 40}, {"kind": "gear", "count": 1, "id": "sail-3"}]},
+  {"id": "stars-30", "goal": "stars", "count": 30, "rewards": [{"kind": "pearls", "count": 80}, {"kind": "gear", "count": 1, "id": "charm-3"}]},
+  {"id": "skills-100", "goal": "skill", "count": 100, "rewards": [{"kind": "parts", "count": 10}]},
+  {"id": "boons-60", "goal": "boon", "count": 60, "rewards": [{"kind": "parts", "count": 10}]},
+  {"id": "upgrades-20", "goal": "upgrade", "count": 20, "rewards": [{"kind": "coins", "count": 400}]},
+  {"id": "upgrades-60", "goal": "upgrade", "count": 60, "rewards": [{"kind": "pearls", "count": 40}]},
+  {"id": "crew-5", "goal": "crew", "count": 5, "rewards": [{"kind": "pearls", "count": 20}]},
+  {"id": "crew-8", "goal": "crew", "count": 8, "rewards": [{"kind": "pearls", "count": 50}]},
+  {"id": "endless-10", "goal": "endless", "count": 10, "rewards": [{"kind": "pearls", "count": 30}]},
+  {"id": "endless-20", "goal": "endless", "count": 20, "rewards": [{"kind": "pearls", "count": 60}]}
+ ],
+ "signin": [
+  {"day": 1, "rewards": [{"kind": "coins", "count": 200}]},
+  {"day": 2, "rewards": [{"kind": "parts", "count": 6}]},
+  {"day": 3, "rewards": [{"kind": "tokens", "count": 10, "id": "archer"}]},
+  {"day": 4, "rewards": [{"kind": "pearls", "count": 20}]},
+  {"day": 5, "rewards": [{"kind": "coins", "count": 500}]},
+  {"day": 6, "rewards": [{"kind": "parts", "count": 12}]},
+  {"day": 7, "rewards": [{"kind": "pearls", "count": 50}, {"kind": "tokens", "count": 20, "id": "swarmer"}]}
+ ]
+}
