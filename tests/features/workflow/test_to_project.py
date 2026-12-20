@@ -90,6 +90,17 @@ def test_missing_version_is_assumed_only_for_a_proven_2x_package(tmp_path):
     assert stop.value.code == "SOURCE_VERSION_UNKNOWN"
 
 
+def test_the_engine_plugin_names_the_version(tmp_path):
+    source = unversioned(tmp_path / "game")
+    plugin = {"cocos": {"version": "2.4.15"}}
+    write(source / "app-config.json", {"gamePlugins": plugin})
+    # A script of the open data context that was built with another engine does not decide.
+    (source / "subContext.js").write_text('t.CocosEngine = cc.ENGINE_VERSION = "2.4.13";\n')
+    found = identify(source)
+    assert (found["engineVersion"], found["sourceProfile"], found["basis"]) == ("2.4.15", "cocos-2.4.15-bundle", "evidence")
+    assert found["evidence"] == ["creator-engine-plugin: app-config.json"]
+
+
 def test_conflicting_profile_stops_before_the_conversion(package):
     with pytest.raises(Stop) as stop:
         identify(package, "cocos-3.8.7-bundle")
@@ -131,6 +142,12 @@ def stops(root):
     (root / "laya").mkdir()
     (root / "laya/laya.core.js").write_text("1")
     yield root / "laya", "SOURCE_ENGINE_NOT_SUPPORTED"
+    for name, code, stop in (("laya-code", "Laya.init(1,1);", "SOURCE_ENGINE_NOT_SUPPORTED"),
+                             ("egret-code", "t.runEgret=function(s){}", "SOURCE_ENGINE_NOT_SUPPORTED"),
+                             ("unity-code", "GameGlobal.unityNamespace={}", "SOURCE_UNITY_NOT_SUPPORTED")):
+        (root / name).mkdir()
+        (root / name / "game.js").write_text(code)
+        yield root / name, stop
     (root / "empty").mkdir()
     (root / "empty/readme.txt").write_text("1")
     yield root / "empty", "SOURCE_UNKNOWN"
