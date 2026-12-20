@@ -6,12 +6,13 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from jsonschema import Draft202012Validator
 
 from grea.contracts.analysis import DOCUMENT
 from grea.contracts.analysis_gameplay import EVIDENCE_DOCUMENT
-from grea.features.analyze import cocos_files, js_values
+from grea.features.analyze import cocos_files, js_values, texture_files
 from grea.features.analyze.gameplay import extract
 from grea.features.analyze.remote import RemoteFiles
 from grea.features.analyze.scan import analyse
@@ -170,6 +171,15 @@ class Values(unittest.TestCase):
         for wrong in ("{a: call()}", "{a: 1", "[1 2]", "name", "{[a]: 1}", "[" * 100):
             with self.subTest(wrong), self.assertRaises(ValueError):
                 js_values.literal(wrong)
+
+
+class Textures(Folder):
+    def test_missing_decoder_is_said_and_does_not_stop_the_run(self):
+        ktx = b"\x13\xab\xa1\x5c\x08\x08\x01" + b"\x10\0\0" * 2 + b"\x01\0\0" + bytes(64)
+        source = write(self.root / "package", {"game.json": "{}", "game.js": "Laya.init(1,1);", "res/hero.ktx": ktx})
+        with mock.patch.dict("sys.modules", texture2ddecoder=None), mock.patch.object(texture_files, "available", return_value=False):
+            document = self.gameplay(source)
+        self.assertIn("包内图片（1 张压缩贴图）", [row["item"] for row in document["coverage"]])
 
 
 if __name__ == "__main__":
