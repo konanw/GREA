@@ -1,6 +1,7 @@
-"""Original Creator package -> Unity project that opens: identify, assemble, convert, import, health check, report.
+"""Original package -> Unity project that opens: identify, assemble or prepare, convert, import, health check, report.
 
-The assemble step runs only for a game in parts: several packages, or resources it downloaded.
+A Creator package is converted directly; the assemble step runs only for a game in parts, with several packages or
+downloaded resources. A Unity or Tuanjie mini game follows the steps of ``unity_minigame``.
 
 The flow fills in what a user otherwise computes by hand (source profile, manifest digest, time window, Editor path)
 and continues a failed import without repeating the conversion. It writes only below its own output directory.
@@ -23,6 +24,7 @@ from grea.recovery.sources.containers import fingerprint
 from ..analyze.remote import RemoteFiles
 from ..source.conversion_outcome import package_reason
 
+from . import unity_minigame
 from .background import launch
 from .editors import EDITOR_VERSION, Missing, declared_editor, find_editor, log_failure, missing_editor
 from .flow_runner import Flow, Outcome, Step, announce, blocked_result, issue, receipt_failure
@@ -43,13 +45,17 @@ SPACE = 60
 
 def remote_state(paths):
     """What the downloads look like now: names, sizes and times. Their content is read once, by the step itself."""
+    return sha(encoded(remote_files(paths)))
+
+
+def remote_files(paths):
     rows = []
     for root in map(Path, paths):
         for path in sorted(root.rglob("*")) if root.is_dir() else [root]:
             if path.is_file():
                 state = path.stat()
                 rows.append([str(path), state.st_size, state.st_mtime_ns])
-    return sha(encoded(rows))
+    return rows
 
 
 def assemble_command(flow, directory):
@@ -209,11 +215,15 @@ def check_judge(receipt, flow, directory):
     return Outcome("ok", outputs=outputs, follow_ups=follow_ups)
 
 
-def step_ids(request):
+def step_ids(request, engine=None):
+    if engine == "unity":
+        return unity_minigame.STEPS
     return STEPS if request.get("assemble") else STEPS[1:]
 
 
 def steps(document=None):
+    if document and document["source"].get("engine") == "unity":
+        return unity_minigame.steps(source_unchanged, remote_state, check_judge)
     assembled = bool(document and document["request"].get("assemble"))
     first = [Step("assemble", assemble_command, assemble_judge,
                   inputs=lambda flow: dict(sourceSha256=flow.source["sha256"], remote=remote_state(flow.request["remote"])),
@@ -238,6 +248,23 @@ def blocked(reason, **options):
     return blocked_result(NAME, NOT_VERIFIED, reason, **options)
 
 
+def choose_editor(editor_path, stop_after, inferred):
+    editor, basis = (declared_editor(editor_path), "declared") if editor_path else (find_editor(), "installed")
+    if editor:
+        inferred.append(dict(name="editor", value=editor, basis=basis))
+    elif stop_after not in ("prepare", "convert"):
+        raise Missing(missing_editor(), inferred)
+    return editor
+
+
+def prepare_minigame(found, source, editor_path, stop_after, remote):
+    inferred = [dict(name="来源", value="Unity 小游戏 " + (found["engineVersion"] or "（版本由 prepare 步骤读出）"), basis=found["basis"],
+                     evidence=found["evidence"])]
+    editor = choose_editor(editor_path, stop_after, inferred)
+    return dict(flow=NAME, request=dict(source=str(source), editor=editor, stopAfter=stop_after, remote=[str(path) for path in remote]),
+                source=found, inferred=inferred, notVerified=unity_minigame.NOT_VERIFIED)
+
+
 def prepare(source, output, source_profile, editor_path, stop_after, remote=()):
     """Identify everything the flow needs before its first long step."""
     if output == source or output.is_relative_to(source) or source.is_relative_to(output):
@@ -250,15 +277,13 @@ def prepare(source, output, source_profile, editor_path, stop_after, remote=()):
     if problems := RemoteFiles(remote).problems:
         raise Stop("REMOTE_UNREADABLE", "下载的资源读不出：" + problems[0]["reason"] + "。", evidence=[problems[0]["path"]])
     found = identify(source, source_profile)
+    if found["engine"] == "unity":
+        return prepare_minigame(found, source, editor_path, stop_after, remote)
     inferred = [dict(name="来源", value="Cocos Creator " + (found["engineVersion"] or found["baseline"] + "（小版本未知）"),
                      basis=found["basis"], evidence=found["evidence"])]
     if found["sourceProfile"]:
         inferred.append(dict(name="sourceProfile", value=found["sourceProfile"], basis=found["basis"]))
-    editor, basis = (declared_editor(editor_path), "declared") if editor_path else (find_editor(), "installed")
-    if editor:
-        inferred.append(dict(name="editor", value=editor, basis=basis))
-    elif stop_after != "convert":
-        raise Missing(missing_editor(), inferred)
+    editor = choose_editor(editor_path, stop_after, inferred)
     request = dict(source=str(source), editor=editor, stopAfter=stop_after)
     if remote or package_folder(source):
         request.update(assemble=True, remote=[str(path) for path in remote])
@@ -269,7 +294,9 @@ def prepare(source, output, source_profile, editor_path, stop_after, remote=()):
 def planned(document, output):
     """The commands a run would execute, with the values that only an earlier step can produce named in brackets."""
     request = document["request"]
-    names = step_ids(request)
+    names = step_ids(request, document["source"]["engine"])
+    if document["source"]["engine"] == "unity":
+        return shown(names, unity_minigame.planned_commands(request, output, names), request["stopAfter"])
     folder = {name: output / f"steps/{number:02d}-{name}/attempt-1/output" for number, name in enumerate(names, 2)}
     origin = str(folder["assemble"] / "source") if request.get("assemble") else request["source"]
     convert = ["grea", "source", "convert", "--source", origin, "--target", "unity6", "--output", str(folder["convert"])]
@@ -286,7 +313,10 @@ def planned(document, output):
     if request.get("assemble"):
         remote = [part for path in request["remote"] for part in ("--remote", path)]
         rows["assemble"] = ["grea", "source", "assemble-package", "--source", request["source"], "--output", str(folder["assemble"]), *remote]
-    last = request["stopAfter"]
+    return shown(names, rows, request["stopAfter"])
+
+
+def shown(names, rows, last):
     names = names[:names.index(last) + 1] if last else names
     return [dict(id=name, status="planned", attempts=0, command=rows[name]) for name in names]
 
@@ -308,7 +338,8 @@ def run(args):
                     product=dict(complete=False, path=None), inferred=document["inferred"], steps=planned(document, output),
                     followUps=[], notVerified=NOT_VERIFIED, next=None), EXIT["ok"]
     existing = next(folder for folder in output.parents if folder.is_dir())
-    free, likely = shutil.disk_usage(existing).free, SPACE * document["source"]["bytes"]
+    size = document["source"]["bytes"] + sum(row[1] for row in remote_files(remote))
+    free, likely = shutil.disk_usage(existing).free, SPACE * size
     if free < likely:
         announce(f"注意：剩余空间 {free / 1e9:.0f} GB，这个来源大约需要 {likely / 1e9:.0f} GB。")
     flow = Flow.create(output, document, steps(document))

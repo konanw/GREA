@@ -70,7 +70,7 @@ grea asset plan-unity-field-defaults --project /absolute/UnityProject --source-v
 
 ## 合并进运行工程副本
 
-运行 `grea project merge-conversion`。清单指定 `project` 为基线 Unity 工程目录，`batches` 是有序数组，每项 `project` 指向转换输出里的 `UnityProject`，可选 `receipt` 固定该批转换回执。`bundles` 列出全部源包所在目录，建议始终提供。
+运行 `grea project merge-conversion`。清单指定 `project` 为基线 Unity 工程目录，`batches` 是有序数组，每项 `project` 指向转换输出里的 `UnityProject`，可选 `receipt` 固定该批转换回执。`bundles` 列出全部源包所在目录，建议始终提供。`generatedScripts: true` 时，基线还没有的生成脚本也会复制，同一程序集的引用取各批的并集；用于把一个游戏的多批结果合成新工程，基线是已维护工程时不要打开。
 
 输出 `UnityProject` 包含基线的 Assets、Packages、ProjectSettings。依次把每批新增资产和 meta 加入同一副本，跳过生成脚本与文本序列化 class 48 Shader。复制的 YAML 和导入器 meta 中，同路径来源 GUID 改指副本已保留的 GUID，保持 fileID。生成脚本可绑定到相同工程脚本槽、当前嵌入、缓存或固定版本目录中的 uGUI 类型，或提供精确类型的唯一托管 DLL。DLL MonoScript fileID 使用 MD4 的前 4 字节，按小端有符号整数解释。无法证明的脚本绑定留在批次回执中。
 

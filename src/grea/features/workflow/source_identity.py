@@ -25,6 +25,7 @@ from grea.recovery.sources.engine_facts import inspect as engine_facts
 
 HEAD = 32 * 1024 * 1024
 UNITY_MAGIC = (b"UnityFS\0", b"UnityWeb\0", b"UnityRaw\0", b"UnityWebData1.0")
+UNITY_VERSION = re.compile(rb"unityVersion[\"']?\s*[:=]\s*[\"'](\d+\.\d+\.\d+[a-z]\d+(?:c\d+)?)[\"']")
 UNITY_WEB = re.compile(r"\.unityweb(\.|$)")
 CREATOR_2 = ("cocos2d-js-min.js", "cocos2d-js.js", "libcocos2djs.so")
 OTHER_ENGINES = (("LayaAir", ("laya.core.js", "laya.core.min.js")), ("Egret", ("egret.js", "egret.min.js", "egret.web.min.js")))
@@ -105,8 +106,20 @@ def _unity_evidence(source, names):
 
 
 def _unity(evidence):
-    return Stop("SOURCE_UNITY_NOT_SUPPORTED", "这是 Unity 来源，流程命令暂时只支持 Cocos。请按 Unity 来源的步骤手动转换。",
-                evidence=evidence, next=["commands", "source", "convert"])
+    return Stop("SOURCE_UNITY_NOT_SUPPORTED", "这是 Unity 来源，但里面没有微信小游戏的主数据或 WebAssembly（*.unityweb）。"
+                "小游戏请给出主包和全部分包所在的目录；安装包和单独的资源包请按 Unity 来源的步骤手动转换。", evidence=evidence, next=["commands", "source", "convert"])
+
+
+def _minigame(source, evidence):
+    """Identity of a Unity or Tuanjie mini game: its packages hold WebGL data or WebAssembly, or the code that loads them."""
+    inventory, version, count, size = hashlib.sha256(), None, 0, 0
+    for name, raw in contents(source):
+        count, size = count + 1, size + len(raw)
+        inventory.update(_line(name, raw))
+        if version is None and name.endswith(".js") and (match := UNITY_VERSION.search(raw)):
+            version = match[1].decode()
+    return dict(engine="unity", engineVersion=version, sourceProfile=None, basis="evidence", evidence=evidence[:5], files=count, bytes=size,
+                sha256=inventory.hexdigest())
 
 
 def _not_supported(engine, evidence):
@@ -295,6 +308,8 @@ def identify(source, source_profile=None):
         raise Stop("SOURCE_MISSING", "来源不存在。", evidence=[source.name])
     names = _container(source)
     if unity := _unity_evidence(source, names):
+        if web := [name for name in names if UNITY_WEB.search(name.lower())]:
+            return _minigame(source, web)
         raise _unity(unity)
     lower = {Path(name).name.lower() for name in names}
     for engine, markers in OTHER_ENGINES:

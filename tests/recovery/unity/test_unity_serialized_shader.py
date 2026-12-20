@@ -171,8 +171,9 @@ def test_shaderlab_preserves_texture_dimension_and_true_integer_type():
     texture = form['m_PropInfo']['m_Props'][0]
     cubemap = dict(texture, m_DefTexture=dict(texture['m_DefTexture'], m_TexDim=4))
     assert ', Cube)' in prop(cubemap)
+    assert ', any)' in prop(dict(texture, m_DefTexture=dict(texture['m_DefTexture'], m_TexDim=1)))
     with pytest.raises(ValueError, match='Unsupported texture dimension'):
-        prop(dict(texture, m_DefTexture=dict(texture['m_DefTexture'], m_TexDim=1)))
+        prop(dict(texture, m_DefTexture=dict(texture['m_DefTexture'], m_TexDim=9)))
     integer = dict(texture, m_Type=5, **{'m_DefValue[0]': 2})
     assert ', Integer) = 2' in prop(integer)
     with pytest.raises(ValueError, match='Invalid serialized property'):
@@ -337,3 +338,59 @@ def test_installer_rewrites_only_installed_shader_storage_type(tmp_path, monkeyp
     remapped = json.loads((tmp_path / 'r.json').read_text())['referenceStorageRemapped']
     assert remapped == [dict(path='Assets/Look.mat', references=1, before=remapped[0]['before'],
                              after=remapped[0]['after'])]
+
+
+BLOCK = '''#define UNITY_UNIFORM
+layout(std140) uniform UnityPerMaterial {
+	UNITY_UNIFORM vec4 _MainTex_ST;
+	UNITY_UNIFORM mediump vec4 Xhlslcc_UnusedX_Unused;
+};
+'''
+
+
+def program(vertex='gl_Position = in_POSITION0; vs_TEXCOORD0 = in_TEXCOORD0;', fragment='SV_Target0 = texture(_MainTex, vs_TEXCOORD0);',
+            vertex_before='', fragment_before=''):
+    return ('#ifdef VERTEX\n#version 300 es\n' + vertex_before + 'in highp vec4 in_POSITION0;\nin highp vec2 in_TEXCOORD0;\nout highp vec2 vs_TEXCOORD0;\n'
+            'void main(){\n' + vertex + '\nreturn;\n}\n#endif\n#ifdef FRAGMENT\n#version 300 es\n' + fragment_before
+            + 'uniform lowp sampler2D _MainTex;\nin highp vec2 vs_TEXCOORD0;\nlayout(location = 0) out mediump vec4 SV_Target0;\n'
+            'void main(){\n' + fragment + '\nreturn;\n}\n#endif\n')
+
+
+def test_constants_of_uniform_blocks_are_declared_by_name():
+    from grea.recovery.unity.unity_gles_shader import plain_uniforms, translate_program
+
+    fetch = '#ifdef GL_EXT_shader_framebuffer_fetch\nlayout(location = 0) inout vec4 SV_Target0;\n#else\nlayout(location = 0) out vec4 SV_Target0;\n#endif\n'
+    assert plain_uniforms(fetch).strip() == 'layout(location = 0) out vec4 SV_Target0;'
+    assert 'Unused' not in plain_uniforms(BLOCK)
+    code = translate_program(program(vertex='gl_Position = in_POSITION0; vs_TEXCOORD0 = in_TEXCOORD0 * _MainTex_ST.xy;', vertex_before=BLOCK))
+    assert 'float4 _MainTex_ST;' in code and 'UNITY_UNIFORM' not in code and 'std140' not in code
+
+
+def test_vertex_numbers_constant_tables_and_depth_are_translated():
+    from grea.recovery.unity.unity_gles_shader import translate_program
+
+    table = 'const vec4 ImmCB_0[2] = vec4[2] (vec4(1.0,2.0,3.0,4.0), vec4(0.0,0.0,0.0,1.0));\n'
+    code = translate_program(program(vertex='gl_Position = ImmCB_0[gl_VertexID]; vs_TEXCOORD0 = in_TEXCOORD0;', vertex_before=table,
+                                     fragment='SV_Target0 = vec4(0.0); gl_FragDepth = gl_FragCoord.z;'))
+    assert 'uint vertexId : SV_VertexID;' in code and 'ImmCB_0[int(v.vertexId)]' in code
+    assert 'static const float4 ImmCB_0[2] = {' in code
+    assert 'out float depth:SV_Depth' in code and 'depth = i.pos.z' in code
+
+
+def test_more_targets_texture_arrays_gradients_and_bits_are_translated():
+    from grea.recovery.unity.unity_gles_shader import translate_program
+
+    declared = 'uniform lowp sampler2DArray _Pages;\nlayout(location = 1) out mediump vec4 SV_Target1;\n'
+    code = translate_program(program(fragment='SV_Target0 = texture(_Pages, vec3(vs_TEXCOORD0, 1.0)); SV_Target1 = textureGrad(_MainTex, vs_TEXCOORD0, '
+                                              'dFdx(vs_TEXCOORD0), dFdy(vs_TEXCOORD0)) * uintBitsToFloat(floatBitsToUint(2.0));', fragment_before=declared))
+    assert 'UNITY_DECLARE_TEX2DARRAY(_Pages);' in code and 'UNITY_SAMPLE_TEX2DARRAY(_Pages,' in code
+    assert 'out float4 out_SV_Target1:SV_Target1' in code and 'out_SV_Target1=0;' in code
+    assert 'tex2Dgrad(_MainTex' in code and 'asfloat(asuint(2.0))' in code
+
+
+@pytest.mark.parametrize('call', ['texelFetch(_MainTex, ivec2(0), 0)', 'textureGather(_MainTex, vs_TEXCOORD0)'])
+def test_glsl_without_a_translation_is_refused_by_name(call):
+    from grea.recovery.unity.unity_gles_shader import translate_program
+
+    with pytest.raises(ValueError, match='No translation for GLSL ' + call.split('(')[0]):
+        translate_program(program(fragment=f'SV_Target0 = {call};'))

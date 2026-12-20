@@ -23947,6 +23947,90 @@
     },
     {
       "module": "project",
+      "action": "import-unity-minigame",
+      "usage": "usage: grea project import-unity-minigame [-h] --candidate CANDIDATE --output OUTPUT [--editor-path EDITOR_PATH] [--budget-seconds BUDGET_SECONDS] [--previews NUMBER]",
+      "description": "Open a converted Unity or Tuanjie mini game in the target Unity version and check what loads.",
+      "parameters": [
+        {
+          "name": "candidate",
+          "flags": [
+            "--candidate"
+          ],
+          "dest": "candidate",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Unity project written by grea source convert-unity-minigame; it is only read"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for the imported project, previews and import.json"
+        },
+        {
+          "name": "editor-path",
+          "flags": [
+            "--editor-path"
+          ],
+          "dest": "editor_path",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Unity Editor executable; default: the installed supported version"
+        },
+        {
+          "name": "budget-seconds",
+          "flags": [
+            "--budget-seconds"
+          ],
+          "dest": "budget_seconds",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 3000,
+          "help": "Time for all Editor runs together"
+        },
+        {
+          "name": "previews",
+          "flags": [
+            "--previews"
+          ],
+          "dest": "previews",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 12,
+          "help": "Prefabs to render as pictures; 0 for none"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "The pictures show the converted Prefabs. They are not compared with the original game."
+      ],
+      "effects": [
+        "Starts Unity in the background for a copy of the project; the candidate is not changed.",
+        "Generated scripts that do not compile are moved to SourceRecovery/Code/NotCompiled and listed."
+      ],
+      "nextSteps": [
+        "Open the project in Unity and read import.json for missing scripts and Shaders with errors."
+      ]
+    },
+    {
+      "module": "project",
       "action": "inspect",
       "usage": "usage: grea project inspect [-h] --project PROJECT [--assets]",
       "description": "Inspect an existing project and its local development context without launching an Editor.",
@@ -31760,6 +31844,89 @@
     },
     {
       "module": "source",
+      "action": "convert-unity-minigame",
+      "usage": "usage: grea source convert-unity-minigame [-h] --prepared PREPARED --output OUTPUT [--max-files MAX_FILES] [--max-bytes MAX_BYTES] [--budget-seconds BUDGET_SECONDS]",
+      "description": "Convert a prepared Unity or Tuanjie mini game into one Unity project.",
+      "parameters": [
+        {
+          "name": "prepared",
+          "flags": [
+            "--prepared"
+          ],
+          "dest": "prepared",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Output directory of grea source prepare-unity-minigame"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for the batches and the converted project"
+        },
+        {
+          "name": "max-files",
+          "flags": [
+            "--max-files"
+          ],
+          "dest": "max_files",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 2000,
+          "help": "Containers in one batch, at most 2000"
+        },
+        {
+          "name": "max-bytes",
+          "flags": [
+            "--max-bytes"
+          ],
+          "dest": "max_bytes",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 1073741824,
+          "help": "Bytes of the containers in one batch, at most 1 GiB"
+        },
+        {
+          "name": "budget-seconds",
+          "flags": [
+            "--budget-seconds"
+          ],
+          "dest": "budget_seconds",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 1500,
+          "help": "Time for the asset exporter in one batch, 30..1500"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Needs the managed UnityPy and AssetRipper; they are installed on first use."
+      ],
+      "effects": [
+        "Writes the output directory. Unity is not started."
+      ],
+      "nextSteps": [
+        "Open the project with grea project import-unity-minigame, which also checks it."
+      ]
+    },
+    {
+      "module": "source",
       "action": "decode-mono-layouts",
       "usage": "usage: grea source decode-mono-layouts [-h] --manifest MANIFEST --expected-manifest EXPECTED_MANIFEST --output OUTPUT",
       "description": "Decode explicit source-declared MonoBehaviour layouts with exact binary roundtrips.",
@@ -33237,6 +33404,76 @@
     },
     {
       "module": "source",
+      "action": "prepare-unity-minigame",
+      "usage": "usage: grea source prepare-unity-minigame [-h] --source SOURCE [--remote PATH] --output OUTPUT [--jobs JOBS]",
+      "description": "Turn a Unity or Tuanjie mini game into plain Unity files: find its data, drop old bundles, put textures and atlases back.",
+      "parameters": [
+        {
+          "name": "source",
+          "flags": [
+            "--source"
+          ],
+          "dest": "source",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Plain wxapkg, unpacked directory, or a folder with the main package and its subpackages"
+        },
+        {
+          "name": "remote",
+          "flags": [
+            "--remote"
+          ],
+          "dest": "remote",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "Downloaded resources: a WeChat __GAME_FILE_CACHE or gamecaches folder, a JSON index of url and path, or a CDN mirror folder; repeatable"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for the prepared files and prepared.json"
+        },
+        {
+          "name": "jobs",
+          "flags": [
+            "--jobs"
+          ],
+          "dest": "jobs",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Containers read at the same time; default: half of the processors, at most 8"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Reads Unity 2021.2 to 6000.x and Tuanjie 2022.3 WebGL builds. Encrypted or rewritten metadata is reported, never undone."
+      ],
+      "effects": [
+        "Writes copies to the output directory. The packages and downloads are not changed, and nothing is downloaded."
+      ],
+      "nextSteps": [
+        "Convert the directory with grea source convert-unity-minigame. grea workflow to-project runs both."
+      ]
+    },
+    {
+      "module": "source",
       "action": "reconcile-mappings",
       "usage": "usage: grea source reconcile-mappings [-h] --manifest MANIFEST --expected-manifest EXPECTED_MANIFEST --project PROJECT --output OUTPUT",
       "description": "Resolve historical source IDs against current Unity GUIDs and hashes without name guesses.",
@@ -33291,6 +33528,73 @@
         }
       ],
       "exclusiveGroups": []
+    },
+    {
+      "module": "source",
+      "action": "report-unity-minigame",
+      "usage": "usage: grea source report-unity-minigame [-h] --prepared PREPARED --conversion CONVERSION [--imported IMPORTED] --output OUTPUT",
+      "description": "Write one report of a converted Unity mini game: assets, scripts with fields only, and files that were not given.",
+      "parameters": [
+        {
+          "name": "prepared",
+          "flags": [
+            "--prepared"
+          ],
+          "dest": "prepared",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "prepared.json of grea source prepare-unity-minigame"
+        },
+        {
+          "name": "conversion",
+          "flags": [
+            "--conversion"
+          ],
+          "dest": "conversion",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "conversion.json of grea source convert-unity-minigame"
+        },
+        {
+          "name": "imported",
+          "flags": [
+            "--imported"
+          ],
+          "dest": "imported",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "import.json of grea project import-unity-minigame, when it was run"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for 恢复报告.md and recovery.json"
+        }
+      ],
+      "exclusiveGroups": [],
+      "effects": [
+        "Writes the output directory. The results of the earlier steps are only read."
+      ],
+      "nextSteps": [
+        "Give what the section 没有给出的内容 lists with --remote and convert again."
+      ]
     },
     {
       "module": "source",
@@ -37455,7 +37759,7 @@
           "nargs": null,
           "repeatable": false,
           "default": null,
-          "help": "Repeat this step and the following ones: animations, assemble, build, captures, check, convert, copy, gameplay, import, package, report, scan, smoke, suite"
+          "help": "Repeat this step and the following ones: animations, assemble, build, captures, check, convert, copy, gameplay, import, package, prepare, report, scan, smoke, suite"
         },
         {
           "name": "editor-path",
@@ -38449,7 +38753,7 @@
       "module": "workflow",
       "action": "to-project",
       "usage": "usage: grea workflow to-project [-h] --source SOURCE [--remote PATH] --output OUTPUT [--source-profile SOURCE_PROFILE] [--editor-path EDITOR_PATH] [--stop-after {convert,import}] [--detach | --dry-run]",
-      "description": "Turn an original Creator package into a Unity project that opens: identify, assemble, convert, import, health check and one report.",
+      "description": "Turn an original Creator package or a Unity mini game into a Unity project that opens: identify, assemble or prepare, convert, import, health check and one report.",
       "parameters": [
         {
           "name": "source",
@@ -38462,7 +38766,7 @@
           "nargs": null,
           "repeatable": false,
           "default": null,
-          "help": "Original Creator package: a plain wxapkg, an APK, an unpacked directory, or a folder with the main package and its subpackages"
+          "help": "Original Creator package, or a Unity or Tuanjie mini game: a plain wxapkg, an APK (Creator only), an unpacked directory, or a folder with the main package and its subpackages"
         },
         {
           "name": "remote",
@@ -38475,7 +38779,7 @@
           "nargs": null,
           "repeatable": true,
           "default": null,
-          "help": "Resources the game downloaded: a WeChat gamecaches folder, a JSON index of url and path, or a CDN mirror folder; repeatable. Without them only the content of the package is converted"
+          "help": "Resources the game downloaded: a WeChat gamecaches or __GAME_FILE_CACHE folder, a JSON index of url and path, or a CDN mirror folder; repeatable. Without them only the content of the package is converted"
         },
         {
           "name": "output",
@@ -38569,8 +38873,12 @@
           ]
         }
       ],
+      "conditions": [
+        "Scripts of a Unity game keep their fields but have no method bodies. Encrypted or rewritten data is reported, never undone."
+      ],
       "inputs": [
-        "A Creator 2.x or 3.x package or directory. Other sources stop with the commands to use instead."
+        "A Creator 2.x or 3.x package or directory, or a WeChat mini game made with Unity 2021.2 or newer or Tuanjie 2022.3. Other sources stop with the commands to use instead.",
+        "The Player data and bundles of most Unity mini games are downloaded after start: give the download cache with --remote."
       ],
       "effects": [
         "Writes the output directory and starts Unity for the import. The source and other projects are not changed."

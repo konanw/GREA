@@ -254,7 +254,7 @@ def inspect_bytes(raw, schema_job=None, schema_cache=None, parse_limits=None, pa
                              parsed=sum(o['status']=='parsed' for o in objects),
                              unparsed=sum(o['status']=='unparsed' for o in objects), borrowedSchemaParsed=sum(o['status']=='parsed' and o['typeTreeSource']=='exact-frozen-bundle' for o in objects), externalTextureTokens=sum(o.get('texturePayload',{}).get('kind')=='external-key-token-candidate' for o in objects), invalidInlineTextures=sum(o.get('texturePayload',{}).get('kind')=='invalid-inline-etc1' for o in objects), types=dict(Counter(o['type'] for o in objects))),
                 sourceCodeExecuted=False, externalFilesResolved=False, nativeExport='not_run')
-    if schema_job and 'il2cppLayouts' in schema_job:
+    if schema_job and ('il2cppLayouts' in schema_job or 'packageLayouts' in schema_job):
         from grea.recovery.unity.unity_stripped_layouts import recover
         recover(document, assets, schema_job, digest(raw), schema_node, portable)
     return document
@@ -507,6 +507,35 @@ def index_manifest(manifest_path,output):
     output.write_bytes(encoded)
 
 
+OMIT_ABOVE = 64 * 1024  # characters of one object's values
+KEPT = ('m_Script', 'm_GameObject', 'm_Name', 'm_Enabled')
+# No analysis step reads the values of these; only their number and references are used.
+BULKY = ('ParticleSystem', 'ParticleSystemRenderer', 'CanvasRenderer', 'MeshRenderer', 'MeshFilter', 'SkinnedMeshRenderer', 'Mesh',
+         'TrailRenderer', 'LineRenderer', 'SpriteRenderer', 'Animator', 'Texture2D')
+
+
+def write_inspection(path, typed):
+    """Write the inspection, without the values of large objects when it would outgrow its limit with them.
+
+    The export reads the container itself; the values here serve the analysis of scripts, so a bundle of large tables
+    must not stop the conversion. An omitted object keeps its identity, its references and the fields of every component.
+    """
+    try:
+        return write_document(path, typed)
+    except ValueError:
+        path.with_suffix('.partial').unlink(missing_ok=True)
+    def omit(chosen):
+        for row in typed['objects']:
+            if row.get('status') == 'parsed' and 'reconstructedSchemaId' not in row and not row.get('valuesOmitted') and chosen(row):
+                row['data'] = {key: row['data'][key] for key in KEPT if key in row['data']}
+                row['valuesOmitted'] = True
+        typed['summary']['valuesOmitted'] = sum(1 for row in typed['objects'] if row.get('valuesOmitted'))
+
+    omit(lambda row: row['type'] in BULKY or row['type'] in ('MonoBehaviour', 'TextAsset')
+         and len(json.dumps(row['data'], ensure_ascii=False, separators=(',', ':'))) > OMIT_ABOVE)
+    return write_document(path, typed)
+
+
 def inspect_batch(job_path, output):
     """Read each frozen schema bundle once, then inspect every explicit container."""
     import UnityPy
@@ -527,7 +556,7 @@ def inspect_batch(job_path, output):
         try:
             typed=inspect_bytes(raw,pool,schema_cache=cache,parse_limits=limits,payload_root=dest)
             typed['source']={k:receipt['source'][k] for k in ('bytes','sha256')}
-            typed_hash=write_document(dest/'typed-objects.json',typed)
+            typed_hash=write_inspection(dest/'typed-objects.json',typed)
             receipt.update(status='partial' if typed['summary']['unparsed'] else 'inspected',
                            summary=typed['summary'],provider=typed['provider'],typedObjectsSha256=typed_hash,parseLimits=limits,parseUsage=typed['parseUsage'],readerContractSha256=reader_fingerprint())
         except UnsupportedUnitySource as error:
@@ -563,7 +592,7 @@ def main():
         print(error, file=sys.stderr)
         sys.exit(UNSUPPORTED_EXIT)
     data['source'] = dict(bytes=len(raw), sha256=digest(raw))
-    write_document(output,data)
+    write_inspection(output,data)
     (output.parent/'reader-runtime.json').write_text(json.dumps(runtime_stats(started)), newline="\n")
 
 

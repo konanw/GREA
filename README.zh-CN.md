@@ -73,6 +73,7 @@ uv run grea build verify-payload-tree examples/cocos-shop outputs/shop/steps/02-
 | Cocos Creator 3.x | 发布包，真实游戏转换过 3.4.1、3.7.3 和 3.8.2 到 3.8.8 |
 | FairyGUI | 界面包版本 1 到 7，转成 uGUI 界面；真实来源验证过版本 6 和 7 |
 | Unity | AssetBundle 等资源文件，验证样本来自 Unity 2021.3、6000.6 和 6000.7，资源导出使用 AssetRipper |
+| Unity、团结引擎的微信小游戏 | 主包、分包和下载缓存，恢复资产、界面和脚本字段，不含代码逻辑；真实来源验证过 Unity 2021.3、2022.3 和团结引擎 2022.3 |
 | Unity IL2CPP 代码 | ARM64 和 WebAssembly，只支持 v29 版元数据，验证样本来自 Unity 2021.3 |
 | 微信小游戏包、APK、XAPK | 解包后按其中的引擎处理 |
 | Egret | 仅部分资源格式 |

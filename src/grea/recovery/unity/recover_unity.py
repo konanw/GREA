@@ -164,7 +164,11 @@ def convert(source,output,provider_python,asset_ripper,budget_seconds=600,depend
     tree_reports = []
     for index, (_, receipt) in enumerate(inspections):
         summary = receipt['summary']
+        folder = out / ('DependencyInspection-' + str(index-1) if index else 'SourceInspection')
         if not (summary.get('il2cppLayoutParsed') or summary.get('borrowedSchemaParsed')):
+            # A container with TypeTrees of its own needs none here, but its script components are bound like the others.
+            if summary.get('types', {}).get('MonoBehaviour') and batch is not None:
+                field_inputs.append((folder, receipt))
             continue
         if reuse_export:
             # Its input hash is frozen. Earlier provider exports did not receive these release trees.
@@ -172,7 +176,6 @@ def convert(source,output,provider_python,asset_ripper,budget_seconds=600,depend
                 message='Field projection requires a fresh provider export. Reusing the explicitly requested frozen candidate.'))
             continue
         from grea.recovery.unity.unity_export_trees import prepare
-        folder = out / ('DependencyInspection-' + str(index-1) if index else 'SourceInspection')
         active[index], trees = prepare(active[index], folder / 'typed-objects.json', receipt['typedObjectsSha256'],
                                        requested_python, out / ('ExportTrees-' + str(index)), budget_seconds)
         trees['originalContainerSha256'] = receipt['source']['sha256']
@@ -326,7 +329,7 @@ def convert(source,output,provider_python,asset_ripper,budget_seconds=600,depend
             if meta.exists():shutil.move(meta,dest.with_suffix('.asmdef.meta'))
     if field_inputs:
         from grea.recovery.unity.unity_field_scripts import bind
-        field_scripts = bind(project, field_inputs, (schema_pool or {}).get('il2cppLayouts'))
+        field_scripts = bind(project, field_inputs, (schema_pool or {}).get('il2cppLayouts'), (schema_pool or {}).get('installedAssemblies', ()))
         for applied in schema_applied:
             path = applied['path']
             if path in field_scripts['generatedHashes']:

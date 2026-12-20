@@ -36,13 +36,13 @@ def schema_for(document, obj):
             return ('exact-frozen-bundle', key), document['borrowedSchemas'][key]
     validation = obj.get('semanticValidation') or {}
     provenance = obj.get('schemaProvenance') or {}
-    if (obj.get('typeTreeSource') == 'il2cpp-field-metadata' and obj.get('status') == 'parsed' and
+    if (obj.get('typeTreeSource') in ('il2cpp-field-metadata', 'package-layout-table') and obj.get('status') == 'parsed' and
             provenance.get('declarationId') in document.get('il2cppLayoutEvidence', {}) and
             validation.get('status') == 'passed' and validation.get('header') == 'independent-native-prefix' and
             validation.get('byteIdenticalRoundtrip') is True and validation.get('fieldValues') == 'two-reader-match'):
         key = obj.get('reconstructedSchemaId')
         if key in document.get('reconstructedSchemas', {}):
-            return ('il2cpp-field-metadata', key), document['reconstructedSchemas'][key]
+            return (obj['typeTreeSource'], key), document['reconstructedSchemas'][key]
     return None, None
 
 

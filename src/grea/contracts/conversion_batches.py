@@ -49,6 +49,7 @@ MERGE = _request(dict(
     project=_PATH,
     batches=_array(_object(dict(project=_PATH, receipt=_FILE), ("project",)), 1),
     bundles=_array(_PATH, 1),
+    generatedScripts=dict(type="boolean", description="Also copy generated scripts that the project does not have yet"),
 ), ("project", "batches"))
 
 

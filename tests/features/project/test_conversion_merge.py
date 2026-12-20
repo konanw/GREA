@@ -134,3 +134,24 @@ def test_merge_repairs_the_candidate_only_when_source_bundles_are_listed(tmp_pat
     assert result["repairs"]["clipPaths"] == {"pathsRebound": 1}
     assert result["repairs"]["report"] == identity(tmp_path / "repaired/repairs.json")
     assert (incoming / "Assets/New.anim").read_text().endswith("lost\n")
+
+
+def test_batches_bring_the_generated_scripts_the_project_lacks(tmp_path):
+    """Batches of one game declare different classes of the same assembly, and the assembly needs the references of all."""
+    baseline, incoming = tmp_path / "baseline", tmp_path / "incoming"
+    project(baseline)
+    for root, name, guid, references in ((baseline, "Shop", A, ["One"]), (incoming, "Shop", B, ["Two"]), (incoming, "Hall", C, ["Two"])):
+        asset(root, f"Game/Scripts/Game/{name}.cs", f"public class {name} {{}}", guid)
+        write_json(root / "Assets/Game/Scripts/Game/Game.asmdef", dict(name="Game", references=references))
+    asset(incoming, "Test.prefab", "%YAML 1.1\n" + "".join(f"m_Script: {{fileID: 11500000, guid: {guid}, type: 3}}\n" for guid in (B, C)), D)
+    path, _ = spec(tmp_path, baseline, incoming)
+    document = json.loads(path.read_bytes())
+    path.unlink()
+    write_json(path, dict(document, generatedScripts=True))
+    result = conversion_merge.merge(path, identity(path)["sha256"], tmp_path / "out", lambda _: {})
+    assert result["status"] == "merged"
+    merged = tmp_path / "out/UnityProject/Assets"
+    assert (merged / "Game/Scripts/Game/Hall.cs").is_file()
+    assert json.loads((merged / "Game/Scripts/Game/Game.asmdef").read_bytes())["references"] == ["One", "Two"]
+    text = (merged / "Test.prefab").read_text()
+    assert f"guid: {A}" in text and f"guid: {C}" in text and f"guid: {B}" not in text

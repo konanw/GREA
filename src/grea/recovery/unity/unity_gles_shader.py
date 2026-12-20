@@ -26,6 +26,7 @@ BUILTIN_UNIFORMS = {
     '_ProjectionParams',
     '_ScreenParams',
     '_SinTime',
+    '_SpecColor',
     '_Time',
     '_WorldSpaceCameraPos',
     '_WorldSpaceLightPos0',
@@ -56,6 +57,7 @@ BUILTIN_UNIFORMS = {
     'unity_LightPosition',
     'unity_LightShadowBias',
     'unity_LightmapST',
+    'unity_Lightmap_HDR',
     'unity_MatrixInvV',
     'unity_MatrixV',
     'unity_MatrixVP',
@@ -188,11 +190,35 @@ def extract_helpers(source):
         cursor = end
 
 
+def plain_uniforms(source):
+    """HLSLcc puts the constants of a render pipeline in uniform blocks; declare the used ones like any other uniform.
+
+    Unity 6 sets them by name, so the blocks themselves, and the fields the compiler marked as unused, can go."""
+    source = re.sub(r'^\s*#define\s+UNITY_UNIFORM\b.*$', '', source, flags=re.M)
+    source = re.sub(r'^\s*UNITY_UNIFORM\s+[^;]*\bXhlslcc_Unused[^;]*;', '', source, flags=re.M)
+    # The other branch declares the target as readable for GPUs that can read the pixel they write.
+    source = re.sub(r'#ifdef GL_EXT_shader_framebuffer_fetch\n(?:(?!#endif|#else).*\n)*?(?:#else\n((?:(?!#endif).*\n)*?))?#endif',
+                    lambda match: match[1] or '', source)
+    return re.sub(r'\bUNITY_UNIFORM\s+', 'uniform ', source)
+
+
+def constant_tables(source):
+    """Constant arrays HLSLcc writes above the functions, by name."""
+    for match in re.finditer(r'\bconst\s+(\w+)\s+(\w+)\[\w*\]\s*=\s*\w+\[(\d+)\]\s*\((.*?)\)\s*;', source, re.S):
+        kind, name, count, values = match.groups()
+        kind = VECTOR_TYPES.get(kind, kind)
+        yield name, f'static const {kind} {name}[{count}] = {{{translate_vector_constructors(values)}}};'
+
+
 def translate_program(raw):
     """Rebuild vertex and fragment entry points from one HLSLcc GLES2/GLES3 program."""
     if 'gl_InstanceID' in raw:
         return None
-    vertex, frag = raw.split('#ifdef FRAGMENT', 1)
+    vertex, frag = plain_uniforms(raw).split('#ifdef FRAGMENT', 1)
+    if unsupported := re.search(r'\b(texelFetch|sampler2DMS|samplerCubeShadow|textureGather|textureProj|gl_Layer|samplerExternalOES|sampler2DRect|packHalf2x16)\b', vertex + frag):
+        raise ValueError('No translation for GLSL ' + unsupported[1])
+    has_vertex_id, has_depth = 'gl_VertexID' in vertex, 'gl_FragDepth' in frag
+    targets = []
     parts = []
     uniforms = {}
     helpers = {}
@@ -207,6 +233,7 @@ def translate_program(raw):
         source = re.sub(r'\bvarying\s+', 'out ' if i == 0 else 'in ', source)
         declarations = list(re.finditer(DECLARATION, source))
         before, body = source.split('void main()', 1)
+        helpers.update(constant_tables(source))
         for helper in extract_helpers(before):
             translated = translate_vector_constructors(helper)
             for original, target in {**VECTOR_TYPES, 'dFdx': 'ddx', 'dFdy': 'ddy'}.items():
@@ -218,6 +245,11 @@ def translate_program(raw):
         body = re.sub(r'\btexture(?:2D|Cube)Lod(?:EXT)?\b', 'textureLod', body)
         body = body.replace('return;', 'return result;' if i else 'return o;')
         temporaries = re.findall('^(?:(?:highp|mediump|lowp)\\s+)?(?:vec[234]|[bui]vec[234]|float|int|uint|bool)\\s+\\w+(?:\\[[0-9]+\\])?;', before, re.M)
+        # A GLES2 helper indexes a table that the main function fills, so that table stays visible to both.
+        for table in [t for t in temporaries if (name := re.search(r'(\w+)\[\d+\];', t)) and name[1] + 'DynamicIndex' in before]:
+            temporaries.remove(table)
+            declared = re.sub(r'\b(?:highp|mediump|lowp)\s+', '', table)
+            helpers = {table: 'static ' + re.sub(r'^\w+', lambda m: VECTOR_TYPES.get(m[0], m[0]), declared), **helpers}
         body = '\n'.join(temporaries) + '\n' + body
         for declaration in declarations:
             kind, type_name, n, arr = declaration.groups()
@@ -258,6 +290,16 @@ def translate_program(raw):
                     macro = 'UNITY_SAMPLE_TEX' + dimension
                     body = re.sub(r'\btextureLod\s*\(\s*'+re.escape(n)+r'\s*,', macro+'_LOD('+n+',', body)
                     body = re.sub(r'\btexture(?:2D|Cube|3D)?\s*\(\s*'+re.escape(n)+r'\s*,', macro+'('+n+',', body)
+                elif type_name == 'sampler2DArray':
+                    uniforms[n] = 'UNITY_DECLARE_TEX2DARRAY(' + n + ');'
+                    def array_call(args, lod):
+                        if args[0].strip() != n:
+                            return None
+                        if len(args) != 2 + lod:
+                            raise ValueError('Unsupported texture array sample arity')
+                        return 'UNITY_SAMPLE_TEX2DARRAY' + ('_LOD' if lod else '') + '(' + n + ',' + ','.join(f'({a})' for a in args[1:]) + ')'
+                    body = rewrite_calls(body, 'textureLod', lambda args: array_call(args, 1))
+                    body = rewrite_calls(body, 'texture', lambda args: array_call(args, 0))
                 elif type_name in ('sampler2D','samplerCube'):
                     cube = type_name == 'samplerCube'
                     uniforms[n] = ('samplerCUBE' if cube else 'sampler2D') + ' ' + n + ';'
@@ -274,18 +316,27 @@ def translate_program(raw):
             elif kind == 'out':
                 if i == 0:
                     varyings.append(f'{VECTOR_TYPES.get(type_name, type_name)} {n} : {n[3:]};')
+                elif re.fullmatch(r'SV_Target[1-7]', n):
+                    targets.append((VECTOR_TYPES.get(type_name, type_name), n))
+                    body = re.sub('\\b' + n + '\\b', 'out_' + n, body)
+                    continue
                 body = re.sub('\\b' + n + '\\b', 'o.' + n if i == 0 else 'result', body)
         if i == 1:
             body = re.sub(r'\b(?:SV_Target0|gl_FragColor)\b|gl_FragData\s*\[\s*0\s*\]', 'result', body)
-        body = body.replace('gl_Position', 'o.pos').replace('gl_FrontFacing', 'front')
+        body = body.replace('gl_Position', 'o.pos').replace('gl_FrontFacing', 'front').replace('gl_VertexID', 'int(v.vertexId)').replace('gl_FragDepth', 'depth')
+        # The compiler had turned the pixel position into this one; here it is available again.
+        body = body.replace('vec4(gl_FragCoord.xyz, 1.0/gl_FragCoord.w)', 'i.pos').replace('gl_FragCoord', 'i.pos')
         body = translate_vector_constructors(body)
         body = re.sub('\\b(?:mediump|lowp|highp)\\s+', '', body)
-        for x, y in {**VECTOR_TYPES, 'texture': 'tex2D', 'texture2D': 'tex2D', 'textureCube': 'texCUBE', 'fract': 'frac', 'inversesqrt': 'rsqrt', 'roundEven': 'round', 'dFdx': 'ddx', 'dFdy': 'ddy'}.items():
+        for x, y in {**VECTOR_TYPES, 'texture': 'tex2D', 'texture2D': 'tex2D', 'textureCube': 'texCUBE', 'fract': 'frac', 'inversesqrt': 'rsqrt', 'roundEven': 'round', 'dFdx': 'ddx', 'dFdy': 'ddy', 'textureGrad': 'tex2Dgrad', 'floatBitsToUint': 'asuint',
+                     'floatBitsToInt': 'asint', 'uintBitsToFloat': 'asfloat', 'intBitsToFloat': 'asfloat'}.items():
             body = re.sub('\\b' + x + '\\b', y, body)
         if i == 0:
             parts.append('Varyings vert(Attributes v){Varyings o=(Varyings)0;\n' + body + '\nreturn o;\n}')
         else:
-            parts.append('float4 frag(Varyings i' + (',bool front:SV_IsFrontFace' if has_front_face else '') + ') : SV_Target {float4 result=0;\n' + body + '\nreturn result;\n}')
+            extra = ''.join(f',out {kind} out_{name}:{name}' for kind, name in targets) + (',out float depth:SV_Depth' if has_depth else '')
+            zero = ''.join(f'out_{name}=0;' for _, name in targets) + ('depth=0;' if has_depth else '')
+            parts.append('float4 frag(Varyings i' + extra + (',bool front:SV_IsFrontFace' if has_front_face else '') + ') : SV_Target {float4 result=0;' + zero + '\n' + body + '\nreturn result;\n}')
     for token, declaration in [
         ('GreaSample2D(', 'float4 GreaSample2D(sampler2D s,float2 uv){return tex2D(s,uv);}'
          'float4 GreaSample2D(sampler2D s,float2 uv,float bias){return tex2Dbias(s,float4(uv,0,bias));}'),
@@ -300,7 +351,7 @@ def translate_program(raw):
     # A fragment input the source vertex stage never writes keeps the
     # zero-initialized varying instead of failing native compilation.
     varyings += [v for v in fragment_inputs if v.split()[1] not in {w.split()[1] for w in varyings}]
-    return '\n'.join([*uniforms.values(), *helpers.values()]) + '\nstruct Attributes {\n' + '\n'.join(attributes) + '\n};\nstruct Varyings {float4 pos:SV_POSITION;\n' + '\n'.join(varyings) + '\n};\n' + '\n'.join(parts)
+    return '\n'.join([*uniforms.values(), *helpers.values()]) + '\nstruct Attributes {\n' + '\n'.join(attributes + (['uint vertexId : SV_VertexID;'] if has_vertex_id else [])) + '\n};\nstruct Varyings {float4 pos:SV_POSITION;\n' + '\n'.join(varyings) + '\n};\n' + '\n'.join(parts)
 
 def tags(tag):
     return 'Tags {' + ' '.join(('"' + k + '"="' + v + '"' for k, v in tag['tags'])) + '}'
@@ -330,7 +381,7 @@ def prop(p):
     types = {0: 'Color', 1: 'Vector', 2: 'Float', 3: f'Range({v[1]},{v[2]})', 5: 'Integer'}
     if t == 4:
         texture = p['m_DefTexture']
-        type_name = {2: '2D', 3: '3D', 4: 'Cube', 5: '2DArray', 6: 'CubeArray'}.get(texture['m_TexDim'])
+        type_name = {1: 'any', 2: '2D', 3: '3D', 4: 'Cube', 5: '2DArray', 6: 'CubeArray'}.get(texture['m_TexDim'])
         if type_name is None:
             raise ValueError(f"Unsupported texture dimension for {p['m_Name']}")
         default = '"' + texture['m_DefaultName'] + '" {}'

@@ -21,3 +21,5 @@ def declared_commands():
         yield from stage_commands("project", RECOVERY, "recovery")
     if DEVELOPMENT:
         yield from stage_commands("project", DEVELOPMENT, "development")
+    from .unity_minigame import command as import_command
+    yield import_command()

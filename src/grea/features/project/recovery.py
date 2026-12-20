@@ -20,9 +20,8 @@ def _merge_conversion_parameters(sub):
     p.add_argument("--output", required=True)
 
 
-@actions.handle("merge-conversion")
-def _merge_conversion(args, *, usage_parser):
-    from grea.development.conversion_merge import merge
+def conversion_merge_hooks():
+    """(script GUIDs of the project's packages, repairs of the merged copy) for ``grea.development.conversion_merge``."""
     from grea.common import GreaError
     from grea.providers import unitypy_python
     from grea.recovery.unity.unity_export_repairs import repair_merged
@@ -38,7 +37,14 @@ def _merge_conversion(args, *, usage_parser):
             python = None
         return repair_merged(candidate, directories, baseline, python=python)
 
-    result = merge(args.manifest, args.expected_manifest, args.output, package_scripts, repair)
+    return package_scripts, repair
+
+
+@actions.handle("merge-conversion")
+def _merge_conversion(args, *, usage_parser):
+    from grea.development.conversion_merge import merge
+
+    result = merge(args.manifest, args.expected_manifest, args.output, *conversion_merge_hooks())
     return result, int(result["status"] == "partial")
 
 

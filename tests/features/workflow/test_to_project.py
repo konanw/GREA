@@ -15,7 +15,7 @@ from jsonschema import Draft202012Validator
 from grea.commands.catalog import commands
 from grea.commands.interface import route
 from grea.contracts.flow import DOCUMENT
-from grea.features.workflow import flow_runner, flows, to_project
+from grea.features.workflow import flow_runner, flows, to_project, unity_minigame
 from grea.features.workflow.source_identity import Stop, identify
 from grea.kernel.errors import DevelopmentError
 from grea.recovery.pipeline.package import convert_package
@@ -124,8 +124,6 @@ def stops(root):
     (root / "level.bundle").write_bytes(b"UnityFS\0" + bytes(64))
     yield root / "level.bundle", "SOURCE_UNITY_NOT_SUPPORTED"
     yield archive(root / "unity.apk", ["assets/bin/Data/data.unity3d", "classes.dex"]), "SOURCE_UNITY_NOT_SUPPORTED"
-    (root / "minigame.wxapkg").write_bytes(wxpackage({"game.json": b"{}", "data/webgl.data.unityweb.bin.br": b"x"}))
-    yield root / "minigame.wxapkg", "SOURCE_UNITY_NOT_SUPPORTED"
     folder = root / "bundles"
     folder.mkdir()
     shutil.copy(root / "level.bundle", folder / "level.bundle")
@@ -135,8 +133,7 @@ def stops(root):
     yield project, "SOURCE_IS_UNITY_PROJECT"
     packages = root / "packages"
     packages.mkdir()
-    shutil.copy(root / "minigame.wxapkg", packages / "main.wxapkg")
-    yield packages, "SOURCE_UNITY_NOT_SUPPORTED"  # read as the one game its packages are
+    (packages / "main.wxapkg").write_bytes(wxpackage({"game.json": b"{}", "data/webgl.data.unityweb.bin.br": b"x"}))
     shutil.copy(root / "encrypted.wxapkg", packages / "sub.wxapkg")
     yield packages, "SOURCE_ENCRYPTED"
     installers = root / "installers"
@@ -199,7 +196,8 @@ def test_dry_run_plans_public_commands_and_writes_nothing(tmp_path, package, edi
     result = receipt["result"]
     assert code == 0 and result["dryRun"] and not result["product"]["complete"] and not out.exists()
     Draft202012Validator(DOCUMENT).validate(result)
-    assert [row["id"] for row in result["steps"]] == list(to_project.STEPS[1:]) == list(flows.STEP_NAMES["to-project"][1:])
+    assert [row["id"] for row in result["steps"]] == list(to_project.STEPS[1:])
+    assert set(to_project.STEPS) | set(unity_minigame.STEPS) == set(flows.STEP_NAMES["to-project"])
     for row in result["steps"]:
         parse(row["command"])
 

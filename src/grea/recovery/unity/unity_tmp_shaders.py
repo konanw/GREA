@@ -26,8 +26,8 @@ def find_package(project):
     return None
 
 
-def read_resources(archive):
-    """({file name: (content, meta)}) of the Shaders and includes in a unitypackage."""
+def read_resources(archive, names=()):
+    """({file name: (content, meta)}) of the Shaders and includes in a unitypackage, and of the files in ``names``."""
     entries = {}
     with tarfile.open(archive) as tar:
         for member in tar:
@@ -37,7 +37,7 @@ def read_resources(archive):
     result = {}
     for entry in entries.values():
         name = Path(entry.get("pathname", b"").decode("utf-8").split("\n")[0]).name
-        if name.endswith((".shader", ".cginc", ".hlsl")) and "asset" in entry:
+        if (name.endswith((".shader", ".cginc", ".hlsl")) or name in names) and "asset" in entry:
             result[name] = entry["asset"], entry.get("asset.meta")
     return result
 
