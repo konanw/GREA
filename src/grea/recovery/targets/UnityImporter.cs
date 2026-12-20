@@ -277,7 +277,11 @@ public static partial class GreaRecoveryImporter
     static string firstEngineError;
     static bool handlingFailure;
     [Serializable] public class EngineErrorResult {public int schemaVersion=1;public string planSha256,phase,logType,errorSha256;}
+    // Unity joins the curves of one vector and asserts when two keys are closer than about two microseconds, as at a jump
+    // of the source easing. Every key is still saved, which WriteMotionCurves reads back.
+    static bool writingCurves;
     static void CaptureEngineError(string condition,string stack,LogType type) {
+        if(writingCurves&&type==LogType.Assert&&condition.StartsWith("Key index (",StringComparison.Ordinal))return;
         if(handlingFailure || firstEngineError!=null || (type!=LogType.Error && type!=LogType.Exception && type!=LogType.Assert))return;
         using(var hash=System.Security.Cryptography.SHA256.Create())
             firstEngineError=BitConverter.ToString(hash.ComputeHash(System.Text.Encoding.UTF8.GetBytes(condition+"\n"+stack))).Replace("-","").ToLowerInvariant();
@@ -1902,6 +1906,19 @@ public static partial class GreaRecoveryImporter
 
     public static AnimationClip CreateMotionClip(MotionSpec spec,Func<MotionTrack,Transform> target=null) {
         var clip=new AnimationClip {name=spec.name,frameRate=spec.sample};
+        writingCurves=true;
+        try{WriteMotionCurves(clip,spec,target);}finally{writingCurves=false;}
+        foreach(var track in spec.tracks) {
+            var saved=AnimationUtility.GetEditorCurve(clip,MotionBinding(track));
+            if(saved==null||saved.length!=track.keys.Length)
+                throw new InvalidOperationException("ANIMATION_KEYS_NOT_SAVED: "+spec.name+" "+track.path+" "+track.nativeProperty);
+        }
+        var settings=AnimationUtility.GetAnimationClipSettings(clip);settings.loopTime=spec.wrap=="loop";settings.stopTime=spec.duration;
+        AnimationUtility.SetAnimationClipSettings(clip,settings);AnimationUtility.SetAnimationEvents(clip,Array.Empty<AnimationEvent>());
+        return clip;
+    }
+
+    static void WriteMotionCurves(AnimationClip clip,MotionSpec spec,Func<MotionTrack,Transform> target) {
         foreach(var track in spec.tracks) {
             var offset=MotionOffset(track,target);
             var curve=new AnimationCurve(track.keys.Select(k=>new Keyframe(k.time,k.value+offset)).ToArray());
@@ -1914,9 +1931,6 @@ public static partial class GreaRecoveryImporter
             for(var i=1;i<track.keys.Length;i++)AnimationUtility.SetKeyLeftTangentMode(curve,i,track.keys[i-1].interpolation=="step"?AnimationUtility.TangentMode.Constant:AnimationUtility.TangentMode.Linear);
             AnimationUtility.SetEditorCurve(clip,MotionBinding(track),curve);
         }
-        var settings=AnimationUtility.GetAnimationClipSettings(clip);settings.loopTime=spec.wrap=="loop";settings.stopTime=spec.duration;
-        AnimationUtility.SetAnimationClipSettings(clip,settings);AnimationUtility.SetAnimationEvents(clip,Array.Empty<AnimationEvent>());
-        return clip;
     }
 
     static MotionResult[] BuildMotions(Plan plan,Dictionary<string,GameObject> nodes) {

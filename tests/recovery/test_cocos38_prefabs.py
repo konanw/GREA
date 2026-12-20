@@ -110,6 +110,13 @@ class PrefabResolutionTests(unittest.TestCase):
         self.assertEqual({p['sourceId'] for p in kept},{'main:host','main:leaf'})
         self.assertEqual([i['root'] for i in linked],['main:host#3'])
         self.assertEqual(diagnostics[0]['unsupportedComponents'],[mounted['mountedComponents'][0]['component']])
+        # Only the left instance could convert its text: the template has no component of that type to keep in step.
+        texts=[dict(type='cc.Label',nativeType='TMPro.TextMeshProUGUI',convertible=node!='main:leaf#1',node=node,sourceId=node+'/text')
+               for node in ('main:leaf#1','main:host#2')]
+        supported=[dict(c,convertible=c['sourceId']==mounted['mountedComponents'][0]['component']) for c in components]
+        diagnostics=[]
+        _,linked=native_relationships(ir,plans,supported+texts,flattened_gaps=diagnostics)
+        self.assertEqual(([i['root'] for i in linked],diagnostics[0]['missingInheritedComponents']),(['main:host#3'],['main:host#2/text']))
         # A relation that does not fit the resolved nodes gives up that link alone.
         moved=copy.deepcopy(ir);next(x for x in moved['prefabInstances'] if x['root']=='main:host#2')['mountedComponents'][0]['node']='main:host#3'
         with self.assertRaisesRegex(ParseError,'PREFAB_MOUNTED_COMPONENT_MAPPING'):native_relationships(moved,plans)
