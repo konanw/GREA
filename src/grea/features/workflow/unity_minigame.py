@@ -2,11 +2,15 @@
 
 Prepare the packages and downloads, convert them, open the project in the target Editor, run the health check and write one
 report of what was recovered. Every step is a public command; a step that loses a part names it and goes on.
+
+A run is complete when everything that was given was read: every bundle, the fields of every script component, and every
+Prefab loads. Otherwise it is partial. What was not given, and what no conversion restores, is follow-up work.
 """
 
 from grea.kernel.io import load, read
 from grea.recovery.sources.containers import fingerprint
 
+from ..source.unity_minigame_report import main_reason
 from .flow_runner import Outcome, Step, issue, receipt_failure
 
 STEPS = ("prepare", "convert", "import", "check", "report")
@@ -50,14 +54,13 @@ def prepare_judge(receipt, flow, directory):
     if absent := report["absentFiles"]:
         follow_ups.append(issue("BUNDLES_NOT_GIVEN", "其他文件引用了这些资源包，给出的下载里没有，工程里也不会有它们的内容。名单见恢复报告。",
                                 count=len(absent)))
-    unreadable = report["unreadable"]
-    if 0 < len(unreadable) <= len(report["bundles"]):
-        follow_ups.append(issue("BUNDLES_UNREADABLE", "这些资源包读不出，已跳过。原因见恢复报告。", count=len(unreadable)))
     if report["fields"]["status"] != "ok":
         follow_ups.append(issue("SCRIPT_FIELDS_LIMITED", report["fields"]["reason"] + "游戏自己的脚本可能没有字段。"))
     failure = None
-    if len(unreadable) > len(report["bundles"]):
-        failure = issue("BUNDLES_UNREADABLE", "给出的资源包多数读不出，例如游戏自己压缩或加密过。工程只有其余部分的内容，原因见恢复报告。", count=len(unreadable))
+    if unreadable := report["unreadable"]:
+        given = len(report["bundles"]) + len(unreadable)
+        failure = issue("BUNDLES_UNREADABLE", f"给出 {given} 个资源包，读出 {given - len(unreadable)} 个。读不出的主要原因：{main_reason(unreadable)}。"
+                        "名单见恢复报告旁的文件。", count=len(unreadable))
     return Outcome("partial" if failure else "ok", failure=failure, facts=facts, follow_ups=follow_ups, outputs=dict(
         prepared=str(path.parent), report=str(path), reportSha256=fingerprint(path), unityVersion=report["unityVersion"]))
 
@@ -77,17 +80,20 @@ def convert_judge(receipt, flow, directory):
     counts = report["assets"]
     if not any(counts.get(suffix) for suffix in (".prefab", ".unity", ".png", ".asset")):
         return Outcome("error", failure=issue("NOTHING_RECOVERED", "没有恢复出场景、Prefab 或图片。来源可能缺少主数据或资源包。"))
+    failures = []
     if failed := [row for row in report["batches"] if row.get("reason")]:
-        follow_ups.append(issue("BATCHES_FAILED", "这些批次没有转换出来，其余批次已保留。", count=len(failed)))
+        failures.append(issue("BATCHES_FAILED", "这些批次没有转换出来，其余批次已保留。", count=len(failed)))
     if left_out := sum(len(row.get("leftOut") or ()) for row in report["batches"]):
-        follow_ups.append(issue("BUNDLES_LEFT_OUT", "转换器读不了这些资源包，已跳过。原因见恢复报告。", count=left_out))
+        failures.append(issue("BUNDLES_LEFT_OUT", "转换器读不了这些资源包，已跳过。原因见恢复报告。", count=left_out))
+    if unread := report["components"]["unread"]:
+        failures.append(issue("COMPONENTS_UNREAD", "这些脚本组件没有读出字段，工程里只有空的组件。原因见恢复报告。", count=unread))
     if fields_only := report["scripts"]["withFields"]:
         follow_ups.append(issue("SCRIPTS_FIELDS_ONLY", "这些脚本只有字段，没有方法体，不会执行任何逻辑。", count=fields_only))
     if gaps := report["shaderGaps"]:
         follow_ups.append(issue("SHADERS_NOT_RECOVERED", "这些 Shader 没有恢复成可编辑的形式，来源用 URP 时多数是它自带的内部 Shader。名单和原因见恢复报告。", count=len(gaps)))
     facts = {"Prefab": counts.get(".prefab", 0), "场景": counts.get(".unity", 0),
              "图片": sum(counts.get(suffix, 0) for suffix in (".png", ".tga", ".jpg", ".bmp"))}
-    return Outcome("ok", facts=facts, follow_ups=follow_ups,
+    return Outcome("partial" if failures else "ok", failure=failures[0] if failures else None, facts=facts, follow_ups=[*failures[1:], *follow_ups],
                    outputs=dict(project=report["project"], report=str(path), reportSha256=fingerprint(path)))
 
 

@@ -95,3 +95,15 @@ class UnityCodeSchemaTests(unittest.TestCase):
 
 
 if __name__=='__main__':unittest.main()
+
+
+def test_components_without_a_script_are_told_from_unread_ones():
+    from grea.recovery.unity.unity_events import NO_SCRIPT, inventory
+    script = lambda path: dict(nativePrefix=dict(fields=dict(m_Script=dict(fileId='0', pathId=path))))
+    row = lambda number, path, **extra: dict(file='0', pathId=str(number), type='MonoBehaviour', status='unparsed', **script(path), **extra)
+    document = dict(source=dict(sha256='a' * 64), files=[dict(id='0', name='level0')],
+                    objects=[row(1, '0', layoutFailure=dict(detail='identity')), row(2, '9', layoutFailure=dict(detail='odd')), row(3, '9')])
+    result = inventory(document, {(o['file'], o['pathId']): o for o in document['objects']}, 'b' * 64)
+    assert result['coverage'] == dict(uninspectedComponents=3)
+    assert sorted((g['file'], g['reason'], g['count']) for g in result['uninspected']) == [
+        ('level0', NO_SCRIPT, 1), ('level0', 'odd', 1), ('level0', 'unparsed', 1)]

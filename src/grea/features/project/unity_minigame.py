@@ -15,8 +15,7 @@ def run(args):
     receipt, report = import_project(args.candidate, args.output, editor, args.budget_seconds, args.previews)
     if report["status"] != "completed":
         fail(report["reason"]["code"], str(receipt), report["reason"]["message"])
-    partial = report["unloadablePrefabs"] or report["scriptsLeftOut"] or report["shaderErrors"] or report["counts"]["missingScripts"]
-    return dict(status="partial" if partial else "ok", report=str(receipt), project=report["project"], counts=report["counts"],
+    return dict(status="partial" if report["unloadablePrefabs"] else "ok", report=str(receipt), project=report["project"], counts=report["counts"],
                 unloadablePrefabs=len(report["unloadablePrefabs"]), scriptsLeftOut=len(report["scriptsLeftOut"]),
                 shaderErrors=len(report["shaderErrors"]), previews=len(report["previews"]), visual="not_compared")
 
