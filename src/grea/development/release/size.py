@@ -15,6 +15,8 @@ from . import artifact, mobile
 from .build import load_config
 
 UNITS = {"KiB": 1024, "MiB": 1024**2, "GiB": 1024**3}
+# What the entries of an Android package are. Thousands of small files can take the room without any of them standing out.
+KINDS = {"code": "原生代码", "java": "Java 代码", "data": "场景和内置资源", "streaming": "StreamingAssets", "resources": "安卓资源"}
 LABELS = {"main": "主包", "package": "包内总量", "startup": "首次下载"}
 MIB = 1024**2
 # Hard limits of the code package, read 2026-12-18 from the pages below (both last edited 2026-04-09). The first download
@@ -232,6 +234,8 @@ def size(build, config=None, platform=None, editor=None):
         kind = manifest["parameters"]["package"]
         parts, notes = android_partitions(manifest, root, editor), list(ANDROID_NOTES[kind])
         hard = dict(PLAY, values=PLAY_LIMITS[kind])
+        kinds = sorted(manifest["sizes"]["roles"].items(), key=lambda item: -item[1]["compressedBytes"])
+        notes.append("包内按用途：" + "、".join(f"{KINDS[name]} {mib(row['compressedBytes'])}" for name, row in kinds) + "。")
     else:
         parts, notes = partitions(manifest, root, settings.get("startupData", "remote")), list(NOTES)
         hard = LIMITS[platform]
