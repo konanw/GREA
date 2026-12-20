@@ -56,6 +56,8 @@ from grea.contracts.flow import documents as flow_documents
 outputs.update(flow_documents())
 from grea.contracts.release import documents as release_documents
 outputs.update(release_documents())
+from grea.contracts.content import documents as content_documents
+outputs.update(content_documents())
 from grea.contracts.analysis import documents as analysis_documents
 outputs.update(analysis_documents())
 from grea.contracts.analysis_captures import documents as analysis_capture_documents

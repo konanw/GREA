@@ -1,4 +1,4 @@
-"""The framework's platform adapter (interface, simulated channel, purchase flow) compiled and run on .NET.
+"""The framework's platform adapter (interface, simulated channel, purchase flow) and content rollout compiled and run on .NET.
 
 The NUnit tests in the package run in the Unity Editor. Here the same test file is compiled against the package
 sources with a minimal NUnit stand-in and every [Test] is run, so the cases for a canceled payment, a lost reply and a
@@ -16,8 +16,10 @@ SOURCES = [
     PACKAGE / 'Runtime/Game/Contracts/KeyValueStore.cs',
     PACKAGE / 'Runtime/Foundation/Contracts/DiagnosticBuffer.cs',
     PACKAGE / 'Runtime/Game/Contracts/PlatformPorts.cs',
+    PACKAGE / 'Runtime/Game/Contracts/ContentRollout.cs',
     PACKAGE / 'Tests/Game/Editor/PlatformAdapterTests.cs',
     PACKAGE / 'Tests/Game/Editor/PlatformPortsTests.cs',
+    PACKAGE / 'Tests/Game/Editor/ContentRolloutTests.cs',
 ]
 
 NUNIT = r'''
@@ -111,12 +113,14 @@ def test_platform_adapter_cases_pass_on_dotnet(tmp_path):
                  'A_lost_order_reply_is_retried_with_the_same_intent_and_makes_one_order',
                  'A_network_cut_after_paying_leaves_the_purchase_pending_until_resume_finds_it_granted',
                  'Canceled_bought_again_cut_off_and_granted_after_a_restart',
-                 'The_old_ports_forward_to_the_platform_and_grant_only_what_the_server_granted'):
+                 'The_old_ports_forward_to_the_platform_and_grant_only_what_the_server_granted',
+                 'A_share_grows_without_losing_anybody_and_a_withdrawn_version_is_left',
+                 'A_version_that_never_becomes_playable_is_given_up_for_the_last_good_one'):
         assert case in names, done.stdout
     assert 'FAIL' not in done.stdout, done.stdout
 
 
 def test_contracts_stay_free_of_unity():
-    for path in (PACKAGE / 'Runtime/Game/Contracts/Platform').glob('*.cs'):
+    for path in (*(PACKAGE / 'Runtime/Game/Contracts/Platform').glob('*.cs'), PACKAGE / 'Runtime/Game/Contracts/ContentRollout.cs'):
         text = path.read_text(encoding='utf-8')
         assert 'UnityEngine' not in text and 'UnityEditor' not in text, path.name

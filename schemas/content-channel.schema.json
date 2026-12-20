@@ -1,0 +1,142 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "grea-content-channel/1",
+  "type": "object",
+  "required": [
+    "contract",
+    "platform",
+    "channel",
+    "revision",
+    "updatedUtc",
+    "current",
+    "candidate",
+    "previous",
+    "withdrawn"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "contract": {
+      "const": "grea-content-channel/1"
+    },
+    "platform": {
+      "enum": [
+        "android",
+        "ios"
+      ]
+    },
+    "channel": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "updatedUtc": {
+      "type": "string",
+      "minLength": 1
+    },
+    "current": {
+      "type": "object",
+      "required": [
+        "version",
+        "minBuild",
+        "maxBuild"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+        },
+        "minBuild": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "maxBuild": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        }
+      }
+    },
+    "candidate": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "required": [
+            "version",
+            "minBuild",
+            "maxBuild",
+            "share"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "version": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+            },
+            "minBuild": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "maxBuild": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1
+            },
+            "share": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9999
+            }
+          }
+        }
+      ]
+    },
+    "previous": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "version",
+          "minBuild",
+          "maxBuild"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "version": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+          },
+          "minBuild": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "maxBuild": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          }
+        }
+      }
+    },
+    "withdrawn": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+      },
+      "uniqueItems": true
+    }
+  }
+}

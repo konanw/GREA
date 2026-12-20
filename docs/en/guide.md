@@ -481,6 +481,28 @@ The result is the Xcode project in `player/xcode`. Signing, archiving and export
 
 Repeated builds on the same machine with the same output path contain the same game code and assets, but a few engine files differ every time: `libswappywrapper.so` on Android and Burst's static library on iOS. With another output path, the build IDs of the native libraries differ too. `release-compare` lists the files. Unity rewrites some settings when it opens a project for the first time after an upgrade, so open and save the project once before you compare.
 
+## Update the assets of a released game
+
+Update what a game downloads without releasing a new app: give it to a few players first, then to more, and take it back with one command if something is wrong. Packing, downloading and caching stay with the game's own asset system (YooAsset in projects made by GREA). These commands manage versions and who gets them.
+
+```sh
+uv run grea build content-publish --store ./content --build outputs/android-1 --source ./MyUnityProject/Bundles/Android/Main/2026.12.20 --project ./MyUnityProject --version 2026.12.20
+uv run grea build content-rollout --store ./content --platform android --channel stable --version 2026.12.20 --percent 5
+uv run grea build content-rollout --store ./content --platform android --channel stable --version 2026.12.20 --percent 100
+uv run grea build content-rollback --store ./content --platform android --channel stable --reason "crash in the shop"
+```
+
+- **The content store** (`--store`) is a plain folder. Copy it as it is to a static server or CDN. A published version never changes, and every file is stored once.
+- **Compatibility**: `--build` is the build directory of the released app. Publishing checks the engine version and compares the project's code with the app's. It refuses different code, because the assets would refer to scripts the app does not have. Only apps with a build number between `--min-build` and `--max-build` get the version.
+- **Share**: `--percent` takes 0.01 to 100. When you raise it, everyone who already has the version keeps it. 100 makes it the current version. The first version of a channel has to take 100.
+- **Rollback** stops the version on its way, or else returns to the last current version. `--to` names another one. A version that was taken back cannot be handed out again, so publish the correction under a new version. Players change back at their next start.
+- **Upload order**: `files/` and `releases/` first, `channels/` last. The CDN must not cache the files in `channels/`. It can keep all others for a long time.
+- `content-diff` shows how much players download between two versions, and `--archive` packs those files into one ZIP. `content-status --verify` shows every channel and checks every file.
+
+In the game, `ContentRollout` from the Unity framework package decides which version to use. See [the framework's description](../../tools/unity/framework/packages/com.grea.framework/README.md). If a new version keeps the game from starting several times in a row, the game returns to the last version that worked. A complete example with a rehearsal script is [here](../../tools/unity/fixtures/content-rollout/README.md).
+
+Only Android and iOS apps are supported, and iOS has not been checked on a device. Code updates are not part of this.
+
 ## Check and package deliveries
 
 Compare file names, sizes and SHA-256 checksums of two folders to confirm that you deliver what you tested:
