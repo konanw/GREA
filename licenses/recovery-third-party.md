@@ -15,3 +15,7 @@ No private game source/assets, editor binaries or private tool implementations a
 ## Cocos engine Layout geometry reference
 
 The retired NativeFlowLayoutGroup implementation from the frozen dev3 tool is retained verbatim as an offline migration reference in `src/monkey/licenses/native-flow-reference.cs.txt`, together with `cocos-layout-mit.txt`. It is no longer emitted into generated production Assets. The original source reference is https://github.com/cocos/cocos-engine/blob/v3.8.7/cocos/ui/layout.ts . Copyright and license notices remain with the archived reference and in frozen history. This records provenance and artifact placement, not a legal determination.
+
+## FairyGUI package rules
+
+`src/grea/recovery/fairygui` reads FairyGUI interface packages and works out their layout, states and easing independently, with the open-source FairyGUI-unity runtime (commit `8cc8f214cca79685532eef13372d0a4f74acdf08`, MIT) as the reference for the format and the rules. Its license text is included as `FAIRYGUI-MIT.txt`. No FairyGUI source or binary is distributed or copied into converted projects.

@@ -31586,6 +31586,106 @@
     },
     {
       "module": "source",
+      "action": "convert-fairygui",
+      "usage": "usage: grea source convert-fairygui [-h] --source SOURCE --output OUTPUT [--package NAME] [--font [NAME=]FILE] [--unity-editor UNITY_EDITOR] [--budget-seconds BUDGET_SECONDS]",
+      "description": "Turn FairyGUI interface packages into a Unity project with native Prefabs, states, lists, controls and animations.",
+      "parameters": [
+        {
+          "name": "source",
+          "flags": [
+            "--source"
+          ],
+          "dest": "source",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Unpacked game directory; it is only read"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for the Unity project"
+        },
+        {
+          "name": "package",
+          "flags": [
+            "--package"
+          ],
+          "dest": "package",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "Name or id of a package to convert, repeatable; what it uses from others comes along. Default: all"
+        },
+        {
+          "name": "font",
+          "flags": [
+            "--font"
+          ],
+          "dest": "font",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "Font file for texts; with NAME only for the texts that ask for this font. Repeatable. Default: a font of the system, which a phone may not have"
+        },
+        {
+          "name": "unity-editor",
+          "flags": [
+            "--unity-editor"
+          ],
+          "dest": "unity_editor",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Unity executable that builds and checks the Prefabs in the background. Without it the project is written and the Prefabs are not built yet"
+        },
+        {
+          "name": "budget-seconds",
+          "flags": [
+            "--budget-seconds"
+          ],
+          "dest": "budget_seconds",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 3600,
+          "help": "Limit for each of the two Editor runs"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Exit code 0: built, and everything has a counterpart; 1: there are gaps, or no Editor was given.",
+        "Analysis/interface-gaps.json lists every feature that was not converted, with the component and object."
+      ],
+      "inputs": [
+        "The same sources as inspect-fairygui. Fonts are copied into the project: use ones you may ship."
+      ],
+      "effects": [
+        "Writes a project with uGUI and TextMesh Pro Prefabs, sprites, atlases, fonts and animations, and no FairyGUI code. The Editor runs twice without a window: once to build, once to look for lost references."
+      ],
+      "nextSteps": [
+        "Go through the gaps, then delete Assets/Game/Editor/Conversion. Views are opened and filled by scripts of your own."
+      ]
+    },
+    {
+      "module": "source",
       "action": "decode-mono-layouts",
       "usage": "usage: grea source decode-mono-layouts [-h] --manifest MANIFEST --expected-manifest EXPECTED_MANIFEST --output OUTPUT",
       "description": "Decode explicit source-declared MonoBehaviour layouts with exact binary roundtrips.",
@@ -32442,6 +32542,53 @@
       ],
       "nextSteps": [
         "For general file inventory use grea analyze inspect-target. For an explicit Unity file use grea source inspect-unity."
+      ]
+    },
+    {
+      "module": "source",
+      "action": "inspect-fairygui",
+      "usage": "usage: grea source inspect-fairygui [-h] --source SOURCE --output OUTPUT",
+      "description": "Find the FairyGUI interface packages of a source and list their components, pictures, dependencies and what is missing.",
+      "parameters": [
+        {
+          "name": "source",
+          "flags": [
+            "--source"
+          ],
+          "dest": "source",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Unpacked game directory; it is only read. Packages are found by their content, whatever their names"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for packages.json"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Exit code 0: every picture and reference was found; 1: something is missing, see atlases and missingItems; 3: no package in the source."
+      ],
+      "inputs": [
+        "Plain, Brotli and zlib packages of version 1 to 7. Their pictures are looked up beside them, through the index of a cache that renamed files, and through config.json of Cocos bundles."
+      ],
+      "effects": [
+        "Reads the source; writes one report."
+      ],
+      "nextSteps": [
+        "grea source convert-fairygui --source DIR --output PROJECT"
       ]
     },
     {

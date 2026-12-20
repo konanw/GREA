@@ -8,6 +8,7 @@ Find the section for what you want to do. If this is your first time, finish the
 - [See what you have](#see-what-you-have)
 - [Analyse the technology and scale of a package](#analyse-the-technology-and-scale-of-a-package)
 - [Convert a Cocos package to Unity](#convert-a-cocos-package-to-unity)
+- [Convert a FairyGUI interface to Unity](#convert-a-fairygui-interface-to-unity)
 - [Convert a Unity package to a project](#convert-a-unity-package-to-a-project)
 - [Recover C# code](#recover-c-code)
 - [Check and repair a converted project](#check-and-repair-a-converted-project)
@@ -196,6 +197,31 @@ Useful options:
 - `--native-unity-controls`: turn 3.x buttons, scroll views, input fields and similar controls into Unity's own controls. Without it, code added to the project imitates how the original engine handles them. You still have to test clicking and scrolling.
 - `--unity-system-fonts coretext`: create text from system fonts. Only for macOS and Cocos 2.4.15. Use it only when the report shows `FONT_NOT_CONVERTIBLE`; it gives an error if the package has no text with a system font.
 - `--native-budget-seconds`: time limit of one Unity import. The default and the maximum are 1200 seconds. When the limit is reached, the import stops and its records are kept.
+
+## Convert a FairyGUI interface to Unity
+
+Many LayaAir and Cocos mini-games build their interface with FairyGUI and publish it as separate interface packages. First see which packages a source holds. `--source` takes the unpacked directory:
+
+```sh
+uv run grea source inspect-fairygui --source outputs/unpacked --output outputs/interface-packages
+```
+
+`packages.json` lists the components, atlases and dependencies of each package, and the pictures and items that are missing. Packages and pictures are recognised by their content, so caches that renamed their files and Cocos bundles work too. Then convert:
+
+```sh
+uv run grea source convert-fairygui --source outputs/unpacked --output outputs/interface-project --unity-editor /Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents/MacOS/Unity
+```
+
+The result is a Unity project. Every component is a Prefab made of uGUI and TextMesh Pro, pictures are cut apart and packed into atlases, and states, lists, buttons, progress bars and animations can be edited as usual. The project holds no FairyGUI code. Unity runs twice in the background: once to build, and once to open every Prefab again and look for lost references. Without `--unity-editor` only the project is written; open it in Unity and choose **Tools > Convert > Import interface**.
+
+Useful options:
+
+- `--package Home`: convert only this package, together with what it uses from others. Can be repeated.
+- `--font ./MyFont.ttf`: use this font for texts and copy it into the project. Without it a system font is used, which a phone may not have; replace it with a font you may ship before you release.
+
+Everything without a counterpart is listed in `Analysis/interface-gaps.json`, most often lists with pages, the list that a combo box opens, blend modes and skewed objects. The command returns `partial` when there are gaps. Code that opens the views, fills them and answers clicks is yours to write; the conversion covers the interface itself.
+
+2,382 components from five mini-game sources were built with Unity 6000.7.1f1 without a lost reference, and those whose atlases were complete were compared picture by picture with FairyGUI's own Unity version. It has not been checked on phones.
 
 ## Convert a Unity package to a project
 

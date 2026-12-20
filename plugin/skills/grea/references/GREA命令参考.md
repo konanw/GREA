@@ -445,6 +445,7 @@ Cut gameplay recordings into scenes and keep one steady keyframe per distinct sc
 | `catalog` | `--source` `--source-profile` `--output` | — |
 | `cocos-modules` | `--input` `--output` `--adapter` | `--scope-only` `--expected-sha` |
 | `convert` | — | `--unity-system-fonts` `--native-unity-controls` `--source` `--format` `--layout` `--source-family` `--provider-python` `--asset-ripper` `--unity-editable-shaders` `--provider-budget-seconds` `--unity-object-value-limit` `--unity-container-value-limit` `--unity-texture-cache` `--unity-quarantine-invalid-textures` `--unity-dependency-manifest` `--unity-export-scope` `--unity-prepared-textures` `--unity-reuse-provider-export` `--unity-reuse-inspection` `--unity-code-evidence` `--unity-schema-manifest` `--code-source` `--module-contract` `--module-selectors` `--configuration-table` `--reuse-candidate` `--expected-candidate` `--numeric-code-contract` `--reuse-source-stages` `--input-set` `--target` `--package` `--out` `--resume` `--recipe` `--offline` `--namespace` `--source-profile` `--asset-index…` `--all-assets` `--dependency-source…` `--evidence-source…` `--bindings` `--animation…` `--native` `--native-out` `--unity-editor` `--native-budget-seconds` `--remote-manifest` `--remote-cache-root` `--acquisition-out` `--remote-budget-seconds` |
+| `convert-fairygui` | `--source` `--output` | `--package…` `--font…` `--unity-editor` `--budget-seconds` |
 | `decode-mono-layouts` | `--manifest` `--expected-manifest` `--output` | — |
 | `decrypt-v1mmwx-wxapkg` | `appid` `input` `output` | — |
 | `diff` | `--before` `--after` `--output` | — |
@@ -458,6 +459,7 @@ Cut gameplay recordings into scenes and keep one steady keyframe per distinct sc
 | `index-config-code` | `--source` `--expected-source` `--output` | `--config-getter…` |
 | `index-unity` | `--manifest` `--output` | `--provider-python` `--budget-seconds` |
 | `inspect` | `--source` `--source-profile` `--asset-index…` `--output` | `--evidence-source…` `--dependency-source…` |
+| `inspect-fairygui` | `--source` `--output` | — |
 | `inspect-unity` | `--source` `--output` | `--schema-manifest` `--provider-python` `--budget-seconds` `--bundle-manifest` `--unity-object-value-limit` `--unity-container-value-limit` |
 | `laya-contract-audit` | `--converter` `--mesh…` | `--global-skin` `--particles` |
 | `normalize` | `--manifest` `--output` | — |
@@ -499,6 +501,27 @@ Convert local sources into an isolated project candidate. Expanded inputs defaul
 
 - Check conversion-result.json (package/Unity) or manifest.json (slice) and review unresolved dependencies and verification status before native validation or adoption.
 
+### `source convert-fairygui`
+
+Turn FairyGUI interface packages into a Unity project with native Prefabs, states, lists, controls and animations.
+
+**条件**
+
+- Exit code 0: built, and everything has a counterpart; 1: there are gaps, or no Editor was given.
+- Analysis/interface-gaps.json lists every feature that was not converted, with the component and object.
+
+**输入产物**
+
+- The same sources as inspect-fairygui. Fonts are copied into the project: use ones you may ship.
+
+**副作用**
+
+- Writes a project with uGUI and TextMesh Pro Prefabs, sprites, atlases, fonts and animations, and no FairyGUI code. The Editor runs twice without a window: once to build, once to look for lost references.
+
+**下一步**
+
+- Go through the gaps, then delete Assets/Game/Editor/Conversion. Views are opened and filled by scripts of your own.
+
 ### `source inspect`
 
 Inspect selected entries in a Creator editable project or serialized bundle profile.
@@ -514,6 +537,26 @@ Inspect selected entries in a Creator editable project or serialized bundle prof
 **下一步**
 
 - For general file inventory use grea analyze inspect-target. For an explicit Unity file use grea source inspect-unity.
+
+### `source inspect-fairygui`
+
+Find the FairyGUI interface packages of a source and list their components, pictures, dependencies and what is missing.
+
+**条件**
+
+- Exit code 0: every picture and reference was found; 1: something is missing, see atlases and missingItems; 3: no package in the source.
+
+**输入产物**
+
+- Plain, Brotli and zlib packages of version 1 to 7. Their pictures are looked up beside them, through the index of a cache that renamed files, and through config.json of Cocos bundles.
+
+**副作用**
+
+- Reads the source; writes one report.
+
+**下一步**
+
+- grea source convert-fairygui --source DIR --output PROJECT
 
 ### `source run-conversion-batches`
 

@@ -31,3 +31,6 @@ def declared_commands():
 
     from .javascript_provenance import command as config_code_command
     yield config_code_command()
+
+    from .fairygui import fairygui_commands
+    yield from fairygui_commands()
