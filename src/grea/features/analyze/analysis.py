@@ -67,13 +67,14 @@ def gameplay_evidence(args):
     if not source.exists():
         fail("SOURCE_MISSING", str(source), "The package does not exist")
     unity_reader = None
-    if analysis["engine"].get("value") == "unity":
-        # Only Unity packages need UnityPy, which the plugin keeps in an environment of its own.
+    unity = analysis["engine"].get("value") == "unity"
+    if unity or _gpu_textures(source, remote):
+        # Unity objects and GPU textures need the libraries that the plugin keeps in an environment of their own.
         done = None
         try:
             done = unitypy_commands.run_managed("analyze", "gameplay-evidence", _arguments(args))
         except GreaError as error:
-            unity_reader = f"读取 Unity 对象需要的 UnityPy 没有装上（{error.code}）"
+            unity_reader = f"读取 Unity 对象需要的 UnityPy 没有装上（{error.code}）" if unity else None
         if done and done.error:
             raise GreaError(done.error.get("code", "UNITY_READER_FAILED"), done.error.get("message", ""), details=done.error.get("details"))
         if done:
@@ -93,6 +94,23 @@ def gameplay_evidence(args):
                   next=["grea", "analyze", "report", "--analysis", str(path), "--gameplay", str(target), "--judgments",
                         "JUDGMENTS.json", "--output", str(output.parent / (output.name + "-report"))])
     return result, {"ok": 0, "partial": 1, "not_checked": 3}[document["status"]]
+
+
+def _gpu_textures(source, remote):
+    """Whether the package or its remote files hold textures that only the extra libraries decode."""
+    from .package_reader import Package
+    from .remote import RemoteFiles
+    from .texture_files import SUFFIXES, available
+
+    if available():
+        return False
+    files = RemoteFiles(remote)
+    if any(url.split("?", 1)[0].lower().endswith(SUFFIXES) for url in files.files):
+        return True
+    if any(path.suffix.lower() in SUFFIXES for root in files.mirrors for path in root.rglob("*")):
+        return True
+    with Package(source) as package:
+        return any(member.path.lower().endswith(SUFFIXES) for member in package.members)
 
 
 def _arguments(args):

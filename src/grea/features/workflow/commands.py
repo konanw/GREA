@@ -105,7 +105,8 @@ def flow_commands():
     parser.add_argument("--output", required=True, help="New directory for the run; every step writes only below it")
     parser.add_argument("--evidence", help="Input or evidence.json of grea analyze evidence-report, to add the analyst's judgments to the report")
     parser.add_argument("--remote", action="append", metavar="PATH",
-                        help="Remote resources: a WeChat gamecaches folder, a JSON index of url and path, or a CDN mirror folder; repeatable")
+                        help="Remote resources: a WeChat gamecaches or __GAME_FILE_CACHE folder, a JSON index of url and path, or a CDN "
+                             "mirror folder; repeatable")
     parser.add_argument("--recording", action="append", help="Gameplay recording to cut into screens and pair with interface pictures; repeatable")
     parser.add_argument("--project", help="Converted or recovered Unity project of this game, for interface pictures; it is only read")
     parser.add_argument("--convert", action="store_true", help="Convert a Cocos package to a Unity project for interface pictures (slow)")

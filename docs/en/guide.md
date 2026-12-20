@@ -86,11 +86,13 @@ uv run grea workflow analyze --source ./game.apk --output outputs/game-analysis
 
 The source can be an APK, an XAPK, a plain wxapkg or an unpacked folder. The package is only read, never unpacked. The report is a folder: `product.path` in the receipt is `report/index.html`, with its styles, script and pictures beside it in `assets/`. It opens in any browser and needs no network. `report.zip` in `product.files` is the same folder as an archive; to pass the report on, send the archive and open `index.html` after unpacking. The page has charts, sorting and search, and a dark mode that follows the system. With scripts off, the overview, the figures and the main tables still show, and the page prints. `report.md` has the same content as text.
 
-Most assets of a mini game are downloaded from a server after it starts. Give the downloaded files as well and the remote bundles are counted exactly from their configs: `--remote` takes the WeChat `gamecaches` folder, a JSON index of `url` and `path`, or a CDN mirror folder, and can be repeated:
+Most assets of a mini game are downloaded from a server after it starts. Give the downloaded files as well and the remote bundles are counted exactly from their configs: `--remote` takes the WeChat `gamecaches` folder (Cocos) or `__GAME_FILE_CACHE` folder (Unity), a JSON index of `url` and `path`, or a CDN mirror folder, and can be repeated:
 
 ```sh
 uv run grea workflow analyze --source ./packages --remote ./gamecaches --output outputs/game-analysis
 ```
+
+A cache only holds what was played. Unity counts are therefore marked as estimates, and the real numbers are higher; when several versions of a bundle were kept, only the newest counts. When a Cocos bundle is missing in the version the package names, the newest other version in the cache stands in and is listed as a follow-up. Textures that WeChat's texture tool moved into files of their own are read as well when the cache holds those files.
 
 The report also analyses the game's own code: the number and size of its classes, a list of systems derived from the class names, the network layer and the number of messages, the platform APIs and third-party libraries it calls, and the configs its code declares and downloads at run time (which of them the given material holds, and in what format). What the engine itself brings is named once, with the engine. The report states conclusions only; what was not covered is summed up at the end with the reason and the material that would cover it. How each conclusion was derived, and where its evidence is, stays in `analysis.json`.
 

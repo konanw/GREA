@@ -11,7 +11,7 @@ import tempfile
 from collections import Counter
 from pathlib import Path, PurePosixPath
 
-from grea.recovery.sources.compiled import ADAPTERS, ParseError, decode_document, decode_pack_section
+from grea.recovery.sources.compiled import ADAPTERS, CompiledV1, ParseError, budget, decode_document
 
 CONFIG = re.compile(r"(^|/)config(\.[0-9a-f]{5,})?\.json$")
 UUID = re.compile(r"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-zA-Z+/]{22,23})(@[0-9a-f]+)?")
@@ -107,18 +107,23 @@ def census(members):
 def import_rows(raw, packed=False):
     """([(root class, instances)], packed members) of one import file; a pack file holds several assets."""
     document = json.loads(raw)
+    if isinstance(document, dict) and document.get("type") == "cc.Texture2D":  # the textures of one pack in 2.x
+        rows = [("cc.Texture2D", [])] * len(str(document.get("data", "")).split("|"))
+        return rows, len(rows)
     if packed or (isinstance(document, list) and len(document) == 6 and isinstance(document[0], int)):
-        # One section at a time, so a large pack stays within the reader's per-document budget.
-        rows = []
-        for ordinal in range(len(document[5]) if isinstance(document[5], list) else 0):
-            decoded = decode_pack_section(document, ordinal)
+        # One section at a time, so a large pack stays within the reader's per-document budget. The header they share is
+        # checked once: a pack of a whole game has thousands of sections under a header of tens of thousands of values.
+        header, sections, rows = document[:5], document[5] if isinstance(document[5], list) else [], []
+        budget(header)
+        for section in sections:
+            if not isinstance(section, list):
+                raise ValueError("a pack section must be an array")
+            budget(section)
+            decoded = CompiledV1(header + section).decode()
             instances = decoded.get("instances", [])
             root = decoded.get("root", 0)
             rows.append((instances[root].get("__type__") if isinstance(root, int) and 0 <= root < len(instances)
                          and isinstance(instances[root], dict) else None, instances))
-        return rows, len(rows)
-    if isinstance(document, dict) and document.get("type") == "cc.Texture2D":
-        rows = [("cc.Texture2D", [])] * len(str(document.get("data", "")).split("|"))
         return rows, len(rows)
     return [_instances(document)], 0
 
@@ -150,29 +155,74 @@ def kind_counts(kinds):
     return counts, classes
 
 
-def config_tables(raw, version=None):
-    """Asset counts of one bundle config by its paths and types, read with the converter's bundle reader.
+class LooseBundle:
+    """The index of a bundle config that the converter's reader refuses: pack members written as strings or as UUIDs, an
+    asset in two packs of a 2.x bundle, or an identity of an unknown form. An inventory needs less certainty than a
+    conversion, so such a table is read as far as it goes."""
 
-    Returns dict(assets, scenes, natives, packs, types) or dict(error=...). Only the config is read."""
+    def __init__(self, value):
+        from grea.recovery.sources.compiled import asset_key
+        from grea.recovery.sources.creator38_debug_config import normalize
+
+        try:
+            value = normalize(value)
+        except (ParseError, ValueError, KeyError, TypeError):
+            pass
+        uuids = value.get("uuids")
+        if not isinstance(uuids, list) or not all(isinstance(key, str) for key in uuids):
+            raise ValueError("the bundle config has no table of identities")
+        if any(len(key) > 128 for key in uuids):
+            raise ValueError("the game packs its bundle configs in a format of its own")
+        self.keys = []
+        for key in uuids:
+            try:
+                self.keys.append(asset_key(key))
+            except ParseError:
+                self.keys.append(key)
+        self.lookup = {key: index for index, key in enumerate(self.keys)}
+        packs = value.get("packs") if isinstance(value.get("packs"), dict) else {}
+        self.config = dict(value, packs={pack: [int(item) if isinstance(item, str) and item.isdigit() else item for item in members]
+                                         for pack, members in packs.items() if isinstance(members, list)})
+        self.bases = {}
+        for kind in ("import", "native"):
+            base = value.get(kind + "Base", kind)
+            if not isinstance(base, str) or not base or ".." in PurePosixPath(base).parts or base.startswith("/"):
+                raise ValueError("the bundle config names no usable resource folder")
+            self.bases[kind] = base.rstrip("/")
+
+
+def open_bundle(raw, version=None):
+    """(bundle index, None) of one config, or (None, the reason why it cannot be read)."""
     from grea.recovery.sources.bundle import Bundle
-    from grea.recovery.sources.compiled import ParseError
     from grea.recovery.sources.creator_versions import DEFAULT
 
     try:
         value = json.loads(raw)
     except (ValueError, UnicodeError, RecursionError) as error:
-        return dict(error=f"{type(error).__name__}: {error}"[:200])
+        return None, f"{type(error).__name__}: {error}"[:200]
     if not isinstance(value, dict):
-        return dict(error="not a bundle config")
+        return None, "not a bundle config"
     profile = f"cocos-{version}-bundle" if version else DEFAULT["3" if "importBase" in value or "nativeBase" in value else "2"]
     with tempfile.TemporaryDirectory(prefix="grea-bundle-") as folder:
         path = Path(folder).resolve() / "bundle" / "config.json"
         path.parent.mkdir()
         path.write_bytes(raw if isinstance(raw, bytes) else raw.encode())
         try:
-            bundle = Bundle(path, profile)
+            return Bundle(path, profile), None
         except (ParseError, ValueError, KeyError, TypeError) as error:
-            return dict(error=f"{type(error).__name__}: {error}"[:200])
+            try:
+                return LooseBundle(value), None
+            except (ParseError, ValueError, KeyError, TypeError) as loose:
+                return None, f"{type(error).__name__}: {error}（{loose}）"[:300]
+
+
+def config_tables(raw, version=None):
+    """Asset counts of one bundle config by its paths and types, read with the converter's bundle reader.
+
+    Returns dict(assets, scenes, natives, packs, types) or dict(error=...). Only the config is read."""
+    bundle, error = open_bundle(raw, version)
+    if bundle is None:
+        return dict(error=error)
     config = bundle.config
     types = config.get("types") or []
     counted, data = Counter(), []

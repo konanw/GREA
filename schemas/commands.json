@@ -957,7 +957,7 @@
           "nargs": null,
           "repeatable": true,
           "default": null,
-          "help": "Remote resources downloaded after start: a WeChat gamecaches folder with cacheList.json, a JSON index of url and path, or a CDN mirror folder; repeatable. They are only read"
+          "help": "Remote resources downloaded after start: a WeChat gamecaches folder with cacheList.json, the __GAME_FILE_CACHE folder of a Unity mini game, a JSON index of url and path, or a CDN mirror folder; repeatable. They are only read"
         }
       ],
       "exclusiveGroups": [],
@@ -967,7 +967,7 @@
       ],
       "inputs": [
         "Unity and Cocos Creator are counted in full; LayaAir and Egret are only identified.",
-        "Creator bundles that live on a server are counted from --remote; without it they are listed as not covered.",
+        "Unity data and Creator bundles that live on a server are counted from --remote; without it they are listed as not covered.",
         "An encrypted WeChat package stops with the command that decrypts it."
       ],
       "effects": [
@@ -35621,7 +35621,7 @@
           "nargs": null,
           "repeatable": true,
           "default": null,
-          "help": "Remote resources: a WeChat gamecaches folder, a JSON index of url and path, or a CDN mirror folder; repeatable"
+          "help": "Remote resources: a WeChat gamecaches or __GAME_FILE_CACHE folder, a JSON index of url and path, or a CDN mirror folder; repeatable"
         },
         {
           "name": "recording",
