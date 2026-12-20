@@ -13,6 +13,9 @@ import pytest
 
 pytest.importorskip("UnityPy")
 
+# These keep `provider_path` from the moment they load, so they load before a test replaces it.
+import grea.features.asset.recovery  # noqa: F401
+import grea.features.source.recovery  # noqa: F401
 from grea.commands.interface import route
 from grea.common import GreaError
 from grea.features import unitypy_commands
