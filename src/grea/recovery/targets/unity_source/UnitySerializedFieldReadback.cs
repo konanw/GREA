@@ -1,17 +1,18 @@
-using System;
-using System.Collections.Generic;
-using System.Globalization;
-using System.IO;
-using System.Linq;
-using System.Reflection;
-using UnityEditor;
-using UnityEditor.SceneManagement;
-using UnityEngine;
-using UnityEngine.SceneManagement;
-using UnityEngine.Serialization;
-using Object = UnityEngine.Object;
-
 namespace Grea.Recovery {
+    // Inside the namespace these names win over a class of the game that has no namespace.
+    using System;
+    using System.Collections.Generic;
+    using System.Globalization;
+    using System.IO;
+    using System.Linq;
+    using System.Reflection;
+    using UnityEditor;
+    using UnityEditor.SceneManagement;
+    using UnityEngine;
+    using UnityEngine.SceneManagement;
+    using UnityEngine.Serialization;
+    using Object = UnityEngine.Object;
+
     public static class SerializedFieldReadback {
         [Serializable] class Request { public string[] assets; public Legacy[] originals; }
         [Serializable] class Legacy {

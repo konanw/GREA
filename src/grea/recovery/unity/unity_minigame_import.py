@@ -25,6 +25,9 @@ PROVIDER = "SourceRecovery/Code/Provider/Assets"
 LEFT_OUT = "SourceRecovery/Code/NotCompiled"
 PROBE = Path(__file__).parents[1] / "targets/unity_source/UnityMinigameProbe.cs"
 PROBE_FOLDER = "Assets/GreaMinigameProbe"
+# An assembly of its own: scripts and plugins of the game, which may repeat names of Unity, are not referenced.
+PROBE_ASSEMBLY = dict(name="Grea.Recovery.MinigameProbe", includePlatforms=["Editor"], references=[], autoReferenced=False,
+                      overrideReferences=True, precompiledReferences=[])
 UNIVERSAL = "com.unity.render-pipelines.universal"
 UNIVERSAL_RUNTIME = "Unity.RenderPipelines.Universal.Runtime"
 PIPELINE = re.compile(r"((?:m_CustomRenderPipeline|customRenderPipeline): )\{[^}]*\}")
@@ -171,6 +174,15 @@ def run_editor(editor, project, log, deadline, method=None, environment=None):
                 process.wait(timeout=10)
 
 
+def first_error(text):
+    """The line of an Editor log that says why it stopped: a compile error before anything that follows from it, or None."""
+    lines = [line.strip() for line in text.splitlines()]
+    for mark in (re.compile(r"\berror CS\d+:"), re.compile(r"already exists \("), re.compile(r"Exception\b|^executeMethod ")):
+        if found := next((line for line in lines if mark.search(line)), None):
+            return found[:400]
+    return None
+
+
 def take_out(project, relative):
     """Move one script out of the project; assets keep the reference, which the Editor then shows as missing."""
     path = project / relative
@@ -234,22 +246,26 @@ def import_project(candidate, output, editor, budget=3000, previews=12, size=(75
         rows = settle_scripts(project, text, packages)
         report["scriptsLeftOut"] += rows
         if not rows or number == ROUNDS:
-            lines = [line for line in text.splitlines() if "error CS" in line or "Exception" in line or "already exists" in line]
-            return stop("IMPORT_FAILED", "Unity 导入没有完成：" + (lines[0][:400] if lines else "原因见 " + log.name))
+            return stop("IMPORT_FAILED", "Unity 导入没有完成：" + (first_error(text) or "原因见 " + log.name))
     probe = project / PROBE_FOLDER
     (probe / "Editor").mkdir(parents=True)
     shutil.copyfile(PROBE, probe / "Editor" / PROBE.name)
+    write_json(probe / "Editor" / (PROBE_ASSEMBLY["name"] + ".asmdef"), PROBE_ASSEMBLY)
     request, found = out / "probe-request.json", out / "probe.json"
     universal = bool(report["pipeline"] and report["pipeline"]["status"] == "default")
     write_json(request, dict(output=str(found), previews=str(out / "previews"), previewCount=previews, width=size[0], height=size[1], universal=universal))
-    code = run_editor(editor, project, out / "probe.log", deadline, "Grea.Recovery.MinigameProbe.Run", {"GREA_MINIGAME_PROBE": str(request)})
+    log = out / "probe.log"
+    code = run_editor(editor, project, log, deadline, "Grea.Recovery.MinigameProbe.Run", {"GREA_MINIGAME_PROBE": str(request)})
     shutil.rmtree(probe)
     Path(str(probe) + ".meta").unlink(missing_ok=True)
+    if code is None:
+        return stop("PROBE_TIMEOUT", f"工程已导入，但核对没有在剩余时间内完成，已停止。全部 Unity 步骤的时限是 {budget} 秒。")
     if code != 0 or not found.is_file():
-        return stop("PROBE_FAILED", "工程已导入，但核对没有完成，原因见 probe.log。")
+        text = log.read_text(encoding="utf-8", errors="replace") if log.is_file() else ""
+        return stop("PROBE_FAILED", "工程已导入，但核对没有完成：" + (first_error(text) or "原因见 " + log.name))
     result = json.loads(found.read_text(encoding="utf-8"))
-    if result.pop("error"):
-        return stop("PROBE_FAILED", "工程已导入，但核对没有完成，原因见 probe.json。")
+    if error := result.pop("error"):
+        return stop("PROBE_FAILED", "工程已导入，但核对没有完成：" + error.splitlines()[0][:400])
     rows = {key: result.pop(key) for key in ("unloadable", "missing", "shaderErrors", "previews")}
     report.update(status="completed", counts=result, unloadablePrefabs=rows["unloadable"], prefabsWithMissingScripts=rows["missing"],
                   missingScriptClasses=missing_classes(project),
