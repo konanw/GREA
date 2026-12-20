@@ -55,7 +55,6 @@ def package_skeletons(scan):
     from . import cocos_files, gameplay
 
     version = (scan.facts.get("cocosVersion") or (None, None))[0]
-    _, server, _ = scan.facts.get("remoteBundles", ([], None, None))
     members = {m.location: m for m in scan.package.members}
     natives, packs, found = {}, {}, []
 
@@ -77,11 +76,11 @@ def package_skeletons(scan):
             path = scan.remote.find(row["config"])
             raw = path.read_bytes() if path else None
             for base, table in (("import", imports), ("native", natives)):
-                for url, file, _ in scan.remote.under((server or "").rstrip("/") + f"/remote/{row['name']}/{base}/"):
+                for url, file, _ in scan.remote.under(f"{row['base']}{base}/"):
                     put(table, url.split("?", 1)[0].rsplit("/", 1)[1], file.read_bytes)
         else:
             continue
-        bundle = gameplay.bundle_of(raw, version) if raw else None
+        bundle = cocos_files.open_bundle(raw, version)[0] if raw else None
         if not bundle:
             continue
         inside = {int(index): (pack, ordinal) for pack, indices in (bundle.config.get("packs") or {}).items()

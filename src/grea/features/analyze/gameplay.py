@@ -20,11 +20,9 @@ form with ``configs`` (one JSON file per table, named after it), produced by the
 
 import colorsys
 import hashlib
-import io
 import json
 import math
 import re
-import tempfile
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
@@ -32,7 +30,7 @@ from pathlib import Path, PurePosixPath
 from grea import __version__
 from grea.contracts.analysis_gameplay import EVIDENCE_CONTRACT
 
-from . import cocos_files, game_code
+from . import cocos_files, game_code, texture_files
 from .package_reader import Package, sha256_file
 from .remote import RemoteFiles
 
@@ -43,6 +41,7 @@ TAG = re.compile(r"<[^<>]{0,120}>")
 PRICE = re.compile(r"(?:[¥￥]\s*(\d{1,5}(?:\.\d{1,2})?))|(?<![\d.])(\d{1,5}(?:\.\d{1,2})?)\s*元(?![宝素气神])")
 CHAPTER = re.compile(r"第\s*(\d{1,4})\s*([章关层回节])")
 IMAGES = (".png", ".jpg", ".jpeg", ".webp")
+COMPRESSED = texture_files.SUFFIXES
 # Columns that hold a price in real money; a shop row priced in game currency is not a product. The generic names
 # (price, pay, amount) count only in a table of a system sold for real money.
 MONEY_FIELDS = ("cny", "rmb", "yuan", "price_cny", "cost_rmb", "real_price")
@@ -103,29 +102,6 @@ def name_words(name):
 # -- Cocos text and pictures ----------------------------------------------------------------------------------------
 
 
-def bundle_of(raw, version):
-    """The converter's reader of one bundle config, or None."""
-    from grea.recovery.sources.bundle import Bundle
-    from grea.recovery.sources.compiled import ParseError
-    from grea.recovery.sources.creator_versions import DEFAULT
-
-    try:
-        value = json.loads(raw)
-    except (ValueError, UnicodeError, RecursionError):
-        return None
-    if not isinstance(value, dict):
-        return None
-    profile = f"cocos-{version}-bundle" if version else DEFAULT["3" if "importBase" in value or "nativeBase" in value else "2"]
-    with tempfile.TemporaryDirectory(prefix="grea-bundle-") as folder:
-        path = Path(folder).resolve() / "bundle" / "config.json"
-        path.parent.mkdir()
-        path.write_bytes(raw if isinstance(raw, bytes) else raw.encode())
-        try:
-            return Bundle(path, profile)
-        except (ParseError, ValueError, KeyError, TypeError):
-            return None
-
-
 def asset_table(bundle):
     """{asset index: (path, class)} of a bundle, scenes included."""
     config = bundle.config
@@ -155,11 +131,12 @@ def instance_texts(instances):
 
 
 def import_texts(files, bundle, table):
-    """[(asset path, kind, [texts])] of the Prefabs and scenes among import files [(location, bytes)]."""
+    """([(asset path, kind, [texts], location)] of the Prefabs and scenes, files unread, [(asset path, class, content,
+    location)] of the JSON and text assets) among import files [(location, bytes)]."""
     from grea.recovery.sources.compiled import ParseError
 
     packs = bundle.config.get("packs") or {} if bundle else {}
-    rows, unread = [], 0
+    rows, unread, data = [], 0, []
     for location, raw in files:
         stem = PurePosixPath(location.split("?", 1)[0]).name.split(".")[0]
         packed = stem in packs
@@ -169,7 +146,7 @@ def import_texts(files, bundle, table):
             unread += 1
             continue
         for ordinal, (kind, instances) in enumerate(sections):
-            if kind not in ("cc.Prefab", "cc.SceneAsset"):
+            if kind not in ("cc.Prefab", "cc.SceneAsset", "cc.JsonAsset", "cc.TextAsset"):
                 continue
             index = None
             if bundle is not None:
@@ -180,8 +157,14 @@ def import_texts(files, bundle, table):
                 else:
                     index = bundle.lookup.get(stem)
             path = table.get(index, (None, None))[0] if isinstance(index, int) else None
+            if kind in ("cc.JsonAsset", "cc.TextAsset"):
+                item = next((row for row in instances if isinstance(row, dict) and row.get("__type__") == kind), {})
+                content = item.get("json" if kind == "cc.JsonAsset" else "text")
+                if content not in (None, ""):
+                    data.append((path or str(item.get("_name") or stem), kind, content, location))
+                continue
             rows.append((path or stem, "scene" if kind == "cc.SceneAsset" else "prefab", instance_texts(instances), location))
-    return rows, unread
+    return rows, unread, data
 
 
 # -- pictures -------------------------------------------------------------------------------------------------------
@@ -224,7 +207,7 @@ def picture_stats(items, label, id, sheet_path=None, screens=False):
         chosen.append((name, opener))
         try:
             source = opener()
-            with Image.open(io.BytesIO(source) if isinstance(source, bytes) else source) as image:
+            with texture_files.open_image(source) as image:
                 if max(image.size) <= 2:  # a blank placeholder kept where a file was not published
                     placeholders += 1
                     continue
@@ -454,6 +437,7 @@ class Extraction:
         self.prefabs = []        # every Prefab path named in the bundle configs
         self.tables = []
         self.unity_tables = []   # unity_content.Table rows
+        self.bundle_tables = []  # the same, of Creator bundles
         self.asset_source = "cocos-import"
 
     # texts ---------------------------------------------------------------------------------------------------------
@@ -461,7 +445,6 @@ class Extraction:
     def cocos(self):
         scan = self.scan
         version = (scan.facts.get("cocosVersion") or (None, None))[0]
-        _, server, _ = scan.facts.get("remoteBundles", ([], None, None))
         members = {m.location: m for m in scan.package.members}
         unread = 0
         for row in scan.bundles:
@@ -475,7 +458,7 @@ class Extraction:
                 raw = path.read_bytes() if path else None
             else:
                 continue
-            bundle = bundle_of(raw, version) if raw else None
+            bundle = cocos_files.open_bundle(raw, version)[0] if raw else None
             table = asset_table(bundle) if bundle else {}
             self.prefabs += [path for path, kind in table.values() if kind == "cc.Prefab"]
             if row["where"] == "package":
@@ -483,27 +466,29 @@ class Extraction:
                 prefix = folder + "/" + (bundle.bases["import"] if bundle else "import") + "/"
                 files = [(m.location, m.read()) for m in scan.package.members if m.path.startswith(prefix) and m.path.endswith(".json")]
                 natives = {PurePosixPath(m.path).name.split(".")[0]: m for m in scan.package.members
-                           if m.path.startswith(folder + "/native/") and m.name.lower().endswith(IMAGES)}
+                           if m.path.startswith(folder + "/native/") and m.name.lower().endswith(IMAGES + COMPRESSED)}
                 opener = lambda m: m.read()  # noqa: E731
             else:
-                base = (server or "").rstrip("/") + f"/remote/{row['name']}/"
+                base = row["base"]
                 files = [(url, path.read_bytes()) for url, path, _ in scan.remote.under(base + "import/") if url.split("?", 1)[0].endswith(".json")]
                 natives = {}
                 for url, path, _ in scan.remote.under(base + "native/"):
-                    if url.split("?", 1)[0].lower().endswith(IMAGES):
+                    if url.split("?", 1)[0].lower().endswith(IMAGES + COMPRESSED):
                         natives.setdefault(url.rsplit("/", 1)[1].split(".")[0], path)
                 opener = lambda p: p  # noqa: E731
-            rows, missed = import_texts(files, bundle, table)
+            rows, missed, data = import_texts(files, bundle, table)
             unread += missed
+            self.data_assets(row["name"], data)
             self.assets += [(path, kind, texts, location) for path, kind, texts, location in rows]
             if bundle:
                 spines = {str(PurePosixPath(path).parent) for path, kind in table.values() if kind == "sp.SkeletonData"}
-                for index, (path, kind) in table.items():
-                    if kind != "cc.ImageAsset" or index >= len(bundle.keys):
-                        continue
-                    native = natives.get(bundle.keys[index])
-                    if native is None:
-                        continue
+                # Only assets loaded by name have a path; a picture used by a Prefab alone is listed under its identity.
+                names = {}
+                for index, (path, _) in table.items():
+                    if index < len(bundle.keys):
+                        names.setdefault(str(bundle.keys[index]).split("@")[0], re.sub(r"/(spriteFrame|texture)$", "", path))
+                for stem, native in natives.items():
+                    path = names.get(stem, stem)
                     part = "character" if str(PurePosixPath(path).parent) in spines and part_of(path, self.terms["art"]) in ("other", "effect") else part_of(path, self.terms["art"])
                     self.pictures.setdefault(part, []).append((f"{row['name']}/{path}", lambda native=native, opener=opener: opener(native)))
         if unread:
@@ -511,6 +496,22 @@ class Extraction:
         if not self.assets and scan.facts.get("cocos"):
             self.coverage.append(dict(item="界面文字", reason="给出的材料里没有 Prefab 的 import 文件",
                                       need="用 --remote 给出远程资源缓存或 CDN 镜像"))
+
+    def data_assets(self, bundle, data):
+        """JSON and text assets of a Creator bundle as config tables; what they hold is in their import files."""
+        from .unity_content import Table, text_table
+
+        for path, kind, content, _ in data:
+            name, where = path.rsplit("/", 1)[-1], f"{bundle}/{path}"
+            if kind == "cc.JsonAsset":
+                raw, found = json.dumps(content, ensure_ascii=False).encode("utf-8", errors="replace"), ("json", content)
+                if isinstance(content, dict) and "bones" in content and "skeleton" in content:
+                    continue  # a Spine skeleton
+            else:
+                raw = content.encode("utf-8", errors="replace")
+                found = text_table(name, raw)
+            if found and found[0] != "binary":
+                self.bundle_tables.append(Table(name, found[0], len(raw), where, found[1], digest=hashlib.sha256(raw).hexdigest()))
 
     def unity(self, revision):
         """Text, pictures and configs of the Unity objects; ``unity_content`` says how they are read."""
@@ -545,18 +546,18 @@ class Extraction:
                 f"{name} {count} 个" for name, count in content.failures.most_common(6)) + "。")
         if content.empty_textures:
             self.limitations.append(f"{content.empty_textures} 张贴图在包里没有像素数据，内容由游戏另行加载，没有计入美术统计。")
-        self.undecoded = content.undecoded
         if content.elsewhere:
             self.coverage.append(dict(item=f"包内图片（{content.elsewhere} 张）", reason="微信的纹理压缩工具把像素移到了单独的文件，给出的材料里没有",
                                       need="用 --remote 给出含 Assets/Textures 目录的下载缓存或 CDN 镜像"))
+        self.undecoded = content.undecoded
 
-    def unity_config_rows(self, plain):
-        """(name, row, value) of the config tables found in the Unity objects."""
-        for table in self.unity_tables:
-            if table.name in plain:
+    def table_rows(self, tables, kind, skip):
+        """(name, row, value) of config tables whose content was read with the assets."""
+        for table in tables:
+            if table.name in skip:
                 continue
             row = dict(name=table.name, topic="other", format=table.format, bytes=table.bytes,
-                       evidence=[self.cite(table.location, "unity-object")])
+                       evidence=[self.cite(table.location, kind)])
             if table.files > 1:
                 row["files"] = table.files
             yield table.name, row, table.value
@@ -565,10 +566,15 @@ class Extraction:
         """String literals with CJK text in the game's own code (script sources and IL2CPP or .NET string literals)."""
         seen = set()
         game = []
-        for location, text in self.scan.texts:
-            for piece, kind, _, start, end in game_code.regions(location, text):
-                if kind != "game":
-                    continue
+        pieces = [(text, row) for location, text in self.scan.texts for row in game_code.regions(location, text)]
+        sizes = Counter()
+        for _, (_, kind, _, start, end) in pieces:
+            sizes[kind] += end - start
+        # Only Creator's own build registers classes. In other builds and engines the game's code cannot be told from the
+        # libraries beside it, so both are read; a Unity mini game has no game code in its scripts.
+        wanted = {"game"} if sizes["game"] >= 0.1 * sizes["library"] or self.scan.unity_marked() else {"game", "library"}
+        for text, (piece, kind, _, start, end) in pieces:
+            if kind in wanted:
                 game.append(text[start:end])
                 for match in LITERAL.finditer(text, start, end):
                     value = match.group(1) or match.group(2) or ""
@@ -610,13 +616,19 @@ class Extraction:
             for path in sorted(Path(decoded).glob("*.json")):
                 plain[path.stem] = path
         names = list(dict.fromkeys(list(declared) + sorted(plain)))
+        from .unity_content import merge_series
+
+        # Tables the code declares are described below, from the file the server delivers; the bundles may hold a copy.
+        read = {table.name for table in self.bundle_tables}
+        bundled = merge_series([table for table in self.bundle_tables if table.name not in names])
         for bundle in scan.bundles:
             for item in bundle.get("data", []):
-                if item["role"] == "config" and item["path"].rsplit("/", 1)[-1] not in names:
+                if item["role"] == "config" and item["path"].rsplit("/", 1)[-1] not in names and item["path"].rsplit("/", 1)[-1] not in read:
                     names.append(item["path"].rsplit("/", 1)[-1])
                     obtained.setdefault(item["path"].rsplit("/", 1)[-1], dict(format=item.get("format") or "missing",
                                                                               url=f"{bundle['name']}/{item['path']}", bytes=item.get("bytes")))
-        for name, row, value in self.unity_config_rows(plain):
+        for name, row, value in (*self.table_rows(self.unity_tables, "unity-object", plain),
+                                 *self.table_rows(bundled, "config-file", plain)):
             yield self.described(name, self.named(row), value)
         binary = [table for table in self.unity_tables if table.format == "binary" and table.name not in plain]
         if binary:
@@ -771,7 +783,7 @@ def extract(source, analysis, remote=(), screens=(), configs=None, output=None, 
                                           need="联网安装一次 UnityPy 后重新运行，或用 --screens 给出截图"))
         work.code()
         for member in package.members:  # loose pictures of engines without bundles (Laya, Egret, plain folders)
-            if member.name.lower().endswith(IMAGES) and "/native/" not in "/" + member.path:
+            if member.name.lower().endswith(IMAGES + COMPRESSED) and "/native/" not in "/" + member.path:
                 part = part_of(member.path, terms["art"])
                 work.pictures.setdefault(part, []).append((member.path, lambda member=member: member.read()))
         tables = list(work.configs(configs))

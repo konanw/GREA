@@ -3,16 +3,19 @@
 A mini game downloads most of its assets after start. Those files can be given beside the package as a WeChat file
 cache (``gamecaches/`` with ``cacheList.json``), as any index that maps URLs to files (a JSON list or object of
 ``url``/``path``), or as a mirror folder of the CDN. The bundle configs found there are counted like the bundles in
-the package; the version the package's settings name is the current one, other versions are history.
+the package; the version the package's settings name is the current one, other versions are history. When only another
+version was kept, the newest of them stands in.
 """
 
 import json
 import re
+from collections import Counter
 from pathlib import Path, PurePosixPath
 from urllib.parse import urlsplit
 
 MAX_INDEX = 256 * 1024 * 1024
 CONFIG = re.compile(r"/([^/]+)/config\.([0-9a-zA-Z]+)\.json$")
+MIRROR = "mirror:///"  # the address of a mirrored file whose server is not known
 
 
 class RemoteFiles:
@@ -100,12 +103,40 @@ class RemoteFiles:
         return None
 
     def under(self, prefix):
-        """(url, path, bytes) of the files whose URL starts with prefix."""
-        return [(url, path, size) for url, (path, size) in self.files.items() if url.startswith(prefix)]
+        """(url, path, bytes) of the files whose URL starts with prefix, a folder."""
+        rows = {url: (url, path, size) for url, (path, size) in self.files.items() if url.startswith(prefix)}
+        parts = [part for part in urlsplit(prefix).path.split("/") if part]
+        for root in self.mirrors:
+            folder = next((root.joinpath(*parts[start:]) for start in range(len(parts))
+                           if root.joinpath(*parts[start:]).is_dir()), None)
+            for path in sorted(folder.rglob("*")) if folder else ():
+                if path.is_file() and not path.is_symlink():
+                    url = prefix.rstrip("/") + "/" + path.relative_to(folder).as_posix()
+                    rows.setdefault(url, (url, path, path.stat().st_size))
+        return list(rows.values())
+
+    def mirrored_bundles(self):
+        """{bundle name: (address, path)} of the newest bundle config in every bundle folder of the mirrors."""
+        found = {}
+        for root in self.mirrors:
+            for path in root.rglob("config.*.json"):
+                url = MIRROR + path.relative_to(root).as_posix()
+                match = CONFIG.search(url)
+                if match and (match[1] not in found or path.stat().st_mtime > found[match[1]][1].stat().st_mtime):
+                    found[match[1]] = (url, path)
+        return found
+
+
+def bundle_server(remote, bundles):
+    """The server address under which files of these bundles were downloaded, for a game that sets it at run time."""
+    counted = Counter(url[:at] for url in remote.files if (match := CONFIG.search(url)) and match[1] in bundles
+                      and (at := url.find(f"/remote/{match[1]}/config.")) > 0)
+    return counted.most_common(1)[0][0] if counted else None
 
 
 def bundle_configs(remote, server, bundles, versions):
-    """Current and historical configs of the remote bundles: {name: dict(current=(url, path)|None, history=[url])}."""
+    """Current and historical configs of the remote bundles:
+    {name: dict(current=(url, path)|None, other=whether that is not the version the package names, history=[url])}."""
     result = {}
     for name in bundles:
         version = (versions or {}).get(name)
@@ -116,5 +147,10 @@ def bundle_configs(remote, server, bundles, versions):
             found = [(u, p) for u, (p, _) in remote.files.items() if u.startswith(server.rstrip("/") + f"/remote/{name}/config.")]
             current = found[0] if len(found) == 1 else None
         history = sorted(u for u in remote.files if CONFIG.search(u) and CONFIG.search(u)[1] == name and (not current or u != current[0]))
-        result[name] = dict(current=current, history=history, url=url)
+        other = current is None and bool(history)
+        if other:
+            newest = max(history, key=lambda item: remote.files[item][0].stat().st_mtime)
+            current = (newest, remote.files[newest][0])
+            history.remove(newest)
+        result[name] = dict(current=current, other=other, history=history, url=url)
     return result

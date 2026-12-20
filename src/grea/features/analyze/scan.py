@@ -20,9 +20,9 @@ from grea import __version__
 from grea.contracts.analysis import CONTRACT
 from grea.kernel.asset_census import Census, LABELS, kind_of
 
-from . import android, cocos_files, engine_code, game_code, unity_files, unity_remote
+from . import android, cocos_files, engine_code, game_code, js_values, unity_files, unity_remote
 from .package_reader import Blocked, Package, sha256_file
-from .remote import RemoteFiles, bundle_configs
+from .remote import RemoteFiles, bundle_configs, bundle_server
 
 RULES = Path(__file__).with_name("stack-rules.json")
 TEXT_FILE, TEXT_TOTAL = 32 * 1024 ** 2, 512 * 1024 ** 2
@@ -636,18 +636,32 @@ class Scan:
         self.cocos_settings()
         self.collect_bundles(version)
 
+    def script_settings(self):
+        """[(location, settings)] of Creator 2.x, whose build settings are an object in a script."""
+        found = []
+        for location, text in self.texts:
+            for match in re.finditer(r"\b_CCSettings\s*=\s*(?=\{)", text):
+                try:
+                    value = js_values.literal(text, match.end())
+                except (ValueError, RecursionError):
+                    continue
+                if "subcontext" not in str(value.get("platform")):  # the open data context is a game of its own
+                    found.append((location, value))
+        return found
+
     def cocos_settings(self):
         """Build settings of a published Creator package: platform, design size and where the bundles live."""
+        found = []
         rows = [m for m in self.package.members if m.name.startswith("settings") and m.name.endswith(".json") and m.size < TEXT_FILE]
         for member in sorted(rows, key=lambda m: m.location.count("/")):
             try:
                 value = json.loads(member.read())
             except (ValueError, UnicodeError, RecursionError):
                 continue
-            if not isinstance(value, dict) or "CocosEngine" not in value:
-                continue
+            if isinstance(value, dict) and "CocosEngine" in value:
+                found.append((member.location, value))
+        for where, value in found or self.script_settings():
             assets = value.get("assets") if isinstance(value.get("assets"), dict) else value
-            where = member.location
             if isinstance(value.get("platform"), str):
                 self.platform["buildPlatform"] = self.finding("platform", "buildPlatform", basis="fact", confidence="high",
                                                               value=value["platform"], evidence=[self.cite(where + "#platform", "creator-settings")])
@@ -658,6 +672,8 @@ class Scan:
                     evidence=[self.cite(where + "#designResolution", "creator-settings")])
             server = assets.get("server")
             remote = [str(name) for name in assets.get("remoteBundles") or []]
+            if remote and not server:
+                server = bundle_server(self.remote, remote)
             self.facts["remoteBundles"] = (remote, server, where)
             self.facts["bundleVers"] = assets.get("bundleVers") if isinstance(assets.get("bundleVers"), dict) else {}
             if isinstance(server, str) and server:
@@ -694,13 +710,24 @@ class Scan:
             if info.get("current"):
                 url, path = info["current"]
                 tables = cocos_files.config_tables(path.read_bytes(), version)
-                rows.append(dict(name=name, where="remote", config=url, history=info["history"], **tables))
+                rows.append(dict(name=name, where="remote", config=url, base=url.rsplit("/", 1)[0] + "/", history=info["history"], **tables))
                 self.cite(url, "remote-bundle-config", str(path))
             else:
                 rows.append(dict(name=name, where="missing", config=info.get("url"), history=info.get("history", [])))
-        if server:
+        other = [name for name in names if (found.get(name) or {}).get("other")]
+        if other:
+            self.follow.append(issue("REMOTE_BUNDLE_OTHER_VERSION", "这些资源包在给出的材料里没有包声明的版本，用的是其中最新的另一个版本，"
+                                     "数量可能和包对应的版本不同。", count=len(other), details=dict(bundles=other)))
+        known = {row["name"] for row in rows if row["where"] != "missing"}
+        for name, (url, path) in sorted(self.remote.mirrored_bundles().items()):
+            if name not in known:
+                rows = [row for row in rows if row["name"] != name]
+                rows.append(dict(name=name, where="remote", config=url, base=url.rsplit("/", 1)[0] + "/", history=[],
+                                 **cocos_files.config_tables(path.read_bytes(), version)))
+                self.cite(url, "remote-bundle-config", str(path))
+        if server or any(row.get("base") for row in rows):
             for row in rows:
-                files = self.remote.under(server.rstrip("/") + f"/remote/{row['name']}/")
+                files = self.remote.under(row.get("base") or (server.rstrip("/") + f"/remote/{row['name']}/" if server else "\0"))
                 row["cachedFiles"], row["cachedBytes"] = len(files), sum(size or 0 for _, _, size in files)
                 kinds = Counter()
                 for url, _, size in files:
@@ -723,11 +750,12 @@ class Scan:
             raw = found.read() if found else None
         else:
             _, server, _ = self.facts.get("remoteBundles", ([], None, None))
-            prefix = (server or "").rstrip("/") + f"/remote/{bundle['name']}/native/"
+            prefix = (bundle.get("base") or (server or "").rstrip("/") + f"/remote/{bundle['name']}/") + "native/"
             urls = sorted((url for url in self.remote.files if item["uuid"] in url and "/native/" in url),
                           key=lambda url: not url.startswith(prefix))
-            found = urls[0] if urls else None
-            raw = self.remote.files[found][0].read_bytes() if found else None
+            path = self.remote.files[urls[0]][0] if urls else next(
+                (path for url, path, _ in self.remote.under(prefix + item["uuid"][:2] + "/") if item["uuid"] in url), None)
+            raw = path.read_bytes() if path else None
         if raw is not None:
             item.update(bytes=len(raw), format=cocos_files.sniff(raw))
         elif item["type"] in ("cc.JsonAsset", "cc.TextAsset"):
@@ -1229,10 +1257,11 @@ class Scan:
                     breakdown=dict(bundles={row["name"]: row["scenes"] for row in covered if row.get("scenes")}) or None)
         texts, read = cocos["texts"], cocos["textFiles"]
         _, server, _ = self.facts.get("remoteBundles", ([], None, None))
-        if server:
-            files = [(url, path) for url, path, _ in self.remote.under(server.rstrip("/") + "/remote/")
-                     if "/import/" in url and url.endswith(".json")]
-            remote_texts, remote_read, _ = cocos_files.import_texts((url, path.read_bytes()) for url, path in files)
+        folders = {row["base"] + "import/" for row in rows if row.get("base")} | ({server.rstrip("/") + "/remote/"} if server else set())
+        files = {path: url for folder in sorted(folders) for url, path, _ in self.remote.under(folder)
+                 if "/import/" in url and url.split("?", 1)[0].endswith(".json")}
+        if files:
+            remote_texts, remote_read, _ = cocos_files.import_texts((url, path.read_bytes()) for path, url in files.items())
             texts, read = texts + remote_texts, read + remote_read
         prefabs = sum(row["counts"].get("prefab", 0) + row.get("scenes", 0) for row in covered)
         if read:
