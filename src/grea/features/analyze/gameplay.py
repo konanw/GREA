@@ -333,7 +333,7 @@ def contact_sheet(thumbs, path, screens):
 
 
 def _row_like(value):
-    return isinstance(value, dict) and value and sum(not isinstance(v, (dict, list)) for v in value.values()) >= 0.6 * len(value)
+    return isinstance(value, dict) and bool(value) and sum(not isinstance(v, (dict, list)) for v in value.values()) >= 0.6 * len(value)
 
 
 def table_sheets(value, name="", depth=0):
@@ -546,6 +546,9 @@ class Extraction:
         if content.empty_textures:
             self.limitations.append(f"{content.empty_textures} 张贴图在包里没有像素数据，内容由游戏另行加载，没有计入美术统计。")
         self.undecoded = content.undecoded
+        if content.elsewhere:
+            self.coverage.append(dict(item=f"包内图片（{content.elsewhere} 张）", reason="微信的纹理压缩工具把像素移到了单独的文件，给出的材料里没有",
+                                      need="用 --remote 给出含 Assets/Textures 目录的下载缓存或 CDN 镜像"))
 
     def unity_config_rows(self, plain):
         """(name, row, value) of the config tables found in the Unity objects."""

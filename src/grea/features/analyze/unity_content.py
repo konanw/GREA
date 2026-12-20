@@ -27,7 +27,7 @@ from collections import Counter, OrderedDict
 from dataclasses import dataclass, field
 from pathlib import PurePosixPath
 
-from . import game_code
+from . import game_code, unity_textures
 from .scan import BUILTIN, LEVEL
 
 CONTAINER_BYTES = 1024 ** 3
@@ -74,6 +74,7 @@ class Content:
     unknown: int = 0        # components of game classes without a layout; some may hold text
     failures: Counter = field(default_factory=Counter)  # kind of object -> objects that could not be read
     empty_textures: int = 0
+    elsewhere: int = 0      # textures whose pixels the WeChat texture tool moved to a file that was not given
     undecoded: Counter = field(default_factory=Counter)  # reason -> pictures that failed while sampling
 
 
@@ -270,6 +271,7 @@ class Reader:
         self.sources = {}           # location -> callable returning bytes
         self.loose = set()          # locations that are one serialized file, not a container
         self.streams = {}           # base name of a .resS file outside bundles -> member
+        self.pictures = {name: member.read for name, member in scan.unity_pictures.items()}
         self.opened = OrderedDict()
         self.layouts = {}           # (namespace, class) -> type tree of a script
         self.grouped = {}           # script class -> [(asset name, scalar fields, bytes, location)]
@@ -285,6 +287,8 @@ class Reader:
                 self.loose.add(location)
                 self.sources[location] = (lambda source=source: source) if isinstance(source, (bytes, bytearray)) else source.read
         for member in self.scan.package.members:
+            if member.superseded:
+                continue
             if member.head.startswith(b"UnityFS") or (member.size > 32 and member.name.lower().endswith(
                     (".unity3d", ".ab", ".assetbundle", ".bundle")) and member.read(8).startswith(b"UnityFS")):
                 if member.size > CONTAINER_BYTES:
@@ -611,6 +615,10 @@ class File:
             if path_id in fonts or name.endswith((" Atlas", "Font Texture")) or value.get("m_LightmapFormat") in NOT_PICTURES:
                 continue
             stream = value.get("m_StreamData") or {}
+            name_only = unity_textures.stub(value.get("image data") or b"")
+            if name_only and name_only not in self.reader.pictures:
+                self.content.elsewhere += 1
+                continue
             if not len(value.get("image data") or b"") and not (stream.get("path") and stream.get("size")):
                 self.content.empty_textures += 1
                 continue
@@ -657,7 +665,7 @@ class File:
             try:
                 file = next(item for item in reader.open(location).assets if item.name == name)
                 picture = file.objects[path_id].read()
-                with contextlib.redirect_stdout(sys.stderr):
+                with contextlib.redirect_stdout(sys.stderr), unity_textures.safe_decoding(reader.pictures):
                     image = picture.image
                 out = io.BytesIO()
                 image.save(out, "PNG", compress_level=1)
