@@ -141,7 +141,12 @@ import sys
 from pathlib import Path
 here = Path(sys.argv[0]).resolve().parent
 mode, args, text = (here / "mode").read_text(), sys.argv[1:], " ".join(sys.argv[1:])
-if (here / "restarted").is_file() and "screencap" in text:
+if (here / "restarted").is_file() and (here / "restarted").read_text() == "cut":
+    if "am start" in text:
+        (here / "restarted").unlink()
+        print("Starting: Intent { cmp=APP/com.unity.Main }")
+        sys.exit(255)
+elif (here / "restarted").is_file() and "screencap" in text:
     if (here / "restarted").read_text() == "half":
         (here / "restarted").unlink()
         sys.stdout.buffer.write((here / "shot.png").read_bytes()[:60])
@@ -426,7 +431,7 @@ def test_the_start_check_on_a_device(project, editor, tmp_path, adb, monkeypatch
     assert (tmp_path / "one/smoke/attempt-1/logcat.txt").is_file()
 
 
-@pytest.mark.parametrize("how", ["lost", "half"])
+@pytest.mark.parametrize("how", ["lost", "half", "cut"])
 def test_a_restarted_adb_server_does_not_end_the_check(project, editor, tmp_path, adb, monkeypatch, how):
     monkeypatch.setattr(android_smoke.time, "sleep", lambda seconds: None)
     build.build(project, tmp_path / "one", editor, platform="android")

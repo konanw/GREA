@@ -26,11 +26,13 @@ class Device:
 
     def call(self, *command, timeout=120):
         """Run adb once, and again while the device is out of reach: another program, an Android build of Unity among them, may
-        replace the adb server at any time. A command that did not reach the device did nothing, so repeating it is safe."""
+        replace the adb server at any time. A command that did not reach the device did nothing, so repeating it is safe. One that
+        is cut off on the way ends with 255 and no message; all of them but the installation can run a second time."""
         try:
             for attempt in range(10):
                 done = subprocess.run([str(self.adb), "-s", self.serial, *command], stdin=subprocess.DEVNULL, capture_output=True, timeout=timeout)
-                if not done.returncode or not LOST.search(done.stderr) or attempt == 9:
+                cut = done.returncode == 255 and not done.stderr.strip() and command[0] != "install"
+                if not done.returncode or not (cut or LOST.search(done.stderr)) or attempt == 9:
                     return done
                 time.sleep(1)
         except subprocess.TimeoutExpired:
