@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from grea.host.paths import Path
+from grea.host.processes import signal_group
 import re
 import unicodedata
 import ctypes
@@ -338,9 +339,7 @@ def _advance(root, out, p, state, timeout, output_budget, inline_budget, cancel)
             prior = strict_json(previous.read_bytes(), 'run.json')
             group = prior.get('process_group')
             if group and os.name == 'posix':
-                try: os.killpg(group, 0)
-                except ProcessLookupError: pass
-                else: raise GreaError('EDITOR_BUSY', 'Prior Editor process group still exists.')
+                if signal_group(group, 0): raise GreaError('EDITOR_BUSY', 'Prior Editor process group still exists.')
         journal_path = stage / 'Tools/Generated/editor-journal.json'
         if journal_path.exists():
             prior_journal = strict_json(journal_path.read_bytes(), 'editor-journal')

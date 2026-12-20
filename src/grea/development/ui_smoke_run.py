@@ -14,6 +14,7 @@ import time
 
 from grea.contracts.ui_smoke import CONTRACT, IDENTIFIER
 from grea.host.files import atomic_write, lock_descriptor
+from grea.host.processes import signal_group
 from grea.kernel.errors import fail
 from grea.kernel.io import encoded, read, safe, sha
 from .play_probe import PlayerSession
@@ -40,13 +41,11 @@ def _stop(proc, *, server=False):
         with contextlib.suppress(subprocess.TimeoutExpired):
             proc.wait(timeout=3)
     if proc.poll() is None:
-        with contextlib.suppress(ProcessLookupError):
-            os.killpg(proc.pid, signal.SIGTERM)
+        signal_group(proc.pid, signal.SIGTERM)
         try:
             return proc.wait(timeout=5)
         except subprocess.TimeoutExpired:
-            with contextlib.suppress(ProcessLookupError):
-                os.killpg(proc.pid, signal.SIGKILL)
+            signal_group(proc.pid, signal.SIGKILL)
     return proc.wait()
 
 

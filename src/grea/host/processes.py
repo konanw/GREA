@@ -35,17 +35,56 @@ def same(pid, identity):
     return identity is not None and started(pid) == identity
 
 
-def group(pgid):
-    """Live processes of a POSIX process group."""
+def _members(pgid):
+    """Process ids of a POSIX process group, with those that have ended and wait to be collected."""
     if sys.platform == 'darwin':
         import ctypes
         library = ctypes.CDLL('/usr/lib/libproc.dylib')
         rows = (ctypes.c_int * 4096)()
         count = library.proc_listpgrppids(int(pgid), rows, ctypes.sizeof(rows))
-        found = [pid for pid in rows[:max(0, min(count, len(rows)))] if pid > 0]
-    else:
-        found = [int(name) for name in os.listdir('/proc') if name.isdigit() and (_linux(int(name)) or (0, 0))[1] == pgid]
-    return [pid for pid in found if started(pid) is not None]
+        return [pid for pid in rows[:max(0, min(count, len(rows)))] if pid > 0]
+    return [int(name) for name in os.listdir('/proc') if name.isdigit() and (_linux(int(name)) or (0, 0))[1] == pgid]
+
+
+def group(pgid):
+    """Live processes of a POSIX process group."""
+    return [pid for pid in _members(pgid) if started(pid) is not None]
+
+
+def _running(pid):
+    """Whether a process may still run; True for another user's, about which the system tells nothing."""
+    from .interactive import probe_pid
+
+    if started(pid) is not None:
+        return True
+    try:
+        probe_pid(pid)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return False
+
+
+def signal_group(pgid, number):
+    """Signal a POSIX process group of our own. Returns False when nothing in it is left to signal.
+
+    macOS refuses with EPERM, not ESRCH, when all members have ended and wait to be collected. The refusal is raised
+    only when a member still runs, after a moment for one that is just ending.
+    """
+    deadline = time.monotonic() + 0.5
+    while True:
+        try:
+            os.killpg(pgid, number)
+            return True
+        except ProcessLookupError:
+            return False
+        except PermissionError:
+            if not any(_running(pid) for pid in _members(pgid)):
+                return False
+            if time.monotonic() >= deadline:
+                raise
+        time.sleep(0.02)
 
 
 def command_line(pid):
