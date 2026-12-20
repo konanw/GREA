@@ -104,7 +104,7 @@ else:
         add("assets/bin/Data/boot.config", "a=1\\nbuild-guid=" + job["buildGuid"] + "\\n")
         add("assets/bin/Data/data.unity3d", (project / "{SCENE}").read_bytes() * 100)
         add("assets/own.txt", "x")
-        file.writestr("META-INF/TEST.SF" if base else "META-INF/com/android/build/app.properties", "x")
+        file.writestr(zipfile.ZipInfo("META-INF/TEST.SF" if base else "META-INF/com/android/build/app.properties"), "x")  # ZipInfo: no time of day
     with zipfile.ZipFile(out.parent / "game-1-IL2CPP.symbols.zip", "w") as file:
         for path in sorted(elves.iterdir()):
             if not (mode == "nosymbols" and path.name == "libil2cpp.so"): file.writestr("arm64-v8a/" + path.name + ".sym", path.read_bytes() + b"more")
