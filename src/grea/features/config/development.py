@@ -37,6 +37,9 @@ def _config3_parameters(sub):
     cg = config3.add_parser("generate")
     cg.add_argument("--schema", required=True)
     cg.add_argument("--out", required=True)
+    cg.add_argument("--json", choices=("newtonsoft", "framework"), default="newtonsoft",
+                    help="JSON reader of the C# code: newtonsoft also writes Go code and checks every rule at run time; framework writes C# only, "
+                         "for com.grea.framework, without Newtonsoft and usable in battle rules outside Unity")
     cc = config3.add_parser("compare")
     cc.add_argument("--before-schema", required=True)
     cc.add_argument("--after-schema", required=True)
@@ -52,7 +55,7 @@ def _config3(a):
     if a.action == "validate":
         return validate(a.schema, a.input, load(read(a.tables)) if a.tables else None, a.project)
     if a.action == "generate":
-        return generate(a.schema, a.out)
+        return generate(a.schema, a.out, a.json)
     return compare(a.before_schema, a.after_schema, a.before_input, a.after_input)
 
 

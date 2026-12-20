@@ -1,7 +1,7 @@
 """Owned server and background Player lifecycles for progression QA."""
 
 from collections import deque
-from contextlib import contextmanager, suppress
+from contextlib import contextmanager, nullcontext, suppress
 import os
 from pathlib import Path
 import plistlib
@@ -14,7 +14,7 @@ import time
 from grea.kernel.io import read, write_json
 from .battle.records import VARIABLE as BATTLE_RECORDS, collect as collect_battles
 from .qa_progression_clock import confirmed, environment_value
-from .qa_progression_evidence import copy_seed, decode_json, has_role, ledger, responses, snapshot
+from .qa_progression_evidence import copy_seed, decode_json, has_role, ledger, responses, saved, snapshot
 from .qa_text_audit import compile_rules, read_log
 
 
@@ -250,7 +250,7 @@ def _environment(values, paths):
 
 def _clock(env, config):
     """Give every process of the scene the case's clock shift, and none an inherited one."""
-    if variable := config["server"].get("clockEnv"):
+    if variable := config.get("server", {}).get("clockEnv"):
         env.pop(variable, None)
         if offset := config.get("clockOffset", 0):
             env[variable] = environment_value(offset)
@@ -305,33 +305,49 @@ def _drive(settings, driver, player, server, run, player_settings, cancel):
     return code, player.returncode
 
 
+class _NoServer:
+    """Stands for the server of a game that has none: always there, with nothing to say."""
+    pid = None
+
+    def poll(self):
+        return None
+
+
+def _account(run, name, config):
+    return saved(run, name, config["save"]) if "save" in config else snapshot(run, name, config["snapshot"])
+
+
 def _launch(config, executable, run, profile, scenario, cancel, result, phase="main"):
     data = run / "server-data"
-    home = run / "player-home"
-    home.mkdir()
+    local = "save" in config
+    home = data if local else run / "player-home"
+    if not local:
+        home.mkdir()
     paths = dict(run=run, profile=profile, data=data, scenario=scenario, phase=phase)
-    server = config["server"]
+    server = config.get("server", {})
     player = config["player"]
-    command = command_arguments(server["command"], **paths)
     foreground = config.get("foreground", False)
     args = player_arguments(player.get("args", DEFAULT_ARGS), foreground, **paths)
     launcher = command_arguments(player.get("launcher", ()), **paths)
     env = {**os.environ, **_environment(config.get("env", {}), paths), player["scenarioEnv"]: str(scenario),
            "GREA_PROGRESSION_RUN": str(run), "GREA_PROGRESSION_PHASE": phase, BATTLE_RECORDS: str(run / "battles")}
-    env.pop(server["readyEnv"], None)
+    env.pop(server.get("readyEnv"), None)
     _clock(env, config)
     server_log = run / "server.log"
     _check_cancel(cancel)
-    with _owned(command, run=run, env=env, log=server_log, server=True) as local_server:
-        result["serverPid"] = local_server.pid
-        payload = _readiness(local_server, server_log, server, cancel)
-        _check_cancel(cancel)
-        if (offset := config.get("clockOffset", 0)) and not confirmed(decode_json(payload), offset):
-            raise Stopped("error", f"Server did not confirm the {offset:.0f} s clock shift in its ready line "
-                                   f"(clockOffsetSeconds); it would test the wrong time")
-        if local_server.poll() is not None:
-            raise Stopped("error", f"Server exited after readiness (exit {local_server.returncode})")
-        env.update({server["readyEnv"]: payload, "CFFIXED_USER_HOME": str(home)})
+    with (nullcontext(_NoServer()) if local else
+          _owned(command_arguments(server["command"], **paths), run=run, env=env, log=server_log, server=True)) as local_server:
+        if not local:
+            result["serverPid"] = local_server.pid
+            payload = _readiness(local_server, server_log, server, cancel)
+            _check_cancel(cancel)
+            if (offset := config.get("clockOffset", 0)) and not confirmed(decode_json(payload), offset):
+                raise Stopped("error", f"Server did not confirm the {offset:.0f} s clock shift in its ready line "
+                                       f"(clockOffsetSeconds); it would test the wrong time")
+            if local_server.poll() is not None:
+                raise Stopped("error", f"Server exited after readiness (exit {local_server.returncode})")
+            env[server["readyEnv"]] = payload
+        env["CFFIXED_USER_HOME"] = str(home)
         if "beforePlayer" in config:
             hook = config["beforePlayer"]
             _hook({**hook, "command": command_arguments(hook["command"], **paths)}, run=run, env=env,
@@ -354,7 +370,7 @@ def _prepare(config, settings, run, profile, cancel):
     data = run / "prepared-data"
     command = command_arguments(settings["command"], run=run, profile=profile, data=data)
     env = {**os.environ, **config.get("env", {})}
-    env.pop(config["server"]["readyEnv"], None)
+    env.pop(config.get("server", {}).get("readyEnv"), None)
     _clock(env, config)
     timeout = settings.get("timeoutSeconds", 300)
     deadline = time.monotonic() + timeout
@@ -420,7 +436,8 @@ def run_scene(config, executable, run, profile, scenario, seed, checks, cancel, 
     if audit is not None:
         config = {**config, "env": {SCREEN_TEXT: "1", **config.get("env", {})}}
     run.mkdir(parents=True)
-    gateway_path = Path(config["gateway"])
+    # Without a server there is no trace of requests; the file stays empty.
+    gateway_path = Path(config.get("gateway", "gateway.jsonl"))
     gateway = run / gateway_path
     result = dict(status="passed", runDir=str(run), responses=[], ledger=[], scenario=str(scenario),
                   gateway=str(gateway), gatewayPresent=False)
@@ -435,7 +452,7 @@ def run_scene(config, executable, run, profile, scenario, seed, checks, cancel, 
         if "prepare" in checks:
             seed = _prepare(config, checks["prepare"], run, profile, cancel)
         copy_seed(seed, run / "server-data", gateway_path)
-        before = snapshot(run, "before", config["snapshot"])
+        before = _account(run, "before", config)
         _launch(config, executable, run, profile, scenario, cancel, result, phase)
     except Stopped as error:
         result.update(status=error.status, diagnostic=str(error))
@@ -447,7 +464,7 @@ def run_scene(config, executable, run, profile, scenario, seed, checks, cancel, 
     if before is None:
         write_json(run / "before.json", None)
     try:
-        after = snapshot(run, "after", config["snapshot"])
+        after = _account(run, "after", config)
     except (OSError, ValueError, sqlite3.Error) as error:
         evidence_errors["afterSnapshot"] = str(error)
         write_json(run / "after.json", None)
@@ -477,7 +494,7 @@ def run_scene(config, executable, run, profile, scenario, seed, checks, cancel, 
     if evidence_errors:
         result["evidenceErrors"] = evidence_errors
     try:
-        _verdict(result, after, bootstrap, config["snapshot"])
+        _verdict(result, after, bootstrap, config.get("snapshot", {}))
     except ValueError as error:
         result.update(status="error", diagnostic=str(error))
 

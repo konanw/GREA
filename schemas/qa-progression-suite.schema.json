@@ -21,10 +21,7 @@
       "type": "object",
       "required": [
         "app",
-        "server",
-        "player",
-        "gateway",
-        "snapshot"
+        "player"
       ],
       "additionalProperties": false,
       "properties": {
@@ -32,6 +29,27 @@
           "type": "string",
           "minLength": 1,
           "pattern": "^/[^\\x00]*$"
+        },
+        "save": {
+          "type": "object",
+          "required": [
+            "file"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "file": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.?(/|$))[^\\x00]+$"
+            },
+            "format": {
+              "enum": [
+                "json",
+                "grea-save"
+              ],
+              "default": "json"
+            }
+          }
         },
         "server": {
           "type": "object",
@@ -530,7 +548,30 @@
             }
           }
         }
-      }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "server",
+            "gateway",
+            "snapshot"
+          ],
+          "properties": {
+            "save": false
+          }
+        },
+        {
+          "required": [
+            "save"
+          ],
+          "properties": {
+            "server": false,
+            "gateway": false,
+            "snapshot": false,
+            "clock": false
+          }
+        }
+      ]
     },
     "profiles": {
       "type": "object",

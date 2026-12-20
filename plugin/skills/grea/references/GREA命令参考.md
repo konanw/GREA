@@ -1199,7 +1199,7 @@ Re-check one item after a manual fix and merge it when every check passes.
 | `query-tables` | `--output` `--manifest` `--expected-manifest-sha` | `--source` `--member` `--expected-sha` `--limit` `--contains` `--extract` |
 | `reference-audit` | `--request` `--output` | — |
 | `schema-compare` | `--before-schema` `--after-schema` | `--before-input` `--after-input` |
-| `schema-generate` | `--schema` `--output` | — |
+| `schema-generate` | `--schema` `--output` | `--json` |
 | `schema-validate` | `--schema` `--input` | `--tables` `--project` |
 | `unity-config-candidate` | `--schema` `--input` `--output` | — |
 | `validate` | `--schema` `--input` | — |

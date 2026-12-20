@@ -19981,7 +19981,7 @@
     {
       "module": "config",
       "action": "schema-generate",
-      "usage": "usage: grea config schema-generate [-h] --schema SCHEMA --output OUT",
+      "usage": "usage: grea config schema-generate [-h] --schema SCHEMA --output OUT [--json {newtonsoft,framework}]",
       "description": "",
       "parameters": [
         {
@@ -20008,6 +20008,23 @@
           "nargs": null,
           "repeatable": false,
           "default": null
+        },
+        {
+          "name": "json",
+          "flags": [
+            "--json"
+          ],
+          "dest": "json",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "choices": [
+            "newtonsoft",
+            "framework"
+          ],
+          "default": "newtonsoft",
+          "help": "JSON reader of the C# code: newtonsoft also writes Go code and checks every rule at run time; framework writes C# only, for com.grea.framework, without Newtonsoft and usable in battle rules outside Unity"
         }
       ],
       "exclusiveGroups": []
