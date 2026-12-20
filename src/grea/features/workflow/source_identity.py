@@ -15,7 +15,9 @@ import struct
 import tempfile
 import zipfile
 from pathlib import Path
+from types import SimpleNamespace
 
+from grea.features.analyze import engine_code
 from grea.recovery.sources.compiled import ParseError
 from grea.recovery.sources.containers import entries
 from grea.recovery.sources.creator_versions import VERSION, select
@@ -25,8 +27,9 @@ HEAD = 32 * 1024 * 1024
 UNITY_MAGIC = (b"UnityFS\0", b"UnityWeb\0", b"UnityRaw\0", b"UnityWebData1.0")
 UNITY_WEB = re.compile(r"\.unityweb(\.|$)")
 CREATOR_2 = ("cocos2d-js-min.js", "cocos2d-js.js", "libcocos2djs.so")
-OTHER_ENGINES = (("laya", ("laya.core.js", "laya.core.min.js")), ("egret", ("egret.js", "egret.min.js", "egret.web.min.js")))
+OTHER_ENGINES = (("LayaAir", ("laya.core.js", "laya.core.min.js")), ("Egret", ("egret.js", "egret.min.js", "egret.web.min.js")))
 ASSUMED_2 = "cocos-2.4-bundle"
+PLUGIN = "creator-engine-plugin"  # the version of the engine plugin the mini game runs on
 
 
 class Stop(Exception):
@@ -82,6 +85,22 @@ def _unity(evidence):
                 evidence=evidence, next=["commands", "source", "convert"])
 
 
+def _not_supported(engine, evidence):
+    return Stop("SOURCE_ENGINE_NOT_SUPPORTED", f"这是 {engine} 来源，流程命令暂时只支持 Cocos。",
+                evidence=evidence, next=["commands", "source", "convert"])
+
+
+def _other_engine(source):
+    """Stop with the engine's name when only the code of the package tells it."""
+    files = [(name, raw) for name, raw in entries(source) if name.endswith((".js", *engine_code.CONFIGS))]
+    members = [SimpleNamespace(name=Path(name).name, location=name, read=lambda raw=raw: raw) for name, raw in files]
+    found = engine_code.declared(members, [(name, raw.decode("utf-8", errors="replace")) for name, raw in files if name.endswith(".js")])
+    for engine, label in (("unity", "Unity"), ("laya", "LayaAir"), ("egret", "Egret")):
+        if engine in found:
+            evidence = [location for location, _, _ in found[engine].evidence]
+            raise _unity(evidence) if engine == "unity" else _not_supported(label, evidence)
+
+
 def _container(source):
     """Names inside the source, after stopping on everything that is not a Creator input."""
     if source.is_dir():
@@ -133,6 +152,9 @@ def _json(raw):
 def _entry_evidence(name, raw, temporary):
     """Creator evidence of one file, under the converter's rules (``recovery.pipeline.package``)."""
     base, found = Path(name).name, []
+    if base in engine_code.CONFIGS:
+        found.extend(dict(path=name, kind=PLUGIN, version=version) for engine, version, _ in engine_code.plugins(raw, name)
+                     if engine == "cocos" and version)
     data = _json(raw) if base.endswith(".json") else None
     if data is not None:
         version = str(data.get("version", ""))
@@ -193,10 +215,16 @@ def _creator(source, names, declared):
             inventory.update(_line(name, raw))
             evidence.extend(_entry_evidence(name, raw, temporary))
     if not evidence:
+        _other_engine(source)
         raise Stop("SOURCE_UNKNOWN", "没有找到 Cocos、Unity 等引擎的标记，无法判断来源。", evidence=names[:5],
                    next=["analyze", "inspect-target", "--path", str(source)])
-    route = select(evidence, declared)
     profile, basis = declared, "declared" if declared else "evidence"
+    if plugin := next((row["version"] for row in evidence if row["kind"] == PLUGIN), None):
+        # The converter does not read plugin declarations, so it is told the version. A script of the open data context
+        # may carry an engine of its own.
+        evidence = [row for row in evidence if row["kind"] == PLUGIN or row.get("version") in (None, "unknown")]
+        profile = declared or f"cocos-{plugin}-bundle"
+    route = select(evidence, profile)
     if route is None:
         if any(Path(name).name in CREATOR_2 for name in names):
             profile, basis = ASSUMED_2, "assumed"
@@ -227,8 +255,7 @@ def identify(source, source_profile=None):
     lower = {Path(name).name.lower() for name in names}
     for engine, markers in OTHER_ENGINES:
         if found := [name for name in markers if name in lower]:
-            raise Stop("SOURCE_ENGINE_NOT_SUPPORTED", f"这是 {engine} 来源，流程命令暂时只支持 Cocos。",
-                       evidence=found, next=["commands", "source", "convert"])
+            raise _not_supported(engine, found)
     try:
         return _creator(source, names, source_profile)
     except ParseError as error:

@@ -46,10 +46,10 @@ class Declared:
     evidence: list = field(default_factory=list)
 
 
-def plugins(member):
+def plugins(raw, name):
     """[(engine, version or None, location)] of the engine plugins one game.json or app-config.json declares."""
     try:
-        value = json.loads(member.read())
+        value = json.loads(raw)
     except (ValueError, UnicodeError, RecursionError):
         return []
     if not isinstance(value, dict):
@@ -58,11 +58,11 @@ def plugins(member):
     rows = []
     for owner in [value, *(packages if isinstance(packages, list) else [])]:
         for key in ("plugins", "gamePlugins") if isinstance(owner, dict) else ():
-            for name, row in (owner[key].items() if isinstance(owner.get(key), dict) else ()):
-                engine = PLUGINS.get(str(name).lower()) if isinstance(row, dict) else None
+            for plugin, row in (owner[key].items() if isinstance(owner.get(key), dict) else ()):
+                engine = PLUGINS.get(str(plugin).lower()) if isinstance(row, dict) else None
                 if engine:
                     version = str(row.get("version") or "")
-                    rows.append((engine, version if re.fullmatch(NUMBER, version) else None, f"{member.location}#{key}.{name}"))
+                    rows.append((engine, version if re.fullmatch(NUMBER, version) else None, f"{name}#{key}.{plugin}"))
     return rows
 
 
@@ -84,7 +84,7 @@ def declared(members, texts):
 
     for member in members:
         if member.name in CONFIGS:
-            for engine, version, location in plugins(member):
+            for engine, version, location in plugins(member.read(), member.location):
                 add(engine, "plugin", version, (location, "engine-plugin", version))
     for location, text in texts:
         source = "open-data" if _open_data(location) else "code"
