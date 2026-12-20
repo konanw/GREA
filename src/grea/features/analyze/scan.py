@@ -971,7 +971,7 @@ class Scan:
         summary["subpackages"] = len(subpackages) if isinstance(subpackages, list) else 0
         evidence = [self.cite(config.location, "minigame-config")]
         roots = [str(row.get("root", "")).strip("/") for row in subpackages if isinstance(row, dict)] if isinstance(subpackages, list) else []
-        missing = [root for root in roots if root and not any(m.path.startswith(root + "/") for m in self.package.members)]
+        missing = [root for root in roots if root and not any(m.path == root or m.path.startswith(root + "/") for m in self.package.members)]
         if missing:
             self.facts["missingSubpackages"] = missing
             self.follow.append(issue("SUBPACKAGES_MISSING", "小游戏配置声明的这些分包不在来源里，其中的代码和资源没有分析。"
@@ -1142,7 +1142,10 @@ class Scan:
             return
         # What was counted is right, but files are missing from it: the numbers are a lower bound.
         for row in self.metrics[first:]:
-            if row["basis"] == "exact" and row["id"] != "text.literals":
+            if failed and row["count"] == 0:
+                row.update(count=None, bytes=None, basis="unknown", confidence="low", method="—", reason=issue(
+                    "UNITY_FILES_UNREAD", f"读到的文件里没有；有 {failed} 个 Unity 文件没有读出，不能说明游戏里没有。"))
+            elif row["basis"] == "exact" and row["id"] != "text.literals":
                 row.update(basis="estimate", confidence="medium", method="；".join([row["method"], *notes]))
 
     def unity_metrics(self):
