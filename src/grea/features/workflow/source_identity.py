@@ -67,12 +67,36 @@ def _directory_names(source):
     return sorted(names)
 
 
+def package_folder(source):
+    """The mini-game packages of a folder that holds nothing else: the main package and its subpackages."""
+    if not source.is_dir():
+        return []
+    files = [path for path in sorted(source.rglob("*")) if path.is_file() and path.name != ".DS_Store"]
+    return files if files and all(path.suffix.lower() == ".wxapkg" for path in files) else []
+
+
+def contents(source):
+    """(name, bytes) of every file of a source; the packages of a folder are read as the one game they are."""
+    packages = package_folder(source)
+    if not packages:
+        yield from entries(source)
+        return
+    seen = set()
+    for package in packages:
+        for name, raw in entries(package):
+            if name not in seen:
+                seen.add(name)
+                yield name, raw
+
+
 def _unity_evidence(source, names):
     found = [name for name in names if "assets/bin/Data/" in "/" + name or UNITY_WEB.search(name.lower())
              or name.endswith(("libil2cpp.so", "libunity.so", "global-metadata.dat"))]
     if not found and source.is_dir():
         for name in names:
             if Path(name).suffix.lower() in ("", ".bundle", ".unity3d", ".ab", ".assets"):
+                if not (source / name).is_file():
+                    continue  # inside a package of the folder
                 with (source / name).open("rb") as stream:
                     if stream.read(16).startswith(UNITY_MAGIC):
                         found.append(name)
@@ -92,13 +116,19 @@ def _not_supported(engine, evidence):
 
 def _other_engine(source):
     """Stop with the engine's name when only the code of the package tells it."""
-    files = [(name, raw) for name, raw in entries(source) if name.endswith((".js", *engine_code.CONFIGS))]
+    files = [(name, raw) for name, raw in contents(source) if name.endswith((".js", *engine_code.CONFIGS))]
     members = [SimpleNamespace(name=Path(name).name, location=name, read=lambda raw=raw: raw) for name, raw in files]
     found = engine_code.declared(members, [(name, raw.decode("utf-8", errors="replace")) for name, raw in files if name.endswith(".js")])
     for engine, label in (("unity", "Unity"), ("laya", "LayaAir"), ("egret", "Egret")):
         if engine in found:
             evidence = [location for location, _, _ in found[engine].evidence]
             raise _unity(evidence) if engine == "unity" else _not_supported(label, evidence)
+
+
+def _encrypted(package):
+    return Stop("SOURCE_ENCRYPTED", "这是微信加密包。确认有权处理后，用它的 AppID 解密，再以解密后的包作为来源。",
+                evidence=["V1MMWX", package.name], next=["source", "decrypt-v1mmwx-wxapkg", "APPID", str(package),
+                                                         str(package.with_name(package.stem + "-plain.wxapkg"))])
 
 
 def _container(source):
@@ -108,18 +138,29 @@ def _container(source):
             raise Stop("SOURCE_IS_UNITY_PROJECT", "这已经是 Unity 工程，不需要转换。",
                        evidence=["ProjectSettings/ProjectVersion.txt"],
                        next=["project", "inspect", "--project", str(source)])
+        if folder := package_folder(source):
+            names = []
+            for package in folder:
+                with package.open("rb") as stream:
+                    encrypted = stream.read(6) == b"V1MMWX"
+                if encrypted:
+                    raise _encrypted(package)
+                found = _wxapkg_names(package)
+                if found is None:
+                    raise Stop("SOURCE_UNKNOWN", f"无法识别这个文件：{package.name}。", evidence=[package.name],
+                               next=["analyze", "inspect-target", "--path", str(package)])
+                names += found
+            return sorted(set(names))
         names = _directory_names(source)
         packages = [name for name in names if name.lower().endswith((".wxapkg", ".apk"))]
         if packages and len(packages) == len(names):
-            raise Stop("SOURCE_IS_PACKAGE_FOLDER", "目录里只有安装包。请把每个包解到一个新目录下各自的子目录，再用这个新目录作为来源。",
-                       evidence=packages[:5], next=["source", "unpack-wxapkg", "包", "目录"])
+            raise Stop("SOURCE_IS_PACKAGE_FOLDER", "目录里只有安装包。APK 请直接作为来源；微信小游戏的主包和分包请放在只有 wxapkg 的目录里。",
+                       evidence=packages[:5], next=["workflow", "to-project", "--source", packages[0], "--output", "目录"])
         return names
     with source.open("rb") as stream:
         head = stream.read(32)
     if head.startswith(b"V1MMWX"):
-        raise Stop("SOURCE_ENCRYPTED", "这是微信加密包。确认有权处理后，用它的 AppID 解密，再以解密后的包作为来源。",
-                   evidence=["V1MMWX"], next=["source", "decrypt-v1mmwx-wxapkg", "APPID", str(source),
-                                               str(source.with_name(source.stem + "-plain.wxapkg"))])
+        raise _encrypted(source)
     if head.startswith(UNITY_MAGIC):
         raise _unity([source.name])
     if head.startswith(b"PK\x03\x04"):
@@ -200,7 +241,7 @@ def _line(name, raw):
 def digest(source):
     """Content identity of a source, equal to ``identify(source)["sha256"]``."""
     inventory = hashlib.sha256()
-    for name, raw in entries(Path(source)):
+    for name, raw in contents(Path(source)):
         inventory.update(_line(name, raw))
     return inventory.hexdigest()
 
@@ -210,7 +251,7 @@ def _creator(source, names, declared):
     count = size = 0
     with tempfile.TemporaryDirectory(prefix="grea-identify-") as temporary:
         temporary = Path(temporary).resolve()
-        for name, raw in entries(source):
+        for name, raw in contents(source):
             count, size = count + 1, size + len(raw)
             inventory.update(_line(name, raw))
             evidence.extend(_entry_evidence(name, raw, temporary))

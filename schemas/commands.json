@@ -30720,6 +30720,63 @@
     },
     {
       "module": "source",
+      "action": "assemble-package",
+      "usage": "usage: grea source assemble-package [-h] --source SOURCE [--remote PATH] --output OUTPUT",
+      "description": "Put a game's packages and its downloaded Creator bundles into one source directory.",
+      "parameters": [
+        {
+          "name": "source",
+          "flags": [
+            "--source"
+          ],
+          "dest": "source",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Plain wxapkg, APK, unpacked directory, or a folder with the main package and its subpackages"
+        },
+        {
+          "name": "remote",
+          "flags": [
+            "--remote"
+          ],
+          "dest": "remote",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "Downloaded resources: a WeChat gamecaches folder, a JSON index of url and path, or a CDN mirror folder; repeatable"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory; the assembled source is its folder source/"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Only files that are given are used; nothing is downloaded."
+      ],
+      "effects": [
+        "Writes copies to the output directory. The package and the downloads are not changed."
+      ],
+      "nextSteps": [
+        "Convert the folder source/ with grea workflow to-project, which also runs this step itself with --remote."
+      ]
+    },
+    {
+      "module": "source",
       "action": "catalog",
       "usage": "usage: grea source catalog [-h] --source SOURCE --source-profile {cocos-2.4.15-project} --output OUT",
       "description": "",
@@ -37381,7 +37438,7 @@
           "nargs": null,
           "repeatable": false,
           "default": null,
-          "help": "Repeat this step and the following ones: animations, build, captures, check, convert, copy, gameplay, import, package, report, scan, smoke, suite"
+          "help": "Repeat this step and the following ones: animations, assemble, build, captures, check, convert, copy, gameplay, import, package, report, scan, smoke, suite"
         },
         {
           "name": "editor-path",
@@ -38374,8 +38431,8 @@
     {
       "module": "workflow",
       "action": "to-project",
-      "usage": "usage: grea workflow to-project [-h] --source SOURCE --output OUTPUT [--source-profile SOURCE_PROFILE] [--editor-path EDITOR_PATH] [--stop-after {convert,import}] [--detach | --dry-run]",
-      "description": "Turn an original Creator package into a Unity project that opens: identify, convert, import, health check and one report.",
+      "usage": "usage: grea workflow to-project [-h] --source SOURCE [--remote PATH] --output OUTPUT [--source-profile SOURCE_PROFILE] [--editor-path EDITOR_PATH] [--stop-after {convert,import}] [--detach | --dry-run]",
+      "description": "Turn an original Creator package into a Unity project that opens: identify, assemble, convert, import, health check and one report.",
       "parameters": [
         {
           "name": "source",
@@ -38388,7 +38445,20 @@
           "nargs": null,
           "repeatable": false,
           "default": null,
-          "help": "Original Creator package: a plain wxapkg, an APK or an unpacked directory"
+          "help": "Original Creator package: a plain wxapkg, an APK, an unpacked directory, or a folder with the main package and its subpackages"
+        },
+        {
+          "name": "remote",
+          "flags": [
+            "--remote"
+          ],
+          "dest": "remote",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "Resources the game downloaded: a WeChat gamecaches folder, a JSON index of url and path, or a CDN mirror folder; repeatable. Without them only the content of the package is converted"
         },
         {
           "name": "output",

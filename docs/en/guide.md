@@ -178,7 +178,15 @@ uv run grea workflow run-stop --run outputs/my-game
 
 In the output of `run-status`, `state` is `running` while the run is active; any other value is its result. If the process is gone, it is `interrupted`. With `--wait-seconds` the command returns when the run reaches another step or ends. `run-stop` ends only this run and the Unity it started. Continue later with `run-resume`, which also accepts `--detach`. While the computer sleeps the run is paused, but the 60-minute limit of the Unity import keeps counting, so turn off automatic sleep before a long run.
 
-If the game has several packages, unpack each one into its own subfolder of one folder and use that folder as the source. If the package does not contain its engine version, the command stops and names the option to add.
+The main package and the subpackages of a mini game can stay in one folder that holds only wxapkg files; use that folder as the source. Resources that the game downloads after start are not in the packages. Give the download cache with `--remote`, which can be repeated:
+
+```sh
+uv run grea workflow to-project --source ./packages --remote ./gamecaches --output outputs/my-game
+```
+
+The run first puts the packages and the downloaded bundles into one source directory and then converts it. The original files are not changed and nothing is fetched. Only the version that the package names is used. Bundles that were not given are listed as `REMOTE_BUNDLES_MISSING` in the report, and the project does not have their content. `grea source assemble-package` runs this step on its own.
+
+If the package does not contain its engine version, the command stops and names the option to add. A single bundle or script that cannot be read is left out and named in the report; the rest is converted. A plain rectangular mask becomes a `RectMask2D`; masks of other shapes are listed as follow-up work.
 
 Main content of the project:
 

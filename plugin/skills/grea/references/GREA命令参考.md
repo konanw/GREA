@@ -132,7 +132,7 @@
 | `run-stop` | `--run` | — |
 | `start-case-revision` | `--case-dir` `--candidate-root` `--candidate-files…` `--platform` `--qa-profile` | `--build-manifest` `--build-id` `--source` `--mode` `--required-dimensions-override…` `--lifecycle-stage` `--work-mode` `--delivery-level` `--change-contract` |
 | `to-player` | `--project` `--output` | `--scene…` `--prepare-method…` `--define…` `--viewport` `--suite` `--editor-path` `--detach` `--dry-run` |
-| `to-project` | `--source` `--output` | `--source-profile` `--editor-path` `--stop-after` `--detach` `--dry-run` |
+| `to-project` | `--source` `--output` | `--remote…` `--source-profile` `--editor-path` `--stop-after` `--detach` `--dry-run` |
 
 ### `workflow analyze`
 
@@ -214,7 +214,7 @@ Turn a Unity project into a macOS Player that is tested in the background: copy,
 
 ### `workflow to-project`
 
-Turn an original Creator package into a Unity project that opens: identify, convert, import, health check and one report.
+Turn an original Creator package into a Unity project that opens: identify, assemble, convert, import, health check and one report.
 
 **输入产物**
 
@@ -442,6 +442,7 @@ Cut gameplay recordings into scenes and keep one steady keyframe per distinct sc
 
 | 动作 | 必需参数 | 可选参数 |
 |---|---|---|
+| `assemble-package` | `--source` `--output` | `--remote…` |
 | `catalog` | `--source` `--source-profile` `--output` | — |
 | `cocos-modules` | `--input` `--output` `--adapter` | `--scope-only` `--expected-sha` |
 | `convert` | — | `--unity-system-fonts` `--native-unity-controls` `--source` `--format` `--layout` `--source-family` `--provider-python` `--asset-ripper` `--unity-editable-shaders` `--provider-budget-seconds` `--unity-object-value-limit` `--unity-container-value-limit` `--unity-texture-cache` `--unity-quarantine-invalid-textures` `--unity-dependency-manifest` `--unity-export-scope` `--unity-prepared-textures` `--unity-reuse-provider-export` `--unity-reuse-inspection` `--unity-code-evidence` `--unity-schema-manifest` `--code-source` `--module-contract` `--module-selectors` `--configuration-table` `--reuse-candidate` `--expected-candidate` `--numeric-code-contract` `--reuse-source-stages` `--input-set` `--target` `--package` `--out` `--resume` `--recipe` `--offline` `--namespace` `--source-profile` `--asset-index…` `--all-assets` `--dependency-source…` `--evidence-source…` `--bindings` `--animation…` `--native` `--native-out` `--unity-editor` `--native-budget-seconds` `--remote-manifest` `--remote-cache-root` `--acquisition-out` `--remote-budget-seconds` |
@@ -473,6 +474,22 @@ Cut gameplay recordings into scenes and keep one steady keyframe per distinct sc
 | `unpack-xapk` | `source` `--output` | `--scope` `--max-files` `--max-bytes` |
 | `verify` | `--candidate` `--output` | `--level` `--editor-readback-sha256` `--source-prefabs-readback-sha256` |
 | `verify-files` | `--manifest` `--expected-manifest` `--root` `--output` | — |
+
+### `source assemble-package`
+
+Put a game's packages and its downloaded Creator bundles into one source directory.
+
+**条件**
+
+- Only files that are given are used; nothing is downloaded.
+
+**副作用**
+
+- Writes copies to the output directory. The package and the downloads are not changed.
+
+**下一步**
+
+- Convert the folder source/ with grea workflow to-project, which also runs this step itself with --remote.
 
 ### `source convert`
 

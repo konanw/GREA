@@ -61,7 +61,11 @@ def flow_commands():
     from .flows import step_names
 
     parser = argparse.ArgumentParser()
-    parser.add_argument("--source", required=True, help="Original Creator package: a plain wxapkg, an APK or an unpacked directory")
+    parser.add_argument("--source", required=True, help="Original Creator package: a plain wxapkg, an APK, an unpacked directory, or a "
+                        "folder with the main package and its subpackages")
+    parser.add_argument("--remote", action="append", metavar="PATH",
+                        help="Resources the game downloaded: a WeChat gamecaches folder, a JSON index of url and path, or a CDN "
+                             "mirror folder; repeatable. Without them only the content of the package is converted")
     parser.add_argument("--output", required=True, help="New directory for the run; every step writes only below it")
     parser.add_argument("--source-profile", help="Creator profile when the package carries no version, e.g. cocos-2.4-bundle")
     parser.add_argument("--editor-path", help="Unity Editor executable; default: the installed supported version")
@@ -75,7 +79,7 @@ def flow_commands():
                              "After a failure run grea workflow run-resume; finished steps are not repeated.",
                              "Use --detach when the caller limits the time of one call, for example MCP run_tool."))
     yield Command("workflow", "to-project", ("to-project",), parser, {}, "Turn an original Creator package into a Unity project that opens: "
-                  "identify, convert, import, health check and one report.", structured(_to_project))
+                  "identify, assemble, convert, import, health check and one report.", structured(_to_project))
 
     parser = argparse.ArgumentParser()
     parser.add_argument("--project", required=True, help="Unity project; it is only read")

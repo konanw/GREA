@@ -1,4 +1,6 @@
-"""Original Creator package -> Unity project that opens: identify, convert, import, health check, report.
+"""Original Creator package -> Unity project that opens: identify, assemble, convert, import, health check, report.
+
+The assemble step runs only for a game in parts: several packages, or resources it downloaded.
 
 The flow fills in what a user otherwise computes by hand (source profile, manifest digest, time window, Editor path)
 and continues a failed import without repeating the conversion. It writes only below its own output directory.
@@ -12,21 +14,22 @@ from pathlib import Path
 from grea import __version__
 from grea.contracts.flow import EXIT, REPORT
 from grea.kernel.errors import fail
-from grea.kernel.io import load, read
+from grea.kernel.io import encoded, load, read, sha
 from grea.recovery.editor import native_outcome
 # The import's verdict is shared with `project native-import`; these names remain importable from here.
 from grea.recovery.editor.native_outcome import APPEARANCE, blockers, removed_draft, source_gap  # noqa: F401
 from grea.recovery.sources.containers import fingerprint
 
+from ..analyze.remote import RemoteFiles
 from ..source.conversion_outcome import package_reason
 
 from .background import launch
 from .editors import EDITOR_VERSION, Missing, declared_editor, find_editor, log_failure, missing_editor
 from .flow_runner import Flow, Outcome, Step, announce, blocked_result, issue, receipt_failure
-from .source_identity import Stop, digest, identify
+from .source_identity import Stop, digest, identify, package_folder
 
 NAME = "to-project"
-STEPS = ("convert", "import", "check")
+STEPS = ("assemble", "convert", "import", "check")
 NOT_VERIFIED = ["画面是否与原版一致", "玩法与业务逻辑", "目标平台的构建和运行"]
 # native-import accepts an outer window of at most one hour; the Editor gets all of it but the time to close.
 WINDOW, CLOSING = timedelta(minutes=60), timedelta(minutes=2)
@@ -38,9 +41,45 @@ SPACE = 60
 # -- steps -------------------------------------------------------------------------------------------------------
 
 
+def remote_state(paths):
+    """What the downloads look like now: names, sizes and times. Their content is read once, by the step itself."""
+    rows = []
+    for root in map(Path, paths):
+        for path in sorted(root.rglob("*")) if root.is_dir() else [root]:
+            if path.is_file():
+                state = path.stat()
+                rows.append([str(path), state.st_size, state.st_mtime_ns])
+    return sha(encoded(rows))
+
+
+def assemble_command(flow, directory):
+    remote = [part for path in flow.request["remote"] for part in ("--remote", path)]
+    return ["source", "assemble-package", "--source", flow.request["source"], "--output", directory / "output", *remote]
+
+
+def assemble_judge(receipt, flow, directory):
+    data = (receipt.get("result") or {}).get("data") or {}
+    report = directory / "output/assembly.json"
+    if receipt.get("exit_code") not in (0, 1) or not report.is_file():
+        return Outcome("error", failure=receipt_failure(receipt, "ASSEMBLY_FAILED"))
+    follow_ups = []
+    if missing := data.get("missingBundles"):
+        follow_ups.append(issue("REMOTE_BUNDLES_MISSING", "这些资源包在服务器上，给出的下载里没有，工程里也不会有它们的内容。",
+                                count=len(missing), details=dict(bundles=missing[:50])))
+    if other := data.get("conflicts"):
+        follow_ups.append(issue("PACKAGE_FILES_DIFFER", "这些文件在多个包里内容不同，用的是排在前面的包里的。",
+                                count=len(other), details=dict(files=other[:20])))
+    if skipped := data.get("skipped"):
+        follow_ups.append(issue("PACKAGE_FILES_SKIPPED", "这些文件的路径不安全或读不出，没有放进来源。", count=len(skipped),
+                                details=dict(files=skipped[:20])))
+    facts = {"资源包（下载）": len(data.get("remoteBundles", [])), "文件": data.get("files", 0)}
+    return Outcome("ok", facts=facts, follow_ups=follow_ups,
+                   outputs=dict(source=str(data["output"]), report=str(report), reportSha256=fingerprint(report)))
+
+
 def convert_command(flow, directory):
-    request, source = flow.request, flow.source
-    argv = ["source", "convert", "--source", request["source"], "--target", "unity6", "--output", directory / "output"]
+    source, origin = flow.source, flow.outputs("assemble")["source"] if flow.request.get("assemble") else flow.request["source"]
+    argv = ["source", "convert", "--source", origin, "--target", "unity6", "--output", directory / "output"]
     return argv + (["--source-profile", source["sourceProfile"]] if source["sourceProfile"] else [])
 
 
@@ -166,10 +205,19 @@ def check_judge(receipt, flow, directory):
     return Outcome("ok", outputs=outputs, follow_ups=follow_ups)
 
 
+def step_ids(request):
+    return STEPS if request.get("assemble") else STEPS[1:]
+
+
 def steps(document=None):
-    return [
+    assembled = bool(document and document["request"].get("assemble"))
+    first = [Step("assemble", assemble_command, assemble_judge,
+                  inputs=lambda flow: dict(sourceSha256=flow.source["sha256"], remote=remote_state(flow.request["remote"])),
+                  verify=lambda outputs: {outputs["report"]: outputs["reportSha256"]}, recheck=source_unchanged)]
+    return (first if assembled else []) + [
         Step("convert", convert_command, convert_judge,
-             inputs=lambda flow: dict(sourceSha256=flow.source["sha256"], sourceProfile=flow.source["sourceProfile"]),
+             inputs=lambda flow: dict(sourceSha256=flow.source["sha256"], sourceProfile=flow.source["sourceProfile"],
+                                      **(dict(assemblySha256=flow.outputs("assemble")["reportSha256"]) if assembled else {})),
              verify=lambda outputs: {outputs["manifest"]: outputs["manifestSha256"]}, recheck=source_unchanged),
         Step("import", import_command, import_judge, attempts=3,
              inputs=lambda flow: dict(manifestSha256=flow.outputs("convert")["manifestSha256"], editor=flow.setting("editor")),
@@ -186,12 +234,17 @@ def blocked(reason, **options):
     return blocked_result(NAME, NOT_VERIFIED, reason, **options)
 
 
-def prepare(source, output, source_profile, editor_path, stop_after):
+def prepare(source, output, source_profile, editor_path, stop_after, remote=()):
     """Identify everything the flow needs before its first long step."""
     if output == source or output.is_relative_to(source) or source.is_relative_to(output):
         fail("FLOW_OUTPUT_OVERLAP", output, "输出目录不能和来源重叠。")
     if output.exists():
         fail("FLOW_OUTPUT_EXISTS", output, "输出目录已存在。继续上次的流程用 run-resume，重新开始请换一个新目录。")
+    for path in remote:
+        if output == path or output.is_relative_to(path) or path.is_relative_to(output):
+            fail("FLOW_OUTPUT_OVERLAP", output, "输出目录不能和下载的资源重叠。")
+    if problems := RemoteFiles(remote).problems:
+        raise Stop("REMOTE_UNREADABLE", "下载的资源读不出：" + problems[0]["reason"] + "。", evidence=[problems[0]["path"]])
     found = identify(source, source_profile)
     inferred = [dict(name="来源", value="Cocos Creator " + (found["engineVersion"] or found["baseline"] + "（小版本未知）"),
                      basis=found["basis"], evidence=found["evidence"])]
@@ -202,26 +255,35 @@ def prepare(source, output, source_profile, editor_path, stop_after):
         inferred.append(dict(name="editor", value=editor, basis=basis))
     elif stop_after != "convert":
         raise Missing(missing_editor(), inferred)
-    return dict(flow=NAME, request=dict(source=str(source), editor=editor, stopAfter=stop_after), source=found,
+    request = dict(source=str(source), editor=editor, stopAfter=stop_after)
+    if remote or package_folder(source):
+        request.update(assemble=True, remote=[str(path) for path in remote])
+    return dict(flow=NAME, request=request, source=found,
                 inferred=inferred, notVerified=NOT_VERIFIED)
 
 
 def planned(document, output):
     """The commands a run would execute, with the values that only an earlier step can produce named in brackets."""
-    convert = ["grea", "source", "convert", "--source", document["request"]["source"], "--target", "unity6", "--output",
-               str(output / "steps/02-convert/attempt-1/output")]
+    request = document["request"]
+    names = step_ids(request)
+    folder = {name: output / f"steps/{number:02d}-{name}/attempt-1/output" for number, name in enumerate(names, 2)}
+    origin = str(folder["assemble"] / "source") if request.get("assemble") else request["source"]
+    convert = ["grea", "source", "convert", "--source", origin, "--target", "unity6", "--output", str(folder["convert"])]
     if document["source"]["sourceProfile"]:
         convert += ["--source-profile", document["source"]["sourceProfile"]]
-    candidate, imported = output / "steps/02-convert/attempt-1/output/UnityProject", output / "steps/03-import/attempt-1/output"
+    candidate, imported = folder["convert"] / "UnityProject", folder["import"]
     rows = {"convert": convert,
             "import": ["grea", "project", "native-import", "--candidate", str(candidate), "--output", str(imported),
                        "--editor-path", document["request"]["editor"] or "<Unity>", "--expected-manifest", "<convert 产生>",
                        "--budget-seconds", str(int((WINDOW - CLOSING).total_seconds())), "--deadline-utc", "<启动时计算>",
                        "--window-end-utc", "<启动时计算>", "--execute"],
             "check": ["grea", "asset", "check-conversion", "--project", str(imported / "UnityProject"), "--output",
-                      str(output / "steps/04-check/attempt-1/output")]}
-    last = document["request"]["stopAfter"]
-    names = STEPS[:STEPS.index(last) + 1] if last else STEPS
+                      str(folder["check"])]}
+    if request.get("assemble"):
+        remote = [part for path in request["remote"] for part in ("--remote", path)]
+        rows["assemble"] = ["grea", "source", "assemble-package", "--source", request["source"], "--output", str(folder["assemble"]), *remote]
+    last = request["stopAfter"]
+    names = names[:names.index(last) + 1] if last else names
     return [dict(id=name, status="planned", attempts=0, command=rows[name]) for name in names]
 
 
@@ -230,7 +292,8 @@ def run(args):
     output = Path(args.output).expanduser().absolute()
     output = output.parent.resolve() / output.name
     try:
-        document = prepare(source, output, args.source_profile, args.editor_path, args.stop_after)
+        remote = [Path(path).expanduser().resolve() for path in args.remote or ()]
+        document = prepare(source, output, args.source_profile, args.editor_path, args.stop_after, remote)
     except Stop as stop:
         command = ["grea", *stop.next] if stop.next else None
         return blocked(issue(stop.code, stop.message, details=stop.evidence or None, command=command), dry_run=args.dry_run)
@@ -244,7 +307,7 @@ def run(args):
     free, likely = shutil.disk_usage(existing).free, SPACE * document["source"]["bytes"]
     if free < likely:
         announce(f"注意：剩余空间 {free / 1e9:.0f} GB，这个来源大约需要 {likely / 1e9:.0f} GB。")
-    flow = Flow.create(output, document, steps())
+    flow = Flow.create(output, document, steps(document))
     if args.detach:
         return launch(flow, stop_after=args.stop_after), EXIT["ok"]
     return flow.run(stop_after=args.stop_after)
