@@ -1,10 +1,11 @@
-using System;
-using System.Reflection;
-using UnityEngine;
-using UnityEngine.UI;
-
 namespace Grea.Compatibility
 {
+    // Inside the namespace these names win over a class of the game that has no namespace.
+    using System;
+    using System.Reflection;
+    using UnityEngine;
+    using UnityEngine.UI;
+
     /// <summary>
     /// Turns off the maximum size that ugui 2.6 added to layout elements. A layout group reports the sum of its children
     /// as its maximum, and that cuts the preferred size of an Image on the same object: a row whose children are all

@@ -1,16 +1,17 @@
 // Opens every Prefab and Shader of a converted project once and writes what it found; removed after the import.
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using UnityEditor;
-using UnityEditor.Rendering;
-using UnityEditor.SceneManagement;
-using UnityEngine;
-using UnityEngine.Rendering;
-
 namespace Grea.Recovery
 {
+    // Inside the namespace these names win over a class of the game that has no namespace.
+    using System;
+    using System.Collections.Generic;
+    using System.IO;
+    using System.Linq;
+    using UnityEditor;
+    using UnityEditor.Rendering;
+    using UnityEditor.SceneManagement;
+    using UnityEngine;
+    using UnityEngine.Rendering;
+
     public static class MinigameProbe
     {
         [Serializable] class Request { public string output, previews; public int previewCount, width, height; public bool universal; }

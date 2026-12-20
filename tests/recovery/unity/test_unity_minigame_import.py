@@ -2,6 +2,8 @@
 
 import io
 import json
+import os
+import re
 import tarfile
 import time
 from pathlib import Path
@@ -9,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from grea.kernel.errors import DevelopmentError
-from grea.kernel.unity_version import UNITY_EDITOR
+from grea.kernel.unity_version import UGUI_VERSION, UNITY_EDITOR
 from grea.recovery.unity import unity_minigame_import as importing
 
 OWN, RENDERER, GONE, PACKAGE = ("abcd"[n] * 32 for n in range(4))
@@ -65,8 +67,8 @@ def editor(tmp_path):
 class Editor:
     """Runs no Unity: each call takes the next log, and the probe writes its figures."""
 
-    def __init__(self, monkeypatch, logs):
-        self.logs, self.methods = list(logs), []
+    def __init__(self, monkeypatch, logs, probe=None):
+        self.logs, self.methods, self.probe = list(logs), [], probe
         monkeypatch.setattr(importing, "run_editor", self)
 
     def __call__(self, editor, project, log, deadline, method=None, environment=None):
@@ -74,6 +76,9 @@ class Editor:
         if method:
             request = json.loads(Path(environment["GREA_MINIGAME_PROBE"]).read_text())
             assert (project / importing.PROBE_FOLDER / "Editor/UnityMinigameProbe.cs").is_file()
+            if self.probe is not None:
+                log.write_text(self.probe)
+                return 1
             empty = dict(unloadable=[], missing=[dict(path="Assets/Shop.prefab", count=1)], shaderErrors=[], previews=[])
             Path(request["output"]).write_text(json.dumps(dict(COUNTS, error="", **empty)))
             return 0
@@ -166,3 +171,50 @@ def test_the_editor_is_never_started_for_another_project_version(candidate, edit
         importing.run_editor(editor, candidate, tmp_path / "x.log", time.monotonic() + 5)
     with pytest.raises(DevelopmentError, match="UNITY_PROJECT_MISSING"):
         importing.import_project(tmp_path, tmp_path / "out", editor)
+
+
+def test_a_check_that_stops_names_its_first_compile_error(candidate, editor, tmp_path, monkeypatch):
+    broken = "Assets/GreaMinigameProbe/Editor/UnityMinigameProbe.cs(59,30): error CS0117: no definition"
+    Editor(monkeypatch, [""], "Some Exception before it\n" + broken + "\nAborting batchmode due to failure\n")
+    report = run(candidate, editor, tmp_path / "out")
+    assert report["reason"] == dict(code="PROBE_FAILED", message="工程已导入，但核对没有完成：" + broken)
+    Editor(monkeypatch, [""], "nothing to see\n")
+    assert run(candidate, editor, tmp_path / "again")["reason"]["message"].endswith("原因见 probe.log")
+
+
+PLACED = [importing.PROBE, importing.PROBE.with_name("UnitySerializedFieldReadback.cs"), importing.PROBE.with_name("GreaOriginalSerializedFields.cs"),
+          Path(importing.__file__).with_name("GreaLayoutSizeLimits.cs.txt")]
+
+
+@pytest.mark.parametrize("path", PLACED, ids=lambda path: path.name)
+def test_scripts_placed_beside_the_games_own_look_up_unity_first(path):
+    """C# prefers a class without a namespace to the names of a using directive, unless the directive is inside the namespace."""
+    before, after = re.split(r"^namespace ", path.read_text(encoding="utf-8"), maxsplit=1, flags=re.M)
+    assert not re.search(r"^\s*using ", before, re.M) and re.search(r"^    using UnityEngine;", after, re.M)
+
+
+SAME_NAMES = ("GraphicsSettings", "Image", "Canvas", "Camera", "Debug", "Shader", "GameObject", "Transform", "Component", "Texture2D", "RenderTexture",
+              "AssetDatabase", "SerializedObject", "Color", "Rect", "Vector3", "File", "Path", "Environment", "LayoutUtility", "ILayoutElement", "ScriptableObject")
+
+
+@pytest.mark.skipif(os.environ.get("GREA_RUN_UNITY_NATIVE_TESTS") != "1", reason="set GREA_RUN_UNITY_NATIVE_TESTS=1 with Unity installed")
+def test_a_game_whose_classes_are_called_like_unitys_is_checked_by_the_real_editor(candidate, tmp_path):
+    from grea.features.workflow.editors import find_editor
+
+    installed = find_editor() or pytest.skip("the supported Unity is not installed")
+    (candidate / "Packages/manifest.json").write_text(json.dumps(dict(dependencies={"com.unity.ugui": UGUI_VERSION})))
+    for path in (candidate / "ProjectSettings/GraphicsSettings.asset", candidate / "Assets/Shop.prefab"):
+        path.unlink()
+    folder = candidate / "Assets/Game/Scripts/Assembly-CSharp"
+    folder.joinpath("SameNames.cs").write_text("".join(f"public class {name} {{ }}\n" for name in SAME_NAMES))
+    # A game may also add to Unity's own namespace, and bring the same extension methods.
+    folder.joinpath("Extensions.cs").write_text("namespace UnityEngine { public static class Extra { public static System.Collections.Generic.IEnumerable<T> "
+                                                "Take<T>(this System.Collections.Generic.IEnumerable<T> rows, int count) { return rows; } } }\n")
+    folder.joinpath("GreaLayoutSizeLimits.cs").write_text(PLACED[3].read_text(encoding="utf-8"), encoding="utf-8")
+    folder.joinpath("GreaOriginalSerializedFields.cs").write_text(PLACED[2].read_text(encoding="utf-8"), encoding="utf-8")
+    editor_folder = candidate / "Assets/Game/Editor"
+    editor_folder.mkdir(parents=True)
+    editor_folder.joinpath("UnitySerializedFieldReadback.cs").write_text(PLACED[1].read_text(encoding="utf-8"), encoding="utf-8")
+    _, report = importing.import_project(candidate, tmp_path / "out", installed, previews=0)
+    assert report["status"] == "completed", report["reason"]
+    assert report["scriptsLeftOut"] == [] and report["counts"]["prefabs"] == 0
