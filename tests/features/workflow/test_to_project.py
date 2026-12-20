@@ -94,11 +94,14 @@ def test_the_engine_plugin_names_the_version(tmp_path):
     source = unversioned(tmp_path / "game")
     plugin = {"cocos": {"version": "2.4.15"}}
     write(source / "app-config.json", {"gamePlugins": plugin})
-    # A script of the open data context that was built with another engine does not decide.
-    (source / "subContext.js").write_text('t.CocosEngine = cc.ENGINE_VERSION = "2.4.13";\n')
     found = identify(source)
     assert (found["engineVersion"], found["sourceProfile"], found["basis"]) == ("2.4.15", "cocos-2.4.15-bundle", "evidence")
     assert found["evidence"] == ["creator-engine-plugin: app-config.json"]
+    # The converter reads this script too and refuses a declared version that differs from it.
+    (source / "subContext.js").write_text('t.CocosEngine = cc.ENGINE_VERSION = "2.4.13";\n')
+    found = identify(source)
+    assert (found["engineVersion"], found["sourceProfile"]) == ("2.4.13", None)
+    assert found["evidence"] == ["creator-engine-literal: subContext.js"]
 
 
 def test_conflicting_profile_stops_before_the_conversion(package):
