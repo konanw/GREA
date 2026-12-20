@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Audit staged bytes, without printing secret values or reading ignored files."""
+"""Audit staged bytes, without printing secret values. The only ignored file it reads is the local list of private names."""
 import argparse
 import hashlib
 import ipaddress
 import json
+import os
 import re
 import subprocess
 from pathlib import PurePosixPath
@@ -73,11 +74,35 @@ def inspect(path, data, mode='100644', *, bundle_runtime=False):
     return issues
 
 
+def private_terms(root):
+    """Names of real games used for testing, kept on the maintainer's machine only. None when there is no list."""
+    place = os.environ.get('GREA_PRIVATE_TERMS')
+    if not place:
+        # Every worktree shares the list of the main checkout.
+        shared = subprocess.run(['git', '-C', str(root), 'rev-parse', '--path-format=absolute', '--git-common-dir'], capture_output=True, text=True)
+        place = Path(shared.stdout.strip()).parent / '.private/private-terms.txt' if shared.returncode == 0 else None
+    if not place or not Path(place).is_file():
+        return None
+    lines = (line.strip() for line in Path(place).read_text(encoding='utf-8').splitlines())
+    terms = sorted({line for line in lines if line and not line.startswith('#')}, key=len, reverse=True)
+    return re.compile('|'.join(map(re.escape, terms)), re.IGNORECASE) if terms else None
+
+
+def unpublished_messages(root):
+    """(commit, message) of every commit that no remote branch has yet."""
+    done = subprocess.run(['git', '-C', str(root), 'log', 'HEAD', '--not', '--remotes', '--format=%H%x00%B%x01'], capture_output=True)
+    for row in done.stdout.decode('utf-8', 'replace').split('\x01') if done.returncode == 0 else ():
+        commit, _, message = row.strip().partition('\0')
+        if commit:
+            yield commit, message
+
+
 def audit(root, *, scope="git"):
     def git(*args):
         return subprocess.check_output(['git', '-C', str(root), *args])
     entries = git('ls-files', '--stage', '-z').split(b'\0')
     findings, total, size = [], 0, 0
+    terms = private_terms(root)
     for entry in filter(None, entries):
         info, rawpath = entry.split(b'\t', 1)
         mode, oid, stage = info.decode().split()
@@ -93,10 +118,17 @@ def audit(root, *, scope="git"):
         data = git('cat-file', 'blob', oid)
         total += 1
         size += len(data)
+        if terms:
+            if terms.search(path):
+                findings.append({'file': f'(path {total})', 'code': 'private_name'})
+            text = data.decode('utf-8', 'replace')
+            findings.extend({'file': path, 'code': 'private_name', 'line': text.count('\n', 0, match.start()) + 1} for match in terms.finditer(text))
         # The source repository includes the implementation. Its plugin projection keeps the narrower boundary.
         findings.extend(dict(file=path, **issue) for issue in inspect(path, data, mode)
                         if scope == 'plugin' or issue['code'] != 'internal_implementation')
-    return {'ok': not findings, 'scope': 'Git index bytes' if scope == 'git' else 'Public plugin projection of Git index bytes', 'files': total,
+    if terms and scope == 'git':
+        findings.extend({'commit': commit[:12], 'code': 'private_name'} for commit, message in unpublished_messages(root) if terms.search(message))
+    return {'ok': not findings, 'privateTerms': 'checked' if terms else 'no_list', 'scope': 'Git index bytes' if scope == 'git' else 'Public plugin projection of Git index bytes', 'files': total,
             'bytes': size, 'findings': findings,
             'limits': 'Pattern-based source gate, not proof that every secret or license issue is absent.'}
 

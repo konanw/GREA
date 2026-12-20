@@ -1,9 +1,11 @@
 import importlib.util
 import json
+import os
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location('public_tree', ROOT / 'scripts/audit_public_tree.py')
@@ -29,6 +31,41 @@ class PublicTreeTests(unittest.TestCase):
                 self.assertEqual(public_tree.inspect(name, data), [])
                 self.assertTrue(public_tree.inspect(name, data + b'\0'))
                 self.assertTrue(public_tree.inspect('docs/images/other.png', data))
+
+    def test_names_on_the_local_list_are_found_in_files_paths_and_messages(self):
+        # The list itself is private: CI and contributors have none, and no finding repeats a name.
+        with tempfile.TemporaryDirectory() as tmp, patch.dict('os.environ'):
+            root = Path(tmp) / 'main'
+            def git(*args, at=root):
+                subprocess.run(['git', '-C', str(at), '-c', 'user.name=t', '-c', 'user.email=t@example.com', *args], check=True, capture_output=True)
+            os.environ.pop('GREA_PRIVATE_TERMS', None)
+            root.mkdir()
+            git('init', '-q')
+            (root / '.gitignore').write_text('.private/\n')
+            (root / 'notes.md').write_text('one\nabout 某个游戏 here\n', encoding='utf-8')
+            git('add', '-A')
+            result = public_tree.audit(root)
+            self.assertEqual((result['ok'], result['privateTerms']), (True, 'no_list'))
+            (root / '.private').mkdir()
+            (root / '.private/private-terms.txt').write_text('# comment\n某个游戏\nSecretGame\n', encoding='utf-8')
+            result = public_tree.audit(root)
+            self.assertEqual(result['findings'], [{'file': 'notes.md', 'code': 'private_name', 'line': 2}])
+            self.assertNotIn('某个游戏', repr(result))
+            (root / 'notes.md').write_text('a Unity game\n')
+            git('add', '-A')
+            git('commit', '-qm', 'Try it on secretgame')
+            [found] = public_tree.audit(root)['findings']
+            self.assertEqual((found['code'], len(found['commit'])), ('private_name', 12))
+            git('commit', '-q', '--amend', '-m', 'Try it on a Unity game')
+            self.assertTrue(public_tree.audit(root)['ok'])
+            # A linked worktree uses the list of the main checkout.
+            tree = Path(tmp) / 'linked'
+            git('worktree', 'add', '-q', str(tree))
+            (tree / 'SecretGame.txt').write_text('x')
+            git('add', '-A', at=tree)
+            result = public_tree.audit(tree)
+            self.assertEqual(([row['code'] for row in result['findings']], result['privateTerms']), (['private_name'], 'checked'))
+            self.assertNotIn('SecretGame', repr(result))
 
     def test_scans_staged_bytes_not_worktree_or_ignored_files(self):
         with tempfile.TemporaryDirectory() as tmp:
