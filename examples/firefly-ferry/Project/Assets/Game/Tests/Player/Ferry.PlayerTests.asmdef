@@ -1,7 +1,8 @@
 {
     "name": "Ferry.PlayerTests",
     "rootNamespace": "Ferry",
-    "references": ["Ferry.Domain", "Ferry.Gameplay", "Ferry.Services", "Ferry.Presentation", "Ferry.Bootstrap", "Grea.Game.Contracts", "Grea.Game.UGUI", "UnityEngine.UI"],
+    "references": ["Ferry.Domain", "Ferry.Gameplay", "Ferry.Services", "Ferry.Presentation", "Ferry.Bootstrap", "Ferry.Cloud", "Grea.Foundation.Contracts", "Grea.Game.Contracts", "Grea.Game.UGUI", "UnityEngine.UI"],
     "autoReferenced": false,
-    "defineConstraints": ["FERRY_QA"]
+    "defineConstraints": ["FERRY_QA"],
+    "versionDefines": [{"name": "com.grea.server-client", "expression": "0.2.0", "define": "FERRY_CLOUD"}]
 }

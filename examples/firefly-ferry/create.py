@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Make a Unity project of Firefly Ferry that can be opened at once: the sources of this folder, the framework package and the computed sounds.
 
-With --online the game can also replace its content without a new app (YooAsset). That needs the network:
+With --online the game can also replace its content without a new app (YooAsset) and talk to a server (com.grea.server-client). That needs the network:
 once for the libraries, and again when Unity opens the project for the first time.
 """
 import argparse
@@ -32,6 +32,8 @@ def create(output, tests=False, online=False):
         document = json.loads(manifest.read_text(encoding='utf-8'))
         document['dependencies'].update({yooasset_pin.PACKAGE: yooasset_pin.SOURCE, 'com.unity.modules.unitywebrequest': '1.0.0', 'com.unity.modules.androidjni': '1.0.0'})
         manifest.write_text(json.dumps(document, indent=2) + '\n', encoding='utf-8')
+        from grea.development.server_config import unity_client
+        unity_client(output)
         release = output / 'Release/release.json'
         release.write_text(json.dumps(dict(json.loads(release.read_text(encoding='utf-8')), contentBuild='Ferry.EditorTools.FerryContentBuild.App'), indent=1) + '\n', encoding='utf-8')
         # The lock file belongs to the project without these packages; Unity writes a new one.
@@ -49,6 +51,6 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', required=True, help='A new folder for the project')
     parser.add_argument('--tests', action='store_true', help='Also add what the automatic Player tests need')
-    parser.add_argument('--online', action='store_true', help='Also add content updates')
+    parser.add_argument('--online', action='store_true', help='Also add content updates and the server client')
     args = parser.parse_args()
     print(create(args.output, args.tests, args.online))

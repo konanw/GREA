@@ -15,14 +15,19 @@ namespace Ferry.Services
         public PlayerState Load()
         {
             var text = store.Read();
-            if (text == null) return null;
+            return text == null ? null : Parse(text);
+        }
+
+        public static PlayerState Parse(string text)
+        {
             var state = JsonUtility.FromJson<PlayerState>(text);
             if (state == null || state.version < 1 || state.crew.Count == 0) throw new FormatException("The save has no player");
             return state;
         }
 
-        public void Save(PlayerState state) => store.Write(JsonUtility.ToJson(state));
-        public static PlayerState Copy(PlayerState state) => JsonUtility.FromJson<PlayerState>(JsonUtility.ToJson(state));
+        public static string Text(PlayerState state) => JsonUtility.ToJson(state);
+        public void Save(PlayerState state) => store.Write(Text(state));
+        public static PlayerState Copy(PlayerState state) => JsonUtility.FromJson<PlayerState>(Text(state));
     }
 
     public sealed class SystemClock : IClock

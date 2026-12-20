@@ -1,0 +1,72 @@
+// What the game and its server say to each other, inside the framework's Execute and Read (grea/client/v1/client.proto).
+//
+//   Execute "save.upload"  Upload  -> Uploaded     rejected with SAVE_CONFLICT when the cloud has a newer save than the one this one continues
+//   Read    "save"                 -> CloudSave    the whole save
+//   Read    "summary"              -> CloudSave    without the text of the save
+//   Read    "purchases"            -> Purchases
+//   Read    "ranking"  RankRequest -> Ranking
+//
+// After a change run generate.sh.
+syntax = "proto3";
+
+package ferry.v1;
+
+option go_package = "example.com/firefly-ferry/api/ferryv1;ferryv1";
+option csharp_namespace = "Ferry.Cloud.V1";
+
+// What a player sees of a save when choosing between two.
+message Summary {
+  int32 levels = 1;
+  int32 stars = 2;
+  int64 pearls = 3;
+  // Waves of the best endless crossing. It is the player's entry in the ranking.
+  int32 endless = 4;
+  // When the save was made, in Unix seconds of the device.
+  int64 saved = 5;
+}
+
+message Upload {
+  // The save as the game writes it. The server keeps it as it is.
+  string save = 1;
+  Summary summary = 2;
+  // The number of the cloud save this one continues, 0 when there was none.
+  uint64 base = 3;
+}
+
+message Uploaded {
+  uint64 number = 1;
+}
+
+message CloudSave {
+  // Counts the uploads; 0: there is no save yet.
+  uint64 number = 1;
+  Summary summary = 2;
+  string save = 3;
+}
+
+message Purchases {
+  repeated Purchase purchases = 1;
+}
+
+message Purchase {
+  string order = 1;
+  string product = 2;
+}
+
+message RankRequest {
+  int32 most = 1;
+}
+
+message Ranking {
+  repeated Place places = 1;
+  // Absent when the player has no result yet.
+  Place mine = 2;
+}
+
+message Place {
+  int32 place = 1;
+  // Four digits made from the player's id. Nobody can type a name, so nobody has to check one.
+  string name = 2;
+  int32 waves = 3;
+  bool mine = 4;
+}

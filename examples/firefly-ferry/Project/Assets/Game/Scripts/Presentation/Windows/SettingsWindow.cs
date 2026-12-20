@@ -5,11 +5,11 @@ namespace Ferry.Presentation
 {
     public sealed class SettingsWindow : FerryWindow
     {
-        public Button close, chinese, english, privacy; public Slider music, effects; public Text version;
+        public Button close, chinese, english, privacy, cloud; public Slider music, effects; public Text version;
 
         protected override void Build()
         {
-            Bind(close, Close); Bind(chinese, () => Language("zh")); Bind(english, () => Language("en")); Bind(privacy, () => App.Toast.Show(App.T("privacy.text")));
+            Bind(close, Close); Bind(chinese, () => Language("zh")); Bind(english, () => Language("en")); Bind(cloud, () => App.Open(WindowName.Cloud)); Bind(privacy, () => App.Toast.Show(App.T("privacy.text")));
             music.onValueChanged.AddListener(value => App.Sounds.SetVolumes(value, effects.value)); effects.onValueChanged.AddListener(value => App.Sounds.SetVolumes(music.value, value));
         }
 
@@ -20,6 +20,7 @@ namespace Ferry.Presentation
 
         protected override void Refresh()
         {
+            cloud.gameObject.SetActive(App.Cloud != null);
             version.text = App.T("settings.version", App.Version) + (App.ContentVersion.Length > 0 ? "   " + App.T("settings.content", App.ContentVersion) : "");
             chinese.image.color = App.Labels.Language == "zh" ? Color.white : new Color(.62f, .6f, .72f); english.image.color = App.Labels.Language == "en" ? Color.white : new Color(.62f, .6f, .72f);
         }

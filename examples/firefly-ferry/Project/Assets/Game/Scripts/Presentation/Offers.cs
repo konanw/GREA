@@ -41,6 +41,7 @@ namespace Ferry.Presentation
             if (!app.Try(() => buying = store.Buy(product))) return;
             try { Tell(await buying, false); }
             catch (Gameplay.RefusedException refused) { app.Sounds.Play("refuse"); app.Toast.Show(app.T(refused.Code)); }
+            catch (System.Exception error) { UnityEngine.Debug.LogException(error); app.Toast.Show(app.T("buy.pending")); }     // Paid, but not saved: Check tries again.
         }
 
         // Earlier purchases. asked: the player wants to know, so also say that there is nothing new.
@@ -72,7 +73,7 @@ namespace Ferry.Presentation
             {
                 PurchaseState.Canceled => "buy.canceled",
                 PurchaseState.Pending => one.Error == PlatformError.Network && !earlier && store.Waiting == 0 ? "buy.offline" : "buy.pending",
-                _ => one.Error switch { PlatformError.Network => "buy.offline", PlatformError.NotSupported => "buy.unavailable", PlatformError.TimedOut => "buy.expired", _ => "buy.failed" },
+                _ => one.Error switch { PlatformError.Network or PlatformError.NotLoggedIn => "buy.offline", PlatformError.NotSupported => "buy.unavailable", PlatformError.TimedOut => "buy.expired", _ => "buy.failed" },
             }));
         }
 

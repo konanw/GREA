@@ -119,6 +119,14 @@ namespace Ferry.Tests
         }
 
         [Test]
+        public void Another_save_replaces_this_one_but_not_the_settings_of_the_device()
+        {
+            var session = Open(); session.Set(settings => { settings.language = "en"; settings.music = .2f; }); var other = PlayerStore.Copy(session.State); other.pearls = 777; other.settings.language = "zh"; other.daily.day = 0;
+            session.Replace(other); Assert.AreEqual(777, Open().State.pearls); Assert.AreEqual(("en", .2f), (session.State.settings.language, session.State.settings.music)); Assert.AreEqual(clock.Today, session.State.daily.day);
+            store.Fails = true; Assert.Throws<IOException>(() => session.Replace(new PlayerState())); Assert.AreEqual(777, session.State.pearls);
+        }
+
+        [Test]
         public void The_save_file_reads_back_and_a_broken_one_is_left_alone()
         {
             var root = Path.Combine(Path.GetTempPath(), "ferry-" + Guid.NewGuid().ToString("N"));

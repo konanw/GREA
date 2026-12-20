@@ -5,9 +5,10 @@ Sections (--only runs some of them):
   single    from an empty account to the last level, again after a restart, one endless crossing, the game in English
   purchase  a save of the first release goes on; payments that are cancelled, cut off, unanswered or made twice; advertisements; a second chance
   content   content that is replaced without a new app: an update, a share of the players, a download that breaks off, no network, broken content
+  online    the server of this sample: cloud save, two devices that disagree, orders, a payment made twice, the ranking, no network, a restart of both
 
-single and purchase share one Player; content needs another one with the online packages (create.py --online), for which Unity needs the network once.
-
+single and purchase share one Player. content and online share another one, with the online packages (create.py --online); for it Unity needs the network
+once, and online needs Go 1.26 or newer.
 The Player runs in the background with a virtual pointer; nothing takes the mouse or the focus. Everything stays in the output folder.
 """
 import argparse
@@ -18,14 +19,15 @@ import json
 from pathlib import Path
 import random
 import shutil
+import sqlite3
 import subprocess
 import sys
 import threading
 
 from create import HERE, ROOT, create
 
-SECTIONS = ('single', 'purchase', 'content')
-ONLINE = ('content',)
+SECTIONS = ('single', 'purchase', 'content', 'online')
+ONLINE = ('content', 'online')
 SAVE = 'Library/Application Support/org.grea.samples.fireflyferry/save/player/save.v1'
 
 
@@ -37,10 +39,10 @@ def grea(*words, accept=(0,)):
     return receipt['result']
 
 
-def old_save(project, folder):
+def old_save(project, folder, place=SAVE):
     """A Player's home with a save of the first release, as com.grea.framework's FileSaveStore writes it."""
     text = (project / 'Tools/QA/saves/phase-1.json').read_text(encoding='utf-8').strip()
-    path = folder / SAVE
+    path = folder / place
     path.parent.mkdir(parents=True)
     path.write_text(f'grea-save:1\n{hashlib.sha256(text.encode()).hexdigest()}\n{text}', encoding='utf-8', newline='\n')
     return str(folder)
@@ -209,11 +211,50 @@ def play_online(out, sections, args):
     rehearsal(project)
     files = out / 'files'
     files.mkdir()
+    if sections == ['online']:
+        return play_server(out, project, build(project, out))
     with content_server(files) as server:
-        cases = suite(project, out, sections, args.speed, server)
+        cases = suite(project, out, [name for name in sections if name != 'online'], args.speed, server)
         # The bundles of the later versions come out of the same build as the app; the server has them once it is done.
         cases['runner']['beforePlayer'] = dict(command=[sys.executable, str(HERE / 'acceptance.py'), '--collect', str(out)])
-        return run(project, out, cases, '--prepare-method', 'Ferry.EditorTools.FerryContentBuild.Rehearsal')
+        ok = run(project, out, cases, '--prepare-method', 'Ferry.EditorTools.FerryContentBuild.Rehearsal')
+    return ok & play_server(out, project, next((out / 'Player/steps').glob('04-package/*/output/player/*.app'))) if 'online' in sections else ok
+
+
+def build(project, out):
+    report = grea('workflow', 'to-player', '--project', project, '--output', out / 'Player', '--define', 'FERRY_QA', accept=(0, 1, 3))
+    print('build:', report['status'])
+    return report['product']['path']
+
+
+# -- the server --------------------------------------------------------------------------------------------------
+
+
+def play_server(out, project, player):
+    """One player on two devices against the real server, which runs beside the Player and keeps its data between the two starts."""
+    import serve
+    program = serve.build()
+    old, scenes = old_save(project, out / 'server-seed', 'client/save/player/save.v1'), project / 'Tools/QA/scenarios'
+    manifest = dict(schemaVersion=1, contract='grea-qa-progression-suite/1', profiles=dict(local=str(project / 'Tools/QA')), runner=dict(
+        app=str(player), player=dict(scenarioEnv='GREA_STEPS_SCENARIO', timeoutSeconds=300), gateway='gateway.jsonl',
+        server=dict(command=[sys.executable, str(HERE / 'serve.py'), '--data', '{data}', '--program', str(program)], readyEnv='GREA_SERVER_READY_JSON', readyPrefix=serve.READY),
+        snapshot=dict(sqlite='server-data/db/game.sqlite3', query='SELECT state FROM grea_aggregates', jsonColumnKey='summary'),
+        env=dict(GREA_STEPS_CAPTURE_DIR='{run}/captures', GREA_STEPS_RESULT='{run}/steps.json', GREA_VIEWPORT='750x1334', FERRY_HOME='{data}/client'), textAudit=dict(mode='fail')),
+        cases=[dict(id='cloud', profile='local', scenario=str(scenes / 'cloud.json'), seed=old, cold=dict(scenario=str(scenes / 'cloud-restart.json')))])
+    (out / 'server-suite.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
+    result = grea('qa', 'progression-suite', '--manifest', out / 'server-suite.json', '--output', out / 'server', accept=(0, 1, 2, 3))
+    data = result.get('data', result)
+    print('server suite:', data.get('status'), data.get('counts'))
+    print('pictures:', *sorted({str(path.parent) for path in (out / 'server').rglob('captures/*.png')}), sep='\n  ')
+    found = sorted((out / 'server').rglob('billing.sqlite3'), key=lambda path: path.stat().st_mtime)
+    if not found:
+        return False
+    database = sqlite3.connect(f'file:{found[-1]}?mode=ro', uri=True)
+    orders = database.execute('SELECT sku, status FROM grea_orders ORDER BY created_ms').fetchall()
+    refunds = database.execute('SELECT reason, status FROM grea_payment_refunds').fetchall()
+    print('orders on the server:', orders, 'to be refunded:', refunds)
+    wanted = [('pack.starter', 'granted'), ('pearls.60', 'pending'), ('pearls.60', 'granted')]
+    return data.get('status') == 'passed' and orders == wanted and [status for _, status in refunds] == ['due']
 
 
 def collect(out):
