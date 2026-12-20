@@ -1,0 +1,11 @@
+{
+  "id": "content-own",
+  "phase": "read",
+  "startupWait": 60,
+  "steps": [
+    {"root": "PrivacyWindow", "label": "隐私说明", "assertSeconds": 20},
+    {"root": "PrivacyWindow", "label": "同意", "click": "AgreeButton", "waitClosed": true},
+    {"root": "HomeWindow", "label": "包里自带的内容", "text": ["出航"], "captureViewport": true},
+    {"root": "HomeWindow", "label": "设置里写着内容的版本", "click": "SettingsButton", "observe": "SettingsWindow", "text": ["内容 1.0.0"], "captureViewport": true}
+  ]
+}

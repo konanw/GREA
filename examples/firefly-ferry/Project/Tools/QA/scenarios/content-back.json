@@ -1,0 +1,9 @@
+{
+  "id": "content-back",
+  "phase": "read",
+  "startupWait": 60,
+  "steps": [
+    {"root": "Toast", "label": "第 4 次启动，自动退回上一个能用的版本", "text": ["已退回上一个版本"], "assertSeconds": 40},
+    {"root": "HomeWindow", "label": "能玩了", "text": ["启航"], "captureViewport": true}
+  ]
+}

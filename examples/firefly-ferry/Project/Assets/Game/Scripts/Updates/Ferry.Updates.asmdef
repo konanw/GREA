@@ -1,0 +1,8 @@
+{
+    "name": "Ferry.Updates",
+    "rootNamespace": "Ferry",
+    "references": ["Grea.Foundation.Contracts", "Grea.Game.Contracts", "Ferry.Services", "YooAsset"],
+    "autoReferenced": false,
+    "defineConstraints": ["FERRY_UPDATES"],
+    "versionDefines": [{"name": "com.tuyoogame.yooasset", "expression": "3.0.0", "define": "FERRY_UPDATES"}]
+}

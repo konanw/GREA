@@ -16,7 +16,7 @@ namespace Ferry.Presentation
     public sealed class App
     {
         public GameSession Session; public IContent Content; public Localization Labels; public Sounds Sounds; public IPlatform Platform; public WindowNavigator Windows; public Offers Offers;
-        public Toast Toast; public Guide Guide; public string Version = ""; public float BattleSpeed = 1;
+        public Toast Toast; public Guide Guide; public string Version = "", ContentVersion = ""; public float BattleSpeed = 1;
 
         // ---- text ----
 

@@ -1,0 +1,9 @@
+{
+    "name": "Ferry.Updates.Editor",
+    "rootNamespace": "Ferry",
+    "references": ["Ferry.Services", "Ferry.Bootstrap", "Ferry.Editor", "Ferry.Updates", "YooAsset", "YooAsset.Editor"],
+    "includePlatforms": ["Editor"],
+    "autoReferenced": false,
+    "defineConstraints": ["FERRY_UPDATES"],
+    "versionDefines": [{"name": "com.tuyoogame.yooasset", "expression": "3.0.0", "define": "FERRY_UPDATES"}]
+}
