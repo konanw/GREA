@@ -90,6 +90,11 @@ def native_relationships(ir,prefabs,components=None,*,flattened_gaps=None):
                 for kind,sid in projected_by_node[p['templateObject']]:
                     if available[kind]:available[kind]-=1
                     else:missing_inherited.append(sid)
+                # A text or picture that only the instance could convert, for example with the font it overrides: the
+                # template then draws with another component type, of which a GameObject takes one.
+                for kind,sid in projected_by_node[p['instanceObject']]:
+                    if available[kind] and kind[0]in('cc.Label','cc.RichText','cc.Sprite')and sid not in mounted_ids:
+                        available[kind]-=1;missing_inherited.append(sid)
         if unsupported or missing_inherited:
             flattened_gaps.append(dict(diagnostic('PREFAB_INSTANCE_FLATTENED',root,
                 'Emitting the resolved node tree because its native components differ from the template and supported mounts',owner),

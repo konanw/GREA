@@ -26,7 +26,7 @@ class UnityInstanceCounterpartTests(unittest.TestCase):
 namespace UnityEngine {
 public class Object{}
 public class Component:Object {public GameObject gameObject;}
-public class MonoBehaviour:Component {public bool enabled;}
+public class Behaviour:Component {public bool enabled=true;} public class MonoBehaviour:Behaviour {}
 public class Transform:Component{} public class CanvasGroup:Component{} public class Animator:Component{}
 public class RecoveredSourceNode:Component{} public class Marker:Component{}
 public class AnimationClip:Object{} public class TextAsset:Object{}
@@ -38,6 +38,9 @@ public class GameObject:Object {
     public T AddComponent<T>()where T:Component,new(){var c=new T();c.gameObject=this;components.Add(c);return c;}
     public Component AddComponent(Type t){var c=(Component)Activator.CreateInstance(t);c.gameObject=this;components.Add(c);return c;}
 }}
+namespace UnityEngine.UI {public class ContentSizeFitter:Behaviour {}}
+public class NativeTextLineBox:MonoBehaviour {}
+static class PrefabUtility {public static int Recorded;public static void RecordPrefabInstancePropertyModifications(UnityEngine.Object o){Recorded++;}}
 '''
         program=r'''
 class Plan {} class NodeSpec {}
@@ -74,6 +77,10 @@ static void Main(){
 
     var withMarker=new GameObject();var marker=withMarker.AddComponent<RecoveredSourceNode>();pairs.Clear();Pair(new GameObject(),withMarker,pairs);
     Require(pairs.Count==0&&withMarker.GetComponents<RecoveredSourceNode>()[0]==marker,"template runtime marker is deferred for instance rebinding");
+
+    var clipped=new GameObject();var box=clipped.AddComponent<NativeTextLineBox>();var fitter=clipped.AddComponent<UnityEngine.UI.ContentSizeFitter>();
+    pairs.Clear();Pair(new GameObject(),clipped,pairs);
+    Require(pairs.Count==0&&!box.enabled&&!fitter.enabled&&PrefabUtility.Recorded==2,"text fitting of the template is switched off where the instance overrides the overflow");
     Console.WriteLine("production instance counterparts: pass");
 }'''
         with tempfile.TemporaryDirectory() as temp:

@@ -97,6 +97,10 @@ public static partial class GreaRecoveryImporter
             bool derived=false;IdentifyOptionalSpineDerivedComponent(component,ref derived);if(derived)continue;
             if(pairs.Any(p=>p.Value==component))continue;
             if(IsLabelOutlineEffect(component))continue;
+            // The text of this instance overrides how the template's text overflows, so it has no box to fit.
+            if(component is NativeTextLineBox||component is UnityEngine.UI.ContentSizeFitter) {
+                ((Behaviour)component).enabled=false;PrefabUtility.RecordPrefabInstancePropertyModifications(component);continue;
+            }
             // Source runtime markers on saved templates are populated after the
             // instance has replaced the temporary source nodes. Do not treat a
             // template marker as a source-authored native component.
