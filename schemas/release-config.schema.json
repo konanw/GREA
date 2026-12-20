@@ -85,6 +85,21 @@
         "remote"
       ]
     },
+    "applicationId": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_-]*(\\.[A-Za-z][A-Za-z0-9_-]*)+$"
+    },
+    "androidArchitectures": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "arm64-v8a",
+          "armeabi-v7a"
+        ]
+      },
+      "uniqueItems": true,
+      "minItems": 1
+    },
     "remote": {
       "type": "array",
       "items": {

@@ -3,6 +3,7 @@
 import re
 import struct
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 from grea.kernel.errors import fail
 from grea.kernel.io import encoded, sha
@@ -111,7 +112,17 @@ def sizes(root, rows):
         compressed=[dict(path=name, compressedBytes=small[name]) for name in sorted(small)])
 
 
-def read_manifest(build):
+def platform_of(build):
+    """What a build says it is, for choosing the tools before the build itself is checked."""
+    import json
+
+    try:
+        return json.loads((Path(build) / "release-manifest.json").read_text(encoding="utf-8"))["parameters"]["platform"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def read_manifest(build, platforms=None):
     """Load a build's manifest and prove the files still are the ones it describes."""
     from jsonschema import Draft202012Validator
 
@@ -125,6 +136,8 @@ def read_manifest(build):
     manifest = load(read(path, max_bytes=256 * 1024**2), max_nodes=8_000_000)
     if error := next(Draft202012Validator(MANIFEST_DOCUMENT).iter_errors(manifest), None):
         fail("RELEASE_MANIFEST", path, error.message[:500])
+    if platforms and manifest["parameters"]["platform"] not in platforms:
+        fail("RELEASE_PLATFORM", manifest["parameters"]["platform"], f"这一步只支持 {'、'.join(platforms)} 的构建。")
     root = build / manifest["artifact"]["root"]
     if content_sha256(inventory(root)) != manifest["artifact"]["contentSha256"]:
         fail("RELEASE_ARTIFACT_CHANGED", root, "产物在构建后被改动，和清单对不上。请重新构建。")

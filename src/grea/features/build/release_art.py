@@ -374,7 +374,7 @@ def build_inputs(build, manifest):
 
 
 def check(build, library, purpose, decisions=None):
-    manifest, root = artifact.read_manifest(build)
+    manifest, root = artifact.read_manifest(build, ("web",))
     build = Path(build).absolute()
     library, choices = Library(library), read_decisions(decisions)
     document, inputs = read_assets(build, manifest), build_inputs(build, manifest)

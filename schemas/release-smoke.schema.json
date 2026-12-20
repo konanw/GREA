@@ -18,6 +18,41 @@
   ],
   "additionalProperties": false,
   "properties": {
+    "device": {
+      "type": "object",
+      "required": [
+        "serial",
+        "model",
+        "android",
+        "abi"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "serial": {
+          "type": "string",
+          "minLength": 1
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1
+        },
+        "android": {
+          "type": "string",
+          "minLength": 1
+        },
+        "abi": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "memoryBytes": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
     "contract": {
       "const": "grea-release-smoke/1"
     },
@@ -39,8 +74,10 @@
       "pattern": "^[0-9a-f]{64}$"
     },
     "browser": {
-      "type": "string",
-      "minLength": 1
+      "type": [
+        "string",
+        "null"
+      ]
     },
     "renderer": {
       "type": [
@@ -118,7 +155,8 @@
               "console",
               "dialog",
               "banner",
-              "request"
+              "request",
+              "crash"
             ]
           }
         }

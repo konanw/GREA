@@ -1,4 +1,4 @@
-"""Start a built web Player in an own headless browser and judge what really happened.
+"""Start a build, a web Player in an own headless browser or an APK on a named device, and judge what really happened.
 
 Unity reports success for builds that stop right after loading, and a page without errors can still be black. A build
 passes only when it started, reported no problem and drew a picture.
@@ -34,6 +34,7 @@ LOG_BYTES = 8 * 1024**2
 # Loading may block the page for a while; a game that answers nothing for this long is stuck.
 PATIENCE = 60
 NOT_VERIFIED = ["核心玩法与业务逻辑", "微信和抖音的适配层与开发者工具", "真机的内存、性能、声音、输入和网络"]
+ANDROID_NOT_VERIFIED = ["核心玩法与业务逻辑", "其他机型、系统版本和处理器", "性能、声音、输入和网络"]
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript", ".wasm": "application/wasm", ".json": "application/json",
          ".css": "text/css", ".png": "image/png"}
 # The project's own page is not used: it decides the canvas size and shows blocking alerts.
@@ -151,9 +152,13 @@ def dominant_share(path):
         return max(count for count, _ in colors) / (picture.width * picture.height)
 
 
+def described(path):
+    return dict(path=path.name, sha256=sha(path.read_bytes()), dominantShare=round(dominant_share(path), 5))
+
+
 def capture(browser, path):
     path.write_bytes(base64.b64decode(browser.call("Page.captureScreenshot", timeout=PATIENCE, format="png")["data"]))
-    return dict(path=path.name, sha256=sha(path.read_bytes()), dominantShare=round(dominant_share(path), 5))
+    return described(path)
 
 
 def observe(url, browser_path, directory, viewport, start_timeout, seconds):
@@ -197,36 +202,51 @@ def play(browser, url, directory, start_timeout, seconds, seen, watch):
 
 def judge(seen, start_timeout):
     reasons = []
-    if seen["state"] == "loading":
+    if seen["state"] == "ended":
+        reasons.append("游戏启动后自己退出了，检查结束时进程已经不在。")
+    elif seen["state"] == "loading":
         reasons.append(f"{start_timeout} 秒内没有加载完成。")
     elif seen["state"] == "stuck":
         reasons.append("页面停止响应，主线程被卡住。网页版只有一个线程，同步等待网络、任务或锁就会这样。最后一条日志：" + (seen["message"] or "无")[:300])
     elif seen["state"] != "ready":
         reasons.append("加载失败：" + (seen["message"] or "没有给出原因")[:500])
-    names = dict(exception="脚本异常", console="错误日志", dialog="弹窗", banner="引擎错误提示", request="请求失败")
+    names = dict(exception="脚本异常", console="错误日志", dialog="弹窗", banner="引擎错误提示", request="请求失败", crash="崩溃")
     for kind, label in names.items():
         rows = [row for row in seen["issues"] if row["kind"] == kind]
         if rows:
             reasons.append(f"{label} {sum(row['count'] for row in rows)} 次，第一条：{rows[0]['text'].splitlines()[0][:300]}")
+    if seen.get("hidden"):
+        reasons.append("检查结束时屏幕上不是这个游戏，截图可能是系统界面或弹窗。")
     if seen["state"] == "ready" and any(shot["dominantShare"] >= BLANK for shot in seen["screenshots"]):
         reasons.append("画面是空的：截图几乎只有一种颜色。请检查启动场景有没有相机和可见内容。")
     return reasons
 
 
-def smoke(build, browser_path, *, viewport=None, start_timeout=180, seconds=20):
-    manifest, root = read_manifest(build)
-    viewport = viewport or manifest["parameters"]["viewport"] or "{}x{}".format(*DEFAULT)
-    width, height = viewport_size(viewport)
+def smoke(build, browser_path=None, *, viewport=None, start_timeout=180, seconds=20, adb=None, device=None):
+    manifest, root = read_manifest(build, ("web", "android"))
+    android = manifest["parameters"]["platform"] == "android"
+    if android:
+        from . import android_smoke
+
+        device = android_smoke.ready(manifest, root, adb, device)
+    else:
+        viewport = viewport or manifest["parameters"]["viewport"] or "{}x{}".format(*DEFAULT)
+        width, height = viewport_size(viewport)
     parent = Path(build).absolute() / "smoke"
     parent.mkdir(exist_ok=True)
     directory = parent / f"attempt-{len(list(parent.glob('attempt-*'))) + 1}"
     directory.mkdir()
-    with exit_on_terminate(), served(root, page(root)) as address:
-        seen = observe(address + PAGE, browser_path, directory, (width, height), start_timeout, seconds)
+    if android:
+        seen = android_smoke.observe(device, manifest, root, directory, seconds, described)
+        extra = {key: seen[key] for key in ("device", "memoryBytes")}
+    else:
+        with exit_on_terminate(), served(root, page(root)) as address:
+            seen = observe(address + PAGE, browser_path, directory, (width, height), start_timeout, seconds)
+        extra, seen["viewport"] = {}, f"{width}x{height}"
     reasons = judge(seen, start_timeout)
     result = dict(contract=SMOKE, status="failed" if reasons else "passed", reasons=reasons,
-                  contentSha256=manifest["artifact"]["contentSha256"], viewport=f"{width}x{height}", notVerified=NOT_VERIFIED,
-                  **{key: seen[key] for key in ("browser", "renderer", "startSeconds", "heapBytes", "screenshots", "issues")})
+                  contentSha256=manifest["artifact"]["contentSha256"], notVerified=ANDROID_NOT_VERIFIED if android else NOT_VERIFIED, **extra,
+                  **{key: seen[key] for key in ("browser", "renderer", "viewport", "startSeconds", "heapBytes", "screenshots", "issues")})
     Draft202012Validator(SMOKE_DOCUMENT).validate(result)
     write_json(directory / "smoke.json", result)
     return dict(result, report=str(directory / "smoke.json"))

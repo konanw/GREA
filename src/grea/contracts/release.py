@@ -1,4 +1,4 @@
-"""Release builds: the project's own release settings, the identity of one build, its sizes and the browser check."""
+"""Release builds: the project's own release settings, the identity of one build, its sizes, its start check and the signed packages."""
 
 from .qa_smoke import SCHEMA, SHA256, closed
 
@@ -7,25 +7,33 @@ MANIFEST = "grea-release/1"
 SMOKE = "grea-release-smoke/1"
 ASSETS = "grea-release-assets/1"
 SIZE = "grea-release-size/1"
+PACKAGE = "grea-release-package/1"
 CONFIG_PATH = "Release/release.json"
 CONFIG_FILE = "release-config.schema.json"
 MANIFEST_FILE = "release-manifest.schema.json"
 SMOKE_FILE = "release-smoke.schema.json"
 ASSETS_FILE = "release-assets.schema.json"
 SIZE_FILE = "release-size.schema.json"
+PACKAGE_FILE = "release-package.schema.json"
 
 _TEXT = {"type": "string", "minLength": 1}
 _MAYBE = {"type": ["string", "null"]}
 _COUNT = {"type": "integer", "minimum": 0}
 _PATHS = {"type": "array", "items": _TEXT, "uniqueItems": True}
-_SIZE = closed(["bytes", "compressedBytes"], bytes=_COUNT, compressedBytes=_COUNT)
+_SIZE = closed(["bytes", "compressedBytes"], bytes=_COUNT, compressedBytes={"type": ["integer", "null"], "minimum": 0})
+_APP = closed(["id", "version", "buildNumber"], id=_TEXT, version=_TEXT, buildNumber=_TEXT)
 _FILE = closed(["path", "bytes", "sha256"], path=_TEXT, bytes=_COUNT, sha256=SHA256)
 # A byte count, or a number with a binary unit: 1 MiB is 1,048,576 bytes.
 BUDGET_TEXT = r"^[0-9]+(\.[0-9]+)?(KiB|MiB|GiB)$"
 _BUDGET = {"oneOf": [{"type": "integer", "minimum": 1}, {"type": "string", "pattern": BUDGET_TEXT}]}
 # main: the main package, package: main package and subpackages, startup: what is downloaded before the first scene.
 BUDGETS = ("main", "package", "startup")
-PLATFORMS = ("weixin",)
+PLATFORMS = ("weixin", "googleplay")
+TARGETS = ("web", "android", "ios")
+ARCHITECTURES = ("arm64-v8a", "armeabi-v7a")
+# The identifier rules of both stores together are narrower; the Editor reports what its platform refuses.
+APPLICATION_ID = r"^[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z][A-Za-z0-9_-]*)+$"
+CHANNEL = r"^[a-z0-9][a-z0-9_-]{0,31}$"
 
 # Written by the project's owner and kept in the game project. Credentials have no field here on purpose.
 CONFIG_DOCUMENT = {
@@ -46,6 +54,9 @@ CONFIG_DOCUMENT = {
         budget={**closed([], **{name: _BUDGET for name in BUDGETS}), "minProperties": 1},
         # Where the data file goes on a mini-game platform: in the package, or (the default) on the content server.
         startupData={"enum": ["package", "remote"]},
+        # Android and iOS. The version and build number change with every release, so they are arguments of the build.
+        applicationId={"type": "string", "pattern": APPLICATION_ID},
+        androidArchitectures={"type": "array", "items": {"enum": list(ARCHITECTURES)}, "uniqueItems": True, "minItems": 1},
         # Folders, relative to the project, where contentBuild writes what is served from a server instead of the package.
         remote={**_PATHS, "minItems": 1},
     ),
@@ -64,7 +75,10 @@ MANIFEST_DOCUMENT = {
                       inputsSha256=SHA256, inputFiles=_COUNT),
         tools=closed(["grea", "unity", "emscripten", "host", "buildScriptsSha256"], grea=_TEXT, unity=_TEXT,
                      emscripten=_MAYBE, host=_TEXT, buildScriptsSha256=SHA256),
-        parameters=closed(["platform", "development", "scenes", "contentBuild", "viewport", "library"], platform={"enum": ["web"]},
+        parameters=closed(["platform", "development", "scenes", "contentBuild", "viewport", "library"], platform={"enum": list(TARGETS)},
+                          # Android and iOS only. null: the project's own setting.
+                          package={"enum": ["apk", "aab", "xcode"]}, applicationId=_MAYBE, version=_MAYBE,
+                          buildNumber={"type": ["integer", "null"], "minimum": 1}, architectures=_PATHS,
                           development={"type": "boolean"}, scenes=_PATHS, contentBuild=_MAYBE,
                           viewport=_MAYBE, library={"enum": ["cold", "reused"]}),
         artifact=closed(
@@ -73,6 +87,7 @@ MANIFEST_DOCUMENT = {
             contentSha256=SHA256,
             # Random values Unity writes that were replaced by one derived from the source. Nothing else is altered.
             normalized={"type": "array", "items": closed(["path", "entry", "field"], path=_TEXT, entry=_TEXT, field=_TEXT)}),
+        # compressedBytes is null where nothing is delivered yet: an Xcode project is compiled and packed later.
         sizes=closed(
             ["total", "roles", "data", "largest"], total=_SIZE, roles={"type": "object", "additionalProperties": _SIZE},
             data={"type": "array", "items": closed(["name", "bytes"], name=_TEXT, bytes=_COUNT)},
@@ -82,6 +97,12 @@ MANIFEST_DOCUMENT = {
         files={"type": "array", "minItems": 1, "items": _FILE},
         # What Unity packed into the data file, kept beside the manifest (release-assets.schema.json).
         assets=closed(["path", "sha256"], path=_TEXT, sha256=SHA256),
+        # Android and iOS: the identity the player and the store see.
+        app=_APP,
+        # What turns the addresses of a native crash back into function names. It is kept beside the build, never in the package.
+        symbols=closed(["path", "bytes", "sha256", "libraries"], path=_TEXT, bytes=_COUNT, sha256=SHA256,
+                       libraries={"type": "array", "items": closed(["name", "buildId", "symbols"], name=_TEXT, buildId=_MAYBE,
+                                                                   symbols={"type": "boolean"})}),
         # The project's remote folders after the build; paths are relative to the project copy.
         remote=closed(["roots", "missing", "files"], roots=_PATHS, missing=_PATHS, files={"type": "array", "items": _FILE}),
     ),
@@ -120,7 +141,7 @@ SIZE_DOCUMENT = {
         # The platform's hard limits, with the documents they come from and when those were read.
         limits=closed(["values", "sources", "checked", "unit"], values=closed([], **{name: _COUNT for name in BUDGETS}),
                       sources={"type": "array", "items": _TEXT}, checked=_TEXT, unit=_TEXT),
-        partitions=closed(["main", "package", "startup", "remote"], main=_PART, package=_PART, startup=_PART, remote=_PART),
+        partitions=closed(["package"], main=_PART, package=_PART, startup=_PART, remote=_PART),
         # within / exceeded the hard limit, target_missed: within the limit but over the project's target,
         # not_checked: the build cannot tell (a web build has no main package yet).
         checks={"type": "array", "items": closed(
@@ -146,18 +167,37 @@ SMOKE_DOCUMENT = {
     **closed(
         ["contract", "status", "reasons", "contentSha256", "browser", "renderer", "viewport", "startSeconds", "heapBytes",
          "screenshots", "issues", "notVerified"],
+        # Android instead of browser and renderer: the device the game ran on, and its memory at the end.
+        device=closed(["serial", "model", "android", "abi"], serial=_TEXT, model=_TEXT, android=_TEXT, abi=_TEXT),
+        memoryBytes={"type": ["integer", "null"], "minimum": 0},
         contract={"const": SMOKE}, status={"enum": ["passed", "failed"]}, reasons={"type": "array", "items": _TEXT},
-        contentSha256=SHA256, browser=_TEXT, renderer=_MAYBE, viewport=_TEXT,
+        contentSha256=SHA256, browser=_MAYBE, renderer=_MAYBE, viewport=_TEXT,
         startSeconds={"type": ["number", "null"], "minimum": 0}, heapBytes={"type": ["integer", "null"], "minimum": 0},
         screenshots={"type": "array", "items": closed(["path", "sha256", "dominantShare"], path=_TEXT, sha256=SHA256,
                                                      dominantShare={"type": "number", "minimum": 0, "maximum": 1})},
         issues={"type": "array", "items": closed(["kind", "text", "count"], text=_TEXT, count=_COUNT,
-                                                kind={"enum": ["exception", "console", "dialog", "banner", "request"]})},
+                                                kind={"enum": ["exception", "console", "dialog", "banner", "request", "crash"]})},
         notVerified={"type": "array", "items": _TEXT},
+    ),
+}
+
+
+# Written by release-package. The signing key never appears, only the public certificate's fingerprint.
+PACKAGE_DOCUMENT = {
+    "$schema": SCHEMA,
+    "title": PACKAGE,
+    **closed(
+        ["contract", "createdUtc", "releaseId", "contentSha256", "commit", "app", "format", "signing", "packages", "warnings"],
+        contract={"const": PACKAGE}, createdUtc=_TEXT, releaseId=_TEXT, contentSha256=SHA256, commit=_MAYBE, app=_APP,
+        format={"enum": ["apk", "aab"]},
+        signing=closed(["mode", "certificateSha256"], mode={"enum": ["release", "test"]}, certificateSha256=SHA256),
+        packages={"type": "array", "minItems": 1, "items": closed(
+            ["channel", "path", "bytes", "sha256"], channel={"type": ["string", "null"]}, path=_TEXT, bytes=_COUNT, sha256=SHA256)},
+        warnings={"type": "array", "items": _TEXT},
     ),
 }
 
 
 def documents():
     return {CONFIG_FILE: CONFIG_DOCUMENT, MANIFEST_FILE: MANIFEST_DOCUMENT, SMOKE_FILE: SMOKE_DOCUMENT, ASSETS_FILE: ASSETS_DOCUMENT,
-            SIZE_FILE: SIZE_DOCUMENT}
+            SIZE_FILE: SIZE_DOCUMENT, PACKAGE_FILE: PACKAGE_DOCUMENT}

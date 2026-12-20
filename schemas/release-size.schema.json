@@ -30,7 +30,8 @@
     },
     "platform": {
       "enum": [
-        "weixin"
+        "weixin",
+        "googleplay"
       ]
     },
     "contentSha256": {
@@ -86,10 +87,7 @@
     "partitions": {
       "type": "object",
       "required": [
-        "main",
-        "package",
-        "startup",
-        "remote"
+        "package"
       ],
       "additionalProperties": false,
       "properties": {

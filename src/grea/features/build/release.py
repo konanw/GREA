@@ -1,10 +1,12 @@
-"""Release build commands: a web Player with a content identity, its sizes and budget, its browser check and the comparison of two builds."""
+"""Release build commands: a web, Android or iOS build with a content identity, its sizes and limits, its start check, the
+signed packages and the comparison of two builds."""
 
 import argparse
 import json
 from pathlib import Path
 
 from grea.contracts.command import Command, CommandResult, command_help
+from grea.contracts.release import PLATFORMS, TARGETS
 from grea.kernel.errors import DevelopmentError, fail
 
 
@@ -34,25 +36,57 @@ def seconds(minimum, maximum):
     return parse
 
 
+def number(minimum, maximum):
+    def parse(text):
+        value = int(text)
+        if not minimum <= value <= maximum:
+            raise argparse.ArgumentTypeError(f"expected {minimum}..{maximum}")
+        return value
+
+    parse.__name__ = "int"
+    return parse
+
+
 def _build(args):
     from grea.development.release.build import build
     from grea.features.workflow.flow_runner import announce
+
+    editor = _editor(args)
+    for scene in args.scene or ():
+        if not scene.startswith("Assets/") or not scene.endswith(".unity") or ".." in Path(scene).parts:
+            fail("RELEASE_SCENES", scene, "场景写工程内的路径，例如 Assets/Game/Scenes/Boot.unity。")
+    if args.package and args.platform != "android":
+        fail("RELEASE_PACKAGE_FORMAT", args.platform, "--package 只用于 Android。")
+    if args.platform == "web" and (args.app_version or args.build_number):
+        fail("RELEASE_VERSION", args.platform, "--app-version 和 --build-number 只用于 Android 和 iOS。")
+    return build(args.project, args.output, editor, scenes=args.scene or (), development=args.development,
+                 reuse_library=args.reuse_library, timeout=args.timeout, platform=args.platform, package=args.package or "apk",
+                 version=args.app_version, build_number=args.build_number, progress=announce), 0
+
+
+def _editor(args):
     from grea.features.workflow.editors import declared_editor, find_editor, missing_editor
 
     editor = declared_editor(args.editor_path) if args.editor_path else find_editor()
     if not editor:
         fail("EDITOR_MISSING", "--editor-path", missing_editor()["message"])
-    for scene in args.scene or ():
-        if not scene.startswith("Assets/") or not scene.endswith(".unity") or ".." in Path(scene).parts:
-            fail("RELEASE_SCENES", scene, "场景写工程内的路径，例如 Assets/Game/Scenes/Boot.unity。")
-    return build(args.project, args.output, editor, scenes=args.scene or (), development=args.development,
-                 reuse_library=args.reuse_library, timeout=args.timeout, progress=announce), 0
+    return editor
 
 
 def _smoke(args):
+    from grea.development.release.artifact import platform_of
     from grea.development.release.smoke import smoke
     from grea.host.browser import BrowserError, find_browser
 
+    if platform_of(args.build) == "android":
+        from grea.development.release.android_tools import find_adb
+        from grea.features.workflow.editors import find_editor
+
+        adb = args.adb_path or find_adb(find_editor())
+        if not adb or not Path(adb).is_file():
+            fail("ADB_MISSING", adb or "--adb-path", "没有找到 adb。安装 Android SDK Platform-Tools，或用 --adb-path 指定。")
+        result = smoke(args.build, seconds=args.seconds, adb=adb, device=args.device)
+        return result, 0 if result["status"] == "passed" else 1
     browser = args.browser_path or find_browser()
     if not browser or not Path(browser).is_file():
         fail("BROWSER_MISSING", browser or "--browser-path", "没有找到 Chrome、Edge 或 Chromium。安装其中一个，或用 --browser-path 指定。")
@@ -63,10 +97,20 @@ def _smoke(args):
     return result, 0 if result["status"] == "passed" else 1
 
 
-def _size(args):
-    from grea.development.release.size import size
+def _package(args):
+    from grea.development.release.package import package
+    from grea.features.workflow.flow_runner import announce
 
-    result = size(args.build, args.config, args.platform)
+    return package(args.build, args.output, _editor(args), channels=args.channel or (), test=args.test_signing, progress=announce), 0
+
+
+def _size(args):
+    from grea.development.release.artifact import platform_of
+    from grea.development.release.size import size
+    from grea.features.workflow.editors import declared_editor, find_editor
+
+    editor = declared_editor(args.editor_path) if args.editor_path else find_editor() if platform_of(args.build) == "android" else None
+    result = size(args.build, args.config, args.platform, editor)
     return result, {"within": 0, "exceeded": 1, "not_checked": 3}[result["verdict"]]
 
 
@@ -88,35 +132,63 @@ def release_commands():
     """Declared directly, so the historical stage CLIs gain no commands."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--project", required=True, help="Unity project; it is copied and never changed")
-    parser.add_argument("--platform", required=True, choices=["web"], help="Build target. web: a plain WebGL Player")
+    parser.add_argument("--platform", required=True, choices=list(TARGETS), help="Build target. web: a plain WebGL Player; android: an APK or AAB signed with a test key; ios: an Xcode project")
     parser.add_argument("--output", required=True, help="New directory for the Player, manifest, logs and project copy")
     parser.add_argument("--scene", action="append", metavar="ASSET", help="Scene to build, in order; default: Release/release.json, then the enabled scenes of the build settings")
+    parser.add_argument("--package", choices=["apk", "aab"], help="Android package format; default: apk. aab is for Google Play and cannot be installed directly")
+    parser.add_argument("--app-version", metavar="TEXT", help="Android and iOS version shown to players; default: the project's own")
+    parser.add_argument("--build-number", type=number(1, 2100000000), metavar="N", help="Android version code or iOS build number; every upload to a store needs a higher one. Default: the project's own")
     parser.add_argument("--development", action="store_true", help="Development build with readable function names, for finding a fault")
     parser.add_argument("--reuse-library", action="store_true", help="Start from a copy of the project's Library to save the import time; close the project in Unity first")
     parser.add_argument("--editor-path", help="Unity Editor executable; default: the installed supported version")
     parser.add_argument("--timeout", type=seconds(60, 86400), default=7200, help="Limit for the Unity run in seconds")
-    command_help(parser, conditions=("The Editor needs its WebGL module. Git LFS files must be downloaded.",),
-                 inputs=("A Unity project, optionally with Release/release.json (release-config.schema.json): scenes, viewport, contentBuild, extraInputs, budget, startupData and remote.",),
-                 effects=("Writes only the output directory and starts Unity on a copy of the project. The copy with its Library stays there; delete it when it is no longer needed.",),
-                 next_steps=("Run grea build release-smoke: a successful Unity build may still not start.",))
-    yield Command("build", "release-build", ("release-build",), parser, {}, "Build a WebGL Player from a copy of a Unity project "
-                  "and record its source, tools, sizes, packed assets and content identity.", outcome(_build))
+    command_help(parser, conditions=("The Editor needs the module of the platform; for Android with its SDK, NDK and OpenJDK. "
+                                     "Git LFS files must be downloaded.",),
+                 inputs=("A Unity project, optionally with Release/release.json (release-config.schema.json): scenes, viewport, contentBuild, extraInputs, budget, startupData, remote, applicationId and androidArchitectures.",),
+                 effects=("Writes only the output directory and starts Unity on a copy of the project. The copy with its Library stays there; delete it when it is no longer needed.",
+                          "Android: Gradle's downloads and the test key are kept in GREA's folder. The symbols for native crashes go to symbols/."),
+                 next_steps=("Web and APK: run grea build release-smoke, a successful Unity build may still not start.",
+                             "Android: sign for release with grea build release-package.",
+                             "iOS: open player/xcode in Xcode to sign, archive and export the app; GREA does not do this yet."))
+    yield Command("build", "release-build", ("release-build",), parser, {}, "Build a WebGL Player, an Android package or an Xcode "
+                  "project from a copy of a Unity project and record its source, tools, sizes, packed assets and content identity.", outcome(_build))
 
     parser = argparse.ArgumentParser()
     parser.add_argument("--build", required=True, help="Output directory of release-build")
     parser.add_argument("--viewport", help="Canvas size, e.g. 750x1334; default: the project's release settings, then 750x1334")
     parser.add_argument("--seconds", type=seconds(5, 3600), default=20, help="How long to watch the game after it has loaded")
-    parser.add_argument("--start-timeout", type=seconds(10, 3600), default=180, help="Limit for loading in seconds")
-    parser.add_argument("--browser-path", help="Chrome, Edge or Chromium executable; default: an installed one")
-    command_help(parser, conditions=("Passes only when the game loads, reports no problem and both screenshots show a picture.",),
-                 effects=("Starts an own headless browser and a local server, and ends both. Writes smoke/attempt-N below the build.",),
+    parser.add_argument("--start-timeout", type=seconds(10, 3600), default=180, help="Web: limit for loading in seconds")
+    parser.add_argument("--browser-path", help="Web: Chrome, Edge or Chromium executable; default: an installed one")
+    parser.add_argument("--device", metavar="SERIAL", help="Android, required: the device or emulator to use, as adb devices lists it")
+    parser.add_argument("--adb-path", help="Android: adb executable; default: the one of the installed Android SDK, then the Editor's")
+    command_help(parser, conditions=("Passes only when the game loads, keeps running, reports no problem and both screenshots show a picture.",
+                                     "Android needs an APK build. A device that already has the game is refused, so no saved game is lost."),
+                 effects=("Web: starts an own headless browser and a local server, and ends both. Android: installs the game on the named "
+                          "device, clears the device log, and removes the game again. Writes smoke/attempt-N below the build.",),
                  next_steps=("Read smoke.json and the screenshots. Use release-build --development for readable stack traces.",))
-    yield Command("build", "release-smoke", ("release-smoke",), parser, {}, "Start a web build in a headless browser and check loading, "
-                  "errors and the picture. It proves nothing about a mini-game platform or a device.", outcome(_smoke))
+    yield Command("build", "release-smoke", ("release-smoke",), parser, {}, "Start a web build in a headless browser, or an APK on one "
+                  "named Android device or emulator, and check loading, errors and the picture. It proves nothing about a mini-game "
+                  "platform or other devices.", outcome(_smoke))
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--build", required=True, help="Output directory of release-build --platform android")
+    parser.add_argument("--output", required=True, help="New directory for the signed packages and release-package.json")
+    parser.add_argument("--channel", action="append", metavar="NAME", help="Distribution channel; repeat it for one package per channel. "
+                        "The game reads it from StreamingAssets/grea-channel.json")
+    parser.add_argument("--test-signing", action="store_true", help="Sign with the test key of this machine instead of the release key")
+    parser.add_argument("--editor-path", help="Unity Editor executable whose Android tools are used; default: the installed supported version")
+    command_help(parser, conditions=("The release key is read from GREA_ANDROID_KEYSTORE (path), GREA_ANDROID_KEYSTORE_PASSWORD, "
+                                     "GREA_ANDROID_KEY_ALIAS and, when it differs, GREA_ANDROID_KEY_PASSWORD. No value is printed or stored.",
+                                     "A development build or Unity's default application id is refused for release signing."),
+                 effects=("Only reads the build and writes the output directory. All channels contain the same code and data.",),
+                 next_steps=("Keep release-package.json with the symbols of the build: it names the certificate and every package.",))
+    yield Command("build", "release-package", ("release-package",), parser, {}, "Sign an Android build with the release key, once per "
+                  "distribution channel, and verify and record the signed packages.", outcome(_package))
 
     parser = argparse.ArgumentParser()
     parser.add_argument("--build", required=True, help="Output directory of release-build")
-    parser.add_argument("--platform", choices=["weixin"], default="weixin", help="Platform whose hard package limits apply")
+    parser.add_argument("--platform", choices=list(PLATFORMS), help="Platform whose hard package limits apply; default: weixin for a web build, googleplay for Android")
+    parser.add_argument("--editor-path", help="Unity Editor whose bundletool measures an AAB; default: the installed supported version")
     parser.add_argument("--config", help="Release settings with the project's targets; default: the Release/release.json the build used")
     command_help(parser, conditions=("The platform's hard limits are built in, with their source and date. Targets are main, "
                                      "package and startup in Release/release.json, as bytes or e.g. 3.5MiB; missing one only "
@@ -125,7 +197,7 @@ def release_commands():
                           "limits; 1: over one; 3: no hard limit could be measured (not_checked).",),
                  next_steps=("Over a limit: shrink the named file or asset. A target can be changed in the project, or given "
                              "with --config without a new build.",))
-    yield Command("build", "release-size", ("release-size",), parser, {}, "Report a web build's sizes by partition and the largest "
+    yield Command("build", "release-size", ("release-size",), parser, {}, "Report the sizes of a web or Android build by partition and the largest "
                   "assets with the scenes that use them, and check them against the platform's hard limits and the project's "
                   "targets.", outcome(_size))
 
