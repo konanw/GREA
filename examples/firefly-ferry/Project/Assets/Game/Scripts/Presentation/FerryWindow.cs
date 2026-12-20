@@ -34,6 +34,7 @@ namespace Ferry.Presentation
             var rect = (RectTransform)transform;
             rect.anchorMin = Vector2.zero; rect.anchorMax = Vector2.one; rect.offsetMin = rect.offsetMax = Vector2.zero; rect.localScale = Vector3.one;
             if (!built) { built = true; Build(); }
+            if (Id != WindowName.Home) App.Guide.Hide();     // It points at something behind this window.
             App.Session.Changed += Again;
             App.Labels.Reloaded += Again;
             Again();

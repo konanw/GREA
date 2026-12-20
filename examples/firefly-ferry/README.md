@@ -85,7 +85,7 @@ uv run python examples/firefly-ferry/create.py --output outputs/firefly-ferry
 
 联网版的图片、声音、文字、配置和窗口都在资源包里，安装包自带一份。游戏启动时用最多 3 秒询问内容服务器，有新版本就下载，显示大小和进度，玩家可以选“先进游戏”。断网、下载中断时用手里的内容；新内容连续 3 次进不去，第 4 次启动自动退回上一个能用的版本。代码不在更新范围内。
 
-先按 `docs/使用指南.md` 的“构建 Android 和 iOS”构建一个安装包，再发布一个新版本：
+先按下面的“Android”构建安装包，再发布新版本：
 
 1. 内容服务器的地址写在 `Assets/Game/Editor/Updates/updates.json` 的 `server`，构建安装包之前填好。默认是本机的 8124 端口。
 2. 安装包自带的内容作为第一个版本发布，给全部玩家：
@@ -105,7 +105,7 @@ uv run python examples/firefly-ferry/create.py --output outputs/firefly-ferry
 
 5. 把 `outputs/ferry-content` 放到静态服务器。在本机试时运行 `python3 -m http.server 8124 --directory outputs/ferry-content`。
 
-`--project` 用来核对代码：内容引用的脚本必须和安装包里的一致，不一致会拒绝发布。完整演练见验收脚本的 `content` 一段。
+`--project` 用来核对代码：内容引用的脚本必须和安装包里的一致，不一致会拒绝发布。完整演练见验收脚本的 `content` 和 `android` 两段。
 
 ## 联网
 
@@ -126,6 +126,20 @@ uv run python examples/firefly-ferry/serve.py --project outputs/ferry-online
 
 改了 `ferry.proto` 之后运行 `Server/api/generate.sh`。
 
+## Android
+
+先用 Unity 打开一次联网版工程再构建。Unity 会写出 `Packages/packages-lock.json`，缺了它，以后发布内容时会被当成代码有变化而拒绝。
+
+```sh
+uv run grea build release-build --project outputs/ferry-online --platform android --app-version 1.0.0 --build-number 1 --output outputs/ferry-apk
+uv run grea build release-size --build outputs/ferry-apk
+uv run grea build release-smoke --build outputs/ferry-apk --device emulator-5554
+```
+
+加 `--package aab` 得到上架用的 AAB。单机版工程也可以这样构建。包名和体积目标在工程的 `Release/release.json`，签名见 `docs/使用指南.md` 的“签名和渠道包”。
+
+正式包里没有测试渠道，所以不显示付费商品和广告。想在手机上试联网，把 `serve.py` 给出的内容存成 `LocalServer.json`，放进游戏的数据目录，并用 `adb reverse` 转发端口，做法见 [`acceptance_android.py`](acceptance_android.py)。
+
 ## 测试
 
 | 测什么 | 命令 | 需要 |
@@ -134,9 +148,10 @@ uv run python examples/firefly-ferry/serve.py --project outputs/ferry-online
 | 某个养成状态在各关的通关率 | `uv run grea qa battle-simulate --project examples/firefly-ferry/Project --spec Tools/Battle/battle.json --output outputs/ferry-battles` | .NET 8 |
 | 规则、养成、存档、窗口绑定 | Unity 的 Test Runner，EditMode，程序集 `Ferry.Tests` | Unity |
 | 从空账号打到第 10 关，重新启动核对存档，再打一次无尽模式；以及各种付款和广告结果 | `uv run python examples/firefly-ferry/acceptance.py --output outputs/ferry-acceptance --only single purchase` | macOS、Unity |
-| 登录、两台设备的存档冲突、服务端订单、重复付款、排行榜、断网、重启 | 同上，`--only online` | macOS、Unity、Go，第一次要联网 |
-| 服务端的规则 | 在 `examples/firefly-ferry/Server` 运行 `go test ./...` | Go，第一次要联网 |
 | 内容更新、按比例放量、下载中断、断网、坏内容自动退回 | 同上，`--only content` | macOS、Unity，第一次要联网 |
+| 登录、两台设备的存档冲突、服务端订单、重复付款、排行榜、断网、重启 | 同上，`--only online` | macOS、Unity、Go，第一次要联网 |
+| 出 APK 和 AAB，在设备上打一局、重启、更新和撤回内容、登录并上传存档 | 同上，`--only android --device emulator-5554` | Unity 的 Android 模块，屏幕为 750×1334 的设备或模拟器 |
+| 服务端的规则 | 在 `examples/firefly-ferry/Server` 运行 `go test ./...` | Go，第一次要联网 |
 
 验收脚本先构建后台测试包，再用虚拟指针点界面，不占用鼠标和窗口焦点。战斗以 10 倍速进行，走位和放技能由 `FerryPilot` 决定，其余都是真实点击。每个界面的截图在输出目录里。用 `--only` 可以只跑一部分，例如 `--only single`，各部分的内容见 `acceptance.py` 开头。
 

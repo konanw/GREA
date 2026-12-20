@@ -139,7 +139,7 @@ namespace Ferry.Cloud
             }
             catch (Exception error)
             {
-                bool away = Away(error); if (!away) Debug.LogWarning("Cloud: " + error.Message);
+                bool away = Away(error); Debug.LogWarning("Cloud: " + error.GetType().Name + ": " + error.Message);
                 Set(!Enabled ? CloudState.Off : before == CloudState.Choice ? before : away ? CloudState.Offline : CloudState.Refused);
             }
             finally { working = false; }

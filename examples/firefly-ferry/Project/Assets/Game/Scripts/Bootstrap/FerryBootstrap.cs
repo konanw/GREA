@@ -19,23 +19,26 @@ namespace Ferry
         public App App { get; private set; }
         float nextCheck, nextSync; string folder; PlayerStore saves;
 
-        // Where this device keeps the game's files. A test that starts the game twice names the folder, to find it again.
+        // Where this device keeps the game's files. A test names a folder of its own.
         public static string Home
         {
             get
             {
-#if FERRY_QA
+#if FERRY_QA || UNITY_EDITOR
                 if (Environment.GetEnvironmentVariable("FERRY_HOME") is string home && home.Length > 0) return home;
 #endif
                 return Application.persistentDataPath;
             }
         }
 
+        // A file of its own for everything that is kept; the Editor has another set than the game that is installed on this machine.
+        FileSaveStore Saved(string name) => new FileSaveStore(folder, name, name + "-editor", Application.isEditor);
+
         async void Start()
         {
             Application.targetFrameRate = 60;
             folder = Path.Combine(Home, "save");
-            saves = new PlayerStore(new FileSaveStore(folder, "player", "qa", Application.isEditor));
+            saves = new PlayerStore(Saved("player"));
             IContent source = content; string version = "", news = null; Action confirm = null;
             try
             {
@@ -43,7 +46,7 @@ namespace Ferry
                 if (!content)
                 {
                     loading.Begin(StartLanguage());
-                    var found = await Updates.ContentUpdates.Load(Settings(), new KeyValueStore(new FileSaveStore(folder, "content", "qa", false)), loading);
+                    var found = await Updates.ContentUpdates.Load(Settings(), new KeyValueStore(Saved("content")), loading);
                     source = found.Index; version = found.Version; confirm = found.Confirm;
                     news = found.What == Updates.ContentUpdates.News.Later ? "update.later" : found.What == Updates.ContentUpdates.News.Broken ? "update.broken" : null;
                 }
@@ -100,7 +103,7 @@ namespace Ferry
             var overlay = Instantiate(source.Window("Overlay"), overLayer).GetComponent<Overlay>();
             var app = new App { Content = source, Platform = platform, Sounds = new Sounds(source), Toast = overlay.toast, Guide = overlay.guide, Version = Application.version };
             app.Session = new GameSession(tables, saves, new SystemClock(), PlayerStore.Copy);
-            var orders = new KeyValueStore(new FileSaveStore(folder, "orders", "orders-editor", Application.isEditor));
+            var orders = new KeyValueStore(Saved("orders"));
             var store = new Store(app.Session, platform, orders, test != null);
             var local = new LocalOrders(simulated, orders, tables.All.Store);
             store.Use(local);
@@ -111,7 +114,7 @@ namespace Ferry
                 simulated.LoginProvider = "companion"; simulated.LoginCode = server.credential; simulated.LoginAccount = server.account.Length > 0 ? server.account : "ferryman";
                 // The channel tells the server about a payment, whatever becomes of the game meanwhile.
                 simulated.Paid += (request, receipt) => Tell(server.channel, request);
-                var account = new Cloud.CloudAccount(server.url, app.Session, platform, simulated, new SystemClock(), new KeyValueStore(new FileSaveStore(folder, "cloud", "cloud-editor", Application.isEditor)), new FileSaveStore(folder, "player-backup", "player-backup-editor", Application.isEditor));
+                var account = new Cloud.CloudAccount(server.url, app.Session, platform, simulated, new SystemClock(), new KeyValueStore(Saved("cloud")), Saved("player-backup"));
                 app.Cloud = account; bool? used = null; var seen = CloudState.Off;
                 void Follow()
                 {

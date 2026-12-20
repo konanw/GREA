@@ -444,7 +444,7 @@ Tests simulate clicks inside the game, so they do not take your mouse or window 
 
    `--rerun` runs failed cases again and separates occasional failures from constant ones. `--workers` runs several games at the same time.
 
-   You do not need a real platform SDK to test purchases, ads and login. If the project uses the framework's platform adapter, a `platform` section in a step can cancel a payment, let it time out or cut the network after it. See [`purchase.json`](../../examples/qa/purchase.json) for an example and [the platform SDK adapter](../../plugin/skills/grea-develop/references/平台SDK适配层.md) for the setup.
+   You do not need a real platform SDK to test purchases, ads and login. If the project uses the framework's platform adapter, a `platform` section in a step can cancel a payment, let it time out or cut the network after it. See [`purchase.json`](../../examples/qa/purchase.json) for an example and [the platform SDK adapter](../../plugin/skills/grea-develop/references/平台SDK适配层.md) for the setup. [Firefly Ferry](../../examples/firefly-ferry/README.md) (in Chinese) shows how a complete game handles every way a payment or an ad can end.
 
 4. **Read the results.** `grea qa report` combines several runs, `grea qa text-audit` finds untranslated IDs and placeholders, and `grea qa captures-compare` compares the screenshots of two runs.
 
@@ -633,7 +633,7 @@ uv run grea build content-rollback --store ./content --platform android --channe
 - **Upload order**: `files/` and `releases/` first, `channels/` last. The CDN must not cache the files in `channels/`. It can keep all others for a long time.
 - `content-diff` shows how much players download between two versions, and `--archive` packs those files into one ZIP. `content-status --verify` shows every channel and checks every file.
 
-In the game, `ContentRollout` from the Unity framework package decides which version to use. See [the framework's description](../../tools/unity/framework/packages/com.grea.framework/README.md). If a new version keeps the game from starting several times in a row, the game returns to the last version that worked. A complete example with a rehearsal script is [here](../../tools/unity/fixtures/content-rollout/README.md).
+In the game, `ContentRollout` from the Unity framework package decides which version to use. See [the framework's description](../../tools/unity/framework/packages/com.grea.framework/README.md). If a new version keeps the game from starting several times in a row, the game returns to the last version that worked. With YooAsset, set `CopyBuiltinPackageManifest` on the built-in file system; without it, the first start after installation fails when there is no network. [Firefly Ferry](../../examples/firefly-ferry/README.md) (in Chinese) shows this in a complete game, and a rehearsal script is [here](../../tools/unity/fixtures/content-rollout/README.md).
 
 Only Android and iOS apps are supported, and iOS has not been checked on a device. Code updates are not part of this.
 
@@ -684,7 +684,7 @@ The server owns the orders: the client creates one, the channel's callback or a 
 "billing": {"provider": {"type": "sandbox", "keyFile": "sandbox.key"}, "expireAfter": "24h", "reconcileEvery": "30s"}
 ```
 
-The built-in `sandbox` is for development only, and there is no real channel yet. An order paid twice is delivered once, and the extra payment is recorded as due for a refund. A payment whose amount or currency differs from the order is not delivered and is recorded the same way. The rules are in [orders and payment callbacks](../../plugin/skills/grea-develop/references/服务器命令事务与回执.md#订单与支付回调).
+[Firefly Ferry](../../examples/firefly-ferry/README.md) (in Chinese) is a complete example with login, cloud saves, orders and a ranking. The built-in `sandbox` is for development only, and there is no real channel yet. An order paid twice is delivered once, and the extra payment is recorded as due for a refund. A payment whose amount or currency differs from the order is not delivered and is recorded the same way. The rules are in [orders and payment callbacks](../../plugin/skills/grea-develop/references/服务器命令事务与回执.md#订单与支付回调).
 
 Read [the Go server framework](../../plugin/skills/grea-develop/references/Go服务端六服框架.md) for development, and the [framework README](../../tools/server-go/framework/README.md) for its source code.
 

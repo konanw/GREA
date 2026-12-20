@@ -77,7 +77,7 @@ def main():
     # The server ends when its input closes, so it cannot outlive this program.
     server = subprocess.Popen([str(program), 'companion', '-bundle', str(bundle(data / 'bundle')), '-data', str(data), '-watch-stdin'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding='utf-8')
     signal.signal(signal.SIGTERM, lambda *_: server.stdin.close())
-    note = args.project / 'LocalServer.json' if args.project else None
+    note, written = args.project / 'LocalServer.json' if args.project else None, False
     try:
         for line in server.stdout:
             if not line.startswith(READY):
@@ -86,6 +86,7 @@ def main():
             ready = dict(url=facts['url'], credential=(data / 'companion.credential').read_text().strip(), account='', channel=channel(facts['url'], (data / 'sandbox.key').read_bytes().strip()))
             if note:
                 note.write_text(json.dumps(ready) + '\n', encoding='utf-8', newline='\n')
+                written = True
                 print(f'The server runs at {facts["url"]}. Press Play in Unity and go online with the cloud on the main screen. Ctrl+C ends the server.', flush=True)
             else:
                 print(READY + json.dumps(ready), flush=True)
@@ -94,7 +95,7 @@ def main():
         server.stdin.close()
         server.wait()
     finally:
-        if note:
+        if written:
             note.unlink(missing_ok=True)
 
 
