@@ -15,27 +15,79 @@ namespace Ferry
     // Puts the game together: content, texts, save, platform, sounds and windows. The only place that knows every layer.
     public sealed class FerryBootstrap : MonoBehaviour
     {
-        public ContentIndex content; public RectTransform windowLayer; public Toast toast; public Guide guide; public Text failure;
+        public ContentIndex content; public ContentSettings updates = new ContentSettings(); public RectTransform windowLayer, overLayer; public LoadingView loading; public Text failure;
         public App App { get; private set; }
-        float nextCheck;
+        float nextCheck; string folder; PlayerStore saves;
 
-        void Start()
+        // Where this device keeps the game's files. A test that starts the game twice names the folder, to find it again.
+        public static string Home
         {
-            Application.targetFrameRate = 60;
-            try { App = Compose(); }
-            catch (Exception error)
+            get
             {
-                // Nothing was written: the player keeps the file as it is.
-                Debug.LogException(error);
-                failure.gameObject.SetActive(true);
-                return;
+#if FERRY_QA
+                if (Environment.GetEnvironmentVariable("FERRY_HOME") is string home && home.Length > 0) return home;
+#endif
+                return Application.persistentDataPath;
             }
-            App.Open(WindowName.Home);
         }
 
-        App Compose()
+        async void Start()
         {
-            IContent source = content;
+            Application.targetFrameRate = 60;
+            folder = Path.Combine(Home, "save");
+            saves = new PlayerStore(new FileSaveStore(folder, "player", "qa", Application.isEditor));
+            IContent source = content; string version = "", news = null; Action confirm = null;
+            try
+            {
+#if FERRY_UPDATES
+                if (!content)
+                {
+                    loading.Begin(StartLanguage());
+                    var found = await Updates.ContentUpdates.Load(Settings(), new KeyValueStore(new FileSaveStore(folder, "content", "qa", false)), loading);
+                    source = found.Index; version = found.Version; confirm = found.Confirm;
+                    news = found.What == Updates.ContentUpdates.News.Later ? "update.later" : found.What == Updates.ContentUpdates.News.Broken ? "update.broken" : null;
+                }
+#else
+                await System.Threading.Tasks.Task.CompletedTask;
+#endif
+                App = Compose(source);
+            }
+            catch (Exception error)
+            {
+                // Nothing was written: the player keeps the save as it is, and broken content is given up after a few starts.
+                Debug.LogException(error);
+                loading.gameObject.SetActive(false); failure.gameObject.SetActive(true);
+                return;
+            }
+            App.ContentVersion = version;
+            App.Open(WindowName.Home);
+            loading.gameObject.SetActive(false);
+            confirm?.Invoke();
+            if (news != null) App.Toast.Show(App.T(news));
+        }
+
+#if FERRY_UPDATES
+        ContentSettings Settings()
+        {
+#if FERRY_QA
+            if (Environment.GetEnvironmentVariable("FERRY_CONTENT_SERVER") is string server && server.Length > 0) updates.server = server;
+#endif
+            return updates;
+        }
+
+        // Before there is an account: the language of the save when it can be read, else that of the device.
+        string StartLanguage()
+        {
+            string saved = null;
+            try { saved = saves.Load()?.settings.language; } catch (Exception) { }
+            return string.IsNullOrEmpty(saved) ? DeviceLanguage : saved;
+        }
+#endif
+
+        static string DeviceLanguage => Application.systemLanguage == SystemLanguage.Chinese || Application.systemLanguage == SystemLanguage.ChineseSimplified || Application.systemLanguage == SystemLanguage.ChineseTraditional ? "zh" : "en";
+
+        App Compose(IContent source)
+        {
             var tables = new GameTables(GameTables.Names.ToDictionary(name => name, name => source.Text("Config/" + name)));
             var simulated = new SimulatedPlatform();
             PlatformSimulation.Use(simulated);
@@ -45,18 +97,17 @@ namespace Ferry
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || FERRY_QA
             platform = test = new TestChannel(simulated, platform);
 #endif
-            var folder = Path.Combine(Application.persistentDataPath, "save");
-            var save = new FileSaveStore(folder, "player", "qa", Application.isEditor);
-            var app = new App { Content = source, Platform = platform, Sounds = new Sounds(source), Toast = toast, Guide = guide, Version = Application.version };
-            app.Session = new GameSession(tables, new PlayerStore(save), new SystemClock(), PlayerStore.Copy);
+            var overlay = Instantiate(source.Window("Overlay"), overLayer).GetComponent<Overlay>();
+            var app = new App { Content = source, Platform = platform, Sounds = new Sounds(source), Toast = overlay.toast, Guide = overlay.guide, Version = Application.version };
+            app.Session = new GameSession(tables, saves, new SystemClock(), PlayerStore.Copy);
             var orders = new KeyValueStore(new FileSaveStore(folder, "orders", "orders-editor", Application.isEditor));
             var store = new Store(app.Session, platform, orders, test != null);
-            store.Use(new LocalOrders(simulated, orders, tables.All.Store));
+            var local = new LocalOrders(simulated, orders, tables.All.Store);
+            store.Use(local);
             app.Offers = new Offers(app, store);
             if (test != null) test.Ask = ChannelWindow.Asking(app);
             app.Labels = new Localization(new[] { "zh", "en" }, language => source.Text("Labels/" + language));
-            bool chinese = Application.systemLanguage == SystemLanguage.Chinese || Application.systemLanguage == SystemLanguage.ChineseSimplified || Application.systemLanguage == SystemLanguage.ChineseTraditional;
-            app.Labels.SetLanguage(app.Labels.ResolveStartLanguage(app.Session.State.settings.language, -1, chinese ? "zh" : "en"));
+            app.Labels.SetLanguage(app.Labels.ResolveStartLanguage(app.Session.State.settings.language, -1, DeviceLanguage));
             app.Labels.Reload();
             app.Sounds.SetVolumes(app.Session.State.settings.music, app.Session.State.settings.effects);
             FerryWindows.Register(app, source, windowLayer);

@@ -20,7 +20,7 @@ namespace Ferry.Presentation
 
         protected override void Refresh()
         {
-            version.text = App.T("settings.version", App.Version);
+            version.text = App.T("settings.version", App.Version) + (App.ContentVersion.Length > 0 ? "   " + App.T("settings.content", App.ContentVersion) : "");
             chinese.image.color = App.Labels.Language == "zh" ? Color.white : new Color(.62f, .6f, .72f); english.image.color = App.Labels.Language == "en" ? Color.white : new Color(.62f, .6f, .72f);
         }
     }

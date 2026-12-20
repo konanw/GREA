@@ -15,7 +15,8 @@ namespace Ferry.Tests
     sealed class FerrySteps : GreaStepExtension
     {
         App found;
-        App App => found ??= UnityEngine.Object.FindFirstObjectByType<FerryBootstrap>()?.App;
+        static FerryBootstrap Boot => UnityEngine.Object.FindFirstObjectByType<FerryBootstrap>();
+        App App => found ??= Boot?.App;
         PlayerState State => App?.Session.State;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -31,8 +32,8 @@ namespace Ferry.Tests
 
         // ---- windows ----
 
-        // "Toast" is the short message while it is seen.
-        public override GameObject ResolveRoot(string name) => name == "Toast" ? (App != null && App.Toast.group.alpha > .3f ? App.Toast.gameObject : null) : Windows().FirstOrDefault(one => one.name.StartsWith(name + "_", StringComparison.Ordinal) && one.name.EndsWith("_OPEN", StringComparison.Ordinal));
+        // "Toast" is the short message while it is seen, "Failure" the words of a game that could not start.
+        public override GameObject ResolveRoot(string name) => name == "Failure" ? Boot.failure.gameObject.activeInHierarchy ? Boot.failure.gameObject : null : name == "Toast" ? (App != null && App.Toast.group.alpha > .3f ? App.Toast.gameObject : null) : Windows().FirstOrDefault(one => one.name.StartsWith(name + "_", StringComparison.Ordinal) && one.name.EndsWith("_OPEN", StringComparison.Ordinal));
 
         IEnumerable<GameObject> Windows()
         {
@@ -86,7 +87,7 @@ namespace Ferry.Tests
 
         public override string ProgressToken() => App == null ? "" : State.battles + "/" + State.LevelsWon + "/" + State.coins + "/" + State.crew.Sum(one => one.level) + "/" + Battle?.Battle?.Tick / 100;
         public override string StateSummary() => App == null ? "starting" : "level=" + State.LevelsWon + " battles=" + State.battles + " coins=" + State.coins + " parts=" + State.parts + " lamp=" + State.lamp + " hull=" + State.hull + " deck=" + State.deck + " crew=" + string.Join(",", State.crew.Select(one => one.id + ":" + one.level));
-        public override bool StartupPending() => App == null;
+        public override bool StartupPending() => App == null && !Boot.failure.gameObject.activeInHierarchy;
 
         // ---- playing ----
 

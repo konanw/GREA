@@ -4,7 +4,8 @@ using UnityEngine;
 
 namespace Ferry.Services
 {
-    // The one place the game gets its pictures, sounds, texts and windows from, by key. Phase 2 can put downloaded content behind the same interface.
+    // The one place the game gets its pictures, sounds, texts and windows from, by key. ContentIndex is all of it at once: from the
+    // scene in a project without updates, from downloaded bundles with them (Ferry.Updates).
     public interface IContent
     {
         Sprite Picture(string key);         // "Mists/wisp": folder and file name below Content/Images.

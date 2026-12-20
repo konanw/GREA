@@ -1,0 +1,8 @@
+{
+  "id": "content-new",
+  "phase": "read",
+  "startupWait": 60,
+  "steps": [
+    {"root": "HomeWindow", "label": "新内容：图片、文字都换了", "assertSeconds": 40, "text": ["启航"], "captureViewport": true}
+  ]
+}

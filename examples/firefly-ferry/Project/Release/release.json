@@ -1,0 +1,5 @@
+{
+ "contract": "grea-release-config/1",
+ "applicationId": "org.grea.samples.fireflyferry",
+ "budget": {"package": 60000000}
+}

@@ -1,0 +1,8 @@
+{
+  "id": "content-fails",
+  "phase": "read",
+  "startupWait": 60,
+  "steps": [
+    {"root": "Failure", "label": "内容坏了，游戏说明原因，存档不动", "assertSeconds": 60, "text": ["存档没有改动"], "captureViewport": true}
+  ]
+}
