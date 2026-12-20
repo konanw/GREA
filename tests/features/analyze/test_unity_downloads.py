@@ -114,12 +114,31 @@ class Tuanjie(Folder):
         raw += struct.pack("<i", width * height * 4) + b"\xff\x00\x00\xff" * (width * height)
         return raw + bytes(16 + 24)                            # no streamed data, and six fields more
 
+    def test_every_texture_gets_the_layout_that_fits_it(self):
+        try:
+            import UnityPy  # noqa: F401
+        except ImportError:
+            self.skipTest("UnityPy is not installed")
+        from grea.features.analyze import unity_editions
+        from grea.recovery.unity.unity_source_formats import load
+
+        def plain(name, tail):
+            raw = samples.unity_string(name) + struct.pack("<8i", 4, 0, 8, 4, 128, 0, 4, 1) + bytes(8) + struct.pack("<2i", 1, 2)
+            raw += struct.pack("<2if3i", 1, 1, 0, 1, 1, 1) + struct.pack("<3i", 6, 1, 0)
+            return raw + struct.pack("<i", 128) + bytes(128) + bytes(16 + tail)
+
+        # One file holds textures as the edition writes them and others that a tool wrote in Unity's own layout.
+        file = samples.serialized([(1, 28, plain("own", 0), -1), (2, 28, plain("added", 24), -1)], unity="2021.3.33f1c1", platform=20)
+        opened = load(samples.unityfs([("CAB-a", file, 4)], unity="2021.3.33f1c1")).assets[0]
+        unity_editions.apply(opened)
+        self.assertEqual([opened.objects[id].read_typetree()["m_Name"] for id in (1, 2)], ["own", "added"])
+
     def test_textures_and_names(self):
         try:
             import UnityPy  # noqa: F401
         except ImportError:
             self.skipTest("UnityPy is not installed")
-        from grea.features.analyze import unity_content, unity_tuanjie
+        from grea.features.analyze import unity_content, unity_editions
         from grea.features.analyze.package_reader import Package
         from grea.features.analyze.scan import Scan
         from grea.recovery.unity.unity_source_formats import load
@@ -129,7 +148,7 @@ class Tuanjie(Folder):
             file = samples.serialized([(1, 28, self.texture("gem", 8, 4), -1), (2, 1, window, -1)], unity=version, platform=20)
             raw = samples.unityfs([("CAB-ui", file, 4)], unity=version)
             opened = load(raw).assets[0]
-            unity_tuanjie.apply(opened)
+            unity_editions.apply(opened)
             if found:
                 self.assertEqual(opened.objects[2].read_typetree()["m_Name"], "ShopWindow")
             else:

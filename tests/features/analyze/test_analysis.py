@@ -230,10 +230,12 @@ class Packages(unittest.TestCase):
         document = self.scan(samples.unity_minigame(self.root / "game", damaged=True))
         self.assertIn("UNITY_FILES_UNREAD", [row["code"] for row in document["followUps"]])
         self.assertEqual((document["engine"]["version"], document["engine"]["basis"]), ("2022.3.16f1", "fact"))
-        for id in ("scene", "image", "prefab", "spine"):
+        prefab = metric(document, "prefab")
+        self.assertEqual((prefab["count"], prefab["basis"], prefab["confidence"]), (1, "estimate", "medium"))
+        self.assertIn("没有读出", prefab["method"])
+        for id in ("scene", "image", "spine"):  # nothing in the files that were read, which does not mean none
             row = metric(document, id)
-            self.assertEqual((row["basis"], row["confidence"]), ("estimate", "medium"), id)
-            self.assertIn("没有读出", row["method"])
+            self.assertEqual((row["count"], row["basis"], row["reason"]["code"]), (None, "unknown", "UNITY_FILES_UNREAD"), id)
 
     def test_loose_files_of_unity_6000_7_are_recognised(self):
         from grea.features.analyze.scan import _serialized_head

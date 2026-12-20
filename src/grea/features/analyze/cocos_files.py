@@ -45,6 +45,8 @@ def configs(members):
 
 def _instances(document):
     """(root class, instances) of one import document or pack section."""
+    if isinstance(document, dict) and isinstance(document.get("document"), list):
+        document = document["document"]  # an asset kept in the editor's form, below its version
     if isinstance(document, list) and document and isinstance(document[0], dict) and "__type__" in document[0]:
         return document[0]["__type__"], document  # editor-style serialization
     if isinstance(document, dict) and "__type__" in document:
