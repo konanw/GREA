@@ -1,0 +1,1 @@
+{"name": "BattleFixture.Editor", "references": ["BattleFixture.View"], "includePlatforms": ["Editor"]}

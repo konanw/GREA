@@ -1215,6 +1215,8 @@ Re-check one item after a manual fix and merge it when every check passes.
 
 | 动作 | 必需参数 | 可选参数 |
 |---|---|---|
+| `battle-replay` | `--project` `--spec` `--record` | `--output` `--timeout` |
+| `battle-simulate` | `--project` `--spec` `--output` | `--profile…` `--level…` `--battles` `--seed` `--jobs` `--timeout` |
 | `bind` | `--project` `--build` `--profile` `--expected-owner` `--run` `--output` | `--backend` `--window` |
 | `captures-compare` | `--old` `--new` `--output` | `--per-window` `--limit` `--minimum` |
 | `collect` | `--project` `--build` `--profile` `--expected-owner` | `--run` `--output` |
@@ -1253,6 +1255,35 @@ Re-check one item after a manual fix and merge it when every check passes.
 | `virtual-prepare` | `--spec` `--expected-spec` `--output` | — |
 | `virtual-status` | `--session` `--expected-session` `--output` | — |
 | `virtual-stop` | `--session` `--expected-session` `--output` | — |
+
+### `qa battle-replay`
+
+Play one recorded battle again from its seed and inputs, and name the first event that differs.
+
+**条件**
+
+- Exit code 0: the same battle; 1: it went another way. configChanged tells whether the configuration differs from the recorded one.
+
+**副作用**
+
+- Compiles the code with .NET 8 in a temporary folder and runs the battle. Writes nothing without --out.
+
+### `qa battle-simulate`
+
+Play many battles of a project without Unity and report win rates, durations, gains and costs per account state and level, with the difficulty curve and its sudden changes.
+
+**条件**
+
+- The battle rules implement Grea.Game.Battle.IBattleGame of com.grea.framework 0.20.0 and do not refer to Unity.
+- Exit code 1: battles threw exceptions, or repeated battles ended differently. Sudden changes of difficulty are reported but do not fail.
+
+**副作用**
+
+- Compiles the code with .NET 8 in a temporary folder and runs it. Writes only the output directory.
+
+**下一步**
+
+- Open index.html. Run a record of a lost battle again with grea qa battle-replay.
 
 ## build · 构建、备份、制品和封装
 

@@ -1,0 +1,67 @@
+{
+  "contract": "grea-battle-spec/1",
+  "game": "BattleFixture.TeamGame",
+  "sources": [
+    "Assets/BattleFixture/Rules"
+  ],
+  "config": {
+    "heroes": "Assets/BattleFixture/Config/heroes.json",
+    "levels": "Assets/BattleFixture/Config/levels.json"
+  },
+  "profiles": {
+    "刚开始": {
+      "team": [
+        {
+          "hero": "guard",
+          "level": 1
+        },
+        {
+          "hero": "archer",
+          "level": 1
+        },
+        {
+          "hero": "mage",
+          "level": 1
+        }
+      ]
+    },
+    "第 7 天": {
+      "team": [
+        {
+          "hero": "guard",
+          "level": 10
+        },
+        {
+          "hero": "archer",
+          "level": 10
+        },
+        {
+          "hero": "mage",
+          "level": 8
+        }
+      ]
+    },
+    "第 30 天": {
+      "team": [
+        {
+          "hero": "guard",
+          "level": 25
+        },
+        {
+          "hero": "archer",
+          "level": 22
+        },
+        {
+          "hero": "mage",
+          "level": 20
+        }
+      ]
+    }
+  },
+  "levels": {
+    "first": 1,
+    "last": 30
+  },
+  "battles": 500,
+  "maxSeconds": 180
+}

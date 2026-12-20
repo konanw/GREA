@@ -126,6 +126,12 @@ with sqlite3.connect(data / "save.sqlite") as db:
             state["bag"] = []
         db.execute("DELETE FROM saves")
         db.execute("INSERT INTO saves VALUES (?, ?)", ("state", json.dumps({"Account": state})))
+for index, outcome in enumerate(scene.get("battles", ()), 1):
+    # As BattleRecords.Save of the framework does.
+    folder = Path(os.environ["GREA_BATTLE_RECORDS"])
+    folder.mkdir(exist_ok=True)
+    (folder / f"battle-{index:04d}.json").write_text(json.dumps(dict(contract="grea-battle-record/1", game="g", level="17", seed="00000000000000a%d" % index,
+                                                                     outcome=outcome, ticks=90, ticksPerSecond=20, config="c")))
 if scene.get("hangAfterSave"):
     signal.signal(signal.SIGTERM, signal.SIG_IGN)
     time.sleep(90)
@@ -561,6 +567,22 @@ def test_diagnostic_patterns_pick_the_first_project_failure_lines(suite):
 
 
 @requires_posix_processes
+def test_lost_battles_of_a_case_come_with_their_seeds(suite, tmp_path):
+    from grea.development import qa_report
+
+    _, scene, case, execute, _, _ = suite
+    case("fight", scenario=scene("fight", bootstrap=True, battles=["win", "loss"], exit=3))
+    case("quiet", scenario=scene("quiet", bootstrap=True))
+    results = execute()
+    found = results["fight"]["battles"]
+    assert results["fight"]["status"] == "failed" and (found["recorded"], found["won"], found["notWonCount"]) == (2, 1, 1)
+    assert found["notWon"] == [dict(file="battles/battle-0002.json", game="g", level="17", seed="00000000000000a2", outcome="loss", seconds=4.5, config="c")]
+    assert "battles" not in results["quiet"]
+    done = qa_report.report([tmp_path.resolve() / "output/results.json"], tmp_path / "report")
+    text = (tmp_path / "report/report.md").read_text(encoding="utf-8")
+    assert "Battles not won in failed cases (1)" in text and "`00000000000000a2`" in text and "battles/battle-0002.json" in text, done
+
+
 def test_case_timeout_overrides_the_runner_default(suite):
     manifest, scene, case, execute, _, _ = suite
     manifest["runner"]["player"]["timeoutSeconds"] = 0.8

@@ -26530,6 +26530,223 @@
     },
     {
       "module": "qa",
+      "action": "battle-replay",
+      "usage": "usage: grea qa battle-replay [-h] --project PROJECT --spec SPEC --record RECORD [--output FILE] [--timeout TIMEOUT]",
+      "description": "Play one recorded battle again from its seed and inputs, and name the first event that differs.",
+      "parameters": [
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Unity project with the battle code; it is only read"
+        },
+        {
+          "name": "spec",
+          "flags": [
+            "--spec"
+          ],
+          "dest": "spec",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "grea-battle-spec/1 document, absolute or relative to the project"
+        },
+        {
+          "name": "record",
+          "flags": [
+            "--record"
+          ],
+          "dest": "record",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "grea-battle-record/1 file from the game, a test run or battle-simulate"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New file for the record of the repeated battle"
+        },
+        {
+          "name": "timeout",
+          "flags": [
+            "--timeout"
+          ],
+          "dest": "timeout",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 600,
+          "help": "Limit in seconds"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Exit code 0: the same battle; 1: it went another way. configChanged tells whether the configuration differs from the recorded one."
+      ],
+      "effects": [
+        "Compiles the code with .NET 8 in a temporary folder and runs the battle. Writes nothing without --out."
+      ]
+    },
+    {
+      "module": "qa",
+      "action": "battle-simulate",
+      "usage": "usage: grea qa battle-simulate [-h] --project PROJECT --spec SPEC --output OUTPUT [--profile NAME] [--level LEVEL] [--battles N] [--seed N] [--jobs N] [--timeout TIMEOUT]",
+      "description": "Play many battles of a project without Unity and report win rates, durations, gains and costs per account state and level, with the difficulty curve and its sudden changes.",
+      "parameters": [
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Unity project with the battle code; it is only read"
+        },
+        {
+          "name": "spec",
+          "flags": [
+            "--spec"
+          ],
+          "dest": "spec",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "grea-battle-spec/1 document, absolute or relative to the project: battle class, code, configuration, account states and levels"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for simulation.json, index.html and records of lost battles"
+        },
+        {
+          "name": "profile",
+          "flags": [
+            "--profile"
+          ],
+          "dest": "profile",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "Account state of the spec; repeatable. Default: all"
+        },
+        {
+          "name": "level",
+          "flags": [
+            "--level"
+          ],
+          "dest": "level",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "Level or range such as 3..8; repeatable. Default: all"
+        },
+        {
+          "name": "battles",
+          "flags": [
+            "--battles"
+          ],
+          "dest": "battles",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Battles per account state and level; default: the spec's, then 200"
+        },
+        {
+          "name": "seed",
+          "flags": [
+            "--seed"
+          ],
+          "dest": "seed",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 1,
+          "help": "Start of the seeds; the same number gives the same battles"
+        },
+        {
+          "name": "jobs",
+          "flags": [
+            "--jobs"
+          ],
+          "dest": "jobs",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Battles at a time; default: the number of processors"
+        },
+        {
+          "name": "timeout",
+          "flags": [
+            "--timeout"
+          ],
+          "dest": "timeout",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 3600,
+          "help": "Limit for the whole run in seconds"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "The battle rules implement Grea.Game.Battle.IBattleGame of com.grea.framework 0.20.0 and do not refer to Unity.",
+        "Exit code 1: battles threw exceptions, or repeated battles ended differently. Sudden changes of difficulty are reported but do not fail."
+      ],
+      "effects": [
+        "Compiles the code with .NET 8 in a temporary folder and runs it. Writes only the output directory."
+      ],
+      "nextSteps": [
+        "Open index.html. Run a record of a lost battle again with grea qa battle-replay."
+      ]
+    },
+    {
+      "module": "qa",
       "action": "bind",
       "usage": "usage: grea qa bind [-h] --project PROJECT --build BUILD --profile PROFILE --expected-owner EXPECTED_OWNER --run RUN --output OUT [--backend BACKEND] [--window WINDOW]",
       "description": "",

@@ -1,4 +1,4 @@
-"""The framework's platform adapter (interface, simulated channel, purchase flow) and content rollout compiled and run on .NET.
+"""The framework's platform adapter (interface, simulated channel, purchase flow) content rollout and battles, compiled and run on .NET.
 
 The NUnit tests in the package run in the Unity Editor. Here the same test file is compiled against the package
 sources with a minimal NUnit stand-in and every [Test] is run, so the cases for a canceled payment, a lost reply and a
@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = ROOT / 'tools/unity/framework/packages/com.grea.framework'
 SOURCES = [
     *sorted((PACKAGE / 'Runtime/Game/Contracts/Platform').glob('*.cs')),
+    *sorted((PACKAGE / 'Runtime/Game/Contracts/Battle').glob('*.cs')),
     PACKAGE / 'Runtime/Game/Contracts/Json.cs',
     PACKAGE / 'Runtime/Game/Contracts/KeyValueStore.cs',
     PACKAGE / 'Runtime/Foundation/Contracts/DiagnosticBuffer.cs',
@@ -20,6 +21,7 @@ SOURCES = [
     PACKAGE / 'Tests/Game/Editor/PlatformAdapterTests.cs',
     PACKAGE / 'Tests/Game/Editor/PlatformPortsTests.cs',
     PACKAGE / 'Tests/Game/Editor/ContentRolloutTests.cs',
+    PACKAGE / 'Tests/Game/Editor/BattleTests.cs',
 ]
 
 NUNIT = r'''
@@ -121,6 +123,6 @@ def test_platform_adapter_cases_pass_on_dotnet(tmp_path):
 
 
 def test_contracts_stay_free_of_unity():
-    for path in (*(PACKAGE / 'Runtime/Game/Contracts/Platform').glob('*.cs'), PACKAGE / 'Runtime/Game/Contracts/ContentRollout.cs'):
+    for path in (*(PACKAGE / 'Runtime/Game/Contracts/Platform').glob('*.cs'), *(PACKAGE / 'Runtime/Game/Contracts/Battle').glob('*.cs'), PACKAGE / 'Runtime/Game/Contracts/ContentRollout.cs'):
         text = path.read_text(encoding='utf-8')
         assert 'UnityEngine' not in text and 'UnityEditor' not in text, path.name
