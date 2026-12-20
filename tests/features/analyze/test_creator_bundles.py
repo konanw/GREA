@@ -97,8 +97,9 @@ class CreatorBundles(Folder):
         write(source, {"assets/main/config.json": self.config("main")})
         document = self.scan(source)
         self.assertEqual((metric(document, "prefab")["count"], metric(document, "prefab")["basis"]), (1, "estimate"))
-        audio = metric(document, "audio")
-        self.assertEqual((audio["count"], audio["reason"]["code"]), (None, "COCOS_BUNDLES_NOT_COVERED"))
+        for id in ("audio", "scene"):
+            row = metric(document, id)
+            self.assertEqual((row["count"], row["reason"]["code"]), (None, "COCOS_BUNDLES_NOT_COVERED"))
 
     def test_texts_of_a_part_of_the_bundles(self):
         source = self.package(bundleVers={"shop": "aaaaa"})
