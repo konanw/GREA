@@ -49,6 +49,11 @@ public static partial class GreaRecoveryImporter
         if (!component || plan == null || source == null) return;
         var marker=component.GetComponent<RecoveredSourceNode>();
         if (!marker) return;
+        if (component is Graphic writer && component.GetComponent<CreatorStencilMask>() is CreatorStencilMask stencil && stencil.IsStencilOnly(writer)) {
+            // Binding added this graphic for a mask without a picture, such as a circle; it follows the mask.
+            IsDeferredSourceRuntimeComponent(stencil,plan,source,previous,ref deferred);
+            return;
+        }
         if (component is CreatorSpriteMesh spriteMesh && spriteMesh.GetComponent<Image>() is Image sprite) {
             IsDeferredSourceRuntimeComponent(sprite,plan,source,previous,ref deferred);
             return;
