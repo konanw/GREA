@@ -113,6 +113,14 @@ C.nestedCatch=function(){try{throw "scope-test";}catch(e){try{throw "scope-test"
 C.deferred=function(){var calls=0;if(false){var unused=(calls=calls+1);}return calls;};
 C.nested=function(){var value=7;var fn=function(){var local=2;return local;};return fn()+value;};
 C.finallyIndex=function(){try{for(var index=0;index<3;index++){}return index;}finally{var seen=index;}};
+C.finallyReturns=function(){try{return 1;}finally{return 2;}};
+C.finallySwallows=function(stop){try{throw "lost";}finally{if(stop)return 3;}};
+C.finallyKeeps=function(stop){var seen=0;try{seen=1;return seen;}finally{seen=5;if(stop)return 4;}};
+C.finallyCaught=function(stop){try{throw "x";}catch(e){return 6;}finally{if(stop)return 7;}};
+C.finallyLoop=function(){var n=0;for(var i=0;i<3;i++){try{n+=1;if(i==1)throw "x";}finally{if(i==1)continue;n+=10;}}return n;};
+C.take=function(n,bad){var r,i=[1,2,3],at=0,s=[],l=true,c=false,d=null;
+try{for(;!(l=at>=i.length)&&(s.push(i[at++]),s.length!==n);l=true);}catch(e){c=true;d=e;}
+finally{try{if(!l&&(r=bad,bad))return -1;}finally{if(c)throw d;}}return s.length;};
 C=decorate(C);return C;})();''')
     result=prepare(source);paths=[]
     for rel,data in result['files'].items():
@@ -124,6 +132,11 @@ class Check {static int Main(){var r=(Rules)System.Runtime.CompilerServices.Runt
  if(Rules.Count()!=3 || Rules.Deferred()!=0 || Rules.Nested()!=9 || Rules.FinallyIndex()!=3)return 2;
  if(Rules.Repeated()!=2 || Rules.Argument(7)!=7 || Rules.ReplaceArgument(7)!=9)return 3;
  if(Rules.Shadow(5)!=9 || Rules.Catching(5)!=5 || Rules.NestedCatch()!=7)return 4;
+ // A return or jump in finally replaces what the try did; a finally that completes keeps it.
+ if(Rules.FinallyReturns()!=2 || Rules.FinallySwallows(true)!=3 || Rules.FinallyLoop()!=23)return 5;
+ if(Rules.FinallyKeeps(false)!=1 || Rules.FinallyKeeps(true)!=4 || Rules.FinallyCaught(false)!=6 || Rules.FinallyCaught(true)!=7)return 6;
+ try{Rules.FinallySwallows(false);return 7;}catch(System.Exception){}
+ if(Rules.Take(2,false)!=2 || Rules.Take(2,true)!=-1 || Rules.Take(9,true)!=3)return 8;
  return 0;}}
 ''');paths.append(harness)
     rsp=tmp_path/'check.rsp';target=tmp_path/'Check.dll'

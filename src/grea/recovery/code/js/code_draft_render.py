@@ -12,7 +12,7 @@ import re
 from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Any
-from grea.recovery.code.js.code_draft_completion import normal_completion, has_body_omission
+from grea.recovery.code.js.code_draft_completion import completions, normal_completion, has_body_omission
 
 MAX_NODES = 100_000
 MAX_PACKAGE_NODES = 1_000_000
@@ -62,6 +62,34 @@ _PRIMITIVE_METHODS = frozenset((
     'toString valueOf toFixed toPrecision toExponential toLocaleString hasOwnProperty').split())
 _LOOP_STATEMENTS = ("ForStatement", "WhileStatement", "DoWhileStatement", "ForOfStatement", "ForInStatement")
 _MATH = {"abs": "Abs", "acos": "Acos", "asin": "Asin", "atan": "Atan", "atan2": "Atan2", "ceil": "Ceiling", "cos": "Cos", "exp": "Exp", "floor": "Floor", "log": "Log", "max": "Max", "min": "Min", "pow": "Pow", "round": "Round", "sin": "Sin", "sqrt": "Sqrt", "tan": "Tan", "trunc": "Truncate"}
+
+
+def leaves(statement):
+    """How control can leave a statement early: 'return', 'jump' (a break or continue of something outside it)."""
+    found = set()
+    stack = [(statement, False, False, frozenset())]
+    while stack:
+        node, loop, breakable, labels = stack.pop()
+        kind = node.get("type")
+        if kind in ("FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression", "ClassDeclaration", "ClassExpression"):
+            continue
+        if kind == "ReturnStatement":
+            found.add('return')
+        elif kind in ("BreakStatement", "ContinueStatement"):
+            label = (node.get("label") or {}).get("name")
+            if label not in labels if label else not (loop or kind == "BreakStatement" and breakable):
+                found.add('jump')
+        elif kind in _LOOP_STATEMENTS:
+            loop = breakable = True
+        elif kind == "SwitchStatement":
+            breakable = True
+        elif kind == "LabeledStatement":
+            labels = labels | {(node.get("label") or {}).get("name")}
+        for key, value in node.items():
+            if key.startswith("_draft"):
+                continue
+            stack.extend((child, loop, breakable, labels) for child in (value if isinstance(value, list) else [value]) if isinstance(child, dict))
+    return found
 
 
 def _identifier(value: Any) -> str:
@@ -137,6 +165,8 @@ class _Renderer:
         self.switch_depth = 0
         self.loop_depth = 0
         self._switch_targets = []
+        # Innermost protected region whose returns wait for a finally that may override them; None in a new function.
+        self._deferred_returns = [None]
         # Diagnostics inside function values, which throw at their own omission sites.
         self._contained_diagnostics: set[int] = set()
         # Bindings declared by the script itself, outside every function.
@@ -237,6 +267,39 @@ class _Renderer:
             self._switch_targets.pop()
         lines.extend([pad + '    ' + end + ':;', pad + '}'])
         self.diagnose(node, 'source_switch_dispatch', 'Case expressions are evaluated once in source order until a strict match; labelled CLR blocks preserve fallthrough, default position and switch breaks', 'cross-case let/const temporal-dead-zone and labelled source jumps remain separate contracts')
+        return lines
+
+    def _overriding_finally(self, node, level, depth):
+        """A finally that returns or jumps, which replaces whatever its try did and which C# forbids inside ``finally``.
+
+        The try runs to its end first: an exception or a return is kept, the finalizer runs as ordinary statements,
+        and only when it completes normally does the kept outcome take effect.
+        """
+        pad = '    ' * level
+        inner = pad + '    '
+        region = dict(node, finalizer=None)
+        if 'jump' in leaves(region):
+            self.diagnose(node, 'unsupported_statement', 'A break or continue leaves a try whose finally may override it', 'statement body omitted; execution blocked')
+            return [pad + 'throw new System.NotImplementedException("Jump through an overriding finally is unresolved");']
+        pending, returned, value, end, caught = (self._temporary_name('__source' + name) for name in (
+            'PendingException', 'PendingReturn', 'PendingValue', 'TryEnd', 'TryException'))
+        lines = [pad + '{', inner + 'System.Runtime.ExceptionServices.ExceptionDispatchInfo ' + pending + ' = null;',
+                 inner + 'bool ' + returned + ' = false;', inner + 'dynamic ' + value + ' = null;', inner + 'try', inner + '{']
+        self._deferred_returns.append((returned, value, end))
+        try:
+            lines.extend(self.stmt(region if node.get('handler') else node.get('block'), level + 2, depth + 1))
+        finally:
+            self._deferred_returns.pop()
+        lines.extend([inner + '}', inner + 'catch (System.Exception ' + caught + ') { ' + pending
+                      + ' = System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(' + caught + '); }', inner + end + ': ;'])
+        lines.extend(self.stmt(node['finalizer'], level + 1, depth + 1))
+        outcome = ('{ ' + '{} = {}; {} = true; goto {};'.format(self._deferred_returns[-1][1], value, self._deferred_returns[-1][0],
+                                                                self._deferred_returns[-1][2]) + ' }'
+                   if self._deferred_returns[-1] else 'return ' + value + ';')
+        # A try that always returns or throws leaves nothing to fall through to, which C# must see.
+        reach = '' if not completions(region) & {'normal', 'unknown'} else 'if (' + returned + ') '
+        lines.extend([inner + 'if (' + pending + ' != null) ' + pending + '.Throw();', inner + reach + outcome, pad + '}'])
+        self.diagnose(node, 'source_finally_override', 'The finalizer runs as ordinary statements after the try settled, so its own return or jump replaces the kept outcome', 'host stack traces of a kept exception continue from the rethrow')
         return lines
 
     def condition(self, node: dict[str, Any], depth: int = 0) -> str:
@@ -796,7 +859,11 @@ class _Renderer:
             for fn in functions:
                 name = self._identifier_name(fn['id'], fn['id'].get('name'))
                 lines.append('    ' * level + name + ' = ' + self._function_value(fn) + ';')
-            lines.extend(self.block_contents(body, level))
+            self._deferred_returns.append(None)
+            try:
+                lines.extend(self.block_contents(body, level))
+            finally:
+                self._deferred_returns.pop()
         finally:
             self._hoisted_bindings = previous
             self._hoisted_functions = previous_functions
@@ -954,6 +1021,10 @@ class _Renderer:
                 return [pad + line for line in self.declaration(node)]
             if kind == "ReturnStatement":
                 arg = node.get("argument")
+                if self._deferred_returns[-1]:
+                    returned, value, end = self._deferred_returns[-1]
+                    result = self.undefined_value if arg is None else self.expr(arg, depth + 1)
+                    return [pad + '{ ' + value + ' = ' + result + '; ' + returned + ' = true; goto ' + end + '; }']
                 if arg is None:
                     if not self.semantic_runtime: self.diagnose(node, "undefined_return_approximation", "Bare JavaScript return is represented as return null", "undefined-to-null")
                     return [pad + "return "+self.undefined_value+";"]
@@ -1100,6 +1171,8 @@ class _Renderer:
             if kind == "ContinueStatement":
                 return [pad + "continue;"]
             if kind == "TryStatement":
+                if node.get("finalizer") and leaves(node["finalizer"]):
+                    return self._overriding_finally(node, level, depth)
                 lines = [pad + "try"]
                 lines.extend(self.stmt(node.get("block"), level, depth + 1))
                 handler = node.get("handler")

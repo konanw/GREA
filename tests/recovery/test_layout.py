@@ -162,6 +162,8 @@ class ForbiddenNameTests(unittest.TestCase):
         path='Assets/Game/Scripts/Presentation/Shop/ShopView.cs'
         self.assertTrue(scan([path],{path:'namespace Recovered.Gameplay { public class ShopView {} }'}))
         self.assertFalse(scan([path],{path:'namespace Demo.Presentation.Shop { public class ShopView {} }'}))
+        runtime='Assets/Game/Scripts/SourcePackage/Engine/Creator38/Source/0a1b2c/Modules/Entry.cs'
+        self.assertFalse(scan([runtime]));self.assertTrue(scan([runtime.replace('SourcePackage/Engine','Gameplay')]))
 
 
 if __name__=='__main__':

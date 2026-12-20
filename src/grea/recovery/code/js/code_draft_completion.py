@@ -1,13 +1,8 @@
 """Conservative source normal-completion proof, not a missing-body fallback."""
 
 
-def normal_completion(body):
-    """Prove a possible normal exit for a narrow, fully structured source body.
-
-    Unknown statements (including loops, switch, labels and generators) block
-    this rule. Calls can still throw; adding a normal exit never catches them.
-    Nested function bodies do not determine their containing function's exit.
-    """
+def completions(statement):
+    """How a structured statement can end: 'normal', 'return', 'throw', or 'unknown' when it is not proven."""
     budget = [100_000]
 
     def outcomes(node, depth=0):
@@ -46,7 +41,17 @@ def normal_completion(body):
             return result
         return {'unknown'}
 
-    result = outcomes(body)
+    return outcomes(statement)
+
+
+def normal_completion(body):
+    """Prove a possible normal exit for a narrow, fully structured source body.
+
+    Unknown statements (including loops, switch, labels and generators) block
+    this rule. Calls can still throw; adding a normal exit never catches them.
+    Nested function bodies do not determine their containing function's exit.
+    """
+    result = completions(body)
     return 'normal' in result and 'unknown' not in result
 
 

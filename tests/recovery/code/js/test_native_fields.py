@@ -1,7 +1,7 @@
 import re
 import json
 from pathlib import Path
-from grea.recovery.code.js import class_shapes, native_fields
+from grea.recovery.code.js import class_shapes, native_fields, native_methods
 from grea.recovery.prefab.static import prefab_static_carriers as carriers
 
 SOURCE = """var n=function(e,t,i,o){return t},t=function(a,b){};
@@ -100,6 +100,24 @@ def test_glue_installs_one_accessor_per_owned_field(tmp_path):
     assert 'Flag<Components.ClickSound>(k, "loop"' in glue and 'Text<Components.ClickSound>(k, "clip"' in glue
     assert '@@' not in glue and 'using V = Ns.Values;' in glue
     assert native_fields.emit({}, tmp_path / 'none', host) is None
+
+
+def test_the_host_takes_only_the_owners_of_the_script_it_runs(tmp_path):
+    receipt = tmp_path / carriers.NATIVE_OWNERS
+    receipt.parent.mkdir(parents=True)
+    # Two scripts with a function at the same byte: only the running script's method may take the draft's body.
+    owners = [dict(className=name, uuid=name.lower(), script=name, kind='script', exit=False, fields=[], sourceSha256=source,
+                   methods=[dict(name='go', kind='method', className=name, start=40, marker=40, returns='void', params=[])])
+              for name, source in (('Start', 'first'), ('Other', 'second'))]
+    receipt.write_text(json.dumps(dict(classes=owners)))
+    path = 'Assets/Game/Scripts/SourcePackage/Generated/Modules/M.cs'
+    writes = {path: ('x = /* source-function:method@40 */ ((dynamic)new HostFunction(0, (dynamic r1, object[] a2, HostFunction f3) => {\n'
+                     'work();\n}, true));\n').encode()}
+    kept = native_fields.emit(writes, tmp_path, dict(namespace='Ns', valueAdapter='Values', targetClass='Host'), 'first')
+    assert [entry['className'] for entry in kept['classes']] == ['Start']
+    assert native_methods.lower(writes, kept['classes']) == 1
+    assert 'NativeMethodForwards.Start_go(r1, a2)' in writes[path].decode()
+    assert 'Components.Other' not in writes[native_fields.GLUE].decode()
 
 
 RUNTIME = """var n=function(e,t,i,o){return t},t=function(a,b){};

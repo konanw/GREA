@@ -424,12 +424,21 @@ HOST_NODES = '''
 '''
 
 
-def emit(writes, project, host):
-    """Write the glue for the native owners the plan stage produced; returns the owner receipt or None."""
+def source_owners(project, source=None):
+    """The native owners the plan stage produced, or None. ``source`` keeps those of one script: the host runs only the
+    start-up script, and a byte offset names a function of its own script alone."""
     receipt = project / NATIVE_OWNERS
     if not receipt.is_file():
         return None
     owners = json.loads(receipt.read_bytes())
+    return dict(owners, classes=[entry for entry in owners['classes'] if source is None or entry.get('sourceSha256') in (None, source)])
+
+
+def emit(writes, project, host, source=None):
+    """Write the glue for the native owners of one script; returns their receipt or None."""
+    owners = source_owners(project, source)
+    if owners is None:
+        return None
     install = []
     for entry in owners['classes']:
         if entry.get('kind') == 'record':

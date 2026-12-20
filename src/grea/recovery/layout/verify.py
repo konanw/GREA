@@ -9,7 +9,8 @@ SOURCE_DIRS=semantic.SOURCE_ONLY_WORDS
 LOCALE_DIRS=set(semantic.LOCALES)-{'zh-hans','zh-hant'}
 # Font family folders may legitimately be named like a locale (an 'En' font), so fonts are not a bundle-as-folder position.
 TYPE_DIRS={v.rsplit('/',1)[-1].lower() for v in [*standard.UNITY_TYPES.values(),*standard.CREATOR_TYPES.values()]}-{'fonts'}
-EXEMPT=('assets/game/editor/conversion/','assets/plugins/','assets/thirdparty/','assets/textmesh pro/')
+# The source runtime keeps one folder per recovered script; it is compatibility code, not production content.
+EXEMPT=('assets/game/editor/conversion/','assets/game/scripts/sourcepackage/engine/creator38/source/','assets/plugins/','assets/thirdparty/','assets/textmesh pro/')
 _HEX=re.compile(r'[0-9a-f]{32}')
 _HASHED_CODE=re.compile(r'-[0-9a-f]{6,}\.(cs|ts|js)$')
 _CLASS=re.compile(r'\b(class|namespace)\s+(Original|Source|Recovered|GreaRecovery|Generated)[A-Z_.]',re.M)

@@ -163,14 +163,12 @@ def install(project, scene, candidates, drafts, identity, *, rows, spool, config
     if host['targetClass'].endswith('Cocos24Registration'):
         from .business_scripts import Layout
         layout = Layout(regions, row['path'])
-        from grea.recovery.code.js.native_fields import NATIVE_OWNERS
-        receipt = project / NATIVE_OWNERS
-        converted = frozenset(m['start'] for c in json.loads(receipt.read_bytes())['classes'] for m in c.get('methods', [])) \
-            if receipt.is_file() else frozenset()
+        from grea.recovery.code.js import native_fields, native_methods
+        converted = frozenset(m['start'] for c in (native_fields.source_owners(project, row['sha256']) or {}).get('classes', [])
+                              for m in c.get('methods', []))
         component_callbacks.lower(writes, item['files'][item['report']['sourcePath']], host, item['report'], native_decisions,
                                   placement=layout.operation_namespace, converted=converted)
-        from grea.recovery.code.js import native_fields, native_methods
-        owners = native_fields.emit(writes, project, host)
+        owners = native_fields.emit(writes, project, host, row['sha256'])
         # Converted methods: the host drafts keep only a forward to the component that now owns the method.
         native_methods.lower(writes, (owners or {}).get('classes', []), host)
         # Data tables: each source decode now also rebuilds the C# table of the same shape (batch 4).
