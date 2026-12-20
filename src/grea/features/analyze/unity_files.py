@@ -34,15 +34,15 @@ WEB_DATA = (b"UnityWebData1.0\0", b"TuanjieWebData1.0\0")  # Tuanjie is Unity's 
 WEB_CODE = re.compile(r"(?i)\.(wasm|framework|loader|symbols)\b")  # the other files of a WebGL build
 
 
-def brotli_data(raw, limit):
-    """Brotli-compressed WebGL data, or None when it is something else or grows beyond ``limit``."""
+def brotli_data(raw, limit, heads=WEB_DATA):
+    """Brotli-compressed data that starts like WebGL data, or with ``heads``; None when it does not or outgrows ``limit``."""
     import brotli
 
     decoder, out, size = brotli.Decompressor(), [], 0
     try:
         chunk = decoder.process(raw, output_buffer_limit=1 << 24)
         while chunk or not decoder.is_finished():
-            if not size and not chunk.startswith(WEB_DATA):
+            if not size and not chunk.startswith(heads):
                 return None
             out.append(chunk)
             size += len(chunk)

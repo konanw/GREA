@@ -826,8 +826,16 @@ class Scan:
                                     basis="fact" if stated and stated.version else "inference", confidence="high",
                                     evidence=[self.cite(*row) for row in (stated.evidence if stated else ())]
                                     + [self.cite(m.location, "engine-file") for m in found[:3]], reason=reason)
+        if native := engine_code.native_cocos(self.package.members):
+            version, lua, location = native
+            evidence = [self.cite(location, "engine-binary", version)]
+            if lua:
+                self.stack.append(self.finding("language", "Lua", basis="fact", confidence="high", evidence=evidence))
+            return self.finding("engine", "Cocos2d-x", id="engine", value="cocos2dx", version=version, basis="fact" if version else "inference",
+                                confidence="high", evidence=evidence, reason=issue("ENGINE_IDENTIFY_ONLY", "这个引擎目前只做识别，量级按文件扩展名估计。")
+                                if version else issue("ENGINE_VERSION_UNKNOWN", "是 Cocos2d-x 的包，但没有读出版本。"))
         return self.finding("engine", "未识别", id="engine", value="unknown", basis="unknown", confidence="low",
-                            reason=issue("ENGINE_UNKNOWN", "没有找到 Unity、Cocos、Laya 或 Egret 的特征。"))
+                            reason=issue("ENGINE_UNKNOWN", "没有找到 Unity、Cocos、LayaAir 或 Egret 的特征。"))
 
     @staticmethod
     def version_reason(stated, code, message):
@@ -920,7 +928,7 @@ class Scan:
             if not any(item["category"] == "render-pipeline" for item in self.stack):
                 add(self.finding("render-pipeline", "内置渲染管线", basis="inference", confidence="low",
                                  reason=issue("PIPELINE_BY_ABSENCE", "没有找到 URP 或 HDRP 的类型名，按缺少推断。")))
-        elif engine["value"] in ("cocos2", "cocos3", "unknown", "laya", "egret") and self.facts.get("js"):
+        elif engine["value"] in ("cocos2", "cocos3", "unknown", "laya", "egret", "cocos2dx") and self.facts.get("js"):
             js = self.facts["js"]
             add(self.finding("language", "JavaScript", id="language.javascript", basis="fact", confidence="high",
                              evidence=[self.cite(m.location, "script") for m, _, _ in js[:3]]))
@@ -1296,7 +1304,7 @@ class Scan:
         self.derived_stack(with_engine)
         self.rules()
         self.scale(with_engine)
-        if with_engine["value"] in ("laya", "egret"):
+        if with_engine["value"] in ("laya", "egret", "cocos2dx"):
             with_engine["coverage"] = "identify"
         elif with_engine["value"] != "unknown":
             with_engine["coverage"] = "full"

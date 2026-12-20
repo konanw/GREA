@@ -387,7 +387,7 @@ Identify the technology stack, platform facts and scale of an original game pack
 
 **输入产物**
 
-- Unity and Cocos Creator are counted in full; LayaAir and Egret are only identified.
+- Unity and Cocos Creator are counted in full; LayaAir, Egret and Cocos2d-x are only identified.
 - Unity data and Creator bundles that live on a server are counted from --remote; without it they are listed as not covered.
 - An encrypted WeChat package stops with the command that decrypts it.
 
