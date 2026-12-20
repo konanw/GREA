@@ -94,7 +94,11 @@ uv run grea workflow analyze --source ./packages --remote ./gamecaches --output 
 
 The report also analyses the game's own code: the number and size of its classes, a list of systems derived from the class names, the network layer and the number of messages, the platform APIs and third-party libraries it calls, and the configs its code declares and downloads at run time (which of them the given material holds, and in what format). What the engine itself brings is named once, with the engine. The report states conclusions only; what was not covered is summed up at the end with the reason and the material that would cover it. How each conclusion was derived, and where its evidence is, stays in `analysis.json`.
 
-Unity and Cocos Creator are counted in full; LayaAir and Egret are only identified for now. Unity counts come from the object tables of the asset files; when a file could not be read, they are marked as estimates. `scan-package` alone does not read object contents, so it reports the number of UI texts as unknown; the gameplay evidence below fills it in. Packages of the Tuanjie engine are recognised too. An encrypted WeChat package stops with the command that decrypts it.
+Unity and Cocos Creator are counted in full; LayaAir and Egret are only identified for now. Unity counts come from the object tables of the asset files; when a file could not be read, they are marked as estimates. `scan-package` alone does not read object contents, so it reports the number of UI texts as unknown; the gameplay evidence below fills it in. Packages of the Tuanjie engine are recognised too.
+
+A WeChat mini game often keeps its engine inside `game.js`, or takes it from an engine plugin of the platform, and leaves its data on a server. The engine and its version are then read from the code and from `game.json` or `app-config.json`: `unityVersion` in the export settings for Unity and Tuanjie, the version in the engine code for Cocos Creator 2.x, LayaAir and Egret, and the declared plugin version when the package uses the Cocos or LayaAir engine plugin. For a Unity package that holds code but no asset data, the engine and version are reported, the counts are unknown and the status is `partial`. A version that the code does not state, or that is obfuscated, is reported as unknown rather than guessed.
+
+An encrypted WeChat package stops with the command that decrypts it.
 
 You can also run the two steps on their own, or add your analysis judgments to the report:
 
