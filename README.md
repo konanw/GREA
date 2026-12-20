@@ -73,7 +73,7 @@ Run `uv run grea commands` to list the common commands by task (with short descr
 | Cocos Creator 3.x | Published packages; real games converted from 3.4.1, 3.7.3 and 3.8.2 to 3.8.8 |
 | FairyGUI | Interface packages of version 1 to 7, converted to uGUI; checked with real sources of version 6 and 7 |
 | Unity | AssetBundles and other asset files; samples came from Unity 2021.3, 6000.6 and 6000.7; assets are exported with AssetRipper |
-| Unity and Tuanjie mini games for WeChat | Main package, subpackages and download cache; recovers assets, interface and script fields, not the game logic; checked with real sources of Unity 2021.3, 2022.3 and Tuanjie 2022.3 |
+| Unity and Tuanjie mini games for WeChat | Main package, subpackages and download cache; recovers assets, interface and script fields, not the game logic; checked with real sources of Unity 2021.2, 2021.3, 2022.3 and Tuanjie 2022.3 |
 | Unity IL2CPP code | ARM64 and WebAssembly; only v29 metadata; samples came from Unity 2021.3 |
 | WeChat mini-game packages, APK, XAPK | Unpacked, then handled by the engine found inside |
 | Egret | Some asset formats only |

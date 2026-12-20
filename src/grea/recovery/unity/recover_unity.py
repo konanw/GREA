@@ -167,7 +167,8 @@ def convert(source,output,provider_python,asset_ripper,budget_seconds=600,depend
         folder = out / ('DependencyInspection-' + str(index-1) if index else 'SourceInspection')
         if not (summary.get('il2cppLayoutParsed') or summary.get('borrowedSchemaParsed')):
             # A container with TypeTrees of its own needs none here, but its script components are bound like the others.
-            if summary.get('types', {}).get('MonoBehaviour') and batch is not None:
+            # The scripts themselves may be in a container that holds nothing else.
+            if batch is not None and {'MonoBehaviour', 'MonoScript'} & summary.get('types', {}).keys():
                 field_inputs.append((folder, receipt))
             continue
         if reuse_export:

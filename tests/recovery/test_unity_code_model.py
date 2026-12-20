@@ -15,6 +15,18 @@ class UnityCodeSchemaTests(unittest.TestCase):
         with self.assertRaises(ParseError):field_type({'type':'PPtr<$UnknownClass>','name':'Unknown'})
         with self.assertRaises(ParseError):identifier('Name; execute()')
 
+    def test_a_typed_document_may_be_as_large_as_its_writer_allows(self):
+        from unittest.mock import patch
+        from grea.recovery.unity import unity_code_model
+        with tempfile.TemporaryDirectory() as t:
+            source=Path(t).resolve()/'inspection';source.mkdir()
+            write_json(source/'typed-objects.json',dict(source=dict(sha256='a'*64),objects=[],files=[],embeddedSchemas={}))
+            write_json(source/'inspection.json',dict(source=dict(sha256='a'*64),typedObjectsSha256=sha(read(source/'typed-objects.json'))))
+            with patch.object(unity_code_model,'load',side_effect=unity_code_model.load) as loaded:
+                model(source,Path(t).resolve()/'out')
+            from grea.recovery.unity.unity_payloads import MAX_DOCUMENT_NODES
+            self.assertEqual(loaded.call_args_list[1].kwargs,dict(max_nodes=MAX_DOCUMENT_NODES,max_depth=128))
+
     def test_schema_producer_generates_named_nonempty_fields_and_retains_missing_logic(self):
         with tempfile.TemporaryDirectory() as t:
             root=Path(t).resolve();source=root/'inspection';source.mkdir()
@@ -39,7 +51,7 @@ class UnityCodeSchemaTests(unittest.TestCase):
                 objects.extend([dict(file=file,pathId='1',type='MonoBehaviour',status='parsed',embeddedSchemaId='shape',rawSha256='a'*64,references=[],data=dict(m_Script=dict(fileId='0',pathId='2'),m_GameObject=dict(fileId='0',pathId='3'))),dict(file=file,pathId='2',type='MonoScript',status='parsed',rawSha256='b'*64,data=dict(m_ClassName='Gain',m_Namespace='Game',m_AssemblyName='Game.dll'))])
             data=dict(source=dict(sha256='c'*64),objects=objects,embeddedSchemas=dict(shape=shape))
             def save():
-                write_json(source/'typed-objects.json',data);write_json(source/'inspection.json',dict(typedObjectsSha256=sha(read(source/'typed-objects.json'))))
+                write_json(source/'typed-objects.json',data);write_json(source/'inspection.json',dict(source=dict(sha256='a'*64),typedObjectsSha256=sha(read(source/'typed-objects.json'))))
             save()
             with self.assertRaises(ParseError):model(source,root/'strict')
             result=model(source,root/'bulk',True);self.assertEqual(result['summary']['classes'],1);self.assertEqual(result['summary']['instances'],2)

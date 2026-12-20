@@ -11,8 +11,9 @@ brotli = pytest.importorskip("brotli")
 from grea.contracts.flow import DOCUMENT  # noqa: E402
 from grea.features.workflow import flow_runner, unity_minigame  # noqa: E402
 from grea.features.workflow.source_identity import identify  # noqa: E402
+from grea.features.source.unity_minigame import prepare  # noqa: E402
 
-from features.source.test_unity_minigame import game, results  # noqa: E402
+from features.source.test_unity_minigame import LOADER, game, results  # noqa: E402
 from recovery.test_package import wxpackage  # noqa: E402
 
 from .test_to_project import cli, editor, parse, resume, states, write  # noqa: E402,F401
@@ -26,6 +27,19 @@ def test_a_mini_game_is_recognised_by_its_unity_files(tmp_path):
     single = tmp_path / "single.wxapkg"
     single.write_bytes(wxpackage({"game.json": b"{}", "wasmcode/0.webgl.wasm.code.unityweb.wasm.br": b"x"}))
     assert (identify(single)["engine"], identify(single)["engineVersion"]) == ("unity", None)
+
+
+def test_a_game_that_keeps_all_its_data_on_a_server_needs_its_downloads(tmp_path, editor):  # noqa: F811
+    _, cache = game(tmp_path)
+    package = tmp_path / "code.wxapkg"
+    package.write_bytes(wxpackage({"game.json": b"{}", "game.js": LOADER}))
+    run = ("workflow", "to-project", "--source", package, "--output", tmp_path / "out", "--editor-path", editor, "--dry-run")
+    code, receipt = cli(*run)
+    assert (code, receipt["result"]["reason"]["code"]) == (3, "SOURCE_UNITY_NOT_SUPPORTED") and "--remote" in receipt["result"]["reason"]["message"]
+    code, receipt = cli(*run, "--remote", cache)
+    assert code == 0 and [row["id"] for row in receipt["result"]["steps"]] == list(unity_minigame.STEPS)
+    _, report = prepare(package, [cache], tmp_path / "prepared", jobs=1)
+    assert report["playerData"]["origin"] == "remote" and len(report["bundles"]) == 1
 
 
 def test_the_plan_names_public_commands_and_writes_nothing(tmp_path, editor):  # noqa: F811
@@ -112,3 +126,12 @@ def test_the_reason_of_a_failed_step_reaches_the_report(tmp_path):
 @pytest.mark.parametrize("version, plain", [("2022.3.62t7", "2022.3.62f1"), ("2021.3.8f1c1", "2021.3.8f1"), ("6000.0.1f1", "6000.0.1f1")])
 def test_the_health_check_compares_unity_versions(version, plain):
     assert unity_minigame.plain_version(version) == plain
+
+
+def test_a_run_that_could_not_read_most_bundles_is_not_called_complete(tmp_path):
+    prepared, _, _ = results()
+    prepared.update(superseded=[], unreadable=[dict(name="a", reason="LZ4")])
+    few = judged(unity_minigame.prepare_judge, "prepared.json", prepared, tmp_path)
+    assert few.status == "ok" and "BUNDLES_UNREADABLE" in [row["code"] for row in few.follow_ups]
+    most = judged(unity_minigame.prepare_judge, "prepared.json", dict(prepared, unreadable=prepared["unreadable"] * 3), tmp_path)
+    assert (most.status, most.failure["code"], most.failure["count"]) == ("partial", "BUNDLES_UNREADABLE", 3) and most.outputs["prepared"]

@@ -294,7 +294,7 @@ You get the assets and the interface, not a game you can play:
 - Some animation clips, animator controllers, meshes and colliders whose format Tuanjie changed cannot be read; they are listed in the report.
 - 12 Prefabs are rendered for a spot check. They are not compared with the original.
 
-It was checked with five real mini games: one from Unity 2021.3, two from 2022.3 and two from Tuanjie 2022.3, three of them with a download cache. All 1,788 Prefabs load in Unity 6000.7.1f1, and 312 of 104,576 components have no script, most of them in the debug interface that comes with URP. One game had rewritten its metadata, and one had no WebAssembly from the same build as its metadata. On an Apple M5 Pro each run took 1 to 6 minutes up to the report. The numbers only describe these five samples.
+It was checked with 25 real mini games: two from Unity 2021.2, five from 2021.3, thirteen from 2022.3 and five from Tuanjie 2022.3. 24 gave a complete result and one is `partial`, because most of its bundles use a compression of the game's own. All 3,538 Prefabs load in Unity 6000.7.1f1 without compile errors. 13,667 of 225,973 components have no script; 12,206 of them belong to one game whose WebAssembly was not given, and about half of the others to the debug interface that comes with URP. On an Apple M5 Pro each run took 1 to 6 minutes. The numbers only describe these samples.
 
 You can also run the steps yourself and look at the results in between:
 

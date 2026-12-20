@@ -1,5 +1,6 @@
 """Data-only script declarations: from metadata, and from the type trees a bundle carries."""
 import struct
+from pathlib import Path
 
 import pytest
 
@@ -154,3 +155,72 @@ def test_fields_of_every_kind_get_a_csharp_type():
         scripts.add(('Game', '', 'Odd'), shape(node('references', 'ManagedReferencesRegistry', [node('version', 'int')])), False)
     with pytest.raises(ValueError, match='different layouts'):
         scripts.add(('Game', '', 'Table'), shape(node('other', 'int')), False)
+
+
+def test_scripts_in_a_container_of_their_own_are_found(monkeypatch):
+    """Addressables can keep all MonoScripts in one bundle, which the components of the others point to."""
+    from grea.recovery.unity import unity_field_scripts as scripts
+
+    script = dict(m_AssemblyName='Game.dll', m_Namespace='Shop', m_ClassName='Page')
+    def user(name, file_id='1', owner='7'):
+        return dict(files=[dict(id='0', name=name, externals=[dict(fileId='1', path='archive:/CAB-scripts/CAB-scripts')])],
+                    embeddedSchemas=dict(a=dict(children=[])), objects=[
+                        dict(file='0', pathId='5', type='MonoBehaviour', status='parsed', embeddedSchemaId='a',
+                             data=dict(m_GameObject=dict(pathId=owner), m_Script=dict(fileId=file_id, pathId='9')))])
+    holder = dict(files=[dict(id='0', name='CAB-scripts')], objects=[dict(file='0', pathId='9', type='MonoScript', status='parsed', data=script)])
+    receipt = lambda digest: dict(source=dict(sha256=digest))
+
+    def found(*documents, spec=None):
+        monkeypatch.setattr(scripts, 'load_typed', lambda path: documents[int(path.parent.name)])
+        return list(scripts.script_components([(Path(str(n)), receipt(str(n))) for n in range(len(documents))], spec))
+
+    assert found(user('CAB-a'), holder) == [(script, dict(children=[]), True, False)]
+    assert found(holder, user('CAB-a', owner='0'), spec=dict(resourceSha256=['1'])) == [(script, dict(children=[]), False, True)]
+    assert len(found(user('CAB-a'), user('CAB-b'), holder)) == 1
+    # Two containers with files of this name, or a script of the same file that is not there, prove nothing.
+    assert found(user('CAB-a'), holder, holder) == [] and found(user('CAB-a', file_id='0'), holder) == []
+
+
+def test_a_class_the_metadata_does_not_hold_is_declared_from_its_bundle(tmp_path, monkeypatch):
+    """Code that a game updates by itself is in no metadata, while its assembly may be shared with classes that are."""
+    from grea.recovery.unity import unity_field_scripts as scripts
+
+    class Known:
+        records = {}
+
+        def __init__(self, *_):
+            pass
+
+        def add(self, key):
+            if key[2] == 'Later':
+                raise ValueError('Source managed assembly/type identity is not unique')
+
+        def write(self, project, provider):
+            scripts.write_json(project / 'Assets/Scripts/Game/Game.asmdef', dict(name='Game', references=['Tools']))
+            return []
+
+    provider = tmp_path / 'SourceRecovery/Code/Provider/Assets/Scripts/Game'
+    provider.mkdir(parents=True)
+    (tmp_path / 'Assets/Scripts/Game').mkdir(parents=True)
+    rows = []
+    for name in ('First', 'Later'):
+        (provider / (name + '.cs.meta')).write_text('guid: ' + '1' * 32)
+        rows.append((dict(m_AssemblyName='Game.dll', m_Namespace='', m_ClassName=name), shape(node('speed', 'float')), True, True))
+    monkeypatch.setattr(scripts, 'script_components', lambda *_: rows)
+    monkeypatch.setattr(scripts, 'SerializedFields', lambda spec: None)
+    monkeypatch.setattr(scripts, 'FieldScripts', Known)
+    (tmp_path / 'Packages').mkdir()
+    (tmp_path / 'Packages/manifest.json').write_text('{"dependencies": {}}')
+    result = scripts.bind(tmp_path, [], {})
+    assert (result['generatedScripts'], result['gaps']) == (['Assets/Scripts/Game/Later.cs'], [])
+    assert 'public float speed;' in (tmp_path / 'Assets/Scripts/Game/Later.cs').read_text()
+    definition = scripts.load(scripts.read(tmp_path / 'Assets/Scripts/Game/Game.asmdef'))
+    assert definition == dict(name='Game', references=['Tools', 'Unity.TextMeshPro', 'UnityEngine.UI'])
+
+
+def test_an_engine_type_that_was_renamed_is_declared_by_its_new_name():
+    for assembly, used in (('UnityEngine.PhysicsModule', 'PhysicsMaterial'), ('Game', 'PhysicMaterial')):
+        record = declared({
+            'System.Object': ('mscorlib', None), 'UnityEngine.PhysicMaterial': (assembly, 'System.Object'),
+            'Game.Ball': ('Game', 'UnityEngine.PhysicMaterial')}, 'Game.Ball')
+        assert record['base'] == 'global::UnityEngine.' + used

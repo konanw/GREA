@@ -276,7 +276,7 @@ def prepare(source, output, source_profile, editor_path, stop_after, remote=()):
             fail("FLOW_OUTPUT_OVERLAP", output, "输出目录不能和下载的资源重叠。")
     if problems := RemoteFiles(remote).problems:
         raise Stop("REMOTE_UNREADABLE", "下载的资源读不出：" + problems[0]["reason"] + "。", evidence=[problems[0]["path"]])
-    found = identify(source, source_profile)
+    found = identify(source, source_profile, bool(remote))
     if found["engine"] == "unity":
         return prepare_minigame(found, source, editor_path, stop_after, remote)
     inferred = [dict(name="来源", value="Cocos Creator " + (found["engineVersion"] or found["baseline"] + "（小版本未知）"),

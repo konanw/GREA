@@ -127,7 +127,7 @@ def plan(project,overrides=None,*,resource_text=()):
     text_origins = defaultdict(set)
     for logical, *origin in resource_text:
         text_origins[logical].add(tuple(origin))
-    moves=[];claimed=set();content=standard.ROOTS['unity']['content']
+    moves=[];claimed=set();loaded=set();content=standard.ROOTS['unity']['content']
     for relative in files:
         if relative.startswith(KEEP_ROOTS):planner.claim(relative)
     def move(old,new,kind,reason):
@@ -166,7 +166,12 @@ def plan(project,overrides=None,*,resource_text=()):
             typ=planner.types.get({'native':'sfx','font-asset':'font','controller':'animation','scene':'data'}.get(kind,kind)) or planner.types['data']
             if kind=='sprite' and path.suffix.lower()=='.asset':typ=planner.types['standalone_sprite']
             reason = 'source-text-resources-key-kept' if resource_text_match else 'resources-key-kept'
-            move(relative,content+'/'+typ+'/Resources/'+key,kind,reason);continue
+            # Several folders named Resources may hold the same key, and Unity keeps them all: so does the layout.
+            folder=content+'/'+typ;number=1
+            while (folder+'/Resources/'+key).casefold() in loaded:
+                number+=1;folder=content+'/'+typ+'/Resources'+str(number)
+            loaded.add((folder+'/Resources/'+key).casefold())
+            move(relative,folder+'/Resources/'+key,kind,reason);continue
         requests.append((relative,kind,path.suffix,'',_meta(relative),None))
     planner.reserve(requests)
     for relative,kind,suffix,variant,metadata,_ in requests:
