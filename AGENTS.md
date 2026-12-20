@@ -25,7 +25,7 @@
 - 游戏项目名称、游戏素材、导出产物或玩家数据；
 - 第三方二进制文件和包备份。
 
-图片默认不允许提交，只有登记在 `scripts/self-made-images.json` 的自制图片例外。不使用 Git LFS。
+图片默认不允许提交，只有登记在 `scripts/self-made-images.json` 的自制图片例外。示例游戏的字体子集也登记在那里，是第三方二进制文件的唯一例外，许可写在 `THIRD_PARTY.md`。不使用 Git LFS。
 
 ## 通用性与命名
 

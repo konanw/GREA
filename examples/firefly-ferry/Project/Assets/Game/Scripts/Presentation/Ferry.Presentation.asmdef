@@ -1,0 +1,6 @@
+{
+    "name": "Ferry.Presentation",
+    "rootNamespace": "Ferry",
+    "references": ["Grea.Foundation.Contracts", "Grea.Foundation.Runtime", "Grea.Game.Contracts", "Grea.Game.UGUI", "Grea.UI.UGUI", "Ferry.Domain", "Ferry.Gameplay", "Ferry.Services", "UnityEngine.UI"],
+    "autoReferenced": false
+}

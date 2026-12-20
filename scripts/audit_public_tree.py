@@ -20,7 +20,8 @@ FORBIDDEN_PARTS = {'.private', '.git', '.venv', 'node_modules', '__pycache__',
                    '.cache', '.pytest_cache', 'snapshots', 'vendor', 'PackageCache'}
 FORBIDDEN_SUFFIXES = {'.zip', '.tgz', '.gz', '.xz', '.dll', '.exe', '.dylib',
                       '.pdb', '.log', '.pyc', '.pfx', '.p12', '.key', '.keystore'}
-# Pictures drawn for this project, pinned byte for byte. Any other picture, or a changed one, is still refused.
+# Binary files made for this project, pinned byte for byte: pictures, test bundles and the font subset of the sample game (OFL, see
+# THIRD_PARTY.md). Any other binary file, or a changed one, is still refused.
 SELF_MADE_IMAGES = json.loads((Path(__file__).resolve().parent / 'self-made-images.json').read_text(encoding='utf-8'))
 RULES = {
     'private_key': re.compile(r'-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----'),

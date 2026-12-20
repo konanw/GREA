@@ -1,0 +1,23 @@
+{
+  "id": "endless",
+  "phase": "play",
+  "startupWait": 40,
+  "autoplay": {
+    "tickSeconds": 0.2,
+    "stallSeconds": 45,
+    "timeoutSeconds": 240,
+    "closeUnknown": ["CloseButton", "BackButton", "OkButton"],
+    "rules": [
+      {"id": "boon-1", "when": {"root": "BoonWindow", "check": "best-boon", "args": {"card": 0}}, "do": {"root": "BoonWindow", "click": "Card1"}, "waitAfter": 0.1},
+      {"id": "boon-2", "when": {"root": "BoonWindow", "check": "best-boon", "args": {"card": 1}}, "do": {"root": "BoonWindow", "click": "Card2"}, "waitAfter": 0.1},
+      {"id": "boon-3", "when": {"root": "BoonWindow", "check": "best-boon", "args": {"card": 2}}, "do": {"root": "BoonWindow", "click": "Card3"}, "waitAfter": 0.1},
+      {"id": "settled", "when": {"root": "SettleWindow"}, "holdFor": 1.5, "do": {"root": "SettleWindow", "click": "HomeButton"}, "capture": "settle", "waitAfter": 0.3},
+      {"id": "battle", "when": {"root": "BattleWindow", "notRoot": ["BoonWindow", "SettleWindow"]}},
+      {"id": "sail", "when": {"root": "PrepareWindow"}, "capture": "prepare", "do": {"root": "PrepareWindow", "click": "GoButton"}},
+      {"id": "enter", "when": {"root": "HomeWindow", "check": "no-endless-yet"}, "do": {"root": "HomeWindow", "click": "EndlessButton"}}
+    ],
+    "flows": [
+      {"id": "one-night", "until": {"root": "HomeWindow", "check": "endless-at-least", "args": {"wave": 8}}, "maxSeconds": 230}
+    ]
+  }
+}

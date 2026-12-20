@@ -1,0 +1,12 @@
+{
+  "id": "after-campaign",
+  "phase": "read",
+  "startupWait": 40,
+  "steps": [
+    {"root": "HomeWindow", "label": "重新打开后停在主界面", "player": {"level": 10, "crew": 8, "gear>": 8}, "text": ["全部通关"], "absentText": ["同意并开始"], "captureViewport": true},
+    {"root": "HomeWindow", "label": "航线图上十关都有星", "click": "MapButton", "observe": "MapWindow", "active": ["Levels/Level10/Star1"], "player": {"stars>": 10}, "captureViewport": true},
+    {"root": "MapWindow", "label": "离开航线图", "click": "BackButton", "waitClosed": true},
+    {"root": "HomeWindow", "label": "船员都在", "click": "CrewButton", "observe": "CrewWindow", "visible": ["Member8"], "captureViewport": true},
+    {"root": "CrewWindow", "label": "看最后加入的船员", "click": "Member8", "text": ["岚"], "captureViewport": true}
+  ]
+}

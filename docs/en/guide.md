@@ -323,7 +323,7 @@ Generate C# and Go types and reading code, so that both sides use the same defin
 uv run grea config schema-generate --schema examples/config/shop.schema.json --output outputs/shop-config
 ```
 
-The generated C# needs Newtonsoft Json. To check that every text ID and error code used in code is defined, use `grea config reference-audit`.
+The generated C# needs Newtonsoft Json. For a project with `com.grea.framework`, add `--json framework`: it writes C# only, reads with the framework's own `Json` without Newtonsoft, and can also be used in battle rules outside Unity. That code checks names, types, enum values and integer widths; ranges and references are checked before packing by `schema-validate`. To check that every text ID and error code used in code is defined, use `grea config reference-audit`.
 
 ## Replace UI artwork
 
@@ -370,6 +370,8 @@ Tests simulate clicks inside the game, so they do not take your mouse or window 
 
    The first command builds a copy of the project, so the project itself is not changed. It then runs the game for 30 seconds and reports a screenshot and the number of exceptions. This only shows that the game starts, not that it plays correctly. Add `--suite ./suite.json` to run the manifest as well, and `--detach` to run in the background as for [converting a project](#convert-a-cocos-package-to-unity). If the project has to pack its content before a build, name its static Editor method with `--prepare-method`, for example `MyGame.Content.Build`. If your test code is only compiled with a scripting symbol, add it with `--define`. Do not release the test version.
 
+   For a game without a server that keeps its save on the device, `runner.save` in the manifest names the save file instead of the server, the gateway and the database. `acceptance.py` of [Firefly Ferry](../../examples/firefly-ferry/README.md) (in Chinese) is a complete example.
+
    `--rerun` runs failed cases again and separates occasional failures from constant ones. `--workers` runs several games at the same time.
 
    You do not need a real platform SDK to test purchases, ads and login. If the project uses the framework's platform adapter, a `platform` section in a step can cancel a payment, let it time out or cut the network after it. See [`purchase.json`](../../examples/qa/purchase.json) for an example and [the platform SDK adapter](../../plugin/skills/grea-develop/references/平台SDK适配层.md) for the setup.
@@ -389,6 +391,8 @@ Run thousands of battles in seconds without opening Unity. Find out how often a 
 ```sh
 uv run grea qa battle-simulate --project tools/unity/fixtures/battle-simulation --spec Tools/Battle/battle.json --output outputs/battle
 ```
+
+[Firefly Ferry](../../examples/firefly-ferry/README.md) (in Chinese) is a complete game that does this.
 
 Open `outputs/battle/index.html`. It shows one difficulty curve per account state with the range of each win rate, the length of battles, average gains and costs, and levels that are harder than both neighbours. Use `--profile` and `--level 15..20` for a part, and `--battles` for more battles. The result stands for the automatic play style, not for real players.
 

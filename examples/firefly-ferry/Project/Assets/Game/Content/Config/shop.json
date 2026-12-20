@@ -1,0 +1,17 @@
+{
+ "refreshPearls": 5,
+ "shown": 6,
+ "goods": [
+  {"id": "parts-small", "weight": 100, "daily": 3, "coins": 180, "pearls": 0, "rewards": [{"kind": "parts", "count": 4}]},
+  {"id": "parts-large", "weight": 50, "daily": 1, "coins": 0, "pearls": 12, "rewards": [{"kind": "parts", "count": 15}]},
+  {"id": "coins-pouch", "weight": 60, "daily": 2, "coins": 0, "pearls": 10, "rewards": [{"kind": "coins", "count": 600}]},
+  {"id": "tokens-lampkeeper", "weight": 70, "daily": 2, "coins": 220, "pearls": 0, "rewards": [{"kind": "tokens", "count": 4, "id": "lampkeeper"}]},
+  {"id": "tokens-netter", "weight": 70, "daily": 2, "coins": 220, "pearls": 0, "rewards": [{"kind": "tokens", "count": 4, "id": "netter"}]},
+  {"id": "tokens-archer", "weight": 70, "daily": 2, "coins": 220, "pearls": 0, "rewards": [{"kind": "tokens", "count": 4, "id": "archer"}]},
+  {"id": "tokens-herbalist", "weight": 60, "daily": 2, "coins": 240, "pearls": 0, "rewards": [{"kind": "tokens", "count": 4, "id": "herbalist"}]},
+  {"id": "tokens-drummer", "weight": 45, "daily": 1, "coins": 0, "pearls": 15, "rewards": [{"kind": "tokens", "count": 5, "id": "drummer"}]},
+  {"id": "tokens-mason", "weight": 45, "daily": 1, "coins": 0, "pearls": 15, "rewards": [{"kind": "tokens", "count": 5, "id": "mason"}]},
+  {"id": "tokens-swarmer", "weight": 25, "daily": 1, "coins": 0, "pearls": 25, "rewards": [{"kind": "tokens", "count": 5, "id": "swarmer"}]},
+  {"id": "tokens-whisperer", "weight": 25, "daily": 1, "coins": 0, "pearls": 25, "rewards": [{"kind": "tokens", "count": 5, "id": "whisperer"}]}
+ ]
+}

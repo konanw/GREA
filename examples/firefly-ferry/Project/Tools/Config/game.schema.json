@@ -1,0 +1,1354 @@
+{
+ "schemaVersion": 2,
+ "id": "firefly-ferry/game",
+ "rootName": "GameConfig",
+ "namespace": "Ferry.Config",
+ "root": {
+  "type": "object",
+  "name": "GameConfig",
+  "required": [
+   "crew",
+   "mists",
+   "boons",
+   "levels",
+   "growth",
+   "goals",
+   "shop",
+   "rules"
+  ],
+  "properties": {
+   "crew": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "name": "CrewRecord",
+     "required": [
+      "id",
+      "tag",
+      "rarity",
+      "unlock",
+      "attack",
+      "pace",
+      "pattern",
+      "cost",
+      "power",
+      "seconds"
+     ],
+     "properties": {
+      "id": {
+       "type": "string"
+      },
+      "tag": {
+       "type": "enum",
+       "base": "string",
+       "name": "CrewRole",
+       "values": [
+        "light",
+        "control",
+        "support"
+       ]
+      },
+      "rarity": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 3
+      },
+      "unlock": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "attack": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "pace": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "pattern": {
+       "type": "enum",
+       "base": "string",
+       "name": "CrewPattern",
+       "values": [
+        "beam",
+        "net",
+        "arrows",
+        "drum",
+        "herbs",
+        "swarm",
+        "guard",
+        "mark"
+       ]
+      },
+      "cost": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 10
+      },
+      "power": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "seconds": {
+       "type": "integer",
+       "minimum": 0
+      }
+     }
+    },
+    "minItems": 3
+   },
+   "mists": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "name": "MistRecord",
+     "required": [
+      "id",
+      "health",
+      "armor",
+      "speed",
+      "bite",
+      "experience",
+      "size",
+      "trait",
+      "amount"
+     ],
+     "properties": {
+      "id": {
+       "type": "string"
+      },
+      "health": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "armor": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "speed": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "bite": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "experience": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "size": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "trait": {
+       "type": "enum",
+       "base": "string",
+       "name": "MistTrait",
+       "values": [
+        "none",
+        "split",
+        "parry",
+        "haste",
+        "boss"
+       ]
+      },
+      "amount": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "attack": {
+       "type": "integer",
+       "minimum": 0,
+       "default": {
+        "policy": "value",
+        "value": 0
+       }
+      },
+      "rest": {
+       "type": "integer",
+       "minimum": 0,
+       "default": {
+        "policy": "value",
+        "value": 0
+       }
+      },
+      "calls": {
+       "type": "string",
+       "default": {
+        "policy": "value",
+        "value": ""
+       }
+      },
+      "phases": {
+       "type": "integer",
+       "minimum": 1,
+       "default": {
+        "policy": "value",
+        "value": 1
+       }
+      }
+     }
+    },
+    "minItems": 1
+   },
+   "boons": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "name": "BoonRecord",
+     "required": [
+      "id",
+      "icon",
+      "tag",
+      "rarity",
+      "weight",
+      "most",
+      "effects"
+     ],
+     "properties": {
+      "id": {
+       "type": "string"
+      },
+      "icon": {
+       "type": "string"
+      },
+      "tag": {
+       "type": "enum",
+       "base": "string",
+       "name": "BoonTag",
+       "values": [
+        "flame",
+        "tide",
+        "wind",
+        "firefly"
+       ]
+      },
+      "rarity": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 3
+      },
+      "weight": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "most": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "effects": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "name": "BoonEffect",
+        "required": [
+         "stat",
+         "amount"
+        ],
+        "properties": {
+         "stat": {
+          "type": "enum",
+          "base": "string",
+          "name": "Stat",
+          "values": [
+           "lampDamage",
+           "lampHaste",
+           "pierce",
+           "side",
+           "crit",
+           "critDamage",
+           "burn",
+           "chain",
+           "crewDamage",
+           "crewHaste",
+           "skillPower",
+           "skillCost",
+           "energyHaste",
+           "energyNow",
+           "slow",
+           "knock",
+           "hullMax",
+           "heal",
+           "regen",
+           "shield",
+           "armor",
+           "thorns",
+           "experience",
+           "bossDamage",
+           "execute",
+           "coins"
+          ]
+         },
+         "amount": {
+          "type": "integer"
+         }
+        }
+       },
+       "minItems": 1
+      }
+     }
+    },
+    "minItems": 1
+   },
+   "levels": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "name": "LevelRecord",
+     "required": [
+      "id",
+      "chapter",
+      "seconds",
+      "power",
+      "bite",
+      "coins",
+      "first",
+      "again",
+      "waves"
+     ],
+     "properties": {
+      "id": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "chapter": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 2
+      },
+      "seconds": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "power": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "bite": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "coins": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "first": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "name": "Reward",
+        "required": [
+         "kind",
+         "count"
+        ],
+        "properties": {
+         "kind": {
+          "type": "enum",
+          "base": "string",
+          "name": "RewardKind",
+          "values": [
+           "coins",
+           "pearls",
+           "parts",
+           "tokens",
+           "gear"
+          ]
+         },
+         "id": {
+          "type": "string",
+          "default": {
+           "policy": "value",
+           "value": ""
+          }
+         },
+         "count": {
+          "type": "integer",
+          "minimum": 1
+         }
+        }
+       },
+       "minItems": 1
+      },
+      "again": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "name": "Reward",
+        "required": [
+         "kind",
+         "count"
+        ],
+        "properties": {
+         "kind": {
+          "type": "enum",
+          "base": "string",
+          "name": "RewardKind",
+          "values": [
+           "coins",
+           "pearls",
+           "parts",
+           "tokens",
+           "gear"
+          ]
+         },
+         "id": {
+          "type": "string",
+          "default": {
+           "policy": "value",
+           "value": ""
+          }
+         },
+         "count": {
+          "type": "integer",
+          "minimum": 1
+         }
+        }
+       }
+      },
+      "waves": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "name": "WaveRecord",
+        "required": [
+         "at",
+         "mist",
+         "count",
+         "gap"
+        ],
+        "properties": {
+         "at": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "mist": {
+          "type": "string"
+         },
+         "count": {
+          "type": "integer",
+          "minimum": 1
+         },
+         "gap": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "lane": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3,
+          "default": {
+           "policy": "value",
+           "value": 0
+          }
+         },
+         "elite": {
+          "type": "boolean",
+          "default": {
+           "policy": "value",
+           "value": false
+          }
+         }
+        }
+       },
+       "minItems": 1
+      }
+     }
+    },
+    "minItems": 1
+   },
+   "growth": {
+    "type": "object",
+    "name": "GrowthTable",
+    "required": [
+     "crewCoins",
+     "crewGain",
+     "starTokens",
+     "starGain",
+     "parts",
+     "gear",
+     "gearCosts",
+     "start",
+     "idle"
+    ],
+    "properties": {
+     "crewCoins": {
+      "type": "array",
+      "items": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "minItems": 1
+     },
+     "crewGain": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "starTokens": {
+      "type": "array",
+      "items": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "minItems": 1
+     },
+     "starGain": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "parts": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "name": "PartRecord",
+       "required": [
+        "id",
+        "amount",
+        "stat",
+        "costs"
+       ],
+       "properties": {
+        "id": {
+         "type": "enum",
+         "base": "string",
+         "name": "PartId",
+         "values": [
+          "lamp",
+          "hull",
+          "deck"
+         ]
+        },
+        "amount": {
+         "type": "integer",
+         "minimum": 1
+        },
+        "stat": {
+         "type": "enum",
+         "base": "string",
+         "name": "Stat",
+         "values": [
+          "lampDamage",
+          "lampHaste",
+          "pierce",
+          "side",
+          "crit",
+          "critDamage",
+          "burn",
+          "chain",
+          "crewDamage",
+          "crewHaste",
+          "skillPower",
+          "skillCost",
+          "energyHaste",
+          "energyNow",
+          "slow",
+          "knock",
+          "hullMax",
+          "heal",
+          "regen",
+          "shield",
+          "armor",
+          "thorns",
+          "experience",
+          "bossDamage",
+          "execute",
+          "coins"
+         ]
+        },
+        "costs": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "name": "Cost",
+          "required": [
+           "coins",
+           "parts"
+          ],
+          "properties": {
+           "coins": {
+            "type": "integer",
+            "minimum": 0
+           },
+           "parts": {
+            "type": "integer",
+            "minimum": 0
+           }
+          }
+         },
+         "minItems": 1
+        }
+       }
+      },
+      "minItems": 3,
+      "maxItems": 3
+     },
+     "gear": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "name": "GearRecord",
+       "required": [
+        "id",
+        "slot",
+        "rarity",
+        "stat",
+        "base",
+        "gain"
+       ],
+       "properties": {
+        "id": {
+         "type": "string"
+        },
+        "slot": {
+         "type": "enum",
+         "base": "string",
+         "name": "GearSlot",
+         "values": [
+          "shade",
+          "prow",
+          "sail",
+          "charm"
+         ]
+        },
+        "rarity": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 3
+        },
+        "stat": {
+         "type": "enum",
+         "base": "string",
+         "name": "Stat",
+         "values": [
+          "lampDamage",
+          "lampHaste",
+          "pierce",
+          "side",
+          "crit",
+          "critDamage",
+          "burn",
+          "chain",
+          "crewDamage",
+          "crewHaste",
+          "skillPower",
+          "skillCost",
+          "energyHaste",
+          "energyNow",
+          "slow",
+          "knock",
+          "hullMax",
+          "heal",
+          "regen",
+          "shield",
+          "armor",
+          "thorns",
+          "experience",
+          "bossDamage",
+          "execute",
+          "coins"
+         ]
+        },
+        "base": {
+         "type": "integer",
+         "minimum": 1
+        },
+        "gain": {
+         "type": "integer",
+         "minimum": 0
+        }
+       }
+      },
+      "minItems": 1
+     },
+     "gearCosts": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "name": "Cost",
+       "required": [
+        "coins",
+        "parts"
+       ],
+       "properties": {
+        "coins": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "parts": {
+         "type": "integer",
+         "minimum": 0
+        }
+       }
+      },
+      "minItems": 1
+     },
+     "start": {
+      "type": "object",
+      "name": "StartRecord",
+      "required": [
+       "coins",
+       "pearls",
+       "parts",
+       "crew"
+      ],
+      "properties": {
+       "coins": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "pearls": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "parts": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "crew": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        },
+        "minItems": 3
+       }
+      }
+     },
+     "idle": {
+      "type": "object",
+      "name": "IdleRecord",
+      "required": [
+       "capHours",
+       "coinsPerHour",
+       "coinsPerLevel",
+       "partsPerHour"
+      ],
+      "properties": {
+       "capHours": {
+        "type": "integer",
+        "minimum": 1
+       },
+       "coinsPerHour": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "coinsPerLevel": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "partsPerHour": {
+        "type": "integer",
+        "minimum": 0
+       }
+      }
+     }
+    }
+   },
+   "goals": {
+    "type": "object",
+    "name": "GoalTable",
+    "required": [
+     "daily",
+     "chests",
+     "achievements",
+     "signin"
+    ],
+    "properties": {
+     "daily": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "name": "DailyRecord",
+       "required": [
+        "id",
+        "goal",
+        "count",
+        "points"
+       ],
+       "properties": {
+        "id": {
+         "type": "string"
+        },
+        "goal": {
+         "type": "enum",
+         "base": "string",
+         "name": "GoalKind",
+         "values": [
+          "win",
+          "defeat",
+          "boss",
+          "skill",
+          "boon",
+          "upgrade",
+          "spend",
+          "stars",
+          "level",
+          "crew",
+          "endless",
+          "login"
+         ]
+        },
+        "count": {
+         "type": "integer",
+         "minimum": 1
+        },
+        "points": {
+         "type": "integer",
+         "minimum": 1
+        }
+       }
+      },
+      "minItems": 1
+     },
+     "chests": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "name": "ChestRecord",
+       "required": [
+        "points",
+        "rewards"
+       ],
+       "properties": {
+        "points": {
+         "type": "integer",
+         "minimum": 1
+        },
+        "rewards": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "name": "Reward",
+          "required": [
+           "kind",
+           "count"
+          ],
+          "properties": {
+           "kind": {
+            "type": "enum",
+            "base": "string",
+            "name": "RewardKind",
+            "values": [
+             "coins",
+             "pearls",
+             "parts",
+             "tokens",
+             "gear"
+            ]
+           },
+           "id": {
+            "type": "string",
+            "default": {
+             "policy": "value",
+             "value": ""
+            }
+           },
+           "count": {
+            "type": "integer",
+            "minimum": 1
+           }
+          }
+         },
+         "minItems": 1
+        }
+       }
+      },
+      "minItems": 1
+     },
+     "achievements": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "name": "AchievementRecord",
+       "required": [
+        "id",
+        "goal",
+        "count",
+        "rewards"
+       ],
+       "properties": {
+        "id": {
+         "type": "string"
+        },
+        "goal": {
+         "type": "enum",
+         "base": "string",
+         "name": "GoalKind",
+         "values": [
+          "win",
+          "defeat",
+          "boss",
+          "skill",
+          "boon",
+          "upgrade",
+          "spend",
+          "stars",
+          "level",
+          "crew",
+          "endless",
+          "login"
+         ]
+        },
+        "count": {
+         "type": "integer",
+         "minimum": 1
+        },
+        "rewards": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "name": "Reward",
+          "required": [
+           "kind",
+           "count"
+          ],
+          "properties": {
+           "kind": {
+            "type": "enum",
+            "base": "string",
+            "name": "RewardKind",
+            "values": [
+             "coins",
+             "pearls",
+             "parts",
+             "tokens",
+             "gear"
+            ]
+           },
+           "id": {
+            "type": "string",
+            "default": {
+             "policy": "value",
+             "value": ""
+            }
+           },
+           "count": {
+            "type": "integer",
+            "minimum": 1
+           }
+          }
+         },
+         "minItems": 1
+        }
+       }
+      },
+      "minItems": 1
+     },
+     "signin": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "name": "SigninRecord",
+       "required": [
+        "day",
+        "rewards"
+       ],
+       "properties": {
+        "day": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 7
+        },
+        "rewards": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "name": "Reward",
+          "required": [
+           "kind",
+           "count"
+          ],
+          "properties": {
+           "kind": {
+            "type": "enum",
+            "base": "string",
+            "name": "RewardKind",
+            "values": [
+             "coins",
+             "pearls",
+             "parts",
+             "tokens",
+             "gear"
+            ]
+           },
+           "id": {
+            "type": "string",
+            "default": {
+             "policy": "value",
+             "value": ""
+            }
+           },
+           "count": {
+            "type": "integer",
+            "minimum": 1
+           }
+          }
+         },
+         "minItems": 1
+        }
+       }
+      },
+      "minItems": 7,
+      "maxItems": 7
+     }
+    }
+   },
+   "shop": {
+    "type": "object",
+    "name": "ShopTable",
+    "required": [
+     "refreshPearls",
+     "shown",
+     "goods"
+    ],
+    "properties": {
+     "refreshPearls": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "shown": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "goods": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "name": "GoodsRecord",
+       "required": [
+        "id",
+        "weight",
+        "daily",
+        "coins",
+        "pearls",
+        "rewards"
+       ],
+       "properties": {
+        "id": {
+         "type": "string"
+        },
+        "weight": {
+         "type": "integer",
+         "minimum": 1
+        },
+        "daily": {
+         "type": "integer",
+         "minimum": 1
+        },
+        "coins": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "pearls": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "rewards": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "name": "Reward",
+          "required": [
+           "kind",
+           "count"
+          ],
+          "properties": {
+           "kind": {
+            "type": "enum",
+            "base": "string",
+            "name": "RewardKind",
+            "values": [
+             "coins",
+             "pearls",
+             "parts",
+             "tokens",
+             "gear"
+            ]
+           },
+           "id": {
+            "type": "string",
+            "default": {
+             "policy": "value",
+             "value": ""
+            }
+           },
+           "count": {
+            "type": "integer",
+            "minimum": 1
+           }
+          }
+         },
+         "minItems": 1
+        }
+       }
+      },
+      "minItems": 1
+     }
+    }
+   },
+   "rules": {
+    "type": "object",
+    "name": "BattleTable",
+    "required": [
+     "hull",
+     "lampAttack",
+     "lampPace",
+     "laneTicks",
+     "energyMax",
+     "energyPace",
+     "energyKill",
+     "energyStart",
+     "critical",
+     "criticalDamage",
+     "experienceFirst",
+     "experienceStep",
+     "offerSize",
+     "resonance",
+     "stars",
+     "resonances",
+     "endless"
+    ],
+    "properties": {
+     "hull": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "lampAttack": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "lampPace": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "laneTicks": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "energyMax": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "energyPace": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "energyKill": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "energyStart": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "critical": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+     },
+     "criticalDamage": {
+      "type": "integer",
+      "minimum": 100
+     },
+     "experienceFirst": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "experienceStep": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "offerSize": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3
+     },
+     "resonance": {
+      "type": "integer",
+      "minimum": 2
+     },
+     "stars": {
+      "type": "array",
+      "items": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 100
+      },
+      "minItems": 3,
+      "maxItems": 3
+     },
+     "resonances": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "name": "ResonanceRecord",
+       "required": [
+        "tag",
+        "stat",
+        "amount"
+       ],
+       "properties": {
+        "tag": {
+         "type": "enum",
+         "base": "string",
+         "name": "BoonTag",
+         "values": [
+          "flame",
+          "tide",
+          "wind",
+          "firefly"
+         ]
+        },
+        "stat": {
+         "type": "enum",
+         "base": "string",
+         "name": "Stat",
+         "values": [
+          "lampDamage",
+          "lampHaste",
+          "pierce",
+          "side",
+          "crit",
+          "critDamage",
+          "burn",
+          "chain",
+          "crewDamage",
+          "crewHaste",
+          "skillPower",
+          "skillCost",
+          "energyHaste",
+          "energyNow",
+          "slow",
+          "knock",
+          "hullMax",
+          "heal",
+          "regen",
+          "shield",
+          "armor",
+          "thorns",
+          "experience",
+          "bossDamage",
+          "execute",
+          "coins"
+         ]
+        },
+        "amount": {
+         "type": "integer",
+         "minimum": 1
+        }
+       }
+      },
+      "minItems": 1
+     },
+     "endless": {
+      "type": "object",
+      "name": "EndlessRule",
+      "required": [
+       "every",
+       "growth",
+       "boss",
+       "pool",
+       "bosses",
+       "count"
+      ],
+      "properties": {
+       "every": {
+        "type": "integer",
+        "minimum": 1
+       },
+       "growth": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "boss": {
+        "type": "integer",
+        "minimum": 1
+       },
+       "pool": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        },
+        "minItems": 1
+       },
+       "bosses": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        },
+        "minItems": 1
+       },
+       "count": {
+        "type": "integer",
+        "minimum": 1
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "tables": [
+  {
+   "name": "crew",
+   "path": "crew",
+   "id": "id"
+  },
+  {
+   "name": "mists",
+   "path": "mists",
+   "id": "id"
+  },
+  {
+   "name": "boons",
+   "path": "boons",
+   "id": "id"
+  },
+  {
+   "name": "levels",
+   "path": "levels",
+   "id": "id"
+  },
+  {
+   "name": "gear",
+   "path": "growth.gear",
+   "id": "id"
+  },
+  {
+   "name": "daily",
+   "path": "goals.daily",
+   "id": "id"
+  },
+  {
+   "name": "achievements",
+   "path": "goals.achievements",
+   "id": "id"
+  },
+  {
+   "name": "goods",
+   "path": "shop.goods",
+   "id": "id"
+  }
+ ],
+ "references": [
+  {
+   "path": "rules.endless.pool[]",
+   "table": "mists",
+   "field": "id"
+  },
+  {
+   "path": "rules.endless.bosses[]",
+   "table": "mists",
+   "field": "id"
+  },
+  {
+   "path": "levels[].waves[].mist",
+   "table": "mists",
+   "field": "id"
+  },
+  {
+   "path": "growth.start.crew[]",
+   "table": "crew",
+   "field": "id"
+  }
+ ]
+}

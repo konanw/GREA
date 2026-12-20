@@ -1,0 +1,10 @@
+{
+    "name": "Ferry.Tests",
+    "rootNamespace": "Ferry.Tests",
+    "references": ["Grea.Foundation.Contracts", "Grea.Foundation.Runtime", "Grea.Game.Contracts", "Grea.Game.UGUI", "Ferry.Domain", "Ferry.Gameplay", "Ferry.Services", "Ferry.Presentation", "Ferry.Bootstrap", "UnityEngine.UI", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
+    "includePlatforms": ["Editor"],
+    "overrideReferences": true,
+    "precompiledReferences": ["nunit.framework.dll"],
+    "autoReferenced": false,
+    "defineConstraints": ["UNITY_INCLUDE_TESTS"]
+}

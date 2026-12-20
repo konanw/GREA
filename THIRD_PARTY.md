@@ -53,6 +53,12 @@ FairyGUI 界面包的格式、布局和缓动规则参照 [FairyGUI-unity](https
 资源制作brief/来源字段与联系表方法参考[awesome-gamedev-agent-skills](https://github.com/gamedev-skills/awesome-gamedev-agent-skills)固定commit `38a4c2500eeb5ff9ac084336b8f66108069d2f8d`，Apache-2.0。选用范围与独立改写见[来源记录](UPSTREAM.json)，保留[LICENSE](licenses/awesome-gamedev-agent-skills/LICENSE)和[NOTICE](licenses/awesome-gamedev-agent-skills/NOTICE)。没有运行其安装器或复制Python工具；GREA检查器保留自身边界及色数上限修正。
 
 
+## 示例游戏的字体
+
+`examples/firefly-ferry` 带有 Noto Sans SC 的两个子集（字重 500 和 800），来自 [Google Fonts](https://github.com/google/fonts/tree/main/ofl/notosanssc)，采用 SIL Open Font License 1.1，Copyright 2014-2021 Adobe。子集只含游戏用到的字符，已改名为 Ferry Sans，许可原文见 [OFL.txt](examples/firefly-ferry/Project/Assets/Game/Content/Fonts/OFL.txt)。由它们制作的子集仍须使用同一许可。
+
+示例游戏的图片由 Codex 按仓库里的文字提示生成，声音由脚本计算，都不含第三方素材。
+
 ## Go 服务器框架
 
 `tools/server-go/framework`（Go 模块 `github.com/konanw/GREA/tools/server-go/framework`）的依赖由 `go.mod`/`go.sum` 固定，构建时从 Go 模块代理获取，源码不随 Git 分发。下表列出编译进框架二进制的模块（`go list -deps ./...` 去掉测试依赖），许可证按模块缓存中的许可文件核对：

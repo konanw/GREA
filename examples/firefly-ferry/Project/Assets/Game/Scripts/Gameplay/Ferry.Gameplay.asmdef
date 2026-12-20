@@ -1,0 +1,7 @@
+{
+    "name": "Ferry.Gameplay",
+    "rootNamespace": "Ferry",
+    "references": ["Grea.Foundation.Contracts", "Grea.Game.Contracts", "Ferry.Domain"],
+    "autoReferenced": false,
+    "noEngineReferences": true
+}
