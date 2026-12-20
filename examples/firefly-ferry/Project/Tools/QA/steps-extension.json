@@ -1,6 +1,6 @@
 {
   "contract": "grea-steps-extension/1",
-  "stepKeys": ["player"],
+  "stepKeys": ["player", "otherDevice"],
   "flowKinds": ["levels"],
   "checks": ["level-at-least", "best-boon", "endless-at-least", "no-endless-yet", "ads-watched", "no-ads-yet"]
 }

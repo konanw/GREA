@@ -1,0 +1,12 @@
+{
+  "id": "cloud-restart",
+  "phase": "operate",
+  "startupWait": 60,
+  "assertSeconds": 15,
+  "steps": [
+    {"root": "HomeWindow", "label": "服务端和游戏都重新启动，自动同步", "assertSeconds": 25, "player": {"cloud": 2, "pearls": 435, "coins": 3174, "orders": 2, "endless": 9}, "captureViewport": true},
+    {"root": "HomeWindow", "label": "打开云端窗口", "click": "CloudButton", "observe": "CloudWindow"},
+    {"root": "CloudWindow", "label": "关闭联网，进度还在这台设备上", "click": "On/DisableButton", "text": ["未开启"], "player": {"cloud": 0, "pearls": 435}, "captureViewport": true},
+    {"root": "CloudWindow", "label": "关闭", "click": "CloseButton", "waitClosed": true}
+  ]
+}

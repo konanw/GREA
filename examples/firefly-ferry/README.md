@@ -1,6 +1,6 @@
 # 萤火渡口（Firefly Ferry）
 
-一个完整的自制小游戏，竖屏、单机，用来说明怎样用 GREA 的框架和工具做一款游戏，也是 GREA 每个版本的整体验收对象。
+一个完整的自制小游戏，竖屏，单机可玩，也可以联网，用来说明怎样用 GREA 的框架和工具做一款游戏，也是 GREA 每个版本的整体验收对象。
 
 夜里护送渡船过河：雾灵从三条航道漂来，点航道移动渡船，船灯只照亮所在的航道；攒够萤火就放船员的技能；击散雾灵会升级，从三项强化里选一项。共 10 关、两个首领和一个无尽模式，另有船员、渡船、船具三条养成线，以及渡资、任务、成就、签到、图鉴和集市。集市里有模拟的付费商品，三个地方可以看广告领奖励，没有接真实渠道。不付费也能打通全部关卡。
 
@@ -43,7 +43,7 @@ uv run python examples/firefly-ferry/create.py --output outputs/firefly-ferry
 
 ## 代码在哪里
 
-`Project/Assets/Game/Scripts/` 分五层，每层一个程序集，只能引用上面的层。`Updates` 只在联网版里编译：
+`Project/Assets/Game/Scripts/` 分五层，每层一个程序集，只能引用上面的层。`Updates` 和 `Cloud` 只在联网版里编译：
 
 | 目录 | 内容 | 能否引用 Unity |
 | --- | --- | --- |
@@ -65,6 +65,8 @@ uv run python examples/firefly-ferry/create.py --output outputs/firefly-ferry
 | 购买被打断后怎样补发，怎样保证只发一次 | `Services/Store.cs`、`Gameplay/GameSession.Store.cs` 的 `Deliver` |
 | 每种付款和广告结果怎样告诉玩家 | `Presentation/Offers.cs` |
 | 图片、声音、文字、配置和窗口从哪里来 | `Services/ContentIndex.cs` 的 `IContent`；可下载的版本见 `Updates/ContentUpdates.cs` |
+| 本机和云端的存档怎样保持一致 | `Cloud/CloudAccount.cs` |
+| 服务端的规则 | [`Server/internal/game`](Server/internal/game)，消息定义在 [`ferry.proto`](Server/api/ferry/v1/ferry.proto) |
 | 内容怎样分成资源包 | `Editor/Updates/FerryContentBuild.cs` 的 `Collect` |
 
 新增图片、声音或窗口后，`ContentIndex` 会自动更新；也可以点菜单 Ferry > Refresh content index。
@@ -85,18 +87,44 @@ uv run python examples/firefly-ferry/create.py --output outputs/firefly-ferry
 
 先按 `docs/使用指南.md` 的“构建 Android 和 iOS”构建一个安装包，再发布一个新版本：
 
-1. 用 Unity 打开联网版工程，切换到 Android 平台，改一张表或一张图片，把 `Assets/Game/Editor/Updates/updates.json` 里的 `version` 改成 `1.0.1`，点菜单 Ferry > Build content for download。
-2. 发布并放量，先给 5% 的玩家，没有问题再给全部：
+1. 内容服务器的地址写在 `Assets/Game/Editor/Updates/updates.json` 的 `server`，构建安装包之前填好。默认是本机的 8124 端口。
+2. 安装包自带的内容作为第一个版本发布，给全部玩家：
+
+   ```sh
+   uv run grea build content-publish --store outputs/ferry-content --build outputs/ferry-apk --source outputs/ferry-apk/workspace/Bundles/Android/Ferry/1.0.0 --version 1.0.0
+   uv run grea build content-rollout --store outputs/ferry-content --platform android --channel stable --version 1.0.0 --percent 100
+   ```
+
+3. 用 Unity 打开联网版工程，切换到 Android 平台，改一张表或一张图片，把 `updates.json` 里的 `version` 改成 `1.0.1`，点菜单 Ferry > Build content for download。
+4. 发布新版本，先给 5% 的玩家，没有问题再写 `--percent 100`，有问题用 `content-rollback` 撤回：
 
    ```sh
    uv run grea build content-publish --store outputs/ferry-content --build outputs/ferry-apk --source outputs/ferry-online/Bundles/Android/Ferry/1.0.1 --project outputs/ferry-online --version 1.0.1
    uv run grea build content-rollout --store outputs/ferry-content --platform android --channel stable --version 1.0.1 --percent 5
    ```
 
-   渠道的第一个版本要写 `--percent 100`。有问题时用 `content-rollback` 撤回。
-3. 把 `outputs/ferry-content` 放到静态服务器，地址写在 `updates.json` 的 `server`，构建安装包之前填好。在本机试时可以用 `python3 -m http.server 8124 --directory outputs/ferry-content`。
+5. 把 `outputs/ferry-content` 放到静态服务器。在本机试时运行 `python3 -m http.server 8124 --directory outputs/ferry-content`。
 
 `--project` 用来核对代码：内容引用的脚本必须和安装包里的一致，不一致会拒绝发布。完整演练见验收脚本的 `content` 一段。
+
+## 联网
+
+服务端在 [`Server`](Server)，用 GREA 的 Go 服务端框架写成，提供登录、云存档、订单核对和发货，以及长夜排行榜。需要 Go 1.26。先生成联网版，再启动服务端：
+
+```sh
+uv run python examples/firefly-ferry/create.py --output outputs/ferry-online --online
+uv run python examples/firefly-ferry/serve.py --project outputs/ferry-online
+```
+
+看到服务端地址后，在 Unity 里播放，点主界面的“云端”，再点“开启联网”。按 Ctrl+C 结束服务端。账号、存档和密钥在 `Server/data`，不进仓库。
+
+- **联网是可选的**：默认关闭，不开启也能玩全部内容。断网时照常玩，恢复后自动同步。
+- **两台设备**：只有一边有新进度时，另一边自动跟上。两边都有时弹窗让玩家选，没选中的一份留作本机备份。
+- **买过的东西不会少**：服务端按订单记录发货，无论选哪份存档，缺的都会补发。渠道对同一笔订单扣两次款时只发一次货，多付的一笔在服务端记为待退款。
+- **不防作弊**：战斗在设备上进行，存档和成绩由客户端上报，服务端只检查格式和范围。
+- 登录和付款由模拟的平台应答。上线前要换成真实渠道，并在服务端接入渠道的登录和支付核对；存储也要换成 MySQL 和 Redis，见 `docs/使用指南.md` 的“搭建 Go 服务端”。
+
+改了 `ferry.proto` 之后运行 `Server/api/generate.sh`。
 
 ## 测试
 
@@ -106,9 +134,11 @@ uv run python examples/firefly-ferry/create.py --output outputs/firefly-ferry
 | 某个养成状态在各关的通关率 | `uv run grea qa battle-simulate --project examples/firefly-ferry/Project --spec Tools/Battle/battle.json --output outputs/ferry-battles` | .NET 8 |
 | 规则、养成、存档、窗口绑定 | Unity 的 Test Runner，EditMode，程序集 `Ferry.Tests` | Unity |
 | 从空账号打到第 10 关，重新启动核对存档，再打一次无尽模式；以及各种付款和广告结果 | `uv run python examples/firefly-ferry/acceptance.py --output outputs/ferry-acceptance --only single purchase` | macOS、Unity |
+| 登录、两台设备的存档冲突、服务端订单、重复付款、排行榜、断网、重启 | 同上，`--only online` | macOS、Unity、Go，第一次要联网 |
+| 服务端的规则 | 在 `examples/firefly-ferry/Server` 运行 `go test ./...` | Go，第一次要联网 |
 | 内容更新、按比例放量、下载中断、断网、坏内容自动退回 | 同上，`--only content` | macOS、Unity，第一次要联网 |
 
-最后一项先构建后台测试包，再用虚拟指针点界面，不占用鼠标和窗口焦点。战斗以 10 倍速进行，走位和放技能由 `FerryPilot` 决定，其余都是真实点击。每个界面的截图在输出目录里。用 `--only` 可以只跑一部分，例如 `--only single`，各部分的内容见 `acceptance.py` 开头。
+验收脚本先构建后台测试包，再用虚拟指针点界面，不占用鼠标和窗口焦点。战斗以 10 倍速进行，走位和放技能由 `FerryPilot` 决定，其余都是真实点击。每个界面的截图在输出目录里。用 `--only` 可以只跑一部分，例如 `--only single`，各部分的内容见 `acceptance.py` 开头。
 
 通关率代表 `FerryPilot` 这种打法的水平，不代表真实玩家。
 

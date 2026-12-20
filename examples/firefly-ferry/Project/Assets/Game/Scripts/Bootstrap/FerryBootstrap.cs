@@ -17,7 +17,7 @@ namespace Ferry
     {
         public ContentIndex content; public ContentSettings updates = new ContentSettings(); public RectTransform windowLayer, overLayer; public LoadingView loading; public Text failure;
         public App App { get; private set; }
-        float nextCheck; string folder; PlayerStore saves;
+        float nextCheck, nextSync; string folder; PlayerStore saves;
 
         // Where this device keeps the game's files. A test that starts the game twice names the folder, to find it again.
         public static string Home
@@ -105,6 +105,25 @@ namespace Ferry
             var local = new LocalOrders(simulated, orders, tables.All.Store);
             store.Use(local);
             app.Offers = new Offers(app, store);
+#if FERRY_CLOUD
+            if (Server() is LocalServer server)
+            {
+                simulated.LoginProvider = "companion"; simulated.LoginCode = server.credential; simulated.LoginAccount = server.account.Length > 0 ? server.account : "ferryman";
+                // The channel tells the server about a payment, whatever becomes of the game meanwhile.
+                simulated.Paid += (request, receipt) => Tell(server.channel, request);
+                var account = new Cloud.CloudAccount(server.url, app.Session, platform, simulated, new SystemClock(), new KeyValueStore(new FileSaveStore(folder, "cloud", "cloud-editor", Application.isEditor)), new FileSaveStore(folder, "player-backup", "player-backup-editor", Application.isEditor));
+                app.Cloud = account; bool? used = null; var seen = CloudState.Off;
+                void Follow()
+                {
+                    if (used != account.Enabled) { used = account.Enabled; store.Use(account.Enabled ? account.Orders : local); }
+                    if (account.State == CloudState.Choice) nextSync = 0;                                                   // Ask the player now.
+                    if (account.State == CloudState.Synced && seen != CloudState.Synced) nextCheck = 0;                     // The server may have goods that were paid for.
+                    if (account.State != CloudState.Syncing) seen = account.State;
+                }
+                account.Changed += Follow; Follow();
+                app.Session.Changed += () => nextSync = Time.unscaledTime + 5;
+            }
+#endif
             if (test != null) test.Ask = ChannelWindow.Asking(app);
             app.Labels = new Localization(new[] { "zh", "en" }, language => source.Text("Labels/" + language));
             app.Labels.SetLanguage(app.Labels.ResolveStartLanguage(app.Session.State.settings.language, -1, DeviceLanguage));
@@ -114,17 +133,49 @@ namespace Ferry
             return app;
         }
 
+#if FERRY_CLOUD
+        // The server of serve.py on this machine; a game that is released names its own server here. Only an address of this machine is believed, because the
+        // note could have been put there by anybody. In a project the note lies beside Assets, on a device in the game's data folder.
+        static LocalServer Server()
+        {
+            string text = null, path = Path.Combine(Application.isEditor ? Path.GetDirectoryName(Application.dataPath) : Home, "LocalServer.json");
+#if FERRY_QA
+            text = Environment.GetEnvironmentVariable("GREA_SERVER_READY_JSON");
+#endif
+            if (string.IsNullOrEmpty(text) && File.Exists(path)) text = File.ReadAllText(path);
+            var server = string.IsNullOrEmpty(text) ? null : JsonUtility.FromJson<LocalServer>(text);
+            return server != null && Uri.TryCreate(server.url, UriKind.Absolute, out var address) && address.IsLoopback ? server : null;
+        }
+
+        static readonly System.Net.Http.HttpClient Channel = new System.Net.Http.HttpClient();
+
+        static async void Tell(string channel, PaymentRequest paid)
+        {
+            try { (await Channel.PostAsync(channel + "/pay", new System.Net.Http.StringContent("{\"orderId\":\"" + paid.OrderId + "\",\"amountMinor\":" + paid.AmountMinor + ",\"currency\":\"" + paid.Currency + "\"}"))).Dispose(); }
+            catch (Exception error) { Debug.LogWarning("The test channel did not answer: " + error.Message); }
+        }
+#endif
+
         void Update()
         {
             if (App == null) return;
-            App.Sounds.Advance();
+            App.Sounds.Advance(); Sync();
             // A payment may be confirmed long after it was made. Never during a battle, where a window would cover the river.
             if (Time.unscaledTime < nextCheck || App.IsOpen(WindowName.Battle)) return;
             nextCheck = Time.unscaledTime + 30;
             if (App.Session.State.settings.privacy) App.Watch(App.Offers.Check());
         }
 
-        void OnApplicationPause(bool paused) { App?.Sounds.Pause(paused); if (!paused) nextCheck = 0; }
+        // Some seconds after the last change, every half minute while the server was not reached, and every minute for what another device did. Not during a battle, which ends with a change of its own.
+        void Sync()
+        {
+            if (App?.Cloud == null || !App.Cloud.Enabled || App.IsOpen(WindowName.Battle) || Time.unscaledTime < nextSync) return;
+            nextSync = Time.unscaledTime + (App.Cloud.State == CloudState.Synced ? 60 : 30);
+            if (App.Cloud.State == CloudState.Choice) { if (!App.IsOpen(WindowName.Conflict)) App.Open(WindowName.Conflict); }
+            else App.Watch(App.Cloud.Sync());
+        }
+
+        void OnApplicationPause(bool paused) { App?.Sounds.Pause(paused); nextSync = nextCheck = 0; if (paused) Sync(); }
         void OnDestroy() => App?.Sounds.Dispose();
     }
 }

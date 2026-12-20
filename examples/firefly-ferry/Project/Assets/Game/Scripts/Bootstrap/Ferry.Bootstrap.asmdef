@@ -1,7 +1,7 @@
 {
     "name": "Ferry.Bootstrap",
     "rootNamespace": "Ferry",
-    "references": ["Grea.Foundation.Contracts", "Grea.Foundation.Runtime", "Grea.Game.Contracts", "Grea.Game.UGUI", "Ferry.Domain", "Ferry.Gameplay", "Ferry.Services", "Ferry.Presentation", "Ferry.Updates", "UnityEngine.UI"],
-    "versionDefines": [{"name": "com.tuyoogame.yooasset", "expression": "3.0.0", "define": "FERRY_UPDATES"}],
+    "references": ["Grea.Foundation.Contracts", "Grea.Foundation.Runtime", "Grea.Game.Contracts", "Grea.Game.UGUI", "Ferry.Domain", "Ferry.Gameplay", "Ferry.Services", "Ferry.Presentation", "Ferry.Updates", "Ferry.Cloud", "UnityEngine.UI"],
+    "versionDefines": [{"name": "com.tuyoogame.yooasset", "expression": "3.0.0", "define": "FERRY_UPDATES"}, {"name": "com.grea.server-client", "expression": "0.2.0", "define": "FERRY_CLOUD"}],
     "autoReferenced": false
 }

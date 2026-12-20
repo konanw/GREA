@@ -15,7 +15,8 @@ namespace Ferry.Presentation
     // What every window may use. Bootstrap makes one and hands it to the windows; there is no static instance.
     public sealed class App
     {
-        public GameSession Session; public IContent Content; public Localization Labels; public Sounds Sounds; public IPlatform Platform; public WindowNavigator Windows; public Offers Offers;
+        public GameSession Session; public IContent Content; public Localization Labels; public Sounds Sounds; public IPlatform Platform; public WindowNavigator Windows; public Offers Offers; public ICloud Cloud;     // Cloud: null where the game knows no server.
+       
         public Toast Toast; public Guide Guide; public string Version = "", ContentVersion = ""; public float BattleSpeed = 1;
 
         // ---- text ----
@@ -27,6 +28,9 @@ namespace Ferry.Presentation
         }
 
         public static string Number(long value) => value < 100000 ? value.ToString("N0", CultureInfo.InvariantCulture) : (value / 1000).ToString("N0", CultureInfo.InvariantCulture) + "K";
+
+        // A moment on this device's clock, without the year.
+        public static string Time(long seconds) => DateTimeOffset.FromUnixTimeSeconds(seconds).ToLocalTime().ToString("MM-dd HH:mm", CultureInfo.InvariantCulture);
 
         // "+25%" reads better than "25%" where a share is added.
         static readonly HashSet<Stat> Plain = new HashSet<Stat> { Stat.pierce, Stat.side, Stat.burn, Stat.chain, Stat.skillCost, Stat.energyNow, Stat.knock, Stat.heal, Stat.regen, Stat.shield, Stat.armor, Stat.thorns, Stat.execute, Stat.slow };

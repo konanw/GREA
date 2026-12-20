@@ -368,7 +368,7 @@
  "cloud.failed": "The server cannot be reached, the game plays on",
  "cloud.refused": "The server refused the login",
  "conflict.title": "Two saves",
- "conflict.text": "Both this device and the cloud have new progress. Choose one to go on with, the other is kept as a backup",
+ "conflict.text": "Both this device and the cloud have progress. Choose one; the other is kept as a backup",
  "conflict.here": "This device",
  "conflict.cloud": "Cloud",
  "conflict.level": "Level {0} won",

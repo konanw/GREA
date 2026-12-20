@@ -1,0 +1,10 @@
+{
+    "name": "Ferry.Cloud",
+    "rootNamespace": "Ferry",
+    "references": ["Grea.Foundation.Contracts", "Grea.Game.Contracts", "Grea.ServerClient", "Grea.ServerClient.Platform", "Ferry.Domain", "Ferry.Gameplay", "Ferry.Services"],
+    "overrideReferences": true,
+    "precompiledReferences": ["Google.Protobuf.dll"],
+    "autoReferenced": false,
+    "defineConstraints": ["FERRY_CLOUD"],
+    "versionDefines": [{"name": "com.grea.server-client", "expression": "0.2.0", "define": "FERRY_CLOUD"}]
+}

@@ -43,6 +43,9 @@ namespace Ferry.Gameplay
             Changed?.Invoke();
         }
 
+        // Goes on with another save of the same player, from the cloud. Language and volumes stay as they are on this device.
+        public void Replace(PlayerState other) => Do(() => { other.settings = State.settings; other.version = PlayerState.CurrentVersion; State = other; StartDay(); });
+
         // ---- settings ----
 
         public void Set(Action<SettingsState> change) => Do(() => change(State.settings));

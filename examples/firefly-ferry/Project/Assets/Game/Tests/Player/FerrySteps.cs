@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 using Ferry.Config;
 using Ferry.Player;
+using Ferry.Gameplay;
 using Ferry.Presentation;
+using Ferry.Services;
 using GreaDevelopment.Steps;
 using Grea.Game.Contracts;
 using UnityEngine;
@@ -49,12 +51,13 @@ namespace Ferry.Tests
 
         // ---- the account ----
 
-        public override IEnumerable<string> StepKeys => new[] { "player" };
+        public override IEnumerable<string> StepKeys => new[] { "player", "otherDevice" };
 
         // "player": {"level": 10, "coins>": 100, "lamp": 1}: equal, or at least with a trailing ">".
         public override string CheckStep(GreaStep step, GameObject observed)
         {
             if (CutText(observed) is string cut) return "text cut off: " + cut;
+            if (step.Raw.TryGetValue("otherDevice", out var other) && OtherDevice(step, (IDictionary<string, object>)other) is string waiting) return waiting;
             if (!step.Raw.TryGetValue("player", out var wanted)) return null;
             foreach (var pair in (IDictionary<string, object>)wanted)
             {
@@ -63,6 +66,33 @@ namespace Ferry.Tests
             }
             return null;
         }
+
+        // "otherDevice": {"pearls": 500, "endless": 9, "account": "somebody"}: a second client of the same server logs in, takes the save, changes it and
+        // uploads it. null: done.
+#if FERRY_CLOUD
+        readonly Dictionary<GreaStep, System.Threading.Tasks.Task> others = new Dictionary<GreaStep, System.Threading.Tasks.Task>();
+        sealed class Memory : Grea.Foundation.Contracts.ISaveStore, IPlayerStore { string text; PlayerState state; public string Read() => text; public void Write(string value) => text = value; public PlayerState Load() => state; public void Save(PlayerState value) => state = PlayerStore.Copy(value); }
+
+        string OtherDevice(GreaStep step, IDictionary<string, object> change)
+        {
+            if (!others.TryGetValue(step, out var work)) others[step] = work = Play(change);
+            return work.IsFaulted ? "other device: " + work.Exception.InnerException : work.IsCompleted ? null : "the other device is not done";
+        }
+
+        async System.Threading.Tasks.Task Play(IDictionary<string, object> change)
+        {
+            var server = JsonUtility.FromJson<LocalServer>(Environment.GetEnvironmentVariable("GREA_SERVER_READY_JSON")); long Number(string key) => change.TryGetValue(key, out var value) ? Convert.ToInt64(value) : 0;
+            var platform = new Grea.Game.Platform.SimulatedPlatform { LoginProvider = "companion", LoginCode = server.credential, LoginAccount = change.TryGetValue("account", out var account) ? (string)account : "ferryman" };
+            var session = new Ferry.Gameplay.GameSession(App.Session.Tables, new Memory(), new SystemClock(), PlayerStore.Copy);
+            var cloud = new Ferry.Cloud.CloudAccount(server.url, session, platform, platform, new SystemClock(), new KeyValueStore(new Memory()), new Memory());
+            await cloud.Enable(); Expect(cloud);
+            session.State.pearls += Number("pearls"); session.State.endlessBest = Math.Max(session.State.endlessBest, (int)Number("endless"));
+            await cloud.Sync(); Expect(cloud);
+        }
+        static void Expect(ICloud cloud) { if (cloud.State != CloudState.Synced) throw new InvalidOperationException("it is " + cloud.State); }
+#else
+        static string OtherDevice(GreaStep step, IDictionary<string, object> change) => "this project has no server client";
+#endif
 
         // A text that does not fit its place loses its end without any error; every step looks for one.
         static string CutText(GameObject window)
@@ -82,7 +112,7 @@ namespace Ferry.Tests
         {
             "level" => State.LevelsWon, "coins" => State.coins, "parts" => State.parts, "pearls" => State.pearls, "lamp" => State.lamp, "hull" => State.hull, "deck" => State.deck, "crew" => State.crew.Count, "gear" => State.gear.Count,
             "stars" => State.StarsTotal, "battles" => State.battles, "signin" => State.signinDays, "achievements" => State.achievements.Count, "endless" => State.endlessBest, "crewLevels" => State.crew.Sum(one => one.level), "daily" => State.daily.claimed.Count,
-            "bought" => State.shop.bought.Sum(), "orders" => State.receipts.Count, "owned" => State.owned.Count, "waiting" => App.Offers.Store.Waiting, "ads" => State.daily.ads.Sum(one => one.count), "worn" => State.worn.Count, _ => throw new ArgumentException("player has no " + name),
+            "bought" => State.shop.bought.Sum(), "orders" => State.receipts.Count, "owned" => State.owned.Count, "waiting" => App.Offers.Store.Waiting, "cloud" => App.Cloud == null ? -1 : (int)App.Cloud.State, "backup" => System.IO.File.Exists(System.IO.Path.Combine(FerryBootstrap.Home, "save/player-backup/save.v1")) ? 1 : 0, "ads" => State.daily.ads.Sum(one => one.count), "worn" => State.worn.Count, _ => throw new ArgumentException("player has no " + name),
         };
 
         public override string ProgressToken() => App == null ? "" : State.battles + "/" + State.LevelsWon + "/" + State.coins + "/" + State.crew.Sum(one => one.level) + "/" + Battle?.Battle?.Tick / 100;
