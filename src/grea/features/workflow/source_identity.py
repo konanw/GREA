@@ -220,10 +220,13 @@ def _creator(source, names, declared):
                    next=["analyze", "inspect-target", "--path", str(source)])
     profile, basis = declared, "declared" if declared else "evidence"
     if plugin := next((row["version"] for row in evidence if row["kind"] == PLUGIN), None):
-        # The converter does not read plugin declarations, so it is told the version. A script of the open data context
-        # may carry an engine of its own.
-        evidence = [row for row in evidence if row["kind"] == PLUGIN or row.get("version") in (None, "unknown")]
-        profile = declared or f"cocos-{plugin}-bundle"
+        # The converter does not read plugin declarations. It is told the version unless it finds one by itself, for
+        # example in a script of the open data context: it refuses a declared version that differs from its own.
+        own = [row for row in evidence if row["kind"] != PLUGIN]
+        if any(row.get("version") not in (None, "unknown") for row in own):
+            evidence = own
+        else:
+            profile = declared or f"cocos-{plugin}-bundle"
     route = select(evidence, profile)
     if route is None:
         if any(Path(name).name in CREATOR_2 for name in names):
