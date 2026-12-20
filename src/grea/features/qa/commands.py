@@ -9,6 +9,9 @@ DEVELOPMENT = "grea.features.qa.development"
 def declared_commands():
     from grea.features.adapters import core_commands, helper_commands, stage_commands
 
+    from .battle import battle_commands
+
+    yield from battle_commands()
     yield from core_commands("qa", OPERATIONS)
     yield from helper_commands("qa", HELPERS)
     if RECOVERY:

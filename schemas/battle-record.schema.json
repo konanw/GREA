@@ -1,0 +1,140 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "grea-battle-record/1",
+  "type": "object",
+  "required": [
+    "contract",
+    "game",
+    "config",
+    "level",
+    "seed",
+    "account",
+    "ticksPerSecond",
+    "outcome",
+    "ticks",
+    "inputs",
+    "gains",
+    "costs",
+    "facts",
+    "events",
+    "draws",
+    "checkpoints",
+    "log"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "contract": {
+      "const": "grea-battle-record/1"
+    },
+    "game": {
+      "type": "string",
+      "minLength": 1
+    },
+    "config": {
+      "type": "string"
+    },
+    "level": {
+      "type": "string"
+    },
+    "seed": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{16}$"
+    },
+    "account": {
+      "type": "object"
+    },
+    "ticksPerSecond": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "outcome": {
+      "enum": [
+        "running",
+        "win",
+        "loss",
+        "timeout",
+        "error"
+      ]
+    },
+    "ticks": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "inputs": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "prefixItems": [
+          {
+            "type": "integer",
+            "minimum": 0
+          },
+          {
+            "type": "string"
+          },
+          {
+            "type": "string"
+          }
+        ],
+        "minItems": 3,
+        "maxItems": 3
+      }
+    },
+    "gains": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer"
+      }
+    },
+    "costs": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer"
+      }
+    },
+    "facts": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer"
+      }
+    },
+    "events": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "draws": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer"
+      }
+    },
+    "checkpoints": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "prefixItems": [
+          {
+            "type": "integer",
+            "minimum": 0
+          },
+          {
+            "type": "string",
+            "pattern": "^[0-9a-f]{16}$"
+          }
+        ],
+        "minItems": 2,
+        "maxItems": 2
+      }
+    },
+    "log": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "error": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

@@ -12,6 +12,7 @@ import subprocess
 import time
 
 from grea.kernel.io import read, write_json
+from .battle.records import VARIABLE as BATTLE_RECORDS, collect as collect_battles
 from .qa_progression_clock import confirmed, environment_value
 from .qa_progression_evidence import copy_seed, decode_json, has_role, ledger, responses, snapshot
 from .qa_text_audit import compile_rules, read_log
@@ -316,7 +317,7 @@ def _launch(config, executable, run, profile, scenario, cancel, result, phase="m
     args = player_arguments(player.get("args", DEFAULT_ARGS), foreground, **paths)
     launcher = command_arguments(player.get("launcher", ()), **paths)
     env = {**os.environ, **_environment(config.get("env", {}), paths), player["scenarioEnv"]: str(scenario),
-           "GREA_PROGRESSION_RUN": str(run), "GREA_PROGRESSION_PHASE": phase}
+           "GREA_PROGRESSION_RUN": str(run), "GREA_PROGRESSION_PHASE": phase, BATTLE_RECORDS: str(run / "battles")}
     env.pop(server["readyEnv"], None)
     _clock(env, config)
     server_log = run / "server.log"
@@ -479,6 +480,9 @@ def run_scene(config, executable, run, profile, scenario, seed, checks, cancel, 
         _verdict(result, after, bootstrap, config["snapshot"])
     except ValueError as error:
         result.update(status="error", diagnostic=str(error))
+
+    if battles := collect_battles(run / "battles"):
+        result["battles"] = battles
 
     if audit is not None:
         issues, result["textsRead"], missing = read_log(run / "player.log", compile_rules(audit))

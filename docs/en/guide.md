@@ -342,6 +342,26 @@ Step files are described in [the in-game step runner](../../plugin/skills/grea-t
 
 A check that finds nothing to look at returns `not_checked`, which is not a pass. For example, `text-audit` can only read the logs of step scenarios; if some cases have no text to check, it lists them.
 
+## Simulate many battles
+
+Run thousands of battles in seconds without opening Unity. Find out how often a given account state wins a given level, and which levels suddenly get harder. The battle rules have to be separate from the pictures, so their code does not refer to Unity. Try it with the sample in this repository:
+
+```sh
+uv run grea qa battle-simulate --project tools/unity/fixtures/battle-simulation --spec Tools/Battle/battle.json --output outputs/battle
+```
+
+Open `outputs/battle/index.html`. It shows one difficulty curve per account state with the range of each win rate, the length of battles, average gains and costs, and levels that are harder than both neighbours. Use `--profile` and `--level 15..20` for a part, and `--battles` for more battles. The result stands for the automatic play style, not for real players.
+
+A battle follows from its seed and inputs, so it can be repeated exactly:
+
+```sh
+uv run grea qa battle-replay --project ./MyUnityProject --spec Tools/Battle/battle.json --record ./battle-0001.json
+```
+
+Battles lost in an automatic test leave a record with their seed. If the repeated battle is the same, the rules and numbers decided it, not the pictures or the timing. If it differs, the command names the first event that went another way.
+
+To connect your own project, see [simulating and replaying battles](../../plugin/skills/grea-test/references/战斗批量模拟与重放.md). The tool repeats some battles as a check. If the rules use the system clock or system random numbers, it says that the result cannot be trusted. Battles match those played in both kinds of macOS Player. Phones have not been checked.
+
 ## Build a web version and check it
 
 Build a Unity project as a plain web (WebGL) version to see whether it starts and how large it is. This is the first step towards a mini-game package. It needs Unity 6000.7.1f1 with the WebGL module. The check also needs Chrome, Edge or Chromium:

@@ -1,0 +1,5 @@
+[
+ {"id": "guard", "health": 900, "attack": 40, "pace": 24, "skill": 120},
+ {"id": "archer", "health": 420, "attack": 85, "pace": 18, "skill": 150},
+ {"id": "mage", "health": 360, "attack": 110, "pace": 30, "skill": 220}
+]

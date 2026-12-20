@@ -112,6 +112,10 @@ def _suite(path, document, cover):
                          clockStart=row.get("clockStart"), tags=tags.get(row["id"], [])))
         if issues := [*row.get("textIssues", ()), *(row.get("cold") or {}).get("textIssues", ())]:
             rows[-1]["textIssues"] = issues
+        if row["status"] != "passed":
+            lost = [dict(battle, file=f"{scene['runDir']}/{battle['file']}") for scene in (row, row.get("cold") or {}) for battle in (scene.get("battles") or {}).get("notWon", ())]
+            if lost:
+                rows[-1]["battles"] = lost
         for tag in tags.get(row["id"], ()):
             cover["tags"][tag]["passed" if row["status"] == "passed" else "failed"] += 1
         if row["status"] != "passed":
@@ -248,6 +252,10 @@ def _markdown(report):
         lines += ["", "## Needs attention", "", " · ".join(f"{name} {count}" for name, count in report["classes"].items() if name != "passed"),
                   "", "| Id | Class | Reason | Detail |", "| --- | --- | --- | --- |"]
         lines += [f"| `{_cell(row['id'])}` | {row['class']} | {_cell(row['reason'])} | {_cell(row['detail'], 240)} |" for row in attention]
+    if battles := [(row["id"], battle) for row in report["rows"] for battle in row.get("battles", ())]:
+        lines += ["", f"## Battles not won in failed cases ({len(battles)})", "", "Repeat one with `grea qa battle-replay --record FILE`: the same course means the rules, not chance, decided it.", "",
+                  "| Case | Level | Outcome | Seed | Record |", "| --- | --- | --- | --- | --- |"]
+        lines += [f"| `{_cell(ident)}` | {_cell(battle['level'])} | {battle['outcome']} after {battle['seconds']:g} s | `{battle['seed']}` | {_cell(battle['file'], 300)} |" for ident, battle in battles[:_LISTED]]
     if report["textAudit"]:
         lines += ["", *coverage_lines(report["textAudit"])]
     if report["textIssues"]:

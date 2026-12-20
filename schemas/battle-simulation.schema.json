@@ -1,0 +1,317 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "grea-battle-simulation/1",
+  "type": "object",
+  "required": [
+    "contract",
+    "verdict",
+    "createdUtc",
+    "game",
+    "config",
+    "codeSha256",
+    "seed",
+    "battlesPerCell",
+    "maxSeconds",
+    "jumpPoints",
+    "reproducible",
+    "cells",
+    "jumps",
+    "notes"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "contract": {
+      "const": "grea-battle-simulation/1"
+    },
+    "verdict": {
+      "enum": [
+        "ok",
+        "errors",
+        "unstable"
+      ]
+    },
+    "createdUtc": {
+      "type": "string",
+      "minLength": 1
+    },
+    "game": {
+      "type": "string",
+      "minLength": 1
+    },
+    "config": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "codeSha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "battlesPerCell": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "maxSeconds": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "jumpPoints": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "reproducible": {
+      "type": "object",
+      "required": [
+        "repeated",
+        "different",
+        "examples"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "repeated": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "different": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "examples": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "profile",
+              "level",
+              "seed",
+              "before",
+              "after"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "profile": {
+                "type": "string",
+                "minLength": 1
+              },
+              "level": {
+                "type": "string",
+                "minLength": 1
+              },
+              "seed": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{16}$"
+              },
+              "before": {
+                "type": "string",
+                "minLength": 1
+              },
+              "after": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "cells": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "profile",
+          "level",
+          "battles",
+          "wins",
+          "losses",
+          "timeouts",
+          "errors",
+          "winRate",
+          "winRateRange",
+          "seconds",
+          "gains",
+          "costs",
+          "facts",
+          "errorTexts",
+          "seeds",
+          "record"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "profile": {
+            "type": "string",
+            "minLength": 1
+          },
+          "level": {
+            "type": "string",
+            "minLength": 1
+          },
+          "battles": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "wins": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "losses": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "timeouts": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "errors": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "winRate": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "winRateRange": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "seconds": {
+            "type": "object",
+            "required": [
+              "mean",
+              "p10",
+              "median",
+              "p90"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "mean": {
+                "type": "number"
+              },
+              "p10": {
+                "type": "number"
+              },
+              "median": {
+                "type": "number"
+              },
+              "p90": {
+                "type": "number"
+              }
+            }
+          },
+          "gains": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
+          },
+          "costs": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
+          },
+          "facts": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
+          },
+          "errorTexts": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "seeds": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{16}$"
+              }
+            }
+          },
+          "record": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "jumps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "profile",
+          "kind",
+          "before",
+          "level",
+          "after",
+          "winRates"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "profile": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "enum": [
+              "spike",
+              "dip",
+              "harder",
+              "easier"
+            ]
+          },
+          "before": {
+            "type": "string",
+            "minLength": 1
+          },
+          "level": {
+            "type": "string",
+            "minLength": 1
+          },
+          "after": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "winRates": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "minItems": 2,
+            "maxItems": 3
+          }
+        }
+      }
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  }
+}

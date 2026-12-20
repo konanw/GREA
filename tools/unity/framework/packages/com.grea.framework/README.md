@@ -1,4 +1,4 @@
-# Grea Framework 0.19.0
+# Grea Framework 0.20.0
 
 MIT 自有源码；GREA 的标准 Unity 游戏框架，由原 `com.grea.foundation` 0.3.0、`com.grea.game` 0.15.0、`com.grea.ui.ugui` 0.3.2 与 `com.grea.editor` 0.3.2 合并而成。最低声明 Unity 6000.7。安装时把整个目录作为 embedded package 复制到工程的 `Packages/com.grea.framework`，保留全部 meta。
 
@@ -15,6 +15,11 @@ MIT 自有源码；GREA 的标准 Unity 游戏框架，由原 `com.grea.foundati
 `Grea.UI.UGUI`（界面宿主与模态面板）与 `Grea.Game.UGUI`（窗口导航的 uGUI 实现）职责相邻，合并时各自保留，尚未统一为一套界面层。
 
 ## 更新记录
+
+### 0.20.0
+
+- 新增 `Grea.Game.Battle`（在 `Grea.Game.Contracts` 中，不引用 Unity）：分通道的确定性随机数、固定步长的战斗会话、战斗记录与重放。游戏实时战斗和 GREA 的批量模拟（`grea qa battle-simulate`）用同一套规则代码。
+- 用例在 .NET 8 和 Unity 6000.7.1f1 的 EditMode 中运行；示例战斗在 macOS 的 Mono 与 IL2CPP Player 里和 .NET 重放逐场一致。
 
 ### 0.19.0
 
@@ -85,6 +90,7 @@ MIT 自有源码；标准游戏框架的候选包，包括事件、计时、任�
 | TaskQueue | `new TaskQueue(host).Add(task)`。<br>同一时间只运行一个任务：在 `Check()` 通过的任务中选优先级最高的，同优先级先加入者优先。当前任务结束、调用 `Execute()`，或向空闲队列加入任务时选下一个；已中止的任务在下次挑选时移出。<br>当前任务运行超过 `BlockedAfterMs` 且有任务在等时，经 `host.Blocked` 报告，每 `BlockedEveryMs` 至多一次。任务的异常交给 `host.Unhandled`。 |
 | KeyValueStore | `new KeyValueStore(saveStore)`，提供 `GetItem`、`SetItem`、`RemoveItem`、`Key(i)`、`Length`、`Clear`，语义与浏览器和小游戏的 localStorage 相同：缺少的键返回 null，保持插入顺序。<br>整个存储作为一个 JSON 字符串对象文档写入 `ISaveStore`；值未变时不写。<br>读到的文档格式不对时抛出 `FormatException`，不猜测内容。<br>JavaScript 字符串里没有配对的代理字符写成 `\uXXXX`，文档始终是合法 UTF-8，读回同样的 UTF-16 代码单元。<br>存储是 `ISharedSaveStore` 时，每次操作都持锁并重读文档，另一个进程的写入不会丢失。<br>`Keys` 返回按插入顺序的副本；`ImportIfEmpty(rows)` 只在存储为空时把旧存储的全部条目一次写入，用于迁移。 |
 | ContentRollout | `new ContentRollout(store, build, builtin)`：`build` 是安装包编号，`builtin` 是随包资源的版本。<br>启动时先 `Begin()` 得到要用的版本；取到渠道文件后 `Choose(json)` 返回要换的版本，没有变化、读不懂、安装包不符合或已被本机放弃时返回 null；文件全部下载好才 `Activate(版本)`；能玩之后 `Confirm()`。<br>激活后一直没有 `Confirm` 的版本，默认启动 3 次后放弃，退回上一个确认过的版本，没有则用随包资源；`Rejected` 是被放弃的版本，不会再选。确认过的版本不会因为玩家中途退出而退回。<br>安装包编号变化时清掉旧选择，从新包自带的资源开始。`InstallId` 是本机随机编号，只用来决定属于哪一部分玩家。只做判断，不联网、不下载。 |
+| 战斗（`Grea.Game.Battle`） | 规则实现 `IBattleGame` 和 `IBattle`，只用传入的配置、`BattleRandom` 和操作，不用系统时间、系统随机数和静态可变状态。<br>游戏：`new BattleSession(game, new BattleSetup(关卡, 账号, 种子))`，按 `TicksPerSecond` 调用 `Step()`，操作用 `Input(命令, 参数)`，画面读 `Battle`；`Step` 抛出异常时调用 `Fail(error)`。<br>随机：`random.Stream("用途")` 的 `Range`、`Chance`、`Weighted`、`Value`，各通道互不影响，同一种子在各平台相同。<br>记录：`session.Record(BattleConfig.Version(配置文本))`，`BattleRecords.Save` 只在测试运行时写文件；`BattleRunner.Replay` 重放并给出第一个不同的事件。接入方法见 GREA 测试技能的“战斗批量模拟与重放”。 |
 | Localization | `new Localization(languages, language => 读取该语言的标签 JSON 或 null)`；`SetLanguage`、`Reload`、`Get(key, args)`、`TextOf`、`KeyOf`、`Reloaded` 事件。<br>标签文件是键到文本的扁平 JSON 对象，按需加载，加载后保留；没有标签文件的语言保留上一份标签。空标签和缺失的标签都返回 null。<br>标签由项目自己读取时（例如源程序赋值的标签表），`labels.Use(LabelTable.From(条目))` 把它设为当前标签，并触发 `Reloaded`。<br>`ResolveStartLanguage(saved, preferredIndex, systemDefault)`：已保存的选择优先，其次是有效的偏好序号，最后是项目根据系统语言得出的默认值。 |
 | Json | `Json.Parse(text)`：对象为 `JsonObject`，数组为 `List<object>`，数值为 double，其余为 string、bool 与 null。<br>`JsonObject.Keys` 按 JavaScript 的枚举顺序：数组下标形式的键升序在前，其余按文件顺序；重复的键保留首次出现的位置和最后一个值。<br>不是 JSON 的输入抛出 `FormatException`，注明偏移；超出范围的数值为无穷，与 `JSON.parse` 相同。.NET 8 与 Unity 的 Mono 运行时都是如此：Mono 的 `double.Parse` 会抛出溢出，这里改为返回无穷。 |
 | KeyedTable / ConfigTables | `tables.Keyed<TKey, TRecord>(名称, 取键, 解码)` 返回 `KeyedTable`：`Get(key)`、`TryGet`、`Records`（文件顺序，重复键的记录也保留）。<br>重复键按 `DuplicateKeys` 处理：默认 `Throw`；`KeepFirst` 对应找到第一个即停的查找，`KeepLast` 对应逐条赋值的映射。<br>`tables.Single(名称, 读取)` 用于单记录表。`tables.Load(名称 => JSON 文本或 null)` 清空后重载全部表，返回没有文档的表名；全部加载时才触发 `Loaded`。文档可以是记录数组，或记录对象（按 JavaScript 顺序读取）；格式错误抛出 `FormatException` 并注明表名。<br>已有的表可按"同键原地更新"登记：`tables.Keyed(名称, 表, 键字段, fill)`，`fill(条目, null)` 新建记录，`fill(条目, 已有记录)` 更新键已存在的记录且不改位置；没有键字段的条目总是新建。传入 `SheetGroups` 时文档是 sheet 对象，记录同时按 sheet 分组，归属最先带来该键的 sheet。`tables.Single(名称, 取当前, 设置, fill)` 用于单记录表。<br>`tables.LoadDocuments(名称 => 已解码文档或 null, merge)` 读取 Json.Parse 形式的文档（`JsonObject.From` 构造对象），用于 JSON 文本以外的项目格式：没有文档的表保留原记录；`merge` 为真时追加与原地更新，不清空。每次调用后触发 `DocumentsLoaded`。 |
