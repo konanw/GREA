@@ -424,7 +424,7 @@ def resource_paths(data):
 # -- IL2CPP metadata ------------------------------------------------------------------------------------------------
 
 METADATA_MAGIC = 0xFAB11BAF
-# Table positions of the metadata versions GREA has seen: 24 to 31 and, with a count for every table, 108 (Unity 6000.6)
+# Table positions of the metadata versions GREA has seen: 24 to 32 (Tuanjie 2022.3.62) and, with a count for every table, 108 (Unity 6000.6)
 # and 112 (6.7), which has one more table before the methods and another one before the images.
 STRING_LITERALS, STRINGS = 0, 2
 METHODS, TYPES, ASSEMBLIES = 5, 19, 21
@@ -462,6 +462,10 @@ def il2cpp_metadata(raw):
         for entry in sizes:
             if size % entry == 0 and size and _tokens(raw, offset, size // entry, entry, token):
                 return size // entry, True
+        # Version 32 packs its rows to the byte; the running numbers of the tokens tell their size.
+        for entry in range(sizes.start // 2, sizes.stop):
+            if size and size % entry == 0 and _running_tokens(raw, offset, size // entry, entry, token):
+                return size // entry, True
         return None, False
 
     result["types"], exact_types = count(types, range(80, 132, 4), 0x02, "types")
@@ -473,7 +477,7 @@ def il2cpp_metadata(raw):
     offset, size, _ = tables[STRINGS]
     names = raw[offset:offset + size].split(b"\0")
     result["names"] = [name.decode("utf-8", errors="replace") for name in names if name]
-    result["exact"] = dict(types=exact_types, methods=exact_methods, stringLiterals=counted or version <= 31)
+    result["exact"] = dict(types=exact_types, methods=exact_methods, stringLiterals=counted or version <= 32)
     return result
 
 
@@ -494,6 +498,25 @@ def _tokens(raw, offset, rows, entry, token):
     for field in range(0, entry, 4):
         if all(struct.unpack_from("<I", raw, offset + index * entry + field)[0] >> 24 == token for index in sample):
             return True
+    return False
+
+
+def _running_tokens(raw, offset, rows, entry, token):
+    """Whether rows of this size hold a token that counts up from row to row, at whatever byte it starts."""
+    if rows < 32:
+        return False
+    sample = range(0, rows - 1, max(1, rows // 128))
+    for field in range(entry - 3):
+        steps = 0
+        for index in sample:
+            at = offset + index * entry + field
+            value, following = struct.unpack_from("<I", raw, at)[0], struct.unpack_from("<I", raw, at + entry)[0]
+            if value >> 24 != token:
+                break
+            steps += following - value == 1
+        else:
+            if steps >= 0.5 * len(sample):
+                return True
     return False
 
 

@@ -138,6 +138,9 @@ class Formats(unittest.TestCase):
     def test_metadata_layouts_and_dotnet(self):
         old = unity_files.il2cpp_metadata(samples.metadata_v29(["Game", "LoginReq"]))
         self.assertEqual((old["version"], old["types"], old["methods"], old["stringLiterals"]), (29, 3, 5, 4))
+        packed = unity_files.il2cpp_metadata(samples.metadata_v29(["Game"], types=40, methods=90, packed=True))
+        self.assertEqual((packed["version"], packed["types"], packed["methods"]), (32, 40, 90))
+        self.assertEqual(packed["exact"], dict(types=True, methods=True, stringLiterals=True))
         new = unity_files.il2cpp_metadata(samples.metadata_counted(["Game"]))
         self.assertEqual((new["version"], new["types"], new["methods"], new["stringLiterals"], new["assemblies"]), (108, 7, 11, 2, 2))
         newest = unity_files.il2cpp_metadata(samples.metadata_counted(["Game"], version=112))
