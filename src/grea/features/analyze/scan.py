@@ -20,13 +20,14 @@ from grea import __version__
 from grea.contracts.analysis import CONTRACT
 from grea.kernel.asset_census import Census, LABELS, kind_of
 
-from . import android, cocos_files, engine_code, game_code, unity_files
+from . import android, cocos_files, engine_code, game_code, unity_files, unity_remote
 from .package_reader import Blocked, Package, sha256_file
 from .remote import RemoteFiles, bundle_configs
 
 RULES = Path(__file__).with_name("stack-rules.json")
 TEXT_FILE, TEXT_TOTAL = 32 * 1024 ** 2, 512 * 1024 ** 2
 SERIALIZED_READ = 512 * 1024 ** 2
+WEB_DATA_BYTES = 1024 ** 3
 BUNDLE_SUFFIXES = (".unity3d", ".ab", ".assetbundle", ".bundle", ".assets", ".unityweb", ".data", ".bytes", "")
 UNITY_HEADS = (b"UnityFS\0", *unity_files.WEB_DATA)
 NOT_SERIALIZED = (".json", ".config", ".ress", ".resource", ".txt", ".xml", ".dll", ".dat", ".so", ".manifest")
@@ -60,6 +61,7 @@ MINIGAME_RULES = ("sdk.ads.wechat", "sdk.payment.wechat-minigame", "sdk.login.we
 # What to give so that an uncovered item is covered next time.
 NEEDS = {"COCOS_BUNDLES_REMOTE": "用 --remote 给出远程资源缓存（微信 gamecaches 目录、URL 索引文件）或 CDN 镜像目录",
          "REMOTE_BUNDLE_MISSING": "用 --remote 给出含这个资源包配置的缓存或 CDN 镜像",
+         "UNITY_SERIALIZED_UNREAD": "主数据和资源包在服务器上时，用 --remote 给出微信的下载缓存（__GAME_FILE_CACHE 目录）或 CDN 镜像",
          "COCOS_BUNDLES_MISSING": "给出含资源包配置（config.json）的完整包或远程资源",
          "TEXT_NEEDS_IMPORTS": "给出含 Prefab import 文件的 CDN 镜像（--remote）",
          "PROTOCOL_NOT_FOUND": "给出协议定义、抓包记录或带消息号的游戏代码",
@@ -311,10 +313,13 @@ class Scan:
                    for m in self.package.members) or "unity" in self.declared
 
     def unity(self):
+        downloaded, self.unity_pictures, files, size = unity_remote.members(self.remote)
+        self.package.members.extend(downloaded)
+        self.facts["unityRemote"] = dict(files=files, bytes=size, unity=len(downloaded))
         self.webdata()
         self.unity_state = dict(classes=Counter(), bytes=Counter(), scripts={}, behaviours=Counter(), files={},
                                 bundlePaths=[], bundlePrefabs={}, resources=[], versions=Counter(), builtinVersions=Counter(), platforms=Counter(), failures=[],
-                                levels=0, read=0, streams=Counter(), bundles=0, compression=Counter(), resourceSizes={})
+                                levels=0, read=0, streams=Counter(), bundles=0, cabs=set(), compression=Counter(), resourceSizes={})
         files = self.serialized_members()
         for location, data_or_member, joined in files:
             self.read_serialized(location, data_or_member)
@@ -341,10 +346,10 @@ class Scan:
         """Members of WebGL data files (UnityWebData1.0 or TuanjieWebData1.0), plain or gzip; brotli is left as a follow-up."""
         from .package_reader import Member
         added = []
-        for member in list(self.package.members):
+        rows = [m for m in self.package.members if ".data" in m.name.lower() and m.size <= WEB_DATA_BYTES
+                or "unityweb" in m.name.lower() and not unity_files.WEB_CODE.search(m.name) and m.size <= WEB_DATA_BYTES]
+        for member in unity_remote.unique_data(rows):
             lower = member.name.lower()
-            if not (".data" in lower or "unityweb" in lower) or member.size > 1024 ** 3:
-                continue
             head = member.read(18)
             data = None
             if head.startswith(unity_files.WEB_DATA):
@@ -354,14 +359,12 @@ class Scan:
                     data = gzip.decompress(member.read())
                 except OSError:
                     data = None
-            elif lower.endswith(".br"):
-                self.follow.append(issue("UNITY_WEBDATA_BROTLI", f"{member.location} 是 brotli 压缩的 WebGL 数据，当前没有解压，"
-                                                                   "其中的对象没有计数。"))
-                continue
-            elif ("webgl.data" in lower or ".data.unityweb" in lower) and not head.startswith(b"UnityFS"):
-                self.follow.append(issue("UNITY_WEBDATA_COMPRESSED", f"{member.location} 是压缩过的 WebGL 数据，格式没有认出，"
-                                                                       "其中的对象没有计数。"))
-                continue
+            elif not head.startswith(b"UnityFS") and (lower.endswith(".br") or "webgl.data" in lower or ".data.unityweb" in lower):
+                data = unity_files.brotli_data(member.read(), WEB_DATA_BYTES)
+                if data is None:
+                    self.follow.append(issue("UNITY_WEBDATA_COMPRESSED", f"{member.location} 是压缩过的 WebGL 数据，格式没有认出，"
+                                                                           "其中的对象没有计数。"))
+                    continue
             try:
                 files = unity_files.web_data(data) if data else None
             except struct.error:
@@ -473,6 +476,11 @@ class Scan:
                 if stated := unity_files.bundle_version(read(0, 256)):
                     state["versions"][stated] += 0  # known even when the contents cannot be read
                 container = unity_files.bundle(read)
+                cabs = {node.path for node in container.nodes if node.flags & 4 and node.path.startswith("CAB-")}
+                if cabs and cabs <= state["cabs"]:  # the name comes from the bundle's, so this is another version of one read
+                    member.superseded = True
+                    return
+                state["cabs"] |= cabs
                 state["bundles"] += 1
                 state["compression"][container.compression] += 1
                 for node in container.nodes:
@@ -1088,12 +1096,17 @@ class Scan:
         first = len(self.metrics)
         self.unity_metrics()
         failed = len(self.unity_state["failures"])
-        if not failed:
+        notes = []
+        if self.facts.get("unityRemote", {}).get("unity"):
+            notes.append("资源在服务器上，只含给出的已下载部分，实际数量更多")
+        if failed:
+            notes.append(f"有 {failed} 个 Unity 文件没有读出，实际数量更多")
+        if not notes:
             return
         # What was counted is right, but files are missing from it: the numbers are a lower bound.
         for row in self.metrics[first:]:
             if row["basis"] == "exact" and row["id"] != "text.literals":
-                row.update(basis="estimate", confidence="medium", method=row["method"] + f"；有 {failed} 个 Unity 文件没有读出，实际数量更多")
+                row.update(basis="estimate", confidence="medium", method="；".join([row["method"], *notes]))
 
     def unity_metrics(self):
         state = self.unity_state
@@ -1285,7 +1298,7 @@ class Scan:
         return dict(contract=CONTRACT, greaVersion=__version__, status=status, generatedUtc=now(),
                     source=dict(name=source.name, kind=self.package.kind,
                                 bytes=source.stat().st_size if source.is_file() else sum(m.size for m in self.package.members if not m.container),
-                                sha256=self.source_sha, files=len(self.package.members), members=[apk for apk in self.package.apks if apk]),
+                                sha256=self.source_sha, files=sum(not unity_remote.is_remote(m) for m in self.package.members), members=[apk for apk in self.package.apks if apk]),
                     engine=with_engine, platform=self.platform, stack=unique, scale=self.metrics,
                     volumes=[dict(row, label=LABELS.get(row["kind"], row["kind"])) for row in self.census.as_rows()],
                     evidence=self.evidence, followUps=self.follow, media=self.media,
@@ -1410,7 +1423,11 @@ class Scan:
         package = source.stat().st_size if source.is_file() else sum(m.size for m in self.package.members if not m.container)
         _, server, _ = self.facts.get("remoteBundles", ([], None, None))
         remote = None
-        if server:
+        if (got := self.facts.get("unityRemote")) and got["files"]:
+            bundles = self.unity_state["bundles"]
+            remote = dict(files=got["files"], bytes=got["bytes"], declaredNativeFiles=0, bundles=bundles, covered=bundles,
+                          sources=self.remote.sources)
+        elif server:
             files = self.remote.under(server.rstrip("/") + "/")
             declared = sum(row.get("natives", 0) for row in self.bundles if row["where"] != "package")
             remote = dict(files=len(files), bytes=sum(size or 0 for _, _, size in files), declaredNativeFiles=declared,
@@ -1476,7 +1493,8 @@ class Scan:
             size.append(f"首包 {_mb(sizes['firstPackage'])}")
         if sizes["remote"]:
             remote = sizes["remote"]
-            size.append(f"远程资源包 {remote['bundles']} 个（覆盖 {remote['covered']} 个，声明原生文件 {remote['declaredNativeFiles']:,} 个"
+            size.append(f"已下载的资源 {remote['files']:,} 个文件 {_mb(remote['bytes'])}，读到资源包 {remote['bundles']} 个"
+                        if engine["value"] == "unity" else f"远程资源包 {remote['bundles']} 个（覆盖 {remote['covered']} 个，声明原生文件 {remote['declaredNativeFiles']:,} 个"
                         + (f"，已取得 {remote['files']:,} 个文件 {_mb(remote['bytes'])}" if remote["files"] else "") + "）")
         lines.append("，".join(size) + "。")
         game = self.facts.get("game")

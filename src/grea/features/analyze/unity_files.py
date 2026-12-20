@@ -31,6 +31,29 @@ MAX_METADATA = 256 * 1024 * 1024
 WEB_DATA = (b"UnityWebData1.0\0", b"TuanjieWebData1.0\0")  # Tuanjie is Unity's edition for China
 
 
+WEB_CODE = re.compile(r"(?i)\.(wasm|framework|loader|symbols)\b")  # the other files of a WebGL build
+
+
+def brotli_data(raw, limit):
+    """Brotli-compressed WebGL data, or None when it is something else or grows beyond ``limit``."""
+    import brotli
+
+    decoder, out, size = brotli.Decompressor(), [], 0
+    try:
+        chunk = decoder.process(raw, output_buffer_limit=1 << 24)
+        while chunk or not decoder.is_finished():
+            if not size and not chunk.startswith(WEB_DATA):
+                return None
+            out.append(chunk)
+            size += len(chunk)
+            if size > limit or not chunk:
+                return None
+            chunk = decoder.process(b"", output_buffer_limit=1 << 24)
+    except brotli.error:
+        return None
+    return b"".join(out) or None
+
+
 def web_data(data):
     """[(name, bytes)] of the files in a WebGL data file, or None when it is none."""
     signature = next((item for item in WEB_DATA if data.startswith(item)), None)

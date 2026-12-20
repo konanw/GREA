@@ -36,6 +36,7 @@ class Member:
     container: str     # "" for the package itself, else the nested APK's path
     reader: object     # callable(limit) -> bytes
     opener: object = None  # callable() -> seekable binary stream
+    superseded: bool = False  # an older or second copy of a file that was already read
 
     @property
     def location(self):
