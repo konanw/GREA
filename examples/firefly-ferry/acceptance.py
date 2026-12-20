@@ -6,6 +6,7 @@ Sections (--only runs some of them):
   purchase  a save of the first release goes on; payments that are cancelled, cut off, unanswered or made twice; advertisements; a second chance
   content   content that is replaced without a new app: an update, a share of the players, a download that breaks off, no network, broken content
   online    the server of this sample: cloud save, two devices that disagree, orders, a payment made twice, the ranking, no network, a restart of both
+  android   an APK and an AAB, and a short visit on the device named with --device: a battle, content updates, the server. Not run without a device
 
 single and purchase share one Player. content and online share another one, with the online packages (create.py --online); for it Unity needs the network
 once, and online needs Go 1.26 or newer.
@@ -26,7 +27,7 @@ import threading
 
 from create import HERE, ROOT, create
 
-SECTIONS = ('single', 'purchase', 'content', 'online')
+SECTIONS = ('single', 'purchase', 'content', 'online', 'android')
 ONLINE = ('content', 'online')
 SAVE = 'Library/Application Support/org.grea.samples.fireflyferry/save/player/save.v1'
 
@@ -166,7 +167,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--collect', type=Path, help=argparse.SUPPRESS)
     parser.add_argument('--output', type=Path, help='A new folder outside the repository, or below its ignored outputs folder')
-    parser.add_argument('--only', nargs='+', choices=SECTIONS, default=SECTIONS)
+    parser.add_argument('--device', help='Android device or emulator for the section android, as adb devices lists it')
+    parser.add_argument('--only', nargs='+', choices=SECTIONS, help='Default: all; android only with --device')
     parser.add_argument('--speed', type=float, default=10, help='How much faster than real time battles run')
     parser.add_argument('--replays', type=int, default=6, help='Recorded battles to compute again without Unity')
     args = parser.parse_args()
@@ -175,12 +177,19 @@ def main():
     if not args.output:
         parser.error('--output is needed')
     out = args.output.resolve()
-    chosen = [name for name in SECTIONS if name in args.only]
+    if args.only and 'android' in args.only and not args.device:
+        parser.error('the section android needs --device')
+    chosen = [name for name in SECTIONS if (name in args.only if args.only else name != 'android' or args.device)]
     results = []
-    if alone := [name for name in chosen if name not in ONLINE]:
+    if alone := [name for name in chosen if name not in (*ONLINE, 'android')]:
         results.append(play_alone(out, alone, args))
     if online := [name for name in chosen if name in ONLINE]:
         results.append(play_online(out, online, args))
+    if 'android' in chosen:
+        import acceptance_android
+        results.append(acceptance_android.play(out / 'android', args.device, grea, rehearsal, ('1.0.0', UPDATE, BROKEN)))
+    elif not args.only:
+        print('android: not run, there is no --device')
     ok = all(results)
     print('acceptance', ', '.join(chosen), 'passed' if ok else 'FAILED')
     sys.exit(0 if ok else 1)
