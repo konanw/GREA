@@ -467,6 +467,20 @@ def test_progress_carrier_slider_is_rebound_on_instances():
     assert 'component is Slider && component.GetComponent<NativeProgressBar>() != null' in rule
 
 
+def test_the_stencil_writer_of_a_circle_mask_follows_the_mask_on_instances():
+    # Binding puts an Image on the saved template of a mask without a picture; an instance has none to pair with it.
+    from pathlib import Path
+    targets = Path(__file__).parents[2] / 'src/grea/recovery/targets'
+    source = (targets / 'SourceComponentImporter.cs').read_text()
+    rule = source[source.index('static partial void IsDeferredSourceRuntimeComponent'):]
+    writer = rule.index('stencil.IsStencilOnly(writer)')
+    assert rule.index('IsDeferredSourceRuntimeComponent(stencil,plan,source,previous,ref deferred);') > writer
+    # The CanvasRenderer beside it asks for the same Graphic, so the rule must come first.
+    assert 'component is CanvasRenderer renderer' in rule and writer < rule.index('var bindings=marker.components')
+    mask = (targets / 'CreatorStencilMask.cs').read_text()
+    assert 'public bool IsStencilOnly(Graphic graphic) => graphic && StencilOnlyGraphic() == graphic;' in mask
+
+
 def test_static_reference_resolves_planned_native_controls_first():
     # Readback and code references must find TMP_InputField / NativeProgressBar,
     # not the source-runtime EditBox or Slider carrier on the same node.

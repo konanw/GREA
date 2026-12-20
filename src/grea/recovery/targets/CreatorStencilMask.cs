@@ -29,6 +29,9 @@ namespace Grea
             UpdateStencilGraphic(enabled);
         }
 
+        /// <summary>Whether this graphic exists only to write the mask's stencil and shows no source picture.</summary>
+        public bool IsStencilOnly(Graphic graphic) => graphic && StencilOnlyGraphic() == graphic;
+
         public void SetClippingEnabled(bool active)
         {
             enabled = active;
