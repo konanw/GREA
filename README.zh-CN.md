@@ -71,6 +71,7 @@ uv run grea build verify-payload-tree examples/cocos-shop outputs/shop/steps/02-
 | --- | --- |
 | Cocos Creator 2.4 | 发布包和工程，验证版本为 2.4.11、2.4.15 |
 | Cocos Creator 3.x | 发布包，验证版本为 3.4.1、3.8.7 |
+| FairyGUI | 界面包版本 1 到 7，转成 uGUI 界面；真实来源验证过版本 6 和 7 |
 | Unity | AssetBundle 等资源文件，验证样本来自 Unity 2021.3 和 6000.6，资源导出使用 AssetRipper |
 | Unity IL2CPP 代码 | ARM64 和 WebAssembly，只支持 v29 版元数据，验证样本来自 Unity 2021.3 |
 | 微信小游戏包、APK、XAPK | 解包后按其中的引擎处理 |

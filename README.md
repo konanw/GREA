@@ -71,6 +71,7 @@ Run `uv run grea commands` to list the common commands by task (with short descr
 | --- | --- |
 | Cocos Creator 2.4 | Published packages and projects; checked with 2.4.11 and 2.4.15 |
 | Cocos Creator 3.x | Published packages; checked with 3.4.1 and 3.8.7 |
+| FairyGUI | Interface packages of version 1 to 7, converted to uGUI; checked with real sources of version 6 and 7 |
 | Unity | AssetBundles and other asset files; samples came from Unity 2021.3 and 6000.6; assets are exported with AssetRipper |
 | Unity IL2CPP code | ARM64 and WebAssembly; only v29 metadata; samples came from Unity 2021.3 |
 | WeChat mini-game packages, APK, XAPK | Unpacked, then handled by the engine found inside |

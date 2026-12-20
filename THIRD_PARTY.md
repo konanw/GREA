@@ -45,6 +45,8 @@ AssemblySanitizer 使用 [Mono.Cecil 0.11.6](https://github.com/jbevain/cecil)�
 - Mono.Cecil 0.11.6，MIT；官方 NuGet 包元数据声明该许可，固定内容哈希见 tools/unity/assembly-audit/packages.lock.json。来源 https://www.nuget.org/packages/Mono.Cecil/0.11.6 。只读 DLL 元数据；.NET SDK、Cecil 二进制与本机构建输出不随源码分发，未来分发二进制需一并保留上游许可。
 - Cocos 引擎参考文件和原游戏代码/素材仅为私有协议研究输入，不复制进上述实现、公开 fixtures、运行时或插件。解析器为独立实现，不重新授权来源代码。
 
+FairyGUI 界面包的格式、布局和缓动规则参照 [FairyGUI-unity](https://github.com/fairygui/FairyGUI-unity) 提交 `8cc8f214cca79685532eef13372d0a4f74acdf08`（MIT，Copyright (c) 2015 fairygui.com）独立实现。许可原文见 [fairygui-MIT.txt](licenses/fairygui-MIT.txt)。FairyGUI 的源码和二进制不随 GREA 分发，也不进入转换出的工程。
+
 有限制作链使用已锁定的 Pillow 处理自有/授权图片，Unity Editor API 创建原生资产；没有新增 Spine runtime 分发。Spine 页闭包检查不建立运行时授权，匹配来源与适用许可应另核验，见 [制作边界](plugin/skills/grea-develop/references/Unity工程生成与制作工具.md)。
 
 

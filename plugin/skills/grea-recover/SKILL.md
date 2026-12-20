@@ -1,6 +1,6 @@
 ---
 name: grea-recover
-description: 来源恢复。在授权范围内从游戏原包识别引擎、取证、解包、反编译，或把 Unity Mono/IL2CPP、Cocos、Laya、Egret、H5 来源恢复或转换为独立的 Unity 工程候选，核对代码、资源与原生交接；调用 GREA 的识别或转换工具前先加载。已有可维护工程上的功能修改、换皮和去残留属于开发技能。Use whenever the user wants evidence from an authorized original game package or a standalone Unity project candidate made from it, such as identifying the engine, unpacking APK, XAPK or mini-game packages, recovering Unity Mono or IL2CPP code and assets, or converting Cocos, Laya, Egret or H5 sources to Unity, and load it before calling GREA's inspection or conversion tools; not for changing a project that is already maintained (grea-develop) or for testing and building it.
+description: 来源恢复。在授权范围内从游戏原包识别引擎、取证、解包、反编译，或把 Unity Mono/IL2CPP、Cocos、Laya、Egret、H5 来源和 FairyGUI 界面包恢复或转换为独立的 Unity 工程候选，核对代码、资源与原生交接；调用 GREA 的识别或转换工具前先加载。已有可维护工程上的功能修改、换皮和去残留属于开发技能。Use whenever the user wants evidence from an authorized original game package or a standalone Unity project candidate made from it, such as identifying the engine, unpacking APK, XAPK or mini-game packages, recovering Unity Mono or IL2CPP code and assets, or converting Cocos, Laya, Egret or H5 sources or FairyGUI interface packages to Unity, and load it before calling GREA's inspection or conversion tools; not for changing a project that is already maintained (grea-develop) or for testing and building it.
 ---
 
 # GREA · 来源恢复与候选交接
@@ -19,6 +19,7 @@ description: 来源恢复。在授权范围内从游戏原包识别引擎、取�
 | 从原包完整恢复 Prefab、追查源组件/字段/事件遗漏 | [独立对照与源分母](references/恢复流程与初版交接.md#prefab完整恢复的独立对照)；已维护 Prefab 的迭代转开发阶段 |
 | 成组页面/Prefab 批量恢复；模型、纹理、图集、Shader、字体、动画可编辑恢复 | [Prefab 与视觉资产恢复](references/Prefab与视觉资产恢复.md)（GREA 的 `prefab` 模块，先静态完整再接业务） |
 | 非 Unity 来源 → 原生 Unity | [跨引擎原生转换规范](references/跨引擎原生转换规范.md)（先用一个代表节点验证目标原生能力，见[目标能力选型与批量映射](references/跨引擎原生转换规范.md#目标能力选型与批量映射)）；Cocos 来源另读[Cocos Creator 到 Unity 映射](references/Cocos到Unity映射.md) |
+| 来源里有 FairyGUI 界面包（常见于 Laya、Cocos 小游戏）→ uGUI 界面 | [FairyGUI 界面包转换](references/FairyGUI界面包转换.md)：`grea source inspect-fairygui` 识别，`grea source convert-fairygui` 转换，再处理缺口清单 |
 | JS 全量代码恢复 | [JavaScript 代码恢复与审计](references/JavaScript代码恢复与审计.md)：全量导出、按唯一源方法汇总问题、集中修复后全量复验 |
 | 按批转换完整 Unity 资源与合并工程副本 | [Unity 分批转换与资产合并](references/Unity分批转换与资产合并.md) |
 | Cocos 结构、序列化（含 CCON）与源码证据 | [Cocos 离线解析工具](references/Cocos离线解析工具.md) |

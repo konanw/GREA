@@ -90,6 +90,7 @@ class Package:
         self.by_id = {item["id"]: item for item in self.items}
         self.sprites = table.read(2, lambda reader: dict(self._sprite(row) for row in reader.rows(reader.short(), "sprite")), {})
         table.read(3, self._hit_areas)
+        self._turned_sprites()
 
     def odd(self, text):
         self.problems.append(text)
@@ -107,10 +108,27 @@ class Package:
         item, atlas = reader.text(), reader.text()
         x, y, width, height = (reader.int() for _ in range(4))
         rotated = reader.flag()
-        size, offset = ([height, width] if rotated else [width, height]), [0, 0]
+        size, offset = None if rotated else [width, height], [0, 0]
         if self.version >= 2 and reader.flag():
             offset, size = [reader.int(), reader.int()], [reader.int(), reader.int()]
         return item, dict(atlas=atlas, rect=[x, y, width, height], rotated=rotated, offset=offset, size=size)
+
+    def _turned_sprites(self):
+        """Publishers for different engines store turned pictures differently. For Unity the record holds the area in the atlas and
+        the picture lies counterclockwise; for Cocos it holds the size of the picture itself, which lies clockwise."""
+        votes, turned = 0, [(self.by_id.get(item, {}), sprite) for item, sprite in self.sprites.items() if sprite["rotated"]]
+        for item, sprite in turned:
+            _, _, width, height = sprite["rect"]
+            whole = sprite["size"] or (item.get("size") if item.get("kind") == "image" else None)
+            if whole and width != height:
+                upright, lying = (across + sprite["offset"][0] <= whole[0] and down + sprite["offset"][1] <= whole[1] for across, down in ((width, height), (height, width)))
+                votes += upright - lying
+        for _, sprite in turned:
+            x, y, width, height = sprite["rect"]
+            if votes > 0:
+                sprite.update(size=sprite["size"] or [width, height], rect=[x, y, height, width], turn="clockwise")
+            else:
+                sprite.update(size=sprite["size"] or [height, width], turn="counterclockwise")
 
     def _hit_areas(self, reader):
         for row in reader.rows(reader.short(), "hit area", wide=True):
