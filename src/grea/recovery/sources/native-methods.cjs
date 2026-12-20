@@ -1638,7 +1638,8 @@ function lower(fn, fields, siblings, refs, valueParams, ctor = null, widened = n
                 return statement({type: 'IfStatement', test: e.test, consequent: wrap(e.consequent), alternate: wrap(e.alternate)}, pad);
             // Any other expression runs for its effects, such as a getter's: C# discards the value.
             const v = expr(e);
-            lines.push({pad, code: '_ = ' + obj(v) + ';'});
+            // C# cannot infer a discard's type from a bare null.
+            lines.push({pad, code: '_ = ' + (obj(v) === 'null' ? '(object)null' : obj(v)) + ';'});
             return;
         }
         case 'ForStatement': {

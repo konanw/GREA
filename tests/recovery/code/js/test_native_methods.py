@@ -68,6 +68,13 @@ def test_converts_only_methods_whose_leaves_all_resolve(tmp_path):
     assert rows['idle']['ok'] and rows['idle']['returns'] == 'void' and rows['idle']['body'].strip() == ''
 
 
+def test_a_branch_that_is_only_null_compiles(tmp_path, monkeypatch):
+    # Minified code ends `e ? e.run() : null`; C# cannot infer the type of `_ = null`.
+    monkeypatch.setitem(globals(), 'SOURCE', 'var i=function(){};i.prototype.go=function(e){e?e.run():null;};')
+    row = run(tmp_path, [dict(key='go', start=byte(SOURCE, 'function(e)'), kind='method', name='go')], {'go': {}})['go']
+    assert row['ok'] and '_ = (object)null;' in row['body'] and '_ = null;' not in row['body']
+
+
 def test_accessors_move_together_and_names_must_be_free():
     entry = dict(className='Fade', script='Fade', nativeMethods=[
         dict(name='opacity', kind='get', returns='double', params=[], body='            return 1.0;'),
