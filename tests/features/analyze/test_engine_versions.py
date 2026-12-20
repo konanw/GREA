@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import brotli
 from jsonschema import Draft202012Validator
 
 from grea.contracts.analysis import DOCUMENT
@@ -137,6 +138,18 @@ class EngineVersions(unittest.TestCase):
         library = 'function isEgret(){return window.egret&&egret.Capabilities.runtimeType}var engineVersion="1.2.3";'
         self.assertEqual(self.engine({"game.js": library})[0], "未识别")
         self.assertEqual(self.engine({"game.js": library + 'cc.ENGINE_VERSION="2.4.15";'}), ("Cocos Creator", "2.4.15", "fact"))
+
+
+    def test_cocos2dx_inside_a_wasm_module(self):
+        module = b"\0asm\1\0\0\0" + bytes(40) + b"cocos2d-x-3.10\0 Lua 5.1\0" + bytes(40)
+        for name, data in (("game/main.wasm.br", brotli.compress(module)), ("game/main.wasm", module), ("lib/arm64-v8a/libcocos2dlua.so", module)):
+            with self.subTest(name):
+                document = self.scan({"game.js": "start();", name: data})
+                engine = document["engine"]
+                self.assertEqual((engine["name"], engine["version"], engine["basis"], engine["coverage"]), ("Cocos2d-x", "3.10", "fact", "identify"))
+                self.assertIn("Lua", [row["name"] for row in document["stack"]])
+        self.assertEqual(self.engine({"game/main.wasm": b"\0asm" + b"cocos2d-x" + bytes(40)}), ("Cocos2d-x", None, "inference"))
+        self.assertEqual(self.engine({"game/main.wasm": b"\0asm" + bytes(90)})[0], "未识别")
 
 
 if __name__ == "__main__":

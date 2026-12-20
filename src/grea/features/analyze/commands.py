@@ -43,7 +43,7 @@ def analysis_commands():
                         help="Remote resources downloaded after start: a WeChat gamecaches folder with cacheList.json, the "
                              "__GAME_FILE_CACHE folder of a Unity mini game, a JSON index of url and path, or a CDN mirror "
                              "folder; repeatable. They are only read")
-    command_help(parser, inputs=("Unity and Cocos Creator are counted in full; LayaAir and Egret are only identified.",
+    command_help(parser, inputs=("Unity and Cocos Creator are counted in full; LayaAir, Egret and Cocos2d-x are only identified.",
                                  "Unity data and Creator bundles that live on a server are counted from --remote; without it they are listed as not covered.",
                                  "An encrypted WeChat package stops with the command that decrypts it."),
                  effects=("Reads the package where it is; nothing is unpacked or run. Writes only analysis.json.",),

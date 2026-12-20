@@ -9,9 +9,14 @@ import json
 import re
 from dataclasses import dataclass, field
 
+from .unity_files import brotli_data
+
 # The names under which the engines' build tools declare their plugin in the mini-game configuration.
 PLUGINS = {"cocos": "cocos", "layaplugin": "laya"}
 CONFIGS = ("game.json", "app-config.json")
+BINARY = 256 * 1024 * 1024
+NATIVE = re.compile(r"libcocos2d(lua|cpp|x)\w*\.so")
+COCOS2DX = re.compile(rb"cocos2d-x[- ]v?(\d+\.\d+(?:\.\d+)?)")
 OPEN_DATA = "subcontext.js"  # the script WeChat builds from the open data context, a small program of its own
 UNITY_NUMBER = r"\d+\.\d+\.\d+[abfpt]\d+(?:c\d+)?"
 NUMBER = r"\d+\.\d+\.\d+"
@@ -64,6 +69,23 @@ def plugins(raw, name):
                     version = str(row.get("version") or "")
                     rows.append((engine, version if re.fullmatch(NUMBER, version) else None, f"{name}#{key}.{plugin}"))
     return rows
+
+
+def native_cocos(members):
+    """(version or None, whether it runs Lua, location) of Cocos2d-x in a WebAssembly module or a native library, or None.
+
+    The engine names its version in its own code; a Creator package carries other file names and is told apart before."""
+    for member in members:
+        name = member.name.lower()
+        if member.size > BINARY or not (name.endswith((".wasm", ".wasm.br")) or NATIVE.fullmatch(name)):
+            continue
+        raw = member.read()
+        if name.endswith(".br"):
+            raw = brotli_data(raw, BINARY, (b"\0asm",)) or b""
+        if b"cocos2d-x" in raw:
+            versions = {match[1].decode() for match in COCOS2DX.finditer(raw)}
+            return versions.pop() if len(versions) == 1 else None, re.search(rb"\bLua 5\.\d", raw) is not None, member.location
+    return None
 
 
 def _open_data(location):
