@@ -103,6 +103,49 @@ class UnityDownloads(Folder):
         self.assertIsNone(unity_files.brotli_data(brotli.compress(self.player()), 10))
 
 
+class Tuanjie(Folder):
+    """Objects without type information, with the fields that Unity's edition for China adds."""
+
+    def texture(self, name, width, height):
+        raw = samples.unity_string(name) + struct.pack("<10i", 4, 0, width, height, width * height * 4, 0, 0, 0, 2, 0) + bytes(4)
+        raw += struct.pack("<3i", 4, 0, 1)                     # format RGBA32, the field Unity does not have, one mip
+        raw += bytes(16) + struct.pack("<2i", 1, 2)            # flags, group name, streaming, priority; image count, dimension
+        raw += struct.pack("<2if3i", 1, 1, 0, 1, 1, 1) + struct.pack("<3i", 6, 1, 0)
+        raw += struct.pack("<i", width * height * 4) + b"\xff\x00\x00\xff" * (width * height)
+        return raw + bytes(16 + 24)                            # no streamed data, and six fields more
+
+    def test_textures_and_names(self):
+        try:
+            import UnityPy  # noqa: F401
+        except ImportError:
+            self.skipTest("UnityPy is not installed")
+        from grea.features.analyze import unity_content, unity_tuanjie
+        from grea.features.analyze.package_reader import Package
+        from grea.features.analyze.scan import Scan
+        from grea.recovery.unity.unity_source_formats import load
+
+        window = struct.pack("<3i", 0, 5, 0) + samples.unity_string("ShopWindow") + b"\0\0\x01"  # no components, layer 5
+        for version, found in (("2022.3.62t7\n2", ["ui/gem"]), ("2022.3.62f1", [])):
+            file = samples.serialized([(1, 28, self.texture("gem", 8, 4), -1), (2, 1, window, -1)], unity=version, platform=20)
+            raw = samples.unityfs([("CAB-ui", file, 4)], unity=version)
+            opened = load(raw).assets[0]
+            unity_tuanjie.apply(opened)
+            if found:
+                self.assertEqual(opened.objects[2].read_typetree()["m_Name"], "ShopWindow")
+            else:
+                with self.assertRaises(Exception):
+                    opened.objects[2].read_typetree()
+            with Package(write(self.root / version[:11], {"ui.bundle": raw})) as package:
+                scan = Scan(package)
+                scan.inventory()
+                scan.unity()
+                content = unity_content.read(scan)
+                self.assertEqual([name for name, _, _ in content.pictures], found)
+                self.assertEqual(content.failures["Texture2D"], 0 if found else 1)
+                if found:
+                    self.assertEqual(texture_files.open_image(content.pictures[0][1]()).size, (8, 4))
+
+
 class UnityTextures(unittest.TestCase):
     def test_names_left_by_the_texture_tool(self):
         name = b"atlas%208x8-ui.0a1b2c3d"

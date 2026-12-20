@@ -27,7 +27,7 @@ from collections import Counter, OrderedDict
 from dataclasses import dataclass, field
 from pathlib import PurePosixPath
 
-from . import game_code, unity_textures
+from . import game_code, unity_textures, unity_tuanjie
 from .scan import BUILTIN, LEVEL
 
 CONTAINER_BYTES = 1024 ** 3
@@ -305,6 +305,8 @@ class Reader:
             self.opened.move_to_end(location)
             return self.opened[location]
         environment = load(bytes(self.sources[location]()), self.revision)
+        for file in environment.assets:
+            unity_tuanjie.apply(file)
         if location in self.loose:
             for name, member in self.streams.items():
                 environment.register_cab(name, Stream(member))

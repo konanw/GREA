@@ -285,7 +285,8 @@ def unity_minigame(folder, *, unity="2022.3.16f1", signature=b"UnityWebData1.0\0
     return folder
 
 
-def metadata_v29(names, *, types=3, methods=5, literals=4, data=b"", strings_of=()):
+def metadata_v29(names, *, types=3, methods=5, literals=4, data=b"", strings_of=(), packed=False):
+    """``packed``: version 32, whose rows are 29 bytes for a method and 68 for a type."""
     strings = b"\0".join(name.encode() for name in names) + b"\0"
     tables = [b""] * 31
     tables[0] = bytes(8 * literals)
@@ -297,13 +298,16 @@ def metadata_v29(names, *, types=3, methods=5, literals=4, data=b"", strings_of=
     tables[2] = strings
     tables[5] = b"".join(struct.pack("<IiiiiIHHHH", 0, 0, 0, 0, -1, 0x06000001 + i, 0, 0, 0, 0) for i in range(methods))
     tables[19] = b"".join(bytes(84) + struct.pack("<I", 0x02000001 + i) for i in range(types))
+    if packed:
+        tables[5] = b"".join(bytes(18) + struct.pack("<I", 0x06000001 + i) + bytes(7) for i in range(methods))
+        tables[19] = b"".join(bytes(64) + struct.pack("<I", 0x02000001 + i) for i in range(types))
     tables[20] = bytes(40)
     tables[21] = bytes(64)
     at, header, body = 8 + 31 * 8, b"", b""
     for table in tables:
         header += struct.pack("<II", at + len(body), len(table))
         body += table
-    return struct.pack("<Ii", 0xFAB11BAF, 29) + header + body
+    return struct.pack("<Ii", 0xFAB11BAF, 32 if packed else 29) + header + body
 
 
 def metadata_counted(names, *, types=7, methods=11, literals=2, version=108):
