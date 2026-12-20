@@ -1268,9 +1268,12 @@ class Scan:
                         basis=basis, confidence=confidence, method=method, evidence=evidence,
                         breakdown=dict(bundles=by_bundle) if by_bundle else None)
         scenes = sum(row.get("scenes", 0) for row in covered)
-        self.metric("scene", "scene", "场景", count=scenes, basis=basis, confidence=confidence,
-                    method="资源包配置的 scenes 列表", evidence=evidence,
-                    breakdown=dict(bundles={row["name"]: row["scenes"] for row in covered if row.get("scenes")}) or None)
+        if not scenes and missing:
+            self.unknown("scene", "scene", "场景", "COCOS_BUNDLES_NOT_COVERED", nothing)
+        else:
+            self.metric("scene", "scene", "场景", count=scenes, basis=basis, confidence=confidence,
+                        method="资源包配置的 scenes 列表", evidence=evidence,
+                        breakdown=dict(bundles={row["name"]: row["scenes"] for row in covered if row.get("scenes")}) or None)
         texts, read = cocos["texts"], cocos["textFiles"]
         # Files of a bundle without its config stay out: a cache keeps the packs of several builds, and only the config
         # tells which of them belong together.
