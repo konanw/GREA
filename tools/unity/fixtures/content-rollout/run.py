@@ -77,10 +77,12 @@ def built(args):
 def make(args):
     store, work = args.out / 'Store', built(args)
     bundles = work / 'Bundles/Android/Main'
+    shutil.rmtree(store, ignore_errors=True)  # A repeated run starts over; the content build refuses an old folder as well.
     publish = ('build', 'content-publish', '--store', store, '--build', args.out / 'App')
     grea(*publish, '--version', 'v1', '--source', bundles / 'v1')
     for version in ('v2', 'v3'):
         write(work, version)
+        shutil.rmtree(bundles / version, ignore_errors=True)
         log = args.out / f'content-{version}.log'
         done = subprocess.run([args.unity, '-batchmode', '-nographics', '-projectPath', str(work), '-buildTarget', 'Android', '-executeMethod',
                                'ContentFixtureBuild.Content', '-logFile', str(log)])
