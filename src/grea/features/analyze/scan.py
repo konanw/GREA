@@ -1272,18 +1272,22 @@ class Scan:
                     method="资源包配置的 scenes 列表", evidence=evidence,
                     breakdown=dict(bundles={row["name"]: row["scenes"] for row in covered if row.get("scenes")}) or None)
         texts, read = cocos["texts"], cocos["textFiles"]
-        _, server, _ = self.facts.get("remoteBundles", ([], None, None))
-        folders = {row["base"] + "import/" for row in rows if row.get("base")} | ({server.rstrip("/") + "/remote/"} if server else set())
+        # Files of a bundle without its config stay out: a cache keeps the packs of several builds, and only the config
+        # tells which of them belong together.
+        folders = {row["base"] + "import/" for row in rows if row.get("base")}
         files = {path: url for folder in sorted(folders) for url, path, _ in self.remote.under(folder)
                  if "/import/" in url and url.split("?", 1)[0].endswith(".json")}
         if files:
             remote_texts, remote_read, _ = cocos_files.import_texts((url, path.read_bytes()) for path, url in files.items())
             texts, read = texts + remote_texts, read + remote_read
         prefabs = sum(row["counts"].get("prefab", 0) + row.get("scenes", 0) for row in covered)
-        if read:
-            self.metric("text", "text", "界面文本条数（Prefab 和场景里的文字）", count=texts, basis="exact" if read >= prefabs else "estimate",
-                        confidence="high" if read >= prefabs else "medium", evidence=evidence,
-                        method=f"读到的 {read} 个 Prefab 和场景（共 {prefabs} 个）里有文字的 Label/RichText/EditBox；不含配置表和代码里的文字",
+        if read and missing and not texts:
+            self.unknown("text", "text", "界面文本条数", "COCOS_BUNDLES_NOT_COVERED", nothing)
+        elif read:
+            whole = exact and read >= prefabs
+            self.metric("text", "text", "界面文本条数（Prefab 和场景里的文字）", count=texts, basis="exact" if whole else "estimate",
+                        confidence="high" if whole else "medium", evidence=evidence,
+                        method=f"读到的 {read} 个 Prefab 和场景（资源包配置写明 {prefabs} 个）里有文字的 Label/RichText/EditBox；不含配置表和代码里的文字",
                         breakdown=dict(read=read, total=prefabs))
         else:
             self.unknown("text", "text", "界面文本条数", "TEXT_NEEDS_IMPORTS",
