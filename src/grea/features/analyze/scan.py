@@ -60,6 +60,7 @@ FORMATS = {"json": "JSON", "text": "文本", "protobuf-descriptor": "protobuf �
 MINIGAME_RULES = ("sdk.ads.wechat", "sdk.payment.wechat-minigame", "sdk.login.wechat-minigame", "sdk.ads.bytedance-minigame")
 # What to give so that an uncovered item is covered next time.
 NEEDS = {"COCOS_BUNDLES_REMOTE": "用 --remote 给出远程资源缓存（微信 gamecaches 目录、URL 索引文件）或 CDN 镜像目录",
+         "COCOS_BUNDLES_NOT_COVERED": "用 --remote 给出含这些资源包配置的缓存或 CDN 镜像",
          "REMOTE_BUNDLE_MISSING": "用 --remote 给出含这个资源包配置的缓存或 CDN 镜像",
          "UNITY_SERIALIZED_UNREAD": "主数据和资源包在服务器上时，用 --remote 给出微信的下载缓存（__GAME_FILE_CACHE 目录）或 CDN 镜像",
          "COCOS_BUNDLES_MISSING": "给出含资源包配置（config.json）的完整包或远程资源",
@@ -1239,6 +1240,7 @@ class Scan:
         def total(kind):
             return sum(row["counts"].get(kind, 0) for row in covered), {row["name"]: row["counts"][kind] for row in covered
                                                                          if row["counts"].get(kind)}
+        nothing = f"读到的 {len(covered)} 个资源包里没有；另有 {len(missing)} 个资源包没有覆盖，不能说明游戏里没有。"
         native = {kind: self.census.get(kind) for kind in ("image", "audio", "video", "font", "model", "spine")}
         for id, label, kind in (("prefab", "Prefab", "prefab"), ("image", "图片", "image"), ("sprite", "SpriteFrame", "sprite"),
                                 ("atlas", "图集", "atlas"), ("spine", "Spine 骨骼数据", "spine"),
@@ -1247,6 +1249,9 @@ class Scan:
                                 ("animation", "动画剪辑", "animation"), ("effect", "粒子特效", "effect"), ("video", "视频", "video"),
                                 ("model", "模型", "model"), ("config", "JSON 与文本配置", "config")):
             count, by_bundle = total(kind)
+            if not count and missing:
+                self.unknown(id, kind, label, "COCOS_BUNDLES_NOT_COVERED", nothing)
+                continue
             files = native.get(kind)
             self.metric(id, kind, label, count=count, bytes=(files["bytes"] or None) if files and all(row["where"] == "package" for row in covered) else None,
                         basis=basis, confidence=confidence, method=method, evidence=evidence,
