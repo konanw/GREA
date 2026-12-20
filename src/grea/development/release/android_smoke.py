@@ -14,10 +14,8 @@ from grea.kernel.errors import fail
 from . import mobile
 
 # Threadtime lines: date time pid tid level tag: text
-LINE = re.compile(r"^\S+ +\S+ +(\d+) +\d+ ([VDIWEF]) (.+?) *: ?(.*)$")
+LINE = re.compile(r"^(\S+ +\S+) +(\d+) +(\d+) ([VDIWEF]) (.+?) *: ?(.*)$")
 EXCEPTION = re.compile(r"^\s*(?:\w+\.)*\w*(?:Exception|Error)\b.*")
-# Frames and empty lines of a stack trace that Unity writes as separate lines.
-FRAME = re.compile(r"^\s*(at |\(Filename:|UnityEngine\.|System\.|$)")
 LIMIT = 100
 LOST = re.compile(rb"device '[^']*' not found|device offline|no devices/emulators found|cannot connect to daemon|protocol fault|closed$", re.M)
 
@@ -85,7 +83,7 @@ def processes(log, name):
 
 def problems(log, pids):
     """Crashes, exceptions and errors of the game's processes, counted by text."""
-    rows, java = {}, False
+    rows, java, message, blank = {}, False, None, False
 
     def add(kind, text):
         key = (kind, text.strip()[:2000] or "(empty)")
@@ -94,9 +92,9 @@ def problems(log, pids):
 
     for line in log.splitlines():
         found = LINE.match(line)
-        if not found or found.group(1) not in pids:
+        if not found or found.group(2) not in pids:
             continue
-        level, tag, text = found.groups()[1:]
+        stamp, _, thread, level, tag, text = found.groups()
         if tag == "AndroidRuntime" and level == "E":
             if text.startswith("FATAL EXCEPTION"):
                 java = True
@@ -105,8 +103,12 @@ def problems(log, pids):
                 java = False
         elif tag == "libc" and level == "F":
             add("crash", text)
-        elif tag == "Unity" and level in "EF" and not FRAME.match(text):
-            add("exception" if EXCEPTION.match(text) else "console", text)
+        elif tag == "Unity" and level in "EF":
+            # Unity writes a message and its call stack line by line, all with one time and thread. The first line says it.
+            first = message != (stamp, thread) or blank and EXCEPTION.match(text)
+            message, blank = (stamp, thread), not text.strip()
+            if first and text.strip():
+                add("exception" if EXCEPTION.match(text) else "console", text)
     return [dict(kind=kind, text=text, count=count) for (kind, text), count in rows.items()]
 
 

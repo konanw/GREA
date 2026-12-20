@@ -166,7 +166,11 @@ LOG = f"""12-20 10:00:00.100   500   600 I ActivityManager: Start proc 77:{APP}/
 12-20 10:00:01.000    77    90 I Unity   : starting
 12-20 10:00:02.000    77    90 E Unity   : NullReferenceException: Object reference not set to an instance of an object
 12-20 10:00:02.000    77    90 E Unity   :   at Game.Broken () [0x00000] in <0>:0
+12-20 10:00:02.000    77    90 E Unity   : --- End of inner exception stack trace ---
 12-20 10:00:02.000    77    90 E Unity   :
+12-20 10:00:02.000    77    90 E Unity   : Game.Boot:MoveNext()
+12-20 10:00:02.000    77    90 E Unity   :
+12-20 10:00:02.000    77    90 E Unity   : System.InvalidOperationException: in the same moment
 12-20 10:00:02.100    77    90 E Unity   : Shader is missing
 12-20 10:00:02.200    33    33 E Unity   : another game
 12-20 10:00:03.000    77    90 F libc    : Fatal signal 11 (SIGSEGV), code 1 in tid 90 (UnityMain), pid 77
@@ -372,6 +376,7 @@ def test_store_limits_of_both_package_formats(project, editor, tmp_path, monkeyp
     assert result["platform"] == "googleplay" and result["verdict"] == "within" and result["limits"]["values"] == dict(package=100_000_000)
     [late] = result["warnings"]
     assert late["code"] == "BUDGET_TARGET_MISSED" and "Assets/Art/Big.png" in late["message"]
+    assert any(note.startswith("包内按用途：") and "StreamingAssets" in note for note in result["notes"])
     assert any("首次下载 不适用" in note for note in result["notes"])
     monkeypatch.setitem(size.PLAY_LIMITS["apk"], "package", 100)
     assert size.size(tmp_path / "apk")["verdict"] == "exceeded"
@@ -449,7 +454,8 @@ def test_a_device_is_named_by_the_user_and_an_installed_game_is_left_alone(proje
 
 def test_only_problems_of_the_game_itself_are_counted():
     rows = android_smoke.problems(LOG, android_smoke.processes(LOG, APP))
-    assert [(row["kind"], row["text"].split(":")[0]) for row in rows] == [("exception", "NullReferenceException"), ("console", "Shader is missing"),
+    assert [(row["kind"], row["text"].split(":")[0]) for row in rows] == [("exception", "NullReferenceException"),
+                                                                        ("exception", "System.InvalidOperationException"), ("console", "Shader is missing"),
                                                                         ("crash", "Fatal signal 11 (SIGSEGV), code 1 in tid 90 (UnityMain), pid 77"),
                                                                         ("crash", "java.lang.RuntimeException")]
     assert android_smoke.problems(LOG, android_smoke.processes(LOG, "org.example")) == []
