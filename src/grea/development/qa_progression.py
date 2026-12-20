@@ -39,6 +39,12 @@ def _manifest(path):
 
 
 def _paths(config):
+    paths = {name: Path("/") / name for name in ("run", "profile", "data", "scenario")}
+    player_arguments(config["player"].get("args", DEFAULT_ARGS), **paths)
+    if "save" in config:
+        if any(part == ".." for part in Path(config["save"]["file"]).parts):
+            raise ValueError("The save file must lie below the Player's home folder")
+        return
     gateway = Path(config["gateway"])
     sqlite = Path(config["snapshot"]["sqlite"])
     reserved = (sqlite, *(Path(name) for name in
@@ -51,9 +57,7 @@ def _paths(config):
     if len(variables) != 3:
         raise ValueError("Server readiness, scenario and Player home environment variables must be distinct")
     # Validate templates before creating evidence directories or starting a process.
-    paths = {name: Path("/") / name for name in ("run", "profile", "data", "scenario")}
     command_arguments(config["server"]["command"], **paths)
-    player_arguments(config["player"].get("args", DEFAULT_ARGS), **paths)
     parse_path(config["snapshot"].get("rolePath", "role"))
 
 
@@ -474,13 +478,17 @@ def run(manifest, output, *, only=None, tags=None, baseline=None, foreground=Fal
     compiled = rules(config.get("failureRules"))
     compile_rules(config.get("textAudit"))  # reject a bad pattern before any Player starts
     clocks = [config.get("clock"), config.get("rerun", {}).get("clockProbe"), *(case.get("clock") for case in document["cases"])]
-    if any(clocks) and "clockEnv" not in config["server"]:
+    if any(clocks) and "clockEnv" not in config.get("server", {}):
         raise ValueError("A clock needs runner.server.clockEnv, the variable the server reads its shift from")
     _paths(config)
     profiles = {key: (Path(value["template"] if isinstance(value, dict) else value).resolve(), isinstance(value, dict))
                 for key, value in document["profiles"].items()}
     cases, dependencies, order = _graph(document, {key: path for key, (path, _) in profiles.items()})
     for case in cases.values():
+        if "save" in config and (used := [key for key in ("snapshot", "expect") if key in case or key in case.get("cold", {})]):
+            raise ValueError(f"{case['id']}: {used[0]} needs a server; a game with runner.save has none")
+        if "save" in config and case.get("role"):
+            raise ValueError(f"{case['id']}: a game with runner.save starts every fresh case from an empty save; it needs no bootstrap")
         if "snapshot" in case:
             _paths({**config, "snapshot": {**config["snapshot"], **case["snapshot"]}})
     for path, template in profiles.values():

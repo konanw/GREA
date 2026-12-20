@@ -450,7 +450,7 @@ def _resolve_defs(schema,node):
 
 def _definition_type_name(reference, overrides=None):
     name=reference.split('/',2)[-1].replace('~1','/').replace('~0','~')
-    identity=name if not overrides else name+json.dumps(overrides,sort_keys=True,separators=(',',':'))
+    identity=name if not overrides else name+json.dumps(overrides,sort_keys=True,separators=(',',':'),default=float)
     return 'Definition_'+_safe_name(name)+'_'+sha(identity.encode())[:10]
 
 
@@ -533,7 +533,6 @@ def generate_sources(schema):
         lines.append('    }')
     lines.append('}')
     dto='\n'.join(lines)+'\n'
-    schema_json=json.dumps(schema,ensure_ascii=False,separators=(',',':'))
     runtime=Path(__file__).parent/'targets'/'GreaDevelopmentJsonRuntime.cs'
     runtime=runtime.read_text(encoding='utf-8').replace('namespace GreaDevelopment.GeneratedConfig {','namespace '+_namespace(schema.get('namespace','GreaDevelopment.GeneratedConfig'))+' {')
     go_dto=_generate_go_types(schema)
@@ -541,7 +540,7 @@ def generate_sources(schema):
     go_runtime=template.read_text(encoding='utf-8').replace('package configv3','package '+_safe_name(schema.get('goPackage','configv3')).lower())
     return {'ConfigurationDtos.g.cs':dto,'ConfigurationJsonRuntime.g.cs':runtime,
             'ConfigurationTypes.go':go_dto,'GreaDevelopmentJsonRuntime.go':go_runtime,
-            'configuration.schema.json':json.dumps(schema,ensure_ascii=False,indent=2)+'\n'}
+            'configuration.schema.json':json.dumps(schema,ensure_ascii=False,indent=2,default=float)+'\n'}
 
 
 def _generate_go_types(schema):
@@ -588,12 +587,16 @@ def _generate_go_types(schema):
     return '\n'.join(lines)+'\n'
 
 
-def generate(schema, output):
+def generate(schema, output, json_library='newtonsoft'):
     schema_doc,_=_document(schema,'schema');check_schema(schema_doc)
     target=Path(output).absolute()
     if any(p.is_symlink() for p in (target,*target.parents)):fail('CONFIG_OUTPUT_SYMLINK',str(target),'Output path cannot contain symlinks')
     target=target.resolve()
-    generated=generate_sources(schema_doc)
+    if json_library=='framework':
+        from grea.development.configuration_framework import generate_framework_source
+        generated={'ConfigurationDtos.g.cs':generate_framework_source(schema_doc),
+                   'configuration.schema.json':json.dumps(schema_doc,ensure_ascii=False,indent=2,default=float)+'\n'}
+    else:generated=generate_sources(schema_doc)
     content={name:text.encode('utf-8') for name,text in generated.items()}
     files={name:{'sha256':sha(raw),'bytes':len(raw)} for name,raw in sorted(content.items())}
     schema_raw=content['configuration.schema.json'];schema_hash=sha(schema_raw)

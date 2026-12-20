@@ -1059,3 +1059,46 @@ def test_text_audit_names_the_cases_without_texts(suite, tmp_path):
     assert (found["status"], found["textsRead"], found["casesChecked"], found["casesTotal"]) == ("partly_checked", 2, 1, 2)
     assert [(row["case"], row["phase"]) for row in found["notChecked"]] == [("driven", "main"), ("driven", "cold")]
     assert "Text audit: partly_checked" in (tmp_path / "mixed/summary.md").read_text(encoding="utf-8")
+
+
+LOCAL_PLAYER = r"""
+import hashlib, json, os, sys
+from pathlib import Path
+
+assert "SUITE_READY_JSON" not in os.environ
+scene = json.loads(Path(os.environ["SUITE_SCENE"]).read_text())
+path = Path(os.environ["CFFIXED_USER_HOME"]) / "Library/Application Support/org.example/save.v1"
+coins = json.loads(path.read_text().split("\n", 2)[2])["coins"] if path.exists() else 0
+Path(sys.argv[sys.argv.index("-logFile") + 1]).write_text(f"coins {coins}\n")
+if coins != scene["before"]:
+    sys.exit(4)
+if "after" in scene:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    text = json.dumps({"coins": scene["after"], "crew": [{"id": "a", "level": 2}]})
+    path.write_text("grea-save:1\n" + hashlib.sha256(text.encode()).hexdigest() + "\n" + text)
+"""
+
+
+@requires_posix_processes
+def test_a_game_without_a_server_is_checked_by_its_save_file(suite):
+    manifest, scene, case, execute, events, write = suite
+    for key in ("server", "gateway", "snapshot"):
+        del manifest["runner"][key]
+    manifest["runner"]["save"] = dict(file="Library/Application Support/org.example/save.v1", format="grea-save")
+    _script(Path(manifest["runner"]["app"]) / "Contents/MacOS/Fixture", LOCAL_PLAYER)
+    case("play", scenario=scene("play", before=0, after=7), ledger=[dict(path="coins", equals=7), dict(path="crew[id=a].level", equals=2)], cold=dict(scenario=scene("read", before=7), ledgerUnchanged=True))
+    case("spend", scenario=scene("spend", before=7, after=4), seed="case:play", ledger=[dict(path="coins", delta=-3)])
+    case("wrong", scenario=scene("wrong", before=7, after=5), seed="case:play", ledger=[dict(path="coins", delta=-3)])
+    rows = execute()
+    assert [rows[name]["status"] for name in ("play", "spend", "wrong")] == ["passed", "passed", "failed"]
+    assert rows["play"]["cold"]["status"] == "passed"
+    assert json.loads((Path(rows["spend"]["runDir"]) / "after.json").read_text()) == [{"coins": 4, "crew": [{"id": "a", "level": 2}]}]
+
+    # What only a server can answer is refused before a Player starts, and so is a mixture of both kinds.
+    manifest["cases"][1]["expect"] = [dict(cmd=1, ret=0)]
+    with pytest.raises(Exception, match="needs a server"):
+        execute("refused")
+    del manifest["cases"][1]["expect"]
+    manifest["runner"]["gateway"] = "gateway.jsonl"
+    with pytest.raises(Exception, match="QA_PROGRESSION_MANIFEST"):
+        execute("mixed")

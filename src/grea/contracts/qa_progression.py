@@ -55,9 +55,11 @@ SNAPSHOT = dict(
 
 MANIFEST = manifest(
     CONTRACT, ["runner", "profiles", "cases"],
-    runner=closed(
-        ["app", "server", "player", "gateway", "snapshot"],
+    # A game with a server names the server, its trace and its database; one that keeps its save on the device names the save file.
+    runner={**closed(
+        ["app", "player"],
         app=ABSOLUTE,
+        save=closed(["file"], file=RELATIVE, format={"enum": ["json", "grea-save"], "default": "json"}),
         server=closed(
             ["command", "readyEnv"],
             command=array(STRING, minItems=1), readyEnv=ENV_NAME, readyPrefix=STRING,
@@ -102,7 +104,10 @@ MANIFEST = manifest(
             id=CASE_ID, pattern=STRING, reason=STRING, cases=array(STRING, uniqueItems=True),
             **{"class": {"enum": ["environment", "known", "clock"]}},
         )),
-    ),
+    ), "oneOf": [
+        {"required": ["server", "gateway", "snapshot"], "properties": {"save": False}},
+        {"required": ["save"], "properties": {"server": False, "gateway": False, "snapshot": False, "clock": False}},
+    ]},
     profiles={
         "type": "object", "minProperties": 1, "propertyNames": STRING,
         "additionalProperties": {"oneOf": [ABSOLUTE, closed(["template"], template=ABSOLUTE)]},

@@ -115,6 +115,24 @@ def copy_seed(seed, data, gateway):
     shutil.copytree(seed, data, ignore=ignore)
 
 
+def saved(run, name, config):
+    """The save a game without a server keeps in the Player's home, which is the case's data folder."""
+    path = run / "server-data" / config["file"]
+    accounts = []
+    if path.exists():
+        if not path.resolve().is_relative_to(run) or not path.is_file():
+            raise ValueError("Expected a save file inside the run directory")
+        text = path.read_text(encoding="utf-8")
+        if config.get("format") == "grea-save":  # FileSaveStore of com.grea.framework: version, checksum, text.
+            head, _, text = text.partition("\n")
+            if head != "grea-save:1":
+                raise ValueError(f"Not a grea-save:1 file: {config['file']}")
+            text = text.partition("\n")[2]
+        accounts.append(decode_json(text))
+    write_json(run / f"{name}.json", accounts)
+    return accounts
+
+
 def snapshot(run, name, config):
     database = run / config["sqlite"]
     accounts = []
