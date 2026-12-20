@@ -14,7 +14,7 @@ namespace Ferry.Presentation
 
         static readonly Color Amber = new Color(1f, .8f, .36f), Teal = new Color(.45f, .95f, .85f), Violet = new Color(.78f, .6f, 1f), Coral = new Color(1f, .45f, .36f), Pale = new Color(.8f, .95f, 1f);
 
-        sealed class Spark { public RectTransform Rect; public Graphic Graphic; public float Age, Life, SizeFrom, SizeTo, Bend; public Vector2 From, To; public Color Color; public System.Action Done; public bool Aim; }
+        sealed class Spark { public RectTransform Rect; public Graphic Graphic; public float Age, Life, SizeFrom, SizeTo, Bend; public Vector2 From, To; public Color Color; public System.Action Done; public bool Aim; public Rect Room; public int Target, Sum; }
 
         readonly List<MistView> freeMists = new List<MistView>();
         readonly Dictionary<int, MistView> mists = new Dictionary<int, MistView>();
@@ -59,8 +59,8 @@ namespace Ferry.Presentation
                 {
                     case Sight.Appear: var unit = Find(one.Target); if (unit != null) { places[one.Target] = Place(unit); if (unit.IsBoss) app.Sounds.Play("boss"); } break;
                     case Sight.Shot: Shot(one, at); break;
-                    case Sight.Hit: View(one.Target)?.Hit(false); Number(at, one.Value, false, Spread(one.Target)); app.Sounds.Play("hit"); break;
-                    case Sight.Critical: View(one.Target)?.Hit(true); Number(at, one.Value, true, Spread(one.Target)); Burst(at, "spark", Amber, 3, 70, 46); app.Sounds.Play("critical"); break;
+                    case Sight.Hit: View(one.Target)?.Hit(false); Number(one.Target, at, one.Value, false); app.Sounds.Play("hit"); break;
+                    case Sight.Critical: View(one.Target)?.Hit(true); Number(one.Target, at, one.Value, true); Burst(at, "spark", Amber, 3, 70, 46); app.Sounds.Play("critical"); break;
                     case Sight.Burn: if (one.Value > 0) Drift(at, "glow", Coral, 46, .5f); break;
                     case Sight.Parry: Ring(at, Pale, 60, 130, .25f); Word(at, app.T("battle.parry"), Pale); app.Sounds.Play("parry"); break;
                     case Sight.Mark: Ring(at, Violet, 150, 70, .4f); break;
@@ -80,7 +80,6 @@ namespace Ferry.Presentation
         }
 
         MistUnit Find(int id) { foreach (var one in voyage.Mists) if (one.Id == id) return one; return null; }
-        float Spread(int id) => Mathf.Max(24, (View(id)?.Size ?? 0) * .36f);     // Numbers of a boss must not pile up.
         MistView View(int id) => mists.TryGetValue(id, out var view) ? view : null;
 
         void Shot(Happening one, Vector2 at)
@@ -223,17 +222,35 @@ namespace Ferry.Presentation
         void Drift(Vector2 at, string shape, Color color, float size, float life) => Spawn(shape, at, at + new Vector2(0, 90), color, size, size * .4f, life);
         void Burst(Vector2 at, string shape, Color color, int count, float far, float size) { for (int i = 0; i < count; i++) Spawn(shape, at, at + Random.insideUnitCircle.normalized * Random.Range(far * .5f, far), color, size, size * .3f, Random.Range(.25f, .5f)); }
 
-        void Number(Vector2 at, int value, bool critical, float spread = 24)
+        const float Rise = 74, Together = .25f;
+
+        // Hits that follow each other closely count up in one number; a critical hit has its own.
+        void Number(int target, Vector2 at, int value, bool critical)
         {
-            if (value <= 0 || !critical && sparks.Count > 60) return;
-            Word(at + new Vector2(Random.Range(-spread, spread), 26 + Random.Range(-spread, spread) * .6f), value.ToString(), critical ? Amber : Color.white, critical ? 1.3f : .8f);
+            if (value <= 0) return;
+            if (!critical)
+            {
+                var last = sparks.Find(one => one.Target == target && one.Sum > 0 && one.Age < Together);
+                if (last != null) { last.Sum += value; ((Text)last.Graphic).text = last.Sum.ToString(); return; }
+                if (sparks.Count > 60) return;
+            }
+            var made = Word(at + new Vector2(0, 26), value.ToString(), critical ? Amber : Color.white, critical ? 1.3f : .8f, critical, critical ? 0 : 1);
+            if (made != null && !critical) { made.Target = target; made.Sum = value; }
         }
 
-        void Word(Vector2 at, string words, Color color, float size = 1.1f)
+        // A short text that rises and fades. It starts beside the texts that are on their way already, never on them; one that finds no room and does not
+        // matter much is left out. more: letters that may still be added.
+        Spark Word(Vector2 at, string words, Color color, float size = 1.1f, bool always = true, int more = 0)
         {
+            var taken = new List<Rect>(); foreach (var one in sparks) if (one.Graphic is Text) taken.Add(one.Room);
+            var room = TextRoom.Find(at, new Vector2(24 * size * (words.Length + more) + 10, 46 * size + Rise), ((RectTransform)transform).rect.width / 2, taken, out bool free);
+            if (!free && !always) return null;
             var text = freeTexts.Count > 0 ? freeTexts.Pop() : Instantiate(number, effects);
             text.text = words; text.gameObject.SetActive(true); text.transform.SetAsLastSibling(); text.rectTransform.localRotation = Quaternion.identity;
-            Add(new Spark { Rect = text.rectTransform, Graphic = text, From = at, To = at + new Vector2(0, 74), Color = color, SizeFrom = -size * 1.25f, SizeTo = -size, Life = .62f });
+            var from = new Vector2(room.center.x, room.yMin + 23 * size);
+            var spark = new Spark { Rect = text.rectTransform, Graphic = text, From = from, To = from + new Vector2(0, Rise), Color = color, SizeFrom = -size * 1.25f, SizeTo = -size, Life = .62f, Room = room, Target = -1 };
+            Add(spark);
+            return spark;
         }
 
         void Sparks(float seconds)

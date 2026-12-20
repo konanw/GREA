@@ -105,5 +105,14 @@ namespace Ferry.Tests
             var weak = (Voyage)Fixtures.Battle(tables, "1", Fixtures.Beginner).Battle; var strong = (Voyage)Fixtures.Battle(tables, "1", Fixtures.Strong).Battle;
             Assert.Greater(strong.HullFull, weak.HullFull); Assert.Greater(strong.Crew[0].Attack, weak.Crew[0].Attack * 3); Assert.AreEqual(140, strong.Stats[Stat.lampDamage]);
         }
+
+        [Test]
+        public void Numbers_of_one_place_stand_beside_each_other()
+        {
+            var taken = new List<UnityEngine.Rect>(); var size = new UnityEngine.Vector2(80, 120);
+            for (int i = 0; i < 8; i++) { var room = Ferry.Presentation.TextRoom.Find(new UnityEngine.Vector2(100, 400), size, 375, taken, out bool free); Assert.IsTrue(free, i.ToString()); Assert.IsFalse(taken.Any(one => one.Overlaps(room))); taken.Add(room); }
+            Ferry.Presentation.TextRoom.Find(new UnityEngine.Vector2(100, 400), size, 375, taken, out bool ninth); Assert.IsFalse(ninth);
+            taken.Clear(); for (int i = 0; i < 4; i++) { var edge = Ferry.Presentation.TextRoom.Find(new UnityEngine.Vector2(390, 400), size, 375, taken, out bool free); Assert.IsTrue(free); Assert.LessOrEqual(edge.xMax, 375.5f); taken.Add(edge); }
+        }
     }
 }
