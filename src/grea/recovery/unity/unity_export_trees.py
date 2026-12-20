@@ -31,16 +31,20 @@ def file_trees(asset, rows, document):
     from UnityPy.helpers.Tpk import get_typetree_node
     from grea.recovery.sources.unity_worker import portable, type_identity
 
-    # Enabling TypeTrees is a file-wide change. An unknown type leaves that whole file intact.
+    # Enabling TypeTrees is a file-wide change, so a script type without a proven layout needs a tree too. It gets the
+    # fields of every component only, and the exporter keeps the component without its own fields, as it does today.
     if asset.header.version != 22 or asset.ref_types:
         raise ValueError('Unsupported serialized file version or managed reference type table')
-    nodes, verified = {}, []
+    nodes, verified, unknown = {}, [], {}
     for obj in asset.objects.values():
         if obj.class_id != 114:
             continue
         row = rows.get((asset.name, str(obj.path_id)), {})
         key, shape = schema_for(document, row)
-        if shape is None or tuple(row.get('schemaProvenance', {}).get('identity', ())) != type_identity(asset, obj.serialized_type):
+        if shape is None:
+            unknown.setdefault(id(obj.serialized_type), []).append(str(obj.path_id))
+            continue
+        if tuple(row.get('schemaProvenance', {}).get('identity', ())) != type_identity(asset, obj.serialized_type):
             raise ValueError(f'No exact layout for serialized object {obj.path_id}')
         if sha(obj.get_raw_data()) != row.get('rawSha256'):
             raise ValueError(f'Component bytes changed at {obj.path_id}')
@@ -53,16 +57,19 @@ def file_trees(asset, rows, document):
         if portable(data, [], max_values=document['parseLimits']['objectValues']) != row['data']:
             raise ValueError(f'Decoded field values differ at {obj.path_id}')
         verified.append(str(obj.path_id))
+    # One object that the layout of its type does not fit makes the layout of that type unproven.
+    partly = {str(obj.path_id) for obj in asset.objects.values() if obj.class_id == 114 and id(obj.serialized_type) in unknown}
+    if not verified:
+        raise ValueError('No script component of this file has a proven layout')
     trees = []
     for typ in asset.types:
         if typ.class_id == 114:
-            if id(typ) not in nodes:
-                raise ValueError('No original object proves an unused script type')
-            tree = nodes[id(typ)][1]
+            known = id(typ) in nodes and id(typ) not in unknown
+            tree = nodes[id(typ)][1] if known else complete_node(get_typetree_node(114, asset.version))
         else:
             tree = complete_node(get_typetree_node(typ.class_id, asset.version))
         trees.append(tree)
-    return trees, verified
+    return trees, [path_id for path_id in verified if path_id not in partly], sorted(partly | {i for ids in unknown.values() for i in ids}, key=int)
 
 
 def inventory(env):
@@ -103,7 +110,7 @@ def materialize(source, snapshot, expected, directory):
         if asset._enable_type_tree or not any(o.class_id == 114 for o in asset.objects.values()):
             continue
         try:
-            nodes, verified = file_trees(asset, rows, document)
+            nodes, verified, without = file_trees(asset, rows, document)
         except (ValueError, KeyError, AttributeError, TypeError, NotImplementedError, struct.error) as error:
             gaps.append(dict(file=asset.name, reason=str(error)[:360]))
             continue
@@ -113,6 +120,8 @@ def materialize(source, snapshot, expected, directory):
         asset._enable_type_tree = True
         asset.mark_changed()
         restored[asset.name] = verified
+        if without:
+            gaps.append(dict(file=asset.name, reason='No layout for these components; they keep no fields of their own', objects=without))
     report = dict(sourceSha256=sha(raw), typedSha256=expected, files=restored, gaps=gaps,
                   objectsWithLayout=sum(map(len, restored.values())))
     if restored:

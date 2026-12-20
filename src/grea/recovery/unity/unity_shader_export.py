@@ -136,7 +136,7 @@ def promote(project, inspections):
 
     for folder in (assets, project / 'ProjectSettings'):
         for path in folder.rglob('*'):
-            if path.suffix.lower() not in YAML_SUFFIXES:
+            if path.suffix.lower() not in YAML_SUFFIXES or not path.is_file():
                 continue
             with path.open('rb') as handle:
                 if handle.read(5) != b'%YAML':

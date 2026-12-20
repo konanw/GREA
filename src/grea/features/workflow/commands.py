@@ -61,10 +61,10 @@ def flow_commands():
     from .flows import step_names
 
     parser = argparse.ArgumentParser()
-    parser.add_argument("--source", required=True, help="Original Creator package: a plain wxapkg, an APK, an unpacked directory, or a "
-                        "folder with the main package and its subpackages")
+    parser.add_argument("--source", required=True, help="Original Creator package, or a Unity or Tuanjie mini game: a plain wxapkg, an APK "
+                        "(Creator only), an unpacked directory, or a folder with the main package and its subpackages")
     parser.add_argument("--remote", action="append", metavar="PATH",
-                        help="Resources the game downloaded: a WeChat gamecaches folder, a JSON index of url and path, or a CDN "
+                        help="Resources the game downloaded: a WeChat gamecaches or __GAME_FILE_CACHE folder, a JSON index of url and path, or a CDN "
                              "mirror folder; repeatable. Without them only the content of the package is converted")
     parser.add_argument("--output", required=True, help="New directory for the run; every step writes only below it")
     parser.add_argument("--source-profile", help="Creator profile when the package carries no version, e.g. cocos-2.4-bundle")
@@ -73,13 +73,16 @@ def flow_commands():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--detach", action="store_true", help=DETACH)
     mode.add_argument("--dry-run", action="store_true", help="Identify the source and print the planned commands without writing or starting anything")
-    command_help(parser, inputs=("A Creator 2.x or 3.x package or directory. Other sources stop with the commands to use instead.",),
+    command_help(parser, inputs=("A Creator 2.x or 3.x package or directory, or a WeChat mini game made with Unity 2021.2 or newer or Tuanjie 2022.3. "
+                         "Other sources stop with the commands to use instead.",
+                         "The Player data and bundles of most Unity mini games are downloaded after start: give the download cache with --remote.",),
+                 conditions=("Scripts of a Unity game keep their fields but have no method bodies. Encrypted or rewritten data is reported, never undone.",),
                  effects=("Writes the output directory and starts Unity for the import. The source and other projects are not changed.",),
                  next_steps=("Open product.path from the receipt in Unity, and read report.md for follow-up work.",
                              "After a failure run grea workflow run-resume; finished steps are not repeated.",
                              "Use --detach when the caller limits the time of one call, for example MCP run_tool."))
-    yield Command("workflow", "to-project", ("to-project",), parser, {}, "Turn an original Creator package into a Unity project that opens: "
-                  "identify, assemble, convert, import, health check and one report.", structured(_to_project))
+    yield Command("workflow", "to-project", ("to-project",), parser, {}, "Turn an original Creator package or a Unity mini game into a Unity project that opens: "
+                  "identify, assemble or prepare, convert, import, health check and one report.", structured(_to_project))
 
     parser = argparse.ArgumentParser()
     parser.add_argument("--project", required=True, help="Unity project; it is only read")

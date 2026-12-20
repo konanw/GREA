@@ -36,3 +36,7 @@ def declared_commands():
     yield from fairygui_commands()
     from .assemble_package import command as assemble_command
     yield assemble_command()
+    from .unity_minigame import commands as unity_minigame_commands
+    yield from unity_minigame_commands()
+    from .unity_minigame_report import command as unity_minigame_report_command
+    yield unity_minigame_report_command()

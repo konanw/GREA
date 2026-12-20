@@ -160,14 +160,14 @@ def _is_shader(path):
     return header.startswith(b"%YAML") and bool(SHADER.search(header))
 
 
-def _selection(incoming, source_guids, target, target_guids):
+def _selection(incoming, source_guids, target, target_guids, scripts=False):
     shaders = {name for name, path in incoming.items() if not name.endswith(".meta") and _is_shader(path)}
     selected, remaps, diagnostics = [], {}, []
     target_names = {name.casefold(): name for name in target}
     occupied = set(target_guids.values())
     for name, path in incoming.items():
         asset = name.removesuffix(".meta")
-        if _generated(name):
+        if _generated(name) and not scripts:
             continue
         existing = target_names.get(name.casefold())
         if existing is not None:
@@ -240,6 +240,17 @@ def _copy_assets(incoming, selected, destination, known, bindings, remaps):
                 guidFiles=guid_files, guidReferences=guid_refs)
 
 
+def _join_references(incoming, assets):
+    """An assembly that two batches declare needs the references of both."""
+    for name, path in incoming.items():
+        if path.suffix != ".asmdef" or not (assets / name).is_file():
+            continue
+        kept, other = load(read(assets / name)), load(read(path))
+        joined = sorted(set(kept.get("references", ())) | set(other.get("references", ())))
+        if joined != kept.get("references", []):
+            write_json(assets / name, dict(kept, references=joined))
+
+
 def merge(manifest_path, expected, output, package_scripts, repair=None):
     """`repair(candidate, bundle directories, baseline)` returns (receipt, summary) and runs once every batch is in place."""
     path, spec = manifest(manifest_path, expected)
@@ -276,11 +287,13 @@ def merge(manifest_path, expected, output, package_scripts, repair=None):
     for index, batch in enumerate(batches, 1):
         incoming = _inventory(batch / "Assets")
         source_guids = _guids(incoming)
-        selected, shaders, remaps, diagnostics = _selection(incoming, source_guids, target, target_guids)
+        selected, shaders, remaps, diagnostics = _selection(incoming, source_guids, target, target_guids, spec.get("generatedScripts", False))
         bindings = _scripts(incoming, source_guids, batch, target_guids, packages, plugins)
         new_guids = {key: source_guids[key] for key in selected if key in source_guids}
         known = set(target_guids.values()) | set(new_guids.values()) | {guid.encode() for guid in packages.values()}
         result = _copy_assets(incoming, selected, candidate / "Assets", known, bindings, remaps)
+        if spec.get("generatedScripts"):
+            _join_references(incoming, candidate / "Assets")
         target.update({name: candidate / "Assets" / name for name in selected})
         target_guids.update(new_guids)
         batch_report = out / f"batch-{index:02d}.json"

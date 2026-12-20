@@ -6,7 +6,7 @@
 
 ## 裁剪类型树的 Unity 字段写回
 
-用 `grea source convert --source-family unity --target unity6` 转换原容器。通过 `--unity-schema-manifest` 提供固定摘要的同布局供体，或清单内绑定该资源的 IL2CPP 字段元数据。对于序列化文件版本 22，每种脚本类型都有可复核布局时，转换器生成派生输入，复查源对象字节、外部文件表、资源流和字段读值，再交给工程导出器。无法覆盖的文件及原因记入 `exportTrees[].gaps`。显式复用旧 provider 导出会沿用其原输入。
+用 `grea source convert --source-family unity --target unity6` 转换原容器。通过 `--unity-schema-manifest` 提供固定摘要的同布局供体，或清单内绑定该资源的 IL2CPP 字段元数据。对于序列化文件版本 22，转换器生成派生输入，有可复核布局的脚本写回字段，没有布局的脚本类型只保留组件公共字段并列在缺口里；复查源对象字节、外部文件表、资源流和字段读值，再交给工程导出器。无法覆盖的文件及原因记入 `exportTrees[].gaps`。显式复用旧 provider 导出会沿用其原输入。
 
 追加 `--native --unity-editor <Unity可执行文件> --native-out <新目录>` 可在 Unity 6000.7.1f1 上验收。转换器将匹配的 uGUI 和 TextMeshPro 脚本绑定到固定包，将有元数据证明的自定义字段及继承关系写成可编译声明。Editor 核对场景组件、Prefab 层级与同类型组件序号、独立资产的 GUID 和局部 ID，保存后退出，再启动独立 Editor 进程核对字段、引用及持久监听槽位。
 
@@ -140,7 +140,7 @@ field 使用 name、type，固定数组另加 count；支持 uint8/int8/uint16/i
 
 ## 缺失 MonoBehaviour 布局与原生场景
 
-原包包含 IL2CPP v29 元数据及 wasm32 类型注册时，可直接运行 `grea source inspect-unity --source <原容器> --schema-manifest <清单> --output <新目录>`。适用范围为 Unity 2021.3 WebGL 的 v22 序列化文件。`source convert` 接受同一份 `--unity-schema-manifest`。清单使用以下结构，占位值需替换为实际输入的摘要和注册地址。
+原包包含 IL2CPP v29 或 v31 元数据及 wasm32 类型注册时，可直接运行 `grea source inspect-unity --source <原容器> --schema-manifest <清单> --output <新目录>`。适用范围为 Unity 2021.3、2022.3 WebGL 和团结引擎 2022.3 的 v22 序列化文件。`source convert` 接受同一份 `--unity-schema-manifest`。清单使用以下结构，占位值需替换为实际输入的摘要和注册地址。
 
 ```json
 {
@@ -156,6 +156,8 @@ field 使用 name、type，固定数组另加 count；支持 uint8/int8/uint16/i
 ```
 
 `files` 可加入固定来源包，内嵌和四项身份均吻合的借用 TypeTree 优先。仅对 `resourceSha256` 指定的容器恢复剩余对象。按加载顺序提供同一构建的 WASM 段；注册表依赖导入内存零区时，补充与方法恢复相同的 `staticMemoryInitialization`，含定义段摘要、逐段导入/导出绑定及固定的原加载器证据。读取原 MonoScript 指针、程序集、类名及属性哈希，沿基类和原始字段顺序检查类型、可见性和序列化特性。支持标量、字符串、按底层宽度编码的枚举、一维数组、List、可序列化的内联结构及 Unity 对象引用。
+
+清单还有两个可选键。`packageLayouts`（`path`、`sha256`）指向公开组件布局表：没有可用元数据时，按脚本类的属性哈希匹配 uGUI 和 TextMeshPro 的字段，成功对象的 `typeTreeSource` 为 `package-layout-table`。`installedAssemblies` 列出目标工程会由安装包提供的程序集，例如 URP，转换器不为它们生成同名声明。`grea source prepare-unity-minigame` 会写好整份清单，并在 WASM 数据段里找到注册地址。
 
 在 `typed-objects.json` 查看 `summary.il2cppLayoutParsed` 与 `il2cppLayoutUnparsed`。成功对象的 `typeTreeSource` 为 `il2cpp-field-metadata`，`fieldByteRanges` 记录每个顶层字段的原始字节范围。`schemaProvenance.declarationId` 指向 `il2cppLayoutEvidence` 中的 IL2CPP 字段声明。两个读取器必须给出一致的字段值，原生组件头必须吻合，整对象须逐字节写回一致。缺口在 `layoutFailure.stage` 和 `detail`，例如脚本身份、字段声明、字节布局或回写差异。`SerializeReference` 动态类型注册、未支持的引擎专用序列化和不完整的字段类型保留为缺口。此结果供源字段、引用和事件分析使用，Unity 工程内的绑定、保存重开和运行需在目标工程验收。
 

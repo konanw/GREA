@@ -152,7 +152,7 @@ The report is written for designers, producers, artists and publishers. The firs
 
 ## Convert a Cocos package to Unity
 
-This works with the published output of Cocos Creator 2.4 and 3.x: folders that contain `config.json` and the `import` and `native` folders. When you run from source, install the texture decoder first. Without it, the conversion stops with `DEPENDENCY_MISSING` at the first ASTC texture. The plugin already includes the decoder.
+This works with the published output of Cocos Creator 2.4 and 3.x: folders that contain `config.json` and the `import` and `native` folders. Unity and Tuanjie mini games use the same command; see [Unity and Tuanjie mini games](#unity-and-tuanjie-mini-games). When you run from source, install the texture decoder first. Without it, the conversion stops with `DEPENDENCY_MISSING` at the first ASTC texture. The plugin already includes the decoder.
 
 ```sh
 uv sync --frozen --extra unity-visuals
@@ -268,7 +268,48 @@ Everything without a counterpart is listed in `Analysis/interface-gaps.json`, mo
 
 ## Convert a Unity package to a project
 
-This works with Unity AssetBundles and serialized asset files. The first run downloads AssetRipper.
+The first run downloads AssetRipper and UnityPy.
+
+### Unity and Tuanjie mini games
+
+Put the decrypted main package and all subpackages into one folder and add the download cache. One command gives you a project that opens in Unity 6000.7.1f1:
+
+```sh
+uv run grea workflow to-project --source ./packages --remote ./__GAME_FILE_CACHE --output outputs/my-game
+```
+
+`--source` can also be the unpacked folder. `--remote` is a WeChat `__GAME_FILE_CACHE` or `gamecaches` folder, a JSON index of `url` and `path`, or a mirror of the CDN, and can be repeated. Most mini games keep their interface and textures on a server; without the cache only the part inside the packages is converted. The run downloads no game resources and undoes no encryption. `--dry-run`, `--detach`, `run-resume` and the rest work as for a [Cocos package](#convert-a-cocos-package-to-unity).
+
+The run prepares the source, converts it, starts Unity in the background for the import, runs the health check and writes a report. `product.path` is the project. The report is `恢复报告.md` (in Chinese) in the output of the `report` step; `product.files` in the result gives its location too. It states:
+
+- how many assets were recovered, how many Prefabs Unity can really load, and the components without a script with the names of those scripts;
+- the bundle files and textures that something refers to but that were not given. A missing texture is replaced in the project by a grey picture of the same size;
+- the bundles and objects that could not be read and the Shaders that were not recovered or do not compile, each with the reason.
+
+You get the assets and the interface, not a game you can play:
+
+- **Scripts have fields but no method bodies.** They keep their original values and references and run no logic. An interface element that its own script draws is therefore empty.
+- The fields come from the IL2CPP metadata in the package (v29 and v31) or from type information inside the bundles. Metadata that the game rewrote or encrypted is not worked around: only the fields of public components (uGUI, TextMesh Pro) are recovered, the game's own scripts have none, and the report says so.
+- For a source that uses URP, the project gets a new default pipeline asset. The original quality, shadow and post-processing settings are not restored.
+- Some animation clips, animator controllers, meshes and colliders whose format Tuanjie changed cannot be read; they are listed in the report.
+- 12 Prefabs are rendered for a spot check. They are not compared with the original.
+
+It was checked with five real mini games: one from Unity 2021.3, two from 2022.3 and two from Tuanjie 2022.3, three of them with a download cache. All 1,788 Prefabs load in Unity 6000.7.1f1, and 312 of 104,576 components have no script, most of them in the debug interface that comes with URP. One game had rewritten its metadata, and one had no WebAssembly from the same build as its metadata. On an Apple M5 Pro each run took 1 to 6 minutes up to the report. The numbers only describe these five samples.
+
+You can also run the steps yourself and look at the results in between:
+
+```sh
+uv run grea source prepare-unity-minigame --source ./packages --remote ./__GAME_FILE_CACHE --output outputs/prepared
+uv run grea source convert-unity-minigame --prepared outputs/prepared --output outputs/converted
+uv run grea project import-unity-minigame --candidate CONVERTED_PROJECT --output outputs/imported
+uv run grea source report-unity-minigame --prepared outputs/prepared/prepared.json --conversion outputs/converted/conversion.json --imported outputs/imported/import.json --output outputs/recovery-report
+```
+
+`CONVERTED_PROJECT` is `project` in the result of the second command. With many bundles, the second command converts in batches and merges them.
+
+### Separate bundles
+
+This works with Unity AssetBundles and serialized asset files.
 
 ```sh
 uv run grea source convert --source ./main.bundle --dependency-source ./shared.bundle --target unity6 --out outputs/my-game

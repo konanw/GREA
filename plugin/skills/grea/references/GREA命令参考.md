@@ -214,11 +214,16 @@ Turn a Unity project into a macOS Player that is tested in the background: copy,
 
 ### `workflow to-project`
 
-Turn an original Creator package into a Unity project that opens: identify, assemble, convert, import, health check and one report.
+Turn an original Creator package or a Unity mini game into a Unity project that opens: identify, assemble or prepare, convert, import, health check and one report.
+
+**条件**
+
+- Scripts of a Unity game keep their fields but have no method bodies. Encrypted or rewritten data is reported, never undone.
 
 **输入产物**
 
-- A Creator 2.x or 3.x package or directory. Other sources stop with the commands to use instead.
+- A Creator 2.x or 3.x package or directory, or a WeChat mini game made with Unity 2021.2 or newer or Tuanjie 2022.3. Other sources stop with the commands to use instead.
+- The Player data and bundles of most Unity mini games are downloaded after start: give the download cache with --remote.
 
 **副作用**
 
@@ -447,6 +452,7 @@ Cut gameplay recordings into scenes and keep one steady keyframe per distinct sc
 | `cocos-modules` | `--input` `--output` `--adapter` | `--scope-only` `--expected-sha` |
 | `convert` | — | `--unity-system-fonts` `--native-unity-controls` `--source` `--format` `--layout` `--source-family` `--provider-python` `--asset-ripper` `--unity-editable-shaders` `--provider-budget-seconds` `--unity-object-value-limit` `--unity-container-value-limit` `--unity-texture-cache` `--unity-quarantine-invalid-textures` `--unity-dependency-manifest` `--unity-export-scope` `--unity-prepared-textures` `--unity-reuse-provider-export` `--unity-reuse-inspection` `--unity-code-evidence` `--unity-schema-manifest` `--code-source` `--module-contract` `--module-selectors` `--configuration-table` `--reuse-candidate` `--expected-candidate` `--numeric-code-contract` `--reuse-source-stages` `--input-set` `--target` `--package` `--out` `--resume` `--recipe` `--offline` `--namespace` `--source-profile` `--asset-index…` `--all-assets` `--dependency-source…` `--evidence-source…` `--bindings` `--animation…` `--native` `--native-out` `--unity-editor` `--native-budget-seconds` `--remote-manifest` `--remote-cache-root` `--acquisition-out` `--remote-budget-seconds` |
 | `convert-fairygui` | `--source` `--output` | `--package…` `--font…` `--unity-editor` `--budget-seconds` |
+| `convert-unity-minigame` | `--prepared` `--output` | `--max-files` `--max-bytes` `--budget-seconds` |
 | `decode-mono-layouts` | `--manifest` `--expected-manifest` `--output` | — |
 | `decrypt-v1mmwx-wxapkg` | `appid` `input` `output` | — |
 | `diff` | `--before` `--after` `--output` | — |
@@ -468,7 +474,9 @@ Cut gameplay recordings into scenes and keep one steady keyframe per distinct sc
 | `plan-conversion-batches` | `--manifest` `--expected-manifest` `--output` | — |
 | `preflight` | `--candidate` `--output` | `--log` `--progress` |
 | `prepare-unity-bulk` | `--inspection` `--texture-cache` `--capture` `--output` | `--provider-python` `--budget-seconds` `--resume` |
+| `prepare-unity-minigame` | `--source` `--output` | `--remote…` `--jobs` |
 | `reconcile-mappings` | `--manifest` `--expected-manifest` `--project` `--output` | — |
+| `report-unity-minigame` | `--prepared` `--conversion` `--output` | `--imported` |
 | `run-conversion-batches` | `--manifest` `--expected-manifest` `--output` | `--provider-python` `--asset-ripper` `--prepare-only` `--resume` `--expected-resume` |
 | `unpack-wxapkg` | `input` `output` | — |
 | `unpack-xapk` | `source` `--output` | `--scope` `--max-files` `--max-bytes` |
@@ -539,6 +547,22 @@ Turn FairyGUI interface packages into a Unity project with native Prefabs, state
 
 - Go through the gaps, then delete Assets/Game/Editor/Conversion. Views are opened and filled by scripts of your own.
 
+### `source convert-unity-minigame`
+
+Convert a prepared Unity or Tuanjie mini game into one Unity project.
+
+**条件**
+
+- Needs the managed UnityPy and AssetRipper; they are installed on first use.
+
+**副作用**
+
+- Writes the output directory. Unity is not started.
+
+**下一步**
+
+- Open the project with grea project import-unity-minigame, which also checks it.
+
 ### `source inspect`
 
 Inspect selected entries in a Creator editable project or serialized bundle profile.
@@ -575,6 +599,34 @@ Find the FairyGUI interface packages of a source and list their components, pict
 
 - grea source convert-fairygui --source DIR --output PROJECT
 
+### `source prepare-unity-minigame`
+
+Turn a Unity or Tuanjie mini game into plain Unity files: find its data, drop old bundles, put textures and atlases back.
+
+**条件**
+
+- Reads Unity 2021.2 to 6000.x and Tuanjie 2022.3 WebGL builds. Encrypted or rewritten metadata is reported, never undone.
+
+**副作用**
+
+- Writes copies to the output directory. The packages and downloads are not changed, and nothing is downloaded.
+
+**下一步**
+
+- Convert the directory with grea source convert-unity-minigame. grea workflow to-project runs both.
+
+### `source report-unity-minigame`
+
+Write one report of a converted Unity mini game: assets, scripts with fields only, and files that were not given.
+
+**副作用**
+
+- Writes the output directory. The results of the earlier steps are only read.
+
+**下一步**
+
+- Give what the section 没有给出的内容 lists with --remote and convert again.
+
 ### `source run-conversion-batches`
 
 Prepare texture caches and run or resume ordered offline Unity conversions
@@ -603,6 +655,7 @@ Prepare texture caches and run or resume ordered offline Unity conversions
 | `forecast-unity-gaps` | `--project` `--output` | `--focus` |
 | `freeze-native-selection` | `--candidate` `--prefab…` `--expected-manifest` `--expected-readback` `--output` | — |
 | `generate-unity-project` | `--project-root` `--run-dir` `--plan-id` | `--profile` `--timeout-seconds` `--max-output-bytes` `--max-inline-bytes` |
+| `import-unity-minigame` | `--candidate` `--output` | `--editor-path` `--budget-seconds` `--previews` |
 | `inspect` | `--project` | `--assets` |
 | `layout-migration` | `--from` `--to` `--output` | — |
 | `merge-conversion` | `--manifest` `--expected-manifest` `--output` | — |
@@ -729,6 +782,23 @@ Restore an interrupted Unity asset batch from its existing journal.
 **副作用**
 
 - May restore project files and launch Unity. Writes recovery evidence to --out.
+
+### `project import-unity-minigame`
+
+Open a converted Unity or Tuanjie mini game in the target Unity version and check what loads.
+
+**条件**
+
+- The pictures show the converted Prefabs. They are not compared with the original game.
+
+**副作用**
+
+- Starts Unity in the background for a copy of the project; the candidate is not changed.
+- Generated scripts that do not compile are moved to SourceRecovery/Code/NotCompiled and listed.
+
+**下一步**
+
+- Open the project in Unity and read import.json for missing scripts and Shaders with errors.
 
 ### `project unity-apply`
 

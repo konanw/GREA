@@ -55,6 +55,10 @@
         "minLength": 1
       },
       "minItems": 1
+    },
+    "generatedScripts": {
+      "type": "boolean",
+      "description": "Also copy generated scripts that the project does not have yet"
     }
   },
   "required": [

@@ -42,6 +42,9 @@ Look at `status`, `diagnostics` and `report` in the command output first. To rep
 | Text is missing and the report has `FONT_NOT_CONVERTIBLE` | The package uses a system font. Choose a font in Unity. Packages from Cocos 2.4.15 can also be converted again on macOS with `--unity-system-fonts coretext` |
 | Animations do not play, images are distorted or layouts collapse | Run `asset check-conversion`; see [check and repair](guide.md#check-and-repair-a-converted-project) |
 | A Unity package returns `failed` and the report has `provider_failed` | Read `SourceInspection/provider.log`. When the source version is too new, `UNITY_SOURCE_VERSION_UNSUPPORTED` is reported as well |
+| `SOURCE_UNITY_NOT_SUPPORTED` | The source is Unity, but holds no mini-game Player data or WebAssembly. Give the folder with the main package and all subpackages of a mini game; use `source convert` for an APK or separate bundles |
+| `UNITY_DATA_MISSING` | Neither the packages nor the downloads hold Unity Player data or bundles. When the data is not in the packages, give the download cache with `--remote` |
+| The interface of a Unity mini game is empty or grey, or its scripts have no fields | Read the recovery report first. Grey pictures are textures that were not given: add the download cache and convert again. Elements that a script draws itself have no method bodies and stay empty. When a game rewrote its metadata, only public components have fields; see the [user guide](guide.md#unity-and-tuanjie-mini-games) |
 | References are lost and the report lists missing dependencies | Add the referenced packages with `--dependency-source` |
 | Spine animations do not appear | The project has no Spine runtime. See [external tools](installation.md#external-tools) for how to provide it |
 | Saved progress from an earlier version cannot continue | Progress can only be continued with the version that saved it. Run again in a new folder |

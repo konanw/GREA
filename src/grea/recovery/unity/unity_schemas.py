@@ -17,6 +17,8 @@ def input_paths(pool):
     rows = list(pool['files'])
     if 'il2cppLayouts' in pool:
         rows.extend(layout_pins(pool['il2cppLayouts']))
+    if 'packageLayouts' in pool:
+        rows.append(pool['packageLayouts'])
     return [Path(r['path']) for r in rows]
 
 
@@ -56,7 +58,7 @@ def frozen_pool(manifest, *, with_layouts=False):
     manifest = safe(manifest)
     raw = read(manifest)
     data = load(raw)
-    managed = with_layouts and 'il2cppLayouts' in data
+    managed = with_layouts and bool({'il2cppLayouts', 'packageLayouts'} & set(data))
     if data.get('schemaVersion') != 1 or not isinstance(data.get('files'), list) or not (0 if managed else 1) <= len(data['files']) <= 2000:
         fail('UNITY_SCHEMA_MANIFEST', str(manifest), 'Expected frozen bundles or explicitly pinned IL2CPP layout sources')
     files, seen, total = [], set(), 0
@@ -71,6 +73,17 @@ def frozen_pool(manifest, *, with_layouts=False):
     if total > 1024*1024*1024:
         fail('UNITY_SCHEMA_BUDGET', str(manifest), 'Aggregate pool exceeds 1 GiB')
     result = dict(sourceManifestSha256=sha(raw), files=files)
-    if managed:
+    if managed and 'il2cppLayouts' in data:
         result['il2cppLayouts'] = layout_spec(data['il2cppLayouts'], manifest.parent)
+    if managed and 'packageLayouts' in data:
+        pin = data['packageLayouts']
+        path = safe(manifest.parent / pin['path'])
+        if set(pin) != {'path', 'sha256'} or not path.is_file() or sha(read(path, max_bytes=16*1024**2)) != pin['sha256']:
+            fail('UNITY_SCHEMA_ENTRY', str(path), 'Package layout table differs from the manifest')
+        result['packageLayouts'] = dict(path=str(path), sha256=pin['sha256'])
+    if managed and 'installedAssemblies' in data:
+        names = data['installedAssemblies']
+        if not isinstance(names, list) or not all(isinstance(name, str) and re.fullmatch(r'[A-Za-z0-9_.-]+', name) for name in names):
+            fail('UNITY_SCHEMA_MANIFEST', str(manifest), 'Expected names of package assemblies')
+        result['installedAssemblies'] = names
     return result
