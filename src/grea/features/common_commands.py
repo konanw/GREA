@@ -90,9 +90,9 @@ COMMON = (
         ("workflow", "case-status", "查看验收结论和缺少的证据"),
     )),
     ("构建和交付", (
-        ("build", "release-build", "把 Unity 工程构建成网页版，并记录来源和体积"),
-        ("build", "release-smoke", "在后台浏览器里启动网页版并检查"),
-        ("build", "release-size", "按分区统计网页版体积、找出最大的资源，并按预算判定"),
+        ("build", "release-build", "把 Unity 工程构建成网页版、Android 包或 Xcode 工程，并记录来源和体积"),
+        ("build", "release-smoke", "在后台浏览器或指定的 Android 设备上启动构建并检查"),
+        ("build", "release-size", "统计网页版或 Android 包的体积、找出最大的资源，并按平台上限判定"),
         ("build", "payload-verify", "按清单核对交付文件"),
         ("build", "release-art", "检查网页版里还有没有没换掉的原图"),
         ("build", "package-windows-portable", "把已构建的 Windows 版本封装成单个文件"),

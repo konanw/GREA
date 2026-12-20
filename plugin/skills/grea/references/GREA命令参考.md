@@ -85,9 +85,9 @@
 | 测试和验收 | `grea evidence add-evidence` | 登记一份证据 |
 | 测试和验收 | `grea evidence record-verification` | 记录一项验收结论 |
 | 测试和验收 | `grea workflow case-status` | 查看验收结论和缺少的证据 |
-| 构建和交付 | `grea build release-build` | 把 Unity 工程构建成网页版，并记录来源和体积 |
-| 构建和交付 | `grea build release-smoke` | 在后台浏览器里启动网页版并检查 |
-| 构建和交付 | `grea build release-size` | 按分区统计网页版体积、找出最大的资源，并按预算判定 |
+| 构建和交付 | `grea build release-build` | 把 Unity 工程构建成网页版、Android 包或 Xcode 工程，并记录来源和体积 |
+| 构建和交付 | `grea build release-smoke` | 在后台浏览器或指定的 Android 设备上启动构建并检查 |
+| 构建和交付 | `grea build release-size` | 统计网页版或 Android 包的体积、找出最大的资源，并按平台上限判定 |
 | 构建和交付 | `grea build payload-verify` | 按清单核对交付文件 |
 | 构建和交付 | `grea build release-art` | 检查网页版里还有没有没换掉的原图 |
 | 构建和交付 | `grea build package-windows-portable` | 把已构建的 Windows 版本封装成单个文件 |
@@ -1271,10 +1271,11 @@ Re-check one item after a manual fix and merge it when every check passes.
 | `player-package` | `--manifest` `--expected-manifest` `--output` | `--viewport` |
 | `player-smoke` | `--manifest` `--expected-manifest` `--output` | `--viewport` `--duration` |
 | `release-art` | `--build` `--library` `--purpose` | `--decisions` |
-| `release-build` | `--project` `--platform` `--output` | `--scene…` `--development` `--reuse-library` `--editor-path` `--timeout` |
+| `release-build` | `--project` `--platform` `--output` | `--scene…` `--package` `--app-version` `--build-number` `--development` `--reuse-library` `--editor-path` `--timeout` |
 | `release-compare` | `--left` `--right` | — |
-| `release-size` | `--build` | `--platform` `--config` |
-| `release-smoke` | `--build` | `--viewport` `--seconds` `--start-timeout` `--browser-path` |
+| `release-package` | `--build` `--output` | `--channel…` `--test-signing` `--editor-path` |
+| `release-size` | `--build` | `--platform` `--editor-path` `--config` |
+| `release-smoke` | `--build` | `--viewport` `--seconds` `--start-timeout` `--browser-path` `--device` `--adb-path` |
 | `verify-payload-tree` | `expected` `actual` | `--exclude…` `--output` |
 
 ### `build payload-apply`
@@ -1373,23 +1374,26 @@ Search a web build for original art that was not replaced: packed files, exact p
 
 ### `build release-build`
 
-Build a WebGL Player from a copy of a Unity project and record its source, tools, sizes, packed assets and content identity.
+Build a WebGL Player, an Android package or an Xcode project from a copy of a Unity project and record its source, tools, sizes, packed assets and content identity.
 
 **条件**
 
-- The Editor needs its WebGL module. Git LFS files must be downloaded.
+- The Editor needs the module of the platform; for Android with its SDK, NDK and OpenJDK. Git LFS files must be downloaded.
 
 **输入产物**
 
-- A Unity project, optionally with Release/release.json (release-config.schema.json): scenes, viewport, contentBuild, extraInputs, budget, startupData and remote.
+- A Unity project, optionally with Release/release.json (release-config.schema.json): scenes, viewport, contentBuild, extraInputs, budget, startupData, remote, applicationId and androidArchitectures.
 
 **副作用**
 
 - Writes only the output directory and starts Unity on a copy of the project. The copy with its Library stays there; delete it when it is no longer needed.
+- Android: Gradle's downloads and the test key are kept in GREA's folder. The symbols for native crashes go to symbols/.
 
 **下一步**
 
-- Run grea build release-smoke: a successful Unity build may still not start.
+- Web and APK: run grea build release-smoke, a successful Unity build may still not start.
+- Android: sign for release with grea build release-package.
+- iOS: open player/xcode in Xcode to sign, archive and export the app; GREA does not do this yet.
 
 ### `build release-compare`
 
@@ -1399,9 +1403,26 @@ Tell whether two builds contain the same bytes, and otherwise which files, input
 
 - Only reads both directories. Exit code 0: the same bytes; 1: different.
 
+### `build release-package`
+
+Sign an Android build with the release key, once per distribution channel, and verify and record the signed packages.
+
+**条件**
+
+- The release key is read from GREA_ANDROID_KEYSTORE (path), GREA_ANDROID_KEYSTORE_PASSWORD, GREA_ANDROID_KEY_ALIAS and, when it differs, GREA_ANDROID_KEY_PASSWORD. No value is printed or stored.
+- A development build or Unity's default application id is refused for release signing.
+
+**副作用**
+
+- Only reads the build and writes the output directory. All channels contain the same code and data.
+
+**下一步**
+
+- Keep release-package.json with the symbols of the build: it names the certificate and every package.
+
 ### `build release-size`
 
-Report a web build's sizes by partition and the largest assets with the scenes that use them, and check them against the platform's hard limits and the project's targets.
+Report the sizes of a web or Android build by partition and the largest assets with the scenes that use them, and check them against the platform's hard limits and the project's targets.
 
 **条件**
 
@@ -1417,15 +1438,16 @@ Report a web build's sizes by partition and the largest assets with the scenes t
 
 ### `build release-smoke`
 
-Start a web build in a headless browser and check loading, errors and the picture. It proves nothing about a mini-game platform or a device.
+Start a web build in a headless browser, or an APK on one named Android device or emulator, and check loading, errors and the picture. It proves nothing about a mini-game platform or other devices.
 
 **条件**
 
-- Passes only when the game loads, reports no problem and both screenshots show a picture.
+- Passes only when the game loads, keeps running, reports no problem and both screenshots show a picture.
+- Android needs an APK build. A device that already has the game is refused, so no saved game is lost.
 
 **副作用**
 
-- Starts an own headless browser and a local server, and ends both. Writes smoke/attempt-N below the build.
+- Web: starts an own headless browser and a local server, and ends both. Android: installs the game on the named device, clears the device log, and removes the game again. Writes smoke/attempt-N below the build.
 
 **下一步**
 

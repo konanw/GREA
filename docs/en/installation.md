@@ -94,7 +94,7 @@ To use a tool you installed yourself, write a configuration file like [`provider
 
 ## Download location and offline use
 
-Dependencies and tools are stored in `~/.grea`. Set the `GREA_TOOLS_HOME` environment variable to another absolute path to change this. Deleting the folder does not affect your projects; files are downloaded again when needed.
+Dependencies and tools are stored in `~/.grea`. Set the `GREA_TOOLS_HOME` environment variable to another absolute path to change this. Deleting the folder does not affect your projects; files are downloaded again when needed. The Gradle dependencies of Android builds and the test signing key are kept here too (`android`). After deleting them a new test key is created, and packages installed with the old test key must be removed before they can be updated.
 
 | Folder | Content |
 | --- | --- |

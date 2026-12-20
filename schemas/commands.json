@@ -8832,8 +8832,8 @@
     {
       "module": "build",
       "action": "release-build",
-      "usage": "usage: grea build release-build [-h] --project PROJECT --platform {web} --output OUTPUT [--scene ASSET] [--development] [--reuse-library] [--editor-path EDITOR_PATH] [--timeout TIMEOUT]",
-      "description": "Build a WebGL Player from a copy of a Unity project and record its source, tools, sizes, packed assets and content identity.",
+      "usage": "usage: grea build release-build [-h] --project PROJECT --platform {web,android,ios} --output OUTPUT [--scene ASSET] [--package {apk,aab}] [--app-version TEXT] [--build-number N] [--development] [--reuse-library] [--editor-path EDITOR_PATH] [--timeout TIMEOUT]",
+      "description": "Build a WebGL Player, an Android package or an Xcode project from a copy of a Unity project and record its source, tools, sizes, packed assets and content identity.",
       "parameters": [
         {
           "name": "project",
@@ -8859,10 +8859,12 @@
           "nargs": null,
           "repeatable": false,
           "choices": [
-            "web"
+            "web",
+            "android",
+            "ios"
           ],
           "default": null,
-          "help": "Build target. web: a plain WebGL Player"
+          "help": "Build target. web: a plain WebGL Player; android: an APK or AAB signed with a test key; ios: an Xcode project"
         },
         {
           "name": "output",
@@ -8889,6 +8891,49 @@
           "repeatable": true,
           "default": null,
           "help": "Scene to build, in order; default: Release/release.json, then the enabled scenes of the build settings"
+        },
+        {
+          "name": "package",
+          "flags": [
+            "--package"
+          ],
+          "dest": "package",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "choices": [
+            "apk",
+            "aab"
+          ],
+          "default": null,
+          "help": "Android package format; default: apk. aab is for Google Play and cannot be installed directly"
+        },
+        {
+          "name": "app-version",
+          "flags": [
+            "--app-version"
+          ],
+          "dest": "app_version",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Android and iOS version shown to players; default: the project's own"
+        },
+        {
+          "name": "build-number",
+          "flags": [
+            "--build-number"
+          ],
+          "dest": "build_number",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Android version code or iOS build number; every upload to a store needs a higher one. Default: the project's own"
         },
         {
           "name": "development",
@@ -8945,16 +8990,19 @@
       ],
       "exclusiveGroups": [],
       "conditions": [
-        "The Editor needs its WebGL module. Git LFS files must be downloaded."
+        "The Editor needs the module of the platform; for Android with its SDK, NDK and OpenJDK. Git LFS files must be downloaded."
       ],
       "inputs": [
-        "A Unity project, optionally with Release/release.json (release-config.schema.json): scenes, viewport, contentBuild, extraInputs, budget, startupData and remote."
+        "A Unity project, optionally with Release/release.json (release-config.schema.json): scenes, viewport, contentBuild, extraInputs, budget, startupData, remote, applicationId and androidArchitectures."
       ],
       "effects": [
-        "Writes only the output directory and starts Unity on a copy of the project. The copy with its Library stays there; delete it when it is no longer needed."
+        "Writes only the output directory and starts Unity on a copy of the project. The copy with its Library stays there; delete it when it is no longer needed.",
+        "Android: Gradle's downloads and the test key are kept in GREA's folder. The symbols for native crashes go to symbols/."
       ],
       "nextSteps": [
-        "Run grea build release-smoke: a successful Unity build may still not start."
+        "Web and APK: run grea build release-smoke, a successful Unity build may still not start.",
+        "Android: sign for release with grea build release-package.",
+        "iOS: open player/xcode in Xcode to sign, archive and export the app; GREA does not do this yet."
       ]
     },
     {
@@ -8997,9 +9045,93 @@
     },
     {
       "module": "build",
+      "action": "release-package",
+      "usage": "usage: grea build release-package [-h] --build BUILD --output OUTPUT [--channel NAME] [--test-signing] [--editor-path EDITOR_PATH]",
+      "description": "Sign an Android build with the release key, once per distribution channel, and verify and record the signed packages.",
+      "parameters": [
+        {
+          "name": "build",
+          "flags": [
+            "--build"
+          ],
+          "dest": "build",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Output directory of release-build --platform android"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for the signed packages and release-package.json"
+        },
+        {
+          "name": "channel",
+          "flags": [
+            "--channel"
+          ],
+          "dest": "channel",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "Distribution channel; repeat it for one package per channel. The game reads it from StreamingAssets/grea-channel.json"
+        },
+        {
+          "name": "test-signing",
+          "flags": [
+            "--test-signing"
+          ],
+          "dest": "test_signing",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Sign with the test key of this machine instead of the release key"
+        },
+        {
+          "name": "editor-path",
+          "flags": [
+            "--editor-path"
+          ],
+          "dest": "editor_path",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Unity Editor executable whose Android tools are used; default: the installed supported version"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "The release key is read from GREA_ANDROID_KEYSTORE (path), GREA_ANDROID_KEYSTORE_PASSWORD, GREA_ANDROID_KEY_ALIAS and, when it differs, GREA_ANDROID_KEY_PASSWORD. No value is printed or stored.",
+        "A development build or Unity's default application id is refused for release signing."
+      ],
+      "effects": [
+        "Only reads the build and writes the output directory. All channels contain the same code and data."
+      ],
+      "nextSteps": [
+        "Keep release-package.json with the symbols of the build: it names the certificate and every package."
+      ]
+    },
+    {
+      "module": "build",
       "action": "release-size",
-      "usage": "usage: grea build release-size [-h] --build BUILD [--platform {weixin}] [--config CONFIG]",
-      "description": "Report a web build's sizes by partition and the largest assets with the scenes that use them, and check them against the platform's hard limits and the project's targets.",
+      "usage": "usage: grea build release-size [-h] --build BUILD [--platform {weixin,googleplay}] [--editor-path EDITOR_PATH] [--config CONFIG]",
+      "description": "Report the sizes of a web or Android build by partition and the largest assets with the scenes that use them, and check them against the platform's hard limits and the project's targets.",
       "parameters": [
         {
           "name": "build",
@@ -9025,10 +9157,24 @@
           "nargs": null,
           "repeatable": false,
           "choices": [
-            "weixin"
+            "weixin",
+            "googleplay"
           ],
-          "default": "weixin",
-          "help": "Platform whose hard package limits apply"
+          "default": null,
+          "help": "Platform whose hard package limits apply; default: weixin for a web build, googleplay for Android"
+        },
+        {
+          "name": "editor-path",
+          "flags": [
+            "--editor-path"
+          ],
+          "dest": "editor_path",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Unity Editor whose bundletool measures an AAB; default: the installed supported version"
         },
         {
           "name": "config",
@@ -9058,8 +9204,8 @@
     {
       "module": "build",
       "action": "release-smoke",
-      "usage": "usage: grea build release-smoke [-h] --build BUILD [--viewport VIEWPORT] [--seconds SECONDS] [--start-timeout START_TIMEOUT] [--browser-path BROWSER_PATH]",
-      "description": "Start a web build in a headless browser and check loading, errors and the picture. It proves nothing about a mini-game platform or a device.",
+      "usage": "usage: grea build release-smoke [-h] --build BUILD [--viewport VIEWPORT] [--seconds SECONDS] [--start-timeout START_TIMEOUT] [--browser-path BROWSER_PATH] [--device SERIAL] [--adb-path ADB_PATH]",
+      "description": "Start a web build in a headless browser, or an APK on one named Android device or emulator, and check loading, errors and the picture. It proves nothing about a mini-game platform or other devices.",
       "parameters": [
         {
           "name": "build",
@@ -9111,7 +9257,7 @@
           "nargs": null,
           "repeatable": false,
           "default": 180,
-          "help": "Limit for loading in seconds"
+          "help": "Web: limit for loading in seconds"
         },
         {
           "name": "browser-path",
@@ -9124,15 +9270,42 @@
           "nargs": null,
           "repeatable": false,
           "default": null,
-          "help": "Chrome, Edge or Chromium executable; default: an installed one"
+          "help": "Web: Chrome, Edge or Chromium executable; default: an installed one"
+        },
+        {
+          "name": "device",
+          "flags": [
+            "--device"
+          ],
+          "dest": "device",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Android, required: the device or emulator to use, as adb devices lists it"
+        },
+        {
+          "name": "adb-path",
+          "flags": [
+            "--adb-path"
+          ],
+          "dest": "adb_path",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Android: adb executable; default: the one of the installed Android SDK, then the Editor's"
         }
       ],
       "exclusiveGroups": [],
       "conditions": [
-        "Passes only when the game loads, reports no problem and both screenshots show a picture."
+        "Passes only when the game loads, keeps running, reports no problem and both screenshots show a picture.",
+        "Android needs an APK build. A device that already has the game is refused, so no saved game is lost."
       ],
       "effects": [
-        "Starts an own headless browser and a local server, and ends both. Writes smoke/attempt-N below the build."
+        "Web: starts an own headless browser and a local server, and ends both. Android: installs the game on the named device, clears the device log, and removes the game again. Writes smoke/attempt-N below the build."
       ],
       "nextSteps": [
         "Read smoke.json and the screenshots. Use release-build --development for readable stack traces."

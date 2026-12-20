@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using UnityEditor;
+using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
 
@@ -14,9 +15,13 @@ public static class GreaReleaseBuild
     [Serializable]
     class Job
     {
-        public string output, report, assets, contentBuild;
+        public string output, report, assets, contentBuild, target;
         public string[] scenes;
         public bool development;
+        // Android and iOS. Empty or 0: the project's own setting.
+        public string applicationId, version, package, buildGuid;
+        public string[] architectures;
+        public int buildNumber;
     }
 
     [Serializable]
@@ -25,6 +30,7 @@ public static class GreaReleaseBuild
         public string stage = "start", error = "", result = "";
         public int errors, warnings;
         public string[] missingScenes = new string[0];
+        public string applicationId = "", version = "", buildNumber = "";
     }
 
     // grea-release-assets/1: the source assets in each serialized file of the data file, and the scenes that use them.
@@ -40,11 +46,10 @@ public static class GreaReleaseBuild
         bool succeeded = false;
         try
         {
-            var encoded = Environment.GetEnvironmentVariable("GREA_DEVELOPMENT_RELEASE_JOB_BASE64");
-            var path = new System.Text.UTF8Encoding(false,true).GetString(Convert.FromBase64String(encoded));
-            job = JsonUtility.FromJson<Job>(File.ReadAllText(path));
-            if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.WebGL)
-                throw new InvalidOperationException("Expected the WebGL build target, got " + EditorUserBuildSettings.activeBuildTarget);
+            job = ReadJob();
+            var target = (BuildTarget)Enum.Parse(typeof(BuildTarget), job.target);
+            if (EditorUserBuildSettings.activeBuildTarget != target)
+                throw new InvalidOperationException("Expected the " + target + " build target, got " + EditorUserBuildSettings.activeBuildTarget);
             if (!String.IsNullOrEmpty(job.contentBuild))
             {
                 report.stage = "content";
@@ -56,15 +61,19 @@ public static class GreaReleaseBuild
             if (report.missingScenes.Length > 0)
                 throw new InvalidOperationException("Missing scenes: " + String.Join(", ", report.missingScenes));
             report.stage = "player";
-            // Plain files: sizes stay readable and any static server can deliver them.
-            PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled;
-            PlayerSettings.WebGL.nameFilesAsHashes = false;
+            if (target == BuildTarget.WebGL)
+            {
+                // Plain files: sizes stay readable and any static server can deliver them.
+                PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled;
+                PlayerSettings.WebGL.nameFilesAsHashes = false;
+            }
+            else Mobile(job, target, report);
             var result = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
                 scenes = job.scenes,
                 locationPathName = job.output,
-                target = BuildTarget.WebGL,
-                targetGroup = BuildTargetGroup.WebGL,
+                target = target,
+                targetGroup = BuildPipeline.GetBuildTargetGroup(target),
                 // The detailed report adds which scenes use each asset; it does not change the built files.
                 options = BuildOptions.DetailedBuildReport | (job.development ? BuildOptions.Development : BuildOptions.None)
             });
@@ -88,6 +97,66 @@ public static class GreaReleaseBuild
         else Debug.LogError(report.error);
         EditorApplication.Exit(succeeded ? 0 : 1);
     }
+
+    static Job ReadJob()
+    {
+        var encoded = Environment.GetEnvironmentVariable("GREA_DEVELOPMENT_RELEASE_JOB_BASE64");
+        var path = new System.Text.UTF8Encoding(false,true).GetString(Convert.FromBase64String(encoded));
+        return JsonUtility.FromJson<Job>(File.ReadAllText(path));
+    }
+
+    // Every change here is made in the project copy only.
+    static void Mobile(Job job, BuildTarget target, Report report)
+    {
+        var named = target == BuildTarget.iOS ? NamedBuildTarget.iOS : NamedBuildTarget.Android;
+        if (!String.IsNullOrEmpty(job.applicationId)) PlayerSettings.SetApplicationIdentifier(named, job.applicationId);
+        if (!String.IsNullOrEmpty(job.version)) PlayerSettings.bundleVersion = job.version;
+        // Both stores accept 64-bit code only, and Unity builds it with IL2CPP.
+        PlayerSettings.SetScriptingBackend(named, ScriptingImplementation.IL2CPP);
+        if (target == BuildTarget.iOS)
+        {
+            PlayerSettings.iOS.sdkVersion = iOSSdkVersion.DeviceSDK;
+            if (job.buildNumber > 0) PlayerSettings.iOS.buildNumber = job.buildNumber.ToString();
+            report.buildNumber = PlayerSettings.iOS.buildNumber;
+        }
+        else
+        {
+            if (job.buildNumber > 0) PlayerSettings.Android.bundleVersionCode = job.buildNumber;
+            PlayerSettings.Android.targetArchitectures = job.architectures
+                .Select(name => name == "armeabi-v7a" ? AndroidArchitecture.ARMv7 : AndroidArchitecture.ARM64)
+                .Aggregate(AndroidArchitecture.None, (all, one) => all | one);
+            // The test key signs here. The release key is never given to Unity: release-package signs with it later.
+            PlayerSettings.Android.useCustomKeystore = false;
+            EditorUserBuildSettings.buildAppBundle = job.package == "aab";
+            EditorUserBuildSettings.exportAsGoogleAndroidProject = false;
+            if (job.package == "apk") PlayerSettings.Android.splitApplicationBinary = false; // One file that can be installed.
+            report.buildNumber = PlayerSettings.Android.bundleVersionCode.ToString();
+#if UNITY_ANDROID
+            UnityEditor.Android.UserBuildSettings.DebugSymbols.level = Unity.Android.Types.DebugSymbolLevel.SymbolTable;
+            UnityEditor.Android.UserBuildSettings.DebugSymbols.format = Unity.Android.Types.DebugSymbolFormat.Zip;
+#endif
+        }
+        report.applicationId = PlayerSettings.GetApplicationIdentifier(named);
+        report.version = PlayerSettings.bundleVersion;
+    }
+
+#if UNITY_ANDROID
+    // Unity writes two random GUIDs into every build. They have to be replaced before Gradle packs and signs the files.
+    class PinGuid : UnityEditor.Android.IPostGenerateGradleAndroidProject
+    {
+        public int callbackOrder { get { return Int32.MaxValue; } }
+
+        public void OnPostGenerateGradleAndroidProject(string path)
+        {
+            string guid = ReadJob().buildGuid;
+            string root = Directory.GetParent(path).FullName;
+            foreach (var file in Directory.GetFiles(root, "unity_app_guid", SearchOption.AllDirectories))
+                File.WriteAllText(file, new Guid(guid).ToString("D"));
+            foreach (var file in Directory.GetFiles(root, "boot.config", SearchOption.AllDirectories))
+                File.WriteAllText(file, System.Text.RegularExpressions.Regex.Replace(File.ReadAllText(file), "build-guid=[0-9a-f]{32}", "build-guid=" + guid));
+        }
+    }
+#endif
 
     static Assets Describe(BuildReport result)
     {

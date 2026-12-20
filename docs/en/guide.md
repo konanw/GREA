@@ -432,6 +432,55 @@ Record confirmed pictures in a decisions file and pass it with `--decisions`. `o
 
 It finds forgotten originals, not disguised ones: recoloured, mirrored, cropped or repainted art can pass. Very small or nearly plain pictures are not compared by likeness. Once their file was saved again and compressed, they cannot be recognised; `notes` gives their number. Effect textures such as glows and sparks often resemble each other and make up most of the pictures to confirm. For now it checks pictures only, in web builds made by `release-build`.
 
+## Build for Android and iOS
+
+Unity 6000.7.1f1 needs the module of the platform. For Android, also select its SDK, NDK and OpenJDK. As with the web version, the build runs in a copy. `Release/release.json`, the recorded identity and `release-compare` work the same way.
+
+```sh
+uv run grea build release-build --project ./MyUnityProject --platform android --app-version 1.2.0 --build-number 7 --output outputs/android-1
+uv run grea build release-smoke --build outputs/android-1 --device emulator-5554
+```
+
+- **Package format**: the default is an APK that can be installed directly. Use `--package aab` for Google Play. Both are built with IL2CPP and contain only 64-bit code by default.
+- **The application id and architectures** go in `Release/release.json`: `"applicationId": "com.studio.game"` and, if needed, `"androidArchitectures": ["arm64-v8a", "armeabi-v7a"]`. Every upload to a store needs a higher `--build-number`.
+- **The start check** needs `--device`, with the name that `adb devices` lists. It installs the game, runs it for a while, takes screenshots and removes it. A crash, a script exception, a game that ends by itself or leaves the screen, and a black picture all fail. If the device already has the game, the check stops, so no saved game is lost.
+- **The first build** downloads about 700 MB of Gradle dependencies. They are kept with the test key in `~/.grea/android` and reused.
+
+### Signing and channel packages
+
+A build is signed with a test key. Release signing is a separate step. The key is read only from environment variables and never appears in a command line, log or result:
+
+```sh
+export GREA_ANDROID_KEYSTORE=/path/to/release.jks
+export GREA_ANDROID_KEY_ALIAS=game
+read -s GREA_ANDROID_KEYSTORE_PASSWORD && export GREA_ANDROID_KEYSTORE_PASSWORD
+uv run grea build release-package --build outputs/android-1 --output outputs/signed-1 --channel store-a --channel store-b
+```
+
+Set `GREA_ANDROID_KEY_PASSWORD` too if the key has its own password. Every channel gets one package with the same code and assets plus one small file. The game reads `channel` from `Application.streamingAssetsPath + "/grea-channel.json"` with `UnityWebRequest`. Without `--channel` the build is only signed. Use `--test-signing` to try a package out. Development builds and Unity's default application id are refused for release signing. `release-package.json` records the version, the certificate fingerprint and the checksum of every package.
+
+### Sizes and crash stacks
+
+For Android, `release-size` checks the Google Play limits: 100 MB for an APK, and for an AAB 500 MB for the base module and 4 GB for everything installed at first. AAB sizes are the download sizes that bundletool estimates. The limits of other stores are not built in, so set your own target with `budget.package`.
+
+The symbols that make a crash stack readable are in `symbols/` below the output directory, not in the package. The build has already checked that they match the code in the package. **Keep this file for every version you release.** Unpack it and pass an address from the stack to `llvm-symbolizer` from Unity's NDK to get the function name:
+
+```sh
+llvm-symbolizer --obj=arm64-v8a/libil2cpp.so.sym 0x197f148
+```
+
+### iOS
+
+```sh
+uv run grea build release-build --project ./MyUnityProject --platform ios --build-number 7 --output outputs/ios-1
+```
+
+The result is the Xcode project in `player/xcode`. Signing, archiving and exporting the app are done in Xcode. GREA does not support them yet, and it has not been verified that the project compiles in Xcode. Xcode creates the crash symbols when it archives the app.
+
+### Repeated builds
+
+Repeated builds on the same machine with the same output path contain the same game code and assets, but a few engine files differ every time: `libswappywrapper.so` on Android and Burst's static library on iOS. With another output path, the build IDs of the native libraries differ too. `release-compare` lists the files. Unity rewrites some settings when it opens a project for the first time after an upgrade, so open and save the project once before you compare.
+
 ## Check and package deliveries
 
 Compare file names, sizes and SHA-256 checksums of two folders to confirm that you deliver what you tested:

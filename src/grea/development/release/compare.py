@@ -5,12 +5,15 @@ from pathlib import Path
 from grea.kernel.io import load, read, sha
 from grea.kernel.output_limits import MANIFEST_BYTES, MANIFEST_NODES
 
+from . import mobile
 from .artifact import data_entries, read_manifest
 
 LIMIT = 50
 
 
 def entry_digests(path):
+    if path.suffix in (".apk", ".aab"):
+        return mobile.entry_digests(path)
     rows = data_entries(path)
     if rows is None:
         return None
@@ -43,7 +46,7 @@ def compare(left, right):
     files = []
     for name in changed(before, after):
         row = dict(path=name, change="added" if name not in before else "removed" if name not in after else "modified")
-        if row["change"] == "modified" and name.endswith(".data"):
+        if row["change"] == "modified" and name.endswith((".data", ".apk", ".aab")):
             first, second = entry_digests(left_root / name), entry_digests(right_root / name)
             if first is not None and second is not None:
                 row["entries"] = changed(first, second)
