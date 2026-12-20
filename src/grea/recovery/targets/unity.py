@@ -24,6 +24,9 @@ def guid(namespace, identity):
 # The standard game framework packages every exported project carries (embedded, with their meta files); converted
 # code and the Agents finishing it build on them. Its editor part compiles only where the project has URP.
 FRAMEWORK_PACKAGES = ('com.grea.framework',)
+# Unity multiplies two of these values, so each stays below the square root of the largest 32-bit float.
+GEOMETRY_LIMIT = 1e18
+GEOMETRY_DEFAULTS = {'position':(0,0,0),'scale':(1,1,1),'size':(0,0),'anchor':(.5,.5)}
 # What the engine services assembly references from them: timers, key-value store, file save and audio voices.
 FRAMEWORK_REFERENCES = ['Grea.Foundation.Contracts', 'Grea.Foundation.Runtime', 'Grea.Game.Contracts', 'Grea.Game.Runtime']
 
@@ -257,6 +260,11 @@ def plan(ir_path, namespace, output, bindings_path=None,animation_selection=None
         fail('DUPLICATE_NODE','$','Duplicate node identities')
     by_node={n['sourceId']:n for n in nodes}
     for n in nodes:
+        for field,default in GEOMETRY_DEFAULTS.items():
+            if any(not abs(v)<=GEOMETRY_LIMIT for v in n[field]):
+                diagnostics.append(diagnostic('SOURCE_GEOMETRY_OUT_OF_RANGE',n['sourceId'],
+                    f'{field} {n[field]} does not fit a 32-bit float; the default is used',n['sourceId']))
+                n[field]=[v if abs(v)<=GEOMETRY_LIMIT else d for v,d in zip(n[field],default)]
         if len(n['children'])!=len(set(n['children'])):
             fail('INVALID_NODE_GRAPH',n['sourceId'],'Duplicate child reference')
         for child in n['children']:
