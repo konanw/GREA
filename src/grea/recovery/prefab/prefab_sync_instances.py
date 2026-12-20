@@ -13,6 +13,7 @@ import math
 import re
 from collections import defaultdict
 from pathlib import Path
+from grea.recovery.byte_budgets import GENERATED_DOCUMENT_NODES, STAGE_DOCUMENT
 from grea.recovery.io import safe, read, load, sha
 
 
@@ -41,10 +42,10 @@ def load_verified_source_manifest(path, expected_sha256, expected_profile):
     if not isinstance(expected_sha256, str) or len(expected_sha256) != 64:
         _fail("SYNC_PREFAB_MANIFEST_PIN", str(path), "normalized IR has no valid sourceManifestSha256")
     manifest_path = safe(path)
-    raw = read(manifest_path, max_bytes=128 * 1024 * 1024)
+    raw = read(manifest_path, max_bytes=STAGE_DOCUMENT)
     if sha(raw) != expected_sha256:
         _fail("SYNC_PREFAB_MANIFEST_HASH", str(manifest_path), "source manifest differs from the normalized IR pin")
-    manifest = load(raw, max_nodes=8_000_000)
+    manifest = load(raw, max_nodes=GENERATED_DOCUMENT_NODES)
     if manifest.get("sourceProfile") != expected_profile:
         _fail("SYNC_PREFAB_MANIFEST_PROFILE", str(manifest_path), "manifest source profile differs from the normalized IR")
     return manifest

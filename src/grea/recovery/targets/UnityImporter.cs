@@ -25,7 +25,7 @@ public static partial class GreaRecoveryImporter
             return sourceId!=null&&componentsById.TryGetValue(sourceId,out var c)?c:null;
         }
         public UnityStaticToggle.Spec toggleBinding;
-        public bool toggleBindingPresent, staticMasksPresent;
+        public bool toggleBindingPresent, staticMasksPresent, declaredMasks;
         public SourceSceneSpec launchScene;
         public string wholeImportPlanSha256;
         public StaticLayoutCompletionContract layoutCompletion; public StaticMaskContract staticMasks; public Grea.StaticSortQueueProxy.ProxyQueueSpec[] staticSortQueue;

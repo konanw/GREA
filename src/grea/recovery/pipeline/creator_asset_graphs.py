@@ -178,6 +178,8 @@ def write_graph(project, asset, plan, nodes, components, mask_context, clips_by_
     graph = dict(root=root, nodes=selected, components=attached, **graph_masks(project, attached, *mask_context))
     if source_profile:
         graph['sourceProfile'] = source_profile
+    if 'staticMasksPresent' not in graph and any(c['type'] == 'cc.Mask' for c in attached):
+        graph['declaredMasks'] = True
     motions = [m for c in attached if c['type']=='cc.Animation' for m in clips_by_owner.get(c['sourceId'], [])]
     if published_clips:
         existing={m['id'] for m in motions}

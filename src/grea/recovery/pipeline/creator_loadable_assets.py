@@ -6,6 +6,7 @@ from pathlib import Path
 from .creator_asset_graphs import index_playback_motions, link_authored_assets, write_graph
 from .creator_materials import asset_guid, authored, builtin as builtin_effect, gray_shader, write_material
 from grea.recovery.assets.creator_atlas import INDEX as NAMED_ATLASES, install_package as install_named_atlases
+from grea.recovery.byte_budgets import GENERATED_DOCUMENT_NODES, STAGE_DOCUMENT
 from grea.recovery.io import encoded, sha, write_json
 
 TARGETS = Path(__file__).parents[1]/'targets'
@@ -541,7 +542,7 @@ def link_input_evidence(project, records, assets, catalog, source_bytes):
 
     project=Path(project).resolve()
     index_path=project/ROOT/INDEX
-    index=load(read(index_path,max_bytes=128*1024*1024),max_nodes=8_000_000) if index_path.is_file() else {'entries':[],'redirects':[]}
+    index=load(read(index_path,max_bytes=STAGE_DOCUMENT),max_nodes=GENERATED_DOCUMENT_NODES) if index_path.is_file() else {'entries':[],'redirects':[]}
     entries=defaultdict(list)
     for entry in index.get('entries',[]):
         entries[(entry.get('bundle'),entry.get('uuid'))].append(entry)

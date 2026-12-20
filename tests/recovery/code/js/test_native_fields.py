@@ -443,6 +443,15 @@ def test_a_plain_base_call_to_a_host_method_still_needs_the_class_identity(tmp_p
     assert [(h['name'], h['unresolved']) for h in records['B']['hostMethods'] if h['kind'] == 'method'] == [('step', 'super call without the class identity')]
 
 
+def test_a_super_call_named_like_a_member_of_every_object(tmp_path):
+    path = tmp_path / 'game.js'
+    # No base declares toString; the name must not find the one JavaScript gives every object.
+    path.write_text(INHERIT.replace('i.prototype.step=function(){return e.prototype.step.call(this)+10}',
+                                    'i.prototype.toString=function(){return e.prototype.toString.call(this)+"!"}'))
+    records = {e['className'].split('_')[1]: e for e in class_shapes.export_plan({'d': path}, []) if e.get('record')}
+    assert set(records) == {'A', 'B'}
+
+
 def test_a_plain_class_takes_the_one_name_the_program_stores_it_under(tmp_path):
     path = tmp_path / 'game.js'
     # One property name: the class's name. A second class stored under two names keeps its temporary name.

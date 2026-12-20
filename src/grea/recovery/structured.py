@@ -1,7 +1,7 @@
 """Bridge whole-input snapshots to the existing source reader and shared IR."""
 from pathlib import Path
 from collections import Counter
-from .io import read,load,write_json,sha,stage_document,stage_bytes,stage_manifest,finish
+from .io import read,load,write_json,sha,stage_document,stage_bytes,stage_manifest,finish,diagnostic
 from .sources import bundle,project
 from .normalize import normalize,quarantine_graphs
 from .targets import unity
@@ -26,6 +26,22 @@ def validated_ir(stage):
         except OSError:shutil.copyfile(original/f['path'],dest)
     write_json(derived/'ir.json',ir);finish(derived,ir)
     return derived,ir
+
+
+def readable_bundles(paths, tree, source_profile, version):
+    """Bundles whose index can be read, the first one with assets leading; one damaged or private index costs only its bundle."""
+    from .sources.compiled import ParseError
+    found,skipped,failure=[],[],None
+    for path in paths:
+        try:found.append((path,bundle.Bundle(path,source_profile,source_version=version)))
+        except ParseError as error:
+            if error.code in ('UNSUPPORTED_VERSION','UNSUPPORTED_PROFILE'):raise  # true of the whole input
+            failure=error
+            name=path.relative_to(tree).as_posix()
+            skipped.append(diagnostic('BUNDLE_INDEX_UNREADABLE',name,'This bundle was left out: '+str(error)))
+    if not found:raise failure
+    found.sort(key=lambda row:not row[1].keys)  # stable: keeps the order by name
+    return [path for path,_ in found],skipped,found[0][1]
 
 
 def recover(tree, roots, configs, source_profile, out, profiles, namespace, code_emission=None, layout=None, system_fonts=False, engine_sources=None, engine_route=None, closure_bytes=None, native_controls=None):
@@ -91,10 +107,12 @@ def recover(tree, roots, configs, source_profile, out, profiles, namespace, code
             if not paths:
                 result.update(status='needs_action',reason='BUNDLE_CONFIG_NOT_PROVIDED');write_json(stage/'recovery.json',result);return result
             version = (engine_route or {}).get('sourceVersion')
-            primary=bundle.Bundle(paths[0],source_profile,source_version=version)
+            paths,skipped,primary=readable_bundles(paths,tree,source_profile,version)
+            if skipped:
+                result['skippedBundles']=skipped
             supplied=dict(source_tree=tree,provided_roots=[tree/r['id']for r in roots])if source_profile=='cocos-3.4.1-bundle'else{}
             inspected=bundle.inspect(paths[0],list(range(len(primary.keys))),stage/'inspect',paths[1:],
-                    include_all_bundles=True,max_assets=50000,max_bytes=closure_bytes or 1024**3,resolve_provided=True,source_profile=source_profile,source_version=version,**supplied)
+                    include_all_bundles=True,max_assets=50000,skipped=skipped,max_bytes=closure_bytes or 1024**3,resolve_provided=True,source_profile=source_profile,source_version=version,**supplied)
         result['stages'].append(dict(stage='inspect',status=stage_manifest(stage/'inspect')['status'],assets=len(inspected['assets'])))
         if (stage/'normalize/manifest.json').exists():
             check_signature('normalize')

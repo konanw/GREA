@@ -110,6 +110,12 @@ class PrefabResolutionTests(unittest.TestCase):
         self.assertEqual({p['sourceId'] for p in kept},{'main:host','main:leaf'})
         self.assertEqual([i['root'] for i in linked],['main:host#3'])
         self.assertEqual(diagnostics[0]['unsupportedComponents'],[mounted['mountedComponents'][0]['component']])
+        # A relation that does not fit the resolved nodes gives up that link alone.
+        moved=copy.deepcopy(ir);next(x for x in moved['prefabInstances'] if x['root']=='main:host#2')['mountedComponents'][0]['node']='main:host#3'
+        with self.assertRaisesRegex(ParseError,'PREFAB_MOUNTED_COMPONENT_MAPPING'):native_relationships(moved,plans)
+        diagnostics=[]
+        _,linked=native_relationships(moved,plans,[dict(c,convertible=True) for c in components],flattened_gaps=diagnostics)
+        self.assertEqual(([i['root'] for i in linked],[d['code'] for d in diagnostics]),(['main:host#3'],['PREFAB_INSTANCE_FLATTENED']))
 
     def test_two_instances_keep_template_identity_isolation_and_internal_references(self):
         template=leaf();parent=host();before=copy.deepcopy([template,parent]);resolver=Resolver([template,parent]);result=resolver.resolve(parent)

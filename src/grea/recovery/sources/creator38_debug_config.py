@@ -1,4 +1,4 @@
-"""Adapt Creator 38 debug UUID tables to the same index contract as optimized bundles."""
+"""Adapt the debug UUID tables of Creator 2.4 and 3.x to the same index contract as optimized bundles."""
 from .compiled import array, fail
 
 

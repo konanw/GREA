@@ -480,7 +480,7 @@ function lower(fn, fields, siblings, refs, valueParams, ctor = null, widened = n
         for (let at = ancestry.base; at; at = (ancestryOf[at] || {}).base) {
             // A base whose method decorators may have replaced the member: its prototype holds what JavaScript calls.
             if ((replacedOf[at] || []).includes(name)) break;
-            const own = (declared[at] || {})[name];
+            const own = Object.hasOwn(declared[at] || {}, name) && declared[at][name];
             if (!own) continue;
             // Another argument count than the converted base member: JavaScript allows it, so call the prototype's.
             const variadic = own.params.length && own.params[own.params.length - 1].type === 'rest';

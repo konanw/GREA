@@ -3,7 +3,7 @@ import hashlib
 import json
 from pathlib import Path
 from .sources.compiled import budget, fail
-from .byte_budgets import GENERATED_DOCUMENT_NODES, UNITY_INSTRUCTION
+from .byte_budgets import GENERATED_DOCUMENT_NODES, STAGE_DOCUMENT, UNITY_INSTRUCTION
 
 MAX_BYTES = 32 * 1024 * 1024
 
@@ -71,7 +71,7 @@ def write_json(path, value):
 def stage_bytes(path):
     """Larger generated documents still require an owning manifest and bounded bytes."""
     path=safe(path)
-    limit=UNITY_INSTRUCTION if path.name=='plan.json' else 128*1024*1024
+    limit=UNITY_INSTRUCTION if path.name=='plan.json' else STAGE_DOCUMENT
     manifest=load(read(path.parent/'manifest.json',max_bytes=limit),max_nodes=GENERATED_DOCUMENT_NODES)
     entry=next((f for f in manifest.get('files',[]) if f['path']==path.name),{})
     if not entry or entry.get('bytes',0)>limit:fail('STAGE_DOCUMENT_BUDGET',str(path),'Missing or oversized generated document')
@@ -82,7 +82,7 @@ def stage_bytes(path):
 
 
 def stage_manifest(directory):
-    return load(read(safe(directory)/'manifest.json',max_bytes=128*1024*1024),max_nodes=GENERATED_DOCUMENT_NODES)
+    return load(read(safe(directory)/'manifest.json',max_bytes=STAGE_DOCUMENT),max_nodes=GENERATED_DOCUMENT_NODES)
 
 
 def stage_document(path):

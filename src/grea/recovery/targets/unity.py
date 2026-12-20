@@ -4,6 +4,7 @@ from pathlib import Path
 import uuid
 import re
 from .. import __version__
+from ..byte_budgets import GENERATED_DOCUMENT_NODES
 from ..io import safe, inside, read, load, sha, encoded, new_output, finish, write_json, diagnostic, stage_document, stage_bytes, stage_manifest
 from ..sources.compiled import fail
 from ..normalize import is_centered_radial_fill, is_linear_sprite_fill
@@ -149,9 +150,14 @@ def plan(ir_path, namespace, output, bindings_path=None,animation_selection=None
                        and any(c['type'] == 'cc.Mask' for c in ir['components']))
     if automatic_masks:
         from grea.recovery.prefab.prefab_sync_instances import load_verified_source_manifest
-        from grea.recovery.prefab.static.prefab_static_mask_continuation import prepare_package_masks
+        from grea.recovery.prefab.static.prefab_static_mask_continuation import contract_available, prepare_package_masks
         source_manifest = load_verified_source_manifest(ir['sourceManifestPath'], ir['sourceManifestSha256'], ir['sourceProfile'])
+        automatic_masks = contract_available(source_manifest, package_engine_sources)
+    if automatic_masks:
         mask_engine = prepare_package_masks(ir, source_manifest, package_engine_sources)
+    # Every other version keeps the clipping that the serialized fields state by themselves.
+    declared_masks = (any(c['type'] == 'cc.Mask' for c in ir['components']) and not automatic_masks
+                      and (ir['sourceProfile'] not in ('cocos-2.4.15-bundle', 'cocos-3.4.1-bundle') or source_manifest is not None))
     from grea.recovery.prefab.static.prefab_static_pipeline import ensure_static_fields
     ensure_static_fields(ir)
     from grea.recovery.prefab.prefab_richtext_pipeline import enrich as enrich_richtext
@@ -289,7 +295,7 @@ def plan(ir_path, namespace, output, bindings_path=None,animation_selection=None
         custom={resolve_id(m) for c in ir['components'] if c['type']=='cc.Sprite' for m in c.get('materials',[])}-native_materials
         if custom and ir.get('sourceManifestPath'):
             from ..shader import creator3_sprite_effects
-            source_assets=load(stage_bytes(Path(ir['sourceManifestPath'])),max_nodes=8_000_000)['assets']
+            source_assets=load(stage_bytes(Path(ir['sourceManifestPath'])),max_nodes=GENERATED_DOCUMENT_NODES)['assets']
             sprite_effects,effect_gaps=creator3_sprite_effects.plan(source_assets,custom,namespace)
     components=[]
     for c in ir['components']:
@@ -337,6 +343,14 @@ def plan(ir_path, namespace, output, bindings_path=None,animation_selection=None
         if automatic_masks and c['type'] == 'cc.Mask':
             # Package preflight has already proved this mask's shape and source material.
             entry['nativeType'] = 'UnityEngine.UI.Mask'
+            components.append(entry)
+            continue
+        if declared_masks and c['type'] == 'cc.Mask':
+            if c['maskType'] == 0 and c['inverted'] is False:
+                entry['nativeType'] = 'UnityEngine.UI.RectMask2D'
+            else:
+                entry['convertible'] = False
+                diagnostics.append(diagnostic('MASK_SUBSET_UNSUPPORTED',c['sourceId'],'Only non-inverted rectangular mask supported',c['sourceId']))
             components.append(entry)
             continue
 
@@ -535,6 +549,9 @@ def plan(ir_path, namespace, output, bindings_path=None,animation_selection=None
         dispatched={e['function'] for clip in ir.get('animationClips',[]) for e in clip.get('events',[]) if isinstance(e.get('function'),str)}
         dispatched|={e['handler'] for c in components for e in (c.get('events') or []) if isinstance(e,dict) and isinstance(e.get('handler'),str)}
         native_classes=export_plan(package_engine_sources,[c['staticFieldSnapshot'] for c in snapshots],native_gaps,frozenset(dispatched))
+        diagnostics.extend(diagnostic('SOURCE_CLASSES_NOT_CONVERTED',gap['sourceSha256'],
+            'The classes of this script have no Unity components of their own: '+reason['message'])
+            for gap in native_gaps for reason in gap['reasons'] if reason['kind']=='source_not_converted')
     static_fields=prepare_static(snapshots, 'unity', 'Grea.StaticFields.N'+sha(namespace.encode())[:12], out, native=native_classes)
     for c in components:
         if c['sourceId'] in static_fields['bindings']:c['staticFieldBinding']=static_fields['bindings'][c['sourceId']]
@@ -563,7 +580,7 @@ def plan(ir_path, namespace, output, bindings_path=None,animation_selection=None
                 c['convertible']=toggle['bindings'][c['sourceId']]['staticComplete']
                 c['nativeType']=c['type'];c['staticToggleBinding']=True
     from .prefabs import native_relationships
-    allow_flattened=ir['sourceProfile']=='cocos-3.4.1-bundle' and ir.get('scopeMode')=='whole-input'
+    allow_flattened=ir['sourceProfile'] in ('cocos-3.4.1-bundle','cocos-3.8.7-bundle') and ir.get('scopeMode')=='whole-input'
     result['sourcePrefabs'],result['prefabInstances']=native_relationships(ir,source_prefabs,components,
         flattened_gaps=diagnostics if allow_flattened else None)
     if ir.get('sourceProfile') in ('cocos-2.4.15-bundle','cocos-2.4.15-project'):
@@ -588,6 +605,8 @@ def plan(ir_path, namespace, output, bindings_path=None,animation_selection=None
     apply_button_targets(result)
     if ir.get('excludedMaskGraphs'):
         result['excludedMaskGraphs'] = ir['excludedMaskGraphs']
+    if declared_masks:
+        result['declaredMasks'] = True
     if automatic_masks and any(c['type'] == 'cc.Mask' for c in result['components']):
         from grea.recovery.prefab.static.prefab_static_mask_continuation import package_contract
         result['staticMasks'] = package_contract(result, ir, source_manifest, mask_engine)
@@ -599,7 +618,7 @@ def plan(ir_path, namespace, output, bindings_path=None,animation_selection=None
             raw = stage_bytes(ir['sourceManifestPath'])
             if sha(raw) != ir['sourceManifestSha256']:
                 fail('SOURCE_MANIFEST_CHANGED', ir['sourceManifestPath'], 'Source manifest differs from the normalized IR pin')
-            source_manifest = load(raw, max_nodes=8_000_000)
+            source_manifest = load(raw, max_nodes=GENERATED_DOCUMENT_NODES)
             if source_manifest.get('sourceProfile') != ir['sourceProfile']:
                 fail('SOURCE_MANIFEST_PROFILE', ir['sourceManifestPath'], 'Source profile differs from the normalized IR')
         bind(result, ir, source_manifest, package_engine_sources, guid)
@@ -608,7 +627,7 @@ def plan(ir_path, namespace, output, bindings_path=None,animation_selection=None
         if source_manifest is None:
             raw=stage_bytes(ir['sourceManifestPath'])
             if sha(raw)!=ir['sourceManifestSha256']:fail('SOURCE_MANIFEST_CHANGED',ir['sourceManifestPath'],'Source hash differs')
-            source_manifest=load(raw,max_nodes=8_000_000)
+            source_manifest=load(raw,max_nodes=GENERATED_DOCUMENT_NODES)
         result['namedSpriteAtlases']=project_named_atlases(source_manifest,result['textures'],ir.get('aliases',{}))
         for issue in result['namedSpriteAtlases']['gaps']:
             diagnostics.append(diagnostic('NAMED_SPRITE_ATLAS_INCOMPLETE',issue['sourceId'],issue['reason'],issue['sourceId']))
@@ -803,6 +822,7 @@ def _export_verified(plan_path, output, p, plan_hash, label_profile=None):
     instruction['staticLayoutContinuation']=p.get('staticLayoutContinuation')
     instruction['staticMasks']=p.get('staticMasks')
     instruction['staticMasksPresent']=p.get('staticMasks') is not None
+    if p.get('declaredMasks'):instruction['declaredMasks']=True
     if isinstance(instruction['staticMasks'],dict)and instruction['staticMasks'].get('contract')=='grea-recovery-static-mask-continuation/1':
         mask_ids={row['sourceId']for row in instruction['staticMasks']['masks']}
         instruction['components']=[dict(row,nativeType='UnityEngine.UI.Mask')if row.get('sourceId')in mask_ids

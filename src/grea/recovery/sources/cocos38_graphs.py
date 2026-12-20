@@ -169,7 +169,7 @@ def _graph(asset,instances_resolved,*,profile=PROFILE,version='3.8.7'):
         typ=obj.get('__type__')
         if not typ:continue
         sid=namespace+'#'+index
-        if typ == 'cc.Mask' and version == '3.4.1':
+        if typ == 'cc.Mask':
             shape = obj.get('_type', 0)
             inverted = obj.get('_inverted', False)
             rectangle = type(shape) is int and shape == 0 and inverted is False
@@ -178,7 +178,7 @@ def _graph(asset,instances_resolved,*,profile=PROFILE,version='3.8.7'):
                                    materials=[], maskType=shape if type(shape) is int else -1,
                                    inverted=inverted is not False, supported=rectangle, sourceData=copy.deepcopy(obj)))
             if not rectangle:
-                gap(index, 'Creator 3.4.1 non-rectangular or inverted mask requires a stencil adapter')
+                gap(index, 'Creator '+version+' non-rectangular or inverted mask requires a stencil adapter')
             continue
         if creator3_controls.supported(typ,version):
             component,missing=creator3_controls.project(namespace,index,obj,version)

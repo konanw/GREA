@@ -80,7 +80,7 @@ def ensure_static_fields(ir):
     raw = io.stage_bytes(Path(ir['sourceManifestPath']))
     if io.sha(raw) != ir.get('sourceManifestSha256'):
         fail('STATIC_FIELDS_SOURCE_MISMATCH', ir['sourceManifestPath'], 'Frozen source manifest changed')
-    attach_static_fields(io.load(raw, max_nodes=8_000_000), ir)
+    attach_static_fields(io.load(raw, max_nodes=io.GENERATED_DOCUMENT_NODES), ir)
 
 
 def enrich_declarations(ir, source_path, expected_sha256):

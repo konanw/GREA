@@ -9,6 +9,7 @@ from collections.abc import Mapping
 from pathlib import Path
 
 from grea.recovery import io
+from grea.recovery.byte_budgets import GENERATED_DOCUMENT_NODES, STAGE_DOCUMENT
 
 
 _COMPONENT_ID = re.compile(r"^(?P<asset>[^#]+)#(?P<object>\d+)(?:/components/(?P<ordinal>\d+))?$")
@@ -171,10 +172,10 @@ def prepare(source_manifest_path, plan, target, output):
         raise StaticToggleError("plan must be a mapping")
     manifest_path = io.safe(source_manifest_path)
     try:
-        # This generated inspect document has the same bounded 128 MiB
-        # contract as normalized IR. Its exact pin is checked below.
-        manifest_raw = io.read(manifest_path, max_bytes=128 * 1024 * 1024)
-        manifest = io.load(manifest_raw, max_nodes=8_000_000)
+        # This generated inspect document has the same byte bound as the
+        # normalized IR. Its exact pin is checked below.
+        manifest_raw = io.read(manifest_path, max_bytes=STAGE_DOCUMENT)
+        manifest = io.load(manifest_raw, max_nodes=GENERATED_DOCUMENT_NODES)
     except Exception as error:
         raise StaticToggleError(f"frozen source manifest is unreadable: {manifest_path}") from error
     manifest_sha = io.sha(manifest_raw)
@@ -209,9 +210,15 @@ def prepare(source_manifest_path, plan, target, output):
     containers_by_node = defaultdict(list)
     toggles_by_node = defaultdict(list)
     toggle_contexts = {}
+    instance_gaps = []
     for source_id, component in components.items():
         typ = component.get("type")
         if typ not in _TYPES:
+            continue
+        if modern and "/instance/" in source_id:
+            # The resolved copy of a nested Prefab has no serialized row of its own to bind against.
+            instance_gaps.append({"code": "STATIC_TOGGLE_GAP", "category": "static", "sourceId": source_id,
+                                  "message": "toggle_inside_resolved_prefab_instance_not_bound"})
             continue
         raw, node_id, asset_id = _resolve_component(manifest, source_id, typ)
         if component.get("node") != node_id or node_id not in nodes:
@@ -406,7 +413,7 @@ def prepare(source_manifest_path, plan, target, output):
     spec = {"schemaVersion": 1, "target": target, "sourceManifestSha256": manifest_sha,
             "sourceEngineContract": engine_contract,
             "sourceProfile": manifest.get("sourceProfile"), "sourceVersion": manifest.get("sourceVersion"),
-            "bindings": bindings, "diagnostics": [
+            "bindings": bindings, "diagnostics": instance_gaps + [
                 {"code": "DYNAMIC_TOGGLE_GAP" if gap.startswith("dynamic_") else "STATIC_TOGGLE_GAP",
                  "category": "dynamic" if gap.startswith("dynamic_") else "static",
                  "sourceId": row["sourceId"], "message": gap}

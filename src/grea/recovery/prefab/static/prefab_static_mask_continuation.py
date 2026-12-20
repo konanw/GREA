@@ -203,6 +203,13 @@ def _package_engine_evidence(engine_sources):
     return evidence
 
 
+def contract_available(manifest, engine_sources):
+    """Whether the package proves the pinned 2.4.15 Mask, which the stencil contract is written for. Another version, or an
+    engine that is not in the package (the platform's engine plugin), leaves the fields that each Mask serialized."""
+    return (manifest.get('sourceProfile') == SOURCE_PROFILE and manifest.get('sourceVersion') == SOURCE_VERSION
+            and _package_engine_evidence(engine_sources) is not None)
+
+
 def prepare_package_masks(ir, manifest, engine_sources):
     """Keep unrepresentable source graphs and their dependents out of native output."""
     from grea.recovery.io import diagnostic
@@ -552,7 +559,18 @@ def _mask_contract_parts(plan):
     return masks, contract, rows, ids, row_ids
 
 
-def _creator341_masks(plan):
+def _declared_masks(plan):
+    """Masks planned from their serialized fields: a plain rectangle clips natively, other shapes wait for an adapter."""
+    if plan.get('declaredMasks') is True:
+        if plan.get('staticMasks') is not None or plan.get('staticMasksPresent'):
+            raise StaticMaskContinuationError('DECLARED_MASK_CONTRACT_CONFLICT')
+        rows = [row for row in plan['components'] if row['type'] == 'cc.Mask']
+        ids = [row.get('sourceId') for row in rows]
+        if len(set(ids)) != len(ids) or not all(ids) or any(row.get('convertible') and (
+                row.get('maskType') != 0 or row.get('inverted') is not False
+                or row.get('nativeType') != 'UnityEngine.UI.RectMask2D') for row in rows):
+            raise StaticMaskContinuationError('DECLARED_MASK_SOURCE_BINDING_MISMATCH')
+        return dict(status='source-declaration', sourceMaskCount=len(ids), sourceMaskIds=sorted(ids))
     if plan.get('sourceProfile') != 'cocos-3.4.1-bundle':
         return None
     if plan.get('staticMasks') is not None or plan.get('staticMasksPresent'):
@@ -633,7 +651,7 @@ def validate_export_contract(plan: Mapping) -> dict:
     denominator and the Unity consumer's schema-1 compatibility rule so the
     error is reported during export, before starting an Editor.
     """
-    modern = _creator341_masks(plan)
+    modern = _declared_masks(plan)
     if modern is not None:
         return modern
     masks, contract, rows, ids, row_ids = _mask_contract_parts(plan)
@@ -788,7 +806,7 @@ def validate_import_contract(instruction: Mapping) -> dict:
     declaration for joining actual saved native observations. It cannot grant
     clipping, rendering, original-byte provenance, or component acceptance.
     """
-    modern = _creator341_masks(instruction)
+    modern = _declared_masks(instruction)
     if modern is not None:
         return modern
     masks, contract, rows, ids, row_ids = _mask_contract_parts(instruction)
