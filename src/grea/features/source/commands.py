@@ -34,3 +34,5 @@ def declared_commands():
 
     from .fairygui import fairygui_commands
     yield from fairygui_commands()
+    from .assemble_package import command as assemble_command
+    yield assemble_command()

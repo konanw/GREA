@@ -136,7 +136,13 @@ def stops(root):
     packages = root / "packages"
     packages.mkdir()
     shutil.copy(root / "minigame.wxapkg", packages / "main.wxapkg")
-    yield packages, "SOURCE_IS_PACKAGE_FOLDER"
+    yield packages, "SOURCE_UNITY_NOT_SUPPORTED"  # read as the one game its packages are
+    shutil.copy(root / "encrypted.wxapkg", packages / "sub.wxapkg")
+    yield packages, "SOURCE_ENCRYPTED"
+    installers = root / "installers"
+    installers.mkdir()
+    shutil.copy(root / "unity.apk", installers / "unity.apk")
+    yield installers, "SOURCE_IS_PACKAGE_FOLDER"
     yield archive(root / "split.xapk", ["base.apk", "manifest.json"]), "SOURCE_IS_SPLIT_PACKAGE"
     (root / "game.bin").write_bytes(wxpackage({"game.js": b"1"}))
     yield root / "game.bin", "SOURCE_SUFFIX"
@@ -193,9 +199,56 @@ def test_dry_run_plans_public_commands_and_writes_nothing(tmp_path, package, edi
     result = receipt["result"]
     assert code == 0 and result["dryRun"] and not result["product"]["complete"] and not out.exists()
     Draft202012Validator(DOCUMENT).validate(result)
-    assert [row["id"] for row in result["steps"]] == list(to_project.STEPS) == list(flows.STEP_NAMES["to-project"])
+    assert [row["id"] for row in result["steps"]] == list(to_project.STEPS[1:]) == list(flows.STEP_NAMES["to-project"][1:])
     for row in result["steps"]:
         parse(row["command"])
+
+
+def game_in_parts(root):
+    """The sample as a mini game ships it: start-up code in two packages, its bundle on a server and in the cache."""
+    package, server = generate(root / "whole"), "https://cdn.example.org/game/"
+    packages, cache = root / "packages", root / "gamecaches"
+    packages.mkdir()
+    cache.mkdir()
+    settings = ('window._CCSettings={platform:"wechatgame",remoteBundles:["main"],server:"%s",hasResourcesBundle:!0,'
+                'bundleVers:{main:"aaaaa"},jsList:[]};cc.ENGINE_VERSION="2.4.15";' % server).encode()
+    (packages / "main.wxapkg").write_bytes(wxpackage({"/game.js": settings, "/game.json": b"{}"}))
+    (packages / "sub.wxapkg").write_bytes(wxpackage({"/subpackages/hall/game.js": b"var hall=1;"}))
+    entries = {}
+    bundle = package / "assets/main"
+    for index, path in enumerate(sorted(path for path in bundle.rglob("*") if path.is_file())):
+        shutil.copy(path, cache / f"{index}.bin")
+        name = path.relative_to(bundle).as_posix().replace("config.json", "config.aaaaa.json")
+        entries[f"{server}remote/main/{name}"] = {"url": f"wxfile://usr/gamecaches/{index}.bin"}
+    write(cache / "cacheList.json", {"files": entries})
+    return packages, cache
+
+
+def test_a_game_in_parts_is_assembled_and_then_converted(tmp_path):
+    packages, cache = game_in_parts(tmp_path)
+    run = ("workflow", "to-project", "--source", packages, "--output", tmp_path / "run", "--stop-after", "convert")
+    code, receipt = cli(*run, "--remote", cache, "--dry-run")
+    assert code == 0 and [row["id"] for row in receipt["result"]["steps"]] == ["assemble", "convert"]
+    for row in receipt["result"]["steps"]:
+        parse(row["command"])
+    code, receipt = cli(*run, "--remote", cache)
+    result = receipt["result"]
+    Draft202012Validator(DOCUMENT).validate(result)
+    assert (code, result["status"]) == (0, "ok"), result
+    facts = result["product"]["facts"]
+    assert (facts["资源包（下载）"], facts["图片帧"]) == (1, 1) and facts["节点"] > 0
+    # Unchanged parts are kept; another download starts again with the assembly.
+    flow = flows.opened(tmp_path / "run")
+    assert [step.id for step in flow.steps] == ["assemble", "convert", "import", "check"]
+    before = flow.key(flow.steps[0])
+    (cache / "late.bin").write_bytes(b"1")
+    assert flow.key(flow.steps[0]) != before
+
+
+def test_downloads_that_cannot_be_read_stop_before_anything_is_written(tmp_path, package):
+    run = ("workflow", "to-project", "--source", package, "--output", tmp_path / "out", "--stop-after", "convert")
+    code, receipt = cli(*run, "--remote", tmp_path / "absent")
+    assert (code, receipt["result"]["reason"]["code"]) == (3, "REMOTE_UNREADABLE") and not (tmp_path / "out").exists()
 
 
 def test_a_missing_editor_stops_before_the_conversion(tmp_path, package, monkeypatch):
