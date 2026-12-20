@@ -69,10 +69,10 @@ Run `uv run grea commands` to list the common commands by task (with short descr
 
 | Source | Current support |
 | --- | --- |
-| Cocos Creator 2.4 | Published packages and projects; checked with 2.4.11 and 2.4.15 |
-| Cocos Creator 3.x | Published packages; checked with 3.4.1 and 3.8.7 |
+| Cocos Creator 2.4 | Published packages and projects; real games converted from 2.4.7 to 2.4.18 |
+| Cocos Creator 3.x | Published packages; real games converted from 3.4.1, 3.7.3 and 3.8.2 to 3.8.8 |
 | FairyGUI | Interface packages of version 1 to 7, converted to uGUI; checked with real sources of version 6 and 7 |
-| Unity | AssetBundles and other asset files; samples came from Unity 2021.3 and 6000.6; assets are exported with AssetRipper |
+| Unity | AssetBundles and other asset files; samples came from Unity 2021.3, 6000.6 and 6000.7; assets are exported with AssetRipper |
 | Unity IL2CPP code | ARM64 and WebAssembly; only v29 metadata; samples came from Unity 2021.3 |
 | WeChat mini-game packages, APK, XAPK | Unpacked, then handled by the engine found inside |
 | Egret | Some asset formats only |
@@ -83,7 +83,7 @@ Unity is the only output. Results are checked with 6000.7.1f1.
 
 - **It cannot restore the original project.** Published packages have no comments, incomplete names and no editor settings. You have to review and edit the result.
 - **It cannot recover a server.** Server code and data are not in the client package.
-- **It does not build mini-games, Android or iOS packages.** Build them in Unity yourself for now. Progress: [#7](https://github.com/konanw/GREA/issues/7) and [#13](https://github.com/konanw/GREA/issues/13).
+- **It does not build WeChat or Douyin mini-games.** Progress: [#7](https://github.com/konanw/GREA/issues/7). It builds APK and AAB files for Android; for iOS it only creates the Xcode project, and you sign and package it yourself. Progress: [#13](https://github.com/konanw/GREA/issues/13).
 - **It has no platform SDKs for login, payment or ads.** Progress: [#9](https://github.com/konanw/GREA/issues/9).
 - **It does not include Unity or the Spine runtime.** Install them yourself and follow their licenses.
 
@@ -92,7 +92,8 @@ Unity is the only output. Results are checked with 6000.7.1f1.
 - Results can differ a lot between games. ARM64 code recovery covered 94.73% of the methods in one test package; the number only describes that sample.
 - Regression on complete projects has only been done on macOS. Linux and Windows run the automated tests, but not complete projects.
 - Only Unity 6000.7.1f1 is supported. For a project saved with 6000.6, GREA stops and offers two ways on: keep using GREA 2.2.x, or copy the project and upgrade the copy to 6000.7.1f1. An upgraded project cannot be opened with 6000.6 again.
-- AssetBundles built with Unity 6000.6 have only been checked with one small self-made bundle. AssetRipper 2.0.0 cannot read the file format of this version, so conversion gives it a copy in the older format. Bundles built with Unity 6000.7 (UnityFS format 9) cannot be read by GREA yet and are reported as an unsupported source version.
+- Assets built with Unity 6000.6 and 6000.7 have only been checked with small self-made projects. AssetRipper 2.0.0 cannot read the file formats of these versions, so conversion gives it a copy in the older format.
+- After a Cocos project is imported into Unity, GREA checks it item by item. Real games still have items that fail, and it is not yet known how many of them are false alarms. Progress: [#59](https://github.com/konanw/GREA/issues/59). Projects of about 30,000 nodes and more cannot be checked completely.
 - Text that uses a system font is not converted by default. You have to choose a font.
 - The playback of converted Spine animations, and clicking and scrolling in converted controls, have not been checked item by item.
 

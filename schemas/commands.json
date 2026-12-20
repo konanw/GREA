@@ -1,5 +1,5 @@
 {
-  "version": "2.3.0",
+  "version": "2.4.0",
   "modules": {
     "system": "版本、能力、工具发现和环境诊断",
     "workflow": "工作流、案例和验收范围",

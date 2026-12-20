@@ -25,7 +25,7 @@ Detailed references linked from this page are in Chinese.
 
 **How commands are written.** The commands here run in the source folder and start with `uv run grea`. If you use the installation package, open its `grea` folder and replace `uv run grea` with `uv run --no-project --python 3.12 python launch.py`. The rest stays the same. The example files used here are in `examples/`, in the source repository and in the package (from 2.1.1 on).
 
-**Finding commands.** There are more than four hundred commands. Most are low-level steps. You normally only need the common commands and the ones on this page.
+**Finding commands.** There are more than five hundred commands. Most are low-level steps. You normally only need the common commands and the ones on this page.
 
 ```sh
 uv run grea commands
@@ -575,7 +575,7 @@ It returns `ok` when the folders are identical, or `partial` with a list of diff
 
 `grea build package-windows-portable` turns a finished Windows build into a single EXE. You have to install NSIS and 7-Zip.
 
-GREA does not build mini-game, Android or iOS packages from Unity. Signing and store submission are also up to you.
+GREA cannot build WeChat or Douyin mini-game packages. For iOS it only creates the Xcode project; you sign and package it yourself. Submitting to any store is also up to you.
 
 ## Set up a Go server
 

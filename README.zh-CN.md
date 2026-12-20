@@ -69,10 +69,10 @@ uv run grea build verify-payload-tree examples/cocos-shop outputs/shop/steps/02-
 
 | 来源 | 目前支持 |
 | --- | --- |
-| Cocos Creator 2.4 | 发布包和工程，验证版本为 2.4.11、2.4.15 |
-| Cocos Creator 3.x | 发布包，验证版本为 3.4.1、3.8.7 |
+| Cocos Creator 2.4 | 发布包和工程，真实游戏转换过 2.4.7 到 2.4.18 |
+| Cocos Creator 3.x | 发布包，真实游戏转换过 3.4.1、3.7.3 和 3.8.2 到 3.8.8 |
 | FairyGUI | 界面包版本 1 到 7，转成 uGUI 界面；真实来源验证过版本 6 和 7 |
-| Unity | AssetBundle 等资源文件，验证样本来自 Unity 2021.3 和 6000.6，资源导出使用 AssetRipper |
+| Unity | AssetBundle 等资源文件，验证样本来自 Unity 2021.3、6000.6 和 6000.7，资源导出使用 AssetRipper |
 | Unity IL2CPP 代码 | ARM64 和 WebAssembly，只支持 v29 版元数据，验证样本来自 Unity 2021.3 |
 | 微信小游戏包、APK、XAPK | 解包后按其中的引擎处理 |
 | Egret | 仅部分资源格式 |
@@ -83,7 +83,7 @@ uv run grea build verify-payload-tree examples/cocos-shop outputs/shop/steps/02-
 
 - **不能还原出原始工程。** 发布包里没有注释、完整命名和编辑器设置，结果需要人工检查和修改。
 - **不能恢复服务端。** 服务端逻辑和数据不在客户端包里。
-- **不能直接出小游戏、Android 或 iOS 包。** 目前需要自己在 Unity 中构建，进度见 [#7](https://github.com/konanw/GREA/issues/7) 和 [#13](https://github.com/konanw/GREA/issues/13)。
+- **不能直接出微信、抖音小游戏包**，进度见 [#7](https://github.com/konanw/GREA/issues/7)。Android 可以出 APK 和 AAB；iOS 只生成 Xcode 工程，签名和打包需要自己完成，进度见 [#13](https://github.com/konanw/GREA/issues/13)。
 - **不包含登录、支付、广告等平台 SDK**，进度见 [#9](https://github.com/konanw/GREA/issues/9)。
 - **不附带 Unity 和 Spine 运行时**，需要自行安装并遵守各自的许可。
 
@@ -92,7 +92,8 @@ uv run grea build verify-payload-tree examples/cocos-shop outputs/shop/steps/02-
 - 换一个游戏，恢复效果可能差别很大。ARM64 代码恢复在一个测试包上覆盖了 94.73% 的方法，这个数字只代表该样本。
 - 完整项目的回归只在 macOS 上做过。Linux 和 Windows 运行自动测试，没有做过完整项目回归。
 - 只支持 Unity 6000.7.1f1。用 6000.6 保存的工程，GREA 会停下并提示：继续用 GREA 2.2.x，或者先复制工程、在副本里升级到 6000.7.1f1。升级后的工程不能再用 6000.6 打开。
-- Unity 6000.6 的 AssetBundle 只用一个自制的小包验证过。AssetRipper 2.0.0 读不了这个版本的文件格式，转换时先生成一份旧格式的副本交给它导出。Unity 6000.7 打出的包（UnityFS 格式 9）GREA 还读不了，会直接报来源版本不受支持。
+- Unity 6000.6 和 6000.7 打出的资源只用自制的小工程验证过。AssetRipper 2.0.0 读不了这两个版本的文件格式，转换时先生成一份旧格式的副本交给它导出。
+- Cocos 工程导入 Unity 后会逐项核对，真实游戏目前都有未通过的项，其中多少是误报还没有分清，进度见 [#59](https://github.com/konanw/GREA/issues/59)。约 3 万个节点以上的工程不能完成核对。
 - 使用系统字体的文字默认不会转换，需要自己指定字体。
 - Spine 动画的播放画面，以及转换后控件的点击和滚动，还没有逐项验证。
 

@@ -1,6 +1,6 @@
 {
   "name": "grea",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "description": "GREA turns original game packages into maintainable Unity projects and helps analyze, develop, test and release games, with six skills that share one CLI and MCP command catalog.",
   "author": {
     "name": "GREA contributors",
