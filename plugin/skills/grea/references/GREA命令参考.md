@@ -1258,6 +1258,11 @@ Re-check one item after a manual fix and merge it when every check passes.
 
 | 动作 | 必需参数 | 可选参数 |
 |---|---|---|
+| `content-diff` | `--store` `--platform` `--from` `--to` | `--archive` |
+| `content-publish` | `--store` `--source` `--version` `--build` | `--project` `--min-build` `--max-build` `--accept-code-change` `--exclude…` |
+| `content-rollback` | `--store` `--platform` `--channel` `--reason` | `--to` |
+| `content-rollout` | `--store` `--platform` `--channel` `--version` `--percent` | `--reason` |
+| `content-status` | `--store` | `--verify` |
 | `filter-collect` | `--project` `--spec` `--output` `--editor-path` | `--timeout` `--summary` |
 | `filter-plan` | `--project` `--snapshot` `--sources` `--target` `--output` | `--summary` |
 | `package-backup-plan` | `--backup` `--package…` `--output` | — |
@@ -1277,6 +1282,66 @@ Re-check one item after a manual fix and merge it when every check passes.
 | `release-size` | `--build` | `--platform` `--editor-path` `--config` |
 | `release-smoke` | `--build` | `--viewport` `--seconds` `--start-timeout` `--browser-path` `--device` `--adb-path` |
 | `verify-payload-tree` | `expected` `actual` | `--exclude…` `--output` |
+
+### `build content-diff`
+
+Show how much a player downloads from one content version to another, and optionally pack just those files.
+
+**副作用**
+
+- Only reads the store; with --archive it writes that one file.
+
+### `build content-publish`
+
+Add a version of downloadable game content to a store, after checking that the installed app's engine and code can load it.
+
+**条件**
+
+- The app was built with release-build for Android or iOS with a build number of at least 1. File names must change with their content, as names with a hash do.
+
+**副作用**
+
+- Adds the new files and the version to the store. A published version never changes.
+
+**下一步**
+
+- Hand it out with grea build content-rollout. Upload files/ and releases/ before channels/.
+
+### `build content-rollback`
+
+Take back a content version: stop a rollout, or return a channel to an earlier version.
+
+**副作用**
+
+- Replaces the channel file and adds a line to its history. The version taken back is never handed out again.
+
+**下一步**
+
+- Upload the channel file at once. Players change back at their next start, without a download if the files are still cached.
+
+### `build content-rollout`
+
+Hand a content version to a share of the players of a channel, or make it the current version.
+
+**条件**
+
+- The first version of a channel takes 100. One version at a time can be on its way; a withdrawn version is refused.
+
+**副作用**
+
+- Checks every file of the version, then replaces the channel file and adds a line to its history.
+
+**下一步**
+
+- Upload the channel file last and serve it without caching. Watch crashes and errors before raising the share.
+
+### `build content-status`
+
+Show the channels of a content store with their versions, shares and last changes, and all published versions.
+
+**副作用**
+
+- Only reads the store. Exit code 1: with --verify, files are missing or changed.
 
 ### `build payload-apply`
 

@@ -1,0 +1,1 @@
+{"name": "ContentFixture", "references": ["Grea.Foundation.Contracts", "Grea.Foundation.Runtime", "Grea.Game.Contracts", "YooAsset"]}
