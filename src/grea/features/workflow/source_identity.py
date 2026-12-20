@@ -127,15 +127,23 @@ def _not_supported(engine, evidence):
                 evidence=evidence, next=["commands", "source", "convert"])
 
 
-def _other_engine(source):
-    """Stop with the engine's name when only the code of the package tells it."""
+def _other_engine(source, remote):
+    """Stop with the engine's name when only the code of the package tells it.
+
+    A Unity mini game may keep all its data on a server: with its downloads given, its identity is returned."""
     files = [(name, raw) for name, raw in contents(source) if name.endswith((".js", *engine_code.CONFIGS))]
     members = [SimpleNamespace(name=Path(name).name, location=name, read=lambda raw=raw: raw) for name, raw in files]
     found = engine_code.declared(members, [(name, raw.decode("utf-8", errors="replace")) for name, raw in files if name.endswith(".js")])
     for engine, label in (("unity", "Unity"), ("laya", "LayaAir"), ("egret", "Egret")):
         if engine in found:
             evidence = [location for location, _, _ in found[engine].evidence]
-            raise _unity(evidence) if engine == "unity" else _not_supported(label, evidence)
+            if engine != "unity":
+                raise _not_supported(label, evidence)
+            if remote:
+                return _minigame(source, evidence)
+            raise Stop("SOURCE_UNITY_NOT_SUPPORTED", "这是 Unity 小游戏，但包里只有代码，主数据在服务器上。用 --remote 给出下载缓存再转换。",
+                       evidence=evidence, next=["workflow", "to-project", "--source", str(source), "--remote", "下载缓存", "--output", "目录"])
+    return None
 
 
 def _encrypted(package):
@@ -259,7 +267,7 @@ def digest(source):
     return inventory.hexdigest()
 
 
-def _creator(source, names, declared):
+def _creator(source, names, declared, remote):
     evidence, inventory = [], hashlib.sha256()
     count = size = 0
     with tempfile.TemporaryDirectory(prefix="grea-identify-") as temporary:
@@ -269,7 +277,8 @@ def _creator(source, names, declared):
             inventory.update(_line(name, raw))
             evidence.extend(_entry_evidence(name, raw, temporary))
     if not evidence:
-        _other_engine(source)
+        if found := _other_engine(source, remote):
+            return found
         raise Stop("SOURCE_UNKNOWN", "没有找到 Cocos、Unity 等引擎的标记，无法判断来源。", evidence=names[:5],
                    next=["analyze", "inspect-target", "--path", str(source)])
     profile, basis = declared, "declared" if declared else "evidence"
@@ -301,8 +310,8 @@ def _creator(source, names, declared):
                 files=count, bytes=size, sha256=inventory.hexdigest())
 
 
-def identify(source, source_profile=None):
-    """Return the identity of a convertible source, or raise ``Stop``."""
+def identify(source, source_profile=None, remote=False):
+    """Return the identity of a convertible source, or raise ``Stop``. ``remote``: its downloads are given as well."""
     source = Path(source)
     if not source.exists():
         raise Stop("SOURCE_MISSING", "来源不存在。", evidence=[source.name])
@@ -316,6 +325,6 @@ def identify(source, source_profile=None):
         if found := [name for name in markers if name in lower]:
             raise _not_supported(engine, found)
     try:
-        return _creator(source, names, source_profile)
+        return _creator(source, names, source_profile, remote)
     except ParseError as error:
         raise Stop(getattr(error, "code", "SOURCE_INVALID"), str(error)) from error

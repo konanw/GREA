@@ -105,6 +105,18 @@ class UnityLayoutTests(unittest.TestCase):
             content=[p.relative_to(root).as_posix() for p in (root/'Assets').rglob('*') if p.is_file()]
             self.assertEqual(scan(content),[])
 
+    def test_one_resources_key_in_several_folders_stays_loadable_from_each(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp).resolve();text=YAML.format(cls=21,fid=2100000,body='Material: {}')
+            for folder,guid in (('First','a'),('Second','b'),('Third','c')):
+                put(root,'Assets/'+folder+'/Resources/materials/'+('Simple' if guid!='c' else 'simple')+'.mat',text,guid*32)
+            relocate(root)
+            found={p.relative_to(root).as_posix():Path(str(p)+'.meta').read_text() for p in (root/'Assets').rglob('*.mat')}
+            self.assertEqual([path.casefold().rsplit('/resources/',1)[1] for path in found],['materials/simple.mat']*3)
+            self.assertEqual({meta.split('guid: ')[1][0] for meta in found.values()},set('abc'))
+            self.assertIn('Assets/Game/Content/Materials/Resources/materials/Simple.mat',found)
+            self.assertEqual(scan(list(found)),[])
+
     def test_layout_overrides_rename_provider_modules(self):
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp).resolve();export(root)

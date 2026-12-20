@@ -35,6 +35,11 @@ GUID = re.compile(rb"^guid: ([0-9a-f]{32})\r?$", re.M)
 SCRIPT = re.compile(rb"m_Script: \{fileID: 11500000, guid: ([0-9a-f]{32})")
 COMPILE_ERROR = re.compile(r"^(Assets/[^\n(]+\.cs)\(\d+,\d+\): error (CS\d+: [^\n]*)", re.M)
 TAKEN_ASSEMBLY = re.compile(r"Assembly with name '([^']+)' already exists \((Assets/[^)]+\.asmdef)\)")
+# Newer Editors keep parts of the engine in built-in packages that a project must name.
+# Every older Unity had these built in, so the manifest of the source cannot name them.
+SPLIT_MODULES = ("SpriteMask", "SpriteAtlas")
+QUALIFIED = re.compile(r"global::([\w.]+)")
+FORWARDED = re.compile(r"error CS1069: .*? forwarded to assembly 'UnityEngine\.(\w+)Module,")
 REFERENCES = {".prefab", ".unity", ".asset", ".mat", ".controller", ".overridecontroller", ".anim", ".playable"}
 TMP_FILES = ("TMP Settings.asset", "Default Style Sheet.asset", "LineBreaking Leading Characters.txt", "LineBreaking Following Characters.txt")
 ROUNDS = 6
@@ -193,6 +198,35 @@ def take_out(project, relative):
             shutil.move(str(path) + suffix, str(target) + suffix)
 
 
+def add_modules(project, modules, packages):
+    """Enable the built-in packages of these engine modules. Returns the added packages."""
+    manifest = project / "Packages/manifest.json"
+    data = load(read(manifest))
+    wanted = {"com.unity.modules." + name.lower() for name in modules} - set(data["dependencies"])
+    added = sorted(name for name in wanted if packages and (packages / name / "package.json").is_file())
+    if added:
+        data["dependencies"].update({name: load(read(packages / name / "package.json"))["version"] for name in added})
+        write_json(manifest, data)
+    return added
+
+
+def users_of(project, removed):
+    """{script: class} of the generated scripts that name one of the removed ones, directly or through another."""
+    def declared(path):  # Assets/Game/Scripts/<assembly>/<namespace>/<class>.cs
+        return ".".join(Path(path).with_suffix("").parts[len(Path(SCRIPTS).parts) + 1:])
+
+    names = {path.relative_to(project).as_posix(): set(QUALIFIED.findall(read(path).decode("utf-8")))
+             for path in sorted((project / SCRIPTS).rglob("*.cs"))}
+    found, pending = {}, [declared(path) for path in removed]
+    while pending:
+        gone = pending.pop()
+        for path, used in names.items():
+            if path not in found and path not in removed and any(name == gone or name.startswith(gone + ".") for name in used):
+                found[path] = gone
+                pending.append(declared(path))
+    return found
+
+
 def settle_scripts(project, text, packages):
     """Remove what keeps the project from compiling. Returns the rows to report, empty when nothing can be done."""
     rows = []
@@ -206,6 +240,9 @@ def settle_scripts(project, text, packages):
     for path, message in COMPILE_ERROR.findall(text):
         if path.startswith(SCRIPTS + "/"):
             errors.setdefault(path, message)
+    # The next compile could only name the users of these scripts, one step at a time.
+    for path, gone in users_of(project, set(errors)).items():
+        errors[path] = "It uses " + gone + ", which was left out"
     for path, message in sorted(errors.items()):
         if (project / path).is_file():
             take_out(project, path)
@@ -226,7 +263,8 @@ def import_project(candidate, output, editor, budget=3000, previews=12, size=(75
             shutil.copytree(candidate / name, project / name)
     packages = editor_packages(editor)
     report = dict(schemaVersion=1, status="started", unityVersion=UNITY_EDITOR, project=str(project), candidate=str(candidate),
-                  pipeline=set_pipeline(project, packages), textMeshPro=add_text_mesh_pro(project, packages), scriptsLeftOut=[], reason=None)
+                  pipeline=set_pipeline(project, packages), textMeshPro=add_text_mesh_pro(project, packages),
+                  modules=add_modules(project, SPLIT_MODULES, packages), scriptsLeftOut=[], reason=None)
     receipt = out / "import.json"
     write_json(receipt, report)
 
@@ -243,6 +281,9 @@ def import_project(candidate, output, editor, budget=3000, previews=12, size=(75
             break
         if code is None:
             return stop("IMPORT_TIMEOUT", f"Unity 在 {budget} 秒内没有完成导入，已停止。")
+        if number < ROUNDS and (added := add_modules(project, FORWARDED.findall(text), packages)):
+            report["modules"] += added
+            continue
         rows = settle_scripts(project, text, packages)
         report["scriptsLeftOut"] += rows
         if not rows or number == ROUNDS:

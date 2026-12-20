@@ -10,7 +10,7 @@ from grea.recovery.io import inside, load, read, write_json
 from grea.recovery.providers.assetripper import fingerprint
 from grea.recovery.prefab.unity.unity_prefab_script_tuples import rebind
 from grea.recovery.unity.unity_code_model import identifier
-from grea.recovery.unity.unity_events import referenced_object, schema_for
+from grea.recovery.unity.unity_events import external_name, referenced_object, schema_for
 from grea.recovery.unity.unity_payloads import load_typed
 from grea.recovery.unity.unity_tree_scripts import TreeScripts
 
@@ -19,6 +19,8 @@ CATALOG = Path(__file__).parents[1] / 'targets/unity_source/ugui-scripts.json'
 GRAPHICS = ('UnityEngine.UI.Graphic', 'UnityEngine.UI.MaskableGraphic')  # they draw a plain box by default
 # Methods in which a graphic of the game draws something else, or nothing at all.
 DRAWING = (('OnPopulateMesh', 1), ('UpdateGeometry', 0), ('Rebuild', 1))
+# Engine types with another name in the target Unity; the old one no longer compiles.
+RENAMED = {'UnityEngine.PhysicMaterial': 'UnityEngine.PhysicsMaterial', 'UnityEngine.PhysicMaterialCombine': 'UnityEngine.PhysicsMaterialCombine'}
 SCALAR = {2:'bool', 3:'char', 4:'sbyte', 5:'byte', 6:'short', 7:'ushort', 8:'int', 9:'uint',
           10:'long', 11:'ulong', 12:'float', 13:'double', 14:'string', 28:'object'}
 
@@ -135,7 +137,7 @@ class FieldScripts:
         m = self.metadata
         assembly = m.assembly[index]
         name, parameters = generic_name(m.resolver.name(index))
-        cs = 'global::' + qualified(name)
+        cs = 'global::' + qualified(RENAMED.get(name, name) if self.external(assembly) else name)
         if self.external(assembly):
             return cs
         if assembly in CORE:
@@ -274,6 +276,41 @@ class FieldScripts:
         return scripts
 
 
+def script_components(inspections, spec):
+    """(MonoScript data, layout, whether it sits on a GameObject, whether the metadata covers it), once for each script.
+
+    A build may keep all scripts in one container, so those are looked up after every container was read."""
+    rows, scripts, files = {}, {}, {}
+    for number, (folder, receipt) in enumerate(inspections):
+        doc = load_typed(folder / 'typed-objects.json')
+        objects = {(o['file'], o['pathId']): o for o in doc['objects']}
+        names = {f['id']: f['name'] for f in doc['files']}
+        for name in set(names.values()):
+            files.setdefault(name, set()).add(number)
+        verified = bool(spec and receipt['source']['sha256'] in spec['resourceSha256'])
+        for obj in doc['objects']:
+            if obj.get('status') != 'parsed':
+                continue
+            if obj['type'] == 'MonoScript':
+                scripts[number, names.get(obj['file']), obj['pathId']] = obj['data']
+            elif obj['type'] == 'MonoBehaviour' and (shape := schema_for(doc, obj)[1]) is not None:
+                pointer = obj['data']['m_Script']
+                found = referenced_object(doc, objects, obj, pointer)
+                if found is not None:
+                    where = number, names.get(found['file']), found['pathId']
+                elif name := external_name(doc, obj, pointer):
+                    where = None, name, pointer.get('pathId')
+                else:
+                    continue
+                component = (obj['data'].get('m_GameObject') or {}).get('pathId') not in (None, '0')
+                rows.setdefault((where, verified), (shape, component))
+    for ((number, name, path_id), verified), (shape, component) in rows.items():
+        if number is None:  # a name that two containers share proves nothing
+            number = next(iter(files[name])) if len(files.get(name, ())) == 1 else None
+        if info := scripts.get((number, name, path_id)):
+            yield info, shape, component, verified
+
+
 def bind(project, inspections, spec, installed=()):
     """``installed``: further package assemblies the project will have; their classes are used, not declared again."""
     catalog = load(read(CATALOG))
@@ -281,48 +318,41 @@ def bind(project, inspections, spec, installed=()):
     provider = project / 'SourceRecovery/Code/Provider'
     bindings, origins, gaps = {}, {}, []
     scripts, trees, described = None, TreeScripts(), []
-    for folder, receipt in inspections:
-        doc = load_typed(folder / 'typed-objects.json')
-        objects = {(o['file'], o['pathId']):o for o in doc['objects']}
-        verified_metadata = spec and receipt['source']['sha256'] in spec['resourceSha256']
-        for obj in doc['objects']:
-            if obj['type'] != 'MonoBehaviour' or obj.get('status') != 'parsed' or schema_for(doc, obj)[1] is None:
+    for info, shape, component, verified_metadata in script_components(inspections, spec):
+        key = (info['m_AssemblyName'].removesuffix('.dll'), info['m_Namespace'] or '', info['m_ClassName'])
+        if (key, verified_metadata) in origins:
+            continue
+        origins[key, verified_metadata] = True
+        assembly, namespace, name = key
+        full = '.'.join(filter(None, (namespace, name)))
+        try:
+            original = exported_meta(provider, *key)
+            target = catalog['assemblies'].get(assembly, {}).get(full)
+            if target:
+                trees.learn(full, shape)
+            if target and original.is_file():
+                source = guid(original), 11500000, 3
+                if source in bindings and bindings[source] != (target, 11500000, 3):
+                    raise ValueError('Ambiguous source script GUID')
+                bindings[source] = target, 11500000, 3
+            elif assembly in installed:
                 continue
-            script = referenced_object(doc, objects, obj, obj['data']['m_Script'])
-            if not script or script['type'] != 'MonoScript' or script.get('status') != 'parsed':
-                continue
-            info = script['data']
-            key = (info['m_AssemblyName'].removesuffix('.dll'), info['m_Namespace'] or '', info['m_ClassName'])
-            if (key, bool(verified_metadata)) in origins:
-                continue
-            origins[key, bool(verified_metadata)] = True
-            assembly, namespace, name = key
-            full = '.'.join(filter(None, (namespace, name)))
-            try:
-                original = exported_meta(provider, *key)
-                target = catalog['assemblies'].get(assembly, {}).get(full)
-                if target:
-                    trees.learn(full, schema_for(doc, obj)[1])
-                if target and original.is_file():
-                    source = guid(original), 11500000, 3
-                    if source in bindings and bindings[source] != (target, 11500000, 3):
-                        raise ValueError('Ambiguous source script GUID')
-                    bindings[source] = target, 11500000, 3
-                elif assembly in installed:
-                    continue
-                elif assembly in catalog['assemblies']:
-                    raise ValueError('No exact target MonoScript or exported script identity')
-                elif verified_metadata and assembly not in catalog['assemblies'] and not assembly.startswith('UnityEngine.'):
-                    if not original.is_file():
-                        raise ValueError('No exported MonoScript metadata')
-                    if scripts is None:
-                        scripts = FieldScripts(SerializedFields(spec), catalog['assemblies'])
+            elif assembly in catalog['assemblies']:
+                raise ValueError('No exact target MonoScript or exported script identity')
+            elif verified_metadata and assembly not in catalog['assemblies'] and not assembly.startswith('UnityEngine.'):
+                if not original.is_file():
+                    raise ValueError('No exported MonoScript metadata')
+                if scripts is None:
+                    scripts = FieldScripts(SerializedFields(spec), catalog['assemblies'])
+                try:
                     scripts.add(key)
-                elif not assembly.startswith('UnityEngine.') and original.is_file():
-                    component = (obj['data'].get('m_GameObject') or {}).get('pathId') not in (None, '0')
-                    described.append((key, schema_for(doc, obj)[1], component))
-            except (ValueError, KeyError, IndexError) as error:
-                gaps.append(dict(assembly=assembly, type=full, reason=str(error)[:350]))
+                except (ValueError, KeyError, IndexError):
+                    # For example code the game updates by itself, which the metadata of the build does not hold.
+                    described.append((key, shape, component))
+            elif not assembly.startswith('UnityEngine.') and original.is_file():
+                described.append((key, shape, component))
+        except (ValueError, KeyError, IndexError) as error:
+            gaps.append(dict(assembly=assembly, type=full, reason=str(error)[:350]))
     generated = scripts.write(project, provider) if scripts else []
     for key, shape, component in described:  # after every package class of the source is known
         if (project / script_path(*key)).exists() or scripts and key in {(r['assembly'], r['namespace'], r['name']) for r in scripts.records.values()}:
@@ -338,9 +368,10 @@ def bind(project, inspections, spec, installed=()):
         shutil.copyfile(exported_meta(provider, *key), path.with_suffix('.cs.meta'))
         generated.append(path.relative_to(project).as_posix())
     for assembly in sorted({key[0] for key in trees.records} - {'Assembly-CSharp'}):
-        write_json(project / 'Assets/Scripts' / assembly / (assembly + '.asmdef'),
-                   dict(name='Recovered.FirstPass' if assembly == 'Assembly-CSharp-firstpass' else assembly,
-                        references=['UnityEngine.UI', 'Unity.TextMeshPro']))
+        path = project / 'Assets/Scripts' / assembly / (assembly + '.asmdef')
+        # Other scripts of this assembly may come from the metadata, with references of their own.
+        known = load(read(path)) if path.is_file() else dict(name='Recovered.FirstPass' if assembly == 'Assembly-CSharp-firstpass' else assembly)
+        write_json(path, dict(known, references=sorted({*known.get('references', ()), 'UnityEngine.UI', 'Unity.TextMeshPro'})))
     changed = []
     if bindings or trees.records or (scripts and any(r['references'] & catalog['assemblies'].keys() for r in scripts.records.values())):
         path = project / 'Packages/manifest.json'

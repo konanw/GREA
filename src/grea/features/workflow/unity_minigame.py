@@ -50,11 +50,15 @@ def prepare_judge(receipt, flow, directory):
     if absent := report["absentFiles"]:
         follow_ups.append(issue("BUNDLES_NOT_GIVEN", "其他文件引用了这些资源包，给出的下载里没有，工程里也不会有它们的内容。名单见恢复报告。",
                                 count=len(absent)))
-    if unreadable := report["unreadable"]:
+    unreadable = report["unreadable"]
+    if 0 < len(unreadable) <= len(report["bundles"]):
         follow_ups.append(issue("BUNDLES_UNREADABLE", "这些资源包读不出，已跳过。原因见恢复报告。", count=len(unreadable)))
     if report["fields"]["status"] != "ok":
         follow_ups.append(issue("SCRIPT_FIELDS_LIMITED", report["fields"]["reason"] + "游戏自己的脚本可能没有字段。"))
-    return Outcome("ok", facts=facts, follow_ups=follow_ups, outputs=dict(
+    failure = None
+    if len(unreadable) > len(report["bundles"]):
+        failure = issue("BUNDLES_UNREADABLE", "给出的资源包多数读不出，例如游戏自己压缩或加密过。工程只有其余部分的内容，原因见恢复报告。", count=len(unreadable))
+    return Outcome("partial" if failure else "ok", failure=failure, facts=facts, follow_ups=follow_ups, outputs=dict(
         prepared=str(path.parent), report=str(path), reportSha256=fingerprint(path), unityVersion=report["unityVersion"]))
 
 

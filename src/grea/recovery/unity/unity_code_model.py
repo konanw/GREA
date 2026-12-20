@@ -4,6 +4,7 @@ from pathlib import Path
 from grea.recovery.io import safe, read, load, sha, new_output, write_json
 from grea.recovery.sources.compiled import fail
 from grea.recovery.unity.unity_events import inventory, referenced_object, schema_for
+from grea.recovery.unity.unity_parse_limits import MAX_DOCUMENT_NODES
 
 CORE_FIELDS={'m_GameObject','m_Enabled','m_Script','m_Name','m_EditorHideFlags','m_EditorClassIdentifier','m_ObjectHideFlags','m_CorrespondingSourceObject','m_PrefabInstance','m_PrefabAsset'}
 PRIMITIVES={'bool':'bool','char':'byte','SInt8':'sbyte','UInt8':'byte','short':'short','SInt16':'short','UInt16':'ushort',
@@ -74,7 +75,7 @@ def model(inspection,output,bulk=False):
     inspection=safe(inspection);receipt=load(read(inspection/'inspection.json'))
     raw=read(inspection/'typed-objects.json',max_bytes=128*1024*1024)
     if sha(raw)!=receipt.get('typedObjectsSha256'):fail('UNITY_TYPED_CHANGED',str(inspection),'Typed snapshot differs from receipt')
-    data=load(raw,max_nodes=8_000_000)
+    data=load(raw,max_nodes=MAX_DOCUMENT_NODES,max_depth=128)
     objects={(o['file'],o['pathId']):o for o in data['objects']};classes={};gaps=[];native_packages=[];logical_classes={}
     if len(objects)!=len(data['objects']):
         fail('UNITY_OBJECT_ID_AMBIGUOUS',str(inspection),'Multiple objects have the same serialized file and path ID')

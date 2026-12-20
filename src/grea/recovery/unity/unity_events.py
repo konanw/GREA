@@ -4,20 +4,26 @@ from collections import Counter
 from grea.recovery.unity.unity_semantics import SemanticError, array_data, pointer
 
 
+def external_name(document, owner, ptr):
+    """The name of the other serialized file that a pointer of ``owner`` leads to, or None."""
+    source = next((f for f in document.get('files', []) if f['id'] == owner['file']), None)
+    entries = [e for e in source.get('externals', []) if e['fileId'] == ptr.get('fileId')] if source else []
+    if len(entries) != 1 or not isinstance(entries[0].get('path'), str):
+        return None
+    name = entries[0]['path']
+    if name.startswith('archive:/'):
+        parts = name.removeprefix('archive:/').split('/')
+        if len(parts) != 2 or parts[0] != parts[1]:
+            return None
+        name = parts[1]
+    return None if '/' in name or '\\' in name else name
+
+
 def referenced_object(document, objects, owner, ptr):
     file_id = owner['file']
     if ptr.get('fileId') != '0':
-        source = next((f for f in document.get('files', []) if f['id'] == file_id), None)
-        entries = [e for e in source.get('externals', []) if e['fileId'] == ptr.get('fileId')] if source else []
-        if len(entries) != 1 or not isinstance(entries[0].get('path'), str):
-            return None
-        name = entries[0]['path']
-        if name.startswith('archive:/'):
-            parts = name.removeprefix('archive:/').split('/')
-            if len(parts) != 2 or parts[0] != parts[1]:
-                return None
-            name = parts[1]
-        if '/' in name or '\\' in name:
+        name = external_name(document, owner, ptr)
+        if name is None:
             return None
         targets = [f for f in document['files'] if f['name'] == name]
         if len(targets) != 1:

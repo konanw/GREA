@@ -197,6 +197,28 @@ SAME_NAMES = ("GraphicsSettings", "Image", "Canvas", "Camera", "Debug", "Shader"
               "AssetDatabase", "SerializedObject", "Color", "Rect", "Vector3", "File", "Path", "Environment", "LayoutUtility", "ILayoutElement", "ScriptableObject")
 
 
+# An object with a Transform and a SpriteMask, which newer Editors keep in a built-in package.
+MASK = """%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &1234567890123456781
+GameObject:
+  m_Component:
+  - component: {fileID: 1234567890123456782}
+  - component: {fileID: 1234567890123456783}
+  m_Name: Mask
+  m_IsActive: 1
+--- !u!4 &1234567890123456782
+Transform:
+  m_GameObject: {fileID: 1234567890123456781}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+--- !u!331 &1234567890123456783
+SpriteMask:
+  m_GameObject: {fileID: 1234567890123456781}
+  m_Enabled: 1
+"""
+
+
 @pytest.mark.skipif(os.environ.get("GREA_RUN_UNITY_NATIVE_TESTS") != "1", reason="set GREA_RUN_UNITY_NATIVE_TESTS=1 with Unity installed")
 def test_a_game_whose_classes_are_called_like_unitys_is_checked_by_the_real_editor(candidate, tmp_path):
     from grea.features.workflow.editors import find_editor
@@ -215,6 +237,39 @@ def test_a_game_whose_classes_are_called_like_unitys_is_checked_by_the_real_edit
     editor_folder = candidate / "Assets/Game/Editor"
     editor_folder.mkdir(parents=True)
     editor_folder.joinpath("UnitySerializedFieldReadback.cs").write_text(PLACED[1].read_text(encoding="utf-8"), encoding="utf-8")
+    mask = candidate / "Assets/Mask.prefab"
+    mask.write_text(MASK)
+    Path(str(mask) + ".meta").write_text(f"fileFormatVersion: 2\nguid: {'9' * 32}\nPrefabImporter:\n  externalObjects: {{}}\n")
     _, report = importing.import_project(candidate, tmp_path / "out", installed, previews=0)
     assert report["status"] == "completed", report["reason"]
-    assert report["scriptsLeftOut"] == [] and report["counts"]["prefabs"] == 0
+    assert report["scriptsLeftOut"] == [] and (report["counts"]["prefabs"], report["counts"]["components"]) == (1, 2)
+
+
+def test_a_part_of_the_engine_in_a_built_in_package_is_enabled(candidate, editor, tmp_path, monkeypatch):
+    path = importing.SCRIPTS + "/Assembly-CSharp/Game/Shop.cs"
+    error = (f"{path}(3,4): error CS1069: The type name 'Cloth' could not be found in the namespace 'UnityEngine'. This type has been "
+             "forwarded to assembly 'UnityEngine.ClothModule, Version=0.0.0.0, Culture=neutral' Enable the built in package\n")
+    for name in ("spritemask", "cloth"):
+        module = importing.editor_packages(editor) / f"com.unity.modules.{name}/package.json"
+        module.parent.mkdir()
+        module.write_text('{"version": "1.0.0"}')
+    Editor(monkeypatch, [error, ""])
+    report = run(candidate, editor, tmp_path / "out")
+    both = ["com.unity.modules.spritemask", "com.unity.modules.cloth"]  # the first is added before any import
+    assert (report["status"], report["modules"], report["scriptsLeftOut"]) == ("completed", both, [])
+    assert json.loads((Path(report["project"]) / "Packages/manifest.json").read_text())["dependencies"] == dict.fromkeys(both, "1.0.0")
+    # Without such a package the script is taken out as before.
+    module.unlink()
+    Editor(monkeypatch, [error, ""])
+    assert [row["script"] for row in run(candidate, editor, tmp_path / "again")["scriptsLeftOut"]] == [path]
+
+
+def test_scripts_that_use_one_that_was_left_out_go_with_it(candidate):
+    scripts = candidate / importing.SCRIPTS / "Assembly-CSharp"
+    script(scripts / "Game/Page.cs", "1" * 32, "public class Page { public global::Game.Shop.Row[] rows; }")
+    script(scripts / "Game/Hall.cs", "2" * 32, "public class Hall : global::Game.Page { }")
+    script(scripts / "Game/Shopping.cs", "3" * 32, "public class Shopping { public global::Game.Shops other; }")
+    rows = importing.settle_scripts(candidate, f"{importing.SCRIPTS}/Assembly-CSharp/Game/Shop.cs(1,2): error CS0246: x\n", None)
+    assert {Path(row["script"]).stem: row["reason"] for row in rows} == {
+        "Shop": "CS0246: x", "Page": "It uses Game.Shop, which was left out", "Hall": "It uses Game.Page, which was left out"}
+    assert [path.stem for path in scripts.rglob("*.cs")] == ["Shopping"]
