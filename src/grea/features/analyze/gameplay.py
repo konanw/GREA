@@ -434,6 +434,7 @@ class Extraction:
         self.data_texts = 0
         self.data_strings = []   # (text, config) of readable tables
         self.pictures = {}       # part -> [(path, opener)]
+        self.gpu_textures = 0    # pictures that only the extra library decodes
         self.prefabs = []        # every Prefab path named in the bundle configs
         self.tables = []
         self.unity_tables = []   # unity_content.Table rows
@@ -459,6 +460,7 @@ class Extraction:
             else:
                 continue
             bundle = cocos_files.open_bundle(raw, version)[0] if raw else None
+            packed = set()           # remote GPU textures; the cache may keep them under another suffix
             table = asset_table(bundle) if bundle else {}
             self.prefabs += [path for path, kind in table.values() if kind == "cc.Prefab"]
             if row["where"] == "package":
@@ -474,7 +476,10 @@ class Extraction:
                 natives = {}
                 for url, path, _ in scan.remote.under(base + "native/"):
                     if url.split("?", 1)[0].lower().endswith(IMAGES + COMPRESSED):
-                        natives.setdefault(url.rsplit("/", 1)[1].split(".")[0], path)
+                        stem = url.rsplit("/", 1)[1].split(".")[0]
+                        natives.setdefault(stem, path)
+                        if url.split("?", 1)[0].lower().endswith(COMPRESSED):
+                            packed.add(stem)
                 opener = lambda p: p  # noqa: E731
             rows, missed, data = import_texts(files, bundle, table)
             unread += missed
@@ -487,6 +492,8 @@ class Extraction:
                 for index, (path, _) in table.items():
                     if index < len(bundle.keys):
                         names.setdefault(str(bundle.keys[index]).split("@")[0], re.sub(r"/(spriteFrame|texture)$", "", path))
+                self.gpu_textures += sum(str(getattr(native, "name", native)).lower().endswith(COMPRESSED) or stem in packed
+                                         for stem, native in natives.items())
                 for stem, native in natives.items():
                     path = names.get(stem, stem)
                     part = "character" if str(PurePosixPath(path).parent) in spines and part_of(path, self.terms["art"]) in ("other", "effect") else part_of(path, self.terms["art"])
@@ -786,6 +793,10 @@ def extract(source, analysis, remote=(), screens=(), configs=None, output=None, 
             if member.name.lower().endswith(IMAGES + COMPRESSED) and "/native/" not in "/" + member.path:
                 part = part_of(member.path, terms["art"])
                 work.pictures.setdefault(part, []).append((member.path, lambda member=member: member.read()))
+                work.gpu_textures += member.name.lower().endswith(COMPRESSED)
+        if work.gpu_textures and not texture_files.available():
+            work.coverage.append(dict(item=f"包内图片（{work.gpu_textures} 张压缩贴图）", reason="解开这类贴图需要的组件没有装上",
+                                      need="联网安装一次后重新运行，或用 --screens 给出截图"))
         tables = list(work.configs(configs))
         classes = work.class_names()
         document = assemble(work, tables, classes, screens, output, evidence, terms)

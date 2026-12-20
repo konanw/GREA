@@ -45,8 +45,10 @@ def open_image(source):
     width, height, decoder, arguments, payload, needed = texture
     if not 0 < width <= 16384 or not 0 < height <= 16384 or len(payload) < needed:
         raise ValueError("the texture holds less data than its size needs")
-    import texture2ddecoder
-
+    try:
+        import texture2ddecoder
+    except ImportError as error:
+        raise Unsupported("texture2ddecoder is not installed") from error
     return Image.frombytes("RGBA", (width, height), getattr(texture2ddecoder, decoder)(bytes(payload[:needed]), width, height, *arguments),
                            "raw", "BGRA")
 
