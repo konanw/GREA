@@ -45,7 +45,12 @@ namespace Grea.Game.UGUI
             {
                 if (!target) return;
                 var parent = value as Transform ?? (value as Component)?.transform ?? (value as GameObject)?.transform;
-                if (target.transform.parent != parent) target.transform.SetParent(parent, false);
+                if (target.transform.parent != parent)
+                {
+                    // A node that joins a container goes above what is there: the navigator counts its children from the bottom.
+                    zIndex = UguiWindowLayer.Above(parent);
+                    target.transform.SetParent(parent, false);
+                }
                 UguiWindowLayer.Sort(parent);
             }
         }
@@ -100,6 +105,13 @@ namespace Grea.Game.UGUI
             var node = new UguiWindowNode(target, opacityRange);
             node.Register();
             return node;
+        }
+
+        internal static int Above(Transform parent)
+        {
+            int highest = -1;
+            if (parent) foreach (Transform child in parent) highest = Math.Max(highest, UguiWindowNode.OrderOf(child));
+            return highest + 1;
         }
 
         public static void Sort(Transform parent)

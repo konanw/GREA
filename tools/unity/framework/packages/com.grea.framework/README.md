@@ -1,4 +1,4 @@
-# Grea Framework 0.20.0
+# Grea Framework 0.20.1
 
 MIT 自有源码；GREA 的标准 Unity 游戏框架，由原 `com.grea.foundation` 0.3.0、`com.grea.game` 0.15.0、`com.grea.ui.ugui` 0.3.2 与 `com.grea.editor` 0.3.2 合并而成。最低声明 Unity 6000.7。安装时把整个目录作为 embedded package 复制到工程的 `Packages/com.grea.framework`，保留全部 meta。
 
@@ -15,6 +15,11 @@ MIT 自有源码；GREA 的标准 Unity 游戏框架，由原 `com.grea.foundati
 `Grea.UI.UGUI`（界面宿主与模态面板）与 `Grea.Game.UGUI`（窗口导航的 uGUI 实现）职责相邻，合并时各自保留，尚未统一为一套界面层。
 
 ## 更新记录
+
+### 0.20.1
+
+- 修正 uGUI 窗口的层级：已有两个以上窗口时，新打开的窗口会排到上一个窗口下面，弹窗因此被挡住、点不到。现在加入容器的窗口总在最上面。
+- 用例在 Unity 6000.7.1f1 的 PlayMode 中运行；去掉修改后该用例失败。
 
 ### 0.20.0
 

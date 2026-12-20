@@ -85,5 +85,22 @@ namespace Grea.Game.Tests
             Assert.IsFalse(nav.IsActive(1));
             Assert.IsFalse(modal.activeSelf, "no window, no modal");
         }
+
+        [UnityTest]
+        public IEnumerator A_window_that_opens_goes_above_every_open_one()
+        {
+            canvas = new GameObject("Canvas", typeof(Canvas), typeof(GraphicRaycaster));
+            var container = new GameObject("Windows", typeof(RectTransform));
+            container.transform.SetParent(canvas.transform, false);
+            var host = new Host((RectTransform)container.transform);
+            var nav = host.Navigator = new WindowNavigator(host);
+            nav.RegistView(1, null, -1, null, false, WindowViewType.Screen, false, null, WindowOptions.Default);
+            nav.RegistView(2, null, .5, null, false, WindowViewType.Single, true, null, WindowOptions.Default);
+            nav.RegistView(3, null, .5, null, false, WindowViewType.Upon, true, null, new WindowOptions(true, false, true, true));
+            foreach (int id in new[] { 1, 2, 3 }) yield return Wait(nav.AddView(id));
+            int At(int id) => ((UguiWindowView)nav.GetView(id)).transform.GetSiblingIndex();
+            Assert.Less(At(1), At(2), "a window above the screen");
+            Assert.Less(At(2), At(3), "a popup above the window it was opened from");
+        }
     }
 }
