@@ -129,6 +129,28 @@ def cross_axis_mapping(layout, parent, children):
     return None
 
 
+def settle_repeated(components, diagnostics, toggle_rows=()):
+    """A source node may hold the same component twice; a GameObject takes one. The first enabled one becomes native.
+    A Toggle and a Button are both selectable, of which a GameObject also takes one: the Toggle stays."""
+    toggles = {row['nodeSourceId']: row['sourceId'] for row in toggle_rows if row['kind'] == 'cc.Toggle' and not row.get('nativeBindingBlocked')}
+    for c in components:
+        if c['type'] == 'cc.Button' and c.get('convertible') and not c.get('nativeControl') and c['node'] in toggles:
+            c['convertible'] = False
+            diagnostics.append(diagnostic('SOURCE_COMPONENT_REPEATED',c['sourceId'],
+                'The node already has a cc.Toggle that became native: '+toggles[c['node']],c['sourceId']))
+    owners = {}
+    for c in components:
+        if c.get('convertible') and not c.get('nativeControl') and c['type'] in ('cc.Button','cc.Widget','cc.Mask','cc.Layout','cc.ScrollView','cc.BlockInputEvents'):
+            owners.setdefault((c['node'],c['type']),[]).append(c)
+    for rows in owners.values():
+        keep = next((c for c in rows if c.get('enabled',True)),rows[0])
+        for c in rows:
+            if c is not keep:
+                c['convertible'] = False
+                diagnostics.append(diagnostic('SOURCE_COMPONENT_REPEATED',c['sourceId'],
+                    'The node already has a '+c['type']+' that became native: '+keep['sourceId'],c['sourceId']))
+
+
 def untrimmed_frames(ir):
     if ir.get('previewResourceSelection'):
         return {f['sourceId']for f in ir['spriteFrames']}
@@ -587,6 +609,7 @@ def plan(ir_path, namespace, output, bindings_path=None,animation_selection=None
             if c['sourceId']in toggle['bindings']:
                 c['convertible']=toggle['bindings'][c['sourceId']]['staticComplete']
                 c['nativeType']=c['type'];c['staticToggleBinding']=True
+    settle_repeated(components,diagnostics,(result.get('toggleBinding')or{}).get('bindings',()))
     from .prefabs import native_relationships
     allow_flattened=ir['sourceProfile'] in ('cocos-3.4.1-bundle','cocos-3.8.7-bundle') and ir.get('scopeMode')=='whole-input'
     result['sourcePrefabs'],result['prefabInstances']=native_relationships(ir,source_prefabs,components,
