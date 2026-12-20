@@ -151,3 +151,27 @@ def test_geometry_beyond_a_32_bit_float_takes_the_default_of_that_value(tmp_path
     plan = json.loads((tmp_path / 'out/Structured/UnityProject-plan/plan.json').read_bytes())
     assert plan['nodes'][0]['anchor'] == [0.5, 0.25] and plan['nodes'][0]['size'] == [40, 30]
     assert 'SOURCE_GEOMETRY_OUT_OF_RANGE' in {row['code'] for row in plan['diagnostics']}
+
+
+def test_a_component_repeated_on_a_node_becomes_native_once(tmp_path):
+    source = tmp_path / 'source'
+    button = {'__type__': 'cc.Button', 'node': {'__id__': 1}}
+    document = [{'__type__': 'cc.Prefab', 'data': {'__id__': 1}},
+                {'__type__': 'cc.Node', '_name': 'Collect', '_active': True, '_children': [],
+                 '_components': [{'__id__': 2}, {'__id__': 3}], '_contentSize': {'width': 40, 'height': 30}},
+                dict(button, _enabled=False), dict(button, _enabled=True)]
+    bundle(source, 'shop', uuids=KEYS[:1], files={KEYS[0]: normal(document)})
+    convert_package(source, 'unity6', tmp_path / 'out', offline=True)
+    plan = json.loads((tmp_path / 'out/Structured/UnityProject-plan/plan.json').read_bytes())
+    rows = {row['sourceId'].rsplit('#')[1]: row['convertible'] for row in plan['components']}
+    assert list(rows.values()) == [False, True], rows
+    assert 'SOURCE_COMPONENT_REPEATED' in {row['code'] for row in plan['diagnostics']}
+
+
+def test_a_button_beside_a_native_toggle_stays_a_handoff():
+    from grea.recovery.targets.unity import settle_repeated
+    components = [dict(sourceId=f's#{i}', node=node, type='cc.Button', convertible=True) for i, node in enumerate(('a', 'b', 'c'))]
+    diagnostics = []
+    settle_repeated(components, diagnostics, [dict(kind='cc.Toggle', sourceId='t#1', nodeSourceId='a'),
+                                             dict(kind='cc.Toggle', sourceId='t#2', nodeSourceId='b', nativeBindingBlocked=True)])
+    assert [row['convertible'] for row in components] == [False, True, True] and len(diagnostics) == 1
