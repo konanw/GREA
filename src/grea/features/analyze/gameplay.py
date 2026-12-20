@@ -20,6 +20,7 @@ form with ``configs`` (one JSON file per table, named after it), produced by the
 
 import colorsys
 import hashlib
+import importlib.util
 import json
 import math
 import re
@@ -782,12 +783,16 @@ def extract(source, analysis, remote=(), screens=(), configs=None, output=None, 
         if not scan.unity_marked() and scan.facts.get("cocos"):
             work.cocos()
         elif scan.unity_marked():
+            need = "联网安装一次 UnityPy 后重新运行，或用 --screens 给出截图"
+            if unity_reader is None and not importlib.util.find_spec("UnityPy"):
+                # The command asks for the managed environment when the analysis names Unity; one of an earlier version may not.
+                unity_reader = "给出的分析结果没有认出 Unity，所以没有启用读取它的 UnityPy"
+                need = "用当前版本重新运行 grea analyze scan-package，再用新的分析结果运行一次"
             if unity_reader is None:
                 version = (analysis or {}).get("engine", {}).get("version")
                 work.unity(version if re.match(r"\d+\.\d+\.\d+", version or "") else None)
             else:
-                work.coverage.append(dict(item="界面文字、图片和配置（Unity 资源内容）", reason=unity_reader,
-                                          need="联网安装一次 UnityPy 后重新运行，或用 --screens 给出截图"))
+                work.coverage.append(dict(item="界面文字、图片和配置（Unity 资源内容）", reason=unity_reader, need=need))
         work.code()
         for member in package.members:  # loose pictures of engines without bundles (Laya, Egret, plain folders)
             if member.name.lower().endswith(IMAGES + COMPRESSED) and "/native/" not in "/" + member.path:
