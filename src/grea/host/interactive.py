@@ -6,6 +6,8 @@ import signal
 import subprocess
 import threading
 
+from .processes import signal_group
+
 
 def probe_pid(pid):
     """Return for a live PID, raise ProcessLookupError if absent, never signal it on Windows."""
@@ -50,7 +52,7 @@ def signal_owned(process, action):
             # The private Job owns this process and any descendants. There is no shared console.
             process.terminate()
         else:
-            os.killpg(process.pid, getattr(signal, action))
+            signal_group(process.pid, getattr(signal, action))
     except ProcessLookupError:
         pass
 

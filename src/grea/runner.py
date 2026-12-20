@@ -1,6 +1,7 @@
 """Owned process groups, bounded capture and immutable attempt receipts."""
 import json,os,signal,subprocess,threading,time
 from grea.host.paths import Path
+from grea.host.processes import signal_group
 from jsonschema import Draft202012Validator
 from .common import GreaError,hash_file,write_new,now,digest,implementation_identity
 from .contracts import ENVELOPE_SCHEMA, ERROR_SCHEMA
@@ -8,14 +9,14 @@ from .registry import tool,command
 
 def terminate(proc):
     try:
-        if os.name=='posix':os.killpg(proc.pid,signal.SIGTERM)
+        if os.name=='posix':signal_group(proc.pid,signal.SIGTERM)
         elif proc.poll() is None:proc.terminate()
     except ProcessLookupError:pass
     try:proc.wait(timeout=1)
     except subprocess.TimeoutExpired:pass
     # Also settle inherited pipes held by descendants in our own POSIX group.
     try:
-        if os.name=='posix':os.killpg(proc.pid,signal.SIGKILL)
+        if os.name=='posix':signal_group(proc.pid,signal.SIGKILL)
         elif proc.poll() is None:proc.kill()
     except ProcessLookupError:pass
     try:proc.wait(timeout=1)

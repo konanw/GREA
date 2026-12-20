@@ -11,6 +11,7 @@ from jsonschema import Draft202012Validator
 
 from grea import __version__
 from grea.contracts.release import ASSETS_DOCUMENT, CONFIG_DOCUMENT, CONFIG_PATH, MANIFEST, MANIFEST_DOCUMENT
+from grea.host.processes import signal_group
 from grea.host.signals import exit_on_terminate
 from grea.kernel.errors import fail
 from grea.kernel.io import encoded, load, new_output, read, sha, write_json
@@ -94,14 +95,13 @@ def stop(process):
         process.kill()
     else:
         for code in (signal.SIGTERM, signal.SIGKILL):
+            if not signal_group(process.pid, code):
+                break
             try:
-                os.killpg(process.pid, code)
                 process.wait(timeout=20)
                 break
             except subprocess.TimeoutExpired:
                 continue
-            except ProcessLookupError:
-                break
     process.wait()
 
 
