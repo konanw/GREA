@@ -11,6 +11,7 @@ from grea.recovery.sources.bundle import Bundle
 from grea.recovery.sources.compiled import ParseError
 
 from recovery.fixtures import normal
+from recovery.test_cocos38 import fixture38
 
 KEYS = [f'00000000-0000-4000-8000-{n:012d}' for n in range(1, 5)]
 
@@ -116,3 +117,37 @@ def test_a_setter_without_a_parameter_stays_in_the_source_runtime():
     native_methods.settle_accessors(entry)
     assert entry['nativeMethods'] == []
     assert {(row['name'], row['kind']) for row in entry['hostMethods']} == {('level', 'get'), ('level', 'set')}
+
+
+def test_creator38_pack_containers_and_standalone_animation_clips(tmp_path):
+    config = fixture38(tmp_path / 'source')
+    data = json.loads(config.read_bytes())
+    clip, container = '10101010-0000-4000-8000-000000000001', '0aaaaaaa1'
+    data['packs'][container] = data['packs'].pop('texpack')
+    data['uuids'] += [clip, container]
+    data['paths']['4'] = ['motion/intro', 4]
+    data['types'].append('cc.AnimationClip')
+    data['versions']['import'] += [4, 'v1']
+    write_json(config, data)
+    path = config.parent / 'import/10' / (clip + '.v1.json')
+    path.parent.mkdir(parents=True, exist_ok=True)
+    document = [dict(__type__='cc.AnimationClip', _tracks=[{'__id__': 1}]),
+                dict(__type__='cc.RealCurve', bytes=dict(__type__='TypedArrayRef', ctor='Uint8Array', offset=1, length=2))]
+    write_json(path, dict(version=1, document=document, chunks=['.bin']))
+    path.with_suffix('.bin').write_bytes(b'abcd')
+    read = Bundle(config, 'cocos-3.8.7-bundle')
+    assert read.asset(4)['document'] == dict(root=0, instances=document) and read.asset(4)['ccon']['chunk']['bytes'] == 4
+    # The table of identities names the pack itself too; it is an envelope, not an unreadable object.
+    assert (read.asset(5)['kind'], read.asset(5)['document']) == ('source-pack-container', None)
+
+
+def test_geometry_beyond_a_32_bit_float_takes_the_default_of_that_value(tmp_path):
+    source = tmp_path / 'source'
+    document = [{'__type__': 'cc.Prefab', 'data': {'__id__': 1}},
+                {'__type__': 'cc.Node', '_name': 'Light', '_active': True, '_children': [], '_components': [],
+                 '_contentSize': {'width': 40, 'height': 30}, '_anchorPoint': {'x': 7.358606184665294e+39, 'y': 0.25}}]
+    bundle(source, 'shop', uuids=KEYS[:1], files={KEYS[0]: normal(document)})
+    convert_package(source, 'unity6', tmp_path / 'out', offline=True)
+    plan = json.loads((tmp_path / 'out/Structured/UnityProject-plan/plan.json').read_bytes())
+    assert plan['nodes'][0]['anchor'] == [0.5, 0.25] and plan['nodes'][0]['size'] == [40, 30]
+    assert 'SOURCE_GEOMETRY_OUT_OF_RANGE' in {row['code'] for row in plan['diagnostics']}

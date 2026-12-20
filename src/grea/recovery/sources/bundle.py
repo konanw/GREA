@@ -218,9 +218,9 @@ class Bundle:
 
     def asset(self, index, _member=None):
         key = at(self.keys, index, '$.selection')
-        # 3.4.1 includes its pack container keys in uuids. They identify the
+        # Creator 3.x includes its pack container keys in uuids. They identify the
         # envelope already read for members, not an additional compiled object.
-        if self.source_profile=='cocos-3.4.1-bundle'and key in self.config.get('packs',{})and index not in self.members and str(index)not in self.config.get('paths',{}):
+        if self.cocos3 and key in self.config.get('packs',{})and index not in self.members and str(index)not in self.config.get('paths',{}):
             return dict(sourceId=self.config['name']+':'+key,key=key,index=index,kind='source-pack-container',document=None,references=[],native=None,packContainer=key)
         source_id = self.config['name'] + ':' + key
         paths = self.config.get('paths', {}).get(str(index))
@@ -285,7 +285,7 @@ class Bundle:
             section = array(raw[5][ordinal], f'$.sections[{ordinal}]')
             budget(section)
             decoded = CompiledV1(raw[:5] + section, self.declared_ids, checked_strings=True).decode()
-        elif self.source_profile == 'cocos-3.4.1-bundle' and isinstance(raw, dict) and 'chunks' in raw:
+        elif self.cocos3 and isinstance(raw, dict) and 'chunks' in raw:
             from .cocos34 import read_ccon_json
 
             def read_chunk():
