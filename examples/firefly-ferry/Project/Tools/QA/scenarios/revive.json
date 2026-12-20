@@ -1,0 +1,25 @@
+{
+  "id": "revive",
+  "phase": "play",
+  "startupWait": 40,
+  "autoplay": {
+    "tickSeconds": 0.2,
+    "stallSeconds": 45,
+    "timeoutSeconds": 240,
+    "closeUnknown": ["CloseButton", "BackButton", "OkButton"],
+    "rules": [
+      {"id": "boon-1", "when": {"root": "BoonWindow", "check": "best-boon", "args": {"card": 0}}, "do": {"root": "BoonWindow", "click": "Card1"}, "waitAfter": 0.1},
+      {"id": "boon-2", "when": {"root": "BoonWindow", "check": "best-boon", "args": {"card": 1}}, "do": {"root": "BoonWindow", "click": "Card2"}, "waitAfter": 0.1},
+      {"id": "boon-3", "when": {"root": "BoonWindow", "check": "best-boon", "args": {"card": 2}}, "do": {"root": "BoonWindow", "click": "Card3"}, "waitAfter": 0.1},
+      {"id": "revive", "when": {"root": "ReviveWindow"}, "holdFor": 0.8, "capture": "revive", "do": {"root": "ReviveWindow", "click": "GoButton", "platform": {"results": {"ads.show": ["ok"]}}}, "waitAfter": 0.3},
+      {"id": "double", "when": {"root": "SettleWindow", "visible": ["DoubleButton"]}, "holdFor": 1.2, "capture": "settle", "do": {"root": "SettleWindow", "click": "DoubleButton", "platform": {"results": {"ads.show": ["ok"]}}}, "waitAfter": 1.2},
+      {"id": "settled", "when": {"root": "SettleWindow", "hidden": ["DoubleButton"]}, "holdFor": 1.0, "capture": "doubled", "do": {"root": "SettleWindow", "click": "HomeButton"}, "waitAfter": 0.3},
+      {"id": "battle", "when": {"root": "BattleWindow", "notRoot": ["BoonWindow", "SettleWindow", "ReviveWindow"]}},
+      {"id": "sail", "when": {"root": "PrepareWindow"}, "do": {"root": "PrepareWindow", "click": "GoButton"}},
+      {"id": "enter", "when": {"root": "HomeWindow", "check": "no-ads-yet"}, "do": {"root": "HomeWindow", "click": "SailButton"}}
+    ],
+    "flows": [
+      {"id": "second-chance", "until": {"root": "HomeWindow", "check": "ads-watched", "args": {"revive": 1, "settle": 1}}, "maxSeconds": 230}
+    ]
+  }
+}

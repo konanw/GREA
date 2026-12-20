@@ -2,5 +2,5 @@
   "contract": "grea-steps-extension/1",
   "stepKeys": ["player"],
   "flowKinds": ["levels"],
-  "checks": ["level-at-least", "best-boon", "endless-at-least", "no-endless-yet"]
+  "checks": ["level-at-least", "best-boon", "endless-at-least", "no-endless-yet", "ads-watched", "no-ads-yet"]
 }

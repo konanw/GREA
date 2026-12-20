@@ -17,11 +17,13 @@ namespace Ferry.Gameplay
         public long IdleParts => IdleSeconds * Tables.All.Growth.Idle.PartsPerHour / 3600;
         public bool IdleFull => IdleSeconds >= Tables.All.Growth.Idle.CapHours * 3600L;
 
-        public (long coins, long parts) TakeIdle()
+        // doubled: an advertisement was watched to the end.
+        public (long coins, long parts) TakeIdle(bool doubled = false)
         {
             long coins = IdleCoins, parts = IdleParts;
             if (coins <= 0) throw new RefusedException("refused.idle");
-            Do(() => { State.coins += coins; State.parts += parts; State.idleSince = clock.Now; });
+            if (doubled) { coins *= 2; parts *= 2; }
+            Do(() => { if (doubled) CountAd(AdId.idle); State.coins += coins; State.parts += parts; State.idleSince = clock.Now; });
             return (coins, parts);
         }
 

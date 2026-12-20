@@ -29,7 +29,7 @@ namespace Ferry.Battle
         public int Attack, Wait, Index;
     }
 
-    public enum Sight { Shot, Hit, Critical, Parry, Fall, Bite, Heal, Shield, Skill, Boon, Appear, Warn, Blow, Phase, Resonance, Knock, Mark, Burn }
+    public enum Sight { Shot, Hit, Critical, Parry, Fall, Bite, Heal, Shield, Skill, Boon, Appear, Warn, Blow, Phase, Resonance, Knock, Mark, Burn, Revive }
 
     // Something the screen may show. The rules never read it back.
     public readonly struct Happening

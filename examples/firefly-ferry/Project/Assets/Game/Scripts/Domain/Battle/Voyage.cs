@@ -8,11 +8,12 @@ namespace Ferry.Battle
 {
     // One crossing. The ferry moves between three lanes; its lamp strikes the first mist of its lane, the crew strike in their own ways, fallen mist gives
     // experience for boons and light for skills. Won when every wave is gone, lost when the hull is.
-    // Inputs: "lane" 0..2, "skill" 0..2 (place in the crew), "boon" 0..2 (place in the offer). While an offer is open the battle stands still.
+    // Inputs: "lane" 0..2, "skill" 0..2 (place in the crew), "boon" 0..2 (place in the offer), "revive" 1 or 0 (go on or give up after the hull is gone, when the
+    // account brings "revives"). While an offer is open or the ferry is down the battle stands still.
     public sealed class Voyage : IBattle
     {
         public const int Lanes = 3, Far = 100000, BossStop = 52000, Second = 20;
-        const int WarningTicks = 36, EliteHealth = 320, BurnTicks = 60, HasteReach = 30000;
+        const int WarningTicks = 36, EliteHealth = 320, BurnTicks = 60, HasteReach = 30000, ReviveHull = 50, RevivePush = 45000;
 
         readonly GameTables tables; readonly BattleTable rules; readonly BattleRandom random; readonly BattleTrace trace;
         readonly BattleStats stats; readonly LevelRecord level; readonly int baseHull;
@@ -22,7 +23,7 @@ namespace Ferry.Battle
         readonly int[] tags = new int[4];
         readonly List<MistUnit> mists = new List<MistUnit>();
         readonly List<Happening> now = new List<Happening>();
-        int time, next, ids, lampWait, moveLeft, light, lightWait, experience, wanted, taken, pendingOffers, defeated, bosses, skills, wave;
+        int time, next, ids, lampWait, moveLeft, light, lightWait, experience, wanted, taken, pendingOffers, defeated, bosses, skills, wave, revives;
         long damage;
 
         struct Arrival { public int At, Lane, Power, Bite; public bool Elite; public MistRecord Mist; }
@@ -33,6 +34,8 @@ namespace Ferry.Battle
         public IReadOnlyList<Happening> Now => now;                          // Of the last step only.
         public IReadOnlyDictionary<string, int> Boons => boons;
         public IReadOnlyList<BoonRecord> Offer { get; private set; }        // null: no choice is open.
+        public bool Down { get; private set; }                              // The hull is gone, but the ferry may go on.
+        public bool Revived { get; private set; }
         public BattleStats Stats => stats;
         public int Hull { get; private set; }
         public int HullFull { get; private set; }
@@ -70,6 +73,7 @@ namespace Ferry.Battle
             Hull = HullFull = stats.On(baseHull, Stat.hullMax);
             light = rules.EnergyStart * 100;
             wanted = rules.ExperienceFirst;
+            revives = level == null ? 0 : Loadout.Number(setup.Account["revives"]);
             if (level != null)
                 foreach (var one in level.Waves)
                     for (int i = 0; i < one.Count; i++)
@@ -90,7 +94,7 @@ namespace Ferry.Battle
         {
             now.Clear();
             foreach (var input in inputs) Take(input);
-            if (Offer != null) return;
+            if (Offer != null || Down || Outcome != BattleOutcome.Running) return;
             time++;
             if (IsEndless && time % (rules.Endless.Every * Second) == 1) NextEndlessWave();
             while (next < arrivals.Count && arrivals[next].At <= time) { var one = arrivals[next++]; Appear(one.Mist, one.Lane < 0 ? random.Stream("lane").Range(0, Lanes) : one.Lane, Far, one.Power, one.Bite, one.Elite); }
@@ -99,7 +103,8 @@ namespace Ferry.Battle
             Advance();
             Recover();
             mists.RemoveAll(one => !one.Alive);
-            if (Hull <= 0) Outcome = BattleOutcome.Loss;
+            if (Hull <= 0 && revives > 0) { revives--; Down = true; }
+            else if (Hull <= 0) Outcome = BattleOutcome.Loss;
             else if (!IsEndless && next == arrivals.Count && mists.Count == 0) Outcome = BattleOutcome.Win;
             else if (pendingOffers > 0) OpenOffer();
         }
@@ -107,10 +112,19 @@ namespace Ferry.Battle
         void Take(BattleInput input)
         {
             if (!int.TryParse(input.Argument, out int index) || index < 0) return;
+            if (Down) { if (input.Command == "revive") { Down = false; if (index == 1) Revive(); else Outcome = BattleOutcome.Loss; } return; }
             if (input.Command == "boon" && Offer != null && index < Offer.Count) { Choose(Offer[index]); return; }
             if (Offer != null) return;
             if (input.Command == "lane" && index < Lanes && index != Lane) { moveLeft = rules.LaneTicks * Math.Abs(index - Lane); Lane = index; trace.Event("lane", index); }
             if (input.Command == "skill" && index < Crew.Count && Light >= Cost(Crew[index])) UseSkill(Crew[index]);
+        }
+
+        // Half of the hull is back and the mist falls back; what was announced or close to the ferry must not end the second chance at once.
+        void Revive()
+        {
+            Revived = true; Hull = HullFull * ReviveHull / 100;
+            foreach (var one in mists) { if (one.IsBoss) { one.Boss.Warning = one.Boss.Lanes = 0; one.Boss.Rest = 2 * Second; } else one.Distance = Math.Min(Far, one.Distance + RevivePush); }
+            trace.Event("revive", Hull); now.Add(new Happening(Sight.Revive, 0, 0, Hull));
         }
 
         // ---- the ferry ----
@@ -429,7 +443,7 @@ namespace Ferry.Battle
             get
             {
                 int stars = 0;
-                if (Outcome == BattleOutcome.Win) foreach (int share in rules.Stars) if (Hull * 100 >= HullFull * share || stars == 0) stars++; else break;
+                if (Outcome == BattleOutcome.Win) foreach (int share in rules.Stars) if (stars == 0 || !Revived && Hull * 100 >= HullFull * share) stars++; else break;
                 return stars;
             }
         }

@@ -14,7 +14,8 @@
    "growth",
    "goals",
    "shop",
-   "rules"
+   "rules",
+   "store"
   ],
   "properties": {
    "crew": {
@@ -1284,6 +1285,151 @@
       }
      }
     }
+   },
+   "store": {
+    "type": "object",
+    "name": "StoreTable",
+    "required": [
+     "currency",
+     "products",
+     "ads"
+    ],
+    "properties": {
+     "currency": {
+      "type": "string"
+     },
+     "products": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "name": "ProductRecord",
+       "required": [
+        "id",
+        "picture",
+        "price",
+        "once",
+        "rewards",
+        "instead"
+       ],
+       "properties": {
+        "id": {
+         "type": "string"
+        },
+        "picture": {
+         "type": "string"
+        },
+        "price": {
+         "type": "integer",
+         "minimum": 1
+        },
+        "once": {
+         "type": "boolean"
+        },
+        "rewards": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "name": "Reward",
+          "required": [
+           "kind",
+           "count"
+          ],
+          "properties": {
+           "kind": {
+            "type": "enum",
+            "base": "string",
+            "name": "RewardKind",
+            "values": [
+             "coins",
+             "pearls",
+             "parts",
+             "tokens",
+             "gear"
+            ]
+           },
+           "id": {
+            "type": "string",
+            "default": {
+             "policy": "value",
+             "value": ""
+            }
+           },
+           "count": {
+            "type": "integer",
+            "minimum": 1
+           }
+          }
+         }
+        },
+        "instead": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "name": "Reward",
+          "required": [
+           "kind",
+           "count"
+          ],
+          "properties": {
+           "kind": {
+            "type": "enum",
+            "base": "string",
+            "name": "RewardKind",
+            "values": [
+             "coins",
+             "pearls",
+             "parts",
+             "tokens",
+             "gear"
+            ]
+           },
+           "id": {
+            "type": "string",
+            "default": {
+             "policy": "value",
+             "value": ""
+            }
+           },
+           "count": {
+            "type": "integer",
+            "minimum": 1
+           }
+          }
+         }
+        }
+       }
+      },
+      "minItems": 1
+     },
+     "ads": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "name": "AdRecord",
+       "required": [
+        "id",
+        "daily"
+       ],
+       "properties": {
+        "id": {
+         "type": "enum",
+         "base": "string",
+         "name": "AdId",
+         "values": [
+          "settle",
+          "idle",
+          "revive"
+         ]
+        },
+        "daily": {
+         "type": "integer",
+         "minimum": 0
+        }
+       }
+      },
+      "minItems": 1
+     }
+    }
    }
   }
  },
@@ -1326,6 +1472,11 @@
   {
    "name": "goods",
    "path": "shop.goods",
+   "id": "id"
+  },
+  {
+   "name": "products",
+   "path": "store.products",
    "id": "id"
   }
  ],

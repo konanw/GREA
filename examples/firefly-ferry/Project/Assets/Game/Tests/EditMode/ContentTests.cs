@@ -27,6 +27,7 @@ namespace Ferry.Tests
             foreach (var one in tables.All.Mists) Assert.IsTrue(Content.Picture((one.Trait == MistTrait.boss ? "Mists/boss-" : "Mists/") + one.Id), one.Id);
             foreach (var one in tables.All.Boons) Assert.IsTrue(Content.Picture("Boons/" + one.Icon), one.Id);
             foreach (var one in tables.All.Growth.Gear) Assert.IsTrue(Content.Picture("Gear/" + one.Id), one.Id);
+            foreach (var one in tables.All.Store.Products) Assert.IsTrue(Content.Picture("Icons/" + one.Picture), one.Id);
         }
 
         [Test]
@@ -35,7 +36,7 @@ namespace Ferry.Tests
             var zh = Labels("zh"); var en = Labels("en"); CollectionAssert.AreEquivalent(zh.Keys, en.Keys);
             foreach (var key in zh.Keys) CollectionAssert.AreEquivalent(Places(zh[key]), Places(en[key]), key);
             var needed = tables.All.Crew.SelectMany(one => new[] { "crew." + one.Id, "crew." + one.Id + ".about", "skill." + one.Id, "skill." + one.Id + ".about" }).Concat(tables.All.Mists.SelectMany(one => new[] { "mist." + one.Id, "mist." + one.Id + ".about" })).Concat(tables.All.Boons.Select(one => "boon." + one.Id)).Concat(tables.All.Growth.Gear.Select(one => "gear." + one.Id))
-                .Concat(tables.All.Shop.Goods.Where(one => one.Rewards[0].Kind != RewardKind.tokens).Select(one => "goods." + one.Id)).Concat(Names<Stat>("stat.")).Concat(Names<GoalKind>("goal.")).Concat(Names<BoonTag>("tag.")).Concat(Names<PartId>("part.")).Concat(Names<GearSlot>("slot.")).Concat(Names<CrewRole>("role.")).Concat(new[] { "reward.coins", "reward.pearls", "reward.parts", "reward.tokens" });
+                .Concat(tables.All.Shop.Goods.Where(one => one.Rewards[0].Kind != RewardKind.tokens).Select(one => "goods." + one.Id)).Concat(tables.All.Store.Products.Select(one => "product." + one.Id)).Concat(Names<TestAnswer>("channel.")).Concat(Names<Stat>("stat.")).Concat(Names<GoalKind>("goal.")).Concat(Names<BoonTag>("tag.")).Concat(Names<PartId>("part.")).Concat(Names<GearSlot>("slot.")).Concat(Names<CrewRole>("role.")).Concat(new[] { "reward.coins", "reward.pearls", "reward.parts", "reward.tokens" });
             CollectionAssert.IsEmpty(needed.Where(key => !zh.ContainsKey(key)));
             foreach (var window in Enum.GetNames(typeof(WindowName))) foreach (var label in Content.Window(window + "Window").GetComponentsInChildren<UiLabel>(true)) Assert.IsTrue(zh.ContainsKey(label.key), window + " " + label.key);
         }
@@ -70,6 +71,9 @@ namespace Ferry.Tests
             var codex = Window<CodexWindow>("Codex"); foreach (var one in tables.All.Mists) Fits(codex.detail.detail, app.T("mist." + one.Id + ".about")); foreach (var one in tables.All.Boons) Fits(codex.detail.detail, app.Effects(one.Effects));
             var row = Window<TasksWindow>("Tasks").row; foreach (var one in tables.All.Goals.Achievements) { Fits(row.title, app.T("goal." + one.Goal, App.Number(one.Count))); Fits(row.detail, string.Join("  ", one.Rewards.Select(reward => app.RewardName(reward) + "×" + reward.Count))); }
             Fits(Window<PrivacyWindow>("Privacy").transform.Find("Safe/Body/Text").GetComponent<Text>(), app.T("privacy.text")); Fits(Window<SettleWindow>("Settle").hint, app.T("settle.hint")); Fits(Window<PrepareWindow>("Prepare").hint, app.T("prepare.endless.hint", 99));
+            var product = Window<ShopWindow>("Shop").product; foreach (var one in tables.All.Store.Products) { Fits(product.title, app.T("product." + one.Id)); Fits(product.detail, one.Rewards.Count == 0 ? app.T("product." + one.Id + ".about") : string.Join("  ", one.Rewards.Select(reward => app.RewardName(reward) + "×" + App.Number(reward.Count)))); }
+            Fits(product.count, app.T("store.once")); foreach (var key in new[] { "store.paying", "store.waiting", "store.note" }) Fits(Window<ShopWindow>("Shop").waiting, app.T(key, 12)); Fits(Window<ReviveWindow>("Revive").transform.Find("Safe/Body/Text").GetComponent<Text>(), app.T("revive.text"));
+            Fits(Window<ChannelWindow>("Channel").transform.Find("Safe/Body/Note").GetComponent<Text>(), app.T("channel.note")); foreach (var one in Enum.GetNames(typeof(TestAnswer))) Fits(Window<ChannelWindow>("Channel").answer.GetComponentInChildren<Text>(), app.T("channel." + one));
             CollectionAssert.IsEmpty(cut);
         }
 

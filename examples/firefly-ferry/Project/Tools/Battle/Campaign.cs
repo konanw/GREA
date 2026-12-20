@@ -11,7 +11,7 @@ using Ferry.Player;
 using Grea.Game.Battle;
 
 // Plays the whole game from an empty account many times, with the same code as the game: battles by FerryPilot, money spent by a simple plan.
-// It shows with what strength players reach each level and how often they win there. Not part of the Unity project; campaign.py compiles it.
+// It shows with what strength players reach each level and how often they win there; "ads" watches every advertisement, "pack" buys the starter crate. Not part of the Unity project; campaign.py compiles it.
 static class Campaign
 {
     sealed class Memory : IPlayerStore { public PlayerState Load() => null; public void Save(PlayerState state) { } }
@@ -23,7 +23,7 @@ static class Campaign
 
     static void Main(string[] args)
     {
-        string folder = args[0]; int players = int.Parse(args[1]); bool spend = args[2] == "spend";
+        string folder = args[0]; int players = int.Parse(args[1]); bool spend = args[2] != "save", ads = args[2].Contains("ads"), pack = args[2].Contains("pack");
         var tables = new GameTables(GameTables.Names.ToDictionary(name => name, name => File.ReadAllText(Path.Combine(folder, name + ".json"))));
         var sums = Enumerable.Range(0, tables.LastLevel).Select(_ => new Sums()).ToArray();
         var gate = new object(); int done = 0;
@@ -32,6 +32,7 @@ static class Campaign
             var clock = new Clock { Seconds = 1700000000 + player * 7919L };
             var session = new GameSession(tables, new Memory(), clock, Copy);
             session.Signin();
+            if (pack) session.Deliver("order-1", "pack.starter");
             for (int level = 1, tries = 0; level <= tables.LastLevel && tries < 60;)
             {
                 if (spend) Spend(session);
@@ -43,13 +44,14 @@ static class Campaign
                     if (sum.Accounts.Count < 5) sum.Accounts.Add(JsonSerializer.Serialize(new { crew = state.lineup.Select(id => new { id, level = state.Crew(id).level, star = state.Crew(id).star }),
                         parts = new { state.lamp, state.hull, state.deck }, gear = state.worn.Select(id => new { id, level = state.Gear(id).level }) }));
                 }
-                var battle = session.StartBattle(level);
+                var battle = session.StartBattle(level, ads);
                 var pilot = session.Game.Pilot(battle.Setup);
-                do pilot.Decide(battle.Battle, battle.Tick + 1, battle.Input); while (battle.Step() && battle.Tick < 6000);
+                do { if (((Voyage)battle.Battle).Down) session.Revive(battle); else pilot.Decide(battle.Battle, battle.Tick + 1, battle.Input); } while (battle.Step() && battle.Tick < 6000);
                 if (battle.Outcome == BattleOutcome.Running) throw new InvalidOperationException("Level " + level + " does not end");
                 var result = session.Settle(battle);
+                if (ads && result.Coins > 0 && session.AdsLeft(AdId.settle) > 0) session.DoubleCoins(result);
                 clock.Seconds += battle.Tick / 20 + 45;
-                Collect(session);
+                Collect(session, ads);
                 lock (gate) { var sum = sums[level - 1]; sum.Tries++; sum.Seconds += battle.Tick / 20; if (result.Won) { sum.Wins++; if (tries == 0) sum.FirstWins++; } }
                 if (result.Won) { if (level == tables.LastLevel) lock (gate) done++; level++; tries = 0; } else tries++;
             }
@@ -68,12 +70,12 @@ static class Campaign
         for (int place = 0; place < 3; place++) if (session.State.Crew(plan[place]) != null && session.State.lineup[place] != plan[place]) session.Assign(place, plan[place]);
     }
 
-    static void Collect(GameSession session)
+    static void Collect(GameSession session, bool ads)
     {
         foreach (var task in session.Tables.All.Goals.Daily) if (session.DailyReady(task)) session.TakeDaily(task.Id);
         for (int i = 0; i < session.Tables.All.Goals.Chests.Count; i++) if (session.ChestReady(i)) session.TakeChest(i);
         foreach (var goal in session.Tables.All.Goals.Achievements) if (session.GoalReady(goal)) session.TakeAchievement(goal.Id);
-        if (session.IdleCoins >= 20) session.TakeIdle();
+        if (session.IdleCoins >= 20) session.TakeIdle(ads && session.AdsLeft(AdId.idle) > 0);
     }
 
     // Always the cheapest useful step.

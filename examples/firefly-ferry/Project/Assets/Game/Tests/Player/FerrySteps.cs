@@ -31,7 +31,8 @@ namespace Ferry.Tests
 
         // ---- windows ----
 
-        public override GameObject ResolveRoot(string name) => Windows().FirstOrDefault(one => one.name.StartsWith(name + "_", StringComparison.Ordinal) && one.name.EndsWith("_OPEN", StringComparison.Ordinal));
+        // "Toast" is the short message while it is seen.
+        public override GameObject ResolveRoot(string name) => name == "Toast" ? (App != null && App.Toast.group.alpha > .3f ? App.Toast.gameObject : null) : Windows().FirstOrDefault(one => one.name.StartsWith(name + "_", StringComparison.Ordinal) && one.name.EndsWith("_OPEN", StringComparison.Ordinal));
 
         IEnumerable<GameObject> Windows()
         {
@@ -80,7 +81,7 @@ namespace Ferry.Tests
         {
             "level" => State.LevelsWon, "coins" => State.coins, "parts" => State.parts, "pearls" => State.pearls, "lamp" => State.lamp, "hull" => State.hull, "deck" => State.deck, "crew" => State.crew.Count, "gear" => State.gear.Count,
             "stars" => State.StarsTotal, "battles" => State.battles, "signin" => State.signinDays, "achievements" => State.achievements.Count, "endless" => State.endlessBest, "crewLevels" => State.crew.Sum(one => one.level), "daily" => State.daily.claimed.Count,
-            "bought" => State.shop.bought.Sum(), "worn" => State.worn.Count, _ => throw new ArgumentException("player has no " + name),
+            "bought" => State.shop.bought.Sum(), "orders" => State.receipts.Count, "owned" => State.owned.Count, "waiting" => App.Offers.Store.Waiting, "ads" => State.daily.ads.Sum(one => one.count), "worn" => State.worn.Count, _ => throw new ArgumentException("player has no " + name),
         };
 
         public override string ProgressToken() => App == null ? "" : State.battles + "/" + State.LevelsWon + "/" + State.coins + "/" + State.crew.Sum(one => one.level) + "/" + Battle?.Battle?.Tick / 100;
@@ -91,6 +92,7 @@ namespace Ferry.Tests
 
         static BattleWindow Battle => UnityEngine.Object.FindFirstObjectByType<BattleWindow>();
         int lastTick = -100;
+        static readonly bool Astray = Environment.GetEnvironmentVariable("FERRY_PILOT") == "astray";   // Steers where no mist is and uses no skill: loses.
 
         // Steers and uses skills like the pilot of the simulation, but through the methods the buttons call; boons and menus are clicked by the scenario.
         void Pilot(BattleWindow window)
@@ -99,6 +101,7 @@ namespace Ferry.Tests
             if (tick < lastTick) lastTick = -100;
             if (tick - lastTick < 10) return;
             lastTick = tick;
+            if (Astray) { window.Steer(Enumerable.Range(0, 3).OrderBy(lane => window.Voyage.Mists.Count(one => one.Alive && one.Lane == lane)).First()); return; }
             new Ferry.Battle.FerryPilot().Decide(window.Voyage, tick / 10 * 10, (command, argument) => { if (command == "lane") window.Steer(int.Parse(argument)); else if (command == "skill") window.UseSkill(int.Parse(argument)); });
         }
 
@@ -109,6 +112,8 @@ namespace Ferry.Tests
                 case "level-at-least": return State != null && State.LevelsWon >= Convert.ToInt32(args["level"]);
                 case "best-boon": var offer = Battle?.Battle != null ? Battle.Voyage.Offer : null; return offer != null && Ferry.Battle.FerryPilot.Pick(Battle.Voyage) == Convert.ToInt32(args["card"]);
                 case "endless-at-least": return State != null && State.endlessBest >= Convert.ToInt32(args["wave"]);
+                case "ads-watched": return State != null && args.All(one => (State.daily.ads.Find(ad => ad.id == one.Key)?.count ?? 0) >= Convert.ToInt32(one.Value));
+                case "no-ads-yet": return State != null && State.daily.ads.Count == 0;
                 case "no-endless-yet": return State != null && State.endlessBest == 0;
                 default: return null;
             }

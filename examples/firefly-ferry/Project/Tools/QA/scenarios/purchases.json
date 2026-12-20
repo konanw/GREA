@@ -1,0 +1,27 @@
+{
+  "id": "purchases",
+  "phase": "operate",
+  "startupWait": 40,
+  "steps": [
+    {"root": "HomeWindow", "label": "第 1 期的存档打开后，进度都在", "player": {"level": 6, "coins": 870, "pearls": 145, "lamp": 2, "stars": 15, "crew": 6, "orders": 0}, "captureViewport": true},
+    {"root": "HomeWindow", "label": "集市", "click": "ShopButton", "observe": "ShopWindow", "visible": ["Goods1", "StoreTab"], "captureViewport": true},
+    {"root": "ShopWindow", "label": "珍品页", "click": "StoreTab", "visible": ["Product1", "Product5"], "text": ["启航礼包", "¥6", "¥18", "¥60"], "captureViewport": true},
+    {"root": "ShopWindow", "label": "点购买，测试渠道问怎样付款", "click": "Product3/BuyButton", "observe": "ChannelWindow", "visible": ["Answer5"], "text": ["一把夜珠"], "captureViewport": true},
+    {"root": "ChannelWindow", "label": "取消付款", "click": "Answer4", "observe": "Toast", "text": ["已取消，没有扣款"], "player": {"pearls": 145, "orders": 0, "waiting": 0}},
+    {"root": "ShopWindow", "label": "渠道不可用", "click": "Product3/BuyButton", "platform": {"results": {"payment.pay": ["unavailable"]}}, "observe": "Toast", "text": ["现在不能购买"], "player": {"orders": 0, "waiting": 0}},
+    {"root": "ShopWindow", "label": "断网，连单也下不了", "click": "Product3/BuyButton", "platform": {"network": "offline"}, "observe": "Toast", "text": ["网络不通，没有扣款"], "assertSeconds": 12, "player": {"orders": 0, "waiting": 0}, "captureViewport": true},
+    {"root": "ShopWindow", "label": "网络恢复；下单的应答丢了一次，仍然只有一笔订单", "click": "Product1/BuyButton", "platform": {"network": "online", "results": {"orders.create": ["lostReply"], "payment.pay": ["ok"]}}, "observe": "RewardWindow", "assertSeconds": 12, "player": {"coins": 2070, "pearls": 225, "parts": 32, "orders": 1, "owned": 1}, "captureViewport": true},
+    {"root": "RewardWindow", "label": "收下", "click": "OkButton", "waitClosed": true},
+    {"root": "ShopWindow", "label": "礼包只能买一次", "text": ["已拥有"], "captureViewport": true},
+    {"root": "ShopWindow", "label": "付款一直没有结果", "click": "Product3/BuyButton", "platform": {"results": {"payment.pay": ["timeout"], "orders.query": ["pending", "pending", "pending", "pending"]}}, "observe": "Toast", "assertSeconds": 15, "text": ["付款结果还在确认"], "player": {"pearls": 225, "orders": 1, "waiting": 1}},
+    {"root": "ShopWindow", "label": "页面提示有一笔待确认", "text": ["有 1 笔付款还在确认"], "captureViewport": true},
+    {"root": "ShopWindow", "label": "点查询，服务端说已付款", "click": "Store/CheckButton", "platform": {"results": {"orders.query": ["granted"]}}, "observe": "RewardWindow", "assertSeconds": 10, "player": {"pearls": 285, "orders": 2, "waiting": 0}},
+    {"root": "RewardWindow", "label": "收下", "click": "OkButton", "waitClosed": true},
+    {"root": "ShopWindow", "label": "再买一次", "click": "Product3/BuyButton", "observe": "ChannelWindow"},
+    {"root": "ChannelWindow", "label": "同一笔订单付了两次，只到账一次", "click": "Answer2", "observe": "RewardWindow", "assertSeconds": 10, "player": {"pearls": 345, "orders": 3}},
+    {"root": "RewardWindow", "label": "收下", "click": "OkButton", "waitClosed": true},
+    {"root": "ShopWindow", "label": "免广告船票", "click": "Product2/BuyButton", "platform": {"results": {"payment.pay": ["ok"]}}, "observe": "Toast", "assertSeconds": 10, "text": ["免广告船票已生效"], "player": {"orders": 4, "owned": 2}, "captureViewport": true},
+    {"root": "ShopWindow", "label": "付款成功后马上断网", "click": "Product4/BuyButton", "platform": {"results": {"payment.pay": [{"status": "ok", "network": "offline"}]}}, "observe": "Toast", "assertSeconds": 15, "text": ["付款结果还在确认"], "player": {"pearls": 345, "orders": 4, "waiting": 1}},
+    {"root": "ShopWindow", "label": "断网时查询，仍然待确认", "click": "Store/CheckButton", "observe": "Toast", "text": ["付款结果还在确认"], "player": {"pearls": 345, "waiting": 1}, "captureViewport": true}
+  ]
+}

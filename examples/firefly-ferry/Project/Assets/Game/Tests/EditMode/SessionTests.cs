@@ -111,6 +111,14 @@ namespace Ferry.Tests
         }
 
         [Test]
+        public void A_save_of_the_first_release_goes_on()
+        {
+            store.Saved = UnityEngine.JsonUtility.FromJson<PlayerState>(File.ReadAllText("Tools/QA/saves/phase-1.json")); Assert.AreEqual(1, store.Saved.version);
+            var session = Open(); Assert.AreEqual(2, store.Saved.version); Assert.AreEqual((6, 870L, 145L, 6), (session.State.LevelsWon, session.State.coins, session.State.pearls, session.State.crew.Count)); Assert.IsEmpty(session.State.receipts); Assert.AreEqual(5, session.AdsLeft(AdId.settle));
+            store.Saved.version = PlayerState.CurrentVersion + 1; Assert.Throws<InvalidOperationException>(() => Open());
+        }
+
+        [Test]
         public void The_save_file_reads_back_and_a_broken_one_is_left_alone()
         {
             var root = Path.Combine(Path.GetTempPath(), "ferry-" + Guid.NewGuid().ToString("N"));

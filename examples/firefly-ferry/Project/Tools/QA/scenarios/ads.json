@@ -1,0 +1,15 @@
+{
+  "id": "ads",
+  "phase": "operate",
+  "startupWait": 40,
+  "steps": [
+    {"root": "HomeWindow", "label": "渡资", "click": "IdleButton", "observe": "IdleWindow", "visible": ["DoubleButton", "DoubleButton/AdMark"], "text": ["翻倍收取", "今日还剩 3 次"], "captureViewport": true},
+    {"root": "IdleWindow", "label": "测试渠道问怎样结束广告", "click": "DoubleButton", "observe": "ChannelWindow", "visible": ["Answer4"], "captureViewport": true},
+    {"root": "ChannelWindow", "label": "提前关闭", "click": "Answer2", "observe": "Toast", "text": ["没有看完"], "player": {"coins": 870, "ads": 0}},
+    {"root": "IdleWindow", "label": "没有广告", "click": "DoubleButton", "platform": {"results": {"ads.show": [{"status": "unavailable", "error": "noFill"}]}}, "observe": "Toast", "text": ["暂时没有广告"], "player": {"coins": 870, "ads": 0}},
+    {"root": "IdleWindow", "label": "广告没有响应", "click": "DoubleButton", "platform": {"results": {"ads.show": ["timeout"]}}, "observe": "Toast", "text": ["广告没有响应"], "player": {"coins": 870, "ads": 0}},
+    {"root": "IdleWindow", "label": "断网", "click": "DoubleButton", "platform": {"network": "offline"}, "observe": "Toast", "text": ["网络不通"], "player": {"coins": 870, "ads": 0}, "captureViewport": true},
+    {"root": "IdleWindow", "label": "看完广告，渡资翻倍", "click": "DoubleButton", "platform": {"network": "online", "results": {"ads.show": ["ok"]}}, "waitClosed": true, "player": {"coins": 3078, "parts": 33, "ads": 1}},
+    {"root": "HomeWindow", "label": "回到主界面", "captureViewport": true}
+  ]
+}

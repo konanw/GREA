@@ -24,7 +24,7 @@ namespace Ferry.Gameplay
             Tables = tables; this.store = store; this.clock = clock; this.copy = copy;
             State = store.Load() ?? NewPlayer();
             if (State.version > PlayerState.CurrentVersion) throw new InvalidOperationException("The save is from a newer version of the game");
-            Do(() => { StartDay(); });
+            Do(() => { State.version = PlayerState.CurrentVersion; StartDay(); });
         }
 
         PlayerState NewPlayer()

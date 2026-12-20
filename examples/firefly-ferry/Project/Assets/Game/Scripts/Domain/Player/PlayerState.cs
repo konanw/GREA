@@ -7,7 +7,8 @@ namespace Ferry.Player
     [Serializable]
     public sealed class PlayerState
     {
-        public const int CurrentVersion = 1;
+        // 1: the first release. 2: purchases and advertisements; a game that knows only 1 would lose them, so it must not open the save.
+        public const int CurrentVersion = 2;
 
         public int version = CurrentVersion;
         public long coins, pearls, parts;
@@ -28,6 +29,8 @@ namespace Ferry.Player
         public List<string> seen = new List<string>();      // Tutorial steps, met mists and taken boons: "tip:lane", "mist:wisp", "boon:drop".
         public SettingsState settings = new SettingsState();
         public long battles;
+        public List<string> receipts = new List<string>();  // Orders whose goods this save already has.
+        public List<string> owned = new List<string>();     // Products that are bought once.
 
         public int LevelsWon => stars.Count;
         public OwnedCrew Crew(string id) => crew.Find(one => one.id == id);
@@ -42,7 +45,7 @@ namespace Ferry.Player
     [Serializable] public sealed class OwnedGear { public string id; public int level = 1; }
     [Serializable] public sealed class Tokens { public string id; public int count; }
     [Serializable] public sealed class Counter { public string id; public long count; }
-    [Serializable] public sealed class DailyState { public long day = -1; public List<Counter> counters = new List<Counter>(); public List<string> claimed = new List<string>(); public List<int> chests = new List<int>(); }
+    [Serializable] public sealed class DailyState { public long day = -1; public List<Counter> counters = new List<Counter>(); public List<string> claimed = new List<string>(); public List<int> chests = new List<int>(); public List<Counter> ads = new List<Counter>(); }
     [Serializable] public sealed class ShopState { public long day = -1; public List<string> goods = new List<string>(); public List<int> bought = new List<int>(); public int refreshes; }
     [Serializable] public sealed class SettingsState { public string language = ""; public float music = .7f, effects = .9f; public bool privacy; public int speed = 1; }
 }

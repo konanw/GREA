@@ -69,6 +69,7 @@ namespace Ferry.Presentation
                     case Sight.Bite: Bite(LaneX(one.Source), one.Value); break;
                     case Sight.Heal: if (one.Value > 3) Word(BoatPlace + new Vector2(0, 120), "+" + one.Value, new Color(.55f, 1, .6f)); Burst(BoatPlace, "spark", new Color(.55f, 1, .6f), 3, 80, 34); if (one.Value > 20) app.Sounds.Play("heal"); break;
                     case Sight.Shield: Ring(BoatPlace, Pale, 120, 260, .4f); app.Sounds.Play("shield"); break;
+                    case Sight.Revive: for (int i = 0; i < 3; i++) Spawn("ring", BoatPlace, BoatPlace, Amber, 100, 900 + i * 300, .6f + i * .2f); shake = .6f; app.Sounds.Play("heal"); break;
                     case Sight.Skill: Skill(one); break;
                     case Sight.Warn: warnLanes = one.Target; warnLeft = one.Value / 20f; app.Sounds.Play("warning"); break;
                     case Sight.Blow: Blow(one.Target); break;

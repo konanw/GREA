@@ -9,7 +9,7 @@ using UnityEngine.UI;
 
 namespace Ferry.Presentation
 {
-    public enum WindowName { Home = 1, Battle, Map, Prepare, Crew, Dock, Tasks, Signin, Codex, Shop, Settings, Boon, Pause, Settle, Reward, Idle, Privacy }
+    public enum WindowName { Home = 1, Battle, Map, Prepare, Crew, Dock, Tasks, Signin, Codex, Shop, Settings, Boon, Pause, Settle, Reward, Idle, Privacy, Revive, Channel }
 
     // A window of the game: a prefab with this component on its root, named after its WindowName. Subclasses fill Build (once), Refresh (on opening,
     // after every change of the account and after a change of language) and Closed.
@@ -91,7 +91,7 @@ namespace Ferry.Presentation
             Add(WindowName.Battle, WindowViewType.Screen, -1);
             foreach (var id in new[] { WindowName.Map, WindowName.Crew, WindowName.Dock }) Add(id, WindowViewType.Single, -1);
             foreach (var id in new[] { WindowName.Prepare, WindowName.Tasks, WindowName.Signin, WindowName.Codex, WindowName.Shop, WindowName.Settings }) Add(id, WindowViewType.Single, .72, true);
-            foreach (var id in new[] { WindowName.Boon, WindowName.Pause, WindowName.Settle, WindowName.Privacy }) Add(id, WindowViewType.Upon, .72);
+            foreach (var id in new[] { WindowName.Boon, WindowName.Pause, WindowName.Settle, WindowName.Privacy, WindowName.Revive, WindowName.Channel }) Add(id, WindowViewType.Upon, .72);
             foreach (var id in new[] { WindowName.Reward, WindowName.Idle }) Add(id, WindowViewType.Upon, .78, true);
             return windows;
         }

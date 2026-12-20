@@ -15,7 +15,7 @@ namespace Ferry.Presentation
     // What every window may use. Bootstrap makes one and hands it to the windows; there is no static instance.
     public sealed class App
     {
-        public GameSession Session; public IContent Content; public Localization Labels; public Sounds Sounds; public IPlatform Platform; public WindowNavigator Windows;
+        public GameSession Session; public IContent Content; public Localization Labels; public Sounds Sounds; public IPlatform Platform; public WindowNavigator Windows; public Offers Offers;
         public Toast Toast; public Guide Guide; public string Version = ""; public float BattleSpeed = 1;
 
         // ---- text ----
