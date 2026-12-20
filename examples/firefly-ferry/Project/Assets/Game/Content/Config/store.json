@@ -1,0 +1,15 @@
+{
+ "currency": "CNY",
+ "products": [
+  {"id": "pack.starter", "picture": "pack", "price": 600, "once": true, "rewards": [{"kind": "coins", "count": 1200}, {"kind": "pearls", "count": 80}, {"kind": "parts", "count": 15}], "instead": [{"kind": "pearls", "count": 100}]},
+  {"id": "ads.remove", "picture": "ticket", "price": 1800, "once": true, "rewards": [], "instead": [{"kind": "pearls", "count": 190}]},
+  {"id": "pearls.60", "picture": "pearls-1", "price": 600, "once": false, "rewards": [{"kind": "pearls", "count": 60}], "instead": []},
+  {"id": "pearls.330", "picture": "pearls-2", "price": 3000, "once": false, "rewards": [{"kind": "pearls", "count": 330}], "instead": []},
+  {"id": "pearls.700", "picture": "pearls-3", "price": 6000, "once": false, "rewards": [{"kind": "pearls", "count": 700}], "instead": []}
+ ],
+ "ads": [
+  {"id": "settle", "daily": 5},
+  {"id": "idle", "daily": 3},
+  {"id": "revive", "daily": 3}
+ ]
+}

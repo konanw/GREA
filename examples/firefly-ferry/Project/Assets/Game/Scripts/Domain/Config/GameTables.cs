@@ -9,7 +9,7 @@ namespace Ferry
     // The game's tables with lookups by id. Each table is a file of its own; joined they are the one document game.schema.json describes.
     public sealed class GameTables
     {
-        public static readonly IReadOnlyList<string> Names = new[] { "rules", "crew", "mists", "boons", "levels", "growth", "goals", "shop" };
+        public static readonly IReadOnlyList<string> Names = new[] { "rules", "crew", "mists", "boons", "levels", "growth", "goals", "shop", "store" };
 
         public GameConfig All { get; }
         public IReadOnlyDictionary<string, string> Texts { get; }
@@ -40,6 +40,8 @@ namespace Ferry
         public GearRecord Gear(string id) => Find(gear, id, "gear");
         public LevelRecord Level(int id) => Find(levels, id, "levels");
         public PartRecord Part(PartId id) => All.Growth.Parts.Find(one => one.Id == id) ?? throw new KeyNotFoundException("Part " + id);
+        public ProductRecord Product(string id) => All.Store.Products.Find(one => one.Id == id) ?? throw new KeyNotFoundException("Product " + id);
+        public int AdsADay(AdId id) => All.Store.Ads.Find(one => one.Id == id)?.Daily ?? 0;
         public int LastLevel => All.Levels.Count;
 
         static T Find<TKey, T>(Dictionary<TKey, T> table, TKey id, string name) =>

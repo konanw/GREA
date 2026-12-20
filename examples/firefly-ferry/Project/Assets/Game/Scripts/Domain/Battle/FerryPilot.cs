@@ -12,6 +12,7 @@ namespace Ferry.Battle
         {
             var state = (Voyage)battle;
             if (state.Offer != null) { input("boon", Pick(state).ToString()); return; }
+            if (state.Down) { input("revive", "1"); return; }
             if (tick % 10 != 0) return;
             int lane = Steer(state);
             if (lane != state.Lane) input("lane", lane.ToString());

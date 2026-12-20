@@ -11,7 +11,7 @@ namespace Ferry.Gameplay
     // What a finished battle brought.
     public sealed class Settlement
     {
-        public bool Won, First; public int Level, Stars, Wave, Defeated; public bool Best;
+        public bool Won, First; public int Level, Stars, Wave, Defeated; public bool Best, Doubled;
         public long Coins;
         public List<Reward> Rewards = new List<Reward>();
         public List<string> NewCrew = new List<string>();
@@ -26,7 +26,8 @@ namespace Ferry.Gameplay
         public bool EndlessOpen => State.LevelsWon >= 5;
         public int NextLevel => Math.Min(Tables.LastLevel, State.LevelsWon + 1);
 
-        public JsonObject Account()
+        // revive: the battle may go on once after the hull is gone; the endless crossing counts for the ranking and never does.
+        public JsonObject Account(bool revive = false)
         {
             object Pair(params (string key, object value)[] members)
             {
@@ -37,16 +38,16 @@ namespace Ferry.Gameplay
             var crew = new List<object>(); var gear = new List<object>();
             foreach (var id in State.lineup) { var one = State.Crew(id); crew.Add(Pair(("id", id), ("level", (double)one.level), ("star", (double)one.star))); }
             foreach (var id in State.worn) gear.Add(Pair(("id", id), ("level", (double)State.Gear(id).level)));
-            return (JsonObject)Pair(("crew", crew), ("parts", Pair(("lamp", (double)State.lamp), ("hull", (double)State.hull), ("deck", (double)State.deck))), ("gear", gear));
+            return (JsonObject)Pair(("crew", crew), ("parts", Pair(("lamp", (double)State.lamp), ("hull", (double)State.hull), ("deck", (double)State.deck))), ("gear", gear), ("revives", revive ? 1d : 0d));
         }
 
         // level 0 is the endless crossing. The seed follows from the number of battles, so a restarted game does not repeat or reroll one.
-        public BattleSession StartBattle(int level)
+        public BattleSession StartBattle(int level, bool revive = false)
         {
             if (level == 0 ? !EndlessOpen : !IsOpen(level)) throw new RefusedException("refused.level");
             Do(() => State.battles++);
             ulong seed = BattleRandom.Mix((ulong)State.battles * 1000003UL + (ulong)State.idleSince);
-            return new BattleSession(Game, new BattleSetup(level == 0 ? FerryGame.Endless : level.ToString(), Account(), seed));
+            return new BattleSession(Game, new BattleSetup(level == 0 ? FerryGame.Endless : level.ToString(), Account(revive && level > 0 && AdsLeft(AdId.revive) > 0), seed));
         }
 
         public Settlement Settle(BattleSession battle)

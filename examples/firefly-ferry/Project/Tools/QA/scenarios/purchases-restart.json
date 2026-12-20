@@ -1,0 +1,14 @@
+{
+  "id": "purchases-restart",
+  "phase": "operate",
+  "startupWait": 40,
+  "steps": [
+    {"root": "RewardWindow", "label": "重新打开后自动补发", "assertSeconds": 20, "player": {"pearls": 675, "orders": 5, "waiting": 0, "owned": 2}, "captureViewport": true},
+    {"root": "RewardWindow", "label": "收下", "click": "OkButton", "waitClosed": true},
+    {"root": "HomeWindow", "label": "收渡资：有船票，不看广告直接翻倍", "click": "IdleButton", "observe": "IdleWindow", "hidden": ["DoubleButton/AdMark"], "captureViewport": true},
+    {"root": "IdleWindow", "label": "翻倍收取", "click": "DoubleButton", "waitClosed": true, "player": {"coins": 4278, "ads": 1}},
+    {"root": "HomeWindow", "label": "集市", "click": "ShopButton", "observe": "ShopWindow"},
+    {"root": "ShopWindow", "label": "珍品页", "click": "StoreTab", "visible": ["Product1"]},
+    {"root": "ShopWindow", "label": "再查一次，不会重复发放", "click": "Store/CheckButton", "observe": "Toast", "text": ["没有需要补发的订单"], "player": {"pearls": 675, "orders": 5}}
+  ]
+}

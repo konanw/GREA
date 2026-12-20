@@ -14,7 +14,7 @@ namespace Ferry.Presentation
     {
         public RiverView river; public Button[] lanes, skills; public Image[] skillPictures, skillShades, skillGlows; public Text[] skillCosts; public Image[] lights;
         public UiBar progress, hull, shield, experience, bossBar; public Text title, far, hullText, boonCount, bossName, banner; public CanvasGroup bannerGroup; public Button pause, speed; public Text speedText; public GameObject bossBox; public RectTransform ferryMark;
-        float waiting; bool closing, offered; int level; float ended;
+        float waiting; bool closing, offered, fallen; int level; float ended;
 
         public BattleSession Battle { get; private set; }
         public Voyage Voyage => (Voyage)Battle.Battle;
@@ -36,8 +36,8 @@ namespace Ferry.Presentation
         public void Begin(int number)
         {
             level = number;
-            Battle = App.Session.StartBattle(number);
-            waiting = ended = 0; Paused = closing = offered = false;
+            Battle = App.Session.StartBattle(number, App.Offers.Has(AdId.revive));
+            waiting = ended = 0; Paused = closing = offered = fallen = false;
             bannerGroup.alpha = 0; bossBox.SetActive(false);
             river.Begin(App, Voyage, number == 0 ? 2 : App.Session.Tables.Level(number).Chapter);
             for (int i = 0; i < skills.Length; i++) skillPictures[i].sprite = App.Content.Picture("Crew/" + Voyage.Crew[i].Record.Id);
@@ -54,7 +54,7 @@ namespace Ferry.Presentation
 
         public void Steer(int lane)
         {
-            if (Battle == null || Battle.Outcome != BattleOutcome.Running || Voyage.Offer != null) return;
+            if (Battle == null || Battle.Outcome != BattleOutcome.Running || Voyage.Offer != null || Voyage.Down) return;
             if (lane != Voyage.Lane) App.Sounds.Play("lane");
             Battle.Input("lane", lane.ToString());
             if (!App.Session.State.Seen("tip:lane")) { App.Guide.Hide(); App.Session.See("tip:lane"); }
@@ -62,7 +62,7 @@ namespace Ferry.Presentation
 
         public void UseSkill(int place)
         {
-            if (Battle == null || Battle.Outcome != BattleOutcome.Running || Voyage.Offer != null) return;
+            if (Battle == null || Battle.Outcome != BattleOutcome.Running || Voyage.Offer != null || Voyage.Down) return;
             if (Voyage.Light < Voyage.Cost(Voyage.Crew[place])) { App.Sounds.Play("refuse"); return; }
             Battle.Input("skill", place.ToString());
             Motion.Bump((RectTransform)skills[place].transform);
@@ -71,16 +71,20 @@ namespace Ferry.Presentation
 
         public void Choose(int index) { Battle.Input("boon", index.ToString()); offered = false; Step(); }
 
+        // The ferry is down and may go on once.
+        public void Revive() { App.Session.Revive(Battle); fallen = false; Step(); }
+        public void GiveUp() { Battle.Input("revive", "0"); fallen = false; Step(); }
+
         void Update()
         {
             if (Battle == null) return;
             float seconds = Mathf.Min(.1f, Time.unscaledDeltaTime), pace = 0;
-            if (!Paused && Voyage.Offer == null && Battle.Outcome == BattleOutcome.Running)
+            if (!Paused && Voyage.Offer == null && !Voyage.Down && Battle.Outcome == BattleOutcome.Running)
             {
                 pace = App.Session.State.settings.speed * App.BattleSpeed;
                 Tick?.Invoke(this);
                 waiting += seconds * pace * Battle.Game.TicksPerSecond;
-                for (; waiting >= 1 && Battle.Outcome == BattleOutcome.Running && Voyage.Offer == null; waiting--) Step();
+                for (; waiting >= 1 && Battle.Outcome == BattleOutcome.Running && Voyage.Offer == null && !Voyage.Down; waiting--) Step();
             }
             river.Frame(seconds, Battle.Outcome == BattleOutcome.Win ? 1.5f : Mathf.Min(pace, 3));
             Hud(true);
@@ -100,6 +104,7 @@ namespace Ferry.Presentation
                 if (one.Kind == Sight.Appear && App.Session.Tables.Mist(one.Name).Trait == MistTrait.boss) Banner(App.T("mist." + one.Name));
                 if (one.Kind == Sight.Bite) Motion.Bump((RectTransform)hull.transform, 1.06f);
             }
+            if (Voyage.Down && !fallen) { fallen = true; App.Sounds.Play("defeat"); App.Guide.Hide(); App.Open(WindowName.Revive, this); }
             if (Voyage.Offer != null && !offered) { offered = true; App.Sounds.Play("boon"); App.Open(WindowName.Boon, this); }
         }
 

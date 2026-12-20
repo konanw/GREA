@@ -14,7 +14,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / 'src'))
 from grea.development.configuration_v3 import generate, validate  # noqa: E402  (grea config schema-validate, schema-generate)
 
-TABLES = ('rules', 'crew', 'mists', 'boons', 'levels', 'growth', 'goals', 'shop')
+TABLES = ('rules', 'crew', 'mists', 'boons', 'levels', 'growth', 'goals', 'shop', 'store')
 
 
 def joined(project):

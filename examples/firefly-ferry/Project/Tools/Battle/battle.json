@@ -13,7 +13,8 @@
   "levels": "Assets/Game/Content/Config/levels.json",
   "growth": "Assets/Game/Content/Config/growth.json",
   "goals": "Assets/Game/Content/Config/goals.json",
-  "shop": "Assets/Game/Content/Config/shop.json"
+  "shop": "Assets/Game/Content/Config/shop.json",
+  "store": "Assets/Game/Content/Config/store.json"
  },
  "profiles": {
   "不升级": {

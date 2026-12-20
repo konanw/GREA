@@ -12,9 +12,10 @@
       {"id": "boon-1", "when": {"root": "BoonWindow", "check": "best-boon", "args": {"card": 0}}, "do": {"root": "BoonWindow", "click": "Card1"}, "waitAfter": 0.1, "capture": "boon"},
       {"id": "boon-2", "when": {"root": "BoonWindow", "check": "best-boon", "args": {"card": 1}}, "do": {"root": "BoonWindow", "click": "Card2"}, "waitAfter": 0.1},
       {"id": "boon-3", "when": {"root": "BoonWindow", "check": "best-boon", "args": {"card": 2}}, "do": {"root": "BoonWindow", "click": "Card3"}, "waitAfter": 0.1},
+      {"id": "no-second-chance", "when": {"root": "ReviveWindow"}, "do": {"root": "ReviveWindow", "click": "NoButton"}, "waitAfter": 0.2},
       {"id": "settled", "when": {"root": "SettleWindow"}, "holdFor": 0.6, "do": {"root": "SettleWindow", "click": "HomeButton"}, "capture": "settle", "captureEach": true, "waitAfter": 0.3},
       {"id": "reward", "when": {"root": "RewardWindow"}, "do": {"root": "RewardWindow", "click": "OkButton"}, "waitAfter": 0.2},
-      {"id": "battle", "when": {"root": "BattleWindow", "notRoot": ["BoonWindow", "SettleWindow"]}}
+      {"id": "battle", "when": {"root": "BattleWindow", "notRoot": ["BoonWindow", "ReviveWindow", "SettleWindow"]}}
     ],
     "flows": [
       {"id": "ten-levels", "kind": "levels", "target": 10, "maxSeconds": 880}

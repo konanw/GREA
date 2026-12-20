@@ -55,6 +55,15 @@ def test_players_who_upgrade_finish_the_game_and_the_levels_get_harder(sdk):
     assert all(25 <= row["seconds"] <= 150 for row in result["levels"]), result["levels"]
 
 
+def test_purchases_and_advertisements_leave_the_game_of_everybody_else_as_it_was(sdk):
+    """Nobody has to pay: these are the first-try shares of the first release, before there was anything to buy."""
+    play = script("campaign").play
+    first = lambda *extras: [row["firstTry"] for row in play(PROJECT, 400, extras=extras)["levels"]]
+    free = first()
+    assert free == [100, 100, 100, 94, 82.5, 91.5, 89.8, 84.5, 79.8, 77.5]
+    assert all(more >= less for extras in (("ads",), ("pack",)) for more, less in zip(first(*extras), free))
+
+
 def test_growth_is_needed(sdk):
     assert script("campaign").play(PROJECT, 12, spend=False)["finished"] == 0
 

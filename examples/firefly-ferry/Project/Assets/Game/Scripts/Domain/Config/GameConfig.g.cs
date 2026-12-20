@@ -280,6 +280,27 @@ namespace Ferry.Config
         }
     }
 
+    public enum AdId
+    {
+        settle,
+        idle,
+        revive,
+    }
+
+    static class AdIdReader
+    {
+        public static AdId Read(object value, string path)
+        {
+            switch (GameConfigReader.Text(value, path))
+            {
+                case "settle": return AdId.settle;
+                case "idle": return AdId.idle;
+                case "revive": return AdId.revive;
+                default: throw GameConfigReader.Error(path, "unknown value " + value);
+            }
+        }
+    }
+
     public sealed class GameConfig
     {
         public List<CrewRecord> Crew { get; private set; }
@@ -290,10 +311,11 @@ namespace Ferry.Config
         public GoalTable Goals { get; private set; }
         public ShopTable Shop { get; private set; }
         public BattleTable Rules { get; private set; }
+        public StoreTable Store { get; private set; }
 
         public static GameConfig Read(object value, string path)
         {
-            var item = GameConfigReader.Object(value, path, "crew", "mists", "boons", "levels", "growth", "goals", "shop", "rules");
+            var item = GameConfigReader.Object(value, path, "crew", "mists", "boons", "levels", "growth", "goals", "shop", "rules", "store");
             var result = new GameConfig();
             result.Crew = GameConfigReader.List(GameConfigReader.Need(item, "crew", path), path + "/" + "crew", CrewRecord.Read);
             result.Mists = GameConfigReader.List(GameConfigReader.Need(item, "mists", path), path + "/" + "mists", MistRecord.Read);
@@ -303,6 +325,7 @@ namespace Ferry.Config
             result.Goals = GoalTable.Read(GameConfigReader.Need(item, "goals", path), path + "/" + "goals");
             result.Shop = ShopTable.Read(GameConfigReader.Need(item, "shop", path), path + "/" + "shop");
             result.Rules = BattleTable.Read(GameConfigReader.Need(item, "rules", path), path + "/" + "rules");
+            result.Store = StoreTable.Read(GameConfigReader.Need(item, "store", path), path + "/" + "store");
             return result;
         }
 
@@ -818,6 +841,61 @@ namespace Ferry.Config
             result.Pool = GameConfigReader.List(GameConfigReader.Need(item, "pool", path), path + "/" + "pool", GameConfigReader.Text);
             result.Bosses = GameConfigReader.List(GameConfigReader.Need(item, "bosses", path), path + "/" + "bosses", GameConfigReader.Text);
             result.Count = GameConfigReader.Int(GameConfigReader.Need(item, "count", path), path + "/" + "count");
+            return result;
+        }
+    }
+
+    public sealed class StoreTable
+    {
+        public string Currency { get; private set; }
+        public List<ProductRecord> Products { get; private set; }
+        public List<AdRecord> Ads { get; private set; }
+
+        public static StoreTable Read(object value, string path)
+        {
+            var item = GameConfigReader.Object(value, path, "currency", "products", "ads");
+            var result = new StoreTable();
+            result.Currency = GameConfigReader.Text(GameConfigReader.Need(item, "currency", path), path + "/" + "currency");
+            result.Products = GameConfigReader.List(GameConfigReader.Need(item, "products", path), path + "/" + "products", ProductRecord.Read);
+            result.Ads = GameConfigReader.List(GameConfigReader.Need(item, "ads", path), path + "/" + "ads", AdRecord.Read);
+            return result;
+        }
+    }
+
+    public sealed class ProductRecord
+    {
+        public string Id { get; private set; }
+        public string Picture { get; private set; }
+        public int Price { get; private set; }
+        public bool Once { get; private set; }
+        public List<Reward> Rewards { get; private set; }
+        public List<Reward> Instead { get; private set; }
+
+        public static ProductRecord Read(object value, string path)
+        {
+            var item = GameConfigReader.Object(value, path, "id", "picture", "price", "once", "rewards", "instead");
+            var result = new ProductRecord();
+            result.Id = GameConfigReader.Text(GameConfigReader.Need(item, "id", path), path + "/" + "id");
+            result.Picture = GameConfigReader.Text(GameConfigReader.Need(item, "picture", path), path + "/" + "picture");
+            result.Price = GameConfigReader.Int(GameConfigReader.Need(item, "price", path), path + "/" + "price");
+            result.Once = GameConfigReader.Flag(GameConfigReader.Need(item, "once", path), path + "/" + "once");
+            result.Rewards = GameConfigReader.List(GameConfigReader.Need(item, "rewards", path), path + "/" + "rewards", Reward.Read);
+            result.Instead = GameConfigReader.List(GameConfigReader.Need(item, "instead", path), path + "/" + "instead", Reward.Read);
+            return result;
+        }
+    }
+
+    public sealed class AdRecord
+    {
+        public AdId Id { get; private set; }
+        public int Daily { get; private set; }
+
+        public static AdRecord Read(object value, string path)
+        {
+            var item = GameConfigReader.Object(value, path, "id", "daily");
+            var result = new AdRecord();
+            result.Id = AdIdReader.Read(GameConfigReader.Need(item, "id", path), path + "/" + "id");
+            result.Daily = GameConfigReader.Int(GameConfigReader.Need(item, "daily", path), path + "/" + "daily");
             return result;
         }
     }

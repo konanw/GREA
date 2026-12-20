@@ -19,7 +19,7 @@ ROOT = HERE.parents[2]
 IMAGES = HERE.parent / 'Project/Assets/Game/Content/Images'
 # Folder and longest side of the pictures of each sheet.
 PLACES = {'logo': ('Logo', 620), 'boat': ('Battle', 420), 'mists': ('Mists', 256), 'boss': ('Mists', 460), 'icons-items': ('Icons', 144), 'icons-skills': ('Skills', 144),
-          'icons-boons': ('Boons', 144), 'icons-gear': ('Gear', 168), 'icons-controls': ('Controls', 112), 'ui-kit': ('Ui', 0)}
+          'icons-boons': ('Boons', 144), 'icons-gear': ('Gear', 168), 'icons-controls': ('Controls', 112), 'icons-store': ('Icons', 168), 'ui-kit': ('Ui', 0)}
 
 
 def keyed(image):
@@ -124,6 +124,7 @@ def soft():
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--raw', required=True, type=Path)
+    parser.add_argument('--only', nargs='+', help='Names from prompts.json; the other pictures stay as they are')
     parser.add_argument('--pngquant', default=shutil.which('pngquant'))
     args = parser.parse_args()
     written = []
@@ -137,6 +138,8 @@ def main():
         written.append(path)
 
     for name, request in json.loads((HERE / 'prompts.json').read_text(encoding='utf-8'))['pictures'].items():
+        if args.only and name not in args.only:
+            continue
         raw = Image.open(args.raw / f'{name}.png')
         if name.startswith('bg-'):
             width = 800
@@ -159,11 +162,11 @@ def main():
             if title == 'star':
                 grey = piece.convert('LA').convert('RGBA')
                 save(folder, 'star-off.png', Image.merge('RGBA', [*(band.point(lambda value: value * 45 // 100) for band in grey.split()[:3]), piece.getchannel('A')]))
-    for name, image in shapes():
+    for name, image in shapes() if not args.only else ():
         save('Shapes', name + '.png', image)
 
     book = ROOT / 'scripts/self-made-images.json'
-    pinned = {key: value for key, value in json.loads(book.read_text(encoding='utf-8')).items() if not (key.startswith('examples/firefly-ferry/') and '/Images/' in key)}
+    pinned = {key: value for key, value in json.loads(book.read_text(encoding='utf-8')).items() if args.only or not (key.startswith('examples/firefly-ferry/') and '/Images/' in key)}
     pinned.update((path.relative_to(ROOT).as_posix(), hashlib.sha256(path.read_bytes()).hexdigest()) for path in written)
     book.write_text(json.dumps(dict(sorted(pinned.items())), indent=2) + '\n', encoding='utf-8', newline='\n')
     print(len(written), 'pictures', round(sum(path.stat().st_size for path in written) / 1e6, 1), 'MB')

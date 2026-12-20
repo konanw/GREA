@@ -171,6 +171,8 @@ MonoBehaviour:
     sprite: {fileID: 21300000, guid: 3bbc0bc5951b041739a0b8dab71919da, type: 3}
   - key: Icons/chest-3
     sprite: {fileID: 21300000, guid: 50b3f06204cf34f5fa8f08f12f17fc74, type: 3}
+  - key: Icons/cloud
+    sprite: {fileID: 21300000, guid: a9c9bd8ae67d14325b3d2b4f82f1af72, type: 3}
   - key: Icons/codex
     sprite: {fileID: 21300000, guid: 028902b92151d4d5c89d227f669cb808, type: 3}
   - key: Icons/coin
@@ -181,16 +183,26 @@ MonoBehaviour:
     sprite: {fileID: 21300000, guid: a6d5dc77671254e8089aa37140e3bae1, type: 3}
   - key: Icons/map
     sprite: {fileID: 21300000, guid: a30e0dd6e3147447dba3a2d6cccad631, type: 3}
+  - key: Icons/pack
+    sprite: {fileID: 21300000, guid: a2c454cad96b34e7d83921899730c527, type: 3}
   - key: Icons/parts
     sprite: {fileID: 21300000, guid: 38b7c178c8ebd4fcfb4aaa880ddb967d, type: 3}
   - key: Icons/pearl
     sprite: {fileID: 21300000, guid: 24f565027b3a24fbdaba1d959a88d00a, type: 3}
+  - key: Icons/pearls-1
+    sprite: {fileID: 21300000, guid: 96c01a4c018a341a6973592d989d8bc1, type: 3}
+  - key: Icons/pearls-2
+    sprite: {fileID: 21300000, guid: bcf6efa1508954908bdc01bd7c7e55e0, type: 3}
+  - key: Icons/pearls-3
+    sprite: {fileID: 21300000, guid: 55d8f198f0f324413a10d914ee5ac635, type: 3}
   - key: Icons/shop
     sprite: {fileID: 21300000, guid: a4b6a5f5076594e1c9b3890b2b306402, type: 3}
   - key: Icons/signin
     sprite: {fileID: 21300000, guid: 852e3b862ba434a26bd7328041e610b2, type: 3}
   - key: Icons/tasks
     sprite: {fileID: 21300000, guid: 6a3005febedf64c9f80a69c222981a60, type: 3}
+  - key: Icons/ticket
+    sprite: {fileID: 21300000, guid: 747224a5ef8d24cc0806638e89104c33, type: 3}
   - key: Icons/token
     sprite: {fileID: 21300000, guid: 73c642a9111274a8b8fbe2aab48dc608, type: 3}
   - key: Icons/trophy
@@ -320,12 +332,14 @@ MonoBehaviour:
   - {fileID: 4900000, guid: b9c9b8655d9da4d3d8551be0c03c07e1, type: 3}
   - {fileID: 4900000, guid: 1d43789aa14a949c480f38f7d065b96b, type: 3}
   - {fileID: 4900000, guid: cb1d5e3a15c5b48aaadcd7ab89301efa, type: 3}
+  - {fileID: 4900000, guid: acb42094fe62d4bcdb2c1eccdd6205c7, type: 3}
   labels:
   - {fileID: 4900000, guid: 18127fafc4fc94390adea058824b6cef, type: 3}
   - {fileID: 4900000, guid: 08f6924a382ff4e5fb3bb7da0bc3387f, type: 3}
   windows:
   - {fileID: 5449482246085661052, guid: 546a755721d6c427ab5217049a47a059, type: 3}
   - {fileID: 5131667799272974024, guid: 133481396f72444989ed4046b43d1469, type: 3}
+  - {fileID: 299168759878913565, guid: bddc03701263d44bb95153d56385ac50, type: 3}
   - {fileID: 4852105182940183896, guid: 1c46f007aa4b84fcdb05940eecfcce58, type: 3}
   - {fileID: 8682203227472212384, guid: 4bdb17f0ff6fa4011b7319658bf0475e, type: 3}
   - {fileID: 5624007371336212878, guid: 9fe76433e510849a0b272ada0db2c766, type: 3}
@@ -335,6 +349,7 @@ MonoBehaviour:
   - {fileID: 2162561660649220202, guid: 99d187b53c0484cdc99132c315a5d97d, type: 3}
   - {fileID: 6788005981303217257, guid: 75d7e7065517047248f01be63c81d903, type: 3}
   - {fileID: 2764591731621632633, guid: 4745b021b1a384defbb45f71d44ef728, type: 3}
+  - {fileID: 720625214183106392, guid: bd26b492cfe51469fb1f531adf6c3b85, type: 3}
   - {fileID: 3768039900554138484, guid: 79e1f5c8abf9f45e4a57037b4168a375, type: 3}
   - {fileID: 5100903293716211364, guid: 0752ce7190b8b4037bb009ecaf21c3e6, type: 3}
   - {fileID: 7427419558842581591, guid: 2428d468cd2854bc08cb254afd4f5317, type: 3}
