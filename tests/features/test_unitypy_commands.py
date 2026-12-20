@@ -19,6 +19,9 @@ COMMAND_MODULES = {
     "features/config/export_config_tables.py", "features/config/unity_data.py", "features/source/mono_layouts.py",
     "features/build/unity_67_files.py", "recovery/unity/unity_runtime_hosts.py", "recovery/unity/unity_visual_repair.py",
 }
+# Read by `analyze gameplay-evidence`, which asks for the managed environment itself once it knows that the package is Unity's;
+# tests/features/analyze/test_unitypy_environment.py runs it, and the flow that calls it, without UnityPy.
+ANALYSIS_READERS = {"features/analyze/unity_editions.py", "features/analyze/unity_textures.py"}
 BUNDLE_READERS = {f"recovery/unity/{name}.py" for name in (
     "unity_clip_paths", "unity_merged_curves", "unity_missing_references", "unity_shader_export", "unity_trimmed_sprites")}
 PROVIDER_WORKERS = {
@@ -37,7 +40,7 @@ def test_every_unitypy_import_has_an_environment_that_provides_it():
             names = [a.name for a in node.names] if isinstance(node, ast.Import) else [node.module or ""] if isinstance(node, ast.ImportFrom) else []
             if any(name.split(".")[0] == "UnityPy" for name in names):
                 found.add(path.relative_to(ROOT).as_posix())
-    assert found == COMMAND_MODULES | BUNDLE_READERS | PROVIDER_WORKERS
+    assert found == COMMAND_MODULES | ANALYSIS_READERS | BUNDLE_READERS | PROVIDER_WORKERS
 
 
 def test_declared_commands_exist():
