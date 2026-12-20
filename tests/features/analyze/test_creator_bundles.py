@@ -100,6 +100,18 @@ class CreatorBundles(Folder):
         audio = metric(document, "audio")
         self.assertEqual((audio["count"], audio["reason"]["code"]), (None, "COCOS_BUNDLES_NOT_COVERED"))
 
+    def test_texts_of_a_part_of_the_bundles(self):
+        source = self.package(bundleVers={"shop": "aaaaa"})
+        write(source, {"assets/main/config.json": self.config("main"),
+                       f"assets/main/import/c0/{UUIDS[0]}.json": samples._label_prefab()})
+        # The packs of two builds of a bundle whose config was not kept say nothing about its number of texts.
+        remote = self.cache({SERVER + f"remote/shop/import/0{index}/0{index}a{index}.1111{index}.json": samples._label_prefab("月卡")
+                             for index in range(2)})
+        self.assertEqual(metric(self.scan(source, remote), "text")["reason"]["code"], "COCOS_BUNDLES_NOT_COVERED")
+        write(source, {f"assets/main/import/c0/{UUIDS[0]}.json": samples._label_prefab("首充礼包")})
+        text = metric(self.scan(source, remote), "text")
+        self.assertEqual((text["count"], text["basis"]), (1, "estimate"))
+
     def test_another_version_stands_in_and_is_named(self):
         remote = self.cache({SERVER + "remote/shop/config.bbbbb.json": self.config("shop", paths={"0": ["a", 0], "1": ["b", 0]}),
                              SERVER + "remote/shop/config.ccccc.json": self.config("shop")})
