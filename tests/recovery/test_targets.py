@@ -88,6 +88,9 @@ class TargetTests(unittest.TestCase):
             raise
         with image:
             self.assertEqual(image.size,(4,4));self.assertEqual(image.getpixel((3,3)),(255,0,0,255))
+        # A package may keep the extension of another format; the header decides.
+        with open_texture(raw,'.pvr') as image:self.assertEqual(image.getpixel((3,3)),(255,0,0,255))
+        with self.assertRaises(OSError):open_texture(b'PVR\x03'+raw[4:],'.pvr')
         for invalid in (raw[:-1],b'bad',raw[:4]+b'\x00'+raw[5:]):
             with self.assertRaises(ParseError):open_texture(invalid,'.astc')
 

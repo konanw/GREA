@@ -94,6 +94,7 @@ namespace Grea
                 var animated=renderer.gameObject.AddComponent<SkeletonAnimation>();
                 animated.UpdateTiming=UpdateTiming.ManualUpdate;
             }
+            if (create && renderer && !renderer.GetComponent<CreatorSkeletonMesh>()) renderer.gameObject.AddComponent<CreatorSkeletonMesh>();
             if (create && playback && renderer) playback.SkeletonRenderer=renderer;
             return renderer;
         }

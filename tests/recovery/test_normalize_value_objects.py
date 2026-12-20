@@ -50,3 +50,12 @@ def test_horizontal_sprite_fill_preserves_amount_and_rejects_other_origins():
         assert is_horizontal_sprite_fill(component) and component['fillRange'] == value
     for change in ({'fillRange': 1.1}, {'fillStart': 0.5}, {'fillType': 2}, {'fillRange': True}):
         assert not is_horizontal_sprite_fill({**component, **change})
+
+
+def test_label_shadow_keeps_its_values_and_creator_defaults():
+    from grea.recovery.normalize import component_ir
+    fields = lambda **stored: component_ir('main', 2, dict(__type__='cc.LabelShadow', node={'__id__': 1}, **stored))[0]
+    plain, set_ = fields(), fields(_color=dict(r=1, g=2, b=3, a=4), _offset=dict(x=0, y=-3), _blur=0)
+    assert (plain['shadowColor'], plain['shadowOffset'], plain['shadowBlur']) == ([255] * 4, [2, 2], 2)
+    assert (set_['shadowColor'], set_['shadowOffset'], set_['shadowBlur']) == ([1, 2, 3, 4], [0, -3], 0)
+    assert not plain['supported']

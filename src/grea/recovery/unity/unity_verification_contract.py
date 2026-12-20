@@ -15,7 +15,7 @@ _RECONCILED_FAMILY_REQUIREMENTS={
     'LAYOUT_NOT_VERIFIED':{'layout'},
     'MISSING_OUTLINE_LABEL':{'same-node-label'},
 }
-_COMPONENT_ID=re.compile(r'^[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+(?:#[^\s]*)?$')
+_COMPONENT_ID=re.compile(r'^[A-Za-z0-9_.-]+:[A-Za-z0-9_.@-]+(?:#[^\s]*)?$')
 
 
 def _diagnostic_key(row):
@@ -136,7 +136,8 @@ def coverage_readback(readback,spine_readback=None):
         if (row.get('type')=='sp.Skeleton' and row.get('nativeType')=='NativeStaticSpineReference'
                 and row.get('status')=='retained' and row.get('representation')=='disabled-source-data-carrier'):
             row['coverageRole']='retained-carrier'
-    result['components']=[row for row in rows if row.get('status')=='native']
+    # An unsupported or missing component keeps its row, so that the two saved scopes can agree on it.
+    result['components']=[row for row in rows if row.get('status')in('native','unsupported','missing')]
     result['retainedComponents']=_dedupe_exact_rows(
         [*(_nested_rows(result,'retainedComponents')),*[row for row in rows if row.get('status')=='retained']])
     result['disabledComponents']=_dedupe_exact_rows(
@@ -220,6 +221,8 @@ def coverage_readback(readback,spine_readback=None):
             carrier=carriers[0];representation=carrier.get('representation')
             carrier.update(progress);carrier['representation']=representation
             continue
+        if any(item.get('sourceId')==sid and item.get('representation')=='source-runtime-component' for item in rows):
+            continue # The compatibility code's own control stands for this source component.
         progress_rows.append(progress)
     result['retainedComponents']=_dedupe_exact_rows([*result['retainedComponents'],*progress_rows])
     # Derive owner retention from that owner's own field observations, never
@@ -423,6 +426,62 @@ def _scroll_static_evidence_still_matches(detail,native,source_id):
     return True
 
 
+_ASSET_GAPS=('sprite-missing','spine-data-missing','mask-shape-missing')
+_ASSET_CODES={'NATIVE_STATIC_FIELD_READBACK_INCOMPLETE','COMPONENT_SCENE_STATIC_FIELDS_UNVERIFIED','STATIC_PRESENTATION_READBACK_INCOMPLETE',
+              'COMPONENT_NOT_IMPORTED','NATIVE_DISABLED_FIELDS_UNVERIFIED'}
+_QUOTED=re.compile(r"'([^']+)'")
+_FIELD_OF=re.compile(r': (\S*#\d+(?:/components/\d+)?)(?:/([^\s\[]+)\S*)?$')
+
+
+def mark_missing_source_assets(diagnostics,plan,coverage):
+    """Mark the findings that only say that a file the source lacks is not in the project.
+
+    A component is marked when the plan names its missing asset and it lacks nothing but that asset; a script when every
+    field that fails names a missing one. Anything else the same object fails stays a failed check."""
+    assets={c['sourceId']:c['missingSourceAsset'] for c in plan.get('components',[]) if c.get('missingSourceAsset')}
+    fields={c['sourceId']:set(c['missingSourceFields']) for c in plan.get('components',[]) if c.get('missingSourceFields')}
+    if not assets and not fields:return diagnostics
+    covered={row.get('sourceId'):row for row in coverage.get('components',[])}
+    gaps={}
+    for row in diagnostics:
+        if row.get('evidenceGap'):gaps[row.get('sourceId')]=row['evidenceGap']
+    failing={}
+    for row in diagnostics:
+        match=_FIELD_OF.search(str(row.get('message')))if row.get('code')=='STATIC_FIELD_NATIVE_MISMATCH' else None
+        if match:failing.setdefault(match[1],set()).update([match[2]] if match[2] else [])
+    scripts={sid for sid,names in failing.items() if names and names<=fields.get(sid,set())}
+    for row in diagnostics:
+        sid=row.get('sourceId')
+        if row.get('code')in _ASSET_CODES and sid in assets:
+            native=(covered.get(sid)or{}).get('nativeComponentReadback')or{}
+            if row['code']=='COMPONENT_NOT_IMPORTED'or not native or(native.get('evidenceGap')or gaps.get(sid))in _ASSET_GAPS:
+                row['missingSourceAsset']=assets[sid]
+        elif row.get('code')=='STATIC_FIELD_NATIVE_MISMATCH':
+            match=_FIELD_OF.search(str(row.get('message')))
+            if match and match[1]in scripts:row['missingSourceAsset']=match[1]
+        elif row.get('code')=='SOURCE_COMPONENT_WITHOUT_NATIVE_DISPOSITION'and sid in scripts:row['missingSourceAsset']=sid
+        elif row.get('code')=='SOURCE_PREFAB_REFERENCE_MISMATCH':
+            # The owner's summary of the same components: explained only when every one of them is.
+            named=_QUOTED.findall(str(row.get('message')))
+            if named and all(name in assets or name in scripts for name in named):row['missingSourceAsset']=named[0]
+    return diagnostics
+
+
+def saved_under_another_role(covered):
+    """Whether the static import left a component to the compatibility code, a substitute or a script that is saved.
+
+    ``COMPONENT_NOT_IMPORTED`` is written before those exist. Whether their content is complete has findings of its own.
+    """
+    from grea.recovery.prefab.prefab_component_coverage import _strict_unity_identity
+    if not isinstance(covered,dict):return False
+    native=covered.get('nativeComponentReadback');script=covered.get('retainedComponentReadback')
+    return (isinstance(native,dict)and covered.get('disposition')in('native','disabled')
+            and native.get('representation')in('source-runtime-component','substitute-component')
+            and _strict_unity_identity(native)is not None
+            or isinstance(script,dict)and script.get('representation')=='disabled-source-data-carrier'
+            and script.get('status')=='retained'and _strict_unity_identity(script)is not None)
+
+
 def _source_gap_count(row):
     if not isinstance(row,dict):return None
     text=row.get('rawDiagnostic')or row.get('message')
@@ -497,7 +556,8 @@ def unresolved_diagnostics(diagnostics,coverage):
         elif is_dynamic_boundary(row,covered):
             remaining_dynamic.append(row)
             if is_source_row:source_states.append('nonblocking')
-        elif current_ok or legacy_ok:
+        elif current_ok or legacy_ok or (row.get('code')=='COMPONENT_NOT_IMPORTED'
+                and source_id not in duplicates and saved_under_another_role(covered)):
             resolved.append(row)
             if is_source_row:source_states.append('nonblocking')
         else:

@@ -37,6 +37,19 @@ class DynamicUiEvidenceTests(unittest.TestCase):
         _,gaps=expectations(plan,[dict(sourceId='parent#1',size=[20,float('nan')])],'scene');self.assertTrue(gaps)
         _,gaps=expectations(plan,[],'scene');self.assertTrue(gaps)
 
+    def test_label_size_from_compatibility_code_follows_only_the_source_line_height(self):
+        def height(value,overflow=0,shown=('UnityEngine.UI.Text','Game.RecoveredSourceNode')):
+            node=dict(sourceId='n',position=[0,0,0],size=[10,50.4],anchor=[.5,.5])
+            label=dict(sourceId='l',node='n',type='cc.Label',convertible=False,enabled=True,overflow=overflow,lineHeight=40)
+            outline=dict(sourceId='o',node='n',type='cc.LabelOutline',enabled=True,width=2)
+            plan=dict(uiGeometryReadback=POLICY,nodes=[node],components=[label,outline])
+            return expectations(plan,[dict(node,size=[77,value],componentTypes=list(shown))],'scene')[0][0]['size']
+        # One and two lines of 40, the baseline allowance of .26 lines and 2 on each side for the outline.
+        self.assertEqual(height(54.4),[77,54.4]);self.assertEqual(height(94.4),[77,94.4])
+        self.assertEqual(height(60),[77,50.4])  # Not a whole number of lines: the source size stays expected.
+        self.assertEqual(height(54.4,overflow=1),[10,50.4])  # A clipped label keeps the size it was given.
+        self.assertEqual(height(54.4,shown=('UnityEngine.UI.Text',)),[10,50.4])
+
     def test_creator_progress_profile_drives_only_native_bar_x_geometry(self):
         source=dict(sourceId='bar',position=[-110,7,8],size=[220,18],children=[])
         component=dict(sourceId='progress',node='container',barNode='bar',type='cc.ProgressBar',

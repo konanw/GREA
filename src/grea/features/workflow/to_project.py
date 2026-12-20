@@ -165,8 +165,12 @@ def import_judge(receipt, flow, directory):
     outputs = dict(project=str(output / "UnityProject"), result=str(path), resultSha256=fingerprint(path))
     if not found["complete"]:
         failed = found["failures"] or [issue(str(result.get("reason") or "IMPORT_INCOMPLETE"), "Unity 导入没有完成。")]
-        return Outcome("partial", outputs=outputs, follow_ups=found["followUps"], failure=issue(
-            "IMPORT_VERIFICATION", "工程已生成，但有核对没通过：" + failed[0]["message"],
+        # One follow-up per cause: what it means for the project and what to do, so the total never stands alone.
+        causes = [issue("CHECK_" + row["code"], row["message"] + "处理：" + row["action"], count=row["count"],
+                        details=row["types"] or row["codes"]) for row in failed if "action" in row]
+        return Outcome("partial", outputs=outputs, follow_ups=causes + found["followUps"], failure=issue(
+            "IMPORT_VERIFICATION", "工程已生成，但有对象没通过核对：" + "；".join(row.get("title") or row["message"] for row in failed)
+            + "。每类的影响和处理方法见后续工作。",
             count=sum(row.get("count", 1) for row in failed), details={row["code"]: row.get("count", 1) for row in failed}))
     return Outcome("ok", outputs=outputs, follow_ups=found["followUps"])
 

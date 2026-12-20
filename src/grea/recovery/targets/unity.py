@@ -1,6 +1,7 @@
 """Python plans and assembles a native Unity Editor import candidate."""
 from importlib.resources import files
 from pathlib import Path
+import json
 import uuid
 import re
 from .. import __version__
@@ -57,6 +58,30 @@ def generated_meta(asset, namespace, identity):
 def texture_meta(uid):
     return ('fileFormatVersion: 2\nguid: '+uid+'\nTextureImporter:\n  serializedVersion: 13\n'
             '  externalObjects: {}\n  textureType: 0\n  textureShape: 1\n  alphaUsage: 1\n  alphaIsTransparency: 1\n')
+
+
+def follow_assets(fields, resolve):
+    """The authored fields of a component, with each asset named where it is found instead of where it was used."""
+    return re.sub(r'(?<="assetId":)"(?:[^"\\]|\\.)*"', lambda match: json.dumps(resolve(json.loads(match[0])), ensure_ascii=False), fields)
+
+
+def collapsed_texts(components, planned, saved):
+    """Texts that the saved asset gives no room, although the source does. Their size follows the font, so a check that
+    only accepts what the text measured would accept nothing as well."""
+    for component in components:
+        if component['type'] in ('cc.Label', 'cc.RichText') and (component.get('text') or '').strip():
+            size, source = (saved.get(component['node']) or {}).get('size'), planned[component['node']].get('size')
+            if size and source and any(now <= 0 < then for now, then in zip(size, source)):
+                yield component
+
+
+def widget_root_position(source, saved, flags):
+    """The position to expect of a Prefab root that a Widget lays out.
+
+    It takes its place from a parent the Prefab does not contain, so on the axes the Widget aligns the position is only
+    where the stand-in parent has its pivot. The other axes, and the size, are still compared with the source."""
+    saved = saved or source
+    return [saved[axis] if axis < 2 and flags & (56, 7)[axis] else value for axis, value in enumerate(source)]
 
 
 def widget_geometry_matches(widget, node, parent):
@@ -610,6 +635,13 @@ def plan(ir_path, namespace, output, bindings_path=None,animation_selection=None
                 c['convertible']=toggle['bindings'][c['sourceId']]['staticComplete']
                 c['nativeType']=c['type'];c['staticToggleBinding']=True
     settle_repeated(components,diagnostics,(result.get('toggleBinding')or{}).get('bindings',()))
+    for c in components:
+        if c.get('nativeSourceFields'):c['nativeSourceFields']=follow_assets(c['nativeSourceFields'],resolve_id)
+    if not native:
+        # Native mode plans every component itself; here the compatibility code or these substitutes show the rest.
+        from . import substitutes
+        from grea.recovery.pipeline.creator_spine43 import provider as spine_provider
+        substitutes.plan(components,resolve_id,sprite_ids,spine_provider() is not None)
     from .prefabs import native_relationships
     allow_flattened=ir['sourceProfile'] in ('cocos-3.4.1-bundle','cocos-3.8.7-bundle') and ir.get('scopeMode')=='whole-input'
     result['sourcePrefabs'],result['prefabInstances']=native_relationships(ir,source_prefabs,components,
@@ -641,10 +673,9 @@ def plan(ir_path, namespace, output, bindings_path=None,animation_selection=None
     if automatic_masks and any(c['type'] == 'cc.Mask' for c in result['components']):
         from grea.recovery.prefab.static.prefab_static_mask_continuation import package_contract
         result['staticMasks'] = package_contract(result, ir, source_manifest, mask_engine)
-    if (package_engine_sources is not None
-            and ir['sourceProfile'] in ('cocos-2.4.15-bundle', 'cocos-3.4.1-bundle')
-            and any(node.get('sourceType') == 'cc.Scene' for node in ir['nodes'])):
-        from ..sources.launch_scene import bind
+    if (any(node.get('sourceType') == 'cc.Scene' for node in ir['nodes'])
+            and (package_engine_sources is not None or ir.get('scopeMode') == 'whole-input')):
+        from ..sources.launch_scene import bind, plan_scenes
         if source_manifest is None:
             raw = stage_bytes(ir['sourceManifestPath'])
             if sha(raw) != ir['sourceManifestSha256']:
@@ -652,7 +683,9 @@ def plan(ir_path, namespace, output, bindings_path=None,animation_selection=None
             source_manifest = load(raw, max_nodes=GENERATED_DOCUMENT_NODES)
             if source_manifest.get('sourceProfile') != ir['sourceProfile']:
                 fail('SOURCE_MANIFEST_PROFILE', ir['sourceManifestPath'], 'Source profile differs from the normalized IR')
-        bind(result, ir, source_manifest, package_engine_sources, guid)
+        if package_engine_sources is not None and ir['sourceProfile'] in ('cocos-2.4.15-bundle', 'cocos-3.4.1-bundle'):
+            bind(result, ir, source_manifest, package_engine_sources, guid)
+        plan_scenes(result, ir, source_manifest, guid)
     if ir['sourceProfile']=='cocos-3.4.1-bundle' and any(a.get('kind')=='cc.SpriteAtlas' for a in ir.get('quarantinedAssets',[])):
         from ..assets.creator_atlas import project as project_named_atlases
         if source_manifest is None:
@@ -662,6 +695,8 @@ def plan(ir_path, namespace, output, bindings_path=None,animation_selection=None
         result['namedSpriteAtlases']=project_named_atlases(source_manifest,result['textures'],ir.get('aliases',{}))
         for issue in result['namedSpriteAtlases']['gaps']:
             diagnostics.append(diagnostic('NAMED_SPRITE_ATLAS_INCOMPLETE',issue['sourceId'],issue['reason'],issue['sourceId']))
+    from .substitutes import missing_from_source
+    missing_from_source(result,resolve_id,source_manifest)
     write_json(out/'plan.json',result)
     return finish(out,result)
 
@@ -806,8 +841,9 @@ def _export_verified(plan_path, output, p, plan_hash, label_profile=None):
             ('UnityPrefabInstances.cs',standard.unity('prefabInstances'),'prefab-instances-editor'),
             *([('UnityLaunchScene.cs',str(Path(standard.unity('importer')).with_name('UnityLaunchScene.cs')),'launch-scene-editor'),
                ('RecoveredSourceScene.cs',standard.ROOTS['unity']['game']+'/Scripts/Domain/RecoveredSourceScene.cs','launch-scene-binding')]
-              if p.get('launchScene') else []),
-            *[(name,standard.UNITY_LAYOUT_DIR+'/'+name,'native-ui/'+name) for name in ('NativeLinearLayoutGroup.cs','NativeRectConstraints.cs','NativeTextLineBox.cs','NativeHorizontalProgressFill.cs','UnityStaticProgress.cs','NativeStaticAnimationBinding.cs','NativeStaticEditBox.cs','NativeStaticGraphics.cs','NativeRetainedMaterial.cs','NativeStaticLabelStyle.cs','NativeInputBlocker.cs','NativeInputBlockerSurface.cs','NativeStaticButtonTarget.cs','NativeStaticButtonTargetContract.cs','NativeStaticTextOutline.cs','CreatorLabelOutline.cs','CreatorOutlineText.cs','NativeProgressBar.cs','NativeSlider.cs','NativeScaleTarget.cs','NativePageView.cs','NativePageIndicator.cs','NativeMotionStreak.cs')],
+              if p.get('sourceScenes') or p.get('launchScene') else []),
+            ('UnitySubstitutes.cs',str(Path(standard.unity('importer')).with_name('UnitySubstitutes.cs')),'substitutes-editor'),
+            *[(name,standard.UNITY_LAYOUT_DIR+'/'+name,'native-ui/'+name) for name in ('NativeLinearLayoutGroup.cs','NativeRectConstraints.cs','NativeTextLineBox.cs','NativeHorizontalProgressFill.cs','UnityStaticProgress.cs','NativeStaticAnimationBinding.cs','NativeStaticEditBox.cs','NativeStaticGraphics.cs','NativeRetainedMaterial.cs','NativeStaticLabelStyle.cs','NativeInputBlocker.cs','NativeInputBlockerSurface.cs','NativeStaticButtonTarget.cs','NativeStaticButtonTargetContract.cs','NativeStaticTextOutline.cs','CreatorLabelOutline.cs','CreatorOutlineText.cs','CreatorTextLayout.cs','NativeProgressBar.cs','NativeSlider.cs','NativeScaleTarget.cs','NativePageView.cs','NativePageIndicator.cs','NativeMotionStreak.cs')],
             ('UnityDynamicUi.cs',standard.unity('dynamicUi'),'native-ui/UnityDynamicUi.cs'),
             ('UnityButtonAnimations.cs',Path(standard.unity('importer')).with_name('NativeButtonAnimations.cs').as_posix(),'button-animations-editor'),
             ('UnityNativeAnimations.cs',Path(standard.unity('importer')).with_name('NativeAnimations.cs').as_posix(),'native-animations-editor'),
@@ -845,6 +881,9 @@ def _export_verified(plan_path, output, p, plan_hash, label_profile=None):
     instruction.update(_native_source_evidence(p))
     if p.get('launchScene'):
         instruction['launchScene'] = p['launchScene']
+    scenes = p.get('sourceScenes') or ([dict(p['launchScene'], launch=True)] if p.get('launchScene') else [])
+    if scenes:
+        instruction['sourceScenes'] = scenes
     instruction['staticCompletionEnabled']=bool(p.get('staticCompletion'))
     instruction['staticAnimationBindingsEnabled']=bool(p.get('staticAnimationBindingsEnabled'))
     instruction['staticRetainedAssets']=p.get('staticRetainedAssets')
@@ -1111,6 +1150,188 @@ def launch_scene_readback(instruction, readback, root):
         'Saved scene, source node identities or enabled build scenes differ from the native readback')]
 
 
+def _readback_context(root,instruction,native,identity_replay,readback_path,rb,template_guids):
+    """What the checks of one owner need from the whole plan and the small fields of the readback."""
+    from collections import defaultdict
+    from grea.recovery.cocos.cocos_native_finish import font_evidence
+    components,instances=defaultdict(list),defaultdict(list)
+    for row in instruction['components']:components[row['node']].append(row)
+    for row in instruction.get('prefabInstances')or[]:instances[row['owner']].append(row)
+    return dict(root=root,instruction=instruction,native=native,identityReplay=identity_replay,templateGuids=template_guids,
+                templates=instruction.get('sourcePrefabs')or[],componentsByNode=components,instancesByOwner=instances,
+                nodes={n['sourceId']:n for n in instruction['nodes']},fonts={f['id']:f for f in rb.get('fonts')or[]},
+                sourceSizing=source_ttf_shrink_evidence(instruction),extraFonts=font_evidence(root,instruction,readback_path))
+
+
+def _saved_owner_gaps(context,spec,actual,scene):
+    """Check one saved source Prefab or source scene against its part of the plan."""
+    from .prefabs import verify_native_relationships
+    from .dynamic_ui import expectations
+    from grea.recovery.code.js.code_validation import numeric as verify_numeric
+    from grea.recovery.prefab.static.prefab_static_readback import verify as verify_static
+    from grea.recovery.prefab.static.prefab_static_completion_readback import verify_prefab as verify_completion
+    from grea.recovery.prefab.static.prefab_static_progress import verify as verify_progress
+    from grea.recovery.prefab.prefab_target_behaviors import verify_bindings
+    instruction,diagnostics=context['instruction'],[]
+    owner,target=spec['sourceId'],spec['path']
+    specs=[c for node in spec['nodes']for c in context['componentsByNode'].get(node,())]
+    instances=context['instancesByOwner'].get(owner,[])
+    if not scene:
+        diagnostics.extend(verify_native_relationships(instances,context['templates'],actual.get('prefabInstances'),owner,context['templateGuids']))
+    if not actual.get('guid') or actual.get('nodeCount')!=spec['nodeCount'] or actual.get('missingScripts')!=0 or actual.get('path')!=target or target not in context['native']:
+        diagnostics.append(diagnostic('SOURCE_SCENE_NOT_VERIFIED'if scene else'SOURCE_PREFAB_NOT_VERIFIED',owner,'Independent native save/reopen evidence is absent or inconsistent'))
+    expected_guid=context['identityReplay'].get(owner,{}).get('guid',spec.get('guid'))
+    if expected_guid and actual.get('guid')!=expected_guid:
+        diagnostics.append(diagnostic('SOURCE_SCENE_GUID_CHANGED'if scene else'SOURCE_PREFAB_GUID_CHANGED',owner,'Saved asset did not retain its planned GUID'))
+    if not scene and instruction.get('prefabRelationshipReadback')=='native-source-correspondence-v1':
+        root_variant=any(x['root']==spec['root']for x in instances)
+        if actual.get('nativePrefabType')!=('Variant'if root_variant else'Regular'):
+            diagnostics.append(diagnostic('NATIVE_PREFAB_ASSET_TYPE',owner,'Native Prefab/Variant asset type differs from the source relation'))
+    if instruction.get('sourcePrefabReadback')=='native-layout-settled-v1':
+        saved_nodes={n['sourceId']:n for n in actual.get('nodes',[])}
+        # A scene's Canvas takes the size of the screen; the geometry of its nodes is compared in the preview scene.
+        phase='canvas-sized-by-screen'if scene else'native-layout-settled-v1'
+        if actual.get('savedReloaded') is not True or actual.get('geometryPhase')!=phase or set(saved_nodes)!=set(spec['nodes']):
+            diagnostics.append(diagnostic('SOURCE_SCENE_NODES_NOT_VERIFIED'if scene else'SOURCE_PREFAB_GEOMETRY_NOT_VERIFIED',owner,'Saved native hierarchy evidence is absent'))
+        elif scene:
+            # The scene is on when it opens, or the compatibility code is there to switch it on.
+            shown=saved_nodes[spec['root']]
+            if shown.get('active')is not True and not any(name.endswith('RecoveredSourceNode')for name in shown.get('componentTypes')or[]):
+                diagnostics.append(diagnostic('SOURCE_SCENE_HIDDEN',owner,'The saved scene is switched off and shows nothing: '+target,owner))
+        else:
+            prefab_expected,ui_gaps=expectations(dict(instruction,components=specs),actual.get('nativeInitialNodes'),owner,[context['nodes'][sid]for sid in spec['nodes']]);diagnostics.extend(ui_gaps)
+            placed=next((c['flags']for c in specs if c['node']==spec['root']and c['type']=='cc.Widget'and c.get('externalParentContext')),0)
+            for source in prefab_expected:
+                if placed and source['sourceId']==spec['root']:
+                    source['position']=widget_root_position(source['position'],saved_nodes[spec['root']].get('position'),placed)
+                if not node_geometry_matches(saved_nodes[source['sourceId']],source,instruction.get('transformReadback')=='full-local-v1'):
+                    diagnostics.append(diagnostic('SOURCE_PREFAB_GEOMETRY_MISMATCH',source['sourceId'],'Independent saved prefab differs: '+target,source['sourceId']))
+        if set(saved_nodes)==set(spec['nodes']):
+            for text in collapsed_texts(specs,context['nodes'],saved_nodes):
+                diagnostics.append(diagnostic('TEXT_WITHOUT_ROOM',text['sourceId'],'The saved text has no width or height: '+target,text['sourceId']))
+        if actual.get('referencesVerified') is not True or actual.get('referenceFailures'):
+            diagnostics.append(diagnostic('SOURCE_PREFAB_REFERENCE_MISMATCH',owner,'Saved component references differ: '+str(actual.get('referenceFailures'))))
+    if not scene:
+        diagnostics.extend(verify_numeric(specs,actual.get('numericCodeBindings'),'unity',owner))
+        diagnostics.extend(verify_completion(instruction,specs,actual,'unity',owner))
+    diagnostics.extend(verify_progress(specs,actual.get('staticProgressFields'),'unity',owner))
+    diagnostics.extend(verify_static(specs,actual.get('staticFieldBindings'),actual.get('guid'),'unity',owner))
+    if instruction.get('behaviorBindingReadback')=='persistent-source-fields-v1':
+        diagnostics.extend(verify_bindings(specs,actual.get('behaviorBindings'),actual.get('guid'),'unity',owner))
+    return diagnostics
+
+def _preview_gaps(context,instruction,rb):
+    """Check the nodes, labels and view references of the preview scene that this part of the plan covers."""
+    from .dynamic_ui import expectations
+    root,diagnostics=context['root'],[]
+    scene_expected,ui_gaps=expectations(instruction,rb.get('nativeInitialNodes'),'UnityScene');diagnostics.extend(ui_gaps)
+    expected_nodes=node_specs=context['nodes'];by_font=context['fonts']
+    source_sizing,extra_fonts=context['sourceSizing'],context['extraFonts']
+    by_node={n['sourceId']:n for n in rb.get('nodes',[])}
+    for spec in scene_expected:
+        actual=by_node.get(spec['sourceId'])
+        if not node_geometry_matches(actual,spec,instruction.get('transformReadback')=='full-local-v1'):
+            diagnostics.append(diagnostic('NODE_READBACK_MISMATCH',spec['sourceId'],'Saved RectTransform differs from plan'))
+    by_label={l['sourceId']:l for l in rb.get('labels',[])}
+    for spec in instruction['components']:
+        if spec['type']!='cc.Label' or not spec['convertible']:continue
+        actual=by_label.get(spec['sourceId']);font=by_font.get(spec.get('font'))
+        if not label_font_matches(spec,actual,font,extra_fonts.get(spec['sourceId']),source_sizing.get(spec['sourceId'])):
+            diagnostics.append(diagnostic('LABEL_FONT_READBACK_MISMATCH',spec['sourceId'],'Saved text/font/GUID/glyph coverage differs; no fallback accepted'))
+            continue
+        if spec.get('bitmapProbe'):
+            geometry=by_node.get(spec['node'],{});node=node_specs[spec['node']]
+            size=geometry.get('size',node['size']);pivot=geometry.get('pivot',node['anchor'])
+            source_font=next(f for f in instruction['bitmapFonts']if f['id']==spec['font'])
+            probe,line_size,aligned_width=bitmap_label_probe(spec,source_font,actual['fontSize']);glyphs=actual.get('glyphBounds',[])
+            if instruction.get('glyphReadback')=='native-quad-padding-v1':
+                from .common import native_ink_box
+                try:
+                    if actual.get('geometryProbe') not in ('saved-node','isolated-active-clone'):raise ValueError('No native geometry probe')
+                    glyphs=[native_ink_box(g) for g in glyphs]
+                except (ValueError,KeyError):
+                    diagnostics.append(diagnostic('BITMAP_INK_PROOF_MISSING',spec['sourceId'],'Native quad padding/geometry proof absent or invalid'))
+                    continue
+            expected=[b for b in probe['boxes'] if b['width']>0 and b['height']>0]
+            if len(glyphs)!=len(expected):
+                diagnostics.append(diagnostic('BITMAP_QUAD_READBACK_MISMATCH',spec['sourceId'],'Visible glyph count differs'))
+                continue
+            origin_x=-pivot[0]*size[0]+spec['horizontalAlign']*.5*(size[0]-aligned_width)
+            origin_top=(1-pivot[1])*size[1]-spec['verticalAlign']*.5*(size[1]-line_size)
+            for actual_glyph,box in zip(glyphs,expected):
+                intended=dict(left=origin_x+box['x'],top=origin_top-box['top'],width=box['width'],height=box['height'])
+                if actual_glyph.get('unicode')!=box['unicode'] or any(not close(actual_glyph.get(key),value,.03) for key,value in intended.items()):
+                    diagnostics.append(diagnostic('BITMAP_QUAD_READBACK_MISMATCH',spec['sourceId'],'Glyph origin/size differs from source metric probe'))
+                    break
+    if instruction.get('textLineBoxReadback')=='native-cocos-ttf-line-box-v1':
+        label_rows={r['sourceId']:r for r in rb.get('labels',[])};bitmap_ids={f['id']for f in instruction.get('bitmapFonts',[])}
+        for c in instruction['components']:
+            if not(c.get('convertible')and c['type']=='cc.Label'and c['overflow']in(0,3)and c['font']not in bitmap_ids):continue
+            row=label_rows.get(c['sourceId'],{});node=by_node.get(c['node'],{});line_height=c['lineHeight']or c['fontSize']
+            if (row.get('lineBoxPresent')is not True or not {'NativeTextLineBox','Grea.NativeTextLineBox'}&set(node.get('componentTypes',[]))or
+                not close(row.get('lineBoxLineHeight'),line_height)or not close(row.get('lineBoxExtra'),.26)):
+                diagnostics.append(diagnostic('NATIVE_TTF_LINEBOX_MISSING',c['sourceId'],'Saved native TTF line box/leading differs'))
+            current=c['node'];active=c['enabled']
+            while current is not None:
+                n=expected_nodes[current];active=active and n['active'];current=n['parent']
+            if active and(row.get('lineBoxActive')is not True or not close((node.get('size')or[0,0])[1],row.get('lineBoxHeight'),.05)):
+                diagnostics.append(diagnostic('NATIVE_TTF_LINEBOX_HEIGHT',c['sourceId'],'Active native text height differs from its measured typographic line box'))
+    view_refs={v['sourceId']:v for v in rb.get('viewReferences',[])}
+    for spec in instruction['components']:
+        if spec['convertible'] and spec['type'] in ('cc.Sprite','cc.Label','cc.Button'):
+            binding=view_refs.get(spec['sourceId'])
+            if not binding or not binding.get('bound') or binding.get('index',-1)<0 or not binding.get('prefabFileId'):
+                diagnostics.append(diagnostic('VIEW_REFERENCE_READBACK_MISMATCH',spec['sourceId'],'Serialized native View reference or fileID is missing'))
+    return diagnostics
+
+
+def _coverage_findings(instruction,rb,source_diagnostics,*,earlier,queue_verified,text_proofs):
+    """Judge every planned component of this part against its saved counterpart.
+
+    ``earlier`` holds what the other checks of this part found. Whether a missing file explains an object can only be
+    told from everything that fails for it, so both lists are marked together."""
+    from grea.recovery.unity.unity_verification_contract import coverage_readback, native_diagnostics
+    from grea.recovery.prefab.prefab_component_coverage import assess, with_scene_owners
+    from grea.recovery.unity.unity_static_family_coverage import merge_sort, gate_layout
+    from grea.recovery.unity.unity_scroll_evidence import verify as verify_scroll_static
+    diagnostics=[];instruction,rb=with_scene_owners(instruction),with_scene_owners(rb)
+    normalized_readback=coverage_readback(rb,None)
+    try:normalized_readback=merge_sort(normalized_readback,instruction,rb,queue_verified=queue_verified)
+    except ValueError as error:diagnostics.append(diagnostic('STATIC_SORT_COVERAGE_INVALID','staticSortQueue',str(error)))
+    normalized_readback,family_proofs=gate_layout(normalized_readback,instruction,rb)
+    family_proofs.update(text_proofs)
+    coverage=assess(dict(instruction,diagnostics=source_diagnostics),normalized_readback,'unity')
+    scroll_static=verify_scroll_static(instruction,rb,coverage)
+    diagnostics.extend(scroll_static['diagnostics'])
+    family_proofs={**family_proofs,**scroll_static['familyProofs']}
+    diagnostics.extend(native_diagnostics(rb.get('diagnostics')))
+    diagnostics.extend(coverage.get('diagnostics',[]))
+    from grea.recovery.unity.unity_verification_contract import mark_missing_source_assets
+    return mark_missing_source_assets(earlier+diagnostics,instruction,coverage),coverage,family_proofs
+
+
+def _verify_batches(readback,context,instruction,owned_files):
+    """Check a large project owner by owner; yield each part's own diagnostics, coverage and proofs."""
+    from grea.recovery.unity.unity_readback_batches import batches
+    from grea.recovery.unity.unity_mask_clipping_readback import verify as verify_mask_clipping
+    for plan,saved in batches(instruction,readback):
+        found=[]
+        for kind,scene in (('sourcePrefabs',False),('sourceScenes',True)):
+            rows={row['sourceId']:row for row in saved[kind]}
+            for spec in plan[kind]or[]:
+                found.extend(_saved_owner_gaps(context,spec,rows.get(spec['sourceId'],{}),scene=scene))
+        if plan['nodes']:
+            found.extend(_preview_gaps(context,plan,saved))
+            found.extend(verify_mask_clipping(plan,saved,candidate=context['root'],owned_files=owned_files))
+        yield _coverage_findings(plan,saved,plan['sourceDiagnostics'],earlier=found,queue_verified=False,text_proofs={})
+
+
+# Static continuation stages add contracts that name nodes across owners. A package conversion has none of them.
+WHOLE_READBACK_CONTRACTS=('staticSortQueue','staticSortContinuation','staticTextContinuationJson','staticTimeMaterialsJson',
+                          'spriteOutlineBindingJson','layoutCompletion')
+INLINE_READBACK=128*1024**2
+
+
 def verify(candidate, output, level='static', *, readback_pins=None):
     root=safe(candidate);m=stage_manifest(root);diagnostics=[]
     from ..byte_budgets import record, UNITY_INSTRUCTION
@@ -1122,7 +1343,7 @@ def verify(candidate, output, level='static', *, readback_pins=None):
     from ..sources.containers import fingerprint
     native={};editor='not_run';rb=None;coverage={};raw_native_diagnostics=[];text_family_proofs={}
     saved_meta_observations=[]
-    aggregate_proof = None
+    aggregate_proof = None;batched=None
     if level=='editor':
         from ..assets.creator_atlas import verify_readback as verify_named_atlases
         from ..prefab.derived_labels import read_verified_projection, verify_readback
@@ -1139,21 +1360,21 @@ def verify(candidate, output, level='static', *, readback_pins=None):
         if not readback_path.is_file():
             diagnostics.append(diagnostic('EDITOR_NOT_RUN','Analysis/Readback/editor-readback.json','Run native import in the declared Editor first'))
         else:
-            from grea.recovery.unity.unity_aggregate_readback import verify_prefab_files
             from grea.recovery.unity.unity_prefab_identity_seed import replay_receipt
             identity_replay = replay_receipt(root, instruction, instruction_sha)
-            inline_limit = 128 * 1024**2
-            if readback_pins is None and readback_path.stat().st_size > inline_limit and instruction.get('sourcePrefabs'):
-                return verify_prefab_files(root,output,instruction,instruction_sha,m['targetProfile'],
-                                           additional_diagnostics=diagnostics, identity_replay=identity_replay)
+            whole=[key for key in WHOLE_READBACK_CONTRACTS if instruction.get(key)]
+            if readback_pins is None and readback_path.stat().st_size > INLINE_READBACK and not whole:
+                from grea.recovery.unity.unity_readback_batches import Readback
+                batched=Readback(readback_path)
             if readback_pins is not None:
                 from grea.recovery.unity.unity_aggregate_readback import read_pair
                 rb, aggregate_proof = read_pair(root,instruction,instruction_sha,*readback_pins)
+            elif batched is not None:
+                rb=batched.light
             else:
-                rb=load(read(readback_path,max_bytes=inline_limit),max_nodes=8_000_000)
+                rb=load(read(readback_path,max_bytes=INLINE_READBACK),max_nodes=8_000_000)
             if (rb.get('buttonMaterialProjectionSha256') or None) != (m.get('buttonMaterialProjection') or {}).get('sha256'):
                 diagnostics.append(diagnostic('BUTTON_MATERIAL_PROJECTION_READBACK_PIN',str(readback_path),'Native material adapter identity differs'))
-            from grea.recovery.unity.unity_verification_contract import native_diagnostics
             from grea.recovery.editor.native_readback_contract import saved_readback_admission
             raw_native_diagnostics=rb.get('diagnostics')
             admission=saved_readback_admission(rb,gallery=instruction.get('galleryOnly')is True,
@@ -1213,72 +1434,36 @@ def verify(candidate, output, level='static', *, readback_pins=None):
             json_assets={a['id']:a for a in rb.get('jsonAssets',[])}
             actual_prefabs={a['sourceId']:a for a in rb.get('sourcePrefabs',[])}
             from .prefabs import verify_native_relationships
-            template_guids={sid:row.get('guid')for sid,row in actual_prefabs.items()}
+            template_guids=({sid:batched.header('sourcePrefabs',sid,('guid',)).get('guid')for sid in batched.ids('sourcePrefabs')}
+                            if batched is not None else {sid:row.get('guid')for sid,row in actual_prefabs.items()})
             diagnostics.extend(verify_native_relationships(instruction.get('prefabInstances',[]),instruction.get('sourcePrefabs',[]),rb.get('prefabInstances'),'scene',template_guids))
             if any(x.get('mountedChildren')or x.get('mountedComponents')for x in instruction.get('prefabInstances',[])):
                 diagnostics.extend(verify_native_relationships(instruction['prefabInstances'],instruction.get('sourcePrefabs',[]),rb.get('candidatePrefabInstances'),'candidate-prefab',template_guids))
-            from .dynamic_ui import expectations,verify_probes
+            from .dynamic_ui import verify_probes
             diagnostics.extend(verify_probes(instruction,rb.get('dynamicUiProbes')))
-            scene_expected,ui_gaps=expectations(instruction,rb.get('nativeInitialNodes'),'UnityScene');diagnostics.extend(ui_gaps)
-            expected_nodes={n['sourceId']:n for n in instruction['nodes']}
-            for spec in instruction.get('sourcePrefabs',[]):
-                actual=actual_prefabs.get(spec['sourceId'],{})
-                diagnostics.extend(verify_native_relationships([x for x in instruction.get('prefabInstances',[])if x['owner']==spec['sourceId']],instruction.get('sourcePrefabs',[]),actual.get('prefabInstances'),spec['sourceId'],template_guids))
-                target=spec['path']
-                if not actual.get('guid') or actual.get('nodeCount')!=spec['nodeCount'] or actual.get('missingScripts')!=0 or actual.get('path')!=target or target not in native:
-                    diagnostics.append(diagnostic('SOURCE_PREFAB_NOT_VERIFIED',spec['sourceId'],'Independent native prefab save/reopen evidence is absent or inconsistent'))
-                expected_guid = identity_replay.get(spec['sourceId'], {}).get('guid', spec.get('guid'))
-                if expected_guid and actual.get('guid') != expected_guid:
-                    diagnostics.append(diagnostic('SOURCE_PREFAB_GUID_CHANGED', spec['sourceId'], 'Saved Prefab did not retain its planned GUID'))
-                if instruction.get('prefabRelationshipReadback')=='native-source-correspondence-v1':
-                    root_variant=any(x['owner']==spec['sourceId']and x['root']==spec['root']for x in instruction.get('prefabInstances',[]))
-                    if actual.get('nativePrefabType')!=('Variant'if root_variant else'Regular'):
-                        diagnostics.append(diagnostic('NATIVE_PREFAB_ASSET_TYPE',spec['sourceId'],'Native Prefab/Variant asset type differs from the source relation'))
-                if instruction.get('sourcePrefabReadback')=='native-layout-settled-v1':
-                    saved_nodes={n['sourceId']:n for n in actual.get('nodes',[])}
-                    if actual.get('savedReloaded') is not True or actual.get('geometryPhase')!='native-layout-settled-v1' or set(saved_nodes)!=set(spec['nodes']):
-                        diagnostics.append(diagnostic('SOURCE_PREFAB_GEOMETRY_NOT_VERIFIED',spec['sourceId'],'Saved native hierarchy geometry evidence is absent'))
-                    prefab_expected,ui_gaps=expectations(instruction,actual.get('nativeInitialNodes'),spec['sourceId'],[expected_nodes[sid]for sid in spec['nodes']]);diagnostics.extend(ui_gaps)
-                    prefab_expected={n['sourceId']:n for n in prefab_expected}
-                    for sid in spec['nodes']:
-                        source=prefab_expected[sid];saved=saved_nodes.get(sid,{})
-                        if not node_geometry_matches(saved,source,instruction.get('transformReadback')=='full-local-v1'):
-                            diagnostics.append(diagnostic('SOURCE_PREFAB_GEOMETRY_MISMATCH',sid,'Independent saved prefab differs: '+target))
-                    if actual.get('referencesVerified') is not True or actual.get('referenceFailures'):
-                        diagnostics.append(diagnostic('SOURCE_PREFAB_REFERENCE_MISMATCH',spec['sourceId'],'Saved component references differ: '+str(actual.get('referenceFailures'))))
-            for prefab in instruction.get('sourcePrefabs',[]):
-                source_nodes=set(prefab['nodes']);specs=[c for c in instruction['components']if c.get('node')in source_nodes]
-                diagnostics.extend(verify_numeric(specs,actual_prefabs.get(prefab['sourceId'],{}).get('numericCodeBindings'),'unity',prefab['sourceId']))
-                from grea.recovery.prefab.static.prefab_static_readback import verify as verify_static
-                static_observed=actual_prefabs.get(prefab['sourceId'],{})
-                from grea.recovery.prefab.static.prefab_static_completion_readback import verify_prefab as verify_completion
-                diagnostics.extend(verify_completion(instruction,specs,static_observed,'unity',prefab['sourceId']))
-                from grea.recovery.prefab.static.prefab_static_progress import verify as verify_progress
-                diagnostics.extend(verify_progress(specs,static_observed.get('staticProgressFields'),'unity',prefab['sourceId']))
-                diagnostics.extend(verify_static(specs,static_observed.get('staticFieldBindings'),static_observed.get('guid'),'unity',prefab['sourceId']))
-                if instruction.get('behaviorBindingReadback')=='persistent-source-fields-v1':
-                    from grea.recovery.prefab.prefab_target_behaviors import verify_bindings
-                    observed=actual_prefabs.get(prefab['sourceId'],{})
-                    diagnostics.extend(verify_bindings(specs,observed.get('behaviorBindings'),observed.get('guid'),'unity',prefab['sourceId']))
+            context=_readback_context(root,instruction,native,identity_replay,readback_path,rb,template_guids)
+            if batched is None:
+                for spec in instruction.get('sourcePrefabs')or[]:
+                    diagnostics.extend(_saved_owner_gaps(context,spec,actual_prefabs.get(spec['sourceId'],{}),scene=False))
+                actual_scenes={a['sourceId']:a for a in rb.get('sourceScenes')or[]}
+                for spec in instruction.get('sourceScenes')or[]:
+                    diagnostics.extend(_saved_owner_gaps(context,spec,actual_scenes.get(spec['sourceId'],{}),scene=True))
+                diagnostics.extend(_preview_gaps(context,instruction,rb))
             for spec in instruction['assets']:
                 if spec['kind']=='cc.JsonAsset':
                     actual=json_assets.get(spec['id'],{})
                     if actual.get('textSha256')!=fingerprint(root/spec['path']) or not actual.get('guid'):
                         diagnostics.append(diagnostic('JSON_READBACK_MISMATCH',spec['path'],'Native TextAsset text/identity differs or is absent'))
-            from grea.recovery.unity.unity_mask_clipping_readback import verify as verify_mask_clipping
-            diagnostics.extend(verify_mask_clipping(instruction,rb,candidate=root,
-                owned_files={row['path']:row for row in m['files']}))
+            if batched is None:
+                from grea.recovery.unity.unity_mask_clipping_readback import verify as verify_mask_clipping
+                diagnostics.extend(verify_mask_clipping(instruction,rb,candidate=root,
+                    owned_files={row['path']:row for row in m['files']}))
             by_id={s['id']:s for s in rb.get('sprites',[])}
             for spec in instruction['textures']:
                 actual=by_id.get(spec['id'])
                 meta=(root/(spec['path']+'.meta')).read_text() if (root/(spec['path']+'.meta')).is_file() else ''
                 if not actual or actual.get('size')!=spec['size'] or actual.get('border')!=spec['border'] or actual.get('guid','') not in meta or not actual.get('fileId'):
                     diagnostics.append(diagnostic('SPRITE_READBACK_MISMATCH',spec['path'],'Native sprite size/border/GUID/fileID mismatch'))
-            by_node={n['sourceId']:n for n in rb.get('nodes',[])}
-            for spec in scene_expected:
-                actual=by_node.get(spec['sourceId'])
-                if not node_geometry_matches(actual,spec,instruction.get('transformReadback')=='full-local-v1'):
-                    diagnostics.append(diagnostic('NODE_READBACK_MISMATCH',spec['sourceId'],'Saved RectTransform differs from plan'))
             if rb.get('editableRoundtrip')is not True:
                 diagnostics.append(diagnostic('EDITABLE_ROUNDTRIP_NOT_VERIFIED',standard.locate(m,'editableProbe'),'Native edit/save/reopen proof is absent or failed'))
             by_font={f['id']:f for f in rb.get('fonts',[])}
@@ -1288,60 +1473,6 @@ def verify(candidate, output, level='static', *, readback_pins=None):
                     diagnostics.append(diagnostic('BITMAP_FONT_READBACK_MISMATCH',spec['id'],'Saved static font glyph count or metrics differ'))
                 if spec.get('atlasGuid') and (not actual or actual.get('atlasGuid')!=spec['atlasGuid'] or actual.get('materialAtlasGuid')!=spec['atlasGuid']):
                     diagnostics.append(diagnostic('BITMAP_ATLAS_READBACK_MISMATCH',spec['id'],'Saved font and material must reference the original atlas GUID'))
-            by_label={l['sourceId']:l for l in rb.get('labels',[])}
-            source_sizing=source_ttf_shrink_evidence(instruction)
-            from grea.recovery.cocos.cocos_native_finish import font_evidence
-            extra_fonts=font_evidence(root,instruction,readback_path)
-            node_specs={n['sourceId']:n for n in instruction['nodes']}
-            for spec in instruction['components']:
-                if spec['type']!='cc.Label' or not spec['convertible']:continue
-                actual=by_label.get(spec['sourceId']);font=by_font.get(spec.get('font'))
-                if not label_font_matches(spec,actual,font,extra_fonts.get(spec['sourceId']),source_sizing.get(spec['sourceId'])):
-                    diagnostics.append(diagnostic('LABEL_FONT_READBACK_MISMATCH',spec['sourceId'],'Saved text/font/GUID/glyph coverage differs; no fallback accepted'))
-                    continue
-                if spec.get('bitmapProbe'):
-                    geometry=by_node.get(spec['node'],{});node=node_specs[spec['node']]
-                    size=geometry.get('size',node['size']);pivot=geometry.get('pivot',node['anchor'])
-                    source_font=next(f for f in instruction['bitmapFonts']if f['id']==spec['font'])
-                    probe,line_size,aligned_width=bitmap_label_probe(spec,source_font,actual['fontSize']);glyphs=actual.get('glyphBounds',[])
-                    if instruction.get('glyphReadback')=='native-quad-padding-v1':
-                        from .common import native_ink_box
-                        try:
-                            if actual.get('geometryProbe') not in ('saved-node','isolated-active-clone'):raise ValueError('No native geometry probe')
-                            glyphs=[native_ink_box(g) for g in glyphs]
-                        except (ValueError,KeyError):
-                            diagnostics.append(diagnostic('BITMAP_INK_PROOF_MISSING',spec['sourceId'],'Native quad padding/geometry proof absent or invalid'))
-                            continue
-                    expected=[b for b in probe['boxes'] if b['width']>0 and b['height']>0]
-                    if len(glyphs)!=len(expected):
-                        diagnostics.append(diagnostic('BITMAP_QUAD_READBACK_MISMATCH',spec['sourceId'],'Visible glyph count differs'))
-                        continue
-                    origin_x=-pivot[0]*size[0]+spec['horizontalAlign']*.5*(size[0]-aligned_width)
-                    origin_top=(1-pivot[1])*size[1]-spec['verticalAlign']*.5*(size[1]-line_size)
-                    for actual_glyph,box in zip(glyphs,expected):
-                        intended=dict(left=origin_x+box['x'],top=origin_top-box['top'],width=box['width'],height=box['height'])
-                        if actual_glyph.get('unicode')!=box['unicode'] or any(not close(actual_glyph.get(key),value,.03) for key,value in intended.items()):
-                            diagnostics.append(diagnostic('BITMAP_QUAD_READBACK_MISMATCH',spec['sourceId'],'Glyph origin/size differs from source metric probe'))
-                            break
-            if instruction.get('textLineBoxReadback')=='native-cocos-ttf-line-box-v1':
-                label_rows={r['sourceId']:r for r in rb.get('labels',[])};bitmap_ids={f['id']for f in instruction.get('bitmapFonts',[])}
-                for c in instruction['components']:
-                    if not(c.get('convertible')and c['type']=='cc.Label'and c['overflow']in(0,3)and c['font']not in bitmap_ids):continue
-                    row=label_rows.get(c['sourceId'],{});node=by_node.get(c['node'],{});line_height=c['lineHeight']or c['fontSize']
-                    if (row.get('lineBoxPresent')is not True or 'NativeTextLineBox'not in node.get('componentTypes',[])or
-                        not close(row.get('lineBoxLineHeight'),line_height)or not close(row.get('lineBoxExtra'),.26)):
-                        diagnostics.append(diagnostic('NATIVE_TTF_LINEBOX_MISSING',c['sourceId'],'Saved native TTF line box/leading differs'))
-                    current=c['node'];active=c['enabled']
-                    while current is not None:
-                        n=expected_nodes[current];active=active and n['active'];current=n['parent']
-                    if active and(row.get('lineBoxActive')is not True or not close((node.get('size')or[0,0])[1],row.get('lineBoxHeight'),.05)):
-                        diagnostics.append(diagnostic('NATIVE_TTF_LINEBOX_HEIGHT',c['sourceId'],'Active native text height differs from its measured typographic line box'))
-            view_refs={v['sourceId']:v for v in rb.get('viewReferences',[])}
-            for spec in instruction['components']:
-                if spec['convertible'] and spec['type'] in ('cc.Sprite','cc.Label','cc.Button'):
-                    binding=view_refs.get(spec['sourceId'])
-                    if not binding or not binding.get('bound') or binding.get('index',-1)<0 or not binding.get('prefabFileId'):
-                        diagnostics.append(diagnostic('VIEW_REFERENCE_READBACK_MISMATCH',spec['sourceId'],'Serialized native View reference or fileID is missing'))
             for required in (standard.locate(m,'previewPrefab'),standard.locate(m,'previewScene')):
                 if required not in native:
                     diagnostics.append(diagnostic('NATIVE_ARTIFACT_MISSING',required,'No saved native artifact hash'))
@@ -1360,6 +1491,9 @@ def verify(candidate, output, level='static', *, readback_pins=None):
         if changed and level=='editor' and item['path']=='ProjectSettings/ProjectVersion.txt' and path.is_file():
             from .common import normalized_unity_version
             changed=not normalized_unity_version(read(path),UNITY_EDITOR)
+        if changed and level=='editor' and item['path']=='ProjectSettings/ProjectSettings.asset' and path.is_file():
+            from .common import completed_player_settings
+            changed=not completed_player_settings(read(path))
         if changed:
             diagnostics.append(diagnostic('GENERATED_FILE_CHANGED',item['path'],'Missing or modified generated file'))
     from ..identities import verify as verify_assigned
@@ -1382,27 +1516,19 @@ def verify(candidate, output, level='static', *, readback_pins=None):
     if standard.current(m):
         from ..layout.verify import scan
         diagnostics.extend(scan([f['path'] for f in m['files']]))
-    from grea.recovery.unity.unity_verification_contract import coverage_readback, statuses, deduplicate_diagnostics
+    from grea.recovery.unity.unity_verification_contract import statuses, deduplicate_diagnostics
+    family_proofs={}
+    if batched is not None:
+        from grea.recovery.unity.unity_batched_report import write_batched_report
+        with batched:
+            return write_batched_report(new_output(output,[root]),root,m,instruction,instruction_sha,diagnostics,batched,
+                _verify_batches(batched,context,instruction,{row['path']:row for row in m['files']}),editor)
     if level=='editor' and rb is not None:
-        from grea.recovery.prefab.prefab_component_coverage import assess
-        source_diagnostics=instruction.get('sourceDiagnostics',m.get('diagnostics',[]))
-        coverage_plan=dict(instruction,diagnostics=source_diagnostics)
-        normalized_readback=coverage_readback(rb,None)
-        from grea.recovery.unity.unity_static_family_coverage import merge_sort, gate_layout
-        try:normalized_readback=merge_sort(normalized_readback,instruction,rb,queue_verified=not sort_gaps)
-        except ValueError as error:diagnostics.append(diagnostic('STATIC_SORT_COVERAGE_INVALID','staticSortQueue',str(error)))
-        normalized_readback,family_proofs=gate_layout(normalized_readback,instruction,rb)
-        family_proofs.update(text_family_proofs)
-        coverage=assess(coverage_plan,normalized_readback,'unity')
-        from grea.recovery.unity.unity_scroll_evidence import verify as verify_scroll_static
-        scroll_static=verify_scroll_static(instruction,rb,coverage)
-        diagnostics.extend(scroll_static['diagnostics'])
-        family_proofs={**locals().get('family_proofs',{}),**scroll_static['familyProofs']}
-        diagnostics.extend(native_diagnostics(raw_native_diagnostics))
-        diagnostics.extend(coverage.get('diagnostics',[]))
+        diagnostics,coverage,family_proofs=_coverage_findings(instruction,rb,instruction.get('sourceDiagnostics',m.get('diagnostics',[])),
+                                                              earlier=diagnostics,queue_verified=not sort_gaps,text_proofs=text_family_proofs)
     diagnostics=deduplicate_diagnostics(diagnostics)
     from grea.recovery.unity.unity_diagnostic_resolution import reconcile
-    reconciliation=reconcile(diagnostics,coverage,family_proofs=locals().get('family_proofs',{}))
+    reconciliation=reconcile(diagnostics,coverage,family_proofs=family_proofs)
     diagnostics=reconciliation['diagnostics']
     dimensions=statuses(editor,diagnostics,coverage,level)
     out=new_output(output,[root])

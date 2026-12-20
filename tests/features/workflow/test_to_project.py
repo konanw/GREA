@@ -293,9 +293,13 @@ def test_source_gaps_are_follow_up_work_and_other_findings_are_not(tmp_path):
     gaps = judged(tmp_path, rows=[GAP, GAP, ECHO])
     assert gaps.status == "ok" and gaps.failure is None
     assert not gaps.follow_ups  # The convert step already counted them.
-    for row in (dict(code="NATIVE_FILE_CHANGED", message="changed"), dict(GAP, origins=["source", "native"])):
+    for row, cause in ((dict(code="NATIVE_FILE_CHANGED", message="changed"), "FILE_CHANGED"),
+                       (dict(GAP, origins=["source", "native"]), "UNEXPECTED")):
         mixed = judged(tmp_path, rows=[GAP, row])
-        assert mixed.status == "partial" and mixed.failure["details"] == {row["code"]: 1} and mixed.outputs["project"]
+        assert mixed.status == "partial" and mixed.failure["details"] == {cause: 1} and mixed.outputs["project"]
+        # The cause is listed with its effect and what to do, not only counted.
+        listed = next(item for item in mixed.follow_ups if item["code"] == "CHECK_" + cause)
+        assert listed["count"] == 1 and "处理：" in listed["message"] and listed["details"] == {row["code"]: 1}
 
 
 def test_text_measurements_need_a_visual_comparison_but_do_not_fail_the_import(tmp_path):
@@ -344,7 +348,7 @@ def test_large_reports_list_their_blocking_rows(tmp_path):
     sprite = dict(code="SPRITE_MISSING", origin="native-readback", message="SPRITE_MISSING: n1")
     write(directory / "output/Verification/verification.json", dict(report, blockingDiagnostics=[ECHO, sprite]))
     outcome = to_project.import_judge({}, None, directory)
-    assert outcome.status == "partial" and outcome.failure["details"] == {"SPRITE_MISSING": 1}
+    assert outcome.status == "partial" and outcome.failure["details"] == {"ASSET_NOT_RECOVERED": 1}
 
 
 def test_compiler_errors_fail_an_import_that_otherwise_passed(tmp_path):

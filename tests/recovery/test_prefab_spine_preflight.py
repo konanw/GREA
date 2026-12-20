@@ -29,6 +29,16 @@ class BoundaryTests(unittest.TestCase):
         self.assertFalse(normalized_unity_version(raw+b'unknown: edit\n','6000.7.1f1'))
         self.assertFalse(normalized_unity_version(raw+b'm_EditorVersion: 6000.7.1f1\n','6000.7.1f1'))
 
+    def test_settings_the_editor_completes_must_keep_what_the_project_chose(self):
+        from grea.recovery.targets.common import completed_player_settings
+        raw=(b'%YAML 1.1\nPlayerSettings:\n  companyName: GreaRecovery\n  productName: Recovered-main\n  defaultScreenWidth: 1920\n'
+             b'  apiCompatibilityLevelPerPlatform:\n    Android: 6\n    Standalone: 3\n  activeInputHandler: 0\n')
+        self.assertTrue(completed_player_settings(raw))
+        for kept,changed in [(b'Standalone: 3',b'Standalone: 6'),(b'activeInputHandler: 0',b'activeInputHandler: 1'),
+                             (b'GreaRecovery',b'Someone'),(b'Recovered-main',b'Renamed')]:
+            self.assertFalse(completed_player_settings(raw.replace(kept,changed)),changed)
+        self.assertFalse(completed_player_settings(b'\xff'))
+
     def test_multiple_source_layouts_are_both_handoff_without_axis_guess(self):
         from grea.recovery.targets.common import reject_layout_conflicts
         rows=[dict(sourceId='a#1',node='a#0',type='cc.Layout',layoutType=2,convertible=True,nativeType='cc.Layout'),
@@ -39,6 +49,36 @@ class BoundaryTests(unittest.TestCase):
         self.assertFalse(rows[0]['convertible']);self.assertFalse(rows[1]['convertible'])
         self.assertTrue(rows[2]['convertible'])
         self.assertEqual([r['layoutType'] for r in rows],[2,1,3])
+
+    def test_creator38_skeleton_page_is_found_behind_its_texture_and_in_another_bundle(self):
+        """In Creator 3.8 a texture names a picture, and the bundle that shares it may not be the one that ships it."""
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp).resolve();folders={name:root/name for name in ('main','shared')}
+            for folder in folders.values():folder.mkdir()
+            (folders['main']/'s.bin').write_bytes(b'\x02h\x073.8.99'+b'original-skeleton-body')
+            for folder,color in [('main',(4,7,8,255)),('shared',(4,7,8,255))]:
+                png=BytesIO();Image.new('RGBA',(2,2),color).save(png,format='PNG');(folders[folder]/'p.png').write_bytes(png.getvalue())
+            atlas='\npage.png\nsize: 2,2\nformat: RGBA8888\nregion\n  rotate: false\n'
+            texture=dict(root=0,instances=[dict(__type__='cc.Texture2D',data=dict(image={'__uuid__':'p'}))])
+            def closed(*assets):
+                manifest=dict(bundle='main',sourceProfile='cocos-3.8.7-bundle',sourceRoots={k:str(v) for k,v in folders.items()},
+                    assets=[dict(sourceId='main:s',bundle='main',key='s',kind='sp.SkeletonData',native='s.bin',document=dict(instances=[
+                        dict(__type__='sp.SkeletonData',_atlasText=atlas,textureNames=['page.png'],textures=[{'__uuid__':'t'}])])),*assets],
+                    inputs=[dict(bundle=name,path=p.name,sha256=sha(p.read_bytes())) for name,folder in folders.items() for p in folder.iterdir()])
+                return recover_closures(manifest,Path(tempfile.mkdtemp(dir=root))/'out')['skeletons'][0]
+            page=dict(sourceId='main:t',bundle='main',key='t',kind='cc.Texture2D',native=None,document=texture)
+            listed=dict(sourceId='main:p',bundle='main',key='p',kind=None,native=None,document=None)
+            image=lambda bundle,native='p.png',key='p':dict(sourceId=bundle+':'+key,bundle=bundle,key=key,kind='cc.ImageAsset',native=native,document={})
+            self.assertEqual(closed(page,image('main'))['status'],'closure_recovered')
+            self.assertEqual(closed(page,listed,image('shared'))['status'],'closure_recovered')
+            self.assertEqual(closed(page,listed)['reason'],'COCOS3_IMAGE_EDGE')
+            # A texture stored outside a pack lists its levels; only one level is one picture.
+            levels=lambda *names:dict(page,document=dict(root=0,instances=[dict(__type__='cc.Texture2D',data=dict(base='2,2,0,0,0,0',mipmaps=list(names)))]))
+            packed='1a2b3c4d5'
+            self.assertEqual(closed(levels(packed),image('main',key=packed))['status'],'closure_recovered')
+            self.assertEqual(closed(levels(packed,packed),image('main',key=packed))['reason'],'COCOS3_IMAGE_EDGE')
+            # Two bundles ship different files for it: neither is picked.
+            self.assertEqual(closed(page,listed,image('shared'),dict(image('other'),native='q.png'))['reason'],'COCOS3_IMAGE_EDGE')
 
     def test_spine_explicit_page_closure_and_missing_texture(self):
         with tempfile.TemporaryDirectory() as temp:

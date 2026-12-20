@@ -84,13 +84,33 @@ def driven_fields(plan):
                     if c['resize']==2:allow(child,'size',[0,1])
     return result
 
+def whole_lines(size,line_height,around):
+    if not isinstance(size,list)or len(size)!=2 or type(size[1])not in(int,float)or not line_height:return False
+    lines=(size[1]-around)/line_height-.26
+    return lines>.99 and abs(lines-round(lines))*line_height<=.01
+
 def expectations(plan,rows,scope,nodes=None):
     source=nodes if nodes is not None else plan['nodes'];expected=copy.deepcopy(source);gaps=[]
     if plan.get('uiGeometryReadback')!=POLICY:return expected,gaps
     rows=rows if isinstance(rows,list)else[];actual={r.get('sourceId'):r for r in rows};ids={n['sourceId']for n in source}
     if len(actual)!=len(rows)or set(actual)!=ids:
         return expected,[diagnostic('DYNAMIC_UI_INITIAL_GEOMETRY_MISSING',scope,'Native pre-save geometry identity set differs')]
-    driven=driven_fields(plan)
+    driven=driven_fields(plan);outlines={}
+    for c in plan['components']:
+        if c['type']=='cc.LabelOutline'and c.get('enabled'):outlines.setdefault(c['node'],[]).append(c)
+    for c in plan['components']:
+        # The compatibility code sizes these labels from its own text component: the width follows the font in use, and
+        # the height follows the source's line height, so it changes only where the text wraps.
+        shown=actual.get(c['node'],{}).get('componentTypes')or[]
+        if (c['type'] in('cc.Label','cc.RichText') and not c.get('convertible') and 'UnityEngine.UI.Text'in shown
+                and any(name.endswith('RecoveredSourceNode')for name in shown)):
+            sizes=driven.setdefault(c['node'],{}).setdefault('size',set())
+            if c['type']=='cc.RichText' or c.get('overflow')==3:sizes.add(1)
+            if c['type']=='cc.RichText' or c.get('overflow')==0:sizes.add(0)
+            # The height the source saved can be older than its text; Creator computes it again. Only its own rule is
+            # accepted: whole lines of the source's line height, the baseline allowance, and the outline on both sides.
+            around=sum(2*(o.get('width')or 0)for o in outlines.get(c['node'],()))
+            if c['type']=='cc.Label' and c.get('overflow')==0 and whole_lines(actual[c['node']].get('size'),c.get('lineHeight')or 40,around):sizes.add(1)
     for n in expected:
         row=actual[n['sourceId']]
         for key,axes in driven.get(n['sourceId'],{}).items():

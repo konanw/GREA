@@ -52,4 +52,5 @@ Look at `status`, `diagnostics` and `report` in the command output first. To rep
 | --- | --- |
 | Unity is not found | `--unity-editor` must point to the executable: `Unity.app/Contents/MacOS/Unity` on macOS, `Editor/Unity.exe` on Windows |
 | Unity exits right after it starts | Check that the Unity license is valid and that the project is not open in another Unity |
-| `NATIVE_ACCEPTANCE_PARTIAL` | The import finished, but a check failed, for example a missing Prefab or a compile error. `result.failures` lists them; the details are in `Verification/verification.json` |
+| `NATIVE_ACCEPTANCE_PARTIAL` | The import finished, but a check failed, for example a missing Prefab or a compile error. `result.failures` gives the effect, the number of objects and what to do for each cause; see [Reading the result of the check](guide.md#reading-the-result-of-the-check). The details are in `Verification/verification.json` |
+| Something is empty in a scene or Prefab, and the report has `SOURCE_ASSETS_MISSING` | The source does not contain these files. Give the cache that the game downloaded after start to `workflow to-project` with `--remote` and convert again, or use your own assets in the project |

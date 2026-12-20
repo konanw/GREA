@@ -65,7 +65,7 @@ public static class GreaRecoveryBehaviorBindings
     public static Result ReadPersistent(Spec spec, GameObject node, string sourceId, bool enabled) {
         if(!Read(spec,node,enabled))throw new InvalidOperationException("BEHAVIOR_NATIVE_FIELD_MISMATCH: "+sourceId);
         var component=(MonoBehaviour)node.GetComponent(Resolve(spec));
-        if(!EditorUtility.IsPersistent(component)||!AssetDatabase.TryGetGUIDAndLocalFileIdentifier(component,out string guid,out long id)||id==0)
+        if(!GreaSavedObject.IsSaved(component)||!GreaSavedObject.TryGetIdentity(component,out string guid,out long id)||id==0)
             throw new InvalidOperationException("BEHAVIOR_PERSISTENT_ID_MISSING: "+sourceId);
         var script=MonoScript.FromMonoBehaviour(component);
         string actualScript=AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(script));

@@ -20,10 +20,21 @@ namespace Grea
             set { color = value; Refresh(); }
         }
 
-        internal float Width
+        public float Width
         {
             get => width;
-            set { width = value; Refresh(); }
+            internal set { width = value; Refresh(); }
+        }
+
+        public Graphic Target => target;
+        public Color32 Ink => color;
+
+        /// <summary>Draw this outline around a label outside the compatibility code.</summary>
+        public void Configure(Graphic label, float size, Color32 ink)
+        {
+            width = size;
+            color = ink;
+            Bind(label);
         }
 
         internal void Adopt(Component imported)

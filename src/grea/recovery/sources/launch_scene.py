@@ -1,4 +1,6 @@
-"""Bind Creator's literal launchScene to an inspected SceneAsset and its actual node graph."""
+"""Plan one Unity scene per source scene, and bind Creator's literal launchScene to the one it names."""
+import json
+import os
 from pathlib import Path, PurePosixPath
 import re
 
@@ -59,6 +61,110 @@ def _resolve_scene_entry(match, assets, config_hashes):
     if entry.get('kind') != 'cc.SceneAsset' or type(entry.get('index')) is not int or bundle not in config_hashes:
         return None
     return entry['sourceId'], entry['index'], config_hashes[bundle]
+
+
+def _graph(nodes, root):
+    """The scene's node IDs, or None when a child is missing or reached twice."""
+    pending, found = [root], set()
+    while pending:
+        sid = pending.pop()
+        if sid not in nodes or sid in found:
+            return None
+        found.add(sid)
+        pending.extend(nodes[sid]['children'])
+    return found
+
+
+def _scene_urls(manifest):
+    """Scene asset ID -> its ``db://`` address, from the bundle configurations the source was read with."""
+    found = {}
+    for row in manifest.get('inputs', []):
+        if not re.fullmatch(r'config(?:\.[\w-]+)?\.json', PurePosixPath(row['path']).name):
+            continue
+        raw = read(inside(Path(manifest['sourceRoots'][row['bundle']]), row['path']))
+        if sha(raw) != row['sha256']:
+            fail('SOURCE_CHANGED', row['path'], 'Scene table differs from inspected bundle configuration')
+        config = load(raw)
+        uuids = config.get('uuids')
+        for url, value in (config.get('scenes') or {}).items():
+            if type(value) is int and isinstance(uuids, list) and 0 <= value < len(uuids):
+                value = uuids[value]
+            if isinstance(url, str) and isinstance(value, str) and value:
+                try:
+                    found[row['bundle'] + ':' + asset_key(value)] = url
+                except ValueError:
+                    continue
+    return found
+
+
+def _declared_launch(manifest):
+    """The launch address in Creator 3.x published settings, when exactly one copy of the settings names one."""
+    found = set()
+    roots = [str(Path(root).parent) for root in manifest.get('sourceRoots', {}).values()]
+    if not roots:
+        return None
+    # The settings lie beside the bundles' folder, or in the main package of a game that came in several.
+    shared = Path(os.path.commonpath(roots))
+    for folder in (shared, shared.parent):
+        for path in sorted({*folder.glob('src/settings*.json'), *folder.glob('*/src/settings*.json')}):
+            data = load(read(path))
+            url = (data.get('launch') or {}).get('launchScene') if isinstance(data, dict) else None
+            if isinstance(url, str) and url:
+                found.add(url)
+    return found.pop() if len(found) == 1 else None
+
+
+def _canvas_fit(canvas, ir):
+    """Which side of the design size fills the screen: Canvas.fitWidth and fitHeight of Creator 2.x (CCCanvas.js).
+
+    Creator 3.x keeps this in its project settings, not in the scene."""
+    if not str(ir.get('sourceProfile')).startswith('cocos-2'):
+        return None
+    stored = json.loads(canvas.get('nativeSourceFields') or '{}')
+    width, height = stored.get('v_fitWidth', False), stored.get('v_fitHeight', True)
+    return 'all' if width and height else 'width' if width else 'height' if height else 'cover'
+
+
+def plan_scenes(plan, ir, manifest, guid):
+    """Give every source scene its own Unity scene. Only its address or root name decides the file name."""
+    roots = [n for n in ir['nodes'] if n.get('sourceType') == 'cc.Scene']
+    if not roots:
+        return
+    nodes = {n['sourceId']: n for n in plan['nodes']}
+    launch, used, scenes = plan.get('launchScene'), set(), []
+    if launch:
+        used.add(launch['path'].casefold())
+    urls, declared = _scene_urls(manifest), None if launch else _declared_launch(manifest)
+    folder = standard.ROOTS['unity']['scenes'] + '/Source/'
+    canvases = {c['node'] for c in plan['components'] if c['type'] == 'cc.Canvas'}
+    for root in sorted(roots, key=lambda n: n['sourceId']):
+        owner = root['sourceId'].partition('#')[0]
+        if launch and launch['root'] == root['sourceId']:
+            scenes.append(dict(launch, launch=True))
+            continue
+        found = _graph(nodes, root['sourceId'])
+        if found is None:
+            plan['diagnostics'].append(diagnostic('SOURCE_SCENE_GRAPH_INVALID', owner,
+                'The scene contains a missing or repeated child and was not saved as a Unity scene', owner))
+            continue
+        url = urls.get(owner)
+        name = casing.safe_path(PurePosixPath(url).stem if url else root.get('name') or 'Scene')
+        path, number = folder + name + '.unity', 2
+        while path.casefold() in used:
+            path, number = folder + name + str(number) + '.unity', number + 1
+        used.add(path.casefold())
+        scenes.append(dict(sourceId=owner, root=root['sourceId'], nodes=sorted(found), nodeCount=len(found),
+                           canvasNodes=sorted(found & canvases), sourceUrl=url, path=path,
+                           launch=bool(url and url == declared), guid=guid(plan['namespace'], 'source-scene/' + owner)))
+    plan['sourceScenes'] = scenes
+    # Creator 2.x stores a scene switched off and switches it on when it runs. What lies in it is on screen then.
+    for scene in scenes:
+        nodes[scene['root']]['sceneRoot'] = True
+    # A saved scene gives its Canvas nodes a Unity Canvas, with or without the compatibility code.
+    saved = {node for scene in scenes for node in scene['nodes']}
+    for component in plan['components']:
+        if component['type'] == 'cc.Canvas' and component['node'] in saved and not component.get('convertible') and not component.get('nativeControl'):
+            component['substitute'] = dict(kind='canvas', fit=_canvas_fit(component, ir), limits=[])
 
 
 def bind(plan, ir, manifest, sources, guid):
@@ -128,15 +234,10 @@ def bind(plan, ir, manifest, sources, guid):
                                    for a in manifest['assets']):
         gap('SOURCE_LAUNCH_SCENE_OUTSIDE_GRAPH', owner, 'The configured SceneAsset has no unique source root in this export')
         return
-    nodes = {n['sourceId']: n for n in plan['nodes']}
-    pending, found = [roots[0]], set()
-    while pending:
-        sid = pending.pop()
-        if sid not in nodes or sid in found:
-            gap('SOURCE_LAUNCH_GRAPH_INVALID', owner, 'Launch graph contains a missing or repeated child')
-            return
-        found.add(sid)
-        pending.extend(nodes[sid]['children'])
+    found = _graph({n['sourceId']: n for n in plan['nodes']}, roots[0])
+    if found is None:
+        gap('SOURCE_LAUNCH_GRAPH_INVALID', owner, 'Launch graph contains a missing or repeated child')
+        return
     plan['launchScene'] = dict(sourceId=owner, root=roots[0], nodes=sorted(found), nodeCount=len(found),
         canvasNodes=sorted({c['node'] for c in plan['components'] if c['node'] in found and c['type'] == 'cc.Canvas'}),
         sourceUrl=url, bundleIndex=index, configSha256=config_sha, settings=evidence,
@@ -161,7 +262,8 @@ def import_instruction(plan):
     result = dict(plan, nodes=[n for n in plan['nodes'] if n['sourceId'] in ids],
                   components=[c for c in plan['components'] if c['node'] in ids],
                   animations=[a for a in plan['animations'] if a.get('root') in ids],
-                  sourcePrefabs=[], prefabInstances=[], sourceDiagnostics=[], sourceDiagnosticCount=0)
+                  sourcePrefabs=[], prefabInstances=[], sourceDiagnostics=[], sourceDiagnosticCount=0,
+                  sourceScenes=[dict(scene, launch=True)])
     for key, field, node in [('staticMasks', 'masks', 'node'), ('toggleBinding', 'bindings', 'nodeSourceId')]:
         if isinstance(plan.get(key), dict):
             result[key] = dict(plan[key], **{field: [r for r in plan[key][field] if r[node] in ids]})

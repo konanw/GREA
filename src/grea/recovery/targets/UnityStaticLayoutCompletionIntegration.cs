@@ -235,10 +235,10 @@ public static partial class GreaRecoveryImporter
             {
                 var owner = persistentNodes[spec.sourceNodeId];
                 var carrier = owner.GetComponent<NativeStaticLayoutCompletion>();
-                if (carrier == null || carrier.sourceNodeId != spec.sourceNodeId || !EditorUtility.IsPersistent(carrier))
+                if (carrier == null || carrier.sourceNodeId != spec.sourceNodeId || !GreaSavedObject.IsSaved(carrier))
                     throw new InvalidOperationException("STATIC_LAYOUT_CARRIER_NOT_PERSISTENT: " + spec.sourceNodeId);
                 string carrierGuid; long carrierId;
-                if (!AssetDatabase.TryGetGUIDAndLocalFileIdentifier(carrier, out carrierGuid, out carrierId) || carrierId == 0)
+                if (!GreaSavedObject.TryGetIdentity(carrier, out carrierGuid, out carrierId) || carrierId == 0)
                     throw new InvalidOperationException("STATIC_LAYOUT_CARRIER_IDENTITY_MISSING: " + spec.sourceNodeId);
                 var saved = carrier.Readback();
                 var savedById = saved.ToDictionary(x => x.sourceComponentId, StringComparer.Ordinal);
@@ -484,8 +484,8 @@ public static partial class GreaRecoveryImporter
             !StaticLayoutSameStrings(spec.sourceFieldPresence,value.sourceFieldPresence) || !StaticLayoutSameStrings(spec.unknownSourceFields,value.unknownSourceFields))
             throw new InvalidOperationException("STATIC_WIDGET_SAVED_TYPED_FIELDS_OR_TARGET_DIFFER: " + spec.sourceComponentId);
         string targetGuid=null; long targetId=0;
-        if (value.target != null && (!EditorUtility.IsPersistent(value.target) ||
-            !AssetDatabase.TryGetGUIDAndLocalFileIdentifier(value.target, out targetGuid, out targetId) || targetId == 0))
+        if (value.target != null && (!GreaSavedObject.IsSaved(value.target) ||
+            !GreaSavedObject.TryGetIdentity(value.target, out targetGuid, out targetId) || targetId == 0))
             throw new InvalidOperationException("STATIC_WIDGET_TARGET_REFERENCE_IDENTITY_MISSING: " + spec.sourceComponentId);
         return new StaticWidgetComponentReadback
         {

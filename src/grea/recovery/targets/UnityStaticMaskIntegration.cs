@@ -296,7 +296,7 @@ public static partial class GreaRecoveryImporter
             if(!persistent.TryGetValue(spec.node,out var savedNode)||savedNode==null)
                 throw new InvalidOperationException("STATIC_MASK_PERSISTENT_NODE_MISSING: "+spec.sourceId);
             var saved=savedNode.GetComponent<NativeStaticMaskIdentity>();
-            if(saved==null||!AssetDatabase.TryGetGUIDAndLocalFileIdentifier(saved,out string guid,out long id)||String.IsNullOrEmpty(guid)||id==0)
+            if(saved==null||!GreaSavedObject.TryGetIdentity(saved,out string guid,out long id)||String.IsNullOrEmpty(guid)||id==0)
                 throw new InvalidOperationException("STATIC_MASK_PERSISTENT_IDENTITY_MISSING: "+spec.sourceId);
             var row=UnityStaticMaskSort.ReadStaticMask(spec,loaded[spec.node],sid=>ResolveStaticMaskSprite(sid,plan,sprites));
             if(!row.verified)throw new InvalidOperationException("STATIC_MASK_NATIVE_READBACK_FAILED: "+spec.sourceId+" on "+

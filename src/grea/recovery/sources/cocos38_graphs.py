@@ -65,6 +65,22 @@ def _script_fields(asset, nodes, components, uuid_index, gaps):
                     for d in diagnostics)
 
 
+def merge_outline_components(components, sources):
+    """Give a label one outline where the node also lists an outline component without values of its own.
+
+    Since Creator 3.8.2 an enabled cc.LabelOutline only switches on the outline its label stores (label-outline.ts)."""
+    labels = {row['node']: row for row in components if row['type'] == 'cc.Label'}
+    for row in list(components):
+        data, label = sources.get(row['sourceId']), labels.get(row.get('node'))
+        if row['type'] != 'cc.LabelOutline' or data is None or label is None or not row['enabled'] or {'_width', '_color'} & set(data):
+            continue
+        stored = sources[label['sourceId']]
+        ink = stored.get('_outlineColor') or dict(r=0, g=0, b=0, a=255)
+        row.update(supported=True, enabled=label['enabled'], width=stored.get('_outlineWidth', 2),
+                   outlineColor=[ink.get(axis, 255 if axis == 'a' else 0) for axis in 'rgba'])
+        components[:] = [other for other in components if other['sourceId'] != label['sourceId'] + '/outline']
+
+
 def _graph(asset,instances_resolved,*,profile=PROFILE,version='3.8.7'):
     from ..normalize import expand_nodes,ref,vector,node_ir,component_ir
     namespace=asset['sourceId']
@@ -225,6 +241,7 @@ def _graph(asset,instances_resolved,*,profile=PROFILE,version='3.8.7'):
             outline=dict(__type__='cc.LabelOutline',node=obj.get('node'),_enabled=obj.get('_enabled',True),_width=obj.get('_outlineWidth',2),_color=obj.get('_outlineColor',dict(r=0,g=0,b=0,a=255)))
             effect,missing=component_ir(namespace,index+'/outline',outline);components.append(effect)
             for message in missing:gap(index,message)
+    merge_outline_components(components,{namespace+'#'+str(index):obj for index,obj in entries if isinstance(obj,dict)})
     # Prefab.data / SceneAsset.scene is the live hierarchy. Compiled object
     # tables may also retain detached records (including stale _parent links);
     # instantiating the asset does not attach those records to its tree.

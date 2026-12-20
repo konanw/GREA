@@ -105,7 +105,7 @@ def fixture(sources=None, targets=None, scene_targets=None):
                                   identityPath=[target["componentUuid"]]) for target in scene_targets],
         "staticPresentationValidation": {"status": "pass", "components": [
             {"sourceId": source["sourceId"], "sourceVisible": True, "verified": True, "rendered": True}
-            for source in sources if source["type"] in ("cc.Sprite", "cc.Label", "cc.LabelOutline")
+            for source in sources if source["type"] in ("cc.Sprite", "cc.Label", "cc.LabelOutline", "sp.Skeleton")
         ]},
     }
     return plan, readback

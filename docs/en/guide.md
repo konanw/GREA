@@ -162,7 +162,7 @@ uv run grea workflow to-project --source ./MyCocosPackage --output outputs/my-ga
 
 The second command only identifies the source and lists the planned steps. It writes nothing. The third one converts the package, starts Unity without a window for the import and checks the result. For a large project the conversion and the import take tens of minutes each, and the output can need dozens of times the disk space of the source.
 
-On success `status` is `ok`, `product.path` is the project folder, and `outputs/my-game/report.md` (in Chinese) lists the values that were filled in, the result of each step and the remaining work. `partial` means that the project exists but a check failed. `blocked` means that a version or Unity is missing or that the source is not suitable; `next` is the command to run. Continue after an interruption or a failure. A finished conversion is not repeated:
+On success `status` is `ok`, `product.path` is the project folder, and `outputs/my-game/report.md` (in Chinese) lists the values that were filled in, the result of each step and the remaining work. `partial` means that the project exists but a check failed; see [Reading the result of the check](#reading-the-result-of-the-check). `blocked` means that a version or Unity is missing or that the source is not suitable; `next` is the command to run. Continue after an interruption or a failure. A finished conversion is not repeated:
 
 ```sh
 uv run grea workflow run-resume --run outputs/my-game
@@ -186,7 +186,7 @@ uv run grea workflow to-project --source ./packages --remote ./gamecaches --outp
 
 The run first puts the packages and the downloaded bundles into one source directory and then converts it. The original files are not changed and nothing is fetched. Only the version that the package names is used. Bundles that were not given are listed as `REMOTE_BUNDLES_MISSING` in the report, and the project does not have their content. `grea source assemble-package` runs this step on its own.
 
-If the package does not contain its engine version, the command stops and names the option to add. A single bundle or script that cannot be read is left out and named in the report; the rest is converted. A plain rectangular mask becomes a `RectMask2D`; masks of other shapes are listed as follow-up work.
+If the package does not contain its engine version, the command stops and names the option to add. A single bundle or script that cannot be read is left out and named in the report; the rest is converted. A plain rectangular mask becomes a `RectMask2D`; ellipse, image and inverted rectangular masks use Unity's `Mask`.
 
 Main content of the project:
 
@@ -196,6 +196,35 @@ Main content of the project:
 | `Docs/CSHARP-DRAFTS.md` | C# drafts generated from JavaScript, with notes on their quality |
 | `Analysis/Tasks/` | Content that was not converted automatically and needs manual work |
 | `Analysis/Mappings/` | Which original file became which new file |
+
+### Reading the result of the check
+
+During the import, every saved Prefab, scene and animation is opened again and compared with the source item by item. What fails is grouped by cause in `report.md`. Each group says how many objects are affected, what that means and what to do. An object is counted once. The usual groups:
+
+| Group (in Chinese in the report) | Meaning | What to do |
+| --- | --- | --- |
+| 引用的资源没有转出 | An image, skeleton, material or font is empty | If the package or the download cache has it, add it with `--remote` and convert again; replace unsupported formats in the project |
+| 组件没有转出 | The node is there, without the display or behavior of this component | Add the matching Unity component for the listed types |
+| 脚本字段的引用是空的 | The script reads an empty value | First supply the component or asset it points to, then assign it in the Inspector |
+| Position, text, animation or content differs | The UI can be misplaced, or show or play the wrong thing | Open the listed node or file and correct it against the source |
+| Not saved, changed, or without a record | The check has nothing reliable to compare | Do not change the project during the import; import again |
+
+These make the result `partial`. The following are listed as remaining work and do not affect the result:
+
+- `SOURCE_ASSETS_MISSING`: the source does not contain the file, usually because the game downloads it after start.
+- `SUBSTITUTE_COMPONENTS`: in a project without the compatibility code, text, outlines, shadows, rich text, masks and Spine are shown by Unity components instead. You can see them, with the listed differences, such as Unity's built-in font.
+- `CONTROLS_WAIT_FOR_CODE`: buttons and toggles are converted but switched off. Enable them after you connect their code.
+- `EFFECTS_NOT_COMPARED`: particles and motion streaks are played by the compatibility code that comes with the project; their parameters are not compared item by item, so check them against the original.
+
+If you run `project native-import` directly, the same groups are in `result.failures`. Every single record that failed is in `Verification/verification.json`.
+
+Each scene of the source is saved as a Unity scene in `Assets/Game/Scenes/Source`. If the start scene is known, it comes first in the build settings.
+
+When there are many Prefabs and scenes, the check works through them in batches, with the same result as a single pass. A Cocos 2.4 project with 32,000 nodes and 45,000 components has a record of 1.6 GB; checking it took 2 minutes and at most 4.6 GB of memory on an Apple silicon Mac with 64 GB. For the same project, the conversion took about 20 minutes and at most about 6 GB, and the Unity import about 35 minutes and at most about 15 GB, both measured while other work was running.
+
+Not converted yet, to be added by you: particles, motion streaks, animations with a changed speed or a special loop mode, sprite atlases in script fields, real PVR textures, `cc.SafeArea`, `cc.Sorting2D`, model rendering, inverted ellipse and image masks, and a second text on the same node. In a project without the compatibility code, also node animations, sliders, input fields, progress bars, some buttons and grid layouts that need a decision; shadows have no blur, and cameras only keep their order. In a project with the compatibility code, bitmap font text that the original marks as bold looks bolder than in the original.
+
+### Running the steps yourself
 
 For the options below, use `source convert` and run the steps yourself. It returns `ok` when scenes and Prefabs were recovered; `product.path` is the project and `followUps` lists the next steps. It returns `partial` when it only kept the files and recovered no UI; `reason` says why. With `--native`, it returns `ok` only after the Unity import finished and passed its checks.
 
