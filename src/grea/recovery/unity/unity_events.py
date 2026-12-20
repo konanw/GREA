@@ -4,6 +4,16 @@ from collections import Counter
 from grea.recovery.unity.unity_semantics import SemanticError, array_data, pointer
 
 
+NO_SCRIPT = 'The component has no script in the source'
+
+
+def without_script(obj):
+    """Whether a component was published with an empty script reference; there is nothing to read then."""
+    fields = (obj.get('nativePrefix') or {}).get('fields') or obj.get('data') or {}
+    pointer = fields.get('m_Script') or {}
+    return pointer.get('fileId') == '0' and pointer.get('pathId') == '0'
+
+
 def external_name(document, owner, ptr):
     """The name of the other serialized file that a pointer of ``owner`` leads to, or None."""
     source = next((f for f in document.get('files', []) if f['id'] == owner['file']), None)
@@ -164,7 +174,8 @@ def _listener(document, objects, owner, call):
 
 def inventory(document, objects, typed_sha):
     fields = []
-    coverage = Counter()
+    coverage, unread = Counter(), Counter()
+    names = {f['id']: f['name'] for f in document.get('files', [])}
     slots = Counter()
     cache = {}
     for obj in document['objects']:
@@ -177,6 +188,11 @@ def inventory(document, objects, typed_sha):
         identity, _ = schema_for(document, obj)
         if found is None or identity is None:
             coverage['uninspectedComponents'] += 1
+            failure = obj.get('layoutFailure') or obj.get('error') or {}
+            reason = failure.get('detail') or failure.get('code') if isinstance(failure, dict) else failure
+            if without_script(obj):
+                reason = NO_SCRIPT
+            unread[names.get(obj.get('file')), str(reason or obj.get('status'))[:200]] += 1
             continue
         coverage['inspectedComponents'] += 1
         for field in found:
@@ -192,4 +208,5 @@ def inventory(document, objects, typed_sha):
     coverage_status = 'partial' if coverage['uninspectedComponents'] or coverage['unreadableEventFields'] else 'inspected'
     return dict(schemaVersion=1, kind='unity-persistent-calls', sourceSha256=document['source']['sha256'],
                 typedSnapshotSha256=typed_sha, fields=fields, coverage=dict(coverage), coverageStatus=coverage_status,
+                uninspected=[dict(file=name, reason=reason, count=count) for (name, reason), count in unread.most_common()],
                 slotCounts=dict(slots))

@@ -273,3 +273,134 @@ def test_scripts_that_use_one_that_was_left_out_go_with_it(candidate):
     assert {Path(row["script"]).stem: row["reason"] for row in rows} == {
         "Shop": "CS0246: x", "Page": "It uses Game.Shop, which was left out", "Hall": "It uses Game.Page, which was left out"}
     assert [path.stem for path in scripts.rglob("*.cs")] == ["Shopping"]
+
+
+def scaler(mode=1, unit=1, width=720, height=1280, match=0, weight=0):
+    return f"""--- !u!114 &7
+MonoBehaviour:
+  m_UiScaleMode: {mode}
+  m_ReferencePixelsPerUnit: {unit}
+  m_ScaleFactor: 1
+  m_ReferenceResolution: {{x: {width}, y: {height}}}
+  m_ScreenMatchMode: {match}
+  m_MatchWidthOrHeight: {weight}
+"""
+
+
+def test_previews_use_the_canvas_of_the_game(tmp_path):
+    assets = tmp_path / "Assets"
+    assets.mkdir()
+    assert importing.canvas_scaler(tmp_path) is None
+    (assets / "Tool.prefab").write_text("%YAML 1.1\n" + scaler(0, 100, 800, 600) * 3)
+    assert importing.canvas_scaler(tmp_path)["pixelsPerUnit"] == 100
+    (assets / "Root.prefab").write_text("%YAML 1.1\n" + scaler(1, 50, 1080, 1920) * 2)
+    assert importing.canvas_scaler(tmp_path)["width"] == 1080
+    (assets / "Main.unity").write_text("%YAML 1.1\n" + scaler(0, 100, 800, 600) + scaler(match=1, weight=0.5))
+    found = importing.canvas_scaler(tmp_path)
+    assert found == dict(mode=1, match=1, pixelsPerUnit=1, scale=1, width=720, height=1280, weight=0.5)
+    # The converter writes the same vector on lines of its own.
+    main = (assets / "Main.unity").read_text()
+    (assets / "Main.unity").write_text(main.replace("{x: 720, y: 1280}", "\n    x: 720\n    y: 1280"))
+    assert "    x: 720\n" in (assets / "Main.unity").read_text() and importing.canvas_scaler(tmp_path) == found
+    assert importing.picture_size(found, (750, 1334)) == (750, 1334) == importing.picture_size(None, (750, 1334))
+    assert importing.picture_size(dict(found, width=1280, height=720), (750, 1334)) == (1334, 750)
+
+
+IMAGE, SCALER = "fe87c0e1cc204ed48ad3b37840f39efc", "0cd44c1031e13a943bb63640046fad76"  # uGUI's own scripts
+
+
+def sliced_project(root, with_scaler):
+    """A popup background of 200 pixels with a red border of 8 pixels, for a canvas with 1 pixel per unit."""
+    from PIL import Image
+
+    assets = root / "Assets"
+    picture = Image.new("RGB", (32, 32), (255, 0, 0))
+    picture.paste((0, 255, 0), (8, 8, 24, 24))
+    picture.save(assets / "Box.png")
+    (assets / "Box.png.meta").write_text(f"""fileFormatVersion: 2
+guid: {'7' * 32}
+TextureImporter:
+  mipmaps:
+    enableMipMap: 0
+  textureSettings:
+    filterMode: 0
+  nPOTScale: 0
+  spriteMode: 1
+  spriteMeshType: 0
+  spritePixelsToUnits: 1
+  spriteBorder: {{x: 8, y: 8, z: 8, w: 8}}
+  textureType: 8
+  textureCompression: 0
+""")
+    ids = [1234567890123456780 + n for n in range(4)]
+    (assets / "Popup.prefab").write_text(f"""%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &{ids[0]}
+GameObject:
+  m_Component:
+  - component: {{fileID: {ids[1]}}}
+  - component: {{fileID: {ids[2]}}}
+  - component: {{fileID: {ids[3]}}}
+  m_Layer: 0
+  m_Name: Popup
+  m_IsActive: 1
+--- !u!224 &{ids[1]}
+RectTransform:
+  m_GameObject: {{fileID: {ids[0]}}}
+  m_LocalRotation: {{x: 0, y: 0, z: 0, w: 1}}
+  m_LocalScale: {{x: 1, y: 1, z: 1}}
+  m_AnchorMin: {{x: 0.5, y: 0.5}}
+  m_AnchorMax: {{x: 0.5, y: 0.5}}
+  m_SizeDelta: {{x: 200, y: 200}}
+  m_Pivot: {{x: 0.5, y: 0.5}}
+--- !u!222 &{ids[2]}
+CanvasRenderer:
+  m_GameObject: {{fileID: {ids[0]}}}
+--- !u!114 &{ids[3]}
+MonoBehaviour:
+  m_GameObject: {{fileID: {ids[0]}}}
+  m_Enabled: 1
+  m_Script: {{fileID: 11500000, guid: {IMAGE}, type: 3}}
+  m_Material: {{fileID: 0}}
+  m_Color: {{r: 1, g: 1, b: 1, a: 1}}
+  m_Maskable: 1
+  m_Sprite: {{fileID: 21300000, guid: {'7' * 32}, type: 3}}
+  m_Type: 1
+  m_FillCenter: 1
+  m_PixelsPerUnitMultiplier: 1
+""")
+    (assets / "Popup.prefab.meta").write_text(f"fileFormatVersion: 2\nguid: {'8' * 32}\nPrefabImporter:\n  externalObjects: {{}}\n")
+    if with_scaler:
+        owner = scaler(1, 1, 375, 667, 0, 0).replace("&7", "&1234567890123456790").replace(
+            "MonoBehaviour:\n", f"MonoBehaviour:\n  m_Enabled: 1\n  m_Script: {{fileID: 11500000, guid: {SCALER}, type: 3}}\n")
+        (assets / "Main.unity").write_text("%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n" + owner)
+
+
+def border_width(path):
+    """Red pixels from the left edge of the box on the middle row, and the width of the box."""
+    from PIL import Image
+
+    picture = Image.open(path).convert("RGB")
+    row = [picture.getpixel((x, picture.height // 2)) for x in range(picture.width)]
+    red = [r > 200 and g < 60 for r, g, _ in row]
+    box = [red[x] or (row[x][1] > 200 and row[x][0] < 60) for x in range(len(row))]
+    start = box.index(True)
+    return next(n for n in range(len(row)) if not red[start + n]), sum(box)
+
+
+@pytest.mark.parametrize("with_scaler, expected", [(True, (16, 400)), (False, (200, 200))])
+@pytest.mark.skipif(os.environ.get("GREA_RUN_UNITY_NATIVE_TESTS") != "1", reason="set GREA_RUN_UNITY_NATIVE_TESTS=1 with Unity installed")
+def test_a_sliced_border_is_drawn_as_wide_as_in_the_game(candidate, tmp_path, with_scaler, expected):
+    """Twice the size for a design of half the width. Unity's default canvas swells the border until nothing else is left."""
+    from grea.features.workflow.editors import find_editor
+
+    installed = find_editor() or pytest.skip("the supported Unity is not installed")
+    (candidate / "Packages/manifest.json").write_text(json.dumps(dict(dependencies={"com.unity.ugui": UGUI_VERSION})))
+    for path in (candidate / "ProjectSettings/GraphicsSettings.asset", candidate / "Assets/Shop.prefab"):
+        path.unlink()
+    sliced_project(candidate, with_scaler)
+    _, report = importing.import_project(candidate, tmp_path / "out", installed, previews=1)
+    assert report["status"] == "completed", report["reason"]
+    assert (report["previewCanvas"]["scaler"] is not None) is with_scaler
+    drawn, width = border_width(tmp_path / "out" / report["previews"][0]["picture"])
+    assert abs(drawn - expected[0]) <= 2 and abs(width - expected[1]) <= 2

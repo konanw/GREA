@@ -145,4 +145,4 @@ def model(inspection,output,bulk=False):
     write_json(out/'unity-code-model.json',report)
     return dict(status='partial',summary=report['summary'],compiled='not_run',business='not_run',report=str(out/'unity-code-model.json'),
                 unityEventCalls=dict(path=str(event_path),sha256=report['unityEventCalls']['sha256'],
-                                     slotCounts=events['slotCounts'],coverage=events['coverage']))
+                                     slotCounts=events['slotCounts'],coverage=events['coverage'],uninspected=events['uninspected']))

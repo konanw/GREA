@@ -42,7 +42,7 @@ STUB = re.compile(r'(.+\.[0-9a-f]{8})(?:_\d*#+)?')
 BLOCKS = {10: 8, 12: 16, 24: 16, 25: 16, 26: 8, 27: 16, 34: 8, 41: 8, 42: 8, 43: 16, 44: 16, 45: 8, 46: 8, 47: 16}
 WEBGL = 20
 # Files of the engine itself; every Editor has them.
-BUILT_IN = re.compile(r'(?i)^(?:unity|tuanjie)[ _](?:default resources|builtin_extra|editor resources)$')
+BUILT_IN = re.compile(r'(?i)^(?:unity|tuanjie)[ _](?:default[ _]resources|builtin[ _]extra|editor[ _]resources)$')
 VERSIONLESS = re.compile(r'(?:0\.0\.0|5\.x\.x)?')
 RENAMES = (('tuanjie_builtin_extra', 'unity_builtin_extra'), ('tuanjie default resources', 'unity default resources'),
            ('tuanjie_default_resources', 'unity_default_resources'), ('data.tj3d', 'data.unity3d'))

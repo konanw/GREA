@@ -3,6 +3,7 @@
 import gzip
 import json
 import sys
+from types import SimpleNamespace
 
 import pytest
 
@@ -193,11 +194,11 @@ def test_prepared_files_that_changed_are_refused(tmp_path):
 
 def results():
     prepared = dict(unityVersion="2022.3.2t13", edition="tuanjie", fields=dict(status="altered", metadataVersion=None, reason="元数据被改写。"),
-                    absentFiles=[dict(name="CAB-x", users=3)], duplicates=1, superseded=[], unreadable=[], bundles=[{}, {}],
+                    absentFiles=[dict(name="CAB-x", users=3)], duplicates=1, superseded=[], unreadable=[], bundles=[{}, {}, {}, {}],
                     missingTextures=[dict(texture="Icon", width=8, height=4, file="icon.01234567", reason="not given")],
                     unreadObjects=dict(AnimationClip=2))
     conversion = dict(assets={".prefab": 4, ".png": 3, ".tga": 1}, scripts=dict(withFields=5, packageBindings=6),
-                      components=dict(read=7, unread=8), scriptGaps=[], shaderGaps=[dict(asset="A.asset", reason="no GLSL")],
+                      components=dict(read=7, unread=8, reasons=[dict(reason="No layout of this package class is known", count=6), dict(reason="odd 12", count=1), dict(reason="odd 7", count=1)]), scriptGaps=[], shaderGaps=[dict(asset="A.asset", reason="no GLSL")],
                       batches=[dict(bundles=2, project="p", reason=None, leftOut=[dict(name="b", reason="broken")]),
                                dict(bundles=1, reason="stopped", leftOut=[])])
     imported = dict(status="completed", counts=dict(prefabs=4, components=20, missingScripts=2, imagesWithoutSprite=1),
@@ -209,11 +210,11 @@ def results():
 
 def test_the_report_names_what_is_missing_and_why(tmp_path):
     data = unity_minigame_report.collect(*results())
-    assert data["scripts"]["fieldsOnly"] == 4 and data["bundles"]["converted"] == 1
+    assert data["scripts"]["fieldsOnly"] == 4 and data["bundles"]["converted"] == 2
     assert [row["stage"] for row in data["shaders"]] == ["转换", "编译"]
     text = unity_minigame_report.markdown(data)
     for part in ("来源：团结引擎 2022.3.2t13", "| 图片 | 4 |", "能加载的 Prefab：3 / 4", "`Assets/B.prefab`", "元数据被改写",
-                 "`Game/E`（2 处）", "`Assets/C.cs`：CS0246", "`CAB-x`（3 个文件引用）", "`Icon`，8×4", "`b`，broken", "第 2 批",
+                 "`Game/E`（2 处）", "`Assets/C.cs`：CS0246", "`CAB-x`（3 个文件引用）", "`Icon`，8×4", "1 个：broken，例如 `b`", "第 2 批（1 个资源包）没有转换出来：stopped", "2 个：odd N。",
                  "`A.asset`（转换）：no GLSL", "`Assets/D.shader`（编译）", "AnimationClip 2", "默认管线资产", "没有和原版对照", "C# 方法体没有恢复"):
         assert part in text, part
 
@@ -243,3 +244,72 @@ def test_shader_failures_are_explained_and_the_pipelines_own_are_set_apart():
     # Without the target's URP nothing provides them.
     imported["pipeline"] = None
     assert "有 3 个没有恢复" in unity_minigame_report.markdown(unity_minigame_report.collect(prepared, conversion, imported))
+
+
+def complete():
+    """Results in which everything that was given was read; a bundle and a texture were not given."""
+    prepared, conversion, imported = results()
+    conversion.update(components=dict(read=7, unread=0, reasons=[]), batches=[dict(bundles=4, project="p", reason=None, leftOut=[])])
+    return prepared, conversion, dict(imported, unloadablePrefabs=[])
+
+
+def test_the_report_starts_with_how_much_of_what_was_given_was_read():
+    prepared, conversion, imported = complete()
+    top = lambda: unity_minigame_report.markdown(unity_minigame_report.collect(prepared, conversion, imported)).split("## ")[0]
+    text = top()
+    assert "**结论：完成**。" in text and "给出 4 个资源包，全部读出。" in text and "1 个资源包文件和 1 张贴图被引用但没有给出，不影响这个结论" in text
+    assert "另有 2 个单独的对象读不出" in text
+    prepared["unreadable"] = [dict(name=f"b{n}", reason=f"LZ4BlockError: Decompression failed. Error code: {n}") for n in range(774)]
+    assert "**结论：部分完成**。" in top() and "给出 778 个资源包，读出 4 个，读不出 774 个。主要原因：内容解不开" in top()
+    prepared["unreadable"] = []
+    conversion["components"] = dict(read=7, unread=15, reasons=[dict(reason="No layout of this package class is known for its properties hash", count=15)])
+    assert "部分完成" in top() and "15 个脚本组件没有读出字段。主要原因：没有可用的元数据" in top()
+    conversion["components"] = dict(read=7, unread=0, reasons=[])
+    imported["unloadablePrefabs"] = [dict(path="Assets/B.prefab")]
+    assert "部分完成" in top() and "4 个 Prefab 中有 1 个不能加载" in top()
+
+
+def test_bundles_with_one_reason_are_one_line_and_their_names_a_file(tmp_path):
+    prepared, conversion, imported = complete()
+    prepared["unreadable"] = [dict(name=f"b{n}", reason=f"LZ4BlockError: failed\nError code: {n}") for n in range(300)] + [dict(name="odd", reason="other")]
+    paths = []
+    for name, value in (("prepared", prepared), ("conversion", conversion), ("imported", imported)):
+        paths.append(tmp_path / (name + ".json"))
+        paths[-1].write_text(json.dumps(value))
+    unity_minigame_report.run(SimpleNamespace(prepared=paths[0], conversion=paths[1], imported=paths[2], output=tmp_path / "out"))
+    text = (tmp_path / "out/恢复报告.md").read_text(encoding="utf-8")
+    assert "- 300 个：内容解不开，多半是游戏自己压缩或加密过，例如 `b0`。" in text and "- 1 个：other" in text and "`b1`" not in text
+    names = (tmp_path / "out/读不出的资源包.txt").read_text(encoding="utf-8").splitlines()
+    assert len(names) == 302 and names[1] == "b0\tLZ4BlockError: failed Error code: 0"
+    assert json.loads((tmp_path / "out/recovery.json").read_text(encoding="utf-8"))["status"] == "partial"
+
+
+def test_the_editors_own_resources_are_no_components_of_the_game(tmp_path):
+    groups = [dict(file="unity_default_resources", reason="x", count=1), dict(file="level0", reason="y", count=2), dict(file="level1", reason="y", count=1),
+              dict(file="level1", reason="The component has no script in the source", count=4)]
+    receipt = tmp_path / "receipt.json"
+    receipt.write_text(json.dumps(dict(codeModel=dict(unityEventCalls=dict(coverage=dict(inspectedComponents=5, uninspectedComponents=4), uninspected=groups)))))
+    summary = unity_minigame.summarize([dict(receipt=str(receipt), project=str(tmp_path))], dict(fields=dict(status="ok", metadataVersion=31, reason=None)))
+    assert summary["components"] == dict(read=5, unread=3, withoutScript=4, reasons=[dict(reason="y", count=3)])
+
+
+@pytest.mark.parametrize("canvas, text", [
+    (dict(width=750, height=1334, scaler=None), "没有 CanvasScaler"),
+    (dict(width=750, height=1334, scaler=dict(mode=1, width=720.0, height=1280.0, pixelsPerUnit=1.0)), "参考分辨率 720×1280，Reference Pixels Per Unit 1。")])
+def test_the_report_says_with_which_canvas_the_previews_were_made(canvas, text):
+    prepared, conversion, imported = complete()
+    assert text in unity_minigame_report.markdown(unity_minigame_report.collect(prepared, conversion, dict(imported, previewCanvas=canvas)))
+
+
+def test_the_converter_gets_the_widest_limits_its_command_allows(tmp_path, monkeypatch):
+    """The meshes of large Player data used up the limit of the file, and its components were left unread."""
+    from grea.commands.catalog import commands
+    from grea.recovery.unity.unity_parse_limits import parse_limits
+
+    ran = []
+    monkeypatch.setattr(unity_minigame.subprocess, "run", lambda argv, **_: ran.append(argv))
+    report = dict(source=dict(path="webgl.data"), fields=dict(path="fields/fields.json"))
+    assert "reason" in unity_minigame.run_converter(tmp_path, report, [], tmp_path / "out", 60)
+    args = commands()["source", "convert"].parser.parse_args(ran[0][ran[0].index("convert") + 1:])
+    limits = dict(objectValues=args.unity_object_value_limit, containerValues=args.unity_container_value_limit)
+    assert parse_limits(limits) == limits == dict(objectValues=1_000_000, containerValues=16_000_000)

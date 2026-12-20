@@ -289,8 +289,8 @@ def run_prepare(args):
     from grea.providers import unitypy_python
 
     path, report = prepare(args.source, args.remote or [], args.output, unitypy_python(), args.jobs or JOBS)
-    partial = report["unreadable"] or report["missingTextures"] or report["absentFiles"] or report["fields"]["status"] != "ok"
-    return dict(status="partial" if partial else "ok", report=str(path), reportSha256=digest(path), unityVersion=report["unityVersion"],
+    # What was not given is listed, and only what was given and could not be read makes the result partial.
+    return dict(status="partial" if report["unreadable"] else "ok", report=str(path), reportSha256=digest(path), unityVersion=report["unityVersion"],
                 edition=report["edition"], bundles=len(report["bundles"]), duplicates=report["duplicates"],
                 superseded=len(report["superseded"]), unreadable=len(report["unreadable"]), absentFiles=len(report["absentFiles"]),
                 texturesRestored=report["texturesRestored"], missingTextures=len(report["missingTextures"]),
@@ -380,6 +380,8 @@ def run_converter(folder, report, rows, out, budget):
     out.mkdir(parents=True)
     argv = ["source", "convert", "--source", str(folder / report["source"]["path"]), "--source-family", "unity", "--target", "unity6",
             "--unity-schema-manifest", str(folder / report["fields"]["path"]), "--unity-editable-shaders",
+            # Player data holds every mesh beside the components; with the usual limits the meshes leave nothing for those.
+            "--unity-object-value-limit", "1000000", "--unity-container-value-limit", "16000000",
             "--provider-budget-seconds", str(budget), "--output", str(out / "out")]
     if rows:
         manifest = out / "bundles.json"
@@ -435,7 +437,10 @@ def convert(prepared, output, max_files=2000, max_bytes=1024 ** 3, budget=1500):
 
 def summarize(done, prepared):
     """What was recovered, counted over the batches; files that several batches share are counted once per batch."""
-    counts, gaps, shaders = {}, {}, {}
+    from grea.recovery.unity.unity_events import NO_SCRIPT
+    from grea.recovery.unity.unity_source_preparation import BUILT_IN
+
+    counts, gaps, shaders, unread = {}, {}, {}, {}
     scripts = dict(withFields=0, packageBindings=0)
     components = dict(read=0, unread=0)
     for row in done:
@@ -450,12 +455,18 @@ def summarize(done, prepared):
             gaps[gap["assembly"] + ":" + gap["type"]] = gap["reason"]
         coverage = ((data.get("codeModel") or {}).get("unityEventCalls") or {}).get("coverage") or {}
         components["read"] += coverage.get("inspectedComponents", 0)
-        components["unread"] += coverage.get("uninspectedComponents", 0)
+        for group in ((data.get("codeModel") or {}).get("unityEventCalls") or {}).get("uninspected", ()):
+            if not BUILT_IN.match(str(group["file"])):  # the Editor's own resources come with every build
+                unread[group["reason"]] = unread.get(group["reason"], 0) + group["count"]
         path = Path(row["project"]) / "Analysis/unity-shader-export.json"
         if path.is_file():
             for failure in load(read(path, max_bytes=128 * 1024 * 1024), max_nodes=16_000_000).get("failed", ()):
                 if "asset" in failure:
                     shaders[failure["asset"]] = failure["reason"]
+    # The game was published with these components empty: nothing was lost.
+    components["withoutScript"] = unread.pop(NO_SCRIPT, 0)
+    components.update(unread=sum(unread.values()), reasons=[dict(reason=reason, count=count) for reason, count in
+                                                            sorted(unread.items(), key=lambda row: -row[1])])
     return dict(assets=dict(sorted(counts.items())), scripts=scripts, components=components,
                 scriptGaps=[dict(script=name, reason=reason) for name, reason in sorted(gaps.items())],
                 shaderGaps=[dict(asset=name, reason=reason) for name, reason in sorted(shaders.items())],
@@ -465,7 +476,8 @@ def summarize(done, prepared):
 def run_convert(args):
     path, summary = convert(args.prepared, args.output, args.max_files, args.max_bytes, args.budget_seconds)
     failed = [row for row in summary["batches"] if row.get("reason")]
-    return dict(status="partial" if failed else "ok", report=str(path), reportSha256=digest(path), project=summary["project"],
+    partial = failed or summary["components"]["unread"] or any(row.get("leftOut") for row in summary["batches"])
+    return dict(status="partial" if partial else "ok", report=str(path), reportSha256=digest(path), project=summary["project"],
                 batches=len(summary["batches"]), failedBatches=len(failed), assets=summary["assets"], scripts=summary["scripts"],
                 components=summary["components"], scriptGaps=len(summary["scriptGaps"]), shaderGaps=len(summary["shaderGaps"]))
 

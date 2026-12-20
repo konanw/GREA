@@ -42,6 +42,8 @@ QUALIFIED = re.compile(r"global::([\w.]+)")
 FORWARDED = re.compile(r"error CS1069: .*? forwarded to assembly 'UnityEngine\.(\w+)Module,")
 REFERENCES = {".prefab", ".unity", ".asset", ".mat", ".controller", ".overridecontroller", ".anim", ".playable"}
 TMP_FILES = ("TMP Settings.asset", "Default Style Sheet.asset", "LineBreaking Leading Characters.txt", "LineBreaking Following Characters.txt")
+SCALER_FIELD = re.compile(r"^  m_(UiScaleMode|ReferencePixelsPerUnit|ScaleFactor|ScreenMatchMode|MatchWidthOrHeight): (-?[\d.]+(?:[eE][-+]?\d+)?)\s*$", re.M)
+SCALER_SIZE = re.compile(r"^  m_ReferenceResolution:\s*\{?x: ([\d.]+),?\s+y: ([\d.]+)", re.M)
 ROUNDS = 6
 
 
@@ -179,6 +181,37 @@ def run_editor(editor, project, log, deadline, method=None, environment=None):
                 process.wait(timeout=10)
 
 
+def canvas_scaler(project):
+    """The settings with which the game shows its interface, read from its CanvasScaler components; None without any.
+
+    A scaler with a reference resolution says more than one with the default settings, and one in a scene more than one
+    in a Prefab, which may belong to a tool. Among those the most frequent settings are used."""
+    found = Counter()
+    for path in sorted((project / "Assets").rglob("*")):
+        if path.suffix.lower() not in (".unity", ".prefab") or not path.is_file():
+            continue
+        for block in read(path, max_bytes=256 * 1024 ** 2).decode("utf-8", errors="replace").split("\n--- ")[1:]:
+            values = dict(SCALER_FIELD.findall(block))
+            size = SCALER_SIZE.search(block)
+            if not {"UiScaleMode", "ReferencePixelsPerUnit"} <= values.keys() or not size:
+                continue
+            number = lambda name, default: float(values.get(name, default))
+            row = (int(values["UiScaleMode"]), int(values.get("ScreenMatchMode", 0)), number("ReferencePixelsPerUnit", 100), number("ScaleFactor", 1),
+                   float(size[1]), float(size[2]), number("MatchWidthOrHeight", 0))
+            if row[2] > 0:
+                found[row, path.suffix.lower() == ".unity"] += 1
+    if not found:
+        return None
+    (row, _), _ = max(found.items(), key=lambda item: (item[0][0][0] == 1, item[0][1], item[1]))
+    return dict(zip(("mode", "match", "pixelsPerUnit", "scale", "width", "height", "weight"), row, strict=True))
+
+
+def picture_size(scaler, size):
+    """The size of the previews, turned on its side for a game that is designed for a landscape screen."""
+    landscape = scaler and scaler["mode"] == 1 and scaler["width"] > scaler["height"]
+    return (max(size), min(size)) if landscape else tuple(size)
+
+
 def first_error(text):
     """The line of an Editor log that says why it stopped: a compile error before anything that follows from it, or None."""
     lines = [line.strip() for line in text.splitlines()]
@@ -294,7 +327,10 @@ def import_project(candidate, output, editor, budget=3000, previews=12, size=(75
     write_json(probe / "Editor" / (PROBE_ASSEMBLY["name"] + ".asmdef"), PROBE_ASSEMBLY)
     request, found = out / "probe-request.json", out / "probe.json"
     universal = bool(report["pipeline"] and report["pipeline"]["status"] == "default")
-    write_json(request, dict(output=str(found), previews=str(out / "previews"), previewCount=previews, width=size[0], height=size[1], universal=universal))
+    scaler = canvas_scaler(project)
+    width, height = picture_size(scaler, size)
+    write_json(request, dict(output=str(found), previews=str(out / "previews"), previewCount=previews, width=width, height=height, universal=universal,
+                             scaler=scaler or dict(pixelsPerUnit=0)))
     log = out / "probe.log"
     code = run_editor(editor, project, log, deadline, "Grea.Recovery.MinigameProbe.Run", {"GREA_MINIGAME_PROBE": str(request)})
     shutil.rmtree(probe)
@@ -311,6 +347,7 @@ def import_project(candidate, output, editor, budget=3000, previews=12, size=(75
     report.update(status="completed", counts=result, unloadablePrefabs=rows["unloadable"], prefabsWithMissingScripts=rows["missing"],
                   missingScriptClasses=missing_classes(project),
                   shaderErrors=rows["shaderErrors"], previews=[dict(prefab=row["path"], picture="previews/" + row["detail"]) for row in rows["previews"]],
+                  previewCanvas=dict(width=width, height=height, scaler=scaler),
                   shaderErrorKinds=dict(Counter(row["detail"].split(": ", 1)[-1].split(" at ")[0][:80] for row in rows["shaderErrors"]).most_common(8)),
                   visual="Previews were rendered from the Prefabs. They were not compared with the original game.")
     write_json(receipt, report)

@@ -14,7 +14,9 @@ namespace Grea.Recovery
 
     public static class MinigameProbe
     {
-        [Serializable] class Request { public string output, previews; public int previewCount, width, height; public bool universal; }
+        [Serializable] class Request { public string output, previews; public int previewCount, width, height; public bool universal; public Scaler scaler; }
+        // The fields of uGUI's CanvasScaler; pixelsPerUnit 0 stands for no scaler.
+        [Serializable] class Scaler { public int mode, match; public float pixelsPerUnit, scale, width, height, weight; }
         [Serializable] class Row { public string path, detail; public int count; }
         [Serializable]
         class Result
@@ -137,11 +139,11 @@ namespace Grea.Recovery
                     else
                     {
                         root = new GameObject("Canvas", typeof(Canvas));
-                        Place(root.GetComponent<Canvas>(), camera);
+                        Place(root.GetComponent<Canvas>(), camera, request);
                         instance = UnityEngine.Object.Instantiate(asset, root.transform, false);
                     }
                     instance.SetActive(true);
-                    foreach (var canvas in instance.GetComponentsInChildren<Canvas>(true)) Place(canvas, camera);
+                    foreach (var canvas in instance.GetComponentsInChildren<Canvas>(true)) Place(canvas, camera, request);
                     Canvas.ForceUpdateCanvases();
                     camera.Render();
                     RenderTexture.active = target;
@@ -158,9 +160,38 @@ namespace Grea.Recovery
             }
         }
 
-        static void Place(Canvas canvas, Camera camera)
+        // A sliced border is as wide as the canvas says, so each Prefab gets its own scaler, or the one its game shows it in.
+        static void Place(Canvas canvas, Camera camera, Request request)
         {
             canvas.renderMode = RenderMode.ScreenSpaceCamera; canvas.worldCamera = camera; canvas.planeDistance = 1000;
+            if (!canvas.isRootCanvas) return;
+            var scaler = canvas.GetComponents<MonoBehaviour>().Select(Read).FirstOrDefault(s => s != null) ?? request.scaler;
+            if (scaler == null || scaler.pixelsPerUnit <= 0) return;
+            canvas.referencePixelsPerUnit = scaler.pixelsPerUnit;
+            canvas.scaleFactor = Factor(scaler, request.width, request.height);
+        }
+
+        static Scaler Read(MonoBehaviour component)
+        {
+            if (component == null) return null;
+            var data = new SerializedObject(component);
+            var unit = data.FindProperty("m_ReferencePixelsPerUnit"); var mode = data.FindProperty("m_UiScaleMode");
+            if (unit == null || mode == null) return null;
+            var size = data.FindProperty("m_ReferenceResolution").vector2Value;
+            return new Scaler { mode = mode.intValue, pixelsPerUnit = unit.floatValue, scale = data.FindProperty("m_ScaleFactor").floatValue,
+                                width = size.x, height = size.y, match = data.FindProperty("m_ScreenMatchMode").intValue,
+                                weight = data.FindProperty("m_MatchWidthOrHeight").floatValue };
+        }
+
+        // What CanvasScaler computes. The component itself measures the Editor's window, not the picture.
+        static float Factor(Scaler scaler, float width, float height)
+        {
+            if (scaler.mode == 0) return Mathf.Max(.01f, scaler.scale);
+            if (scaler.mode != 1 || scaler.width <= 0 || scaler.height <= 0) return 1;
+            float x = width / scaler.width, y = height / scaler.height;
+            if (scaler.match == 1) return Mathf.Min(x, y);
+            if (scaler.match == 2) return Mathf.Max(x, y);
+            return Mathf.Pow(2, Mathf.Lerp(Mathf.Log(x, 2), Mathf.Log(y, 2), scaler.weight));
         }
     }
 }

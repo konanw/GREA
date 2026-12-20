@@ -280,11 +280,11 @@ uv run grea workflow to-project --source ./packages --remote ./__GAME_FILE_CACHE
 
 `--source` can also be the unpacked folder. `--remote` is a WeChat `__GAME_FILE_CACHE` or `gamecaches` folder, a JSON index of `url` and `path`, or a mirror of the CDN, and can be repeated. Most mini games keep their interface and textures on a server; without the cache only the part inside the packages is converted. The run downloads no game resources and undoes no encryption. `--dry-run`, `--detach`, `run-resume` and the rest work as for a [Cocos package](#convert-a-cocos-package-to-unity).
 
-The run prepares the source, converts it, starts Unity in the background for the import, runs the health check and writes a report. `product.path` is the project. The report is `恢复报告.md` (in Chinese) in the output of the `report` step; `product.files` in the result gives its location too. It states:
+The run prepares the source, converts it, starts Unity in the background for the import, runs the health check and writes a report. `product.path` is the project. The report is `恢复报告.md` (in Chinese) in the output of the `report` step; `product.files` in the result gives its location too. It starts with the conclusion: how many bundles were given, how many were read, and the main reason for the others. When something that was given was not recovered, the result is partial, with `status` `partial` and exit code 1: a bundle that cannot be read, a script component without its fields, or a Prefab that does not load. The project is kept. Bundles and textures that were never given do not change the conclusion; they are listed as remaining work. The report also states:
 
 - how many assets were recovered, how many Prefabs Unity can really load, and the components without a script with the names of those scripts;
 - the bundle files and textures that something refers to but that were not given. A missing texture is replaced in the project by a grey picture of the same size;
-- the bundles and objects that could not be read and the Shaders that were not recovered or do not compile, each with the reason.
+- the bundles that could not be read (one line for each reason, with all names in `读不出的资源包.txt` beside the report), the objects that could not be read and the Shaders that were not recovered or do not compile, each with the reason.
 
 You get the assets and the interface, not a game you can play:
 
@@ -292,9 +292,9 @@ You get the assets and the interface, not a game you can play:
 - The fields come from the IL2CPP metadata in the package (v29 and v31) or from type information inside the bundles. Metadata that the game rewrote or encrypted is not worked around: only the fields of public components (uGUI, TextMesh Pro) are recovered, the game's own scripts have none, and the report says so.
 - For a source that uses URP, the project gets a new default pipeline asset. The original quality, shadow and post-processing settings are not restored.
 - Some animation clips, animator controllers, meshes and colliders whose format Tuanjie changed cannot be read; they are listed in the report.
-- 12 Prefabs are rendered for a spot check. They are not compared with the original.
+- 12 Prefabs are rendered for a spot check, with the reference resolution and Reference Pixels Per Unit of the CanvasScaler in the project. They are not compared with the original.
 
-It was checked with 25 real mini games: two from Unity 2021.2, five from 2021.3, thirteen from 2022.3 and five from Tuanjie 2022.3. 24 gave a complete result and one is `partial`, because most of its bundles use a compression of the game's own. All 3,538 Prefabs load in Unity 6000.7.1f1 without compile errors. 13,667 of 225,973 components have no script; 12,206 of them belong to one game whose WebAssembly was not given, and about half of the others to the debug interface that comes with URP. On an Apple M5 Pro each run took 1 to 6 minutes. The numbers only describe these samples.
+It was checked with 25 real mini games: two from Unity 2021.2, five from 2021.3, thirteen from 2022.3 and five from Tuanjie 2022.3. By the rule above, 10 are complete and 15 partial: most bundles of one use a compression of the game's own, and 14 have script components without their fields, six of them only one or two. All 3,538 Prefabs load in Unity 6000.7.1f1 without compile errors. 7,813 of 225,973 components have no script, 6,352 of them in one game whose WebAssembly was not given. On an Apple M5 Pro each run took 1 to 7 minutes. The numbers only describe these samples.
 
 You can also run the steps yourself and look at the results in between:
 
