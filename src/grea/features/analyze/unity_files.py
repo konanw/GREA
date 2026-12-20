@@ -13,6 +13,7 @@ object contents (texts, Prefab hierarchies, type trees and the like). Such work 
 """
 
 import lzma
+import re
 import struct
 from dataclasses import dataclass, field
 
@@ -43,6 +44,11 @@ def web_data(data):
         rows.append((data[at + 12:at + 12 + length].decode("utf-8", errors="replace"), data[offset:offset + size]))
         at += 12 + length
     return rows
+
+
+def version_line(text):
+    """A Unity version without what some editors append after a line break, such as "2022.3.62t7\\n2"."""
+    return text.split("\n", 1)[0].strip()
 
 
 class Reader:
@@ -195,6 +201,19 @@ class Bundle:
 COMPRESSION = {0: "none", 1: "lzma", 2: "lz4", 3: "lz4hc"}
 
 
+def bundle_version(head):
+    """The Unity version in the first bytes of a UnityFS container, which stays readable when its contents are not."""
+    if not head.startswith(b"UnityFS\0"):
+        return None
+    r = Reader(head, 12, big=True)
+    try:
+        r.cstring()
+        version = version_line(r.cstring())
+    except ValueError:
+        return None
+    return version if re.match(r"[1-9]\d*\.\d+\.\d", version) else None
+
+
 def bundle(read):
     """Open a UnityFS container. ``read(offset, size)`` returns bytes of the container."""
     head = read(0, 256)
@@ -205,7 +224,7 @@ def bundle(read):
     if not 6 <= version <= 9:
         raise ValueError(f"unsupported UnityFS format {version}")
     r.cstring()
-    unity = r.cstring()
+    unity = version_line(r.cstring())
     size = r.i64()
     compressed, uncompressed, flags = r.u32(), r.u32(), r.u32()
     if version >= 7:
@@ -268,7 +287,7 @@ def serialized(data):
     if metadata > MAX_METADATA:
         raise ValueError("metadata too large")
     r.order = ">" if big else "<"
-    unity = r.cstring()
+    unity = version_line(r.cstring())
     platform = r.i32()
     type_tree = r.u8() != 0
     types = []

@@ -226,7 +226,7 @@ class Packages(unittest.TestCase):
     def test_counts_with_unread_files_are_a_lower_bound(self):
         document = self.scan(samples.unity_minigame(self.root / "game", damaged=True))
         self.assertIn("UNITY_FILES_UNREAD", [row["code"] for row in document["followUps"]])
-        self.assertEqual((document["engine"]["version"], document["engine"]["basis"]), ("2022.3.15f1", "inference"))
+        self.assertEqual((document["engine"]["version"], document["engine"]["basis"]), ("2022.3.16f1", "fact"))
         for id in ("scene", "image", "prefab", "spine"):
             row = metric(document, id)
             self.assertEqual((row["basis"], row["confidence"]), ("estimate", "medium"), id)

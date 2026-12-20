@@ -20,7 +20,7 @@ from grea import __version__
 from grea.contracts.analysis import CONTRACT
 from grea.kernel.asset_census import Census, LABELS, kind_of
 
-from . import android, cocos_files, game_code, unity_files
+from . import android, cocos_files, engine_code, game_code, unity_files
 from .package_reader import Blocked, Package, sha256_file
 from .remote import RemoteFiles, bundle_configs
 
@@ -28,6 +28,7 @@ RULES = Path(__file__).with_name("stack-rules.json")
 TEXT_FILE, TEXT_TOTAL = 32 * 1024 ** 2, 512 * 1024 ** 2
 SERIALIZED_READ = 512 * 1024 ** 2
 BUNDLE_SUFFIXES = (".unity3d", ".ab", ".assetbundle", ".bundle", ".assets", ".unityweb", ".data", ".bytes", "")
+UNITY_HEADS = (b"UnityFS\0", *unity_files.WEB_DATA)
 NOT_SERIALIZED = (".json", ".config", ".ress", ".resource", ".txt", ".xml", ".dll", ".dat", ".so", ".manifest")
 BUILTIN = ("unity default resources", "unity_default_resources", "unity_builtin_extra")
 LEVEL = re.compile(r"(^|/)level\d+$")
@@ -81,6 +82,7 @@ class Scan:
         self.platform = {}
         self.census = Census()
         self.facts = {}
+        self.declared = {}        # engine -> engine_code.Declared, from the scripts and the mini-game configuration
 
     # -- evidence --------------------------------------------------------------------------------------------------
 
@@ -138,6 +140,13 @@ class Scan:
                     head = member.read(16) if member.size else b""
                 except (OSError, ValueError):
                     head = b""
+            elif member.size > 32 and kind_of(member.path) in ("other", "text", "archive"):
+                # Mini games store bundles under names such as ui.bin or ui.txt, because servers refuse other types.
+                try:
+                    head = member.read(18)
+                except (OSError, ValueError):
+                    head = b""
+                head = head if head.startswith(UNITY_HEADS) else b""
             member.head = head
             if not member.container and member.path in self.package.packages:
                 continue  # its members are counted instead
@@ -298,8 +307,8 @@ class Scan:
 
     def unity_marked(self):
         return any(m.path.startswith(("assets/bin/Data/", "Data/")) or m.name.lower() in ("libunity.so", "libil2cpp.so")
-                   or ".unityweb" in m.name.lower() or getattr(m, "head", b"").startswith((b"UnityFS", b"UnityWeb"))
-                   for m in self.package.members)
+                   or ".unityweb" in m.name.lower() or getattr(m, "head", b"").startswith((b"UnityFS", b"UnityWeb", b"TuanjieWeb"))
+                   for m in self.package.members) or "unity" in self.declared
 
     def unity(self):
         self.webdata()
@@ -348,6 +357,10 @@ class Scan:
             elif lower.endswith(".br"):
                 self.follow.append(issue("UNITY_WEBDATA_BROTLI", f"{member.location} 是 brotli 压缩的 WebGL 数据，当前没有解压，"
                                                                    "其中的对象没有计数。"))
+                continue
+            elif ("webgl.data" in lower or ".data.unityweb" in lower) and not head.startswith(b"UnityFS"):
+                self.follow.append(issue("UNITY_WEBDATA_COMPRESSED", f"{member.location} 是压缩过的 WebGL 数据，格式没有认出，"
+                                                                       "其中的对象没有计数。"))
                 continue
             try:
                 files = unity_files.web_data(data) if data else None
@@ -457,11 +470,11 @@ class Scan:
                 def read(offset, size):
                     stream.seek(offset)
                     return stream.read(size)
+                if stated := unity_files.bundle_version(read(0, 256)):
+                    state["versions"][stated] += 0  # known even when the contents cannot be read
                 container = unity_files.bundle(read)
                 state["bundles"] += 1
                 state["compression"][container.compression] += 1
-                if container.unity and container.unity != "0.0.0":
-                    state["versions"][container.unity] += 0
                 for node in container.nodes:
                     lower = node.path.lower()
                     if lower.endswith(".ress"):
@@ -528,6 +541,7 @@ class Scan:
                 head = member.read(4)
                 lua.append((member, head.startswith((b"\x1bLua", b"\x1bLJ")) or not lower.endswith((".luac", ".bytes"))))
         self.facts["js"], self.facts["lua"] = js, lua
+        self.declared = engine_code.declared(self.package.members, self.texts)
         # String rules look at module pieces, so a hit can tell engine code from the game's own code.
         self.pieces = []
         for location, text in self.texts:
@@ -605,6 +619,10 @@ class Scan:
         except (ParseError, ValueError) as error:
             self.follow.append(issue("COCOS_VERSION_CONFLICT", f"版本声明互相矛盾：{error}"))
         exact = [row for row in evidence if row.get("version") not in (None, "unknown")]
+        stated = self.declared.get("cocos")
+        if stated and not exact:
+            # The engine is part of game.js or a plugin of the platform, so no engine file carries the version.
+            version = stated.version
         self.facts["cocosVersion"] = (version, exact or evidence)
         self.facts["cocos"] = cocos_files.census(self.package.members)
         self.cocos_settings()
@@ -713,51 +731,72 @@ class Scan:
         names = self.names
         if self.unity_marked():
             state = self.unity_state if hasattr(self, "unity_state") else {}
+            stated = self.declared.get("unity") or engine_code.Declared()
             versions = state.get("versions") or state.get("builtinVersions") or {}
-            version = max(versions, key=lambda key: versions[key]) if versions else None
-            exact = bool(version and state["versions"])
+            # The exporter names the editor that built the game; a bundle beside it may be older.
+            version = stated.version or (max(versions, key=lambda key: versions[key]) if versions else None)
+            exact = bool(version and (stated.version or state["versions"]))
             marker = next((m.location for m in self.package.members if m.name in ("libunity.so", "global-metadata.dat")
-                           or m.path.startswith(("assets/bin/Data/", "Data/"))), None) or "Unity 文件"
-            evidence = [self.cite(marker, "unity-marker")]
+                           or m.path.startswith(("assets/bin/Data/", "Data/"))), None)
+            evidence = [self.cite(*row) for row in stated.evidence]
+            if marker or not evidence:
+                evidence.insert(0, self.cite(marker or "Unity 文件", "unity-marker"))
             serialized = next((row["location"] for row in self.evidence if row["kind"] == "unity-serialized"), None)
-            if version and serialized:
+            if version and serialized and not stated.version:
                 evidence.append(self.cite(serialized + "#unityVersion", "unity-version", version))
             # Tuanjie, Unity's edition for China, writes versions such as 2022.3.61t9.
             name = "团结引擎（Unity）" if version and re.search(r"\dt\d+$", version) else "Unity"
             return self.finding("engine", name, id="engine", basis="fact" if exact else "inference",
                                 confidence="high" if exact or not version else "medium", value="unity", version=version, evidence=evidence,
                                 reason=None if exact else issue("UNITY_VERSION_INDIRECT", "版本取自引擎自带的资源文件，可能比实际版本旧。")
-                                if version else issue("UNITY_VERSION_UNKNOWN", "找到了 Unity 文件，但没有读出版本。"))
+                                if version else self.version_reason(stated, "UNITY_VERSION_UNKNOWN", "找到了 Unity 的特征，但没有读出版本。"))
         version, rows = self.facts.get("cocosVersion", (None, []))
         cocos2 = any(name in names for name in COCOS2_NAMES) or any("legacy-creator-settings" == row["kind"] for row in rows)
         cocos3 = any(name in names for name in COCOS3_NAMES) or any(row["kind"] == "creator-published-settings" and
                                                                      str(row.get("version", "")).startswith("3.") for row in rows)
-        if version or cocos2 or cocos3 or rows:
+        stated = self.declared.get("cocos")
+        if version or cocos2 or cocos3 or rows or stated:
             major = version.split(".")[0] if version else ("3" if cocos3 and not cocos2 else "2" if cocos2 else None)
-            evidence = [self.cite(row["path"], row["kind"], row.get("version")) for row in (rows[:5])]
+            used = stated if stated and not any(row.get("version") == version for row in rows if version) else None
+            evidence = [self.cite(*row) for row in (used.evidence if used else ())]
+            evidence += [self.cite(row["path"], row["kind"], row.get("version")) for row in (rows[:5])]
             marker = [m.location for m in self.package.members if m.name.lower() in COCOS2_NAMES + COCOS3_NAMES][:3]
             evidence += [self.cite(location, "cocos-engine-file") for location in marker]
-            exact = any(row.get("version") == version for row in rows) if version else False
+            from_code = bool(used and used.version)
+            exact = bool(version) and (used.source != "open-data" if from_code else any(row.get("version") == version for row in rows))
             return self.finding("engine", "Cocos Creator" + (f" {major}.x" if major and not version else ""), id="engine",
                                 value="cocos3" if major == "3" else "cocos2" if major == "2" else "unknown",
                                 version=version, basis="fact" if exact else "inference",
                                 confidence="high" if exact else "medium", evidence=evidence,
-                                reason=None if version else issue("COCOS_VERSION_UNKNOWN", "是 Cocos 包，但没有版本声明。"))
+                                reason=self.version_reason(used, "COCOS_VERSION_UNKNOWN", "是 Cocos 包，但没有版本声明。") if not version
+                                else None if exact or not from_code else issue(
+                                    "COCOS_VERSION_FROM_OPEN_DATA", "版本取自开放数据域的代码，主程序里没有写明；两者通常由同一版本构建。"))
         for engine, markers, pattern in (("laya", LAYA_NAMES, r"(?:LayaAir|Laya)[^\n]{0,60}?(\d+\.\d+\.\d+)"),
                                          ("egret", EGRET_NAMES, r"egret[^\n]{0,60}?(\d+\.\d+\.\d+)")):
             found = [m for m in self.package.members if m.name.lower() in markers]
-            if found:
-                version = None
+            stated = self.declared.get(engine)
+            if found or stated:
+                version = stated and stated.version
                 for location, text in self.texts:
-                    if any(location.endswith(m.path) for m in found):
+                    if not version and not (stated and stated.conflict) and any(location.endswith(m.path) for m in found):
                         match = re.search(pattern, text[:2 * 1024 * 1024], re.I)
-                        version = version or (match and match[1])
-                return self.finding("engine", "LayaAir" if engine == "laya" else "Egret", id="engine", value=engine,
-                                    version=version, basis="inference", confidence="high",
-                                    evidence=[self.cite(m.location, "engine-file") for m in found[:3]],
-                                    reason=issue("ENGINE_IDENTIFY_ONLY", "这个引擎目前只做识别，量级按文件扩展名估计。"))
+                        version = match and match[1]
+                name = "LayaAir" if engine == "laya" else "Egret"
+                reason = issue("ENGINE_IDENTIFY_ONLY", "这个引擎目前只做识别，量级按文件扩展名估计。")
+                if not version:
+                    reason = self.version_reason(stated, "ENGINE_VERSION_UNKNOWN", f"是 {name} 的包，但没有读出版本。")
+                return self.finding("engine", name, id="engine", value=engine, version=version,
+                                    basis="fact" if stated and stated.version else "inference", confidence="high",
+                                    evidence=[self.cite(*row) for row in (stated.evidence if stated else ())]
+                                    + [self.cite(m.location, "engine-file") for m in found[:3]], reason=reason)
         return self.finding("engine", "未识别", id="engine", value="unknown", basis="unknown", confidence="low",
                             reason=issue("ENGINE_UNKNOWN", "没有找到 Unity、Cocos、Laya 或 Egret 的特征。"))
+
+    @staticmethod
+    def version_reason(stated, code, message):
+        if stated and stated.conflict:
+            return issue("ENGINE_VERSION_CONFLICT", f"代码里有互相矛盾的引擎版本：{'、'.join(stated.conflict)}，没有采用。")
+        return issue(code, message)
 
     def rules(self):
         document = json.loads(RULES.read_text(encoding="utf-8"))
