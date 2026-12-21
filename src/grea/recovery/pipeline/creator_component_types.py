@@ -155,5 +155,11 @@ def authored_template(template):
 
 def render_module(baseline, host):
     from .creator_runtime_module import compile_unit
-    name = 'Creator' + baseline + 'Renderer'
-    return compile_unit((ROOT/'targets'/(name+'.js')).read_bytes(), 'grea/creator'+baseline+'/renderer', host, name)
+    files, registrations = {}, []
+    # Scripts may extend cc.Button; what such a class inherits in 2.4 is a module of its own.
+    for part in ('Renderer', 'Button') if baseline == '24' else ('Renderer',):
+        name = 'Creator' + baseline + part
+        emitted, register = compile_unit((ROOT/'targets'/(name+'.js')).read_bytes(), f'grea/creator{baseline}/{part.lower()}', host, name)
+        files.update(emitted)
+        registrations.append(register)
+    return files, '\n'.join(registrations)

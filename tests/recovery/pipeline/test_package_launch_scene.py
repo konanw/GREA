@@ -28,7 +28,9 @@ def test_a_start_up_script_packed_into_the_mini_game_entry_is_run_alone(tmp_path
             'define("game.js",function(require){pages.open=1;require("engine.js");});require("game.js");')
     (source/'game.js').write_text(game)
     # The open data context is a second application with settings of its own.
-    (source/'subContext.js').write_text('window._CCSettings={launchScene:"db://assets/rank.fire"};')
+    (source/'subContext.js').write_text('window._CCSettings={launchScene:"db://assets/rank.fire"};'
+        'define("open/assets/main/index.js",function(require,module,exports){throw Error("the ranking must not run");});')
+    write_json(source/'app-config.json', dict(openDataContext='open/'))
     receipt = convert_package(source, 'unity6', tmp_path/'out', offline=True)
     assert receipt['creatorEngine']['sourceVersion'] == '2.4.11'
     project = tmp_path/'out/UnityProject'

@@ -43,19 +43,21 @@ FAMILIES = {
     'MotionStreak': {'float': 'fadeTime minSeg stroke', 'color': 'color'},
     'MeshRenderer': {'ref': 'mesh', 'bool': 'receiveShadows'},
     'SortOrder': {'double': 'sortOrder'},
-    'Skeleton': {'int': 'defaultCacheMode', 'ref': 'skeletonData', 'string': 'defaultSkin animation', 'bool': 'loop premultipliedAlpha', 'float': 'timeScale'},
+    'Skeleton': {'int': 'defaultCacheMode', 'ref': 'skeletonData authoredMaterial', 'string': 'defaultSkin animation', 'bool': 'loop premultipliedAlpha', 'float': 'timeScale'},
 }
 FAMILIES['RichText'] = {**FAMILIES['Label'], 'float': 'fontSize lineHeight maxWidth'}
 EQUIVALENT = {'RigidBody2D': 'RigidBody', 'BoxCollider2D': 'PhysicsBoxCollider',
               'CircleCollider2D': 'PhysicsCircleCollider', 'PolygonCollider2D': 'PhysicsPolygonCollider',
               'ParticleSystem2D': 'ParticleSystem'}
 STORAGE = {('Layout','type'):('_N$layoutType','_layoutType','type'), ('Layout','resizeMode'):('_resize','_resizeMode','resizeMode'),
-           ('Skeleton','animation'):('defaultAnimation','_animationName','animation'),
+           ('Skeleton','authoredMaterial'):('_materials',),
+           ('Skeleton','animation'):('defaultAnimation','animation'),
            ('Skeleton','defaultCacheMode'):('_cacheMode','_defaultCacheMode','defaultCacheMode'),
            ('Sprite','trim'):('_isTrimmedMode','trim','_trim'), ('Label','enableBold'):('_isBold','enableBold'),
            ('Label','font'):('_N$file','_font','font'), ('Label','useSystemFont'):('_isSystemFontUsed','useSystemFont')}
-for key in ('enableBold', 'font', 'useSystemFont'):
+for key in ('enableBold', 'useSystemFont'):
     STORAGE['RichText', key] = STORAGE['Label', key]
+STORAGE['RichText', 'font'] = ('_N$font', '_font', 'font')
 
 
 def _vector(v, keys):
@@ -121,12 +123,21 @@ def authored_fields(obj, namespace, objects=()):
             source=next((k for k in aliases if k in obj),None)
             if source is None:
                 continue
-            value=_value(kind,obj[source],namespace,objects)
+            stored=obj[source]
+            if key=='authoredMaterial':
+                stored=stored[0] if isinstance(stored,list) and stored else None
+                if stored is None:
+                    continue
+            value=_value(kind,stored,namespace,objects)
             if value is not None or kind=='ref':
                 result['has_'+key]=True
                 result['v_'+key]=value
     if family in ('Label', 'RichText') and '_styleFlags' in obj and type(obj['_styleFlags']) is int:
         result.update(has_enableBold=True,v_enableBold=bool(obj['_styleFlags']&1))
+    if family == 'RichText':
+        # Absent is the default: the text does not wrap. Earlier exports left the width of the node in its place.
+        result.setdefault('has_maxWidth',True)
+        result.setdefault('v_maxWidth',0)
     if family == 'Label':
         result.setdefault('has_overflow',True)
         result.setdefault('v_overflow',0)

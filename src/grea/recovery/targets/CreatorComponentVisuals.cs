@@ -12,9 +12,6 @@ namespace Grea
     public static partial class CreatorComponentState
     {
         static readonly Dictionary<string,Font> systemLabelFonts = new Dictionary<string,Font>(StringComparer.OrdinalIgnoreCase);
-        static readonly Regex richTextLineBreak = new Regex(@"<\s*br\s*/\s*>", RegexOptions.CultureInvariant);
-        static readonly Regex richTextInlineOutline = new Regex(@"</?outline(?:\s+[^<>]*)?>",
-            RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
         static readonly Dictionary<string,(int overflow,bool wrap)> legacyLabelLayouts =
             new Dictionary<string,(int,bool)>(StringComparer.Ordinal);
 
@@ -50,6 +47,21 @@ namespace Grea
             // Creator registers input on nodes and controls, independently of their display components.
             graphic.raycastTarget = false;
             return graphic;
+        }
+
+        /// cc.RichText on a node that also has a cc.Label: Creator draws it with labels of its own.
+        public static Component AttachOwnRichText(GameObject go)
+        {
+            string name = typeof(Text).Name;
+            var child = go.transform.Find(name);
+            if (!child) {
+                child = new GameObject(name,typeof(RectTransform)).transform;
+                child.gameObject.layer = go.layer;
+                child.SetParent(go.transform,false);
+                var rect = (RectTransform)child;
+                rect.anchorMin = Vector2.zero; rect.anchorMax = Vector2.one; rect.offsetMin = rect.offsetMax = Vector2.zero;
+            }
+            return Visual("cc.RichText",child.gameObject,null);
         }
 
         static Component Visual(string type,GameObject go,Component imported)
@@ -124,12 +136,11 @@ namespace Grea
                     if (rich) FitRichText(s);
                     else FitLabel(s);
                 }
-                Property("string",()=>type=="cc.Label"?"Label":"",(s,v)=>{
+                Property("string",()=>!rich && Modern?"Label":"",(s,v)=>{
                     var text=V.ToStringValue(v);
                     if(rich) {
-                        text=richTextLineBreak.Replace(text,"\n");
-                        // Unity's rich text faces display Creator's outline directives as literal text.
-                        text=richTextInlineOutline.Replace(text,"");
+                        OutlineRichText(s,text);
+                        text=CreatorRichMarkup.ToUnity(text);
                     }
                     if(s.Native is TMP_Text label) label.text=text; else ((Text)s.Native).text=text;
                     Refit(s);
@@ -247,8 +258,10 @@ namespace Grea
             },s=>(double)s.As<Camera>().depth);
             Property("zoomRatio",()=>1,(s,v)=>{var c=s.As<Camera>();c.orthographic=true;c.orthographicSize=Mathf.Max(.001f,CreatorRenderOutput.Height/(2*Mathf.Max(.001f,F(v))));});
             Property("orthoHeight",()=>10,(s,v)=>s.As<Camera>().orthographicSize=F(v),s=>(double)s.As<Camera>().orthographicSize);
-            Property("cullingMask",()=>-1,(s,v)=>s.As<Camera>().cullingMask=unchecked((int)V.UInt32(v)),
+            // In 2.4 the mask names node groups; CreatorCamera24 turns them into layers.
+            if (Modern) Property("cullingMask",()=>-1,(s,v)=>s.As<Camera>().cullingMask=unchecked((int)V.UInt32(v)),
                 s=>(double)unchecked((uint)s.As<Camera>().cullingMask));
+            else Property("cullingMask",()=>(double)uint.MaxValue,(s,v)=>{if (s.Entry?.Enabled == true) CreatorCamera24.RefreshMain();});
             Family("cc.Canvas");
             if (!Modern) {
                 if (!importing) V.BindHostPath("cc.Canvas.instance",null);
@@ -482,6 +495,16 @@ namespace Grea
                 rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,width+edge);
             if (!Mathf.Approximately(rect.rect.height,height+edge))
                 rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,height+edge);
+        }
+
+        static void OutlineRichText(State state, string markup)
+        {
+            if (!(state.Native is Text label)) return;
+            label.TryGetComponent<CreatorOutlineText>(out var stroke);
+            if (CreatorRichMarkup.Outline(markup, out var name, out float width) && ColorUtility.TryParseHtmlString(name, out var ink)) {
+                if (!stroke) stroke = label.gameObject.AddComponent<CreatorOutlineText>();
+                stroke.Configure(width, ink);
+            } else if (stroke) stroke.Configure(0, UnityEngine.Color.black);
         }
 
         static float RichTextWidth(State state)

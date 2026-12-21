@@ -56,6 +56,7 @@ namespace Grea
                 SourceEngineNodes.ImportedZ = go => go.GetComponent<RecoveredSourceNode>()?.zIndex ?? 0;
                 SourceSceneLifecycle.Install(Host, false, UsesResolutionPolicies);
                 Creator24CollisionManager.Open();
+                V.CallFunction((object)V.RequireModule("grea/creator24/button", null), V.Undefined, (object)V.GlobalValue("cc"));
                 Creator24Scheduler.Open();
                 Creator24Director.Open();
                 InstallFrameUpdate();
@@ -120,6 +121,7 @@ namespace Grea
                 CreatorAnimationPlayback.Advance(dt);
                 Creator24CollisionManager.Advance();
             });
+            CreatorCamera24.Advance();
         }
 
         public static @@ADAPTER@@Object BindFilledSprite(Image image)

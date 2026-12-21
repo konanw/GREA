@@ -175,7 +175,9 @@ public static partial class GreaRecoveryImporter
                 var native=StaticReference(plan,nodes,key);
                 // A sprite that keeps the transparent margin shows the untrimmed picture, which its source frame does not name.
                 var untrimmed = c.type == "cc.Sprite" && c.convertible && !c.trim && native is Image converted ? converted.sprite : null;
-                var runtimeComponent=CreatorComponentState.AttachNative(c.type,go,native as Component);
+                // Beside a label it is drawn by a text of its own.
+                bool besideLabel = c.type == "cc.RichText" && node.components.Any(other => plan.FindComponent(other).type == "cc.Label");
+                var runtimeComponent=besideLabel ? CreatorComponentState.AttachOwnRichText(go) : CreatorComponentState.AttachNative(c.type,go,native as Component);
                 var authored=CreatorAuthored.Import(c.type,c.nativeSourceFields,id=>StaticReference(plan,nodes,id));
                 if (c.type == "cc.Label")
                 {

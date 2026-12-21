@@ -72,7 +72,8 @@ def packages(owners, tasks):
             nextAction='Give the listed fields a storage the component can hold (or restructure them), then the class can move.',
             taskIds=by_script.get(gap['script'], [])))
     order = {'partial': 0, 'host': 1, 'complete': 2, 'exited': 3}
-    rows.sort(key=lambda r: (order[r['status']], r['script']))
+    # A whole source that stays with the source runtime has no script name.
+    rows.sort(key=lambda r: (order[r['status']], r['script'] or ''))
     return rows
 
 

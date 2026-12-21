@@ -46,6 +46,7 @@ namespace Grea
         void SetCacheMode(int mode);
         void WarmCache(string animation);
         void InvalidateCache();
+        string Playing {get;}
     }
     public interface ICreatorSpineSetupPose
     {
@@ -54,6 +55,10 @@ namespace Grea
     public interface ICreatorSpineTint
     {
         void SetTint(Color32 color);
+    }
+    public interface ICreatorSpineMaterial
+    {
+        void SetMaterial(Material material);
     }
     public sealed class CreatorSpinePlayback : MonoBehaviour
     {
@@ -99,6 +104,7 @@ namespace Grea
             if (driver!=null && cacheMode!=0 && !(driver is ICreatorSpineCache))
                 throw new InvalidOperationException("The installed Spine provider does not support cached playback");
             (driver as ICreatorSpineCache)?.SetCacheMode(cacheMode);
+            if (material) (driver as ICreatorSpineMaterial)?.SetMaterial(material);
             driver?.Configure(SkeletonData,skin,pma,speed);
             ApplyTint();
         }
@@ -121,6 +127,14 @@ namespace Grea
                 throw new InvalidOperationException("The installed Spine provider does not support renderer tint");
         }
         public void SetTint(Color32 value){tint=value;ApplyTint();}
+        Material material;
+        public void SetMaterial(Material value)
+        {
+            if (material==value) return;
+            material=value;
+            (driver as ICreatorSpineMaterial)?.SetMaterial(value);
+            Apply();
+        }
         public void Prepare()=>Apply();
         public void UseSourceClock()
         {
@@ -132,6 +146,8 @@ namespace Grea
         public ICreatorSpineAnimation FindAnimation(string name)=>SkeletonData?driver?.FindAnimation(name):null;
         public void SetMix(string from,string to,float duration){if(SkeletonData)driver?.SetMix(from,to,duration);}
         public ICreatorSpineTrack Current(int track)=>driver?.Current(track);
+        /// The animation of the first track, whatever call started it.
+        public string Playing=>(cacheMode!=0?(driver as ICreatorSpineCache)?.Playing:driver?.Current(0)?.Animation?.Name) ?? "";
         public ICreatorSpineTrack Play(int track,string animation,bool loop,bool queue,float delay)
         {
             Apply();
