@@ -19,7 +19,11 @@ ROOT = HERE.parents[2]
 IMAGES = HERE.parent / 'Project/Assets/Game/Content/Images'
 # Folder and longest side of the pictures of each sheet.
 PLACES = {'logo': ('Logo', 620), 'boat': ('Battle', 420), 'mists': ('Mists', 256), 'boss': ('Mists', 460), 'icons-items': ('Icons', 144), 'icons-skills': ('Skills', 144),
-          'icons-boons': ('Boons', 144), 'icons-gear': ('Gear', 168), 'icons-controls': ('Controls', 112), 'icons-store': ('Icons', 168), 'ui-kit': ('Ui', 0)}
+          'icons-boons': ('Boons', 144), 'icons-gear': ('Gear', 168), 'icons-controls': ('Controls', 112), 'icons-store': ('Icons', 168), 'ui-kit': ('Ui', 0), 'fx-': ('Fx', 0)}
+# The effects are drawn large and soft; the longest side each needs.
+EFFECTS = dict(burst=256, flash=224, slash=224, swirl=256, seal=320, shock=256, flame=224, comet=256, sparks=208, lotus=224, waves=176, crack=208, wisp=208, curl=176, shreds=176,
+               column=320, wave=256, foam=256, drops=160, spray=208, vortex=256, arrow=144, net=224, firefly=72, stone=128, leaf=72, eye=128, splinter=80, scrap=72)
+EFFECTS |= {'puff-1': 176, 'puff-2': 176, 'puff-3': 176, 'puff-4': 176, 'mist-ring': 240, 'crown-small': 160, 'crown-tall': 224}
 
 
 def keyed(image):
@@ -33,6 +37,21 @@ def keyed(image):
     for band in (0, 2):
         colour[..., band] = numpy.where(edge, numpy.minimum(colour[..., band], colour[..., 1] + 30), colour[..., band])
     return Image.fromarray(numpy.dstack([numpy.clip(colour, 0, 255), alpha * 255]).astype(numpy.uint8), 'RGBA')
+
+
+def lit(image):
+    """White light from a picture painted on black: what is bright is seen, and the game gives it its colour."""
+    light = numpy.asarray(image.convert('L')).astype(numpy.float32)
+    alpha = numpy.clip((light - 10) / 235, 0, 1)
+    return Image.fromarray(numpy.dstack([numpy.full(alpha.shape, 255.)] * 3 + [alpha * 255]).astype(numpy.uint8), 'RGBA')
+
+
+def faded(image, edge=.06):
+    """The same picture, gone before it reaches its border: a cut edge would show when it is drawn large."""
+    ys, xs = (numpy.minimum(numpy.arange(size) + .5, size - numpy.arange(size) - .5) / (size * edge) for size in (image.height, image.width))
+    pixels = numpy.asarray(image).copy()
+    pixels[..., 3] = pixels[..., 3] * numpy.minimum(1, numpy.minimum(ys[:, None], xs[None]))
+    return Image.fromarray(pixels, 'RGBA')
 
 
 def bands(filled, count):
@@ -103,6 +122,13 @@ def shapes():
     yield 'puff', field((128, 128), lambda x, y: sum(share * numpy.clip(1 - numpy.hypot(x - dx, y - dy) / r, 0, 1) ** 1.3 for dx, dy, r, share in (
         (0, 0, .95, .5), (-.35, .1, .6, .35), (.38, .02, .58, .35), (.05, -.36, .58, .35), (-.1, .4, .52, .3))))
     yield 'shade', field((8, 128), lambda x, y: (y + 1) / 2)
+    # The simple ones among the effects; "Fx/" because effects share one picture sheet.
+    yield 'Fx/glow', field((128, 128), lambda x, y: numpy.clip(1 - numpy.hypot(x, y), 0, 1) ** 2.2)
+    yield 'Fx/ray', field((64, 128), lambda x, y: (numpy.exp(-(x / .32) ** 2) - numpy.exp(-(1 / .32) ** 2)) * numpy.clip((1 - numpy.abs(y)) * 2.5, 0, 1) ** 1.5)
+    yield 'Fx/spark', field((64, 64), lambda x, y: numpy.clip(1 - numpy.abs(x * y) * 40 - numpy.hypot(x, y), 0, 1) + numpy.clip(1 - numpy.hypot(x, y) * 3.4, 0, 1) ** 1.5)
+    yield 'Fx/dot', field((32, 32), lambda x, y: numpy.clip((1 - numpy.hypot(x, y)) * 3, 0, 1))
+    yield 'Fx/ring', field((256, 256), lambda x, y: numpy.exp(-((numpy.hypot(x, y) - .86) / .035) ** 2) + .35 * numpy.clip(numpy.hypot(x, y) / .86, 0, 1) ** 6 * (numpy.hypot(x, y) < .86))
+    yield 'Fx/chevron', field((128, 64), lambda x, y: numpy.clip(1.6 - numpy.abs(y - .55 + 1.1 * numpy.abs(x)) * 5, 0, 1) * numpy.clip((1 - numpy.abs(x)) * 5, 0, 1))
     for name, size, radius in (('bar', (64, 32), 16), ('round', (64, 64), 22), ('dot', (48, 48), 24)):
         big = Image.new('RGBA', (size[0] * 4, size[1] * 4), (255, 255, 255, 0))
         ImageDraw.Draw(big).rounded_rectangle((0, 0, size[0] * 4 - 1, size[1] * 4 - 1), radius * 4, (255, 255, 255, 255))
@@ -124,7 +150,7 @@ def soft():
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--raw', required=True, type=Path)
-    parser.add_argument('--only', nargs='+', help='Names from prompts.json; the other pictures stay as they are')
+    parser.add_argument('--only', nargs='+', help='Names from prompts.json, or shapes; the other pictures stay as they are')
     parser.add_argument('--pngquant', default=shutil.which('pngquant'))
     args = parser.parse_args()
     written = []
@@ -146,7 +172,7 @@ def main():
             image = raw.convert('RGB').resize((width, round(raw.height * width / raw.width)), Image.LANCZOS)
             save('Backgrounds', name[3:] + '.jpg', looped(image, 150) if 'river' in name else image)
             continue
-        image = keyed(raw)
+        image = lit(raw) if request.get('light') else keyed(raw)
         pieces = list(split(image, *request['grid'])) if 'grid' in request else [trimmed(image)]
         names = request.get('names', [name])
         if name.startswith('crew-'):
@@ -157,13 +183,16 @@ def main():
             continue
         folder, longest = next(place for key, place in PLACES.items() if name.startswith(key))
         for piece, title in zip(pieces, names):
-            piece = scaled(piece, longest)
+            piece = scaled(piece, EFFECTS[title] if folder == 'Fx' else longest)
+            if request.get('light'):
+                piece = faded(piece)
             save(folder, title + '.png', squared(piece) if folder in ('Icons', 'Skills', 'Boons', 'Gear', 'Controls') else piece)
             if title == 'star':
                 grey = piece.convert('LA').convert('RGBA')
                 save(folder, 'star-off.png', Image.merge('RGBA', [*(band.point(lambda value: value * 45 // 100) for band in grey.split()[:3]), piece.getchannel('A')]))
-    for name, image in shapes() if not args.only else ():
-        save('Shapes', name + '.png', image)
+    for name, image in shapes() if not args.only or 'shapes' in args.only else ():
+        folder, _, title = name.rpartition('/')
+        save(folder or 'Shapes', title + '.png', image)
 
     book = ROOT / 'scripts/self-made-images.json'
     pinned = {key: value for key, value in json.loads(book.read_text(encoding='utf-8')).items() if args.only or not (key.startswith('examples/firefly-ferry/') and '/Images/' in key)}

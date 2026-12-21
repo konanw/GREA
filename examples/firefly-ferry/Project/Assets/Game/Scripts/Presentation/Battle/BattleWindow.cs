@@ -75,10 +75,13 @@ namespace Ferry.Presentation
         public void Revive() { App.Session.Revive(Battle); fallen = false; Step(); }
         public void GiveUp() { Battle.Input("revive", "0"); fallen = false; Step(); }
 
-        void Update()
+        void Update() => Advance(Mathf.Min(.1f, Time.unscaledDeltaTime));
+
+        public void Advance(float seconds)
         {
             if (Battle == null) return;
-            float seconds = Mathf.Min(.1f, Time.unscaledDeltaTime), pace = 0;
+            float pace = 0; bool held = App.BattleSpeed <= 1 && river.Hold(seconds);   // A heavy blow holds the picture for a blink; the rules wait with it.
+            if (held) { river.Frame(seconds * .06f, 0); Hud(true); return; }
             if (!Paused && Voyage.Offer == null && !Voyage.Down && Battle.Outcome == BattleOutcome.Running)
             {
                 pace = App.Session.State.settings.speed * App.BattleSpeed;

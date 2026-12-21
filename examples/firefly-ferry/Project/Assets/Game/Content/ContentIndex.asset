@@ -141,6 +141,90 @@ MonoBehaviour:
     sprite: {fileID: 21300000, guid: e8054cc4fb23e4a53a271a1311b9e5aa, type: 3}
   - key: Crew/whisperer
     sprite: {fileID: 21300000, guid: 5f0e4dfb86e8c4e0185b2941efa67d7d, type: 3}
+  - key: Fx/arrow
+    sprite: {fileID: 21300000, guid: 4a1d57439696c47c49e524474c5e47dc, type: 3}
+  - key: Fx/burst
+    sprite: {fileID: 21300000, guid: c094eb4b0e4d74155a4cabb73576d9f1, type: 3}
+  - key: Fx/chevron
+    sprite: {fileID: 21300000, guid: 6a15bba50e4fd44c39a9910c4084b62f, type: 3}
+  - key: Fx/column
+    sprite: {fileID: 21300000, guid: 159b582b9f8e24acf97c7a680db2aaf4, type: 3}
+  - key: Fx/comet
+    sprite: {fileID: 21300000, guid: 3f5a4216bed8a49f488d599a010431d9, type: 3}
+  - key: Fx/crack
+    sprite: {fileID: 21300000, guid: 09ce7bf7e5aee4b36ae331d328cb73f6, type: 3}
+  - key: Fx/crown-small
+    sprite: {fileID: 21300000, guid: 859fa94faf486403695dc9a1a0b204e2, type: 3}
+  - key: Fx/crown-tall
+    sprite: {fileID: 21300000, guid: e5dc5c6a9ef6b4b6797356b31eca7d7b, type: 3}
+  - key: Fx/curl
+    sprite: {fileID: 21300000, guid: cf63a821a5985410db1c78f8943c5d66, type: 3}
+  - key: Fx/dot
+    sprite: {fileID: 21300000, guid: 82fd131aacdc74d7a943a218fab5e3be, type: 3}
+  - key: Fx/drops
+    sprite: {fileID: 21300000, guid: 79752fa6160c34ae38c58a0314423ec9, type: 3}
+  - key: Fx/eye
+    sprite: {fileID: 21300000, guid: 6cb01ca0c1eb54c57831fcd19c36d1b9, type: 3}
+  - key: Fx/firefly
+    sprite: {fileID: 21300000, guid: 5f2960338b0634aae9924de90169280f, type: 3}
+  - key: Fx/flame
+    sprite: {fileID: 21300000, guid: 213453a98c64f4fdab69cd6ebcd24e6f, type: 3}
+  - key: Fx/flash
+    sprite: {fileID: 21300000, guid: ab717af67d0354e8399d4c8a4f6f3dd0, type: 3}
+  - key: Fx/foam
+    sprite: {fileID: 21300000, guid: 52e1b53e8b736442680603ae757717a5, type: 3}
+  - key: Fx/glow
+    sprite: {fileID: 21300000, guid: e659384e165be4236b4c969e2a268574, type: 3}
+  - key: Fx/leaf
+    sprite: {fileID: 21300000, guid: a978a2eaa07714319a737bd94dfab0df, type: 3}
+  - key: Fx/lotus
+    sprite: {fileID: 21300000, guid: 5944331b081da4e57bfa91f8ee3a5502, type: 3}
+  - key: Fx/mist-ring
+    sprite: {fileID: 21300000, guid: bc0f752e9f6294f5cb0f6f5409db8b83, type: 3}
+  - key: Fx/net
+    sprite: {fileID: 21300000, guid: 857ab9bda403546c1a891723d3af7962, type: 3}
+  - key: Fx/puff-1
+    sprite: {fileID: 21300000, guid: adb5e5fcb99334bada501361b40e3b78, type: 3}
+  - key: Fx/puff-2
+    sprite: {fileID: 21300000, guid: ca0afc6ba69fa4320a1f683b0cd9362b, type: 3}
+  - key: Fx/puff-3
+    sprite: {fileID: 21300000, guid: 6c9583ab756564da0b85cdb0c6bd618b, type: 3}
+  - key: Fx/puff-4
+    sprite: {fileID: 21300000, guid: 33fdb8eda370143be8b1fa25e05fb52b, type: 3}
+  - key: Fx/ray
+    sprite: {fileID: 21300000, guid: 27aeb7c892c5b47e785bf713a0df53db, type: 3}
+  - key: Fx/ring
+    sprite: {fileID: 21300000, guid: e44036f6c9d924d898d024632d72de3e, type: 3}
+  - key: Fx/scrap
+    sprite: {fileID: 21300000, guid: 0a6efdabe3db349c58ca1eb8381c5eb4, type: 3}
+  - key: Fx/seal
+    sprite: {fileID: 21300000, guid: b80eded05432e464b974e88b73769567, type: 3}
+  - key: Fx/shock
+    sprite: {fileID: 21300000, guid: 7adbd9241768644a4b67a0a3e2670c0e, type: 3}
+  - key: Fx/shreds
+    sprite: {fileID: 21300000, guid: 327040be5298748e9805f64301e48bb0, type: 3}
+  - key: Fx/slash
+    sprite: {fileID: 21300000, guid: 8a6e02d74423249e3bb54fc184deb46e, type: 3}
+  - key: Fx/spark
+    sprite: {fileID: 21300000, guid: 887e8ad5831894818b0266793f5ad057, type: 3}
+  - key: Fx/sparks
+    sprite: {fileID: 21300000, guid: 11db1ecf568a048aba2531e8b1ea0b08, type: 3}
+  - key: Fx/splinter
+    sprite: {fileID: 21300000, guid: fb43a13e116044870b28b40229df9df2, type: 3}
+  - key: Fx/spray
+    sprite: {fileID: 21300000, guid: cd41bc6c8e3ba4c089c0c387b0cdf6b4, type: 3}
+  - key: Fx/stone
+    sprite: {fileID: 21300000, guid: 7e384b789a4f44c82a324dd609fb5265, type: 3}
+  - key: Fx/swirl
+    sprite: {fileID: 21300000, guid: 1d89c0f6a8d4e42b6b1f4b6907e9d4d0, type: 3}
+  - key: Fx/vortex
+    sprite: {fileID: 21300000, guid: f9bd20382a40c440b99dfe6f343aa716, type: 3}
+  - key: Fx/wave
+    sprite: {fileID: 21300000, guid: 3de1b63d9c1ca4042aa2664011a3776c, type: 3}
+  - key: Fx/waves
+    sprite: {fileID: 21300000, guid: 4f9a70a777c544b369f8b681f1a67da3, type: 3}
+  - key: Fx/wisp
+    sprite: {fileID: 21300000, guid: b671cf98384d2413f8ea7f8e6ba8df16, type: 3}
   - key: Gear/charm-1
     sprite: {fileID: 21300000, guid: c312a8beac2634ac0a51fe9262ea1635, type: 3}
   - key: Gear/charm-2

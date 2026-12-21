@@ -7,20 +7,21 @@ using UnityEngine.UI;
 namespace Ferry.Presentation
 {
     // Draws a Voyage: the river, the ferry, the mist and every happening of the rules as light, splashes, numbers and sound. It only reads the battle.
-    public sealed class RiverView : MonoBehaviour
+    public sealed partial class RiverView : MonoBehaviour
     {
-        public RawImage water; public RectTransform field, effects, boat, boatLook; public Image boatGlow, shieldRing, beam; public Image[] laneLights, laneWarnings, crew; public Text number; public Image effect, ripple; public MistView mist;
+        public RawImage water; public RectTransform field, effects, boat, boatLook; public Image boatGlow, shieldRing, beam; public Image[] laneLights, laneWarnings, crew; public Text number; public Image effect, ripple; public MistView mist; public FxLayer ground, air;
         public const float LaneWidth = 206, BoatHeight = 372;
 
         static readonly Color Amber = new Color(1f, .8f, .36f), Teal = new Color(.45f, .95f, .85f), Violet = new Color(.78f, .6f, 1f), Coral = new Color(1f, .45f, .36f), Pale = new Color(.8f, .95f, 1f);
 
-        sealed class Spark { public RectTransform Rect; public Graphic Graphic; public float Age, Life, SizeFrom, SizeTo, Bend; public Vector2 From, To; public Color Color; public System.Action Done; public bool Aim; public Rect Room; public int Target, Sum; }
+        sealed class Note { public RectTransform Rect; public Graphic Graphic; public float Age, Life, SizeFrom, SizeTo, Bend; public Vector2 From, To; public Color Color; public System.Action Done; public bool Aim; public Rect Room; public int Target = -1, Sum; public bool Critical; }
 
         readonly List<MistView> freeMists = new List<MistView>();
         readonly Dictionary<int, MistView> mists = new Dictionary<int, MistView>();
         readonly Dictionary<int, Vector2> places = new Dictionary<int, Vector2>();
         readonly Stack<Image> freeImages = new Stack<Image>(); readonly Stack<Text> freeTexts = new Stack<Text>();
-        readonly List<Spark> sparks = new List<Spark>();
+        readonly List<Note> notes = new List<Note>();
+        readonly List<int> gone = new List<int>();
         readonly List<Image> ripples = new List<Image>(); readonly List<float> rippleSpeeds = new List<float>();
         App app; Voyage voyage;
         float flow, boatX, shake, beamLeft, time, warnLeft; int beamTarget, warnLanes;
@@ -34,8 +35,8 @@ namespace Ferry.Presentation
             app = owner; voyage = battle;
             foreach (var pair in mists) { pair.Value.gameObject.SetActive(false); freeMists.Add(pair.Value); }
             mists.Clear(); places.Clear();
-            foreach (var spark in sparks) Free(spark);
-            sparks.Clear();
+            foreach (var note in notes) Free(note);
+            notes.Clear(); BeginEffects();
             mist.gameObject.SetActive(false); number.gameObject.SetActive(false); effect.gameObject.SetActive(false); ripple.gameObject.SetActive(false);
             water.texture = app.Content.Picture("Backgrounds/river-" + chapter).texture;
             boatX = LaneX(voyage.Lane); shake = beamLeft = warnLeft = 0; warnLanes = 0;
@@ -52,30 +53,33 @@ namespace Ferry.Presentation
 
         public void Take(IReadOnlyList<Happening> happenings)
         {
-            foreach (var one in happenings)
+            StepEffects();
+            foreach (var one in happenings) if (!Waits(one)) Show(one, Blow.None);
+        }
+
+        void Show(Happening one, Blow by)
+        {
+            var at = places.TryGetValue(one.Target, out var place) ? place : BoatPlace;
+            switch (one.Kind)
             {
-                var at = places.TryGetValue(one.Target, out var place) ? place : BoatPlace;
-                switch (one.Kind)
-                {
-                    case Sight.Appear: var unit = Find(one.Target); if (unit != null) { places[one.Target] = Place(unit); if (unit.IsBoss) app.Sounds.Play("boss"); } break;
-                    case Sight.Shot: Shot(one, at); break;
-                    case Sight.Hit: View(one.Target)?.Hit(false); Number(one.Target, at, one.Value, false); app.Sounds.Play("hit"); break;
-                    case Sight.Critical: View(one.Target)?.Hit(true); Number(one.Target, at, one.Value, true); Burst(at, "spark", Amber, 3, 70, 46); app.Sounds.Play("critical"); break;
-                    case Sight.Burn: if (one.Value > 0) Drift(at, "glow", Coral, 46, .5f); break;
-                    case Sight.Parry: Ring(at, Pale, 60, 130, .25f); Word(at, app.T("battle.parry"), Pale); app.Sounds.Play("parry"); break;
-                    case Sight.Mark: Ring(at, Violet, 150, 70, .4f); break;
-                    case Sight.Knock: Ring(at, Pale, 40, 120, .25f); break;
-                    case Sight.Fall: Fall(at, one); break;
-                    case Sight.Bite: Bite(LaneX(one.Source), one.Value); break;
-                    case Sight.Heal: if (one.Value > 3) Word(BoatPlace + new Vector2(0, 120), "+" + one.Value, new Color(.55f, 1, .6f)); Burst(BoatPlace, "spark", new Color(.55f, 1, .6f), 3, 80, 34); if (one.Value > 20) app.Sounds.Play("heal"); break;
-                    case Sight.Shield: Ring(BoatPlace, Pale, 120, 260, .4f); app.Sounds.Play("shield"); break;
-                    case Sight.Revive: for (int i = 0; i < 3; i++) Spawn("ring", BoatPlace, BoatPlace, Amber, 100, 900 + i * 300, .6f + i * .2f); shake = .6f; app.Sounds.Play("heal"); break;
-                    case Sight.Skill: Skill(one); break;
-                    case Sight.Warn: warnLanes = one.Target; warnLeft = one.Value / 20f; app.Sounds.Play("warning"); break;
-                    case Sight.Blow: Blow(one.Target); break;
-                    case Sight.Phase: Ring(at, Violet, 200, 900, .8f); shake = 1; app.Sounds.Play("boss"); break;
-                    case Sight.Boon: Ring(BoatPlace, Amber, 80, 420, .6f); Burst(BoatPlace, "spark", Amber, 12, 200, 50); break;
-                }
+                case Sight.Appear: var unit = Find(one.Target); if (unit != null) { places[one.Target] = Place(unit); if (unit.IsBoss) app.Sounds.Play("boss"); } break;
+                case Sight.Shot: Shot(one, at); break;
+                case Sight.Hit: Struck(one, at, by); Number(one.Target, at, one.Value, false); app.Sounds.Play("hit"); break;
+                case Sight.Critical: Struck(one, at, by); Number(one.Target, at, one.Value, true); app.Sounds.Play("critical"); break;
+                case Sight.Burn: if (one.Value > 0) Drift(at, "glow", Coral, 46, .5f); break;
+                case Sight.Parry: Ring(at, Pale, 60, 130, .25f); Parried(one.Target, at); app.Sounds.Play("parry"); break;
+                case Sight.Mark: Ring(at, Violet, 150, 70, .4f); break;
+                case Sight.Knock: Ring(at, Pale, 40, 120, .25f); break;
+                case Sight.Fall: Fall(at, one); break;
+                case Sight.Bite: Bite(LaneX(one.Source), one.Value); break;
+                case Sight.Heal: if (one.Value > 3) Word(BoatPlace + new Vector2(0, 120), "+" + one.Value, new Color(.55f, 1, .6f)); Burst(BoatPlace, "spark", new Color(.55f, 1, .6f), 3, 80, 34); if (one.Value > 20) app.Sounds.Play("heal"); break;
+                case Sight.Shield: Ring(BoatPlace, Pale, 120, 260, .4f); app.Sounds.Play("shield"); break;
+                case Sight.Revive: for (int i = 0; i < 3; i++) Spawn("ring", BoatPlace, BoatPlace, Amber, 100, 900 + i * 300, .6f + i * .2f); shake = .6f; app.Sounds.Play("heal"); break;
+                case Sight.Skill: Skill(one); break;
+                case Sight.Warn: Warn(one); app.Sounds.Play("warning"); break;
+                case Sight.Blow: Land(one.Target); break;
+                case Sight.Phase: Ring(at, Violet, 200, 900, .8f); shake = 1; app.Sounds.Play("boss"); break;
+                case Sight.Boon: Ring(BoatPlace, Amber, 80, 420, .6f); Burst(BoatPlace, "spark", Amber, 12, 200, 50); break;
             }
         }
 
@@ -84,13 +88,13 @@ namespace Ferry.Presentation
 
         void Shot(Happening one, Vector2 at)
         {
-            if (one.Source < 0 && one.Name == null) { beamLeft = .12f; beamTarget = one.Target; app.Sounds.Play("lamp"); Spawn("glow", at, at, Amber, 90, 20, .16f); return; }
+            if (one.Source < 0 && one.Name == null) { beamLeft = .12f; beamTarget = one.Target; app.Sounds.Play("lamp"); LampHits(at); return; }
             if (one.Name == null) { var from = places.TryGetValue(one.Source, out var first) ? first : BoatPlace; Spawn("streak", from, at, Amber, 60, 60, .12f, aim: true); return; }
+            if (CrewShot(one, at)) return;
             var start = BoatPlace + new Vector2((one.Source - 1) * 46, -10);
             switch (app.Session.Tables.Crew(one.Name).Pattern)
             {
                 case CrewPattern.arrows: Spawn("streak", start, at, Teal, 74, 74, .16f, aim: true); break;
-                case CrewPattern.beam: Spawn("streak", start, at, Amber, 110, 90, .14f, aim: true); break;
                 case CrewPattern.net: Spawn("ring", start, at, Teal, 30, 120, .24f); break;
                 case CrewPattern.drum: Spawn("ring", start, at, Amber, 60, 130, .2f); break;
                 case CrewPattern.swarm: Spawn("glow", start, at, new Color(1, .95f, .45f), 34, 26, .34f, bend: Random.Range(-120, 120)); break;
@@ -101,37 +105,18 @@ namespace Ferry.Presentation
         void Fall(Vector2 at, Happening one)
         {
             bool boss = app.Session.Tables.Mist(one.Name).Trait == MistTrait.boss;
-            for (int i = 0; i < (boss ? 14 : 5); i++)
-            {
-                var way = Quaternion.Euler(0, 0, Random.Range(0, 360)) * Vector2.up * Random.Range(30, boss ? 260 : 80);
-                Spawn("puff", at, at + (Vector2)way + new Vector2(0, 26), new Color(.85f, .95f, 1, .6f), boss ? 150 : 64, boss ? 260 : 110, Random.Range(.35f, boss ? 1.1f : .6f));
-            }
+            ComeApart(one.Target, at, boss);
             // A firefly is set free and flies to the lamp.
             if (Random.value < .55f || boss) Spawn("glow", at, BoatPlace + new Vector2(0, 40), new Color(1, .93f, .45f), 40, 22, .75f, bend: Random.Range(-160, 160));
             if (boss) { shake = 1.4f; Ring(at, Amber, 100, 1200, 1); app.Sounds.Play("boss"); } else app.Sounds.Play("fall");
         }
 
-        void Bite(float x, int amount)
-        {
-            shake = Mathf.Max(shake, .8f);
-            var at = new Vector2(x, BoatHeight + 30);
-            Ring(at, Coral, 60, 260, .35f); Burst(at, "puff", Coral, 5, 90, 90); Word(at + new Vector2(0, 70), "-" + amount, Coral); app.Sounds.Play("bite");
-        }
-
-        void Blow(int lanes)
-        {
-            warnLanes = 0; shake = 1.1f; app.Sounds.Play("bite");
-            for (int lane = 0; lane < 3; lane++)
-                if ((lanes >> lane & 1) != 0) for (int i = 0; i < 7; i++) { var at = new Vector2(LaneX(lane) + Random.Range(-70, 70), BoatHeight - 60 + i * 110); Spawn("puff", at, at + new Vector2(0, 60), Coral, 90, 200, .5f); }
-        }
-
         void Skill(Happening one)
         {
             var record = app.Session.Tables.Crew(one.Name); float middle = (BoatHeight + Top) / 2;
-            app.Sounds.Play("skill");
+            app.Sounds.Play("skill"); if (CrewSkill(one)) return;
             switch (record.Pattern)
             {
-                case CrewPattern.beam: for (int i = 0; i < 9; i++) Spawn("glow", BoatPlace, new Vector2(LaneX(one.Target), BoatHeight + (i + 1) * (Top - BoatHeight) / 9), Amber, 150, 320, .25f + i * .05f); shake = .5f; break;
                 case CrewPattern.net: Spawn("ring", BoatPlace, new Vector2(0, middle), Teal, 120, 900, .7f); break;
                 case CrewPattern.drum: for (int i = 0; i < 3; i++) Spawn("ring", BoatPlace, BoatPlace + new Vector2(0, 160 * i), Amber, 100, 800 + i * 200, .5f + i * .15f); shake = .7f; break;
                 case CrewPattern.herbs: for (int i = 0; i < 12; i++) Drift(BoatPlace + Random.insideUnitCircle * 110, "spark", new Color(.5f, 1, .6f), 60, 1); break;
@@ -148,7 +133,8 @@ namespace Ferry.Presentation
         // pace: how fast the battle runs now, 0 while it stands still.
         public void Frame(float seconds, float pace)
         {
-            time += seconds; flow += seconds * pace * .05f;
+            float quick = seconds * Mathf.Clamp(pace, 1, 3);
+            time += seconds; flow += seconds * pace * .05f; Effects(quick, seconds * pace);
             var space = ((RectTransform)transform).rect; var texture = water.texture;
             float high = space.height / (space.width * texture.height / texture.width);
             water.uvRect = new Rect(0, flow, 1, high);
@@ -161,26 +147,27 @@ namespace Ferry.Presentation
 
             float wanted = LaneX(voyage.Lane), lean = wanted - boatX;
             boatX = Mathf.Lerp(boatX, wanted, 1 - Mathf.Exp(-seconds * 16));
-            boat.anchoredPosition = new Vector2(boatX, BoatHeight + Mathf.Sin(time * 2) * 5);
-            boatLook.localRotation = Quaternion.Euler(0, 0, Mathf.Clamp(-lean * .08f, -14, 14) + Mathf.Sin(time * 1.4f) * 1.2f);
+            boat.anchoredPosition = new Vector2(boatX, BoatHeight + Mathf.Sin(time * 2) * 5 - jolt * 26);
+            boatLook.localRotation = Quaternion.Euler(0, 0, Mathf.Clamp(-lean * .08f, -14, 14) + Mathf.Sin(time * 1.4f) * 1.2f + Mathf.Sin(time * 34) * jolt * 7);
             boatGlow.color = new Color(1, .78f, .35f, .5f + .08f * Mathf.Sin(time * 5) + (beamLeft > 0 ? .2f : 0));
             shieldRing.color = new Color(.65f, .95f, 1, voyage.Shield > 0 ? .55f + .15f * Mathf.Sin(time * 4) : 0);
 
-            var seen = new HashSet<int>();
             foreach (var one in voyage.Mists)
             {
-                if (!one.Alive) continue;
-                seen.Add(one.Id);
-                if (!mists.TryGetValue(one.Id, out var view))
-                {
-                    if (freeMists.Count > 0) { view = freeMists[freeMists.Count - 1]; freeMists.RemoveAt(freeMists.Count - 1); } else view = Instantiate(mist, field);
-                    view.Set(app, one); mists[one.Id] = view;
-                }
-                var place = Place(one); if (places.TryGetValue(one.Id, out var last)) place = Vector2.Lerp(last, place, 1 - Mathf.Exp(-seconds * 18));
-                places[one.Id] = place; view.Show(one, place, seconds, time);
+                if (!one.Alive || mists.ContainsKey(one.Id)) continue;
+                MistView view;
+                if (freeMists.Count > 0) { view = freeMists[freeMists.Count - 1]; freeMists.RemoveAt(freeMists.Count - 1); } else view = Instantiate(mist, field);
+                view.Set(app, one); mists[one.Id] = view;
             }
-            var gone = new List<int>(); foreach (var pair in mists) if (!seen.Contains(pair.Key)) gone.Add(pair.Key);
+            foreach (var pair in mists)
+            {
+                var view = pair.Value; bool known = places.TryGetValue(pair.Key, out var place);
+                if (view.Unit.Alive) place = known ? Vector2.Lerp(place, Place(view.Unit), 1 - Mathf.Exp(-seconds * 18)) : Place(view.Unit);
+                places[pair.Key] = place; view.Show(place, quick, time);
+                if (view.Gone) gone.Add(pair.Key);
+            }
             foreach (int id in gone) { mists[id].gameObject.SetActive(false); freeMists.Add(mists[id]); mists.Remove(id); places.Remove(id); }
+            gone.Clear();
             SortByDepth();
 
             beamLeft -= seconds;
@@ -192,11 +179,11 @@ namespace Ferry.Presentation
             {
                 laneLights[i].color = new Color(1, .86f, .5f, Mathf.MoveTowards(laneLights[i].color.a, voyage.Lane == i ? .13f : 0, seconds));
                 bool warned = (warnLanes >> i & 1) != 0;
-                laneWarnings[i].color = new Color(1, .25f, .2f, warned ? .28f + .2f * Mathf.Sin(time * 16) : 0);
+                laneWarnings[i].color = new Color(1, .25f, .2f, warned ? .1f + .05f * Mathf.Sin(time * 14) : 0);
             }
             shake = Mathf.MoveTowards(shake, 0, seconds * 2.6f);
             field.anchoredPosition = effects.anchoredPosition = shake > 0 ? Random.insideUnitCircle * shake * 12 : Vector2.zero;
-            Sparks(seconds);
+            Notes(seconds);
         }
 
         void SortByDepth()
@@ -206,64 +193,69 @@ namespace Ferry.Presentation
             for (int i = 0; i < ordered.Count; i++) if (ordered[i].transform.GetSiblingIndex() != i) ordered[i].transform.SetSiblingIndex(i);
         }
 
-        // ---- sparks and numbers ----
+        // ---- notes and numbers ----
 
         void Spawn(string shape, Vector2 from, Vector2 to, Color color, float sizeFrom, float sizeTo, float life, float bend = 0, bool aim = false)
         {
-            if (sparks.Count > 160) return;
+            if (notes.Count > 160) return;
             var image = freeImages.Count > 0 ? freeImages.Pop() : Instantiate(effect, effects);
             image.sprite = app.Content.Picture("Shapes/" + shape); image.gameObject.SetActive(true); image.transform.SetAsLastSibling();
             image.rectTransform.localRotation = aim ? Quaternion.FromToRotation(Vector3.up, to - from) : Quaternion.identity;
-            Add(new Spark { Rect = image.rectTransform, Graphic = image, From = from, To = to, Color = color, SizeFrom = sizeFrom, SizeTo = sizeTo, Life = life, Bend = bend, Aim = aim });
+            Add(new Note { Rect = image.rectTransform, Graphic = image, From = from, To = to, Color = color, SizeFrom = sizeFrom, SizeTo = sizeTo, Life = life, Bend = bend, Aim = aim });
         }
 
-        void Add(Spark spark) { sparks.Add(spark); Move(spark); }
+        void Add(Note note) { notes.Add(note); Move(note); }
         void Ring(Vector2 at, Color color, float from, float to, float life) => Spawn("ring", at, at, color, from, to, life);
         void Drift(Vector2 at, string shape, Color color, float size, float life) => Spawn(shape, at, at + new Vector2(0, 90), color, size, size * .4f, life);
         void Burst(Vector2 at, string shape, Color color, int count, float far, float size) { for (int i = 0; i < count; i++) Spawn(shape, at, at + Random.insideUnitCircle.normalized * Random.Range(far * .5f, far), color, size, size * .3f, Random.Range(.25f, .5f)); }
 
         const float Rise = 74, Together = .25f;
 
-        // Hits that follow each other closely count up in one number; a critical hit has its own.
+        // Hits on one mist that follow each other closely count up in one number, critical hits in another one.
         void Number(int target, Vector2 at, int value, bool critical)
         {
             if (value <= 0) return;
-            if (!critical)
-            {
-                var last = sparks.Find(one => one.Target == target && one.Sum > 0 && one.Age < Together);
-                if (last != null) { last.Sum += value; ((Text)last.Graphic).text = last.Sum.ToString(); return; }
-                if (sparks.Count > 60) return;
-            }
-            var made = Word(at + new Vector2(0, 26), value.ToString(), critical ? Amber : Color.white, critical ? 1.3f : .8f, critical, critical ? 0 : 1);
-            if (made != null && !critical) { made.Target = target; made.Sum = value; }
+            var last = notes.Find(one => one.Target == target && one.Sum > 0 && one.Critical == critical && one.Age < Together);
+            if (last != null) { last.Sum += value; ((Text)last.Graphic).text = last.Sum.ToString(); return; }
+            if (!critical && notes.Count > 60) return;
+            var made = Word(at + new Vector2(0, 26), value.ToString(), critical ? Amber : Color.white, critical ? 1.3f : .8f, false, 1);
+            if (made != null) { made.Target = target; made.Sum = value; made.Critical = critical; }
+        }
+
+        // One mist parries many blows in a row: the word is said once.
+        void Parried(int target, Vector2 at)
+        {
+            if (notes.Exists(one => one.Target == target && one.Sum == 0 && one.Graphic is Text)) return;
+            var made = Word(at, app.T("battle.parry"), Pale, always: false);
+            if (made != null) made.Target = target;
         }
 
         // A short text that rises and fades. It starts beside the texts that are on their way already, never on them; one that finds no room and does not
         // matter much is left out. more: letters that may still be added.
-        Spark Word(Vector2 at, string words, Color color, float size = 1.1f, bool always = true, int more = 0)
+        Note Word(Vector2 at, string words, Color color, float size = 1.1f, bool always = true, int more = 0)
         {
-            var taken = new List<Rect>(); foreach (var one in sparks) if (one.Graphic is Text) taken.Add(one.Room);
+            var taken = new List<Rect>(); foreach (var one in notes) if (one.Graphic is Text) taken.Add(one.Room);
             var room = TextRoom.Find(at, new Vector2(24 * size * (words.Length + more) + 10, 46 * size + Rise), ((RectTransform)transform).rect.width / 2, taken, out bool free);
             if (!free && !always) return null;
             var text = freeTexts.Count > 0 ? freeTexts.Pop() : Instantiate(number, effects);
             text.text = words; text.gameObject.SetActive(true); text.transform.SetAsLastSibling(); text.rectTransform.localRotation = Quaternion.identity;
             var from = new Vector2(room.center.x, room.yMin + 23 * size);
-            var spark = new Spark { Rect = text.rectTransform, Graphic = text, From = from, To = from + new Vector2(0, Rise), Color = color, SizeFrom = -size * 1.25f, SizeTo = -size, Life = .62f, Room = room, Target = -1 };
-            Add(spark);
-            return spark;
+            var note = new Note { Rect = text.rectTransform, Graphic = text, From = from, To = from + new Vector2(0, Rise), Color = color, SizeFrom = -size * 1.25f, SizeTo = -size, Life = .62f, Room = room, Target = -1 };
+            Add(note);
+            return note;
         }
 
-        void Sparks(float seconds)
+        void Notes(float seconds)
         {
-            for (int i = sparks.Count - 1; i >= 0; i--)
+            for (int i = notes.Count - 1; i >= 0; i--)
             {
-                var one = sparks[i]; one.Age += seconds;
+                var one = notes[i]; one.Age += seconds;
                 if (one.Age < one.Life) { Move(one); continue; }
-                Free(one); sparks.RemoveAt(i);
+                Free(one); notes.RemoveAt(i);
             }
         }
 
-        static void Move(Spark one)
+        static void Move(Note one)
         {
             float t = Mathf.Clamp01(one.Age / one.Life), eased = one.SizeFrom < 0 ? Motion.Out(t) : t;
             var at = Vector2.Lerp(one.From, one.To, eased); at.x += Mathf.Sin(t * Mathf.PI) * one.Bend;
@@ -273,6 +265,6 @@ namespace Ferry.Presentation
             var color = one.Color; color.a *= Mathf.Clamp01((1 - t) * (one.SizeFrom < 0 ? 3 : 1.6f)); one.Graphic.color = color;
         }
 
-        void Free(Spark one) { one.Graphic.gameObject.SetActive(false); if (one.Graphic is Text text) freeTexts.Push(text); else freeImages.Push((Image)one.Graphic); }
+        void Free(Note one) { one.Graphic.gameObject.SetActive(false); if (one.Graphic is Text text) freeTexts.Push(text); else freeImages.Push((Image)one.Graphic); }
     }
 }
