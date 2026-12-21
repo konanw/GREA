@@ -234,7 +234,25 @@ Each scene of the source is saved as a Unity scene in `Assets/Game/Scenes/Source
 
 When there are many Prefabs and scenes, the check works through them in batches, with the same result as a single pass. A Cocos 2.4 project with 32,000 nodes and 45,000 components has a record of 1.6 GB; checking it took 2 minutes and at most 4.6 GB of memory on an Apple silicon Mac with 64 GB. For the same project, the conversion took about 20 minutes and at most about 6 GB, and the Unity import about 35 minutes and at most about 15 GB, both measured while other work was running.
 
-Not converted yet, to be added by you: particles, motion streaks, animations with a changed speed or a special loop mode, sprite atlases in script fields, real PVR textures, `cc.SafeArea`, `cc.Sorting2D`, model rendering, inverted ellipse and image masks, and a second text on the same node. In a project without the compatibility code, also node animations, sliders, input fields, progress bars, some buttons and grid layouts that need a decision; shadows have no blur, and cameras only keep their order. In a project with the compatibility code, bitmap font text that the original marks as bold looks bolder than in the original.
+### Running the original scripts
+
+When the start-up script of a Cocos 2.4 package can be found, the project comes with the compatibility code and with C# translated from the original scripts. The script may be a file of its own, part of a subpackage's `game.js`, or packed into one `game.js` with the engine. Such a project does not need its gameplay rewritten first: a build starts at the original launch scene. In `conversion-result.json`, `sourceStartup.status` is `installed` when the scripts are included; when it is `pending`, `reason` says what is missing.
+
+```sh
+uv run grea workflow to-player --project outputs/my-game/steps/04-import/attempt-1/output/UnityProject --output outputs/my-player --prepare-method Grea.CreatorAssetBuild.BuildContentForActiveTarget
+```
+
+`--prepare-method` packs the assets that scripts load by path; without it, windows lack pictures. The startup check finds the errors that stopped the original scripts and reports them as `PLAYER_SOURCE_ERRORS`, with the place where the script stopped.
+
+What you still have to handle in the project:
+
+- Platform services: sign-in, ads, sharing, rankings, payment and cloud saves have no service on the desktop. Connect local stand-ins, or switch the platform in the scripts to the editor platform they come with.
+- Windows that depend on the platform, such as agreements, privacy notices and remote switches, may differ from those on a phone.
+- A game that starts is not yet a game that can be played. Check gameplay, saves, leaving and coming back, and a cold start as described in [Test a game automatically](#test-a-game-automatically), and compare the pictures with the original.
+
+One Cocos 2.4.11 mini game (1,550 nodes, 89 Prefabs, 170 scripts) was converted this way. Its main loop, upgrades, shop and saves run on macOS without any gameplay code written by hand; only the platform and one random test group were changed for the desktop.
+
+Not converted yet, to be added by you: particles, motion streaks, animations with a changed speed or a special loop mode, sprite atlases in script fields, real PVR textures, `cc.SafeArea`, `cc.Sorting2D`, model rendering, inverted ellipse and image masks, and a second text on the same node (except rich text beside a label). In a project without the compatibility code, also node animations, sliders, input fields, progress bars, some buttons and grid layouts that need a decision; shadows have no blur, and cameras only keep their order. In a project with the compatibility code, bitmap font text that the original marks as bold looks bolder than in the original.
 
 ### Running the steps yourself
 
