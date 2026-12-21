@@ -17,8 +17,6 @@ Python 执行能力在 `src/grea/` 的功能模块内，通过 `bin/grea` 和 [r
 | unity/server-client | Unity 连接 Go 服务端的客户端包和测试 |
 | server-go | Go 服务端框架、新项目模板、协议工具和本地部署模板 |
 | dotnet | 托管程序集清理工具源码，以及协议读取代码的样例 |
-| unity/lifecycle-sample | 自有原生接续／可玩增量验证输入与Editor API示例 |
-| lifecycle-feedback | 合成事件→配置／兼容／回退预览→本地交接调用示例；复用已有工具 |
 
 按任务选工具见 [工具目录](../plugin/skills/grea/references/外部工具与第三方依赖.md)，参数见 [工具说明](../plugin/skills/grea/references/资源制品与规则检查工具.md)，第三方接入见 [providers](../plugin/skills/grea/references/外部工具与第三方依赖.md)。脚本路径不是工具身份；正式调用使用已登记 ID。
 

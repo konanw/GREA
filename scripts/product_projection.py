@@ -12,8 +12,8 @@ INTERNAL_PREFIXES = (
     'src/grea/kernel/io.py', 'src/grea/kernel/errors.py', 'src/grea/kernel/output_limits.py',
     'src/grea/kernel/owned_fs.py', 'src/grea/kernel/candidate_snapshot.py',
     'tests/recovery/', 'tests/development/',
-    'examples/development/', 'schemas/development/', 'schemas/recovery/',
-    'scripts/recovery/', 'scripts/development/', 'modules/grea-recovery/',
+    'schemas/development/', 'schemas/recovery/',
+    'scripts/recovery/', 'modules/grea-recovery/',
 )
 
 

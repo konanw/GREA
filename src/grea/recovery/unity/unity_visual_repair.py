@@ -1,6 +1,6 @@
 """Prepare native visual repairs for an exported Unity project.
 
-Usage: repair_unity_visuals.py --project PROJECT --sources manifest.json --pool ASTC_DIR
+Usage: grea asset repair-unity-visuals --project PROJECT --sources manifest.json --pool ASTC_DIR
 The JSON manifest has bundles (explicit local bundle paths) and roots with asset
 (project-relative prefab path), cab (serialized file name) and pathId (GameObject).
 The pool should contain the exact source-token .txt files to repair. Run
