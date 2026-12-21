@@ -3,23 +3,22 @@
 
 Chinese is the reference. `translations.json` records the digest of the Chinese text that each English document was
 last updated for, so a later change to the Chinese text is reported until the English text is reviewed. Commands, code
-and the heading structure must match. After updating the English text, run this script with --update.
+and the heading structure must match. The documents are those that website/pages.json lists in both languages. After updating the English text, run
+this script with --update.
 """
 import argparse
 import hashlib
 import json
 from pathlib import Path
 import re
+import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 RECORD = 'scripts/translations.json'
-PAIRS = {
-    'README.zh-CN.md': 'README.md',
-    'CONTRIBUTING.zh-CN.md': 'CONTRIBUTING.md',
-    'docs/使用指南.md': 'docs/en/guide.md',
-    'docs/安装与平台.md': 'docs/en/installation.md',
-    'docs/故障排查.md': 'docs/en/troubleshooting.md',
-}
+sys.path.insert(0, str(ROOT / 'scripts'))
+import site_pages
+
+PAIRS = site_pages.translated(ROOT)     # Every page of the documentation site that exists in both languages.
 FENCE = re.compile(r'^( *)```(\w*)\n(.*?)^\1```', re.S | re.M)
 
 

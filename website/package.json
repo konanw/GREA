@@ -1,0 +1,14 @@
+{
+  "name": "grea-website",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Builds the documentation site from the Markdown files in docs/; run it with scripts/build_site.py",
+  "license": "MIT",
+  "type": "module",
+  "engines": { "node": ">=22.23.4" },
+  "dependencies": {
+    "@astrojs/starlight": "0.43.3",
+    "astro": "7.5.2",
+    "mermaid": "13.0.0"
+  }
+}

@@ -1,0 +1,100 @@
+{
+  "origin": "https://konanw.github.io",
+  "base": "/GREA",
+  "repository": "https://github.com/konanw/GREA",
+  "branch": "main",
+  "menu": [
+    {
+      "label": ["开始", "Start here"],
+      "pages": [
+        {"slug": "", "label": ["首页", "Home"], "zh": "docs/README.md", "en": "docs/en/README.md", "home": true},
+        {"slug": "quick-start", "zh": "README.zh-CN.md", "en": "README.md", "sections": [["快速开始"], ["Quick start"]]},
+        {"slug": "scope", "label": ["能力与限制", "Scope and limits"], "zh": "README.zh-CN.md", "en": "README.md", "title": ["能做什么，不能做什么", "What it can and cannot do"],
+         "sections": [["能做什么", "支持的来源", "不能做什么", "已知限制"], ["What it does", "Supported sources", "What it cannot do", "Known limits"]]},
+        {"slug": "installation", "zh": "docs/安装与平台.md", "en": "docs/en/installation.md"}
+      ]
+    },
+    {
+      "label": ["教程", "Tutorial"],
+      "pages": [
+        {"slug": "tutorial", "label": ["大纲", "Outline"], "zh": "docs/教程.md", "en": "docs/en/tutorial.md"}
+      ]
+    },
+    {
+      "label": ["使用指南", "User guide"],
+      "pages": [
+        {"split": {"zh": "docs/使用指南.md", "en": "docs/en/guide.md"}, "parts": [
+          ["guide/start", "开始之前", "Before you start"],
+          ["guide/inspect", "看清手里的材料", "See what you have"],
+          ["guide/analyse", "分析原包的技术栈和量级", "Analyse the technology and scale of a package"],
+          ["guide/cocos", "把 Cocos 包转成 Unity 工程", "Convert a Cocos package to Unity"],
+          ["guide/fairygui", "把 FairyGUI 界面转成 Unity 界面", "Convert a FairyGUI interface to Unity"],
+          ["guide/unity", "把 Unity 包转成工程", "Convert a Unity package to a project"],
+          ["guide/code", "恢复 C# 代码", "Recover C# code"],
+          ["guide/repair", "检查和修复转换后的工程", "Check and repair a converted project"],
+          ["guide/tables", "管理配置表", "Manage configuration tables"],
+          ["guide/artwork", "更换界面素材", "Replace UI artwork"],
+          ["guide/testing", "自动测试游戏", "Test a game automatically"],
+          ["guide/battles", "批量模拟战斗", "Simulate many battles"],
+          ["guide/web", "构建网页版并检查", "Build a web version and check it"],
+          ["guide/mobile", "构建 Android 和 iOS", "Build for Android and iOS"],
+          ["guide/updates", "更新线上游戏的资源", "Update the assets of a released game"],
+          ["guide/delivery", "核对与打包交付文件", "Check and package deliveries"],
+          ["guide/server", "搭建 Go 服务端", "Set up a Go server"],
+          ["guide/plugin", "在 Codex 或 Claude 中使用", "Use with Codex or Claude"]
+        ]},
+        {"slug": "troubleshooting", "zh": "docs/故障排查.md", "en": "docs/en/troubleshooting.md"}
+      ]
+    },
+    {
+      "label": ["专题", "Topics"],
+      "pages": [
+        {"slug": "topics", "label": ["全部专题", "All topics"], "zh": "docs/专题/README.md", "en": "docs/en/topics/README.md"},
+        {"slug": "topics/cocos-to-unity", "label": ["从 Cocos 到 Unity", "From Cocos to Unity"], "zh": "docs/专题/从Cocos到Unity.md", "en": "docs/en/topics/cocos-to-unity.md"},
+        {"slug": "topics/code-recovery", "label": ["恢复 C# 代码", "Recovering C# code"], "zh": "docs/专题/恢复CSharp代码.md", "en": "docs/en/topics/code-recovery.md"},
+        {"slug": "topics/payment", "label": ["支付与补单", "Payments"], "zh": "docs/专题/支付与补单.md", "en": "docs/en/topics/payment.md"}
+      ]
+    },
+    {"label": ["命令参考", "Command reference"], "commands": true},
+    {
+      "label": ["参与和维护", "Contributing"],
+      "pages": [
+        {"slug": "contributing", "zh": "CONTRIBUTING.zh-CN.md", "en": "CONTRIBUTING.md"},
+        {"slug": "interface", "zh": "docs/接口与证据说明.md", "label": ["接口与结果说明", "Interface and results (Chinese)"]},
+        {"slug": "releasing", "zh": "docs/维护与发布.md", "label": ["维护与发布", "Maintenance and releases (Chinese)"]},
+        {"slug": "roadmap", "zh": "docs/路线图.md", "label": ["路线图", "Roadmap (Chinese)"]}
+      ]
+    }
+  ],
+  "commands_in_english": {
+    "modules": {
+      "system": "version, capabilities, tools and environment checks",
+      "workflow": "whole flows, cases and acceptance scope",
+      "analyze": "original packages, analysis evidence and reports",
+      "source": "packages, resource lists, conversion and handover",
+      "project": "Unity projects: context, adoption, workspaces and native transactions",
+      "prefab": "recovering, scripting, adopting and reading back Prefabs",
+      "asset": "pictures, fonts, shaders, references and textures",
+      "art": "art lists, fingerprints of the originals and replacement",
+      "code": "C#, WebAssembly, assemblies and method recovery",
+      "config": "tables, their schemas and generated code",
+      "ui": "windows, layout, nodes and events",
+      "anim": "sampling animations and comparing them frame by frame",
+      "server": "Go services, protocols and migrations",
+      "qa": "tests in a Player, debugging, input and performance",
+      "build": "builds, backups, deliverables and packaging",
+      "evidence": "evidence, pictures, comparisons and verification records"
+    },
+    "tasks": {
+      "从原包得到 Unity 工程": "From an original package to a Unity project",
+      "分析材料": "Study the material",
+      "接收和修改工程": "Take over and change a project",
+      "资源、界面和动画": "Assets, interface and animation",
+      "配置和代码": "Tables and code",
+      "游戏服务端": "Game server",
+      "测试和验收": "Test and accept",
+      "构建和交付": "Build and deliver",
+      "环境和诊断": "Environment and diagnosis"
+    }
+  }
+}

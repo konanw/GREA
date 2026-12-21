@@ -1,0 +1,37 @@
+# GREA documentation
+
+English | [简体中文](../README.md)
+
+Turn a game package you are entitled to use into a Unity project you can keep developing, then develop, test and release it.
+
+## Where to start
+
+| What you want to do | Read this |
+| --- | --- |
+| Try it, about ten minutes | [Quick start](../../README.md#quick-start) |
+| See whether it fits the package you have | [Supported sources](../../README.md#supported-sources), [What it cannot do](../../README.md#what-it-cannot-do) |
+| Install it as a Codex or Claude plugin, or use it offline | [Installation and platforms](installation.md) |
+| Do one particular job: convert, reskin, test, build | [User guide](guide.md) |
+| Fix an error | [Troubleshooting](troubleshooting.md) |
+
+## Understand the reasons
+
+The topics explain what the problem is, why we solve it this way, what it costs and where it stops. They are useful without GREA too:
+
+- [How Cocos maps to Unity](topics/cocos-to-unity.md)
+- [Recovering C# from IL2CPP and WebAssembly: what works and what cannot](topics/code-recovery.md)
+- [Payments: never too little, never twice](topics/payment.md)
+
+The [list of topics](topics/README.md) also shows what is planned.
+
+## Build a complete game
+
+The [tutorial](tutorial.md) follows Firefly Ferry, the small game in this repository, from opening the project to updating it after release. So far it is an outline; the text is being written.
+
+## Reference and contributing
+
+- [Interface and results](../接口与证据说明.md) (Chinese): for scripts and other programs
+- [Roadmap](../路线图.md) and [Maintenance and releases](../维护与发布.md) (Chinese)
+- [Contributing](../../CONTRIBUTING.md) and [Issues](https://github.com/konanw/GREA/issues)
+
+Use GREA only with games and assets that you own or that their owner has allowed you to use. Every example and picture in this documentation was made for it.
