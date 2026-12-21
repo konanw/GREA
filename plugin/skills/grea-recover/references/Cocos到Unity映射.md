@@ -209,6 +209,21 @@ Creator 2.4 的单 Pass 材质从 `_techniqueIndex` 选择 technique，再从 `_
 
 Creator 2.4 可用 `RenderTexture.initWithSize` 创建目标，把它赋给 `Camera.targetTexture`，再调用 `Camera.render(node)` 捕获指定子树。2.4 相机默认清除深度和模板，勾选颜色位后使用 `backgroundColor`，初值是不透明黑。运行时 `SpriteFrame` 读取该目标，可作为下一遍材质的输入或最终 Sprite 的画面。Creator 3.8 的标准颜色目标通过 `initialize`、`reset`、`resize` 管理，用 `SpriteFrame.texture` 绑定。2.4 的 `readPixels(data,x,y,w,h)` 与 3.8 的 `readPixels(x,y,w,h,buffer)` 都支持写入已有类型数组的指定视图。验收连续采样时，在下一遍开始前读取上一遍的目标，并核对最终屏幕的方向和像素。Unity 的 `Camera.onPostRender` 回调发生时，uGUI 绘制仍可能在队列中。
 
+## 2.4 包直接运行原版脚本
+
+认得出启动脚本时，整包导出附带兼容代码和由原版脚本翻译出的 C#，`sourceStartup.status` 为 `installed`。启动脚本可以是单独的 `index.js`，可以在分包的 `game.js` 里，也可以和引擎打在同一个文件里。开放数据域是另一个小程序，按 `app-config.json` 的 `openDataContext` 排除。
+
+原版脚本依赖的下列行为按引擎实现，排查问题时先对照：
+
+- 触摸：不吞事件的监听把触摸继续传给后面的节点和控件。滚动视图收得到内部节点的触摸，开始滚动时内部节点收到取消。`targetOff` 传事件名时移除该事件的全部监听。
+- 骨骼：只自动播放 `defaultAnimation`。`_animationName` 是编辑器留下的记录，不会播放。缓存模式下还没有播放过的骨骼不显示。
+- 相机：`cullingMask` 不含第 0 组的相机显示各自的节点分组，跟随节点移动和缩放，点击也通过该相机换算。
+- 场景：`runSceneImmediate`、`runScene` 切换到保存好的 Unity 场景。前一个场景的 `onDestroy` 全部执行完，才执行下一个场景的 `onLoad`。
+- 布局：脚本关闭 `cc.Layout` 后，对应的 Unity 布局组件一起停用，由脚本自己摆放节点。
+- 按钮：继承 `cc.Button` 的脚本由来源代码处理触摸，直接使用的 `cc.Button` 是 Unity 按钮。
+
+平台接口需要本地替身。换行时不会保持数字完整，“10” 可能拆在两行，发现时调整文本宽度。用 `grea workflow to-player` 出包并检查启动，`PLAYER_SOURCE_ERRORS` 给出原版脚本停下的位置；玩法仍要用步骤场景验证。
+
 ## 外部依赖与链接
 
 | 名称 | 用途 | 链接 |
