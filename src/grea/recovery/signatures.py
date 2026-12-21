@@ -7,7 +7,7 @@ def phase_signatures():
     root=Path(__file__).parent
     layout=[p.relative_to(root).as_posix() for p in sorted((root/'layout').glob('*.py'))]
     prefab_profiles=[p.relative_to(root).as_posix()for p in sorted((root/'prefab').rglob('*.py'))]
-    prefab_templates=[p.relative_to(root).as_posix()for p in sorted((root/'targets').rglob('*'))if p.is_file()and p.suffix in ('.cs','.js','.ts','.shader','.effect')]
+    prefab_templates=[p.relative_to(root).as_posix()for p in sorted((root/'targets').rglob('*'))if p.is_file()and p.suffix in ('.cs','.js','.shader','.effect')]
     creator_runtime=['code/js/code_host_cocos24.py','code/js/code_host_tween.py','code/js/code_host_tween24.py','code/js/code_host_tween_easing.py','targets/CreatorNodeEvents.cs','targets/CreatorNodeInputEvents.cs','targets/CreatorNodeClone.cs','targets/CreatorNodePool.cs','targets/CreatorComponentEvents.cs','targets/CreatorNodePointer.cs','pipeline/creator_node_hierarchy.py','pipeline/creator_runtime_module.py','pipeline/creator38_modules.py','pipeline/creator38_package.py','pipeline/creator38_generators.py',
                      'sources/creator_versions.py','sources/creator38-system-modules.cjs','sources/creator38-generators.cjs','sources/creator38-api.json',
                      'targets/CreatorViewport.js','targets/Creator38Startup.cs','targets/Creator38Modules.js','targets/Creator38Director.js','targets/Creator38Scheduler.js','targets/Creator38EventTarget.js','targets/Creator38ValueExports.js',

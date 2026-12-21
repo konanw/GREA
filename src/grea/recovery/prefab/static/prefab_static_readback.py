@@ -152,7 +152,7 @@ def _expected_references(spec):
     return result
 
 
-def verify(components, rows, asset_identity, target, owner):
+def verify(components, rows, asset_identity, owner):
     expected = {c['sourceId']: c['staticFieldBinding'] for c in components if c.get('staticFieldBinding')}
     if not expected and rows in (None, []):
         return []
@@ -175,13 +175,13 @@ def verify(components, rows, asset_identity, target, owner):
     for sid, spec in expected.items():
         row = actual[sid]
         binding = row['binding']
-        identity = row.get('localFileId') if target == 'unity' else row.get('componentUuid')
-        valid = type(identity) is int and identity != 0 if target == 'unity' else isinstance(identity, str) and bool(identity)
+        identity = row.get('localFileId')
+        valid = type(identity) is int and identity != 0
         if not valid or identity in identities:
             failures.append('Missing or duplicate persistent component identity: ' + sid)
         elif valid:
             identities.add(identity)
-        if row.get('assetGuid' if target == 'unity' else 'assetUuid') != asset_identity or not asset_identity:
+        if row.get('assetGuid') != asset_identity or not asset_identity:
             failures.append('Carrier belongs to a different asset: ' + sid)
         if (binding.get('typeName') != spec['typeName'] or binding.get('nativeScriptGuid') != spec['scriptGuid'] or
                 binding.get('nativeSourceId') != sid or binding.get('nativeIdentityVerified') is not True or
@@ -219,26 +219,25 @@ def verify(components, rows, asset_identity, target, owner):
                 ok, reason = _compare_value(field_spec, field)
                 if not ok:
                     failures.append(f'{reason}: {sid}/{field_spec.get("sourceFieldName", field_name)}')
-        if target == 'unity':
-            refs = row.get('references')
-            wanted = _expected_references(spec)
-            if wanted is None:
-                failures.append('Typed record array reference shape is unknown: ' + sid)
-            elif not isinstance(refs, list):
-                failures.append('Persistent reference identities missing: ' + sid)
-            else:
-                remaining = list(refs)
-                if len(refs) != len(wanted):
-                    failures.append('Persistent reference identity count differs: ' + sid)
-                for field_path, source_id, record_index, record_field in wanted:
-                    match = next((ref for ref in remaining if isinstance(ref, dict) and
-                                  ref.get('fieldPath', ref.get('field')) == field_path and
-                                  ref.get('sourceId') == source_id and
-                                  (record_index < 0 or (ref.get('recordIndex') == record_index and
-                                                        ref.get('recordField') == record_field))), None)
-                    if (match is None or match.get('persistent') is not True or not match.get('guid') or
-                            type(match.get('localFileId')) is not int or match.get('localFileId') == 0):
-                        failures.append('Persistent reference identity differs: ' + sid + '/' + field_path)
-                        continue
-                    remaining.remove(match)
+        refs = row.get('references')
+        wanted = _expected_references(spec)
+        if wanted is None:
+            failures.append('Typed record array reference shape is unknown: ' + sid)
+        elif not isinstance(refs, list):
+            failures.append('Persistent reference identities missing: ' + sid)
+        else:
+            remaining = list(refs)
+            if len(refs) != len(wanted):
+                failures.append('Persistent reference identity count differs: ' + sid)
+            for field_path, source_id, record_index, record_field in wanted:
+                match = next((ref for ref in remaining if isinstance(ref, dict) and
+                              ref.get('fieldPath', ref.get('field')) == field_path and
+                              ref.get('sourceId') == source_id and
+                              (record_index < 0 or (ref.get('recordIndex') == record_index and
+                                                    ref.get('recordField') == record_field))), None)
+                if (match is None or match.get('persistent') is not True or not match.get('guid') or
+                        type(match.get('localFileId')) is not int or match.get('localFileId') == 0):
+                    failures.append('Persistent reference identity differs: ' + sid + '/' + field_path)
+                    continue
+                remaining.remove(match)
     return gaps(failures)

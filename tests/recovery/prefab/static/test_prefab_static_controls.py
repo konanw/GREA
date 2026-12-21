@@ -100,11 +100,11 @@ class PrefabStaticControlsTests(unittest.TestCase):
         actual = dict(sourceId=binding['sourceId'], nativeType='NativeStaticGraphics', enabled=False,
                       materials=[], sourceFieldsJson=binding['sourceFieldsJson'],
                       sourceMaterialState='not-serialized', sourceDrawingCommands=binding['sourceDrawingCommands'])
-        self.assertEqual(verify([binding], [actual], target='unity'), [])
+        self.assertEqual(verify([binding], [actual]), [])
         for key, value in [('sourceFieldsJson', '{}'), ('sourceMaterialState', 'explicit'), ('enabled', True)]:
             with self.subTest(field=key):
                 changed = dict(actual, **{key: value})
-                self.assertTrue(verify([binding], [changed], target='unity'))
+                self.assertTrue(verify([binding], [changed]))
 
     def test_private_graphics_rejects_unproven_or_malformed_fields(self):
         for changes in ({'_lineWidth': True}, {'_lineWidth': -1}, {'_lineWidth': float('nan')},
@@ -172,18 +172,19 @@ class PrefabStaticControlsTests(unittest.TestCase):
         binding = self.prepare_bound(plan, manifest)['bindings'][1]
         row = dict(sourceId=binding['sourceId'], nativeType='NativeStaticGraphics', enabled=False,
                    sourceDrawingCommands=binding['sourceDrawingCommands'], materials=[None])
-        self.assertTrue(verify([binding], [row], target='unity'))
+        self.assertTrue(verify([binding], [row]))
 
     def test_native_readback_contract_positive_and_negative(self):
         plan, manifest, _ = self.fixture()
         bindings = self.prepare_bound(plan, manifest)['bindings']
         actual = [
-            {'sourceId': 'gameAsset:prefab#2', 'nativeType': 'GreaRecoveryStaticEditBox', 'enabled': False, 'maxLength': 150,
+            {'sourceId': 'gameAsset:prefab#2', 'nativeType': 'NativeStaticEditBox', 'enabled': False, 'maxLength': 150,
              'references': [{'field': r['field'], 'sourceId': r['sourceId'], 'verified': True} for r in bindings[0]['references']]},
-            *[{'sourceId': b['sourceId'], 'nativeType': 'cc.Graphics', 'enabled': False,
+            *[{'sourceId': b['sourceId'], 'nativeType': 'NativeStaticGraphics', 'enabled': False,
                'sourceDrawingCommands': b['sourceDrawingCommands'],
-               'materials': [{'sourceId': b['materials'][0]['sourceId'], 'effectName': 'builtin-2d-graphics',
-                              'nativeUuid': 'f0416e68-0200-4b77-a926-4f9d16e494da','nativeEffectUuid':'1c02ae6f-4492-4915-b8f8-7492a3b1e4cd', 'verified': True}]}
+               'sourceFieldsJson': b.get('sourceFieldsJson'), 'sourceMaterialState': b.get('sourceMaterialState'),
+               'materials': [{'sourceId': b['materials'][0]['sourceId'], 'assetGuid': b['materials'][0]['unityMaterialGuid'],
+                              'localFileId': 2100000, 'persistent': True, 'verified': True}]}
               for b in bindings[1:]],
         ]
         self.assertEqual(verify(bindings, actual), [])

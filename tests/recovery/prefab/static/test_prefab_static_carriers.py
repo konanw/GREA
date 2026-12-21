@@ -52,7 +52,7 @@ class PrefabStaticCarrierTests(unittest.TestCase):
             bad={**field,'value':{'__value_type__':4,'values':[malformed]}}
             with self.assertRaises(StaticCarrierError):_field_plan(bad,0)
 
-    def test_cc_color_preserves_channels_evidence_and_native_types_on_both_targets(self):
+    def test_cc_color_preserves_channels_evidence_and_native_types(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve()
             row = {"sourceId": "asset:color#1/components/0", "node": "asset:color#1",
@@ -67,23 +67,16 @@ class PrefabStaticCarrierTests(unittest.TestCase):
                         "sourceDeclaredType": "[cc.RenderComponent]"},
                    ]}
             unity = prepare([row], "unity", "Recovered", root / "unity")
-            creator = prepare([row], "creator", "Recovered", root / "creator")
             unity_fields = {field["sourceFieldName"]: field for field in unity["bindings"][row["sourceId"]]["fields"]}
-            creator_fields = {field["sourceFieldName"]: field for field in creator["bindings"][row["sourceId"]]["fields"]}
             self.assertEqual(unity_fields["silhouette"]["storageType"], "Color")
             self.assertEqual(unity_fields["silhouette"]["sourceConstant"], "cc.Color.WHITE")
             self.assertEqual(unity_fields["silhouette"]["accessorBacking"]["backingFieldName"], "_silhouette")
             self.assertEqual([unity_fields["accent"][key] for key in ("colorR", "colorG", "colorB", "colorA")], [13, 72, 191, 41])
-            self.assertEqual(creator_fields["rendersPreset"]["storageType"], "UnityEngine.Object[]")
-            self.assertEqual(creator_fields["rendersPreset"]["creatorElementType"], "Component")
             self.assertEqual(unity_fields["rendersPreset"]["storageType"], "UnityEngine.Object[]")
             self.assertEqual(unity_fields["rendersPreset"]["creatorElementType"], "Component")
             unity_script = Path(root, "unity", unity["scripts"][0]["source"]).read_text()
-            creator_script = Path(root, "creator", creator["scripts"][0]["source"]).read_text()
             self.assertIn("Color32 __sf_000_silhouette = new Color32(255, 255, 255, 255)", unity_script)
             self.assertIn("Color32 __sf_001_accent = new Color32(13, 72, 191, 41)", unity_script)
-            self.assertIn("@property(Color) public __sf_000_silhouette: Color = new Color(255, 255, 255, 255)", creator_script)
-            self.assertIn("@property([Component])", creator_script)
             # A real project sample + bundle declaration enrichment wraps each numeric
             # channel as a static-field typed literal: {kind:float,value:255}.
             encoded = {**row, "fields": [dict(row["fields"][0]), *row["fields"][1:]]}
@@ -98,7 +91,7 @@ class PrefabStaticCarrierTests(unittest.TestCase):
             malformed_encoded = {**encoded, "fields": [dict(encoded["fields"][0])]}
             malformed_encoded["fields"][0]["value"] = {**encoded_value, "g": {"kind": "string", "value": 255}}
             with self.assertRaisesRegex(StaticCarrierError, "source-encoded float literals"):
-                prepare([malformed_encoded], "creator", "Recovered", root / "bad-encoding")
+                prepare([malformed_encoded], "unity", "Recovered", root / "bad-encoding")
             with self.assertRaisesRegex(StaticCarrierError, r"\[0,255\]"):
                 invalid = {**row, "fields": [{"name": "bad", "kind": "object", "value": {"r": 0, "g": 256, "b": 0, "a": 255}, "sourceDeclaredType": "cc.Color"}]}
                 prepare([invalid], "unity", "Recovered", root / "invalid")
@@ -106,7 +99,7 @@ class PrefabStaticCarrierTests(unittest.TestCase):
                 inconsistent = {**row, "fields": [{"name": "white", "kind": "object",
                     "value": {"r": 1, "g": 255, "b": 255, "a": 255}, "sourceDeclaredType": "cc.Color",
                     "sourceConstant": "cc.Color.WHITE"}]}
-                prepare([inconsistent], "creator", "Recovered", root / "inconsistent")
+                prepare([inconsistent], "unity", "Recovered", root / "inconsistent")
 
     def test_prepare_emits_deduplicated_scripts_and_typed_binding_fields(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -170,7 +163,6 @@ class PrefabStaticCarrierTests(unittest.TestCase):
                        {"name": "dynamicNull", "kind": "null", "value": None},
                    ]}
             unity = prepare([row], "unity", "Recovered", directory / "unity")
-            creator = prepare([row], "creator", "Game.Recovered", directory / "creator")
             spec = unity["bindings"][row["sourceId"]]
             self.assertTrue(spec["declarationDefaultsVerified"])
             self.assertEqual(spec["gaps"], [])
@@ -184,14 +176,8 @@ class PrefabStaticCarrierTests(unittest.TestCase):
             self.assertEqual(fields["dynamicNull"]["dynamicType"], "unverified")
             self.assertEqual(unity["diagnostics"], [])
             unity_script = Path(directory, "unity", unity["scripts"][0]["source"]).read_text()
-            creator_script = Path(directory, "creator", creator["scripts"][0]["source"]).read_text()
             self.assertIn("public UnityEngine.Object", unity_script)
             self.assertIn("public UnityEngine.Object[]", unity_script)
-            self.assertIn("Node | null = null", creator_script)
-            self.assertIn("Asset | null = null", creator_script)
-            self.assertIn("Component[] = []", creator_script)
-            creator_fields = creator["bindings"][row["sourceId"]]["fields"]
-            self.assertTrue(next(f for f in creator_fields if f["sourceFieldName"] == "optionalNode")["nullExpected"])
 
     def test_unity_assign_rewrites_cloned_template_source_identity_only_after_type_check(self):
         dotnet = shutil.which("dotnet")
@@ -261,7 +247,7 @@ Console.WriteLine("ok");}}
                        {"name": "strings", "kind": "array", "value": [
                            {"kind": "string", "value": "a"}], "sourceDeclaredType": "[cc.String]"},
                    ]}
-            report = prepare([row], "creator", "Recovered", directory)
+            report = prepare([row], "unity", "Recovered", directory)
             fields = {field["sourceFieldName"]: field for field in report["bindings"][row["sourceId"]]["fields"]}
             self.assertEqual(fields["labels"]["storageType"], "string[]")
             self.assertEqual(fields["labels"]["creatorElementType"], "CCString")
@@ -276,22 +262,11 @@ Console.WriteLine("ok");}}
             self.assertEqual(fields["opaque"]["mode"], "snapshot-json")
             self.assertIn("array_not_native_typed:opaque", report["bindings"][row["sourceId"]]["gaps"])
             script = Path(directory, report["scripts"][0]["source"]).read_text()
-            self.assertIn("@property(CCBoolean)", script)
-            self.assertIn("@property(CCInteger)", script)
-            self.assertIn("@property(CCFloat)", script)
-            self.assertIn("@property([CCString])", script)
-            self.assertIn("@property([CCInteger])", script)
-            self.assertIn("@property([CCBoolean])", script)
-            self.assertIn("@property([Component])", script)
-            self.assertIn("@property([Sprite])", script)
-            self.assertIn("@property([Sprite]) public __sf_009_spriteRefs: Sprite[] = []", script)
-            self.assertIn("@property([SpriteFrame])", script)
-            self.assertIn("Sprite[] = []", script)
-            self.assertIn("SpriteFrame[] = []", script)
-            self.assertNotIn("@property(Boolean)", script)
-            self.assertNotIn("@property(Number)", script)
-            self.assertNotIn("@property(String)", script)
-            self.assertNotIn("type: String", script)
+            for declaration in ("bool __sf_000_visible", "double __sf_001_index", "string[] __sf_003_labels", "double[] __sf_004_indices",
+                                "bool[] __sf_005_flags", "UnityEngine.Object[] __sf_009_spriteRefs"):
+                self.assertIn("public " + declaration, script)
+            with self.assertRaisesRegex(StaticCarrierError, "unsupported target"):
+                prepare([row], "creator", "Recovered", directory / "creator")
 
     def test_declared_object_record_array_generates_typed_classes_and_preserves_refs(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -311,26 +286,22 @@ Console.WriteLine("ok");}}
                                "state": {"kind": "float", "value": 1},
                                "texture": {"kind": "asset_ref", "value": "bundle:second-sprite-frame"}}},
                        ]}]}
-            for target in ("unity", "creator"):
-                report = prepare([row], target, "Recovered", directory / target)
-                spec = report["bindings"][row["sourceId"]]
-                field = spec["fields"][0]
-                self.assertFalse(any("array_not_native_typed" in gap for gap in spec["gaps"]))
-                self.assertEqual(field["elementKind"], "record")
-                self.assertEqual(len(field["recordValues"]), 2)
-                first = {item["sourceFieldName"]: item for item in field["recordValues"][0]["fields"]}
-                self.assertEqual(first["state"]["value"], 0)
-                self.assertEqual(first["texture"]["value"], "bundle:exact-sprite-frame")
-                self.assertEqual(first["texture"]["refValue"], "bundle:exact-sprite-frame")
-                second = {item["sourceFieldName"]: item for item in field["recordValues"][1]["fields"]}
-                self.assertEqual(second["texture"]["value"], "bundle:second-sprite-frame")
-                script = Path(directory, target, report["scripts"][0]["source"]).read_text()
-                self.assertIn("WeekTaskStateBgEntry", script)
-                self.assertIn("state", script)
-                self.assertIn("texture", script)
-                if target == "creator":
-                    self.assertIn("SpriteFrame", script.splitlines()[1])
-                    self.assertIn("SpriteFrame | null", script)
+            report = prepare([row], "unity", "Recovered", directory)
+            spec = report["bindings"][row["sourceId"]]
+            field = spec["fields"][0]
+            self.assertFalse(any("array_not_native_typed" in gap for gap in spec["gaps"]))
+            self.assertEqual(field["elementKind"], "record")
+            self.assertEqual(len(field["recordValues"]), 2)
+            first = {item["sourceFieldName"]: item for item in field["recordValues"][0]["fields"]}
+            self.assertEqual(first["state"]["value"], 0)
+            self.assertEqual(first["texture"]["value"], "bundle:exact-sprite-frame")
+            self.assertEqual(first["texture"]["refValue"], "bundle:exact-sprite-frame")
+            second = {item["sourceFieldName"]: item for item in field["recordValues"][1]["fields"]}
+            self.assertEqual(second["texture"]["value"], "bundle:second-sprite-frame")
+            script = Path(directory, report["scripts"][0]["source"]).read_text()
+            self.assertIn("WeekTaskStateBgEntry", script)
+            self.assertIn("state", script)
+            self.assertIn("texture", script)
 
     def test_declared_object_record_array_rejects_unknown_object_identity(self):
         descriptor = {"kind": "array", "element": {"kind": "record", "name": "TypedEntry", "fields": [
