@@ -175,6 +175,14 @@ def test_runtime_binds_optional_engine_modules_by_name():
     assert '"UnityEngine.ScreenCapture, UnityEngine.ScreenCaptureModule"' in source
 
 
+def test_the_runner_knows_the_touch_nodes_of_a_converted_cocos_game():
+    """They take a press instead of a click and may let it through; the runner looks the component up by name."""
+    source = RUNTIME.read_text(encoding="utf-8")
+    nodes = (Path(__file__).resolve().parents[3] / "src/grea/recovery/targets/CreatorNodePointer.cs").read_text(encoding="utf-8")
+    assert '"Grea.CreatorNodePointer"' in source and 'GetProperty("PassesTouch")' in source
+    assert "namespace Grea" in nodes and "class CreatorNodePointer" in nodes and "public bool PassesTouch" in nodes
+
+
 def test_player_fixture_scenarios_check_as_documented():
     fixture = Path(__file__).resolve().parents[3] / "tools/unity/fixtures/step-runner/scenarios"
     report = qa_steps.check([fixture])
