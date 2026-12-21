@@ -1,4 +1,4 @@
-import { _decorator, Animation, Button, Component, Label, Node, Sprite, SpriteFrame, tween, Tween, Vec3 } from 'cc';
+import { _decorator, Animation, Button, Component, Label, Node, Sprite, SpriteFrame, tween, Tween, UITransform, Vec3 } from 'cc';
 import { app, word } from '../app';
 import { pop, squash } from '../motion';
 const { ccclass, property } = _decorator;
@@ -63,6 +63,12 @@ export class Site extends Component {
         });
         animation.play();
     }
+
+    /** How high it reaches on the screen, with everything that moves on it. */
+    get top(): number { return Math.max(...[this.picture.node, this.life].map(node => node.getComponent(UITransform)!.getBoundingBoxToWorld().yMax)); }
+
+    /** Give a light of the effects the shape of this building. */
+    shine(light: Node): void { light.getComponent(Sprite)!.spriteFrame = this.picture.spriteFrame; }
 
     /** Called through LandingEvents by the clip. */
     onLanded(): void { this.landed?.(); this.landed = null; }

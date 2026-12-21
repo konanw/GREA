@@ -1,5 +1,6 @@
-import { _decorator, Component, instantiate, Label, Node, Prefab, Sprite } from 'cc';
+import { _decorator, Component, instantiate, Label, Node, Prefab, Sprite, Vec3 } from 'cc';
 import { app } from '../app';
+import { middle, pop } from '../motion';
 const { ccclass, property } = _decorator;
 
 /** A row of rewards: coins, energy and items. */
@@ -22,5 +23,19 @@ export class Gifts extends Component {
         items.forEach(item => counts.set(item, (counts.get(item) ?? 0) + 1));
         counts.forEach((count, item) => add('items/' + item, count > 1 ? '×' + count : ''));
         return this.node.children.length;
+    }
+
+    /** Where the slot with this picture is on the screen. */
+    where(picture: string): Vec3 | null {
+        const frame = app.picture(picture), slot = this.node.children.find(one => one.getChildByName('Picture')!.getComponent(Sprite)!.spriteFrame === frame);
+        return slot ? middle(slot) : null;
+    }
+
+    /** Pop up one after the other. */
+    appear(first: number, step: number, each: (at: Vec3) => void): void {
+        this.node.children.forEach((slot, one) => {
+            slot.setScale(0, 0, 1);
+            this.scheduleOnce(() => { pop(slot, 0.2, 1.35, 0.36); each(middle(slot)); }, first + one * step);
+        });
     }
 }

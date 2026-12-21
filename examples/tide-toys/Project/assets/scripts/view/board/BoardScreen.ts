@@ -2,9 +2,11 @@ import { _decorator, Button, EventTouch, instantiate, Label, Node, Prefab, Sprit
 import type { Happening, Refusal } from '../../core/game';
 import { app, word } from '../app';
 import { GameScreen } from '../GameScreen';
+import { LIGHT } from '../Fx';
 import { inside, middle, pop, shake, squash } from '../motion';
 import { WordLabel } from '../WordLabel';
 import { CellView } from './CellView';
+import { grade, MEET, showMerge } from './mergeShow';
 import { OrderCard } from './OrderCard';
 const { ccclass, property } = _decorator;
 
@@ -36,10 +38,14 @@ export class BoardScreen extends GameScreen {
     @property(Node) pierBadge: Node = null!;
     private cells: CellView[] = [];
     private chosen = -1;
+    /** The cell the player chose with a tap. Things that a merge or a move chose are not used by the next tap. */
+    private tappedOn = -1;
     private held = -1;
     private dragging = false;
     private readonly started = new Vec3();
     private quiet = 0;
+    /** Cells whose new item is still shown large in front of the workbench, and how to end that. */
+    private readonly shows = new Map<number, { item: string; end: () => void }>();
 
     portrait(name: string): SpriteFrame { return this.people.find(frame => frame.name === name)!; }
 
@@ -49,6 +55,8 @@ export class BoardScreen extends GameScreen {
         const others = this.people.map(frame => frame.name).filter(one => !here.includes(one));
         return others[Math.floor(Math.random() * others.length)] ?? name;
     }
+
+    protected get giftGoal(): Node { return this.giftButton; }
 
     private get orders(): OrderCard[] { return this.cards.map(card => card.getComponent(OrderCard)!); }
 
@@ -75,7 +83,7 @@ export class BoardScreen extends GameScreen {
         this.infoArea.on(Button.EventType.CLICK, () => { const item = this.item(this.chosen); if (item) this.windows.open('Book', { item }); });
         this.choose(-1);
         this.refresh();
-        app.sounds.sing('music-shop');
+        app.sounds.sing('music-shop', 'music-shop-2');
         this.schedule(() => this.tick(), 1);
     }
 
@@ -94,6 +102,7 @@ export class BoardScreen extends GameScreen {
 
     private refresh(): void {
         const { game } = app.session, { state } = game, wanted = game.wanted();
+        for (const [cell, show] of Array.from(this.shows)) if (this.item(cell) !== show.item) show.end();
         this.cells.forEach((view, at) => view.paint(state.cells[at], wanted.has(this.item(at) ?? '')));
         this.orders.forEach(card => card.refresh());
         this.giftButton.active = state.inbox.length > 0;
@@ -106,6 +115,7 @@ export class BoardScreen extends GameScreen {
     private choose(cell: number): void {
         if (this.chosen >= 0) this.cells[this.chosen].choose(false);
         this.chosen = cell;
+        if (cell !== this.tappedOn) this.tappedOn = -1;
         const one = cell < 0 ? null : app.session.game.state.cells[cell], item = this.item(cell);
         const label = (node: Label, key: string, values = {}) => node.getComponent(WordLabel)!.set(key, values);
         this.infoPicture.node.active = !!one;
@@ -148,15 +158,9 @@ export class BoardScreen extends GameScreen {
                 app.sounds.play('put');
                 break;
             case 'merged': {
-                const view = this.cells[one.to];
-                view.node.setSiblingIndex(this.cells.length);
-                view.born();
-                fx.merge(this.world(one.to), one.level);
-                this.pushAround(one.to, 9 + one.level * 3);
-                if (one.level >= 4) shake(this.stage, 3 + one.level * 1.6);
+                this.merge(one.to, one.item, one.level);
                 app.sounds.play('merge-' + one.level);  // Every level sounds a step higher.
-                if (one.first && app.session.book.row(one.item).kind === 'toy' && one.level >= 4) this.toast.say(word('toast.new', { item: word(one.item) }));
-                this.choose(one.to);
+                if (one.first && app.session.book.row(one.item).kind === 'toy' && one.level >= 4) this.scheduleOnce(() => this.toast.say(word('toast.new', { item: word(one.item) })), one.level < 6 ? 0.4 : 1);
                 break;
             }
             case 'dug':
@@ -165,14 +169,9 @@ export class BoardScreen extends GameScreen {
                 app.sounds.play('dig');
                 break;
             case 'glued': {
-                const view = this.cells[one.to];
-                view.node.setSiblingIndex(this.cells.length);
-                view.born();
-                fx.merge(this.world(one.to), Math.max(5, one.level));
+                this.merge(one.to, one.item, one.level);
                 fx.splash(this.world(one.to));
-                shake(this.stage, 9);
                 app.sounds.play('merge-' + Math.max(2, one.level));
-                this.choose(one.to);
                 break;
             }
             case 'cut':
@@ -182,6 +181,7 @@ export class BoardScreen extends GameScreen {
                 break;
             case 'opened':
                 fx.bag(this.world(one.cell));
+                this.pushAround(one.cell, 24);
                 one.items.forEach(({ cell }, at) => this.scheduleOnce(() => {
                     this.cells[cell].node.setSiblingIndex(this.cells.length);
                     this.cells[cell].hop(at ? inside(this.cells[cell].node, this.world(one.cell)) : new Vec3());
@@ -192,8 +192,8 @@ export class BoardScreen extends GameScreen {
                 app.sounds.play('gift');
                 break;
             case 'used':
+                fx.impact(this.world(one.cell), 0, LIGHT.amber, LIGHT.gold, [one.coins ? 'icons/coin' : 'icons/energy']);
                 if (one.coins) this.reward('icons/coin', one.coins, this.world(one.cell)); else this.reward('icons/energy', one.energy, this.world(one.cell));
-                fx.twinkle(this.world(one.cell));
                 app.sounds.play(one.coins ? 'coins' : 'use');
                 break;
             case 'sold':
@@ -209,30 +209,67 @@ export class BoardScreen extends GameScreen {
                 app.sounds.play('gift');
                 break;
             }
-            case 'claimed': this.reward('icons/coin', one.coins, middle(this.questButton)); this.reward('icons/energy', one.energy, middle(this.questButton)); break;
-            case 'did': this.reward('icons/coin', one.coins, middle(this.questButton)); this.reward('icons/energy', one.energy, middle(this.questButton)); break;
-            case 'chest': case 'found': this.reward('icons/coin', one.coins, middle(this.questButton)); break;
+            case 'claimed': case 'did': case 'chest': case 'found': this.earn(one, this.questButton); break;
             case 'levelled':
                 this.scheduleOnce(() => { this.windows.open('LevelUp', one); }, 1.1);
                 break;
         }
     }
 
+    private merge(cell: number, item: string, level: number): void {
+        const view = this.cells[cell], { book } = app.session, { chain } = book.row(item), rank = grade(level);
+        this.shows.get(cell)?.end();
+        view.item.setPosition(Vec3.ZERO);
+        view.item.setScale(Vec3.ONE);
+        view.veil(0);
+        const end = showMerge({
+            fx: this.fx, at: this.world(cell), level, chain, art: view.picture.node, before: app.picture('items/' + chain + (level - 1)),
+            met: () => { this.pushAround(cell, 9 + level * 3); if (rank) shake(this.stage, 4 + level * 1.7, 0.25 + rank * 0.08); },
+            fell: () => { this.pushAround(cell, 14 + level * 2); shake(this.stage, 6 + rank * 3, 0.3); },
+            done: () => { this.shows.delete(cell); if (view.isValid) view.veil(255); },
+        });
+        this.shows.set(cell, { item, end });
+        // It is chosen at once, or a quick touch elsewhere would be undone; only the frame around the cell waits for the item.
+        this.tappedOn = -1;
+        this.choose(cell);
+        view.choose(false);
+        this.scheduleOnce(() => { if (this.chosen === cell) view.choose(true); }, MEET[rank]);
+    }
+
     private delivered(one: Extract<Happening, { type: 'delivered' }>): void {
-        const card = this.orders[one.place];
+        const card = this.orders[one.place], { fx } = this, festive = one.gifts.length > 0;
         card.serve();
-        one.cells.forEach((cell, at) => this.fx.fly('items/' + one.wants[at], this.world(cell), card.wants[at].node, 1, undefined, 100));
-        app.sounds.play('deliver');
+        // The numbers in the bar wait for what is still in the air.
+        this.top.expect('icons/coin');
+        this.top.expect('icons/star');
+        one.cells.forEach((cell, at) => {
+            fx.puff(this.world(cell));
+            fx.fly('items/' + one.wants[at], this.world(cell), card.wants[at].node, 1, () => fx.impact(middle(card.wants[at].node), 0, LIGHT.mint, LIGHT.gold, ['bit-star']), 100);
+        });
+        app.sounds.play('take');
+        // The sound has its accent a quarter of a second after it starts.
+        this.scheduleOnce(() => app.sounds.play('deliver'), 0.52);
         this.scheduleOnce(() => {
-            const at = middle(card.person.node);
-            this.fx.shot({ picture: 'glow', at, from: 1, to: 4, time: 0.45, hold: 0.1 });
-            for (let heart = 0; heart < 5; heart++) this.fx.shot({ picture: 'sparkle', at: new Vec3(at.x + (Math.random() - 0.5) * 170, at.y + (Math.random() - 0.5) * 150), from: 0.15, to: 0.55, time: 0.5, delay: heart * 0.06, spin: 90 });
+            const at = middle(card.person.node), sheet = middle(card.card.node);
+            fx.shot({ picture: 'rays', at, tint: festive ? LIGHT.coral : LIGHT.gold, from: 0.6, to: 2.4, time: 1.1, spin: 60, hold: 0.7, solid: true, behind: card.body });
+            fx.shot({ picture: 'glow', at, tint: LIGHT.white, from: 1, to: 2.2, time: 0.8, hold: 0.4, alpha: 160, behind: card.body });
+            // Done: a tick is stamped on the card.
+            fx.shot({ picture: 'icons/tick', at: new Vec3(sheet.x, sheet.y - 6), from: 1, to: 0.42, time: 0.6, hold: 0.8, solid: true }).setParent(fx.front);
+            fx.shot({ picture: 'shock', at: sheet, tint: LIGHT.mint, from: 0.3, to: 1.5, time: 0.4, delay: 0.1, hold: 0.2, solid: true });
+            // Beside the head: the smile stays free.
+            for (const angle of [[15, 50], [130, 165]] as [number, number][]) fx.burst({ pictures: ['icons/heart'], at, count: 3, tints: [LIGHT.white], speed: [150, 330], angle, size: [30, 50], life: [0.7, 1.1], gravity: 240, drag: 1.6, spin: 90, start: 74 });
+            fx.burst({ pictures: ['sparkle'], at, count: 9, tints: [LIGHT.white, LIGHT.gold], speed: [180, 460], size: [22, 44], life: [0.5, 0.9], gravity: 60, drag: 2.6, lit: true, start: 40 });
             this.reward('icons/coin', one.coins, middle(card.coins.node));
-            this.reward('icons/star', Math.min(one.xp, 18), at);
-            if (one.gifts.length) { this.fx.confetti(at, 40); this.fx.fly('items/' + one.gifts[0], at, this.giftButton, 1, () => app.sounds.play('gift'), 90); }
+            this.reward('icons/star', Math.min(one.xp, 18), sheet);
             app.sounds.play('coins');
-        }, 0.62);
-        this.scheduleOnce(() => card.leave().then(() => card.set(app.session.game.state.orders[one.place], true)), 0.75);
+            if (!festive) return;
+            const gift = middle(card.gift);
+            card.gift.active = false;
+            fx.impact(gift, 1, LIGHT.coral, LIGHT.gold, ['bit-star']);
+            fx.confetti(gift, 34);
+            one.gifts.forEach((item, turn) => this.present(item, gift, 0.12 + turn * 0.14));
+        }, 0.74);
+        this.scheduleOnce(() => card.leave().then(() => card.set(app.session.game.state.orders[one.place], true)), 0.84);
     }
 
     private pushAround(cell: number, strength: number): void {
@@ -258,6 +295,7 @@ export class BoardScreen extends GameScreen {
         this.held = this.item(cell) ? cell : -1;
         const place = event.getUILocation();
         this.started.set(place.x, place.y);
+        this.shows.get(cell)?.end();
         if (this.held >= 0) squash(this.cells[this.held].item, 0.08);
         else if (cell >= 0 && app.session.game.state.cells[cell]?.sand) this.choose(cell);
         else this.choose(-1);
@@ -310,8 +348,9 @@ export class BoardScreen extends GameScreen {
     }
 
     private tapped(cell: number): void {
-        const item = this.item(cell)!, row = app.session.book.row(item), again = this.chosen === cell;
+        const item = this.item(cell)!, row = app.session.book.row(item), again = this.chosen === cell && this.tappedOn === cell;
         this.choose(cell);
+        this.tappedOn = cell;
         if (row.drops) {
             const { reason } = app.session.run((game, now) => game.tap(cell, now));
             if (reason === 'energy') this.windows.open('Energy'); else this.tell(reason, 'toast.full');

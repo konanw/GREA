@@ -50,7 +50,7 @@ class Player {
     async touch(path) {
         const look = () => this.browser.until(`tideToys.where(${JSON.stringify(path)})`, 8, path);
         let point = await look();
-        for (const end = Date.now() + 3000; Date.now() < end;) { await pause(0.04); const again = await look(); const still = Math.hypot(again.x - point.x, again.y - point.y) < 1; point = again; if (still) break; }
+        for (const over = this.browser.patience(3); !await over();) { await pause(0.04); const again = await look(); const still = Math.hypot(again.x - point.x, again.y - point.y) < 1; point = again; if (still) break; }
         report.touches++;
         await this.browser.tap(point);
     }
@@ -65,7 +65,7 @@ class Player {
 
     /** Touch something that opens a window. The window for a new level may come up at any moment and is answered first. */
     async window(name, touch = async () => {}) {
-        for (const end = Date.now() + 10000; Date.now() < end;) {
+        for (const over = this.browser.patience(10); !await over();) {
             const stack = await this.ask('windows()');
             if (stack.at(-1) === name) { await pause(0.35); if ((await this.ask('windows()')).at(-1) === name) return; continue; }
             if (stack.length) { await this.answer(name); continue; }
@@ -117,22 +117,39 @@ class Player {
 
 const equal = (left, right) => JSON.stringify(left) === JSON.stringify(right);
 
+/** At midnight the game hands out new tasks by itself, just before a step or just after it. Gives the game for which the state is right. */
+function overnight(step, before, have, pick) {
+    const { day } = have.state.daily;
+    if (day <= before.state.daily.day) return null;
+    const goals = [game => { act(game, step, before.now); game.begin(day); }, game => { game.begin(day); act(game, step, before.now); }];
+    return goals.map(play => { const game = new Game(book, structuredClone(before.state)); play(game); return game; }).find(game => pick(game.state) === pick(have.state)) ?? null;
+}
+
 /** Wait until the state is the one the rules give. Times pass between looking and touching, so they are left out. */
-async function expect(player, step, before) {
-    const want = new Game(book, structuredClone(before.state)), outcome = act(want, step, before.now);
+async function expect(player, step, before, stalls = Infinity) {
+    let want = new Game(book, structuredClone(before.state));
+    const outcome = act(want, step, before.now);
     if (!outcome.ok) throw new Error(`the rules refuse ${JSON.stringify(step)}: ${outcome.reason}`);
     const pick = ({ coins, energy, energyAt, incomeAt, guide, finished, startedAt, storeSlots, bought, version, ...same }) => JSON.stringify({ ...same, finished: Object.keys(finished) });
-    const goal = pick(want.state);
+    const goal = pick(want.state), begun = pick(before.state);
     let have;
-    for (const end = Date.now() + 6000; Date.now() < end; await pause(0.01)) {
+    for (const over = player.browser.patience(6); !await over(); await pause(0.01)) {
         if (player.browser.problems.length) break;
         have = await player.see();
-        if (pick(have.state) === goal) {
+        const night = overnight(step, before, have, pick);
+        if (night) want = night;
+        if (night || pick(have.state) === goal) {
             // Coins may differ by the income of the seconds in between.
             if (Math.abs(have.state.coins - want.state.coins) > 2) throw new Error(`${JSON.stringify(step)}: ${have.state.coins} coins, the rules give ${want.state.coins}`);
             have.happened = outcome.happened;
             return have;
         }
+    }
+    // Chrome drops a touch when the page stands still for too long; a person would touch again. Only then, and only once, the step is repeated.
+    if (['tap', 'move', 'deliver', 'unpack'].includes(step.do) && have && pick(have.state) === begun && (await player.browser.stalls()).length > stalls) {
+        (report.repeated ??= []).push(step);
+        await perform(player, step, before);
+        return expect(player, step, before);
     }
     await player.shot('failed');
     throw new Error(`${JSON.stringify(step)} did not do what the rules say.\n${player.browser.problems.join('\n')}\nwanted ${goal}\nfound  ${have && pick(have.state)}`);
@@ -246,8 +263,9 @@ async function campaign(player) {
             await player.browser.until(`tideToys.state().coins > ${coins}`, 5, 'the income');
             continue;
         }
+        const stalls = (await player.browser.stalls()).length;
         await perform(player, step, game);
-        const after = await expect(player, step, game);
+        const after = await expect(player, step, game, stalls);
         count++;
         report.steps[step.do] = (report.steps[step.do] ?? 0) + 1;
         if (step.do === 'build') {
@@ -288,6 +306,7 @@ try {
     const end = (await player.see()).state;
     report.end = { orders: end.counters.deliver, story: end.delivered.length, passers: end.passerCount, stages: end.stages, level: end.level, coins: end.coins, merges: end.counters.merge, day: end.daily.day };
     console.log(`${report.count ?? 0} steps after the introduction, ${end.counters.deliver} orders`);
+    report.stalls = await player.browser.stalls();
     await player.close();
 
     await player.open();
@@ -303,7 +322,8 @@ try {
     await player.open('?damaged');
     await player.window('Notice'); await pause(0.5); await player.shot('save-restored');
     const restored = (await player.see()).state;
-    if (restored.counters.deliver !== end.counters.deliver) throw new Error('the copy of the save was not used');
+    // The copy is one step older, and that step may have been a delivery.
+    if (![0, 1].includes(end.counters.deliver - restored.counters.deliver)) throw new Error('the copy of the save was not used');
     await player.browser.run("for (const name of ['save', 'spare']) localStorage.setItem('tide-toys.' + name, 'x')");
     await player.open('?lost');
     await player.window('Notice'); await pause(0.5); await player.shot('save-lost');
@@ -315,6 +335,7 @@ try {
     report.status = 'failed';
     report.error = error.message;
     process.exitCode = 1;
+    report.stalls = await player.browser.stalls();
     await player.shot('stopped').catch(() => {});
 } finally {
     report.seconds = Math.round((Date.now() - begun) / 1000);

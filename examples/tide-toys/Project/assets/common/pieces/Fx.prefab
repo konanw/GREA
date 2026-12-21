@@ -147,10 +147,6 @@
       "__uuid__": "922719d1-9f21-4bc3-966e-fc6b9110f1cb",
       "__expectedType__": "cc.Prefab"
     },
-    "sparks": {
-      "__uuid__": "ef42c1e1-fdc1-4a1b-9e6d-0f70c496d38d",
-      "__expectedType__": "cc.Prefab"
-    },
     "grains": {
       "__uuid__": "ab142dd2-1568-4fc6-a38a-2002af87afef",
       "__expectedType__": "cc.Prefab"

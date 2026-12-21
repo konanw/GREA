@@ -2,8 +2,10 @@ import { _decorator, Button, instantiate, Label, Node, ProgressBar, tween, Tween
 import type { Happening } from '../../core/game';
 import { app, word } from '../app';
 import { GameScreen } from '../GameScreen';
-import { middle, pop, shake } from '../motion';
+import { LIGHT } from '../Fx';
+import { inside, middle, pop } from '../motion';
 import { Area } from './Area';
+import { LONG, showBuild } from './buildShow';
 import { Site } from './Site';
 const { ccclass, property } = _decorator;
 
@@ -30,6 +32,9 @@ export class PierScreen extends GameScreen {
     private busy = false;
     private area: Area = null!;
 
+    /** Gifts wait at the workbench. */
+    protected get giftGoal(): Node { return this.boardButton; }
+
     get sites(): Site[] { return this.area.all; }
 
     private site(building: string): Site { return this.sites.find(site => site.building === building)!; }
@@ -51,7 +56,7 @@ export class PierScreen extends GameScreen {
             const screen = View.instance.getVisibleSize();
             this.fx.shot({ picture: 'sparkle', at: new Vec3(Math.random() * screen.width, Math.random() * screen.height * 0.85), from: 0.05, to: 0.22, time: 0.9, spin: 60, hold: 0.4, alpha: 200 });
         }, 0.35);
-        app.sounds.sing('music-pier');
+        app.sounds.sing(...app.session.book.tables.areas.find(row => row.id === app.area)!.songs);
     }
 
     private refresh(): void {
@@ -80,47 +85,42 @@ export class PierScreen extends GameScreen {
         this.refresh();
         for (const one of happened) switch (one.type) {
             case 'collected':
-                if (!built) this.fx.shot({ picture: 'glow', at: middle(this.purse), from: 0.5, to: 3, time: 0.4 });
+                if (!built) this.fx.impact(middle(this.purse), 1, LIGHT.amber, LIGHT.gold, ['icons/coin']);
                 this.reward('icons/coin', one.coins, middle(this.purse));
                 app.sounds.play('coins');
                 break;
-            case 'claimed': case 'did': this.reward('icons/coin', one.coins, middle(this.questButton)); this.reward('icons/energy', one.energy, middle(this.questButton)); break;
-            case 'chest': this.reward('icons/coin', one.coins, middle(this.questButton)); break;
-            case 'found': this.reward('icons/coin', one.coins, middle(this.bookButton)); break;
+            case 'claimed': case 'did': case 'chest': this.earn(one, this.questButton); break;
+            case 'found': this.earn(one, this.bookButton); break;
             case 'built': this.build(one, happened); break;
         }
         if (!built) this.sites.forEach(site => site.refresh());
     }
 
     private build(one: Extract<Happening, { type: 'built' }>, happened: Happening[]): void {
-        const site = this.site(one.building), at = site.node.worldPosition.clone(), grand = one.stage === 3;
+        const site = this.site(one.building), grand = one.stage === 3;
         this.busy = true;
         app.sounds.play('hammer');
-        // First the hammers and the dust, then the new building falls out of the sky.
-        for (let blow = 0; blow < 5; blow++) this.scheduleOnce(() => {
-            const place = new Vec3(at.x + (Math.random() - 0.5) * 220, at.y + 40 + Math.random() * 170);
-            this.fx.shot({ picture: 'puff', at: place, from: 0.5, to: 1.35, time: 0.55, solid: true, spin: 30 });
-            this.fx.shot({ picture: 'burst', at: place, from: 0.2, to: 0.8, time: 0.25, spin: 40 });
-            shake(this.stage, 5, 0.15);
-        }, blow * 0.16);
-        this.scheduleOnce(() => site.drop(() => {
-            this.fx.landed(at, grand);
-            shake(this.stage, grand ? 26 : 17, 0.5);
-            app.sounds.play('land');
-            if (grand) this.scheduleOnce(() => app.sounds.play('fanfare'), 0.25);
-            this.announce(grand ? word('build.done', { building: word(one.building) }) : word('build.stage', { step: word(`${one.building}.${one.stage}`) }));
-            this.sites.forEach(other => { if (other !== site) other.refresh(); });
-        }), 0.85);
+        showBuild({
+            fx: this.fx, scenery: this.place, site, grand, style: app.session.game.state.styles[one.building],
+            landed: () => {
+                app.sounds.play('land');
+                this.announce(grand ? word('build.done', { building: word(one.building) }) : word('build.stage', { step: word(`${one.building}.${one.stage}`) }), site);
+                this.sites.forEach(other => { if (other !== site) other.refresh(); });
+            },
+        });
         this.scheduleOnce(() => {
             this.busy = false;
             const levelled = happened.find(other => other.type === 'levelled'), finished = happened.find(other => other.type === 'finished') as Extract<Happening, { type: 'finished' }> | undefined;
             const next = levelled ? this.windows.open('LevelUp', levelled) : Promise.resolve();
             // A finished area opens the next one: show it on the map.
             if (finished) next.then(() => this.windows.open('Finish', { area: finished.area })).then(go => { if (go) this.windows.open('Map', { opened: go }); });
-        }, grand ? 3.6 : 3);
+        }, grand ? LONG.grand : LONG.step);
     }
 
-    private announce(text: string): void {
+    /** A banner above the building it is about, or below it when there is no room. */
+    private announce(text: string, site: Site): void {
+        const stage = this.banner.parent!.parent!, foot = inside(stage, site.node.worldPosition).y, top = inside(stage, new Vec3(0, site.top)).y, most = View.instance.getVisibleSize().height / 2 - 240;
+        this.banner.parent!.setPosition(0, top > most + 60 ? foot - 190 : Math.min(top + 90, most));
         this.banner.active = true;
         this.bannerLabel.string = text;
         Tween.stopAllByTarget(this.banner);

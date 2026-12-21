@@ -1,7 +1,8 @@
 import { _decorator, Button, Color, Label, Node, ProgressBar, Sprite, tween, Vec3 } from 'cc';
 import { app, word } from '../app';
+import { LIGHT } from '../Fx';
 import { GameWindow } from '../GameWindow';
-import { middle, pop } from '../motion';
+import { middle, pop, squash } from '../motion';
 const { ccclass, property } = _decorator;
 
 /** The coast with its areas. An area can be visited when the one before is finished. */
@@ -38,15 +39,20 @@ export class MapWindow extends GameWindow {
         go.active = false;
         picture.color = new Color(120, 130, 150);
         this.scheduleOnce(() => {
-            tween(lock).to(0.12, { angle: 18 }).to(0.12, { angle: -18 }).to(0.12, { angle: 14 }).to(0.1, { angle: 0 }).to(0.18, { scale: new Vec3(1.7, 1.7, 1) }, { easing: 'quadOut' }).call(() => {
+            const { over } = app.screen, glow = { part: 0 };
+            // The lock trembles more and more; light is drawn into it.
+            over.shot({ picture: 'shock', at: middle(lock), tint: LIGHT.gold, from: 2, to: 0.3, time: 0.62, pull: true, appear: 0.3, hold: 1 });
+            tween(lock).to(0.1, { angle: 10 }).to(0.1, { angle: -12 }).to(0.09, { angle: 16 }).to(0.09, { angle: -18 }).to(0.08, { angle: 20 }).to(0.06, { angle: 0 }).to(0.12, { scale: new Vec3(1.5, 1.5, 1) }, { easing: 'quadOut' }).call(() => {
                 const at = middle(lock);
                 lock.active = false;
-                picture.color = Color.WHITE;
-                app.screen.over.bag(at);
-                app.screen.over.merge(at, 7);
+                over.impact(at, 2, LIGHT.amber, LIGHT.coral, ['bit-star']);
+                over.confetti(at, 30);
+                over.burst({ pictures: ['icons/lock'], at, count: 1, tints: [Color.WHITE], speed: [420, 480], angle: [70, 110], size: [92, 92], life: [1, 1.1], gravity: 1700, drag: 0.4, spin: 420 });
+                squash(card, 0.05);
                 app.sounds.play('levelup');
-                go.active = true;
-                pop(go, 0.2, 1.35, 0.5);
+                // The colours come back.
+                tween(glow).to(0.5, { part: 1 }, { easing: 'quadOut', onUpdate: () => { if (picture.isValid) picture.color = new Color(120 + 135 * glow.part, 130 + 125 * glow.part, 150 + 105 * glow.part); } }).start();
+                this.scheduleOnce(() => { go.active = true; pop(go, 0.2, 1.35, 0.5); }, 0.36);
             }).start();
         }, 0.5);
     }

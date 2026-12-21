@@ -2,11 +2,13 @@ import { _decorator, Component, director, Node, SpriteFrame, Vec3 } from 'cc';
 import type { Happening } from '../core/game';
 import { app, word } from './app';
 import { Curtain } from './Curtain';
-import { Fx } from './Fx';
+import { Fx, LIGHT } from './Fx';
+import { middle } from './motion';
 import { Guide } from './Guide';
 import { Toast } from './Toast';
 import { TopBar } from './TopBar';
 import { Windows } from './Windows';
+import type { Gifts } from './windows/Gifts';
 const { ccclass, property } = _decorator;
 
 /** What the board and the pier have in common: the bar at the top, windows, effects and the introduction. */
@@ -25,6 +27,8 @@ export abstract class GameScreen extends Component {
     abstract readonly screenName: string;
     private stop: (() => void) | null = null;
     private leaving = false;
+    /** The row of gifts a window hands out next, and how long that takes: rewards fly from there. */
+    paying: { gifts: Gifts; delay?: number } | null = null;
 
     get top(): TopBar { return this.topBar.getComponent(TopBar)!; }
 
@@ -91,6 +95,33 @@ export abstract class GameScreen extends Component {
             }
             director.loadScene(name === 'pier' ? 'Pier' : 'Board');
         });
+    }
+
+    /** Where gifts go: the button they are fetched from later. */
+    protected abstract readonly giftGoal: Node;
+
+    /** Everything a task, a chest or a page of the book gives, from its place in the window or else from a button. */
+    protected earn(one: { coins: number; energy?: number; gifts?: string[] }, button: Node): void {
+        const { paying } = this, from = (name: string) => paying?.gifts.where(name) ?? middle(button), starts = { coin: from('icons/coin'), energy: from('icons/energy') };
+        this.paying = null;
+        if (one.coins) this.top.expect('icons/coin');
+        if (one.energy) this.top.expect('icons/energy');
+        const gifts = (one.gifts ?? []).map(item => ({ item, at: from('items/' + item) }));
+        const give = () => {
+            this.reward('icons/coin', one.coins, starts.coin);
+            this.reward('icons/energy', one.energy ?? 0, starts.energy);
+            gifts.forEach(({ item, at }, turn) => this.present(item, at, 0.1 + turn * 0.14));
+        };
+        if (paying?.delay) this.scheduleOnce(give, paying.delay); else give();
+    }
+
+    /** Hold up a gift for a moment, then let it fly to its button. */
+    protected present(item: string, at: Vec3, delay = 0): void {
+        const fx = this.windows.stack.length ? this.over : this.fx;
+        this.scheduleOnce(() => {
+            fx.shot({ picture: 'glow', at, tint: LIGHT.gold, from: 0.5, to: 1.3, time: 0.5, hold: 0.5, solid: true, alpha: 200 });
+            fx.fly('items/' + item, at, this.giftGoal, 1, () => app.sounds.play('gift', 0.8), 96);
+        }, delay);
     }
 
     /** Coins and energy that are on their way to the top bar. */
