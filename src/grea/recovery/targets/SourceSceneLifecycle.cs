@@ -93,7 +93,7 @@ namespace Grea
             host = runtime;
             CollisionAttached = null;
             byNode.Clear(); byValue.Clear(); lifecycle.Clear(); canvases.Clear(); runtimeClasses.Clear();
-            Scene = null; activating = dirty = false; sequence = 0; destroying.Clear(); SourceComponentTimers.Clear();
+            Scene = null; activating = dirty = false; sequence = 0; destroying.Clear(); SourceComponentTimers.Clear(); SourceComponentTimers.TimeScale = 1;
             SourceEngineNodes.IsPresentationChild = go =>
                 go.TryGetComponent<NativeInputBlockerChild>(out _) ||
                 (go.TryGetComponent<NativeInputBlockerSurface>(out var surface) && surface.FollowsControl) ||
@@ -538,8 +538,11 @@ namespace Grea
 
         static void AdvanceTimers(double dt)
         {
-            SourceComponentTimers.Advance(dt, owner => ((Entry)owner).Enabled,
-                (owner, ex) => Error((Entry)owner, "schedule", ex.GetBaseException().Message));
+            // An owner that is not a component was scheduled through the source scheduler and has no enabled state.
+            SourceComponentTimers.Advance(dt, owner => !(owner is Entry e) || e.Enabled, (owner, ex) => {
+                if (owner is Entry e) Error(e, "schedule", ex.GetBaseException().Message);
+                else Debug.LogError("GREA source lifecycle scheduler.schedule " + ex.GetBaseException().Message);
+            });
         }
 
         static void StartReady()

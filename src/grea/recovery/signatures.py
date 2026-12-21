@@ -24,7 +24,7 @@ def phase_signatures():
     creator_runtime += ['pipeline/creator24_effects.py','pipeline/creator34_effects.py','targets/Creator24Renderer.js','targets/Creator38Renderer.js','targets/CreatorCustomGraphic.cs']
     creator_runtime += ['targets/CreatorRenderTextures.cs','targets/CreatorRuntimeFrames.cs','targets/CreatorFrameImage.cs','targets/CreatorSpriteMaterial.cs','targets/CreatorSubtreeCamera.cs','targets/CreatorCamera24.cs']
     creator_runtime += ['targets/CreatorRuntimeTexture.cs','targets/Creator24Texture.cs','targets/Creator38Texture.cs']
-    creator_runtime += ['targets/Creator24AudioEngine.cs','targets/Creator24CollisionManager.cs']
+    creator_runtime += ['targets/Creator24AudioEngine.cs','targets/Creator24CollisionManager.cs','targets/Creator24Scheduler.cs','targets/Creator24Director.cs']
     creator_runtime += ['targets/CreatorSystemInput.cs','targets/Creator24KeyboardCodes.cs','targets/Creator38KeyboardCodes.cs','targets/CreatorVectorMath.cs']
     creator_runtime += ['pipeline/creator_component_types.py', 'sources/creator_component_state.py', 'targets/CreatorComponentState.cs','targets/CreatorComponentVisuals.cs','targets/CreatorComponentControls.cs','targets/CreatorComponentMedia.cs','targets/CreatorAuthored.cs','targets/CreatorDrawing.cs','targets/CreatorMaskShape.cs','targets/materials/creator_mask/CreatorMaskAlpha.shader','targets/CreatorSpinePlayback.cs','targets/CreatorComponentTypes.cs', 'targets/CreatorWidget.cs', 'targets/Creator38ComponentLifecycle.cs', 'targets/NativeStaticLayoutCompletion.cs',
                         'targets/NativeRectConstraints.cs','targets/NativeInputBlockerSurface.cs','targets/SourceComponentImporter.cs','targets/RecoveredSourceNode.cs']

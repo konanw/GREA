@@ -11,6 +11,36 @@ from grea.recovery.targets.unity import launch_scene_readback
 from recovery.fixtures import LAUNCH_SCENE, LAUNCH_URL, creator34_launch_fixture, normal
 
 
+def test_a_start_up_script_packed_into_the_mini_game_entry_is_run_alone(tmp_path):
+    """The usual mini-game build: the bundle lies in assets/<name>, its script in the game's own game.js."""
+    source, uid, url = tmp_path/'source', '00000000-0000-4000-8000-000000000001', 'db://assets/home.fire'
+    bundle = source/'assets/main'
+    file = bundle/'import'/uid[:2]/(uid+'.a.json')
+    file.parent.mkdir(parents=True)
+    write_json(file, normal([{'__type__': 'cc.SceneAsset', 'scene': {'__id__': 1}},
+        {'__type__': 'cc.Scene', '_name': 'Home', '_children': [{'__id__': 2}], '_components': []},
+        {'__type__': 'cc.Node', '_name': 'Content', '_id': 'content', '_parent': {'__id__': 1}, '_children': [], '_components': []}]))
+    write_json(bundle/'config.json', dict(name='main', engineVersion='2.4.11', uuids=[uid], paths={}, types=[], packs={},
+        scenes={url: 0}, versions={'import': [0, 'a']}))
+    script = 'define("assets/main/index.js",function(require,module,exports){wx.log("名");module.exports={started:true};});'
+    game = ('var pages={};define("engine.js",function(r,m){throw Error("the engine must not run");});' + script +
+            'define("src/settings.js",function(){window._CCSettings={launchScene:"'+url+'"};});\n'
+            'define("game.js",function(require){pages.open=1;require("engine.js");});require("game.js");')
+    (source/'game.js').write_text(game)
+    # The open data context is a second application with settings of its own.
+    (source/'subContext.js').write_text('window._CCSettings={launchScene:"db://assets/rank.fire"};')
+    receipt = convert_package(source, 'unity6', tmp_path/'out', offline=True)
+    assert receipt['creatorEngine']['sourceVersion'] == '2.4.11'
+    project = tmp_path/'out/UnityProject'
+    startup = json.loads((project/'manifest.json').read_bytes())['sourceStartup']
+    assert startup['status'] == 'installed' and startup['entry']['packageId'] == 'assets/main/index.js'
+    assert [f['packageId'] for f in startup['rootFactories']] == ['assets/main/index.js']
+    kept = next(project.glob('SourceRecovery/Code/Source/'+startup['sourceSha256'][:12]+'/Source.js')).read_text()
+    # Everything else is blank, and what is left keeps the byte offsets of the original.
+    assert kept.split() == [script[:-1], ';', 'require("assets/main/index.js");']
+    assert kept.encode().index(script[:-1].encode()) == game.encode().index(script.encode())
+
+
 def test_package_uses_the_declared_scene_instead_of_the_first_bundle_entry(tmp_path):
     source = tmp_path/'source'
     source.mkdir()
@@ -56,6 +86,8 @@ def test_package_uses_the_declared_scene_instead_of_the_first_bundle_entry(tmp_p
     scenes = [a for a in index['entries'] if a['kind'] == 'cc.SceneAsset']
     assert scenes and all((project/a['graph']).is_file() for a in scenes)
     assert {a['uuid'] for a in scenes} == set(uuids)
+    # Both scenes can be entered: the director loads a scene by the Unity scene it was saved as.
+    assert {a['path'] for a in scenes} == {s['path'] for s in plan['sourceScenes']} and all(a['path'].endswith('.unity') for a in scenes)
 
     assert startup['status'] == 'installed' and startup['sourceSha256'] == hashlib.sha256(game).hexdigest()
     entry = startup['entry']

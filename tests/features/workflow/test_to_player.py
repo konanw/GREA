@@ -201,6 +201,10 @@ def test_startup_exceptions_leave_a_usable_but_unaccepted_player(bench, monkeypa
     code, receipt = resume(bench, "--from", "smoke")
     result = receipt["result"]
     assert code == 1 and result["reason"]["count"] == 2 and result["product"]["path"] and not result["product"]["complete"]
+    steps.smoke = dict(status="partial", findings=[dict(code="PLAYER_SOURCE_ERRORS", message="stopped", count=1)],
+                       screen=dict(path="/screen.jpg", size=[750, 1334], plainColor=False))
+    code, receipt = resume(bench, "--from", "smoke")
+    assert code == 1 and receipt["result"]["reason"]["code"] == "PLAYER_SOURCE_ERRORS"
 
 
 def test_a_build_with_logged_errors_is_tested_but_not_accepted(bench, monkeypatch):

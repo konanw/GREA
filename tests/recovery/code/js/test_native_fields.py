@@ -439,6 +439,21 @@ def test_plain_classes_in_a_chain_keep_overridden_calls_on_the_source_object(tmp
     assert f'{records["A"]["className"]}.step(__source)' in step['body']
 
 
+def test_a_second_copy_of_the_same_plain_classes_stays_with_the_source_runtime(tmp_path):
+    # A mini game's open data context ships its own copy of the engine and helpers.
+    game, copy, gaps = tmp_path / 'game.js', tmp_path / 'context.js', []
+    game.write_text(INHERIT)
+    copy.write_text(INHERIT.replace('sound-uuid', 'other-uuid').replace('this.v=1', 'this.v=2'))
+    entries = class_shapes.export_plan({'a': copy, 'b': game}, [], gaps)
+    records = [e for e in entries if e.get('record')]
+    assert len({e['className'] for e in records}) == len(records) == 2 and len({e['sourceSha256'] for e in records}) == 1
+    reason, = [r for g in gaps for r in g['reasons'] if r['kind'] == 'source_not_converted']
+    assert 'declares the same plain classes' in reason['message']
+    prepared = carriers.prepare([], 'unity', 'Grea.StaticFields.Nx', tmp_path / 'out', native=entries)
+    carriers.emit(dict(staticFieldScripts=prepared['scripts'], nativeClassOwners=prepared['nativeOwners']),
+                  tmp_path / 'out', 'unity', tmp_path / 'project')
+
+
 def test_methods_that_instances_replace_are_called_through_the_source_object(tmp_path):
     path = tmp_path / 'game.js'
     # A task class calls its own done hook; a caller replaces that hook on one instance. JavaScript runs the

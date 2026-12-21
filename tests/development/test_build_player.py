@@ -197,6 +197,9 @@ mode = {mode!r}
 lines = ["Initialize engine"]
 if mode == "exception":
     lines += ["NullReferenceException: Object reference not set", "  at A.B ()", "NullReferenceException: Object reference not set"]
+if mode == "source":
+    lines += ["GREA source package stopped subpackages/main/game.js registered=2 HostNotBoundError: cc.x is not bound",
+              "GREA source component class missing main:1#1", "GREA source lifecycle main:1#2 Home.start TypeError: x"]
 if mode != "blank":
     picture = Image.new("RGB", size, (10, 20, 30))
     picture.paste((200, 90, 10), (0, 0, size[0] // 2, size[1] // 2))
@@ -228,6 +231,7 @@ def manifest_of(root):
 
 @posix
 @pytest.mark.parametrize("mode, codes", [("good", []), ("plain", []), ("exception", ["PLAYER_EXCEPTIONS"]),
+                                         ("source", ["PLAYER_SOURCE_ERRORS"]),
                                          ("blank", ["PLAYER_NO_PICTURE"]), ("exit", ["PLAYER_EXITED"])])
 def test_the_startup_check_reports_what_it_saw(tmp_path, monkeypatch, mode, codes):
     monkeypatch.setenv("GREA_OTHER", "1")

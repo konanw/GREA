@@ -205,7 +205,10 @@ namespace Grea
                 SourceEngineNodes.Property(game,"frameTime",r=>frameTime,(r,value)=>frameTime=V.ToNumber(value));
                 Method("cc.game.setFrameRate",1,(r,a)=>{SetFrameRate(Arg(a));return V.Undefined;});
                 Method("cc.game.getFrameRate",0,(r,a)=>rate);
-            } else Method("cc.game.setFrameRate", 1, (r,a) => { Application.targetFrameRate = (int)Number(Arg(a)); return V.Undefined; });
+            } else {
+                Method("cc.game.setFrameRate", 1, (r,a) => { Application.targetFrameRate = (int)Number(Arg(a)); return V.Undefined; });
+                Method("cc.game.end", 0, (r,a) => { Application.Quit(); return V.Undefined; });
+            }
             if (!usesResolutionPolicies) {
                 Method("cc.view.getDesignResolutionSize", 0, (r,a) => {
                     var size = (object)V.Index(r,"_designResolutionSize");

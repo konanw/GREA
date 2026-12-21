@@ -130,7 +130,7 @@ def scripts24(rows,spool):
     for row in rows:
         if row['category']!='Code' or row['suffix']!='.js': continue
         raw=(spool/row['sha256']).read_bytes()
-        if b'define(' not in raw or b'/index.js' not in raw: continue
+        if b'define(' not in raw or not (b'/index.js' in raw or b'/game.js' in raw): continue
         try: found=analyze('creator24-bundle-entries.cjs',raw)
         except ValueError: continue
         for item in found:
@@ -219,7 +219,7 @@ def install(baseline, host, rows, spool, configs, *, scene=None, modules=(), rem
                 origin['startupEntry']=script
             else:
                 base_dir=str(path.parent)
-                keys={base_dir+'/index.js','src/scripts/'+name+'/index.js'}
+                keys={base_dir+'/index.js','src/scripts/'+name+'/index.js',base_dir+'/game.js'}
                 matches=sorted(k for k in keys if k in entries)
                 if len(matches)==1:
                     key=matches[0];body,source=entries[key]

@@ -56,6 +56,8 @@ namespace Grea
                 SourceEngineNodes.ImportedZ = go => go.GetComponent<RecoveredSourceNode>()?.zIndex ?? 0;
                 SourceSceneLifecycle.Install(Host, false, UsesResolutionPolicies);
                 Creator24CollisionManager.Open();
+                Creator24Scheduler.Open();
+                Creator24Director.Open();
                 InstallFrameUpdate();
                 Debug.Log("GREA source package start " + PackageId + " sha256=" + SourceHash + " store=" + store);
 @@REGISTER@@
@@ -112,7 +114,8 @@ namespace Grea
             CreatorWebSockets.Advance();
             Creator24AudioEngine.Advance();
             SourceEngineNodes.AdvanceSystemInput(Time.unscaledDeltaTime);
-            SourceSceneLifecycle.Frame(Time.deltaTime, dt => {
+            SourceSceneLifecycle.Frame(Time.deltaTime, frame => {
+                float dt = Creator24Scheduler.Advance(frame);
                 Host.AdvanceTweens(dt, SourceEngineNodes.IsDestroyedNode);
                 CreatorAnimationPlayback.Advance(dt);
                 Creator24CollisionManager.Advance();
@@ -171,12 +174,14 @@ namespace Grea
                 var uuid = id.Substring(id.IndexOf(':') + 1);
                 var scene = SourceEngineNodes.BindScene(binding.gameObject);
                 SourceEngineNodes.EnterSourceScene(scene, uuid);
+                Creator24Director.Released();
                 SourceSceneLifecycle.Prepare(binding);
                 int called = Host.BeforeSceneLaunch(binding.gameObject.name, uuid, scene);
                 Debug.Log("GREA source scene event=" + @@PROFILE@@.BeforeLaunchEvent + " phase=" + phase
                     + " scene=" + binding.gameObject.scene.path + " source=" + id + " nodes=" + binding.sourceNodes.Length
                     + " callbacks=" + called);
                 SourceSceneLifecycle.Activate(binding);
+                Creator24Director.Launched(scene);
                 Host.EmitDirector("director_after_scene_launch", scene);
                 V.RunJobs();
             }

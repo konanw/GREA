@@ -245,6 +245,42 @@ function memberUse(method, scope, aliases) {
 
 const byCall = new Map(classes.map(c => [c.call, c]));
 
+// Scripts published as one table of modules, `{name: [function(require, module, exports) {...}, {request: name}]}`:
+// `var base = require("./Base")` and `base.default` name a class that another module of the table exports.
+const moduleOf = new Map();
+(function find(node) {
+    if (node.type === 'ObjectExpression') for (const entry of node.properties) {
+        const pair = entry.value?.type === 'ArrayExpression' && entry.value.elements.length === 2 ? entry.value.elements : null;
+        if (pair && pair[0]?.type === 'FunctionExpression' && pair[1]?.type === 'ObjectExpression')
+            moduleOf.set(pair[0], {table: node, deps: pair[1]});
+    }
+    children(node, find);
+})(ast);
+const property = (object, name) => object.properties.find(p => (p.key?.name ?? String(p.key?.value)) === name)?.value;
+
+function exportedClass(node, scope) {
+    if (node?.type !== 'MemberExpression' || node.computed || node.object.type !== 'Identifier') return null;
+    const call = bindingInit(node.object.name, scope);
+    if (call?.type !== 'CallExpression' || call.callee.type !== 'Identifier' || typeof call.arguments[0]?.value !== 'string') return null;
+    for (const [fn, module] of moduleOf) {
+        if (call.start < fn.start || call.end > fn.end || fn.params[0]?.name !== call.callee.name) continue;
+        const key = property(module.deps, call.arguments[0].value)?.value;
+        const target = key == null ? null : property(module.table, String(key))?.elements?.[0];
+        if (!moduleOf.has(target)) return null;
+        const names = [target.params[2]?.name + '.' + node.property.name, target.params[1]?.name + '.exports.' + node.property.name];
+        const found = [];
+        const visit = item => {
+            if (item.type === 'AssignmentExpression' && names.includes(path(item.left))) found.push(item.right);
+            if (!FUNCTIONS.has(item.type)) children(item, visit);
+        };
+        children(target.body, visit);
+        // `exports.default = void 0` comes first in some builds; two real values leave the export undecided.
+        const values = found.filter(value => value.type === 'Identifier');
+        return values.length === 1 ? bindingInit(values[0].name, scopeOf.get(target)) : null;
+    }
+    return null;
+}
+
 // Creator 2.4 wraps each script module in cc._RF.push(module, "uuid", "Name") ... cc._RF.pop().
 function sourceFrames() {
     const marks = [];
@@ -417,6 +453,9 @@ for (const cls of classes) {
         } else if (argument?.type === 'CallExpression' && byCall.get(argument)) {
             // The base written in place: `function(e){...}(function(){ function e(){} ...; return e }())`.
             base = {expression, kind: 'class', classStart: byte(argument.start)};
+        } else {
+            const target = byCall.get(exportedClass(argument, scope));
+            if (target) base = {expression, kind: 'class', classStart: byte(target.call.start)};
         }
     }
     let binding = null;
