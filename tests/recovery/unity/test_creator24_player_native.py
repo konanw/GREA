@@ -81,6 +81,7 @@ cc.Class({extends:cc.Component,properties:{cover:cc.Node,volume:cc.Slider,board:
   var made=cc.instantiate(this.board);made.parent=this.node;made.setSiblingIndex(0);
   this.list=made.getComponent(cc.ScrollView);this.item=this.list.content.children[0];
   check("arrived",[this.node.name,cc.director.getScene().name,log.indexOf("destroyed")>=0]);
+  var extra=new cc.Node("Extra"), part=extra.addComponent(cc.Sprite);extra.parent=this.node;extra.destroy();
   // A cover over the whole screen that hears every touch and lets it go on, as games use for touch effects.
   var self=this, heard=[], touched=0, type=cc.Node.EventType;
   this.cover.on(type.TOUCH_START,function(){touched++;});this.cover._touchListener.setSwallowTouches(false);
@@ -88,6 +89,7 @@ cc.Class({extends:cc.Component,properties:{cover:cc.Node,volume:cc.Slider,board:
   this.item.on(type.TOUCH_CANCEL,function(){heard.push("cancel");});
   this.scheduleOnce(function(){
     check("pointer",[touched,Math.round(self.volume.progress*10),heard]);
+    check("gone",[cc.isValid(part),part.node]);
     check("scrolled",[Math.round(self.list.content.y)]);
   },3);
 }});
@@ -204,5 +206,5 @@ def test_the_original_scripts_run_in_a_player(tmp_path):
         'camera': [True, 'View Camera', 'Main Camera'], 'derived button': [True, True, 'number'], 'sound': [.5, True, False], 'tween': [False, True],
         'layout': [-77], 'rich text': [True, True, ''], 'scheduler': [True, True], 'prefab': ['Panel', True, True], 'scene': 'Home', 'next': [True, True], 'destroyed': True,
         'loaded': 'Next', 'arrived': ['Canvas', 'Next', True],
-        'pointer': [3, 5, ['start', 'cancel']], 'scrolled': [0]}
+        'pointer': [3, 5, ['start', 'cancel']], 'gone': [False, None], 'scrolled': [0]}
     assert played['status'] == 'ok', played
