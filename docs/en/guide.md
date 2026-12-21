@@ -532,16 +532,19 @@ To connect your own project, see [simulating and replaying battles](../../plugin
 
 ## Build a web version and check it
 
-Build a Unity project as a plain web (WebGL) version to see whether it starts and how large it is. This is the first step towards a mini-game package. It needs Unity 6000.7.1f1 with the WebGL module. The check also needs Chrome, Edge or Chromium:
+Build a Unity project as a plain web (WebGL) version to see whether it starts and how large it is. This is the first step towards a mini-game package. It needs Unity 6000.7.1f1 with the WebGL module. The check also needs Chrome, Edge or Chromium. Firefly Ferry is built from its offline project; the content updates of the online one are not adapted to the web:
 
 ```sh
-uv run grea build release-build --project ./MyUnityProject --platform web --output outputs/web-1
+uv run python examples/firefly-ferry/create.py --output outputs/ferry-single
+uv run grea build release-build --project outputs/ferry-single --platform web --output outputs/web-1
 uv run grea build release-smoke --build outputs/web-1
 ```
 
 The build runs in a copy of the project, so your project is not changed. The first build imports every asset again, which is slow for a large project. Close Unity and add `--reuse-library` to start from the existing import results. The copy stays in `workspace` below the output directory. It can be large, so delete it when you no longer need it.
 
-The check starts a separate browser in the background. It passes only when the game loads, reports no errors and shows a picture in the screenshots. **A successful Unity build may still not start**, so do not skip this step. Firefly Ferry is an example at present: its web version builds and passes the size check, but fails as soon as it starts, and `release-smoke` returns `partial` with the reason. That is why this section does not use it; put your own project in its place. The screenshots, the result and the page log are in `smoke/attempt-1` below the output directory, and every further run gets a new folder. Passing only shows that the web version starts. It does not show that the gameplay works, or that the game runs in WeChat, Douyin or on a phone.
+The check starts a separate browser in the background. It passes only when the game loads, reports no errors and shows a picture in the screenshots. **A successful Unity build may still not start**, so do not skip this step. The screenshots, the result and the page log are in `smoke/attempt-1` below the output directory, and every further run gets a new folder. Passing only shows that the web version starts. It does not show that the gameplay works, or that the game runs in WeChat, Douyin or on a phone.
+
+Do not call `FileStream.Flush(true)` in a web version: Unity 6000.7 suspends that code and runs the next frame meanwhile, which can corrupt the memory; the crash that follows is different every time. The check says so when it happens. A project with a `com.grea.framework` older than 0.20.2 has this problem in its save store; replace the package with the new version. After writing a save, the new version lets the browser store it in its own database.
 
 By default the enabled scenes of the build settings are built. If asset bundles or the entry scene have to be generated first, add `Release/release.json` to the project:
 

@@ -455,6 +455,8 @@ def test_verdict_needs_a_started_quiet_and_visible_game():
     assert "画面是空的" in smoke.judge(seen(screenshots=[dict(dominantShare=0.4), dict(dominantShare=1.0)]), 60)[0]
     reasons = smoke.judge(seen(issues=[dict(kind="console", text="first\nsecond", count=2), dict(kind="console", text="x", count=1)]), 60)
     assert reasons == ["错误日志 3 次，第一条：first"]
+    text = "An abnormal situation has occurred: the PlayerLoop internal function has been called recursively. Please contact Customer Support"
+    assert "Flush(true)" in smoke.judge(seen(issues=[dict(kind="console", text=text, count=1)]), 60)[1]
 
 
 LOADER = """function createUnityInstance(canvas,config,progress){return new Promise(function(resolve,reject){

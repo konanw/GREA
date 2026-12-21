@@ -35,6 +35,8 @@ LOG_BYTES = 8 * 1024**2
 PATIENCE = 60
 NOT_VERIFIED = ["核心玩法与业务逻辑", "微信和抖音的适配层与开发者工具", "真机的内存、性能、声音、输入和网络"]
 ANDROID_NOT_VERIFIED = ["核心玩法与业务逻辑", "其他机型、系统版本和处理器", "性能、声音、输入和网络"]
+# Unity logs this when a frame starts inside code that waits for the browser; what fails afterwards differs every time.
+REENTERED = "PlayerLoop internal function has been called recursively"
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript", ".wasm": "application/wasm", ".json": "application/json",
          ".css": "text/css", ".png": "image/png"}
 # The project's own page is not used: it decides the canvas size and shows blocking alerts.
@@ -215,6 +217,9 @@ def judge(seen, start_timeout):
         rows = [row for row in seen["issues"] if row["kind"] == kind]
         if rows:
             reasons.append(f"{label} {sum(row['count'] for row in rows)} 次，第一条：{rows[0]['text'].splitlines()[0][:300]}")
+    if any(REENTERED in row["text"] for row in seen["issues"]):
+        reasons.append("上一段代码还在等浏览器，下一帧就开始了，内存可能已被写坏，后面的异常多半是它的结果。常见原因是网页版里调用了 "
+                       "FileStream.Flush(true)：com.grea.framework 要升到 0.20.2 或更新，自己的代码和插件改用 Flush()。")
     if seen.get("hidden"):
         reasons.append("检查结束时屏幕上不是这个游戏，截图可能是系统界面或弹窗。")
     if seen["state"] == "ready" and any(shot["dominantShare"] >= BLANK for shot in seen["screenshots"]):

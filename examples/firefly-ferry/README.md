@@ -128,6 +128,16 @@ uv run python examples/firefly-ferry/serve.py --project outputs/ferry-online
 
 改了 `ferry.proto` 之后运行 `Server/api/generate.sh`。
 
+## 网页版
+
+```sh
+uv run grea build release-build --project outputs/firefly-ferry --platform web --output outputs/ferry-web
+uv run grea build release-size --build outputs/ferry-web
+uv run grea build release-smoke --build outputs/ferry-web
+```
+
+网页版用单机版工程构建。联网版的内容更新只在桌面和手机上做过，没有适配网页。存档在浏览器的数据库里，清除网站数据就会丢失。
+
 ## Android
 
 先用 Unity 打开一次联网版工程再构建。Unity 会写出 `Packages/packages-lock.json`，缺了它，以后发布内容时会被当成代码有变化而拒绝。
@@ -152,6 +162,7 @@ uv run grea build release-smoke --build outputs/ferry-apk --device emulator-5554
 | 从空账号打到第 10 关，重新启动核对存档，再打一次无尽模式；以及各种付款和广告结果 | `uv run python examples/firefly-ferry/acceptance.py --output outputs/ferry-acceptance --only single purchase` | macOS、Unity |
 | 内容更新、按比例放量、下载中断、断网、坏内容自动退回 | 同上，`--only content` | macOS、Unity，第一次要联网 |
 | 登录、两台设备的存档冲突、服务端订单、重复付款、排行榜、断网、重启 | 同上，`--only online` | macOS、Unity、Go，第一次要联网 |
+| 网页版能启动、打赢第 1 关、刷新页面后存档还在，浏览器没有报错 | 同上，`--only web` | Unity 的 WebGL 模块，Chrome、Edge 或 Chromium |
 | 出 APK 和 AAB，在设备上打一局、重启、更新和撤回内容、登录并上传存档 | 同上，`--only android --device emulator-5554` | Unity 的 Android 模块，屏幕为 750×1334、没有刘海的设备或模拟器 |
 | 服务端的规则 | 在 `examples/firefly-ferry/Server` 运行 `go test ./...` | Go，第一次要联网 |
 

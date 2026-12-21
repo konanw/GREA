@@ -69,11 +69,27 @@ namespace Grea.Foundation.Runtime
             catch (InvalidDataException) { return false; }
             catch (DecoderFallbackException) { return false; }
         }
+#if UNITY_WEBGL && !UNITY_EDITOR
+        // Web files live in memory until the browser has copied them to its database. FileStream.Flush(true) must not
+        // be used for that: Unity 6000.7 suspends the calling code until the copy is made and lets the next frame run
+        // meanwhile, which overwrites the suspended code's stack. Ask for a copy after this frame instead.
+        [System.Runtime.InteropServices.DllImport("__Internal")] static extern void GreaPersistFiles();
+        static void Flush(FileStream stream) => stream.Flush();
+        static void Persist() => GreaPersistFiles();
+#else
+        static void Flush(FileStream stream) => stream.Flush(true);
+        static void Persist() { }
+#endif
         static void Quarantine(string file)
         { File.Move(file, file + ".corrupt-" + Guid.NewGuid().ToString("N")); }
         // Explicit application decision; never invoked implicitly by Read/Write.
         // A checksum-valid pending write takes precedence over the previous main save.
         public string Recover()
+        {
+            try { return RecoverFiles(); }
+            finally { Persist(); }
+        }
+        string RecoverFiles()
         {
             var pending = path + ".pending";
             var backup = path + ".backup";
@@ -118,11 +134,12 @@ namespace Grea.Foundation.Runtime
             using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
                 var envelope = Encoding.UTF8.GetBytes("grea-save:1\n" + Hash(bytes) + "\n" + value);
-                stream.Write(envelope, 0, envelope.Length); stream.Flush(true);
+                stream.Write(envelope, 0, envelope.Length); Flush(stream);
             }
             Decode(temp);
             if (Exists(path)) File.Replace(temp, path, path + ".backup");
             else File.Move(temp, path);
+            Persist();
         }
         // Exclusive across processes: a lock file beside the save, held open without sharing. Another holder is
         // waited for up to two seconds, then the IOException propagates rather than writing unlocked.
