@@ -12,7 +12,7 @@ from jsonschema import Draft202012Validator
 
 from grea import __version__
 from grea.contracts.flow import EXIT, REPORT
-from grea.contracts.qa_progression import MANIFEST
+from grea.contracts.qa_progression import MANIFEST, from_folder
 from grea.development.build_player import METHOD, product_name, project_state, scenes
 from grea.development.context import inspect
 from grea.development.viewport import size
@@ -174,6 +174,7 @@ def suite_document(path):
     error = next(Draft202012Validator(MANIFEST).iter_errors(document), None)
     if error:  # The value itself may be a credential in runner.env.
         fail("SUITE_INVALID", ".".join(map(str, error.absolute_path)) or "$", f"测试清单的字段不符合格式（{error.validator}）。")
+    from_folder(document, Path(path).resolve().parent)
     scenarios = sorted({row["scenario"] for case in document["cases"] for row in (case, case.get("cold")) if row})
     identity = [raw.decode("utf-8"), *(sha(read(Path(scenario))) for scenario in scenarios)]
     return document, sha(encoded(identity))

@@ -12,7 +12,7 @@ import time
 
 from jsonschema import Draft202012Validator
 
-from grea.contracts.qa_progression import MANIFEST, RESULT_CONTRACT
+from grea.contracts.qa_progression import MANIFEST, RESULT_CONTRACT, from_folder
 from grea.kernel.errors import fail
 from grea.kernel.io import load, new_output, read, write_json
 from . import qa_captures
@@ -35,7 +35,7 @@ def _manifest(path):
         # Do not include an invalid instance, which could be a credential in runner.env.
         field = ".".join(str(part) for part in error.absolute_path) or "$"
         fail("QA_PROGRESSION_MANIFEST", field, f"Invalid manifest field ({error.validator})")
-    return document
+    return from_folder(document, Path(path).parent)
 
 
 def _paths(config):

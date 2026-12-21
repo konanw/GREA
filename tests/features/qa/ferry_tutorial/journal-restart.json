@@ -1,0 +1,8 @@
+{
+  "id": "journal-restart",
+  "phase": "operate",
+  "startupWait": 40,
+  "steps": [
+    {"root": "HomeWindow", "label": "重新启动后，礼物不能再领", "click": "JournalButton", "observe": "JournalWindow", "text": ["关闭"], "player": {"coins": 300}, "captureViewport": true}
+  ]
+}

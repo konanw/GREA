@@ -28,7 +28,7 @@
         "app": {
           "type": "string",
           "minLength": 1,
-          "pattern": "^/[^\\x00]*$"
+          "pattern": "^[^\\x00]+$"
         },
         "save": {
           "type": "object",
@@ -586,7 +586,7 @@
           {
             "type": "string",
             "minLength": 1,
-            "pattern": "^/[^\\x00]*$"
+            "pattern": "^[^\\x00]+$"
           },
           {
             "type": "object",
@@ -598,7 +598,7 @@
               "template": {
                 "type": "string",
                 "minLength": 1,
-                "pattern": "^/[^\\x00]*$"
+                "pattern": "^[^\\x00]+$"
               }
             }
           }
@@ -629,7 +629,7 @@
           "scenario": {
             "type": "string",
             "minLength": 1,
-            "pattern": "^/[^\\x00]*$"
+            "pattern": "^[^\\x00]+$"
           },
           "seed": {
             "oneOf": [
@@ -643,7 +643,7 @@
               {
                 "type": "string",
                 "minLength": 1,
-                "pattern": "^/[^\\x00]*$"
+                "pattern": "^(?!case:)[^\\x00]*/"
               }
             ]
           },
@@ -865,7 +865,7 @@
               "scenario": {
                 "type": "string",
                 "minLength": 1,
-                "pattern": "^/[^\\x00]*$"
+                "pattern": "^[^\\x00]+$"
               },
               "ledgerUnchanged": {
                 "type": "boolean"

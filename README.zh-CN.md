@@ -33,6 +33,20 @@ uv run grea workflow run-resume --run outputs/shop
 uv run grea workflow to-project --source examples/cocos-shop --output outputs/shop-files --stop-after convert
 ```
 
+## 用 GREA 做一款游戏
+
+![《萤火渡口》的主界面、船坞和战斗](docs/images/tutorial/game.jpg)
+
+*仓库自带的示例游戏《萤火渡口》在 Unity 中的画面。*
+
+GREA 也提供做游戏的框架和工具：窗口、存档、配置表、战斗模拟、自动测试、支付和广告的统一接口、Go 服务端、出包和不重新发包的内容更新。[《萤火渡口》](examples/firefly-ferry/README.md)用它们做成了一个完整的竖屏小游戏，单机可玩，也可以联网。生成工程，用 Unity 打开，运行场景 `Assets/Game/Scenes/Main.unity`：
+
+```sh
+uv run python examples/firefly-ferry/create.py --output outputs/firefly-ferry
+```
+
+[教程](docs/教程.md)用九章带你改它，从改一张表到更新线上内容。示例游戏只在源码仓库里，不随安装包分发；它的声音不在 MIT 许可的范围内，见[示例说明](examples/firefly-ferry/README.md#素材)。
+
 ## 能做什么
 
 下面的例子都使用仓库自带的文件，完成快速开始后可以直接运行。
@@ -129,7 +143,7 @@ uv run grea build verify-payload-tree examples/cocos-shop outputs/shop/steps/02-
 
 - [使用指南](docs/使用指南.md)：按任务查步骤
 - [专题](docs/专题/README.md)：从 Cocos 到 Unity、恢复 C# 代码、支付与补单，讲道理和取舍
-- [《萤火渡口》](examples/firefly-ferry/README.md)：仓库自带的完整小游戏，示范怎样用 GREA 的框架和工具做一款游戏
+- [教程](docs/教程.md)：用《萤火渡口》从改一张表走到更新线上内容
 - [安装与平台](docs/安装与平台.md)：插件、离线使用、外部工具
 - [故障排查](docs/故障排查.md)：常见错误与处理
 - [接口与结果说明](docs/接口与证据说明.md)：接入脚本或其他程序

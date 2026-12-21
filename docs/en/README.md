@@ -26,7 +26,13 @@ The [list of topics](topics/README.md) also shows what is planned.
 
 ## Build a complete game
 
-The [tutorial](tutorial.md) follows Firefly Ferry, the small game in this repository, from opening the project to updating it after release. So far it is an outline; the text is being written.
+![The main screen, the dock and a battle of Firefly Ferry](../images/tutorial/game-en.jpg)
+
+The [tutorial](tutorial.md) goes the whole way with Firefly Ferry, the small game in this repository: change numbers, add a window, save progress, test automatically, sell something, go online, build and update. With Unity 6000.7.1f1 installed, one command in the folder of the GREA source makes its project. Open it in Unity and play:
+
+```sh
+uv run python examples/firefly-ferry/create.py --output outputs/firefly-ferry
+```
 
 ## Reference and contributing
 

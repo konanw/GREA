@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "contract": "grea-qa-progression-suite/1",
+  "profiles": {"local": "."},
+  "runner": {
+    "app": "/Player.app",
+    "save": {"file": "Library/Application Support/org.grea.samples.fireflyferry/save/player/save.v1", "format": "grea-save"},
+    "player": {"scenarioEnv": "GREA_STEPS_SCENARIO", "timeoutSeconds": 300},
+    "env": {"GREA_STEPS_CAPTURE_DIR": "{run}/captures", "GREA_STEPS_RESULT": "{run}/steps.json"}
+  },
+  "cases": [
+    {
+      "id": "journal", "profile": "local", "seed": "fresh", "scenario": "scenarios/journal.json",
+      "ledger": [{"path": "welcomed", "equals": true}, {"path": "coins", "equals": 300}],
+      "cold": {"scenario": "scenarios/journal-restart.json"}
+    }
+  ]
+}
