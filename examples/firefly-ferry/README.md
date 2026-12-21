@@ -162,7 +162,7 @@ uv run grea build release-smoke --build outputs/ferry-apk --device emulator-5554
 ## 素材
 
 - **图片**由 Codex 按 [`art/prompts.json`](art/prompts.json) 里的文字生成，没有输入任何参考图；[`art/cut.py`](art/cut.py) 负责抠图、切分和缩放，并绘制光效和进度条。
-- **声音**是 AI 按文字提示生成的：3 段可以循环的配乐和 41 个音效文件，经过剪辑、混音和响度统一，共约 3.4 MB。常响的音效有两三个版本，轮流播放。技能音效的最强点与画面的命中时刻对齐。
+- **声音**是 AI 按文字提示生成的：3 段可以循环的配乐和 41 个音效文件，经过剪辑、混音和响度统一，共约 3.4 MB。常响的音效有两三个版本，轮流播放。技能音效的最强点与画面的命中时刻对齐。声音已取得随本仓库公开分发的许可，不在 MIT 许可的范围内；要单独用到别的项目，请自行确认许可。
 - **字体**是思源黑体（Noto Sans SC）的子集，两种字重，按要求改名为 Ferry Sans，许可为 [SIL Open Font License 1.1](Project/Assets/Game/Content/Fonts/OFL.txt)。
 
 其余代码和内容采用仓库的 MIT 许可。

@@ -4,7 +4,7 @@ English | [简体中文](../教程.md)
 
 > **The text is not written yet.** The sound and effects of the sample game are being finished; the chapters below follow after that. Until then, read [the sample's own notes](../../examples/firefly-ferry/README.md) (Chinese); every step in them works.
 
-Firefly Ferry is the small portrait game in this repository: you escort a ferry across a river at night. It has ten battles, progression, a shop and an endless mode. Its code, pictures, sounds and tables were all made for it, so you can change anything. The tutorial uses it to answer one question: once you have a Unity project, how do you turn it into a game that you can release, update and investigate when something goes wrong?
+Firefly Ferry is the small portrait game in this repository: you escort a ferry across a river at night. It has ten battles, progression, a shop and an endless mode. Everything in it was made for this example and nothing comes from a real game, so you can change whatever you like; [its description](../../examples/firefly-ferry/README.md#素材) (in Chinese) says how the sound files may be used. The tutorial uses it to answer one question: once you have a Unity project, how do you turn it into a game that you can release, update and investigate when something goes wrong?
 
 ## What you need
 
