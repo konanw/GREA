@@ -1814,6 +1814,10 @@ public static partial class GreaRecoveryImporter
             c is TMPro.TMP_SubMeshUI || c is UnityEngine.UI.LayoutElement);
     }
     static bool IsGeneratedSpineSubmesh(Transform child) {
+        // spine-unity draws a skeleton with several atlas pages through one child for each page. The runtime is optional, so its
+        // types are known by name only.
+        if(child!=null && child.parent!=null && child.childCount==0 && child.GetComponent("SkeletonSubmeshGraphic")!=null &&
+           child.parent.GetComponent("SkeletonGraphic")!=null)return true;
         bool generated=false;IdentifyOptionalGeneratedSpineChild(child,ref generated);return generated;
     }
     static partial void IdentifySourceRuntimePresentation(Transform child,ref bool generated);
