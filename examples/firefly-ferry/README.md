@@ -60,6 +60,8 @@ uv run python examples/firefly-ferry/create.py --output outputs/firefly-ferry
 | 打开、关闭和排列窗口 | `Presentation/FerryWindow.cs`，用框架的 `WindowNavigator` |
 | 一次操作怎样保存，保存失败怎样撤回 | `Gameplay/GameSession.cs` 的 `Do` |
 | 战斗规则怎样和画面分开 | `Domain/Battle/Voyage.cs` 与 `Presentation/Battle/BattleWindow.cs` |
+| 战斗特效怎样画、怎样和命中对上时间 | `Presentation/Battle/FxLayer.cs`（所有粒子合成一个网格）、`RiverView.*.cs`；界面上的特效在 `Presentation/Widgets/Shine.cs` |
+| 音乐换曲、音效轮流播放 | `Services/Sounds.cs` |
 | 中英文切换 | `Presentation/Widgets/UiLabel.cs`、`Content/Labels/` |
 | 换成真实平台的登录、支付、广告和分享 | `Bootstrap/FerryBootstrap.cs` 里的 `SimulatedPlatform` |
 | 购买被打断后怎样补发，怎样保证只发一次 | `Services/Store.cs`、`Gameplay/GameSession.Store.cs` 的 `Deliver` |
@@ -150,7 +152,7 @@ uv run grea build release-smoke --build outputs/ferry-apk --device emulator-5554
 | 从空账号打到第 10 关，重新启动核对存档，再打一次无尽模式；以及各种付款和广告结果 | `uv run python examples/firefly-ferry/acceptance.py --output outputs/ferry-acceptance --only single purchase` | macOS、Unity |
 | 内容更新、按比例放量、下载中断、断网、坏内容自动退回 | 同上，`--only content` | macOS、Unity，第一次要联网 |
 | 登录、两台设备的存档冲突、服务端订单、重复付款、排行榜、断网、重启 | 同上，`--only online` | macOS、Unity、Go，第一次要联网 |
-| 出 APK 和 AAB，在设备上打一局、重启、更新和撤回内容、登录并上传存档 | 同上，`--only android --device emulator-5554` | Unity 的 Android 模块，屏幕为 750×1334 的设备或模拟器 |
+| 出 APK 和 AAB，在设备上打一局、重启、更新和撤回内容、登录并上传存档 | 同上，`--only android --device emulator-5554` | Unity 的 Android 模块，屏幕为 750×1334、没有刘海的设备或模拟器 |
 | 服务端的规则 | 在 `examples/firefly-ferry/Server` 运行 `go test ./...` | Go，第一次要联网 |
 
 验收脚本先构建后台测试包，再用虚拟指针点界面，不占用鼠标和窗口焦点。战斗以 10 倍速进行，走位和放技能由 `FerryPilot` 决定，其余都是真实点击。每个界面的截图在输出目录里。用 `--only` 可以只跑一部分，例如 `--only single`，各部分的内容见 `acceptance.py` 开头。
