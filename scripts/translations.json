@@ -1,6 +1,6 @@
 {
-  "docs/README.md": "407a28d665e6a24c3170d9d89b079a992cde82cb02c590194130f62b64905dc5",
-  "README.zh-CN.md": "dc720aa9440366bdec57a6bdc635b38ccd320fd707e90abe91088c1fb834d454",
+  "docs/README.md": "5e858e90774c15494bd600dacc3b5c51fef64aa1939bfaeecd29e1b71b6d0255",
+  "README.zh-CN.md": "ef150204dbbffebcec479e684a6a9aea0b6f01706e467a57ddd21e87ed77766d",
   "docs/安装与平台.md": "fa81fa9d2225c016b72ab029076b95eef9a2774568fc2d4adb7ec17631ee2f0f",
   "docs/教程.md": "50dba967f296858d9d1407afc254f3761bea2d01e988ed43c389c1db937c1da3",
   "docs/教程/01-打开并玩一局.md": "6119411dfb04d702e87f50c5b8188fb774ae4720af296a4b31ca9023871a7caa",
@@ -12,11 +12,12 @@
   "docs/教程/07-联网.md": "e6dbea32bf41fe186b2e22e54dc872e3383b8ae0341eb5deb8f4666cc152c096",
   "docs/教程/08-出安卓包.md": "625e0926860709257ee285b8f8de817bf05226adbb8a7e0bbd95535eb2493eda",
   "docs/教程/09-更新内容.md": "56d3d154b0793f8f6d36a80adaa30f7fa84fe76c278338182aefede5059a5337",
-  "docs/使用指南.md": "f6bcb1c3d62855bf6c870251e243936aba1f0de7dc80864e441a16d16ee2cfe5",
+  "docs/使用指南.md": "feabaa086dd9829a4e262a75b2eb791591c2ec0e1b02caf98415e30c716adafd",
   "docs/故障排查.md": "4a39f2e5fbd995c9b3c95de4c1b970d32f89e4958bbc8ba5a2e9bca8c679934d",
-  "docs/专题/README.md": "5da125f80de9a30c044ae323901835dc62ecb11862c4471d4baf4fa2b044ec2c",
+  "docs/专题/README.md": "bac2db5b1219f5a4e0e324edacb929767070ba7cd4b5fdcfdbefc9addf0781d5",
   "docs/专题/从Cocos到Unity.md": "ede14bcf972c913a6c0b7d98410740ddda242d50c288d3f82914c7a209d8ae28",
   "docs/专题/恢复CSharp代码.md": "ac0dd9788c0eee0216fbadb959116929244b30f4d7172f82a26daa3af5878d2f",
+  "docs/专题/还原一个安装包.md": "8fe76d8ffc1c43d7b5056010106022d45a6cecd7d2bc1ce89919f7a6b69e39d1",
   "docs/专题/支付与补单.md": "48c997aea79cb2cd00159ac0dad7a742130e109b44818a28e8c89f7a0d8cb5ee",
   "CONTRIBUTING.zh-CN.md": "2057615c61c727adcf6db4f31257eac4b97af0128f1d2fed472572bdf93948e7"
 }

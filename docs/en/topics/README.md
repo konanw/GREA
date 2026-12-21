@@ -8,6 +8,7 @@ Each topic explains one problem: what makes it hard, the idea behind the solutio
 
 - [How Cocos maps to Unity](cocos-to-unity.md): positions and components are easy; text, animation and order of execution are not
 - [Recovering C# from IL2CPP and WebAssembly: what works and what cannot](code-recovery.md): what is left in machine code, and how to know that the result is right
+- [Recovering a package: what comes back and what does not](recover-a-package.md): our own game as the answer sheet, compared item by item
 - [Payments: never too little, never twice](payment.md): connections lost after paying, repeated notifications, paying twice
 
 ## Planned

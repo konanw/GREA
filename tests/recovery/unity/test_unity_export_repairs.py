@@ -111,6 +111,29 @@ def test_conversion_names_lost_paths_and_keeps_spine_pages(project, source):
     assert repair_export(project, [source / "root.ab"])[1]["clipPaths"] == {"clipsAlreadyBound": 1, "clipsWithoutUser": 0}
 
 
+def test_exported_sounds_get_their_lengths(project, source):
+    """Unity imports a WAV file whose header says 0 bytes as a clip without sound."""
+    import io
+    import wave
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as sound:
+        sound.setnchannels(1)
+        sound.setsampwidth(2)
+        sound.setframerate(48000)
+        sound.writeframes(bytes(range(200)))
+    whole = buffer.getvalue()
+    audio = project / "Assets/Audio"
+    audio.mkdir()
+    (audio / "tap.wav").write_bytes(whole[:4] + b"\0" * 4 + whole[8:40] + b"\0" * 4 + whole[44:])
+    (audio / "whole.wav").write_bytes(whole)
+    (audio / "other.wav").write_bytes(b"RIFF\0\0\0\0WAVEfmt ")
+    _, summary = repair_export(project, [source / "root.ab"])
+    assert summary["waveHeaders"] == dict(files=3, changed=1)
+    assert (audio / "tap.wav").read_bytes() == (audio / "whole.wav").read_bytes() == whole
+    assert (audio / "other.wav").read_bytes() == b"RIFF\0\0\0\0WAVEfmt "
+    assert repair_export(project, [source / "root.ab"])[1]["waveHeaders"]["changed"] == 0
+
+
 def test_merged_batches_are_repaired_from_the_bundle_directories(project, source):
     _, summary = repair_merged(project, [source], project, jobs=1)
     assert summary["bundles"] == 1 and summary["clipPaths"]["pathsRebound"] == 1
@@ -144,7 +167,7 @@ def test_a_failing_repair_is_reported_and_the_others_still_run(project, source, 
 def test_without_unitypy_only_the_source_free_repairs_run(project, monkeypatch):
     monkeypatch.setattr(unity_export_repairs.importlib.util, "find_spec", lambda name: None)
     _, summary = repair_export(project, [])
-    assert summary == dict(spineTextures=dict(atlasMaterials=1, pages=1, changed=1), status="partial_unitypy_missing")
+    assert summary == dict(spineTextures=dict(atlasMaterials=1, pages=1, changed=1), waveHeaders=dict(files=0, changed=0), status="partial_unitypy_missing")
 
 
 def test_check_finds_the_defects_without_writing_and_is_clean_after_the_repair(project, source):
@@ -280,7 +303,7 @@ def test_bundles_are_read_by_the_provider_when_this_environment_has_no_unitypy(t
 def test_the_conversion_hands_its_provider_to_every_repair(project, tmp_path, provider):
     (tmp_path / "root.ab").write_bytes(b"")
     receipt, summary = repair_export(project, [tmp_path / "root.ab"], provider)
-    assert set(receipt["repairs"]) == {"materialCurves", "clipPaths", "trimmedSprites", "spineTextures"}
+    assert set(receipt["repairs"]) == {"materialCurves", "clipPaths", "trimmedSprites", "spineTextures", "waveHeaders"}
     assert receipt["repairs"]["trimmedSprites"]["sourceSprites"] == 1 and "failed" not in summary
 
 

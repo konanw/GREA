@@ -187,6 +187,7 @@ class Packages(unittest.TestCase):
         for rule in ("ui.textmeshpro", "animation.dotween", "network.protobuf-csharp", "sdk.ads.admob",
                      "resource-loading.addressables"):
             self.assertIn(rule, found)
+        self.assertNotIn("network.mirror", found)
         self.assertIn("IL2CPP", {row["name"] for row in document["stack"] if row["category"] == "scripting-backend"})
         platform = document["platform"]
         self.assertEqual(platform["packageName"]["value"], "org.example.unitysample")

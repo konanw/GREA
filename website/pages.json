@@ -61,6 +61,7 @@
         {"slug": "topics", "label": ["全部专题", "All topics"], "zh": "docs/专题/README.md", "en": "docs/en/topics/README.md"},
         {"slug": "topics/cocos-to-unity", "label": ["从 Cocos 到 Unity", "From Cocos to Unity"], "zh": "docs/专题/从Cocos到Unity.md", "en": "docs/en/topics/cocos-to-unity.md"},
         {"slug": "topics/code-recovery", "label": ["恢复 C# 代码", "Recovering C# code"], "zh": "docs/专题/恢复CSharp代码.md", "en": "docs/en/topics/code-recovery.md"},
+        {"slug": "topics/recover-a-package", "label": ["还原一个安装包", "Recovering a package"], "zh": "docs/专题/还原一个安装包.md", "en": "docs/en/topics/recover-a-package.md"},
         {"slug": "topics/payment", "label": ["支付与补单", "Payments"], "zh": "docs/专题/支付与补单.md", "en": "docs/en/topics/payment.md"}
       ]
     },

@@ -29,6 +29,14 @@ Detailed references linked from this page are in Chinese.
 
 **How commands are written.** The commands here run in the source folder and start with `uv run grea`. If you use the installation package, open its `grea` folder and replace `uv run grea` with `uv run --no-project --python 3.12 python launch.py`. The rest stays the same. The example files used here are in `examples/`, in the source repository and in the package (from 2.1.1 on).
 
+**The sample project.** From [Manage configuration tables](#manage-configuration-tables) on, the examples use Firefly Ferry, a small game made for GREA. Make its project first:
+
+```sh
+uv run python examples/firefly-ferry/create.py --output outputs/my-ferry --online --tests
+```
+
+For a project of your own, put its folder in place of `outputs/my-ferry`. Firefly Ferry is only in the source repository, not in the package; if you use the package, make it from the repository or use your own project. If you have not seen it before, start with the [tutorial](tutorial.md).
+
 **Finding commands.** There are more than five hundred commands. Most are low-level steps. You normally only need the common commands and the ones on this page.
 
 ```sh
@@ -311,6 +319,20 @@ uv run grea source report-unity-minigame --prepared outputs/prepared/prepared.js
 
 `CONVERTED_PROJECT` is `project` in the result of the second command. With many bundles, the second command converts in batches and merges them.
 
+### Bundles inside an Android package
+
+If an Android game keeps its assets in AssetBundles, unpack the package and then take the same four steps as for a mini game. The example is the APK of Firefly Ferry from [Build for Android](#build-for-android-and-ios):
+
+```sh
+uv run grea source unpack-xapk outputs/ferry-apk/player/game.apk --output outputs/ferry-unpacked
+uv run grea source prepare-unity-minigame --source outputs/ferry-unpacked/Analysis/unpacked/source/assets --output outputs/ferry-prepared
+uv run grea source convert-unity-minigame --prepared outputs/ferry-prepared --output outputs/ferry-converted
+uv run grea project import-unity-minigame --candidate outputs/ferry-converted/batch-01/attempt-1/out/UnityProject --output outputs/ferry-imported
+uv run grea source report-unity-minigame --prepared outputs/ferry-prepared/prepared.json --conversion outputs/ferry-converted/conversion.json --imported outputs/ferry-imported/import.json --output outputs/ferry-report
+```
+
+All 24 windows, 187 pictures, 44 sounds and 11 tables of this package come back; the code does not. [Recovering a package](topics/recover-a-package.md) compares the result with the original project item by item. `workflow to-project` does not accept such a source yet, and scenes in the main data are not part of this route.
+
 ### Separate bundles
 
 This works with Unity AssetBundles and serialized asset files.
@@ -385,7 +407,7 @@ uv run grea asset spine-upgrade --input ./hero.skel --output outputs/hero
 
 ## Manage configuration tables
 
-Write a schema that gives the type and range of each field; see [`shop.schema.json`](../../examples/config/shop.schema.json). Then check the data. Errors name the exact position:
+Write a schema that gives the type and range of each field; see [`shop.schema.json`](../../examples/config/shop.schema.json). Then check the data. Errors name the exact position. The sample data contains a wrong price on purpose:
 
 ```sh
 uv run grea config schema-validate --schema examples/config/shop.schema.json --input examples/config/shop.json
@@ -399,12 +421,18 @@ uv run grea config schema-generate --schema examples/config/shop.schema.json --o
 
 The generated C# needs Newtonsoft Json. For a project with `com.grea.framework`, add `--json framework`: it writes C# only, reads with the framework's own `Json` without Newtonsoft, and can also be used in battle rules outside Unity. That code checks names, types, enum values and integer widths; ranges and references are checked before packing by `schema-validate`. To check that every text ID and error code used in code is defined, use `grea config reference-audit`.
 
+Firefly Ferry shows this in a complete game. Its nine tables share one [`game.schema.json`](../../examples/firefly-ferry/Project/Tools/Config/game.schema.json), and after a change one command checks all of them and the generated code:
+
+```sh
+uv run python examples/firefly-ferry/config.py --project outputs/my-ferry
+```
+
 ## Replace UI artwork
 
 Start with a list of the art in the project, where it is used and the order to replace it in:
 
 ```sh
-uv run grea art inventory --project ./GameProject --output outputs/art-list
+uv run grea art inventory --project outputs/my-ferry --output outputs/art-list
 uv run grea art library --inventory outputs/art-list --output outputs/art-library
 ```
 
@@ -414,21 +442,22 @@ uv run grea art library --inventory outputs/art-list --output outputs/art-librar
 - `--analysis analysis.json`, the result of `grea analyze scan-package`, compares the counts with the original package. Art that the project lacks does not appear in the list.
 - `art library` records fingerprints of the original art. **Create it before you replace anything**; changed files are refused. It holds a 24×24 likeness of every original, so keep it in the game project's own private repository and do not publish it. The list folder contains small pictures of the originals and should stay local as well.
 
-With the list and the library in place, replace the pictures in batches. This example takes one interface:
+With the list and the library in place, replace the pictures in batches. This example turns the cup on the ranking button of Firefly Ferry into a medal. Its files are in [`examples/art`](../../examples/README.md) (Chinese), so you can run it as it is:
 
 ```sh
-uv run grea art request --inventory outputs/art-list --interface Assets/Game/UI/Mail/MailWindow.prefab --style style.md --purposes purposes.json --output outputs/mail-request
-uv run grea art check --inventory outputs/art-list --library outputs/art-library --request outputs/mail-request --result outputs/mail-result --output outputs/mail-check
-uv run grea art compare --check outputs/mail-check --contract change-contract.json --output outputs/mail-compare
-uv run grea art confirm --compare outputs/mail-compare --review review.json --output outputs/mail-confirmed
-uv run grea art import --check outputs/mail-check --confirmed outputs/mail-confirmed --contract change-contract.json --output outputs/mail-import
+uv run grea art request --inventory outputs/art-list --item art-500b9596d668de69 --style examples/art/style.md --purposes examples/art/purposes.json --output outputs/icon-request
+uv run python examples/art/draw.py --request outputs/icon-request --output outputs/icon-result
+uv run grea art check --inventory outputs/art-list --library outputs/art-library --request outputs/icon-request --result outputs/icon-result --output outputs/icon-check
+uv run grea art compare --check outputs/icon-check --contract examples/art/change-contract.json --output outputs/icon-compare
+uv run grea art confirm --compare outputs/icon-compare --review review.json --output outputs/icon-confirmed
+uv run grea art import --check outputs/icon-check --confirmed outputs/icon-confirmed --contract examples/art/change-contract.json --output outputs/icon-import
 ```
 
-1. **`request` says what to draw**: size, visible area, nine-slice border, purpose and style. It holds no original picture, file path or feature name, so you can hand it to an artist, a script or an image tool. To include the originals, you have to name the person who allowed it.
-2. **Write a `result.json` for the finished pictures** that gives the source and licence of each one, then run `check`. It refuses pictures of the wrong size, pictures without the transparency they need, panels with an empty middle, pictures without a source or licence, and originals. Each refusal comes with the reason. `art request --refused` asks for those pictures again.
-3. **`compare` photographs the interfaces with the old and the new pictures** in a copy of the project, and includes other interfaces that share them. Open `index.html`, pass or return each interface, and export `review.json`.
+1. **`request` says what to draw**: size, visible area, nine-slice border, purpose and style. `--item` asks for one picture by its id in the list, `--interface` for everything a window uses, and `--batch` for a batch of the list. The request holds no original picture, file path or feature name, so you can hand it to an artist, a script or an image tool. To include the originals, you have to name the person who allowed it.
+2. **Write a `result.json` for the finished pictures** that gives the source and licence of each one, then run `check`. In the example, `draw.py` takes the place of the artist and draws the medal. It refuses pictures of the wrong size, pictures without the transparency they need, panels with an empty middle, pictures without a source or licence, and originals. Each refusal comes with the reason. `art request --refused` asks for those pictures again.
+3. **`compare` photographs the interfaces with the old and the new pictures** in a copy of the project, and includes other interfaces that share them. Open `index.html`, pass or return each interface, and export `review.json`. A person has to make these decisions.
 4. **`confirm` records the decisions** for exactly the pictures that were seen. If a picture or the project file changes later, its confirmation no longer counts.
-5. **`import` brings in confirmed pictures only**, through Unity, and puts everything back if something fails. To undo it, run `grea art rollback --import outputs/mail-import --output outputs/mail-rollback`.
+5. **`import` brings in confirmed pictures only**, through Unity, and puts everything back if something fails. To undo it, run `grea art rollback --import outputs/icon-import --output outputs/icon-rollback`; the file is then exactly what it was. To see the effect in a copy of the project first, skip the confirmation and use `--unconfirmed` instead of `--confirmed`.
 
 Only PNG files imported as a single Sprite can be replaced; the others are listed. The screenshots are stills, so check animations and content that is filled in at run time in the game. The format of `result.json` and of the change contract is described in [reskinning and theme assets](../../plugin/skills/grea-develop/references/换皮美术与主题资源.md#从请求到导入).
 
@@ -440,29 +469,32 @@ GREA does not create images and does not judge whether a licence is valid. To re
 
 Tests simulate clicks inside the game, so they do not take your mouse or window focus. You need a Unity project that runs and uses uGUI. This has only been checked on macOS.
 
+See what it looks like first. This command builds Firefly Ferry for background tests, opens its main windows with an empty account, plays by itself up to level ten, starts the game again and checks the save. It takes about seven minutes on an Apple M5 Pro. Pictures and the report are in `outputs/my-player`:
+
+```sh
+uv run grea workflow to-player --project outputs/my-ferry --output outputs/my-player --define FERRY_QA --prepare-method Ferry.EditorTools.FerryContentBuild.App --suite examples/qa/ferry-suite.json
+```
+
+To write a test from nothing, follow [Let it test itself](tutorial/05-let-it-test-itself.md) in the tutorial. For a project of your own the steps are:
+
 1. **Write the steps.** Each step says which window to use, what to click and what should appear; see [`buy-item.json`](../../examples/qa/buy-item.json). Check the file first:
 
    ```sh
    uv run grea qa steps-check --scenarios examples/qa/buy-item.json
    ```
 
-2. **Add the runner to your project.** Generate the scripts and copy the files from the output folder into the project, in an assembly that is only used for testing. If you build the game yourself and need screenshots in the background, also add the component from the second command. `workflow to-player` in the next step adds it for you.
+2. **Add the runner to your project.** Generate the scripts and copy the files from the output folder into the project, in an assembly that is only used for testing. For Firefly Ferry, `create.py --tests` has done this. If you build the game yourself and need screenshots in the background, also add the component from the second command. `workflow to-player` in the next step adds it for you.
 
    ```sh
-   uv run grea qa steps-stage --project ./MyUnityProject --output outputs/steps --directory Assets/Tools/QA
-   uv run grea qa viewport-stage --project ./MyUnityProject --output outputs/viewport
+   uv run grea qa steps-stage --project outputs/my-ferry --output outputs/steps --directory Assets/Tools/QA
+   uv run grea qa viewport-stage --project outputs/my-ferry --output outputs/viewport
    ```
 
-3. **Build and run.** Build a test version that runs in the background, list your cases in a manifest and pass it to `qa progression-suite`. Every case uses its own save data. The game can be started again afterwards to check what was saved.
+3. **Build and run.** List your cases in a manifest. Every case uses its own save data, and the game can be started again afterwards to check what was saved. Build and run with the `workflow to-player` command from the beginning of this section. It builds a copy of the project, so the project itself is not changed, runs the game for 30 seconds, reports a screenshot and the number of exceptions, and then runs the manifest. Without `--suite` it only checks that the game starts, not that it plays correctly. `--detach` runs it in the background as for [converting a project](#convert-a-cocos-package-to-unity). If the project has to pack its content before a build, name its static Editor method with `--prepare-method`. If your test code is only compiled with a scripting symbol, add it with `--define`. Do not release the test version.
 
-   ```sh
-   uv run grea workflow to-player --project ./MyUnityProject --output outputs/my-player
-   uv run grea qa progression-suite --manifest ./suite.json --output outputs/run-1 --rerun 1
-   ```
+   If only the steps or the manifest changed, you need not build again: set `runner.app` in the manifest to the `product.path` of the last result and run `grea qa progression-suite --manifest <manifest> --output <new folder>`.
 
-   The first command builds a copy of the project, so the project itself is not changed. It then runs the game for 30 seconds and reports a screenshot and the number of exceptions. This only shows that the game starts, not that it plays correctly. Add `--suite ./suite.json` to run the manifest as well, and `--detach` to run in the background as for [converting a project](#convert-a-cocos-package-to-unity). If the project has to pack its content before a build, name its static Editor method with `--prepare-method`, for example `MyGame.Content.Build`. If your test code is only compiled with a scripting symbol, add it with `--define`. Do not release the test version.
-
-   For a game without a server that keeps its save on the device, `runner.save` in the manifest names the save file instead of the server, the gateway and the database. `acceptance.py` of [Firefly Ferry](../../examples/firefly-ferry/README.md) (in Chinese) is a complete example.
+   For a game without a server that keeps its save on the device, `runner.save` in the manifest names the save file instead of the server, the gateway and the database; see [`ferry-suite.json`](../../examples/qa/ferry-suite.json). Paths in the manifest may be relative to its own folder. `acceptance.py` of [Firefly Ferry](../../examples/firefly-ferry/README.md) (in Chinese) has larger examples with a real server and two devices.
 
    `--rerun` runs failed cases again and separates occasional failures from constant ones. `--workers` runs several games at the same time.
 
@@ -478,23 +510,23 @@ A check that finds nothing to look at returns `not_checked`, which is not a pass
 
 ## Simulate many battles
 
-Run thousands of battles in seconds without opening Unity. Find out how often a given account state wins a given level, and which levels suddenly get harder. The battle rules have to be separate from the pictures, so their code does not refer to Unity. Try it with the sample in this repository:
+Run thousands of battles in seconds without opening Unity. Find out how often a given account state wins a given level, and which levels suddenly get harder. The battle rules have to be separate from the pictures, so their code does not refer to Unity. Try it with Firefly Ferry:
 
 ```sh
-uv run grea qa battle-simulate --project tools/unity/fixtures/battle-simulation --spec Tools/Battle/battle.json --output outputs/battle
+uv run grea qa battle-simulate --project outputs/my-ferry --spec Tools/Battle/battle.json --output outputs/battle
 ```
 
-[Firefly Ferry](../../examples/firefly-ferry/README.md) (in Chinese) is a complete game that does this.
+It fights 500 battles in each of 10 levels for 5 account states, 25,000 in all, in ten-odd seconds on an Apple M5 Pro.
 
 Open `outputs/battle/index.html`. It shows one difficulty curve per account state with the range of each win rate, the length of battles, average gains and costs, and levels that are harder than both neighbours. Use `--profile` and `--level 15..20` for a part, and `--battles` for more battles. The result stands for the automatic play style, not for real players.
 
 A battle follows from its seed and inputs, so it can be repeated exactly:
 
 ```sh
-uv run grea qa battle-replay --project ./MyUnityProject --spec Tools/Battle/battle.json --record ./battle-0001.json
+uv run grea qa battle-replay --project outputs/my-ferry --spec Tools/Battle/battle.json --record battle-0001.json
 ```
 
-Battles lost in an automatic test leave a record with their seed. If the repeated battle is the same, the rules and numbers decided it, not the pictures or the timing. If it differs, the command names the first event that went another way.
+Battles lost in an automatic test leave a record with their seed, below `battles` in the output of the test. If the repeated battle is the same, the rules and numbers decided it, not the pictures or the timing. If it differs, the command names the first event that went another way.
 
 To connect your own project, see [simulating and replaying battles](../../plugin/skills/grea-test/references/战斗批量模拟与重放.md). The tool repeats some battles as a check. If the rules use the system clock or system random numbers, it says that the result cannot be trusted. Battles match those played in both kinds of macOS Player. Phones have not been checked.
 
@@ -509,7 +541,7 @@ uv run grea build release-smoke --build outputs/web-1
 
 The build runs in a copy of the project, so your project is not changed. The first build imports every asset again, which is slow for a large project. Close Unity and add `--reuse-library` to start from the existing import results. The copy stays in `workspace` below the output directory. It can be large, so delete it when you no longer need it.
 
-The check starts a separate browser in the background. It passes only when the game loads, reports no errors and shows a picture in the screenshots. **A successful Unity build may still not start**, so do not skip this step. The screenshots, the result and the page log are in `smoke/attempt-1` below the output directory, and every further run gets a new folder. Passing only shows that the web version starts. It does not show that the gameplay works, or that the game runs in WeChat, Douyin or on a phone.
+The check starts a separate browser in the background. It passes only when the game loads, reports no errors and shows a picture in the screenshots. **A successful Unity build may still not start**, so do not skip this step. Firefly Ferry is an example at present: its web version builds and passes the size check, but fails as soon as it starts, and `release-smoke` returns `partial` with the reason. That is why this section does not use it; put your own project in its place. The screenshots, the result and the page log are in `smoke/attempt-1` below the output directory, and every further run gets a new folder. Passing only shows that the web version starts. It does not show that the gameplay works, or that the game runs in WeChat, Douyin or on a phone.
 
 By default the enabled scenes of the build settings are built. If asset bundles or the entry scene have to be generated first, add `Release/release.json` to the project:
 
@@ -593,9 +625,12 @@ It finds forgotten originals, not disguised ones: recoloured, mirrored, cropped 
 Unity 6000.7.1f1 needs the module of the platform. For Android, also select its SDK, NDK and OpenJDK. As with the web version, the build runs in a copy. `Release/release.json`, the recorded identity and `release-compare` work the same way.
 
 ```sh
-uv run grea build release-build --project ./MyUnityProject --platform android --app-version 1.2.0 --build-number 7 --output outputs/android-1
-uv run grea build release-smoke --build outputs/android-1 --device emulator-5554
+uv run grea build release-build --project outputs/my-ferry --platform android --app-version 1.0.0 --build-number 1 --output outputs/ferry-apk
+uv run grea build release-size --build outputs/ferry-apk
+uv run grea build release-smoke --build outputs/ferry-apk --device emulator-5554
 ```
+
+Before the first build, open the project once in Unity so that it writes `Packages/packages-lock.json`.
 
 - **Package format**: the default is an APK that can be installed directly. Use `--package aab` for Google Play. Both are built with IL2CPP and contain only 64-bit code by default.
 - **The application id and architectures** go in `Release/release.json`: `"applicationId": "com.studio.game"` and, if needed, `"androidArchitectures": ["arm64-v8a", "armeabi-v7a"]`. Every upload to a store needs a higher `--build-number`.
@@ -610,10 +645,16 @@ A build is signed with a test key. Release signing is a separate step. The key i
 export GREA_ANDROID_KEYSTORE=/path/to/release.jks
 export GREA_ANDROID_KEY_ALIAS=game
 read -s GREA_ANDROID_KEYSTORE_PASSWORD && export GREA_ANDROID_KEYSTORE_PASSWORD
-uv run grea build release-package --build outputs/android-1 --output outputs/signed-1 --channel store-a --channel store-b
+uv run grea build release-package --build outputs/ferry-apk --output outputs/ferry-signed --channel store-a --channel store-b
 ```
 
-Set `GREA_ANDROID_KEY_PASSWORD` too if the key has its own password. Every channel gets one package with the same code and assets plus one small file. The game reads `channel` from `Application.streamingAssetsPath + "/grea-channel.json"` with `UnityWebRequest`. Without `--channel` the build is only signed. Use `--test-signing` to try a package out. Development builds and Unity's default application id are refused for release signing. `release-package.json` records the version, the certificate fingerprint and the checksum of every package.
+Without a release key at hand, try it with the test key; the three variables above are not needed:
+
+```sh
+uv run grea build release-package --build outputs/ferry-apk --output outputs/ferry-test-signed --test-signing --channel store-a --channel store-b
+```
+
+Set `GREA_ANDROID_KEY_PASSWORD` too if the key has its own password. Every channel gets one package with the same code and assets plus one small file. The game reads `channel` from `Application.streamingAssetsPath + "/grea-channel.json"` with `UnityWebRequest`. Without `--channel` the build is only signed. Development builds and Unity's default application id are refused for release signing. `release-package.json` records the version, the certificate fingerprint and the checksum of every package.
 
 ### Sizes and crash stacks
 
@@ -628,7 +669,7 @@ llvm-symbolizer --obj=arm64-v8a/libil2cpp.so.sym 0x197f148
 ### iOS
 
 ```sh
-uv run grea build release-build --project ./MyUnityProject --platform ios --build-number 7 --output outputs/ios-1
+uv run grea build release-build --project outputs/my-ferry --platform ios --app-version 1.0.0 --build-number 1 --output outputs/ferry-ios
 ```
 
 The result is the Xcode project in `player/xcode`. Signing, archiving and exporting the app are done in Xcode. GREA does not support them yet, and it has not been verified that the project compiles in Xcode. Xcode creates the crash symbols when it archives the app.
@@ -642,11 +683,17 @@ Repeated builds on the same machine with the same output path contain the same g
 Update what a game downloads without releasing a new app: give it to a few players first, then to more, and take it back with one command if something is wrong. Packing, downloading and caching stay with the game's own asset system (YooAsset in projects made by GREA). These commands manage versions and who gets them.
 
 ```sh
-uv run grea build content-publish --store ./content --build outputs/android-1 --source ./MyUnityProject/Bundles/Android/Main/2026.12.20 --project ./MyUnityProject --version 2026.12.20
-uv run grea build content-rollout --store ./content --platform android --channel stable --version 2026.12.20 --percent 5
-uv run grea build content-rollout --store ./content --platform android --channel stable --version 2026.12.20 --percent 100
-uv run grea build content-rollback --store ./content --platform android --channel stable --reason "crash in the shop"
+uv run grea build content-publish --store outputs/ferry-content --build outputs/ferry-apk --source outputs/ferry-apk/workspace/Bundles/Android/Ferry/1.0.0 --version 1.0.0
+uv run grea build content-rollout --store outputs/ferry-content --platform android --channel stable --version 1.0.0 --percent 100
+uv run grea build content-publish --store outputs/ferry-content --build outputs/ferry-apk --source outputs/my-ferry/Bundles/Android/Ferry/1.0.1 --project outputs/my-ferry --version 1.0.1
+uv run grea build content-diff --store outputs/ferry-content --platform android --from 1.0.0 --to 1.0.1
+uv run grea build content-rollout --store outputs/ferry-content --platform android --channel stable --version 1.0.1 --percent 5
+uv run grea build content-rollout --store outputs/ferry-content --platform android --channel stable --version 1.0.1 --percent 100
+uv run grea build content-rollback --store outputs/ferry-content --platform android --channel stable --reason "typo on the main screen"
+uv run grea build content-status --store outputs/ferry-content --verify
 ```
+
+The first two publish the content that the package carries, as the first version. Before the third, change the content in Unity and pack it as 1.0.1. How to do that, and how to see the result on a phone, is in [Update without a new package](tutorial/09-update-content.md) in the tutorial.
 
 - **The content store** (`--store`) is a plain folder. Copy it as it is to a static server or CDN. A published version never changes, and every file is stored once.
 - **Compatibility**: `--build` is the build directory of the released app. Publishing checks the engine version and compares the project's code with the app's. It refuses different code, because the assets would refer to scripts the app does not have. Only apps with a build number between `--min-build` and `--max-build` get the version.
@@ -655,7 +702,7 @@ uv run grea build content-rollback --store ./content --platform android --channe
 - **Upload order**: `files/` and `releases/` first, `channels/` last. The CDN must not cache the files in `channels/`. It can keep all others for a long time.
 - `content-diff` shows how much players download between two versions, and `--archive` packs those files into one ZIP. `content-status --verify` shows every channel and checks every file.
 
-In the game, `ContentRollout` from the Unity framework package decides which version to use. See [the framework's description](../../tools/unity/framework/packages/com.grea.framework/README.md). If a new version keeps the game from starting several times in a row, the game returns to the last version that worked. With YooAsset, set `CopyBuiltinPackageManifest` on the built-in file system; without it, the first start after installation fails when there is no network. [Firefly Ferry](../../examples/firefly-ferry/README.md) (in Chinese) shows this in a complete game, and a rehearsal script is [here](../../tools/unity/fixtures/content-rollout/README.md).
+In the game, `ContentRollout` from the Unity framework package decides which version to use. See [the framework's description](../../tools/unity/framework/packages/com.grea.framework/README.md). If a new version keeps the game from starting several times in a row, the game returns to the last version that worked. With YooAsset, set `CopyBuiltinPackageManifest` on the built-in file system; without it, the first start after installation fails when there is no network. A complete rehearsal with a small project is [here](../../tools/unity/fixtures/content-rollout/README.md).
 
 Only Android and iOS apps are supported, and iOS has not been checked on a device. Code updates are not part of this.
 
@@ -664,7 +711,8 @@ Only Android and iOS apps are supported, and iOS has not been checked on a devic
 Compare file names, sizes and SHA-256 checksums of two folders to confirm that you deliver what you tested:
 
 ```sh
-uv run grea build verify-payload-tree ./tested-build ./delivery
+cp -R outputs/ferry-apk/player outputs/ferry-delivery
+uv run grea build verify-payload-tree outputs/ferry-apk/player outputs/ferry-delivery
 ```
 
 It returns `ok` when the folders are identical, or `partial` with a list of differences.
@@ -675,7 +723,13 @@ GREA cannot build WeChat or Douyin mini-game packages. For iOS it only creates t
 
 ## Set up a Go server
 
-Create a small server that runs, with the framework, an example module and tests. Install [Go](https://go.dev/dl/) 1.26 first:
+To see the server of a complete game first, run the one of Firefly Ferry, with sign-in, cloud saves, orders and a ranking. It needs [Go](https://go.dev/dl/) 1.26; the tutorial explains it in [Go online](tutorial/07-go-online.md):
+
+```sh
+uv run python examples/firefly-ferry/serve.py --project outputs/my-ferry
+```
+
+To start your own, create a small server that runs, with the framework, an example module and tests:
 
 ```sh
 uv run grea server server-go-project --output outputs/my-server --game demo --module example.com/demo

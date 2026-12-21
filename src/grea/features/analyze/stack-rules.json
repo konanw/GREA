@@ -374,14 +374,14 @@
    "id": "network.mirror",
    "category": "network",
    "name": "Mirror",
-   "any": [
+   "all": [
     {
      "in": "class",
      "equals": "Mirror"
     },
     {
      "in": "class",
-     "prefix": "Mirror."
+     "equals": "NetworkIdentity"
     }
    ],
    "basis": "inference",

@@ -25,7 +25,7 @@ def check(root):
     root=Path(root).resolve()
     errors=[];count=0;documents=0
     for directory, dirs, files in os.walk(root):
-        dirs[:]=[d for d in dirs if not d.startswith('.') and d not in {'__pycache__','node_modules','Library','Temp','dist','Build','build'}]
+        dirs[:]=[d for d in dirs if not d.startswith('.') and d not in {'__pycache__','node_modules','Library','Temp','dist','Build','build'} and not (d=='outputs' and Path(directory)==root)]  # outputs/ is where the documented commands write; Git ignores it.
         for name in files:
             if not name.endswith('.md'):continue
             p=Path(directory)/name;documents+=1
