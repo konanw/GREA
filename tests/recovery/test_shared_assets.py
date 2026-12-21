@@ -42,6 +42,14 @@ def test_an_unknown_or_already_resolved_reference_stays_as_it_is():
     assert borrowed_references([record], assets, {'game:aaaa': 'shared:aaaa'}, shipped_elsewhere(assets)) == {}
 
 
+def test_an_asset_redirected_to_a_bundle_that_does_not_list_it_makes_no_cycle():
+    # A downloaded language bundle sends the picture to the main bundle, and the main bundle does not have it.
+    redirect = dict(asset('language', 'aaaa'), kind='redirect', redirectTarget='main:aaaa')
+    assets = [redirect, asset('main', 'own1', PICTURE)]
+    aliases = {'language:aaaa': 'main:aaaa'}
+    assert borrowed_references([dict(spriteFrame='main:aaaa')], assets, aliases, shipped_elsewhere(assets)) == {}
+
+
 def test_authored_fields_name_the_asset_where_it_is_found():
     """The compatibility code looks these IDs up in the project, where only the redirect's target exists."""
     from grea.recovery.targets.unity import follow_assets
