@@ -1,0 +1,28 @@
+/* System fonts only: nothing is loaded from another site. */
+:root {
+  --sl-font: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
+  --sl-content-width: 48rem;
+  --sl-text-h1: 2rem;
+  --sl-text-h2: 1.5rem;
+  --sl-text-h3: 1.2rem;
+  --sl-color-accent-low: #0c3a30;
+  --sl-color-accent: #14a383;
+  --sl-color-accent-high: #a5eddb;
+}
+:root[data-theme='light'] {
+  --sl-color-accent-low: #d3f3ea;
+  --sl-color-accent: #0b7a61;
+  --sl-color-accent-high: #084f40;
+}
+.sl-markdown-content :is(td, th) { overflow-wrap: anywhere; min-width: 4.5rem; vertical-align: top; }
+/* On a phone a wide table scrolls inside itself, as Starlight does by default. */
+@media (min-width: 50rem) {
+  .sl-markdown-content table { display: table; width: 100%; }
+  .sl-markdown-content td:first-child code { white-space: nowrap; }
+}
+.sl-markdown-content :is(h2, h3) { margin-top: 2.25rem; }
+.hero { padding-block: 2.5rem; }
+.hero h1 { font-size: clamp(2rem, 4vw, 3rem); white-space: nowrap; }
+.hero .hero-html img { width: 100%; height: auto; border-radius: 0.75rem; }
+.diagram { display: flex; justify-content: center; overflow-x: auto; margin-block: 1.5rem; }
+.diagram svg { height: auto; max-width: 100%; }

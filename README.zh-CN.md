@@ -19,7 +19,7 @@ uv run grea system version
 uv run grea workflow to-project --source examples/cocos-shop --output outputs/shop
 ```
 
-第二条 `grea` 命令把示例转成能打开的 Unity 工程：识别来源、转换、启动 Unity 导入、检查，大约半分钟。完成时 `status` 为 `ok`、退出码为 0，工程位置在 `product.path`。用 Unity 打开它，再打开 `Assets/Game/Content/Prefabs/Shop/Shop.prefab`，就是上图的界面。`outputs/shop/report.md` 列出每一步的结果和剩余工作。
+第二条 `grea` 命令把示例转成能打开的 Unity 工程：识别来源、转换、启动 Unity 导入、检查，大约半分钟。完成时 `status` 为 `ok`、退出码为 0，工程位置在 `product.path`。用 Unity 打开它，再打开 `Assets/Game/Content/Prefabs/Shop/Shop.prefab`，看到的就是[这个界面](docs/images/cocos-shop-unity.png)。`outputs/shop/report.md` 列出每一步的结果和剩余工作。
 
 中断或失败后继续，已完成的步骤不会重做：
 
@@ -128,6 +128,8 @@ uv run grea build verify-payload-tree examples/cocos-shop outputs/shop/steps/02-
 ## 文档与反馈
 
 - [使用指南](docs/使用指南.md)：按任务查步骤
+- [专题](docs/专题/README.md)：从 Cocos 到 Unity、恢复 C# 代码、支付与补单，讲道理和取舍
+- [《萤火渡口》](examples/firefly-ferry/README.md)：仓库自带的完整小游戏，示范怎样用 GREA 的框架和工具做一款游戏
 - [安装与平台](docs/安装与平台.md)：插件、离线使用、外部工具
 - [故障排查](docs/故障排查.md)：常见错误与处理
 - [接口与结果说明](docs/接口与证据说明.md)：接入脚本或其他程序

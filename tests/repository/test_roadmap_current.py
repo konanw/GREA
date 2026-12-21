@@ -55,7 +55,7 @@ class WorkflowCurrentTests(unittest.TestCase):
 
     def test_every_ci_job_must_pass_and_only_reads_the_repository(self):
         jobs = self.workflow['jobs']
-        self.assertEqual(set(jobs), {'checks', 'source', 'source-windows', 'bundle', 'install'})
+        self.assertEqual(set(jobs), {'checks', 'site', 'source', 'source-windows', 'bundle', 'install'})
         self.assertEqual(self.workflow['permissions'], {'contents': 'read'})
         for name, job in jobs.items():
             with self.subTest(job=name):

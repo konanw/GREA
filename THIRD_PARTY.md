@@ -59,6 +59,10 @@ FairyGUI 界面包的格式、布局和缓动规则参照 [FairyGUI-unity](https
 
 示例游戏的图片由 Codex 按仓库里的文字提示生成，声音由脚本计算，都不含第三方素材。
 
+## 文档网站
+
+`website/` 用 [Astro](https://github.com/withastro/astro) 7.5.2 和 [Starlight](https://github.com/withastro/starlight) 0.43.3 把 `docs/` 生成网站，站内搜索是 [Pagefind](https://github.com/Pagefind/pagefind) 1.6.0，流程图由 [Mermaid](https://github.com/mermaid-js/mermaid) 13.0.0 绘制，四者都是 MIT 许可。它们和各自的依赖由 `website/package-lock.json` 锁定，生成网站时从 npm 下载，源码不随 Git 和插件分发，GREA 的命令也不使用它们。生成的网页里包含 Starlight、Pagefind 和 Mermaid 的脚本。
+
 ## Go 服务器框架
 
 `tools/server-go/framework`（Go 模块 `github.com/konanw/GREA/tools/server-go/framework`）的依赖由 `go.mod`/`go.sum` 固定，构建时从 Go 模块代理获取，源码不随 Git 分发。下表列出编译进框架二进制的模块（`go list -deps ./...` 去掉测试依赖），许可证按模块缓存中的许可文件核对：

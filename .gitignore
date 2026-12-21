@@ -79,3 +79,7 @@ TestResults/
 # Source for artifact building is a package, not generated build output.
 !src/grea/features/build/
 !src/grea/features/build/*.py
+
+# The documentation site is generated from docs/ by scripts/build_site.py; dist/ is ignored above.
+/website/.generated/
+/website/.astro/

@@ -19,7 +19,7 @@ uv run grea system version
 uv run grea workflow to-project --source examples/cocos-shop --output outputs/shop
 ```
 
-The second `grea` command turns the example into a Unity project that opens: it identifies the source, converts it, starts Unity for the import and checks the result. This takes about half a minute. On success `status` is `ok`, the exit code is 0 and `product.path` is the project folder. Open it in Unity, then open `Assets/Game/Content/Prefabs/Shop/Shop.prefab` to see the UI in the picture above. `outputs/shop/report.md` lists the result of each step and the remaining work (in Chinese).
+The second `grea` command turns the example into a Unity project that opens: it identifies the source, converts it, starts Unity for the import and checks the result. This takes about half a minute. On success `status` is `ok`, the exit code is 0 and `product.path` is the project folder. Open it in Unity, then open `Assets/Game/Content/Prefabs/Shop/Shop.prefab` to see [this window](docs/images/cocos-shop-unity.png). `outputs/shop/report.md` lists the result of each step and the remaining work (in Chinese).
 
 Continue after an interruption or a failure. Finished steps are not repeated:
 
@@ -128,6 +128,8 @@ Use GREA only with games and assets that you own or that the rights holder has a
 ## Documentation and feedback
 
 - [User guide](docs/en/guide.md): steps for each task
+- [Topics](docs/en/topics/README.md): from Cocos to Unity, recovering C# code, and payments, with the reasons and trade-offs
+- [Firefly Ferry](examples/firefly-ferry/README.md) (Chinese): a complete small game in this repository that shows how to build a game with GREA's framework and tools
 - [Installation and platforms](docs/en/installation.md): plugin, offline use, external tools
 - [Troubleshooting](docs/en/troubleshooting.md): common errors and what to do
 - [Interface and results](docs/接口与证据说明.md) (Chinese): for scripts and other programs
