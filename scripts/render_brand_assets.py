@@ -28,13 +28,60 @@ def render(raw,size):
     return image.resize((size,size),Image.Resampling.LANCZOS)
 
 
+def reversed_bits(value,count):
+    return int(format(value,'0%db'%count)[::-1],2)
+
+
+def huffman_tables():
+    """Fixed DEFLATE codes, least significant bit first: literals, then (code, bits) for every match length."""
+    def symbol(value):
+        code,count=((0x30+value,8) if value<144 else (0x190+value-144,9) if value<256 else (value-256,7) if value<280 else (0xC0+value-280,8))
+        return reversed_bits(code,count),count
+    lengths={258:symbol(285)};value,length=257,3
+    for extra in (0,0,1,2,3,4,5):
+        for _ in range(4):
+            for offset in range(1<<extra):
+                if length+offset<258:code,count=symbol(value);lengths[length+offset]=(code|offset<<count,count+extra)
+            value+=1;length+=1<<extra
+    return [symbol(value) for value in range(256)],lengths,symbol(256)
+
+
+def distance_code(distance):
+    if distance<5:return reversed_bits(distance-1,5),5
+    extra=(distance-1).bit_length()-2;code=2*extra+2+((distance-1)>>extra&1)
+    return reversed_bits(code,5)|((distance-1)&(1<<extra)-1)<<5,5+extra
+
+
+def deflate(raw,distances):
+    """A zlib stream whose bytes depend only on the input. Platform zlib and zlib-ng encode the same data differently.
+
+    One block with fixed codes; matches are looked for only at the given distances, which suits flat drawings."""
+    literals,lengths,end=huffman_tables();codes=[(d,*distance_code(d)) for d in distances]
+    out=bytearray(b'\x78\x01');pending,filled=0b011,3;at=0  # Final block, fixed codes.
+    while at<len(raw):
+        best=(0,0,0)
+        for distance,code,count in codes:
+            size=0
+            if distance<=at:
+                while size<258 and at+size<len(raw) and raw[at+size]==raw[at+size-distance]:size+=1
+            if size>best[0]:best=(size,code,count)
+        size,code,count=best
+        if size>2:tokens=(lengths[size],(code,count))
+        else:size=1;tokens=(literals[raw[at]],)
+        for code,count in tokens:pending|=code<<filled;filled+=count
+        while filled>7:out.append(pending&255);pending>>=8;filled-=8
+        at+=size
+    pending|=end[0]<<filled;filled+=end[1]
+    out+=pending.to_bytes((filled+7)//8,'little')
+    return bytes(out)+struct.pack('>I',zlib.adler32(raw))
+
+
 def png_bytes(image):
-    # Stored DEFLATE blocks avoid platform zlib/zlib-ng encoder differences.
-    raw=b''.join(b'\0'+image.tobytes()[y*image.width*4:(y+1)*image.width*4] for y in range(image.height))
-    blocks=[raw[i:i+65535] for i in range(0,len(raw),65535)]
-    compressed=b'\x78\x01'+b''.join(bytes([int(i==len(blocks)-1)])+struct.pack('<HH',len(block),65535-len(block))+block for i,block in enumerate(blocks))+struct.pack('>I',zlib.adler32(raw))
+    # Every row stores its difference from the row above, so flat areas become runs of zeros.
+    stride=image.width*4;pixels=bytes(stride)+image.tobytes()
+    raw=b''.join(b'\2'+bytes((now-above)&255 for now,above in zip(pixels[at:at+stride],pixels[at-stride:at])) for at in range(stride,len(pixels),stride))
     def chunk(name,value):return struct.pack('>I',len(value))+name+value+struct.pack('>I',zlib.crc32(name+value))
-    return b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',image.width,image.height,8,6,0,0,0))+chunk(b'IDAT',compressed)+chunk(b'IEND',b'')
+    return b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',image.width,image.height,8,6,0,0,0))+chunk(b'IDAT',deflate(raw,(1,4,stride+1)))+chunk(b'IEND',b'')
 
 
 def main():
@@ -43,7 +90,7 @@ def main():
         raw=(assets/(name+'.svg')).read_bytes();validate_asset('plugin/assets/'+name+'.svg',raw);identity[name+'.svg']=hashlib.sha256(raw).hexdigest()
         for size in SIZES:
             image=render(raw,size);assert image.getextrema()[3]==(0,255);data=png_bytes(image);path=name+'_'+str(size)+'.png';validate_asset('plugin/assets/'+path,data);expected[path]=data;identity[path]=hashlib.sha256(data).hexdigest()
-    expected['brand.json']=(json.dumps(dict(schema_version=1,author='GREA contributors',license='MIT',design='Original geometric G with reassembled tiles; no game/vendor trademark assets',renderer='restricted SVG rect/polygon, Pillow 12.2.0, 4x antialias; stored DEFLATE PNG',files=identity),indent=2,sort_keys=True)+'\n').encode()
+    expected['brand.json']=(json.dumps(dict(schema_version=1,author='GREA contributors',license='MIT',design='Original geometric G with reassembled tiles; no game/vendor trademark assets',renderer='restricted SVG rect/polygon, Pillow 12.2.0, 4x antialias; fixed DEFLATE PNG',files=identity),indent=2,sort_keys=True)+'\n').encode()
     for name,data in expected.items():
         target=assets/name
         if args.check:
