@@ -186,6 +186,10 @@ def bind(plan, ir, manifest, sources, guid):
                 raise
             gap('SOURCE_LAUNCH_SETTINGS_UNRESOLVED', '_CCSettings', error.message)
             return
+    if len(settings) > 1:
+        # A mini game's open data context is published with settings of its own; its scene is in none of the bundles.
+        present = set(_scene_urls(manifest).values())
+        settings = [row for row in settings if row[0] in present] or settings
     if len(settings) != 1:
         location = 'settings.json' if published else '_CCSettings'
         gap('SOURCE_LAUNCH_SETTINGS_UNRESOLVED', location,

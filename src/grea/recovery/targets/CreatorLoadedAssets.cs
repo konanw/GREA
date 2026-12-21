@@ -203,6 +203,10 @@ namespace Grea
                 asset=CreatorContent.Load<CreatorNamedSpriteAtlas>(entry.path);
                 if (!asset) throw V.ThrowError("Error","Unity sprite atlas has not been imported: "+(entry.path ?? entry.uuid));
                 if (preload) return asset;
+            } else if (storage=="scene" && entry.path!=null && entry.path.EndsWith(".unity",StringComparison.Ordinal)) {
+                // A saved Unity scene is entered by the director; the source only holds a handle to it.
+                asset=null;
+                if (preload) return entry.path;
             } else if (storage=="native" || storage=="scene") {
                 asset=CreatorAssetIndex.Imported(entry);
                 if (!asset) throw V.ThrowError("Error","Unity asset has not been imported: "+(entry.path ?? entry.uuid));
@@ -278,6 +282,7 @@ namespace Grea
                 view.Add("getRect",V.HostFunction(0,(r,a)=>new Record{{"x",sprite.rect.x},{"y",sprite.rect.y},{"width",sprite.rect.width},{"height",sprite.rect.height}}));
                 view.Add("getOriginalSize",V.HostFunction(0,(r,a)=>new Record{{"width",entry.original?.Length==2?entry.original[0]:sprite.rect.width},{"height",entry.original?.Length==2?entry.original[1]:sprite.rect.height}}));
             }
+            if (storage=="scene" && !asset) view.Add("scene",new Record{{"__unityScene",entry.path}});
             if (storage=="scene" && asset is GameObject template) {
                 V.DeclareHostPath("cc.Scene");
                 view.Add("scene",SourceEngineNodes.NewSceneInstance(template));

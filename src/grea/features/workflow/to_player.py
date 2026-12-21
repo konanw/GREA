@@ -156,6 +156,7 @@ def smoke_judge(receipt, flow, directory):
             failure, status = plain, "partial"
     # A Player that ends by itself or draws nothing cannot be tested further; exceptions leave it usable.
     for code, message, result in (("PLAYER_EXCEPTIONS", "启动时出现异常：", "partial"),
+                                  ("PLAYER_SOURCE_ERRORS", "转换出的游戏代码启动时出错：", "partial"),
                                   ("PLAYER_VIEWPORT", "截图尺寸不对：", "partial"),
                                   ("PLAYER_NO_PICTURE", "Player 没有画出画面：", "error"),
                                   ("PLAYER_EXITED", "Player 启动后自己退出了：", "error")):

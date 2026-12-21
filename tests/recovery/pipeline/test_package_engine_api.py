@@ -113,6 +113,50 @@ def test_value_factory_links_source_registration_and_factory_in_game_runtime(tmp
                          'ValueCheck.Run()') == [True,True,True,3,8,True,0]
 
 
+def separate_exports_bundle():
+    """The same classes as another build of the engine writes them: the default export is assigned after the class,
+    and the accessor helper is inlined, so the constructor and its accessor lists reach it through locals."""
+    text = value_class_bundle()
+    for before, after in [
+        ('Base=ex.default=(function(){function Base(){}', 'Base=(function(){function Base(){}'),
+        ('js.setClassName("cc.ValueType",Base);', 'ex.default=Base;js.setClassName("cc.ValueType",Base);'),
+        ('Size=ex.default=(function(Super){', 'Size=(function(Super){'),
+        ('p.clone=function(){return new S(this.width,this.height);};return S;})(Base);',
+         'var o,a,s;p.clone=function(){return new S(this.width,this.height);};o=S,s=[{key:"ZERO",get:function(){return new S(0,0);}}],'
+         '(a=[{key:"area",get:function(){return this.width*this.height;}}])&&define(o.prototype,a),s&&define(o,s);return S;})(Base);'
+         'ex.default=Size;function define(t,list){for(var i=0;i<list.length;i++)Object.defineProperty(t,list[i].key,list[i]);}'),
+        ('module.exports={getClassAttrs:attrs,DELIMETER:sep};',
+         'module.exports={getClassAttrs:attrs,setClassAttr:function(c,p,k,v){attrs(c)[p+sep+k]=v;},DELIMETER:sep};'),
+        ('cc.js=js;module.exports=js;', 'var both=/(%d)|(%s)/;js.formatStr=function(){var m=arguments[0];'
+         'for(var i=1;i<arguments.length;i++)m=both.test(m)?m.replace(both,""+arguments[i]):m+" "+arguments[i];return m;};'
+         'cc.js=js;module.exports=js;'),
+    ]:
+        assert text.count(before) == 1, before
+        text = text.replace(before, after)
+    return text
+
+
+def test_value_factory_with_separate_exports_and_inlined_accessors(tmp_path):
+    engine = source_file(separate_exports_bundle())
+    p = tmp_path/'game.js'
+    p.write_text('''define("game.js",function(r,m){var a=cc.size(3,8);cc.Class.Attr.setClassAttr(cc.Size,"width","visible",false);
+        m.exports=[a instanceof cc.ValueType,a.area,cc.Size.ZERO.width,cc.Class.Attr.getClassAttrs(cc.Size)["width:visible"],
+            cc.js.formatStr("%s of %d","2",9,"left")];});require("game.js");''')
+    main = prepare(p, host_profile='cocos-2.4-registration')
+    host = main['report']['hostProfile']
+    files, init, summary = package_engine_api.install(main, [engine,main], host)
+    defs = json.loads(files[summary['path']])['sourceDefinitions']
+    assert {'cc.Size.prototype.area', 'cc.Size.ZERO'} <= set(defs['cc.Size']['paths'])
+    assert defs['cc.Size']['instanceValues'] == ['cc.Size.ZERO']
+    run = f'''using {host['namespace']}; using V={host['namespace']}.{host['valueAdapter']};
+        public static class ValueCheck {{public static object Run(){{
+            {host['targetClass']}.InstallForSource();{init}
+            V.DefineModule("game.js",{host['rootFactories'][0]['targetClass']}.Create());
+            return V.RequireModule("game.js",null);}}}}'''
+    assert compile_check(tmp_path,{**main['files'],**files,'Probe.cs':run.encode()},host['namespace'],
+                         'ValueCheck.Run()') == [True,24,0,False,'2 of 9 left']
+
+
 def test_value_factory_rejects_wrong_exports_unknown_captures_and_dynamic_imports():
     original = value_class_bundle()
     for before, after in [

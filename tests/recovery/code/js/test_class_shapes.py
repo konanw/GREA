@@ -140,3 +140,28 @@ def test_class_shapes_refuse_a_changed_source_or_a_reused_output(tmp_path):
 ])
 def test_field_evidence_merges_to_one_type_or_names_why_not(evidence, expected):
     assert class_shapes.resolve(evidence) == expected
+
+
+MODULES = """window.__require=function t(e,n,r){}({
+BaseView:[function(t,e,o){"use strict";cc._RF.push(e,"base-uuid","BaseView");o.default=void 0;
+var i=cc._decorator,s=i.ccclass,c=function(t){function e(){return null!==t&&t.apply(this,arguments)||this}return r(e,t),e.prototype.show=function(){this.visible=!0},a([s],e)}(cc.Component);o.default=c,cc._RF.pop();},{}],
+HomeView:[function(t,e,o){"use strict";cc._RF.push(e,"home-uuid","HomeView");
+var i=t("../base/BaseView"),s=cc._decorator.ccclass,l=function(t){function e(){var e=null!==t&&t.apply(this,arguments)||this;return e.count=0,e}return r(e,t),e.prototype.open=function(){this.show()},a([s],e)}(i.default);o.HomeView=l,cc._RF.pop();},{"../base/BaseView":"BaseView"}],
+LostView:[function(t,e,o){"use strict";cc._RF.push(e,"lost-uuid","LostView");
+var i=t("../other/Missing"),s=cc._decorator.ccclass,l=function(t){function e(){return null!==t&&t.apply(this,arguments)||this}return r(e,t),e.prototype.hide=function(){this.visible=!1},a([s],e)}(i.default);o.default=l,cc._RF.pop();},{"../other/Missing":"Missing"}]
+},{},["HomeView"]);"""
+
+
+def test_a_base_class_exported_by_another_module_is_found(tmp_path):
+    path = tmp_path / 'game.js'
+    path.write_text(MODULES)
+    frames, rows = class_shapes.scan(path)
+    base, home, lost = rows
+    assert home['base'] == dict(expression='i.default', kind='class', classStart=base['start'])
+    assert lost['base']['kind'] == 'unresolved'
+    # LostView may extend BaseView as far as this package tells. No content uses BaseView by itself, so it stays with the
+    # source runtime; without LostView both classes convert, HomeView with the methods it inherits.
+    plan = lambda text: {e['className'] for e in (path.write_text(text), class_shapes.export_plan({'d': path}, []))[1] if not e.get('record')}
+    assert plan(MODULES) == set()
+    known = MODULES[:MODULES.index('LostView:[')] + '},{},["HomeView"]);'
+    assert plan(known) == {'BaseView', 'HomeView'}

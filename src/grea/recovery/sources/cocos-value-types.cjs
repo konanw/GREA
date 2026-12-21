@@ -45,7 +45,7 @@ module.exports = function valueTypes(table, bindings, ctx) {
     function enclosure(item, expr, supplied) {
         const declarations = new Map(), selected = new Set();
         const functions = new Map(item.fn.body.body.filter(n => n.type === 'FunctionDeclaration').map(n => [n.id.name,n]));
-        const globals = new Set(['cc','Object','Math','String','Number','undefined']);
+        const globals = new Set(['cc','Object','Array','Math','String','Number','undefined']);
         function select(name) {
             if (selected.has(name) || globals.has(name)) return true;
             selected.add(name);
@@ -87,6 +87,11 @@ module.exports = function valueTypes(table, bindings, ctx) {
             ['cc.Class.Attr.DELIMETER',code(token)],
             ['cc.Class._fastDefine',enclosure(classModule,fast,aliases(classModule,sources))]
         ];
+        // Scripts use the setter to change how the Editor shows a property; the engine itself does not call it here.
+        const set = prop(attrExports,'setClassAttr');
+        const setter = set?.type === 'FunctionExpression' && enclosure(attrs,set,
+            new Map([...aliases(attrs,sources), [member(get),'cc.Class.Attr.getClassAttrs'], [member(delimiter),code(token)]]));
+        if (setter) parts.push(['cc.Class.Attr.setClassAttr', setter]);
         if (parts.some(([,body]) => !body)) return null;
         // A direct reference to the uninstalled Attr namespace can be a throwing getter.
         const init = 'if(!Object.getOwnPropertyDescriptor(cc.Class,"Attr")||' +
@@ -113,8 +118,25 @@ module.exports = function valueTypes(table, bindings, ctx) {
             (s.type==='ExpressionStatement' && allowed(s.expression)))) return null;
         return '(function(){var m={exports:{}};('+code(item.fn)+')(void 0,m,m.exports);return m.exports;})()';
     }
+    // Text helpers of cc.js that close over nothing but the patterns declared beside them.
+    for (const item of items.values()) {
+        const root = exportedObject(item,'js');
+        if (root) for (const name of ['formatStr','shiftArguments']) {
+            const fn = item.assign(root + '.' + name);
+            const body = fn?.type === 'FunctionExpression' && enclosure(item,fn,new Map());
+            if (body) add('cc.js.' + name,'function',body,fn);
+        }
+    }
     const factories = {Color:'color', Size:'size', Vec2:'v2', Rect:'rect'};
     const known = new Map(), classes = [];
+    // Babel writes a default export either as `local = exports.default = build(base)` or, in other
+    // engine builds of the same version line, as `local = build(base); exports.default = local`.
+    function classBuilder(item, local, esDefault) {
+        const init = item.vars.get(local);
+        const call = init?.type === 'AssignmentExpression' && member(init.left) === esDefault ? init.right
+            : item.assignments.some(a => member(a.left) === esDefault && member(a.right) === local) ? init : null;
+        return call?.type === 'CallExpression' && call.callee.type === 'FunctionExpression' ? call.callee : null;
+    }
     for (const item of items.values()) {
         const esDefault = item.fn.params[2]?.name + '.default';
         if (member(item.assign(item.exports)) !== esDefault) continue;
@@ -122,11 +144,10 @@ module.exports = function valueTypes(table, bindings, ctx) {
         for (const name of ['ValueType',...Object.keys(factories)]) {
             const path = 'cc.' + name, local = member(item.assign(path));
             if (!local || local.includes('.')) continue;
-            const expression = item.vars.get(local);
-            if (expression?.type !== 'AssignmentExpression' || member(expression.left) !== esDefault ||
-                expression.right.type !== 'CallExpression' || expression.right.callee.type !== 'FunctionExpression') continue;
+            const builder = classBuilder(item, local, esDefault);
+            if (!builder) continue;
             known.set(item, path);
-            classes.push({item,name,path,builder:expression.right.callee,local});
+            classes.push({item,name,path,builder,local});
         }
     }
     const published = new Set();
@@ -190,6 +211,26 @@ module.exports = function valueTypes(table, bindings, ctx) {
             if (dest==='cc.'+factories[name] && a.right.type==='FunctionExpression') provided.add(dest);
             if (dest?.startsWith(local+'.')) provided.add(path+dest.slice(local.length));
         }
+        // Accessors reach the constructor through Babel's helper: helper(ctor, prototypeList, staticList),
+        // or, where a build inlined that helper, helper(ctor.prototype, list) and helper(ctor, list) with
+        // the constructor and the lists held in locals.
+        const constructors=new Set([ctor]), lists=new Map();
+        for (const n of walk(builder.body, children, true)) {
+            const [to,from]=n.type==='VariableDeclarator' ? [n.id.name,n.init]
+                : n.type==='AssignmentExpression' && n.operator==='=' && n.left.type==='Identifier' ? [n.left.name,n.right] : [];
+            if (to && member(from)===ctor) constructors.add(to);
+            if (to && from?.type==='ArrayExpression') lists.set(to,lists.has(to) ? null : from);
+        }
+        function accessorLists(n) {
+            if (n.type!=='CallExpression' || n.arguments.length<2) return [];
+            const owner=member(n.arguments[0]);
+            const list=arg=>(arg?.type==='ArrayExpression' ? arg : lists.get(member(arg)))?.elements || [];
+            if (owner?.endsWith('.prototype') && constructors.has(owner.slice(0,-'.prototype'.length)))
+                return [[list(n.arguments[1]),'.prototype.']];
+            if (!constructors.has(owner)) return [];
+            return n.arguments.length===2 && n.arguments[1].type!=='ArrayExpression' ? [[list(n.arguments[1]),'.']]
+                : [[list(n.arguments[1]),'.prototype.'],[list(n.arguments[2]),'.']];
+        }
         const fluent=new Set();
         const finalExpr=n=>n?.type==='SequenceExpression' ? n.expressions.at(-1) : n;
         function returnsOnly(fn,predicate) {
@@ -205,18 +246,14 @@ module.exports = function valueTypes(table, bindings, ctx) {
                     if(returnsOnly(n.right,v=>v?.type==='ThisExpression'))fluent.add(field);
                 }
             }
-            if (n.type==='CallExpression' && member(n.arguments[0])===ctor) {
-                for (const [index,prefix] of [[1,'.prototype.'],[2,'.']]) {
-                    for (const desc of n.arguments[index]?.elements || []) {
-                        const field=prop(desc,'key')?.value;
-                        if (typeof field==='string' && ['get','set','value'].some(k=>prop(desc,k)?.type==='FunctionExpression'))
-                            provided.add(path+prefix+field);
-                        const body=prop(desc,'get')?.body?.body;
-                        if (index===2 && body?.length===1 && body[0].type==='ReturnStatement' &&
-                            body[0].argument?.type==='NewExpression' && member(body[0].argument.callee)===ctor)
-                            instanceValues.push(path+'.'+field);
-                    }
-                }
+            for (const [list,prefix] of accessorLists(n)) for (const desc of list) {
+                const field=prop(desc,'key')?.value;
+                if (typeof field==='string' && ['get','set','value'].some(k=>prop(desc,k)?.type==='FunctionExpression'))
+                    provided.add(path+prefix+field);
+                const body=prop(desc,'get')?.body?.body;
+                if (prefix==='.' && body?.length===1 && body[0].type==='ReturnStatement' &&
+                    body[0].argument?.type==='NewExpression' && member(body[0].argument.callee)===ctor)
+                    instanceValues.push(path+'.'+field);
             }
         }
         if (name==='Color' && !['cc.color','cc.Color.fromHEX','cc.Color.prototype.fromHEX','cc.Color.prototype.r'].every(k=>provided.has(k))) continue;

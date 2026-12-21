@@ -6,6 +6,7 @@ from pathlib import Path, PurePosixPath
 from grea.recovery.io import encoded, inside, sha
 from grea.recovery.sources.containers import fingerprint
 from .creator_api_families import WIDGET_PATHS
+from .creator_package_surface import analyze
 from . import creator_asset_packages, creator_node_hierarchy, creator_animation_playback, creator_system
 
 
@@ -17,7 +18,7 @@ UNITY_NODE_PATHS = creator_component_types.bindings('24') | WIDGET_PATHS | creat
     *('cc.' + cls + '.prototype.' + name for cls in ('Label', 'RichText') for name in
       ('string', 'horizontalAlign', 'verticalAlign', 'enableBold')),
     'cc.Widget.prototype.isAlignOnce', 'cc.find', 'cc.Sprite.prototype.spriteFrame', 'cc.ProgressBar.prototype.progress',
-    'cc.game.setFrameRate', 'cc.director.getDeltaTime', 'cc.director.getTotalFrames', 'cc.director.getTotalTime', 'cc.loader.getXMLHttpRequest',
+    'cc.game.setFrameRate', 'cc.game.end', 'cc.director.runSceneImmediate', 'cc.director.runScene', 'cc.director.getScheduler', 'cc.director.getDeltaTime', 'cc.director.getTotalFrames', 'cc.director.getTotalTime', 'cc.loader.getXMLHttpRequest',
     'cc.director.getCollisionManager', 'cc.CollisionManager', 'cc.CollisionManager.prototype.enabled',
     'cc.view.getScaleX', 'cc.view.getScaleY', 'cc.view.getDesignResolutionSize', 'cc.view.getVisibleSize',
     'cc.Director.EVENT_AFTER_SCENE_LAUNCH', 'cc.Director.EVENT_BEFORE_UPDATE', 'cc.Director.EVENT_AFTER_UPDATE'}
@@ -46,6 +47,41 @@ def sources(scene, configs, rows):
             directories.add((row['inputRoot'], PurePosixPath(row['localPath']).parent))
     return [r for r in rows if r['category'] == 'Code' and r['suffix'] == '.js'
             and (r['inputRoot'], PurePosixPath(r['localPath']).parent) in directories]
+
+
+def packed_source(scene, configs, rows, spool):
+    """The start-up bundle's script when it was packed into the mini game's own game.js together with the engine.
+
+    The result is a copy of that file with everything but the script blanked out, so that every offset recorded for the
+    original still fits, and a last line that runs it, as a separately published bundle script has.
+    """
+    bundle = scene['sourceId'].partition(':')[0] if scene else None
+    if not bundle or not any(c['data'].get('name') == bundle for c in configs):
+        return []
+    ending = re.compile(r'(?:^|/)(?:assets|src/scripts)/' + re.escape(bundle) + r'/index\.js$')
+    found = {}
+    for row in rows:
+        if row['category'] != 'Code' or row['suffix'] != '.js':
+            continue
+        raw = (Path(spool) / row['sha256']).read_bytes()
+        if ('/' + bundle + '/index.js').encode() not in raw:
+            continue
+        try:
+            entries = analyze('creator24-bundle-entries.cjs', raw)
+        except ValueError:
+            continue
+        for entry in entries:
+            if ending.search(entry['id']):
+                found[row['sha256'], entry['id']] = row, raw, entry
+    if len(found) != 1:
+        return []
+    (row, raw, entry), = found.values()
+    blank = re.compile(rb'[^\r\n]')
+    body = (blank.sub(b' ', raw[:entry['start']]) + raw[entry['start']:entry['end']] + blank.sub(b' ', raw[entry['end']:])
+            + b';\nrequire(' + json.dumps(entry['id']).encode() + b');\n')
+    digest = sha(body)
+    (Path(spool) / digest).write_bytes(body)
+    return [dict(row, sha256=digest, bytes=len(body), localPath=entry['id'], originalSha256=row['sha256'])]
 
 
 def install(project, scene, candidates, drafts, identity, *, rows, spool, configs):
@@ -125,7 +161,7 @@ def install(project, scene, candidates, drafts, identity, *, rows, spool, config
         for name in ('NAMESPACE', 'ADAPTER', 'PROFILE'):
             native = native.replace('@@' + name + '@@', constants[name])
         writes[root + '/Unity/' + filename] = native.encode()
-    for name in ('RecoveredSourceNode', 'SourceSceneLifecycle', 'CreatorFieldSnapshots', 'SourceComponentViews', 'CreatorCanvasProjection', 'CreatorWidget', 'CreatorComponentTypes', 'Creator24CollisionManager',
+    for name in ('RecoveredSourceNode', 'SourceSceneLifecycle', 'Creator24Scheduler', 'Creator24Director', 'CreatorFieldSnapshots', 'SourceComponentViews', 'CreatorCanvasProjection', 'CreatorWidget', 'CreatorComponentTypes', 'Creator24CollisionManager',
                  'CreatorFrameImage', 'CreatorSpriteMaterial', 'CreatorSubtreeCamera', 'CreatorCamera24', 'CreatorCustomGraphic', 'CreatorComponentState', 'CreatorComponentVisuals', 'CreatorComponentControls', 'CreatorComponentMedia', 'CreatorDrawing', 'CreatorMaskShape', 'CreatorSpinePlayback', 'CreatorAuthored'):
         body = template.with_name(name + '.cs').read_text()
         if name == 'CreatorAuthored':
@@ -164,11 +200,11 @@ def install(project, scene, candidates, drafts, identity, *, rows, spool, config
         from .business_scripts import Layout
         layout = Layout(regions, row['path'])
         from grea.recovery.code.js import native_fields, native_methods
-        converted = frozenset(m['start'] for c in (native_fields.source_owners(project, row['sha256']) or {}).get('classes', [])
+        converted = frozenset(m['start'] for c in (native_fields.source_owners(project, row.get('originalSha256', row['sha256'])) or {}).get('classes', [])
                               for m in c.get('methods', []))
         component_callbacks.lower(writes, item['files'][item['report']['sourcePath']], host, item['report'], native_decisions,
                                   placement=layout.operation_namespace, converted=converted)
-        owners = native_fields.emit(writes, project, host, row['sha256'])
+        owners = native_fields.emit(writes, project, host, row.get('originalSha256', row['sha256']))
         # Converted methods: the host drafts keep only a forward to the component that now owns the method.
         native_methods.lower(writes, (owners or {}).get('classes', []), host)
         # Data tables: each source decode now also rebuilds the C# table of the same shape (batch 4).

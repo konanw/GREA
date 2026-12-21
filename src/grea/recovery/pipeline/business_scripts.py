@@ -21,7 +21,7 @@ OPERATION_ROOT = ROOT + 'SourcePackage/Operations/'
 # These are GREA's own templates. Their placement follows their concrete Unity/API responsibility.
 TEMPLATES = {
     'Bootstrap': 'SourcePackageStartup',
-    'Bootstrap/Lifecycle': 'SourceSceneLifecycle',
+    'Bootstrap/Lifecycle': 'SourceSceneLifecycle Creator24Scheduler Creator24Director',
     # A folder named Resources is a Unity Resources folder, whatever it holds.
     'Services/Content/Runtime': 'CreatorContent CreatorAssetIndex CreatorAssetPackages CreatorLoadedAssets CreatorNodePool CreatorNamedSpriteAtlas',
     'Services/Networking/Runtime': 'CreatorNetworkValues CreatorHttpRequests CreatorWebSockets',

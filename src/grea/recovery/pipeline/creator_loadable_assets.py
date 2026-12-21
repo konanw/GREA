@@ -196,6 +196,9 @@ def install(project, source, rows, spool, configs, *, fragment_origins=None):
     trees = {p['sourceId']: p for p in plan.get('sourcePrefabs', [])}
     if launch:
         trees[launch['sourceId']] = launch
+    if (source.get('conversionBaseline') or '2.4') == '2.4':
+        # Every scene is saved as a Unity scene, which the 2.4 director enters by its path.
+        trees.update((s['sourceId'], s) for s in plan.get('sourceScenes', []) if s.get('path'))
     published_clips, pending_clips = {}, {}
     if source.get('conversionBaseline') == '3.8':
         from .creator38_animation_clips import install as clips38

@@ -35,6 +35,9 @@ OPEN_SECONDS, BUILD_SECONDS = 3 * 3600, unity.LONGEST_TIMEOUT
 BUILD_ATTEMPTS = 3
 METHOD = re.compile(r"[A-Za-z_][\w+]*(?:\.[A-Za-z_][\w+]*)+")
 EXCEPTION = re.compile(r"^(?:[A-Za-z_][\w.+`]*)?Exception\b.*", re.M)
+# A converted Cocos game reports what stopped its own code this way instead of throwing out of the engine.
+SOURCE_ERROR = re.compile(r"^GREA (?:(?:source package|source scene launch|Creator38 source) stopped"
+                          r"|Creator38 source rejected|source lifecycle|source component construct)\b.*", re.M)
 MISSING_SCRIPT = re.compile(r"^The referenced script .* is missing!.*", re.M)
 
 
@@ -380,6 +383,7 @@ def smoke(manifest, expected, output, size="%dx%d" % viewport.DEFAULT, duration=
     seconds = round(time.monotonic() - started, 1)
     text = log.read_text(encoding="utf-8", errors="replace") if log.is_file() else ""
     exceptions, missing = EXCEPTION.findall(text), MISSING_SCRIPT.findall(text)
+    source_errors = SOURCE_ERROR.findall(text)
     frames = sorted(output.glob("trace/run-*/frames/*.jpg"))
     screen = None
     for frame in reversed(frames):  # The last one may have been cut off when the Player was ended.
@@ -399,8 +403,11 @@ def smoke(manifest, expected, output, size="%dx%d" % viewport.DEFAULT, duration=
         findings.append(dict(code="PLAYER_VIEWPORT", message=f"The picture has {screen['size']} instead of {[width, height]} pixels."))
     if exceptions:
         findings.append(dict(code="PLAYER_EXCEPTIONS", message=exceptions[0][:500], count=len(exceptions)))
+    if source_errors:
+        findings.append(dict(code="PLAYER_SOURCE_ERRORS", message=source_errors[0][:500], count=len(source_errors)))
     result = dict(status="partial" if findings else "ok", contract=SMOKE, player=str(app), seconds=seconds, exitCode=code,
                   stoppedByBudget=code is None, findings=findings, exceptions=len(exceptions),
+                  sourceErrorSamples=[line[:500] for line in dict.fromkeys(source_errors)][:10],
                   exceptionSamples=[line[:500] for line in dict.fromkeys(exceptions)][:10],
                   missingScripts=len(missing), pictures=len(frames), screen=screen, log=str(log),
                   limits=["Startup only. No input was sent, and neither gameplay nor the picture was judged."])

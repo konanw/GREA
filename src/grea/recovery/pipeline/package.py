@@ -336,6 +336,8 @@ def convert_package(source, target, output, namespace=DEFAULT_NAMESPACE,offline=
             from grea.recovery.pipeline import package_startup
             scene = structured.get('projects', {}).get(unity.PROFILE, {}).get('launchScene')
             candidates = package_startup.sources(scene, configs, rows)
+            packed = [] if candidates else package_startup.packed_source(scene, configs, rows, spool)
+            candidates = candidates or packed
             draft_reuse={}
             if reuse_source_stages:
                 previous=safe(reuse_source_stages);previous_receipt=load(read(previous/'conversion-result.json'))
@@ -344,7 +346,7 @@ def convert_package(source, target, output, namespace=DEFAULT_NAMESPACE,offline=
                 old_root,old_manifest,old_rows,old_pin=snapshot(previous/old_project['path'])
                 if old_pin!=old_project['manifestSha256']:fail('REPLAN_STAGE_DRIFT','manifest','Cached full draft candidate changed')
                 draft_reuse=cached_drafts(old_root,old_manifest,old_rows)
-            full_drafts=prepare_drafts([(spool/row['sha256'],row['path']) for row in rows if row.get('suffix') in SCRIPT_SUFFIXES and row.get('category')=='Code' and not (route and route['baselineId']=='38' and 'cocos-js' in Path(row['localPath']).parts)],reuse=draft_reuse,
+            full_drafts=prepare_drafts([(spool/row['sha256'],row['path']) for row in [*rows,*packed] if row.get('suffix') in SCRIPT_SUFFIXES and row.get('category')=='Code' and not (route and route['baselineId']=='38' and 'cocos-js' in Path(row['localPath']).parts)],reuse=draft_reuse,
                                        host_sources={r['sha256'] for r in candidates})
             parsed=any(item.get('stageReuse',{}).get('parserExecuted',True)for item in full_drafts)
             report['fullCSharpParserExecuted']=parsed
