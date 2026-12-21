@@ -1,4 +1,4 @@
-// Opens every Prefab and Shader of a converted project once and writes what it found; removed after the import.
+// Opens the assets of a converted project once and writes what the Editor could not use; removed after the import.
 namespace Grea.Recovery
 {
     // Inside the namespace these names win over a class of the game that has no namespace.
@@ -14,17 +14,17 @@ namespace Grea.Recovery
 
     public static class MinigameProbe
     {
-        [Serializable] class Request { public string output, previews; public int previewCount, width, height; public bool universal; public Scaler scaler; }
+        [Serializable] class Request { public string output, previews; public int previewCount, width, height; public bool universal; public Scaler scaler; public List<Row> scenes; }
         // The fields of uGUI's CanvasScaler; pixelsPerUnit 0 stands for no scaler.
         [Serializable] class Scaler { public int mode, match; public float pixelsPerUnit, scale, width, height, weight; }
-        [Serializable] class Row { public string path, detail; public int count; }
+        [Serializable] class Row { public string path, detail, kind; public int count; }
         [Serializable]
         class Result
         {
             public string error;
             public int prefabs, components, missingScripts, images, imagesWithoutSprite, scenes, textures, sprites, materials, shaders;
             public int animationClips, audioClips, fonts, models;
-            public List<Row> unloadable = new List<Row>(), missing = new List<Row>(), shaderErrors = new List<Row>(), previews = new List<Row>();
+            public List<Row> unloadable = new List<Row>(), missing = new List<Row>(), shaderErrors = new List<Row>(), unusable = new List<Row>(), previews = new List<Row>();
         }
 
         public static void Run()
@@ -36,6 +36,7 @@ namespace Grea.Recovery
                 if (request.universal) Pipeline();
                 Count(result);
                 Shaders(result);
+                Unusable(request, result);
                 var drawn = Prefabs(result);
                 Previews(request, result, drawn);
             }
@@ -85,14 +86,114 @@ namespace Grea.Recovery
             }
         }
 
+        // The files Unity imports. A search by type would leave out the ones whose import failed. Unity copies StreamingAssets as it is, and knows nothing
+        // of the files inside a plugin folder.
+        static string[] Files() => Directory.GetFiles("Assets", "*", SearchOption.AllDirectories).Select(p => p.Replace('\\', '/'))
+            .Where(p => !p.EndsWith(".meta") && !p.Split('/').Any(part => part.StartsWith(".") || part.EndsWith("~")))
+            .Where(p => !p.StartsWith("Assets/StreamingAssets/", StringComparison.OrdinalIgnoreCase) && AssetDatabase.AssetPathToGUID(p, AssetPathToGUIDOptions.OnlyExistingAssets).Length > 0)
+            .OrderBy(p => p, StringComparer.Ordinal).ToArray();
+
+        static string Kind(string path)
+        {
+            switch (Path.GetExtension(path).ToLowerInvariant())
+            {
+                case ".wav": case ".ogg": case ".mp3": case ".aif": case ".aiff": case ".flac": return "sound";
+                case ".png": case ".jpg": case ".jpeg": case ".tga": case ".bmp": case ".psd": case ".gif": case ".tif": case ".tiff": case ".exr": case ".hdr": return "picture";
+                case ".ttf": case ".otf": case ".ttc": return "font";
+                case ".fbx": case ".obj": case ".dae": case ".3ds": case ".blend": return "model";
+                case ".prefab": return "prefab";
+                case ".unity": return "scene";
+                case ".shader": case ".cs": return "code";
+                default: return "other";
+            }
+        }
+
+        // Unity reports a finished import also when it could not read a file, so every asset is judged by what the import left.
+        static void Unusable(Request request, Result result)
+        {
+            int number = 0;
+            foreach (var path in Files())
+            {
+                string kind = Kind(path), found = null;
+                try { found = kind == "scene" ? Scene(path, request.scenes.FirstOrDefault(row => row.path == path)) : Problem(path, kind); }
+                catch (Exception error) { found = error.GetType().Name + ": " + error.Message; }
+                if (found != null) result.unusable.Add(new Row { path = path, kind = kind, detail = found, count = 1 });
+                if (++number % 500 == 0) EditorUtility.UnloadUnusedAssetsImmediate();
+            }
+        }
+
+        // Prefabs, Shaders and scripts have checks of their own; an asset or a component without its script is counted there too.
+        static string Problem(string path, string kind)
+        {
+            if (kind == "prefab" || kind == "code") return null;
+            var type = AssetDatabase.GetMainAssetTypeAtPath(path);
+            // What Unity could not read becomes a DefaultAsset; so does a file of an unknown kind, but that one can be loaded.
+            if (type == typeof(DefaultAsset) && (kind != "other" || AssetDatabase.LoadMainAssetAtPath(path) == null)) return Reason(path) ?? "Unity could not read this file";
+            if (kind == "sound")
+            {
+                var clip = Main(path, "AudioClip");
+                return clip == null ? Reason(path) ?? "no AudioClip" : (int)Value(clip, "samples") == 0 ? "the AudioClip is empty" : null;
+            }
+            if (kind == "picture") return type != null && typeof(Texture).IsAssignableFrom(type) ? null : Reason(path) ?? "no Texture";
+            if (kind == "font")
+            {
+                var font = Main(path, "Font");
+                if (font == null) return Reason(path) ?? "no Font";
+                bool empty = (int)Value(font, "lineHeight") == 0 && ((Array)Value(font, "fontNames")).Length == 0 && ((Array)Value(font, "characterInfo")).Length == 0;
+                return empty ? "the Font has no characters" : null;
+            }
+            if (kind == "model")
+            {
+                var root = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                if (root == null) return Reason(path) ?? "no model";
+                bool empty = root.transform.childCount == 0 && !AssetDatabase.LoadAllAssetsAtPath(path).Any(one => one is Mesh || one != null && (one.GetType().Name == "AnimationClip" || one.GetType().Name == "Avatar"));
+                return empty ? Reason(path) ?? "the model is empty" : null;
+            }
+            return null;
+        }
+
+        // Sounds, fonts and animations belong to modules a project may leave out, so this file does not name their types.
+        static UnityEngine.Object Main(string path, string type)
+        {
+            var asset = AssetDatabase.LoadMainAssetAtPath(path);
+            return asset != null && asset.GetType().Name == type ? asset : null;
+        }
+
+        static object Value(object owner, string property) => owner.GetType().GetProperty(property).GetValue(owner);
+
+        // At its import Unity replaces a scene file it cannot read by an empty scene, so the request says what was in the file before: count is the
+        // number of objects, or -1 for no content at all.
+        static string Scene(string path, Row before)
+        {
+            if (before != null && before.count < 0) return "the scene file has no content";
+            var scene = EditorSceneManager.OpenScene(path, OpenSceneMode.Additive);
+            try
+            {
+                if (!scene.IsValid() || !scene.isLoaded) return "the scene does not open";
+                return scene.rootCount == 0 && before != null && before.count > 0 ? "the scene opens without its objects" : null;
+            }
+            finally { EditorSceneManager.CloseScene(scene, true); }
+        }
+
+        // The first error Unity noted for this file, in the language of the Editor.
+        static string Reason(string path)
+        {
+            var log = AssetImporter.GetImportLog(path);
+            var entry = log == null ? null : log.logEntries.Where(e => (e.flags & UnityEditor.AssetImporters.ImportLogFlags.Error) != 0).Select(e => e.message).FirstOrDefault();
+            if (string.IsNullOrEmpty(entry)) return null;
+            entry = string.Join(" ", entry.Replace(Directory.GetCurrentDirectory().Replace('\\', '/') + "/", "").Split((char[])null, StringSplitOptions.RemoveEmptyEntries));
+            return entry.Length > 300 ? entry.Substring(0, 300) : entry;
+        }
+
         static List<KeyValuePair<string, int>> Prefabs(Result result)
         {
             var drawn = new List<KeyValuePair<string, int>>();
-            foreach (var path in Find("Prefab"))
+            // A Prefab file that Unity cannot read is no Prefab to a search by type.
+            foreach (var path in Find("Prefab").Union(Files().Where(p => Kind(p) == "prefab")).OrderBy(p => p, StringComparer.Ordinal))
             {
                 result.prefabs++;
                 var root = AssetDatabase.LoadAssetAtPath<GameObject>(path);
-                if (root == null) { result.unloadable.Add(new Row { path = path, detail = "not loaded", count = 1 }); continue; }
+                if (root == null) { result.unloadable.Add(new Row { path = path, detail = Reason(path) ?? "not loaded", count = 1 }); continue; }
                 var missing = root.GetComponentsInChildren<Transform>(true).Sum(t => GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(t.gameObject));
                 var components = root.GetComponentsInChildren<Component>(true);
                 result.components += components.Length;

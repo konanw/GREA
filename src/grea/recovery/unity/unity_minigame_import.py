@@ -44,6 +44,7 @@ REFERENCES = {".prefab", ".unity", ".asset", ".mat", ".controller", ".overrideco
 TMP_FILES = ("TMP Settings.asset", "Default Style Sheet.asset", "LineBreaking Leading Characters.txt", "LineBreaking Following Characters.txt")
 SCALER_FIELD = re.compile(r"^  m_(UiScaleMode|ReferencePixelsPerUnit|ScaleFactor|ScreenMatchMode|MatchWidthOrHeight): (-?[\d.]+(?:[eE][-+]?\d+)?)\s*$", re.M)
 SCALER_SIZE = re.compile(r"^  m_ReferenceResolution:\s*\{?x: ([\d.]+),?\s+y: ([\d.]+)", re.M)
+DOCUMENT = re.compile(rb"^--- !u!(\d+) &-?\d+( stripped)?", re.M)
 ROUNDS = 6
 
 
@@ -206,6 +207,19 @@ def canvas_scaler(project):
     return dict(zip(("mode", "match", "pixelsPerUnit", "scale", "width", "height", "weight"), row, strict=True))
 
 
+def scene_objects(project):
+    """[{path, count}]: the objects in every scene file before Unity opens the project; -1 for a file without any content. A binary scene is not read; it counts as 0.
+
+    Unity replaces a scene file it cannot read by an empty scene, so afterwards nothing shows that it was damaged."""
+    rows = []
+    for path in sorted((project / "Assets").rglob("*.unity")):
+        raw = read(path, max_bytes=256 * 1024 ** 2)
+        found = DOCUMENT.findall(raw)
+        count = sum(kind == b"1" and not stripped for kind, stripped in found) if found else 0 if b"\0" in raw[:64] else -1
+        rows.append(dict(path=path.relative_to(project).as_posix(), count=count))
+    return rows
+
+
 def picture_size(scaler, size):
     """The size of the previews, turned on its side for a game that is designed for a landscape screen."""
     landscape = scaler and scaler["mode"] == 1 and scaler["width"] > scaler["height"]
@@ -298,7 +312,7 @@ def import_project(candidate, output, editor, budget=3000, previews=12, size=(75
     report = dict(schemaVersion=1, status="started", unityVersion=UNITY_EDITOR, project=str(project), candidate=str(candidate),
                   pipeline=set_pipeline(project, packages), textMeshPro=add_text_mesh_pro(project, packages),
                   modules=add_modules(project, SPLIT_MODULES, packages), scriptsLeftOut=[], reason=None)
-    receipt = out / "import.json"
+    receipt, scenes = out / "import.json", scene_objects(project)
     write_json(receipt, report)
 
     def stop(code, message):
@@ -330,7 +344,7 @@ def import_project(candidate, output, editor, budget=3000, previews=12, size=(75
     scaler = canvas_scaler(project)
     width, height = picture_size(scaler, size)
     write_json(request, dict(output=str(found), previews=str(out / "previews"), previewCount=previews, width=width, height=height, universal=universal,
-                             scaler=scaler or dict(pixelsPerUnit=0)))
+                             scaler=scaler or dict(pixelsPerUnit=0), scenes=scenes))
     log = out / "probe.log"
     code = run_editor(editor, project, log, deadline, "Grea.Recovery.MinigameProbe.Run", {"GREA_MINIGAME_PROBE": str(request)})
     shutil.rmtree(probe)
@@ -343,8 +357,9 @@ def import_project(candidate, output, editor, budget=3000, previews=12, size=(75
     result = json.loads(found.read_text(encoding="utf-8"))
     if error := result.pop("error"):
         return stop("PROBE_FAILED", "工程已导入，但核对没有完成：" + error.splitlines()[0][:400])
-    rows = {key: result.pop(key) for key in ("unloadable", "missing", "shaderErrors", "previews")}
-    report.update(status="completed", counts=result, unloadablePrefabs=rows["unloadable"], prefabsWithMissingScripts=rows["missing"],
+    rows = {key: result.pop(key) for key in ("unloadable", "missing", "shaderErrors", "unusable", "previews")}
+    report.update(status="completed", counts=result, unloadablePrefabs=rows["unloadable"],
+                  unusableAssets=[{key: row[key] for key in ("path", "kind", "detail")} for row in rows["unusable"]], prefabsWithMissingScripts=rows["missing"],
                   missingScriptClasses=missing_classes(project),
                   shaderErrors=rows["shaderErrors"], previews=[dict(prefab=row["path"], picture="previews/" + row["detail"]) for row in rows["previews"]],
                   previewCanvas=dict(width=width, height=height, scaler=scaler),

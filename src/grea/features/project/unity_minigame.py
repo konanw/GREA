@@ -15,8 +15,8 @@ def run(args):
     receipt, report = import_project(args.candidate, args.output, editor, args.budget_seconds, args.previews)
     if report["status"] != "completed":
         fail(report["reason"]["code"], str(receipt), report["reason"]["message"])
-    return dict(status="partial" if report["unloadablePrefabs"] else "ok", report=str(receipt), project=report["project"], counts=report["counts"],
-                unloadablePrefabs=len(report["unloadablePrefabs"]), scriptsLeftOut=len(report["scriptsLeftOut"]),
+    return dict(status="partial" if report["unloadablePrefabs"] or report["unusableAssets"] else "ok", report=str(receipt), project=report["project"], counts=report["counts"],
+                unloadablePrefabs=len(report["unloadablePrefabs"]), unusableAssets=len(report["unusableAssets"]), scriptsLeftOut=len(report["scriptsLeftOut"]),
                 shaderErrors=len(report["shaderErrors"]), previews=len(report["previews"]), visual="not_compared")
 
 
@@ -33,7 +33,7 @@ def command():
     command_help(parser, conditions=("The pictures show the converted Prefabs. They are not compared with the original game.",),
                  effects=("Starts Unity in the background for a copy of the project; the candidate is not changed.",
                           "Generated scripts that do not compile are moved to SourceRecovery/Code/NotCompiled and listed."),
-                 next_steps=("Open the project in Unity and read import.json for missing scripts and Shaders with errors.",))
+                 next_steps=("Open the project in Unity and read import.json for files Unity could not use, missing scripts and Shaders with errors.",))
     return Command("project", "import-unity-minigame", (), parser, dict(command="project", action="import-unity-minigame"),
                    "Open a converted Unity or Tuanjie mini game in the target Unity version and check what loads.",
                    structured(lambda args: development_result(args, operation=run)))
