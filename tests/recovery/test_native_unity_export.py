@@ -1,14 +1,14 @@
 """Native Unity export of Creator 3.x sources: controls planned at export time and rule-lowered C#."""
 import json
 import os
+import re
 import shutil
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 
-from grea.recovery.code.js import native_config_records as records
 from grea.recovery.code.js.native_unity_classes import ClassIndex, scan
-from grea.recovery.code.js.native_unity_lowering import ClassLowering, lower_class
 from grea.recovery.targets import native_controls
 
 PANEL = ('function(t){"use strict";var e,i,n,a,r,o,s,c,l,u,h;return{setters:[function(t){e=t.applyDecoratedDescriptor,'
@@ -349,58 +349,34 @@ class ClassScanTests(unittest.TestCase):
         panel_module = next(m for m in rows if m['moduleName'] == 'samplepanel')
         self.assertEqual(sorted(m['moduleName'] for m in index.closure([panel_module])), ['panelconst', 'samplepanel'])
 
-    def test_lowering_classifies_each_method_and_emits_only_proven_bodies(self):
-        rows = scanned(PANEL, STYLED, CONSTANTS)
-        index = ClassIndex(rows)
-        module = next(m for m in rows if m['moduleName'] == 'samplepanel')
-        owner = ClassLowering(index, module, module['classes'][0])
-        text, methods = lower_class(owner)
-        status = {m['name']: (m['status'], m['holes'][0]['kind'] if m['holes'] else None) for m in methods}
-        self.assertEqual(status['onLoad'], ('native', None))
-        self.assertEqual(status['add'], ('native', None))  # its parameter type comes from bump's call site
-        self.assertEqual(status['bump'], ('native', None))
-        self.assertEqual(status['show'], ('agent', 'untyped-param'))
-        self.assertEqual(status['mix'], ('manual', 'manual-construct'))
-        self.assertEqual(status['mode'], ('native', None))
-        self.assertEqual(status['count'], ('native', None))
-        self.assertEqual(owner.fields, {'title': 'TMP_Text', 'badge': 'GameObject', '_count': 'int'})
-        self.assertIn('this.title.text = ("x" + this._count);', text)
-        self.assertIn('this.badge.SetActive((this._count > 0));', text)
-        self.assertIn('return PanelConst.OPEN;', text)
-        self.assertIn('throw new System.NotImplementedException("GREA agent: show");', text)
-        self.assertIn('void Awake()', text)
+
+COMPILE_ERROR = re.compile(r'^(?P<file>.+?)\((?P<line>\d+),(?P<col>\d+)\): error (?P<code>CS\d+): (?P<message>.*)$')
 
 
-class ConfigRecordTests(unittest.TestCase):
-    def test_columns_are_typed_from_all_actual_values(self):
-        sheet = records.type_sheet({'1': dict(id=1, cost=5, note='', mix=3, tags=[1, 2], open='', ratio=0.5),
-                                    '2': dict(id=2, cost='', note='x', mix='3;4', tags=[], open='', ratio=2)}, 'SampleRow')
-        decisions = {k: (v['type'], v['decision']) for k, v in sheet['columns'].items()}
-        self.assertEqual(decisions, {'id': ('int', 'number'), 'cost': ('int?', 'number-absent-as-empty'),
-                                     'note': ('string', 'string'), 'mix': ('string', 'union'),
-                                     'tags': ('List<int>', 'array'), 'open': ('string', 'all-empty'),
-                                     'ratio': ('double', 'number')})
-        self.assertEqual(sheet['keyType'], 'int')
-        self.assertIn('public int? cost;', records.emit(dict(sheet, source='sample', sheet='1'), 'Ns'))
+def compile_csharp(files, references, toolchain, out_dir):
+    """Compile ``files`` into a library; returns (ok, [errors])."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    args = [toolchain['dotnet'], toolchain['compiler'], '-nologo', '-target:library', '-nostdlib+', '-noconfig',
+            '-langversion:9.0', '-nullable:disable', '-warn:0', f'-out:{out_dir / "NativeControls.dll"}']
+    args += [f'-r:{r}' for r in references]
+    args += [str(f) for f in files]
+    run = subprocess.run(args, capture_output=True, text=True, timeout=600)
+    errors = []
+    for line in (run.stdout + run.stderr).splitlines():
+        match = COMPILE_ERROR.match(line.strip())
+        if match:
+            errors.append(dict(file=match['file'], line=int(match['line']), code=match['code'], message=match['message']))
+    return run.returncode == 0, errors
 
 
-class OracleTests(unittest.TestCase):
-    def test_value_helpers_agree_with_javascript_on_the_same_values(self):
-        if not shutil.which('node'):
-            self.skipTest('node is required for the JavaScript oracle')
-        from grea.recovery.code.js import native_unity_oracle as oracle
-        try:
-            from grea.host.roslyn import resolve_toolchain
-            toolchain = resolve_toolchain()
-        except ValueError as error:
-            self.skipTest(str(error))
-        sheet = records.type_sheet({'1': dict(n=3, s='12abc'), '2': dict(n='', s=''), '3': dict(n=0, s='%%1%%')}, 'Row')
-        cases = oracle.cases({('t', '1'): sheet}, {('t', '1'): {'1': dict(n=3, s='12abc'), '2': dict(n='', s=''), '3': dict(n=0, s='%%1%%')}})
-        source = (Path(__file__).parents[2] / 'src/grea/recovery/targets/NativeGameValues.cs').read_text(encoding='utf-8')
-        result = oracle.compare(cases, source, toolchain)
-        self.assertTrue(result['lengthsMatch'])
-        self.assertEqual(result['mismatches'], [])
-        self.assertEqual(result['cases'], 3 * 2 + 3 * 4)
+def unity_references(editor_contents, assemblies):
+    scripting = Path(editor_contents) / 'Resources/Scripting'
+    # The netfx facade forwards mscorlib types for editor and UGUI/TMP
+    # assemblies that the Editor compiled against the .NET Framework profile.
+    refs = [scripting / 'NetStandard/ref/2.1.0/netstandard.dll', scripting / 'NetStandard/compat/2.1.0/shims/netfx/mscorlib.dll']
+    refs += sorted((scripting / 'Managed/UnityEngine').glob('UnityEngine*.dll'))
+    refs += [Path(a) for a in assemblies]
+    return [str(r) for r in refs if r.is_file()]
 
 
 class EditorAdapterCompileTests(unittest.TestCase):
@@ -410,14 +386,12 @@ class EditorAdapterCompileTests(unittest.TestCase):
         if not editor or not assemblies:
             self.skipTest('Set GREA_TEST_UNITY_EDITOR (Unity.app/Contents) and GREA_TEST_UGUI_ASSEMBLIES (dir with UnityEngine.UI.dll)')
         from grea.host.roslyn import resolve_toolchain
-        from grea.recovery.code.js.native_unity_pilot import compile_csharp, unity_references
         lib = Path(assemblies)
         refs = unity_references(editor, [lib / 'UnityEngine.UI.dll', lib / 'Unity.TextMeshPro.dll',
                                          Path(editor) / 'Resources/Scripting/Managed/UnityEditor.dll'])
         targets = Path(__file__).parents[2] / 'src/grea/recovery/targets'
         with tempfile.TemporaryDirectory() as temp:
-            ok, errors = compile_csharp([targets / n for n in ('UnityNativeControls.cs', 'NativeProgressBar.cs', 'NativeSlider.cs', 'NativeScaleTarget.cs',
-                                                                'NativeGameSupport.cs', 'NativeGameValues.cs')],
+            ok, errors = compile_csharp([targets / n for n in ('UnityNativeControls.cs', 'NativeProgressBar.cs', 'NativeSlider.cs', 'NativeScaleTarget.cs')],
                                         refs, resolve_toolchain(), Path(temp))
         self.assertTrue(ok, errors)
 
