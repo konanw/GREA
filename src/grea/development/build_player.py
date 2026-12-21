@@ -37,7 +37,7 @@ METHOD = re.compile(r"[A-Za-z_][\w+]*(?:\.[A-Za-z_][\w+]*)+")
 EXCEPTION = re.compile(r"^(?:[A-Za-z_][\w.+`]*)?Exception\b.*", re.M)
 # A converted Cocos game reports what stopped its own code this way instead of throwing out of the engine.
 SOURCE_ERROR = re.compile(r"^GREA (?:(?:source package|source scene launch|Creator38 source) stopped"
-                          r"|Creator38 source rejected|source lifecycle|source component construct)\b.*", re.M)
+                          r"|Creator38 source rejected|source lifecycle|source component construct)\b.*|^GreaJsValues_\w+Throw: .*", re.M)
 MISSING_SCRIPT = re.compile(r"^The referenced script .* is missing!.*", re.M)
 
 

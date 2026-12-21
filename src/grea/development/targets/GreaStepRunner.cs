@@ -1250,8 +1250,7 @@ namespace GreaDevelopment.Steps
                             blocked = "target outside viewport";
                         continue;
                     }
-                    var handler = slider == null ? ExecuteEvents.GetEventHandler<IPointerClickHandler>(front) :
-                        ExecuteEvents.GetEventHandler<IPointerDownHandler>(front);
+                    var handler = slider == null ? ClickHandler(front) : ExecuteEvents.GetEventHandler<IPointerDownHandler>(front);
                     if (handler == null || !(handler.transform == target || handler.transform.IsChildOf(target) ||
                         (selector.StartsWith("@", StringComparison.Ordinal) && target.IsChildOf(handler.transform) &&
                          handler.transform.IsChildOf(root.transform))))
@@ -1265,7 +1264,7 @@ namespace GreaDevelopment.Steps
                         blocked = "button disabled";
                         continue;
                     }
-                    receipt = slider == null ? GreaClickReceipt.On(handler) : null;
+                    receipt = slider == null && handler.GetComponent<IPointerClickHandler>() != null ? GreaClickReceipt.On(handler) : null;
                     pointer.Click(point, step.HoldFrames);
                     clicked = handlerButton;
                     var choice = priority?.Length > 0 ? $" choice={string.Join(" ", VisibleText(target.gameObject, null, step).Take(2))}" : "";
@@ -1281,7 +1280,39 @@ namespace GreaDevelopment.Steps
             hits.Clear();
             var system = EventSystem.current;
             system.RaycastAll(new PointerEventData(system) { position = point }, hits);
-            return hits.Count == 0 ? null : hits[0].gameObject;
+            foreach (var hit in hits)
+                if (!PassesTouch(hit.gameObject))
+                    return hit.gameObject;
+            return null;
+        }
+
+        // A node of a converted Cocos game takes the press and the release instead of a click (Grea.CreatorNodePointer),
+        // and may let the touch through to what lies behind it. The type is looked up by name: most projects have none.
+        static GameObject ClickHandler(GameObject front) =>
+            ExecuteEvents.GetEventHandler<IPointerClickHandler>(front) ?? SourcePointer(front)?.gameObject;
+
+        static MonoBehaviour SourcePointer(GameObject front)
+        {
+            foreach (var item in front.GetComponentsInParent<MonoBehaviour>())
+                if (item != null && item.isActiveAndEnabled && item.GetType().FullName == "Grea.CreatorNodePointer")
+                    return item;
+            return null;
+        }
+
+        // The touch nodes of a converted Cocos game hand a drag on to the scroll view around them.
+        static GameObject DragTarget(GameObject front)
+        {
+            var handler = front == null ? null : ExecuteEvents.GetEventHandler<IDragHandler>(front);
+            while (handler != null && handler.GetComponent<ScrollRect>() == null && SourcePointer(handler)?.gameObject == handler)
+                handler = handler.transform.parent == null ? null : ExecuteEvents.GetEventHandler<IDragHandler>(handler.transform.parent.gameObject);
+            return handler;
+        }
+
+        static bool PassesTouch(GameObject front)
+        {
+            var pointer = SourcePointer(front);
+            return pointer != null && ExecuteEvents.GetEventHandler<IPointerClickHandler>(front) == null &&
+                pointer.GetType().GetProperty("PassesTouch")?.GetValue(pointer) is true;
         }
 
         static bool InScreen(Vector2 point) => point.x >= 0 && point.x < Screen.width && point.y >= 0 && point.y < Screen.height;
@@ -1310,7 +1341,7 @@ namespace GreaDevelopment.Steps
         /// <summary>For extensions: click a screen point when the front click handler there is the expected object.</summary>
         public bool ClickPoint(Vector2 point, GameObject handler)
         {
-            if (!CanPoint || !InScreen(point) || ExecuteEvents.GetEventHandler<IPointerClickHandler>(FrontObject(point)) != handler)
+            if (!CanPoint || !InScreen(point) || (FrontObject(point) is var front && (front == null || ClickHandler(front) != handler)))
                 return false;
             pointer.Click(point);
             return true;
@@ -1341,7 +1372,7 @@ namespace GreaDevelopment.Steps
             foreach (var offset in RaycastSamples)
             {
                 var point = visible.center + Vector2.Scale(offset, visible.size);
-                if (ExecuteEvents.GetEventHandler<IDragHandler>(FrontObject(point)) != scroll.gameObject)
+                if (DragTarget(FrontObject(point)) != scroll.gameObject)
                     continue;
                 float distance = requested;
                 if (direction.x > 0) distance = Mathf.Min(distance, (Screen.width - 1 - point.x) / direction.x);
