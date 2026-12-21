@@ -145,7 +145,12 @@ def borrowed_references(records, assets, aliases, shipped):
                 continue
             # Without any file the alias still names the asset, so the report can say that it is missing from the source.
             target = shipped[key]['sourceId'] if key in shipped else listed[key][0] if len(listed[key]) == 1 else None
-            if target:
+            # The only bundle that lists the asset may itself send it here: the source lacks it, and the reference stays.
+            end, seen = target, set()
+            while end in aliases and end not in seen:
+                seen.add(end)
+                end = aliases[end]
+            if target and end != whole:
                 found[whole] = target
     return found
 
