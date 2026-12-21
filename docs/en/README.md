@@ -22,6 +22,10 @@ The topics explain what the problem is, why we solve it this way, what it costs 
 - [Recovering C# from IL2CPP and WebAssembly: what works and what cannot](topics/code-recovery.md)
 - [Recovering a package: what comes back and what does not](topics/recover-a-package.md)
 - [Payments: never too little, never twice](topics/payment.md)
+- [How to know that a conversion is right](topics/verify-a-conversion.md)
+- [Testing a game without touching your mouse](topics/background-testing.md)
+- [Updating content without a new package](topics/content-updates.md)
+- [Saves that are not lost, can be upgraded and can be synchronised](topics/saves.md)
 
 The [list of topics](topics/README.md) also shows what is planned.
 
