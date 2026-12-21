@@ -110,7 +110,8 @@ uv run grea build verify-payload-tree examples/cocos-shop outputs/shop/steps/02-
 - Unity 6000.6 和 6000.7 打出的资源只用自制的小工程验证过。AssetRipper 2.0.0 读不了这两个版本的文件格式，转换时先生成一份旧格式的副本交给它导出。
 - Cocos 工程导入 Unity 后会逐项核对，没通过的按原因归类并给出处理办法。真实游戏大多仍有没转出的内容，常见的是粒子、拖尾和原包里没有的图片，见[看懂核对结果](docs/使用指南.md#看懂核对结果)。
 - 使用系统字体的文字默认不会转换，需要自己指定字体。
-- Spine 动画的播放画面，以及转换后控件的点击和滚动，还没有逐项验证。
+- Creator 3.x 工程转换后，贴着屏幕边缘的界面可能偏移半屏。删掉场景画布上的 `NativeRectConstraints` 组件可以避开。
+- 一个 Cocos 2.4.11 小游戏转换后能在 macOS 上从启动玩到结算，见[直接运行原版脚本](docs/使用指南.md#直接运行原版脚本)。3.x 的玩法、Spine 动画的播放画面还没有逐项验证。
 
 ## 在 Codex 或 Claude 中使用
 
