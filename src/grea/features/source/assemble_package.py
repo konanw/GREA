@@ -58,8 +58,25 @@ class Assembly:
         return True
 
 
-def assemble(source, remote, output):
+def put_packages(source, work):
+    """Lay out the files of the main package and its subpackages. Returns those that could not be read."""
     from grea.features.analyze.package_reader import Blocked, Package
+
+    try:
+        with Package(source) as package:
+            if package.encrypted:
+                fail("SOURCE_ENCRYPTED", package.encrypted[0], "先解密这些微信包：" + "、".join(package.encrypted[:8]))
+            containers = {member.container for member in package.members if member.container}
+            for member in package.members:
+                if not member.superseded and not (member.container == "" and member.path in containers):
+                    work.put(member.path, member.open)
+            return list(package.skipped)
+    except Blocked as stop:
+        fail(stop.code, str(source), str(stop))
+
+
+def assemble(source, remote, output):
+    from grea.features.analyze.package_reader import Blocked
     from grea.features.analyze.remote import RemoteFiles
     from grea.features.analyze.scan import analyse
 
@@ -74,17 +91,7 @@ def assemble(source, remote, output):
         fail("REMOTE_UNREADABLE", downloads.problems[0]["path"], downloads.problems[0]["reason"])
     out = new_output(output, [source, *remote])
     work = Assembly(out / "source")
-    try:
-        with Package(source) as package:
-            if package.encrypted:
-                fail("SOURCE_ENCRYPTED", package.encrypted[0], "先解密这些微信包：" + "、".join(package.encrypted[:8]))
-            containers = {member.container for member in package.members if member.container}
-            for member in package.members:
-                if not member.superseded and not (member.container == "" and member.path in containers):
-                    work.put(member.path, member.open)
-            skipped = list(package.skipped)
-    except Blocked as stop:
-        fail(stop.code, str(source), str(stop))
+    skipped = put_packages(source, work)
     packaged, rows, missing = len(work.taken), [], []
     for bundle in bundles:
         if bundle["where"] == "missing":

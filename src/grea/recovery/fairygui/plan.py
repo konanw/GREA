@@ -94,6 +94,7 @@ class Builder:
         self.pictures, self.clips, self.sounds, self.picture_fonts, self.styles = {}, {}, {}, {}, {}
         self.font_names = {}
         self.taken, self.atlases, self.building = set(), {}, []
+        self.atlas_sizes = {}
         self.folders = {}
 
     def report(self, code, package, component, object="", detail=""):
@@ -149,14 +150,22 @@ class Builder:
         if key not in self.atlases:
             path = found.files.get(atlas)
             try:
-                self.atlases[key] = path if path and open_picture(path.read_bytes()) else None
+                picture = open_picture(path.read_bytes()) if path else None
+                self.atlases[key] = path if picture else None
+                self.atlas_sizes[key] = picture.size if picture else (0, 0)
             except (PictureProblem, OSError):
                 self.atlases[key] = None
         return self.atlases[key]
 
     def piece(self, found, sprite):
         entry = found.package.sprites.get(sprite)
-        return entry if entry and all(entry["size"]) and self.atlas(found, entry["atlas"]) else None
+        if not entry or not all(entry["size"]) or not self.atlas(found, entry["atlas"]):
+            return None
+        # Counted in the size the package was published with. A picture beyond it means that the atlas is another file.
+        recorded = found.package.by_id.get(entry["atlas"], {}).get("size")
+        limit = recorded if recorded and all(recorded) else self.atlas_sizes[found.package.id, entry["atlas"]]
+        x, y, width, height = entry["rect"]
+        return entry if min(x, y) >= 0 and x + width <= limit[0] and y + height <= limit[1] else None
 
     def sprite(self, found, item, flip=None):
         """The asset path of a picture, or None when its atlas is missing. A mirrored use gets a mirrored picture."""

@@ -2,6 +2,7 @@
 
 import json
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -170,8 +171,8 @@ class Packages(unittest.TestCase):
     def tearDown(self):
         self.temporary.cleanup()
 
-    def scan(self, path):
-        document = analyse(path)
+    def scan(self, path, **options):
+        document = analyse(path, **options)
         Draft202012Validator(DOCUMENT).validate(document)
         ids = {row["id"] for row in document["evidence"]}
         cited = {i for row in [document["engine"], *document["stack"], *document["scale"], *document["platform"].values()]
@@ -390,10 +391,27 @@ class Packages(unittest.TestCase):
                 document = self.scan(samples.engine_folder(self.root / engine, engine))
                 self.assertEqual((document["engine"]["value"], document["engine"]["version"], document["engine"]["coverage"]),
                                  (engine, version, "identify"))
-                self.assertEqual(metric(document, "prefab")["reason"]["code"], "ENGINE_IDENTIFY_ONLY")
+                self.assertEqual(metric(document, "prefab")["reason"]["code"], "LAYA_CONTENT_NOT_GIVEN" if engine == "laya" else "ENGINE_IDENTIFY_ONLY")
                 self.assertIsNone(metric(document, "prefab")["count"])
                 image = metric(document, "image")
                 self.assertEqual((image["count"], image["basis"]), (1, "estimate"))
+
+    def test_laya_content_is_counted_with_its_downloads(self):
+        from tests.recovery import fairygui_sample, laya_sample
+
+        world = laya_sample.write(self.root / "world")
+        folder = samples.engine_folder(self.root / "game", "laya")
+        shutil.copytree(world, folder, dirs_exist_ok=True)
+        (folder / "main.scene").write_text(json.dumps(dict(type="Scene", props=dict(width=750), compId=2, child=[dict(type="Label", props=dict(text="开始"), child=[])])), encoding="utf-8")
+        ui = fairygui_sample.write(self.root / "ui")
+        document = self.scan(folder, remote=[ui])
+        self.assertEqual((document["engine"]["value"], document["engine"]["coverage"]), ("laya", "full"))
+        counts = {row["id"]: row["count"] for row in document["scale"] if row["id"] in ("scene", "material", "model", "animation", "effect", "shader")}
+        self.assertEqual(counts, dict(scene=1, material=3, model=2, animation=counts["animation"], effect=1, shader=1))
+        prefab = metric(document, "prefab")
+        self.assertEqual((prefab["breakdown"]["parts"]["三维 Prefab（.lh）"], prefab["breakdown"]["parts"]["LayaAir 界面"]), (1, 1))
+        self.assertGreater(prefab["breakdown"]["parts"]["FairyGUI 组件"], 5)
+        self.assertGreater(metric(document, "text")["count"], 1)
 
     def test_commands_blocked_not_checked_and_report(self):
         encrypted = self.root / "locked.wxapkg"

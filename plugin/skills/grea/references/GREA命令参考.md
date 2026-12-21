@@ -140,7 +140,7 @@ Turn an original game package into a local analysis report: technology stack, pl
 
 **输入产物**
 
-- Unity and Cocos Creator are counted in full; LayaAir and Egret are only identified. An encrypted WeChat package stops with the command that decrypts it.
+- Unity, Cocos Creator and LayaAir 2.x are counted; Egret is only identified. An encrypted WeChat package stops with the command that decrypts it.
 - With --recording, --project or --convert a captures step adds interface pictures and the recording comparison.
 - The gameplay step extracts interface text, configs, products and picture statistics; the pictures of the captures step are used like --screens. The judgments are written afterwards and passed with --judgments, in a new run or to analyze report.
 
@@ -214,16 +214,16 @@ Turn a Unity project into a macOS Player that is tested in the background: copy,
 
 ### `workflow to-project`
 
-Turn an original Creator package or a Unity mini game into a Unity project that opens: identify, assemble or prepare, convert, import, health check and one report.
+Turn an original Creator package, a LayaAir 2.x game or a Unity mini game into a Unity project that opens: identify, assemble or prepare, convert, import, health check and one report.
 
 **条件**
 
-- Scripts of a Unity game keep their fields but have no method bodies. Encrypted or rewritten data is reported, never undone.
+- Scripts of a Unity game keep their fields but have no method bodies; scripts of a LayaAir game are not converted. Encrypted or rewritten data is reported, never undone.
 
 **输入产物**
 
-- A Creator 2.x or 3.x package or directory, or a WeChat mini game made with Unity 2021.2 or newer or Tuanjie 2022.3. Other sources stop with the commands to use instead.
-- The Player data and bundles of most Unity mini games are downloaded after start: give the download cache with --remote.
+- A Creator 2.x or 3.x package or directory, a LayaAir 2.x mini game, or a WeChat mini game made with Unity 2021.2 or newer or Tuanjie 2022.3. Other sources stop with the commands to use instead.
+- Most content of Unity and LayaAir mini games is downloaded after start: give the download cache with --remote.
 
 **副作用**
 
@@ -392,7 +392,7 @@ Identify the technology stack, platform facts and scale of an original game pack
 
 **输入产物**
 
-- Unity and Cocos Creator are counted in full; LayaAir, Egret and Cocos2d-x are only identified.
+- Unity, Cocos Creator and LayaAir 2.x are counted; Egret and Cocos2d-x are only identified.
 - Unity data and Creator bundles that live on a server are counted from --remote; without it they are listed as not covered.
 - An encrypted WeChat package stops with the command that decrypts it.
 
@@ -452,6 +452,8 @@ Cut gameplay recordings into scenes and keep one steady keyframe per distinct sc
 | `cocos-modules` | `--input` `--output` `--adapter` | `--scope-only` `--expected-sha` |
 | `convert` | — | `--unity-system-fonts` `--native-unity-controls` `--source` `--format` `--layout` `--source-family` `--provider-python` `--asset-ripper` `--unity-editable-shaders` `--provider-budget-seconds` `--unity-object-value-limit` `--unity-container-value-limit` `--unity-texture-cache` `--unity-quarantine-invalid-textures` `--unity-dependency-manifest` `--unity-export-scope` `--unity-prepared-textures` `--unity-reuse-provider-export` `--unity-reuse-inspection` `--unity-code-evidence` `--unity-schema-manifest` `--code-source` `--module-contract` `--module-selectors` `--configuration-table` `--reuse-candidate` `--expected-candidate` `--numeric-code-contract` `--reuse-source-stages` `--input-set` `--target` `--package` `--out` `--resume` `--recipe` `--offline` `--namespace` `--source-profile` `--asset-index…` `--all-assets` `--dependency-source…` `--evidence-source…` `--bindings` `--animation…` `--native` `--native-out` `--unity-editor` `--native-budget-seconds` `--remote-manifest` `--remote-cache-root` `--acquisition-out` `--remote-budget-seconds` |
 | `convert-fairygui` | `--source` `--output` | `--package…` `--font…` `--unity-editor` `--budget-seconds` |
+| `convert-laya` | `--source` `--output` | `--name…` `--materials` `--unity-editor` `--budget-seconds` |
+| `convert-laya-game` | `--source` `--output` | `--remote…` `--materials` `--font…` |
 | `convert-unity-minigame` | `--prepared` `--output` | `--max-files` `--max-bytes` `--budget-seconds` |
 | `decode-mono-layouts` | `--manifest` `--expected-manifest` `--output` | — |
 | `decrypt-v1mmwx-wxapkg` | `appid` `input` `output` | — |
@@ -546,6 +548,49 @@ Turn FairyGUI interface packages into a Unity project with native Prefabs, state
 **下一步**
 
 - Go through the gaps, then delete Assets/Game/Editor/Conversion. Views are opened and filled by scripts of your own.
+
+### `source convert-laya`
+
+Turn models, effects, animations and maps of a LayaAir 2.x game into a Unity project with native assets.
+
+**条件**
+
+- Exit code 0: built, and everything has a counterpart; 1: there are gaps, or no Editor was given.
+- Analysis/world-gaps.json lists what was not converted.
+
+**输入产物**
+
+- .lh and .ls node trees as JSON, .lm meshes of version 05 and 0501 and .lani animations of version 04, plain or packed, and pictures as PNG, JPEG, KTX or ASTC. A game that keeps them in files of its own must be unpacked first.
+
+**副作用**
+
+- Writes a project for the Universal Render Pipeline with meshes, materials, Prefabs, scenes, particle systems and animations, and no LayaAir code. The Editor runs twice without a window.
+
+**下一步**
+
+- Go through the gaps, then delete Assets/Game/Editor/Conversion. Interfaces are converted with grea source convert-fairygui.
+
+### `source convert-laya-game`
+
+Turn a whole LayaAir 2.x game, its packages and downloads, into one Unity project.
+
+**条件**
+
+- Exit code 0: everything has a counterpart; 1: there are gaps, see UnityProject/Analysis.
+- Interfaces of LayaAir itself, .sk skeletons, LayaAir 3.x files and game code are not converted.
+
+**输入产物**
+
+- FairyGUI packages, .lh and .ls trees, LayaAir atlases, pictures, sounds, JSON tables and Spine 3.8. Files may be packed with Brotli.
+- Files that a game keeps in containers of its own must be unpacked first.
+
+**副作用**
+
+- Copies the packages and downloads together, then writes one Unity project. Nothing is downloaded and no Editor is started.
+
+**下一步**
+
+- grea project import-laya-game --candidate PROJECT --output DIR builds the assets in Unity. grea workflow to-project runs both.
 
 ### `source convert-unity-minigame`
 
@@ -655,6 +700,7 @@ Prepare texture caches and run or resume ordered offline Unity conversions
 | `forecast-unity-gaps` | `--project` `--output` | `--focus` |
 | `freeze-native-selection` | `--candidate` `--prefab…` `--expected-manifest` `--expected-readback` `--output` | — |
 | `generate-unity-project` | `--project-root` `--run-dir` `--plan-id` | `--profile` `--timeout-seconds` `--max-output-bytes` `--max-inline-bytes` |
+| `import-laya-game` | `--candidate` `--output` | `--editor-path` `--budget-seconds` |
 | `import-unity-minigame` | `--candidate` `--output` | `--editor-path` `--budget-seconds` `--previews` |
 | `inspect` | `--project` | `--assets` |
 | `layout-migration` | `--from` `--to` `--output` | — |
@@ -782,6 +828,22 @@ Restore an interrupted Unity asset batch from its existing journal.
 **副作用**
 
 - May restore project files and launch Unity. Writes recovery evidence to --out.
+
+### `project import-laya-game`
+
+Build the Prefabs, scenes and materials of a converted LayaAir game in Unity and check them.
+
+**条件**
+
+- Exit code 0: everything was built and no reference is lost; 1: see problems in import.json. The pictures are not compared with the original game.
+
+**副作用**
+
+- Starts Unity in the background, up to four times, for a copy of the project; the candidate is not changed.
+
+**下一步**
+
+- Open the project in Unity and go through UnityProject/Analysis for what was not converted.
 
 ### `project import-unity-minigame`
 

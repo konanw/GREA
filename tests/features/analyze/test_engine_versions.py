@@ -128,7 +128,7 @@ class EngineVersions(unittest.TestCase):
     def test_laya_and_egret_inside_game_code(self):
         document = self.scan({"libs/game.js": LAYA_CODE % "2.13.0", "subContext.js": LAYA_CODE % "2.0.0"})
         engine = document["engine"]
-        self.assertEqual((engine["name"], engine["version"], engine["coverage"]), ("LayaAir", "2.13.0", "identify"))
+        self.assertEqual((engine["name"], engine["version"], engine["coverage"]), ("LayaAir", "2.13.0", "identify"))  # no content in the package
         self.assertEqual(self.engine({"game.js": 'Laya.version = "3.1.2";Laya.init(1,1);'}), ("LayaAir", "3.1.2", "fact"))
         for files in ({"game.js": LAYA_CODE % "0.0.0"}, {"game.js": "Laya.init(1,1);", "subContext.js": LAYA_CODE % "2.0.0"}):
             self.assertEqual(self.engine(files), ("LayaAir", None, "inference"))
