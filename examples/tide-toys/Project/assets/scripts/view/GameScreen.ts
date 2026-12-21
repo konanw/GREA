@@ -1,6 +1,6 @@
 import { _decorator, Component, director, Node, SpriteFrame, Vec3 } from 'cc';
 import type { Happening } from '../core/game';
-import { app } from './app';
+import { app, word } from './app';
 import { Curtain } from './Curtain';
 import { Fx } from './Fx';
 import { Guide } from './Guide';
@@ -16,6 +16,8 @@ export abstract class GameScreen extends Component {
     @property(Node) stage: Node = null!;
     @property(Node) topBar: Node = null!;
     @property(Fx) fx: Fx = null!;
+    /** Effects in front of the windows. */
+    @property(Fx) over: Fx = null!;
     @property(Windows) windows: Windows = null!;
     @property(Toast) toast: Toast = null!;
     @property(Guide) guide: Guide = null!;
@@ -36,6 +38,7 @@ export abstract class GameScreen extends Component {
         this.open();
         this.curtain.getComponent(Curtain)!.rise();
         this.scheduleOnce(() => this.arrived(), 0.45);
+        this.schedule(() => this.dawn(), 5);
     }
 
     onDestroy(): void { this.stop?.(); }
@@ -52,11 +55,15 @@ export abstract class GameScreen extends Component {
     /** Picture of a customer. */
     portrait(_name: string): SpriteFrame | null { return null; }
 
-    /** Who comes for an order: the customer it names, or somebody else while that one is still here. */
-    visitor(name: string): string { return name; }
+    /** Who comes for an order: the customer it names, or somebody else while that one is still here or has only just left. */
+    visitor(name: string, _last: string): string { return name; }
+
+    /** New tasks at the beginning of a day; the game may stay open over midnight. */
+    private dawn(): void { if (app.session.day > app.session.game.state.daily.day) app.session.run(game => game.begin(app.session.day)); }
 
     protected arrived(): void {
         const { session } = app;
+        this.dawn();
         if (session.notice) {
             const text = 'notice.' + session.notice;
             session.notice = '';
@@ -71,7 +78,19 @@ export abstract class GameScreen extends Component {
         this.leaving = true;
         this.guide.leaving();
         app.sounds.play('wave');
-        this.curtain.getComponent(Curtain)!.fall(() => director.loadScene(name === 'pier' ? 'Pier' : 'Board'));
+        this.curtain.getComponent(Curtain)!.fall(async () => {
+            if (name === 'pier') {
+                try { app.areaPrefab = await app.fetchArea(app.area); } catch (error) {
+                    // Without a network the other areas may be missing: stay here.
+                    console.warn(error);
+                    this.leaving = false;
+                    this.curtain.getComponent(Curtain)!.rise();
+                    this.toast.say(word('loading.failed'));
+                    return;
+                }
+            }
+            director.loadScene(name === 'pier' ? 'Pier' : 'Board');
+        });
     }
 
     /** Coins and energy that are on their way to the top bar. */
@@ -79,6 +98,6 @@ export abstract class GameScreen extends Component {
         if (!amount) return;
         const at = from instanceof Node ? from.worldPosition.clone() : from, goal = picture === 'icons/coin' ? this.top.coinIcon : picture === 'icons/energy' ? this.top.energyIcon : this.top.levelIcon;
         this.top.expect(picture);
-        this.fx.fly(picture, at, goal, Math.max(3, Math.min(9, Math.ceil(amount / 6))), () => this.top.settle(picture));
+        (this.windows.stack.length ? this.over : this.fx).fly(picture, at, goal, Math.max(3, Math.min(9, Math.ceil(amount / 6))), () => this.top.settle(picture));
     }
 }

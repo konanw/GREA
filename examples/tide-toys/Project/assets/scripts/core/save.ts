@@ -4,7 +4,12 @@ import type { Book } from './tables';
 
 /** Turns a save of version n into one of version n + 1; the first entry is for version 1. */
 export type Upgrade = (old: any) => any;
-export const UPGRADES: Upgrade[] = [];
+export const UPGRADES: Upgrade[] = [
+    // Version 1 had one area, three chains and only the orders of the table.
+    ({ finishedAt, ...old }) => ({
+        ...old, passers: {}, passerCount: 0, daily: { day: 0, from: {}, tasks: [], claimed: [], chest: false }, collected: [], finished: finishedAt ? { harbor: finishedAt } : {},
+    }),
+];
 
 export type Loaded = { state: State } | { problem: 'empty' | 'damaged' | 'newer' };
 
@@ -38,6 +43,7 @@ function sound(state: State, book: Book): boolean {
     return Array.isArray(state.cells) && state.cells.length === columns * rows
         && state.cells.every(cell => !cell || book.item.has(cell.item))
         && [...state.inbox, ...state.store].every(item => book.item.has(item))
-        && state.orders.every(id => !id || book.order.has(id))
+        && state.orders.every(id => !id || book.order.has(id) || !!state.passers[id])
+        && Object.values(state.passers).every(row => row.wants.every(item => book.item.has(item)))
         && [state.coins, state.energy, state.xp, state.level].every(value => Number.isFinite(value) && value >= 0);
 }

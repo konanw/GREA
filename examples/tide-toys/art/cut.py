@@ -27,6 +27,21 @@ SHEETS = {
     'items-shell': ('common/items', 4, 2, 168, CHAIN('shell', 8)),
     'items-extra': ('common/items', 3, 2, 160, [*CHAIN('snack', 3), *CHAIN('coin', 3)]),
     'sources': ('common/items', 3, 3, 176, [*CHAIN('toolbox', 3), *CHAIN('basket', 3), *CHAIN('bucket', 3)]),
+    'items-wood': ('common/items', 4, 2, 168, CHAIN('wood', 8)),
+    'items-paper': ('common/items', 4, 2, 168, CHAIN('paper', 8)),
+    'items-glass': ('common/items', 4, 2, 168, CHAIN('glass', 8)),
+    'sources-2': ('common/items', 3, 3, 176, [*CHAIN('bench', 3), *CHAIN('press', 3), *CHAIN('kiln', 3)]),
+    'specials': ('common/items', 3, 2, 160, ['glue1', 'scissors1', 'bag1', 'common/icons/bag-open', 'common/icons/map', 'common/icons/calendar']),
+    'customers-2': ('board/people', 2, 2, 260, ['diver', 'painter', 'captain', 'boy']),
+    'building-juice': ('market/buildings', 3, 2, 340, BUILDING('juice')),
+    'building-kites': ('market/buildings', 3, 2, 340, BUILDING('kites')),
+    'building-stage': ('market/buildings', 3, 2, 340, BUILDING('stage')),
+    'building-treehouse': ('market/buildings', 3, 2, 340, BUILDING('treehouse')),
+    'building-windmill': ('bay/buildings', 3, 2, 340, BUILDING('windmill')),
+    'building-wheel': ('bay/buildings', 3, 2, 340, BUILDING('wheel')),
+    'building-aquarium': ('bay/buildings', 3, 2, 340, BUILDING('aquarium')),
+    'building-balloon': ('bay/buildings', 3, 2, 340, BUILDING('balloon')),
+    'parts-2': ('common/parts', 4, 3, 170, ['bay/parts/sails', 'bay/parts/ring', 'bay/parts/cabin', 'bay/parts/balloon', 'market/parts/kite', 'market/parts/parrot', 'market/parts/crab', 'bay/parts/dolphin', 'market/parts/ball', 'market/parts/lantern', 'bay/parts/cloud', 'market/parts/note']),
     'sand': ('common/items', 3, 2, 150, CHAIN('sand', 6)),
     'customers': ('board/people', 2, 2, 260, ['fisher', 'girl', 'post', 'baker']),
     'keeper': ('common/people', 2, 1, 420, ['keeper', 'keeper-happy']),
@@ -43,7 +58,11 @@ SHEETS = {
 # Every level of a chain is drawn a little larger, so that a merge is seen from far away.
 GROWTH = [.68, .78, .84, .88, .92, .95, .98, 1]
 EFFECTS = ['burst', 'ring', 'sparkle', 'dust', 'puff', 'sand', 'comet', 'splash', 'twinkle']
-BACKGROUNDS = {'bg-title': 'boot/pictures', 'bg-shop': 'board/pictures', 'bg-pier': 'pier/pictures'}
+BACKGROUNDS = {'bg-title': 'boot/pictures', 'bg-shop': 'board/pictures', 'bg-pier': 'pier/pictures', 'bg-market': 'market/pictures', 'bg-bay': 'bay/pictures'}
+# The postcards on the map: finished buildings from left to right, and where the strip of background behind them begins.
+VIEWS = {'harbor': (['boat-coral', 'lighthouse-sunny', 'shop-mint', 'carousel-coral'], 90), 'market': (['juice-coral', 'kites-sunny', 'stage-mint', 'treehouse-coral'], 60), 'bay': (['windmill-coral', 'aquarium-sunny', 'balloon-mint', 'wheel-coral'], 60)}
+# Turning parts are drawn larger than the others.
+LARGE = {'bay/parts/sails': 330, 'bay/parts/ring': 340, 'bay/parts/balloon': 280}
 CORAL, MINT, SUNNY, SKY, CREAM, WOOD, GREY = (243, 111, 82), (96, 196, 150), (250, 196, 68), (92, 170, 226), (255, 246, 228), (219, 158, 92), (186, 186, 180)
 
 
@@ -56,6 +75,16 @@ def keyed(image):
     for band in (0, 2):  # What is left of the ground in half-covered pixels must not shine.
         colour[..., band] = numpy.where(alpha < 1, numpy.minimum(colour[..., band], colour[..., 1] + 30), colour[..., band])
     return Image.fromarray(numpy.dstack([numpy.clip(colour, 0, 255), alpha * 255]).astype(numpy.uint8), 'RGBA')
+
+
+def glass(image):
+    """Glass that was painted on magenta: what shines through it loses the colour and half of its weight."""
+    pixels = numpy.asarray(image).astype(numpy.float32)
+    tint = numpy.clip(numpy.minimum(pixels[..., 0], pixels[..., 2]) - pixels[..., 1] - 6, 0, None)
+    for band in (0, 2):
+        pixels[..., band] -= tint
+    pixels[..., 3] *= 1 - numpy.clip(tint / 60, 0, .55)
+    return Image.fromarray(numpy.clip(pixels, 0, 255).astype(numpy.uint8), 'RGBA')
 
 
 def lit(image):
@@ -171,6 +200,7 @@ def panels():
     yield 'capsule', clay(76, 64, 26, CREAM, rim=tint(WOOD, .1), thick=4, lift=5)
     yield 'card', clay(96, 96, 26, CREAM, rim=tint(WOOD, .3), thick=4, lift=5)
     yield 'card-ready', clay(96, 96, 26, (232, 250, 226), rim=MINT, thick=6, lift=5)
+    yield 'card-festive', clay(96, 96, 26, (255, 243, 196), rim=SUNNY, thick=7, lift=5)
     yield 'tray', clay(128, 128, 34, (238, 214, 172), rim=WOOD, thick=15, lift=8)
     yield 'cell-a', clay(56, 56, 14, (255, 249, 236), lift=2, shadow=False, soft=1.2)
     yield 'cell-b', clay(56, 56, 14, (222, 241, 226), lift=2, shadow=False, soft=1.2)
@@ -216,21 +246,23 @@ def main():
         path.parent.mkdir(parents=True, exist_ok=True)
         image.save(path, optimize=True, **options)
         if args.pngquant and path.suffix == '.png' and path.stat().st_size > 4096:  # A third of the size; not visible at the size they are shown.
-            subprocess.run([args.pngquant, '--force', '--skip-if-larger', '--strip', '--quality', '80-98', '--ext', '.png', path], check=False)
+            subprocess.run([args.pngquant, '--force', '--skip-if-larger', '--strip', '--quality', '60-86' if folder.startswith(('pier', 'market', 'bay')) else '80-98', '--ext', '.png', path], check=False)
         written.append(path)
 
     for sheet, (folder, columns, rows, side, names) in SHEETS.items():
-        pieces = [trimmed(one) for one in (crowded if sheet == 'sources' else split)(keyed(Image.open(args.raw / f'{sheet}.png')), columns, rows)]
+        ground = keyed(Image.open(args.raw / f'{sheet}.png'))
+        pieces = [trimmed(one) for one in (crowded if sheet.startswith('sources') else split)(glass(ground) if sheet == 'building-aquarium' else ground, columns, rows)]
         if folder == 'common/items':
-            fits = [.98] * 6 if sheet == 'sand' else GROWTH if len(names) == 8 else [.76, .9, 1] * 3
-            pieces = [on_square(one, side, fit) for one, fit in zip(pieces, fits)]
-        elif folder == 'pier/buildings':
+            fits = [.98] * 6 if sheet in ('sand', 'specials') else GROWTH if len(names) == 8 else [.76, .9, 1] * 3
+            pieces = [scaled(one, 104) if '/' in name else on_square(one, side, fit) for one, fit, name in zip(pieces, fits, names)]
+        elif folder.endswith('/buildings'):
             pieces = list(together(pieces, side))
         else:
-            pieces = [scaled(one, side) for one in pieces]
+            pieces = [scaled(one, LARGE.get(name, side)) for one, name in zip(pieces, names)]
         for name, piece in zip(names, pieces, strict=True):
             if name:
-                write(folder, f'{name}.png', piece)
+                place, _, own = name.rpartition('/')
+                write(place or folder, f'{own}.png', piece)
     for name, piece in zip(EFFECTS, effects(args.raw / 'fx.png'), strict=True):
         write('common/fx', f'{name}.png', piece)
     for name, piece in lights():
@@ -239,6 +271,15 @@ def main():
         write('common/ui', f'{name}.png', piece)
     for name, folder in BACKGROUNDS.items():
         write(folder, f'{name}.jpg', Image.open(args.raw / f'{name}.png').convert('RGB').resize((900, 1600), Image.LANCZOS), quality=86, progressive=False)
+    # Small views of the areas for the map.
+    for area, name in (('harbor', 'bg-pier'), ('market', 'bg-market'), ('bay', 'bg-bay')):
+        houses, top = VIEWS[area]
+        view = Image.open(args.raw / f'{name}.png').convert('RGB').resize((750, 1333), Image.LANCZOS).crop((0, top, 750, top + 240)).resize((1120, 358), Image.LANCZOS).crop((0, 58, 1120, 358))
+        for at, building in enumerate(houses):
+            house = trimmed(Image.open(ASSETS / BACKGROUNDS[name].partition('/')[0] / f'buildings/{building}.png').convert('RGBA'))
+            house = scaled(house, 236)
+            view.paste(house, (140 + at * 280 - house.width // 2, 290 - house.height), house)
+        write('common/views', f'{area}.jpg', view.resize((560, 150), Image.LANCZOS), quality=90)
 
     book = ROOT / 'scripts/self-made-images.json'
     pinned = {name: digest for name, digest in json.loads(book.read_text(encoding='utf-8')).items()

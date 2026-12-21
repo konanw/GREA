@@ -7,7 +7,8 @@ const { ccclass, property } = _decorator;
 export class Gifts extends Component {
     @property(Prefab) slot: Prefab = null!;
 
-    show(items: string[], coins = 0, energy = 0): void {
+    /** Gives the number of slots. */
+    show(items: string[], coins = 0, energy = 0): number {
         this.node.removeAllChildren();
         const add = (picture: string, text: string) => {
             const node: Node = instantiate(this.slot);
@@ -20,5 +21,6 @@ export class Gifts extends Component {
         const counts = new Map<string, number>();
         items.forEach(item => counts.set(item, (counts.get(item) ?? 0) + 1));
         counts.forEach((count, item) => add('items/' + item, count > 1 ? '×' + count : ''));
+        return this.node.children.length;
     }
 }

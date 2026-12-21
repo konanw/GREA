@@ -30,6 +30,7 @@ export class SettingsWindow extends GameWindow {
         this.restart.on(Button.EventType.CLICK, async () => {
             if (!await app.screen.windows.open('Notice', { title: 'settings.restart', text: 'settings.restart.ask', ask: true })) return;
             session.restart();
+            app.area = 'harbor';
             director.loadScene('Board');
         });
     }

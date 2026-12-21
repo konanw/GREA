@@ -27,6 +27,7 @@ export function openTestDoor(clock: { ahead: number }): void {
         now: () => app.session.now,
         day: () => app.session.day,
         ahead: (seconds: number) => { clock.ahead += seconds; },
+        area: () => app.area,
         scene: () => director.getScene()?.name ?? '',
         windows: () => app.screen?.windows.stack.map(window => window.node.name) ?? [],
         guide: () => app.screen?.guide.ready ?? false,

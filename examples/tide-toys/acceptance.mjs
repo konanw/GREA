@@ -1,22 +1,26 @@
 /**
- * Plays part 1 in a finished debug build, from a new account to the last repair, with real touches in a Chrome in the background.
+ * Plays a finished debug build from a new account to the last repair of the coast, with real touches in a Chrome in the background.
  * Then it opens the game again and compares the save, and damages the save to see what the player gets.
  *
  *   python3 examples/tide-toys/build.py --output outputs/tide-toys
  *   node examples/tide-toys/acceptance.mjs --build outputs/tide-toys/project/build/web-mobile --output outputs/tide-toys-acceptance
  *
- * The whole part takes about seven minutes. --only introduction plays the introduction and checks the save, in about a minute.
+ * Everything takes about half an hour. Shorter runs:
+ *   --only introduction   the introduction and the checks of the save, about a minute
+ *   --until harbor        stop when this area is finished
+ *   --save <file>         begin with a save, such as those in examples/tide-toys/saves
+ *   --steps 300           stop after so many steps
  *
  * What to do next is decided by tools/pilot.mjs. After every step the state of the game has to be the one the rules give for that step.
  */
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { Browser, pause, serve } from './tools/browser.mjs';
 import { act, next } from './tools/pilot.mjs';
 import { Book, Game, read, tables } from './tools/rules.mjs';
 
 const option = (name, value) => { const at = process.argv.indexOf('--' + name); return at < 0 ? value : process.argv[at + 1]; };
-const BUILD = option('build'), OUTPUT = option('output');
+const BUILD = option('build'), OUTPUT = option('output'), SAVE = option('save'), UNTIL = option('until'), STEPS = Number(option('steps', Infinity));
 if (!BUILD || !OUTPUT) throw new Error('--build and --output are needed');
 const folder = resolve(OUTPUT), profile = join(folder, 'device'), pictures = join(folder, 'screens');
 const book = new Book(tables()), guide = read('common/config/guide.json');
@@ -83,6 +87,24 @@ class Player {
         }
     }
 
+    /** Visit an area over the map. */
+    async visit(area) {
+        await this.go('Pier');
+        if (await this.ask('area()') === area) return;
+        await this.window('Map', () => this.touch(BOARD + 'Bottom/Map'));
+        if (!this.known.has('Map-' + area)) { this.known.add('Map-' + area); await this.shot('map-' + area); }
+        await this.touch(`${WINDOWS}Map/Body/${area[0].toUpperCase() + area.slice(1)}/Go`);
+        await this.browser.until(`tideToys.scene() === 'Pier' && tideToys.area() === '${area}' && !tideToys.busy() && !tideToys.windows().length`, 15, area);
+        await pause(0.8);
+        if (!this.known.has(area)) { this.known.add(area); await this.shot('area-' + area); }
+    }
+
+    /** Move the clock. A new day brings new tasks, which the game notices within seconds. */
+    async ahead(seconds) {
+        await this.ask(`ahead(${seconds})`);
+        await this.browser.until('tideToys.state().daily.day === tideToys.day()', 12, 'the tasks of the new day');
+    }
+
     async go(name) {
         if (await this.ask('scene()') === name) return;
         await this.answer();
@@ -93,11 +115,13 @@ class Player {
     known = new Set();
 }
 
+const equal = (left, right) => JSON.stringify(left) === JSON.stringify(right);
+
 /** Wait until the state is the one the rules give. Times pass between looking and touching, so they are left out. */
 async function expect(player, step, before) {
     const want = new Game(book, structuredClone(before.state)), outcome = act(want, step, before.now);
     if (!outcome.ok) throw new Error(`the rules refuse ${JSON.stringify(step)}: ${outcome.reason}`);
-    const pick = ({ random, cells, inbox, store, orders, delivered, stages, styles, counters, claimed, level, xp }) => JSON.stringify({ random, cells, inbox, store, orders, delivered, stages, styles, counters, claimed, level, xp });
+    const pick = ({ coins, energy, energyAt, incomeAt, guide, finished, startedAt, storeSlots, bought, version, ...same }) => JSON.stringify({ ...same, finished: Object.keys(finished) });
     const goal = pick(want.state);
     let have;
     for (const end = Date.now() + 6000; Date.now() < end; await pause(0.01)) {
@@ -116,13 +140,32 @@ async function expect(player, step, before) {
 
 /** Do on the screen what the pilot decided. */
 async function perform(player, step, game) {
-    if (step.do !== 'build' && step.do !== 'collect') await player.go('Board');
+    if (!['build', 'collect', 'find'].includes(step.do)) await player.go('Board');
     switch (step.do) {
         case 'tap': await player.tapCell(step.cell); break;
         case 'move': await player.drag(await player.cell(step.from), await player.cell(step.to)); break;
         case 'deliver': await player.touch(`${BOARD}Orders/Order${step.place + 1}/Body/Deliver`); break;
         case 'unpack': await player.touch(BOARD + 'Bottom/Gift'); break;
         case 'use': case 'sell': await player.tapCell(step.cell); await player.touch(BOARD + 'Bottom/Info/Use'); break;
+        case 'open': await player.tapCell(step.cell); await pause(0.05); await player.tapCell(step.cell); break;
+        case 'did': case 'chest': {
+            await player.window('Quests', () => player.touch(BOARD + 'Bottom/Quests'));
+            if (!await player.where(WINDOWS + 'Quests/Body/Today/Rest')) await player.touch(WINDOWS + 'Quests/Body/Tabs/Today');
+            if (step.do === 'chest') await player.touch(WINDOWS + 'Quests/Body/Today/Chest/Go');
+            else await player.touch(`${WINDOWS}Quests/Body/Today/List/${game.state.daily.tasks.indexOf(step.task)}/Go`);
+            await pause(0.1);
+            if (!player.known.has('Quests-' + step.do)) { player.known.add('Quests-' + step.do); await player.shot('tasks-' + step.do); }
+            await player.touch(WINDOWS + 'Quests/Frame/Close'); await player.shut('Quests');
+            break;
+        }
+        case 'find':
+            // The book opens at the page that has a reward.
+            await player.go('Pier');
+            await player.window('Book', () => player.touch(BOARD + 'Bottom/Book'));
+            await player.touch(WINDOWS + 'Book/Body/Prize/Go'); await pause(0.15);
+            if (!player.known.has('Book')) { player.known.add('Book'); await player.shot('window-Book'); }
+            await player.touch(WINDOWS + 'Book/Frame/Close'); await player.shut('Book');
+            break;
         case 'keep': await player.drag(await player.cell(step.cell), await player.where(BOARD + 'Bottom/Store')); break;
         case 'fetch':
             await player.window('Store', () => player.touch(BOARD + 'Bottom/Store'));
@@ -133,13 +176,14 @@ async function perform(player, step, game) {
             // Rows that can be claimed stand first, in the order of the table.
             await player.window('Quests', () => player.touch(BOARD + 'Bottom/Quests'));
             if (!player.known.has('Quests')) { player.known.add('Quests'); await player.shot('window-Quests'); }
-            await player.touch(WINDOWS + 'Quests/Body/Scroll/View/List/0/Go'); await pause(0.05);
+            if (!await player.where(WINDOWS + 'Quests/Body/Long/Scroll')) await player.touch(WINDOWS + 'Quests/Body/Tabs/Long');
+            await player.touch(WINDOWS + 'Quests/Body/Long/Scroll/View/List/0/Go'); await pause(0.05);
             await player.touch(WINDOWS + 'Quests/Frame/Close'); await player.shut('Quests');
             break;
         case 'build': {
-            await player.go('Pier');
+            await player.visit(book.building.get(step.building).area);
             const name = step.building[0].toUpperCase() + step.building.slice(1), stage = game.stage(step.building);
-            await player.window('Build', () => player.touch(`${BOARD}Scenery/${name}/Sign`));
+            await player.window('Build', () => player.touch(`${BOARD}Scenery/Area/${name}/Sign`));
             if (stage === 2) { await player.touch(`${WINDOWS}Build/Body/Styles/${step.style}`); await pause(0.1); }
             if (step.building === 'boat') await player.shot(`build-boat-${stage + 1}`);
             await player.touch(WINDOWS + 'Build/Body/Go');
@@ -164,7 +208,7 @@ async function introduction(player) {
             case 'pair': { const [a, b] = find('gear1'); await player.drag(await player.cell(a), await player.cell(b)); break; }
             case 'order': await player.touch(BOARD + 'Orders/Order1/Body/Deliver'); break;
             case 'pier': await player.touch(BOARD + 'Bottom/Pier'); break;
-            case 'site': await player.touch(BOARD + 'Scenery/Boat/Sign'); break;
+            case 'site': await player.touch(BOARD + 'Scenery/Area/Boat/Sign'); break;
             case 'build': await player.touch(WINDOWS + 'Build/Body/Go'); break;
             case 'board': await player.touch(BOARD + 'Bottom/Board'); break;
             case 'gift': await player.touch(BOARD + 'Bottom/Gift'); break;
@@ -179,12 +223,12 @@ async function introduction(player) {
 
 async function campaign(player) {
     let count = 0, waits = 0;
-    const milestones = new Set([10, 20, 30, 40]);
-    for (let game = await player.see(); !game.finished() || game.state.delivered.length < book.tables.orders.length; game = await player.see()) {
+    const milestones = new Set([10, 40, 100, 200, 300, 400]);
+    for (let game = await player.see(); !(UNTIL ? game.finished(UNTIL) : game.finished()) && count < STEPS; game = await player.see()) {
         await player.answer();
         const step = next(game, game.now, { collect: false });
         if (!step) {
-            if (++waits > 200) throw new Error('the pilot waits for ever');
+            if (++waits > 400) throw new Error('the pilot waits for ever');
             if (waits === 1) { // Out of energy: the first time, buy some.
                 await player.go('Board');
                 const source = game.state.cells.findIndex(cell => cell && !cell.sand && book.row(cell.item).drops);
@@ -193,7 +237,7 @@ async function campaign(player) {
                 await player.touch(WINDOWS + 'Energy/Frame/Close'); await player.shut('Energy');
                 continue;
             }
-            await player.ask(`ahead(${3 * 3600})`);
+            await player.ahead(4 * 3600);
             await player.go('Pier');
             await player.browser.until(`tideToys.where('${BOARD}PursePlace/Purse')`, 5, 'the purse');
             if (waits === 2) await player.shot('pier-income');
@@ -213,32 +257,43 @@ async function campaign(player) {
         }
         // The window for the new level comes a moment later; what is touched until then would land on it.
         if (after.happened.some(one => one.type === 'levelled')) { await player.browser.until("tideToys.windows().includes('LevelUp')", 6, 'the window for the new level'); await player.answer(); }
-        if (step.do === 'deliver') for (const mark of milestones) if (after.state.delivered.length >= mark) { milestones.delete(mark); await pause(1.2); await player.shot(`orders-${mark}`); }
+        if (step.do === 'deliver') for (const mark of milestones) if (after.count('deliver') >= mark) { milestones.delete(mark); await pause(1.2); await player.shot(`orders-${mark}`); }
     }
     await pause(1);
     await player.answer();
     return { count, waits };
 }
 
-const equal = (left, right) => JSON.stringify(left) === JSON.stringify(right);
 const begun = Date.now();
 rmSync(folder, { recursive: true, force: true });
 mkdirSync(pictures, { recursive: true });
 const site = await serve(resolve(BUILD));
 const player = new Player(site);
 try {
-    await player.open();
-    await introduction(player);
-    console.log('introduction done');
+    if (!SAVE) await player.open();
+    if (SAVE) {
+        const old = readFileSync(SAVE, 'utf8').trim();
+        await player.open();
+        await player.browser.run(`localStorage.setItem('tide-toys.save', ${JSON.stringify(old)}); localStorage.removeItem('tide-toys.spare')`);
+        await player.open('?old');
+        const before = JSON.parse(old.slice(8)), { state } = await player.see(), same = ['cells', 'store', 'coins', 'xp', 'level', 'delivered', 'stages', 'styles', 'claimed', 'seen'];
+        // Nothing of an old save may be lost; level and coins may only grow.
+        for (const name of same) if (!equal(before[name], state[name])) throw new Error(`${name} of the old save changed: ${JSON.stringify(before[name])} became ${JSON.stringify(state[name])}`);
+        report.oldSave = { file: SAVE, version: before.version, now: state.version, delivered: before.delivered.length };
+        await pause(0.8); await player.shot('old-save'); await player.answer();
+    }
+    if ((await player.see()).state.guide < guide.length) { await introduction(player); console.log('introduction done'); }
     if (option('only') !== 'introduction') Object.assign(report, await campaign(player));
     await player.go('Pier'); await pause(1); await player.shot('end');
     const end = (await player.see()).state;
-    report.end = { delivered: end.delivered.length, stages: end.stages, level: end.level, coins: end.coins, merges: end.counters.merge };
-    console.log(`${report.count ?? 0} steps after the introduction, ${end.delivered.length} orders`);
+    report.end = { orders: end.counters.deliver, story: end.delivered.length, passers: end.passerCount, stages: end.stages, level: end.level, coins: end.coins, merges: end.counters.merge, day: end.daily.day };
+    console.log(`${report.count ?? 0} steps after the introduction, ${end.counters.deliver} orders`);
     await player.close();
 
     await player.open();
-    const again = (await player.see()).state;
+    const seen = await player.see(), again = seen.state;
+    // The run has moved the clock forward and the restart sets it back: times that now lie ahead are mended by the game.
+    for (const name of ['incomeAt', 'energyAt']) end[name] = Math.min(end[name], again[name] <= seen.now ? again[name] : end[name]);
     if (!equal(again, end)) throw new Error(`the save changed over a restart\nbefore ${JSON.stringify(end)}\nafter  ${JSON.stringify(again)}`);
     report.restart = 'equal';
     await pause(0.6); await player.shot('restart');
@@ -248,11 +303,11 @@ try {
     await player.open('?damaged');
     await player.window('Notice'); await pause(0.5); await player.shot('save-restored');
     const restored = (await player.see()).state;
-    if (restored.delivered.length !== end.delivered.length) throw new Error('the copy of the save was not used');
+    if (restored.counters.deliver !== end.counters.deliver) throw new Error('the copy of the save was not used');
     await player.browser.run("for (const name of ['save', 'spare']) localStorage.setItem('tide-toys.' + name, 'x')");
     await player.open('?lost');
     await player.window('Notice'); await pause(0.5); await player.shot('save-lost');
-    if ((await player.see()).state.delivered.length !== 0) throw new Error('a new game was expected');
+    if ((await player.see()).state.counters.deliver) throw new Error('a new game was expected');
     report.damaged = 'handled';
     if (player.browser.problems.length) throw new Error('the game reported problems:\n' + player.browser.problems.join('\n'));
     report.status = 'passed';

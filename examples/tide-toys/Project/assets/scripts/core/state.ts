@@ -1,7 +1,19 @@
+import type { OrderRow } from './tables';
+
 /** Everything that is saved. Plain data: no classes, no functions, no undefined. */
 
 /** An item, an item under sand, or nothing. */
 export type Cell = { item: string; sand: number } | null;
+
+/** The tasks of one day. */
+export interface Daily {
+    day: number;
+    /** Counters at the beginning of the day. */
+    from: Record<string, number>;
+    tasks: string[];
+    claimed: string[];
+    chest: boolean;
+}
 
 export interface State {
     version: number;
@@ -33,8 +45,16 @@ export interface State {
     /** Steps of the introduction that are done. */
     guide: number;
     startedAt: number;
-    /** When the last building of this part was finished; 0 before. */
-    finishedAt: number;
+    /** Orders of passers-by that are open now. */
+    passers: Record<string, OrderRow>;
+    /** How many passers-by there have been. */
+    passerCount: number;
+    daily: Daily;
+    /** Rewards of the item book that were taken. */
+    collected: string[];
+    /** When the last building of an area was finished. */
+    finished: Record<string, number>;
 }
 
-export const VERSION = 1;
+/** Version 2 came with the second part of the game. */
+export const VERSION = 2;

@@ -9,7 +9,9 @@ import { Sounds } from '../view/sounds';
 import { openTestDoor } from './testDoor';
 const { ccclass, property } = _decorator;
 
-const TABLES = ['rules', 'items', 'orders', 'buildings', 'levels', 'quests'];
+const TABLES = ['rules', 'items', 'orders', 'areas', 'buildings', 'levels', 'quests', 'passers', 'daily', 'collection'];
+/** The bundle and the prefab of every area. */
+const AREAS: Record<string, string> = { harbor: 'pier', market: 'market', bay: 'bay' };
 
 const disk: Disk = {
     read: name => sys.localStorage.getItem(name),
@@ -62,7 +64,7 @@ export class Boot extends Component {
         this.status.string = chinese ? '潮水正在涨上来…' : 'The tide is coming in…';
         try {
             const common = await bundle('common');
-            const shares = [['config', JsonAsset, .05], ['labels', JsonAsset, .05], ['ui', SpriteFrame, .1], ['icons', SpriteFrame, .1], ['items', SpriteFrame, .25], ['people', SpriteFrame, .05], ['fx', SpriteFrame, .1], ['windows', Prefab, .15]] as const;
+            const shares = [['config', JsonAsset, .05], ['labels', JsonAsset, .05], ['ui', SpriteFrame, .1], ['icons', SpriteFrame, .1], ['items', SpriteFrame, .25], ['people', SpriteFrame, .05], ['fx', SpriteFrame, .1], ['views', SpriteFrame, .05], ['windows', Prefab, .1]] as const;
             let before = 0;
             for (const [folder, type, share] of shares) {
                 await new Promise<void>((done, fail) => common.loadDir(folder, type as any, (finished, total) => { this.progress.progress = before + share * finished / Math.max(1, total); }, error => error ? fail(error) : done()));
@@ -89,6 +91,12 @@ export class Boot extends Component {
         const session = new Session(new Book(tables), disk, clock, this.language());
         app.common = common;
         app.guide = json('config/guide');
+        // Begin with the area that has work to do.
+        app.area = tables.areas.find(({ id }: { id: string }) => !session.game.finished(id))?.id ?? tables.areas[tables.areas.length - 1].id;
+        app.fetchArea = async id => {
+            const from = await bundle(AREAS[id]);
+            return new Promise((done, fail) => from.load('areas/' + id, Prefab, (error, prefab) => error ? fail(error) : done(prefab)));
+        };
         app.session = session;
         app.words = new Words({ zh: json('labels/zh'), en: json('labels/en') }, session.settings.language);
         app.picture = path => {

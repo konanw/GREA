@@ -50,7 +50,7 @@
   ],
   "coins": 0,
   "energyCap": 100,
-  "energySeconds": 120,
+  "energySeconds": 180,
   "openOrders": 3,
   "orderReach": 8,
   "storeSlots": 4,
@@ -61,11 +61,34 @@
     250
   ],
   "energyPrices": [
-    30,
-    60,
-    120
+    40,
+    80,
+    140
   ],
-  "energyBought": 50,
+  "energyBought": 40,
   "incomeCapHours": 8,
-  "awaySeconds": 600
+  "awaySeconds": 600,
+  "passerPlace": 2,
+  "passerLevel": 3,
+  "festiveEvery": 6,
+  "festiveGifts": [
+    "snack1",
+    "coin2",
+    "glue1",
+    "bag1",
+    "snack2",
+    "coin3",
+    "scissors1",
+    "bag1"
+  ],
+  "payBase": 3,
+  "payRate": 2.1,
+  "payPower": 0.82,
+  "dailyCount": 3,
+  "dailyCoins": 40,
+  "dailyGifts": [
+    "bag1"
+  ],
+  "fineLevel": 4,
+  "bagItems": 3
 }

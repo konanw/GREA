@@ -1,0 +1,8 @@
+[
+  {"level": 3, "low": 3, "high": 4, "pairs": 0.4, "pay": 0.6},
+  {"level": 5, "low": 3, "high": 5, "pairs": 0.6, "pay": 0.65},
+  {"level": 8, "low": 4, "high": 5, "pairs": 0.6, "pay": 0.7},
+  {"level": 13, "low": 4, "high": 6, "pairs": 0.6, "pay": 1.8},
+  {"level": 18, "low": 4, "high": 6, "pairs": 0.8, "pay": 2.5},
+  {"level": 23, "low": 5, "high": 6, "pairs": 0.6, "pay": 2.9}
+]
