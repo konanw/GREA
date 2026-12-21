@@ -57,7 +57,9 @@ FairyGUI 界面包的格式、布局和缓动规则参照 [FairyGUI-unity](https
 
 `examples/firefly-ferry` 带有 Noto Sans SC 的两个子集（字重 500 和 800），来自 [Google Fonts](https://github.com/google/fonts/tree/main/ofl/notosanssc)，采用 SIL Open Font License 1.1，Copyright 2014-2021 Adobe。子集只含游戏用到的字符，已改名为 Ferry Sans，许可原文见 [OFL.txt](examples/firefly-ferry/Project/Assets/Game/Content/Fonts/OFL.txt)。由它们制作的子集仍须使用同一许可。
 
-示例游戏的图片、音乐和音效都是 AI 按文字提示生成的，部分简单图形由脚本绘制，没有使用第三方素材或参考文件；声音经过剪辑、混音和响度调整。音乐和音效已取得随本仓库公开分发的许可；要把声音文件单独用到别的项目，请自行确认许可。
+`examples/tide-toys` 带有同一字体的两个子集（字重 600 和 900），来源和许可相同，已改名为 Tide Sans，许可原文见 [OFL.txt](examples/tide-toys/Project/assets/common/fonts/OFL.txt)。
+
+两个示例游戏的图片，以及《萤火渡口》的音乐和音效，都是 AI 按文字提示生成的，部分简单图形由脚本绘制，没有使用第三方素材或参考文件；声音经过剪辑、混音和响度调整。音乐和音效已取得随本仓库公开分发的许可；要把声音文件单独用到别的项目，请自行确认许可。
 
 ## 文档网站
 

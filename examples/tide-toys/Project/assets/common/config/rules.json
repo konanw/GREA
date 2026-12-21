@@ -1,0 +1,71 @@
+{
+  "columns": 6,
+  "rows": 7,
+  "ground": [
+    "221122",
+    "21..12",
+    "1....1",
+    "1....1",
+    "1....1",
+    "21..12",
+    "221122"
+  ],
+  "buried": [
+    "gear3",
+    "coin1",
+    "gear2",
+    "gear2",
+    "snack1",
+    "cloth3",
+    "cloth2",
+    "gear1",
+    "gear2",
+    "coin2",
+    "gear1",
+    "cloth1",
+    "gear1",
+    "cloth1",
+    "cloth2",
+    "gear2",
+    "shell2",
+    "cloth1",
+    "shell1",
+    "snack2",
+    "shell3",
+    "coin1",
+    "shell2",
+    "shell1",
+    "snack1",
+    "coin2"
+  ],
+  "start": [
+    {
+      "cell": 20,
+      "item": "toolbox1"
+    },
+    {
+      "cell": 15,
+      "item": "gear1"
+    }
+  ],
+  "coins": 0,
+  "energyCap": 100,
+  "energySeconds": 120,
+  "openOrders": 3,
+  "orderReach": 8,
+  "storeSlots": 4,
+  "storePrices": [
+    40,
+    80,
+    150,
+    250
+  ],
+  "energyPrices": [
+    30,
+    60,
+    120
+  ],
+  "energyBought": 50,
+  "incomeCapHours": 8,
+  "awaySeconds": 600
+}

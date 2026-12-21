@@ -1,0 +1,90 @@
+{
+ "style": "Polished casual mobile game art that looks like soft matte modelling clay and vinyl toys photographed in bright morning daylight: rounded chunky shapes, subtle fingerprint-free clay texture, gentle ambient occlusion, soft warm key light from the upper left, clean highlights. Palette of coral orange, mint green, cream white and sunny yellow with small sky-blue accents. Cheerful seaside mood. No letters, no numbers, no watermark, no logos. Original design that does not resemble any existing game, film, toy brand or franchise.",
+ "black": "Pure white and soft grey painting on a completely flat pure black background, monochrome, no colour at all, brightest where the light is strongest, fading smoothly into the black, soft rounded cartoon game effect with clean readable shapes. No frames, no grid lines, no letters, no numbers, no watermark. Original design.",
+ "magenta": "Everything stands on a perfectly flat pure magenta #FF00FF background with clear gaps between objects. No shadows or glow on the background, no magenta or pink-magenta tint on the objects.",
+ "pictures": {
+  "items-gear": {
+   "prompt": "A sheet of exactly eight separate wind-up toy items for a merge game, arranged in 2 rows of 4 with equal cells, each item centred, same viewing angle, each clearly bigger, richer and different in silhouette from the one before. Row one from left to right: 1 a single small brass gear; 2 two linked gears on a little plate; 3 a wind-up key; 4 a small wind-up bird. Row two from left to right: 5 a tin frog with a key on its back; 6 a round-bodied toy robot; 7 a toy steam train engine; 8 a splendid music box with a tiny turning carousel on top.",
+   "cut": true
+  },
+  "items-cloth": {
+   "prompt": "A sheet of exactly eight separate soft fabric craft and plush toy items for a merge game, arranged in 2 rows of 4 with equal cells, each item centred in its cell with wide clear gaps, same viewing angle, each clearly bigger, richer and different in silhouette from the one before. Row one from left to right: 1 a single coral shirt button with four holes; 2 a mint thread spool with a needle; 3 a folded square of striped yellow and cream cloth; 4 a small stuffed heart cushion with stitches. Row two from left to right: 5 a pair of tiny knitted mittens tied with a ribbon; 6 a plush bunny; 7 a plush bear wearing a sailor scarf; 8 a big plush whale with a little crown and patchwork belly.",
+   "cut": true
+  },
+  "items-shell": {
+   "prompt": "A sheet of exactly eight separate seashell craft items for a merge game, arranged in 2 rows of 4 with equal cells, each item centred in its cell with wide clear gaps, same viewing angle, each clearly bigger, richer and different in silhouette from the one before. Row one from left to right: 1 one small pink scallop shell; 2 a cream spiral conch; 3 a coral-orange starfish; 4 a bracelet of small pearls and shells. Row two from left to right: 5 a hand mirror framed with shells; 6 a wind chime of hanging shells and driftwood; 7 a small treasure box covered with shells and pearls; 8 a splendid shell crown with a large glowing pearl on a mint cushion.",
+   "cut": true
+  },
+  "sources": {
+   "prompt": "A sheet of exactly nine separate item containers for a merge game, 3 rows of 3 with equal cells, each centred with wide clear gaps, same viewing angle. In each row the container gets bigger and richer from left to right. Row one, toolboxes: a small plain coral toolbox with a latch; a larger coral toolbox with an open tray showing brass gears; a grand coral tool chest with drawers, gold corners and a wind-up key on top. Row two, sewing baskets: a small wicker basket with one yarn ball; a larger wicker basket with yarn, cloth and a mint ribbon; a grand sewing cabinet with yarn, ribbons and gold trim. Row three, beach buckets: a small sky-blue bucket with sand and one shell; a larger blue and cream bucket with shells, a starfish and a little spade; a grand gold-rimmed treasure bucket overflowing with shells and pearls.",
+   "cut": true
+  },
+  "building-boat": {
+   "prompt": "A sheet of exactly six pictures of the same small seaside building for a restoration game, 2 rows of 3 with equal cells, wide clear gaps, all six at the same size, the same three-quarter view from slightly above and the same footprint, standing on nothing. The building is an ice-cream stand built from a small wooden boat, with a serving hatch in the hull, a striped awning and a giant ice-cream cone on top. Row one from left to right: 1 ruined: broken planks, hatch boarded up, torn grey awning, no ice-cream cone; 2 half repaired: new planks on the hull, hatch open, wooden scaffolding on one side, no cone yet; 3 repaired but plain: clean cream hull, plain awning, simple cone. Row two from left to right, three finished festive decorations of the repaired building, equally splendid: 4 in coral red and cream with bunting flags; 5 in mint green and white with flowers and plants; 6 in sunny yellow and sky blue with stars and little lanterns.",
+   "cut": true
+  },
+  "building-shop": {
+   "prompt": "A sheet of exactly six pictures of the same small seaside building for a restoration game, 2 rows of 3 with equal cells, wide clear gaps, all six at the same size, the same three-quarter view from slightly above and the same footprint, standing on nothing. The building is a toy repair shop with a rounded roof, one round window, a shop window with gears and a yellow door; there is a small empty brass socket on the roof top and no key. Row one from left to right: 1 ruined: holes in the roof, broken shop window, door hanging loose, faded paint; 2 half repaired: new roof planks, scaffolding on one side, new glass; 3 repaired but plain: clean mint walls, plain roof, tidy window. Row two from left to right, three finished festive decorations of the repaired building, equally splendid: 4 in coral red and cream with bunting flags; 5 in mint green and white with flowers and plants; 6 in sunny yellow and sky blue with stars and little lanterns.",
+   "cut": true
+  },
+  "building-lighthouse": {
+   "prompt": "A sheet of exactly six pictures of the same small seaside building for a restoration game, 2 rows of 3 with equal cells, wide clear gaps, all six at the same size, the same three-quarter view from slightly above and the same footprint, standing on nothing. The building is a short stubby lighthouse with a round lamp room, a balcony with a railing and an arched door. Row one from left to right: 1 ruined: cracked walls, broken lamp room glass, missing railing, moss; 2 half repaired: patched walls, new railing, wooden scaffolding, lamp still dark; 3 repaired but plain: clean cream tower, plain cap, lamp with glass. Row two from left to right, three finished festive decorations of the repaired building, equally splendid: 4 in coral red and cream with bunting flags; 5 in mint green and white with flowers and plants; 6 in sunny yellow and sky blue with stars and little lanterns.",
+   "cut": true
+  },
+  "building-carousel": {
+   "prompt": "A sheet of exactly six pictures of the same small seaside building for a restoration game, 2 rows of 3 with equal cells, wide clear gaps, all six at the same size, the same three-quarter view from slightly above and the same footprint, standing on nothing. The building is an empty round carousel without any animals: a round platform, a thick centre column, four thin golden poles at the rim and a pointed canopy; the space between the column and the poles is open and shows the plain background colour through it. Row one from left to right: 1 ruined: torn canopy, bent poles, broken boards, faded paint; 2 half repaired: new boards and straight poles, canopy half covered with new cloth, a ladder leaning on it; 3 repaired but plain: clean plain canopy and platform. Row two from left to right, three finished festive decorations of the repaired building, equally splendid: 4 in coral red and cream with bunting flags; 5 in mint green and white with flowers and plants; 6 in sunny yellow and sky blue with stars and little lanterns.",
+   "cut": true
+  },
+  "parts": {
+   "prompt": "A sheet of exactly twelve separate small objects for a seaside game, 3 rows of 4 with equal cells, each centred with wide clear gaps, side view. Row one, carousel animals each on a short golden pole, all facing right: a cream horse with a coral saddle; a sky-blue elephant; a mint sea turtle; a yellow duck. Row two: a big golden wind-up key standing upright; a white seagull gliding with spread wings, facing right; a small toy sailing boat with a coral sail, facing right; a red and cream striped buoy. Row three: a closed wooden gift chest with a mint ribbon; the same gift chest open and glowing with gold; a small plate with a cream-filled bun; a wooden sign post with a blank cream board.",
+   "cut": true
+  },
+  "sand": {
+   "prompt": "A sheet of exactly six separate square-ish sand covers for the cells of a puzzle board, 2 rows of 3 with equal cells, wide clear gaps, seen from the front: soft mounds of golden beach sand with rounded corners filling most of a square. 1 smooth sand with one pebble; 2 sand with a small buried shell edge; 3 sand with a starfish print; 4 sand with a little seaweed; 5 sand with ripples; 6 sand with a small blank wooden peg.",
+   "cut": true
+  },
+  "bg-pier": {
+   "prompt": "Portrait 9:16 full-screen background for a mobile game: an empty winding wooden pier in shallow turquoise water on a sunny morning, seen from a raised three-quarter view, with four wide empty round wooden platforms for buildings: one at the back left at one quarter of the height, one at the right at two fifths of the height, one at the left at three fifths of the height, one at the right at three quarters of the height, linked by a curving boardwalk with rope railings and bunting. The platforms are completely empty and evenly lit. Sky with soft clouds in the top sixth, sandy beach with shells and a starfish in the bottom eighth. No buildings, no people, no boats, no buoys."
+  },
+  "bg-shop": {
+   "prompt": "Portrait 9:16 full-screen background for a mobile puzzle game: the inside of a cozy seaside toy repair shop. The top third shows a wide open window with a striped coral awning looking out on a bright blue sea, shelves with small toys, a life ring and hanging plants at the far left and right, and a long wooden counter across the full width. Everything below the counter is a plain calm mint-green wooden panel wall with very low contrast, almost empty, because a puzzle board covers it. No people, no interface, no grid."
+  },
+  "bg-title": {
+   "prompt": "Portrait 9:16 title background for a mobile game: a sunny beach at low tide, gentle foamy waves have washed up old wind-up toys half buried in sand: a tin robot, a toy train, a plush bear drying on driftwood, gears and shells; far behind, a small wooden pier with a lighthouse and a carousel. Large calm bright sky in the upper third for a logo, calm smooth sand in the lower quarter. No people."
+  },
+  "logo-zh": {
+   "prompt": "Game title logo made of the five Chinese characters 浪花玩具铺 in one gently arched row, chunky rounded clay letters in coral and cream with a sky-blue outline and soft shine, a curling foam wave under them and a small golden wind-up key at the right. Exactly these five characters, correctly written, and nothing else.",
+   "cut": true,
+   "letters": true
+  },
+  "logo-en": {
+   "prompt": "Game title logo made of the two words Tide Toys in one gently arched row, chunky rounded clay letters in coral and cream with a sky-blue outline and soft shine, a curling foam wave under them and a small golden wind-up key at the right. Exactly these two words, correctly spelled, and nothing else.",
+   "cut": true,
+   "letters": true
+  },
+  "customers": {
+   "prompt": "A sheet of exactly four separate customer characters for a seaside toy shop game, waist-up, front view, arranged in 2 rows of 2 with equal cells and clear gaps: an elderly fisherman with a cream beard and a coral knitted hat; a cheerful girl of about eight in a mint raincoat holding a paper boat; a short round-faced postwoman with a short neck, chubby cheeks, short curly hair, a sky-blue uniform cap and jacket and a satchel; a plump baker with a white apron and a moustache. Friendly expressive faces with simple small eyes, everyone fully clothed. All four have the same chunky toy-like proportions: big heads, short necks, broad round bodies.",
+   "cut": true
+  },
+  "keeper": {
+   "prompt": "A sheet of exactly two pictures of the same character, side by side with a clear gap, waist-up, front view: a friendly young toy repairer with short dark hair, round goggles pushed up on the forehead, a cream shirt, a coral canvas apron with a small wrench in the pocket and rolled-up sleeves, chunky toy-like proportions with a big head and a short neck. Left: smiling and pointing to the side with one open hand. Right: overjoyed with both arms raised. Fully clothed.",
+   "cut": true
+  },
+  "icons-a": {
+   "prompt": "A sheet of exactly sixteen separate chunky clay game icons, 4 rows of 4 with equal cells, each centred with wide clear gaps, front view, simple and readable when tiny. Row one: a yellow lightning bolt; a gold coin with a shell relief; a golden star; a small house. Row two: a hammer crossed with a wrench; a woven basket; a clipboard with tick marks; a grey-blue cog wheel. Row three: a green tick mark; a coral X cross; a padlock; a pocket clock. Row four: a wrapped gift box; an open book; a music note; a globe.",
+   "cut": true
+  },
+  "icons-b": {
+   "prompt": "A sheet of exactly nine separate chunky clay game icons, 3 rows of 3 with equal cells, each centred with wide clear gaps, front view, simple and readable when tiny. Row one: a loudspeaker with sound waves; a stack of gold coins; a cloth money bag with a coin. Row two: a coral ribbon rosette medal with a star; a pointing hand with one finger, wearing a cream glove, pointing up and slightly left; a curved arrow. Row three: a light bulb; a pink heart; a small checkered finish flag.",
+   "cut": true
+  },
+  "fx": {
+   "prompt": "A sheet of exactly nine separate game effects, 3 rows of 3 with equal cells, each centred with wide empty gaps. Row one: a round star burst with many thick rounded rays; a thin soft glowing ring like a shock wave; a chunky four-pointed sparkle. Row two: a ring of puffy cartoon dust clouds seen from above, hollow in the middle; a single round puff of smoke; a splash of flying sand grains and small lumps in all directions. Row three: a comet-like streak pointing right with a bright head; a crown-shaped water splash seen from the side; a cluster of small twinkling stars.",
+   "light": true
+  },
+  "items-extra": {
+   "prompt": "A sheet of exactly six separate items for a merge game, 2 rows of 3 with equal cells, each centred with wide clear gaps, same viewing angle, getting bigger and richer from left to right. Row one, snacks: 1 a single round butter biscuit with a star pattern; 2 a cream-filled bun on a small plate; 3 a three-layer strawberry cake on a cream cake stand. Row two, coins: 1 three gold coins with a shell relief; 2 a tall stack of gold coins; 3 a cream cloth sack overflowing with gold coins.",
+   "cut": true
+  }
+ }
+}

@@ -1,0 +1,6 @@
+[
+  {"id": "boat", "level": 1, "stages": [{"cost": 20, "xp": 6, "income": 2, "gifts": ["toolbox1"]}, {"cost": 80, "xp": 9, "income": 2, "gifts": ["basket1"]}, {"cost": 140, "xp": 12, "income": 3, "gifts": ["snack1", "coin1"]}], "styles": ["coral", "mint", "sunny"]},
+  {"id": "shop", "level": 3, "stages": [{"cost": 180, "xp": 15, "income": 3, "gifts": ["bucket1"]}, {"cost": 230, "xp": 18, "income": 3, "gifts": ["basket1"]}, {"cost": 280, "xp": 21, "income": 4, "gifts": ["snack2"]}], "styles": ["coral", "mint", "sunny"]},
+  {"id": "lighthouse", "level": 5, "stages": [{"cost": 330, "xp": 24, "income": 4, "gifts": ["bucket1", "coin1"]}, {"cost": 370, "xp": 27, "income": 5, "gifts": ["toolbox2"]}, {"cost": 420, "xp": 30, "income": 5, "gifts": ["snack2", "shell5"]}], "styles": ["coral", "mint", "sunny"]},
+  {"id": "carousel", "level": 7, "stages": [{"cost": 460, "xp": 33, "income": 6, "gifts": ["basket2", "cloth5"]}, {"cost": 520, "xp": 36, "income": 6, "gifts": ["bucket2", "gear6"]}, {"cost": 650, "xp": 39, "income": 8, "gifts": ["snack3", "coin3"]}], "styles": ["coral", "mint", "sunny"]}
+]

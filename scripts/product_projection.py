@@ -31,8 +31,8 @@ def included(name, *, bundle_runtime=False):
     if name == 'scripts/sync_skill.py':
         return True
     return not (internal_source(name) or name.endswith('.gitignore') or
-                # The complete sample game is several megabytes of pictures; links to it point to the repository.
-                name.startswith(('.github/', 'scripts/', 'website/', 'examples/firefly-ferry/')) or
+                # The complete sample games are several megabytes of pictures; links to them point to the repository.
+                name.startswith(('.github/', 'scripts/', 'website/', 'examples/firefly-ferry/', 'examples/tide-toys/')) or
                 name.startswith('tests/') and not name.startswith('tests/unity/'))
 
 
