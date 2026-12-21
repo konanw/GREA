@@ -52,8 +52,14 @@ def play(way, check, kills):
 def test_a_save_survives_and_goes_on_after_recover():
     from dotnet_sdk import require_sdk
     require_sdk()
-    for found, _, _, recovered, again in play('beside', 'start', 12):
-        assert (found, recovered, again) == ('whole', 'whole', 'saves')
+    for found, _, says, recovered, again in play('beside', 'start', 12):
+        # Windows replaces a file in two steps: the save becomes the backup, then the new file takes its name.
+        # Between them the save is missing, and the complete new one lies beside it.
+        if sys.platform == 'win32' and found == 'missing':
+            assert says == 'pending-committed'
+        else:
+            assert found == 'whole'
+        assert (recovered, again) == ('whole', 'saves')
 
 
 if __name__ == '__main__':
