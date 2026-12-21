@@ -143,7 +143,7 @@ uv run grea build verify-payload-tree examples/cocos-shop outputs/shop/steps/02-
 ## 文档与反馈
 
 - [使用指南](docs/使用指南.md)：按任务查步骤
-- [专题](docs/专题/README.md)：从 Cocos 到 Unity、恢复 C# 代码、支付与补单，讲道理和取舍
+- [专题](docs/专题/README.md)：16 篇，讲道理和取舍，例如怎样确认转换对了、怎样测试、调难度和更新内容
 - [教程](docs/教程.md)：用《萤火渡口》从改一张表走到更新线上内容
 - [安装与平台](docs/安装与平台.md)：插件、离线使用、外部工具
 - [故障排查](docs/故障排查.md)：常见错误与处理

@@ -59,14 +59,22 @@
       "label": ["专题", "Topics"],
       "pages": [
         {"slug": "topics", "label": ["全部专题", "All topics"], "zh": "docs/专题/README.md", "en": "docs/en/topics/README.md"},
+        {"slug": "topics/taking-over-a-project", "label": ["接手旧项目", "Taking over a project"], "zh": "docs/专题/接手旧项目.md", "en": "docs/en/topics/taking-over-a-project.md"},
+        {"slug": "topics/recover-a-package", "label": ["还原一个安装包", "Recovering a package"], "zh": "docs/专题/还原一个安装包.md", "en": "docs/en/topics/recover-a-package.md"},
         {"slug": "topics/cocos-to-unity", "label": ["从 Cocos 到 Unity", "From Cocos to Unity"], "zh": "docs/专题/从Cocos到Unity.md", "en": "docs/en/topics/cocos-to-unity.md"},
         {"slug": "topics/code-recovery", "label": ["恢复 C# 代码", "Recovering C# code"], "zh": "docs/专题/恢复CSharp代码.md", "en": "docs/en/topics/code-recovery.md"},
-        {"slug": "topics/recover-a-package", "label": ["还原一个安装包", "Recovering a package"], "zh": "docs/专题/还原一个安装包.md", "en": "docs/en/topics/recover-a-package.md"},
-        {"slug": "topics/payment", "label": ["支付与补单", "Payments"], "zh": "docs/专题/支付与补单.md", "en": "docs/en/topics/payment.md"},
         {"slug": "topics/verify-a-conversion", "label": ["确认转换结果", "Verifying a conversion"], "zh": "docs/专题/确认转换结果.md", "en": "docs/en/topics/verify-a-conversion.md"},
+        {"slug": "topics/animation-and-effects", "label": ["骨骼动画和特效", "Animation and effects"], "zh": "docs/专题/骨骼动画和特效.md", "en": "docs/en/topics/animation-and-effects.md"},
+        {"slug": "topics/reskinning", "label": ["换皮", "Reskinning"], "zh": "docs/专题/换皮.md", "en": "docs/en/topics/reskinning.md"},
+        {"slug": "topics/layers", "label": ["大工程分层", "Layers"], "zh": "docs/专题/大工程分层.md", "en": "docs/en/topics/layers.md"},
+        {"slug": "topics/shared-tables", "label": ["配置表两端共用", "Shared tables"], "zh": "docs/专题/配置表两端共用.md", "en": "docs/en/topics/shared-tables.md"},
+        {"slug": "topics/saves", "label": ["存档", "Saves"], "zh": "docs/专题/存档不丢能升级能同步.md", "en": "docs/en/topics/saves.md"},
+        {"slug": "topics/tuning-by-simulation", "label": ["用模拟调难度", "Tuning by simulation"], "zh": "docs/专题/用模拟调难度.md", "en": "docs/en/topics/tuning-by-simulation.md"},
         {"slug": "topics/background-testing", "label": ["后台自动测试", "Background testing"], "zh": "docs/专题/不占用鼠标的自动测试.md", "en": "docs/en/topics/background-testing.md"},
+        {"slug": "topics/first-download", "label": ["小游戏首包和加载", "First download"], "zh": "docs/专题/小游戏首包和加载.md", "en": "docs/en/topics/first-download.md"},
         {"slug": "topics/content-updates", "label": ["不发包更新内容", "Content updates"], "zh": "docs/专题/不发包更新内容.md", "en": "docs/en/topics/content-updates.md"},
-        {"slug": "topics/saves", "label": ["存档", "Saves"], "zh": "docs/专题/存档不丢能升级能同步.md", "en": "docs/en/topics/saves.md"}
+        {"slug": "topics/payment", "label": ["支付与补单", "Payments"], "zh": "docs/专题/支付与补单.md", "en": "docs/en/topics/payment.md"},
+        {"slug": "topics/exactly-once", "label": ["请求只生效一次", "Requests that count once"], "zh": "docs/专题/一次请求只生效一次.md", "en": "docs/en/topics/exactly-once.md"}
       ]
     },
     {"label": ["命令参考", "Command reference"], "commands": true},
