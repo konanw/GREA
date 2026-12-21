@@ -194,6 +194,9 @@ def main():
         folder, _, title = name.rpartition('/')
         save(folder or 'Shapes', title + '.png', image)
 
+    for name in ('coin', 'pearl'):  # They also fly about, and all effects come from one sheet.
+        save('Fx', name + '.png', scaled(Image.open(IMAGES / 'Icons' / f'{name}.png').convert('RGBA'), 64))
+
     book = ROOT / 'scripts/self-made-images.json'
     pinned = {key: value for key, value in json.loads(book.read_text(encoding='utf-8')).items() if args.only or not (key.startswith('examples/firefly-ferry/') and '/Images/' in key)}
     pinned.update((path.relative_to(ROOT).as_posix(), hashlib.sha256(path.read_bytes()).hexdigest()) for path in written)

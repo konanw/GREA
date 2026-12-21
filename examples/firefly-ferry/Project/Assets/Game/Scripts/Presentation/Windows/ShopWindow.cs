@@ -42,7 +42,7 @@ namespace Ferry.Presentation
                 var item = one.goods; cell.SetReward(App, item.Rewards[0]); cell.title.text = item.Rewards[0].Kind == RewardKind.tokens ? App.RewardName(item.Rewards[0]) : App.T("goods." + item.Id);
                 bool pearls = item.Pearls > 0, left = one.left > 0; cell.stars[0].sprite = App.Content.Picture(pearls ? "Icons/pearl" : "Icons/coin"); cell.stars[0].gameObject.SetActive(left);
                 cell.actionText.text = left ? (pearls ? item.Pearls : item.Coins).ToString() : App.T("shop.soldout"); cell.action.interactable = left; cell.detail.text = App.T("shop.left", one.left);
-                Command(cell.action, () => App.Session.Buy(item.Id), () => Motion.Bump(cell.picture.rectTransform, 1.25f), "coins");
+                Command(cell.action, () => App.Session.Buy(item.Id), () => { Motion.Bump(cell.picture.rectTransform, 1.25f); App.Shine.Loot(cell.picture.rectTransform, false, .7f); }, "coins");
             });
         }
 

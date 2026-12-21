@@ -14,7 +14,7 @@ uv run python examples/firefly-ferry/create.py --output outputs/firefly-ferry
 
 用 Unity 打开 `outputs/firefly-ferry`，打开场景 `Assets/Game/Scenes/Main.unity`，把 Game 视图设为 750×1334，点播放。
 
-这个目录里的 `Project/` 缺少两样东西，所以不能直接打开：框架包只保存在 `tools/unity/framework`，声音由 [`sound.py`](sound.py) 计算得出。`create.py` 把它们补齐，不联网，也不改动本目录。
+这个目录里的 `Project/` 缺少框架包，所以不能直接打开；框架包只保存在 `tools/unity/framework`。`create.py` 把它补齐，不联网，也不改动本目录。
 
 这样得到的是单机版。加上 `--online` 得到联网版，多两项能力：不重新发包就更新内容，以及连接服务端。它要下载 YooAsset 和 protobuf 运行库，Unity 第一次打开时也要联网。两种版本的玩法、界面和存档相同。
 
@@ -160,7 +160,7 @@ uv run grea build release-smoke --build outputs/ferry-apk --device emulator-5554
 ## 素材
 
 - **图片**由 Codex 按 [`art/prompts.json`](art/prompts.json) 里的文字生成，没有输入任何参考图；[`art/cut.py`](art/cut.py) 负责抠图、切分和缩放，并绘制光效和进度条。
-- **声音**由 [`sound.py`](sound.py) 计算，不含采样。现在的音效和配乐只是临时版，效果较粗糙，计划整体替换。
+- **声音**是 AI 按文字提示生成的：3 段可以循环的配乐和 41 个音效文件，经过剪辑、混音和响度统一，共约 3.4 MB。常响的音效有两三个版本，轮流播放。技能音效的最强点与画面的命中时刻对齐。
 - **字体**是思源黑体（Noto Sans SC）的子集，两种字重，按要求改名为 Ferry Sans，许可为 [SIL Open Font License 1.1](Project/Assets/Game/Content/Fonts/OFL.txt)。
 
 其余代码和内容采用仓库的 MIT 许可。

@@ -101,7 +101,8 @@ namespace Ferry
             platform = test = new TestChannel(simulated, platform);
 #endif
             var overlay = Instantiate(source.Window("Overlay"), overLayer).GetComponent<Overlay>();
-            var app = new App { Content = source, Platform = platform, Sounds = new Sounds(source), Toast = overlay.toast, Guide = overlay.guide, Version = Application.version };
+            var app = new App { Content = source, Platform = platform, Sounds = new Sounds(source), Toast = overlay.toast, Guide = overlay.guide, Shine = overlay.shine, Version = Application.version };
+            overlay.shine.Begin(source);
             app.Session = new GameSession(tables, saves, new SystemClock(), PlayerStore.Copy);
             var orders = new KeyValueStore(Saved("orders"));
             var store = new Store(app.Session, platform, orders, test != null);

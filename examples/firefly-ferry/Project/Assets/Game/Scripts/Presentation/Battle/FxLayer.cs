@@ -9,7 +9,7 @@ namespace Ferry.Presentation
     public enum Fx
     {
         Arrow, Burst, Chevron, Column, Comet, Crack, CrownSmall, CrownTall, Curl, Dot, Drops, Eye, Firefly, Flame, Flash, Foam, Glow, Leaf, Lotus, MistRing, Net, Puff1, Puff2, Puff3, Puff4,
-        Ray, Ring, Scrap, Seal, Shock, Shreds, Slash, Spark, Sparks, Splinter, Spray, Stone, Swirl, Vortex, Wave, Waves, Wisp,
+        Ray, Ring, Scrap, Seal, Shock, Shreds, Slash, Spark, Sparks, Splinter, Spray, Stone, Swirl, Vortex, Wave, Waves, Wisp, Coin, Pearl,
     }
 
     // One moving picture of an effect. Everything is in the canvas' units and in seconds.
@@ -30,11 +30,11 @@ namespace Ferry.Presentation
     // Draws up to Most pictures as one mesh with one material. No objects are made and nothing is allocated while a battle runs.
     public sealed class FxLayer : MaskableGraphic
     {
-        public const int Most = 360;
+        public const int Most = 560;
         static readonly string[] Names =
         {
             "arrow", "burst", "chevron", "column", "comet", "crack", "crown-small", "crown-tall", "curl", "dot", "drops", "eye", "firefly", "flame", "flash", "foam", "glow", "leaf", "lotus", "mist-ring", "net", "puff-1", "puff-2", "puff-3", "puff-4",
-            "ray", "ring", "scrap", "seal", "shock", "shreds", "slash", "spark", "sparks", "splinter", "spray", "stone", "swirl", "vortex", "wave", "waves", "wisp",
+            "ray", "ring", "scrap", "seal", "shock", "shreds", "slash", "spark", "sparks", "splinter", "spray", "stone", "swirl", "vortex", "wave", "waves", "wisp", "coin", "pearl",
         };
 
         struct Look { public Vector4 Uv; public Vector2 Shape; }   // Shape: width and height where the longer side is 1.
@@ -42,6 +42,7 @@ namespace Ferry.Presentation
         Look[] looks; Texture sheet; int count;
 
         public int Count => count;
+        public Spark this[int place] => sparks[place];
         public override Texture mainTexture => sheet ? sheet : base.mainTexture;
 
         public void Begin(IContent content)
@@ -72,6 +73,18 @@ namespace Ferry.Presentation
             return ref sparks[place];
         }
 
+        // The same, on its way to a place where it ends. bend: how far the way swings out to the side.
+        public ref Spark Fly(Fx picture, Vector2 from, Vector2 to, float seconds, float bend, float sizeFrom, float sizeTo, Color color, float wait = 0)
+        {
+            var way = to - from; var side = new Vector2(-way.y, way.x).normalized * bend;
+            ref var one = ref Add(picture, from, seconds, sizeFrom, sizeTo, color, wait);
+            one.Speed = (way + side * 4) / seconds; one.Pull = side * (-8 / (seconds * seconds)); one.Along = true; one.Quick = false; one.FadeIn = .05f; one.FadeOut = .12f;
+            return ref one;
+        }
+
+        // Too much is on the screen to add what is only pretty.
+        public bool Crowded => count > Most * 6 / 10;
+
         public void Clear() { count = 0; SetVerticesDirty(); }
 
         public void Advance(float seconds)
@@ -85,8 +98,8 @@ namespace Ferry.Presentation
                 if (one.Age >= one.Life) continue;
                 if (one.Age > 0)
                 {
-                    one.Speed += one.Pull * seconds; one.Speed *= Mathf.Exp(-one.Drag * seconds);
-                    one.At += one.Speed * seconds; one.Angle += one.Spin * seconds;
+                    one.At += one.Speed * seconds + one.Pull * (.5f * seconds * seconds);
+                    one.Speed += one.Pull * seconds; one.Speed *= Mathf.Exp(-one.Drag * seconds); one.Angle += one.Spin * seconds;
                 }
                 if (kept != i) sparks[kept] = one;
                 kept++;

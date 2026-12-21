@@ -14,9 +14,9 @@ namespace Ferry.Presentation
         protected override void Build()
         {
             Bind(back, Close); Bind(partsTab, () => { gear = false; Refresh(); }); Bind(gearTab, () => { gear = true; Refresh(); }); pieces = new Copies<UiCell>(piece);
-            for (int i = 0; i < parts.Length; i++) { var id = (PartId)i; var cell = parts[i]; Command(cell.action, () => App.Session.RaisePart(id), () => { Motion.Bump(cell.picture.rectTransform, 1.3f); Tip(); }); }
+            for (int i = 0; i < parts.Length; i++) { var id = (PartId)i; var cell = parts[i]; Command(cell.action, () => App.Session.RaisePart(id), () => { Motion.Bump(cell.picture.rectTransform, 1.3f); App.Shine.Raise(cell.picture.rectTransform, new Color(1, .75f, .3f)); Tip(); }); }
             for (int i = 0; i < slots.Length; i++) { var slot = (GearSlot)i; Bind(slots[i].button, () => { chosen = App.Session.Worn(slot) ?? chosen; Refresh(); }); }
-            Command(wear, () => App.Session.Wear(chosen), null, "shield"); Command(raise, () => App.Session.RaiseGear(chosen), () => Motion.Bump(detail.picture.rectTransform, 1.3f));
+            Command(wear, () => App.Session.Wear(chosen), () => App.Shine.Arrive(detail.picture.rectTransform, new Color(.55f, .8f, 1), 1), "shield"); Command(raise, () => App.Session.RaiseGear(chosen), () => { Motion.Bump(detail.picture.rectTransform, 1.3f); App.Shine.Raise(detail.picture.rectTransform, new Color(.45f, 1, .85f)); });
         }
 
         protected override void Opened() { App.Guide.Hide(); if (!App.Session.State.Seen("tip:dock")) App.Guide.Show(App.T("tip.upgrade"), (RectTransform)parts[0].action.transform, .87f); }

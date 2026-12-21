@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Make a Unity project of Firefly Ferry that can be opened at once: the sources of this folder, the framework package and the computed sounds.
+"""Make a Unity project of Firefly Ferry that can be opened at once: the sources of this folder and the framework package.
 
 With --online the game can also replace its content without a new app (YooAsset) and talk to a server (com.grea.server-client). That needs the network:
 once for the libraries, and again when Unity opens the project for the first time.
@@ -8,7 +8,6 @@ import argparse
 import json
 from pathlib import Path
 import shutil
-import subprocess
 import sys
 
 HERE = Path(__file__).resolve().parent
@@ -24,7 +23,6 @@ def create(output, tests=False, online=False):
         raise SystemExit('choose a folder outside the example')
     shutil.copytree(HERE / 'Project', output, ignore=shutil.ignore_patterns('Library', 'Temp', 'Logs', 'obj', 'UserSettings', '*.csproj', '*.sln', '.DS_Store'))
     shutil.copytree(ROOT / 'tools/unity/framework/packages' / FRAMEWORK, output / 'Packages' / FRAMEWORK)
-    subprocess.run([sys.executable, str(HERE / 'sound.py'), '--output', str(output / 'Assets/Game/Content/Audio')], check=True, stdout=subprocess.DEVNULL)
     if online:
         sys.path.insert(0, str(ROOT / 'src'))
         from grea.kernel import yooasset_pin

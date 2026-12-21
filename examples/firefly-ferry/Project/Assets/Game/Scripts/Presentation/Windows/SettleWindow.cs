@@ -24,7 +24,7 @@ namespace Ferry.Presentation
             var result = data.Result;
             if (!await App.Offers.Watch(AdId.settle) || !App.IsOpen(Id) || data.Result != result) return;
             if (!App.Try(() => App.Session.DoubleCoins(result))) return;
-            App.Sounds.Play("coins"); App.Toast.Show(App.T("ad.doubled")); Refresh(); Motion.Bump(coins.rectTransform, 1.3f);
+            App.Sounds.Play("coins"); App.Toast.Show(App.T("ad.doubled")); Refresh(); Motion.Bump(coins.rectTransform, 1.3f); App.Shine.Loot(coins.rectTransform);
         }
 
         async System.Threading.Tasks.Task Share()
@@ -37,13 +37,17 @@ namespace Ferry.Presentation
         {
             var result = data.Result; bool good = result.Won || result.Level == 0;
             App.Sounds.Play(good ? "victory" : "defeat");
+            Motion.Run(title, .42f, t => title.rectTransform.localScale = Vector3.one * Mathf.LerpUnclamped(1.9f, 1, Motion.Back(t)));
+            if (good) { App.Shine.Party(result.Stars == 3 || result.Best ? 2.6f : 1.6f); App.Shine.Loot(coins.rectTransform, false, .8f); CountUp(result.Coins); }
             for (int i = 0; i < stars.Length; i++)
             {
                 var star = stars[i]; bool lit = i < result.Stars; float wait = .35f + i * .28f; bool rung = false;
                 star.sprite = App.Content.Picture("Ui/star-off");
-                Motion.Run(star, wait + .3f, t => { float own = (t * (wait + .3f) - wait) / .3f; if (!lit || own < 0) return; if (!rung) { rung = true; star.sprite = App.Content.Picture("Ui/star"); App.Sounds.Play("star"); } star.rectTransform.localScale = Vector3.one * Mathf.Lerp(1.9f, 1, Motion.Out(own)); });
+                Motion.Run(star, wait + .3f, t => { float own = (t * (wait + .3f) - wait) / .3f; if (!lit || own < 0) return; if (!rung) { rung = true; star.sprite = App.Content.Picture("Ui/star"); App.Sounds.Play("star"); App.Shine.Star(star.rectTransform); } star.rectTransform.localScale = Vector3.one * Mathf.Lerp(1.9f, 1, Motion.Out(own)); });
             }
         }
+
+        void CountUp(long most) => Motion.Run(coins, .9f, t => coins.text = "+" + App.Number((long)(most * Motion.Out(t))));
 
         protected override void Refresh()
         {
