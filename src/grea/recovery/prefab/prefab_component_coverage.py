@@ -1107,7 +1107,7 @@ def _valid_control_retention(component: dict, row: dict, engine: str) -> bool:
             or actual.get('carrierLocalFileId')!=row.get('localFileId')):
         return False
     from grea.recovery.prefab.static.prefab_static_controls import verify
-    return not verify([binding], [actual], target='unity')
+    return not verify([binding], [actual])
 
 
 def _valid_progress_retention(component: dict, row: dict, engine: str) -> bool:

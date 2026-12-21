@@ -4,7 +4,7 @@ import math
 import unittest
 from pathlib import Path
 
-from grea.recovery.prefab.static.prefab_static_sort_readback import _check_block_input_events, _check_source_mask_identities, _check_text_sources, _empty_renderer_matches, verify, verify_creator
+from grea.recovery.prefab.static.prefab_static_sort_readback import _check_block_input_events, _check_source_mask_identities, _check_text_sources, _empty_renderer_matches, verify
 
 
 def slot_enumeration(source_id, rows):
@@ -42,27 +42,6 @@ CREATOR_MASK_CHECKS = (
     "transform", "worldMatrix", "uiContentSize",
     "uiAnchor", "opacity", "layer",
 )
-
-
-def creator_mask_row(source_id, native_id, node, mask_type=0, enabled=True, inverted=False, threshold=0.1):
-    return {"sourceId": source_id, "sourceNode": node, "sourceMaskType": mask_type,
-            "nativeMaskType": mask_type, "inverted": inverted, "enabled": enabled,
-            "alphaThreshold": threshold, "spriteFrameUuid": None,
-            "transformVerified": True, "opacityVerified": True, "verified": True,
-            "checks": {key: True for key in CREATOR_MASK_CHECKS},
-            "sourceMaskEnabled": enabled, "sourceMaskInverted": inverted, "sourceAlphaThreshold": threshold,
-            "expectedMaskEnabled": enabled, "expectedMaskType": mask_type,
-            "expectedInverted": inverted, "expectedAlphaThreshold": threshold, "expectedSpriteFrameUuid": None,
-            "sourceSpriteType": None, "sourceSpriteEnabled": None, "sourceSpriteFrameUuid": None,
-            "nativeSpriteType": None, "nativeSpriteEnabled": None, "nativeSpriteFrameExpectedUuid": None,
-            "sourceSpriteFingerprint": None, "nativeSpriteFingerprint": None,
-            "identitySourceId": source_id, "identityNativeId": native_id, "identityNativeMaskRefMatches": True,
-            "sourceLocalTransform": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1],
-            "nativeLocalTransform": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1],
-            "sourceWorldMatrix": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
-            "nativeWorldMatrix": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
-            "sourceSizeAnchor": [100, 50, 0.5, 0.5], "nativeSizeAnchor": [100, 50, 0.5, 0.5],
-            "sourceOpacityFactor": 1, "nativeOpacityFactor": 1, "sourceLayer": 0, "nativeLayer": 0}
 
 
 def initialized_slot_enumeration(saved):
@@ -945,134 +924,6 @@ class StaticSortReadbackTests(unittest.TestCase):
         binding["loadedInstance"].append(copy.deepcopy(binding["loadedInstance"][0]))
         self.assertTrue(any("loaded queue scope count differs" in row["message"] for row in verify(plan, result)))
 
-    def test_creator_verifies_persistent_and_initialized_source_sort_fields(self):
-        spec = {"rootScope": "root", "sourcePrefabId": "prefab-c", "prefabPath": "db://assets/A.prefab",
-                "sourceOriginalDrawEvents": [{"kind": "renderer", "node": "icon", "sourceComponentId": "sprite"}],
-                "sourceDrawEvents": [{"kind": "renderer", "node": "icon", "sourceComponentId": "sprite"}],
-                "sourceSortOrderFields": [{"sourceId": "order", "nativeId": "native-order", "node": "icon",
-                                            "sortOrder": 4, "enabled": False}],
-                "sourceSortRoots": [{"sourceId": "sortroot", "nativeId": "native-root", "node": "root", "enabled": True}],
-                "renderers": [{"sourceComponentId": "sprite", "node": "icon"}],
-                "masks": [{"sourceId": "mask-27", "nativeId": "native-mask-27", "node": "node-27",
-                           "maskType": 0, "enabled": True, "inverted": False, "alphaThreshold": 0.1,
-                           "spriteFrameUuid": None},
-                          {"sourceId": "mask-31", "nativeId": "native-mask-31", "node": "node-31",
-                           "maskType": 1, "enabled": True, "inverted": True, "alphaThreshold": 0.35,
-                           "spriteFrameUuid": None},
-                          {"sourceId": "mask-8", "nativeId": "native-mask-8", "node": "node-8",
-                           "maskType": 0, "enabled": True, "inverted": False, "alphaThreshold": 0.05,
-                           "spriteFrameUuid": None}],
-                "nonDrawRenderers": [], "sourceNonDrawRenderers": []}
-        plan = {"staticSortQueue": [spec], "sourcePrefabs": [{"sourceId": "prefab-c", "path": spec["prefabPath"]}]}
-        order = {"sourceId": "order", "expectedSourceId": "order", "nativeId": "native-order",
-                 "expectedNativeId": "native-order", "node": "icon", "sourceSortOrder": 4,
-                 "effectiveSourceSortOrder": 0, "enabledInSource": False, "renderedOnNode": False,
-                 "componentUuid": "component-uuid-order", "nativeClass": "GreaRecoveryStaticSortOrderField", "verified": True}
-        sortroot = {"sourceId": "sortroot", "expectedSourceId": "sortroot", "nativeId": "native-root",
-                    "expectedNativeId": "native-root", "node": "root", "enabledInSource": True,
-                    "componentUuid": "component-uuid-root", "nativeClass": "CreatorStaticSortRootField", "verified": True}
-        graphic = {"sourceComponentId": "sprite", "sourceNode": "icon", "sourceFingerprint": "fingerprint",
-                   "proxyFingerprint": "fingerprint", "originalLayer": 8, "proxyLayer": 8,
-                   "opacityVerified": True, "verified": True}
-        persistent = {"rootScope": "root", "presentationMode": "persistent", "verified": True,
-                      "sourceTreePreserved": True, "sourceFieldsPreserved": True, "sourceSortRootsPreserved": True,
-                      "sourceLayersPreserved": True, "drawSequenceVerified": True,
-                      "sourceQueueProjectionVerified": True,
-                      "sourceOriginalDrawEvents": copy.deepcopy(spec["sourceOriginalDrawEvents"]),
-                      "sourceNonDrawSourceMappings": [], "sourceNonDrawRenderers": [],
-                      "sourceSortOrderFields": [order], "sourceSortRoots": [sortroot], "graphics": [graphic],
-                      "masks": [creator_mask_row("mask-8", "native-mask-8", "node-8", mask_type=0, threshold=0.05),
-                                creator_mask_row("mask-27", "native-mask-27", "node-27", mask_type=0, threshold=0.1),
-                                creator_mask_row("mask-31", "native-mask-31", "node-31", mask_type=1,
-                                                 inverted=True, threshold=0.35)]}
-        initialized = copy.deepcopy(persistent)
-        initialized.update({"presentationMode": "initialized", "sourceSuppressed": True,
-                            "nestedProxyRootsDisabled": True})
-        result = {"sourcePrefabs": [{"sourceId": "prefab-c", "path": spec["prefabPath"],
-                                     "staticSortQueue": {"persistent": persistent, "initialized": initialized}}]}
-        self.assertEqual([], verify_creator(plan, result))
-        result["sourcePrefabs"][0]["staticSortQueue"]["initialized"]["masks"].reverse()
-        self.assertEqual([], verify_creator(plan, result))
-        persistent_masks = result["sourcePrefabs"][0]["staticSortQueue"]["persistent"]["masks"]
-        persistent_masks[0] = copy.deepcopy(persistent_masks[1])
-        self.assertTrue(any("mask source ID mapping" in row["message"] or "mask readback IDs" in row["message"]
-                            for row in verify_creator(plan, result)))
-        result["sourcePrefabs"][0]["staticSortQueue"]["persistent"]["masks"] = [
-            creator_mask_row("mask-27", "native-mask-27", "node-27", mask_type=0, threshold=0.1),
-            creator_mask_row("mask-31", "native-mask-31", "node-31", mask_type=1, inverted=True, threshold=0.35),
-            creator_mask_row("mask-8", "native-mask-8", "node-8", mask_type=0, threshold=0.05)]
-        result["sourcePrefabs"][0]["staticSortQueue"]["initialized"]["masks"].pop()
-        self.assertTrue(any("mask evidence count differs" in row["message"] for row in verify_creator(plan, result)))
-        result["sourcePrefabs"][0]["staticSortQueue"]["initialized"]["masks"] = copy.deepcopy(
-            result["sourcePrefabs"][0]["staticSortQueue"]["persistent"]["masks"])
-        result["sourcePrefabs"][0]["staticSortQueue"]["persistent"]["masks"][0]["checks"]["alphaThreshold"] = False
-        self.assertTrue(any("mask typed evidence differs" in row["message"] for row in verify_creator(plan, result)))
-        result["sourcePrefabs"][0]["staticSortQueue"]["persistent"]["masks"][0]["checks"]["alphaThreshold"] = True
-        result["sourcePrefabs"][0]["staticSortQueue"]["persistent"]["sourceSortOrderFields"][0]["componentUuid"] = ""
-        self.assertTrue(any("SortOrder typed field differs" in row["message"] for row in verify_creator(plan, result)))
-
-    def test_creator_projection_validates_original_empty_graphics_event_and_mapping(self):
-        import hashlib
-        raw = {"__type__": "cc.Graphics", "_materials": [{"__uuid__": "source-material"}]}
-        fields_json = '{"__type__":"cc.Graphics","_materials":[{"__uuid__":"source-material"}]}'
-        fields_sha = hashlib.sha256(fields_json.encode("utf-8")).hexdigest()
-        event = {"kind": "renderer", "node": "graphics-node", "sourceComponentId": "graphics-source"}
-        spec = {"rootScope": "root", "sourcePrefabId": "prefab-g", "prefabPath": "db://assets/G.prefab",
-                "sourceOriginalDrawEvents": [event], "sourceDrawEvents": [], "renderers": [],
-                "sourceSortOrderFields": [], "sourceSortRoots": [], "masks": [],
-                "sourceNodeActive": {"graphics-node": True},
-                "nonDrawRenderers": [{"sourceId": "graphics-source", "nativeId": "native-graphics", "node": "graphics-node",
-                    "sourceType": "cc.Graphics", "expectedNativeType": "Graphics", "sourceEnabled": True,
-                    "sourceActive": True, "sourceFields": raw, "sourceFieldsJson": fields_json,
-                    "sourceFieldsSha256": fields_sha, "sourceSpriteFrameUuid": None, "sourceText": None,
-                    "sourceNeedsSpriteBinding": False,
-                    "nativeTextExpectation": None, "sourceTextEmpty": False, "sourceFontId": None,
-                    "creatorMarkup": None, "nativeFontAssetId": None, "nativeFallbackAssetIds": [],
-                    "targetSystemFontFamily": None, "noDrawReason": "empty-command-stream",
-                    "nativeEnabledExpected": False, "initialCommandStreamEmpty": True,
-                    "sourceDrawingCommands": "not-serialized-empty-in-fixed-state", "sourceMaterialIds": ["source-material"]}],
-                "sourceNonDrawRenderers": [{"sourceComponentId": "graphics-source", "node": "graphics-node",
-                    "disposition": "source-render-event", "sourceEventIndex": 0,
-                    "noDrawReason": "empty-command-stream"}]}
-        native = {"sourceId": "graphics-source", "nativeId": "native-graphics", "node": "graphics-node",
-            "sourceType": "cc.Graphics", "expectedNativeType": "Graphics", "actualNativeType": "Graphics",
-            "componentUuid": "component-uuid-graphics", "sourceEnabled": True, "sourceActive": True,
-            "componentEnabled": False, "nativeEnabledExpected": False, "nodeActive": True, "effectiveActive": True,
-            "sourceFieldsJson": fields_json, "sourceFieldsSha256": fields_sha,
-            "sourceSpriteFrameUuid": None, "nativeSpriteFrameUuid": None, "sourceText": None,
-            "sourceNeedsSpriteBinding": False,
-            "actualText": None, "sourceFontId": None, "nativeFontAssetId": None, "nativeFallbackAssetIds": [],
-            "targetSystemFontFamily": None, "creatorMarkup": None, "noDrawReason": "empty-command-stream",
-            "sourceTextEmpty": False, "nativeTextExpectation": None, "initialCommandStreamEmpty": True,
-            "sourceDrawingCommands": "not-serialized-empty-in-fixed-state", "sourceMaterialIds": ["source-material"],
-            "graphicsPathCount": 0, "nativeMaterialUuid": "f0416e68-0200-4b77-a926-4f9d16e494da",
-            "nativeEffectUuid": "1c02ae6f-4492-4915-b8f8-7492a3b1e4cd", "nativeMaterialVerified": True,
-            "verified": True}
-        persistent = {"rootScope": "root", "presentationMode": "persistent", "verified": True,
-                      "sourceTreePreserved": True, "sourceFieldsPreserved": True, "sourceSortRootsPreserved": True,
-                      "sourceLayersPreserved": True, "drawSequenceVerified": True,
-                      "sourceQueueProjectionVerified": True, "sourceOriginalDrawEvents": [copy.deepcopy(event)],
-                      "sourceNonDrawSourceMappings": [{**copy.deepcopy(spec["sourceNonDrawRenderers"][0]), "verified": True}],
-                      "sourceNonDrawRenderers": [copy.deepcopy(native)], "sourceSortOrderFields": [],
-                      "sourceSortRoots": [], "graphics": [], "masks": []}
-        initialized = copy.deepcopy(persistent)
-        initialized.update({"presentationMode": "initialized", "sourceSuppressed": True,
-                            "nestedProxyRootsDisabled": True})
-        plan = {"staticSortQueue": [spec], "sourcePrefabs": [{"sourceId": "prefab-g", "path": spec["prefabPath"]}]}
-        result = {"sourcePrefabs": [{"sourceId": "prefab-g", "path": spec["prefabPath"],
-                                     "staticSortQueue": {"persistent": persistent, "initialized": initialized}}]}
-        self.assertEqual([], verify_creator(plan, result))
-        persistent["sourceNonDrawSourceMappings"][0]["sourceEventIndex"] = 4
-        self.assertTrue(any("index/node/reason differs" in row["message"] for row in verify_creator(plan, result)))
-        persistent["sourceNonDrawSourceMappings"][0]["sourceEventIndex"] = 0
-        persistent["sourceNonDrawSourceMappings"].append(copy.deepcopy(persistent["sourceNonDrawSourceMappings"][0]))
-        self.assertTrue(any("mapping count differs" in row["message"] or "duplicates source ID" in row["message"]
-                            for row in verify_creator(plan, result)))
-        persistent["sourceNonDrawSourceMappings"] = [copy.deepcopy(spec["sourceNonDrawRenderers"][0] | {"verified": True})]
-        persistent["sourceNonDrawRenderers"] = []
-        self.assertTrue(any("native non-draw renderer source IDs differ" in row["message"]
-                            for row in verify_creator(plan, result)))
-
     def test_spine_empty_owner_delegation_requires_typed_child_renderers(self):
         from grea.recovery.prefab.static.prefab_static_sort_readback import _check_spine_owner_delegations
         source_id = "source-spine"
@@ -1798,115 +1649,6 @@ class StaticSortReadbackTests(unittest.TestCase):
         bad = copy.deepcopy(proof)
         bad["unexpectedEvidence"] = True
         self.assertFalse(_empty_spine_pose_placeholder(bad))
-
-    def test_creator_nondraw_sprite_requires_exact_binding_policy_and_native_frame(self):
-        from grea.recovery.prefab.static.prefab_static_sort_readback import _creator_non_draw_errors
-        def case(source_frame, needs_binding, source_asset_id, image_uuid, resolved_frame,
-                 enabled, source_enabled=True, actual_frame="__expected__", saved_image_uuid=None,
-                 saved_frame_uuid=None):
-            fields = {"__type__": "cc.Sprite"}
-            if source_frame is not None:
-                fields["_spriteFrame"] = {"__uuid__": source_frame}
-            fields_json = __import__("json").dumps(fields, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-            fields_hash = __import__("hashlib").sha256(fields_json.encode("utf-8")).hexdigest()
-            expected = {"sourceId": "sprite-id", "nativeId": "sprite-native", "node": "sprite-node",
-                "sourceType": "cc.Sprite", "expectedNativeType": "Sprite", "sourceEnabled": source_enabled,
-                "sourceActive": True, "nativeEnabledExpected": enabled, "sourceNeedsSpriteBinding": needs_binding,
-                "sourceFields": fields, "sourceFieldsJson": fields_json, "sourceFieldsSha256": fields_hash,
-                "sourceSpriteFrameUuid": source_frame, "sourceTextureBound": source_frame is not None,
-                "sourceSpriteFrameAssetId": source_asset_id, "nativeSpriteImageUuidExpected": image_uuid,
-                "sourceText": None, "sourceTextEmpty": False,
-                "nativeTextExpectation": None, "sourceFontId": None, "nativeFontAssetId": None,
-                "nativeFallbackAssetIds": [], "targetSystemFontFamily": None, "creatorMarkup": None,
-                "noDrawReason": "null-sprite-frame" if needs_binding else "disabled-source" if not source_enabled else "invalid-active-draw"}
-            actual = {"sourceId": "sprite-id", "nativeId": "sprite-native", "node": "sprite-node",
-                "sourceType": "cc.Sprite", "expectedNativeType": "Sprite", "actualNativeType": "Sprite",
-                "componentUuid": "native-component-sprite", "sourceEnabled": source_enabled, "sourceActive": True,
-                "componentEnabled": enabled, "nativeEnabledExpected": enabled, "sourceNeedsSpriteBinding": needs_binding,
-                "nodeActive": True, "effectiveActive": True, "noDrawReason": expected["noDrawReason"],
-                "sourceFieldsJson": fields_json, "sourceFieldsSha256": fields_hash,
-                "sourceSpriteFrameUuid": source_frame,
-                "sourceSpriteFrameAssetId": source_asset_id, "nativeSpriteImageUuidExpected": image_uuid,
-                "nativeSpriteFrameUuid": resolved_frame if actual_frame == "__expected__" else actual_frame,
-                "nativeSpriteFrameUuidExpected": resolved_frame, "sourceText": None, "actualText": None,
-                "sourceTextEmpty": False, "nativeTextExpectation": None, "sourceFontId": None,
-                "nativeFontAssetId": None, "nativeFallbackAssetIds": [], "targetSystemFontFamily": None,
-                "creatorMarkup": None, "verified": True}
-            spec = {"nonDrawRenderers": [expected], "sourceNodeActive": {"sprite-node": True}}
-            assets = [] if source_asset_id is None else [{"sourceId": source_asset_id, "kind": "sprite",
-                "uuid": image_uuid if saved_image_uuid is None else saved_image_uuid,
-                "spriteFrameUuid": resolved_frame if saved_frame_uuid is None else saved_frame_uuid}]
-            return _creator_non_draw_errors(spec, {"sourceNonDrawRenderers": [actual]}, assets)
-
-        image_uuid = "12345678-1234-4234-8234-1234567890ab"
-        sprite_frame_uuid = "12345678-1234-4234-8234-1234567890ab@f9941"
-        self.assertEqual([], case(None, True, None, None, None, False))
-        self.assertEqual([], case("source-frame", False, "fixture:frame", image_uuid, sprite_frame_uuid,
-                                  False, source_enabled=False))
-        self.assertTrue(case(None, True, "fixture:frame", image_uuid, sprite_frame_uuid, False))
-        self.assertTrue(case("source-frame", False, "fixture:frame", image_uuid, sprite_frame_uuid, False,
-                             source_enabled=False, actual_frame="wrong-native-frame"))
-        self.assertTrue(case("source-frame", False, "fixture:frame", image_uuid, sprite_frame_uuid, False,
-                             source_enabled=False, saved_image_uuid="ffffffff-ffff-4fff-8fff-ffffffffffff"))
-        self.assertTrue(case("source-frame", False, "fixture:frame", image_uuid, sprite_frame_uuid, False,
-                             source_enabled=False, saved_frame_uuid="12345678-1234-4234-8234-1234567890ab@other"))
-        self.assertTrue(case("source-frame", True, None, None, None, False))
-
-    def test_creator_verifier_resolves_native_frame_through_saved_image_asset_rows(self):
-        import hashlib
-        import json
-        source_id = "fixture:prefab#1/components/0"
-        source_event = {"kind": "renderer", "node": "sprite-node", "sourceComponentId": source_id}
-        source_frame = "fixture-source-frame"
-        asset_id = "fixture:frame-asset"
-        image_uuid = "12345678-1234-4234-8234-1234567890ab"
-        frame_uuid = "12345678-1234-4234-8234-1234567890ab@f9941"
-        source_fields = {"__type__": "cc.Sprite", "_spriteFrame": {"__uuid__": source_frame}}
-        fields_json = json.dumps(source_fields, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-        fields_hash = hashlib.sha256(fields_json.encode("utf-8")).hexdigest()
-        nondraw = {"sourceId": source_id, "nativeId": "native-sprite", "node": "sprite-node",
-            "sourceType": "cc.Sprite", "expectedNativeType": "Sprite", "sourceEnabled": False,
-            "sourceActive": True, "sourceNeedsSpriteBinding": False, "nativeEnabledExpected": False,
-            "sourceFields": source_fields, "sourceFieldsJson": fields_json, "sourceFieldsSha256": fields_hash,
-            "sourceSpriteFrameUuid": source_frame, "sourceTextureBound": True,
-            "sourceSpriteFrameAssetId": asset_id, "nativeSpriteImageUuidExpected": image_uuid,
-            "sourceText": None, "sourceTextEmpty": False, "nativeTextExpectation": None,
-            "sourceFontId": None, "nativeFontAssetId": None, "nativeFallbackAssetIds": [],
-            "targetSystemFontFamily": None, "creatorMarkup": None, "noDrawReason": "disabled-source"}
-        mapping = {"sourceComponentId": source_id, "node": "sprite-node", "disposition": "source-render-event",
-                   "sourceEventIndex": 0, "noDrawReason": "disabled-source"}
-        spec = {"rootScope": "root", "sourcePrefabId": "fixture:prefab", "prefabPath": "db://assets/Fixture.prefab",
-            "sourceOriginalDrawEvents": [source_event], "sourceDrawEvents": [], "renderers": [], "masks": [],
-            "sourceSortOrderFields": [], "sourceSortRoots": [], "nonDrawRenderers": [nondraw],
-            "sourceNonDrawRenderers": [mapping], "sourceNodeActive": {"sprite-node": True}}
-        plan = {"staticSortQueue": [spec], "sourcePrefabs": [{"sourceId": spec["sourcePrefabId"], "path": spec["prefabPath"]}]}
-        native = {"sourceId": source_id, "nativeId": "native-sprite", "node": "sprite-node",
-            "sourceType": "cc.Sprite", "expectedNativeType": "Sprite", "actualNativeType": "Sprite",
-            "componentUuid": "native-component-sprite", "sourceEnabled": False, "sourceActive": True,
-            "componentEnabled": False, "nativeEnabledExpected": False, "sourceNeedsSpriteBinding": False,
-            "nodeActive": True, "effectiveActive": True, "noDrawReason": "disabled-source",
-            "sourceFieldsJson": fields_json, "sourceFieldsSha256": fields_hash,
-            "sourceSpriteFrameUuid": source_frame, "nativeSpriteFrameUuid": frame_uuid,
-            "sourceSpriteFrameAssetId": asset_id, "nativeSpriteImageUuidExpected": image_uuid,
-            "nativeSpriteFrameUuidExpected": frame_uuid, "sourceText": None, "actualText": None,
-            "sourceTextEmpty": False, "nativeTextExpectation": None, "sourceFontId": None,
-            "nativeFontAssetId": None, "nativeFallbackAssetIds": [], "targetSystemFontFamily": None,
-            "creatorMarkup": None, "verified": True}
-        asset = {"sourceId": asset_id, "kind": "sprite", "uuid": image_uuid, "spriteFrameUuid": frame_uuid}
-        persistent = {"rootScope": "root", "presentationMode": "persistent", "verified": True,
-            "sourceTreePreserved": True, "sourceFieldsPreserved": True, "sourceSortRootsPreserved": True,
-            "sourceLayersPreserved": True, "drawSequenceVerified": True, "sourceQueueProjectionVerified": True,
-            "sourceOriginalDrawEvents": [source_event], "sourceNonDrawSourceMappings": [{**mapping, "verified": True}],
-            "sourceNonDrawRenderers": [native], "sourceSortOrderFields": [], "sourceSortRoots": [],
-            "graphics": [], "masks": []}
-        initialized = {**persistent, "presentationMode": "initialized", "sourceSuppressed": True,
-                       "nestedProxyRootsDisabled": True}
-        saved = {"assets": [asset], "sourcePrefabs": [{"sourceId": spec["sourcePrefabId"], "path": spec["prefabPath"],
-            "staticSortQueue": {"persistent": persistent, "initialized": initialized}}]}
-        self.assertEqual([], verify_creator(plan, saved))
-        saved["assets"][0]["uuid"] = "ffffffff-ffff-4fff-8fff-ffffffffffff"
-        self.assertTrue(any("saved ImageAsset/SpriteFrame identity mapping differs" in row["message"]
-                            for row in verify_creator(plan, saved)))
 
     def test_negative_z_reflection_keeps_rect_axes_and_depth_vertices(self):
         # Neutral matrix proof for the Unity decomposition used by

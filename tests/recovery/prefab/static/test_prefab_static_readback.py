@@ -11,18 +11,18 @@ class StaticReadbackTests(unittest.TestCase):
         return components,[dict(binding=b,assetGuid='asset',localFileId=9,references=[])]
     def test_checks_actual_fields_identity_and_disabled_policy(self):
         c,rows=self.fixture()
-        self.assertEqual(verify(c,rows,'asset','unity','owner'),[])
+        self.assertEqual(verify(c,rows,'asset','owner'),[])
         for key,value in [('enabled',True),('nativeIdentityVerified',False),('nativeSourceId','wrong'),('nativeScriptGuid','wrong')]:
             bad=copy.deepcopy(rows);bad[0]['binding'][key]=value
-            self.assertTrue(verify(c,bad,'asset','unity','owner'))
+            self.assertTrue(verify(c,bad,'asset','owner'))
         rows[0]['binding']['fields'][0]['stringValue']='changed'
-        self.assertTrue(verify(c,rows,'asset','unity','owner'))
+        self.assertTrue(verify(c,rows,'asset','owner'))
     def test_absent_or_duplicate_readback_never_passes(self):
         c,rows=self.fixture()
-        self.assertTrue(verify(c,[],'asset','unity','owner'))
-        self.assertTrue(verify(c,rows+rows,'asset','unity','owner'))
-        self.assertTrue(verify(c,rows,'different','unity','owner'))
-        self.assertEqual(verify([],None,None,'unity','owner'),[])
+        self.assertTrue(verify(c,[],'asset','owner'))
+        self.assertTrue(verify(c,rows+rows,'asset','owner'))
+        self.assertTrue(verify(c,rows,'different','owner'))
+        self.assertEqual(verify([],None,None,'owner'),[])
 
     def test_color_uses_all_four_native_channels(self):
         c, rows = self.fixture()
@@ -31,9 +31,9 @@ class StaticReadbackTests(unittest.TestCase):
                                colorR=12, colorG=34, colorB=56, colorA=78)]
         actual = dict(spec['fields'][0])
         rows[0]['binding']['fields'] = [actual]
-        self.assertEqual(verify(c, rows, 'asset', 'unity', 'owner'), [])
+        self.assertEqual(verify(c, rows, 'asset', 'owner'), [])
         rows[0]['binding']['fields'][0]['colorB'] = 57
-        self.assertTrue(verify(c, rows, 'asset', 'unity', 'owner'))
+        self.assertTrue(verify(c, rows, 'asset', 'owner'))
 
     def test_typed_record_arrays_check_shape_leaf_values_and_references(self):
         c, rows = self.fixture()
@@ -49,19 +49,19 @@ class StaticReadbackTests(unittest.TestCase):
         rows[0]['binding']['fields'] = [actual]
         rows[0]['references'] = [dict(field='records', fieldPath='records[0].node', sourceId='bundle:panel#4',
                                        recordIndex=0, recordField='node', guid='guid', localFileId=42, persistent=True)]
-        self.assertEqual(verify(c, rows, 'asset', 'unity', 'owner'), [])
+        self.assertEqual(verify(c, rows, 'asset', 'owner'), [])
         rows[0]['binding']['fields'][0]['recordValues'][0]['fields'][0]['stringValue'] = 'changed'
-        self.assertTrue(verify(c, rows, 'asset', 'unity', 'owner'))
+        self.assertTrue(verify(c, rows, 'asset', 'owner'))
         rows[0]['binding']['fields'][0]['recordValues'][0]['fields'][0]['stringValue'] = 'first'
         rows[0]['references'][0]['localFileId'] = 0
-        self.assertTrue(verify(c, rows, 'asset', 'unity', 'owner'))
+        self.assertTrue(verify(c, rows, 'asset', 'owner'))
 
     def test_unknown_storage_type_is_gap_not_key_error(self):
         c, rows = self.fixture()
         f = dict(fieldName='future', sourceFieldName='future', kind='opaque', storageType='FutureStorage')
         c[0]['staticFieldBinding']['fields'] = [f]
         rows[0]['binding']['fields'] = [dict(f)]
-        result = verify(c, rows, 'asset', 'unity', 'owner')
+        result = verify(c, rows, 'asset', 'owner')
         self.assertTrue(result)
         self.assertIn('Unknown static field storage type', result[0]['message'])
 
@@ -75,8 +75,6 @@ class StaticReadbackTests(unittest.TestCase):
         second_spec['fields'] = [dict(components[1]['staticFieldBinding']['fields'][0])]
         rows[0]['binding']['sourceId'] = 'bundle:panel#2'
         rows[0]['binding']['fieldsVerified'] = False
-        rows[0]['assetUuid'] = 'asset'
-        rows[0]['componentUuid'] = 'component-2'
         rows[0]['binding']['sourceId'] = components[0]['sourceId']
         rows[0]['binding']['fields'] = [dict(
             fieldName='caption', sourceFieldName='caption', kind='string', storageType='string',
@@ -85,8 +83,8 @@ class StaticReadbackTests(unittest.TestCase):
         second['binding']['sourceId'] = components[1]['sourceId']
         second['binding']['fields'] = [dict(components[1]['staticFieldBinding']['fields'][0], referenceVerified=False)]
         second['binding']['fieldsVerified'] = False
-        second['componentUuid'] = 'component-3'
-        result = verify(components, [rows[0], second], 'asset', 'creator', 'owner')
+        second['localFileId'] = rows[0]['localFileId'] + 1
+        result = verify(components, [rows[0], second], 'asset', 'owner')
         messages = [d['message'] for d in result]
         self.assertTrue(any('bundle:panel#2/caption' in message for message in messages), messages)
         self.assertTrue(any('bundle:panel#3/reference' in message for message in messages), messages)
@@ -107,7 +105,7 @@ class StaticReadbackTests(unittest.TestCase):
         actual['recordValues'][0]['fields'][0]['stringValue'] = 'wrong-a'
         actual['recordValues'][0]['fields'][1]['stringValue'] = 'wrong-b'
         rows[0]['binding']['fields'] = [actual]
-        result = verify(c, rows, 'asset', 'unity', 'owner')
+        result = verify(c, rows, 'asset', 'owner')
         record_errors = [d['message'] for d in result if 'records' in d['message']]
         self.assertTrue(any('row 0/first' in message for message in record_errors), record_errors)
         self.assertTrue(any('row 0/second' in message for message in record_errors), record_errors)

@@ -13,7 +13,6 @@ from grea.kernel.legacy_names import IDENTITY_SALT
 
 _PREFIX = {
     "unity": "Assets/Game/Scripts/Presentation/Common/NativeBindings/StaticFields/",
-    "creator": "assets/Game/Scripts/Presentation/Recovered/StaticFields/",
 }
 # A component that owns a source class's fields; the source class reads and writes it live.
 NATIVE_PREFIX = "Assets/Game/Scripts/Presentation/Components/"
@@ -444,91 +443,6 @@ def _unity_script(namespace, class_name, fields):
     return "\n".join(lines)
 
 
-def _creator_script(namespace, class_name, fields):
-    required = {"_decorator", "Component"}
-    primitive={"bool":"CCBoolean","double":"CCFloat","string":"CCString"}
-    element={"bool":"CCBoolean","float":"CCFloat","string":"CCString","node_ref":"Node","component_ref":"Component","asset_ref":"Asset"}
-    for field in fields:
-        storage=field.get("storageType","")
-        if storage in primitive:required.add(field.get("creatorType")or primitive[storage])
-        elif storage == "Color": required.add("Color")
-        elif storage.endswith("[]"):required.add(field.get("creatorElementType")or element.get(field.get("elementKind"),""))
-        elif storage=="UnityEngine.Object":required.add(field.get("creatorType")or element.get(field.get("referenceKind")or field.get("kind"),""))
-        for nested in field.get("recordSchema", []):
-            nested_storage=nested.get("storageType","")
-            if nested_storage=="bool":required.add(nested.get("creatorType")or "CCBoolean")
-            elif nested_storage=="double":required.add(nested.get("creatorType")or "CCFloat")
-            elif nested_storage=="Color":required.add("Color")
-            elif nested_storage=="string":required.add(nested.get("creatorType")or "CCString")
-            elif nested_storage=="UnityEngine.Object":required.add(nested.get("creatorType")or "Asset")
-    import_order = ("_decorator", "Asset", "Animation", "AnimationClip", "AudioClip", "AudioSource",
-        "BlockInputEvents", "BufferAsset", "Button", "Canvas", "CCBoolean", "CCFloat", "CCInteger",
-        "CCString", "Color", "Component", "EditBox", "EffectAsset", "Font", "Graphics", "ImageAsset", "JsonAsset",
-        "Label", "Layout", "Mask", "Material", "Node", "Prefab", "ProgressBar", "RenderTexture",
-        "RichText", "ScrollView", "Slider", "Sprite", "SpriteAtlas", "SpriteFrame", "TextAsset",
-        "Texture2D", "Toggle", "ToggleContainer", "VideoPlayer", "WebView", "Widget")
-    imports = ", ".join(item for item in import_order if item in required)
-    lines = ["// Generated disabled static-field carrier. No source behavior is implemented.",
-             f"import {{ {imports} }} from 'cc';",
-             "const { ccclass, property } = _decorator;", ""]
-    records = {}
-    for field in fields:
-        if field.get("recordTypeName"):
-            records[field["recordTypeName"]] = field.get("recordSchema", [])
-    for record_type, record_fields in sorted(records.items()):
-        lines += [f"@ccclass({_cs_literal(namespace + '.' + record_type)})", f"export class {record_type} {{"]
-        for nested in record_fields:
-            nested_storage=nested["storageType"]
-            if nested_storage=="bool": prop,ts_type,initial=nested.get("creatorType")or "CCBoolean","boolean","false"
-            elif nested_storage=="double": prop,ts_type,initial=nested.get("creatorType")or "CCFloat","number",str(nested.get("numberValue",0))
-            elif nested_storage=="string": prop,ts_type,initial=nested.get("creatorType")or "CCString","string",_cs_literal(nested.get("stringValue",""))
-            elif nested_storage=="Color": prop,ts_type,initial="Color","Color",f"new Color({nested['colorR']}, {nested['colorG']}, {nested['colorB']}, {nested['colorA']})"
-            elif nested_storage=="UnityEngine.Object":
-                prop=nested.get("creatorType")or "Asset";ts_type=f"{prop} | null";initial="null"
-            else: raise StaticCarrierError(f"unsupported Creator record field storage type {nested_storage}")
-            lines.append(f"    @property({prop}) public {nested['fieldName']}: {ts_type} = {initial};")
-        lines += ["}", ""]
-    lines += [f"@ccclass({_cs_literal(namespace + '.' + class_name)})",
-             f"export class {class_name} extends Component {{"]
-    lines.append("    @property({ visible: false }) public __greaRecoverySourceId: string = '';")
-    for field in fields:
-        storage = field["storageType"]
-        if storage == "bool":
-            prop, ts_type, initial = field.get("creatorType") or "CCBoolean", "boolean", "false"
-        elif storage == "double":
-            prop, ts_type, initial = field.get("creatorType") or "CCFloat", "number", "0"
-        elif storage == "string":
-            prop, ts_type, initial = field.get("creatorType") or "CCString", "string", "''"
-        elif storage == "Color":
-            prop, ts_type = "Color", "Color"
-            initial = f"new Color({field['colorR']}, {field['colorG']}, {field['colorB']}, {field['colorA']})"
-        elif storage == "UnityEngine.Object":
-            kind = field.get("referenceKind") or field["kind"]
-            native = field.get("creatorType") or {"node_ref": "Node", "component_ref": "Component", "asset_ref": "Asset"}[kind]
-            prop, ts_type, initial = native, f"{native} | null", "null"
-        elif storage.endswith("[]"):
-            element = field.get("elementKind")
-            native = field.get("creatorElementType") or {"bool": "CCBoolean", "float": "CCFloat", "string": "CCString",
-                      "node_ref": "Node", "component_ref": "Component", "asset_ref": "Asset", "record": field.get("recordTypeName")}[element]
-            if element == "record":
-                prop, ts_type, initial = f"[{native}]", f"{native}[]", "[]"
-                lines.append(f"    @property({prop}) public {field['fieldName']}: {ts_type} = {initial};")
-                continue
-            ts_types = {"CCBoolean": "boolean", "CCFloat": "number", "CCInteger": "number", "CCString": "string",
-                        "Node": "Node", "Component": "Component", "Asset": "Asset"}
-            ts_element = ts_types.get(native)
-            if ts_element is None and native in _CREATOR_REFERENCE_TYPES.values():
-                ts_element = native
-            if ts_element is None:
-                raise StaticCarrierError(f"unsupported Creator array element type {native}")
-            prop, ts_type, initial = f"[{native}]", f"{ts_element}[]", "[]"
-        else:
-            raise StaticCarrierError(f"unsupported Creator storage type {storage}")
-        lines.append(f"    @property({prop}) public {field['fieldName']}: {ts_type} = {initial};")
-    lines += ["}", ""]
-    return "\n".join(lines)
-
-
 def _native_literal(field):
     value = field.get("initial")
     if field["storage"] not in ("double", "bool", "string"):
@@ -624,9 +538,9 @@ def prepare(components, target, namespace, output, native=None):
     """
     from grea.recovery.pipeline.handoff_package import script_identity
     # Plain classes (no component): static C# methods on the source object, written beside the components.
-    records = [entry for entry in (native or []) if entry.get("record")] if target == "unity" else []
+    records = [entry for entry in (native or []) if entry.get("record")]
     native = [entry for entry in (native or []) if not entry.get("record")]
-    native_by_type = {script_identity(entry["uuid"]): entry for entry in native} if target == "unity" else {}
+    native_by_type = {script_identity(entry["uuid"]): entry for entry in native}
     native_instances = {}
     if target not in _PREFIX:
         raise StaticCarrierError(f"unsupported target {target!r}")
@@ -699,9 +613,8 @@ def prepare(components, target, namespace, output, native=None):
             schema_hash = hashlib.sha256(_json({"sourceType": source_type, "fields": schema}).encode("utf-8")).hexdigest()[:12]
             class_name = f"StaticFields_{_slug(source_type)}_{schema_hash}"
             full_type = namespace + "." + class_name
-            extension = ".cs" if target == "unity" else ".ts"
-            target_path = _PREFIX[target] + class_name + extension
-        identity = _script_identity(target, namespace, target_path)
+            target_path = _PREFIX[target] + class_name + ".cs"
+        identity = _script_identity(namespace, target_path)
         spec = {"sourceId": source_id, "node": node, "sourceType": source_type,
                 "typeName": full_type, "scriptGuid": identity, "scriptPath": target_path,
                 "scriptSha256": None, "fields": fields, "behavior": "disabled", "enabled": False,
@@ -729,7 +642,7 @@ def prepare(components, target, namespace, output, native=None):
         if spec["nativeOwner"]:
             code = native_component_script(native_by_class[class_name], ancestors(native_by_class[class_name]))
         else:
-            code = _unity_script(namespace, class_name, fields) if target == "unity" else _creator_script(namespace, class_name, fields)
+            code = _unity_script(namespace, class_name, fields)
         raw = code.encode("utf-8")
         digest = sha(raw)
         spec["scriptSha256"] = digest
@@ -742,7 +655,7 @@ def prepare(components, target, namespace, output, native=None):
         target_path = NATIVE_PREFIX + name + ".cs"
         raw = native_component_script(native_by_class[name], ancestors(native_by_class[name])).encode("utf-8")
         by_target[(target_path, "native")] = {"source": "static-field-scripts/" + name + ".cs", "target": target_path,
-                                              "sha256": sha(raw), "identity": _script_identity(target, namespace, target_path),
+                                              "sha256": sha(raw), "identity": _script_identity(namespace, target_path),
                                               "_bytes": raw}
     # Set the class digest on every source binding after script de-duplication.
     scripts = []
@@ -798,7 +711,7 @@ def prepare(components, target, namespace, output, native=None):
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_bytes(raw)
         scripts.append({"source": source, "target": path, "sha256": sha(raw),
-                        "identity": _script_identity(target, namespace, path)})
+                        "identity": _script_identity(namespace, path)})
         owners.append(dict(kind="record", script=entry["script"], uuid=None, className=entry["className"],
                            type=NATIVE_NAMESPACE + "." + entry["className"], path=path, state="record", instances=0,
                            fields=[], sourceSha256=entry.get("sourceSha256"),
@@ -827,7 +740,7 @@ def prepare(components, target, namespace, output, native=None):
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_bytes(asmdef)
         scripts.append({"source": source, "target": NATIVE_PREFIX + NATIVE_ASSEMBLY + ".asmdef", "sha256": sha(asmdef),
-                        "identity": _script_identity(target, namespace, NATIVE_PREFIX + NATIVE_ASSEMBLY + ".asmdef")})
+                        "identity": _script_identity(namespace, NATIVE_PREFIX + NATIVE_ASSEMBLY + ".asmdef")})
     if any(owner["methods"] for owner in owners):
         # Converted methods reach engine nodes through this interface; the source runtime implements it.
         from grea.recovery.code.js import native_methods
@@ -845,15 +758,13 @@ def prepare(components, target, namespace, output, native=None):
             destination.parent.mkdir(parents=True, exist_ok=True)
             destination.write_bytes(raw)
             scripts.append({"source": source, "target": NATIVE_PREFIX + name, "sha256": sha(raw),
-                            "identity": _script_identity(target, namespace, NATIVE_PREFIX + name)})
+                            "identity": _script_identity(namespace, NATIVE_PREFIX + name)})
     return {"scripts": scripts, "bindings": bindings, "diagnostics": diagnostics, "nativeOwners": owners}
 
 
-def _script_identity(target, namespace, path):
+def _script_identity(namespace, path):
     import uuid
-    if target == "unity":
-        return uuid.uuid5(uuid.NAMESPACE_URL, f"{IDENTITY_SALT}/" + namespace + "/prefab-static-field/" + path).hex
-    return str(uuid.uuid5(uuid.NAMESPACE_URL, f"{IDENTITY_SALT}/" + namespace + "/creator-3.8.8/prefab-static-field/" + path))
+    return uuid.uuid5(uuid.NAMESPACE_URL, f"{IDENTITY_SALT}/" + namespace + "/prefab-static-field/" + path).hex
 
 
 def emit(plan, plan_root, target, out):
@@ -867,8 +778,7 @@ def emit(plan, plan_root, target, out):
     emitted = []
     seen_targets = set()
     for item in rows:
-        if not isinstance(item, dict) or not (item.get("target", "").startswith(_PREFIX[target]) or
-                                              (target == "unity" and item.get("target", "").startswith(NATIVE_PREFIX))):
+        if not isinstance(item, dict) or not item.get("target", "").startswith((_PREFIX[target], NATIVE_PREFIX)):
             raise StaticCarrierError("static field script destination is outside the carrier namespace")
         if item["target"] in seen_targets:
             raise StaticCarrierError("duplicate static field script destination: " + item["target"])
@@ -885,14 +795,10 @@ def emit(plan, plan_root, target, out):
         if metadata.exists():
             destination.unlink()
             raise StaticCarrierError(f"refusing to replace target metadata: {metadata}")
-        if target == "unity":
-            metadata.write_text("fileFormatVersion: 2\nguid: " + item["identity"] + "\n", encoding="utf-8", newline='\n')
-        else:
-            write_json(metadata, {"ver": "4.0.24", "uuid": item["identity"], "importer": "typescript",
-                                  "imported": False, "files": [], "subMetas": {}, "userData": {}})
+        metadata.write_text("fileFormatVersion: 2\nguid: " + item["identity"] + "\n", encoding="utf-8", newline='\n')
         emitted.append(item["target"])
     owners = plan.get("nativeClassOwners") or []
-    if owners and target == "unity":
+    if owners:
         write_json(inside(out, NATIVE_OWNERS), {"schemaVersion": 1, "assembly": NATIVE_ASSEMBLY, "classes": owners,
                                                 "excluded": plan.get("nativeClassGaps") or []})
         emitted.append(NATIVE_OWNERS)

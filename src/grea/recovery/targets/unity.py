@@ -1213,11 +1213,11 @@ def _saved_owner_gaps(context,spec,actual,scene):
             diagnostics.append(diagnostic('SOURCE_PREFAB_REFERENCE_MISMATCH',owner,'Saved component references differ: '+str(actual.get('referenceFailures'))))
     if not scene:
         diagnostics.extend(verify_numeric(specs,actual.get('numericCodeBindings'),'unity',owner))
-        diagnostics.extend(verify_completion(instruction,specs,actual,'unity',owner))
-    diagnostics.extend(verify_progress(specs,actual.get('staticProgressFields'),'unity',owner))
-    diagnostics.extend(verify_static(specs,actual.get('staticFieldBindings'),actual.get('guid'),'unity',owner))
+        diagnostics.extend(verify_completion(instruction,specs,actual,owner))
+    diagnostics.extend(verify_progress(specs,actual.get('staticProgressFields'),owner))
+    diagnostics.extend(verify_static(specs,actual.get('staticFieldBindings'),actual.get('guid'),owner))
     if instruction.get('behaviorBindingReadback')=='persistent-source-fields-v1':
-        diagnostics.extend(verify_bindings(specs,actual.get('behaviorBindings'),actual.get('guid'),'unity',owner))
+        diagnostics.extend(verify_bindings(specs,actual.get('behaviorBindings'),actual.get('guid'),owner))
     return diagnostics
 
 def _preview_gaps(context,instruction,rb):
@@ -1390,7 +1390,7 @@ def verify(candidate, output, level='static', *, readback_pins=None):
             diagnostics.extend(gallery_readback(instruction,rb))
             diagnostics.extend(launch_scene_readback(instruction,rb,root))
             from grea.recovery.prefab.static.prefab_static_completion_readback import verify_assets as verify_retained
-            diagnostics.extend(verify_retained(instruction,rb.get('staticRetainedAssetReadback'),'unity'))
+            diagnostics.extend(verify_retained(instruction,rb.get('staticRetainedAssetReadback')))
             from grea.recovery.prefab.static.prefab_static_sort_readback import verify as verify_static_sort
             sort_gaps=verify_static_sort(instruction,rb,spine_native_bindings=None)
             diagnostics.extend(sort_gaps)

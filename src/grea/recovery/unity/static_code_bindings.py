@@ -156,7 +156,7 @@ def prepare(ir, bindings, modules, source_files, declarations, output):
             namespace = "Grea.StaticFields.Code.N" + type_key[:24]
             path = "Assets/Game/Scripts/Presentation/Common/NativeBindings/StaticFields/Code/" + type_key[:24] + "/" + class_name + ".cs"
             code = carriers._unity_script(namespace, class_name, spec["fields"]).encode()
-            identity = carriers._script_identity("unity", namespace, path)
+            identity = carriers._script_identity(namespace, path)
             spec.update(typeName=namespace + "." + class_name, scriptGuid=identity,
                         scriptPath=path, scriptSha256=_sha(code))
             if path in scripts and scripts[path]["sha256"] != _sha(code):
