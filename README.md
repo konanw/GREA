@@ -1,6 +1,6 @@
 # GREA
 
-English | [简体中文](README.zh-CN.md)
+English | [简体中文](README.zh-CN.md) | [Documentation site](https://konanw.github.io/GREA/en/)
 
 GREA turns game packages you have the right to use into Unity projects you can keep developing, and provides tools for the development, testing and release work that follows. It is for developers who need to move a game to another engine, rebuild a lost project or take over an old one. Use it from the command line, or as a plugin for Codex or Claude.
 

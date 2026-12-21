@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "scope": "ui_ux",
+  "baseline_sha256": "8e7cee0a20e37b66f7f50c7a6ac16a1b2f75f42150ff5cf27fe8b34dd1bcbff0",
+  "product_id": "Firefly Ferry",
+  "baseline_product_id": "Firefly Ferry original",
+  "save_namespace": "firefly-ferry-medal",
+  "baseline_save_namespace": "firefly-ferry",
+  "design": {"state": "candidate", "reference": "style.md", "sha256": "eda96f2187f6aaf652c03eb0db15253ef998b33c9c85d00c3d239e1ec95b89f9"},
+  "allowed_changes": ["visual_style"],
+  "invariants": ["combat_rules", "progression", "damage_hit_timing", "rng_choices", "costs_rewards_eligibility", "persistence_semantics", "animation_events_cancel"]
+}

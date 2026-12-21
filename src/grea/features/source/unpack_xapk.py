@@ -11,7 +11,7 @@ import zipfile
 
 from grea.common import GreaError, hash_file, publish_directory
 from grea.kernel.data_io import encode
-from grea.kernel.safe_paths import disjoint, relative_name, unique_paths
+from grea.kernel.safe_paths import collision_key, disjoint, relative_name, unique_paths
 
 
 def members(archive, max_files, max_bytes):
@@ -29,10 +29,28 @@ def members(archive, max_files, max_bytes):
         if not item.is_dir():
             files.append(item)
             total += item.file_size
-    unique_paths([item.filename for item in files])
+    if len({item.filename for item in files}) != len(files):
+        raise ValueError('Duplicate archive entry')
     if len(files) > max_files or total > max_bytes:
         raise ValueError('Archive entry or expanded-byte budget exceeded')
     return files
+
+
+def folders(names):
+    """A folder number for each name: 0, or a later one for a name that differs from an earlier one only in its case.
+
+    Android's resource shrinker writes such names (res/9n.png and res/9N.png), and many file systems cannot keep both."""
+    known, numbers = [], []
+    for name in names:
+        parts = [part.as_posix() for part in (Path(name), *Path(name).parents) if part.as_posix() != '.']
+        number = next((i for i, spelled in enumerate(known) if all(spelled.get(collision_key(part), part) == part for part in parts)), len(known))
+        if number == len(known):
+            known.append({})
+        known[number].update((collision_key(part), part) for part in parts)
+        numbers.append(number)
+    for number in range(len(known)):
+        unique_paths([name for name, own in zip(names, numbers) if own == number])     # A name that is a file and a folder is still refused.
+    return numbers
 
 
 def stream_entry(archive, item, target=None):
@@ -73,6 +91,8 @@ def unpack(source, output, scope='assets', max_files=100000, max_bytes=16 * 1024
         raise ValueError('Output must be new or empty; earlier evidence is preserved')
     with zipfile.ZipFile(source) as outer:
         outer_files = members(outer, max_files, max_bytes)
+        if not any(item.filename == 'AndroidManifest.xml' for item in outer_files):
+            unique_paths([item.filename for item in outer_files])       # The packages of an XAPK are all written out.
         direct = any(item.filename == 'AndroidManifest.xml' for item in outer_files)
         apk_names = [item.filename for item in outer_files if item.filename.lower().endswith('.apk')]
         if not direct and not apk_names:
@@ -104,9 +124,12 @@ def unpack(source, output, scope='assets', max_files=100000, max_bytes=16 * 1024
                     items = members(archive, max_files - outer_count - len(entries), max_bytes - outer_bytes - sum(row['bytes'] for row in entries))
                     if not any(item.filename == 'AndroidManifest.xml' for item in items):
                         raise ValueError('Nested APK lacks AndroidManifest.xml: ' + apk_name)
+                    chosen = [item.filename for item in items if scope == 'all-entries' or item.filename.startswith('assets/') or item.filename.endswith('libil2cpp.so')]
+                    places = dict(zip(chosen, folders(chosen)))
                     for item in items:
-                        selected = scope == 'all-entries' or item.filename.startswith('assets/') or item.filename.endswith('libil2cpp.so')
-                        relative = Path('Analysis/unpacked') / stem / item.filename
+                        selected = item.filename in places
+                        number = places.get(item.filename)
+                        relative = Path(f'Analysis/unpacked-same-name-{number}' if number else 'Analysis/unpacked') / stem / item.filename
                         detail = stream_entry(archive, item, stage / relative if selected else None)
                         entries.append(dict(apk=apk_name, entry=item.filename, status='selected' if selected else 'skipped',
                                             output=relative.as_posix() if selected else None, **detail))

@@ -1,6 +1,6 @@
 # GREA
 
-[English](README.md) | 简体中文
+[English](README.md) | 简体中文 | [文档网站](https://konanw.github.io/GREA/)
 
 GREA 把你有权使用的游戏包还原成可以继续开发的 Unity 工程，并提供后续的开发、测试和发布工具。它面向需要迁移引擎、找回丢失工程或接手旧项目的开发者，可以在命令行使用，也可以作为插件交给 Codex 或 Claude 操作。
 

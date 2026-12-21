@@ -5,7 +5,7 @@ project, where users, clips, Shaders and reference targets of different batches 
 import importlib.util
 
 from grea.recovery.unity import (unity_clip_paths, unity_merged_curves, unity_missing_references, unity_spine_textures,
-                                 unity_tmp_shaders, unity_trimmed_sprites)
+                                 unity_tmp_shaders, unity_trimmed_sprites, unity_wave_headers)
 from grea.recovery.unity.unity_repair_files import Changes, bundle_files
 
 PARALLEL_FROM = 64  # fewer bundles are read faster than worker processes start
@@ -43,6 +43,7 @@ def repair_export(project, bundles, python=None):
                  ("clipPaths", lambda: unity_clip_paths.rebind(changes, bundles, jobs, python)),
                  ("trimmedSprites", lambda: unity_trimmed_sprites.repair(changes, bundles, jobs, True, python))]
     steps.append(("spineTextures", lambda: unity_spine_textures.keep_border_pixels(changes)))
+    steps.append(("waveHeaders", lambda: unity_wave_headers.complete(changes)))
     receipts, summary = _run(steps)
     status = _status(summary) if readable else "partial_unitypy_missing"
     return dict(schemaVersion=1, status=status, repairs=receipts), dict(summary, status=status)

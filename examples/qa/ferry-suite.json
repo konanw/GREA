@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "contract": "grea-qa-progression-suite/1",
+  "profiles": {"local": "."},
+  "runner": {
+    "app": "/Player.app",
+    "save": {"file": "Library/Application Support/org.grea.samples.fireflyferry/save/player/save.v1", "format": "grea-save"},
+    "player": {"scenarioEnv": "GREA_STEPS_SCENARIO", "timeoutSeconds": 600},
+    "env": {"GREA_STEPS_CAPTURE_DIR": "{run}/captures", "GREA_STEPS_RESULT": "{run}/steps.json", "FERRY_SPEED": "10"}
+  },
+  "cases": [
+    {"id": "first-steps", "profile": "local", "seed": "fresh", "scenario": "../firefly-ferry/Project/Tools/QA/scenarios/first-steps.json",
+     "ledger": [{"path": "lamp", "equals": 1}, {"path": "signinDays", "equals": 1}]},
+    {"id": "campaign", "profile": "local", "seed": "fresh", "timeoutSeconds": 1200, "scenario": "../firefly-ferry/Project/Tools/QA/scenarios/campaign.json",
+     "cold": {"scenario": "../firefly-ferry/Project/Tools/QA/scenarios/after-campaign.json", "ledgerUnchanged": true}}
+  ]
+}

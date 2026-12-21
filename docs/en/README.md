@@ -20,6 +20,7 @@ The topics explain what the problem is, why we solve it this way, what it costs 
 
 - [How Cocos maps to Unity](topics/cocos-to-unity.md)
 - [Recovering C# from IL2CPP and WebAssembly: what works and what cannot](topics/code-recovery.md)
+- [Recovering a package: what comes back and what does not](topics/recover-a-package.md)
 - [Payments: never too little, never twice](topics/payment.md)
 
 The [list of topics](topics/README.md) also shows what is planned.

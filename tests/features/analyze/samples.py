@@ -375,7 +375,7 @@ def unity_apk(path):
                              version=23, unity="6000.7.1f1", type_tree=True)
     bundle = unityfs([("CAB-sample", bundle_file, 4), ("CAB-sample.resS", b"\x09" * 100, 0)], unity="6000.7.1f1")
     names = ["Assembly-CSharp", "TMPro", "DG.Tweening", "Google.Protobuf", "LoginReq", "LoginResp", "HeroNtf",
-             "UnityEngine.AddressableAssets", "SampleGame"]
+             "UnityEngine.AddressableAssets", "SampleGame", "Mirror"]     # The last one is a value of TextureWrapMode, not the library.
     data = "assets/bin/Data/"
     members = {
         "AndroidManifest.xml": manifest("org.example.unitysample", permissions=["android.permission.INTERNET"],

@@ -3,6 +3,7 @@
 The files in ferry_tutorial/ are the ones the tutorial shows. Here they are compared with the text and compiled without
 Unity; test_ferry_tutorial_unity.py builds the changed game and plays it.
 """
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
@@ -100,7 +101,7 @@ def test_the_difficulty_table_is_the_one_the_sample_has():
 def example_commands():
     for path in DOCUMENTS:
         for number, line in enumerate(path.read_text(encoding='utf-8').splitlines(), 1):
-            for command in re.findall(r'(?:uv run python|python3) (examples/firefly-ferry/[^`|]+)', line):
+            for command in re.findall(r'(?:uv run python|python3) (examples/[^`|]+)', line):
                 yield pytest.param(command, id=f'{path.relative_to(ROOT).as_posix()}:{number}')
 
 
@@ -114,6 +115,32 @@ def test_the_programs_of_the_sample_have_the_documented_options(command):
         sections = re.search(r'^SECTIONS = \((.*)\)', source, re.M)[1]
         chosen = words[words.index('--only') + 1:]
         assert chosen and all(f"'{word}'" in sections for word in chosen if not word.startswith('--'))
+
+
+def test_the_user_guide_uses_places_that_exist_or_that_it_made_before():
+    """Every example file is in the repository, and every folder below outputs/ comes from an earlier command of the guide or the tutorial."""
+    made = {'outputs/web-2'}     # A second build like the first one, to compare with.
+    names = [path.relative_to(ROOT).as_posix() for path in (*CHAPTERS['docs/教程'], ROOT / 'docs/使用指南.md', ROOT / 'docs/专题/还原一个安装包.md')]
+    commands = [line.strip() for name in names for _, body in BLOCK.findall((ROOT / name).read_text(encoding='utf-8')) for line in body.splitlines()]
+    for command in commands:
+        made |= {found.rstrip('/') for found in re.findall(r'--(?:output|out|store|native-out) (outputs/[\w./-]+)', command)}
+        made |= {command.split()[-1]} if command.startswith('cp ') or 'unpack-wxapkg' in command else set()
+    used = {word for command in commands if not command.startswith('#') for word in re.findall(r'(?<![\w/])(?:outputs|examples)/[\w./-]+', command)}
+    assert [word for word in used if word.startswith('examples/') and not (ROOT / word).exists()] == []
+    assert sorted(word for word in used if word.startswith('outputs/') and not any(word == one or word.startswith(one + '/') for one in made)) == []
+
+
+def test_the_art_example_belongs_to_the_sample():
+    """The id in the purposes and in the guide is that of the cup, and the change contract names the current style and picture."""
+    art, cup = ROOT / 'examples/art', PROJECT / 'Assets/Game/Content/Images/Icons/trophy.png'
+    digest = lambda path: hashlib.sha256(path.read_bytes()).hexdigest()
+    contract = json.loads((art / 'change-contract.json').read_text(encoding='utf-8'))
+    assert (contract['design']['sha256'], contract['baseline_sha256']) == (digest(art / 'style.md'), digest(cup))
+    item, = json.loads((art / 'purposes.json').read_text(encoding='utf-8'))
+    for name in ('docs/使用指南.md', 'docs/en/guide.md'):
+        assert f'--item {item} ' in (ROOT / name).read_text(encoding='utf-8')
+    from grea.features.art.inventory import inventory
+    assert item in {row['id'] for row in inventory(PROJECT)['items']}
 
 
 def test_paths_of_the_sample_in_the_documents_exist(changed):

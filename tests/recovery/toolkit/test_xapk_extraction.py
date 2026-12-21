@@ -43,6 +43,20 @@ class XapkExtraction(unittest.TestCase):
         self.source.write_bytes(archive([('base.apk',self.apk)]))
         with self.assertRaises(ValueError):unpack_xapk.unpack(self.source,self.root/'limit',max_bytes=3)
 
+    def test_names_that_differ_only_in_case_are_all_kept(self):
+        """Android's resource shrinker writes such names into every release of some projects."""
+        names={'res/9n.png':b'one','res/9N.png':b'two','res/a/x.xml':b'three','res/A/x.xml':b'four','assets/data':b'asset'}
+        self.source.write_bytes(archive([('AndroidManifest.xml',b'manifest'),*names.items()]))
+        output=self.root/'all'
+        report=unpack_xapk.unpack(self.source,output,scope='all-entries')
+        rows={row['entry']:row['output'] for row in report['entries']}
+        self.assertEqual({name:(output/rows[name]).read_bytes() for name in names},names)
+        self.assertEqual(rows['res/9n.png'],'Analysis/unpacked/source/res/9n.png')
+        self.assertEqual(rows['res/9N.png'],'Analysis/unpacked-same-name-1/source/res/9N.png')
+        self.assertEqual(unpack_xapk.unpack(self.source,self.root/'assets')['selected'],1)
+        self.source.write_bytes(archive([('AndroidManifest.xml',b'manifest'),('res/a',b'file'),('res/a/b',b'below it')]))
+        with self.assertRaises(ValueError):unpack_xapk.unpack(self.source,self.root/'conflict',scope='all-entries')
+
     def test_direct_apk_and_missing_source(self):
         self.source.write_bytes(self.apk)
         result=unpack_xapk.unpack(self.source,self.root/'direct',scope='all-entries')
