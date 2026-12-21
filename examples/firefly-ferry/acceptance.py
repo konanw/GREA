@@ -6,10 +6,11 @@ Sections (--only runs some of them):
   purchase  a save of the first release goes on; payments that are cancelled, cut off, unanswered or made twice; advertisements; a second chance
   content   content that is replaced without a new app: an update, a share of the players, a download that breaks off, no network, broken content
   online    the server of this sample: cloud save, two devices that disagree, orders, a payment made twice, the ranking, no network, a restart of both
+  web       the web build in a headless browser: it starts, the first battle is won, and the save is still there after the page is loaded again
   android   an APK and an AAB, and a short visit on the device named with --device: a battle, content updates, the server. Not run without a device
 
 single and purchase share one Player. content and online share another one, with the online packages (create.py --online); for it Unity needs the network
-once, and online needs Go 1.26 or newer.
+once, and online needs Go 1.26 or newer. web needs Unity's WebGL module and Chrome, Edge or Chromium.
 The Player runs in the background with a virtual pointer; nothing takes the mouse or the focus. Everything stays in the output folder.
 """
 import argparse
@@ -27,7 +28,7 @@ import threading
 
 from create import HERE, ROOT, create
 
-SECTIONS = ('single', 'purchase', 'content', 'online', 'android')
+SECTIONS = ('single', 'purchase', 'content', 'online', 'web', 'android')
 ONLINE = ('content', 'online')
 SAVE = 'Library/Application Support/org.grea.samples.fireflyferry/save/player/save.v1'
 
@@ -181,10 +182,13 @@ def main():
         parser.error('the section android needs --device')
     chosen = [name for name in SECTIONS if (name in args.only if args.only else name != 'android' or args.device)]
     results = []
-    if alone := [name for name in chosen if name not in (*ONLINE, 'android')]:
+    if alone := [name for name in chosen if name not in (*ONLINE, 'web', 'android')]:
         results.append(play_alone(out, alone, args))
     if online := [name for name in chosen if name in ONLINE]:
         results.append(play_online(out, online, args))
+    if 'web' in chosen:
+        import acceptance_web
+        results.append(acceptance_web.play(out / 'web', grea))
     if 'android' in chosen:
         import acceptance_android
         results.append(acceptance_android.play(out / 'android', args.device, grea, rehearsal, ('1.0.0', UPDATE, BROKEN)))
