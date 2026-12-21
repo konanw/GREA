@@ -111,6 +111,7 @@ Unity is the only output. Results are checked with 6000.7.1f1.
 - After a Cocos project is imported into Unity, GREA checks it item by item and groups what fails by cause, with what to do. Most real games still have content that is not converted, usually particles, motion streaks and images that the package does not contain; see [Reading the result of the check](docs/en/guide.md#reading-the-result-of-the-check).
 - Text that uses a system font is not converted by default. You have to choose a font.
 - After a Creator 3.x project is converted, windows at the edges of the screen may be moved by half a screen. Removing the `NativeRectConstraints` component from the canvas of the scene avoids it.
+- In Creator 3.x projects, the import into Unity may stop when the root node of a nested Prefab only blocks touches and has no image, which is common in popups. Adding an image to the root node, or moving the blocking component to a child node, avoids it.
 - One converted Cocos 2.4.11 mini game can be played on macOS from its start to the settlement; see [Running the original scripts](docs/en/guide.md#running-the-original-scripts). The gameplay of 3.x games and the playback of Spine animations have not been checked item by item.
 
 ## Use with Codex or Claude
