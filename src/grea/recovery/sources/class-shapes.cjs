@@ -117,8 +117,10 @@ function bindingInit(name, scope) {
     for (let depth = 0; depth <= MAX_ALIAS_DEPTH; depth++) {
         const inits = (lookup(scope, name) || []).map(r => r.init).filter(Boolean);
         if (inits.length !== 1) return null;
-        if (inits[0].type !== 'Identifier') return inits[0];
-        name = inits[0].name;
+        // `base = (decorator.property, function (e) {...}(cc.Component))`: the last expression is the value.
+        const init = inits[0].type === 'SequenceExpression' ? inits[0].expressions.at(-1) : inits[0];
+        if (init.type !== 'Identifier') return init;
+        name = init.name;
     }
     return null;
 }
