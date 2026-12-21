@@ -26,7 +26,7 @@ static class Program
             case "beside": store.Write(Text(0)); Console.WriteLine("ready"); for (int number = 1; ; number++) store.Write(Text(number));
             case "read": Console.WriteLine(Judge(File.ReadAllText(place))); break;
             case "start":   // What a game finds: the save, whether it can save again, and the same after Recover.
-                Console.WriteLine(string.Join(" ", Try(() => Judge(store.Read())), Try(() => { store.Write(Text(1)); return "saves"; }),
+                Console.WriteLine(string.Join(" ", File.Exists(place) ? Try(() => Judge(store.Read())) : "missing", Try(() => { store.Write(Text(1)); return "saves"; }),
                                               Try(store.Recover), Try(() => Judge(store.Read())), Try(() => { store.Write(Text(2)); return "saves"; })));
                 break;
         }

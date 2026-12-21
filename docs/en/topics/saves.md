@@ -42,13 +42,13 @@ flowchart LR
     C --> D[Replace save.v1; the old<br/>one becomes the backup]
 ```
 
-Wherever this breaks off, `save.v1` is either the old save or the new one, never half of one. Every file begins with a checksum, and a file that does not match it is not used.
+Wherever this breaks off, there is always a complete save on the disk, and `save.v1` is never half of one. It can be missing for a moment, though: some systems, such as Windows, replace a file in two steps. The old one is renamed to the backup, then the new one takes its place. If the game ends exactly between them, only the two files beside it are left, and both are complete. Every file begins with a checksum, and a file that does not match it is not used.
 
 The step in the middle, making the system really write to the disk, is easily forgotten. When the function that writes a file returns, the data is often still in memory and the system writes it a little later. Without this step the replacement can reach the disk before the content does, and after a power cut you find a file with the right name and nothing in it.
 
 ### Clean up after the last time
 
-When the safe way is interrupted, an unused `.pending` file stays behind. That happened in 267 of the 300 cases above. The save can be read, but **the next attempt to save fails**, because `FileSaveStore` refuses to overwrite a file whose origin it does not know.
+When the safe way is interrupted, an unused `.pending` file stays behind. That happened in 267 of the 300 cases above. The save can usually be read, but **the next attempt to save fails**, because `FileSaveStore` refuses to overwrite a file whose origin it does not know. If the game ended in the middle of the replacement, reading fails too, until the step below is done.
 
 So a game has to call this once at every start, before it reads the save:
 
