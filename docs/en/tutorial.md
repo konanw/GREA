@@ -2,33 +2,43 @@
 
 English | [简体中文](../教程.md)
 
-> **The text is not written yet.** The sound and effects of the sample game are being finished; the chapters below follow after that. Until then, read [the sample's own notes](../../examples/firefly-ferry/README.md) (Chinese); every step in them works.
+Once you have a Unity project, how do you turn it into a game that you can release, update and investigate when something goes wrong? This tutorial goes the whole way with Firefly Ferry, the small game in this repository: change numbers, add a window, save progress, test automatically, sell something, go online, build and update.
 
-Firefly Ferry is the small portrait game in this repository: you escort a ferry across a river at night. It has ten battles, progression, a shop and an endless mode. Everything in it was made for this example and nothing comes from a real game, so you can change whatever you like; [its description](../../examples/firefly-ferry/README.md#素材) (in Chinese) says how the sound files may be used. The tutorial uses it to answer one question: once you have a Unity project, how do you turn it into a game that you can release, update and investigate when something goes wrong?
+![The main screen, the dock and a battle](../images/tutorial/game-en.jpg)
+
+Firefly Ferry is a complete small game for portrait screens. You escort a ferry across a river at night, through ten battles, with upgrades, a market and an endless mode. Its code, pictures and tables were made for this project and nothing comes from another game. The sounds have [terms of their own](../../examples/firefly-ferry/README.md#素材) (Chinese) and are not free to use elsewhere.
 
 ## What you need
 
-- Unity 6000.7.1f1 and [uv](https://docs.astral.sh/uv/getting-started/installation/)
-- Go 1.26 for the online chapter
-- Unity's Android module for the Android chapter
+| What | For |
+| --- | --- |
+| [Git](https://git-scm.com/) and [uv](https://docs.astral.sh/uv/getting-started/installation/) | Everything |
+| Unity 6000.7.1f1 | Everything |
+| .NET 8 SDK; not needed if Unity is installed | Chapter 2 |
+| macOS | The background tests in chapter 5 |
+| Go 1.26 | Chapter 7 |
+| Unity's Android module, and a device or an emulator | Chapters 8 and 9 |
 
-## Outline
+It is enough to know a little C# and to have used the Unity editor. You need not have read anything else about GREA.
 
-Every chapter starts from something that runs and ends with a result you can see.
+## Chapters
 
-| Chapter | What you do | What you see | Read now |
-| --- | --- | --- | --- |
-| 1. Open it and play | Create the project, find your way around the folders and the five code layers | The first level won in the editor | [Opening it](../../examples/firefly-ferry/README.md#打开) |
-| 2. Change a table | Raise a crew member's attack, check the table, compute the difficulty before you play | The win rate moves with the number | [Change a table](../../examples/firefly-ferry/README.md#改一张表看到变化) |
-| 3. Add a window | Make a Prefab and a script and connect them to the home screen | A button opens your own window | [Where the code is](../../examples/firefly-ferry/README.md#代码在哪里) |
-| 4. Save progress | How one action is saved, undone when saving fails, and how old saves are upgraded | Old progress survives a new save format | Same as above |
-| 5. Let it test itself | Write click steps, run them in the background, take pictures and check them | The game plays itself without using your mouse | [Test a game automatically](guide.md#test-a-game-automatically) |
-| 6. Sell something | Products, a test channel, delivery after a lost connection | Paid, cut off, restarted, delivered once | [Payments](topics/payment.md) |
-| 7. Go online | Start the Go server, sign in, save to the cloud, rank players | Two devices show the same progress | [Online play](../../examples/firefly-ferry/README.md#联网) |
-| 8. Build for Android | Build, check the size, start it on a device | An APK you can install | [Build for Android and iOS](guide.md#build-for-android-and-ios) |
-| 9. Update without a new package | Send it to 5% of the players, then to all, or take it back | An old package shows new content | [Update the assets of a released game](guide.md#update-the-assets-of-a-released-game) |
+Chapters 3 to 5 build one thing together: a window called Journal. From chapter 6 on you can pick what interests you.
+
+1. [Open it and play](tutorial/01-open-and-play.md): make the project and find your way around
+2. [Change a table](tutorial/02-change-a-table.md): compute the difficulty before you play
+3. [Add a window](tutorial/03-add-a-window.md): from the Prefab to the button
+4. [Save progress](tutorial/04-save-progress.md): given once, and safe when the power fails
+5. [Let it test itself](tutorial/05-let-it-test-itself.md): pressing buttons in the background, pictures, a restart
+6. [Sell something](tutorial/06-sell-something.md): five ways to end a payment
+7. [Go online](tutorial/07-go-online.md): sign-in, cloud saves, two devices
+8. [Build for Android](tutorial/08-build-for-android.md): build, size, starting it on a device
+9. [Update without a new package](tutorial/09-update-content.md): to some, to all, and back
+
+All commands run in the folder of the GREA source. They were run in this order on an Apple M5 Pro with macOS, and the times in the text only stand for that computer. Most pictures show the game in Chinese; the game itself has both languages.
 
 ## What it leaves out
 
 - Recovering a project from an original package. That is a different road; see the [user guide](guide.md#convert-a-cocos-package-to-unity).
-- Sign-in, payment and advertising with a real channel. The sample simulates the channel; the text will show where a real one goes.
+- Sign-in, payment and advertising with a real channel. The sample simulates one, and the tutorial shows where a real one goes.
+- iOS. The sample was not checked there.

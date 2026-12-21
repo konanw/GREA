@@ -2,6 +2,7 @@
 
 from collections import deque
 from contextlib import contextmanager, nullcontext, suppress
+import json
 import os
 from pathlib import Path
 import plistlib
@@ -413,7 +414,9 @@ def _verdict(result, after, bootstrap, snapshot_settings):
         result.update(status="failed", diagnostic=f"Player exited with code {result['playerExit']}")
         return
     if not all(row["passed"] for row in (*result["responses"], *result["ledger"])):
-        result.update(status="failed", diagnostic="Gateway or ledger assertions failed")
+        missed = [f"{row['path']} {row['check']} {json.dumps(row.get('expected'), ensure_ascii=False)[:80]}, found {json.dumps(row.get('after'), ensure_ascii=False)[:80]}"
+                  for row in result["ledger"] if not row["passed"]]
+        result.update(status="failed", diagnostic="Gateway or ledger assertions failed" + (": " + "; ".join(missed[:5]) if missed else ""))
 
 
 def run_scene(config, executable, run, profile, scenario, seed, checks, cancel, *, bootstrap=False, unchanged=False,

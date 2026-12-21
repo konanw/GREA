@@ -33,6 +33,20 @@ Without Unity you can run only the conversion, which gives you images, fonts and
 uv run grea workflow to-project --source examples/cocos-shop --output outputs/shop-files --stop-after convert
 ```
 
+## Build a game with GREA
+
+![The main screen, the dock and a battle of Firefly Ferry](docs/images/tutorial/game-en.jpg)
+
+*Firefly Ferry, the sample game in this repository, in Unity.*
+
+GREA also has a framework and tools for making games: windows, saves, tables, battle simulation, automatic tests, one interface for payments and advertisements, a Go server, builds, and content updates without a new package. [Firefly Ferry](examples/firefly-ferry/README.md) (Chinese) uses them in a complete small game for portrait screens that works offline and online. Make the project, open it in Unity and run the scene `Assets/Game/Scenes/Main.unity`:
+
+```sh
+uv run python examples/firefly-ferry/create.py --output outputs/firefly-ferry
+```
+
+The [tutorial](docs/en/tutorial.md) changes it in nine chapters, from editing a table to updating released content. The sample game is only in the source repository, not in the plugin package. Its sounds are not covered by the MIT license; see [the notes of the sample](examples/firefly-ferry/README.md#素材) (Chinese).
+
 ## What it does
 
 These examples use files from this repository. You can run them after the quick start.
@@ -129,7 +143,7 @@ Use GREA only with games and assets that you own or that the rights holder has a
 
 - [User guide](docs/en/guide.md): steps for each task
 - [Topics](docs/en/topics/README.md): from Cocos to Unity, recovering C# code, and payments, with the reasons and trade-offs
-- [Firefly Ferry](examples/firefly-ferry/README.md) (Chinese): a complete small game in this repository that shows how to build a game with GREA's framework and tools
+- [Tutorial](docs/en/tutorial.md): with Firefly Ferry from editing a table to updating released content
 - [Installation and platforms](docs/en/installation.md): plugin, offline use, external tools
 - [Troubleshooting](docs/en/troubleshooting.md): common errors and what to do
 - [Interface and results](docs/接口与证据说明.md) (Chinese): for scripts and other programs

@@ -17,7 +17,16 @@
     {
       "label": ["教程", "Tutorial"],
       "pages": [
-        {"slug": "tutorial", "label": ["大纲", "Outline"], "zh": "docs/教程.md", "en": "docs/en/tutorial.md"}
+        {"slug": "tutorial", "label": ["从这里开始", "Start here"], "zh": "docs/教程.md", "en": "docs/en/tutorial.md"},
+        {"slug": "tutorial/play", "zh": "docs/教程/01-打开并玩一局.md", "en": "docs/en/tutorial/01-open-and-play.md"},
+        {"slug": "tutorial/table", "zh": "docs/教程/02-改一张表.md", "en": "docs/en/tutorial/02-change-a-table.md"},
+        {"slug": "tutorial/window", "zh": "docs/教程/03-加一个窗口.md", "en": "docs/en/tutorial/03-add-a-window.md"},
+        {"slug": "tutorial/save", "zh": "docs/教程/04-保存进度.md", "en": "docs/en/tutorial/04-save-progress.md"},
+        {"slug": "tutorial/test", "zh": "docs/教程/05-让它自己测自己.md", "en": "docs/en/tutorial/05-let-it-test-itself.md"},
+        {"slug": "tutorial/store", "zh": "docs/教程/06-卖东西.md", "en": "docs/en/tutorial/06-sell-something.md"},
+        {"slug": "tutorial/online", "zh": "docs/教程/07-联网.md", "en": "docs/en/tutorial/07-go-online.md"},
+        {"slug": "tutorial/android", "zh": "docs/教程/08-出安卓包.md", "en": "docs/en/tutorial/08-build-for-android.md"},
+        {"slug": "tutorial/update", "zh": "docs/教程/09-更新内容.md", "en": "docs/en/tutorial/09-update-content.md"}
       ]
     },
     {

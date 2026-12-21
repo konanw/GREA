@@ -10,7 +10,8 @@ RESULT_CONTRACT = "grea-qa-progression-results/1"
 SCHEMA_NAME = "qa-progression-suite.schema.json"
 
 STRING = {"type": "string", "minLength": 1, "pattern": r"^[^\x00]+$"}
-ABSOLUTE = {**STRING, "pattern": r"^/[^\x00]*$"}
+# Files and folders the suite reads: absolute, or relative to the folder of the manifest (see from_folder).
+PLACE = STRING
 RELATIVE = {**STRING, "pattern": r"^(?!/)(?!.*(?:^|/)\.\.?(/|$))[^\x00]+$"}
 CASE_ID = {"type": "string", "pattern": r"^[A-Za-z0-9_-][A-Za-z0-9_.-]*(/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$"}
 ENV_NAME = {"type": "string", "pattern": r"^[A-Za-z_][A-Za-z0-9_]*$"}
@@ -58,7 +59,7 @@ MANIFEST = manifest(
     # A game with a server names the server, its trace and its database; one that keeps its save on the device names the save file.
     runner={**closed(
         ["app", "player"],
-        app=ABSOLUTE,
+        app=PLACE,
         save=closed(["file"], file=RELATIVE, format={"enum": ["json", "grea-save"], "default": "json"}),
         server=closed(
             ["command", "readyEnv"],
@@ -110,12 +111,12 @@ MANIFEST = manifest(
     ]},
     profiles={
         "type": "object", "minProperties": 1, "propertyNames": STRING,
-        "additionalProperties": {"oneOf": [ABSOLUTE, closed(["template"], template=ABSOLUTE)]},
+        "additionalProperties": {"oneOf": [PLACE, closed(["template"], template=PLACE)]},
     },
     cases=array(closed(
         ["id", "profile", "scenario", "seed"],
-        id=CASE_ID, profile=STRING, scenario=ABSOLUTE,
-        seed={"oneOf": [{"const": "fresh"}, {"type": "string", "pattern": "^case:" + CASE_ID["pattern"][1:]}, ABSOLUTE]},
+        id=CASE_ID, profile=STRING, scenario=PLACE,
+        seed={"oneOf": [{"const": "fresh"}, {"type": "string", "pattern": "^case:" + CASE_ID["pattern"][1:]}, {**STRING, "pattern": r"^(?!case:)[^\x00]*/"}]},
         role={"const": "bootstrap"}, timeoutSeconds=POSITIVE, seedMaxAgeSeconds=POSITIVE,
         clock=CLOCK,
         prepare=closed(["command"], command=array(STRING, minItems=1), timeoutSeconds={**POSITIVE, "default": 300}),
@@ -125,9 +126,23 @@ MANIFEST = manifest(
         },
         snapshot=closed([], **{key: {k: v for k, v in rule.items() if k != "default"} for key, rule in SNAPSHOT.items()}),
         expect=EXPECT, ledger=array(LEDGER), tags=array(STRING, uniqueItems=True),
-        cold=closed(["scenario"], scenario=ABSOLUTE, ledgerUnchanged={"type": "boolean"}, expect=EXPECT),
+        cold=closed(["scenario"], scenario=PLACE, ledgerUnchanged={"type": "boolean"}, expect=EXPECT),
     ), minItems=1),
 )
+
+
+def from_folder(document, folder):
+    """The valid manifest with every relative place taken from ``folder``, the one the manifest lies in."""
+    def place(value):
+        return str(folder / value)      # An absolute path stays as it is.
+    document["runner"]["app"] = place(document["runner"]["app"])
+    document["profiles"] = {name: {"template": place(value["template"])} if isinstance(value, dict) else place(value) for name, value in document["profiles"].items()}
+    for case in document["cases"]:
+        for row in filter(None, (case, case.get("cold"))):
+            row["scenario"] = place(row["scenario"])
+        if case["seed"] != "fresh" and not case["seed"].startswith("case:"):
+            case["seed"] = place(case["seed"])
+    return document
 
 
 def documents():

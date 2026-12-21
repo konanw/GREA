@@ -1,0 +1,12 @@
+{
+  "id": "journal",
+  "phase": "operate",
+  "startupWait": 40,
+  "steps": [
+    {"root": "PrivacyWindow", "label": "同意隐私说明", "click": "AgreeButton", "waitClosed": true},
+    {"root": "HomeWindow", "label": "主界面多了一个按钮", "visible": ["JournalButton"], "captureViewport": true},
+    {"root": "HomeWindow", "label": "打开航海日志", "click": "JournalButton", "observe": "JournalWindow", "text": ["出航 0 次", "收下登船礼"], "player": {"coins": 200}, "captureViewport": true},
+    {"root": "JournalWindow", "label": "收下登船礼", "click": "OkButton", "text": ["关闭"], "player": {"coins": 300}, "captureViewport": true},
+    {"root": "JournalWindow", "label": "关闭", "click": "OkButton", "waitClosed": true}
+  ]
+}

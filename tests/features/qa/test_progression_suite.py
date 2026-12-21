@@ -1,5 +1,6 @@
 import json
 import os
+import shutil
 from pathlib import Path
 import plistlib
 import signal
@@ -311,6 +312,7 @@ def test_exact_responses_and_cold_changes_block_dependents(suite):
     assert [r["passed"] for r in rows["reply"]["responses"]] == [False, False]
     assert rows["cold"]["status"] == rows["cold"]["cold"]["status"] == "failed"
     assert rows["cold"]["cold"]["ledger"][0]["after"] == 99
+    assert "role.credits" in rows["cold"]["cold"]["diagnostic"] and "found 99" in rows["cold"]["cold"]["diagnostic"]
     assert rows["downstream"]["status"] == rows["reply-child"]["status"] == "blocked"
     assert rows["downstream"]["runDir"] is None
     assert "downstream" not in {name for name, _, _ in events()}
@@ -437,6 +439,22 @@ def test_cold_whole_snapshot_and_gateway_expectation(suite):
     assert rows["unchanged"]["status"] == "passed"
     assert rows["unchanged"]["cold"]["responses"][0]["passed"]
     assert rows["changed"]["cold"]["ledger"] == [{"path": "$", "check": "unchanged", "passed": False}]
+
+
+def test_places_may_be_relative_to_the_folder_of_the_manifest(suite, tmp_path, monkeypatch):
+    manifest, _, case, execute, *_ = suite
+    monkeypatch.chdir("/")
+    case("upstream")
+    case("downstream", seed="./seed")
+    shutil.copytree(tmp_path / "profile", tmp_path / "seed")
+    manifest["runner"]["app"], manifest["profiles"] = "Fixture.app", {"default": "profile"}
+    for row in manifest["cases"]:
+        row["scenario"] = "scenes/" + Path(row["scenario"]).name
+    assert set(execute()) == {"upstream", "downstream"}
+    from grea.features.workflow.to_player import suite_document
+    document, _ = suite_document(tmp_path / "suite.json")
+    assert document["profiles"] == {"default": str(tmp_path / "profile")}
+    assert [row["seed"] for row in document["cases"]] == ["fresh", str(tmp_path / "seed")]
 
 
 def test_schema_rejects_excess_retry_before_launch(suite):
