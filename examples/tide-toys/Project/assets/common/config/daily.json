@@ -1,0 +1,14 @@
+[
+  {"id": "day-merge-30", "level": 1, "counter": "merge", "goal": 30, "coins": 15, "energy": 0},
+  {"id": "day-merge-60", "level": 5, "counter": "merge", "goal": 60, "coins": 25, "energy": 0},
+  {"id": "day-merge-90", "level": 12, "counter": "merge", "goal": 90, "coins": 40, "energy": 0},
+  {"id": "day-deliver-3", "level": 1, "counter": "deliver", "goal": 3, "coins": 15, "energy": 0},
+  {"id": "day-deliver-6", "level": 5, "counter": "deliver", "goal": 6, "coins": 25, "energy": 5},
+  {"id": "day-deliver-9", "level": 12, "counter": "deliver", "goal": 9, "coins": 40, "energy": 5},
+  {"id": "day-spend-40", "level": 1, "counter": "spend", "goal": 40, "coins": 15, "energy": 5},
+  {"id": "day-spend-80", "level": 8, "counter": "spend", "goal": 80, "coins": 30, "energy": 5},
+  {"id": "day-fine-5", "level": 3, "counter": "fine", "goal": 5, "coins": 20, "energy": 0},
+  {"id": "day-fine-10", "level": 10, "counter": "fine", "goal": 10, "coins": 40, "energy": 0},
+  {"id": "day-collect-2", "level": 4, "counter": "collect", "goal": 2, "coins": 20, "energy": 0},
+  {"id": "day-build-1", "level": 1, "counter": "build", "goal": 1, "coins": 25, "energy": 0}
+]

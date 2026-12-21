@@ -1,5 +1,6 @@
 /** Tests of the rules and the save. node --test examples/tide-toys/rules.test.mjs */
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { Book, Game, Session, pack, tables, unpack } from './tools/rules.mjs';
 
@@ -77,6 +78,9 @@ test('repairs cost coins, need a level, and keep what was already earned', () =>
     const game = start();
     assert.equal(game.build('boat', '', NOW).reason, 'coins');
     assert.equal(game.build('carousel', '', NOW).reason, 'level');
+    game.state.level = 26;
+    assert.equal(game.build('juice', '', NOW).reason, 'level', 'the market is closed until the pier is finished');
+    game.state.level = 1;
     game.state.coins = 5000;
     game.build('boat', '', NOW);
     const income = game.income(), before = game.state.coins;
@@ -118,7 +122,7 @@ test('bought energy gets dearer and starts over the next day', () => {
 
 test('a refused command changes nothing', () => {
     const game = start(), before = JSON.stringify(game.state);
-    game.deliver(0, NOW); game.sell(20); game.sell(0); game.use(20, NOW); game.fetch(0); game.unpack(); game.widen(); game.move(0, 20); game.move(20, 0); game.claim('merge-10', NOW); game.collect(NOW); game.refill(1, NOW);
+    game.deliver(0, NOW); game.sell(20); game.sell(0); game.use(20, NOW); game.fetch(0); game.unpack(); game.widen(); game.move(0, 20); game.move(20, 0); game.claim('merge-10', NOW); game.collect(NOW); game.refill(1, NOW); game.open(20); game.did('day-merge-30', NOW); game.chest(); game.find('gear-4'); game.begin(0);
     assert.equal(JSON.stringify(game.state), before);
 });
 
@@ -133,7 +137,7 @@ test('a save comes back as it was; a changed or cut one is noticed', () => {
 });
 
 test('an old save is brought up to date step by step', () => {
-    const { state } = start(), old = { ...state };
+    const { state } = start(), old = { ...state, version: 1 };
     delete old.guide;
     const upgrades = [save => ({ ...save, guide: 5 }), save => ({ ...save, coins: save.coins + 1 })];
     const loaded = unpack(pack(old), book, upgrades, 3);
@@ -171,4 +175,148 @@ test('a save of a newer game is left alone', () => {
     assert.equal(older.notice, 'newer');
     older.run((game, now) => game.tap(20, now));
     assert.equal(disk.files.get('tide-toys.save'), newer);
+});
+
+const later = (changes = {}) => { const game = start(); Object.assign(game.state, { level: 15, seen: [...game.state.seen, 'basket1', 'bucket1'], ...changes }); return game; };
+
+test('from level 3 on the third customer is a passer-by, and after the story all are', () => {
+    const early = start();
+    assert.equal(Object.keys(early.state.passers).length, 0);
+    const game = later({ orders: [null, null, null] });
+    game.settle(NOW);
+    assert.equal(game.state.orders[0][0], 'o');
+    assert.equal(game.state.orders[2][0], 'p');
+    game.state.delivered = book.tables.orders.map(row => row.id);
+    game.state.orders = [null, null, null];
+    game.settle(NOW);
+    assert.ok(game.state.orders.every(id => id[0] === 'p'));
+});
+
+test('passers-by want what the player can make, pay for it, and are gone after the delivery', () => {
+    const chains = new Set(['gear', 'cloth', 'shell']);
+    for (let seed = 1; seed <= 60; seed++) {
+        const game = later({ orders: [null, null, null], random: seed, delivered: book.tables.orders.map(row => row.id) });
+        game.settle(NOW);
+        const people = game.state.orders.map(id => game.order(id).customer);
+        assert.equal(new Set(people).size, 3, 'three different people');
+        for (const id of game.state.orders) {
+            const row = game.order(id);
+            assert.ok(row.wants.length >= 1 && row.wants.length <= 2 && new Set(row.wants).size === row.wants.length);
+            assert.ok(row.coins >= 5 && row.xp > 0);
+            for (const want of row.wants) assert.ok(chains.has(book.row(want).chain) && book.row(want).level >= 3);
+        }
+    }
+    const game = later({ orders: [null, null, null] });
+    game.settle(NOW);
+    const id = game.state.orders[2], row = game.order(id);
+    game.state.cells = game.state.cells.map((_, at) => row.wants[at] ? { item: row.wants[at], sand: 0 } : null);
+    const { happened } = game.deliver(2, NOW);
+    assert.deepEqual(happened[0].wants, row.wants);
+    assert.equal(game.state.passers[id], undefined);
+    assert.ok(!game.state.delivered.includes(id));
+    assert.notEqual(game.state.orders[2], id);
+});
+
+test('every few passers-by one brings a gift, which waits in the box', () => {
+    const { festiveEvery, festiveGifts } = book.rules, game = later({ orders: [null, null, null], passerCount: festiveEvery - 1 });
+    game.settle(NOW);
+    const row = game.order(game.state.orders[2]);
+    assert.deepEqual(row.gifts, [festiveGifts[0]]);
+    game.state.cells = game.state.cells.map((_, at) => row.wants[at] ? { item: row.wants[at], sand: 0 } : null);
+    game.deliver(2, NOW);
+    assert.deepEqual(game.state.inbox, [festiveGifts[0]]);
+});
+
+test('glue lifts a toy one level, scissors split it, and neither works where it makes no sense', () => {
+    const game = board({ 0: 'glue1', 1: 'wood4', 2: 'scissors1', 3: 'paper3', 4: 'glue1', 5: 'gear8', 6: 'scissors1', 7: 'shell1', 8: 'toolbox1' });
+    assert.equal(game.move(0, 1).happened[0].type, 'glued');
+    assert.equal(game.state.cells[1].item, 'wood5');
+    assert.equal(game.state.cells[0], null);
+    assert.equal(game.move(2, 3).happened[0].type, 'cut');
+    assert.deepEqual([game.state.cells[2].item, game.state.cells[3].item], ['paper2', 'paper2']);
+    assert.equal(game.move(4, 5).reason, 'done');
+    assert.equal(game.move(6, 7).reason, 'done');
+    assert.equal(game.move(4, 8).happened[0].type, 'moved', 'on a tool it only changes places');
+});
+
+test('a lucky bag holds toys the player can make; what has no room waits', () => {
+    const game = later();
+    game.state.cells = game.state.cells.map((_, at) => ({ item: at === 5 ? 'bag1' : at === 20 ? 'toolbox1' : 'gear1', sand: 0 }));
+    game.state.cells[6] = null;
+    const { happened: [one] } = game.open(5);
+    assert.equal(one.items.length + one.waiting, book.rules.bagItems);
+    assert.equal(one.waiting, book.rules.bagItems - 2);
+    assert.equal(game.state.inbox.length, one.waiting);
+    for (const { item } of one.items) assert.ok(['gear', 'cloth', 'shell'].includes(book.row(item).chain));
+});
+
+test('a day has different tasks, counts only what happens on it, and comes once', () => {
+    const game = later();
+    game.state.counters.merge = 500;
+    assert.ok(game.begin(50).ok);
+    const { tasks } = game.state.daily;
+    assert.equal(tasks.length, book.rules.dailyCount);
+    assert.equal(new Set(tasks.map(id => book.daily.get(id).counter)).size, tasks.length);
+    assert.ok(tasks.every(id => game.today(id) === 0));
+    assert.equal(game.begin(50).ok, false);
+    assert.equal(game.begin(49).ok, false, 'a clock that was set back brings no second day');
+    assert.equal(game.chest().reason, 'items');
+    for (const id of tasks) {
+        const row = book.daily.get(id);
+        assert.equal(game.did(id, NOW).reason, 'items');
+        game.state.counters[row.counter] = (game.state.counters[row.counter] ?? 0) + row.goal;
+        assert.ok(game.did(id, NOW).ok);
+        assert.equal(game.did(id, NOW).reason, 'done');
+    }
+    assert.ok(game.chest().ok);
+    assert.equal(game.chest().reason, 'done');
+    assert.ok(game.begin(51).ok);
+    assert.equal(game.state.daily.claimed.length, 0);
+});
+
+test('rewards of the item book need every item up to theirs', () => {
+    const game = later({ seen: ['wood1', 'wood2', 'wood4'] });
+    assert.equal(game.find('wood-4').reason, 'items');
+    game.state.seen.push('wood3');
+    assert.deepEqual(game.findable(), ['wood-4']);
+    assert.ok(game.find('wood-4').ok);
+    assert.equal(game.find('wood-4').reason, 'done');
+});
+
+test('an area opens when the one before is finished', () => {
+    const game = later({ level: 26, coins: 1e6 });
+    assert.deepEqual(book.tables.areas.map(({ id }) => game.isOpen(id)), [true, false, false]);
+    let last;
+    for (const row of book.area('harbor')) for (let stage = 0; stage < 3; stage++) last = game.build(row.id, 'coral', NOW);
+    assert.ok(last.happened.some(one => one.type === 'finished' && one.area === 'harbor'));
+    assert.deepEqual(book.tables.areas.map(({ id }) => game.isOpen(id)), [true, true, false]);
+    assert.ok(game.canBuild('juice') && !game.canBuild('windmill'));
+});
+
+test('saves of the first version keep everything and can be played on', () => {
+    const folder = new URL('saves/', import.meta.url), files = readdirSync(folder);
+    assert.equal(files.length, 4);
+    for (const file of files) {
+        const raw = readFileSync(new URL(file, folder), 'utf8').trim(), before = JSON.parse(raw.slice(8)), { state } = unpack(raw, book);
+        assert.equal(before.version, 1);
+        assert.equal(state.version, 2);
+        for (const [name, value] of Object.entries(before)) if (!['version', 'finishedAt'].includes(name)) assert.deepEqual(state[name], value, `${file}: ${name}`);
+        assert.equal(state.finished.harbor ?? 0, before.finishedAt);
+        const disk = device();
+        disk.files.set('tide-toys.save', raw);
+        const session = new Session(book, disk, clock, 'zh');
+        assert.equal(session.notice, '');
+        assert.ok(session.game.state.orders.every(Boolean), file + ': every place has an order');
+        session.save();
+        assert.equal(JSON.parse(disk.files.get('tide-toys.save').slice(8)).version, 2);
+    }
+});
+
+test('a save from the future, after the clock was set back, earns from now on', () => {
+    const game = later({ coins: 5000, incomeAt: NOW + 90000, energyAt: NOW + 90000, energy: 10 });
+    game.state.stages.boat = 2;
+    assert.equal(game.waiting(NOW + 3600), 0);
+    game.settle(NOW);
+    assert.equal(game.waiting(NOW + 3600), game.income());
+    assert.equal(game.energy(NOW + book.rules.energySeconds), 11);
 });

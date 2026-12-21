@@ -39,8 +39,6 @@ export class Windows extends Component {
         window.finish(answer);
     }
 
-    get open_(): boolean { return this.stack.length > 0; }
-
     /** The dim layer stands behind the window on top. */
     private arrange(): void {
         const top = this.stack[this.stack.length - 1], veil = this.dim.getComponent(UIOpacity)!;
@@ -53,5 +51,7 @@ export class Windows extends Component {
     }
 
     /** A tap beside the window closes it. */
+    has(name: string): boolean { return this.stack.some(window => window.node.name === name); }
+
     dismiss(): void { const top = this.stack[this.stack.length - 1]; if (top?.dismissable) top.close(); }
 }

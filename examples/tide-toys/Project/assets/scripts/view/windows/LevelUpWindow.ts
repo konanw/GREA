@@ -26,8 +26,8 @@ export class LevelUpWindow extends GameWindow {
         this.scheduleOnce(() => {
             pop(this.medal, 0.2, 1.35, 0.5);
             const at = middle(this.medal);
-            app.screen.fx.shot({ picture: 'burst', at, from: 0.6, to: 3, time: 0.5, spin: 20 });
-            app.screen.fx.confetti(new Vec3(at.x, at.y + 40), 70);
+            app.screen.over.taken(at);
+            app.screen.over.confetti(new Vec3(at.x, at.y + 40), 70);
             app.sounds.play('levelup');
         }, 0.18);
     }

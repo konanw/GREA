@@ -43,9 +43,11 @@ export class BoardScreen extends GameScreen {
 
     portrait(name: string): SpriteFrame { return this.people.find(frame => frame.name === name)!; }
 
-    visitor(name: string): string {
-        const here = this.orders.map(card => card.customer);
-        return here.includes(name) ? this.people.map(frame => frame.name).find(one => !here.includes(one)) ?? name : name;
+    visitor(name: string, last: string): string {
+        const here = [...this.orders.map(card => card.customer), last];
+        if (!here.includes(name)) return name;
+        const others = this.people.map(frame => frame.name).filter(one => !here.includes(one));
+        return others[Math.floor(Math.random() * others.length)] ?? name;
     }
 
     private get orders(): OrderCard[] { return this.cards.map(card => card.getComponent(OrderCard)!); }
@@ -96,8 +98,8 @@ export class BoardScreen extends GameScreen {
         this.orders.forEach(card => card.refresh());
         this.giftButton.active = state.inbox.length > 0;
         this.giftCount.string = String(state.inbox.length);
-        this.questBadge.active = app.session.book.tables.quests.some(row => !state.claimed.includes(row.id) && game.questDone(row.id));
-        this.pierBadge.active = app.session.book.tables.buildings.some(row => state.level >= row.level && (game.nextStage(row.id)?.cost ?? Infinity) <= state.coins);
+        this.questBadge.active = app.session.book.tables.quests.some(row => !state.claimed.includes(row.id) && game.questDone(row.id)) || game.todayWaits();
+        this.pierBadge.active = app.session.book.tables.buildings.some(row => game.canBuild(row.id) && game.nextStage(row.id)!.cost <= state.coins) || game.findable().length > 0;
         if (this.chosen >= 0) this.choose(this.item(this.chosen) || state.cells[this.chosen]?.sand ? this.chosen : -1);
     }
 
@@ -115,8 +117,8 @@ export class BoardScreen extends GameScreen {
         const row = app.session.book.row(item);
         label(this.infoName, item);
         label(this.infoHint, row.kind === 'toy' && !app.session.book.next(item) ? 'hint.top' : 'hint.' + row.kind, { gives: row.gives ?? 0 });
-        this.infoButton.active = row.sell > 0 || !!row.gives;
-        if (row.sell) label(this.infoButtonLabel, 'sell', { coins: row.sell }); else label(this.infoButtonLabel, 'use');
+        this.infoButton.active = row.sell > 0 || !!row.gives || row.kind === 'bag';
+        if (row.kind === 'bag') label(this.infoButtonLabel, 'open'); else if (row.sell) label(this.infoButtonLabel, 'sell', { coins: row.sell }); else label(this.infoButtonLabel, 'use');
     }
 
     private world(cell: number): Vec3 { return this.cells[cell].node.worldPosition.clone(); }
@@ -162,6 +164,33 @@ export class BoardScreen extends GameScreen {
                 if (!one.left) this.cells[one.cell].born();
                 app.sounds.play('dig');
                 break;
+            case 'glued': {
+                const view = this.cells[one.to];
+                view.node.setSiblingIndex(this.cells.length);
+                view.born();
+                fx.merge(this.world(one.to), Math.max(5, one.level));
+                fx.splash(this.world(one.to));
+                shake(this.stage, 9);
+                app.sounds.play('merge-' + Math.max(2, one.level));
+                this.choose(one.to);
+                break;
+            }
+            case 'cut':
+                for (const cell of [one.from, one.to]) { this.cells[cell].born(); fx.puff(this.world(cell)); fx.twinkle(this.world(cell)); }
+                this.cells[one.from].hop(inside(this.cells[one.from].node, this.world(one.to)));
+                app.sounds.play('take');
+                break;
+            case 'opened':
+                fx.bag(this.world(one.cell));
+                one.items.forEach(({ cell }, at) => this.scheduleOnce(() => {
+                    this.cells[cell].node.setSiblingIndex(this.cells.length);
+                    this.cells[cell].hop(at ? inside(this.cells[cell].node, this.world(one.cell)) : new Vec3());
+                    fx.twinkle(this.world(cell), 0.25);
+                    app.sounds.play('take');
+                }, 0.05 + at * 0.12));
+                shake(this.stage, 7);
+                app.sounds.play('gift');
+                break;
             case 'used':
                 if (one.coins) this.reward('icons/coin', one.coins, this.world(one.cell)); else this.reward('icons/energy', one.energy, this.world(one.cell));
                 fx.twinkle(this.world(one.cell));
@@ -181,6 +210,8 @@ export class BoardScreen extends GameScreen {
                 break;
             }
             case 'claimed': this.reward('icons/coin', one.coins, middle(this.questButton)); this.reward('icons/energy', one.energy, middle(this.questButton)); break;
+            case 'did': this.reward('icons/coin', one.coins, middle(this.questButton)); this.reward('icons/energy', one.energy, middle(this.questButton)); break;
+            case 'chest': case 'found': this.reward('icons/coin', one.coins, middle(this.questButton)); break;
             case 'levelled':
                 this.scheduleOnce(() => { this.windows.open('LevelUp', one); }, 1.1);
                 break;
@@ -188,9 +219,9 @@ export class BoardScreen extends GameScreen {
     }
 
     private delivered(one: Extract<Happening, { type: 'delivered' }>): void {
-        const card = this.orders[one.place], order = app.session.book.order.get(one.order)!;
+        const card = this.orders[one.place];
         card.serve();
-        one.cells.forEach((cell, at) => this.fx.fly('items/' + order.wants[at], this.world(cell), card.wants[at].node, 1, undefined, 100));
+        one.cells.forEach((cell, at) => this.fx.fly('items/' + one.wants[at], this.world(cell), card.wants[at].node, 1, undefined, 100));
         app.sounds.play('deliver');
         this.scheduleOnce(() => {
             const at = middle(card.person.node);
@@ -198,6 +229,7 @@ export class BoardScreen extends GameScreen {
             for (let heart = 0; heart < 5; heart++) this.fx.shot({ picture: 'sparkle', at: new Vec3(at.x + (Math.random() - 0.5) * 170, at.y + (Math.random() - 0.5) * 150), from: 0.15, to: 0.55, time: 0.5, delay: heart * 0.06, spin: 90 });
             this.reward('icons/coin', one.coins, middle(card.coins.node));
             this.reward('icons/star', Math.min(one.xp, 18), at);
+            if (one.gifts.length) { this.fx.confetti(at, 40); this.fx.fly('items/' + one.gifts[0], at, this.giftButton, 1, () => app.sounds.play('gift'), 90); }
             app.sounds.play('coins');
         }, 0.62);
         this.scheduleOnce(() => card.leave().then(() => card.set(app.session.game.state.orders[one.place], true)), 0.75);
@@ -264,7 +296,6 @@ export class BoardScreen extends GameScreen {
         if (!this.dragging) { this.tapped(from); return; }
         this.dragging = false;
         const to = this.at(event), at = view.item.position.clone();
-        const item = this.item(from)!, target = to >= 0 ? app.session.game.state.cells[to] : null, merges = target && !target.sand && target.item === item && app.session.book.next(item);
         if (this.overStore(event)) {
             view.item.setPosition(Vec3.ZERO);
             const { reason } = app.session.run(game => game.keep(from));
@@ -273,9 +304,9 @@ export class BoardScreen extends GameScreen {
         }
         if (to < 0 || to === from) { view.arrive(at); return; }
         view.item.setPosition(Vec3.ZERO);
-        const world = view.node.getComponent(UITransform)!.convertToWorldSpaceAR(at), { ok, reason } = app.session.run(game => game.move(from, to));
-        if (!ok) { view.arrive(at); this.tell(reason, reason === 'sand' ? 'toast.sand' : ''); return; }
-        if (!merges) { this.cells[to].arrive(inside(this.cells[to].node, world), 0.12); this.choose(to); }
+        const world = view.node.getComponent(UITransform)!.convertToWorldSpaceAR(at), { ok, reason, happened } = app.session.run(game => game.move(from, to));
+        if (!ok) { view.arrive(at); this.tell(reason, reason === 'sand' ? 'toast.sand' : reason === 'done' ? 'toast.tool' : ''); return; }
+        if (happened[0]?.type === 'moved') { this.cells[to].arrive(inside(this.cells[to].node, world), 0.12); this.choose(to); }
     }
 
     private tapped(cell: number): void {
@@ -284,14 +315,16 @@ export class BoardScreen extends GameScreen {
         if (row.drops) {
             const { reason } = app.session.run((game, now) => game.tap(cell, now));
             if (reason === 'energy') this.windows.open('Energy'); else this.tell(reason, 'toast.full');
-        } else if (row.gives && again) app.session.run((game, now) => game.use(cell, now));
+        } else if (again && row.kind === 'bag') app.session.run(game => game.open(cell));
+        else if (row.gives && again) app.session.run((game, now) => game.use(cell, now));
         else app.sounds.play('tick', 0.6);
     }
 
     private spend(): void {
         const cell = this.chosen, item = this.item(cell);
         if (!item) return;
-        app.session.run((game, now) => app.session.book.row(item).gives ? game.use(cell, now) : game.sell(cell));
+        const row = app.session.book.row(item);
+        app.session.run((game, now) => row.kind === 'bag' ? game.open(cell) : row.gives ? game.use(cell, now) : game.sell(cell));
         this.choose(-1);
     }
 

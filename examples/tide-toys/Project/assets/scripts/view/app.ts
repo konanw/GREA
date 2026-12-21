@@ -1,4 +1,4 @@
-import type { AssetManager, SpriteFrame } from 'cc';
+import type { AssetManager, Prefab, SpriteFrame } from 'cc';
 import type { Session } from '../app/session';
 import type { Words } from '../app/words';
 import type { Sounds } from './sounds';
@@ -20,6 +20,11 @@ export const app = {} as {
     screen: GameScreen;
     /** A picture of the common bundle, such as 'items/gear1'. */
     picture(path: string): SpriteFrame;
+    /** The area of the coast the player looks at, and its prefab, which comes from a bundle of its own. */
+    area: string;
+    /** Load an area before the screen that shows it opens. */
+    fetchArea(id: string): Promise<Prefab>;
+    areaPrefab: Prefab;
     /** Leave this screen for another: 'board' or 'pier'. */
     go(name: string): void;
 };

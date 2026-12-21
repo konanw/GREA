@@ -27,7 +27,7 @@ export class Site extends Component {
     private press(): void {
         const { game, book } = app.session, row = book.building.get(this.building)!;
         squash(this.picture.node, 0.06);
-        if (game.state.level < row.level) { app.screen.toast.say(word('toast.level', { level: row.level })); app.sounds.play('no'); return; }
+        if (game.nextStage(this.building) && game.state.level < row.level) { app.screen.toast.say(word('toast.level', { level: row.level })); app.sounds.play('no'); return; }
         app.screen.windows.open('Build', { building: this.building });
         app.screen.guide.opened();
     }

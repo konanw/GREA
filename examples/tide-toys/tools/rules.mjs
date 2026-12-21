@@ -17,5 +17,5 @@ export const { pack, unpack } = await load('core/save');
 export const { Session } = await load('app/session');
 export const path = name => fileURLToPath(new URL(name, PROJECT));
 export const read = name => JSON.parse(readFileSync(path(name), 'utf8'));
-export const NAMES = ['rules', 'items', 'orders', 'buildings', 'levels', 'quests'];
+export const NAMES = ['rules', 'items', 'orders', 'areas', 'buildings', 'levels', 'quests', 'passers', 'daily', 'collection'];
 export const tables = () => Object.fromEntries(NAMES.map(name => [name, read(`common/config/${name}.json`)]));

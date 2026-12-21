@@ -20,7 +20,7 @@ export class AwayWindow extends GameWindow {
         this.go.on(Button.EventType.CLICK, () => {
             const from = middle(this.go), { happened } = app.session.run((session, at) => session.collect(at));
             const one = happened.find(other => other.type === 'collected');
-            if (one && app.screen.screenName === 'board') { app.screen.top.expect('icons/coin'); app.screen.fx.fly('icons/coin', from, app.screen.top.coinIcon, 9, () => app.screen.top.settle('icons/coin')); }
+            if (one && app.screen.screenName === 'board') { app.screen.top.expect('icons/coin'); app.screen.over.fly('icons/coin', from, app.screen.top.coinIcon, 9, () => app.screen.top.settle('icons/coin')); }
             this.close();
         });
     }

@@ -35,15 +35,20 @@ def test_rules_and_save():
     assert done.returncode == 0, done.stdout[-3000:]
 
 
-def test_the_first_part_can_be_finished_at_a_steady_pace():
-    done = node(EXAMPLE / 'campaign.mjs', '--players', 200, '--json')
+@pytest.mark.parametrize('save', [None, 'phase-1-finished'])
+def test_the_coast_can_be_finished_at_a_steady_pace(save):
+    done = node(EXAMPLE / 'campaign.mjs', '--players', 40, '--json', *(['--save', EXAMPLE / f'saves/{save}.txt'] if save else []))
     assert done.returncode == 0, done.stderr
     result = json.loads(done.stdout)
     assert result['stuck'] == result['withoutOrders'] == 0
-    assert 45 < result['minutes'][1] < 60
-    assert result['longestGapMinutes'][1] < 3.5
-    # The last repair is not affordable long before the last order.
-    assert result['coinsLeft'][1] < 500
+    areas = {row['id']: row for row in result['areas']}
+    assert list(areas) == (['market', 'bay'] if save else ['harbor', 'market', 'bay'])
+    for row in areas.values():
+        # Few players ever wait longer than three minutes between two deliveries.
+        assert row['longestGapMinutes'][1] < 2.5 and row['playersOver3'] <= 10
+    if not save:
+        assert 2.5 < areas['harbor']['finishedOnDay'][1] < 4
+        assert 9 < result['days'][1] < 13
 
 
 def metas():
@@ -79,7 +84,7 @@ def test_every_file_has_its_meta_file_and_every_reference_a_target():
             assert uuid in ids, f'{path.name}: {uuid} is not in the project'
         for number in re.findall(r'"__id__": (\d+)', text):
             assert int(number) < len(parts), path.name
-    assert {'Boot.ts.meta', 'BoardScreen.ts.meta', 'PierScreen.ts.meta'} <= used
+    assert {'Boot.ts.meta', 'BoardScreen.ts.meta', 'PierScreen.ts.meta', 'Area.ts.meta', 'MapWindow.ts.meta'} <= used
 
 
 def test_the_rules_do_not_know_the_engine():

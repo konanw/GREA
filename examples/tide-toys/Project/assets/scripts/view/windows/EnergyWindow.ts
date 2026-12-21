@@ -24,7 +24,7 @@ export class EnergyWindow extends GameWindow {
 
     private refresh(): void {
         const { game, now, day, book } = app.session, price = game.energyPrice(day), left = book.rules.energyPrices.length - (game.state.bought.day === day ? game.state.bought.times : 0);
-        const next = game.nextEnergy(now), text = next ? word('energy.text', { time: app.words.time(next) }) : word('energy.full');
+        const next = game.nextEnergy(now), text = next ? word('energy.text', { time: app.words.time(next), minutes: Math.round(book.rules.energySeconds / 60) }) : word('energy.full');
         if (this.text.string !== text) this.text.string = text;
         this.gain.string = word('energy.buy', { energy: book.rules.energyBought });
         this.left.string = price === null ? word('energy.none') : word('energy.left', { times: left });

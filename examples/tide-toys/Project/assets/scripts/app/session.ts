@@ -37,6 +37,7 @@ export class Session {
         this.settings = { language, music: true, sound: true };
         try { Object.assign(this.settings, JSON.parse(disk.read(SETTINGS) ?? '{}')); } catch { /* keep the standard settings */ }
         this.game = this.load();
+        this.game.settle(this.now);
     }
 
     get now(): number { return this.clock.seconds(); }

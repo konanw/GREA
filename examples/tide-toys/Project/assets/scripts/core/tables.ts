@@ -1,6 +1,6 @@
 /** The shapes of the tables in assets/common/config. Nothing in this folder may import the engine, so that the rules also run in Node. */
 
-export type ItemKind = 'toy' | 'source' | 'snack' | 'coins';
+export type ItemKind = 'toy' | 'source' | 'snack' | 'coins' | 'glue' | 'scissors' | 'bag';
 
 export interface ItemRow {
     id: string;
@@ -16,12 +16,28 @@ export interface ItemRow {
     drops?: { item: string; weight: number }[];
 }
 
-export interface OrderRow { id: string; customer: string; wants: string[]; coins: number; xp: number }
+export interface OrderRow { id: string; customer: string; wants: string[]; coins: number; xp: number; gifts?: string[] }
+
+/** What passers-by ask for from a player level on; the last row that fits is used. */
+export interface PasserRow {
+    level: number;
+    /** Lowest and highest level of the items. */
+    low: number;
+    high: number;
+    /** How often, from 0 to 1, they want two things. */
+    pairs: number;
+    /** What they pay compared with the usual price. */
+    pay: number;
+}
 
 export interface StageRow { cost: number; xp: number; income: number; gifts: string[] }
 
+/** A part of the coast. It opens when all buildings of the one before are finished. */
+export interface AreaRow { id: string }
+
 export interface BuildingRow {
     id: string;
+    area: string;
     /** Player level from which it can be repaired. */
     level: number;
     stages: StageRow[];
@@ -31,9 +47,15 @@ export interface BuildingRow {
 
 export interface LevelRow { xp: number; energy: number; coins: number; gifts: string[] }
 
-export type Counter = 'merge' | 'deliver' | 'spend' | 'build' | 'dig' | 'sell' | 'collect' | 'make';
+export type Counter = 'merge' | 'deliver' | 'spend' | 'build' | 'dig' | 'sell' | 'collect' | 'make' | 'fine';
 
 export interface QuestRow { id: string; counter: Counter; goal: number; coins: number; energy: number; gifts: string[] }
+
+/** A task that can be drawn for a day. Only what happens on that day counts. */
+export interface DailyRow { id: string; level: number; counter: Counter; goal: number; coins: number; energy: number }
+
+/** A reward for having seen the first items of a chain. */
+export interface CollectionRow { id: string; chain: string; upTo: number; coins: number; gifts: string[] }
 
 export interface Rules {
     columns: number;
@@ -45,6 +67,23 @@ export interface Rules {
     /** Items on the board at the start: cell number and item. */
     start: { cell: number; item: string }[];
     coins: number;
+    /** Passers-by come to this place from this level on; when the story orders are done, to all places. */
+    passerPlace: number;
+    passerLevel: number;
+    /** Every so many passers-by one brings a gift, taken in turn from this list. */
+    festiveEvery: number;
+    festiveGifts: string[];
+    /** Pay for an order made by the rules: base + rate × effort to the power, rounded to 5. */
+    payBase: number;
+    payRate: number;
+    payPower: number;
+    /** How many tasks a day has, and what the chest for all of them holds. */
+    dailyCount: number;
+    dailyCoins: number;
+    dailyGifts: string[];
+    /** From this level on a merge counts as fine work. */
+    fineLevel: number;
+    bagItems: number;
     energyCap: number;
     energySeconds: number;
     openOrders: number;
@@ -63,9 +102,13 @@ export interface Tables {
     rules: Rules;
     items: ItemRow[];
     orders: OrderRow[];
+    areas: AreaRow[];
     buildings: BuildingRow[];
     levels: LevelRow[];
     quests: QuestRow[];
+    passers: PasserRow[];
+    daily: DailyRow[];
+    collection: CollectionRow[];
 }
 
 /** The tables with the lookups the rules need. */
@@ -74,6 +117,7 @@ export class Book {
     readonly order = new Map<string, OrderRow>();
     readonly building = new Map<string, BuildingRow>();
     readonly quest = new Map<string, QuestRow>();
+    readonly daily = new Map<string, DailyRow>();
     readonly tables: Tables;
     private readonly byLevel = new Map<string, string>();
 
@@ -83,6 +127,7 @@ export class Book {
         for (const row of tables.orders) this.order.set(row.id, row);
         for (const row of tables.buildings) this.building.set(row.id, row);
         for (const row of tables.quests) this.quest.set(row.id, row);
+        for (const row of tables.daily) this.daily.set(row.id, row);
     }
 
     get rules(): Rules { return this.tables.rules; }
@@ -100,6 +145,11 @@ export class Book {
     }
 
     chain(name: string): ItemRow[] { return this.tables.items.filter(row => row.chain === name).sort((a, b) => a.level - b.level); }
+
+    /** Chains of toys, in the order of the table. */
+    get toyChains(): string[] { return this.tables.items.filter(row => row.kind === 'toy' && row.level === 1).map(row => row.chain); }
+
+    area(id: string): BuildingRow[] { return this.tables.buildings.filter(row => row.area === id); }
 
     /** The source that hands out items of this chain. */
     sourceOf(chain: string): string | null {
@@ -137,6 +187,15 @@ export function mistakes(tables: Tables): string[] {
     }
     tables.levels.forEach((row, at) => { if (at && row.xp <= tables.levels[at - 1].xp) found.push(`levels ${at + 1}: needs more experience than the level before`); row.gifts.forEach(id => known(id, 'levels ' + (at + 1))); });
     for (const row of tables.quests) { positive(row.goal, 'quests ' + row.id); row.gifts.forEach(id => known(id, 'quests ' + row.id)); }
+    for (const row of tables.buildings) if (!tables.areas.some(area => area.id === row.area)) found.push(`buildings ${row.id}: unknown area ${row.area}`);
+    unique(tables.areas.map(row => row.id), 'areas');
+    unique(tables.daily.map(row => row.id), 'daily');
+    unique(tables.collection.map(row => row.id), 'collection');
+    for (const row of tables.passers) for (const level of [row.low, row.high]) if (!tables.items.some(one => one.kind === 'toy' && one.level === level)) found.push(`passers ${row.level}: no toys of level ${level}`);
+    for (const row of tables.collection) { if (!tables.items.some(one => one.chain === row.chain && one.level === row.upTo)) found.push(`collection ${row.id}: ${row.chain} has no level ${row.upTo}`); row.gifts.forEach(id => known(id, 'collection ' + row.id)); }
+    for (const row of tables.orders) row.gifts?.forEach(id => known(id, 'orders ' + row.id));
+    [...rules.festiveGifts, ...rules.dailyGifts].forEach(id => known(id, 'rules gifts'));
+    if (tables.daily.filter(row => row.level <= 1).length < rules.dailyCount) found.push('daily: too few tasks for the first level');
     if (rules.ground.length !== rules.rows || rules.ground.some(line => line.length !== rules.columns)) found.push('rules: ground does not have the size of the board');
     const sand = rules.ground.join('').replace(/\./g, '').length;
     if (sand !== rules.buried.length) found.push(`rules: ${sand} cells under sand, ${rules.buried.length} items buried`);

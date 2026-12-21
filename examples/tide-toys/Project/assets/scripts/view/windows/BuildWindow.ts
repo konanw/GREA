@@ -2,7 +2,6 @@ import { _decorator, Button, Label, Node, Sprite, Toggle } from 'cc';
 import { app, word } from '../app';
 import { GameWindow } from '../GameWindow';
 import type { PierScreen } from '../pier/PierScreen';
-import { Site } from '../pier/Site';
 import { Gifts } from './Gifts';
 const { ccclass, property } = _decorator;
 
@@ -51,7 +50,7 @@ export class BuildWindow extends GameWindow {
     }
 
     private preview(): void {
-        const site = (app.screen as PierScreen).sites.map(node => node.getComponent(Site)!).find(one => one.building === this.building)!;
+        const site = (app.screen as PierScreen).sites.find(one => one.building === this.building)!;
         this.picture.spriteFrame = site.frame(Math.min(3, app.session.game.stage(this.building) + 1), this.style);
     }
 

@@ -13,6 +13,9 @@ export class OrderCard extends Component {
     @property([Node]) ticks: Node[] = [];
     @property(Label) coins: Label = null!;
     @property(Node) deliver: Node = null!;
+    /** The present of a passer-by in a festive mood. */
+    @property(Node) gift: Node = null!;
+    @property(Sprite) giftPicture: Sprite = null!;
     place = 0;
     /** Who stands here now. */
     customer = '';
@@ -20,11 +23,13 @@ export class OrderCard extends Component {
     private isReady = false;
     /** The customer got everything and is about to go; the state already has the next order here. */
     private served = false;
+    /** Still on the way in: the button waits, or a touch would meet a card that is no longer there. */
+    private walking = false;
 
     onLoad(): void {
         this.deliver.on(Button.EventType.CLICK, () => app.session.run((game, now) => game.deliver(this.place, now)));
         this.wants.forEach((want, at) => want.node.on(Button.EventType.CLICK, () => {
-            if (this.order) app.screen.windows.open('Book', { item: app.session.book.order.get(this.order)!.wants[at] });
+            if (this.order) app.screen.windows.open('Book', { item: app.session.game.order(this.order).wants[at] });
         }));
     }
 
@@ -32,13 +37,17 @@ export class OrderCard extends Component {
     set(order: string | null, walk: boolean): void {
         this.order = order;
         this.isReady = this.served = false;
+        this.walking = walk && !!order;
+        const last = this.customer;
         this.customer = '';
         this.node.active = !!order;
         if (!order) return;
-        const row = app.session.book.order.get(order)!;
-        this.customer = app.screen.visitor(row.customer);
+        const row = app.session.game.order(order);
+        this.customer = app.screen.visitor(row.customer, last);
         this.person.spriteFrame = app.screen.portrait(this.customer);
         this.coins.string = String(row.coins);
+        this.gift.active = !!row.gifts?.length;
+        if (row.gifts?.length) this.giftPicture.spriteFrame = app.picture('items/' + row.gifts[0]);
         this.wants.forEach((want, at) => {
             want.node.active = at < row.wants.length;
             if (at < row.wants.length) want.spriteFrame = app.picture('items/' + row.wants[at]);
@@ -51,19 +60,19 @@ export class OrderCard extends Component {
         this.body.setPosition(0, 0);
         if (walk) {
             this.body.setPosition(0, 320);
-            tween(this.body).to(0.42, { position: Vec3.ZERO }, { easing: 'backOut' }).call(() => squash(this.body, 0.06)).start();
+            tween(this.body).to(0.42, { position: Vec3.ZERO }, { easing: 'backOut' }).call(() => { this.walking = false; squash(this.body, 0.06); this.refresh(); }).start();
         }
     }
 
     refresh(): void {
         if (!this.order || this.served) return;
-        const { game } = app.session, row = app.session.book.order.get(this.order)!, left = game.state.cells.filter(cell => cell && !cell.sand).map(cell => cell!.item);
+        const { game } = app.session, row = app.session.game.order(this.order), left = game.state.cells.filter(cell => cell && !cell.sand).map(cell => cell!.item);
         row.wants.forEach((want, at) => { const found = left.indexOf(want); this.ticks[at].active = found >= 0; if (found >= 0) left.splice(found, 1); });
-        const ready = !!game.ready(this.place);
-        this.card.spriteFrame = app.picture(ready ? 'ui/card-ready' : 'ui/card');
-        this.deliver.active = ready;
-        if (ready && !this.isReady) { pop(this.deliver, 0.3, 1.3, 0.4); app.sounds.play('ready'); }
-        this.isReady = ready;
+        const ready = !!game.ready(this.place), open = ready && !this.walking;
+        this.card.spriteFrame = app.picture(ready ? 'ui/card-ready' : row.gifts?.length ? 'ui/card-festive' : 'ui/card');
+        this.deliver.active = open;
+        if (open && !this.isReady) { pop(this.deliver, 0.3, 1.3, 0.4); app.sounds.play('ready'); }
+        this.isReady = open;
     }
 
     serve(): void { this.served = true; this.deliver.active = false; }

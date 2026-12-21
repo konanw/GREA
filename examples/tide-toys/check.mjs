@@ -16,12 +16,21 @@ for (const key of new Set([...Object.keys(zh), ...Object.keys(en)])) {
 const text = key => { if (zh[key] === undefined) found.push('no text ' + key); };
 for (const row of all.items) { picture('common/items/' + row.id); text(row.id); text('chain.' + row.chain); }
 for (const row of all.orders) { picture('board/people/' + row.customer); text(row.customer); }
-for (const row of all.buildings) {
-    text(row.id);
-    row.stages.forEach((_, at) => { picture(`pier/buildings/${row.id}-${at}`); text(`${row.id}.${at + 1}`); });
-    row.styles.forEach(style => { picture(`pier/buildings/${row.id}-${style}`); text('style.' + style); });
+/** The bundle of every area. */
+const BUNDLES = { harbor: 'pier', market: 'market', bay: 'bay' };
+for (const { id } of all.areas) {
+    text('area.' + id); text(`finish.${id}`); text(`finish.${id}.text`);
+    if (!existsSync(path(`${BUNDLES[id]}/areas/${id}.prefab`))) found.push('no area ' + id);
+    if (!existsSync(path(`common/views/${id}.jpg`))) found.push('no view of ' + id);
 }
-for (const row of all.quests) text('quest.' + row.counter);
+for (const row of all.buildings) {
+    const folder = BUNDLES[row.area];
+    text(row.id);
+    row.stages.forEach((_, at) => { picture(`${folder}/buildings/${row.id}-${at}`); text(`${row.id}.${at + 1}`); });
+    row.styles.forEach(style => { picture(`${folder}/buildings/${row.id}-${style}`); text('style.' + style); });
+}
+for (const row of [...all.quests, ...all.daily]) text('quest.' + row.counter);
+for (const row of all.items) { text('hint.' + row.kind); if (row.kind !== 'toy') text('book.tool.' + row.kind); }
 for (const step of read('common/config/guide.json')) if (step.say) text(step.say);
 
 for (const name of [...all.items.map(row => 'merge-' + Math.max(2, row.level)), 'clink', 'coins', 'use']) if (!existsSync(path(`common/sounds/${name}.mp3`))) found.push('no sound ' + name);
@@ -35,7 +44,7 @@ for (const code of files('scripts', '.ts')) {
     for (const [, name] of code.matchAll(/(?:play|sing)\('([\w-]+)'(?!\s*\+)/g)) if (!existsSync(path(`common/sounds/${name}.mp3`))) found.push('no sound ' + name);
     for (const [, name] of code.matchAll(/windows\.open\('(\w+)'/g)) if (!existsSync(path(`common/windows/${name}.prefab`))) found.push('no window ' + name);
 }
-for (const folder of ['common', 'board', 'pier', 'boot']) for (const ending of ['.prefab', '.scene']) for (const file of files(folder, ending))
+for (const folder of ['common', 'board', 'pier', 'market', 'bay', 'boot']) for (const ending of ['.prefab', '.scene']) for (const file of files(folder, ending))
     for (const part of JSON.parse(file)) if (typeof part.key === 'string' && part.key) text(part.key);
 
 /** Characters of a TrueType font, from its table "cmap", format 4. */

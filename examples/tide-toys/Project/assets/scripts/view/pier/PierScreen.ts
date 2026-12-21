@@ -1,19 +1,25 @@
-import { _decorator, Button, Label, Node, ProgressBar, tween, Tween, Vec3, View } from 'cc';
+import { _decorator, Button, instantiate, Label, Node, ProgressBar, tween, Tween, Vec3, View } from 'cc';
 import type { Happening } from '../../core/game';
 import { app, word } from '../app';
 import { GameScreen } from '../GameScreen';
 import { middle, pop, shake } from '../motion';
+import { Area } from './Area';
 import { Site } from './Site';
 const { ccclass, property } = _decorator;
 
-/** The pier: repair buildings and collect what they earn. */
+/** One area of the coast: repair buildings and collect what they earn. */
 @ccclass('PierScreen')
 export class PierScreen extends GameScreen {
     readonly screenName = 'pier';
-    @property([Node]) sites: Node[] = [];
+    /** The area prefab is put in here. */
+    @property(Node) place: Node = null!;
     @property(Node) boardButton: Node = null!;
     @property(Node) questButton: Node = null!;
     @property(Node) questBadge: Node = null!;
+    @property(Node) bookButton: Node = null!;
+    @property(Node) bookBadge: Node = null!;
+    @property(Node) mapButton: Node = null!;
+    @property(Node) mapBadge: Node = null!;
     @property(Node) purse: Node = null!;
     @property(Label) purseLabel: Label = null!;
     @property(Label) incomeLabel: Label = null!;
@@ -21,21 +27,26 @@ export class PierScreen extends GameScreen {
     @property(Label) progressLabel: Label = null!;
     @property(Node) banner: Node = null!;
     @property(Label) bannerLabel: Label = null!;
-    @property(Node) gull: Node = null!;
-    @property(Node) sailboat: Node = null!;
     private busy = false;
+    private area: Area = null!;
 
-    private site(building: string): Site { return this.sites.map(node => node.getComponent(Site)!).find(site => site.building === building)!; }
+    get sites(): Site[] { return this.area.all; }
+
+    private site(building: string): Site { return this.sites.find(site => site.building === building)!; }
 
     protected open(): void {
+        const node = instantiate(app.areaPrefab);
+        node.name = 'Area';
+        this.place.addChild(node);
+        this.area = node.getComponent(Area)!;
         this.boardButton.on(Button.EventType.CLICK, () => { if (!this.busy) app.go('board'); });
         this.questButton.on(Button.EventType.CLICK, () => this.windows.open('Quests'));
+        this.bookButton.on(Button.EventType.CLICK, () => this.windows.open('Book', {}));
+        this.mapButton.on(Button.EventType.CLICK, () => { if (!this.busy) this.windows.open('Map'); });
         this.purse.on(Button.EventType.CLICK, () => app.session.run((game, now) => game.collect(now)));
         this.refresh();
-        this.sites.forEach(node => node.getComponent(Site)!.refresh());
+        this.sites.forEach(site => site.refresh());
         this.schedule(() => this.earned(), 1);
-        this.soar(this.gull, 260, 11, 40);
-        this.soar(this.sailboat, 0, 46, 5);
         this.schedule(() => {
             const screen = View.instance.getVisibleSize();
             this.fx.shot({ picture: 'sparkle', at: new Vec3(Math.random() * screen.width, Math.random() * screen.height * 0.85), from: 0.05, to: 0.22, time: 0.9, spin: 60, hold: 0.4, alpha: 200 });
@@ -43,22 +54,14 @@ export class PierScreen extends GameScreen {
         app.sounds.sing('music-pier');
     }
 
-    /** Cross the screen again and again. */
-    private soar(node: Node, height: number, seconds: number, wave: number): void {
-        const y = node.position.y, across = () => {
-            const rise = height * Math.random();
-            tween(node).to(seconds, {}, { onUpdate: (_, part = 0) => node.setPosition(-520 + part * 1040, y - rise * part + Math.sin(part * 25) * wave) }).delay(2 + Math.random() * 4).call(across).start();
-        };
-        across();
-    }
-
-    onDestroy(): void { super.onDestroy(); [this.gull, this.sailboat].forEach(node => Tween.stopAllByTarget(node)); }
-
     private refresh(): void {
-        const { game, book } = app.session, { buildings } = book.tables, done = buildings.reduce((sum, row) => sum + game.stage(row.id), 0), all = buildings.reduce((sum, row) => sum + row.stages.length, 0);
+        const { game, book } = app.session, buildings = book.area(app.area), done = buildings.reduce((sum, row) => sum + game.stage(row.id), 0), all = buildings.reduce((sum, row) => sum + row.stages.length, 0);
         this.progress.progress = done / all;
-        this.progressLabel.string = `${word('pier.progress')}  ${done} / ${all}`;
-        this.questBadge.active = book.tables.quests.some(row => !game.state.claimed.includes(row.id) && game.questDone(row.id));
+        this.progressLabel.string = `${word('area.' + app.area)}  ${done} / ${all}`;
+        this.questBadge.active = book.tables.quests.some(row => !game.state.claimed.includes(row.id) && game.questDone(row.id)) || game.todayWaits();
+        this.bookBadge.active = game.findable().length > 0;
+        // Another area has something to do.
+        this.mapBadge.active = book.tables.buildings.some(row => row.area !== app.area && game.canBuild(row.id) && game.nextStage(row.id)!.cost <= game.state.coins);
         this.earned();
     }
 
@@ -81,10 +84,12 @@ export class PierScreen extends GameScreen {
                 this.reward('icons/coin', one.coins, middle(this.purse));
                 app.sounds.play('coins');
                 break;
-            case 'claimed': this.reward('icons/coin', one.coins, middle(this.questButton)); this.reward('icons/energy', one.energy, middle(this.questButton)); break;
+            case 'claimed': case 'did': this.reward('icons/coin', one.coins, middle(this.questButton)); this.reward('icons/energy', one.energy, middle(this.questButton)); break;
+            case 'chest': this.reward('icons/coin', one.coins, middle(this.questButton)); break;
+            case 'found': this.reward('icons/coin', one.coins, middle(this.bookButton)); break;
             case 'built': this.build(one, happened); break;
         }
-        if (!built) this.sites.forEach(node => node.getComponent(Site)!.refresh());
+        if (!built) this.sites.forEach(site => site.refresh());
     }
 
     private build(one: Extract<Happening, { type: 'built' }>, happened: Happening[]): void {
@@ -104,13 +109,14 @@ export class PierScreen extends GameScreen {
             app.sounds.play('land');
             if (grand) this.scheduleOnce(() => app.sounds.play('fanfare'), 0.25);
             this.announce(grand ? word('build.done', { building: word(one.building) }) : word('build.stage', { step: word(`${one.building}.${one.stage}`) }));
-            this.sites.forEach(node => { if (node !== site.node) node.getComponent(Site)!.refresh(); });
+            this.sites.forEach(other => { if (other !== site) other.refresh(); });
         }), 0.85);
         this.scheduleOnce(() => {
             this.busy = false;
-            const levelled = happened.find(other => other.type === 'levelled'), finished = happened.some(other => other.type === 'finished');
+            const levelled = happened.find(other => other.type === 'levelled'), finished = happened.find(other => other.type === 'finished') as Extract<Happening, { type: 'finished' }> | undefined;
             const next = levelled ? this.windows.open('LevelUp', levelled) : Promise.resolve();
-            if (finished) next.then(() => this.windows.open('Finish'));
+            // A finished area opens the next one: show it on the map.
+            if (finished) next.then(() => this.windows.open('Finish', { area: finished.area })).then(go => { if (go) this.windows.open('Map', { opened: go }); });
         }, grand ? 3.6 : 3);
     }
 

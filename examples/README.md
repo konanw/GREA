@@ -5,7 +5,7 @@ README 中的命令使用这些文件。全部内容为本项目自制，不来�
 | 目录 | 内容 |
 | --- | --- |
 | [`firefly-ferry/`](firefly-ferry/README.md) | 一个完整的 Unity 小游戏《萤火渡口》：10 关战斗、养成和外围系统，用到框架的窗口、存档、配置表、战斗模拟和多语言，附自动通关测试。图片和声音由 AI 按文字生成。不随插件 ZIP 分发 |
-| [`tide-toys/`](tide-toys/README.md) | 一个完整的 Cocos Creator 3.8.8 小游戏《浪花玩具铺》：二合、订单和修复码头，附经营模拟和自动通关测试，也是“Cocos 转 Unity”的公开来源样本。图片和声音由 AI 按文字生成。不随插件 ZIP 分发 |
+| [`tide-toys/`](tide-toys/README.md) | 一个完整的 Cocos Creator 3.8.8 小游戏《浪花玩具铺》：三个区域、六条合成链、随机订单和每日任务，附经营模拟和自动通关测试，也是“Cocos 转 Unity”的公开来源样本。图片和声音由 AI 按文字生成。不随插件 ZIP 分发 |
 | `cocos-shop/` | 一个很小的 Cocos Creator 2.4.15 发布包：一个商店界面、六张图片和一个位图字体。图片由脚本绘制，字形来自 CC0 许可的 [Aileron](https://dotcolon.net/fonts/aileron) |
 | `config/` | 配置表的格式定义与数据。第二件商品的价格故意写错，用来演示检查结果 |
 | `qa/` | 自动测试步骤：打开商店、购买、核对已售罄。`ferry-suite.json` 是在后台玩《萤火渡口》的测试清单 |

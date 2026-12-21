@@ -90,6 +90,23 @@ export class Fx extends Component {
         if (open) this.shot({ picture: 'puff', at, tint: LIGHT.sand, from: 0.4, to: 1, time: 0.5, solid: true, alpha: 200, spin: 15 });
     }
 
+    /** A lucky bag bursts open. */
+    bag(at: Vec3): void {
+        this.shot({ picture: 'glow', at, tint: LIGHT.gold, from: 0.8, to: 3.4, time: 0.5, hold: 0.2, solid: true, alpha: 220 });
+        this.shot({ picture: 'rays', at, tint: LIGHT.amber, from: 0.5, to: 2.3, time: 0.8, spin: 60, hold: 0.4, solid: true });
+        this.shot({ picture: 'burst', at, tint: LIGHT.mint, from: 0.3, to: 1.9, time: 0.45, spin: -30, hold: 0.3, solid: true });
+        this.spray(this.sparks, at, 60, 560);
+        this.confetti(at, 36);
+    }
+
+    /** Something was taken: a golden burst that also shows on the pale windows. */
+    taken(at: Vec3): void {
+        this.shot({ picture: 'glow', at, tint: LIGHT.amber, from: 0.5, to: 2.2, time: 0.4, hold: 0.2, solid: true, alpha: 200 });
+        this.shot({ picture: 'burst', at, tint: LIGHT.amber, from: 0.3, to: 1.7, time: 0.45, spin: 25, hold: 0.3, solid: true });
+        this.shot({ picture: 'twinkle', at, tint: LIGHT.coral, from: 0.4, to: 1.3, time: 0.6, solid: true });
+        this.spray(this.sparks, at, 30, 420);
+    }
+
     /** A source gave something away. */
     puff(at: Vec3): void { this.shot({ picture: 'puff', at, tint: LIGHT.white, from: 0.25, to: 0.75, time: 0.32, solid: true, alpha: 170, spin: 20 }); }
 
