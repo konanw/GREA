@@ -26,16 +26,16 @@ With a package you get statistics in a few seconds, without reading code:
 uv run grea workflow analyze --source GAME.apk --output outputs/analysis
 ```
 
-These are the results for the two sample games of this repository:
+These are the results for the two sample games of this repository (for Tide Toys, the release web version of its third phase):
 
 | | Firefly Ferry | Tide Toys |
 | --- | --- | --- |
 | Engine | Unity 6000.7.1f1 | Cocos Creator 3.8.8 |
-| Windows and parts | 23 Prefabs | 44 Prefabs |
+| Windows and parts | 23 Prefabs | 43 Prefabs |
 | Pictures | 188 | 177 |
-| Sounds | 44 | 37 |
+| Sounds | 44 | 45 |
 | Configuration | 13 | 14 |
-| Code | 8,300 types | 49 classes, 203 KB |
+| Code | 8,300 types | 51 classes, 220 KB |
 | Time taken | 8 s | 7 s |
 
 You estimate the work with these numbers, but you have to read them correctly.

@@ -4,7 +4,7 @@ English | [简体中文](../../专题/小游戏首包和加载.md)
 
 A mini-game is not installed. Players tap it and want to play. That also means they can leave at any moment. With ten more seconds of progress bar, some of them never see your game.
 
-This topic is about three things: what has to be downloaded first, what can come later, and how to measure the real waiting time. The examples are Tide Toys, the Cocos mini-game in this repository (its second phase), and Firefly Ferry, made with Unity.
+This topic is about three things: what has to be downloaded first, what can come later, and how to measure the real waiting time. The examples are Tide Toys, the Cocos mini-game in this repository (its third phase), and Firefly Ferry, made with Unity.
 
 ## Know the limits first
 
@@ -26,9 +26,9 @@ Do not guess; measure. We built Tide Toys for the web, opened it in a browser wi
 
 | Connection | First picture | Ready to play |
 | --- | --- | --- |
-| 100 Mbps | 2.2 s | 3.4 s |
-| 10 Mbps | 5.2 s | 12.5 s |
-| 3 Mbps | 11.5 s | 32.8 s |
+| 100 Mbps | 2.2 s | 3.9 s |
+| 10 Mbps | 5.4 s | 13.7 s |
+| 3 Mbps | 11.7 s | 36.7 s |
 
 ![Left: the first picture a player sees. Right: ready to play](../../images/topics/toys-loading.jpg)
 
@@ -39,18 +39,18 @@ And this is what was downloaded in that time:
 | Moment | Downloaded | Content |
 | --- | --- | --- |
 | First picture | 2.9 MB | Engine and scripts 1.8, first scene 0.9, built-in assets 0.2 |
-| Ready to play | 9.2 MB | Plus shared assets 5.7 and the workshop 0.5 |
-| The whole game | 15.5 MB | The other 6.3 come when they are needed |
+| Ready to play | 10.7 MB | Plus shared assets 7.3 and the workshop 0.5 |
+| The whole game | 17.0 MB | The other 6.3 come when they are needed |
 
-Two of these numbers matter most. 2.9 MB decide how long the screen is black, and 9.2 MB how long players wait. The total of 15.5 MB is less important, because nobody waits for the remaining 6.3.
+Two of these numbers matter most. 2.9 MB decide how long the screen is black, and 10.7 MB how long players wait. The total of 17.0 MB is less important, because nobody waits for the remaining 6.3.
 
 ## Where to begin
 
 Sorted by how much time they save, usually:
 
-**1. Get a picture on the screen.** At 3 Mbps there are 21 seconds between the first picture and playing. Looking at a nice picture and a moving bar feels completely different from looking at black. So the first picture has to be light, and it has to come first.
+**1. Get a picture on the screen.** At 3 Mbps there are 25 seconds between the first picture and playing. Looking at a nice picture and a moving bar feels completely different from looking at black. So the first picture has to be light, and it has to come first.
 
-**2. Find the big things that are not needed to begin.** Of the 5.7 MB of shared assets in this example, 1.9 MB are sound, and two pieces of music alone take 1.7 MB. You can begin without music: enter the game, and let it start when it has arrived. At 3 Mbps that should save four to five seconds (computed; we did not change it and measure again).
+**2. Find the big things that are not needed to begin.** Of the 7.3 MB of shared assets in this example, 3.4 MB are sound, and four pieces of music alone take 3.1 MB. You can begin without music: enter the game, and let it start when it has arrived. How much does that save? We replaced the four pieces in the finished build with a very short sound and measured again: 28.7 instead of 36.7 seconds at 3 Mbps, and 11.2 instead of 13.7 at 10 Mbps.
 
 **3. Split by place, not by type.** Each of the three areas is a bundle of its own, and the coconut market is downloaded when the player goes there. "All pictures" and "all prefabs" cannot do this, because every place needs some of each.
 
@@ -80,7 +80,7 @@ The third command lists the size of each part, the distance to the platform's li
 
 | | Engine and code | Downloaded before playing |
 | --- | --- | --- |
-| Tide Toys, Cocos 3.8.8 | 1.8 MB | 9.2 MB |
+| Tide Toys, Cocos 3.8.8 | 1.8 MB | 10.7 MB |
 | Firefly Ferry, Unity 6000.7 | 6.0 MB | 26.6 MB |
 
 This is not a fair comparison of two engines. The games are different, the first splits its areas and this version of the second does not, and the first is counted uncompressed and the second compressed. But it shows a cost to consider when choosing an engine: a Unity game has used up the main package before it contains a single picture.
@@ -97,7 +97,9 @@ So size alone is not enough. Measure at least once on a real, cheap phone.
 
 ## Set a target and keep it
 
-Size grows bit by bit, and no single change looks excessive. Write down a limit and compare it in every build:
+Size grows bit by bit, and no single change looks excessive. Tide Toys itself is an example. Its third phase mainly added two more pieces of music to take turns, and at 3 Mbps the wait went from 32.8 to 36.7 seconds. At 100 Mbps it is only half a second more, and nobody notices without measuring.
+
+So write down a limit and compare it in every build:
 
 ```json
 "budget": {"main": "3.5MiB", "package": "20MiB", "startup": "10MiB"}
@@ -107,7 +109,7 @@ The target should be stricter than the platform's limit to leave room for later.
 
 ## Limits
 
-- The times were measured in Chrome in the background of a computer, with the connection limited by the browser and a server that does not compress. A real phone has a slower processor and takes longer; a real server with compression delivers the scripts faster.
+- The times were measured in Chrome in the background of a computer, with the connection limited by the browser and a server that does not compress. Each of the three connections was measured twice, with at most 0.1 seconds between the two. The build without music was measured once, and the sample itself was not changed that way. A real phone has a slower processor and takes longer; a real server with compression delivers the scripts faster.
 - Nothing was measured in the WeChat developer tools or on a phone. GREA does not yet produce the platform's project; the division into main package and subpackages is made in the platform's tools.
 - The platform's rules change. Its documentation and tools decide.
 
