@@ -1,0 +1,14 @@
+[
+  {"id": "merge-10", "counter": "merge", "goal": 10, "coins": 20, "energy": 0, "gifts": []},
+  {"id": "deliver-5", "counter": "deliver", "goal": 5, "coins": 30, "energy": 10, "gifts": []},
+  {"id": "dig-6", "counter": "dig", "goal": 6, "coins": 0, "energy": 20, "gifts": []},
+  {"id": "build-3", "counter": "build", "goal": 3, "coins": 40, "energy": 0, "gifts": ["snack1"]},
+  {"id": "make-5", "counter": "make", "goal": 5, "coins": 50, "energy": 0, "gifts": []},
+  {"id": "collect-3", "counter": "collect", "goal": 3, "coins": 40, "energy": 0, "gifts": ["coin1"]},
+  {"id": "merge-200", "counter": "merge", "goal": 200, "coins": 60, "energy": 30, "gifts": []},
+  {"id": "dig-26", "counter": "dig", "goal": 26, "coins": 60, "energy": 0, "gifts": ["snack2"]},
+  {"id": "deliver-25", "counter": "deliver", "goal": 25, "coins": 80, "energy": 40, "gifts": []},
+  {"id": "make-7", "counter": "make", "goal": 7, "coins": 100, "energy": 0, "gifts": ["coin2"]},
+  {"id": "build-8", "counter": "build", "goal": 8, "coins": 100, "energy": 40, "gifts": []},
+  {"id": "merge-800", "counter": "merge", "goal": 800, "coins": 150, "energy": 60, "gifts": []}
+]

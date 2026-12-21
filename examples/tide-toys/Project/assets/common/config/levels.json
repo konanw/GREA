@@ -1,0 +1,14 @@
+[
+  {"xp": 0, "energy": 0, "coins": 0, "gifts": []},
+  {"xp": 12, "energy": 15, "coins": 15, "gifts": ["snack1"]},
+  {"xp": 34, "energy": 15, "coins": 20, "gifts": ["coin1"]},
+  {"xp": 72, "energy": 15, "coins": 25, "gifts": ["snack1"]},
+  {"xp": 130, "energy": 20, "coins": 30, "gifts": ["coin1"]},
+  {"xp": 205, "energy": 20, "coins": 35, "gifts": ["snack1"]},
+  {"xp": 300, "energy": 20, "coins": 40, "gifts": ["coin1"]},
+  {"xp": 415, "energy": 20, "coins": 45, "gifts": ["snack1"]},
+  {"xp": 550, "energy": 25, "coins": 50, "gifts": ["coin1"]},
+  {"xp": 700, "energy": 25, "coins": 55, "gifts": ["snack1"]},
+  {"xp": 850, "energy": 25, "coins": 60, "gifts": ["coin1"]},
+  {"xp": 980, "energy": 25, "coins": 65, "gifts": ["gear6"]}
+]
