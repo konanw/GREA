@@ -165,3 +165,11 @@ def test_a_base_class_exported_by_another_module_is_found(tmp_path):
     assert plan(MODULES) == set()
     known = MODULES[:MODULES.index('LostView:[')] + '},{},["HomeView"]);'
     assert plan(known) == {'BaseView', 'HomeView'}
+
+
+def test_a_base_class_assigned_after_a_comma_is_found(tmp_path):
+    # `c = (i.property, function (t) {...}(cc.Component))`: the unused decorator stays in front of the class.
+    path = tmp_path / 'game.js'
+    path.write_text(MODULES.replace('c=function(t){', 'c=(i.property,function(t){').replace('}(cc.Component);', '}(cc.Component));'))
+    base, home, _ = class_shapes.scan(path)[1]
+    assert home['base'] == dict(expression='i.default', kind='class', classStart=base['start'])
