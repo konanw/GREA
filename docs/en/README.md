@@ -18,16 +18,32 @@ Turn a game package you are entitled to use into a Unity project you can keep de
 
 The topics explain what the problem is, why we solve it this way, what it costs and where it stops. They are useful without GREA too:
 
+**You have an old game**
+
+- [Taking over an old project without documents](topics/taking-over-a-project.md)
+- [Recovering a package: what comes back and what does not](topics/recover-a-package.md)
 - [How Cocos maps to Unity](topics/cocos-to-unity.md)
 - [Recovering C# from IL2CPP and WebAssembly: what works and what cannot](topics/code-recovery.md)
-- [Recovering a package: what comes back and what does not](topics/recover-a-package.md)
-- [Payments: never too little, never twice](topics/payment.md)
 - [How to know that a conversion is right](topics/verify-a-conversion.md)
-- [Testing a game without touching your mouse](topics/background-testing.md)
-- [Updating content without a new package](topics/content-updates.md)
-- [Saves that are not lost, can be upgraded and can be synchronised](topics/saves.md)
+- [Skeleton animation and effects after a conversion](topics/animation-and-effects.md)
+- [Reskinning: replace every asset without breaking the interface](topics/reskinning.md)
 
-The [list of topics](topics/README.md) also shows what is planned.
+**A game you can maintain**
+
+- [Layers for a large project](topics/layers.md)
+- [Tables: define once, use on both sides](topics/shared-tables.md)
+- [Saves that are not lost, can be upgraded and can be synchronised](topics/saves.md)
+- [Tuning difficulty by simulation instead of feel](topics/tuning-by-simulation.md)
+- [Testing a game without touching your mouse](topics/background-testing.md)
+
+**Release and operation**
+
+- [First download and loading of a mini-game](topics/first-download.md)
+- [Updating content without a new package](topics/content-updates.md)
+- [Payments: never too little, never twice](topics/payment.md)
+- [How a server makes a request count once](topics/exactly-once.md)
+
+The [list of topics](topics/README.md) says what each one is about.
 
 ## Build a complete game
 

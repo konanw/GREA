@@ -143,7 +143,7 @@ Use GREA only with games and assets that you own or that the rights holder has a
 ## Documentation and feedback
 
 - [User guide](docs/en/guide.md): steps for each task
-- [Topics](docs/en/topics/README.md): from Cocos to Unity, recovering C# code, and payments, with the reasons and trade-offs
+- [Topics](docs/en/topics/README.md): 16 articles on reasons and trade-offs, such as verifying a conversion, testing, tuning difficulty and updating content
 - [Tutorial](docs/en/tutorial.md): with Firefly Ferry from editing a table to updating released content
 - [Installation and platforms](docs/en/installation.md): plugin, offline use, external tools
 - [Troubleshooting](docs/en/troubleshooting.md): common errors and what to do
