@@ -15,7 +15,7 @@ HERE = Path(__file__).resolve().parent
 
 
 def generate(name, request, book, out):
-    words = [request['prompt'], book['style'].replace(' No letters,', '') if request.get('letters') else book['style']]
+    words = [request['prompt'], book['black'] if request.get('light') else book['style'].replace(' No letters,', '') if request.get('letters') else book['style']]
     if request.get('cut'):
         words.append(book['magenta'])
     with tempfile.TemporaryDirectory() as folder:

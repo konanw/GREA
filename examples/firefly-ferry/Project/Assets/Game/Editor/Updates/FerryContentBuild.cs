@@ -89,6 +89,7 @@ namespace Ferry.EditorTools
             Group("fonts", nameof(PackGroup), ECollectorType.StaticAssetCollector, Files("Fonts", name => name.EndsWith(".ttf")));
             // The pictures of one sprite atlas must stay with it.
             Group("interface", nameof(PackGroup), ECollectorType.StaticAssetCollector, "Images/Interface.spriteatlasv2", "Images/Battle", "Images/Boons", "Images/Controls", "Images/Gear", "Images/Icons", "Images/Mists", "Images/Shapes", "Images/Skills", "Images/Ui");
+            Group("light", nameof(PackGroup), ECollectorType.StaticAssetCollector, "Effects", "Images/Effects.spriteatlasv2", "Images/Fx");
             Group("pictures", nameof(PackSeparately), ECollectorType.StaticAssetCollector, "Images/Backgrounds", "Images/Crew", "Images/Logo");
             Group("music", nameof(PackSeparately), ECollectorType.StaticAssetCollector, Files("Audio", name => name.StartsWith("music-")));
             Group("effects", nameof(PackGroup), ECollectorType.StaticAssetCollector, Files("Audio", name => !name.StartsWith("music-")));

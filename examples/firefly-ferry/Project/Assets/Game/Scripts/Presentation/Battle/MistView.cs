@@ -7,15 +7,20 @@ namespace Ferry.Presentation
     // One mist on the river. RiverView places it; it only knows how to look.
     public sealed class MistView : MonoBehaviour
     {
-        public Image picture, shade, aura; public UiBar bar; public RectTransform look;
+        public Image picture, shade, aura; public UiBar bar; public RectTransform look; public MistSkin skin;
         static readonly Color Slowed = new Color(.62f, .86f, 1f), Marked = new Color(.86f, .7f, 1f), Burning = new Color(1f, .87f, .74f);
-        float flash, born, phase;
+        const float Leaving = .42f;
+        float flash, born, phase, left, shove;
+        public MistUnit Unit { get; private set; }
+        public bool Falling { get; set; }        // Its end is on the way: it stays until the blow that ends it is seen.
+        public float Swell { get; set; }         // A boss takes breath (up to 1) and strikes (below 0).
+        public bool Gone => left >= Leaving;
         public int Id { get; private set; }
         public float Size { get; private set; }
 
         public void Set(App app, MistUnit unit)
         {
-            Id = unit.Id; phase = unit.Id * 1.7f; born = 0; flash = 0;
+            Unit = unit; Id = unit.Id; phase = unit.Id * 1.7f; born = flash = left = shove = Swell = 0; Falling = false; skin.Set(0, 0);
             Size = 112f * unit.Record.Size / 100 * (unit.Elite ? 1.45f : 1);
             picture.sprite = app.Content.Picture("Mists/" + (unit.IsBoss ? "boss-" : "") + unit.Record.Id);
             picture.preserveAspect = true; look.sizeDelta = Vector2.one * Size;
@@ -27,21 +32,25 @@ namespace Ferry.Presentation
             gameObject.SetActive(true);
         }
 
-        public void Hit(bool critical) => flash = critical ? 1.4f : 1;
+        public void Hit(bool critical, float push = 0) { flash = critical ? 1.5f : 1; shove = Mathf.Max(shove, push); }
 
-        public void Show(MistUnit unit, Vector2 place, float seconds, float time)
+        public void Show(Vector2 place, float seconds, float time)
         {
-            born = Mathf.Min(1, born + seconds * 3); flash = Mathf.MoveTowards(flash, 0, seconds * 7);
+            var unit = Unit;
+            born = Mathf.Min(1, born + seconds * 3); flash = Mathf.MoveTowards(flash, 0, seconds * 11); shove = Mathf.MoveTowards(shove, 0, seconds * 90);
+            if (!unit.Alive && !Falling) left += seconds;
+            float leaving = left / Leaving;
             ((RectTransform)transform).anchoredPosition = place;
             float bob = unit.StillLeft > 0 ? 0 : Mathf.Sin(time * 3.1f + phase);
-            look.anchoredPosition = new Vector2(Mathf.Sin(time * 1.7f + phase) * 5, bob * Size * .045f);
-            look.localScale = new Vector3(1 + flash * .12f, 1 - flash * .08f + bob * .02f, 1) * (.5f + .5f * Motion.Out(born));
+            look.anchoredPosition = new Vector2(Mathf.Sin(time * 1.7f + phase) * 5, bob * Size * .045f + shove + leaving * Size * .22f);
+            look.localScale = new Vector3(1 + flash * .14f + Mathf.Abs(Swell) * .1f + leaving * .18f, 1 - flash * .1f + bob * .02f + Swell * .14f + leaving * .1f, 1) * (.5f + .5f * Motion.Out(born));
             look.localRotation = Quaternion.Euler(0, 0, Mathf.Sin(time * 2.3f + phase) * 3.5f);
             var tint = unit.MarkLeft > 0 ? Marked : unit.BurnLeft > 0 ? Burning : unit.SlowLeft > 0 || unit.StillLeft > 0 ? Slowed : Color.white;
-            tint = Color.Lerp(tint, new Color(1f, .55f, .4f), Mathf.Clamp01(flash) * .6f); tint.a = born;
-            picture.color = tint;
-            shade.color = new Color(.02f, .06f, .12f, .35f * born);
-            bool hurt = unit.Health < unit.Full && !unit.IsBoss;
+            tint.a = born;
+            picture.color = tint; skin.Set(Mathf.Clamp01(flash * flash) * (unit.IsBoss ? .3f : .7f), leaving);
+            shade.color = new Color(.02f, .06f, .12f, .35f * born * (1 - leaving));
+            if (leaving > 0 && aura.gameObject.activeSelf) aura.gameObject.SetActive(false);
+            bool hurt = unit.Health < unit.Full && unit.Alive && !unit.IsBoss;
             if (bar.gameObject.activeSelf != hurt) bar.gameObject.SetActive(hurt);
             if (hurt) bar.Set((float)unit.Health / unit.Full);
         }
