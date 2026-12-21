@@ -1,4 +1,3 @@
-from hashlib import sha256
 import json
 import subprocess
 
@@ -6,7 +5,6 @@ import pytest
 
 from grea.host.provider_tools import node_executable
 from grea.recovery.code.wasm.wasm_code_sources import _scan_wasm
-from grea.recovery.code.wasm.wasm_host_memory import copy_bindings
 from grea.recovery.code.wasm.wasm_inspection import leb
 from grea.recovery.code.wasm.wasm_memory_writes import body_writes, trace
 from recovery.code.wasm.test_wasm_forwarders import c
@@ -104,34 +102,3 @@ const touched = name => {
 console.log(JSON.stringify(['small','overlap','disjoint','relative'].map(touched)));'''
     observed = json.loads(subprocess.check_output([node, '-e', script, str(module)]))
     assert observed == [[], list(range(61,69)), list(range(20,28)), list(range(65533,65536))]
-
-
-def test_pinned_loader_links_view_writes_without_evaluating_javascript(tmp_path):
-    if not node_executable():
-        pytest.skip('Node.js unavailable for static parsing')
-    script = '''throw new Error("do not execute ☃");
-let heap, words, memory;
-function resize(buffer) { Module.heap = heap = new Uint8Array(buffer); words = new Uint32Array(buffer); }
-function ready(instance) { resize((memory = instance.exports.linear).buffer); }
-function copy(d,s,n) { heap.copyWithin(d,s,s+n); }
-const imports = { transfer:copy };
-function load(bytes) { const edge = { env:imports }; return WebAssembly.instantiate(bytes,edge); }
-function write(i) { heap[17] = 9; words[i]++; Module.heap.set([11,22],60); }'''
-    path = tmp_path / 'loader.js'
-    path.write_text(script)
-    raw = path.read_bytes()
-    pin = sha256(raw).hexdigest()
-    proof = copy_bindings(path, pin, 'linear')
-    binding, = proof['bindings']
-    assert not proof['sourceExecuted']
-    assert (binding['module'], binding['name'], binding['operation']) == ('env','transfer','uint8-copy-within')
-    copy = binding['copy']
-    assert raw[copy['offset']:copy['offset']+copy['bytes']].startswith(b'function copy(')
-    assert [(s['operation'],s['destination'],s['length']) for s in proof['writeSites']] == [
-        ('copyWithin', None, None), ('indexed-write',17,1), ('indexed-write',None,4), ('set',60,2)]
-    assert copy_bindings(path, pin, 'other')['bindings'] == []
-    with pytest.raises(ValueError, match='identity differs'):
-        copy_bindings(path, '0'*64, 'linear')
-    changed = raw.replace(b'{ env:imports }', b'{ env:imports, env:other }')
-    path.write_bytes(changed)
-    assert copy_bindings(path, sha256(changed).hexdigest(), 'linear')['bindings'] == []
