@@ -21,6 +21,22 @@ export function serve(folder) {
     return new Promise(done => server.listen(0, '127.0.0.1', () => done({ url: `http://127.0.0.1:${server.address().port}/`, close: () => { server.close(); server.closeAllConnections(); } })));
 }
 
+/**
+ * Counts the time in which the page really drew frames. On a machine that is busy with other work a page can stand still for seconds;
+ * waiting is measured with this clock, so that a slow machine is not taken for a mistake of the game. Every standstill is remembered.
+ */
+const FRAMES = `(() => {
+    const frames = globalThis.drawnFrames = { time: 0, stalls: [] };
+    let last = performance.now();
+    requestAnimationFrame(function next(now) {
+        const gap = now - last;
+        last = now;
+        frames.time += Math.max(0, Math.min(gap, 100));
+        if (gap > 400) frames.stalls.push(Math.round(gap));
+        requestAnimationFrame(next);
+    });
+})()`;
+
 export class Browser {
     /** The profile folder keeps the save of the game, so a second browser with the same folder is a restart of the device. */
     static async start({ profile, width = 375, height = 667, scale = 2, language = 'zh-CN' } = {}) {
@@ -47,6 +63,7 @@ export class Browser {
         await browser.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: scale, mobile: true });
         await browser.send('Emulation.setTouchEmulationEnabled', { enabled: true });
         await browser.send('Emulation.setLocaleOverride', { locale: language });
+        await browser.send('Page.addScriptToEvaluateOnNewDocument', { source: FRAMES });
         await browser.send('Page.addScriptToEvaluateOnNewDocument', { source: `Object.defineProperty(navigator, 'language', { get: () => '${language}' });` });
         return browser;
     }
@@ -71,13 +88,28 @@ export class Browser {
 
     open(url) { return this.send('Page.navigate', { url }); }
 
+    /** Answers whether the page has drawn frames for this many seconds, or has not moved for a minute more. */
+    patience(seconds) {
+        const end = Date.now() + (seconds + 60) * 1000;
+        let begun = null;
+        return async () => {
+            const time = await this.run('globalThis.drawnFrames ? drawnFrames.time : 0').catch(() => 0);
+            // A new page begins at nothing again.
+            if (begun === null || time < begun) begun = time;
+            return time - begun > seconds * 1000 || Date.now() > end;
+        };
+    }
+
+    /** Milliseconds of every standstill of more than 0.4 seconds since the page was opened. */
+    stalls() { return this.run('globalThis.drawnFrames ? drawnFrames.stalls : []').catch(() => []); }
+
     /** Wait until the code gives something true. */
     async until(code, seconds = 20, what = code) {
-        for (const end = Date.now() + seconds * 1000; ;) {
+        for (const over = this.patience(seconds); ;) {
             const value = await this.run(code).catch(() => null);
             if (value) return value;
             if (this.problems.length) throw new Error(`the game reported a problem while waiting for ${what}\n${this.problems.slice(-3).join('\n')}`);
-            if (Date.now() > end) throw new Error(`waited ${seconds} seconds for ${what}\n${this.problems.slice(-5).join('\n')}`);
+            if (await over()) throw new Error(`waited ${seconds} seconds for ${what}\n${this.problems.slice(-5).join('\n')}`);
             await pause(0.05);
         }
     }

@@ -31,6 +31,13 @@ export function squash(node: Node, strength = 0.18): void {
         .to(0.12, { scale: Vec3.ONE }, { easing: 'backOut' }).start();
 }
 
+/** Come down on the page from above and stay, like a rubber stamp. */
+export function stamp(node: Node, from = 2.4, time = 0.16): void {
+    Tween.stopAllByTarget(node);
+    node.setScale(from, from, 1);
+    tween(node).to(time, { scale: new Vec3(0.88, 0.88, 1) }, { easing: 'quadIn' }).to(0.09, { scale: new Vec3(1.1, 1.1, 1) }, { easing: 'quadOut' }).to(0.09, { scale: Vec3.ONE }, { easing: 'sineInOut' }).start();
+}
+
 /** Fly in an arc; both places are inside the parent of the node. */
 export function arc(node: Node, from: Vec3, to: Vec3, height: number, time: number, delay = 0): Tween<Node> {
     node.setPosition(from);

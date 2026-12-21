@@ -232,6 +232,65 @@ def lights():
     beam = numpy.clip(1 - numpy.abs(ys) / (.12 + (xs + 1) * .42), 0, 1) ** 1.3 * numpy.clip(1 - (xs + 1) / 2, 0, 1) ** 1.1
     yield 'beam', white(beam)
     yield 'paper', Image.new('RGBA', (14, 20), (255, 255, 255, 255))
+    # A wave of pressure: a crisp front with light trailing behind it.
+    front = numpy.clip((.95 - far) / .03, 0, 1)
+    yield 'shock', white(front * (numpy.exp(-(.95 - far).clip(0) / .1) + .05 * numpy.clip((far - .3) / .6, 0, 1)))
+    # Needles of different lengths, thick near the middle.
+    chance, spikes = numpy.random.default_rng(11), numpy.zeros((size, size))
+    for spike in range(18):
+        middle, reach, wide = spike / 18 * 2 * numpy.pi + chance.uniform(-.1, .1), chance.uniform(.55, .97), chance.uniform(.028, .05)
+        along, across = xs * numpy.cos(middle) + ys * numpy.sin(middle), numpy.abs(ys * numpy.cos(middle) - xs * numpy.sin(middle))
+        part = (along - .2) / (reach - .2)
+        spikes = numpy.maximum(spikes, numpy.where((part > 0) & (part < 1), numpy.clip((wide * numpy.sin(numpy.clip(part, 0, 1) ** .6 * numpy.pi) - across) / .012, 0, 1), 0))
+    yield 'spikes', white(spikes)
+    # The flash of the first frame: a hot core with long thin arms.
+    arm = lambda along, across, reach: numpy.exp(-(across / .022) ** 2) * numpy.clip(1 - numpy.abs(along) / reach, 0, 1) ** 1.6
+    yield 'flare', white(numpy.exp(-(far / .17) ** 2) * 1.3 + arm(xs, ys, 1) + arm(ys, xs, .7) + .5 * arm((xs + ys) / 2 ** .5, (xs - ys) / 2 ** .5, .45) + .5 * arm((xs - ys) / 2 ** .5, (xs + ys) / 2 ** .5, .45))
+    yield 'streak', white(numpy.exp(-(xs / .3) ** 2) * numpy.sin(numpy.clip((ys + 1) / 2, 0, 1) * numpy.pi) ** 1.5).resize((64, 128), Image.LANCZOS)
+
+
+def scraps():
+    """Small solid things that fly out of a merge, one kind for every chain. Grey, so that the game can give them any colour."""
+    size = 256
+    ys, xs = (numpy.mgrid[0:size, 0:size] + .5 - size / 2) / (size / 2)
+    far, turn = numpy.hypot(xs, ys), numpy.arctan2(ys, xs)
+
+    def clay(inside, light=None):
+        """inside is positive within the shape and grows towards its middle."""
+        edge = numpy.clip(inside / .24, 0, 1)
+        shade = 168 + 72 * edge ** .7 - 46 * numpy.clip((xs * .5 + ys * .85), -.2, 1) + 60 * numpy.exp(-(((xs + .3) / .22) ** 2 + ((ys + .36) / .15) ** 2)) * (edge > .3)
+        if light is not None:
+            shade = light
+        grey = numpy.clip(shade, 90, 255)
+        return Image.fromarray(numpy.dstack([grey] * 3 + [numpy.clip(inside / .02, 0, 1) * 255]).astype(numpy.uint8), 'RGBA').resize((64, 64), Image.LANCZOS)
+
+    def shape(corners, radius=.07):
+        """A polygon with round corners as a distance to its edge."""
+        inside, least = numpy.zeros((size, size), bool), numpy.full((size, size), 9.)
+        for (ax, ay), (bx, by) in zip(corners, corners[1:] + corners[:1]):
+            part = numpy.clip(((xs - ax) * (bx - ax) + (ys - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2), 0, 1)
+            least = numpy.minimum(least, numpy.hypot(xs - ax - part * (bx - ax), ys - ay - part * (by - ay)))
+            if ay != by:
+                inside ^= ((ys < ay) != (ys < by)) & (xs < (bx - ax) * (ys - ay) / (by - ay) + ax)
+        return numpy.where(inside, least, -least) + radius
+
+    round_star = [(numpy.sin(one * numpy.pi / 5) * (.4 if one % 2 else .82), -numpy.cos(one * numpy.pi / 5) * (.4 if one % 2 else .82)) for one in range(10)]
+    yield 'bit-star', clay(shape(round_star, .12))
+    yield 'bit-gear', clay(numpy.minimum(.76 + .13 * numpy.clip(numpy.cos(turn * 8) * 3, -1, 1) - far, far - .3))
+    holes = numpy.minimum(numpy.hypot(numpy.abs(xs) - .2, ys) - .11, .9 - far)
+    yield 'bit-button', clay(holes)
+    yield 'bit-bubble', white_bubble(xs, ys, far)
+    yield 'bit-chip', clay(shape([(-.85, -.2), (.55, -.4), (.85, .05), (-.4, .42)], .06))
+    yield 'bit-scrap', clay(shape([(-.7, -.6), (.5, -.75), (.75, .5), (-.5, .7)], .03), 250 - 70 * (xs + ys > .1) + 0 * xs)
+    facets = 235 - 80 * (ys > xs * .6) + 20 * (xs < -.1)
+    yield 'bit-shard', clay(shape([(-.15, -.9), (.5, -.1), (.1, .88), (-.5, .15)], .02), facets)
+
+
+def white_bubble(xs, ys, far):
+    """A soap bubble: a bright rim, a clear middle and one highlight."""
+    alpha = numpy.clip((.92 - far) / .03, 0, 1) * (.22 + .78 * numpy.clip((far - .5) / .4, 0, 1) ** 2) + numpy.exp(-(((xs + .38) / .17) ** 2 + ((ys + .42) / .12) ** 2)) * (far < .9)
+    grey = numpy.full(far.shape, 255.)
+    return Image.fromarray(numpy.dstack([grey] * 3 + [numpy.clip(alpha, 0, 1) * 255]).astype(numpy.uint8), 'RGBA').resize((64, 64), Image.LANCZOS)
 
 
 def main():
@@ -265,7 +324,7 @@ def main():
                 write(place or folder, f'{own}.png', piece)
     for name, piece in zip(EFFECTS, effects(args.raw / 'fx.png'), strict=True):
         write('common/fx', f'{name}.png', piece)
-    for name, piece in lights():
+    for name, piece in [*lights(), *scraps()]:
         write('common/fx', f'{name}.png', piece)
     for name, piece in panels():
         write('common/ui', f'{name}.png', piece)

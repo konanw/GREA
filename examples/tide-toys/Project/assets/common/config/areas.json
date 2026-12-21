@@ -1,5 +1,5 @@
 [
-  {"id": "harbor"},
-  {"id": "market"},
-  {"id": "bay"}
+  {"id": "harbor", "songs": ["music-pier"]},
+  {"id": "market", "songs": ["music-pier-2"]},
+  {"id": "bay", "songs": ["music-pier", "music-pier-2"]}
 ]

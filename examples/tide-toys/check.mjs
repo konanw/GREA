@@ -33,7 +33,7 @@ for (const row of [...all.quests, ...all.daily]) text('quest.' + row.counter);
 for (const row of all.items) { text('hint.' + row.kind); if (row.kind !== 'toy') text('book.tool.' + row.kind); }
 for (const step of read('common/config/guide.json')) if (step.say) text(step.say);
 
-for (const name of [...all.items.map(row => 'merge-' + Math.max(2, row.level)), 'clink', 'coins', 'use']) if (!existsSync(path(`common/sounds/${name}.mp3`))) found.push('no sound ' + name);
+for (const name of [...all.items.map(row => 'merge-' + Math.max(2, row.level)), 'clink', 'coins', 'use', 'music-shop', 'music-shop-2', ...all.areas.flatMap(row => row.songs)]) if (!existsSync(path(`common/sounds/${name}.mp3`))) found.push('no sound ' + name);
 
 // Keys written in scripts, scenes and prefabs.
 const files = (folder, ending) => readdirSync(path(folder), { recursive: true }).filter(name => name.endsWith(ending)).map(name => readFileSync(path(folder + '/' + name), 'utf8'));

@@ -1,7 +1,8 @@
-import { _decorator, Button, Color, instantiate, Label, Node, Prefab, Sprite, UITransform } from 'cc';
+import { _decorator, Button, Color, instantiate, Label, Node, Prefab, Sprite, UITransform, Vec3 } from 'cc';
 import { app, word } from '../app';
 import { GameWindow } from '../GameWindow';
-import { middle } from '../motion';
+import { LIGHT } from '../Fx';
+import { middle, pop, squash } from '../motion';
 import { Gifts } from './Gifts';
 const { ccclass, property } = _decorator;
 
@@ -35,9 +36,27 @@ export class BookWindow extends GameWindow {
         this.before.on(Button.EventType.CLICK, () => turn(-1));
         this.after.on(Button.EventType.CLICK, () => turn(1));
         this.prizeGo.on(Button.EventType.CLICK, () => {
-            const at = middle(this.prizeGo);
-            if (app.session.run(one => one.find(this.reward)).ok) { app.screen.over.taken(at); app.screen.over.confetti(at, 24); app.sounds.play('gift'); }
+            const at = middle(this.prizeGo), { over } = app.screen;
+            app.screen.paying = { gifts: this.prizeGifts.getComponent(Gifts)! };
+            const { ok } = app.session.run(one => one.find(this.reward));
+            app.screen.paying = null;
             this.show();
+            if (!ok) return;
+            app.sounds.play('gift');
+            over.impact(at, 1, LIGHT.amber, LIGHT.coral, ['bit-star']);
+            over.confetti(middle(this.prize), 30);
+            squash(this.prize, 0.04);
+            // The things the player has found jump for joy, one after the other.
+            this.list.children.forEach((node, turn) => {
+                if (!app.session.game.state.seen.includes(app.session.book.chain(this.pages[this.page])[turn].id)) return;
+                const picture = node.getChildByName('Picture')!;
+                this.scheduleOnce(() => {
+                    if (!picture.isValid) return;
+                    pop(picture, 0.8, 1.32, 0.4);
+                    over.shot({ picture: 'rays', at: middle(picture), tint: LIGHT.gold, from: 0.2, to: 0.62, time: 0.5, spin: 50, hold: 0.5, solid: true, behind: node });
+                    over.shot({ picture: 'sparkle', at: new Vec3(middle(picture).x + 34, middle(picture).y + 34), tint: LIGHT.gold, from: 0.1, to: 0.34, time: 0.45, spin: 60, solid: true });
+                }, 0.08 + turn * 0.06);
+            });
         });
         this.show();
     }

@@ -33,7 +33,11 @@ export interface PasserRow {
 export interface StageRow { cost: number; xp: number; income: number; gifts: string[] }
 
 /** A part of the coast. It opens when all buildings of the one before are finished. */
-export interface AreaRow { id: string }
+export interface AreaRow {
+    id: string;
+    /** Its music, from common/sounds. Several songs take turns. */
+    songs: string[];
+}
 
 export interface BuildingRow {
     id: string;

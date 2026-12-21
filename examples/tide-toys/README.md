@@ -31,7 +31,7 @@ python3 -m http.server 8123 --directory outputs/tide-toys/project/build/web-mobi
 | `items.json` | 物品、合成链、工具箱给出什么 |
 | `orders.json` | 固定订单要什么、给多少金币和经验 |
 | `passers.json` | 随机订单：各等级段要几级的玩具、付多少钱 |
-| `areas.json`、`buildings.json` | 区域的先后，每步修复的价格、收入和奖励 |
+| `areas.json`、`buildings.json` | 区域的先后和音乐，每步修复的价格、收入和奖励 |
 | `levels.json`、`quests.json`、`daily.json`、`collection.json` | 升级、成长任务、每日任务、图鉴奖励 |
 | `rules.json` | 棋盘大小、沙子下面埋着什么、体力、仓库，节日订单多久一次 |
 | `guide.json` | 新手引导的步骤 |
@@ -82,9 +82,10 @@ python3 -m http.server 8123 --directory outputs/tide-toys/project/build/web-mobi
 | 区域怎样放进单独的资源包、进入时才加载 | `boot/Boot.ts` 的 `fetchArea` 和 `view/pier/Area.ts` |
 | 旋转木马、摩天轮、来回飞的鸟和云 | `view/pier/Carousel.ts`、`Wheel.ts`、`Drift.ts` |
 | 打开、关闭和排列窗口 | `view/Windows.ts`、`view/GameWindow.ts` |
-| 特效 | `view/Fx.ts`：所有闪光、彩纸和飞行的金币 |
-| 音乐换曲，一个音效的几个版本轮流播放 | `view/sounds.ts`；声音文件在 `common/sounds/`，按文件名对应 |
-| 建筑落下时怎样和震动对上 | 动画 `pier/clips/drop.anim` 里的事件 `onLanded`，由 `view/pier/LandingEvents.ts` 接收 |
+| 特效 | `view/Fx.ts`：闪光、碎片、彩纸、烟花和飞行的金币。节点重复使用，碎片由一个循环统一移动，同时最多 240 个 |
+| 一个大场面怎样编排 | 合成 `view/board/mergeShow.ts`，建筑落成 `view/pier/buildShow.ts`：先蓄力，再爆发，动作对准声音的重音 |
+| 几首音乐轮换，大场面时音乐变轻，一个音效的几个版本轮流播放 | `view/sounds.ts`；声音文件在 `common/sounds/`，按文件名对应 |
+| 建筑落下时怎样和震动对上 | 动画 `common/clips/drop.anim` 里的事件 `onLanded`，由 `view/pier/LandingEvents.ts` 接收 |
 | 新手引导怎样只让玩家点一处 | `view/Guide.ts` |
 | 存档写坏了怎么办 | `app/session.ts`：总有一份能读的备份 |
 | 旧版存档怎样升级 | `core/save.ts` 的 `UPGRADES`；[`saves/`](saves) 里有 4 份第 1 版的存档，测试会逐项核对 |
@@ -107,7 +108,7 @@ uv run python examples/tide-toys/build.py --output outputs/tide-toys
 node examples/tide-toys/acceptance.mjs --build outputs/tide-toys/project/build/web-mobile --output outputs/tide-toys-acceptance
 ```
 
-验收在后台的 Chrome 里进行，每一步都是屏幕上的真实触摸，不占用鼠标。每步之后，游戏的状态必须和规则算出的一致。最近一次从新账号玩到第 2 期结束，用了 32 分钟、10,936 步、11,537 次触摸，没有一次点空；从第 1 期玩完的存档接着修完集市，用了 14 分钟。各界面的截图在输出目录的 `screens/` 里。加 `--only introduction` 只玩引导并检查存档，约 1 分钟；`--save` 从一份存档开始，`--until market` 修完这个区域就停。
+验收在后台的 Chrome 里进行，每一步都是屏幕上的真实触摸，不占用鼠标。每步之后，游戏的状态必须和规则算出的一致。最近两次从新账号玩到全部修完，各用了约 33 分钟、1.1 万步、1.2 万次触摸，没有一次点空；从第 1 期玩完的存档接着修完集市，用了 14 分钟。机器太忙、页面停住时，等待时间按画面实际前进的时间算，停顿记在 `report.json` 的 `stalls` 里。各界面的截图在输出目录的 `screens/` 里。加 `--only introduction` 只玩引导并检查存档，约 1 分钟；`--save` 从一份存档开始，`--until market` 修完这个区域就停。
 
 ## 转成 Unity
 
@@ -118,21 +119,22 @@ uv run grea workflow to-project --source outputs/tide-toys/project/build/web-mob
 
 微信小游戏格式的包也可以作为来源：构建时加 `--platform wechatgame`，`--source` 换成 `build/wechatgame`。这里只把它当转换样本，没有登记小游戏，也没有平台功能。
 
-用 GREA 2.4.0 和 Unity 6000.7.1f1 转换两种包，结果相同：约 2 分钟，1,052 个节点、1,422 个组件、281 张图片，结论是“部分完成”，有 24 处没通过核对。工程能打开，没有编译错误。各项能力的情况：
+用 GREA 2.5.0 和 Unity 6000.7.1f1 转换两种包，结果相同：约 2 分钟，1,052 个节点、1,423 个组件、292 张图片，结论是“部分完成”，有 24 处没通过核对。工程能打开，没有编译错误。各项能力的情况：
 
 | 能力 | 在游戏里的位置 | 转换结果 |
 | --- | --- | --- |
 | 多场景、资源包 | 启动、工作台、海岸；每个区域一个包 | 三个场景和三个区域都转出。画布保留了原来的对齐约束，会把自己压成 0，贴边的内容因此偏移；去掉画布上的 `NativeRectConstraints` 后，位置和原版一致 |
 | Prefab 嵌套 | 区域里套建筑，建筑里套标牌；窗口外框、顶栏 | 已转出 |
-| 图片、九宫格、图集 | 物品、窗口底板、按钮 | 651 个中 644 个通过核对，7 个进度条填充的归属对不上 |
+| 图片、九宫格、图集 | 物品、窗口底板、按钮 | 650 个中 643 个通过核对，7 个进度条填充的归属对不上 |
 | 文字、描边、富文本 | 全部界面 | 已转出，字体是游戏自带的。顶栏数字这类自动缩小的文字，居中变成了左上对齐 |
 | Widget、Layout | 顶栏、底栏、奖励列表 | 已转出，14 个节点的位置或大小和原版不同 |
 | 遮罩 | 引导的圆形镂空、任务列表、地图明信片 | 已转出，圆形反向遮罩由随工程附带的代码画出 |
 | 滚动列表、按钮 | 任务、各处按钮 | 已转出 |
 | 开关、单选、页签 | 设置、装修方案、任务的两页 | 已转出，默认关闭，等接上代码 |
 | 动画剪辑 | 建筑落下、风车、风筝、气球 | 已转出，没有对照播放效果 |
-| 声音 | 2 段音乐、35 个音效 | 37 个文件全部转出 |
-| 粒子、拖尾 | 合成火花、飞行的金币 | 已转出，参数没有核对 |
+| 声音 | 4 段音乐、41 个音效 | 45 个文件全部转出 |
+| 粒子、拖尾 | 刮沙的沙粒、飞行的金币 | 已转出，参数没有核对 |
+| 用代码放出的特效 | 合成、建筑落成、升级等大场面 | 图片都已转出，动作在代码里，要重写 |
 | 脚本字段引用 | 每个窗口、场景和区域 | 大多保留。装修窗口里存放 3 个单选的数组为空，单个字段的引用正常 |
 | 代码、`tween`、动画事件 | 全部玩法 | 只有草稿和原文，转出的工程不能玩 |
 
@@ -140,8 +142,8 @@ uv run grea workflow to-project --source outputs/tide-toys/project/build/web-mob
 
 ## 素材
 
-- **图片**由 Codex 按 [`art/prompts.json`](art/prompts.json) 里的文字生成，没有输入任何参考图；[`art/cut.py`](art/cut.py) 负责抠图、切分和缩放，并绘制窗口底板、按钮和部分光效。
-- **声音**是 AI 按文字提示生成的：2 段可以循环的音乐和 35 个音效文件，经过剪辑、混音和响度统一，共约 1.9 MB。合成音按等级逐级升高。常响的音效有两三个版本。声音已取得随本仓库公开分发的许可，不在 MIT 许可的范围内；要单独用到别的项目，请自行确认许可。
+- **图片**由 Codex 按 [`art/prompts.json`](art/prompts.json) 里的文字生成，没有输入任何参考图；[`art/cut.py`](art/cut.py) 负责抠图、切分和缩放，并绘制窗口底板、按钮、大部分光效和飞溅的碎片。
+- **声音**是 AI 按文字提示生成的：4 段可以循环的音乐和 41 个音效文件，经过剪辑、混音和响度统一，共约 3.3 MB。合成音按等级逐级升高。常响的音效有两三个版本。声音已取得随本仓库公开分发的许可，不在 MIT 许可的范围内；要单独用到别的项目，请自行确认许可。
 - **字体**是思源黑体（Noto Sans SC）的子集，两种字重，按要求改名为 Tide Sans，许可为 [SIL Open Font License 1.1](Project/assets/common/fonts/OFL.txt)。
 
 其余代码和内容采用仓库的 MIT 许可。
