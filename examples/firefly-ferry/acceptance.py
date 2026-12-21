@@ -2,7 +2,7 @@
 """Play the sample game in real Players and check the results. macOS and the supported Unity.
 
 Sections (--only runs some of them):
-  single    from an empty account to the last level, again after a restart, one endless crossing, the game in English
+  single    from an empty account to the last level, again after a restart, one endless crossing, the game in English; a start after saving was cut off
   purchase  a save of the first release goes on; payments that are cancelled, cut off, unanswered or made twice; advertisements; a second chance
   content   content that is replaced without a new app: an update, a share of the players, a download that breaks off, no network, broken content
   online    the server of this sample: cloud save, two devices that disagree, orders, a payment made twice, the ranking, no network, a restart of both
@@ -41,12 +41,18 @@ def grea(*words, accept=(0,)):
     return receipt['result']
 
 
-def old_save(project, folder, place=SAVE):
-    """A Player's home with a save of the first release, as com.grea.framework's FileSaveStore writes it."""
+def old_save(project, folder, place=SAVE, cut=None):
+    """A Player's home with a save of the first release, as com.grea.framework's FileSaveStore writes it.
+
+    cut: the game ended while it was saving. 'again' leaves half of the next save beside this one, 'first' half of the very first save alone."""
     text = (project / 'Tools/QA/saves/phase-1.json').read_text(encoding='utf-8').strip()
     path = folder / place
     path.parent.mkdir(parents=True)
-    path.write_text(f'grea-save:1\n{hashlib.sha256(text.encode()).hexdigest()}\n{text}', encoding='utf-8', newline='\n')
+    saved = f'grea-save:1\n{hashlib.sha256(text.encode()).hexdigest()}\n{text}'
+    if cut != 'first':
+        path.write_text(saved, encoding='utf-8', newline='\n')
+    if cut:
+        path.with_name(path.name + '.pending').write_text(saved[:len(saved) // 2], encoding='utf-8', newline='\n')
     return str(folder)
 
 
@@ -148,7 +154,12 @@ def suite(project, out, sections, speed, server=None):
                 dict(path='version', equals=2)], cold=dict(scenario=scene('after-campaign'), ledgerUnchanged=True)),
             dict(id='endless', profile='local', scenario=scene('endless'), seed='case:campaign', env=fast, ledger=[dict(path='battles', delta=1)]),
             dict(id='english', profile='local', scenario=scene('english'), seed='case:campaign', ledger=[
-                dict(path='settings.language', equals='en'), dict(path='battles', delta=1), dict(path='crew[id=whisperer].star', equals=2)])],
+                dict(path='settings.language', equals='en'), dict(path='battles', delta=1), dict(path='crew[id=whisperer].star', equals=2)]),
+            # The game ended while it was saving: it starts, and can save again.
+            dict(id='saving-cut', profile='local', scenario=scene('saving-cut'), seed=old_save(project, out / 'saving-cut', cut='again'), ledger=[
+                dict(path='version', delta=1), dict(path='coins', equals=1974)], cold=dict(scenario=scene('saving-cut-restart'), ledgerUnchanged=True)),
+            dict(id='first-saving-cut', profile='local', scenario=scene('first-saving-cut'), seed=old_save(project, out / 'first-saving-cut', cut='first'), ledger=[
+                dict(path='coins', equals=200), dict(path='settings.privacy', equals=True)])],
         purchase=lambda: [
             dict(id='purchases', profile='local', scenario=scene('purchases'), seed=old, ledger=[
                 dict(path='version', delta=1), dict(path='pearls', delta=200), dict(path='coins', delta=1200), dict(path='battles', delta=0)],

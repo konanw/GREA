@@ -67,7 +67,9 @@ It checks which files are complete and then decides:
 
 After this call all 300 could be read and could go on saving.
 
-While writing this topic we found that Firefly Ferry 2.5.0 itself had forgotten this step. Put a half-written `.pending` beside its save, and the game stops at "The game could not start", however often you open it again, although the save is perfectly intact. The lesson: **no data lost does not mean that the player can still play.** A test of saving is only finished when the game was opened again and could save once more.
+One case of "none is complete" is harmless: a player opens the game for the first time, and the very first save is interrupted. Only half of a new save is on the disk. There is no progress yet, so treat it as a new player.
+
+While writing this topic we found that Firefly Ferry 2.5.0 itself had forgotten this step. Put a half-written `.pending` beside its save, and the game stops at "The game could not start", however often you open it again, although the save is perfectly intact. This is corrected now, and the automatic tests check it. The lesson: **no data lost does not mean that the player can still play.** A test of saving is only finished when the game was opened again and could save once more.
 
 ### A save that cannot be read is not a new player
 

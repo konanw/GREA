@@ -1,0 +1,9 @@
+{
+  "id": "first-saving-cut",
+  "phase": "operate",
+  "startupWait": 40,
+  "steps": [
+    {"root": "PrivacyWindow", "label": "第一次保存就被打断，当作新玩家", "click": "AgreeButton", "waitClosed": true},
+    {"root": "HomeWindow", "label": "主界面", "player": {"level": 0, "coins": 200}, "captureViewport": true}
+  ]
+}

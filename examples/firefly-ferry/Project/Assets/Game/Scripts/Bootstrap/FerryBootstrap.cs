@@ -32,16 +32,23 @@ namespace Ferry
         }
 
         // A file of its own for everything that is kept; the Editor has another set than the game that is installed on this machine.
-        FileSaveStore Saved(string name) => new FileSaveStore(folder, name, name + "-editor", Application.isEditor);
+        // If the game ended while it was saving, that is finished or put aside first; otherwise nothing could be saved again.
+        FileSaveStore Saved(string name)
+        {
+            var store = new FileSaveStore(folder, name, name + "-editor", Application.isEditor);
+            // No whole copy to go back to. Whoever reads the save decides: a damaged one stops the start, a first one that was never finished is a new save.
+            try { store.Recover(); } catch (InvalidDataException) { }
+            return store;
+        }
 
         async void Start()
         {
             Application.targetFrameRate = 60;
             folder = Path.Combine(Home, "save");
-            saves = new PlayerStore(Saved("player"));
             IContent source = content; string version = "", news = null; Action confirm = null;
             try
             {
+                saves = new PlayerStore(Saved("player"));
 #if FERRY_UPDATES
                 if (!content)
                 {
