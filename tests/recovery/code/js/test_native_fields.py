@@ -119,6 +119,12 @@ def test_the_host_takes_only_the_owners_of_the_script_it_runs(tmp_path):
     assert 'NativeMethodForwards.Start_go(r1, a2)' in writes[path].decode()
     assert 'Components.Other' not in writes[native_fields.GLUE].decode()
 
+    # A start-up script packed into one file with the engine: classes outside the script's own bytes are not in the host.
+    receipt.write_text(json.dumps(dict(classes=[owners[0], dict(owners[0], className='Engine', methods=[
+        dict(owners[0]['methods'][0], className='Engine', start=900, marker=900)])])))
+    packed = native_fields.source_owners(tmp_path, 'first', [30, 200])
+    assert [entry['className'] for entry in packed['classes']] == ['Start']
+
 
 RUNTIME = """var n=function(e,t,i,o){return t},t=function(a,b){};
 cc._RF.push({exports:{}},"list-uuid","RowList");

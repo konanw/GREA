@@ -49,6 +49,22 @@ def sources(scene, configs, rows):
             and (r['inputRoot'], PurePosixPath(r['localPath']).parent) in directories]
 
 
+def open_data_folders(rows, spool):
+    """The folders of the open data context: a second application of the mini game, often with bundles of the same names."""
+    folders = set()
+    for row in rows:
+        if PurePosixPath(row['localPath']).name not in ('app-config.json', 'game.json'):
+            continue
+        try:
+            declared = json.loads((Path(spool) / row['sha256']).read_bytes())
+        except ValueError:
+            continue
+        name = declared.get('openDataContext') if isinstance(declared, dict) else None
+        if isinstance(name, str) and name.strip('./'):
+            folders.add(name.strip('./') + '/')
+    return folders
+
+
 def packed_source(scene, configs, rows, spool):
     """The start-up bundle's script when it was packed into the mini game's own game.js together with the engine.
 
@@ -59,6 +75,7 @@ def packed_source(scene, configs, rows, spool):
     if not bundle or not any(c['data'].get('name') == bundle for c in configs):
         return []
     ending = re.compile(r'(?:^|/)(?:assets|src/scripts)/' + re.escape(bundle) + r'/index\.js$')
+    apart = open_data_folders(rows, spool)
     found = {}
     for row in rows:
         if row['category'] != 'Code' or row['suffix'] != '.js':
@@ -71,7 +88,7 @@ def packed_source(scene, configs, rows, spool):
         except ValueError:
             continue
         for entry in entries:
-            if ending.search(entry['id']):
+            if ending.search(entry['id']) and not entry['id'].startswith(tuple(apart)):
                 found[row['sha256'], entry['id']] = row, raw, entry
     if len(found) != 1:
         return []
@@ -81,7 +98,8 @@ def packed_source(scene, configs, rows, spool):
             + b';\nrequire(' + json.dumps(entry['id']).encode() + b');\n')
     digest = sha(body)
     (Path(spool) / digest).write_bytes(body)
-    return [dict(row, sha256=digest, bytes=len(body), localPath=entry['id'], originalSha256=row['sha256'])]
+    return [dict(row, sha256=digest, bytes=len(body), localPath=entry['id'], originalSha256=row['sha256'],
+                 originalSpan=[entry['start'], entry['end']])]
 
 
 def install(project, scene, candidates, drafts, identity, *, rows, spool, configs):
@@ -162,7 +180,7 @@ def install(project, scene, candidates, drafts, identity, *, rows, spool, config
             native = native.replace('@@' + name + '@@', constants[name])
         writes[root + '/Unity/' + filename] = native.encode()
     for name in ('RecoveredSourceNode', 'SourceSceneLifecycle', 'Creator24Scheduler', 'Creator24Director', 'CreatorFieldSnapshots', 'SourceComponentViews', 'CreatorCanvasProjection', 'CreatorWidget', 'CreatorComponentTypes', 'Creator24CollisionManager',
-                 'CreatorFrameImage', 'CreatorSpriteMaterial', 'CreatorSubtreeCamera', 'CreatorCamera24', 'CreatorCustomGraphic', 'CreatorComponentState', 'CreatorComponentVisuals', 'CreatorComponentControls', 'CreatorComponentMedia', 'CreatorDrawing', 'CreatorMaskShape', 'CreatorSpinePlayback', 'CreatorAuthored'):
+                 'CreatorFrameImage', 'CreatorSpriteMaterial', 'CreatorSpineMaterial', 'CreatorSubtreeCamera', 'CreatorCamera24', 'CreatorCustomGraphic', 'CreatorComponentState', 'CreatorComponentVisuals', 'CreatorRichMarkup', 'CreatorComponentControls', 'CreatorComponentMedia', 'CreatorDrawing', 'CreatorMaskShape', 'CreatorSpinePlayback', 'CreatorAuthored'):
         body = template.with_name(name + '.cs').read_text()
         if name == 'CreatorAuthored':
             body = creator_component_types.authored_template(body)
@@ -200,11 +218,12 @@ def install(project, scene, candidates, drafts, identity, *, rows, spool, config
         from .business_scripts import Layout
         layout = Layout(regions, row['path'])
         from grea.recovery.code.js import native_fields, native_methods
-        converted = frozenset(m['start'] for c in (native_fields.source_owners(project, row.get('originalSha256', row['sha256'])) or {}).get('classes', [])
+        origin = row.get('originalSha256', row['sha256']), row.get('originalSpan')
+        converted = frozenset(m['start'] for c in (native_fields.source_owners(project, *origin) or {}).get('classes', [])
                               for m in c.get('methods', []))
         component_callbacks.lower(writes, item['files'][item['report']['sourcePath']], host, item['report'], native_decisions,
                                   placement=layout.operation_namespace, converted=converted)
-        owners = native_fields.emit(writes, project, host, row.get('originalSha256', row['sha256']))
+        owners = native_fields.emit(writes, project, host, *origin)
         # Converted methods: the host drafts keep only a forward to the component that now owns the method.
         native_methods.lower(writes, (owners or {}).get('classes', []), host)
         # Data tables: each source decode now also rebuilds the C# table of the same shape (batch 4).

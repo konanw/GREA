@@ -242,7 +242,7 @@ namespace Grea
                 });
                 Property("cc.Node","is3DNode",r=>Marker(Node(r)).sourceIs3D,(r,v)=>Marker(Node(r)).sourceIs3D=V.Truth(v));
                 Property("cc.Node","groupIndex",r=>Marker(Node(r)).sourceGroupIndex,(r,v)=>{
-                    Marker(Node(r)).sourceGroupIndex=(int)V.UInt32(v);V.InvokeMember(r,"emit",new object[]{"group-changed",r});
+                    Marker(Node(r)).sourceGroupIndex=(int)V.UInt32(v);CreatorCamera24.Queue(Node(r));V.InvokeMember(r,"emit",new object[]{"group-changed",r});
                 });
                 object game=(object)V.Index((object)V.GlobalValue("cc"),"game");
                 Property("cc.Node","group",r=>{
@@ -367,6 +367,13 @@ namespace Grea
                 if (surface) surface.enabled=enabled && surface.HasFrame;
                 image.enabled = enabled;
                 return;
+            }
+            if (e.NativeKind == "cc.Layout") {
+                // The layout the importer set up for this node rests with its source component.
+                foreach (var group in e.Owner.GetComponents<NativeChildLayoutGroup>()) {
+                    group.enabled=enabled;
+                    if (group.TryGetComponent<ContentSizeFitter>(out var fitter)) fitter.enabled=enabled;
+                }
             }
             if (e.Spec.native is CreatorStencilMask mask) { mask.SetClippingEnabled(enabled); return; }
             if (e.Spec.native is Renderer renderer) { renderer.enabled=enabled;return; }

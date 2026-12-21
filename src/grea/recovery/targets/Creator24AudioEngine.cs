@@ -93,7 +93,7 @@ namespace Grea
         public static void Advance() => voices?.Advance((id, finish) => {
             if (!V.IsCallable(finish)) return;
             try { V.CallFunction(finish, V.Undefined); }
-            catch (Exception error) { V.LogSink("error", V.DescribeThrown((object)V.Caught(error))); }
+            catch (Exception error) { V.LogSink("error", V.Inspect((object)V.Caught(error))); }
         });
 
         static void Close()

@@ -103,6 +103,7 @@ namespace Grea
             SourceEngineNodes.ImportedId = go => go.GetComponent<RecoveredSourceNode>()?.nodeUuid;
             SourceEngineNodes.ParentSettled = () => { if (dirty) Reconcile(); };
             SourceEngineNodes.AttachClonedComponents = AttachClone;
+            SourceEngineNodes.ReleaseComponents = Release;
             SourceEngineNodes.Destroying = root => {
                 foreach (var node in Walk(root.transform))
                     if (byNode.TryGetValue(node, out var entries))
@@ -183,6 +184,7 @@ namespace Grea
             V.WriteProperty(value, "_enabled", spec.enabled);
             if (entry.NativeKind=="cc.Canvas") canvases.Add(entry);
             if (cls != null || entry.NativeKind != null) lifecycle.Add(entry);
+            if (entry.NativeKind != null && !CreatorComponentTypes.Is38) CreatorCamera24.Queue(node.gameObject);
             return entry;
         }
 
@@ -303,9 +305,9 @@ namespace Grea
                             }
                             V.WriteProperty(e.Value, field.name, restored);
                             CreatorComponentState.RestoreInherited(e,field.name,restored);
-                        } catch (Exception ex) { Error(e, "deserialize." + field.name, ex.GetBaseException().Message); }
+                        } catch (Exception ex) { Error(e, "deserialize." + field.name, ex); }
                     }
-                } catch (Exception ex) { Error(e, "deserialize", ex.GetBaseException().Message); }
+                } catch (Exception ex) { Error(e, "deserialize", ex); }
             }
         }
 
@@ -413,11 +415,28 @@ namespace Grea
             return entry.Value;
         }
 
-        static void Error(Entry e, string method, string message)
+        // Where in the converted code it happened: a C# failure such as a null reference says nothing by itself.
+        static string Place(Exception error)
+        {
+            var lines = (error.StackTrace ?? "").Split('\n').Select(line => line.Trim())
+                .Where(line => line.StartsWith("at ", StringComparison.Ordinal) && !line.Contains("System.") && !line.Contains("CallSite"))
+                .Take(3).Select(line => line.Substring(3).Split(new[] { " (at ", " [0x" }, StringSplitOptions.None)[0]);
+            return string.Join(" < ", lines);
+        }
+
+        static void Error(Entry e, string method, Exception error)
+        {
+            error = error.GetBaseException();
+            string message = error.Message;
+            if (e.Errors != null && e.Errors.Contains(method + " " + message)) return;
+            Error(e, method, message, Place(error));
+        }
+
+        static void Error(Entry e, string method, string message, string place = "")
         {
             if (e.Errors == null) e.Errors = new HashSet<string>();
             if (e.Errors.Add(method + " " + message))
-                Debug.LogError("GREA source lifecycle " + e.Spec.id + " " + (e.Script?.ClassName ?? e.Spec.type) + "." + method + " " + message);
+                Debug.LogError("GREA source lifecycle " + e.Spec.id + " " + (e.Script?.ClassName ?? e.Spec.type) + "." + method + " " + message + (place.Length > 0 ? " | " + place : ""));
         }
 
         enum Phase { Preload, Load, Enable, Start, Update, LateUpdate, Disable, Destroy }
@@ -453,7 +472,7 @@ namespace Grea
                         Error(e, method, V.DescribeThrown(a[0])); return V.Undefined;
                     }));
                 }
-            } catch (Exception ex) { Error(e, method, ex.GetBaseException().Message); }
+            } catch (Exception ex) { Error(e, method, ex); }
         }
 
         internal static void SetEnabled(Entry e, bool enabled)
@@ -540,7 +559,7 @@ namespace Grea
         {
             // An owner that is not a component was scheduled through the source scheduler and has no enabled state.
             SourceComponentTimers.Advance(dt, owner => !(owner is Entry e) || e.Enabled, (owner, ex) => {
-                if (owner is Entry e) Error(e, "schedule", ex.GetBaseException().Message);
+                if (owner is Entry e) Error(e, "schedule", ex);
                 else Debug.LogError("GREA source lifecycle scheduler.schedule " + ex.GetBaseException().Message);
             });
         }
@@ -606,8 +625,11 @@ namespace Grea
                     if (e.NativeKind == "cc.LabelOutline" && native is TMPro.TMP_Text)
                         native = native.GetComponent<NativeStaticTextOutline>();
                     if (native && !(native is Transform) && !(native is RecoveredSourceNode)
-                        && !Array.Exists(e.Owner.components, spec => spec.native == native))
+                        && !Array.Exists(e.Owner.components, spec => spec.native == native)) {
+                        // Unity keeps a component another one requires.
+                        if (native is UnityEngine.UI.Image && native.TryGetComponent<CreatorSpriteMesh>(out var mesh)) UnityEngine.Object.Destroy(mesh);
                         UnityEngine.Object.Destroy(native);
+                    }
                 }
             }
         }
@@ -656,6 +678,12 @@ namespace Grea
             return released;
         }
 #endif
+
+        /// Ends every source component below a node now, not when Unity destroys its objects at the end of the frame.
+        public static void Release(GameObject root)
+        {
+            DestroyTogether(lifecycle.Where(e => e.Owner && e.Owner.transform.IsChildOf(root.transform)).ToArray());
+        }
 
         public static void Remove(RecoveredSourceNode node)
         {

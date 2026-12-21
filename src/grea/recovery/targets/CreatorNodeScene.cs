@@ -128,8 +128,12 @@ namespace Grea
                 SetParent(node, incoming);
                 if (index >= 0) SetSibling(node, index);
             }
-            // Through the source lifecycle: components of the previous scene still get onDisable and onDestroy.
-            if (release && previous != null && Reference(previous).Object) DestroyNode(previous);
+            // Through the source lifecycle: components of the previous scene still get onDisable and onDestroy, and as in the
+            // engine all of them before the first onLoad of the next scene.
+            if (release && previous != null && Reference(previous).Object) {
+                ReleaseComponents?.Invoke(NativeNode(previous));
+                DestroyNode(previous);
+            }
             SyncUnityScene();
         }
 

@@ -12,10 +12,13 @@ namespace Grea
     [ExecuteAlways, DisallowMultipleComponent]
     public sealed class CreatorOutlineText : BaseMeshEffect
     {
-        const int PointSize = 90;
-        const int AtlasPadding = 32;
+        const string FaceName = "Outlined text";
+        const int PointSize = 72;
+        const int AtlasPadding = 26;
+        const int AtlasSize = 2048;
         static readonly Dictionary<Font,TMP_FontAsset> faces = new Dictionary<Font,TMP_FontAsset>();
         static readonly Dictionary<string,TMP_FontAsset> systemFaces = new Dictionary<string,TMP_FontAsset>();
+        static readonly Dictionary<TMP_FontAsset,Font> sources = new Dictionary<TMP_FontAsset,Font>();
         static readonly HashSet<uint> missingGlyphs = new HashSet<uint>();
         static string[] systemPaths;
 
@@ -35,12 +38,52 @@ namespace Grea
             if (face) Sync();
         }
 
+        // The stroke is drawn with the first texture of a font asset. A full one is continued by a further asset of the same
+        // font, which the text uses as a fallback, instead of by a second texture the stroke would not see.
+        static TMP_FontAsset CreatePage(Font font)
+        {
+            var page = TMP_FontAsset.CreateFontAsset(font,PointSize,AtlasPadding,GlyphRenderMode.SDFAA,AtlasSize,AtlasSize);
+            if (page) { Prepare(page); page.name = font.name; }
+            return page;
+        }
+
+        // TMP's bold widens a glyph by a part of the atlas padding, and means the usual padding of a tenth of the size.
+        static void Prepare(TMP_FontAsset page)
+        {
+            page.isMultiAtlasTexturesEnabled = false;
+            var bold = page.boldStyle * (page.faceInfo.pointSize * .1f + 1f) / (page.atlasPadding + 1f);
+            page.boldStyle = Mathf.Min(page.boldStyle,bold);
+            if (page.material && page.material.HasProperty(ShaderUtilities.ID_WeightBold))
+                page.material.SetFloat(ShaderUtilities.ID_WeightBold,page.boldStyle);
+        }
+
+        // Many installed faces carry a few Han characters only; the ones made for Chinese come first.
+        static readonly string[] hanFaces = {"PingFang","Hiragino Sans GB","STHeiti","msyh","NotoSansCJK","NotoSansSC","SourceHanSans","DroidSansFallback"};
+        static string[] InstalledFaces()
+        {
+            var paths = Font.GetPathsToOSFonts();
+            int Rank(string path)
+            {
+                int at = Array.FindIndex(hanFaces,name => path.IndexOf(name,StringComparison.OrdinalIgnoreCase) >= 0);
+                return at < 0 ? hanFaces.Length : at;
+            }
+            return System.Linq.Enumerable.ToArray(System.Linq.Enumerable.OrderBy(paths,Rank));
+        }
+
+        static TMP_FontAsset NextPage(TMP_FontAsset font,uint code,string character)
+        {
+            if (!sources.TryGetValue(font,out var source) || FontEngine.LoadFontFace(source,PointSize) != FontEngineError.Success ||
+                !FontEngine.TryGetGlyphIndex(code,out uint index) || index == 0) return null;
+            var page = CreatePage(source);
+            return page && page.HasCharacters(character,out _,false,true) ? page : null;
+        }
+
         static TMP_FontAsset CreateFace(Font font)
         {
             if (faces.TryGetValue(font,out var cached)) return cached;
             TMP_FontAsset created = null;
             if (FontEngine.LoadFontFace(font,PointSize) == FontEngineError.Success)
-                created = TMP_FontAsset.CreateFontAsset(font,PointSize,AtlasPadding,GlyphRenderMode.SDFAA,1024,1024);
+                created = CreatePage(font);
             else {
                 // Unity's dynamic OS Font can render without an embedded font file.
                 foreach (string family in font.fontNames) {
@@ -53,6 +96,7 @@ namespace Grea
                 created.fallbackFontAssetTable = new List<TMP_FontAsset>();
             }
             faces[font] = created;
+            if (created) sources[created] = font;
             return created;
         }
 
@@ -65,16 +109,18 @@ namespace Grea
                 if (code < 32 || code == 0x200b || missingGlyphs.Contains(code)) continue;
                 var character = Char.ConvertFromUtf32((int)code);
                 if (font.HasCharacters(character,out _,true,true)) continue;
-                TMP_FontAsset fallback = null;
+                var fallback = NextPage(font,code,character);
+                if (fallback) { font.fallbackFontAssetTable.Insert(0,fallback); continue; }
                 foreach (var pair in systemFaces)
                     if (pair.Value && pair.Value.HasCharacters(character,out _,false,true)) { fallback = pair.Value; break; }
                 if (!fallback) {
-                    if (systemPaths == null) systemPaths = Font.GetPathsToOSFonts();
+                    if (systemPaths == null) systemPaths = InstalledFaces();
                     foreach (string path in systemPaths) {
                         if (FontEngine.LoadFontFace(path,PointSize) != FontEngineError.Success ||
                             !FontEngine.TryGetGlyphIndex(code,out uint index) || index == 0) continue;
-                        fallback = TMP_FontAsset.CreateFontAsset(path,0,PointSize,AtlasPadding,GlyphRenderMode.SDFAA,1024,1024);
+                        fallback = TMP_FontAsset.CreateFontAsset(path,0,PointSize,AtlasPadding,GlyphRenderMode.SDFAA,AtlasSize,AtlasSize);
                         if (!fallback) continue;
+                        Prepare(fallback);
                         fallback.name = fallback.faceInfo.familyName;
                         systemFaces[path] = fallback;
                         break;
@@ -104,6 +150,18 @@ namespace Grea
 
         void LateUpdate() => Sync();
 
+        // A copy of a node brings a copy of the drawn text along.
+        void Adopt()
+        {
+            foreach (Transform child in transform) {
+                if (child.name != FaceName || !child.TryGetComponent<NativeStaticTextOutline>(out var drawn)) continue;
+                child.gameObject.hideFlags = HideFlags.DontSave;
+                stroke = drawn; face = child.GetComponent<TextMeshProUGUI>();
+                source.SetVerticesDirty();
+                return;
+            }
+        }
+
         void Sync()
         {
             if (!source || !source.isActiveAndEnabled || !source.font || !gameObject.scene.IsValid()) {
@@ -115,8 +173,9 @@ namespace Grea
                 if (face && face.enabled) { face.enabled = false; source.SetVerticesDirty(); }
                 return;
             }
+            if (!face) Adopt();
             if (!face) {
-                var child = new GameObject("Outlined text",typeof(RectTransform));
+                var child = new GameObject(FaceName,typeof(RectTransform));
                 child.hideFlags = HideFlags.DontSave;
                 child.layer = gameObject.layer;
                 var rect = (RectTransform)child.transform;
