@@ -513,7 +513,7 @@ def prepare(project, sources, pool):
             if source:
                 slots.append(dict(root=path.relative_to(project).as_posix(),field=slot,**source))
     plan=dict(equivalentTextureSources=equivalent,emptyFontAtlases=restore_empty_font_atlases(project,files),edits=edits,slots=slots,assets=images.assets,ambiguous=ambiguous,outsideSuppliedPool=images.outside_pool,
-              roots=[r['asset'] for r in sources['roots']],layouts=sources.get('layouts',[]),outlineFallback=sources.get('outlineFallback',''))
+              roots=[r['asset'] for r in sources['roots']],layouts=sources.get('layouts',[]))
     selected_states.extend(reviewed_overlap_states(sources.get('overlapFindings', []), overlap_rules, source_nodes))
     states = {(s['root'],s['path']):s for s in selected_states}
     for state in sources.get('states',[]):

@@ -408,7 +408,7 @@ def test_interleaved_component_stores_of_two_value_fields_regroup_by_declaration
         "this.@lockColor.@r = System.BitConverter.Int32BitsToSingle(unchecked((int)(greaB)));",
         "this.@unLockColor.@g = System.BitConverter.Int32BitsToSingle(unchecked((int)(greaA >> 32)));",
         "this.@lockColor.@g = System.BitConverter.Int32BitsToSingle(unchecked((int)(greaB >> 32)));",
-        "var greaObject = new DodGame.BAsyncOper();",
+        "var greaObject = new SampleGame.LoadRequest();",
         "this.@oper = greaObject;",
     ]
     groups = partition(lines, fields)

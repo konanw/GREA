@@ -11,20 +11,20 @@ def fixture(tmp_path):
     root.mkdir(parents=True)
     asm = root/'GameBase.asmdef'
     asm.write_text('{"name":"Recovered.123456789abc.GameBase"}')
-    script = root/'DodGame/ItemPosMgr.cs'
-    rows = [dict(asset=str(script.relative_to(project)), type='DodGame.ItemPosMgr', create=True)]
-    replacements = {script: b'namespace DodGame { public class ItemPosMgr {} }'}
+    script = root/'SampleGame/ItemPlaces.cs'
+    rows = [dict(asset=str(script.relative_to(project)), type='SampleGame.ItemPlaces', create=True)]
+    replacements = {script: b'namespace SampleGame { public class ItemPlaces {} }'}
     return project, root, asm, rows, replacements
 
 
 @pytest.mark.parametrize('declaration', [
-    'namespace DodGame { public class ItemPosMgr {} }',
-    'namespace DodGame; public class ItemPosMgr {}',
+    'namespace SampleGame { public class ItemPlaces {} }',
+    'namespace SampleGame; public class ItemPlaces {}',
 ])
 def test_rejects_type_in_differently_named_support_file(tmp_path, declaration):
     project, root, asm, rows, replacements = fixture(tmp_path)
     (root/'LoopSupport.cs').write_text(declaration)
-    with pytest.raises(ValueError, match='already declared.*ItemPosMgr.*LoopSupport'):
+    with pytest.raises(ValueError, match='already declared.*ItemPlaces.*LoopSupport'):
         validate(project, rows, replacements, [asm])
     assert not (project/rows[0]['asset']).exists()
 
@@ -32,19 +32,19 @@ def test_rejects_type_in_differently_named_support_file(tmp_path, declaration):
 def test_reviewed_companion_revision_removes_old_type_before_check(tmp_path):
     project, root, asm, rows, replacements = fixture(tmp_path)
     support = root/'LoopSupport.cs'
-    support.write_text('namespace DodGame { class ItemPosMgr {} class ItemPool {} }')
-    replacements[support] = b'namespace DodGame { class ItemPool {} }'
+    support.write_text('namespace SampleGame { class ItemPlaces {} class ItemPool {} }')
+    replacements[support] = b'namespace SampleGame { class ItemPool {} }'
     validate(project, rows, replacements, [asm])
-    assert 'ItemPosMgr' in support.read_text()  # validation is read-only
+    assert 'ItemPlaces' in support.read_text()  # validation is read-only
 
 
 def test_other_namespace_generic_nested_and_literals_not_collisions(tmp_path):
     project, root, asm, rows, replacements = fixture(tmp_path)
     (root/'Support.cs').write_text('''
-        // namespace DodGame { class ItemPosMgr {} }
-        namespace Other { class ItemPosMgr {} }
-        namespace DodGame { class ItemPosMgr<T> {} class Parent { class ItemPosMgr {} }
-          class Text { string s = "namespace DodGame { class ItemPosMgr {} }"; } }
+        // namespace SampleGame { class ItemPlaces {} }
+        namespace Other { class ItemPlaces {} }
+        namespace SampleGame { class ItemPlaces<T> {} class Parent { class ItemPlaces {} }
+          class Text { string s = "namespace SampleGame { class ItemPlaces {} }"; } }
     ''')
     validate(project, rows, replacements, [asm])
 
@@ -54,13 +54,13 @@ def test_other_compilation_boundary_is_not_a_collision(tmp_path, suffix):
     project, root, asm, rows, replacements = fixture(tmp_path)
     other = root/'Other';other.mkdir()
     (other/('Other.'+suffix)).write_text('{}')
-    (other/'Support.cs').write_text('namespace DodGame { class ItemPosMgr {} }')
+    (other/'Support.cs').write_text('namespace SampleGame { class ItemPlaces {} }')
     validate(project, rows, replacements, [asm])
 
 
 def test_new_companion_also_participates_in_prospective_tree(tmp_path):
     project, root, asm, rows, replacements = fixture(tmp_path)
-    replacements[root/'NewSupport.cs'] = b'namespace DodGame { class ItemPosMgr {} }'
+    replacements[root/'NewSupport.cs'] = b'namespace SampleGame { class ItemPlaces {} }'
     with pytest.raises(ValueError, match='already declared'):
         validate(project, rows, replacements, [asm])
 
