@@ -18,7 +18,11 @@ export function openTestDoor(clock: { ahead: number }): void {
         const camera = director.getScene()!.getComponentInChildren(Camera)!, on = camera.worldToScreen(world), scale = screen.devicePixelRatio;
         return { x: on.x / scale, y: (view.getCanvasSize().height - on.y) / scale };
     };
+    // The sounds that were played, by name.
+    const heard: string[] = [], play = app.sounds.play;
+    app.sounds.play = function (this: typeof app.sounds, name: string, volume?: number) { heard.push(name); play.call(this, name, volume); };
     (globalThis as any).tideToys = {
+        heard: () => heard.splice(0),
         state: () => JSON.parse(JSON.stringify(app.session.game.state)),
         now: () => app.session.now,
         day: () => app.session.day,

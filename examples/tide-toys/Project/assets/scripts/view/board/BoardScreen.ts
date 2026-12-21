@@ -152,7 +152,7 @@ export class BoardScreen extends GameScreen {
                 fx.merge(this.world(one.to), one.level);
                 this.pushAround(one.to, 9 + one.level * 3);
                 if (one.level >= 4) shake(this.stage, 3 + one.level * 1.6);
-                app.sounds.play('merge-' + Math.min(4, Math.ceil(one.level / 2)));
+                app.sounds.play('merge-' + one.level);  // Every level sounds a step higher.
                 if (one.first && app.session.book.row(one.item).kind === 'toy' && one.level >= 4) this.toast.say(word('toast.new', { item: word(one.item) }));
                 this.choose(one.to);
                 break;
@@ -165,7 +165,7 @@ export class BoardScreen extends GameScreen {
             case 'used':
                 if (one.coins) this.reward('icons/coin', one.coins, this.world(one.cell)); else this.reward('icons/energy', one.energy, this.world(one.cell));
                 fx.twinkle(this.world(one.cell));
-                app.sounds.play('use');
+                app.sounds.play(one.coins ? 'coins' : 'use');
                 break;
             case 'sold':
                 fx.puff(this.world(one.cell));

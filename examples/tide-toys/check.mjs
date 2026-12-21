@@ -24,12 +24,15 @@ for (const row of all.buildings) {
 for (const row of all.quests) text('quest.' + row.counter);
 for (const step of read('common/config/guide.json')) if (step.say) text(step.say);
 
+for (const name of [...all.items.map(row => 'merge-' + Math.max(2, row.level)), 'clink', 'coins', 'use']) if (!existsSync(path(`common/sounds/${name}.mp3`))) found.push('no sound ' + name);
+
 // Keys written in scripts, scenes and prefabs.
 const files = (folder, ending) => readdirSync(path(folder), { recursive: true }).filter(name => name.endsWith(ending)).map(name => readFileSync(path(folder + '/' + name), 'utf8'));
 for (const code of files('scripts', '.ts')) {
     for (const [, key] of code.matchAll(/\bword\('([\w.-]+)'(?!\s*\+)/g)) text(key);
     for (const [, name] of code.matchAll(/app\.picture\('([\w/-]+)'\)/g)) picture('common/' + name);
     for (const [, name] of code.matchAll(/picture: '([\w-]+)'/g)) picture('common/fx/' + name);
+    for (const [, name] of code.matchAll(/(?:play|sing)\('([\w-]+)'(?!\s*\+)/g)) if (!existsSync(path(`common/sounds/${name}.mp3`))) found.push('no sound ' + name);
     for (const [, name] of code.matchAll(/windows\.open\('(\w+)'/g)) if (!existsSync(path(`common/windows/${name}.prefab`))) found.push('no window ' + name);
 }
 for (const folder of ['common', 'board', 'pier', 'boot']) for (const ending of ['.prefab', '.scene']) for (const file of files(folder, ending))
