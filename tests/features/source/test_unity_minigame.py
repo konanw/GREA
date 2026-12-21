@@ -269,6 +269,17 @@ def test_the_report_starts_with_how_much_of_what_was_given_was_read():
     assert "部分完成" in top() and "4 个 Prefab 中有 1 个不能加载" in top()
 
 
+def test_files_unity_could_not_use_make_the_result_partial_and_are_listed():
+    prepared, conversion, imported = complete()
+    data = unity_minigame_report.collect(prepared, conversion, imported)
+    assert not unity_minigame_report.shortfalls(data) and "声音、图片、字体、模型和场景都能用" in unity_minigame_report.markdown(data)
+    imported["unusableAssets"] = [dict(path=f"Assets/{n}.wav", kind="sound", detail="Failed decoding audio clip.") for n in range(41)] + [
+        dict(path="Assets/Level.unity", kind="scene", detail="the scene opens without its objects")]
+    text = unity_minigame_report.markdown(unity_minigame_report.collect(prepared, conversion, imported))
+    assert "**结论：部分完成**" in text.split("## ")[0] and "42 个文件在工程里，但 Unity 导入失败或导入后不能用：音频 41、场景 1。" in text.split("## ")[0]
+    assert "- `Assets/40.wav`：Failed decoding audio clip." in text and "`Assets/Level.unity`：the scene opens without its objects" in text
+
+
 def test_bundles_with_one_reason_are_one_line_and_their_names_a_file(tmp_path):
     prepared, conversion, imported = complete()
     prepared["unreadable"] = [dict(name=f"b{n}", reason=f"LZ4BlockError: failed\nError code: {n}") for n in range(300)] + [dict(name="odd", reason="other")]

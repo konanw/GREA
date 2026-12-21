@@ -145,6 +145,11 @@ def test_what_was_given_and_not_recovered_makes_the_run_partial(tmp_path):
     assert (unread.status, unread.failure["code"], unread.follow_ups[0]["code"]) == ("partial", "BUNDLES_LEFT_OUT", "COMPONENTS_UNREAD")
     lost = load(unloadablePrefabs=[dict(path="Assets/B.prefab")])
     assert (lost.status, lost.failure["code"]) == ("partial", "PREFABS_NOT_LOADED") and lost.outputs["project"] == "Q"
+    silent = [dict(path="Assets/A.wav", kind="sound", detail="Failed decoding audio clip.")]
+    unusable = load(unusableAssets=silent)
+    assert (unusable.status, unusable.failure["code"], unusable.failure["count"]) == ("partial", "ASSETS_NOT_USABLE", 1) and "音频 1" in unusable.failure["message"]
+    both = load(unloadablePrefabs=[dict(path="Assets/B.prefab")], unusableAssets=silent)
+    assert (both.failure["code"], both.follow_ups[0]["code"]) == ("PREFABS_NOT_LOADED", "ASSETS_NOT_USABLE")
 
 
 def test_a_run_with_unread_bundles_ends_partial_with_exit_code_1(tmp_path, editor, monkeypatch):  # noqa: F811

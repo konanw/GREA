@@ -24796,7 +24796,7 @@
         "Generated scripts that do not compile are moved to SourceRecovery/Code/NotCompiled and listed."
       ],
       "nextSteps": [
-        "Open the project in Unity and read import.json for missing scripts and Shaders with errors."
+        "Open the project in Unity and read import.json for files Unity could not use, missing scripts and Shaders with errors."
       ]
     },
     {

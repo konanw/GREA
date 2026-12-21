@@ -4,13 +4,13 @@ Prepare the packages and downloads, convert them, open the project in the target
 report of what was recovered. Every step is a public command; a step that loses a part names it and goes on.
 
 A run is complete when everything that was given was read: every bundle, the fields of every script component, and every
-Prefab loads. Otherwise it is partial. What was not given, and what no conversion restores, is follow-up work.
+Prefab loads and Unity can use every other asset. Otherwise it is partial. What was not given, and what no conversion restores, is follow-up work.
 """
 
 from grea.kernel.io import load, read
 from grea.recovery.sources.containers import fingerprint
 
-from ..source.unity_minigame_report import main_reason
+from ..source.unity_minigame_report import main_reason, unusable_text
 from .flow_runner import Outcome, Step, issue, receipt_failure
 
 STEPS = ("prepare", "convert", "import", "check", "report")
@@ -125,10 +125,12 @@ def import_judge(receipt, flow, directory):
     loaded = counts["prefabs"] - len(report["unloadablePrefabs"])
     outputs = dict(project=report["project"], report=str(path), reportSha256=fingerprint(path))
     facts = {"能加载的 Prefab": f"{loaded}/{counts['prefabs']}", "缺脚本的组件": f"{missing}/{counts['components']}"}
+    failures = []
     if report["unloadablePrefabs"]:
-        return Outcome("partial", facts=facts, outputs=outputs, follow_ups=follow_ups, failure=issue(
-            "PREFABS_NOT_LOADED", "工程已生成，但有 Prefab 加载不了。名单见恢复报告。", count=len(report["unloadablePrefabs"])))
-    return Outcome("ok", facts=facts, outputs=outputs, follow_ups=follow_ups)
+        failures.append(issue("PREFABS_NOT_LOADED", "工程已生成，但有 Prefab 加载不了。名单见恢复报告。", count=len(report["unloadablePrefabs"])))
+    if unusable := report.get("unusableAssets"):
+        failures.append(issue("ASSETS_NOT_USABLE", "工程已生成，但" + unusable_text(unusable) + "名单见恢复报告。", count=len(unusable)))
+    return Outcome("partial" if failures else "ok", facts=facts, outputs=outputs, failure=failures[0] if failures else None, follow_ups=[*failures[1:], *follow_ups])
 
 
 # -- check and report ------------------------------------------------------------------------------------------------

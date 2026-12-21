@@ -4,8 +4,10 @@ import io
 import json
 import os
 import re
+import struct
 import tarfile
 import time
+import wave
 from pathlib import Path
 
 import pytest
@@ -79,7 +81,7 @@ class Editor:
             if self.probe is not None:
                 log.write_text(self.probe)
                 return 1
-            empty = dict(unloadable=[], missing=[dict(path="Assets/Shop.prefab", count=1)], shaderErrors=[], previews=[])
+            empty = dict(unloadable=[], missing=[dict(path="Assets/Shop.prefab", count=1)], shaderErrors=[], unusable=[], previews=[])
             Path(request["output"]).write_text(json.dumps(dict(COUNTS, error="", **empty)))
             return 0
         text = self.logs.pop(0)
@@ -100,6 +102,14 @@ def test_a_project_that_imports_is_counted_and_left_clean(candidate, editor, tmp
     assert report["missingScriptClasses"] == [dict(script="Assembly-CSharp/Game/Lost", references=2)]
     assert steps.methods == [None, "Grea.Recovery.MinigameProbe.Run"] and not (Path(report["project"]) / importing.PROBE_FOLDER).exists()
     assert "not compared" in report["visual"]
+
+
+def test_what_a_scene_had_is_noted_before_unity_opens_it(tmp_path):
+    (tmp_path / "Assets").mkdir()
+    for name, data in dict(Full=THING.encode() + b"--- !u!1 &7 stripped\nGameObject:\n", Empty=HEAD.encode() + b"--- !u!29 &1\n", Text=b"x", None_=b"",
+                           Binary=bytes(48) + b"2022.3.2f1").items():
+        (tmp_path / f"Assets/{name}.unity").write_bytes(data)
+    assert {Path(row["path"]).stem: row["count"] for row in importing.scene_objects(tmp_path)} == dict(Full=1, Empty=0, Text=-1, None_=-1, Binary=0)
 
 
 def test_scripts_that_do_not_compile_are_taken_out_and_named(candidate, editor, tmp_path, monkeypatch):
@@ -404,3 +414,77 @@ def test_a_sliced_border_is_drawn_as_wide_as_in_the_game(candidate, tmp_path, wi
     assert (report["previewCanvas"]["scaler"] is not None) is with_scaler
     drawn, width = border_width(tmp_path / "out" / report["previews"][0]["picture"])
     assert abs(drawn - expected[0]) <= 2 and abs(width - expected[1]) <= 2
+
+
+HEAD = "%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n"
+THING = HEAD + """--- !u!1 &100000001
+GameObject:
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 100000002}
+  m_Name: Thing
+  m_IsActive: 1
+--- !u!4 &100000002
+Transform:
+  m_GameObject: {fileID: 100000001}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+"""
+SCRIPTLESS = HEAD + f"--- !u!114 &11400000\nMonoBehaviour:\n  m_Name: Data\n  m_Script: {{fileID: 11500000, guid: {'e' * 32}, type: 3}}\n"
+FONT = Path(__file__).parents[3] / "examples/firefly-ferry/Project/Assets/Game/Content/Fonts/FerrySans-Medium.ttf"
+
+
+def files():
+    """({name: bytes} that Unity can use, {name: bytes} that it cannot), all made for this test."""
+    from PIL import Image
+
+    sound, picture = io.BytesIO(), io.BytesIO()
+    with wave.open(sound, "wb") as writer:
+        writer.setparams((1, 2, 22050, 0, "NONE", None))
+        writer.writeframes(b"".join(struct.pack("<h", n * 97 % 20000 - 10000) for n in range(22050)))
+    Image.effect_noise((64, 64), 80).convert("RGB").save(picture, "PNG")
+    sound, picture = sound.getvalue(), picture.getvalue()
+    # A recovered sound looked like this before the converter filled in the lengths of the header.
+    streamed = sound[:4] + bytes(4) + sound[8:40] + bytes(4) + sound[44:]
+    model = "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n"
+    lost = THING.replace("100000002}\n  m_Name", "100000002}\n  - component: {fileID: 100000003}\n  m_Name") + SCRIPTLESS.split("\n", 2)[2].replace(
+        "11400000", "100000003").replace("  m_Name: Data", "  m_GameObject: {fileID: 100000001}")
+    good = {"Sound.wav": sound, "Picture.png": picture, "Font.ttf": FONT.read_bytes(), "Model.obj": model, "Thing.prefab": THING, "Level.unity": THING,
+            # Without its script an asset or a component is a finding of its own, and a scene may be empty.
+            "Data.asset": SCRIPTLESS, "Lost.prefab": lost, "Empty.unity": HEAD + "--- !u!29 &1\nOcclusionCullingSettings:\n  serializedVersion: 2\n",
+            "Notes.txt": "x", "Unknown.xyz": "x",
+            # Unity leaves these alone.
+            "StreamingAssets/Picture.png": picture, "StreamingAssets/Sound.wav": sound, "Plugins/Android/Own.androidlib/res/icon.png": picture}
+    bad = {"Bad/Streamed.wav": streamed, "Bad/Text.ogg": "x", "Bad/Half.png": picture[:len(picture) // 2], "Bad/Text.jpg": "x", "Bad/Half.ttf": good["Font.ttf"][:9999],
+           "Bad/Text.ttf": "x", "Bad/Text.fbx": "x", "Bad/Text.obj": "x", "Bad/Text.unity": "x", "Bad/None.unity": b"", "Bad/Text.mat": "x", "Bad/Text.prefab": "x"}
+    return good, bad
+
+
+@pytest.mark.skipif(os.environ.get("GREA_RUN_UNITY_NATIVE_TESTS") != "1", reason="set GREA_RUN_UNITY_NATIVE_TESTS=1 with Unity installed")
+def test_files_unity_cannot_use_are_named_and_the_others_are_not(candidate, tmp_path):
+    from grea.features.workflow.editors import find_editor
+
+    installed = find_editor() or pytest.skip("the supported Unity is not installed")
+    modules = ("audio", "animation", "imageconversion")
+    (candidate / "Packages/manifest.json").write_text(json.dumps(dict(dependencies={"com.unity.ugui": UGUI_VERSION} | {f"com.unity.modules.{name}": "1.0.0" for name in modules})))
+    for path in (candidate / "ProjectSettings/GraphicsSettings.asset", candidate / "Assets/Shop.prefab"):
+        path.unlink()
+    good, bad = files()
+
+    def imported(content, name):
+        for path, data in content.items():
+            (candidate / "Assets" / path).parent.mkdir(parents=True, exist_ok=True)
+            (candidate / "Assets" / path).write_bytes(data if isinstance(data, bytes) else data.encode())
+        _, report = importing.import_project(candidate, tmp_path / name, installed, previews=0)
+        assert report["status"] == "completed", report["reason"]
+        return report
+
+    report = imported(good, "good")
+    assert (report["unusableAssets"], report["unloadablePrefabs"]) == ([], [])
+    assert {key: report["counts"][key] for key in ("prefabs", "missingScripts", "audioClips", "fonts")} == dict(prefabs=2, missingScripts=1, audioClips=1, fonts=1)
+    report = imported(bad, "bad")
+    found = {row["path"].removeprefix("Assets/"): row for row in report["unusableAssets"]}
+    assert set(found) == set(bad) - {"Bad/Text.prefab"} and [row["path"] for row in report["unloadablePrefabs"]] == ["Assets/Bad/Text.prefab"]
+    assert [found[f"Bad/{name}"]["kind"] for name in ("Streamed.wav", "Half.png", "Text.ttf", "Text.fbx", "Text.unity", "Text.mat")] == [
+        "sound", "picture", "font", "model", "scene", "other"]
+    assert all(row["detail"] and str(tmp_path) not in row["detail"] for row in found.values())

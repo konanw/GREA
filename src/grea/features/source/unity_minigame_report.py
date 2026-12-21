@@ -2,6 +2,7 @@
 
 import argparse
 import re
+from collections import Counter
 from pathlib import Path
 
 from grea.kernel.errors import fail
@@ -11,6 +12,7 @@ ROWS = 200  # names listed in the readable report; the JSON beside it keeps all
 KINDS = ((".prefab", "Prefab"), (".unity", "场景"), (".png", "图片"), (".tga", "图片"), (".jpg", "图片"), (".bmp", "图片"), (".mat", "材质"),
          (".shader", "Shader"), (".anim", "动画片段"), (".controller", "动画状态机"), (".ttf", "字体"), (".otf", "字体"), (".wav", "音频"),
          (".ogg", "音频"), (".mp3", "音频"), (".txt", "文本"), (".bytes", "文本"), (".json", "文本"), (".asset", "其他资产（精灵、网格、数据）"))
+ASSET_KINDS = dict(sound="音频", picture="图片", font="字体", model="模型", scene="场景", other="其他资产")
 FIELD_TEXT = {"ok": "来自原包的 IL2CPP 元数据", "mismatch": "来自资源包自带的字段信息和公开组件布局", "altered": "只有公开组件（uGUI、TextMeshPro）",
               "unsupported": "只有公开组件（uGUI、TextMeshPro）和资源包自带的字段信息", "none": "来自资源包自带的字段信息和公开组件布局"}
 
@@ -82,7 +84,7 @@ def collect(prepared, conversion, imported):
     shaders += [dict(asset=row["path"], reason=row["detail"], stage="编译") for row in (imported or {}).get("shaderErrors", ())]
     return dict(
         schemaVersion=1, unityVersion=prepared["unityVersion"], edition=prepared["edition"], assets=assets(conversion),
-        loaded=dict(prefabs=compiled.get("prefabs"), unloadable=imported["unloadablePrefabs"], components=compiled["components"],
+        loaded=dict(prefabs=compiled.get("prefabs"), unloadable=imported["unloadablePrefabs"], unusable=imported.get("unusableAssets", []), components=compiled["components"],
                     missingScripts=compiled["missingScripts"], imagesWithoutSprite=compiled["imagesWithoutSprite"]) if imported else None,
         scripts=dict(fieldsFrom=prepared["fields"]["status"], metadataVersion=prepared["fields"]["metadataVersion"],
                      reason=prepared["fields"]["reason"], fieldsOnly=conversion["scripts"]["withFields"] - len(not_compiled),
@@ -114,12 +116,20 @@ def shortfalls(data):
         found.append(f"{unread} 个脚本组件没有读出字段" + (f"。主要原因：{read_reason(reasons[0]['reason'])}。" if reasons else "。"))
     if loaded and loaded["unloadable"]:
         found.append(f"{loaded['prefabs']} 个 Prefab 中有 {len(loaded['unloadable'])} 个不能加载。")
+    if loaded and loaded["unusable"]:
+        found.append(unusable_text(loaded["unusable"]))
     return found
+
+
+def unusable_text(rows):
+    """How many files Unity could not use, by kind."""
+    count = Counter(ASSET_KINDS[row["kind"]] for row in rows)
+    return f"{len(rows)} 个文件在工程里，但 Unity 导入失败或导入后不能用：" + "、".join(f"{name} {number}" for name, number in count.most_common()) + "。"
 
 
 def summary(data):
     bundles, missing, found = data["bundles"], data["notGiven"], shortfalls(data)
-    lines = [f"**结论：{'部分完成' if found else '完成'}**。" + ("给出的内容没有全部恢复：" if found else "资源包和脚本组件的字段都读出来了" + ("，Prefab 都能加载。" if data["loaded"] else "；没有在 Unity 中导入，Prefab 能否加载没有核对。")), ""]
+    lines = [f"**结论：{'部分完成' if found else '完成'}**。" + ("给出的内容没有全部恢复：" if found else "资源包和脚本组件的字段都读出来了" + ("，Prefab 都能加载，声音、图片、字体、模型和场景都能用。" if data["loaded"] else "；没有在 Unity 中导入，Prefab 和其他资源能否使用没有核对。")), ""]
     if found:
         lines += [f"- {row}" for row in found] + [""]
     elif bundles["converted"]:
@@ -164,6 +174,8 @@ def markdown(data):
         lines += ["", f"在 Unity 中能加载的 Prefab：{total - failed} / {total}。组件 {loaded['components']} 个，其中缺脚本的 {loaded['missingScripts']} 个。"
                   f"没有图片的 Image 组件 {loaded['imagesWithoutSprite']} 个，原包里本来就为空的也算在内。"]
         lines += listing(loaded["unloadable"], lambda row: f"没有加载：`{row['path']}`")
+        if loaded["unusable"]:
+            lines += ["", unusable_text(loaded["unusable"]), "", *listing(loaded["unusable"], lambda row: f"`{row['path']}`：{row['detail']}")]
     else:
         lines += ["", "没有在 Unity 中导入，能否加载没有核对。"]
     lines += ["", "## 脚本", "", f"- 字段来源：{FIELD_TEXT[scripts['fieldsFrom']]}。" + (scripts["reason"] or ""),

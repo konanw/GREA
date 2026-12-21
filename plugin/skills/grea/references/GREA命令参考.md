@@ -798,7 +798,7 @@ Open a converted Unity or Tuanjie mini game in the target Unity version and chec
 
 **下一步**
 
-- Open the project in Unity and read import.json for missing scripts and Shaders with errors.
+- Open the project in Unity and read import.json for files Unity could not use, missing scripts and Shaders with errors.
 
 ### `project unity-apply`
 
