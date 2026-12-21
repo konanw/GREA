@@ -101,7 +101,8 @@ export class PierScreen extends GameScreen {
         this.scheduleOnce(() => site.drop(() => {
             this.fx.landed(at, grand);
             shake(this.stage, grand ? 26 : 17, 0.5);
-            app.sounds.play(grand ? 'fanfare' : 'land');
+            app.sounds.play('land');
+            if (grand) this.scheduleOnce(() => app.sounds.play('fanfare'), 0.25);
             this.announce(grand ? word('build.done', { building: word(one.building) }) : word('build.stage', { step: word(`${one.building}.${one.stage}`) }));
             this.sites.forEach(node => { if (node !== site.node) node.getComponent(Site)!.refresh(); });
         }), 0.85);

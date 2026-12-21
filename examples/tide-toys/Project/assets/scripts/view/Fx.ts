@@ -158,7 +158,7 @@ export class Fx extends Component {
                 arc(node, out, end, 60 - one * 14, 0.42).call(() => {
                     this.give(this.flyer, node);
                     squash(to, 0.12);
-                    app.sounds.play('tick', 0.5);
+                    app.sounds.play(picture === 'icons/coin' ? 'clink' : 'tick', 0.5);
                     if (one === 0) { this.shot({ picture: 'sparkle', at: middle(to), tint: LIGHT.gold, from: 0.3, to: 0.9, time: 0.3, spin: 45 }); arrived?.(); }
                 }).start();
             }).start();

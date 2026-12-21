@@ -2,7 +2,7 @@
 
 一个用 Cocos Creator 3.8.8 做的完整自制小游戏，竖屏，单机可玩，中英双语。它有两个用途：示范怎样用 Creator 做一款小游戏，以及作为 GREA “Cocos 转 Unity”的公开来源样本。
 
-潮水把旧玩具冲上了岸。把两个相同的零件拖到一起，合成更好的玩具，交给顾客换金币，再用金币修好海边的码头。第 1 期有 3 条合成链共 24 种玩具、45 张订单、4 座建筑共 12 步修复、12 个任务，另有体力、离线收益、仓库、图鉴和新手引导。目前没有声音。
+潮水把旧玩具冲上了岸。把两个相同的零件拖到一起，合成更好的玩具，交给顾客换金币，再用金币修好海边的码头。第 1 期有 3 条合成链共 24 种玩具、45 张订单、4 座建筑共 12 步修复、12 个任务，另有体力、离线收益、仓库、图鉴和新手引导。
 
 ## 打开和试玩
 
@@ -64,6 +64,7 @@ python3 -m http.server 8123 --directory outputs/tide-toys/project/build/web-mobi
 | 拖动、点击和落点 | `view/board/BoardScreen.ts` 的 `press`、`drag`、`release` |
 | 打开、关闭和排列窗口 | `view/Windows.ts`、`view/GameWindow.ts` |
 | 特效 | `view/Fx.ts`：所有闪光、彩纸和飞行的金币 |
+| 音乐换曲，一个音效的几个版本轮流播放 | `view/sounds.ts`；声音文件在 `common/sounds/`，按文件名对应 |
 | 建筑落下时怎样和震动对上 | 动画 `pier/clips/drop.anim` 里的事件 `onLanded`，由 `view/pier/LandingEvents.ts` 接收 |
 | 新手引导怎样只让玩家点一处 | `view/Guide.ts` |
 | 存档写坏了怎么办 | `app/session.ts`：总有一份能读的备份 |
@@ -77,7 +78,7 @@ python3 -m http.server 8123 --directory outputs/tide-toys/project/build/web-mobi
 
 | 测什么 | 命令 | 需要 |
 | --- | --- | --- |
-| 表格、文字、图片和字体是否齐全 | `node examples/tide-toys/check.mjs` | Node.js |
+| 表格、文字、图片、声音和字体是否齐全 | `node examples/tide-toys/check.mjs` | Node.js |
 | 规则和存档 | `node --test examples/tide-toys/rules.test.mjs` | Node.js |
 | 以上两项、节奏，以及工程文件之间的引用 | `uv run python -m pytest -q tests/features/qa/test_tide_toys.py` | Node.js |
 | 从新账号玩到第 1 期结束，重启核对存档，再故意弄坏存档 | 见下 | Creator、Chrome |
@@ -111,6 +112,7 @@ uv run grea workflow to-project --source outputs/tide-toys/project/build/web-mob
 | 滚动列表、按钮 | 任务、各处按钮 | 已转出 |
 | 开关、单选 | 设置、装修方案 | 已转出，默认关闭，等接上代码 |
 | 动画剪辑 | 建筑落下、浮标、钥匙 | 已转出，没有对照播放效果 |
+| 声音 | 2 段音乐、35 个音效 | 37 个文件全部转出 |
 | 粒子、拖尾 | 合成火花、飞行的金币 | 已转出，参数没有核对 |
 | 脚本字段引用 | 每个窗口和场景 | 大多保留，装修窗口的 3 个单选引用为空 |
 | 代码、`tween`、动画事件 | 全部玩法 | 只有草稿和原文，转出的工程不能玩 |
@@ -121,6 +123,7 @@ uv run grea workflow to-project --source outputs/tide-toys/project/build/web-mob
 ## 素材
 
 - **图片**由 Codex 按 [`art/prompts.json`](art/prompts.json) 里的文字生成，没有输入任何参考图；[`art/cut.py`](art/cut.py) 负责抠图、切分和缩放，并绘制窗口底板、按钮和部分光效。
+- **声音**是 AI 按文字提示生成的：2 段可以循环的音乐和 35 个音效文件，经过剪辑、混音和响度统一，共约 1.9 MB。合成音按等级逐级升高。常响的音效有两三个版本。声音已取得随本仓库公开分发的许可，不在 MIT 许可的范围内；要单独用到别的项目，请自行确认许可。
 - **字体**是思源黑体（Noto Sans SC）的子集，两种字重，按要求改名为 Tide Sans，许可为 [SIL Open Font License 1.1](Project/assets/common/fonts/OFL.txt)。
 
 其余代码和内容采用仓库的 MIT 许可。
