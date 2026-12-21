@@ -12,6 +12,14 @@ namespace Numeric.Bootstrap
     {
         public BootstrapConfig config;
         public BattleView view;
+        // A game that ended while it was saving leaves a half-written file, and no later save would succeed. Recover finishes it or puts it aside, and
+        // goes back to the backup when the save itself is damaged. Without any whole copy, reading reports it; a first save that was never finished is none.
+        public static FileSaveStore Open(string root, bool qa)
+        {
+            var store = new FileSaveStore(root, "numeric-combat-player", "numeric-combat-qa", qa);
+            try { store.Recover(); } catch (InvalidDataException) { }
+            return store;
+        }
         void Start()
         {
             try
@@ -22,7 +30,7 @@ namespace Numeric.Bootstrap
                 if (qa != (flag >= 0) || (qa && (flag + 1 >= args.Length || !Path.IsPathRooted(args[flag + 1]))))
                     throw new InvalidOperationException("QA requires --grea-qa and an explicit absolute --grea-qa-root");
                 string root = qa ? args[flag + 1] : Application.persistentDataPath;
-                var persistence = new Persistence(new FileSaveStore(root, "numeric-combat-player", "numeric-combat-qa", qa));
+                var persistence = new Persistence(Open(root, qa));
                 view.Initialize(new BattleSession(persistence), qa, () => persistence.FailNextWrite = true);
                 Debug.Log("SAMPLE_READY numeric-combat " + (qa ? "qa" : "player"));
             }
