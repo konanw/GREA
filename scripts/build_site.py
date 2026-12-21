@@ -171,7 +171,7 @@ class Site:
         if page.get('home'):
             lead, _, body = body.partition('\n\n')
             zh = language == 'zh'
-            fields.update(template='splash', hero={'title': title, 'tagline': plain(lead), 'image': {'html': picture(self, 'docs/images/cocos-shop-unity.png', title)},
+            fields.update(template='splash', hero={'title': title, 'tagline': plain(lead),
                           'actions': [{'text': '快速开始' if zh else 'Quick start', 'link': self.address('quick-start', language), 'icon': 'right-arrow'},
                                       {'text': 'GitHub', 'link': self.site['repository'], 'icon': 'github', 'variant': 'minimal'}]})
         return front(fields) + body + '\n'
@@ -227,11 +227,6 @@ class Site:
 
 def allowed_images(root):
     return set(json.loads((Path(root) / 'scripts/self-made-images.json').read_text(encoding='utf-8')))
-
-
-def picture(site, name, alt):
-    site.images.add(name)
-    return f"<img src=\"{site.target('README.md', 'en', name, True)}\" alt=\"{alt}\" />"
 
 
 def plain(text):
