@@ -159,7 +159,7 @@ uv run grea build release-smoke --build outputs/ferry-apk --device emulator-5554
 | 表格、难度曲线、测试步骤、素材是否成套 | `uv run python -m pytest -q tests/features/qa/test_firefly_ferry.py` | .NET 8 |
 | 某个养成状态在各关的通关率 | `uv run grea qa battle-simulate --project examples/firefly-ferry/Project --spec Tools/Battle/battle.json --output outputs/ferry-battles` | .NET 8 |
 | 规则、养成、存档、窗口绑定 | Unity 的 Test Runner，EditMode，程序集 `Ferry.Tests` | Unity |
-| 从空账号打到第 10 关，重新启动核对存档，再打一次无尽模式；以及各种付款和广告结果 | `uv run python examples/firefly-ferry/acceptance.py --output outputs/ferry-acceptance --only single purchase` | macOS、Unity |
+| 从空账号打到第 10 关，重新启动核对存档，再打一次无尽模式；保存中途被结束后能否继续；以及各种付款和广告结果 | `uv run python examples/firefly-ferry/acceptance.py --output outputs/ferry-acceptance --only single purchase` | macOS、Unity |
 | 内容更新、按比例放量、下载中断、断网、坏内容自动退回 | 同上，`--only content` | macOS、Unity，第一次要联网 |
 | 登录、两台设备的存档冲突、服务端订单、重复付款、排行榜、断网、重启 | 同上，`--only online` | macOS、Unity、Go，第一次要联网 |
 | 网页版能启动、打赢第 1 关、刷新页面后存档还在，浏览器没有报错 | 同上，`--only web` | Unity 的 WebGL 模块，Chrome、Edge 或 Chromium |

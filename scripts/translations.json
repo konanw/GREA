@@ -6,7 +6,7 @@
   "docs/教程/01-打开并玩一局.md": "6119411dfb04d702e87f50c5b8188fb774ae4720af296a4b31ca9023871a7caa",
   "docs/教程/02-改一张表.md": "d2659906e5ee4ee6391789dc4a22c1654ed3f600d39954e2734e8cce3eba830a",
   "docs/教程/03-加一个窗口.md": "0527236dbf03e8d39eb7791cdbb90ae66558b75efa3fa45632a2bdef94d20b4b",
-  "docs/教程/04-保存进度.md": "3b9a842afcfcc46868eaa634fb8fbe61aa590bbefc5d1762a6c4f6f06152ae56",
+  "docs/教程/04-保存进度.md": "2c9cec55a6b2075de9bb62ad0b2eb8afd89501908c8fdd8e98a4b9c99c02c9a4",
   "docs/教程/05-让它自己测自己.md": "c958ec49ad9424a32c9f92bc647ee1c6703de53c7a3210a79a2cdc4fcd88cb49",
   "docs/教程/06-卖东西.md": "5004bc8d96c764c936d3b58ef5df5574330c9e2396aad1f24711ff00df51b366",
   "docs/教程/07-联网.md": "e6dbea32bf41fe186b2e22e54dc872e3383b8ae0341eb5deb8f4666cc152c096",
@@ -22,6 +22,6 @@
   "docs/专题/确认转换结果.md": "3e76003748e01c843265ffe5b281efdc45e2a6aea38c48006a4e39f9fdd81e8f",
   "docs/专题/不占用鼠标的自动测试.md": "c266997281bfe80ec60ef24fbc9da4668b115041c49fe257e6e9131a9ab195d5",
   "docs/专题/不发包更新内容.md": "ba9ac8dd58541d4fdc6a375983e73d7e49073cdc59325e9f3360051b3e681c8b",
-  "docs/专题/存档不丢能升级能同步.md": "585cb7693ea25f4edc72e3f81b41668f123f8407bd68c8744c9707b4c79bb562",
+  "docs/专题/存档不丢能升级能同步.md": "a1b43d7e7965eaa7694dee482bb9f778f10bb6b1d4a7ec22cc00c5b8e3983b8f",
   "CONTRIBUTING.zh-CN.md": "2057615c61c727adcf6db4f31257eac4b97af0128f1d2fed472572bdf93948e7"
 }
