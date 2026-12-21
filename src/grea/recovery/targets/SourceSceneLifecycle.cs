@@ -617,6 +617,8 @@ namespace Grea
             if (e.NativeKind == "cc.Widget" && e.Spec.native) CreatorWidget.Detach(e.Value);
             Flags(e, 1);
             lifecycle.Remove(e); byValue.Remove(e.Value);
+            // As in the engine, a script that still holds a destroyed component finds no node on it.
+            V.WriteProperty(e.Value, "node", null);
             if (byNode.TryGetValue(e.Owner, out var entries)) entries.Remove(e);
             if (e.Owner) {
                 ComponentList(e.Owner.gameObject).Remove(e.Value);
