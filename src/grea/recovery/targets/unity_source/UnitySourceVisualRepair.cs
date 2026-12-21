@@ -16,7 +16,7 @@ public static class UnitySourceVisualRepair
         public string root, path, node, component, field, kind, asset, token, sourceName;
         public int index;
     }
-    [Serializable] private class Plan { public Binding[] edits, slots; public string[] roots; public string outlineFallback; public Layout[] layouts; public State[] states; }
+    [Serializable] private class Plan { public Binding[] edits, slots; public string[] roots; public Layout[] layouts; public State[] states; }
     [Serializable] private class State
     {
         public string root, path, node, reason;
@@ -106,16 +106,7 @@ public static class UnitySourceVisualRepair
         var visibility=states.ToLookup(x=>x.root);
         var layouts=(plan.layouts??Array.Empty<Layout>()).ToLookup(x=>x.root);
         int checkedCount=0, changed=0;
-        Material fallback=null;
-        if (!string.IsNullOrEmpty(plan.outlineFallback))
-        {
-            fallback=AssetDatabase.LoadAssetAtPath<Material>(plan.outlineFallback);
-            if (!fallback || !fallback.shader || fallback.shader.name!="GreaRecovery/UnitySource/TextOutline")
-                throw new InvalidDataException("Incompatible static outline fallback: "+plan.outlineFallback);
-        }
         var paths=edits.Select(g=>g.Key).Union(visibility.Select(g=>g.Key)).Union(layouts.Select(g=>g.Key));
-        if (fallback) paths=paths.Union(plan.roots);
-        int outlineCount=0, outlineChanges=0;
         foreach (string path in paths)
         {
             GameObject root=PrefabUtility.LoadPrefabContents(path);
@@ -145,25 +136,6 @@ public static class UnitySourceVisualRepair
                 {
                     if (LayoutChange(root,op,verify)) {dirty=true;changed++;}
                     checkedCount++;
-                }
-                if (fallback)
-                {
-                    foreach (var effect in root.GetComponentsInChildren<UnityEngine.UI.BaseMeshEffect>(true))
-                    {
-                        if (!effect || !effect.enabled || effect.GetType().FullName!="DodGame.DodTextOutline") continue;
-                        var width=new SerializedObject(effect).FindProperty("m_OutlineWidth");
-                        var text=effect.GetComponent<UnityEngine.UI.Text>();
-                        if (width==null || width.floatValue<=0 || !text) continue;
-                        var owner=new SerializedObject(text);
-                        var prop=owner.FindProperty("m_Material");
-                        if (prop.objectReferenceValue!=null && prop.objectReferenceValue!=fallback) continue;
-                        outlineCount++;
-                        if (prop.objectReferenceValue==fallback) continue;
-                        if (verify) throw new InvalidDataException("Missing outline material: "+path);
-                        prop.objectReferenceValue=fallback;
-                        owner.ApplyModifiedPropertiesWithoutUndo();
-                        dirty=true; changed++; outlineChanges++;
-                    }
                 }
                 if (dirty)
                 {
@@ -196,7 +168,6 @@ public static class UnitySourceVisualRepair
             }
         }
         if (!verify) AssetDatabase.SaveAssets();
-        File.WriteAllText(Path.Combine(Project,verify?"outlines-cold.txt":"outlines-applied.txt"),outlineCount+"\t"+outlineChanges);
         File.WriteAllText(Path.Combine(Project,verify?"visual-cold.txt":"visual-applied.txt"),checkedCount+"\t"+changed);
     }
 }
