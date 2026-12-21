@@ -4,7 +4,7 @@ English | [简体中文](../../专题/骨骼动画和特效.md)
 
 The windows are converted, the pictures are there and the texts are right. But when you play, it does not feel the same. The sparks of a merge look tired, a character turns the long way round, and windows have lost the little bounce when they open.
 
-Animations and effects are the last part of a conversion, and the hardest to call finished. This topic is about why they are difficult, which can be converted exactly and which only approximately, and how to compare them without being fooled. The examples are Tide Toys, the sample game in this repository (its second phase), and test data we made ourselves.
+Animations and effects are the last part of a conversion, and the hardest to call finished. This topic is about why they are difficult, which can be converted exactly and which only approximately, and how to compare them without being fooled. The examples are Tide Toys, the sample game in this repository (its third phase), and test data we made ourselves.
 
 ## Three kinds, three levels of difficulty
 
@@ -45,28 +45,28 @@ The keys themselves are easy. The question is how to get from one to the next.
 
 A "bounce" in the original engine goes 10% too far and then comes back. Unity describes curves by tangents and has no exact equivalent, so a few extra keys have to be placed between to follow it. If a conversion only takes the start and the end, the way between becomes even, and the bounce is gone.
 
-Even easier to miss are **animations in code**. A window that pops up or a coin that flies is usually one `tween` in a script and not in any animation file. When assets are converted, nothing reports them, because nobody knows that they exist.
+Even easier to miss are **animations in code**. A window that pops up or a coin that flies is usually one `tween` in a script and not in any animation file. When assets are converted, nothing reports them, because nobody knows that they exist. The flashes and pieces of a merge in Tide Toys are like this. Everything they do is written in the script `view/board/mergeShow.ts`. After the conversion the pictures are there and none of the movement is; it has to be written again from the script.
 
 ## Particles: converted, but not right
 
-In Tide Toys a handful of sparks flies when two parts are merged. After converting it with GREA, the Unity project contains this effect, with its number, lifetime and speed filled in. The report says that the parameters were not compared one by one.
+In Tide Toys a handful of sand flies up when you scrape sand away. The effect is [`Grains.prefab`](../../../examples/tide-toys/Project/assets/common/pieces/Grains.prefab). After converting it with GREA, the Unity project contains this effect, with its number, lifetime and speed filled in. The report says that the parameters were not compared one by one.
 
-So we compared them. The original engine and the converted project in Unity each played it 30 times, and we recorded how far the sparks had spread on average, in pixels:
+So we compared them. With the values stored in the Prefab, the original engine and the converted project in Unity each played it 30 times, and we recorded how far the grains had spread on average, in pixels:
 
 | Time | Original | Converted | With the parameters completed by hand |
 | --- | --- | --- | --- |
 | 0.1 s | 37 | 10 | 41 |
-| 0.2 s | 79 | 21 | 82 |
-| 0.3 s | 122 | 34 | 126 |
-| 0.4 s | 165 | 46 | 170 |
-| 0.5 s | 209 | 58 | 215 |
-| 0.6 s | 258 | 68 | 266 |
+| 0.2 s | 80 | 21 | 83 |
+| 0.3 s | 127 | 34 | 129 |
+| 0.4 s | 181 | 46 | 181 |
+| 0.5 s | 241 | 58 | 236 |
+| 0.6 s | 313 | All gone | 307 |
 
-The converted sparks hardly leave their place. When GREA 2.5.0 converts a whole Creator 3.8 package, it only carries over seven values: duration, lifetime, speed, first size, rate, largest number, and whether it plays by itself. Direction, gravity, random variation, and the size and colour at the end are not carried over. Without a direction Unity uses its default shape and sprays towards the camera, and from the front that does not spread, of course.
+The converted grains hardly leave their place, and they all disappear at the same moment. When GREA 2.5.0 converts a whole Creator 3.8 package, it only carries over seven values: duration, lifetime, speed, first size, rate, largest number, and whether it plays by itself. Direction, gravity, random variation, and the size and colour at the end are not carried over. Without a direction Unity uses its default shape and sprays towards the camera, and from the front that does not spread, of course. Without a variation of the lifetime, all grains disappear together.
 
-Then we set the emission to a full circle in Unity, following the original's values, and added the variation of speed and lifetime and the gravity. The result is within a few percent of the original. So "particles can only be approximated" does not mean "make do with it". **Complete the parameters first; only the small difference that remains is the real approximation.**
+All the missing numbers are in the original Prefab: an angle of 90±180, which means in all directions, a speed of 420±190, a lifetime of 0.5±0.25 seconds, and a gravity of 1300 downwards. We set the emission to a full circle in Unity and filled these in. From 0.2 seconds on, the result is within 4% of the original. So "particles can only be approximated" does not mean "make do with it". **Complete the parameters first; only the small difference that remains is the real approximation.**
 
-That difference has two sources. The random numbers are made in another way, so no single spark can follow the same path. And some parameters have no counterpart, such as acceleration along the tangent, and have to be imitated by other means.
+That difference has two sources. The random numbers are made in another way, so no single grain can follow the same path. And some parameters have no counterpart, such as acceleration along the tangent, and have to be imitated by other means.
 
 ## How to compare without being fooled
 
@@ -113,7 +113,7 @@ The third kind is usually the most splendid and the one everybody wants to do fi
 
 ## Limits
 
-- Only one particle effect was compared, in a browser and the Unity editor on a computer. We compared distance, height and number, not colour and size. Trails were not compared.
+- Only one particle effect was compared, with the values in its Prefab; while the game runs, a script also changes its number and speed. This was done in a browser and the Unity editor on a computer. We compared distance, height and number, not colour and size. Trails were not compared.
 - The samples do not use Spine. The example with the arm comes from test data we made; we only checked the computed values and did not play it in Unity.
 - The Spine upgrade only reads 3.8 data and writes 4.3 JSON.
 - The keyframe animations of Tide Toys were not compared after the conversion.

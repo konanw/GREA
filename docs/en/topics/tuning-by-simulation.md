@@ -95,7 +95,7 @@ Tide Toys is about merging and running a shop. Nobody loses, so the worry is pac
 node examples/tide-toys/campaign.mjs
 ```
 
-This lets 1,000 players go through the game up to the end of its second phase, with the game's own rules, in about two minutes. They finish on day 11 after about 4 hours of play. Nobody gets stuck. The longest wait between two orders has a median of 1.5 minutes, and nobody waits more than 3.
+This lets 1,000 players go through the game until all three areas are repaired (its third phase), with the game's own rules, in two to three minutes. They finish on day 11 after about 4 hours of play. Nobody gets stuck. The longest wait between two orders has a median of 1.5 minutes, and nobody waits more than 3.
 
 The measure here is not a win rate but **how long the worst stretch is**. Averages mislead. An order every 20 seconds on average sounds fine, but if there was one wait of 15 minutes, that is when the player left.
 
