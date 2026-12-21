@@ -34,6 +34,8 @@ namespace Ferry.Presentation
 
         public void Hit(bool critical, float push = 0) { flash = critical ? 1.5f : 1; shove = Mathf.Max(shove, push); }
 
+        public void Push(float far) => shove = Mathf.Max(shove, far);
+
         public void Show(Vector2 place, float seconds, float time)
         {
             var unit = Unit;

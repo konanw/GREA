@@ -18,7 +18,7 @@ namespace Ferry.Presentation
         protected override void Opened()
         {
             chosen = false;
-            for (int i = 0; i < cards.Length; i++) { var card = (RectTransform)cards[i].transform; float late = i * .09f; card.localScale = Vector3.zero; Motion.Run(card, .34f + late, t => card.localScale = Vector3.one * Mathf.LerpUnclamped(.4f, 1, Motion.Back(Mathf.Clamp01((t * (.34f + late) - late) / .34f))) * (t * (.34f + late) < late ? 0 : 1)); }
+            for (int i = 0; i < cards.Length; i++) { var card = (RectTransform)cards[i].transform; float late = i * .09f; int rarity = battle.Voyage.Offer != null && i < battle.Voyage.Offer.Count ? battle.Voyage.Offer[i].Rarity : 0; var tint = cards[i].mark.color; bool seen = false; card.localScale = Vector3.zero; Motion.Run(card, .34f + late, t => { if (!seen && rarity > 0 && t * (.34f + late) >= late + .1f) { seen = true; App.Shine.Arrive(card, tint, rarity); } card.localScale = Vector3.one * Mathf.LerpUnclamped(.4f, 1, Motion.Back(Mathf.Clamp01((t * (.34f + late) - late) / .34f))) * (t * (.34f + late) < late ? 0 : 1); }); }
         }
 
         protected override void Refresh()
@@ -40,7 +40,7 @@ namespace Ferry.Presentation
         void Choose(int index)
         {
             if (chosen || battle.Voyage?.Offer == null) return;
-            chosen = true; Close(); battle.Choose(index);
+            chosen = true; App.Shine.Raise((RectTransform)cards[index].transform, cards[index].mark.color); Close(); battle.Choose(index);
         }
     }
 }

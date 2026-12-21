@@ -85,15 +85,22 @@ def test_every_asset_has_its_meta_file_and_no_meta_is_left_over():
     files = [path for path in (PROJECT / "Assets").rglob("*") if path.name != ".DS_Store"]
     missing = [path for path in files if path.suffix != ".meta" and not path.with_name(path.name + ".meta").exists()]
     assert missing == []
-    # The sounds are computed by create.py; only their import settings are kept.
-    left = [path for path in files if path.suffix == ".meta" and not path.with_suffix("").exists() and path.parent.name != "Audio"]
+    left = [path for path in files if path.suffix == ".meta" and not path.with_suffix("").exists()]
     assert left == []
-    sounds = re.findall(r"yield '(\w+)'", (EXAMPLE / "sound.py").read_text(encoding="utf-8"))
-    assert {path.name[:-9] for path in (CONTENT / "Audio").glob("*.wav.meta")} == {*sounds, "music-home", "music-battle"}
+
+
+def test_every_sound_the_game_asks_for_is_there():
+    code = "\n".join(path.read_text(encoding="utf-8") for path in (PROJECT / "Assets/Game/Scripts").rglob("*.cs"))
+    asked = {*re.findall(r'(?:Sounds\.Play|Sounds\.Music)\("([a-z-]+)"\)', code), *re.findall(r'string (?:openSound|sound) = "([a-z-]+)"', code)}
+    asked |= {"skill-" + one["pattern"] for one in json.loads((CONTENT / "Config/crew.json").read_text(encoding="utf-8"))}
+    for name, takes in re.findall(r'\["([a-z-]+)"\] = (\d)', (PROJECT / "Assets/Game/Scripts/Services/Sounds.cs").read_text(encoding="utf-8")):
+        asked |= {name, *(f"{name}-{take}" for take in range(2, int(takes) + 1))}
+    there = {path.stem for path in (CONTENT / "Audio").glob("*.ogg")}
+    assert asked <= there, asked - there
+    assert len(there) == 44
 
 
 def test_create_makes_a_project_with_the_framework(tmp_path):
     project = script("create").create(tmp_path / "Ferry", tests=True)
     assert (project / "Packages/com.grea.framework/package.json").is_file()
-    assert len(list((project / "Assets/Game/Content/Audio").glob("*.wav"))) == 23
     assert (project / "Assets/Game/Tests/Player/GreaStepRunner.cs").is_file()

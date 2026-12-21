@@ -91,7 +91,7 @@ namespace Ferry.Presentation
             }
             river.Frame(seconds, Battle.Outcome == BattleOutcome.Win ? 1.5f : Mathf.Min(pace, 3));
             Hud(true);
-            if (Battle.Outcome != BattleOutcome.Running && !closing && (ended += seconds) > (App.BattleSpeed > 1 ? .4f : 1.3f)) Settle();
+            if (Battle.Outcome != BattleOutcome.Running && !closing && (ended += seconds) > (App.BattleSpeed > 1 ? .4f : 1.8f)) Settle();
         }
 
         void Step()
@@ -99,6 +99,7 @@ namespace Ferry.Presentation
             try { Battle.Step(); }
             catch (Exception error) { Debug.LogException(error); Battle.Fail(error); return; }
             river.Take(Voyage.Now);
+            if (Battle.Outcome == BattleOutcome.Win) river.Cheers(); else if (Battle.Outcome == BattleOutcome.Loss) river.Sinks();
             foreach (var one in Voyage.Now)
             {
                 if (one.Kind == Sight.Warn) { Banner(App.T("battle.warning")); if (!App.Session.State.Seen("tip:blow")) { App.Session.See("tip:blow"); App.Toast.Show(App.T("tip.blow")); } }
@@ -107,7 +108,7 @@ namespace Ferry.Presentation
                 if (one.Kind == Sight.Appear && App.Session.Tables.Mist(one.Name).Trait == MistTrait.boss) Banner(App.T("mist." + one.Name));
                 if (one.Kind == Sight.Bite) Motion.Bump((RectTransform)hull.transform, 1.06f);
             }
-            if (Voyage.Down && !fallen) { fallen = true; App.Sounds.Play("defeat"); App.Guide.Hide(); App.Open(WindowName.Revive, this); }
+            if (Voyage.Down && !fallen) { fallen = true; App.Guide.Hide(); river.Sinks(); App.Open(WindowName.Revive, this); }
             if (Voyage.Offer != null && !offered) { offered = true; App.Sounds.Play("boon"); App.Open(WindowName.Boon, this); }
         }
 

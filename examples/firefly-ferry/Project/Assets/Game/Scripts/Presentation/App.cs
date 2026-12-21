@@ -17,7 +17,7 @@ namespace Ferry.Presentation
     {
         public GameSession Session; public IContent Content; public Localization Labels; public Sounds Sounds; public IPlatform Platform; public WindowNavigator Windows; public Offers Offers; public ICloud Cloud;     // Cloud: null where the game knows no server.
        
-        public Toast Toast; public Guide Guide; public string Version = "", ContentVersion = ""; public float BattleSpeed = 1;
+        public Toast Toast; public Guide Guide; public Shine Shine; public string Version = "", ContentVersion = ""; public float BattleSpeed = 1;
 
         // ---- text ----
 

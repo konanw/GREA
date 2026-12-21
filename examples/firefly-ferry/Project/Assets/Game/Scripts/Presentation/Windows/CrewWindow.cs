@@ -12,7 +12,7 @@ namespace Ferry.Presentation
         protected override void Build()
         {
             Bind(back, Close); members = new Copies<UiCell>(member);
-            Command(raise, () => App.Session.RaiseCrew(chosen), () => Motion.Bump(portrait.rectTransform, 1.05f)); Command(starUp, () => App.Session.RaiseStar(chosen), () => Motion.Bump(portrait.rectTransform, 1.1f), "victory");
+            Command(raise, () => App.Session.RaiseCrew(chosen), () => { Motion.Bump(portrait.rectTransform, 1.08f); App.Shine.Raise(portrait.rectTransform, new Color(1, .75f, .3f)); }); Command(starUp, () => App.Session.RaiseStar(chosen), () => { Motion.Bump(portrait.rectTransform, 1.16f); App.Shine.Raise(portrait.rectTransform, new Color(.8f, .6f, 1), true); }, "victory");
         }
 
         protected override void Refresh()
