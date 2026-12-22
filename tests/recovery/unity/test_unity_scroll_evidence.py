@@ -297,3 +297,62 @@ def test_a_scroll_view_of_the_compatibility_code_is_proven_by_the_same_saved_fie
     # A changed axis is still found.
     readback['sceneComponents'][0]['staticScrollFields']['horizontal'] = False
     assert verify(plan, readback, coverage)['diagnostics']
+
+
+def left_to_code(viewport=SCROLL_NODE):
+    """The source names no content; the saved ScrollRect has none, and a viewport only where a native control was planned."""
+    plan, readback, coverage = fixture()
+    source = plan['components'][0]
+    source['content'] = None
+    source['sourceControlProfile'] = {'defaults': {'_N$content': {'sourceField': '_content', 'value': None}}}
+    if viewport:
+        source['nativeControl'] = {'kind': 'scrollRect', 'viewportNode': viewport, 'contentAssignedByCode': True}
+    empty = {key: value for prefix in ('content', *(() if viewport else ('viewport',))) for key, value in (
+        (prefix + 'Node', ''), (prefix + 'Guid', ''), (prefix + 'LocalFileId', 0), (prefix + 'Persistent', False))}
+    for row in scroll_rows(readback, coverage):
+        row['staticScrollFields'].update(empty)
+    return plan, readback, coverage
+
+
+def scroll_rows(readback, coverage):
+    return [readback['components'][0], readback['sourcePrefabs'][0]['components'][0], readback['sceneComponents'][0],
+            coverage['components'][0]['nativeComponentReadback']]
+
+
+@pytest.mark.parametrize('viewport', [SCROLL_NODE, None])
+def test_a_scroll_view_whose_content_the_code_assigns_is_proven_without_one(viewport):
+    plan, readback, coverage = left_to_code(viewport)
+    result = verify(plan, readback, coverage)
+    assert result['diagnostics'] == []
+    rows = reconcile([{'code': 'SCROLL_PHYSICS_NOT_VERIFIED', 'sourceId': SCROLL}], coverage,
+                     family_proofs=result['familyProofs'])['diagnostics']
+    assert unresolved_diagnostics(rows, coverage)['blocking'] == []
+    # The proof holds only for the saved state it was made from.
+    coverage['components'][0]['nativeComponentReadback']['staticScrollFields']['contentNode'] = CONTENT_NODE
+    assert unresolved_diagnostics(rows, coverage)['blocking'] == rows
+
+
+@pytest.mark.parametrize('change', [
+    lambda plan, fields: plan['components'][0].pop('sourceControlProfile'),  # The content was lost, not left out.
+    lambda plan, fields: fields.update(contentNode=CONTENT_NODE, contentGuid='c' * 32, contentLocalFileId=20, contentPersistent=True),
+    lambda plan, fields: fields.update(contentGuid='c' * 32, contentLocalFileId=20, contentPersistent=True),  # Some other object.
+    lambda plan, fields: fields.update(viewportNode=''),
+])
+def test_a_missing_content_is_accepted_only_where_the_source_has_none(change):
+    plan, readback, coverage = left_to_code()
+    for row in scroll_rows(readback, coverage):
+        change(plan, row['staticScrollFields']) if 'sourceControlProfile' in plan['components'][0] else None
+    result = verify(plan, readback, coverage)
+    assert SCROLL not in result['familyProofs'] and len(result['diagnostics']) == 1
+
+
+def test_the_child_that_draws_a_second_graphic_does_not_hide_the_content_node():
+    plan, readback, coverage = fixture()
+    for nodes, root in ((readback['nodes'], True), (readback['sourcePrefabs'][0]['nodes'], False)):
+        second = _rect(CONTENT_NODE, root=root, identity_override=('7' * 32, 70))['physicalComponents'][0]
+        nodes[1]['physicalComponents'].append(second)
+    assert SCROLL in verify(plan, readback, coverage)['familyProofs']
+    # The content has to be the node itself, not that child.
+    for nodes in (readback['nodes'], readback['sourcePrefabs'][0]['nodes']):
+        nodes[1]['physicalComponents'].reverse()
+    assert SCROLL not in verify(plan, readback, coverage)['familyProofs']
