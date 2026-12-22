@@ -9,6 +9,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from jsonschema import Draft202012Validator
@@ -29,6 +30,7 @@ GUIDS = ("a" * 32, "0123456789abcdef0123456789abcdef")
 FAKE = '''#!/usr/bin/env python3
 import base64, json, os, secrets, struct, sys
 from pathlib import Path
+from types import SimpleNamespace
 job = json.loads(Path(base64.b64decode(os.environ["GREA_DEVELOPMENT_RELEASE_JOB_BASE64"]).decode()).read_text())
 project = Path(sys.argv[sys.argv.index("-projectPath") + 1])
 log = Path(sys.argv[sys.argv.index("-logFile") + 1])
@@ -494,7 +496,7 @@ def test_smoke_in_a_real_browser(tmp_path, monkeypatch, name):
     (tmp_path / "build/release-manifest.json").write_text(json.dumps(manifest))
     code, receipt = cli("build", "release-smoke", "--build", tmp_path / "build", "--seconds", "5", "--start-timeout", "30")
     result = receipt["result"]
-    assert code == (1 if expected else 0), receipt
+    assert code == (1 if expected else 0), json.dumps(receipt, ensure_ascii=False)
     assert result["status"] == ("failed" if expected else "passed")
     for text in expected:
         assert any(text in reason for reason in result["reasons"]), result["reasons"]
@@ -509,6 +511,21 @@ def test_a_missing_browser_is_reported(tmp_path, monkeypatch):
     monkeypatch.setattr("grea.host.browser.find_browser", lambda: None)
     code, receipt = cli("build", "release-smoke", "--build", tmp_path)
     assert code == 3 and receipt["error"]["code"] == "BROWSER_MISSING"
+
+
+def test_a_browser_that_never_answers_is_named(tmp_path, monkeypatch):
+    import socket
+
+    from grea.host import browser
+
+    monkeypatch.setattr(browser, "STARTUP", 1)
+    with socket.create_server(("127.0.0.1", 0)) as silent:
+        port_file = tmp_path / "DevToolsActivePort"
+        port_file.write_text(f"{silent.getsockname()[1]}\n/devtools/browser/x\n")
+        own = browser.Browser.__new__(browser.Browser)
+        own.process = SimpleNamespace(poll=lambda: None)
+        with pytest.raises(browser.BrowserError, match="did not answer within 1 seconds"):
+            own._connect(port_file)
 
 
 def test_websocket_frames_split_over_packets_are_joined():
