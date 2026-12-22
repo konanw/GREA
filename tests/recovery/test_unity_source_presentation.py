@@ -33,7 +33,8 @@ public class Component:Object {public GameObject gameObject;public Transform tra
  public T GetComponent<T>() where T:Component=>gameObject.GetComponent<T>();}
 public class Transform:Component {public Transform parent;}
 }
-namespace UnityEngine.UI {public class Graphic:UnityEngine.Component{} public class Image:Graphic{}}
+namespace UnityEngine.UI {public class Graphic:UnityEngine.Component{} public class Image:Graphic{} public class Text:Graphic{}}
+namespace Grea {public class CreatorText:UnityEngine.UI.Text{}}
 class RecoveredSourceNode:UnityEngine.Component {public Binding[] components;public class Binding {public UnityEngine.Object native;}}
 '''
         program=r'''
@@ -52,6 +53,10 @@ static void Main(){
  var renamed=new GameObject("custom");renamed.transform.parent=owner.transform;var other=renamed.AddComponent<Image>();
  marker.components=new[]{new RecoveredSourceNode.Binding{native=other}};
  Require(!IsSourceRuntimePresentation(renamed.transform),"renamed child must not be guessed");
+ var words=new GameObject("Text");words.transform.parent=owner.transform;var label=words.AddComponent<Grea.CreatorText>();
+ Require(!IsSourceRuntimePresentation(words.transform),"an unbound text child must remain visible");
+ marker.components=new[]{new RecoveredSourceNode.Binding{native=label}};
+ Require(IsSourceRuntimePresentation(words.transform),"a converted label keeps the child name Text");
  Console.WriteLine("source presentation identity: pass");
 }
 '''
