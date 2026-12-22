@@ -109,6 +109,15 @@ namespace Grea
             return entry == null ? null : Image(entry) as Sprite;
         }
 
+        // The sprite's area in pixels of its source picture. Unity scales a picture above its Max Size down and lowers the
+        // pixels per unit with it; the importer writes 100 for the picture at full size.
+        public static Rect SourceRect(Sprite sprite)
+        {
+            var area=sprite.rect;
+            float scale=sprite.pixelsPerUnit>0 ? 100f/sprite.pixelsPerUnit : 1f;
+            return Mathf.Approximately(scale,1f) ? area : new Rect(area.position*scale,area.size*scale);
+        }
+
         public static CreatorLoadEntry Serialized(string bundle,string uuid)
         {
             var entry=Find(bundle,uuid);

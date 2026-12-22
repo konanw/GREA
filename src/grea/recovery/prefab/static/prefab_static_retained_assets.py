@@ -89,7 +89,7 @@ def _unity_meta(guid: str, importer: str) -> bytes:
             "  serializedVersion: 13\n  mipmaps:\n    mipMapMode: 0\n    enableMipMap: 0\n"
             "    sRGBTexture: 1\n  isReadable: 1\n  streamingMipmaps: 0\n"
             "  textureType: 0\n  textureShape: 1\n  alphaSource: 1\n"
-            "  alphaIsTransparency: 0\n  textureCompression: 0\n  maxTextureSize: 16384\n"
+            "  alphaIsTransparency: 0\n  textureCompression: 0\n  maxTextureSize: 8192\n"
             "  userData: \n  assetBundleName: \n  assetBundleVariant: \n"
         )
     else:

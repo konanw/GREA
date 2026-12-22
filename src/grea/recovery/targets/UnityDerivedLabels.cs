@@ -155,7 +155,7 @@ namespace Grea.NativeEditor
                 ((Color32)outline.effectColor).Equals((Color32)color) && outline.effectDistance==new Vector2(r.outlineWidth,-r.outlineWidth);
         }
         static void Bind(Transform target,Row r,Font font) {
-            var text=target.GetComponent<Text>() ?? target.gameObject.AddComponent<Text>();
+            var text=target.GetComponent<Text>() ?? target.gameObject.AddComponent<CreatorText>();
             text.font=font;text.text=r.value;text.fontSize=r.size;text.color=Ink(r);text.enabled=r.enabled;text.raycastTarget=false;
             text.alignment=(TextAnchor)(Mathf.Clamp(r.vertical,0,2)*3+Mathf.Clamp(r.horizontal,0,2));
             text.horizontalOverflow=r.wrap?HorizontalWrapMode.Wrap:HorizontalWrapMode.Overflow;text.verticalOverflow=VerticalWrapMode.Overflow;

@@ -80,8 +80,7 @@ public static class UnityStaticSpriteFrames
             var sprite = resolveSprite(entry.spriteChild.spriteFrameSourceId);
             if (sprite == null)
                 throw new InvalidOperationException("STATIC_SPRITE_TARGET_ASSET_MISSING: " + entry.spriteChild.spriteFrameSourceId);
-            if (Mathf.Abs(sprite.rect.width - entry.spriteChild.originalSize[0]) > 0.01f ||
-                Mathf.Abs(sprite.rect.height - entry.spriteChild.originalSize[1]) > 0.01f)
+            if (!GreaRecoveryImporter.PictureSizeMatches(sprite, entry.spriteChild.originalSize[0], entry.spriteChild.originalSize[1]))
                 throw new InvalidOperationException("STATIC_SPRITE_TARGET_GEOMETRY_MISMATCH: " + entry.spriteChild.spriteFrameSourceId);
 
             if (generated == null)
@@ -143,8 +142,7 @@ public static class UnityStaticSpriteFrames
             var expected = resolveSprite(entry.spriteChild.spriteFrameSourceId);
             var image = generated != null && generated.childCount == 1 ? generated.GetChild(0).GetComponent<Image>() : null;
             var verified = expected != null && image != null && GeometryMatches(parentObject,generated,image,entry) && image.sprite == expected && image.enabled == entry.spriteChild.enabled &&
-                Mathf.Abs(image.sprite.rect.width - entry.spriteChild.originalSize[0]) <= 0.01f &&
-                Mathf.Abs(image.sprite.rect.height - entry.spriteChild.originalSize[1]) <= 0.01f;
+                GreaRecoveryImporter.PictureSizeMatches(image.sprite, entry.spriteChild.originalSize[0], entry.spriteChild.originalSize[1]);
             results.Add(new Result { projectionId = entry.projectionId, parentSourceId = entry.parentSourceId,
                 spriteFrameSourceId = entry.spriteChild.spriteFrameSourceId,
                 size = verified ? new[] { image.sprite.rect.width, image.sprite.rect.height } : Array.Empty<float>(),

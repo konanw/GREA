@@ -72,7 +72,7 @@ def expectations(plan,rows,scope,nodes=None):
         # The compatibility code sizes these labels from its own text component: the width follows the font in use, and
         # the height follows the source's line height, so it changes only where the text wraps.
         shown=actual.get(c['node'],{}).get('componentTypes')or[]
-        if (c['type'] in('cc.Label','cc.RichText') and not c.get('convertible') and 'UnityEngine.UI.Text'in shown
+        if (c['type'] in('cc.Label','cc.RichText') and not c.get('convertible') and any(name in('UnityEngine.UI.Text','CreatorText','Grea.CreatorText')for name in shown)
                 and any(name.endswith('RecoveredSourceNode')for name in shown)):
             sizes=driven.setdefault(c['node'],{}).setdefault('size',set())
             if c['type']=='cc.RichText' or c.get('overflow')==3:sizes.add(1)
