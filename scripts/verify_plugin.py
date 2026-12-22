@@ -118,6 +118,15 @@ def detects_home_writes(root, home, base, command, work, env):
         lambda: home_writes.verify(home, unpacked=home_writes.unpacked_programs(env)), '.net')
 
 
+def launcher_output(command, **options):
+    """What the installed launcher printed; a failure carries its own error text into the report."""
+    done = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, **options)
+    errors = done.stderr.decode('utf-8', 'replace')
+    sys.stderr.write(errors)
+    check(done.returncode == 0, f'launch.py {command[-1]} exited with {done.returncode}: {errors[-3000:]}')
+    return done.stdout
+
+
 def check_session(session, manifest, root):
     check(session['status'] == 'ok' and session['result']['version'] == manifest['version'], 'Session/version failed')
     check(os.path.samefile(session['result']['package_root'], root), 'Session depends on original checkout')
@@ -153,7 +162,7 @@ def acceptance(bundle, install_providers=False):
         before = inventory(root)
         setup_env = dict(env)
         command,_ = client_command(root,'codex')
-        first = subprocess.check_output([*command[:-1], 'session'], env=env, cwd=work, timeout=300)
+        first = launcher_output([*command[:-1], 'session'], env=env, cwd=work, timeout=300)
         check_session(json.loads(first), manifest, root)
         if manifest['source_kind'] == 'commit':
             env.pop('GREA_RUNTIME_SOURCE', None)
@@ -270,7 +279,7 @@ def acceptance(bundle, install_providers=False):
         if install_providers:
             # After confirming empty-cache discovery, run the shipped installer and probe the same tools offline.
             command, _ = client_command(root, 'codex')
-            installed = subprocess.check_output([*command[:-1], 'install'], cwd=work, env=setup_env, timeout=1200)
+            installed = launcher_output([*command[:-1], 'install'], cwd=work, env=setup_env, timeout=1200)
             ids = json.loads((root/'providers.lock.json').read_text(encoding='utf-8'))['install_defaults']
             check([row['tool_id'] for row in json.loads(installed)] == ids, 'Default provider installation incomplete')
             request = json.dumps(dict(probe=True, tool_ids=ids))
