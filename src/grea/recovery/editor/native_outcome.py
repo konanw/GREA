@@ -22,6 +22,8 @@ DOCUMENT_BYTES, DOCUMENT_NODES = 1024 * 1024 * 1024, 50_000_000
 # Every other unresolved finding counts as a failed check: the receipts' severity is derived from the code's name and
 # marks a wrong Prefab reference as a warning too.
 APPEARANCE = {"LABEL_LINE_METRICS_REQUIRE_REFERENCE", "BITMAP_QUAD_READBACK_MISMATCH", "NATIVE_TTF_LINEBOX_HEIGHT"}
+# Unity cannot create a texture this large; the picture is there at the same size on screen, with less detail.
+SCALED = "PICTURE_SCALED_DOWN"
 # The combined readback of a large project exceeds the decoder limit; then every Prefab is verified on its own.
 AGGREGATE_LIMIT = "NATIVE_AGGREGATE_READBACK_LIMIT"
 DRAFT_META = re.compile(r"Assets/GreaSerializationDraft( \d+)?\.meta")
@@ -68,14 +70,14 @@ def not_failed(row):
 
     The Editor verification has no project path; there a draft folder that still exists cannot be told apart, and
     ``findings`` checks that it was really removed."""
-    return draft_folder(row) or source_gap(row) or row.get("code") in APPEARANCE
+    return draft_folder(row) or source_gap(row) or row.get("code") in APPEARANCE or row.get("code") == SCALED
 
 
 def findings(verification, project, saved=None):
     """Split the verification's blocking rows into failed checks and follow-up work."""
     rows = [row for row in blockers(verification) if not removed_draft(row, project)
             and not (row.get("code") == AGGREGATE_LIMIT and saved)]
-    failed = [row for row in rows if not source_gap(row) and row.get("code") not in APPEARANCE]
+    failed = [row for row in rows if not source_gap(row) and row.get("code") not in APPEARANCE and row.get("code") != SCALED]
     looks = Counter(row["code"] for row in rows if row.get("code") in APPEARANCE)
     follow_ups = []
     absent = {subject(row) for row in rows if row.get("missingSourceAsset")} - {subject(row) for row in failed}
@@ -85,6 +87,9 @@ def findings(verification, project, saved=None):
     if looks:
         follow_ups.append(issue("TEXT_APPEARANCE", "文字的行高或字形位置需要对照原版画面确认。",
                                 count=sum(looks.values()), details=dict(looks.most_common())))
+    if scaled := sum(row.get("code") == SCALED for row in rows):
+        follow_ups.append(issue("PICTURES_SCALED_DOWN", "这些图片有一边超过 8192 像素，导入时按比例缩小了，显示大小不变，清晰度降低。"
+                                "需要原来的清晰度时，把图片切成几张。", count=scaled))
     if saved and saved["referencesVerified"] < saved["count"]:
         follow_ups.append(issue("PREFAB_REFERENCES", "这些 Prefab 的节点已核对，引用没有逐个核对。",
                                 count=saved["count"] - saved["referencesVerified"]))

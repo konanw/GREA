@@ -7,7 +7,7 @@ uses the source's own values; what it cannot keep is named in ``limits`` and rep
 ==================  ===============================================================================
 source              substitute
 ==================  ===============================================================================
-cc.Label            UnityEngine.UI.Text with Unity's built-in dynamic font
+cc.Label            CreatorText, a UnityEngine.UI.Text with Creator's line breaks, and Unity's built-in dynamic font
 cc.RichText         the same, with the source markup rewritten as Unity rich text
 cc.LabelOutline     CreatorLabelOutline on the label of the same node
 cc.LabelShadow      UnityEngine.UI.Shadow on the label of the same node

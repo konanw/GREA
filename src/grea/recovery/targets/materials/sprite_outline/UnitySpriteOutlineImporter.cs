@@ -73,8 +73,7 @@ public static partial class GreaRecoveryImporter
             var frame = AssetDatabase.LoadAssetAtPath<Sprite>(texture.path);
             if (frame == null)
                 throw new InvalidOperationException("SPRITE_OUTLINE_PLAN_FRAME_ASSET_MISSING: " + texture.path);
-            if (Mathf.Abs(frame.rect.width - spec.properties.outlineTextureSize[0]) > .01f ||
-                Mathf.Abs(frame.rect.height - spec.properties.outlineTextureSize[1]) > .01f)
+            if (!PictureSizeMatches(frame, spec.properties.outlineTextureSize[0], spec.properties.outlineTextureSize[1]))
                 throw new InvalidOperationException("SPRITE_OUTLINE_TEXTURE_SIZE_MISMATCH: " + binding.sourceId);
             if (frames.TryGetValue(binding.spriteFrameSourceId, out var existing) && existing != frame)
                 throw new InvalidOperationException("SPRITE_OUTLINE_DUPLICATE_FRAME_IDENTITY_MISMATCH");
@@ -214,8 +213,7 @@ public static partial class GreaRecoveryImporter
             if (image == null) throw new InvalidOperationException("SPRITE_OUTLINE_NATIVE_IMAGE_MISSING: " + binding.sourceId);
             if (!spriteFramesBySourceId.TryGetValue(binding.spriteFrameSourceId, out var frame) || frame == null || image.sprite != frame)
                 throw new InvalidOperationException("SPRITE_OUTLINE_SOURCE_FRAME_MISMATCH: " + binding.sourceId);
-            if (Mathf.Abs(frame.rect.width - spec.properties.outlineTextureSize[0]) > .01f ||
-                Mathf.Abs(frame.rect.height - spec.properties.outlineTextureSize[1]) > .01f)
+            if (!PictureSizeMatches(frame, spec.properties.outlineTextureSize[0], spec.properties.outlineTextureSize[1]))
                 throw new InvalidOperationException("SPRITE_OUTLINE_TEXTURE_SIZE_MISMATCH: " + binding.sourceId);
             components.Add(binding.sourceId, image);
         }

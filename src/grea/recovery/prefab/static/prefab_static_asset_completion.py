@@ -230,7 +230,7 @@ def _unity_meta(guid: str, sprite: bool, border: list[int] | None = None) -> byt
             "  textureSettings:\n    serializedVersion: 2\n    filterMode: 1\n    aniso: 1\n"
             "    mipBias: 0\n    wrapU: 1\n    wrapV: 1\n    wrapW: 1\n" + sprite_fields +
             f"  textureType: {type_id}\n  alphaUsage: 1\n  alphaIsTransparency: {1 if sprite else 0}\n"
-            "  textureCompression: 0\n  maxTextureSize: 16384\n  userData: \n"
+            "  textureCompression: 0\n  maxTextureSize: 8192\n  userData: \n"
             "  assetBundleName: \n  assetBundleVariant: \n").encode("utf-8")
 
 

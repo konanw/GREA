@@ -75,6 +75,17 @@ def collapsed_texts(components, planned, saved):
                 yield component
 
 
+# UnityImporter.cs, LargestPicture.
+LARGEST_PICTURE=8192
+
+
+def picture_was_scaled(planned,saved):
+    """Unity fitted a picture above its limit into it: the longer side has the limit, the rest keeps the proportion."""
+    scale=LARGEST_PICTURE/max(planned['size'])
+    pairs=[*zip(planned['size'],saved.get('size')or[],strict=False),*zip(planned['border'],saved.get('border')or[],strict=False)]
+    return max(saved.get('size')or[0])==LARGEST_PICTURE and len(pairs)==6 and all(abs(before*scale-after)<=1 for before,after in pairs)
+
+
 def widget_root_position(source, saved, flags):
     """The position to expect of a Prefab root that a Widget lays out.
 
@@ -843,7 +854,7 @@ def _export_verified(plan_path, output, p, plan_hash, label_profile=None):
                ('RecoveredSourceScene.cs',standard.ROOTS['unity']['game']+'/Scripts/Domain/RecoveredSourceScene.cs','launch-scene-binding')]
               if p.get('sourceScenes') or p.get('launchScene') else []),
             ('UnitySubstitutes.cs',str(Path(standard.unity('importer')).with_name('UnitySubstitutes.cs')),'substitutes-editor'),
-            *[(name,standard.UNITY_LAYOUT_DIR+'/'+name,'native-ui/'+name) for name in ('NativeLinearLayoutGroup.cs','NativeRectConstraints.cs','NativeTextLineBox.cs','NativeHorizontalProgressFill.cs','UnityStaticProgress.cs','NativeStaticAnimationBinding.cs','NativeStaticEditBox.cs','NativeStaticGraphics.cs','NativeRetainedMaterial.cs','NativeStaticLabelStyle.cs','NativeInputBlocker.cs','NativeInputBlockerSurface.cs','NativeStaticButtonTarget.cs','NativeStaticButtonTargetContract.cs','NativeStaticTextOutline.cs','CreatorLabelOutline.cs','CreatorOutlineText.cs','CreatorTextLayout.cs','NativeProgressBar.cs','NativeSlider.cs','NativeScaleTarget.cs','NativePageView.cs','NativePageIndicator.cs','NativeMotionStreak.cs')],
+            *[(name,standard.UNITY_LAYOUT_DIR+'/'+name,'native-ui/'+name) for name in ('NativeLinearLayoutGroup.cs','NativeRectConstraints.cs','NativeTextLineBox.cs','NativeHorizontalProgressFill.cs','UnityStaticProgress.cs','NativeStaticAnimationBinding.cs','NativeStaticEditBox.cs','NativeStaticGraphics.cs','NativeRetainedMaterial.cs','NativeStaticLabelStyle.cs','NativeInputBlocker.cs','NativeInputBlockerSurface.cs','NativeStaticButtonTarget.cs','NativeStaticButtonTargetContract.cs','NativeStaticTextOutline.cs','CreatorLabelOutline.cs','CreatorOutlineText.cs','CreatorTextLayout.cs','CreatorText.cs','NativeProgressBar.cs','NativeSlider.cs','NativeScaleTarget.cs','NativePageView.cs','NativePageIndicator.cs','NativeMotionStreak.cs')],
             ('UnityDynamicUi.cs',standard.unity('dynamicUi'),'native-ui/UnityDynamicUi.cs'),
             ('UnityButtonAnimations.cs',Path(standard.unity('importer')).with_name('NativeButtonAnimations.cs').as_posix(),'button-animations-editor'),
             ('UnityNativeAnimations.cs',Path(standard.unity('importer')).with_name('NativeAnimations.cs').as_posix(),'native-animations-editor'),
@@ -1462,8 +1473,13 @@ def verify(candidate, output, level='static', *, readback_pins=None):
             for spec in instruction['textures']:
                 actual=by_id.get(spec['id'])
                 meta=(root/(spec['path']+'.meta')).read_text() if (root/(spec['path']+'.meta')).is_file() else ''
-                if not actual or actual.get('size')!=spec['size'] or actual.get('border')!=spec['border'] or actual.get('guid','') not in meta or not actual.get('fileId'):
-                    diagnostics.append(diagnostic('SPRITE_READBACK_MISMATCH',spec['path'],'Native sprite size/border/GUID/fileID mismatch'))
+                scaled=max(spec['size'])>LARGEST_PICTURE
+                if scaled and actual and picture_was_scaled(spec,actual):
+                    diagnostics.append(diagnostic('PICTURE_SCALED_DOWN',spec['path'],f"The picture was scaled from {spec['size'][0]}x{spec['size'][1]} to fit Unity's limit"))
+                elif not actual or actual.get('size')!=spec['size'] or actual.get('border')!=spec['border']:
+                    diagnostics.append(diagnostic('SPRITE_READBACK_MISMATCH',spec['path'],'Native sprite size or border mismatch'))
+                if not actual or actual.get('guid','') not in meta or not actual.get('fileId'):
+                    diagnostics.append(diagnostic('SPRITE_READBACK_MISMATCH',spec['path'],'Native sprite GUID/fileID mismatch'))
             if rb.get('editableRoundtrip')is not True:
                 diagnostics.append(diagnostic('EDITABLE_ROUNDTRIP_NOT_VERIFIED',standard.locate(m,'editableProbe'),'Native edit/save/reopen proof is absent or failed'))
             by_font={f['id']:f for f in rb.get('fonts',[])}
