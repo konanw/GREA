@@ -24,6 +24,8 @@ WINDOWS = (r"Google\Chrome\Application\chrome.exe", r"Microsoft\Edge\Application
 FLAGS = ("--headless=new", "--remote-debugging-port=0", "--no-first-run", "--no-default-browser-check", "--disable-extensions",
          "--disable-sync", "--disable-background-networking", "--disable-component-update", "--mute-audio",
          "--password-store=basic", "--use-mock-keychain", "--enable-unsafe-swiftshader", "--hide-scrollbars")
+# A browser on a busy machine may need this long until it answers; every step of the startup shares it.
+STARTUP = 60
 
 
 class BrowserError(RuntimeError):
@@ -133,7 +135,12 @@ class Browser:
             raise
 
     def _connect(self, port_file):
-        deadline = time.monotonic() + 60
+        try:
+            self._attach(port_file, time.monotonic() + STARTUP)
+        except TimeoutError as error:
+            raise BrowserError(f"The browser started but did not answer within {STARTUP} seconds") from error
+
+    def _attach(self, port_file, deadline):
         while time.monotonic() < deadline:
             if self.process.poll() is not None:
                 raise BrowserError(f"The browser ended at startup with code {self.process.returncode}")
@@ -142,11 +149,14 @@ class Browser:
                 break
             time.sleep(0.05)
         else:
-            raise BrowserError("The browser did not open its DevTools port within 60 seconds")
+            raise BrowserError(f"The browser did not open its DevTools port within {STARTUP} seconds")
         port, direct = int(lines[0]), urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
+        def left():
+            return max(1, deadline - time.monotonic())
+
         def get(path):
-            with direct.open(f"http://127.0.0.1:{port}{path}", timeout=20) as response:
+            with direct.open(f"http://127.0.0.1:{port}{path}", timeout=left()) as response:
                 return json.load(response)
 
         self.version = get("/json/version")["Browser"]
@@ -154,7 +164,7 @@ class Browser:
             if time.monotonic() > deadline:
                 raise BrowserError("The browser opened no page")
             time.sleep(0.05)
-        self.connection = WebSocket("127.0.0.1", port, "/" + page["webSocketDebuggerUrl"].split("/", 3)[3])
+        self.connection = WebSocket("127.0.0.1", port, "/" + page["webSocketDebuggerUrl"].split("/", 3)[3], left())
 
     def _receive(self, deadline):
         text = self.connection.receive(deadline)
