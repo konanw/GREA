@@ -528,6 +528,32 @@ def test_a_browser_that_never_answers_is_named(tmp_path, monkeypatch):
             own._connect(port_file)
 
 
+def test_a_port_file_that_is_still_being_written_is_read_again(tmp_path, monkeypatch):
+    from grea.host import browser
+
+    answers = [FileNotFoundError(), PermissionError(13, "Permission denied"), "9222\n", "9222\n/devtools/browser/x\n"]
+
+    class PortFile:
+        def read_text(self, encoding):
+            answer = answers.pop(0)
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+
+    class Reached(Exception):
+        pass
+
+    def opener(*handlers):
+        raise Reached
+
+    monkeypatch.setattr(browser.urllib.request, "build_opener", opener)
+    own = browser.Browser.__new__(browser.Browser)
+    own.process = SimpleNamespace(poll=lambda: None)
+    with pytest.raises(Reached):
+        own._connect(PortFile())
+    assert not answers
+
+
 def test_websocket_frames_split_over_packets_are_joined():
     import socket
 
