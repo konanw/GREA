@@ -144,7 +144,10 @@ class Browser:
         while time.monotonic() < deadline:
             if self.process.poll() is not None:
                 raise BrowserError(f"The browser ended at startup with code {self.process.returncode}")
-            lines = port_file.read_text(encoding="utf-8").splitlines() if port_file.is_file() else []
+            try:
+                lines = port_file.read_text(encoding="utf-8").splitlines()
+            except (FileNotFoundError, PermissionError):
+                lines = []  # Not there yet; Windows also refuses to read it while the browser writes it.
             if len(lines) >= 2:
                 break
             time.sleep(0.05)
