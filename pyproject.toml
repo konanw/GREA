@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "grea"
-version = "2.6.1"
+version = "2.6.2"
 description = "GREA: game research, source recovery and native project development"
 readme = "README.md"
 license = "MIT"
