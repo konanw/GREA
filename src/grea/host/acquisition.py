@@ -1,6 +1,7 @@
 """Install verified upstream files into a user-owned cache without writing to the project."""
 from contextlib import contextmanager
 import hashlib
+import http.client
 import os
 from pathlib import Path, PurePosixPath, PureWindowsPath
 import platform
@@ -10,6 +11,8 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
+import urllib.error
 import urllib.request
 import zipfile
 
@@ -37,6 +40,39 @@ def locked(key):
         yield
 
 
+def transient(error):
+    """Whether the same download can succeed a moment later: the connection failed, or the server was busy."""
+    if isinstance(error, urllib.error.HTTPError):
+        return error.code in (408, 425, 429) or error.code >= 500
+    return isinstance(error, (urllib.error.URLError, TimeoutError, ConnectionError, http.client.HTTPException))
+
+
+def download(url, part):
+    """Write the file to ``part`` and return its SHA-256."""
+    h, size = hashlib.sha256(), 0
+    req = urllib.request.Request(url, headers={'User-Agent': 'grea-provider-installer'})
+    with urllib.request.urlopen(req, timeout=90) as source, part.open('wb') as dst:
+        for chunk in iter(lambda: source.read(1024 * 1024), b''):
+            h.update(chunk)
+            size += len(chunk)
+            dst.write(chunk)
+        declared = getattr(source, 'headers', {}).get('Content-Length')
+    if declared and size < int(declared):  # A connection that closes early ends the stream without an error.
+        raise ConnectionError(f'The connection closed after {size} of {declared} bytes')
+    return h.hexdigest()
+
+
+def download_with_retries(url, part, waits=(2, 8)):
+    for wait in (*waits, None):
+        try:
+            return download(url, part)
+        except (OSError, http.client.HTTPException) as exc:
+            if wait is None or not transient(exc):
+                raise OSError(f'Cannot download {url}: {exc or type(exc).__name__}') from exc
+            print(f'GREA: download failed ({exc or type(exc).__name__}), trying again in {wait} s: {url}', file=sys.stderr)
+            time.sleep(wait)
+
+
 def fetch(asset):
     url, expected = asset['url'], asset['sha256']
     cache = home() / 'downloads'
@@ -55,13 +91,7 @@ def fetch(asset):
             raise GreaError('PROVIDER_OFFLINE', 'Verified download is absent from the cache.', details={'url': url})
         with tempfile.TemporaryDirectory(dir=cache) as tmp:
             part = Path(tmp) / 'download'
-            h = hashlib.sha256()
-            req = urllib.request.Request(url, headers={'User-Agent': 'grea-provider-installer'})
-            with urllib.request.urlopen(req, timeout=90) as source, part.open('xb') as dst:
-                for chunk in iter(lambda: source.read(1024 * 1024), b''):
-                    h.update(chunk)
-                    dst.write(chunk)
-            if h.hexdigest() != expected:
+            if download_with_retries(url, part) != expected:
                 raise GreaError('PROVIDER_INTEGRITY', 'Upstream file differs from the locked SHA-256.', details={'url': url})
             part.replace(dest)
     return dest

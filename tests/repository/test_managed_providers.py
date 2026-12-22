@@ -7,6 +7,7 @@ import platform
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import patch
+from urllib.error import HTTPError, URLError
 import zipfile
 
 import pytest
@@ -61,6 +62,36 @@ def test_failed_install_has_no_ready_marker_or_escape(tools_home,invalid):
             provider_tools.resolve('fixture')
     assert not list(tools_home.rglob('installed.json'))
     assert not list(tools_home.rglob('escaped'))
+
+
+class Response(io.BytesIO):
+    def __init__(self, data, declared=None):
+        super().__init__(data)
+        self.headers = {'Content-Length': str(declared or len(data))}
+
+
+def test_a_download_is_tried_again_after_a_network_error(tools_home, monkeypatch, capsys):
+    data, waits = payload(), []
+    monkeypatch.setattr(acquisition.time, 'sleep', waits.append)
+    # The second answer stops half-way, which reads like the end of the file.
+    answers = [URLError(TimeoutError('The handshake operation timed out')), Response(data[:20], len(data)), Response(data)]
+    with patch.object(provider_tools, 'catalog', return_value=recipe(data)), \
+         patch.object(acquisition.urllib.request, 'urlopen', side_effect=answers):
+        assert provider_tools.resolve('fixture').read_bytes() == b'known upstream bytes'
+    assert waits == [2, 8]
+    assert 'handshake' in (shown := capsys.readouterr().err) and f'after 20 of {len(data)} bytes' in shown
+
+
+@pytest.mark.parametrize(('error', 'tries'), [(HTTPError('https://example.invalid', 404, 'Not Found', None, None), 1),
+                                              (HTTPError('https://example.invalid', 503, 'Busy', None, None), 3),
+                                              (URLError('no route'), 3), (PermissionError('disk'), 1)])
+def test_a_download_that_cannot_succeed_says_why(tools_home, monkeypatch, error, tries):
+    monkeypatch.setattr(acquisition.time, 'sleep', lambda seconds: None)
+    with patch.object(provider_tools, 'catalog', return_value=recipe(payload())), \
+         patch.object(acquisition.urllib.request, 'urlopen', side_effect=error) as asked, pytest.raises(GreaError) as failed:
+        provider_tools.resolve('fixture')
+    assert asked.call_count == tries and failed.value.code == 'PROVIDER_INSTALL_FAILED'
+    assert 'Cannot download https://' in str(failed.value)
 
 
 def test_discovery_is_read_only_and_override_runs_in_attempt_dir(tools_home,monkeypatch):
