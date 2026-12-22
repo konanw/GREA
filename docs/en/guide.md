@@ -227,6 +227,7 @@ These make the result `partial`. The following are listed as remaining work and 
 - `SUBSTITUTE_COMPONENTS`: in a project without the compatibility code, text, outlines, shadows, rich text, masks and Spine are shown by Unity components instead. You can see them, with the listed differences, such as Unity's built-in font.
 - `CONTROLS_WAIT_FOR_CODE`: buttons and toggles are converted but switched off. Enable them after you connect their code.
 - `EFFECTS_NOT_COMPARED`: particles and motion streaks are played by the compatibility code that comes with the project; their parameters are not compared item by item, so check them against the original.
+- `PICTURES_SCALED_DOWN`: a picture has a side longer than 8192 pixels, more than the import can create as a texture, so it was scaled down in proportion. It is shown at the same size with less detail; cut it into several pictures if you need the original detail.
 
 If you run `project native-import` directly, the same groups are in `result.failures`. Every single record that failed is in `Verification/verification.json`.
 
