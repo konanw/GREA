@@ -64,6 +64,7 @@ _NATIVE_REPRESENTATIONS = ("native-component", "source-runtime-component", "subs
 # Graphics that show no source picture of their own, by the source type of the component each one serves.
 _SUPPORTING_GRAPHICS = {'input-blocker-surface': ('cc.BlockInputEvents',), 'stencil-only-graphic': ('cc.Mask',),
                         'mask-stencil-graphic': ('cc.Mask',), 'spine-graphic': ('sp.Skeleton',),
+                        'cached-spine-graphic': ('sp.Skeleton',),
                         'replaced-label': ('cc.Label', 'cc.RichText')}
 # Unity has no way to switch these off, so there is no state to compare.
 _WITHOUT_SWITCH = ("UnityEngine.ParticleSystem",)
@@ -1200,7 +1201,7 @@ def _outline_disabled_owner_is_proven(component: dict, row: dict,
     owner_id = _identity(owner)
     owner_rows = [target for target in target_components if isinstance(target, dict) and
                   _identity(target) == owner_id and target.get("node") == component.get("node") and
-                  target.get("nativeType") in ("TMPro.TextMeshProUGUI", "UnityEngine.UI.Text")]
+                  _is_native_type(target, ("TMPro.TextMeshProUGUI", "UnityEngine.UI.Text"))]
     return (len(owner_rows) == 1 and _strict_unity_identity(owner_rows[0]) == outline_identity and
             owner_rows[0].get("nativeEnabled") is False and owner_rows[0].get("status") == "disabled" and
             row.get("nativeEnabled") is False and row.get("status") == "disabled")
@@ -1368,7 +1369,8 @@ def _serves_source_component(physical: dict, joined: list[dict], source_by_id: d
     kind = physical.get("auxiliaryKind")
     if physical.get("role") != "engine-auxiliary" or kind not in _SUPPORTING_GRAPHICS:
         return False
-    if kind == "replaced-label" and physical.get("enabled") is not False:
+    # A replaced label is switched off, and so is a cached skeleton that has no recorded frame yet.
+    if kind in ("replaced-label", "cached-spine-graphic") and physical.get("enabled") is not False:
         return False
     owners = [row for row in joined if row.get("componentUuid") == physical.get("auxiliaryOwnerComponentUuid")
               and source_by_id.get(_identity(row), {}).get("type") in _SUPPORTING_GRAPHICS[kind]]

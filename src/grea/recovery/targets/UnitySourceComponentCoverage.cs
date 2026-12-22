@@ -120,7 +120,8 @@ public static partial class GreaRecoveryImporter
         // Not every project contains that code, so it is known by its name.
         var playback=node.GetComponents<MonoBehaviour>().FirstOrDefault(script=>script&&script.GetType().FullName=="Grea.CreatorSpinePlayback");
         if(playback&&SerializedReference(playback,"skeletonRenderer",graphic)) {
-            kind="spine-graphic";return playback;
+            // Cached playback shows recorded frames only: until an animation is played the saved renderer is off.
+            kind=!graphic.enabled&&SerializedNumber(playback,"cacheMode")!=0?"cached-spine-graphic":"spine-graphic";return playback;
         }
         if(graphic is TMPro.TMP_Text&&!graphic.enabled) {
             // The label moved to another text component because of its font; the first one stays switched off.
@@ -240,6 +241,12 @@ public static partial class GreaRecoveryImporter
             var value=saved.FindProperty(name);
             return value!=null&&value.propertyType==SerializedPropertyType.ObjectReference&&value.objectReferenceValue!=null&&
                 (expected==null||value.objectReferenceValue==expected);
+        }
+    }
+    static int SerializedNumber(Component component,string name) {
+        using(var saved=new SerializedObject(component)) {
+            var value=saved.FindProperty(name);
+            return value!=null&&value.propertyType==SerializedPropertyType.Integer?value.intValue:0;
         }
     }
     static bool SourceFieldAbsent(ComponentSpec source,string field)=>String.IsNullOrEmpty(source.nativeSourceFields)||
