@@ -265,7 +265,7 @@ def _write(out: Path, raw: bytes, target: str, kind: str) -> dict:
     dest = io.inside(out, path.as_posix())
     dest.parent.mkdir(parents=True, exist_ok=True)
     if dest.exists() or dest.is_symlink():
-        raise StaticAssetCompletionError("target payload collision: " + relative)
+        raise StaticAssetCompletionError("target payload collision: " + target)
     dest.write_bytes(raw)
     return {"source": path.as_posix(), "target": target,
             "bytes": len(raw), "sha256": _digest(raw), "kind": kind}
