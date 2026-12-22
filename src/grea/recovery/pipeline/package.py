@@ -552,7 +552,7 @@ Analysis/Readback/tmp-resources.json records the archive and asset identities. N
 Creator uses its declared built-in importers.
 No original source runtime, backend, native library, model service or external network connection is enabled.
 Spine and other third-party runtimes have not been imported: determine data/runtime license and exact version first.
-Host conversion used grea-recovery {__version__}, Python, Pillow 12.2.0 and static Acorn 8.15.0 via Node.
+Host conversion used grea-recovery {__version__}, Python, Pillow 13.0.0 and static Acorn 8.15.0 via Node.
 Neither target requires grea-recovery, Python, the source tree, the other target or the AST parser to retain its resources.
 ''').encode())
             from grea.recovery.pipeline.handoff_package import enrich

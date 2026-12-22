@@ -16,7 +16,7 @@
 
 ## 开发环境
 
-需要 Git 和 [uv](https://docs.astral.sh/uv/getting-started/installation/)。开发使用 Python 3.12，运行时最低支持 3.10。
+需要 Git 和 [uv](https://docs.astral.sh/uv/getting-started/installation/)。开发使用 Python 3.12，运行时最低支持 3.11。
 
 ```sh
 git clone https://github.com/konanw/GREA.git

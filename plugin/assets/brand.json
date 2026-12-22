@@ -22,6 +22,6 @@
     "logo_light_64.png": "0fdd88fa685a4662347e1662d130443fa96fd5f5fed4370e556aee8fc61750a1"
   },
   "license": "MIT",
-  "renderer": "restricted SVG rect/polygon, Pillow 12.2.0, 4x antialias; fixed DEFLATE PNG",
+  "renderer": "restricted SVG rect/polygon, Pillow 13.0.0, 4x antialias; fixed DEFLATE PNG",
   "schema_version": 1
 }

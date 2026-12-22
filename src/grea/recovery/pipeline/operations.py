@@ -21,7 +21,7 @@ from grea.kernel.unity_version import UNITY_EDITOR, UNITY_PROFILE
 def doctor(output,unity_editor=None,creator_editor=None,provider_python=None):
     checks=[]
     checks.append(dict(name='python',status='pass' if sys.version_info>=(3,11) else 'fail',actual=platform.python_version(),required='>=3.11'))
-    for package,expected in [('Pillow','12.2.0'),('pypinyin','0.55.0')]:
+    for package,expected in [('Pillow','13.0.0'),('pypinyin','0.55.0')]:
         try:actual=version(package)
         except PackageNotFoundError:actual=None
         checks.append(dict(name=package,status='pass' if actual==expected else 'fail',actual=actual,required=expected))
