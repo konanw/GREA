@@ -10,7 +10,7 @@ class DdsDependencyError(ValueError):
 
     def __init__(self, detail):
         self.code = "DEPENDENCY_VERSION" if detail.startswith("found ") else "DEPENDENCY_MISSING"
-        super().__init__(f"DDS decoding requires Pillow==12.2.0 ({detail})")
+        super().__init__(f"DDS decoding requires Pillow==13.0.0 ({detail})")
 
 
 _MAX_PIXELS = 16_777_216
@@ -55,7 +55,7 @@ def decode_dds_dxt5(raw: bytes, width: int, height: int) -> tuple[bytes, dict]:
         installed = version("Pillow")
     except PackageNotFoundError as exc:
         raise DdsDependencyError("package not installed") from exc
-    if installed != "12.2.0":
+    if installed != "13.0.0":
         raise DdsDependencyError(f"found {installed}")
     try:
         from PIL import Image
@@ -74,4 +74,4 @@ def decode_dds_dxt5(raw: bytes, width: int, height: int) -> tuple[bytes, dict]:
         raise ValueError("Decoded DDS byte count does not match its dimensions")
 
     return rgba, dict(format="DDS", fourcc="DXT5", width=width, height=height,
-                      payloadBytes=payload_bytes, decoder="Pillow12.2.0")
+                      payloadBytes=payload_bytes, decoder="Pillow13.0.0")
