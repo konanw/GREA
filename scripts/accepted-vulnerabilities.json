@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "accepted": [
+    {
+      "package": "pillow",
+      "version": "13.0.0",
+      "ids": [
+        "GHSA-rr9w-vmjp-9cg9"
+      ],
+      "reason": "Only integer pictures (mode I) in PIL.ImageMath divisions are affected, and there is no fixed version yet. GREA divides in two SSIM functions, always on pictures converted to floating point; UnityPy does not use ImageMath."
+    },
+    {
+      "package": "css-what",
+      "version": "7.0.0",
+      "ids": [
+        "GHSA-2xp8-p559-r942",
+        "GHSA-4x64-245j-54h4",
+        "GHSA-9j36-46c5-8qff"
+      ],
+      "reason": "Only builds the documentation site, from the files of this repository. css-select and svgo, which need it, still ask for css-what 7; the fixes are in 8.1.0."
+    }
+  ]
+}
