@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
   "module": "github.com/konanw/GREA/tools/server-go/framework",
-  "version": "v0.2.0",
-  "sum": "h1:C++GlOY6AiBjM8qt9my+oAR/T3+UgFuPt+tlp/5+wDo="
+  "version": "v0.2.1",
+  "sum": "h1:1bPEXKLF4387/sAJP6DYdArOxSOBbXvjMI919NKL/VY="
 }

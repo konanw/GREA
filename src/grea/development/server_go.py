@@ -234,7 +234,7 @@ def toolchain_inspect() -> dict[str, Any]:
                           "version": (result.stdout or result.stderr).strip()[:400], "exitCode": result.returncode}
         except (OSError, subprocess.TimeoutExpired) as exc:
             found[key] = {"status": "unavailable", "reason": type(exc).__name__}
-    expected = {"go": "1.26.2", "protoc": "34.1", "protoc-gen-go": "1.36.12", "protoc-gen-go-grpc": "1.6.2"}
+    expected = {"go": "1.26.12", "protoc": "34.1", "protoc-gen-go": "1.36.12", "protoc-gen-go-grpc": "1.6.2"}
     for key, version in expected.items():
         item = found[key]
         if item["status"] == "available" and version not in item.get("version", ""):
