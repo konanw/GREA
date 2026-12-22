@@ -30,7 +30,9 @@ public sealed class ContentGame : MonoBehaviour
     {
         var settings = JsonUtility.FromJson<Settings>(Resources.Load<TextAsset>("fixture").text);
         string profile = Profile(), home = Path.Combine(Application.persistentDataPath, profile);
-        var rollout = new ContentRollout(new KeyValueStore(new FileSaveStore(home, "content", "qa", false)), settings.build, settings.builtin);
+        var store = new FileSaveStore(home, "content", "qa", false);
+        try { store.Recover(); } catch (InvalidDataException) { }
+        var rollout = new ContentRollout(new KeyValueStore(store), settings.build, settings.builtin);
         string version = rollout.Begin(), source = version == settings.builtin ? "builtin" : "active";
         if (rollout.Rejected != null) source = "gave-up-" + rollout.Rejected;
 
