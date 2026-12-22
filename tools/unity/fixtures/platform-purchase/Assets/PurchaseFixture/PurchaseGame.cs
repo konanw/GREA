@@ -35,7 +35,9 @@ public sealed class PurchaseGame : MonoBehaviour
         try
         {
             var folder = Environment.GetEnvironmentVariable("PURCHASE_SAVE") ?? Application.persistentDataPath;
-            save = new KeyValueStore(new FileSaveStore(folder, "player", "qa", true));
+            var store = new FileSaveStore(folder, "player", "qa", true);
+            try { store.Recover(); } catch (InvalidDataException) { }
+            save = new KeyValueStore(store);
 
             // The composition root: the only place that knows which platform and which server the game runs on.
             platform = new SimulatedPlatform();
