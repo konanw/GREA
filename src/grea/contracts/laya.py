@@ -1,0 +1,57 @@
+"""The AI-readable export a LayaAir resource cache is turned into."""
+
+from .qa_smoke import SCHEMA, closed
+
+SCHEMA_VERSION = 1
+CONTRACT = "grea-recovery-laya-export/1"
+
+_TEXT = {"type": "string"}
+_NAME = {"type": ["string", "null"]}
+_COUNT = {"type": "integer", "minimum": 0}
+_TRIPLE = {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3}
+
+
+def _rows(item):
+    return {"type": "array", "items": item}
+
+
+_MODEL = closed(
+    ["name", "source", "bytes", "meshName", "vertices", "triangles", "declaration", "bones", "bounds"],
+    name=_TEXT, source=_TEXT, bytes=_COUNT, meshName=_NAME, vertices=_COUNT, triangles=_COUNT,
+    declaration=_TEXT, bones=_COUNT,
+    bounds={"oneOf": [{"type": "null"}, closed(["min", "max"], min=_TRIPLE, max=_TRIPLE)]},
+)
+
+_ARCHIVE = closed(["name", "source", "bytes", "files"], name=_TEXT, source=_TEXT, bytes=_COUNT, files=_COUNT)
+
+_KTX = closed(
+    ["name", "source", "bytes", "internalFormat", "width", "height"],
+    name=_TEXT, source=_TEXT, bytes=_COUNT, internalFormat=_COUNT, width=_COUNT, height=_COUNT,
+)
+
+_UNSUPPORTED = closed(["source", "kind", "reason"], source=_TEXT, kind=_TEXT, reason=_TEXT)
+_FAILURE = closed(["source", "error"], source=_TEXT, error=_TEXT)
+
+EXPORT_DOCUMENT = {
+    "$schema": SCHEMA,
+    "title": "AI-readable export of a LayaAir resource cache",
+    **closed(
+        ["schemaVersion", "contract", "status", "source", "counts", "models",
+         "configArchives", "ktxTextures", "unsupported", "failures", "index"],
+        schemaVersion={"const": SCHEMA_VERSION},
+        contract={"const": CONTRACT},
+        status={"enum": ["ok", "partial"]},
+        source=_TEXT,
+        counts={"type": "object", "additionalProperties": _COUNT},
+        models=_rows(_MODEL),
+        configArchives=_rows(_ARCHIVE),
+        ktxTextures=_rows(_KTX),
+        unsupported=_rows(_UNSUPPORTED),
+        failures=_rows(_FAILURE),
+        index=_TEXT,
+    ),
+}
+
+
+def documents():
+    return {"laya-export.schema.json": EXPORT_DOCUMENT}
