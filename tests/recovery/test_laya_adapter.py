@@ -18,15 +18,116 @@ from jsonschema import Draft202012Validator
 from grea.commands.interface import route
 from grea.contracts.laya import EXPORT_DOCUMENT
 from grea.recovery.laya import classify, json_category, parse_model, write_glb
+from grea.recovery.laya import baked, linalg, prefab
+from grea.recovery.laya.animation import parse_clip
+from grea.recovery.laya.character import baked_animation, resolve as resolve_character
 from grea.recovery.laya.classify import Kind
 from grea.recovery.laya.config_archive import ConfigArchiveError, entries
 from grea.recovery.laya.export import export
 from grea.recovery.laya.model import LayaModelError, LayaUnsupported
+from grea.recovery.laya.skin import global_joints
 
 
 def _rstr(text):
     raw = text.encode("utf-8")
     return struct.pack("<H", len(raw)) + raw
+
+
+def build_skinned_lm(version="LAYAMODEL:0501", *, bones, bone_map, blend_indices, blend_weights):
+    """A LAYAMODEL quad with BLENDINDICES/BLENDWEIGHT and one SUBMESH segment.
+
+    The segment carries ``bone_map`` (local bone index -> global ``bones`` index);
+    pass ``[1, 2, 3]`` to mimic a baked mesh's placeholder map.
+    """
+    positions = [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)]
+    indices = [0, 1, 2, 0, 2, 3]
+    declaration = "POSITION,BLENDWEIGHT,BLENDINDICES"
+    strings = ["MESH", "mesh", declaration, "SUBMESH", *bones]
+    strings_blob = b"".join(_rstr(s) for s in strings)
+    vertices = b"".join(
+        struct.pack("<3f", *positions[i]) + struct.pack("<4f", *blend_weights[i])
+        + struct.pack("<4B", *blend_indices[i])
+        for i in range(4)
+    )
+    index_bytes = b"".join(struct.pack("<H", i) for i in indices)
+    identity = struct.pack("<16f", 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
+    bind_bytes = identity * len(bones)
+    bone_map_bytes = b"".join(struct.pack("<H", b) for b in bone_map)
+    data_region = strings_blob + vertices + index_bytes + bind_bytes + bone_map_bytes
+
+    vb_start = len(strings_blob)
+    ib_start = vb_start + len(vertices)
+    bind_start = ib_start + len(index_bytes)
+    bone_map_start = bind_start + len(bind_bytes)
+
+    mesh_block = struct.pack("<H", 0) + struct.pack("<H", 1) + struct.pack("<h", 1)
+    mesh_block += struct.pack("<I", vb_start) + struct.pack("<I", 4) + struct.pack("<H", 2)
+    mesh_block += struct.pack("<I", ib_start) + struct.pack("<I", len(index_bytes))
+    if version.endswith("0501"):
+        mesh_block += struct.pack("<6f", 0, 0, 0, 1, 1, 0)
+    mesh_block += struct.pack("<H", len(bones)) + b"".join(struct.pack("<H", 4 + i) for i in range(len(bones)))
+    mesh_block += struct.pack("<I", bind_start) + struct.pack("<I", len(bind_bytes))
+
+    submesh_block = struct.pack("<H", 3) + b"\x00" * 10 + struct.pack("<H", 1)
+    submesh_block += struct.pack("<I", 0) + struct.pack("<I", len(indices))
+    submesh_block += struct.pack("<I", bone_map_start) + struct.pack("<I", len(bone_map_bytes))
+
+    header = _rstr(version)
+    block_start = len(header) + 8 + 2 + 16 + 6
+    data_offset = block_start + len(mesh_block) + len(submesh_block)
+    header += struct.pack("<I", data_offset) + struct.pack("<I", len(data_region))
+    header += struct.pack("<H", 2)
+    header += struct.pack("<I", block_start) + struct.pack("<I", len(mesh_block))
+    header += struct.pack("<I", block_start + len(mesh_block)) + struct.pack("<I", len(submesh_block))
+    header += struct.pack("<I", 0) + struct.pack("<H", len(strings))
+    assert len(header) == block_start
+    return header + mesh_block + submesh_block + data_region
+
+
+def build_lani(node_name="Hips", *, keys_weighted=(True, False), values=((0.0, 0.0, 0.0), (10.0, 0.0, 0.0))):
+    """A LAYAANIMATION WEIGHT_05 clip: one localPosition channel with two keys."""
+    version = "LAYAANIMATION:WEIGHT_05"
+    strings = ["ANIMATIONS", "clip", node_name, node_name, "localPosition"]
+    idx = {s: i for i, s in enumerate(strings)}
+    times = [0.0, 1.0]
+    components = 3
+    content = struct.pack("<H", idx["ANIMATIONS"])
+    content += struct.pack("<H", len(times)) + b"".join(struct.pack("<f", t) for t in times)
+    content += struct.pack("<H", idx["clip"]) + struct.pack("<fbhh", 1.0, 1, 30, 1)
+    ch = b"\x00\x00\x00" + struct.pack("<B", 1)                       # prelude + track type (position)
+    ch += struct.pack("<H", 1) + struct.pack("<H", idx[node_name])    # path
+    ch += struct.pack("<H", idx[node_name])                           # owner
+    ch += struct.pack("<H", 1) + struct.pack("<H", idx["localPosition"])  # property
+    ch += struct.pack("<H", 2)                                        # key count
+    for key, value in enumerate(values):
+        ch += struct.pack("<H", key) + struct.pack("<3f", 0, 0, 0) + struct.pack("<3f", 0, 0, 0)
+        ch += struct.pack("<3f", *value)
+        if keys_weighted[key]:
+            ch += struct.pack("<B", 1) + bytes([1]) + b"\x00" * (9 * components - 1)
+        else:
+            ch += struct.pack("<B", 0)
+    content += ch
+    strings_blob = b"".join(_rstr(s) for s in strings)
+    header = _rstr(version)
+    data_offset = len(header) + 16
+    header += struct.pack("<I", data_offset) + struct.pack("<I", len(content) + len(strings_blob))
+    header += struct.pack("<H", 0) + struct.pack("<I", len(content)) + struct.pack("<H", len(strings))
+    assert len(header) == data_offset
+    return header + content + strings_blob
+
+
+def build_float_ktx(matrices, internal_format=0x8814):
+    """A float KTX storing each 4x4 matrix as four RGBA columns (one frame)."""
+    pixels = []
+    for matrix in matrices:
+        for column in range(4):
+            pixels.append((matrix[column], matrix[4 + column], matrix[8 + column], matrix[12 + column]))
+    width = len(matrices) * 4
+    header = b"\xabKTX 11\xbb\r\n\x1a\n" + struct.pack("<I", 0x04030201)
+    for value in (0x1406, 4, 0x1908, internal_format, 0x1908, width, 1, 0, 0, 1, 1, 0):
+        header += struct.pack("<I", value)
+    image = b"".join(struct.pack("<4f", *pixel) for pixel in pixels)
+    return header + struct.pack("<I", len(image)) + image
 
 
 def build_lm(version="LAYAMODEL:0501", *, bones=("bone0",), vertex_count=4):
@@ -44,15 +145,19 @@ def build_lm(version="LAYAMODEL:0501", *, bones=("bone0",), vertex_count=4):
         for i in range(4)
     )
     index_bytes = b"".join(struct.pack("<H", i) for i in indices)
-    data_region = strings_blob + vertices + index_bytes
+    identity = struct.pack("<16f", 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
+    bind_bytes = identity * len(bones)
+    data_region = strings_blob + vertices + index_bytes + bind_bytes
     vb_start, ib_start = len(strings_blob), len(strings_blob) + len(vertices)
+    bind_start = ib_start + len(index_bytes)
 
     block = struct.pack("<H", 0) + struct.pack("<H", 1) + struct.pack("<h", 1)
     block += struct.pack("<I", vb_start) + struct.pack("<I", vertex_count) + struct.pack("<H", 2)
     block += struct.pack("<I", ib_start) + struct.pack("<I", len(index_bytes))
     if version.endswith("0501"):
         block += struct.pack("<6f", 0, 0, 0, 1, 1, 0)
-        block += struct.pack("<H", len(bones)) + b"".join(struct.pack("<H", 3 + i) for i in range(len(bones)))
+    block += struct.pack("<H", len(bones)) + b"".join(struct.pack("<H", 3 + i) for i in range(len(bones)))
+    block += struct.pack("<I", bind_start) + struct.pack("<I", len(bind_bytes))
 
     header = _rstr(version)
     block_start = len(header) + 8 + 2 + 8 + 6
@@ -307,6 +412,195 @@ class CommandTests(unittest.TestCase):
             self.assertEqual(code, 3)
             self.assertEqual(receipt["status"], "blocked")
             self.assertEqual(receipt["error"]["code"], "LAYA_SOURCE")
+
+
+class SkinningTests(unittest.TestCase):
+    def test_submesh_bone_map_remaps_local_indices_to_global(self):
+        blend_indices = [(0, 1, 0, 0), (1, 0, 0, 0), (0, 0, 0, 0), (1, 0, 0, 0)]
+        blend_weights = [(0.5, 0.5, 0, 0), (1.0, 0, 0, 0), (1.0, 0, 0, 0), (1.0, 0, 0, 0)]
+        mesh = parse_model(build_skinned_lm(
+            bones=("root", "spine", "arm"), bone_map=[2, 0],
+            blend_indices=blend_indices, blend_weights=blend_weights))
+        self.assertEqual(mesh["submeshes"], [[(0, 6, [2, 0])]])
+        joints, weights = global_joints(mesh, baked=False)
+        # local 0 -> global 2, local 1 -> global 0 (the segment's bone map).
+        self.assertEqual(joints[0][:2], (2, 0))
+        self.assertEqual(joints[1][0], 0)
+        self.assertAlmostEqual(sum(weights[0]), 1.0)
+
+    def test_baked_placeholder_map_is_not_remapped(self):
+        blend_indices = [(0, 1, 0, 0), (1, 0, 0, 0), (0, 0, 0, 0), (1, 0, 0, 0)]
+        blend_weights = [(0.5, 0.5, 0, 0), (1.0, 0, 0, 0), (1.0, 0, 0, 0), (1.0, 0, 0, 0)]
+        mesh = parse_model(build_skinned_lm(
+            bones=("a", "b", "c", "d"), bone_map=[1, 2, 3],
+            blend_indices=blend_indices, blend_weights=blend_weights))
+        joints, _weights = global_joints(mesh, baked=True)
+        # Baked meshes already hold global indices; the [1,2,3] map must be ignored.
+        self.assertEqual(joints[0][:2], (0, 1))
+
+
+class AnimationTests(unittest.TestCase):
+    def test_weight_05_keys_with_and_without_weights(self):
+        clip = parse_clip(build_lani(keys_weighted=(True, False)))
+        self.assertEqual((clip["name"], clip["fps"], clip["loop"]), ("clip", 30, True))
+        self.assertEqual(clip["weightedKeys"], 1)
+        track = clip["tracks"][0]
+        self.assertEqual(track["path"], ["Hips"])
+        self.assertEqual(track["property"], "localPosition")
+        self.assertEqual(track["values"], [(0.0, 0.0, 0.0), (10.0, 0.0, 0.0)])
+
+    def test_hermite_interpolates_and_infinite_tangent_steps(self):
+        track = parse_clip(build_lani())["tracks"][0]
+        sampled = linalg.hermite_sample(
+            track["times"], track["values"], track["inTangents"], track["outTangents"], [0.0, 0.5, 1.0])
+        self.assertAlmostEqual(sampled[1][0], 5.0)
+        step = linalg.hermite_sample(
+            [0.0, 1.0], [(0.0,), (10.0,)], [(0.0,), (float("inf"),)], [(float("inf"),), (0.0,)], [0.5])
+        self.assertEqual(step[0][0], 0.0)
+
+
+class BakedAnimationTests(unittest.TestCase):
+    def test_round_trips_a_known_transform(self):
+        translation = (1.0, 2.0, 3.0)
+        rotation = linalg.euler_zxy_to_quat((0.0, 90.0, 0.0))
+        scale = (1.0, 1.0, 1.0)
+        stored = linalg.compose(translation, rotation, scale)
+        ktx = build_float_ktx([stored])
+        identity = linalg.compose((0, 0, 0), (0, 0, 0, 1), (1, 1, 1))
+        clip, invalid = baked_animation(ktx, inverse_bind=[identity], joints=[0], frames=[(0.0, 0)])
+        self.assertEqual(invalid, 0)
+        recovered = {channel["path"]: channel["values"][0] for channel in clip["channels"]}
+        for got, want in zip(recovered["translation"], translation):
+            self.assertAlmostEqual(got, want, places=4)
+        aligned = linalg.quat_align(rotation, recovered["rotation"])
+        for got, want in zip(aligned, rotation):
+            self.assertAlmostEqual(got, want, places=4)
+
+    def test_nan_matrix_falls_back_to_identity_and_is_counted(self):
+        stored = linalg.compose((5.0, 0.0, 0.0), (0, 0, 0, 1), (1, 1, 1))
+        broken = (float("nan"),) + stored[1:]
+        ktx = build_float_ktx([broken])
+        identity = linalg.compose((0, 0, 0), (0, 0, 0, 1), (1, 1, 1))
+        _clip, invalid = baked_animation(ktx, inverse_bind=[identity], joints=[0], frames=[(0.0, 0)])
+        self.assertEqual(invalid, 1)
+
+
+class PrefabTests(unittest.TestCase):
+    def test_reference_override_and_null_vector_defaults(self):
+        base = {"_$id": "b0", "name": "Base", "_$child": [{"_$id": "inner", "name": "Inner"}]}
+        ctx = prefab.Context(load_json={"base.lh": base}.get, by={"base.lh": "base.lh"})
+        doc = {
+            "_$id": "root", "name": "Root", "_$prefab": "base.lh",
+            "_$child": [{"_$override": "inner", "name": "InnerOverridden",
+                         "transform": {"localPosition": {"x": 1.0, "y": None, "z": 3.0}}}],
+        }
+        ids = {}
+        prefab.build(doc, "top.lh", ids, ctx)
+        inner = ids["root/inner"]
+        self.assertEqual(inner.name, "InnerOverridden")
+        self.assertEqual(inner.translation, [1.0, 0.0, 3.0])  # the null Y takes the 0 default
+
+    def test_material_binds_its_main_texture(self):
+        material = {"props": {"textures": [{"name": "u_AlbedoTexture", "path": "t.png"}], "renderQueue": 2000}}
+        ctx = prefab.Context(load_json={"m.lmat": material}.get, by={"m.lmat": "m.lmat", "t.png": "t.png"})
+        info = ctx.material("m.lmat")
+        self.assertEqual(info["textureSource"], "t.png")
+        self.assertIsNone(info["alpha"])
+        self.assertFalse(info["effect"])
+
+    def test_effect_material_is_flagged_for_exclusion(self):
+        material = {"props": {"type": "Effect", "renderQueue": 3500,
+                              "textures": [{"name": "u_AlbedoTexture", "path": "glow.png"}]}}
+        ctx = prefab.Context(load_json={"fx.lmat": material}.get, by={"fx.lmat": "fx.lmat", "glow.png": "glow.png"})
+        info = ctx.material("fx.lmat")
+        self.assertTrue(info["effect"])
+        self.assertEqual(info["alpha"], "BLEND")
+
+
+class CharacterExportTests(unittest.TestCase):
+    def _cache(self, root):
+        root.mkdir(parents=True)
+        blend_indices = [(0, 1, 0, 0), (1, 0, 0, 0), (0, 0, 0, 0), (1, 0, 0, 0)]
+        blend_weights = [(0.5, 0.5, 0, 0), (1.0, 0, 0, 0), (1.0, 0, 0, 0), (1.0, 0, 0, 0)]
+        (root / "mesh.lm").write_bytes(build_skinned_lm(
+            bones=("Hips", "Spine"), bone_map=[0, 1],
+            blend_indices=blend_indices, blend_weights=blend_weights))
+        (root / "tex.png").write_bytes(PNG)
+        (root / "mat.lmat").write_text(json.dumps(
+            {"version": "LAYAMATERIAL:04",
+             "props": {"textures": [{"name": "u_AlbedoTexture", "path": "tex.png"}], "renderQueue": 2000}}))
+        (root / "clip.lani").write_bytes(build_lani("Hips"))
+        (root / "char.lh").write_text(json.dumps({"version": "LAYAHIERARCHY:12", "data": {
+            "_$id": "root", "name": "Character", "_$child": [
+                {"_$id": "hips", "name": "Hips", "_$child": [{"_$id": "spine", "name": "Spine"}]},
+                {"_$id": "meshnode", "name": "Mesh", "_$comp": [
+                    {"_$type": "MeshFilter", "sharedMesh": {"_$uuid": "mesh.lm"}},
+                    {"_$type": "SkinnedMeshRenderer", "sharedMaterials": [{"_$uuid": "mat.lmat"}],
+                     "_bones": [{"_$ref": "hips"}, {"_$ref": "spine"}]}]},
+                {"_$id": "animnode", "name": "Anim", "_$comp": [
+                    {"_$type": "Animator", "controllerLayers": [{"states": [
+                        {"name": "idle", "clip": {"_$uuid": "clip.lani"}, "_isLooping": True}]}]}]},
+            ]}}))
+
+    def test_prefab_becomes_a_skinned_textured_animated_glb(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "cache"
+            self._cache(root)
+            output = Path(tmp) / "out"
+            output.mkdir()
+            document = export(root, output)
+
+            Draft202012Validator(EXPORT_DOCUMENT).validate(document)
+            self.assertTrue(document["reconciliation"]["balanced"])
+            self.assertEqual(document["counts"]["characters"], 1)
+            char = document["characters"][0]
+            self.assertEqual((char["skinned"], char["clips"], char["textures"]), (1, 1, 1))
+
+            glb = next((output / "characters").glob("*.glb")).read_bytes()
+            self.assertEqual(glb[:4], b"glTF")
+            json_len = struct.unpack_from("<I", glb, 12)[0]
+            gltf = json.loads(glb[20:20 + json_len])
+            self.assertIn("skins", gltf)
+            self.assertIn("animations", gltf)
+            primitive = gltf["meshes"][0]["primitives"][0]
+            self.assertIn("JOINTS_0", primitive["attributes"])
+            self.assertIn("WEIGHTS_0", primitive["attributes"])
+            self.assertIn("material", primitive)
+            self.assertIsNotNone(
+                gltf["materials"][0]["pbrMetallicRoughness"].get("baseColorTexture"))
+
+    def test_reconciliation_accounts_for_a_skipped_duplicate_ktx(self):
+        # A compressed KTX duplicating a PNG of the same stem is skipped, not failed,
+        # and still balances input == exported + skipped + failed.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "cache"
+            root.mkdir()
+            (root / "tex.png").write_bytes(PNG)
+            ktx = b"\xabKTX 11\xbb\r\n\x1a\n" + struct.pack("<I", 0x04030201)
+            for value in (0, 0, 0, 0x8D64, 0, 4, 4, 0, 0, 1, 1, 0):  # ETC2 (not a float KTX)
+                ktx += struct.pack("<I", value)
+            ktx += struct.pack("<I", 0) + b"\x00" * 8
+            (root / "tex.ktx").write_bytes(ktx)
+            output = Path(tmp) / "out"
+            output.mkdir()
+            document = export(root, output)
+
+            self.assertEqual(document["reconciliation"]["skipped"], 1)
+            self.assertTrue(document["reconciliation"]["balanced"])
+            self.assertEqual(document["skipped"][0]["source"], "tex.ktx")
+
+    def test_float_ktx_is_kept_not_skipped(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "cache"
+            root.mkdir()
+            (root / "bake.png").write_bytes(PNG)
+            identity = linalg.compose((0, 0, 0), (0, 0, 0, 1), (1, 1, 1))
+            (root / "bake.ktx").write_bytes(build_float_ktx([identity]))  # float KTX, same stem
+            output = Path(tmp) / "out"
+            output.mkdir()
+            document = export(root, output)
+            self.assertEqual(document["reconciliation"]["skipped"], 0)
+            self.assertEqual(document["counts"]["images"], 2)
 
 
 if __name__ == "__main__":

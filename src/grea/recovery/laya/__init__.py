@@ -11,8 +11,13 @@ The engine format notes are taken from the public MIT LayaAir sources
 input is executed: every file is read as bytes and identified by its magic number.
 """
 
+from .animation import LayaAnimationError, parse_clip
+from .baked import BakedTextureError, frame_base_pixel, frame_matrices, read_float_ktx
+from .character import baked_animation, resolve as resolve_character
 from .classify import Kind, classify, json_category
 from .model import LayaModelError, LayaUnsupported, parse_model, write_glb
+from .scene import build_glb
+from .skin import global_joints
 
 __all__ = [
     "Kind",
@@ -22,4 +27,14 @@ __all__ = [
     "LayaUnsupported",
     "parse_model",
     "write_glb",
+    "global_joints",
+    "parse_clip",
+    "LayaAnimationError",
+    "read_float_ktx",
+    "frame_matrices",
+    "frame_base_pixel",
+    "BakedTextureError",
+    "baked_animation",
+    "resolve_character",
+    "build_glb",
 ]

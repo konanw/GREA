@@ -31,13 +31,28 @@ _KTX = closed(
 
 _UNSUPPORTED = closed(["source", "kind", "reason"], source=_TEXT, kind=_TEXT, reason=_TEXT)
 _FAILURE = closed(["source", "error"], source=_TEXT, error=_TEXT)
+_SKIPPED = closed(["source", "reason"], source=_TEXT, reason=_TEXT)
+
+# One reassembled character (skeleton + skinned mesh + bound textures + clips).
+_CHARACTER = closed(
+    ["name", "source", "nodes", "meshes", "skinned", "baked", "clips", "textures", "missing"],
+    name=_TEXT, source=_TEXT, nodes=_COUNT, meshes=_COUNT, skinned=_COUNT, baked=_COUNT,
+    clips=_COUNT, textures=_COUNT, missing={"type": "array", "items": {"type": "object"}},
+)
+
+# input files == exported + skipped + failed, so nothing is silently dropped.
+_RECONCILIATION = closed(
+    ["inputFiles", "exported", "skipped", "failed", "balanced"],
+    inputFiles=_COUNT, exported=_COUNT, skipped=_COUNT, failed=_COUNT, balanced={"type": "boolean"},
+)
 
 EXPORT_DOCUMENT = {
     "$schema": SCHEMA,
     "title": "AI-readable export of a LayaAir resource cache",
     **closed(
         ["schemaVersion", "contract", "status", "source", "counts", "models",
-         "configArchives", "ktxTextures", "unsupported", "failures", "index"],
+         "configArchives", "ktxTextures", "characters", "unsupported", "skipped",
+         "failures", "reconciliation", "index"],
         schemaVersion={"const": SCHEMA_VERSION},
         contract={"const": CONTRACT},
         status={"enum": ["ok", "partial"]},
@@ -46,8 +61,11 @@ EXPORT_DOCUMENT = {
         models=_rows(_MODEL),
         configArchives=_rows(_ARCHIVE),
         ktxTextures=_rows(_KTX),
+        characters=_rows(_CHARACTER),
         unsupported=_rows(_UNSUPPORTED),
+        skipped=_rows(_SKIPPED),
         failures=_rows(_FAILURE),
+        reconciliation=_RECONCILIATION,
         index=_TEXT,
     ),
 }
