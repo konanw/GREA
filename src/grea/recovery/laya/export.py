@@ -47,16 +47,22 @@ class _Output:
         self._used = {}
 
     def path(self, category, name):
+        """Reserve a collision-free name in ``category`` and return (path, name).
+
+        Names are deduplicated case-insensitively so two sources that differ only
+        in case do not overwrite each other on a case-insensitive filesystem; the
+        chosen name is what the caller records in the index.
+        """
         directory = self.root / category
         directory.mkdir(parents=True, exist_ok=True)
         used = self._used.setdefault(category, set())
         stem, _, suffix = name.partition(".")
         suffix = ("." + suffix) if suffix else ""
         candidate, counter = name, 1
-        while candidate in used:
+        while candidate.casefold() in used:
             candidate = f"{stem}-{counter}{suffix}"
             counter += 1
-        used.add(candidate)
+        used.add(candidate.casefold())
         return directory / candidate, candidate
 
 

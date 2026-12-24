@@ -33,7 +33,9 @@ def build_lm(version="LAYAMODEL:0501", *, bones=("bone0",), vertex_count=4):
     """Build a minimal, valid LAYAMODEL quad (4 vertices, 2 triangles)."""
     positions = [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)]
     normals = [(0, 0, 1)] * 4
-    uvs = [(0, 0), (1, 0), (1, 1), (0, 1)]
+    # Deliberately top/bottom asymmetric and exactly representable in float32,
+    # so a round-trip through the .glb must reproduce them unchanged (no V flip).
+    uvs = [(0.0, 0.25), (1.0, 0.5), (1.0, 0.75), (0.0, 0.125)]
     indices = [0, 1, 2, 0, 2, 3]
     strings = ["MESH", "quad", "POSITION,NORMAL,UV", *bones]
     strings_blob = b"".join(_rstr(s) for s in strings)
@@ -132,15 +134,16 @@ class GlbWriterTests(unittest.TestCase):
         self.assertEqual(bin_tag, 0x004E4942)
         self.assertEqual(document["buffers"][0]["byteLength"], bin_len)
 
-    def test_texcoord_v_axis_is_flipped(self):
+    def test_texcoord_is_written_without_v_flip(self):
         json_len = struct.unpack_from("<I", self.glb, 12)[0]
         document = json.loads(self.glb[20 : 20 + json_len])
         body_start = 20 + json_len + 8
         uv_accessor = document["accessors"][document["meshes"][0]["primitives"][0]["attributes"]["TEXCOORD_0"]]
         view = document["bufferViews"][uv_accessor["bufferView"]]
         at = body_start + view["byteOffset"]
-        # Source UV of vertex 0 is (0, 0); glTF stores 1 - v = 1.0.
-        self.assertEqual(struct.unpack_from("<2f", self.glb, at), (0.0, 1.0))
+        written = [struct.unpack_from("<2f", self.glb, at + i * 8) for i in range(4)]
+        # The .glb must carry the source UVs verbatim, asymmetric V included.
+        self.assertEqual(written, [(0.0, 0.25), (1.0, 0.5), (1.0, 0.75), (0.0, 0.125)])
 
 
 class ClassifyTests(unittest.TestCase):
@@ -225,6 +228,40 @@ class ExportTests(unittest.TestCase):
             self.assertEqual(len(lines), 8)
             for line in lines:
                 json.loads(line)
+
+    def test_same_named_files_in_different_directories_both_survive(self):
+        # LayaAir caches hold many hash-named files; the reference tool flattened
+        # them by basename and silently overwrote collisions. The adapter must keep
+        # every input and record each one in the index.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "cache"
+            (root / "a").mkdir(parents=True)
+            (root / "b").mkdir(parents=True)
+            (root / "a" / "pic.bin").write_bytes(PNG)
+            (root / "b" / "pic.bin").write_bytes(PNG)   # same name, different directory
+            output = Path(tmp) / "out"
+            output.mkdir()
+            document = export(root, output)
+
+            self.assertEqual(document["counts"]["images"], 2)
+            self.assertEqual(document["failures"], [])
+            written = sorted(p.name for p in (output / "images").iterdir())
+            self.assertEqual(len(written), 2)
+            index = [json.loads(line) for line in (output / "index.jsonl").read_text().splitlines()]
+            self.assertEqual(sorted(row["source"] for row in index), ["a/pic.bin", "b/pic.bin"])
+            self.assertEqual(len({row["name"] for row in index}), 2)
+
+    def test_output_names_are_deduplicated_case_insensitively(self):
+        # On a case-insensitive filesystem "Pic.png" and "pic.png" are one file, so
+        # names must be reserved case-insensitively even when the sources differ by case.
+        from grea.recovery.laya.export import _Output
+
+        with tempfile.TemporaryDirectory() as tmp:
+            sink = _Output(Path(tmp))
+            _target, first = sink.path("images", "Pic.png")
+            _target, second = sink.path("images", "pic.png")
+            self.assertEqual(first, "Pic.png")
+            self.assertNotEqual(second.casefold(), first.casefold())
 
     def test_clean_cache_is_ok(self):
         with tempfile.TemporaryDirectory() as tmp:

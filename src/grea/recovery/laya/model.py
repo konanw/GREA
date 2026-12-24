@@ -277,8 +277,9 @@ def write_glb(mesh):
     """Serialise a ``parse_model`` result into glTF-binary bytes (single mesh).
 
     POSITION is required; NORMAL and TEXCOORD_0 are written when present and
-    complete. The V axis of texture coordinates is flipped (``1 - v``) because
-    glTF places its origin at the opposite corner from most engines.
+    complete. Texture coordinates are written exactly as the mesh stores them:
+    LayaAir already uses glTF's top-left UV origin, so the V axis is not flipped
+    (flipping it misaligns the textures, confirmed by rendering real materials).
     """
     positions, indices = mesh["positions"], mesh["indices"]
     if not positions:
@@ -314,7 +315,7 @@ def write_glb(mesh):
     if uvs:
         accessors.append({
             "bufferView": add_view(
-                b"".join(struct.pack("<2f", u, 1.0 - v) for (u, v) in uvs), _ARRAY_BUFFER
+                b"".join(struct.pack("<2f", u, v) for (u, v) in uvs), _ARRAY_BUFFER
             ),
             "componentType": _FLOAT, "count": len(uvs), "type": "VEC2",
         })
