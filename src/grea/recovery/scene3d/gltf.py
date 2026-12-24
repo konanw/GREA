@@ -1,8 +1,8 @@
 """Assemble glTF-binary (``.glb``) with meshes, materials, skins and animations.
 
 A small pure-Python builder (no numpy): accessors are packed from plain lists with
-``struct``. It is deliberately independent of LayaAir so the mesh/animation channel
-writing can be shared with other engine adapters.
+``struct``. It is deliberately engine-neutral so the mesh / animation channel
+writing can be shared by any engine adapter.
 """
 
 import json
@@ -33,7 +33,7 @@ def _pack(values, type_, component_type):
 class GlbBuilder:
     """Accumulate glTF nodes/meshes/accessors and emit one .glb buffer."""
 
-    def __init__(self, generator="GREA LayaAir adapter"):
+    def __init__(self, generator="GREA scene3d"):
         self._doc = {
             "asset": {"version": "2.0", "generator": generator},
             "scene": 0,

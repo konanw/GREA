@@ -27,9 +27,10 @@ from pathlib import Path
 
 from grea.contracts.laya import CONTRACT, SCHEMA_VERSION
 
+from grea.recovery import scene3d
+
 from . import character as character_pass
 from . import prefab as prefab_graph
-from . import scene
 from .classify import Kind, classify, json_category
 from .config_archive import ConfigArchiveError, entries as archive_entries
 from .model import LayaModelError, LayaUnsupported, parse_model, write_glb
@@ -252,7 +253,7 @@ def _build_characters(source, output, sink, files, index, counts):
             continue
         if not resolved["meshes"] and not resolved["animations"]:
             continue
-        glb = scene.build_glb(resolved)
+        glb = scene3d.build_glb(resolved)
         target, name = sink.path("characters", (resolved["name"] or path.stem) + ".glb")
         target.write_bytes(glb)
         counts["characters"] += 1

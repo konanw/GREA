@@ -18,7 +18,8 @@ from jsonschema import Draft202012Validator
 from grea.commands.interface import route
 from grea.contracts.laya import EXPORT_DOCUMENT
 from grea.recovery.laya import classify, json_category, parse_model, write_glb
-from grea.recovery.laya import baked, linalg, prefab
+from grea.recovery.laya import baked, prefab
+from grea.recovery.scene3d import linalg
 from grea.recovery.laya.animation import parse_clip
 from grea.recovery.laya.character import baked_animation, resolve as resolve_character
 from grea.recovery.laya.classify import Kind

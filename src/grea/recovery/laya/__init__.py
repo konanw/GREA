@@ -16,7 +16,6 @@ from .baked import BakedTextureError, frame_base_pixel, frame_matrices, read_flo
 from .character import baked_animation, resolve as resolve_character
 from .classify import Kind, classify, json_category
 from .model import LayaModelError, LayaUnsupported, parse_model, write_glb
-from .scene import build_glb
 from .skin import global_joints
 
 __all__ = [
@@ -36,5 +35,4 @@ __all__ = [
     "BakedTextureError",
     "baked_animation",
     "resolve_character",
-    "build_glb",
 ]

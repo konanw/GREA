@@ -1,9 +1,9 @@
-"""Small pure-Python vector / matrix / quaternion helpers for the LayaAir adapter.
+"""Small pure-Python vector / matrix / quaternion helpers (engine-neutral).
 
 numpy is not a GREA dependency, so the mesh, skeleton-animation and baked-matrix
 maths are done here on plain lists. Matrices are 4x4 row-major affine transforms
-stored as a flat 16-tuple (row 0 first), matching how LayaAir stores bind poses.
-Quaternions are ``(x, y, z, w)`` like glTF and LayaAir.
+stored as a flat 16-tuple (row 0 first). Quaternions are ``(x, y, z, w)``, as glTF
+orders them.
 """
 
 import math
@@ -65,7 +65,7 @@ def matrix3_to_quat(r):
 
 
 def euler_zxy_to_quat(degrees):
-    """LayaAir local Euler (degrees, applied Z then X then Y) to a quaternion."""
+    """Euler angles in degrees, applied Z then X then Y, to a quaternion."""
     x, y, z = (math.radians(d) / 2 for d in degrees)
     sx, cx = math.sin(x), math.cos(x)
     sy, cy = math.sin(y), math.cos(y)

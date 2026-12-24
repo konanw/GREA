@@ -9,7 +9,7 @@ frame inside the texture::
     bone b uses pixels [frameBasePixel + b*4 .. +4), as the four matrix columns
 
 The stored matrix times the inverse bind pose gives each bone's local transform,
-which :func:`grea.recovery.laya.linalg.decompose` turns into translation/rotation/
+which :func:`grea.recovery.scene3d.linalg.decompose` turns into translation/rotation/
 scale. Pixels can hold NaN; those matrices are treated as identity and counted.
 """
 

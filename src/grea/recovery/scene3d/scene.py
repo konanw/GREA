@@ -1,12 +1,10 @@
 """Assemble a skinned, animated, textured character into one ``.glb``.
 
-This is the integration point for the LayaAir recovery pieces: a prefab graph
-gives the node forest and which meshes and materials hang off which nodes
-(``prefab``), a ``LAYAMODEL`` mesh gives geometry and per-vertex skin data
-(``model`` + ``skin``), ``.lmat`` materials give the bound textures (``prefab``),
-and ``.lani`` clips give the animation channels (``animation``, sampled through
-``linalg``). This module only turns that already-resolved description into glTF;
-it does no file reading or reference resolution, so it is simple to test.
+This is engine-neutral: it turns an already-resolved description of a scene into
+glTF, doing no file reading, reference resolution or engine-specific coordinate
+handling. An engine adapter decodes its own geometry, skin weights, materials and
+animation curves, samples the curves to plain keyframes, applies any axis or
+handedness flip, and hands the result here.
 
 The input ``character`` dict::
 

@@ -25,8 +25,10 @@ silently dropped.
 
 import posixpath
 
+from grea.recovery.scene3d import linalg
+
 from . import baked as baked_texture
-from . import linalg, prefab
+from . import prefab
 from .animation import LayaAnimationError, parse_clip
 from .model import LayaModelError, parse_model
 from .skin import global_joints
