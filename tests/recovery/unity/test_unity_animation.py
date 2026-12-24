@@ -49,12 +49,22 @@ def transform_binding(path_hash, attribute):
 
 
 def avatar(bones):
-    """bones: [(hash, parent, path, t, q, s)] -> an Avatar type tree."""
-    return {"m_Avatar": {
-        "m_AvatarSkeleton": {"m_ID": [b[0] for b in bones], "m_Node": [{"m_ParentId": b[1]} for b in bones]},
-        "m_DefaultPose": {"m_X": [{"t": dict(zip("xyz", b[3])), "q": dict(zip("xyzw", b[4])),
-                                   "s": dict(zip("xyz", b[5]))} for b in bones]},
-        "m_TOS": [[b[0], b[2]] for b in bones]}}
+    """bones: [(hash, parent, path, t, q, s)] -> an Avatar type tree with the real field layering.
+
+    An Avatar's outermost fields are ``m_Name``, ``m_AvatarSize``, ``m_Avatar`` and ``m_TOS``. Only the
+    skeleton and default pose live under ``m_Avatar``; ``m_TOS`` is its sibling, not nested inside it.
+    """
+    return {
+        "m_Name": "",
+        "m_AvatarSize": 0,
+        "m_Avatar": {
+            "m_AvatarSkeleton": {"m_ID": [b[0] for b in bones],
+                                 "m_Node": [{"m_ParentId": b[1]} for b in bones]},
+            "m_DefaultPose": {"m_X": [{"t": dict(zip("xyz", b[3])), "q": dict(zip("xyzw", b[4])),
+                                       "s": dict(zip("xyz", b[5]))} for b in bones]},
+        },
+        "m_TOS": [[b[0], b[2]] for b in bones],
+    }
 
 
 RIG = avatar([(0, -1, "", (0, 0, 0), (0, 0, 0, 1), (1, 1, 1)),
@@ -214,6 +224,32 @@ class ExportBundlesTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             report = anim.export_bundles([self._own(), ("still.ab", [("Avatar", RIG), ("AnimationClip", rest)])], Path(tmp))
             self.assertIn("still.ab:rest", report["clipsWithoutChannels"])
+
+    def test_tos_is_a_top_level_sibling_of_m_avatar(self):
+        # The real Avatar layering: m_TOS sits beside m_Avatar, not inside it. read_skeleton must read it
+        # from the top level; a sample that nests m_TOS under m_Avatar is what hid an earlier crash.
+        self.assertIn("m_TOS", RIG)
+        self.assertNotIn("m_TOS", RIG["m_Avatar"])
+        self.assertEqual(RIG["m_Avatar"].keys(), {"m_AvatarSkeleton", "m_DefaultPose"})
+        self.assertEqual(SKELETON[1]["path"], "root/child")
+
+    def test_a_bad_package_is_isolated_and_the_run_continues(self):
+        # A package whose Avatar is malformed raises inside read_skeleton; that must be caught per package,
+        # counted as a failure, and must not stop the following package from exporting.
+        broken = {"m_TOS": [], "m_Avatar": {}}  # no m_AvatarSkeleton -> KeyError in read_skeleton
+        c = clip("idle", [transform_binding(100, 1)], dense_count=3, dense=[0, 0, 0, 1, 0, 0], dense_rate=1, stop=1.0)
+        good = clip("walk", [transform_binding(100, 1)], dense_count=3, dense=[0, 0, 0, 1, 0, 0], dense_rate=1, stop=1.0)
+        with tempfile.TemporaryDirectory() as tmp:
+            report = anim.export_bundles(
+                [("bad.ab", [("Avatar", broken), ("AnimationClip", c)]),
+                 ("good.ab", [("Avatar", RIG), ("AnimationClip", good)])], Path(tmp))
+            self.assertEqual(report["status"], "partial")
+            self.assertEqual(report["counts"]["failed"], 1)
+            self.assertEqual(report["failures"][0]["source"], "bad.ab")
+            self.assertIsNone(report["failures"][0]["name"])
+            self.assertFalse((Path(tmp) / "bad.ab.glb").exists())
+            self.assertTrue((Path(tmp) / "good.ab.glb").is_file())
+            Draft202012Validator(REPORT_DOCUMENT).validate(report)
 
 
 if __name__ == "__main__":

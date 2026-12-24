@@ -8,8 +8,9 @@ genericBindings`` then consumes those curves in turn; a ``typeID`` of 4 is a Tra
 and any other binding takes one curve. The number consumed must equal the number of curves, which is the
 check that exposes a curve read one slot out of step.
 
-The rig comes from the Avatar: ``m_AvatarSkeleton`` (parents and path hashes) with ``m_DefaultPose``, and
-``m_TOS`` maps each hash to its path. A path hash is the CRC-32 of the full node path. Bindings whose hash
+The rig comes from the Avatar: ``m_AvatarSkeleton`` (parents and path hashes) with ``m_DefaultPose``, both
+under ``m_Avatar``, while ``m_TOS`` is a top-level field of the Avatar (a sibling of ``m_Avatar``) that maps
+each hash to its path. A path hash is the CRC-32 of the full node path. Bindings whose hash
 is in no bone are reported as unbound, not treated as an error — the game does not play them either.
 
 Unity is left-handed and glTF right-handed: translation X is negated, a rotation ``(x, y, z, w)`` becomes
@@ -230,7 +231,11 @@ def read_skeleton(avatar):
     body = avatar.get("m_Avatar", avatar)
     skeleton = _data(body["m_AvatarSkeleton"])
     pose = _data(body["m_DefaultPose"])["m_X"]
-    paths = _tos_map(body["m_TOS"])
+    # ``m_TOS`` is a top-level field of the Avatar, a sibling of ``m_Avatar`` -- not inside it. Only
+    # ``m_AvatarSkeleton``/``m_DefaultPose`` live under ``m_Avatar``. Fall back to ``body`` for the rare
+    # caller that passes the inner dict directly.
+    tos = avatar["m_TOS"] if "m_TOS" in avatar else body.get("m_TOS", [])
+    paths = _tos_map(tos)
     bones = []
     for node_hash, node, transform in zip(skeleton["m_ID"], skeleton["m_Node"], pose):
         bones.append(dict(hash=node_hash, parent=node["m_ParentId"], path=paths.get(node_hash, ""),
@@ -424,8 +429,10 @@ def export_bundles(sources, output, *, skeleton=None, fps=None):
     ``skeleton`` is the same row list for a caller-chosen skeleton package, or None to use each package's own
     single Avatar. Writes one ``<name>.glb`` per package under ``output`` (relative paths kept). A package that
     holds clips but no usable skeleton is reported, not silently skipped, and makes the exported count fall
-    short of the found count. Choosing a skeleton for an animation-only package by similarity, picking a preview
-    mesh and grouping clips into files are deliberately left to the caller.
+    short of the found count. A package that raises while being read or written is recorded in ``failures``
+    (with ``name`` null) and the run continues to the next package. Choosing a skeleton for an animation-only
+    package by similarity, picking a preview mesh and grouping clips into files are deliberately left to the
+    caller.
     """
     output = Path(output)
     external = first_skeleton(skeleton) if skeleton else None
@@ -438,21 +445,27 @@ def export_bundles(sources, output, *, skeleton=None, fps=None):
         if not clips:
             continue
         clips_found += len(clips)
-        rig = external
-        if rig is None:
-            avatars = [tree for type_name, tree in objects if type_name == "Avatar"]
-            if len(avatars) == 1:
-                rig = read_skeleton(avatars[0])
-            elif not avatars:
-                without_skeleton.append(dict(source=name, clips=[c.get("m_Name", "") for c in clips]))
-                continue
-            else:
-                ambiguous.append(name)
-                rig = read_skeleton(avatars[0])
-        document, rows = build_document(name, rig, clips, fps=fps)
-        target = output / (_safe(name) + ".glb")
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(document.glb())
+        # One malformed package must not abort the whole run: record it as a failure, leave the found count
+        # standing (so the status falls to "partial"), and move on to the next package.
+        try:
+            rig = external
+            if rig is None:
+                avatars = [tree for type_name, tree in objects if type_name == "Avatar"]
+                if len(avatars) == 1:
+                    rig = read_skeleton(avatars[0])
+                elif not avatars:
+                    without_skeleton.append(dict(source=name, clips=[c.get("m_Name", "") for c in clips]))
+                    continue
+                else:
+                    ambiguous.append(name)
+                    rig = read_skeleton(avatars[0])
+            document, rows = build_document(name, rig, clips, fps=fps)
+            target = output / (_safe(name) + ".glb")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(document.glb())
+        except Exception as error:  # noqa: BLE001 - a bad package is a reported outcome, not a crash
+            failures.append(dict(source=name, name=None, reason="%s: %s" % (type(error).__name__, error)))
+            continue
         files += 1
         clips_exported += len(rows)
         for row in rows:

@@ -6,6 +6,7 @@ SCHEMA_VERSION = 1
 CONTRACT = "grea-recovery-unity-animation/1"
 
 _TEXT = {"type": "string"}
+_TEXT_OR_NULL = {"type": ["string", "null"]}
 _COUNT = {"type": "integer", "minimum": 0}
 _NUMBER = {"type": "number"}
 _NAME_OR_NULL = {"type": ["string", "number", "null"]}
@@ -23,7 +24,8 @@ _ANIMATION = closed(
 )
 
 _WITHOUT_SKELETON = closed(["source", "clips"], source=_TEXT, clips=_rows(_TEXT))
-_FAILURE = closed(["source", "name", "reason"], source=_TEXT, name=_TEXT, reason=_TEXT)
+# ``name`` is the clip name for a per-clip failure, and null when a whole package failed to read or write.
+_FAILURE = closed(["source", "name", "reason"], source=_TEXT, name=_TEXT_OR_NULL, reason=_TEXT)
 
 REPORT_DOCUMENT = {
     "$schema": SCHEMA,
