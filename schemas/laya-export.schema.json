@@ -205,9 +205,15 @@
           "meshes",
           "skinned",
           "baked",
+          "clipsReferenced",
           "clips",
+          "clipsWithoutChannels",
+          "clipsMissing",
+          "clipsFailed",
+          "bakedInvalidFrames",
           "textures",
-          "missing"
+          "missing",
+          "clipIssues"
         ],
         "additionalProperties": false,
         "properties": {
@@ -233,7 +239,27 @@
             "type": "integer",
             "minimum": 0
           },
+          "clipsReferenced": {
+            "type": "integer",
+            "minimum": 0
+          },
           "clips": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "clipsWithoutChannels": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "clipsMissing": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "clipsFailed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "bakedInvalidFrames": {
             "type": "integer",
             "minimum": 0
           },
@@ -242,6 +268,12 @@
             "minimum": 0
           },
           "missing": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "clipIssues": {
             "type": "array",
             "items": {
               "type": "object"

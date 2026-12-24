@@ -34,10 +34,17 @@ _FAILURE = closed(["source", "error"], source=_TEXT, error=_TEXT)
 _SKIPPED = closed(["source", "reason"], source=_TEXT, reason=_TEXT)
 
 # One reassembled character (skeleton + skinned mesh + bound textures + clips).
+# Every referenced clip lands in exactly one bucket:
+# clipsReferenced == clips + clipsWithoutChannels + clipsMissing + clipsFailed.
 _CHARACTER = closed(
-    ["name", "source", "nodes", "meshes", "skinned", "baked", "clips", "textures", "missing"],
+    ["name", "source", "nodes", "meshes", "skinned", "baked", "clipsReferenced", "clips",
+     "clipsWithoutChannels", "clipsMissing", "clipsFailed", "bakedInvalidFrames",
+     "textures", "missing", "clipIssues"],
     name=_TEXT, source=_TEXT, nodes=_COUNT, meshes=_COUNT, skinned=_COUNT, baked=_COUNT,
-    clips=_COUNT, textures=_COUNT, missing={"type": "array", "items": {"type": "object"}},
+    clipsReferenced=_COUNT, clips=_COUNT, clipsWithoutChannels=_COUNT, clipsMissing=_COUNT,
+    clipsFailed=_COUNT, bakedInvalidFrames=_COUNT, textures=_COUNT,
+    missing={"type": "array", "items": {"type": "object"}},
+    clipIssues={"type": "array", "items": {"type": "object"}},
 )
 
 # input files == exported + skipped + failed, so nothing is silently dropped.

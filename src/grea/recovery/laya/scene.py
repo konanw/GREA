@@ -134,7 +134,8 @@ def _add_animation(builder, clip):
     samplers, channels = [], []
     for channel in clip.get("channels") or []:
         path = channel["path"]
-        times = builder.accessor(channel["times"], "SCALAR", FLOAT)
+        # glTF requires an animation sampler's input (time) accessor to carry min/max.
+        times = builder.accessor(channel["times"], "SCALAR", FLOAT, minmax=True)
         values = builder.accessor(channel["values"], _PATH_TYPE[path], FLOAT)
         samplers.append({"input": times, "output": values, "interpolation": "LINEAR"})
         channels.append(

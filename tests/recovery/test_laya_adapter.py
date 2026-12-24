@@ -116,6 +116,38 @@ def build_lani(node_name="Hips", *, keys_weighted=(True, False), values=((0.0, 0
     return header + content + strings_blob
 
 
+def build_offset_lani(renderer_name, x_values, y_values, *, fps=1, duration=1.0):
+    """A baked clip: two scalar channels ``simpleAnimatorOffset.x/.y`` on the renderer.
+
+    Each per-frame value locates that frame inside the baked texture; there is no
+    skeletal channel (SimpleSkinnedMeshRenderer stores the motion in the texture).
+    """
+    version = "LAYAANIMATION:WEIGHT_05"
+    strings = ["ANIMATIONS", "bake", renderer_name, "simpleAnimatorOffset", "x", "y"]
+    idx = {s: i for i, s in enumerate(strings)}
+    times = [0.0, duration]
+    content = struct.pack("<H", idx["ANIMATIONS"])
+    content += struct.pack("<H", len(times)) + b"".join(struct.pack("<f", t) for t in times)
+    content += struct.pack("<H", idx["bake"]) + struct.pack("<fbhh", duration, 0, fps, 2)
+    for axis, values in (("x", x_values), ("y", y_values)):
+        ch = b"\x00\x00\x00" + struct.pack("<B", 0)                   # prelude + scalar track type
+        ch += struct.pack("<H", 1) + struct.pack("<H", idx[renderer_name])        # path
+        ch += struct.pack("<H", idx[renderer_name])                               # owner
+        ch += struct.pack("<H", 2) + struct.pack("<H", idx["simpleAnimatorOffset"]) + struct.pack("<H", idx[axis])
+        ch += struct.pack("<H", len(times))                                       # key count
+        for key in range(len(times)):
+            ch += struct.pack("<H", key) + struct.pack("<3f", 0.0, 0.0, values[key])
+            ch += struct.pack("<B", 0)                                            # unweighted
+        content += ch
+    strings_blob = b"".join(_rstr(s) for s in strings)
+    header = _rstr(version)
+    data_offset = len(header) + 16
+    header += struct.pack("<I", data_offset) + struct.pack("<I", len(content) + len(strings_blob))
+    header += struct.pack("<H", 0) + struct.pack("<I", len(content)) + struct.pack("<H", len(strings))
+    assert len(header) == data_offset
+    return header + content + strings_blob
+
+
 def build_float_ktx(matrices, internal_format=0x8814):
     """A float KTX storing each 4x4 matrix as four RGBA columns (one frame)."""
     pixels = []
@@ -460,14 +492,19 @@ class AnimationTests(unittest.TestCase):
 
 
 class BakedAnimationTests(unittest.TestCase):
-    def test_round_trips_a_known_transform(self):
+    def test_round_trips_through_a_non_identity_inverse_bind(self):
+        # The joint transform is textureMatrix x inverse(inverseBind); the stored
+        # inverse-bind is column-major. A rotated, translated (non-identity) bind is
+        # what exposes a missing transpose or a wrong matrix order.
         translation = (1.0, 2.0, 3.0)
         rotation = linalg.euler_zxy_to_quat((0.0, 90.0, 0.0))
-        scale = (1.0, 1.0, 1.0)
-        stored = linalg.compose(translation, rotation, scale)
-        ktx = build_float_ktx([stored])
-        identity = linalg.compose((0, 0, 0), (0, 0, 0, 1), (1, 1, 1))
-        clip, invalid = baked_animation(ktx, inverse_bind=[identity], joints=[0], frames=[(0.0, 0)])
+        joint_matrix = linalg.compose(translation, rotation, (1.0, 1.0, 1.0))
+        inverse_bind_row = linalg.compose((2.0, -1.0, 0.5), linalg.euler_zxy_to_quat((30.0, 0.0, 0.0)), (1, 1, 1))
+        stored_column_major = linalg.mat4_transpose(inverse_bind_row)
+        texture_matrix = linalg.mat4_mul(joint_matrix, inverse_bind_row)
+
+        ktx = build_float_ktx([texture_matrix])
+        clip, invalid = baked_animation(ktx, inverse_bind=[stored_column_major], joints=[0], frames=[(0.0, 0)])
         self.assertEqual(invalid, 0)
         recovered = {channel["path"]: channel["values"][0] for channel in clip["channels"]}
         for got, want in zip(recovered["translation"], translation):
@@ -531,15 +568,15 @@ class CharacterExportTests(unittest.TestCase):
              "props": {"textures": [{"name": "u_AlbedoTexture", "path": "tex.png"}], "renderQueue": 2000}}))
         (root / "clip.lani").write_bytes(build_lani("Hips"))
         (root / "char.lh").write_text(json.dumps({"version": "LAYAHIERARCHY:12", "data": {
-            "_$id": "root", "name": "Character", "_$child": [
+            "_$id": "root", "name": "Character",
+            "_$comp": [{"_$type": "Animator", "controllerLayers": [{"states": [
+                {"name": "idle", "clip": {"_$uuid": "clip.lani"}, "_isLooping": True}]}]}],
+            "_$child": [
                 {"_$id": "hips", "name": "Hips", "_$child": [{"_$id": "spine", "name": "Spine"}]},
                 {"_$id": "meshnode", "name": "Mesh", "_$comp": [
                     {"_$type": "MeshFilter", "sharedMesh": {"_$uuid": "mesh.lm"}},
                     {"_$type": "SkinnedMeshRenderer", "sharedMaterials": [{"_$uuid": "mat.lmat"}],
                      "_bones": [{"_$ref": "hips"}, {"_$ref": "spine"}]}]},
-                {"_$id": "animnode", "name": "Anim", "_$comp": [
-                    {"_$type": "Animator", "controllerLayers": [{"states": [
-                        {"name": "idle", "clip": {"_$uuid": "clip.lani"}, "_isLooping": True}]}]}]},
             ]}}))
 
     def test_prefab_becomes_a_skinned_textured_animated_glb(self):
@@ -588,6 +625,75 @@ class CharacterExportTests(unittest.TestCase):
             self.assertEqual(document["reconciliation"]["skipped"], 1)
             self.assertTrue(document["reconciliation"]["balanced"])
             self.assertEqual(document["skipped"][0]["source"], "tex.ktx")
+
+    def _baked_cache(self, root):
+        root.mkdir(parents=True)
+        blend_indices = [(0, 1, 0, 0), (1, 0, 0, 0), (0, 0, 0, 0), (1, 0, 0, 0)]
+        blend_weights = [(0.5, 0.5, 0, 0), (1.0, 0, 0, 0), (1.0, 0, 0, 0), (1.0, 0, 0, 0)]
+        # Baked meshes carry global bone indices and a [1,2,3] placeholder submesh map.
+        (root / "mesh.lm").write_bytes(build_skinned_lm(
+            bones=("Bone0", "Bone1"), bone_map=[1, 2, 3],
+            blend_indices=blend_indices, blend_weights=blend_weights))
+        # Two frames x two bones; frame 1 sits at pixel offset 8 (= bones*4).
+        identity = linalg.compose((0, 0, 0), (0, 0, 0, 1), (1, 1, 1))
+        frame0 = [identity, identity]
+        frame1 = [linalg.compose((3.0, 0.0, 0.0), (0, 0, 0, 1), (1, 1, 1)),
+                  linalg.compose((0.0, 4.0, 0.0), (0, 0, 0, 1), (1, 1, 1))]
+        (root / "bake.ktx").write_bytes(build_float_ktx(frame0 + frame1))
+        (root / "clip.lani").write_bytes(build_offset_lani("Mesh", [0.0, 8.0], [0.0, 0.0], fps=1, duration=1.0))
+        (root / "char.lh").write_text(json.dumps({"version": "LAYAHIERARCHY:12", "data": {
+            "_$id": "root", "name": "Fighter",
+            "_$comp": [{"_$type": "Animator", "controllerLayers": [{"states": [
+                {"name": "attack", "clip": {"_$uuid": "clip.lani"}, "_isLooping": False}]}]}],
+            "_$child": [
+                {"_$id": "meshnode", "name": "Mesh", "_$comp": [
+                    {"_$type": "MeshFilter", "sharedMesh": {"_$uuid": "mesh.lm"}},
+                    {"_$type": "SimpleSkinnedMeshRenderer", "sharedMaterials": [],
+                     "simpleAnimatorTexture": {"_$uuid": "bake.ktx"}}]},
+            ]}}))
+
+    def test_baked_prefab_recovers_skin_and_texture_animation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "cache"
+            self._baked_cache(root)
+            output = Path(tmp) / "out"
+            output.mkdir()
+            document = export(root, output)
+
+            Draft202012Validator(EXPORT_DOCUMENT).validate(document)
+            char = document["characters"][0]
+            self.assertEqual((char["baked"], char["skinned"]), (1, 1))
+            self.assertEqual(char["clips"], 1)             # the baked clip produced channels
+            self.assertEqual(char["clipsWithoutChannels"], 0)
+            self.assertEqual(char["bakedInvalidFrames"], 0)
+
+            glb = next((output / "characters").glob("*.glb")).read_bytes()
+            json_len = struct.unpack_from("<I", glb, 12)[0]
+            gltf = json.loads(glb[20:20 + json_len])
+            self.assertIn("skins", gltf)
+            self.assertIn("animations", gltf)
+            # Two synthesised joints, each with translation/rotation/scale channels.
+            channels = gltf["animations"][0]["channels"]
+            self.assertGreaterEqual(len(channels), 6)
+            self.assertTrue(any(c["target"]["path"] == "translation" for c in channels))
+            # glTF requires animation input (time) accessors to carry min/max.
+            for sampler in gltf["animations"][0]["samplers"]:
+                self.assertIn("max", gltf["accessors"][sampler["input"]])
+                self.assertIn("min", gltf["accessors"][sampler["input"]])
+
+            # Recover bone0's translation from the glb and check frame 1 == (3, 0, 0).
+            body = 20 + json_len + 8
+            translations = [c for c in channels if c["target"]["path"] == "translation"]
+            found = False
+            for channel in translations:
+                sampler = gltf["animations"][0]["samplers"][channel["sampler"]]
+                accessor = gltf["accessors"][sampler["output"]]
+                view = gltf["bufferViews"][accessor["bufferView"]]
+                at = body + view.get("byteOffset", 0)
+                frame1 = struct.unpack_from("<3f", glb, at + 1 * 12)
+                if all(abs(a - b) < 1e-4 for a, b in zip(frame1, (3.0, 0.0, 0.0))):
+                    found = True
+            self.assertTrue(found, "bone0 frame-1 translation (3,0,0) not recovered")
 
     def test_float_ktx_is_kept_not_skipped(self):
         with tempfile.TemporaryDirectory() as tmp:

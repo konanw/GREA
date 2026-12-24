@@ -157,7 +157,12 @@ def export(source, output):
         "failed": len(failures),
         "balanced": accounted == len(files),
     }
-    status = "ok" if reconciliation["balanced"] and not failures and not unsupported else "partial"
+    clip_issues = any(
+        character[key] for character in characters
+        for key in ("clipsWithoutChannels", "clipsMissing", "clipsFailed")
+    )
+    status = ("ok" if reconciliation["balanced"] and not failures and not unsupported
+              and not character_failures and not clip_issues else "partial")
     return {
         "schemaVersion": SCHEMA_VERSION,
         "contract": CONTRACT,
