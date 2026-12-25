@@ -15,7 +15,10 @@
     "failures",
     "skippedFiles",
     "meshes",
-    "unresolvedMeshes"
+    "unresolvedMeshes",
+    "textures",
+    "failedTextures",
+    "ambiguousFiles"
   ],
   "additionalProperties": false,
   "properties": {
@@ -195,7 +198,12 @@
           "vertices",
           "bones",
           "matchedBones",
-          "attached"
+          "attached",
+          "reason",
+          "meshSource",
+          "materialSource",
+          "variants",
+          "submeshes"
         ],
         "additionalProperties": false,
         "properties": {
@@ -219,6 +227,125 @@
           },
           "attached": {
             "type": "boolean"
+          },
+          "reason": {
+            "enum": [
+              null,
+              "unused",
+              "otherSkeleton",
+              "failed"
+            ]
+          },
+          "meshSource": {
+            "type": "string"
+          },
+          "materialSource": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "variants": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "submeshes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "material",
+                "materialSource",
+                "property",
+                "texture",
+                "textureSource",
+                "alphaMode",
+                "tiling",
+                "tint",
+                "reason",
+                "detail"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "material": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "materialSource": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "property": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "texture": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "textureSource": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "alphaMode": {
+                  "enum": [
+                    "OPAQUE",
+                    "MASK",
+                    "BLEND",
+                    null
+                  ]
+                },
+                "tiling": {
+                  "type": [
+                    "array",
+                    "null"
+                  ],
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 4,
+                  "maxItems": 4
+                },
+                "tint": {
+                  "type": [
+                    "array",
+                    "null"
+                  ],
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 4,
+                  "maxItems": 4
+                },
+                "reason": {
+                  "enum": [
+                    null,
+                    "noRenderer",
+                    "emptyMaterial",
+                    "noMainTexture",
+                    "missingReference",
+                    "materialFailed",
+                    "textureFailed"
+                  ]
+                },
+                "detail": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
           }
         }
       }
@@ -238,6 +365,91 @@
           },
           "reason": {
             "type": "string"
+          }
+        }
+      }
+    },
+    "textures": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "file",
+          "name",
+          "source",
+          "width",
+          "height",
+          "format"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "format": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "failedTextures": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "source",
+          "name",
+          "reason"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "ambiguousFiles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "file",
+          "chosen",
+          "bundles"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "chosen": {
+            "type": "string"
+          },
+          "bundles": {
+            "type": "integer",
+            "minimum": 0
           }
         }
       }

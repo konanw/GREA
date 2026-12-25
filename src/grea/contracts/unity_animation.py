@@ -29,11 +29,31 @@ _FAILURE = closed(["source", "name", "reason"], source=_TEXT, name=_TEXT_OR_NULL
 # A file that is no readable UnityFS bundle despite its extension, or whose UnityFS header records another size
 # than the file has; listed so it is not mistaken for exported. A valid Tuanjie prefix is read, never listed.
 _SKIPPED = closed(["source", "reason"], source=_TEXT, reason=_TEXT)
-# One skinned mesh considered for attachment. ``attached`` is false for a mesh dropped as a different character's
-# (its bones matched the rig in too few cases, see ``matchedBones``) or one listed in unresolvedMeshes as unusable.
-_MESH = closed(["source", "name", "vertices", "bones", "matchedBones", "attached"],
+# One skinned mesh considered for attachment. ``reason`` says why it was not attached: ``unused``, nothing in the package
+# draws it and the package draws another one; ``otherSkeleton``, its bones matched the rig in too few cases, see
+# ``matchedBones``; ``failed``, it is listed in unresolvedMeshes.
+# ``meshSource`` is the bundle the mesh is in. ``materialSource`` is the bundle its renderer is in: with ``variants``
+# above 0 the package had no renderer for the mesh, and that many bundles of the directory offered one.
+_NUMBERS = {"type": ["array", "null"], "items": _NUMBER, "minItems": 4, "maxItems": 4}
+# One sub-mesh of an attached mesh. Either ``texture`` (a path below the output directory) or ``reason`` is set.
+# ``tiling`` is Unity's scale x, scale y, offset x, offset y. ``tint`` is a colour of the material that is not applied.
+_SUBMESH = closed(
+    ["material", "materialSource", "property", "texture", "textureSource", "alphaMode", "tiling", "tint", "reason", "detail"],
+    material=_TEXT_OR_NULL, materialSource=_TEXT_OR_NULL, property=_TEXT_OR_NULL, texture=_TEXT_OR_NULL,
+    textureSource=_TEXT_OR_NULL, alphaMode={"enum": ["OPAQUE", "MASK", "BLEND", None]}, tiling=_NUMBERS, tint=_NUMBERS,
+    reason={"enum": [None, "noRenderer", "emptyMaterial", "noMainTexture", "missingReference", "materialFailed",
+                     "textureFailed"]},
+    detail=_TEXT_OR_NULL)
+_MESH = closed(["source", "name", "vertices", "bones", "matchedBones", "attached", "reason", "meshSource", "materialSource",
+                "variants", "submeshes"],
                source=_TEXT, name=_TEXT, vertices=_COUNT, bones=_COUNT, matchedBones=_COUNT,
-               attached={"type": "boolean"})
+               attached={"type": "boolean"}, reason={"enum": [None, "unused", "otherSkeleton", "failed"]}, meshSource=_TEXT, materialSource=_TEXT_OR_NULL, variants=_COUNT,
+               submeshes=_rows(_SUBMESH))
+_TEXTURE = closed(["file", "name", "source", "width", "height", "format"],
+                  file=_TEXT, name=_TEXT, source=_TEXT, width=_COUNT, height=_COUNT, format=_COUNT)
+_FAILED_TEXTURE = closed(["source", "name", "reason"], source=_TEXT, name=_TEXT, reason=_TEXT)
+# A serialized file that several bundles hold: references to it were followed into ``chosen``.
+_AMBIGUOUS_FILE = closed(["file", "chosen", "bundles"], file=_TEXT, chosen=_TEXT, bundles=_COUNT)
 # A mesh that could not be read or used -- most often one in a bundle that was not alongside; the animation exports.
 _UNRESOLVED_MESH = closed(["source", "reason"], source=_TEXT, reason=_TEXT)
 
@@ -43,7 +63,7 @@ REPORT_DOCUMENT = {
     **closed(
         ["schemaVersion", "contract", "status", "counts", "animations", "packagesWithoutSkeleton",
          "ambiguousSkeleton", "clipsWithoutChannels", "quaternionDeviation", "failures", "skippedFiles",
-         "meshes", "unresolvedMeshes"],
+         "meshes", "unresolvedMeshes", "textures", "failedTextures", "ambiguousFiles"],
         schemaVersion={"const": SCHEMA_VERSION},
         contract={"const": CONTRACT},
         status={"enum": ["ok", "partial"]},
@@ -57,6 +77,9 @@ REPORT_DOCUMENT = {
         skippedFiles=_rows(_SKIPPED),
         meshes=_rows(_MESH),
         unresolvedMeshes=_rows(_UNRESOLVED_MESH),
+        textures=_rows(_TEXTURE),
+        failedTextures=_rows(_FAILED_TEXTURE),
+        ambiguousFiles=_rows(_AMBIGUOUS_FILE),
     ),
 }
 

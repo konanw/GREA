@@ -15,6 +15,7 @@ ARRAY_BUFFER = 34962
 ELEMENT_ARRAY_BUFFER = 34963
 
 _COMPONENTS = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
+TEXTURE_TRANSFORM = "KHR_texture_transform"
 _GLB_MAGIC = b"glTF"
 _GLB_JSON = 0x4E4F534A
 _GLB_BIN = 0x004E4942
@@ -92,10 +93,14 @@ class GlbBuilder:
         self._doc["nodes"][parent].setdefault("children", []).append(child)
 
     def material(self, spec):
-        """spec = (name, image_uri_or_None, alpha_mode_or_None); returns a material index."""
+        """spec = (name, image_uri_or_None, alpha_mode_or_None[, texture_transform_or_None]); returns a material index.
+
+        ``texture_transform`` is ``(offset_u, offset_v, scale_u, scale_v)`` in glTF texture space. It belongs to the
+        material, not to the mesh, because parts of one mesh share their UVs and may be tiled differently.
+        """
         if spec in self._materials:
             return self._materials[spec]
-        name, uri, alpha = spec
+        name, uri, alpha, transform = (*spec, None)[:4]
         material = {
             "name": name,
             "doubleSided": True,
@@ -108,7 +113,10 @@ class GlbBuilder:
                 self._doc.setdefault("images", []).append({"uri": uri})
                 self._doc.setdefault("textures", []).append({"source": len(self._doc["images"]) - 1})
                 self._images[uri] = len(self._doc["textures"]) - 1
-            material["pbrMetallicRoughness"]["baseColorTexture"] = {"index": self._images[uri]}
+            texture = material["pbrMetallicRoughness"]["baseColorTexture"] = {"index": self._images[uri]}
+            if transform:
+                texture["extensions"] = {TEXTURE_TRANSFORM: {"offset": list(transform[:2]), "scale": list(transform[2:])}}
+                self._doc["extensionsUsed"] = [TEXTURE_TRANSFORM]
         self._doc.setdefault("materials", []).append(material)
         index = len(self._doc["materials"]) - 1
         self._materials[spec] = index

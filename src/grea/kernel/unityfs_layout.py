@@ -2,7 +2,8 @@
 
 Format 9 (Unity 6.7) changed the container alone: every block names its place in the file and starts on a 16-byte
 boundary. ``to_format_8`` keeps the blocks, their compression and what they hold, so it moves bytes and decodes none.
-``repack`` also lets the caller replace the files inside, and writes them uncompressed.
+``repack`` also lets the caller replace the files inside, and writes them uncompressed. ``file_names`` lists the files
+inside a container of any known format.
 The input is untrusted: every count, size and offset is checked against the file before it is used, anything that was not
 seen in files made by Unity is refused, and nothing is guessed. No Unity library is needed; the caller brings the LZ4
 decoder for the block table.
@@ -16,7 +17,7 @@ OLD, NEW = 8, 9
 TABLE_BYTES = 64 * 1024**2  # block tables are a few KiB; this bounds what a false size can ask for
 CONTENT_BYTES = 8 * 1024**3
 BLOCK_BYTES = 1024**3  # of one uncompressed block that repack writes; the size field has 32 bits
-COMPRESSION, COMBINED, PADDED = 0x3F, 0x40, 0x200
+COMPRESSION, COMBINED, AT_END, PADDED = 0x3F, 0x40, 0x80, 0x200
 NONE, LZMA, LZ4, LZ4HC = range(4)
 HEADER = struct.Struct(">qIII")
 OLD_BLOCK, BLOCK, NODE = struct.Struct(">IIH"), struct.Struct(">IIHq"), struct.Struct(">qqI")
@@ -159,6 +160,53 @@ def repack(raw, lz4, lzma, convert):
     head = raw[:8] + struct.pack(">I", OLD) + raw[12:found.start]
     head += HEADER.pack(data + len(body), len(table), len(table), COMBINED | PADDED)
     return b"".join((head.ljust(start, b"\0"), table.ljust(data - start, b"\0"), body))
+
+
+def file_names(stream, start, lz4, lzma):
+    """The names of the files in the container at ``start`` of a seekable stream, for formats 6 to 9.
+
+    Reads the header and the block table and no content, so a whole directory of packages can be indexed quickly.
+    Raises LayoutError for a container it cannot read, an encrypted one for example.
+    """
+    size = stream.seek(0, 2) - start
+    stream.seek(start)
+    head = stream.read(256)
+    _require(head[:8] == SIGNATURE and len(head) >= 12, "not a UnityFS container")
+    number = struct.unpack_from(">I", head, 8)[0]
+    _require(6 <= number <= NEW, f"not a known UnityFS format: {number}")
+    _, at = _string(head, 12, 64)
+    _, at = _string(head, at, 64)
+    _require(at + HEADER.size <= len(head), "the header is cut off")
+    recorded, packed, unpacked, flags = HEADER.unpack_from(head, at)
+    at += HEADER.size
+    _require(recorded == size, "the recorded size is not the size of the file")
+    _require(0 < unpacked <= TABLE_BYTES and 0 < packed <= size - at, "the block table does not fit")
+    if flags & AT_END:
+        places = [size - packed]
+    else:  # format 6 of some 2019.4 versions is aligned as well, and does not say so
+        places = [_aligned(at)] if number > 6 else [at, _aligned(at)]
+    for place in places:
+        stream.seek(start + place)
+        try:
+            return _table_names(stream.read(packed), unpacked, flags & COMPRESSION, BLOCK if number == NEW else OLD_BLOCK, lz4, lzma)
+        except LayoutError as error:
+            failure = error
+    raise failure
+
+
+def _table_names(table, unpacked, kind, block, lz4, lzma):
+    _require(kind <= LZ4HC, "unknown compression of the block table")
+    if kind != NONE:
+        try:
+            table = lzma(table) if kind == LZMA else lz4(table, unpacked)
+        except Exception as error:  # whatever the caller's decoder raises for damaged data
+            raise LayoutError("the block table cannot be decoded") from error
+    _require(len(table) == unpacked and len(table) >= 24, "the block table has another length than recorded")
+    count = struct.unpack_from(">i", table, 16)[0]
+    _require(0 < count <= (len(table) - 24) // block.size, "the number of blocks does not fit the table")
+    at = 20 + count * block.size
+    content = sum(row[0] for row in block.iter_unpack(table[20:at]))
+    return [name for name, _, _ in _nodes(table, at, content)]
 
 
 def _node_flags(table, blocks):

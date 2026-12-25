@@ -279,7 +279,9 @@ class MeshAttachmentTests(unittest.TestCase):
             entry = unity_mesh.mesh_entry("m", self.DECODED, [_identity_bindpose(), _identity_bindpose()],
                                           hashes, index, material_slots=[0])
             rows = [dict(source=name, name="m", vertices=3, bones=len(hashes),
-                         matchedBones=sum(1 for h in hashes if h in index), attached=entry is not None)]
+                         matchedBones=sum(1 for h in hashes if h in index), attached=entry is not None,
+                         reason=None if entry else "otherSkeleton", meshSource=name,
+                         materialSource=None, variants=0, submeshes=[])]
             return ([entry] if entry else []), [("mat", None, None)], rows, []
         return provider
 

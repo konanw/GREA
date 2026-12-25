@@ -7,40 +7,13 @@ format and size, and a native decoder that trusts them reads far beyond the few 
 """
 
 import contextlib
-import re
-from urllib.parse import unquote
+
+from grea.kernel.unity_texture_data import key, needed, stub
 
 from .texture_files import ASTC, open_image
 
+__all__ = ["PICTURES", "key", "needed", "safe_decoding", "stub"]
 PICTURES = (ASTC, b"\x89PNG")
-STUB = re.compile(r"(.+\.[0-9a-f]{8})(?:_\d*#+)?")
-# Bytes of one 4x4 block by texture format number; the native decoders do not check the length of their input.
-BLOCKS = {10: 8, 12: 16, 24: 16, 25: 16, 26: 8, 27: 16, 34: 8, 41: 8, 42: 8, 43: 16, 44: 16, 45: 8, 46: 8, 47: 16}
-BITS = {30: 2, 31: 2, 32: 4, 33: 4}  # PVRTC
-
-
-def key(name):
-    """One spelling of a texture file name; the server's names are URL-encoded."""
-    return unquote(name)
-
-
-def stub(data):
-    """The file name a texture holds instead of pixels, or None."""
-    data = bytes(data[:260])
-    if not 10 < len(data) < 258 or data[0] != len(data) - 1:
-        return None
-    try:
-        match = STUB.fullmatch(data[1:].decode("utf-8"))
-    except UnicodeDecodeError:
-        return None
-    return key(match[1]) if match else None
-
-
-def needed(width, height, number):
-    """The fewest bytes a texture of this size and format has, or 0 when its decoder checks for itself."""
-    if number in BLOCKS:
-        return (width + 3) // 4 * ((height + 3) // 4) * BLOCKS[number]
-    return width * height * BITS.get(number, 0) // 8
 
 
 @contextlib.contextmanager
