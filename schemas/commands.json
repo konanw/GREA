@@ -27956,6 +27956,89 @@
     },
     {
       "module": "project",
+      "action": "scene-check",
+      "usage": "usage: grea project scene-check [-h] [--budget FILE] [--project PROJECT] [--platform {Android,iOS,WebGL,MiniGame,Standalone}] [--output OUT]",
+      "description": "Count triangles, draws, materials, texture memory, lights, shadows, effects, transparent things and particles of the 3D scenes and Prefabs of a Unity project, and name what is over the budget and what it comes from.",
+      "parameters": [
+        {
+          "name": "budget",
+          "flags": [
+            "--budget"
+          ],
+          "dest": "budget",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "grea-scene-budget/1 JSON: the project, its scenes, the limits of each platform and problems from before. Default: built-in limits that are only examples"
+        },
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Unity project to read. Default: the one named in the budget"
+        },
+        {
+          "name": "platform",
+          "flags": [
+            "--platform"
+          ],
+          "dest": "platform",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "choices": [
+            "Android",
+            "iOS",
+            "WebGL",
+            "MiniGame",
+            "Standalone"
+          ],
+          "default": null,
+          "help": "Platform whose limits, texture settings and picture settings count. Default: the one named in the budget"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory outside of the project for index.html and scene-check.json; without it the first 200 findings are printed"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Unity is not started and no build is needed. Scenes, Prefabs and materials must be saved as text (Force Text).",
+        "Everything that stands in a scene and is switched on is added up, near and far. What a camera sees at once, layers of transparent things and frame rates are only known in a running game.",
+        "Meshes of Unity, FBX (binary), OBJ and glTF files are counted. Meshes made by code, terrains and other files are listed under notChecked.",
+        "Exit code 0: within the budget, or not more than \"allowed\". 1: something is over the budget, or a scene could not be read. 2 or 3: nothing could be checked."
+      ],
+      "effects": [
+        "The project is only read. index.html shows the pictures from where they are; it holds no copy."
+      ],
+      "nextSteps": [
+        "Every finding names what it comes from; start with the first. The page explains each kind in plain words.",
+        "To start with a project that is over its budget, copy allowedNow of scene-check.json to \"allowed\" of the budget and write down the reasons. Lower the values when canLower names them.",
+        "Put the command among the checks of grea project merge-gate."
+      ]
+    },
+    {
+      "module": "project",
       "action": "shard-unity-plan",
       "usage": "usage: grea project shard-unity-plan [-h] --plan PLAN --output OUT --expected-manifest EXPECTED_MANIFEST [--max-new-chunks MAX_NEW_CHUNKS]",
       "description": "Checkpoint all owned Unity plan inputs in verified chunks",

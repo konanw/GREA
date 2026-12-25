@@ -651,6 +651,22 @@ Then check a recording of the game. A test Player that runs with `GREA_AUDIO_TRA
 
 Open `index.html` in the output directory and listen to each one. The exit code is 1 when there is something to listen to. The command can only point at suspects; whether a sound is pleasant is for a person to decide. See [checking sounds](../../plugin/skills/grea-test/references/声音体检.md) (in Chinese).
 
+## Check the cost of 3D scenes
+
+What makes a 3D game slow is hard to see: shadows, triangles, the number of materials, and the memory that textures take. This command reads the project files without starting Unity and puts the numbers of every scene next to a budget:
+
+```sh
+uv run grea project scene-check --project ./MyUnityProject --platform Android --output outputs/scenes
+```
+
+Open `index.html` in the output directory (the page is in Chinese). For each kind of cost it says what it is, why it makes a phone hot or slow, and what usually helps. Whatever is over the budget is listed with the things it mostly comes from. The built-in budget is only an example. Write your own limits into a file; the format is [`scene-budget.schema.json`](../../schemas/scene-budget.schema.json):
+
+```sh
+uv run grea project scene-check --budget ./MyUnityProject/scene-budget.json --output outputs/scenes-with-budget
+```
+
+Every platform has limits of its own. What was over the budget before goes into `allowed`; it may shrink but not grow. Exit code 1 means that something is over the budget, so the command can be one of the [checks before a merge](#move-a-branch-only-when-every-check-passes). No game runs here, so there are no frame rates, and nothing counts as a result for a phone. See [scene budgets](../../plugin/skills/grea-develop/references/3D场景体检和画面预算.md) (in Chinese) for how to choose the limits.
+
 ## Manage configuration tables
 
 Write a schema that gives the type and range of each field; see [`shop.schema.json`](../../examples/config/shop.schema.json). Then check the data. Errors name the exact position. The sample data contains a wrong price on purpose:
