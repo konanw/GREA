@@ -18,8 +18,8 @@ Unity is left-handed and glTF right-handed: translation X is negated, a rotation
 taken. A sampled rotation's length must stay close to 1; a curve read one slot out of step breaks that, so
 the largest deviation is measured and reported.
 
-This module decodes and converts only; it does not choose a skeleton for an animation-only package, pick a
-preview mesh or group clips into files — those are a caller's concern. ``sample_clip`` and ``read_skeleton``
+This module decodes and converts only; a skeleton for a package without an Avatar comes from ``unity_prefab_rig``, a
+legacy clip is sampled by ``unity_legacy_clip``, and meshes are the caller's concern. ``sample_clip`` and ``read_skeleton``
 take plain type-tree dicts so they can be exercised without a resource package. No third-party math library
 is used. The low-level curve stores and the binding widths are shared with ``unity_merged_curves``, which
 reads the same clips for a different purpose (rebuilding merged material curves as key frames).
@@ -32,6 +32,7 @@ from bisect import bisect_right
 from pathlib import Path
 
 from grea.recovery.scene3d import build_glb
+from grea.recovery.unity.unity_legacy_clip import sample_legacy_clip
 from grea.recovery.unity.unity_merged_curves import TRANSFORM_WIDTH
 
 SCHEMA_VERSION = 1
@@ -41,6 +42,7 @@ _UNSAFE = re.compile(r'[\\:*?"<>|\x00-\x1f]')
 # Transform binding attributes: 1 position, 2 rotation (quaternion), 3 scale, 4 euler angles (degrees).
 POSITION, ROTATION, SCALE, EULER = 1, 2, 3, 4
 TRANSFORM_TYPE = 4  # genericBindings.typeID of a Transform binding
+LOOP = 2            # WrapMode of a legacy clip
 BOUNDARY = 1e30     # the first and last streamed frames sit at +-infinity and only hold boundary values
 
 
@@ -371,7 +373,13 @@ def build_document(name, skeleton, clips, *, fps=None):
 
 def _add_clip(clip, index, rest, fps):
     """One clip to ``(animation_or_None, row)``; ``animation`` is None when no channel leaves the rest pose."""
-    sampled = sample_clip(clip, fps=fps)
+    if clip.get("m_Legacy"):
+        try:
+            sampled = sample_legacy_clip(clip, _frame_times, euler_to_quat, fps=fps)
+        except (ValueError, KeyError) as error:
+            raise AnimationError("legacy curves: %s" % error) from error
+    else:
+        sampled = sample_clip(clip, fps=fps)
     times = sampled["times"]
     channels, moving, unbound = [], 0, 0
     for node_hash, slots in sampled["transforms"].items():
@@ -399,7 +407,7 @@ def _add_clip(clip, index, rest, fps):
                 channel_times, channel_values = times, [tuple(frame) for frame in frames]
             channels.append(dict(node=index[node_hash], path=path, times=channel_times, values=channel_values))
     seconds = round(times[-1], 3) if times else 0.0
-    loop = bool(clip["m_MuscleClip"].get("m_LoopTime"))
+    loop = clip.get("m_WrapMode") == LOOP if clip.get("m_Legacy") else bool(clip["m_MuscleClip"].get("m_LoopTime"))
     animation = (dict(name=clip.get("m_Name", ""), channels=channels, extras=dict(seconds=seconds, loop=loop))
                  if channels else None)
     row = dict(name=clip.get("m_Name", ""), seconds=seconds, fps=clip.get("m_SampleRate"), loop=loop,
@@ -420,7 +428,47 @@ def _safe(relative):
     return _UNSAFE.sub("_", relative)
 
 
-def export_bundles(sources, output, *, skeleton=None, fps=None, mesh_provider=None):
+def _write(target, name, rig, clips, fps, mesh_provider):
+    """Write one rig with its clips and meshes; ``(clip rows, mesh rows, unresolved rows)``."""
+    rig_nodes = build_skeleton(name, rig)
+    meshes, materials, mesh_rows, unresolved_rows = ([], [], [], [])
+    if mesh_provider is not None:
+        try:
+            meshes, materials, mesh_rows, unresolved_rows = mesh_provider(rig_nodes["index"])
+        except Exception as error:  # noqa: BLE001 - the animation is exported without its meshes
+            unresolved_rows = [dict(source=name, reason="%s: %s" % (type(error).__name__, error))]
+    clip_animations, rows = build_animations(clips, rig_nodes["index"], rig_nodes["rest"], fps=fps)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        data = _Document(name, rig_nodes, clip_animations, meshes, materials).glb()
+    except Exception as error:  # noqa: BLE001 - a mesh the writer refuses must not cost the animation
+        if not meshes:
+            raise
+        data = _Document(name, rig_nodes, clip_animations).glb()
+        mesh_rows = [dict(row, attached=False, reason="failed") if row["attached"] else row for row in mesh_rows]
+        unresolved_rows = [*unresolved_rows, dict(
+            source=name, reason="meshes left off: %s: %s" % (type(error).__name__, error))]
+    target.write_bytes(data)
+    return rows, mesh_rows, unresolved_rows
+
+
+def _file_name(name, rig_name, number):
+    """``<package>.glb`` for the first rig of a package, ``<package>~<rig>.glb`` for the others."""
+    return name if not number else "%s~%s" % (name, rig_name.replace("/", "_") or number + 1)
+
+
+def _fitting(rigs, clip):
+    """The position of the skeleton that has most of a clip's nodes, or None when none was made for it."""
+    from grea.recovery.unity.unity_prefab_rig import clip_nodes, fits
+
+    nodes = clip_nodes(clip)[0]
+    held = [len(nodes & {bone["hash"] for bone in rig}) for rig in rigs]
+    best = max(range(len(rigs)), key=lambda i: (held[i], -i), default=None)
+    # A clip that moves one node, or none, fits a skeleton that has it: there is nothing more to go by.
+    return best if rigs and (fits(len(nodes), held[best]) or held[best] == len(nodes)) else None
+
+
+def export_bundles(sources, output, *, skeleton=None, fps=None, mesh_provider=None, rig_finder=None):
     """Export skeletal animation from already-read bundles to glTF-binary, and return a report.
 
     ``sources`` is ``[(name, objects)]`` and ``objects`` is ``[(type name, type tree)]`` for one bundle;
@@ -434,13 +482,17 @@ def export_bundles(sources, output, *, skeleton=None, fps=None, mesh_provider=No
     built -- ``index`` maps each bone's path hash to its node -- and returns ``(mesh_entries, materials,
     mesh_rows, unresolved_rows)``: the skinned meshes to attach to that package's glTF (resolved against the
     rig through ``index``), their materials, one report row per considered mesh and one per mesh that could
-    not be read. Choosing a skeleton for an animation-only package by similarity and grouping clips into
-    files are deliberately left to the caller.
+    not be read. Bringing the clips of several packages into one file is left to the caller.
+
+    ``rig_finder``, when given, is asked for a rig when a package holds clips but no Avatar, several of them, or one
+    that was not made for the clips. ``rig_finder(name)`` returns
+    ``(groups, clips without a rig)`` as ``unity_prefab_rig.PrefabRigs.assign`` does; each group becomes one file, and its rig
+    is handed to ``mesh_provider`` as a third argument.
     """
     output = Path(output)
     external = first_skeleton(skeleton) if skeleton else None
     animations, failures, no_channels, deviations = [], [], [], []
-    without_skeleton, ambiguous, files = [], [], 0
+    without_skeleton, ambiguous, files, prefab_rigs = [], [], 0, []
     mesh_rows_all, unresolved_all, meshes_attached = [], [], 0
     clips_found = clips_exported = 0
 
@@ -451,55 +503,65 @@ def export_bundles(sources, output, *, skeleton=None, fps=None, mesh_provider=No
         clips_found += len(clips)
         # One malformed package must not abort the whole run: record it as a failure, leave the found count
         # standing (so the status falls to "partial"), and move on to the next package.
+        jobs = []  # (file name below output, skeleton, clips, rig of a prefab or None)
         try:
-            rig = external
-            if rig is None:
-                avatars = [tree for type_name, tree in objects if type_name == "Avatar"]
-                if len(avatars) == 1:
-                    rig = read_skeleton(avatars[0])
-                elif not avatars:
-                    without_skeleton.append(dict(source=name, clips=[c.get("m_Name", "") for c in clips]))
-                    continue
-                else:
-                    ambiguous.append(name)
-                    rig = read_skeleton(avatars[0])
-            rig_nodes = build_skeleton(name, rig)
-            meshes, materials, mesh_rows, unresolved_rows = ([], [], [], [])
-            if mesh_provider is not None:
-                try:
-                    meshes, materials, mesh_rows, unresolved_rows = mesh_provider(name, rig_nodes["index"])
-                except Exception as error:  # noqa: BLE001 - the animation is exported without its meshes
-                    unresolved_rows = [dict(source=name, reason="%s: %s" % (type(error).__name__, error))]
-            clip_animations, rows = build_animations(clips, rig_nodes["index"], rig_nodes["rest"], fps=fps)
-            target = output / (_safe(name) + ".glb")
-            target.parent.mkdir(parents=True, exist_ok=True)
-            try:
-                data = _Document(name, rig_nodes, clip_animations, meshes, materials).glb()
-            except Exception as error:  # noqa: BLE001 - a mesh the writer refuses must not cost the animation
-                if not meshes:
-                    raise
-                data = _Document(name, rig_nodes, clip_animations).glb()
-                mesh_rows = [dict(row, attached=False, reason="failed") if row["attached"] else row for row in mesh_rows]
-                unresolved_rows = [*unresolved_rows, dict(
-                    source=name, reason="meshes left off: %s: %s" % (type(error).__name__, error))]
-            target.write_bytes(data)
+            avatars = [tree for type_name, tree in objects if type_name == "Avatar"] if external is None else []
+            if external is not None:
+                jobs.append((name, external, clips, None))
+            else:
+                rigs = [read_skeleton(avatar) for avatar in avatars]
+                fitting = [_fitting(rigs, clip) for clip in clips] if rig_finder else [0] * len(clips)
+                if rigs and (len(rigs) == 1 or not rig_finder) and None not in fitting:
+                    if len(rigs) > 1:
+                        ambiguous.append(name)
+                    jobs.append((name, rigs[0], clips, None))
+                    groups, left = [], []
+                else:  # no Avatar, or not one that is clearly the clips': the prefabs know better
+                    groups, left = rig_finder(name) if rig_finder else ([], clips)
+                taken = set()
+                for group in groups:
+                    file = _file_name(name, group["rig"]["name"], len(jobs))
+                    while file.lower() in taken:
+                        file += "_"
+                    taken.add(file.lower())
+                    jobs.append((file, group["rig"]["bones"], group["clips"], group["rig"]))
+                    prefab_rigs.append(dict(source=name, file=_safe(file) + ".glb", rigSource=group["rig"]["source"],
+                                            rig=group["rig"]["name"], clips=len(group["clips"]),
+                                            referenced=group["referenced"], candidates=group["candidates"]))
+                if left and rigs:  # clips no prefab fits stay with the Avatar that has their nodes, or else with the first
+                    if len(rigs) > 1:
+                        ambiguous.append(name)
+                    places = {id(clip): place or 0 for clip, place in zip(clips, fitting, strict=True)}
+                    for place in sorted({places[id(clip)] for clip in left}):
+                        file = name if not jobs else "%s~avatar%d" % (name, place + 1)
+                        jobs.append((file, rigs[place], [clip for clip in left if places[id(clip)] == place], None))
+                elif left:
+                    without_skeleton.append(dict(source=name, clips=[clip.get("m_Name", "") for clip in left]))
         except Exception as error:  # noqa: BLE001 - a bad package is a reported outcome, not a crash
             failures.append(dict(source=name, name=None, reason="%s: %s" % (type(error).__name__, error)))
             continue
-        files += 1
-        clips_exported += len(rows)
-        mesh_rows_all.extend(mesh_rows)
-        unresolved_all.extend(unresolved_rows)
-        meshes_attached += sum(1 for row in mesh_rows if row.get("attached"))
-        for row in rows:
-            row["source"] = name
-            animations.append(row)
-            if row.get("error"):
-                failures.append(dict(source=name, name=row["name"], reason=row["error"]))
-            elif not row["channels"]:
-                no_channels.append(name + ":" + row["name"])
-            if row.get("quaternionDeviation", 0) > 0.01:
-                deviations.append("%s:%s %s" % (name, row["name"], row["quaternionDeviation"]))
+        for file, bones, chosen, prefab in jobs:
+            provider = mesh_provider and (lambda index, file=file, prefab=prefab: (
+                mesh_provider(name, index) if file == name and prefab is None else mesh_provider(name, index, prefab, file)))
+            try:
+                rows, mesh_rows, unresolved_rows = _write(output / (_safe(file) + ".glb"), file, bones, chosen, fps, provider)
+            except Exception as error:  # noqa: BLE001
+                failures.append(dict(source=name, name=None, reason="%s: %s" % (type(error).__name__, error)))
+                continue
+            files += 1
+            clips_exported += len(rows)
+            mesh_rows_all.extend(mesh_rows)
+            unresolved_all.extend(unresolved_rows)
+            meshes_attached += sum(1 for row in mesh_rows if row.get("attached"))
+            for row in rows:
+                row["source"] = name
+                animations.append(row)
+                if row.get("error"):
+                    failures.append(dict(source=name, name=row["name"], reason=row["error"]))
+                elif not row["channels"]:
+                    no_channels.append(name + ":" + row["name"])
+                if row.get("quaternionDeviation", 0) > 0.01:
+                    deviations.append("%s:%s %s" % (name, row["name"], row["quaternionDeviation"]))
 
     status = "ok" if clips_found == clips_exported and not failures and not unresolved_all else "partial"
     return dict(
@@ -509,6 +571,7 @@ def export_bundles(sources, output, *, skeleton=None, fps=None, mesh_provider=No
                     meshesFound=len(mesh_rows_all), meshesAttached=meshes_attached),
         animations=animations,
         packagesWithoutSkeleton=without_skeleton,
+        prefabRigs=prefab_rigs,
         ambiguousSkeleton=ambiguous,
         clipsWithoutChannels=no_channels,
         quaternionDeviation=deviations,

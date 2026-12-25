@@ -364,6 +364,28 @@ Add one `--dependency-source` for each package it depends on. References to miss
 
 The samples used for checking came from Unity 2021.3, 6000.6 and 6000.7; for 6000.6 and 6000.7 there are only small self-made projects, and the same content reads the same in both versions. In packages without type trees, script fields need a layout from `--unity-schema-manifest`; `[SerializeReference]` fields of 6000.7 cannot be read even then. AssetRipper 2.0.0 cannot read the serialized format of 6000.5 and later, so conversion writes a copy in the older format under `ProviderInput-<index>` in the output folder and gives that copy to AssetRipper. The original package is not changed, and `providerInputs` in `conversion-result.json` lists every copy. When a source uses a format that GREA cannot read, the result reports `UNITY_SOURCE_VERSION_UNSUPPORTED` with the Unity version and file format of the source.
 
+### Export only characters, animations and sounds
+
+To look at the assets or use them as a reference, without a Unity project, export them straight from the bundles. This works with Unity and Tuanjie:
+
+```sh
+uv run grea source export-unity-animation --source ./bundles --output outputs/characters
+uv run grea asset check-glb --source outputs/characters
+uv run grea asset extract-fmod-banks --source ./sounds --output outputs/sounds
+```
+
+The first command writes one `.glb` for each bundle that holds animation, with the skeleton, the animations, the meshes and their main textures. Any glTF viewer opens it. The textures are in `images/`, so keep the output folder together. The skeleton comes from the Avatar in the bundle. Without one it comes from the prefab in the source that plays the animations, or, if no prefab refers to them, from the one whose nodes match. `--source` therefore has to include the bundles with the prefabs and textures, not only the animations. In the report `unity-animation.json`, `prefabRigs` names the prefab used for each file; `candidates` above 1 means that several prefabs fit equally well, usually different looks of one character.
+
+The second command checks that the files are whole and that their textures are there; it does not judge how they look. The third turns FMOD `.bank` and `.fsb` files into `.wav`. Encrypted banks cannot be read.
+
+The export has these limits:
+
+- Only position, rotation and scale are animated. There are no particles or material animations, and no static meshes without bones.
+- Materials keep the main texture, its tiling, the kind of transparency and the cut-out threshold. A glow drawn over a character would hide the body, so it is left out and listed in the report as `effectLayer`.
+- When a mesh or texture is not in the source, that part is missing. The report says what is missing, and the exit code is 1.
+
+It was tried on a small set of bundles from each of three Unity mobile games, 553 bundles with 1,234 animations: 1,102 of them move something after the export. Most of the others only control effects or switch objects on and off, or have no matching skeleton.
+
 ## Recover C# code
 
 The result is C# for people to read and edit. It is not the original source. Methods that were not recovered are listed with the reason.

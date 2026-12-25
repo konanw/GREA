@@ -93,14 +93,16 @@ class GlbBuilder:
         self._doc["nodes"][parent].setdefault("children", []).append(child)
 
     def material(self, spec):
-        """spec = (name, image_uri_or_None, alpha_mode_or_None[, texture_transform_or_None]); returns a material index.
+        """spec = (name, image_uri_or_None, alpha_mode_or_None[, texture_transform_or_None[, alpha_cutoff_or_None]]);
+        returns a material index.
 
         ``texture_transform`` is ``(offset_u, offset_v, scale_u, scale_v)`` in glTF texture space. It belongs to the
         material, not to the mesh, because parts of one mesh share their UVs and may be tiled differently.
+        ``alpha_cutoff`` only counts for ``MASK``; without one a viewer uses 0.5.
         """
         if spec in self._materials:
             return self._materials[spec]
-        name, uri, alpha, transform = (*spec, None)[:4]
+        name, uri, alpha, transform, cutoff = (*spec, None, None)[:5]
         material = {
             "name": name,
             "doubleSided": True,
@@ -108,6 +110,8 @@ class GlbBuilder:
         }
         if alpha:
             material["alphaMode"] = alpha
+            if alpha == "MASK" and cutoff is not None:
+                material["alphaCutoff"] = cutoff
         if uri:
             if uri not in self._images:
                 self._doc.setdefault("images", []).append({"uri": uri})

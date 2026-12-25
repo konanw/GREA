@@ -350,7 +350,7 @@ def animated_bundle():
     env = load((FIXTURES / "unity-content/unity-6000.6.bundle").read_bytes())
     made = next(obj for obj in env.objects if obj.type.name == "AnimationClip")
     tree = made.read_typetree()
-    tree["m_Name"] = "walk"
+    tree["m_Name"], tree["m_Legacy"] = "walk", False
     tree["m_ClipBindingConstant"]["genericBindings"] = [dict(
         transform_binding(100, 1), script={"m_FileID": 0, "m_PathID": 0}, customType=0, isPPtrCurve=0, isIntCurve=0,
         isSerializeReferenceCurve=0, metaData=0)]
@@ -378,7 +378,7 @@ class SourceFileTests(unittest.TestCase):
                 rig.write_bytes(b"rig")
             out = Path(tmp) / "out"
             args = argparse.Namespace(source=str(src), output=str(out), skeleton=rig and str(rig), fps=None)
-            with mock.patch.object(cmd, "_read_source", lambda path: skeleton if Path(path).name == "rig.ab" else read(path)):
+            with mock.patch.object(cmd, "_read_source", lambda path: (skeleton, []) if Path(path).name == "rig.ab" else read(path)):
                 _, code = cmd._export(args)
             report = json.loads((out / "unity-animation.json").read_text())
             Draft202012Validator(REPORT_DOCUMENT).validate(report)

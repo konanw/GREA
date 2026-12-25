@@ -590,7 +590,7 @@ Read a LayaAir resource cache and export an AI-readable tree: LAYAMODEL meshes t
 
 ### `source export-unity-animation`
 
-Export animated characters from Unity/Tuanjie packages to glTF-binary: decode streamed, dense and constant transform curves against the Avatar skeleton and write the rig, one animation per clip, and the skinned meshes with their main textures.
+Export animated characters from Unity/Tuanjie packages to glTF-binary: decode streamed, dense and constant transform curves against their skeleton and write the rig, one animation per clip, and the skinned meshes with their main textures. The rig comes from an Avatar or from a prefab.
 
 **条件**
 
@@ -598,13 +598,14 @@ Export animated characters from Unity/Tuanjie packages to glTF-binary: decode st
 
 **输入产物**
 
-- One Unity/Tuanjie AssetBundle, or a directory tree of them, holding AnimationClip and (for the rig) Avatar objects. Byte-complete standard UnityFS packages, including a Tuanjie .ab that carries a prefix: the prefix is stripped automatically on read, so no separate normalise step is needed.
+- One Unity/Tuanjie AssetBundle, or a directory tree of them, holding AnimationClip objects and, for the rig, Avatars or the prefabs of the characters. Byte-complete standard UnityFS packages, including a Tuanjie .ab that carries a prefix: the prefix is stripped automatically on read, so no separate normalise step is needed.
 
 **副作用**
 
 - Reads the source; writes one <name>.glb per package (the skeleton as a node hierarchy, one animation per clip, and the package's skinned meshes attached to that skeleton), the main texture of every material as a PNG below images/, and a unity-animation.json report. The .glb files refer to the pictures by relative path, so keep the output directory together. Meshes, materials and textures in other bundles are looked for in the same directory first, then in the whole source. A mesh that no renderer of its package draws is left off as unused when the package draws another one; otherwise it is attached with the materials of the first bundle in its directory that draws it. A mesh whose bones mostly do not match the skeleton is left off as another character's.
-- A mesh, material or texture that cannot be read is recorded, see unresolvedMeshes, the reason of each sub-mesh under meshes, and failedTextures; everything else still exports. In counts, meshesFound = meshesAttached + meshesUnused + meshesOtherSkeleton + meshesFailed, submeshes = submeshesTextured + noRenderer + emptyMaterial + noMainTexture + missingReference + materialFailed + textureFailed, and inputFiles = bundles + withoutAnimation (read, but no clip or Avatar) + unreadable + skipped + notBundles. A package that holds clips but no usable skeleton is reported, not skipped; a file with a bundle extension that is not readable UnityFS, or whose recorded size does not match the file, is listed under skippedFiles.
-- Transform curves only. Of a material only the main texture, its tiling and the way it is blended are used; its tint is reported and not applied. Static meshes are not exported. Choosing a skeleton for an animation-only package and grouping clips into files are left to the caller.
+- A package without an Avatar, or with one that was not made for its clips, gets its rig from a prefab: the one whose Animator, controller or Animation component plays the clip, otherwise the one that has at least 70 percent of the nodes the clip turns, and of equal ones the closest by directory and name. See prefabRigs: rig, how many clips it plays itself (referenced) and how many rigs fitted (candidates; above 1 they are usually variants of one character). Further rigs of one package are written as <name>~<rig>.glb. Such a file holds the prefab's meshes; a part that is switched off is left off as inactive when others are on, and a second, blended drawing of the same mesh with a pattern that is not its own texture is left off as effectLayer, because glTF would show the glow in place of the body. So is a blended mesh without any main texture when the character has textured ones.
+- A mesh, material or texture that cannot be read is recorded, see unresolvedMeshes, the reason of each sub-mesh under meshes, and failedTextures; everything else still exports. In counts, meshesFound = meshesAttached + meshesUnused + meshesOtherSkeleton + meshesInactive + meshesEffectLayer + meshesFailed, submeshes = submeshesTextured + noRenderer + emptyMaterial + noMainTexture + missingReference + materialFailed + textureFailed, and inputFiles = bundles + withoutAnimation (read, but no clip or Avatar) + unreadable + skipped + notBundles. A package that holds clips but no usable skeleton is reported, not skipped; a file with a bundle extension that is not readable UnityFS, or whose recorded size does not match the file, is listed under skippedFiles.
+- Transform curves only, of packed and of legacy clips. Of a material only the main texture, its tiling, the way it is blended and the threshold of a cut-out are used; its tint is reported and not applied. Static meshes are not exported. Bringing the clips of several packages into one file is left to the caller.
 
 **下一步**
 
@@ -1009,11 +1010,13 @@ Roll back the owned changes in a recorded additive intake transaction.
 | `audit-numeric-texture` | `source` `--width` `--height` `--channels` `--dtype` | `--endian` `--candidate` `--output` |
 | `audit-unity-dependencies` | `--run-dir` `--assets` `--roots…` `--output` | `--timeout-seconds` `--max-output-bytes` `--max-inline-bytes` |
 | `check-conversion` | `--project` `--output` | `--source-version…` `--bundles…` `--jobs` |
+| `check-glb` | `--source` | `--output` |
 | `classify-unity-shaders` | `--project` `--manifest` `--expected-manifest` `--output` | `--source-mapping` `--expected-source-mapping` |
 | `cocos-assets` | `--output` 任选一项 `--input` / `--config` | `--input` `--config` `--asset-index…` `--inventory` `--alias-root` `--pack-adapter` `--adapter` `--max-bytes` `--max-output-bytes` |
 | `collect-recovered-layout` | `--project` `--output` `--unity-editor` | `--budget-seconds` |
 | `complete-native-font` | `--request` `--expected-request` `--output` | — |
 | `export-unity-textures` | `--source` `--derivative` `--hydration-report` `--expected-hydration-sha256` `--selection-manifest` `--output` | `--provider-python` `--budget-seconds` |
+| `extract-fmod-banks` | `--source` `--output` | — |
 | `extract-unity-audio` | `--manifest` `--expected-manifest` `--output` | — |
 | `extract-unity-text` | `--manifest` `--expected-manifest` `--output` | — |
 | `finish-font-atlas-compaction` | `--stage` `--expected-stage` `--readback` `--expected-readback` `--output` | — |
@@ -1086,6 +1089,48 @@ Roll back the owned changes in a recorded additive intake transaction.
 | `verify-unity-audio` | `--project` `--plan` `--expected-plan` `--unity-editor` `--output` `--phase` | `--mixer` `--mixer-plan` `--expected-mixer-plan` `--budget-seconds` |
 | `verify-unity-resource-replay` | `--catalog` `--expected-catalog` `--trace…` `--output` | — |
 | `verify-visual-assets` | `--project` `--paths` `--unity-editor` `--output` | `--budget-seconds` |
+
+### `asset check-glb`
+
+Check that exported .glb files are whole and that the pictures they refer to exist.
+
+**条件**
+
+- Exit code 0: no file has a problem; 1: some files are damaged or miss a picture, see damaged and missingImages; 3: the source holds no .glb file.
+
+**输入产物**
+
+- One .glb file or a directory tree of them, for example the output of source export-unity-animation or source export-laya. Keep the pictures next to the .glb files as they were exported.
+
+**副作用**
+
+- Reads every .glb: whether the file is whole, whether its nodes, meshes, skins, animations and materials refer to parts that exist, whether its data lies inside the file, and whether every picture it refers to is there. The first 40 files of each kind are shown; --output keeps all of them.
+- Only the structure is checked. Open a few files in a viewer to see that they look right.
+
+**下一步**
+
+- Export damaged files again. For missing pictures, see failedTextures and the reason of each sub-mesh in the report of the export.
+
+### `asset extract-fmod-banks`
+
+Extract the sounds of FMOD .bank and .fsb files as named .wav files.
+
+**条件**
+
+- Exit code 0: every sound found was written; 1: a bank or a sound could not be decoded, see failures; an encrypted bank ends up there or under withoutSounds. 3: the source holds no bank.
+
+**输入产物**
+
+- FMOD Studio .bank files or .fsb files that a game ships beside its resource packages. AudioClip objects inside Unity bundles are extracted by asset extract-unity-audio instead.
+
+**副作用**
+
+- Reads the source; writes every sound as a 16-bit .wav below a directory named after its bank, under the name the bank gives it, and a fmod-banks.json report. A bank built without names gives sound_1, sound_2 and so on.
+- A bank without sound data, such as the .strings.bank or a bank that only holds events, is listed under withoutSounds. Events, mixing and random choices of FMOD Studio are not restored.
+
+**下一步**
+
+- Listen to a few of the .wav files, and import those the project needs.
 
 ## art · 素材清单、原素材指纹和替换
 

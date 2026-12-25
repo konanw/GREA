@@ -32,3 +32,8 @@ def test_one_picture_can_be_tiled_differently_by_two_materials():
     assert (len(written["images"]), written["extensionsUsed"]) == (1, ["KHR_texture_transform"])
     assert first == {"index": 0, "extensions": {"KHR_texture_transform": {"offset": [0.5, -1], "scale": [2, 2]}}}
     assert second == {"index": 0}
+
+
+def test_the_cut_out_threshold_is_written_for_cut_out_materials_only():
+    written = document(build_glb(character(("a", "a.png", "MASK", None, 0.25), ("b", "a.png", "BLEND", None, 0.25), ("c", "a.png", "MASK"))))
+    assert [row.get("alphaCutoff") for row in written["materials"]] == [0.25, None, None]

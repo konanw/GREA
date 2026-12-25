@@ -9,7 +9,8 @@ from pathlib import Path
 
 FIXTURE = Path(__file__).resolve().parents[2] / "fixtures" / "unity-6000.6" / "fixture.bundle"
 NUMBERS = {"float", "double"}
-CLASSES = {"Material": 21, "Texture2D": 28, "Mesh": 43, "Shader": 48, "AnimationClip": 74, "Avatar": 90, "SkinnedMeshRenderer": 137}
+CLASSES = {"GameObject": 1, "Transform": 4, "Material": 21, "Texture2D": 28, "Mesh": 43, "Shader": 48, "AnimationClip": 74, "Avatar": 90,
+           "AnimatorController": 91, "Animator": 95, "Animation": 111, "SkinnedMeshRenderer": 137, "AnimatorOverrideController": 221}
 
 
 def default(node):
@@ -143,3 +144,30 @@ def skinned_mesh(name, hashes, *, vertices=((0, 0, 0), (1, 0, 0), (0, 1, 0)), bo
         "m_SubMeshes": [{"indexCount": 3, "vertexCount": len(vertices)}] * parts,
         "m_VertexData": {"m_VertexCount": len(vertices), "m_Channels": channels, "m_DataSize": data},
     }
+
+
+def prefab(first, tree):
+    """The objects of a prefab. ``tree`` is ``(name, options, [child, ...])``; ids count up from ``first``, two per node.
+
+    ``options``: ``position``, ``active`` and ``components``, a list of ``(class name, path id, type tree)``. Returns the objects
+    and ``{path below the top: path id of the Transform}``.
+    """
+    objects, nodes, counter = [], {}, iter(range(first, first + 10000, 2))
+
+    def add(node, father, path):
+        name, options, children = node
+        item = next(counter)
+        nodes[path] = item + 1
+        x, y, z = options.get("position", (0, 0, 0))
+        below = [add(child, item + 1, (path + "/" if path else "") + child[0]) for child in children]
+        objects.append(("GameObject", item, {"m_Name": name, "m_IsActive": options.get("active", True)}))
+        objects.append(("Transform", item + 1, {
+            "m_GameObject": pointer(item), "m_Father": pointer(father), "m_Children": [pointer(child) for child in below],
+            "m_LocalPosition": {"x": x, "y": y, "z": z}, "m_LocalRotation": {"x": 0, "y": 0, "z": 0, "w": 1},
+            "m_LocalScale": {"x": 1, "y": 1, "z": 1}}))
+        for kind, path_id, component in options.get("components", ()):
+            objects.append((kind, path_id, dict(component, m_GameObject=pointer(item))))
+        return item + 1
+
+    add(tree, 0, "")
+    return objects, nodes
