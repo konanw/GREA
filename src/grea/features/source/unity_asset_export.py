@@ -105,7 +105,7 @@ def _movement_rows(output, bundle, facts, clip_rows):
         entry["clips"].append(clip["name"])
         entry["seconds"] = max(entry["seconds"], clip["seconds"])
         if own:
-            own["motion"] = path
+            own["motion"], own["uses"] = path, sorted({*own.get("uses", ()), path})
             document = json.loads((output / own["path"]).read_text(encoding="utf-8"))
             document["motion"] = dict(file=path, clip=clip["name"])
             (output / own["path"]).write_text(json.dumps(document, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")

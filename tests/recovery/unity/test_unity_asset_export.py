@@ -272,7 +272,8 @@ def test_a_controller_leads_to_the_clip_and_the_clip_to_its_movement(world):
     assert (opening["seconds"], opening["loop"], opening["events"][0]["function"], opening["curves"]) == (1.0, True, "Creak", {"position": 1})
     moved = gltf((world.folder / opening["motion"]["file"]).read_bytes())
     assert [animation["name"] for animation in moved["animations"]] == [opening["motion"]["clip"]] == ["open"]
-    assert world.row("Animation", "door.ab")["clips"] == ["open"]
+    animation = world.row("Animation", "door.ab")
+    assert (animation["clips"], world.row("AnimationClip", "open")["uses"]) == (["open"], [animation["path"]])
 
 
 def test_missing_and_damaged_parts_are_reported_and_the_rest_is_exported(tmp_path):
