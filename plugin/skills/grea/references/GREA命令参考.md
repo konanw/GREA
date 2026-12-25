@@ -36,6 +36,7 @@
 | 分析材料 | `grea code query-methods` | 在来源代码里查方法 |
 | 分析材料 | `grea evidence video-manifest` | 登记录屏文件的校验值、时长和音轨 |
 | 分析材料 | `grea evidence video-sheet` | 从录屏抽取带时间的画面拼图 |
+| 分析材料 | `grea evidence side-by-side` | 把参照和现在的截图或录屏并排，录屏按同一时刻对齐 |
 | 接收和修改工程 | `grea project inspect` | 查看工程的引擎、版本和资源 |
 | 接收和修改工程 | `grea project validate-unity-project` | 检查工程的目录、依赖和程序集 |
 | 接收和修改工程 | `grea project adopt-plan` | 计划把转换结果并入现有工程 |
@@ -44,6 +45,7 @@
 | 接收和修改工程 | `grea prefab intake-plan` | 计划向现有工程新增 Prefab |
 | 接收和修改工程 | `grea prefab intake-apply` | 执行新增 Prefab 的计划 |
 | 接收和修改工程 | `grea prefab intake-rollback` | 撤销新增的 Prefab |
+| 接收和修改工程 | `grea project merge-gate` | 合入一个提交，并行跑项目自己的检查，全过才推进分支 |
 | 接收和修改工程 | `grea project unity-plan` | 计划一次 Unity 操作，例如修改 Prefab、移动资源、构建 macOS 包 |
 | 接收和修改工程 | `grea project unity-apply` | 执行 Unity 操作计划 |
 | 接收和修改工程 | `grea project unity-recover` | 恢复中断的 Unity 操作 |
@@ -54,7 +56,6 @@
 | 资源、界面和动画 | `grea ui inspect` | 读取 Prefab 的界面结构 |
 | 资源、界面和动画 | `grea ui theme-assets` | 检查并打包换皮图片 |
 | 资源、界面和动画 | `grea ui visual-audit` | 检查运行画面里的白块、重叠文字和丢失图片 |
-| 资源、界面和动画 | `grea ui frame-compare` | 逐帧比较两段画面 |
 | 资源、界面和动画 | `grea anim compare` | 逐帧比较动画与参考数据 |
 | 配置和代码 | `grea config schema-validate` | 按格式定义检查配置表 |
 | 配置和代码 | `grea config schema-generate` | 按格式定义生成读取配置表的 C# 和 Go 代码 |
@@ -91,7 +92,6 @@
 | 构建和交付 | `grea build payload-verify` | 按清单核对交付文件 |
 | 构建和交付 | `grea build release-art` | 检查网页版里还有没有没换掉的原图 |
 | 构建和交付 | `grea build package-windows-portable` | 把已构建的 Windows 版本封装成单个文件 |
-| 构建和交付 | `grea build package-backup-snapshot` | 备份工程用到的 Unity 包，供离线安装 |
 | 环境和诊断 | `grea system session` | 查看 GREA 的版本、安装位置和能力 |
 | 环境和诊断 | `grea system version` | 查看版本号 |
 | 环境和诊断 | `grea system doctor` | 检查外部工具是否已安装 |
@@ -728,6 +728,7 @@ Prepare texture caches and run or resume ordered offline Unity conversions
 | `layout-migration` | `--from` `--to` `--output` | — |
 | `merge-check` | `--project` | `--changed` `--config` `--run-generators` `--output` |
 | `merge-conversion` | `--manifest` `--expected-manifest` `--output` | — |
+| `merge-gate` | `--project` `--config` `--output` | `--take` `--from` `--message` `--advance` |
 | `native-finish` | `--candidate` `--preparation` `--output` `--editor-path` `--expected-manifest` `--deadline-utc` `--window-end-utc` | `--budget-seconds` `--execute` `--previous-execution` |
 | `native-finish-plan` | `--candidate` `--output` | `--exclude-scene…` |
 | `native-import` | `--candidate` `--output` `--editor-path` `--expected-manifest` `--deadline-utc` `--window-end-utc` | `--budget-seconds` `--execute` `--render-preview` `--prefab-identity-baseline` `--expected-prefab-identity-baseline` |
@@ -886,6 +887,24 @@ Find damage in a Unity project that a Git merge left without a conflict: doubled
 **下一步**
 
 - Every problem has a file, a line, a reason and a fix. A clean result says nothing about how the game looks or runs.
+
+### `project merge-gate`
+
+Take a commit into a merge tree, run the project's own checks at once, and move a branch forward only when all of them pass.
+
+**条件**
+
+- The checks are commands written in --config and run with your rights. Review the file first, above all when it comes from the branch you merge.
+- All checks run at the same time, as many as "parallel" allows. They must not write tracked files; that counts as a failure.
+- Exit code 0: every check passed. 2: a check failed or the input is wrong. 3: the merge has conflicts, which stay open in the tree.
+
+**副作用**
+
+- --take adds a merge commit to the tree, which stays there when a check fails. --advance moves one local branch forward. Nothing is pushed.
+
+**下一步**
+
+- After a failure fix the named check, commit in the tree and run again without --take. Put grea project merge-check among the checks of a Unity project.
 
 ### `project unity-apply`
 
@@ -1995,5 +2014,24 @@ Preview or upload a mini-game package through the WeChat DevTools with cleared c
 | `compare-traces` | `reference` `candidate` | `--field…` |
 | `evidence-manifest` | `--root` `--manifest` `--adapter` `--output` | `--previous` `--previous-adapter` |
 | `record-verification` | `--case-dir` `--dimension` `--status` `--evidence-ids…` `--note` | `--revision-id` |
+| `side-by-side` | `--output` | `reference` `candidate` `--plan` `--reference-at` `--candidate-at` `--seconds` `--frames` `--reference-crop` `--candidate-crop` `--names` `--width` `--font` |
 | `video-manifest` | `recordings…` `--output` | `--ffprobe` `--ffmpeg` `--decode` `--require-audio` `--timeout` |
 | `video-sheet` | `source` `--output` | `--start` `--duration` `--fps` `--source-frames` `--at…` `--timestamps-output` `--max-frames` `--crop` `--columns` `--width` `--ffmpeg` `--ffprobe` `--timeout` |
+
+### `evidence side-by-side`
+
+Put a reference and our own picture or recording of the same moment next to each other, recordings aligned at one event.
+
+**条件**
+
+- Recordings need ffmpeg. Set both start times to the same event, such as the first frame of a strike, or the strip compares different moments.
+- Each strip picture is the first frame at or after its time, so it can be late by one frame of the recording.
+- Exit code 0: every pair is shown. 1: some could not be shown; they are listed. 2 or 3: nothing was written.
+
+**副作用**
+
+- The sources are only read. The results contain parts of them: keep them where the sources may be kept.
+
+**下一步**
+
+- Look at every sheet and write down each difference. The command does not say which side is right.

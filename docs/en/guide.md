@@ -458,6 +458,54 @@ It only reads files and does not start Unity. With `--changed HEAD^1` it checks 
 
 Findings you accept and files made by a script go into a configuration file passed with `--config`; its format is [`merge-check.schema.json`](../../schemas/merge-check.schema.json). The generator commands in it run only with `--run-generators`: the files are made again in a temporary directory and compared.
 
+## Move a branch only when every check passes
+
+When one person merges for several others, write the compiler, the code checks and the fast tests into a configuration file; its format is [`merge-gate.schema.json`](../../schemas/merge-gate.schema.json):
+
+```json
+{
+  "contract": "grea-merge-gate/1",
+  "branch": "next",
+  "checks": [
+    {"id": "server", "folder": "Server", "command": ["go", "vet", "./..."]},
+    {"id": "rules", "command": ["python3", "Tools/check_code.py"], "mustNotSay": ["failed"]}
+  ]
+}
+```
+
+Merge in a working tree of its own, not in a branch that others are using:
+
+```sh
+git worktree add --detach ../merge next
+uv run grea project merge-gate --project ../merge --config gate.json --from ../colleague --take 1a2b3c4 --message "Add the shop" --advance --output outputs/gate-1
+```
+
+It merges the commit from `--from`, runs all checks at the same time, and moves `next` to the new commit only when all of them passed. Nothing is pushed. When a check fails the exit code is 2, and the report names the check and what it said; the full output of each one is in `logs/`. Fix it, commit, and run again without `--take`. With conflicts the exit code is 3 and the files are listed for you to resolve. Many scripts end with 0 although they found something: `mustSay` and `mustNotSay` look at what they printed.
+
+The commands in the configuration are run as they are. Read that file before you merge somebody else's branch.
+
+## Put a reference and your version side by side
+
+When something looks wrong and nobody can say why, look at both at once. Pictures stand left and right:
+
+```sh
+uv run grea evidence side-by-side reference.png ours.png --output outputs/shop
+```
+
+Recordings are aligned at the second in which the same event begins. You get a strip of moments and a video in which both play together; this needs ffmpeg:
+
+```sh
+uv run grea evidence side-by-side reference.mp4 ours.mp4 --reference-at 12.4 --candidate-at 3.0 --seconds 2 --output outputs/strike
+```
+
+For many pages write a list and pass it with `--plan`; its format is [`side-by-side.schema.json`](../../schemas/side-by-side.schema.json). This list compares two designs that come with the repository:
+
+```sh
+uv run grea evidence side-by-side --plan examples/remake-design/对照.json --output outputs/compare
+```
+
+Open `index.html` in the output directory. A pair with a missing file or a recording that is too short is listed, and the exit code is 1. The command only puts things next to each other; it does not say which side is right.
+
 ## Manage configuration tables
 
 Write a schema that gives the type and range of each field; see [`shop.schema.json`](../../examples/config/shop.schema.json). Then check the data. Errors name the exact position. The sample data contains a wrong price on purpose:

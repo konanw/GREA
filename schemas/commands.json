@@ -22125,6 +22125,192 @@
     },
     {
       "module": "evidence",
+      "action": "side-by-side",
+      "usage": "usage: grea evidence side-by-side [-h] [--plan PLAN] --output OUT [--reference-at SECONDS] [--candidate-at SECONDS] [--seconds SECONDS] [--frames FRAMES] [--reference-crop LEFT TOP RIGHT BOTTOM] [--candidate-crop LEFT TOP RIGHT BOTTOM] [--names REFERENCE CANDIDATE] [--width WIDTH] [--font FONT] [reference] [candidate]",
+      "description": "Put a reference and our own picture or recording of the same moment next to each other, recordings aligned at one event.",
+      "parameters": [
+        {
+          "name": "reference",
+          "flags": [],
+          "dest": "reference",
+          "type": "str",
+          "required": false,
+          "nargs": "?",
+          "repeatable": false,
+          "default": null,
+          "help": "Picture or recording to compare with: the original, a design or the version before"
+        },
+        {
+          "name": "candidate",
+          "flags": [],
+          "dest": "candidate",
+          "type": "str",
+          "required": false,
+          "nargs": "?",
+          "repeatable": false,
+          "default": null,
+          "help": "Our own picture or recording of the same state"
+        },
+        {
+          "name": "plan",
+          "flags": [
+            "--plan"
+          ],
+          "dest": "plan",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "grea-side-by-side/1 JSON with many pairs, instead of the two files; its paths are relative to it"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for the sheets, videos, index.html and side-by-side.json"
+        },
+        {
+          "name": "reference-at",
+          "flags": [
+            "--reference-at"
+          ],
+          "dest": "reference_at",
+          "type": "float",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Recordings: second in which the event begins in the reference (default 0)"
+        },
+        {
+          "name": "candidate-at",
+          "flags": [
+            "--candidate-at"
+          ],
+          "dest": "candidate_at",
+          "type": "float",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Recordings: second in which the same event begins in ours (default 0)"
+        },
+        {
+          "name": "seconds",
+          "flags": [
+            "--seconds"
+          ],
+          "dest": "seconds",
+          "type": "float",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Recordings: length of the cut (default 2)"
+        },
+        {
+          "name": "frames",
+          "flags": [
+            "--frames"
+          ],
+          "dest": "frames",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Recordings: moments in the strip, 2 to 24 (default 8)"
+        },
+        {
+          "name": "reference-crop",
+          "flags": [
+            "--reference-crop"
+          ],
+          "dest": "reference_crop",
+          "type": "int",
+          "required": false,
+          "nargs": 4,
+          "repeatable": false,
+          "default": null,
+          "help": "Part of the reference, in its own pixels"
+        },
+        {
+          "name": "candidate-crop",
+          "flags": [
+            "--candidate-crop"
+          ],
+          "dest": "candidate_crop",
+          "type": "int",
+          "required": false,
+          "nargs": 4,
+          "repeatable": false,
+          "default": null,
+          "help": "Part of ours, in its own pixels"
+        },
+        {
+          "name": "names",
+          "flags": [
+            "--names"
+          ],
+          "dest": "names",
+          "type": "str",
+          "required": false,
+          "nargs": 2,
+          "repeatable": false,
+          "default": null,
+          "help": "Headings of the two sides"
+        },
+        {
+          "name": "width",
+          "flags": [
+            "--width"
+          ],
+          "dest": "width",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 540,
+          "help": "Width of one side in pixels (default 540)"
+        },
+        {
+          "name": "font",
+          "flags": [
+            "--font"
+          ],
+          "dest": "font",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Font file for headings that are not ASCII; without it they appear only on the page"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Recordings need ffmpeg. Set both start times to the same event, such as the first frame of a strike, or the strip compares different moments.",
+        "Each strip picture is the first frame at or after its time, so it can be late by one frame of the recording.",
+        "Exit code 0: every pair is shown. 1: some could not be shown; they are listed. 2 or 3: nothing was written."
+      ],
+      "effects": [
+        "The sources are only read. The results contain parts of them: keep them where the sources may be kept."
+      ],
+      "nextSteps": [
+        "Look at every sheet and write down each difference. The command does not say which side is right."
+      ]
+    },
+    {
+      "module": "evidence",
       "action": "video-manifest",
       "usage": "usage: grea evidence video-manifest [-h] --output OUTPUT [--ffprobe FFPROBE] [--ffmpeg FFMPEG] [--decode] [--require-audio] [--timeout TIMEOUT] recordings [recordings ...]",
       "description": "Inventory local recordings using SHA-256 and ffprobe; optionally decode them.\n\nPython 3.9+, ffprobe; --decode also needs ffmpeg. Does not capture screen/audio.\nAn audio stream is not proof of audible sound, and metadata is not visual review.\nExit 0: requested checks pass, 1: reported media issues, 2: input/tool failure.",
@@ -25484,6 +25670,118 @@
         }
       ],
       "exclusiveGroups": []
+    },
+    {
+      "module": "project",
+      "action": "merge-gate",
+      "usage": "usage: grea project merge-gate [-h] --project PROJECT --config CONFIG [--take COMMIT] [--from REPOSITORY] [--message MESSAGE] [--advance] --output OUT",
+      "description": "Take a commit into a merge tree, run the project's own checks at once, and move a branch forward only when all of them pass.",
+      "parameters": [
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Git working tree used only for merging, without uncommitted changes"
+        },
+        {
+          "name": "config",
+          "flags": [
+            "--config"
+          ],
+          "dest": "config",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "grea-merge-gate/1 JSON with the branch and the checks"
+        },
+        {
+          "name": "take",
+          "flags": [
+            "--take"
+          ],
+          "dest": "take",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Merge this commit first. Without it, what is already committed in the tree is checked"
+        },
+        {
+          "name": "from",
+          "flags": [
+            "--from"
+          ],
+          "dest": "source",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Folder or remote that has the commit; its branches are fetched"
+        },
+        {
+          "name": "message",
+          "flags": [
+            "--message"
+          ],
+          "dest": "message",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Text of the merge commit; required with --take"
+        },
+        {
+          "name": "advance",
+          "flags": [
+            "--advance"
+          ],
+          "dest": "advance",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Move the branch of --config to the checked commit when every check passed"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory outside the tree for merge-gate.json and the full log of every check"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "The checks are commands written in --config and run with your rights. Review the file first, above all when it comes from the branch you merge.",
+        "All checks run at the same time, as many as \"parallel\" allows. They must not write tracked files; that counts as a failure.",
+        "Exit code 0: every check passed. 2: a check failed or the input is wrong. 3: the merge has conflicts, which stay open in the tree."
+      ],
+      "effects": [
+        "--take adds a merge commit to the tree, which stays there when a check fails. --advance moves one local branch forward. Nothing is pushed."
+      ],
+      "nextSteps": [
+        "After a failure fix the named check, commit in the tree and run again without --take. Put grea project merge-check among the checks of a Unity project."
+      ]
     },
     {
       "module": "project",

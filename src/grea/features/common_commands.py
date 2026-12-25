@@ -29,6 +29,7 @@ COMMON = (
         ("code", "query-methods", "在来源代码里查方法"),
         ("evidence", "video-manifest", "登记录屏文件的校验值、时长和音轨"),
         ("evidence", "video-sheet", "从录屏抽取带时间的画面拼图"),
+        ("evidence", "side-by-side", "把参照和现在的截图或录屏并排，录屏按同一时刻对齐"),
     )),
     ("接收和修改工程", (
         ("project", "inspect", "查看工程的引擎、版本和资源"),
@@ -39,6 +40,7 @@ COMMON = (
         ("prefab", "intake-plan", "计划向现有工程新增 Prefab"),
         ("prefab", "intake-apply", "执行新增 Prefab 的计划"),
         ("prefab", "intake-rollback", "撤销新增的 Prefab"),
+        ("project", "merge-gate", "合入一个提交，并行跑项目自己的检查，全过才推进分支"),
         ("project", "unity-plan", "计划一次 Unity 操作，例如修改 Prefab、移动资源、构建 macOS 包"),
         ("project", "unity-apply", "执行 Unity 操作计划"),
         ("project", "unity-recover", "恢复中断的 Unity 操作"),
@@ -51,7 +53,6 @@ COMMON = (
         ("ui", "inspect", "读取 Prefab 的界面结构"),
         ("ui", "theme-assets", "检查并打包换皮图片"),
         ("ui", "visual-audit", "检查运行画面里的白块、重叠文字和丢失图片"),
-        ("ui", "frame-compare", "逐帧比较两段画面"),
         ("anim", "compare", "逐帧比较动画与参考数据"),
     )),
     ("配置和代码", (
@@ -96,7 +97,6 @@ COMMON = (
         ("build", "payload-verify", "按清单核对交付文件"),
         ("build", "release-art", "检查网页版里还有没有没换掉的原图"),
         ("build", "package-windows-portable", "把已构建的 Windows 版本封装成单个文件"),
-        ("build", "package-backup-snapshot", "备份工程用到的 Unity 包，供离线安装"),
     )),
     ("环境和诊断", (
         ("system", "session", "查看 GREA 的版本、安装位置和能力"),

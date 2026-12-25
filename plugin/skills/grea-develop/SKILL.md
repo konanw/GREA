@@ -29,7 +29,7 @@ description: 工程开发。在已有或已采用的 Unity 游戏工程或自有
 | 情况 | 参考 |
 | --- | --- |
 | 获准拆分独立模块或接续子 Agent | [功能模块并行协作](../grea/references/功能模块并行协作.md)（主开发负责关键路径与集成；小修不增员） |
-| 合并了别的分支或别人的改动 | 先运行 `grea project merge-check --project <工程> --changed HEAD^1`，再编译和测试；见[合并以后先检查](references/Unity工程规范与验收.md#合并以后先检查) |
+| 合并了别的分支或别人的改动 | 先运行 `grea project merge-check --project <工程> --changed HEAD^1`，再编译和测试；见[合并以后先检查](references/Unity工程规范与验收.md#合并以后先检查)。经常要合时，用 `grea project merge-gate` 把这些检查并行跑完，全过才推进分支 |
 | 工程治理、标准采用或跨模块迭代 | [Unity 工程规范与验收](references/Unity工程规范与验收.md) |
 | 采用恢复候选或首次脚本导入差异 | [生成态、保存态与项目采用身份](../grea-recover/references/恢复流程与初版交接.md#生成态保存态与项目采用身份) |
 | 已有项目成组出现 Prefab 布局/组件/图片失真 | [Prefab 与视觉资产恢复](../grea-recover/references/Prefab与视觉资产恢复.md)（恢复仍由 `prefab` 模块执行） |
