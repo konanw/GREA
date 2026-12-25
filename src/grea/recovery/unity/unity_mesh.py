@@ -58,6 +58,29 @@ def convert_bind_pose(e):
     return out
 
 
+def matrix_of(position, rotation, scale):
+    """The four rows of the matrix of a node, in Unity's axes, from the values of a type tree."""
+    x, y, z, w = (rotation[axis] for axis in "xyzw")
+    turned = ((1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)), (2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)),
+              (2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)))
+    return [[turned[row][column] * scale[axis] for column, axis in enumerate("xyz")] + [position["xyz"[row]]] for row in range(3)] + [[0.0, 0.0, 0.0, 1.0]]
+
+
+def multiply(a, b):
+    return [[sum(a[row][k] * b[k][column] for k in range(4)) for column in range(4)] for row in range(4)]
+
+
+def stand(bind_poses, bone):
+    """How a skinned mesh stands in the prefab that draws it, as the 16 floats of a glTF matrix, or None when that is not known.
+
+    The points of a skinned mesh are often stored lying down; only its bones raise it. ``bone`` is ``[index, matrix]`` of one of them. In the
+    pose the character was bound in, all bones give the same matrix."""
+    if not bone or bone[0] >= len(bind_poses or ()):
+        return None
+    made = multiply(bone[1], [[_cell(bind_poses[bone[0]], row, column) for column in range(4)] for row in range(4)])
+    return convert_bind_pose({"e%d%d" % (row, column): made[row][column] for row in range(4) for column in range(4)})
+
+
 def _flatten_submeshes(submeshes):
     """Reverse each triangle's winding (X was negated) and lay the sub-meshes out as one
     index list with a ``(start, length)`` span per sub-mesh."""
@@ -154,6 +177,56 @@ def mesh_entry(name, decoded, bind_poses, bone_name_hashes, hash_to_node, *,
     if decoded.get("uvs"):
         entry["uvs"] = [convert_uv(uv) for uv in decoded["uvs"]]
     return entry
+
+
+def static_entry(name, decoded, material_slots):
+    """A ``character`` mesh entry without a skin: the mesh as it is stored, in glTF's axes."""
+    flat, spans = _flatten_submeshes(decoded["submeshes"])
+    count = len(decoded["vertices"])
+    if any(not 0 <= index < count for index in flat):
+        raise ValueError("a triangle points at a vertex the mesh does not have")
+    entry = dict(name=name, positions=[convert_position(v) for v in decoded["vertices"]], indices=flat,
+                 primitives=[(start, length, slot) for (start, length), slot in zip(spans, material_slots, strict=True)])
+    if decoded.get("normals"):
+        entry["normals"] = [convert_normal(n) for n in decoded["normals"]]
+    if decoded.get("uvs"):
+        entry["uvs"] = [convert_uv(uv) for uv in decoded["uvs"]]
+    return entry
+
+
+def decode_drawing(unity_mesh):
+    """As :func:`decode_mesh`, for a mesh of which some sub-meshes are lines or points: ``submeshes`` is then a list of
+    ``(glTF mode, [index, ...])``. The positions are all that is kept besides."""
+    from UnityPy.helpers.MeshHelper import MeshHandler
+
+    handler = MeshHandler(unity_mesh)
+    handler.process()
+    if not handler.m_Vertices or (handler.m_VertexCount or 0) <= 0:
+        return None
+    size, parts = 2 if handler.m_Use16BitIndices else 4, []
+    for part in unity_mesh.m_SubMeshes:
+        first = part.firstByte // size
+        indices = [index + (part.baseVertex or 0) for index in handler.m_IndexBuffer[first:first + part.indexCount]]
+        topology = int(part.topology)
+        if topology == 0:
+            indices = [indices[i + k] for i in range(0, len(indices) // 3 * 3, 3) for k in (2, 1, 0)]
+        elif topology == 2:
+            indices = [indices[i + k] for i in range(0, len(indices) // 4 * 4, 4) for k in (2, 1, 0, 3, 2, 0)]
+        elif topology not in (3, 4, 5):
+            raise ValueError(f"sub-mesh topology {topology} is not exported")
+        parts.append(({3: 1, 4: 3, 5: 0}.get(topology, 4), indices))
+    return dict(vertices=handler.m_Vertices, submeshes=parts, vertex_count=handler.m_VertexCount)
+
+
+def drawing_entry(name, decoded, material_slots):
+    """The ``character`` mesh entry of :func:`decode_drawing`."""
+    flat, primitives = [], []
+    for (mode, indices), slot in zip(decoded["submeshes"], material_slots, strict=True):
+        if any(not 0 <= index < len(decoded["vertices"]) for index in indices):
+            raise ValueError("a line or point uses a vertex the mesh does not have")
+        primitives.append((len(flat), len(indices), slot, mode))
+        flat.extend(indices)
+    return dict(name=name, positions=[convert_position(v) for v in decoded["vertices"]], indices=flat, primitives=primitives)
 
 
 def restore_fourth_weights(bone_weights):

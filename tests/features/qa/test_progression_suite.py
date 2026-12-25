@@ -1125,6 +1125,35 @@ def test_a_game_without_a_server_is_checked_by_its_save_file(suite):
         execute("mixed")
 
 
+WALKING_PLAYER = r"""
+import json, os, sys
+from pathlib import Path
+
+scene = json.loads(Path(os.environ["SUITE_SCENE"]).read_text())
+rows = [dict(t=0, kind="start", contract="grea-walk/1", scenario=scene["id"], way=scene["walk"]["way"], walk=scene["walk"]), dict(t=1, kind="begin"),
+        *scene["events"], dict(t=9, kind="end", code=0, detail=None)]
+(Path(os.environ["GREA_PROGRESSION_RUN"]) / "walk.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows))
+"""
+
+
+@requires_posix_processes
+def test_a_walk_decides_its_case_although_the_player_ended_well(suite):
+    manifest, _, case, execute, _, write = suite
+    for key in ("server", "gateway", "snapshot"):
+        del manifest["runner"][key]
+    manifest["runner"]["save"] = dict(file="Library/none.json")
+    _script(Path(manifest["runner"]["app"]) / "Contents/MacOS/Fixture", WALKING_PLAYER)
+    walk = dict(way="idle", seconds=9, messages=dict(allowed=["login"]))
+    for name, message in (("good", "login"), ("bad", "claim")):
+        path = write().parent / f"{name}.json"
+        path.write_text(json.dumps(dict(id=name, walk=walk, events=[dict(t=2, kind="message", name=message)])))
+        case(name, scenario=str(path))
+    rows = execute()
+    assert rows["good"]["status"] == "passed" and "noAssertions" not in rows["good"]
+    assert rows["bad"]["status"] == "failed" and rows["bad"]["classification"]["signature"]["text"].count("Done without a press: claim")
+    assert Path(rows["bad"]["walk"]["page"]).is_file()
+
+
 @requires_posix_processes
 def test_a_named_case_that_would_not_run_is_refused(suite, tmp_path):
     _, _, case, execute, _, _ = suite

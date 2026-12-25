@@ -14,7 +14,7 @@ from PIL import Image, ImageChops, ImageStat
 from grea import __version__
 from grea.contracts.art import BLOCK, REVIEW
 from grea.contracts.art_replacement import CHECK, METHODS, PROVENANCE_REQUIRED, REQUEST, REQUEST_DOCUMENT, RESULT, RESULT_DOCUMENT
-from grea.kernel import image_fingerprint as marks, image_similarity as similar
+from grea.kernel import asset_sources, image_fingerprint as marks, image_similarity as similar
 from grea.kernel.errors import fail
 from grea.kernel.io import inside, read, sha
 
@@ -28,7 +28,6 @@ STATE_PIXELS = 2  # the pictures of one button may move against each other by th
 STRETCH = 6.0  # mean colour change along the stretched direction from which a pattern shows
 SOLID = 0.8  # share of the original's opacity the middle of a panel has to keep
 OPAQUE = 128
-UNKNOWN = {"", "unknown", "未知", "none", "n/a", "todo"}
 
 
 def finding(code, level, message):
@@ -137,13 +136,14 @@ def fitted(image, row, fit):
 
 def provenance_findings(provenance):
     provenance = provenance or {}
-    missing = [name for name in PROVENANCE_REQUIRED if str(provenance.get(name, "")).strip().lower() in UNKNOWN]
+    unknown = asset_sources.missing(provenance)
+    missing = [name for name in PROVENANCE_REQUIRED if name in unknown]
     found = []
     if missing:
         found.append(finding("PROVENANCE", "reject", "缺少来源或授权记录：" + "、".join(missing)))
     if "method" not in missing and provenance["method"] not in METHODS:
         found.append(finding("PROVENANCE", "reject", f"method 只能是 {'、'.join(METHODS)}，收到 {provenance['method']}"))
-    if provenance.get("method") == "ai" and (absent := [name for name in ("tool", "model") if str(provenance.get(name, "")).strip().lower() in UNKNOWN]):
+    if absent := [name for name in unknown if name not in PROVENANCE_REQUIRED]:
         found.append(finding("PROVENANCE", "reject", "AI 出的图要写明工具和模型，缺少：" + "、".join(absent)))
     return found
 

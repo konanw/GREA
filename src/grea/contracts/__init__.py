@@ -1,5 +1,6 @@
 """Canonical CLI/MCP contracts. Catalogs and advertised schemas derive from here."""
 from grea import __version__
+from .asset_library import KINDS as ASSET_KINDS
 
 MODES = ('recover', 'port', 'fix', 'reskin', 'evolve', 'refactor', 'performance', 'deliver', 'maintain', 'assess', 'evidence', 'research', 'feature', 'tuning', 'prototype', 'operate', 'test')
 DIMENSIONS = ('rules', 'runtime', 'visual', 'identity', 'performance', 'platform', 'native')
@@ -215,6 +216,36 @@ CONTRACTS.update({
                                 'description': 'Exact planId from plan_unity_generation for these project inputs.'}),
          ['project_root','run_dir','plan_id']), ['filesystem_read','filesystem_write','process']),
  'recover_unity_generation': ('Resume a specific interrupted generation run after identity checks. Conflicts are retained; no automatic deletion or overwrite.', obj(_GEN_RUN, ['project_root','run_dir']), ['filesystem_read','filesystem_write','process']),
+})
+
+_ASSETS = {'index': string('Directory written by index_assets.'),
+           'assets': dict(array(string('Number or path of an asset, as search_assets shows it.'), 'Chosen assets.'), minItems=1, maxItems=200)}
+CONTRACTS.update({
+ 'index_assets': (
+     'Index a directory of exported assets: kind, name, category, size, faces, bones, clips and the references between files. The directory is only read.',
+     obj({'source': PATH, 'output': string('Directory for the index, outside of the source: new, or that of an earlier index, which is brought up to date.'),
+          'config': string('Optional file with categories, synonyms and sources (asset-library.schema.json).'),
+          'check': {'type': 'boolean', 'default': False, 'description': 'Only compare the directory with the index.'}}, ['source','output']), ['filesystem_read','filesystem_write']),
+ 'search_assets': (
+     'Search an asset index by words, kind, category, size, faces, bones or length. Without a condition: an overview. With asset: all about one.',
+     obj({'index': _ASSETS['index'], 'words': dict(string('Words that all have to be in the path, the name or a clip.'), minLength=0),
+          'asset': string('Number or path of one asset to show with what it uses and what uses it.'),
+          'kinds': array(string(enum=ASSET_KINDS), 'Only these kinds.'),
+          'categories': array(string(), 'Only these categories of the configuration.'), 'package': string('Part of the name of the package it was exported from.'),
+          'textured': {'type': 'boolean', 'description': 'Only models with, or without, a texture.'}, 'animated': {'type': 'boolean', 'description': 'Only files with, or without, clips.'},
+          **{name: {'type': 'number', 'minimum': 0, 'description': text} for name, text in (
+              ('min_triangles','Fewest triangles.'), ('max_triangles','Most triangles.'), ('min_bones','Fewest bones.'), ('min_size','Smallest longer side of a picture.'),
+              ('max_size','Largest longer side of a picture.'), ('min_seconds','Shortest sound or clip.'), ('max_seconds','Longest sound or clip.'))},
+          'limit': integer(20, 1, 200, description='Assets shown.'), 'offset': integer(0, 0, description='Assets to skip.')}, ['index']), ['filesystem_read']),
+ 'preview_assets': (
+     'Show up to 40 assets of an index on one sheet: pictures as they are, models from the front and the back, clips at three moments. Models need Blender. Open the returned files to see them.',
+     obj({**_ASSETS, 'output': string('New directory for the pictures.'), 'renderer': string('Blender executable. Omit for the one GREA installed, or an installed one.'),
+          'clip': string('Clip to show. Omit for the first one.'), 'timeout': integer(300, 10, 7200, description='Limit for drawing, in seconds.')},
+         ['index','assets','output']), ['filesystem_read','filesystem_write','process']),
+ 'take_assets': (
+     'Copy chosen assets with every file they refer to, and record maker and licence. Existing files with other content are never replaced.',
+     obj({**_ASSETS, 'output': string('New directory, or one filled by this operation before; outside of the indexed directory.')}, ['index','assets','output']),
+     ['filesystem_read','filesystem_write']),
 })
 
 ERROR_SCHEMA = obj({'code': string(), 'message':string(), 'retryable':{'type':'boolean'}, 'details':{'type':'object'}, 'next_action':string()}, ['code','message','retryable','details','next_action'])

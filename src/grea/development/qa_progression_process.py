@@ -18,6 +18,7 @@ from .qa_progression_clock import confirmed, environment_value
 from .qa_progression_evidence import copy_seed, decode_json, has_role, ledger, responses, saved, snapshot
 from .qa_server_identity import ForeignServer, taken, verify
 from .qa_text_audit import compile_rules, read_log
+from .qa_walk import settle
 
 
 PLAYER_SECONDS, DRIVER_SECONDS = 180, 600  # default scene timeouts
@@ -530,6 +531,7 @@ def run_scene(config, executable, run, profile, scenario, seed, checks, cancel, 
     if battles := collect_battles(run / "battles"):
         result["battles"] = battles
 
+    settle(result, run, scenario)
     if audit is not None:
         issues, result["textsRead"], missing = read_log(run / "player.log", compile_rules(audit))
         if missing:

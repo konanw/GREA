@@ -392,9 +392,9 @@ def _first_failure(row):
     return " / ".join(said or [(signature(row) or {}).get("text") or row.get("diagnostic") or ""])[:400]
 
 
-def _asserted(case, driven):
+def _asserted(case, driven, walked=None):
     """Whether the suite checks more than exit codes: gateway replies, the ledger, a cold restart, a role or a driver."""
-    return driven or case.get("role") == "bootstrap" or any(case.get(key) for key in ("expect", "ledger", "cold"))
+    return driven or bool(walked) or case.get("role") == "bootstrap" or any(case.get(key) for key in ("expect", "ledger", "cold"))
 
 
 def _report(output, manifest_path, base, cases, dependencies, results, previous=None, compiled=(), audited=False,
@@ -412,7 +412,7 @@ def _report(output, manifest_path, base, cases, dependencies, results, previous=
                                              previous.get(ident) if row["source"]["kind"] != "baseline" else None, compiled)
         # A smoke case may mean to check only that the Player starts and quits; it still passes, but says so.
         row.pop("noAssertions", None)
-        if row["status"] == "passed" and not _asserted(case, driven):
+        if row["status"] == "passed" and not _asserted(case, driven, row.get("walk")):
             row["noAssertions"] = True
         rows.append(row)
     counts = Counter(row["status"] for row in rows)
@@ -455,6 +455,10 @@ def _report(output, manifest_path, base, cases, dependencies, results, previous=
     for row in rows:
         cold = (row.get("cold") or {}).get("status", "—")
         lines.append(f"| `{row['id']}` | {row['status']} | {row['durationSeconds']:.3f} | {cold} | {row['source']['kind']} |")
+    if walks := [row for row in rows if row.get("walk")]:
+        lines += ["", "## Walks", "", "| Case | Way | Result | Not checked | Time line |", "| --- | --- | --- | --- | --- |"]
+        lines += [f"| `{row['id']}` | {row['walk']['way']} | {row['walk']['status']}, {len(row['walk']['findings'])} findings | "
+                  f"{', '.join(row['walk']['notChecked']) or '—'} | {row['walk']['page'] or '—'} |" for row in walks]
     texts = group({row["id"]: issues for row in rows
                    if (issues := [*row.get("textIssues", ()), *(row.get("cold") or {}).get("textIssues", ())])})
     read = dict(textAudit=coverage(rows)) if audited else {}

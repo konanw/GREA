@@ -42,12 +42,14 @@ def _header_names(path):
 
 
 class BundleSet:
-    """``entries`` is ``[(absolute_path, relative_name)]``, every readable bundle of the source."""
+    """``entries`` is ``[(absolute_path, relative_name)]``, every readable bundle of the source.
 
-    def __init__(self, entries):
+    ``index`` is ``{serialized file name: [bundle, ...]}`` when it is known already; otherwise it is read from the headers when first needed."""
+
+    def __init__(self, entries, index=None):
         self.paths = {relative: Path(absolute) for absolute, relative in entries}
         self.ambiguous = {}  # {file name: (bundle chosen first, how many hold it)}, of the references followed
-        self._index = None
+        self._index = index
 
     def open(self, relative):
         return OpenBundle(self, relative)

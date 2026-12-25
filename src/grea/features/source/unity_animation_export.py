@@ -61,7 +61,7 @@ def _read_source(path):
     return rows, keys
 
 
-def _mesh_provider(read_meshes, read_rig=None):
+def _mesh_provider(read_meshes, read_rig=None, above=""):
     """A callback for :func:`export_bundles`: attach each package's skinned meshes, resolved against the rig.
 
     ``read_meshes`` returns one package's decoded meshes, see ``unity_mesh_source.MeshReader``. For a package
@@ -69,11 +69,11 @@ def _mesh_provider(read_meshes, read_rig=None):
     materials, and reports one row per mesh (whether it was attached, or why not, and what each of its sub-meshes
     is coloured with) plus one row per mesh that could not be read or used. Meshes the package holds but does not
     draw are attached only when none of those it draws was. For a rig out of a prefab, ``read_rig(rig)`` reads the
-    prefab's meshes instead, and ``file`` is the path of the .glb without its extension.
+    prefab's meshes instead, and ``file`` is the path of the .glb without its extension. ``above`` leads from the
+    directory of the .glb files to the one the texture paths start at.
     """
-    from urllib.parse import quote
-
-    from grea.recovery.unity.unity_materials import effect_layers, texture_transform
+    from grea.recovery.unity.unity_animation import glb_path
+    from grea.recovery.unity.unity_materials import effect_layers, writer_spec
     from grea.recovery.unity.unity_mesh import mesh_entry
     from grea.recovery.unity.unity_mesh_source import EFFECT_LAYER, FAILED, INACTIVE, NO_MAIN_TEXTURE, OTHER_SKELETON, UNUSED
 
@@ -95,12 +95,6 @@ def _mesh_provider(read_meshes, read_rig=None):
         """Blended throughout and without any picture: a glow made by its shader, which a viewer shows as a white sheet."""
         return bool(parts) and all(part["alphaMode"] == "BLEND" and part.get("reason") == NO_MAIN_TEXTURE for part in parts)
 
-    def material(name, part):
-        """The shared writer's material of one sub-mesh; the texture path is relative to the package's .glb."""
-        uri = part["texture"] and "../" * name.count("/") + quote(part["texture"])
-        return (part["material"], uri, None if part["alphaMode"] == "OPAQUE" else part["alphaMode"],
-                texture_transform(part["tiling"]) if part["tiling"] else None, part.get("alphaCutoff"))
-
     def provider(name, index, rig=None, file=None):
         data = dict(dict(meshes=[], standalone=[], unresolved=[]), **((read_rig(rig) if rig else read_meshes(name)) or {}))
         file = file or name
@@ -109,7 +103,7 @@ def _mesh_provider(read_meshes, read_rig=None):
 
         def row(spec, reason, parts=()):
             hashes = spec.get("bone_name_hashes", ())
-            rows.append(dict(source=name, name=spec["name"], vertices=len(spec.get("decoded", {}).get("vertices") or []),
+            rows.append(dict(source=name, file=glb_path(file), name=spec["name"], vertices=len(spec.get("decoded", {}).get("vertices") or []),
                              bones=len(hashes), matchedBones=sum(1 for h in hashes if h in index), attached=reason is None,
                              reason=reason, meshSource=spec.get("source", name), materialSource=spec.get("renderer_source"),
                              variants=spec.get("variants", 0), submeshes=list(parts)))
@@ -132,7 +126,7 @@ def _mesh_provider(read_meshes, read_rig=None):
             for part in parts:
                 slots.append(len(materials) if part["material"] else None)
                 if part["material"]:
-                    materials.append(material(file, part))
+                    materials.append(writer_spec(part, above + "../" * file.count("/")))
             entry["primitives"] = [(start, length, slot) for (start, length, _), slot in zip(entry["primitives"], slots)]
             entries.append(entry)
             return row(spec, None, parts)

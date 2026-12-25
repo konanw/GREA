@@ -36,6 +36,7 @@
 | 分析材料 | `grea code query-methods` | 在来源代码里查方法 |
 | 分析材料 | `grea evidence video-manifest` | 登记录屏文件的校验值、时长和音轨 |
 | 分析材料 | `grea evidence video-sheet` | 从录屏抽取带时间的画面拼图 |
+| 分析材料 | `grea evidence side-by-side` | 把参照和现在的截图或录屏并排，录屏按同一时刻对齐 |
 | 接收和修改工程 | `grea project inspect` | 查看工程的引擎、版本和资源 |
 | 接收和修改工程 | `grea project validate-unity-project` | 检查工程的目录、依赖和程序集 |
 | 接收和修改工程 | `grea project adopt-plan` | 计划把转换结果并入现有工程 |
@@ -44,6 +45,7 @@
 | 接收和修改工程 | `grea prefab intake-plan` | 计划向现有工程新增 Prefab |
 | 接收和修改工程 | `grea prefab intake-apply` | 执行新增 Prefab 的计划 |
 | 接收和修改工程 | `grea prefab intake-rollback` | 撤销新增的 Prefab |
+| 接收和修改工程 | `grea project merge-gate` | 合入一个提交，并行跑项目自己的检查，全过才推进分支 |
 | 接收和修改工程 | `grea project unity-plan` | 计划一次 Unity 操作，例如修改 Prefab、移动资源、构建 macOS 包 |
 | 接收和修改工程 | `grea project unity-apply` | 执行 Unity 操作计划 |
 | 接收和修改工程 | `grea project unity-recover` | 恢复中断的 Unity 操作 |
@@ -54,7 +56,6 @@
 | 资源、界面和动画 | `grea ui inspect` | 读取 Prefab 的界面结构 |
 | 资源、界面和动画 | `grea ui theme-assets` | 检查并打包换皮图片 |
 | 资源、界面和动画 | `grea ui visual-audit` | 检查运行画面里的白块、重叠文字和丢失图片 |
-| 资源、界面和动画 | `grea ui frame-compare` | 逐帧比较两段画面 |
 | 资源、界面和动画 | `grea anim compare` | 逐帧比较动画与参考数据 |
 | 配置和代码 | `grea config schema-validate` | 按格式定义检查配置表 |
 | 配置和代码 | `grea config schema-generate` | 按格式定义生成读取配置表的 C# 和 Go 代码 |
@@ -91,7 +92,6 @@
 | 构建和交付 | `grea build payload-verify` | 按清单核对交付文件 |
 | 构建和交付 | `grea build release-art` | 检查网页版里还有没有没换掉的原图 |
 | 构建和交付 | `grea build package-windows-portable` | 把已构建的 Windows 版本封装成单个文件 |
-| 构建和交付 | `grea build package-backup-snapshot` | 备份工程用到的 Unity 包，供离线安装 |
 | 环境和诊断 | `grea system session` | 查看 GREA 的版本、安装位置和能力 |
 | 环境和诊断 | `grea system version` | 查看版本号 |
 | 环境和诊断 | `grea system doctor` | 检查外部工具是否已安装 |
@@ -461,6 +461,7 @@ Cut gameplay recordings into scenes and keep one steady keyframe per distinct sc
 | `export-laya` | `--source` `--output` | — |
 | `export-unity` | `--source` `--output` | `--dependency…` `--asset-ripper` `--budget-seconds` `--managed-layouts` |
 | `export-unity-animation` | `--source` `--output` | `--skeleton` `--fps` |
+| `export-unity-assets` | `--source` `--output` | `--resume` `--no-animations` `--fps` `--jobs` `--max-bundle-mb` |
 | `export-unity-bulk` | `--prepared` `--output` `--deadline-utc` `--window-end-utc` | `--asset-ripper` `--budget-seconds` |
 | `freeze-handoff` | `--candidate` `--native-contract` `--verification` `--expected-manifest` `--output` | `--apply-owned` |
 | `freeze-unity-handoff` | `--candidate` `--texture-cache` `--source-manifest` `--source-root` `--expected-manifest` `--output` | — |
@@ -611,6 +612,29 @@ Export animated characters from Unity/Tuanjie packages to glTF-binary: decode st
 
 - Open the .glb files in any glTF viewer; review unity-animation.json for unbound paths, empty clips, quaternion-deviation warnings, meshes that were not attached and any skippedFiles (a cut-off or padded bundle has to be fetched again).
 
+### `source export-unity-assets`
+
+Export everything in Unity/Tuanjie packages to common formats: pictures, models, sounds, prefabs, scenes, materials, controllers and clips, with an account of every file and object.
+
+**条件**
+
+- Exit code 0: every bundle was read, no object failed, and every reference was followed to a file that exists. 1: something failed or is missing, see failedTypes, problems and references; everything else was exported. 3: the source, the output or --resume cannot be used.
+
+**输入产物**
+
+- One Unity/Tuanjie AssetBundle or a directory tree of them, UnityFS and older containers, including a Tuanjie .ab with a prefix and data.unity3d. Loose serialized files of an installed game (level0, *.assets) are not read, use source convert for them. Encrypted packages have to be decrypted first.
+
+**副作用**
+
+- Reads the source; writes one file per asset below <kind>/<path of its bundle>/: textures and sprites as .png, meshes and terrains as .glb, sounds as .wav or as they were stored, videos, texts and fonts as they are, and prefabs, scenes, materials, shaders, animator controllers, clips and data assets as .json. animations/ holds one .glb per bundle with clips, see source export-unity-animation.
+- In the .json files a reference is {ref: path of the exported file} or {node: path of a node in the same file}; missing, builtin and unexported say why it leads nowhere. Values stay in Unity's axes, .glb files are in glTF's. A mesh gets the materials of a renderer that draws it, one with a picture in the source first, then one in its own bundle. A skinned mesh is the shape in the pose of its prefab without the skeleton, which is in animations/.
+- assets.jsonl has a row per exported file with what it uses; files.jsonl has a row per input file with the result of every class of object. In unity-assets.json, files.input is the sum of the states, and for each class objects = exported + inside (written in a prefab or scene) + read (facts only) + skipped + failed, with the reasons.
+- Not exported: compiled shader programs, light probes, navigation meshes and baked light data, cube maps whose faces are crunched into one stream, looks that a script sets while the game runs, and script fields of bundles built without type trees. Lines and points keep their positions only.
+
+**下一步**
+
+- Run asset check-glb on the output, and look at some files of every kind. After an interruption run the same command with --resume.
+
 ### `source inspect`
 
 Inspect selected entries in a Creator editable project or serialized bundle profile.
@@ -728,6 +752,7 @@ Prepare texture caches and run or resume ordered offline Unity conversions
 | `layout-migration` | `--from` `--to` `--output` | — |
 | `merge-check` | `--project` | `--changed` `--config` `--run-generators` `--output` |
 | `merge-conversion` | `--manifest` `--expected-manifest` `--output` | — |
+| `merge-gate` | `--project` `--config` `--output` | `--take` `--from` `--message` `--advance` |
 | `native-finish` | `--candidate` `--preparation` `--output` `--editor-path` `--expected-manifest` `--deadline-utc` `--window-end-utc` | `--budget-seconds` `--execute` `--previous-execution` |
 | `native-finish-plan` | `--candidate` `--output` | `--exclude-scene…` |
 | `native-import` | `--candidate` `--output` `--editor-path` `--expected-manifest` `--deadline-utc` `--window-end-utc` | `--budget-seconds` `--execute` `--render-preview` `--prefab-identity-baseline` `--expected-prefab-identity-baseline` |
@@ -887,6 +912,24 @@ Find damage in a Unity project that a Git merge left without a conflict: doubled
 
 - Every problem has a file, a line, a reason and a fix. A clean result says nothing about how the game looks or runs.
 
+### `project merge-gate`
+
+Take a commit into a merge tree, run the project's own checks at once, and move a branch forward only when all of them pass.
+
+**条件**
+
+- The checks are commands written in --config and run with your rights. Review the file first, above all when it comes from the branch you merge.
+- All checks run at the same time, as many as "parallel" allows. They must not write tracked files; that counts as a failure.
+- Exit code 0: every check passed. 2: a check failed or the input is wrong. 3: the merge has conflicts, which stay open in the tree.
+
+**副作用**
+
+- --take adds a merge commit to the tree, which stays there when a check fails. --advance moves one local branch forward. Nothing is pushed.
+
+**下一步**
+
+- After a failure fix the named check, commit in the tree and run again without --take. Put grea project merge-check among the checks of a Unity project.
+
 ### `project unity-apply`
 
 Apply a hash-pinned Unity operation plan.
@@ -1011,10 +1054,12 @@ Roll back the owned changes in a recorded additive intake transaction.
 | `audit-unity-dependencies` | `--run-dir` `--assets` `--roots…` `--output` | `--timeout-seconds` `--max-output-bytes` `--max-inline-bytes` |
 | `check-conversion` | `--project` `--output` | `--source-version…` `--bundles…` `--jobs` |
 | `check-glb` | `--source` | `--output` |
+| `check-sources` | `--project` | — |
 | `classify-unity-shaders` | `--project` `--manifest` `--expected-manifest` `--output` | `--source-mapping` `--expected-source-mapping` |
 | `cocos-assets` | `--output` 任选一项 `--input` / `--config` | `--input` `--config` `--asset-index…` `--inventory` `--alias-root` `--pack-adapter` `--adapter` `--max-bytes` `--max-output-bytes` |
 | `collect-recovered-layout` | `--project` `--output` `--unity-editor` | `--budget-seconds` |
 | `complete-native-font` | `--request` `--expected-request` `--output` | — |
+| `export-spine` | `--source` `--output` | `--no-parts` `--no-preview` |
 | `export-unity-textures` | `--source` `--derivative` `--hydration-report` `--expected-hydration-sha256` `--selection-manifest` `--output` | `--provider-python` `--budget-seconds` |
 | `extract-fmod-banks` | `--source` `--output` | — |
 | `extract-unity-audio` | `--manifest` `--expected-manifest` `--output` | — |
@@ -1027,6 +1072,7 @@ Roll back the owned changes in a recorded additive intake transaction.
 | `image-compress` | `--input` `--output` | `--apply` `--expected-source` |
 | `image-contact-sheet` | `--manifest` `--output` | `--font` `--columns` `--cell-size` `--native-size` |
 | `image-inspect` | `--input` | — |
+| `index-assets` | `--source` `--output` | `--config` `--check` |
 | `index-native-sprite-keys` | `--assets` `--sprites` `--output` | — |
 | `inspect-aliases` | `--source` `--expected-sha` `--output` | `--member` `--limit` `--alias` `--content-source` `--content-prefix` |
 | `inspect-numeric-texture` | `--run-dir` `--source` `--width` `--height` `--channels` `--dtype` | `--timeout-seconds` `--max-output-bytes` `--max-inline-bytes` `--endian` `--candidate` |
@@ -1052,6 +1098,7 @@ Roll back the owned changes in a recorded additive intake transaction.
 | `prepare-unity-startup-loader` | `--request` `--expected-request` `--output` | — |
 | `prepare-unity-text-carriers` | `--request` `--expected-request` `--output` | `--provider-python` |
 | `prepare-visual-assets` | `--texture-plan` `--atlas-plan` `--output` | `--font-plan` `--binding-plan` `--packable-sprites` |
+| `preview-assets` | `--index` `--assets…` `--output` | `--renderer` `--clip` `--timeout` |
 | `rebind-animation-paths` | `--project` `--bundles…` `--output` | `--include` `--jobs` `--apply` |
 | `rebind-missing-references` | `--project` `--bundles…` `--output` | `--include` `--jobs` `--renamed…` `--apply` |
 | `rebuild-serialized-shaders` | `--assets` `--output` | `--bundle…` |
@@ -1066,6 +1113,7 @@ Roll back the owned changes in a recorded additive intake transaction.
 | `resource-probe` | `--candidate` `--expected-manifest` `--shader` `--output` | — |
 | `resource-validate-step` | `--project` `--spec` | — |
 | `restore-material-curves` | `--project` `--bundles…` `--output` | `--include` `--jobs` `--apply` |
+| `search-assets` | `--index` | `--words` `--asset` `--kinds…` `--categories…` `--package` `--textured` `--animated` `--min-triangles` `--max-triangles` `--min-bones` `--min-size` `--max-size` `--min-seconds` `--max-seconds` `--limit` `--offset` |
 | `shader-probe` | `source` `--output` | — |
 | `snapshot-unity-assets` | `--run-dir` `--assets` `--output` | `--timeout-seconds` `--max-output-bytes` `--max-inline-bytes` |
 | `spine-upgrade` | `--input` `--output` | `--format` `--list` `--target-version` |
@@ -1074,6 +1122,7 @@ Roll back the owned changes in a recorded additive intake transaction.
 | `stage-native-references` | `--project` `--spec` `--output` | — |
 | `stage-recovered-layout` | `--project` `--inventory` `--output` | `--addresses` |
 | `static-asset-copy` | `--source` `--output` `--map…` | — |
+| `take-assets` | `--index` `--assets…` `--output` | — |
 | `unity-asset-ledger-check-plan` | `--snapshot` `--plan` `--output` | — |
 | `unity-asset-ledger-compare` | `--before` `--after` `--output` | — |
 | `unity-asset-ledger-compare-editor` | `--before` `--after` `--output` | — |
@@ -1111,6 +1160,45 @@ Check that exported .glb files are whole and that the pictures they refer to exi
 
 - Export damaged files again. For missing pictures, see failedTextures and the reason of each sub-mesh in the report of the export.
 
+### `asset check-sources`
+
+Check that every asset taken into a project has a maker and a licence on record.
+
+**条件**
+
+- Exit code 0: the source and licence of every taken file are written down. 1: some are missing, see incomplete. 3: there is no record, nothing was checked.
+- changed and absent are for information: a taken file may be edited, and one that was moved is not looked for.
+
+**输入产物**
+
+- Every asset-sources.json below the directory, except in the folders Unity makes itself.
+
+**下一步**
+
+- Complete the provenance of the listed files in asset-sources.json: method, creator, license and licenseReference; with method ai also tool and model.
+
+### `asset export-spine`
+
+Export Spine skeletons to JSON of their own version, with the single parts of the atlas and a picture of the setup pose.
+
+**条件**
+
+- Exit code 0: everything was exported; 1: a skeleton failed, or an atlas, page or part is missing, see failed and incomplete; 3: there is no skeleton in the source.
+- The preview leaves out constraints, clipping and blend modes; it is no proof of how a game looks. Spine data and runtimes stay under Spine's own licence.
+
+**输入产物**
+
+- Binary skeletons of Spine 3.6, 3.8, 4.1 and 4.2, or JSON of any version. The atlas has the name of the skeleton and ends in .atlas, .atlas.txt or .atlas.bytes; it and its pages are looked up beside the skeleton, then by a name that exists only once in the source.
+
+**副作用**
+
+- Writes <name>.json in the version of the source; nothing is converted. <name>.parts/ holds the parts of the atlas, upright and with their transparent border; <name>.preview.png shows the setup pose with the first skin.
+- A binary file only counts as read when the reader arrives exactly at its end.
+
+**下一步**
+
+- To use a 3.8 skeleton in a new project, convert it with asset spine-upgrade.
+
 ### `asset extract-fmod-banks`
 
 Extract the sounds of FMOD .bank and .fsb files as named .wav files.
@@ -1131,6 +1219,93 @@ Extract the sounds of FMOD .bank and .fsb files as named .wav files.
 **下一步**
 
 - Listen to a few of the .wav files, and import those the project needs.
+
+### `asset index-assets`
+
+Index a directory of exported assets: kind, name, category, size, faces, bones, clips and the references between files. The directory is only read.
+
+**条件**
+
+- Exit code 0: the index is complete; damaged files are in it with their problem. 1: an assets.jsonl could not be read, or with --check the index is stale. 2: a path or the configuration cannot be used.
+- Sizes come from pictures, models, .wav files and what the export says; the length of other sounds and of videos is not known.
+
+**输入产物**
+
+- Any directory of asset files. Of an export of source export-unity-assets the assets.jsonl files are read too: they add the name, package, bones and references.
+- The configuration sorts assets into categories with regular expressions that are searched in the path, the name, the package and the path in the original project; the first rule that fits counts, and what no rule fits is 未分类. sources gives the maker and licence of assets in the same way. Without --config the index that is brought up to date keeps its own.
+
+**副作用**
+
+- Reads only the headers of the files and writes one SQLite file. Files with the same size and time as in the earlier index are not read again.
+
+**下一步**
+
+- asset search-assets --index OUTPUT --words with some words.
+
+### `asset preview-assets`
+
+Show up to 40 assets of an index on one sheet: pictures as they are, models from the front and the back, clips at three moments. Models need Blender. Open the returned files to see them.
+
+**条件**
+
+- Exit code 0: every asset is shown. 1: some are not, see notShown; without Blender these are the models, pictures are shown all the same. 2: an asset is not in the index.
+- farAway names parts of a model that lie so far off that they were left out of the picture.
+
+**输入产物**
+
+- A prefab, material or sprite is shown by the pictures and models it uses.
+
+**副作用**
+
+- Writes small pictures, one sheet of all of them, and Blender's log. Models are drawn in the background by Blender; it is never installed for this.
+
+**下一步**
+
+- Open sheet/sheet.png. The labels are the numbers of the assets.
+
+### `asset search-assets`
+
+Search an asset index by words, kind, category, size, faces, bones or length. Without a condition: an overview. With asset: all about one.
+
+**条件**
+
+- Exit code 0, also when nothing is found; 2: the index or the directory cannot be used.
+- index.state is current, stale (something changed since; run asset index-assets again) or partlyChecked (too many folders to look at all; asset index-assets --check does).
+- searchedFor shows the other spellings a word was looked for with.
+
+**输入产物**
+
+- The index of asset index-assets. The indexed directory has to be there.
+
+**副作用**
+
+- Reads the index and looks at the times of the folders for a quarter of a second. Nothing is written.
+
+**下一步**
+
+- Look at the assets with asset preview-assets before using them; a name says little. Then asset take-assets.
+
+### `asset take-assets`
+
+Copy chosen assets with every file they refer to, and record maker and licence. Existing files with other content are never replaced.
+
+**条件**
+
+- Exit code 0: everything was copied and every source is known. 1: copied, but a source, a licence or a file it refers to is missing. 2: nothing was copied.
+- GREA checks that a source is written down, not that a licence is valid.
+
+**输入产物**
+
+- The sources in the configuration of the index give the maker and the licence.
+
+**副作用**
+
+- Copies the assets and every file they refer to, at the same relative paths, so that references still work. A file that is there with other content is refused and nothing is copied.
+- Writes asset-sources.json next to them (asset-sources.schema.json): content, package, original path, maker and licence of every file. Keep it with the files.
+
+**下一步**
+
+- Fill in what is missing in asset-sources.json, or add it to the configuration and take the files again. asset check-sources tells what is left; build release-build refuses a project with files whose source is not known.
 
 ## art · 素材清单、原素材指纹和替换
 
@@ -1855,6 +2030,7 @@ Build a WebGL Player, an Android package or an Xcode project from a copy of a Un
 **条件**
 
 - The Editor needs the module of the platform; for Android with its SDK, NDK and OpenJDK. Git LFS files must be downloaded.
+- Files from asset take-assets need a maker and a licence on record; without them only --development builds.
 
 **输入产物**
 
@@ -1995,5 +2171,24 @@ Preview or upload a mini-game package through the WeChat DevTools with cleared c
 | `compare-traces` | `reference` `candidate` | `--field…` |
 | `evidence-manifest` | `--root` `--manifest` `--adapter` `--output` | `--previous` `--previous-adapter` |
 | `record-verification` | `--case-dir` `--dimension` `--status` `--evidence-ids…` `--note` | `--revision-id` |
+| `side-by-side` | `--output` | `reference` `candidate` `--plan` `--reference-at` `--candidate-at` `--seconds` `--frames` `--reference-crop` `--candidate-crop` `--names` `--width` `--font` |
 | `video-manifest` | `recordings…` `--output` | `--ffprobe` `--ffmpeg` `--decode` `--require-audio` `--timeout` |
 | `video-sheet` | `source` `--output` | `--start` `--duration` `--fps` `--source-frames` `--at…` `--timestamps-output` `--max-frames` `--crop` `--columns` `--width` `--ffmpeg` `--ffprobe` `--timeout` |
+
+### `evidence side-by-side`
+
+Put a reference and our own picture or recording of the same moment next to each other, recordings aligned at one event.
+
+**条件**
+
+- Recordings need ffmpeg. Set both start times to the same event, such as the first frame of a strike, or the strip compares different moments.
+- Each strip picture is the first frame at or after its time, so it can be late by one frame of the recording.
+- Exit code 0: every pair is shown. 1: some could not be shown; they are listed. 2 or 3: nothing was written.
+
+**副作用**
+
+- The sources are only read. The results contain parts of them: keep them where the sources may be kept.
+
+**下一步**
+
+- Look at every sheet and write down each difference. The command does not say which side is right.

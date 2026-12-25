@@ -172,7 +172,7 @@ HELPERS = (
     "audit_numeric_texture",
     "cocos_assets",
 )
-OPERATIONS = ("audit_unity_dependencies", "snapshot_unity_assets", "inspect_numeric_texture")
+OPERATIONS = ("audit_unity_dependencies", "snapshot_unity_assets", "inspect_numeric_texture", "index_assets", "search_assets", "preview_assets", "take_assets")
 RECOVERY = "grea.features.asset.recovery"
 DEVELOPMENT = "grea.features.asset.development"
 
@@ -180,7 +180,8 @@ DEVELOPMENT = "grea.features.asset.development"
 def declared_commands():
     from grea.features.adapters import core_commands, helper_commands, stage_commands
 
-    yield from core_commands("asset", OPERATIONS)
+    from .library.commands import library_operations
+    yield from library_operations(core_commands("asset", OPERATIONS))
     yield from helper_commands("asset", HELPERS)
     if RECOVERY:
         yield from stage_commands("asset", RECOVERY, "recovery")
@@ -193,6 +194,10 @@ def declared_commands():
     yield fmod_banks_command()
     from .glb_check import command as glb_check_command
     yield glb_check_command()
+    from .library.commands import check_sources_command
+    yield check_sources_command()
+    from .spine_export import command as spine_export_command
+    yield spine_export_command()
     from .prepare_audio import command as prepare_audio_command
     yield prepare_audio_command()
     from .verify_audio import command as verify_audio_command

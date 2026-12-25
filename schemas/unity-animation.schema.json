@@ -49,6 +49,7 @@
         "required": [
           "name",
           "source",
+          "file",
           "seconds",
           "fps",
           "loop",
@@ -64,6 +65,9 @@
             "type": "string"
           },
           "source": {
+            "type": "string"
+          },
+          "file": {
             "type": "string"
           },
           "seconds": {
@@ -237,6 +241,7 @@
         "type": "object",
         "required": [
           "source",
+          "file",
           "name",
           "vertices",
           "bones",
@@ -251,6 +256,9 @@
         "additionalProperties": false,
         "properties": {
           "source": {
+            "type": "string"
+          },
+          "file": {
             "type": "string"
           },
           "name": {

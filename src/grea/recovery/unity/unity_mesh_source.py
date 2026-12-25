@@ -56,8 +56,8 @@ class MeshReader:
     one, comes as ``{"name", "error"}``, because it only matters if it is needed. The others still come back.
     """
 
-    def __init__(self, entries, images):
-        self.bundles = BundleSet(entries)
+    def __init__(self, entries, images, index=None):
+        self.bundles = BundleSet(entries, index)
         self._images = images
         self._users, self._shaders = {}, {}
 

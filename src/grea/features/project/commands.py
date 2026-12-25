@@ -25,3 +25,5 @@ def declared_commands():
     yield import_command()
     from .merge_check import command as merge_check_command
     yield merge_check_command()
+    from .merge_gate import command as merge_gate_command
+    yield merge_gate_command()

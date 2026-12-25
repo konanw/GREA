@@ -19,7 +19,7 @@ from grea.kernel.io import inside, load, new_output, read, safe, sha, write_json
 
 TARGETS = Path(__file__).with_name("targets")
 RUNTIME = "GreaStepRunner.cs"
-RUNTIMES = (RUNTIME, "GreaStepAutoplay.cs", "GreaStepOutline.cs")
+RUNTIMES = (RUNTIME, "GreaStepAutoplay.cs", "GreaStepOutline.cs", "GreaStepWalk.cs")
 ASSEMBLY = "GreaSteps"
 DIRECTORY = "Assets/GreaSteps"
 MAX_FILES = 20000
@@ -136,6 +136,18 @@ def _autoplay_errors(policy, ext, where):
     return errors
 
 
+def _walk_errors(walk, ext, where):
+    if not isinstance(walk, dict):
+        return []
+    errors = [error for key in ("begin", "until") for error in _condition_errors(walk.get(key), ext, f"{where}{key}")]
+    way = walk.get("way")
+    if way != "idle" and "stuckSeconds" not in walk:
+        errors.append((where, "stuckSeconds is required: how long the player may be unable to go on"))
+    if "sources" in walk and way != "sources":
+        errors.append((where, "sources belongs to the way sources"))
+    return errors
+
+
 def _scenario_errors(doc, ext, where, top):
     errors = []
     known = set(SCENARIO_KEYS) | set(ext["scenarioKeys"])
@@ -150,8 +162,12 @@ def _scenario_errors(doc, ext, where, top):
         if not top or steps or cases:
             errors.append((where, "autoplay replaces steps and cases"))
         errors.extend(_autoplay_errors(doc["autoplay"], ext, where + "autoplay."))
-    elif not owned and not steps and not cases:
-        errors.append((where, "needs steps, cases or autoplay (or a phase the extension declares)"))
+    if "walk" in doc:
+        if not top or steps or cases or "autoplay" in doc:
+            errors.append((where, "walk replaces steps, cases and autoplay"))
+        errors.extend(_walk_errors(doc["walk"], ext, where + "walk."))
+    if not {"walk", "autoplay"} & set(doc) and not owned and not steps and not cases:
+        errors.append((where, "needs steps, cases or autoplay or walk (or a phase the extension declares)"))
     step_known = set(STEP_KEYS) | set(ext["stepKeys"])
     for index, step in enumerate(steps):
         if isinstance(step, dict):

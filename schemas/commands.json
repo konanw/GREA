@@ -3368,6 +3368,38 @@
     },
     {
       "module": "asset",
+      "action": "check-sources",
+      "usage": "usage: grea asset check-sources [-h] --project PROJECT",
+      "description": "Check that every asset taken into a project has a maker and a licence on record.",
+      "parameters": [
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Project or directory with files from asset take-assets; it is only read"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Exit code 0: the source and licence of every taken file are written down. 1: some are missing, see incomplete. 3: there is no record, nothing was checked.",
+        "changed and absent are for information: a taken file may be edited, and one that was moved is not looked for."
+      ],
+      "inputs": [
+        "Every asset-sources.json below the directory, except in the folders Unity makes itself."
+      ],
+      "nextSteps": [
+        "Complete the provenance of the listed files in asset-sources.json: method, creator, license and licenseReference; with method ai also tool and model."
+      ]
+    },
+    {
+      "module": "asset",
       "action": "classify-unity-shaders",
       "usage": "usage: grea asset classify-unity-shaders [-h] --project PROJECT --manifest MANIFEST --expected-manifest EXPECTED_MANIFEST --output OUT [--source-mapping SOURCE_MAPPING] [--expected-source-mapping EXPECTED_SOURCE_MAPPING]",
       "description": "Classify frozen recovered Shader evidence without compiling, moving or re-exporting assets",
@@ -3704,6 +3736,81 @@
         }
       ],
       "exclusiveGroups": []
+    },
+    {
+      "module": "asset",
+      "action": "export-spine",
+      "usage": "usage: grea asset export-spine [-h] --source SOURCE --output OUTPUT [--no-parts] [--no-preview]",
+      "description": "Export Spine skeletons to JSON of their own version, with the single parts of the atlas and a picture of the setup pose.",
+      "parameters": [
+        {
+          "name": "source",
+          "flags": [
+            "--source"
+          ],
+          "dest": "source",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "A .skel, .skel.bytes or Spine .json file, or a directory that is searched for them; it is only read"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for the JSON files, parts, previews and spine-export.json"
+        },
+        {
+          "name": "no-parts",
+          "flags": [
+            "--no-parts"
+          ],
+          "dest": "no_parts",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Do not write the single parts of the atlases"
+        },
+        {
+          "name": "no-preview",
+          "flags": [
+            "--no-preview"
+          ],
+          "dest": "no_preview",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Do not draw the setup pose"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Exit code 0: everything was exported; 1: a skeleton failed, or an atlas, page or part is missing, see failed and incomplete; 3: there is no skeleton in the source.",
+        "The preview leaves out constraints, clipping and blend modes; it is no proof of how a game looks. Spine data and runtimes stay under Spine's own licence."
+      ],
+      "inputs": [
+        "Binary skeletons of Spine 3.6, 3.8, 4.1 and 4.2, or JSON of any version. The atlas has the name of the skeleton and ends in .atlas, .atlas.txt or .atlas.bytes; it and its pages are looked up beside the skeleton, then by a name that exists only once in the source."
+      ],
+      "effects": [
+        "Writes <name>.json in the version of the source; nothing is converted. <name>.parts/ holds the parts of the atlas, upright and with their transparent border; <name>.preview.png shows the setup pose with the first skin.",
+        "A binary file only counts as read when the reader arrives exactly at its end."
+      ],
+      "nextSteps": [
+        "To use a 3.8 skeleton in a new project, convert it with asset spine-upgrade."
+      ]
     },
     {
       "module": "asset",
@@ -4462,6 +4569,108 @@
         }
       ],
       "exclusiveGroups": []
+    },
+    {
+      "module": "asset",
+      "action": "index-assets",
+      "usage": "usage: grea asset index-assets [-h] --source SOURCE --output OUTPUT [--config CONFIG] [--check | --no-check]",
+      "description": "Index a directory of exported assets: kind, name, category, size, faces, bones, clips and the references between files. The directory is only read.",
+      "parameters": [
+        {
+          "name": "source",
+          "flags": [
+            "--source"
+          ],
+          "dest": "source",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "help": "Explicit local path; do not substitute a historical path."
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "help": "Directory for the index, outside of the source: new, or that of an earlier index, which is brought up to date."
+        },
+        {
+          "name": "config",
+          "flags": [
+            "--config"
+          ],
+          "dest": "config",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "help": "Optional file with categories, synonyms and sources (asset-library.schema.json)."
+        },
+        {
+          "name": "check",
+          "flags": [
+            "--check",
+            "--no-check"
+          ],
+          "dest": "check",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "help": "Only compare the directory with the index."
+        }
+      ],
+      "exclusiveGroups": [],
+      "requestSchema": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Explicit local path; do not substitute a historical path."
+          },
+          "output": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Directory for the index, outside of the source: new, or that of an earlier index, which is brought up to date."
+          },
+          "config": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Optional file with categories, synonyms and sources (asset-library.schema.json)."
+          },
+          "check": {
+            "type": "boolean",
+            "default": false,
+            "description": "Only compare the directory with the index."
+          }
+        },
+        "required": [
+          "source",
+          "output"
+        ],
+        "additionalProperties": false
+      },
+      "conditions": [
+        "Exit code 0: the index is complete; damaged files are in it with their problem. 1: an assets.jsonl could not be read, or with --check the index is stale. 2: a path or the configuration cannot be used.",
+        "Sizes come from pictures, models, .wav files and what the export says; the length of other sounds and of videos is not known."
+      ],
+      "inputs": [
+        "Any directory of asset files. Of an export of source export-unity-assets the assets.jsonl files are read too: they add the name, package, bones and references.",
+        "The configuration sorts assets into categories with regular expressions that are searched in the path, the name, the package and the path in the original project; the first rule that fits counts, and what no rule fits is 未分类. sources gives the maker and licence of assets in the same way. Without --config the index that is brought up to date keeps its own."
+      ],
+      "effects": [
+        "Reads only the headers of the files and writes one SQLite file. Files with the same size and time as in the earlier index are not read again."
+      ],
+      "nextSteps": [
+        "asset search-assets --index OUTPUT --words with some words."
+      ]
     },
     {
       "module": "asset",
@@ -6218,6 +6427,149 @@
     },
     {
       "module": "asset",
+      "action": "preview-assets",
+      "usage": "usage: grea asset preview-assets [-h] --index INDEX --assets ASSETS --output OUTPUT [--renderer RENDERER] [--clip CLIP] [--timeout TIMEOUT]",
+      "description": "Show up to 40 assets of an index on one sheet: pictures as they are, models from the front and the back, clips at three moments. Models need Blender. Open the returned files to see them.",
+      "parameters": [
+        {
+          "name": "index",
+          "flags": [
+            "--index"
+          ],
+          "dest": "index",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "help": "Directory written by index_assets."
+        },
+        {
+          "name": "assets",
+          "flags": [
+            "--assets"
+          ],
+          "dest": "assets",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": true,
+          "help": "Chosen assets."
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "help": "New directory for the pictures."
+        },
+        {
+          "name": "renderer",
+          "flags": [
+            "--renderer"
+          ],
+          "dest": "renderer",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "help": "Blender executable. Omit for the one GREA installed, or an installed one."
+        },
+        {
+          "name": "clip",
+          "flags": [
+            "--clip"
+          ],
+          "dest": "clip",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "help": "Clip to show. Omit for the first one."
+        },
+        {
+          "name": "timeout",
+          "flags": [
+            "--timeout"
+          ],
+          "dest": "timeout",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "help": "Limit for drawing, in seconds."
+        }
+      ],
+      "exclusiveGroups": [],
+      "requestSchema": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Directory written by index_assets."
+          },
+          "assets": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Number or path of an asset, as search_assets shows it."
+            },
+            "description": "Chosen assets.",
+            "minItems": 1,
+            "maxItems": 200
+          },
+          "output": {
+            "type": "string",
+            "minLength": 1,
+            "description": "New directory for the pictures."
+          },
+          "renderer": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Blender executable. Omit for the one GREA installed, or an installed one."
+          },
+          "clip": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Clip to show. Omit for the first one."
+          },
+          "timeout": {
+            "type": "integer",
+            "minimum": 10,
+            "default": 300,
+            "maximum": 7200,
+            "description": "Limit for drawing, in seconds."
+          }
+        },
+        "required": [
+          "index",
+          "assets",
+          "output"
+        ],
+        "additionalProperties": false
+      },
+      "conditions": [
+        "Exit code 0: every asset is shown. 1: some are not, see notShown; without Blender these are the models, pictures are shown all the same. 2: an asset is not in the index.",
+        "farAway names parts of a model that lie so far off that they were left out of the picture."
+      ],
+      "inputs": [
+        "A prefab, material or sprite is shown by the pictures and models it uses."
+      ],
+      "effects": [
+        "Writes small pictures, one sheet of all of them, and Blender's log. Models are drawn in the background by Blender; it is never installed for this."
+      ],
+      "nextSteps": [
+        "Open sheet/sheet.png. The labels are the numbers of the assets."
+      ]
+    },
+    {
+      "module": "asset",
       "action": "rebind-animation-paths",
       "usage": "usage: grea asset rebind-animation-paths [-h] --project PROJECT --bundles BUNDLES [--include INCLUDE] [--jobs JOBS] --output OUTPUT [--apply]",
       "description": "Reconnect AnimationClip paths that a conversion lost or whose nodes it renamed.",
@@ -7128,6 +7480,357 @@
     },
     {
       "module": "asset",
+      "action": "search-assets",
+      "usage": "usage: grea asset search-assets [-h] --index INDEX [--words WORDS] [--asset ASSET] [--kinds KINDS] [--categories CATEGORIES] [--package PACKAGE] [--textured | --no-textured] [--animated | --no-animated] [--min-triangles MIN_TRIANGLES] [--max-triangles MAX_TRIANGLES] [--min-bones MIN_BONES] [--min-size MIN_SIZE] [--max-size MAX_SIZE] [--min-seconds MIN_SECONDS] [--max-seconds MAX_SECONDS] [--limit LIMIT] [--offset OFFSET]",
+      "description": "Search an asset index by words, kind, category, size, faces, bones or length. Without a condition: an overview. With asset: all about one.",
+      "parameters": [
+        {
+          "name": "index",
+          "flags": [
+            "--index"
+          ],
+          "dest": "index",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "help": "Directory written by index_assets."
+        },
+        {
+          "name": "words",
+          "flags": [
+            "--words"
+          ],
+          "dest": "words",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "help": "Words that all have to be in the path, the name or a clip."
+        },
+        {
+          "name": "asset",
+          "flags": [
+            "--asset"
+          ],
+          "dest": "asset",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "help": "Number or path of one asset to show with what it uses and what uses it."
+        },
+        {
+          "name": "kinds",
+          "flags": [
+            "--kinds"
+          ],
+          "dest": "kinds",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "help": "Only these kinds."
+        },
+        {
+          "name": "categories",
+          "flags": [
+            "--categories"
+          ],
+          "dest": "categories",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "help": "Only these categories of the configuration."
+        },
+        {
+          "name": "package",
+          "flags": [
+            "--package"
+          ],
+          "dest": "package",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "help": "Part of the name of the package it was exported from."
+        },
+        {
+          "name": "textured",
+          "flags": [
+            "--textured",
+            "--no-textured"
+          ],
+          "dest": "textured",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "help": "Only models with, or without, a texture."
+        },
+        {
+          "name": "animated",
+          "flags": [
+            "--animated",
+            "--no-animated"
+          ],
+          "dest": "animated",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "help": "Only files with, or without, clips."
+        },
+        {
+          "name": "min-triangles",
+          "flags": [
+            "--min-triangles"
+          ],
+          "dest": "min_triangles",
+          "type": "float",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "help": "Fewest triangles."
+        },
+        {
+          "name": "max-triangles",
+          "flags": [
+            "--max-triangles"
+          ],
+          "dest": "max_triangles",
+          "type": "float",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "help": "Most triangles."
+        },
+        {
+          "name": "min-bones",
+          "flags": [
+            "--min-bones"
+          ],
+          "dest": "min_bones",
+          "type": "float",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "help": "Fewest bones."
+        },
+        {
+          "name": "min-size",
+          "flags": [
+            "--min-size"
+          ],
+          "dest": "min_size",
+          "type": "float",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "help": "Smallest longer side of a picture."
+        },
+        {
+          "name": "max-size",
+          "flags": [
+            "--max-size"
+          ],
+          "dest": "max_size",
+          "type": "float",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "help": "Largest longer side of a picture."
+        },
+        {
+          "name": "min-seconds",
+          "flags": [
+            "--min-seconds"
+          ],
+          "dest": "min_seconds",
+          "type": "float",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "help": "Shortest sound or clip."
+        },
+        {
+          "name": "max-seconds",
+          "flags": [
+            "--max-seconds"
+          ],
+          "dest": "max_seconds",
+          "type": "float",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "help": "Longest sound or clip."
+        },
+        {
+          "name": "limit",
+          "flags": [
+            "--limit"
+          ],
+          "dest": "limit",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "help": "Assets shown."
+        },
+        {
+          "name": "offset",
+          "flags": [
+            "--offset"
+          ],
+          "dest": "offset",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "help": "Assets to skip."
+        }
+      ],
+      "exclusiveGroups": [],
+      "requestSchema": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Directory written by index_assets."
+          },
+          "words": {
+            "type": "string",
+            "minLength": 0,
+            "description": "Words that all have to be in the path, the name or a clip."
+          },
+          "asset": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Number or path of one asset to show with what it uses and what uses it."
+          },
+          "kinds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "description": "",
+              "enum": [
+                "image",
+                "sprite",
+                "model",
+                "animation",
+                "clip",
+                "prefab",
+                "scene",
+                "material",
+                "shader",
+                "controller",
+                "audio",
+                "video",
+                "font",
+                "text",
+                "data",
+                "spine",
+                "other"
+              ]
+            },
+            "description": "Only these kinds."
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "description": ""
+            },
+            "description": "Only these categories of the configuration."
+          },
+          "package": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Part of the name of the package it was exported from."
+          },
+          "textured": {
+            "type": "boolean",
+            "description": "Only models with, or without, a texture."
+          },
+          "animated": {
+            "type": "boolean",
+            "description": "Only files with, or without, clips."
+          },
+          "min_triangles": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Fewest triangles."
+          },
+          "max_triangles": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Most triangles."
+          },
+          "min_bones": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Fewest bones."
+          },
+          "min_size": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Smallest longer side of a picture."
+          },
+          "max_size": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Largest longer side of a picture."
+          },
+          "min_seconds": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Shortest sound or clip."
+          },
+          "max_seconds": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Longest sound or clip."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 20,
+            "maximum": 200,
+            "description": "Assets shown."
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 0,
+            "description": "Assets to skip."
+          }
+        },
+        "required": [
+          "index"
+        ],
+        "additionalProperties": false
+      },
+      "conditions": [
+        "Exit code 0, also when nothing is found; 2: the index or the directory cannot be used.",
+        "index.state is current, stale (something changed since; run asset index-assets again) or partlyChecked (too many folders to look at all; asset index-assets --check does).",
+        "searchedFor shows the other spellings a word was looked for with."
+      ],
+      "inputs": [
+        "The index of asset index-assets. The indexed directory has to be there."
+      ],
+      "effects": [
+        "Reads the index and looks at the times of the folders for a quarter of a second. Nothing is written."
+      ],
+      "nextSteps": [
+        "Look at the assets with asset preview-assets before using them; a name says little. Then asset take-assets."
+      ]
+    },
+    {
+      "module": "asset",
       "action": "shader-probe",
       "usage": "usage: grea asset shader-probe [-h] --output OUTPUT source",
       "description": "Probe recovered combined GLES programs; original unchanged, adaptations explicit.",
@@ -7739,6 +8442,97 @@
         }
       ],
       "exclusiveGroups": []
+    },
+    {
+      "module": "asset",
+      "action": "take-assets",
+      "usage": "usage: grea asset take-assets [-h] --index INDEX --assets ASSETS --output OUTPUT",
+      "description": "Copy chosen assets with every file they refer to, and record maker and licence. Existing files with other content are never replaced.",
+      "parameters": [
+        {
+          "name": "index",
+          "flags": [
+            "--index"
+          ],
+          "dest": "index",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "help": "Directory written by index_assets."
+        },
+        {
+          "name": "assets",
+          "flags": [
+            "--assets"
+          ],
+          "dest": "assets",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": true,
+          "help": "Chosen assets."
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "help": "New directory, or one filled by this operation before; outside of the indexed directory."
+        }
+      ],
+      "exclusiveGroups": [],
+      "requestSchema": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Directory written by index_assets."
+          },
+          "assets": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Number or path of an asset, as search_assets shows it."
+            },
+            "description": "Chosen assets.",
+            "minItems": 1,
+            "maxItems": 200
+          },
+          "output": {
+            "type": "string",
+            "minLength": 1,
+            "description": "New directory, or one filled by this operation before; outside of the indexed directory."
+          }
+        },
+        "required": [
+          "index",
+          "assets",
+          "output"
+        ],
+        "additionalProperties": false
+      },
+      "conditions": [
+        "Exit code 0: everything was copied and every source is known. 1: copied, but a source, a licence or a file it refers to is missing. 2: nothing was copied.",
+        "GREA checks that a source is written down, not that a licence is valid."
+      ],
+      "inputs": [
+        "The sources in the configuration of the index give the maker and the licence."
+      ],
+      "effects": [
+        "Copies the assets and every file they refer to, at the same relative paths, so that references still work. A file that is there with other content is refused and nothing is copied.",
+        "Writes asset-sources.json next to them (asset-sources.schema.json): content, package, original path, maker and licence of every file. Keep it with the files."
+      ],
+      "nextSteps": [
+        "Fill in what is missing in asset-sources.json, or add it to the configuration and take the files again. asset check-sources tells what is left; build release-build refuses a project with files whose source is not known."
+      ]
     },
     {
       "module": "asset",
@@ -10294,7 +11088,8 @@
       ],
       "exclusiveGroups": [],
       "conditions": [
-        "The Editor needs the module of the platform; for Android with its SDK, NDK and OpenJDK. Git LFS files must be downloaded."
+        "The Editor needs the module of the platform; for Android with its SDK, NDK and OpenJDK. Git LFS files must be downloaded.",
+        "Files from asset take-assets need a maker and a licence on record; without them only --development builds."
       ],
       "inputs": [
         "A Unity project, optionally with Release/release.json (release-config.schema.json): scenes, viewport, contentBuild, extraInputs, budget, startupData, remote, applicationId and androidArchitectures."
@@ -22125,6 +22920,192 @@
     },
     {
       "module": "evidence",
+      "action": "side-by-side",
+      "usage": "usage: grea evidence side-by-side [-h] [--plan PLAN] --output OUT [--reference-at SECONDS] [--candidate-at SECONDS] [--seconds SECONDS] [--frames FRAMES] [--reference-crop LEFT TOP RIGHT BOTTOM] [--candidate-crop LEFT TOP RIGHT BOTTOM] [--names REFERENCE CANDIDATE] [--width WIDTH] [--font FONT] [reference] [candidate]",
+      "description": "Put a reference and our own picture or recording of the same moment next to each other, recordings aligned at one event.",
+      "parameters": [
+        {
+          "name": "reference",
+          "flags": [],
+          "dest": "reference",
+          "type": "str",
+          "required": false,
+          "nargs": "?",
+          "repeatable": false,
+          "default": null,
+          "help": "Picture or recording to compare with: the original, a design or the version before"
+        },
+        {
+          "name": "candidate",
+          "flags": [],
+          "dest": "candidate",
+          "type": "str",
+          "required": false,
+          "nargs": "?",
+          "repeatable": false,
+          "default": null,
+          "help": "Our own picture or recording of the same state"
+        },
+        {
+          "name": "plan",
+          "flags": [
+            "--plan"
+          ],
+          "dest": "plan",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "grea-side-by-side/1 JSON with many pairs, instead of the two files; its paths are relative to it"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for the sheets, videos, index.html and side-by-side.json"
+        },
+        {
+          "name": "reference-at",
+          "flags": [
+            "--reference-at"
+          ],
+          "dest": "reference_at",
+          "type": "float",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Recordings: second in which the event begins in the reference (default 0)"
+        },
+        {
+          "name": "candidate-at",
+          "flags": [
+            "--candidate-at"
+          ],
+          "dest": "candidate_at",
+          "type": "float",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Recordings: second in which the same event begins in ours (default 0)"
+        },
+        {
+          "name": "seconds",
+          "flags": [
+            "--seconds"
+          ],
+          "dest": "seconds",
+          "type": "float",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Recordings: length of the cut (default 2)"
+        },
+        {
+          "name": "frames",
+          "flags": [
+            "--frames"
+          ],
+          "dest": "frames",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Recordings: moments in the strip, 2 to 24 (default 8)"
+        },
+        {
+          "name": "reference-crop",
+          "flags": [
+            "--reference-crop"
+          ],
+          "dest": "reference_crop",
+          "type": "int",
+          "required": false,
+          "nargs": 4,
+          "repeatable": false,
+          "default": null,
+          "help": "Part of the reference, in its own pixels"
+        },
+        {
+          "name": "candidate-crop",
+          "flags": [
+            "--candidate-crop"
+          ],
+          "dest": "candidate_crop",
+          "type": "int",
+          "required": false,
+          "nargs": 4,
+          "repeatable": false,
+          "default": null,
+          "help": "Part of ours, in its own pixels"
+        },
+        {
+          "name": "names",
+          "flags": [
+            "--names"
+          ],
+          "dest": "names",
+          "type": "str",
+          "required": false,
+          "nargs": 2,
+          "repeatable": false,
+          "default": null,
+          "help": "Headings of the two sides"
+        },
+        {
+          "name": "width",
+          "flags": [
+            "--width"
+          ],
+          "dest": "width",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 540,
+          "help": "Width of one side in pixels (default 540)"
+        },
+        {
+          "name": "font",
+          "flags": [
+            "--font"
+          ],
+          "dest": "font",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Font file for headings that are not ASCII; without it they appear only on the page"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Recordings need ffmpeg. Set both start times to the same event, such as the first frame of a strike, or the strip compares different moments.",
+        "Each strip picture is the first frame at or after its time, so it can be late by one frame of the recording.",
+        "Exit code 0: every pair is shown. 1: some could not be shown; they are listed. 2 or 3: nothing was written."
+      ],
+      "effects": [
+        "The sources are only read. The results contain parts of them: keep them where the sources may be kept."
+      ],
+      "nextSteps": [
+        "Look at every sheet and write down each difference. The command does not say which side is right."
+      ]
+    },
+    {
+      "module": "evidence",
       "action": "video-manifest",
       "usage": "usage: grea evidence video-manifest [-h] --output OUTPUT [--ffprobe FFPROBE] [--ffmpeg FFMPEG] [--decode] [--require-audio] [--timeout TIMEOUT] recordings [recordings ...]",
       "description": "Inventory local recordings using SHA-256 and ffprobe; optionally decode them.\n\nPython 3.9+, ffprobe; --decode also needs ffmpeg. Does not capture screen/audio.\nAn audio stream is not proof of audible sound, and metadata is not visual review.\nExit 0: requested checks pass, 1: reported media issues, 2: input/tool failure.",
@@ -25484,6 +26465,118 @@
         }
       ],
       "exclusiveGroups": []
+    },
+    {
+      "module": "project",
+      "action": "merge-gate",
+      "usage": "usage: grea project merge-gate [-h] --project PROJECT --config CONFIG [--take COMMIT] [--from REPOSITORY] [--message MESSAGE] [--advance] --output OUT",
+      "description": "Take a commit into a merge tree, run the project's own checks at once, and move a branch forward only when all of them pass.",
+      "parameters": [
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Git working tree used only for merging, without uncommitted changes"
+        },
+        {
+          "name": "config",
+          "flags": [
+            "--config"
+          ],
+          "dest": "config",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "grea-merge-gate/1 JSON with the branch and the checks"
+        },
+        {
+          "name": "take",
+          "flags": [
+            "--take"
+          ],
+          "dest": "take",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Merge this commit first. Without it, what is already committed in the tree is checked"
+        },
+        {
+          "name": "from",
+          "flags": [
+            "--from"
+          ],
+          "dest": "source",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Folder or remote that has the commit; its branches are fetched"
+        },
+        {
+          "name": "message",
+          "flags": [
+            "--message"
+          ],
+          "dest": "message",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Text of the merge commit; required with --take"
+        },
+        {
+          "name": "advance",
+          "flags": [
+            "--advance"
+          ],
+          "dest": "advance",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Move the branch of --config to the checked commit when every check passed"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory outside the tree for merge-gate.json and the full log of every check"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "The checks are commands written in --config and run with your rights. Review the file first, above all when it comes from the branch you merge.",
+        "All checks run at the same time, as many as \"parallel\" allows. They must not write tracked files; that counts as a failure.",
+        "Exit code 0: every check passed. 2: a check failed or the input is wrong. 3: the merge has conflicts, which stay open in the tree."
+      ],
+      "effects": [
+        "--take adds a merge commit to the tree, which stays there when a check fails. --advance moves one local branch forward. Nothing is pushed."
+      ],
+      "nextSteps": [
+        "After a failure fix the named check, commit in the tree and run again without --take. Put grea project merge-check among the checks of a Unity project."
+      ]
     },
     {
       "module": "project",
@@ -33744,6 +34837,121 @@
       ],
       "nextSteps": [
         "Open the .glb files in any glTF viewer; review unity-animation.json for unbound paths, empty clips, quaternion-deviation warnings, meshes that were not attached and any skippedFiles (a cut-off or padded bundle has to be fetched again)."
+      ]
+    },
+    {
+      "module": "source",
+      "action": "export-unity-assets",
+      "usage": "usage: grea source export-unity-assets [-h] --source SOURCE --output OUTPUT [--resume] [--no-animations] [--fps FPS] [--jobs JOBS] [--max-bundle-mb MAX_BUNDLE_MB]",
+      "description": "Export everything in Unity/Tuanjie packages to common formats: pictures, models, sounds, prefabs, scenes, materials, controllers and clips, with an account of every file and object.",
+      "parameters": [
+        {
+          "name": "source",
+          "flags": [
+            "--source"
+          ],
+          "dest": "source",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "A Unity/Tuanjie AssetBundle, or a directory of them; it is only read"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for the exported files, assets.jsonl, files.jsonl and unity-assets.json"
+        },
+        {
+          "name": "resume",
+          "flags": [
+            "--resume"
+          ],
+          "dest": "resume",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Go on with an export into --output that was interrupted; the source and the other options must be the same"
+        },
+        {
+          "name": "no-animations",
+          "flags": [
+            "--no-animations"
+          ],
+          "dest": "no_animations",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Leave out the animated .glb files; clips then only get their length, loop flag and events"
+        },
+        {
+          "name": "fps",
+          "flags": [
+            "--fps"
+          ],
+          "dest": "fps",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Override the clips' sample rate when sampling animations"
+        },
+        {
+          "name": "jobs",
+          "flags": [
+            "--jobs"
+          ],
+          "dest": "jobs",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Bundles read at the same time; each one is in memory as a whole (default: half of the processors, at most 4)"
+        },
+        {
+          "name": "max-bundle-mb",
+          "flags": [
+            "--max-bundle-mb"
+          ],
+          "dest": "max_bundle_mb",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 1024,
+          "help": "Leave out larger bundles and report them (default: %(default)s)"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Exit code 0: every bundle was read, no object failed, and every reference was followed to a file that exists. 1: something failed or is missing, see failedTypes, problems and references; everything else was exported. 3: the source, the output or --resume cannot be used."
+      ],
+      "inputs": [
+        "One Unity/Tuanjie AssetBundle or a directory tree of them, UnityFS and older containers, including a Tuanjie .ab with a prefix and data.unity3d. Loose serialized files of an installed game (level0, *.assets) are not read, use source convert for them. Encrypted packages have to be decrypted first."
+      ],
+      "effects": [
+        "Reads the source; writes one file per asset below <kind>/<path of its bundle>/: textures and sprites as .png, meshes and terrains as .glb, sounds as .wav or as they were stored, videos, texts and fonts as they are, and prefabs, scenes, materials, shaders, animator controllers, clips and data assets as .json. animations/ holds one .glb per bundle with clips, see source export-unity-animation.",
+        "In the .json files a reference is {ref: path of the exported file} or {node: path of a node in the same file}; missing, builtin and unexported say why it leads nowhere. Values stay in Unity's axes, .glb files are in glTF's. A mesh gets the materials of a renderer that draws it, one with a picture in the source first, then one in its own bundle. A skinned mesh is the shape in the pose of its prefab without the skeleton, which is in animations/.",
+        "assets.jsonl has a row per exported file with what it uses; files.jsonl has a row per input file with the result of every class of object. In unity-assets.json, files.input is the sum of the states, and for each class objects = exported + inside (written in a prefab or scene) + read (facts only) + skipped + failed, with the reasons.",
+        "Not exported: compiled shader programs, light probes, navigation meshes and baked light data, cube maps whose faces are crunched into one stream, looks that a script sets while the game runs, and script fields of bundles built without type trees. Lines and points keep their positions only."
+      ],
+      "nextSteps": [
+        "Run asset check-glb on the output, and look at some files of every kind. After an interruption run the same command with --resume."
       ]
     },
     {

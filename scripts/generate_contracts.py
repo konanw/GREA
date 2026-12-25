@@ -42,6 +42,10 @@ from grea.contracts.reference_audit import documents as reference_audit_document
 outputs.update(reference_audit_documents())
 from grea.contracts.merge_check import documents as merge_check_documents
 outputs.update(merge_check_documents())
+from grea.contracts.merge_gate import documents as merge_gate_documents
+outputs.update(merge_gate_documents())
+from grea.contracts.side_by_side import documents as side_by_side_documents
+outputs.update(side_by_side_documents())
 from grea.contracts.qa_report import documents as qa_report_documents
 outputs.update(qa_report_documents())
 from grea.contracts.qa_conclusions import documents as qa_conclusions_documents
@@ -70,6 +74,10 @@ from grea.contracts.interface_packages import documents as interface_package_doc
 outputs.update(interface_package_documents())
 from grea.contracts.unity_animation import documents as unity_animation_documents
 outputs.update(unity_animation_documents())
+from grea.contracts.unity_assets import documents as unity_asset_documents
+outputs.update(unity_asset_documents())
+from grea.contracts.asset_library import documents as asset_library_documents
+outputs.update(asset_library_documents())
 from grea.contracts.tuanjie import documents as tuanjie_documents
 outputs.update(tuanjie_documents())
 from grea.contracts.laya import documents as laya_documents

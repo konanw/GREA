@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SKILL = ROOT / 'plugin/skills/grea-remake'
 REFERENCES = SKILL / 'references'
 EXAMPLE = ROOT / 'examples/remake-shop/二次开发'
-DESIGN = ROOT / 'examples/remake-design'  # the shop has one plain window, so the design table is filled in for a better looking game
+DESIGN = ROOT / 'examples/remake-design'  # the shop has one plain window, so the design table and the comparison are filled in for a better looking game
 PARTS = ['交什么', '用哪条命令', '没有就不往下走', '停下来问', '常返工']
 TEMPLATES = sorted(path.stem.removesuffix('模板') for path in REFERENCES.glob('*模板.md'))
 STATES = {'已确认', '待确认', '不适用', 'not_run'}
@@ -76,7 +76,7 @@ def test_the_entry_leads_to_every_step_and_template():
 @pytest.mark.parametrize('name', TEMPLATES)
 def test_the_example_fills_in_every_template(name):
     template = (REFERENCES / f'{name}模板.md').read_text(encoding='utf-8')
-    folder = DESIGN if name == '页面设计表' else EXAMPLE
+    folder = DESIGN if name in ('页面设计表', '对照记录') else EXAMPLE
     assert problems(template, (folder / f'{name}.md').read_text(encoding='utf-8')) == []
 
 

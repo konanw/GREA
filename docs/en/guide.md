@@ -280,7 +280,7 @@ Many LayaAir and Cocos mini-games build their interface with FairyGUI and publis
 uv run grea source inspect-fairygui --source outputs/unpacked --output outputs/interface-packages
 ```
 
-`packages.json` lists the components, atlases and dependencies of each package, and the pictures and items that are missing. Packages and pictures are recognised by their content, so caches that renamed their files and Cocos bundles work too. Then convert:
+`packages.json` lists the components, atlases and dependencies of each package, and the pictures and items that are missing. Packages and pictures are recognised by their content, so caches that renamed their files and Cocos bundles work too. Packages published by early editors can be read as well: a zip with XML files, and beside it `<package>@sprites.txt` and `<package>@atlas0.png`. Keep these files together. Then convert:
 
 ```sh
 uv run grea source convert-fairygui --source outputs/unpacked --output outputs/interface-project --unity-editor /Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents/MacOS/Unity
@@ -295,7 +295,7 @@ Useful options:
 
 Everything without a counterpart is listed in `Analysis/interface-gaps.json`, most often lists with pages, the list that a combo box opens, blend modes and skewed objects. The command returns `partial` when there are gaps. Code that opens the views, fills them and answers clicks is yours to write; the conversion covers the interface itself.
 
-2,382 components from five mini-game sources were built with Unity 6000.7.1f1 without a lost reference, and those whose atlases were complete were compared picture by picture with FairyGUI's own Unity version. It has not been checked on phones.
+2,382 components from five mini-game sources were built with Unity 6000.7.1f1 without a lost reference, and those whose atlases were complete were compared picture by picture with FairyGUI's own Unity version. It has not been checked on phones. The early XML packages were read with 6,040 packages and 10,420 components of one game, and nothing in them was unknown; one interface was built in Unity and looked at, but not compared with the original.
 
 ## Convert a Unity package to a project
 
@@ -364,9 +364,32 @@ Add one `--dependency-source` for each package it depends on. References to miss
 
 The samples used for checking came from Unity 2021.3, 6000.6 and 6000.7; for 6000.6 and 6000.7 there are only small self-made projects, and the same content reads the same in both versions. In packages without type trees, script fields need a layout from `--unity-schema-manifest`; `[SerializeReference]` fields of 6000.7 cannot be read even then. AssetRipper 2.0.0 cannot read the serialized format of 6000.5 and later, so conversion writes a copy in the older format under `ProviderInput-<index>` in the output folder and gives that copy to AssetRipper. The original package is not changed, and `providerInputs` in `conversion-result.json` lists every copy. When a source uses a format that GREA cannot read, the result reports `UNITY_SOURCE_VERSION_UNSUPPORTED` with the Unity version and file format of the source.
 
-### Export only characters, animations and sounds
+### Export only the assets
 
 To look at the assets or use them as a reference, without a Unity project, export them straight from the bundles. This works with Unity and Tuanjie:
+
+```sh
+uv run grea source export-unity-assets --source ./bundles --output outputs/assets
+```
+
+Every asset becomes one file below `<kind>/<path of its bundle>/`. Textures and sprites are `.png`, models and terrains are `.glb`, and sounds are `.wav` or the format they were stored in. Videos, texts and fonts come out as they are. Prefabs, scenes, materials, shader properties, animator controllers, clip facts and data assets are `.json`. Animated skeletons are in `animations/`. A `ref` in a JSON file is the path of another exported file, so you can go from a prefab to its models, materials and textures.
+
+- `assets.jsonl` has a line for each exported file with the files it uses. `files.jsonl` has a line for each input file: how many objects of each class were exported or skipped, and why. `unity-assets.json` is the summary.
+- When a file or an object cannot be read, or a reference leads nowhere, the exit code is 1. Everything else is still exported.
+- After an interruption, run the same command with `--resume`. If the source has changed, export into a new directory instead.
+- If it takes too much memory, lower `--jobs`, or leave out very large bundles with `--max-bundle-mb`.
+
+What this command cannot do:
+
+- It does not decrypt. Encrypted bundles have to be decrypted first.
+- It reads bundles only, not the loose `level0` and `*.assets` files of an installed game. Use `source convert` for those.
+- Shaders keep their name, properties and tags, but not the compiled programs. Light probes, navigation meshes and baked lighting are not exported. Crunched cube maps that hold all six faces in one stream are not supported.
+- When a bundle was built without type information, a script component only gives the name of its script, not its fields.
+- A model gets its colours from a renderer that draws it. Textures that a game sets while it runs are not recognised; such a model has no texture, or the texture of an effect.
+
+It was tried on a small set of bundles from each of three Unity mobile games, 434 bundles and 10,508 files. Compared with another exporter, 652 pictures were identical in every pixel, and 931 models had the same number of vertices and triangles. 54 script components had no type information, so their fields could not be read.
+
+For characters and animations only, use the first command here:
 
 ```sh
 uv run grea source export-unity-animation --source ./bundles --output outputs/characters
@@ -385,6 +408,51 @@ The export has these limits:
 - When a mesh or texture is not in the source, that part is missing. The report says what is missing, and the exit code is 1.
 
 It was tried on a small set of bundles from each of three Unity mobile games, 553 bundles with 1,234 animations: 1,102 of them move something after the export. Most of the others only control effects or switch objects on and off, or have no matching skeleton.
+
+## Find and take assets
+
+An export often has tens of thousands of files, most of them with short names. Build an index first, then search, look at pictures and take what you need. The asset directory is only read. It can be any directory with assets, not only an export of GREA:
+
+```sh
+uv run grea asset index-assets --source outputs/assets --output outputs/assets-index --config asset-library.json
+uv run grea asset search-assets --index outputs/assets-index --words horse --kinds model --textured
+uv run grea asset preview-assets --index outputs/assets-index --assets 262 --assets 343 --output outputs/preview
+uv run grea asset take-assets --index outputs/assets-index --assets 262 --output my-game/Assets/Taken
+uv run grea asset check-sources --project my-game
+```
+
+**The index** holds the kind, name, package, size, triangles, bones, clips and length of every file, and which files refer to which. When the assets have changed, run the same command again; only the changed files are read. `--check` compares without changing the index.
+
+**The configuration** is optional. With it you can search by category and by other words, and the licence is filled in when you take assets:
+
+```json
+{
+  "contract": "grea-asset-library/1",
+  "categories": [
+    {"category": "mount", "kinds": ["model", "prefab"], "match": ["mount_", "zuoqi"], "notMatch": ["_shadow"]},
+    {"category": "interface", "match": ["(^|/)ui_"]}
+  ],
+  "synonyms": {"马": ["horse", "_ma_"]},
+  "sources": [
+    {"match": ["bundles/pack_a"],
+     "provenance": {"method": "purchased", "creator": "Some Studio", "license": "commercial", "licenseReference": "contract 2026-07"}}
+  ]
+}
+```
+
+`match` holds regular expressions. They are searched in the path, the name, the package and the path in the original project, without regard to case, and the first rule that fits counts. Assets that no rule fits are in the category `未分类` (unsorted); GREA does not guess.
+
+**Search**: all words have to fit. A word can be in the path, the name or the name of a clip. You can also filter by `--kinds`, `--categories`, triangles, bones, size and length. `--asset <number>` shows everything about one asset, with what it uses and what uses it. When `index.state` is `stale`, the directory has changed since it was indexed; run `asset index-assets` again.
+
+**Preview** puts the pictures on one sheet. Models are drawn from the front and the back, and clips at three moments. Prefabs and materials are shown by the models and pictures they use. Models need Blender. Without it, the result says which ones were not drawn, and pictures are shown all the same. GREA does not install Blender for a preview.
+
+**Take** copies the chosen assets and every file they refer to. The relative paths stay the same, so models still find their textures. A file with the same name and other content is never replaced. `asset-sources.json` next to the files records where each one came from, who made it and on what terms. What is not known is listed in `lacking`, and the exit code is 1. Until it is filled in, `build release-build` only builds with `--development`.
+
+- GREA checks that a licence is written down, not that it is valid.
+- A file that was moved or renamed after it was taken is not recognised; it is listed as `absent`.
+- Of sounds and videos, only the length of `.wav` files is known. `.fbx` and `.obj` files have no triangle count and no preview.
+
+It was measured on a Mac with an Apple M5 Pro and 64 GB of memory, with a directory of 1.21 million files. The first index took 3 minutes and 40 seconds and has about 1 GB. A query takes less than a second, and a search through MCP about 0.3 seconds. On the command line, each start of `grea` adds about 2 seconds.
 
 ## Recover C# code
 
@@ -446,6 +514,16 @@ Spine 3.8 skeletons can be upgraded to 4.3 without the Spine editor:
 uv run grea asset spine-upgrade --input ./hero.skel --output outputs/hero
 ```
 
+To look at a skeleton or take its contents out, use `export-spine`. It reads `.skel` files of versions 3.6, 3.8, 4.1 and 4.2 and writes JSON of the same version; nothing is upgraded:
+
+```sh
+uv run grea asset export-spine --source ./skeletons --output outputs/skeletons
+```
+
+The atlas and its pictures have to be beside the skeleton, or have a name that exists only once in the source. Each skeleton gives `<name>.json`, the single parts in `<name>.parts/`, and `<name>.preview.png`. The preview is the setup pose without constraints, clipping and blend modes. It shows what a file holds and is no proof of how it looks in the game. When an atlas or a picture is missing, or a file is damaged, the exit code is 1 and `spine-export.json` names it.
+
+677 skeletons from several games were read (573 of version 3.6, 79 of 4.1 and 25 of 4.2), each exactly to the end of its file. 271 of them were exported with their atlases, and no part was missing. 327 skeletons of version 3.8 from another game were read to the end as well, and the JSON written for them agrees in every value with the older 3.8 reader of GREA; the preview was looked at for only 3 of them. Binary files of 3.7, 4.0 and 4.3 are not supported.
+
 ## Check a project after a merge
 
 When several people change one Unity project, a Prefab can be broken although Git reported no conflict: a field is written twice, an override lost a part, or two assets share a GUID. The compiler and unit tests do not notice. Run this after a merge:
@@ -457,6 +535,54 @@ uv run grea project merge-check --project examples/firefly-ferry/Project
 It only reads files and does not start Unity. With `--changed HEAD^1` it checks only the files this merge changed and the Prefabs that use them; `--output` names a new directory for the complete list of problems. The exit code is 0 when nothing was found and 1 when there are problems, so it fits a commit hook or CI. Every problem has a file, a line, a reason and a fix.
 
 Findings you accept and files made by a script go into a configuration file passed with `--config`; its format is [`merge-check.schema.json`](../../schemas/merge-check.schema.json). The generator commands in it run only with `--run-generators`: the files are made again in a temporary directory and compared.
+
+## Move a branch only when every check passes
+
+When one person merges for several others, write the compiler, the code checks and the fast tests into a configuration file; its format is [`merge-gate.schema.json`](../../schemas/merge-gate.schema.json):
+
+```json
+{
+  "contract": "grea-merge-gate/1",
+  "branch": "next",
+  "checks": [
+    {"id": "server", "folder": "Server", "command": ["go", "vet", "./..."]},
+    {"id": "rules", "command": ["python3", "Tools/check_code.py"], "mustNotSay": ["failed"]}
+  ]
+}
+```
+
+Merge in a working tree of its own, not in a branch that others are using:
+
+```sh
+git worktree add --detach ../merge next
+uv run grea project merge-gate --project ../merge --config gate.json --from ../colleague --take 1a2b3c4 --message "Add the shop" --advance --output outputs/gate-1
+```
+
+It merges the commit from `--from`, runs all checks at the same time, and moves `next` to the new commit only when all of them passed. Nothing is pushed. When a check fails the exit code is 2, and the report names the check and what it said; the full output of each one is in `logs/`. Fix it, commit, and run again without `--take`. With conflicts the exit code is 3 and the files are listed for you to resolve. Many scripts end with 0 although they found something: `mustSay` and `mustNotSay` look at what they printed.
+
+The commands in the configuration are run as they are. Read that file before you merge somebody else's branch.
+
+## Put a reference and your version side by side
+
+When something looks wrong and nobody can say why, look at both at once. Pictures stand left and right:
+
+```sh
+uv run grea evidence side-by-side reference.png ours.png --output outputs/shop
+```
+
+Recordings are aligned at the second in which the same event begins. You get a strip of moments and a video in which both play together; this needs ffmpeg:
+
+```sh
+uv run grea evidence side-by-side reference.mp4 ours.mp4 --reference-at 12.4 --candidate-at 3.0 --seconds 2 --output outputs/strike
+```
+
+For many pages write a list and pass it with `--plan`; its format is [`side-by-side.schema.json`](../../schemas/side-by-side.schema.json). This list compares two designs that come with the repository:
+
+```sh
+uv run grea evidence side-by-side --plan examples/remake-design/对照.json --output outputs/compare
+```
+
+Open `index.html` in the output directory. A pair with a missing file or a recording that is too short is listed, and the exit code is 1. The command only puts things next to each other; it does not say which side is right.
 
 ## Manage configuration tables
 
@@ -564,6 +690,8 @@ This first test only waits for the screen and takes a picture. It does not click
    `--rerun` runs failed cases again and separates occasional failures from constant ones. `--workers` runs several games at the same time.
 
    You do not need a real platform SDK to test purchases, ads and login. If the project uses the framework's platform adapter, a `platform` section in a step can cancel a payment, let it time out or cut the network after it. See [`purchase.json`](../../examples/qa/purchase.json) for an example and [the platform SDK adapter](../../plugin/skills/grea-develop/references/平台SDK适配层.md) for the setup. [Firefly Ferry](../../examples/firefly-ferry/README.md) (in Chinese) shows how a complete game handles every way a payment or an ad can end.
+
+   **Whether a player finds the way alone** is something steps do not show: they keep pressing when the guide has ended or a button is covered. With `walk` instead of `steps` the runner only does what a person can: touch nothing, press only what the guide points at, follow the red dots, or walk to every place an item is said to come from and see whether it arrives. It presses only what is visible, reachable and not covered, writes down what happened at which second, and takes a picture where it gets stuck. It also lists what the game claimed or bought without a press, and windows that keep coming back by themselves. The project decides how long is stuck and how often is too often; a limit it does not give is reported as not checked. The project has to tell the runner where the guide points and which dots are lit; see [walking like a player](../../plugin/skills/grea-test/references/游戏内步骤执行器.md#按玩家的走法走) (in Chinese).
 
 4. **Read the results and judge the failures.** The results say how many cases were selected, executed and passed. A case that was named but not executed counts as failed. When you know the cause of a failure, record whether it was a real defect (`defect`), a false alarm (`false-alarm`) or a test that no longer matches the game (`outdated`). This is for a person to decide; the tool does not guess:
 
