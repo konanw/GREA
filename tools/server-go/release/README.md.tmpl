@@ -30,11 +30,25 @@
 | `upgrade` | 在**新包**解压出来的目录里运行 |
 | `rollback [--data] [--old-settings]` | 换回上一个版本。加 `--data` 连存档退到升级以前，升级以后的进度会丢，要确认；加 `--old-settings` 用升级以前的设置 |
 | `reset [--set 名字=值]` | 清空所有账号和存档，重新开服，要确认 |
+| `admin` | 查玩家、补发、公告、踢人、封禁、流水、对账，不带别的字列出全部 |
 | `recover` | 做到一半断电或被强行停掉以后，退回动手以前 |
 
 ## 停服时玩家看到什么
 
 __STOP__。`stop`、`restart`、`upgrade`、`rollback`、`restore`、`reset` 都走这个流程。游戏写了通知的命令时，可以加 `--notice 5` 先预告 5 分钟，每分钟一次。
+
+## 照看玩家
+
+`admin` 后面的字交给游戏服务器的程序。改东西的命令先说明要做什么，加 `--yes` 才做，每一次都留操作记录；几个人共用这个账号时，加 `--by 名字` 写明是谁。
+
+```sh
+current/ops.py admin find 玩家
+current/ops.py admin grant 玩家 --id 编号 --items 种类/编号:数量 --note 原因 --yes
+current/ops.py admin ban 玩家 --days 3 --reason 原因 --yes
+current/ops.py admin audit
+```
+
+补发的编号自己取，同一个编号对一个玩家只算一次，断了就用原来的编号再来一遍。流水、封禁和操作记录跟着存档一起备份和恢复，清档时一起清空。
 
 ## 出了问题会怎样
 

@@ -58,6 +58,7 @@ type Service struct {
 	sessions  *buckets
 	trusted   []*net.IPNet
 	hub       *hub
+	recheck   *recheck
 	mux       *http.ServeMux
 	wsAdapter WebSocketAdapter
 }
@@ -70,7 +71,8 @@ func New(o Options) (*Service, error) {
 	s := &Service{o: o, cfg: g, inFlight: make(chan struct{}, g.MaxInFlight),
 		clients:  newBuckets(g.ClientRate, g.ClientBurst, 200000, o.Clock),
 		sessions: newBuckets(g.SessionRate, g.SessionBurst, 200000, o.Clock),
-		hub:      newHub(g.MaxSockets, g.PushQueue)}
+		hub:      newHub(g.MaxSockets, g.PushQueue),
+		recheck:  &recheck{until: map[string]time.Time{}}}
 	for _, cidr := range g.TrustedProxies {
 		_, n, err := net.ParseCIDR(cidr)
 		if err != nil {
@@ -151,7 +153,8 @@ func (s *Service) player(id string) (*v1.PlayerRef, error) {
 
 // Authorize validates token for player (reserving the player for the account
 // when create is true and nobody owns it yet). Results are cached for at most
-// SessionCacheTTL, which is also the longest a revoked session stays usable.
+// SessionCacheTTL, which is also the longest a revoked session stays usable;
+// after Disconnect the player's sessions are asked about again at once.
 func (s *Service) Authorize(ctx context.Context, token, playerID string, create bool) (Caller, error) {
 	if len(token) != 64 {
 		return Caller{}, kernel.Unauthenticated("session required")
@@ -167,7 +170,7 @@ func (s *Service) Authorize(ctx context.Context, token, playerID string, create 
 		}
 	}
 	key := "session:" + tokenKey(token) + ":" + playerID
-	if raw, ok, _ := s.o.Cache.Get(ctx, key); ok {
+	if raw, ok, _ := s.o.Cache.Get(ctx, key); ok && !s.recheck.wanted(playerID, s.o.Clock.Now()) {
 		return Caller{Token: token, Account: string(raw), Player: player}, nil
 	}
 	reply, err := s.o.Login.ValidateSession(ctx, &v1.ValidateSessionRequest{RequestId: rpc.RequestID(ctx), AccessToken: token, Player: player, CreateRole: create && player != nil})
@@ -542,6 +545,8 @@ func (s *Service) Disconnect(_ context.Context, q *v1.DisconnectRequest) (*empty
 	if q.Player == nil {
 		return nil, kernel.Invalid("player required")
 	}
+	// Longer than anything cached before now lives.
+	s.recheck.want(q.Player.PlayerId, s.o.Clock.Now(), 2*s.cfg.SessionCacheTTL.D())
 	s.hub.disconnect(q.Player.PlayerId)
 	return &emptyReply{}, nil
 }

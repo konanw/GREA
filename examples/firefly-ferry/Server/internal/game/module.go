@@ -31,9 +31,10 @@ import (
 )
 
 const (
-	// Upload stores a save; Grant is the delivery of a paid order.
+	// Upload stores a save; Grant is the delivery of a paid order, Gift that of products an administrator gives.
 	Upload = "save.upload"
 	Grant  = "purchase.grant"
+	Gift   = "gift.grant"
 
 	// Conflict rejects a save that does not continue the one in the cloud,
 	// Invalid one that cannot be a save of this game.
@@ -132,15 +133,18 @@ func (m *Module) Kind(kind string) (command.KindSpec, bool) {
 		// The number of the save is checked by Apply: a delivered order
 		// also changes the aggregate, but it is no reason to refuse a save.
 		return command.KindSpec{RevisionFree: true, Creates: true}, true
-	case Grant:
+	case Grant, Gift:
 		return command.KindSpec{RevisionFree: true}, true
 	}
 	return command.KindSpec{}, false
 }
 
 func (m *Module) NewPayload(kind string) proto.Message {
-	if kind == Grant {
+	switch kind {
+	case Grant:
 		return &v1.GrantPurchaseRequest{}
+	case Gift:
+		return &ferryv1.Purchases{}
 	}
 	return &ferryv1.Upload{}
 }
@@ -165,18 +169,32 @@ func (m *Module) Apply(ctx *command.Context, s *State, in command.Input) (*State
 	case Upload:
 		return m.upload(ctx, s, in.Payload.(*ferryv1.Upload))
 	case Grant:
-		if !ctx.System {
-			return s, command.Decision{Code: "NOT_ALLOWED", Message: "only a paid order delivers"}, nil
-		}
 		g := in.Payload.(*v1.GrantPurchaseRequest)
-		if slices.ContainsFunc(s.Purchases, func(p Purchase) bool { return p.Order == g.OrderId }) {
-			return s, command.Decision{Code: command.AlreadyApplied}, nil
-		}
-		next := *s
-		next.Purchases = append(slices.Clone(s.Purchases), Purchase{Order: g.OrderId, Product: g.Sku})
-		return &next, command.Decision{Commit: true, Ledger: []command.LedgerEntry{{Kind: "product", ID: g.Sku, Delta: 1}}}, nil
+		return deliver(ctx, s, &ferryv1.Purchase{Order: g.OrderId, Product: g.Sku})
+	case Gift:
+		return deliver(ctx, s, in.Payload.(*ferryv1.Purchases).Purchases...)
 	}
 	return s, command.Decision{}, errors.New("unknown kind")
+}
+
+// deliver adds what an order or an administrator gives; the client then puts it into the save.
+func deliver(ctx *command.Context, s *State, given ...*ferryv1.Purchase) (*State, command.Decision, error) {
+	if !ctx.System {
+		return s, command.Decision{Code: "NOT_ALLOWED", Message: "only a paid order delivers"}, nil
+	}
+	next, d := *s, command.Decision{Commit: true}
+	next.Purchases = slices.Clone(s.Purchases)
+	for _, g := range given {
+		if slices.ContainsFunc(next.Purchases, func(p Purchase) bool { return p.Order == g.Order }) {
+			continue
+		}
+		next.Purchases = append(next.Purchases, Purchase{Order: g.Order, Product: g.Product})
+		d.Ledger = append(d.Ledger, command.LedgerEntry{Kind: product, ID: g.Product, Delta: 1, Detail: g.Order})
+	}
+	if len(d.Ledger) == 0 {
+		return s, command.Decision{Code: command.AlreadyApplied}, nil
+	}
+	return &next, d, nil
 }
 
 func (m *Module) upload(ctx *command.Context, s *State, up *ferryv1.Upload) (*State, command.Decision, error) {
@@ -195,7 +213,11 @@ func (m *Module) upload(ctx *command.Context, s *State, up *ferryv1.Upload) (*St
 	if err := rank(ctx, sum.Endless); err != nil {
 		return s, command.Decision{}, err
 	}
-	return &next, command.Decision{Commit: true, Result: &ferryv1.Uploaded{Number: next.Number}}, nil
+	d := command.Decision{Commit: true, Result: &ferryv1.Uploaded{Number: next.Number}}
+	if change := sum.Pearls - s.Summary.Pearls; change != 0 {
+		d.Ledger = []command.LedgerEntry{{Kind: pearls.Kind, ID: pearls.ID, Delta: change}}
+	}
+	return &next, d, nil
 }
 
 // ViewsInTransaction lists the views that read the ranking table.

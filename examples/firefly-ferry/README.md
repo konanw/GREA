@@ -134,6 +134,12 @@ uv run python examples/firefly-ferry/serve.py --project outputs/ferry-online
 uv run python examples/firefly-ferry/acceptance_release.py --output outputs/ferry-release
 ```
 
+服务端记流水，也能补发和封禁。商品的增减由服务端记账；珍珠在设备上赚和花，流水只写两份存档之间差了多少。补发的商品和买来的走同一条路，客户端下次连上时入库。写法在 [`admin.go`](Server/internal/game/admin.go)。`serve.py` 运行着的时候可以试：
+
+```sh
+examples/firefly-ferry/Server/bin/server admin audit -config examples/firefly-ferry/Server/data/bundle/server.json -data examples/firefly-ferry/Server/data
+```
+
 ## 网页版
 
 ```sh
@@ -171,7 +177,8 @@ uv run grea build release-smoke --build outputs/ferry-apk --device emulator-5554
 | 网页版能启动、打赢第 1 关、刷新页面后存档还在，浏览器没有报错 | 同上，`--only web` | Unity 的 WebGL 模块，Chrome、Edge 或 Chromium |
 | 出 APK 和 AAB，在设备上打一局、重启、更新和撤回内容、登录并上传存档 | 同上，`--only android --device emulator-5554` | Unity 的 Android 模块，屏幕为 750×1334、没有刘海的设备或模拟器 |
 | 部署包：安装、连续升级两次、每一种退回、断电、恢复、清档 | `uv run python examples/firefly-ferry/acceptance_release.py --output outputs/ferry-release` | Go、Docker，第一次要联网，加 `--pull` |
-| 服务端的规则 | 在 `examples/firefly-ferry/Server` 运行 `go test ./...` | Go，第一次要联网 |
+| 装好的服务端：补发只算一次、流水对得上、少了一笔查得出、封禁、恢复、清档 | `uv run python examples/firefly-ferry/acceptance_operations.py --output outputs/ferry-operations` | Go、Docker，第一次要联网，加 `--pull` |
+| 服务端的规则 | `uv run python -m pytest -q tests/features/server/test_firefly_ferry_server.py` | Go，第一次要联网 |
 
 验收脚本先构建后台测试包，再用虚拟指针点界面，不占用鼠标和窗口焦点。战斗以 10 倍速进行，走位和放技能由 `FerryPilot` 决定，其余都是真实点击。每个界面的截图在输出目录里。用 `--only` 可以只跑一部分，例如 `--only single`，各部分的内容见 `acceptance.py` 开头。
 

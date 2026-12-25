@@ -15,6 +15,7 @@ import http.client
 import ipaddress
 import json
 import os
+import pwd
 import re
 import shutil
 import signal
@@ -93,6 +94,11 @@ def file_sha256(path):
         for block in iter(lambda: stream.read(1 << 20), b""):
             digest.update(block)
     return digest.hexdigest()
+
+
+def login_name():
+    """谁在用这个账号，写进管理命令的操作记录。几个人共用部署账号时，自己加 --by。"""
+    return os.environ.get("SUDO_USER") or pwd.getpwuid(os.getuid()).pw_name
 
 
 def merged(base, extra):
@@ -951,7 +957,7 @@ class Server:
         self.ready()
         self.databases_up(self.current)
         self.need_room(2 * self.size(), "清档")
-        self.confirm(args, f"RESET {self.game}", f"要清空这台服务器上的所有账号和存档，现在约 {self.size() >> 10} KB。密钥和其他设置不动，清空以前会备份。"
+        self.confirm(args, f"RESET {self.game}", f"要清空这台服务器上的所有账号和存档，流水、封禁和管理命令的记录也一起清掉，现在约 {self.size() >> 10} KB。密钥和其他设置不动，清空以前会备份。"
                      + ("".join(f"\n改设置：{pair}" for pair in args.set or [])))
         with self.operation("reset", settings=True):
             self.leave(args.notice)
@@ -1075,6 +1081,20 @@ class Server:
     def logs(self, args):
         subprocess.run(["docker", "logs", "--tail", "200", *(["-f"] if args.follow else []), self.container("server", running=False)], check=False)
 
+    def admin(self, args):
+        """把后面的字原样交给游戏服务器程序的管理命令。服务器停着时另起一个容器来做。"""
+        config, words = "/app/etc/server.json", args.words or ["help"]
+        offset = time.strftime("%z")
+        words = [words[0], "-config", config, "-by", login_name(), "-zone", f"{offset[:3]}:{offset[3:]}", *words[1:]] if words[0] != "help" else words
+        container = self.container("server")
+        if container:
+            program = f"/app/{read_json(self.current / 'package.json')['binary']}"
+            return subprocess.run(["docker", "exec", container, program, "admin", *words], stdin=subprocess.DEVNULL).returncode
+        if words[0] != "help" and not self.container("mysql"):
+            raise Problem(f"数据库没有运行，先运行 {self.home}/current/ops.py start")
+        say(self.compose(self.current, "run", "--rm", "--no-deps", "-T", self.service("server"), "admin", *words).rstrip("\n"))
+        return 0
+
     def show_peers(self, _):
         say("现在直接连着游戏服务器的地址：\n" + ("\n".join(self.peers()) or "没有人连着"))
 
@@ -1134,6 +1154,8 @@ def parser():
     item = add("rollback", "换回上一个版本", notice=True, confirm=True)
     item.add_argument("--data", action="store_true", help="存档也退到升级以前，要确认")
     item.add_argument("--old-settings", action="store_true", help="设置也用升级以前的")
+    item = add("admin", "管理命令：查玩家、补发、公告、踢人、封禁、流水、对账。不带别的字列出全部")
+    item.add_argument("words", nargs=argparse.REMAINDER, metavar="...")
     add("recover", "做到一半断电或被强行停掉以后，退回动手以前")
     add("schedule", "每天自动备份")
     return top
@@ -1151,7 +1173,7 @@ def main():
     if name == "install":
         return run(args)
     server.current  # 没有安装就在这里停下
-    if name in READING:
+    if name in READING or name == "admin" and "yes" not in (word.lstrip("-").split("=")[0] for word in args.words):
         signal.signal(signal.SIGPIPE, signal.SIG_DFL)  # 后面接 head 一类的命令时安静地停下
         return run(args)
     if server.home.stat().st_uid != os.getuid():

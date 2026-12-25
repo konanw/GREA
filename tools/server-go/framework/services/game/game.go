@@ -209,10 +209,18 @@ func (s *Service[S]) GrantPurchase(ctx context.Context, q *v1.GrantPurchaseReque
 	return &v1.GrantPurchaseReply{GrantId: q.GrantId, Revision: res.Revision, Replayed: res.Replayed}, nil
 }
 
-// GatewayDeliverer pushes events addressed to the gateway. Such events carry
-// a *v1.PushRequest payload (see PushEvent).
+// GatewayDeliverer hands events to the gateway. Such events carry a
+// *v1.PushRequest (see PushEvent) or a *v1.DisconnectRequest.
 func GatewayDeliverer(gateway v1.GatewayClient) func(ctx context.Context, e store.Event) error {
 	return func(ctx context.Context, e store.Event) error {
+		if e.Payload.MessageIs(&v1.DisconnectRequest{}) {
+			var leave v1.DisconnectRequest
+			if err := e.Payload.UnmarshalTo(&leave); err != nil {
+				return err
+			}
+			_, err := gateway.Disconnect(ctx, &leave)
+			return err
+		}
 		var push v1.PushRequest
 		if err := e.Payload.UnmarshalTo(&push); err != nil {
 			return errors.New("gateway event payload must be a PushRequest")

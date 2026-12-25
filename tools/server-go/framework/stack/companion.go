@@ -24,6 +24,9 @@ import (
 // serves. The rest of the line is the JSON of CompanionReady.
 const ReadyPrefix = "GREA_SERVER_READY "
 
+// companionDatabases is where a companion keeps its databases in its data directory.
+const companionDatabases = "db"
+
 // CompanionReady tells the launching client how to connect.
 type CompanionReady struct {
 	URL            string `json:"url"`
@@ -97,7 +100,7 @@ func RunCompanion[S any](ctx context.Context, factory Factory[S], o CompanionOpt
 		return err
 	}
 	c.Gateway.Listen = "127.0.0.1:0"
-	c.Storage.SQLite.Path = filepath.Join(o.Data, "db")
+	c.Storage.SQLite.Path = filepath.Join(o.Data, companionDatabases)
 	c.Storage.AutoMigrate = true
 	for i := range c.Login.Providers {
 		if c.Login.Providers[i].Type == "companion" {

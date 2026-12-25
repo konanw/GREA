@@ -91,6 +91,11 @@ type LedgerEntry struct {
 	Kind  string
 	ID    string
 	Delta int64
+	// Reason says why the asset changed; the command kind when empty.
+	Reason string
+	// Detail names what the reason was about (an order, a level); Call.Detail
+	// when empty. At most 160 bytes.
+	Detail string
 }
 
 // Decision is a module's verdict on a command.

@@ -6,6 +6,7 @@ import hashlib
 import http.server
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -473,6 +474,34 @@ def test_only_one_thing_at_a_time(server):
         lock_descriptor(stream.fileno())
         assert "正在做事" in server.run("restart", code=1)
         server.run("status")
+
+
+def test_administrator_commands_go_to_the_game_program(server):
+    from grea.host.files import lock_descriptor
+
+    server.set(told=[], calls=[])
+    server.run("admin", "grant", "甲 乙", "--items", "currency/coins:5", "--note", "掉线 补偿")
+    version, *words = server.get("told")[0]
+    assert (version, *words[:5]) == ("1", "admin", "grant", "-config", "/app/etc/server.json", "-by") and words[6] == "-zone"
+    assert words[8:] == ["甲 乙", "--items", "currency/coins:5", "--note", "掉线 补偿"] and re.fullmatch(r"[+-]\d\d:\d\d", words[7])
+    server.run("admin")
+    assert server.get("told")[-1] == ["1", "admin", "help"]
+    # What the game program answers is the answer.
+    server.set(fail=["/app/server admin audit"])
+    server.run("admin", "audit", code=1)
+    # Looking is always possible; changing something waits for a backup or an upgrade to end.
+    with (server.home / "state/lock").open("w") as stream:
+        lock_descriptor(stream.fileno())
+        server.run("admin", "find", "甲")
+        assert "正在做事" in server.run("admin", "kick", "甲", "--reason", "x", "--yes", code=1)
+    # With the server stopped another container does it, as long as the database runs.
+    containers = server.get("containers")
+    containers["server"]["running"] = False
+    server.set(containers=containers, calls=[])
+    server.run("admin", "grant", "甲", "--yes")
+    assert any("run --rm --no-deps -T server admin grant -config" in call for call in server.get("calls"))
+    server.run("stop")
+    assert "数据库没有运行" in server.run("admin", "bans", code=1)
 
 
 def test_sums_cover_the_whole_package(machine):

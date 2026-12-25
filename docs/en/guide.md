@@ -996,6 +996,7 @@ Copy the `.tar` to a Linux server with Docker, unpack it and follow the `README.
 - Restoring, resetting and rolling back with the saves happen only after you type a given phrase, and make a backup first.
 - A missing key, a full disk, a damaged package or a damaged backup is refused before the server stops.
 - After a power cut in the middle, `ops.py recover` goes back.
+- Once the server is live, `ops.py admin` looks players up, makes up for losses, announces, disconnects, bans and checks the ledger.
 
 Before each upgrade, rehearse it on your machine with the old and the new package. `--play` names a program of your project that stands for the players; without it only the database tables are compared and the result is incomplete:
 

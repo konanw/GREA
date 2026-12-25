@@ -33,6 +33,8 @@ import (
 type server struct {
 	t           *testing.T
 	url, secret string
+	config      *config.Config
+	game        stack.Game[*State]
 }
 
 // start runs the whole server in this process, with the game's own products.
@@ -75,7 +77,7 @@ func start(t *testing.T) *server {
 	})
 	select {
 	case r := <-ready:
-		return &server{t: t, url: r.Facts["gateway.url"], secret: secret}
+		return &server{t: t, url: r.Facts["gateway.url"], secret: secret, config: c, game: g}
 	case <-time.After(30 * time.Second):
 		t.Fatal("not ready")
 		return nil

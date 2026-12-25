@@ -47,34 +47,45 @@ def variant(server, broken=''):
     module.write_text(text.replace('[]store.Set{ranking()}', '[]store.Set{ranking(), added()}'), encoding='utf-8')
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('--output', required=True, type=Path, help='New directory for the packages and the report')
-    parser.add_argument('--pull', action='store_true', help='Download the pinned MySQL and Redis images when they are missing')
-    args = parser.parse_args()
-    output = args.output.resolve()
+def prepare(output, pull):
+    """A copy of the server in a new folder, with the framework of this checkout, and what packs a release of it."""
     output.mkdir(parents=True)
     server = output / 'Server'
     shutil.copytree(HERE / 'Server', server, ignore=shutil.ignore_patterns('bin', 'data'))
     shutil.copyfile(HERE / 'Project/Assets/Game/Content/Config/store.json', server / 'configs/local/store.json')
+    grea('framework-sync', '--project', server)
 
     grea('release-init', '--project', server, '--package', './cmd/server')
     settings = server / 'release/release.json'
     values = json.loads(settings.read_text(encoding='utf-8'))
     values['hooks']['notice'] = ['notice', '-config', '{config}', '-minutes', '{minutes}']
     settings.write_text(json.dumps(values, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
-
     architecture = {'x86_64': 'amd64', 'amd64': 'amd64'}.get(platform.machine(), 'arm64')
+
     def pack(version):
         return grea('release-pack', '--project', server, '--settings', settings, '--version', version, '--architecture', architecture,
-                    '--out', output / version, *(['--pull'] if args.pull else []))['output']
+                    '--out', output / version, *(['--pull'] if pull else []))['output']
+    return server, pack
+
+
+def build_player(server, target):
+    subprocess.run(['go', 'build', '-o', str(target), './cmd/player'], cwd=server, check=True, env={**os.environ, 'GOFLAGS': '-mod=mod'})
+    return target
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('--output', required=True, type=Path, help='New directory for the packages and the report')
+    parser.add_argument('--pull', action='store_true', help='Download the pinned MySQL and Redis images when they are missing')
+    args = parser.parse_args()
+    output = args.output.resolve()
+    server, pack = prepare(output, args.pull)
     first = pack('1.0.0')
     variant(server)
     second = pack('1.1.0')
     variant(server, '\n\t\t\t`CREATE TABLE ferry_gifts_wrong (THIS IS NOT SQL)`,')
     third = pack('1.2.0')
-    player = output / 'player'
-    subprocess.run(['go', 'build', '-o', str(player), './cmd/player'], cwd=server, check=True, env={**os.environ, 'GOFLAGS': '-mod=mod'})
+    player = build_player(server, output / 'player')
 
     good = grea('release-rehearse', '--old', first, '--new', second, '--play', f"'{player}'", '--out', output / 'rehearsal', codes=(0, 2, 3))
     print((output / 'rehearsal/rehearsal.md').read_text(encoding='utf-8'))
