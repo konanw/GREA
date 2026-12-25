@@ -35,4 +35,5 @@ description: 工程开发。在已有或已采用的 Unity 游戏工程或自有
 | 修改整包导出工程中仍在遗留层的功能 | [遗留层功能的按需改写](references/遗留层功能的按需改写.md)（先请用户选“按需改写”或“全量重构”）、[整包导出工程的分层架构](references/整包导出工程的分层架构.md) |
 | 选定全量重构 | [全量重构的直接接替路线](references/全量重构的直接接替路线.md)、[全量重构的调度与执行](references/全量重构的调度与执行.md)（`code` 模块的 `rewrite-plan`、`rewrite-run` 等） |
 | 资源后端、YooAsset 或 HybridCLR | [Unity 资源加载与代码热更新](references/Unity资源加载与代码热更新.md)（资源更新与代码更新分别验证） |
+| 没有服务器代码，要推出伤害、掉落、归属和多人规则 | [服务器规则反推](references/服务器规则反推.md)；多人在线先问[多人规则提问清单](references/多人规则提问清单.md) |
 | 资产、配置、性能、换皮、Cocos、Go 与 Editor 操作 | [开发模式与实施流程](references/开发模式与实施流程.md#任务到专题参考)的任务表，不要求整组加载 |
