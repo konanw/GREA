@@ -258,7 +258,8 @@ public static class TownBuild
         })));
         text.Append("},\"textures\":{").Append(string.Join(",", AssetDatabase.FindAssets("t:Texture2D", new[] { "Assets" }).Select(AssetDatabase.GUIDToAssetPath).Distinct().OrderBy(one => one, StringComparer.Ordinal).Select(Formats)));
         text.Append("},\"meshes\":{").Append(string.Join(",", AssetDatabase.FindAssets("t:Mesh", new[] { "Assets" }).Select(AssetDatabase.GUIDToAssetPath).Distinct().OrderBy(one => one, StringComparer.Ordinal).Select(Counted))).Append("}}");
-        File.WriteAllText(Path.Combine(Environment.GetEnvironmentVariable("FIXTURE_OUT"), "truth.json"), text.ToString());
+        var folder = Directory.CreateDirectory(Environment.GetEnvironmentVariable("FIXTURE_OUT")).FullName;
+        File.WriteAllText(Path.Combine(folder, "truth.json"), text.ToString());
     }
 
     static string Formats(string path)
