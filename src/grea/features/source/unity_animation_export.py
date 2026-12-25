@@ -30,9 +30,20 @@ def _read_source(path):
 
 
 def _export(args):
+    import importlib.util
+
     from grea.kernel.errors import fail
     from grea.kernel.io import new_output, safe, write_json
     from grea.recovery.unity.unity_animation import export_bundles
+
+    # UnityPy is kept out of the installed plugin's own environment; this command is registered in
+    # unitypy_commands.COMMANDS so it runs in the managed UnityPy environment instead. If it still runs
+    # without UnityPy, that is one environment problem -- report it once, rather than failing every package
+    # with the same ModuleNotFoundError.
+    if importlib.util.find_spec("UnityPy") is None:
+        fail("UNITY_ANIMATION_ENVIRONMENT", "UnityPy",
+             "UnityPy is not available in this environment; this command runs in the managed UnityPy environment",
+             "blocked")
 
     source = safe(args.source)
     if not source.exists():
