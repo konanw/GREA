@@ -53,7 +53,7 @@ def grea(*args):
 def test_players_join_in_groups_lose_connections_and_are_measured(ferry, tmp_path):
     out = tmp_path / "第一次"
     done, result = grea("server", "players-live", "--project", ferry["project"], "--out", out, "--url", ferry["url"], "--credential-file", ferry["secret"],
-                        "--players", 9, "--group", 3, "--group-every", "1.5s", "--for", "10s", "--drop", 2, "--drop-every", "2s", "--sample-every", "2s",
+                        "--players", 9, "--group", 3, "--group-every", "1.5s", "--for", "20s", "--drop", 2, "--drop-every", "2s", "--sample-every", "2s",
                         "--speed", 1200, "--server-pid", ferry["pid"], "--set", "harder=0")
     assert done.returncode == 0, done.stdout + done.stderr
     report = json.loads((out / "report.json").read_text(encoding="utf-8"))

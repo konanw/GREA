@@ -2,6 +2,7 @@
 
 import http.server
 import importlib.util
+import os
 import threading
 import time
 from pathlib import Path
@@ -29,6 +30,7 @@ def dumped(*columns, row=""):
     return {"tables": seen.digests(), "shapes": seen.shapes()}
 
 
+@pytest.mark.skipif(os.name != "posix", reason="ops.py runs on Linux and macOS")
 def test_a_column_added_to_an_empty_table_is_reported():
     old, new = dumped("`id` int"), dumped("`id` int", "`reason` text")
     assert old["tables"] == new["tables"]
