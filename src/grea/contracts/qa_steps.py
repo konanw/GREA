@@ -2,7 +2,7 @@
 
 The key lists below are the single Python source for the runtime's core keys; a test keeps them equal to the
 CoreScenarioKeys and CoreStepKeys arrays in targets/GreaStepRunner.cs and to the autoplay arrays in
-targets/GreaStepAutoplay.cs. Project extensions add keys through an
+targets/GreaStepAutoplay.cs and the walk arrays in targets/GreaStepWalk.cs. Project extensions add keys through an
 extension declaration; any other key is rejected by both the checker and the Player.
 """
 
@@ -10,17 +10,25 @@ CONTRACT = "grea-steps/1"
 EXTENSION_CONTRACT = "grea-steps-extension/1"
 RESULT_CONTRACT = "grea-steps-result/1"
 AUTOPLAY_RESULT_CONTRACT = "grea-autoplay-result/1"
+WALK_CONTRACT = "grea-walk/1"
 SCENARIO_FILENAME = "qa-steps-scenario.schema.json"
 EXTENSION_FILENAME = "qa-steps-extension.schema.json"
 
 SCENARIO_KEYS = ("id", "phase", "steps", "cases", "startupWait", "assertSeconds", "stripRichText", "note", "autoplay",
-                 "platform")
+                 "platform", "walk")
 AUTOPLAY_KEYS = ("tickSeconds", "stallSeconds", "startupStallSeconds", "timeoutSeconds", "rules", "flows", "closeUnknown", "note")
 RULE_KEYS = ("id", "when", "do", "capture", "captureAfter", "captureEach", "holdFor", "once", "progress", "cooldown",
              "waitAfter", "max", "note")
 FLOW_KEYS = ("id", "kind", "until", "maxSeconds", "note")
 CONDITION_KEYS = ("root", "notRoot", "check", "args", "text", "absentText", "visible", "hidden", "active", "subtree",
                   "textPath", "textTarget")
+WALK_KEYS = ("way", "begin", "until", "seconds", "stuckSeconds", "tickSeconds", "lookSeconds", "leave", "sources", "messages",
+             "limits", "note")
+WALK_WAYS = ("idle", "guide", "dots", "sources")
+WALK_SOURCE_KEYS = ("item", "from", "path")
+WALK_MESSAGE_KEYS = ("allowed", "pressSeconds", "buttons")
+# Every limit is the project's own; one that is not given is reported as not checked.
+WALK_LIMIT_KEYS = ("gapSeconds", "guideGapSeconds", "reopen", "bounce", "dotTries")
 STEP_KEYS = (
     "root", "label", "note", "observe", "click", "clickText", "clickHidden", "clickGraphic", "clickSprite",
     "clickOffset", "within", "itemText", "sampleClickArea", "scroll", "holdFrames", "occurrence",
@@ -127,6 +135,31 @@ AUTOPLAY = {
     "additionalProperties": False,
 }
 
+_TIMES = {"type": "object", "properties": {"times": {"type": "integer", "minimum": 2, "maximum": 10000}, "seconds": _POSITIVE},
+          "required": ["times", "seconds"], "additionalProperties": False}
+WALK = {
+    "type": "object",
+    "properties": {
+        "way": {"enum": list(WALK_WAYS)},
+        "begin": {"$ref": "#/$defs/condition"}, "until": {"$ref": "#/$defs/condition"},
+        "seconds": _POSITIVE, "stuckSeconds": _POSITIVE, "tickSeconds": _POSITIVE, "lookSeconds": _SECONDS, "leave": _NAMES,
+        "sources": {"type": "array", "minItems": 1, "maxItems": 5000, "items": {
+            "type": "object", "properties": {"item": _NAME, "from": _NAME, "path": {**_NAMES, "minItems": 1}},
+            "required": list(WALK_SOURCE_KEYS), "additionalProperties": False}},
+        "messages": {"type": "object", "properties": {
+            "allowed": _NAMES, "pressSeconds": _POSITIVE,
+            "buttons": {"type": "object", "propertyNames": _NAME, "additionalProperties": {**_NAMES, "minItems": 1}}},
+            "additionalProperties": False},
+        "limits": {"type": "object", "properties": {
+            "gapSeconds": _POSITIVE, "guideGapSeconds": _POSITIVE, "reopen": _TIMES, "bounce": _TIMES,
+            "dotTries": {"type": "integer", "minimum": 1, "maximum": 10000}}, "additionalProperties": False},
+        "note": _TEXT,
+    },
+    "required": ["way", "seconds"],
+    "additionalProperties": False,
+}
+assert tuple(WALK["properties"]) == WALK_KEYS and tuple(WALK["properties"]["limits"]["properties"]) == WALK_LIMIT_KEYS
+
 
 def _scenario(depth):
     properties = {
@@ -139,6 +172,7 @@ def _scenario(depth):
     if depth == 0:
         properties["cases"] = {"type": "array", "items": {"$ref": "#/$defs/case"}, "minItems": 1, "maxItems": 500}
         properties["autoplay"] = {"$ref": "#/$defs/autoplay"}
+        properties["walk"] = {"$ref": "#/$defs/walk"}
     # Extension keys are open here and closed by the checker against the declared extension keys.
     return {"type": "object", "properties": properties, "required": ["id"]}
 
@@ -153,6 +187,7 @@ def documents():
             "case": {**_scenario(1), "required": ["id", "steps"]},
             "condition": CONDITION,
             "autoplay": AUTOPLAY,
+            "walk": WALK,
             "platform": PLATFORM,
             "platformOutcome": PLATFORM_OUTCOME,
         },

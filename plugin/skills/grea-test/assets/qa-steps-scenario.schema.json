@@ -49,6 +49,9 @@
     },
     "autoplay": {
       "$ref": "#/$defs/autoplay"
+    },
+    "walk": {
+      "$ref": "#/$defs/walk"
     }
   },
   "required": [
@@ -631,6 +634,198 @@
       },
       "required": [
         "flows"
+      ],
+      "additionalProperties": false
+    },
+    "walk": {
+      "type": "object",
+      "properties": {
+        "way": {
+          "enum": [
+            "idle",
+            "guide",
+            "dots",
+            "sources"
+          ]
+        },
+        "begin": {
+          "$ref": "#/$defs/condition"
+        },
+        "until": {
+          "$ref": "#/$defs/condition"
+        },
+        "seconds": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 86400
+        },
+        "stuckSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 86400
+        },
+        "tickSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 86400
+        },
+        "lookSeconds": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 3600
+        },
+        "leave": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "maxItems": 256
+        },
+        "sources": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 5000,
+          "items": {
+            "type": "object",
+            "properties": {
+              "item": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024
+              },
+              "from": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024
+              },
+              "path": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1024
+                },
+                "maxItems": 256,
+                "minItems": 1
+              }
+            },
+            "required": [
+              "item",
+              "from",
+              "path"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "messages": {
+          "type": "object",
+          "properties": {
+            "allowed": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024
+              },
+              "maxItems": 256
+            },
+            "pressSeconds": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 86400
+            },
+            "buttons": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024
+              },
+              "additionalProperties": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1024
+                },
+                "maxItems": 256,
+                "minItems": 1
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "limits": {
+          "type": "object",
+          "properties": {
+            "gapSeconds": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 86400
+            },
+            "guideGapSeconds": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 86400
+            },
+            "reopen": {
+              "type": "object",
+              "properties": {
+                "times": {
+                  "type": "integer",
+                  "minimum": 2,
+                  "maximum": 10000
+                },
+                "seconds": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 86400
+                }
+              },
+              "required": [
+                "times",
+                "seconds"
+              ],
+              "additionalProperties": false
+            },
+            "bounce": {
+              "type": "object",
+              "properties": {
+                "times": {
+                  "type": "integer",
+                  "minimum": 2,
+                  "maximum": 10000
+                },
+                "seconds": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 86400
+                }
+              },
+              "required": [
+                "times",
+                "seconds"
+              ],
+              "additionalProperties": false
+            },
+            "dotTries": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000
+            }
+          },
+          "additionalProperties": false
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 4096
+        }
+      },
+      "required": [
+        "way",
+        "seconds"
       ],
       "additionalProperties": false
     },
