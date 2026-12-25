@@ -522,7 +522,7 @@ uv run grea asset export-spine --source ./skeletons --output outputs/skeletons
 
 The atlas and its pictures have to be beside the skeleton, or have a name that exists only once in the source. Each skeleton gives `<name>.json`, the single parts in `<name>.parts/`, and `<name>.preview.png`. The preview is the setup pose without constraints, clipping and blend modes. It shows what a file holds and is no proof of how it looks in the game. When an atlas or a picture is missing, or a file is damaged, the exit code is 1 and `spine-export.json` names it.
 
-677 skeletons from several games were read (573 of version 3.6, 79 of 4.1 and 25 of 4.2), each exactly to the end of its file. 271 of them were exported with their atlases, and no part was missing. Version 3.8 was only checked with skeletons made for the test. Binary files of 3.7, 4.0 and 4.3 are not supported.
+677 skeletons from several games were read (573 of version 3.6, 79 of 4.1 and 25 of 4.2), each exactly to the end of its file. 271 of them were exported with their atlases, and no part was missing. 327 skeletons of version 3.8 from another game were read to the end as well, and the JSON written for them agrees in every value with the older 3.8 reader of GREA; the preview was looked at for only 3 of them. Binary files of 3.7, 4.0 and 4.3 are not supported.
 
 ## Check a project after a merge
 
