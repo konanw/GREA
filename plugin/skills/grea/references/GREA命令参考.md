@@ -457,6 +457,7 @@ Cut gameplay recordings into scenes and keep one steady keyframe per distinct sc
 | `decrypt-v1mmwx-wxapkg` | `appid` `input` `output` | — |
 | `diff` | `--before` `--after` `--output` | — |
 | `export` | `--plan` `--output` | `--label-profile` |
+| `export-laya` | `--source` `--output` | — |
 | `export-unity` | `--source` `--output` | `--dependency…` `--asset-ripper` `--budget-seconds` `--managed-layouts` |
 | `export-unity-animation` | `--source` `--output` | `--skeleton` `--fps` |
 | `export-unity-bulk` | `--prepared` `--output` `--deadline-utc` `--window-end-utc` | `--asset-ripper` `--budget-seconds` |
@@ -563,6 +564,26 @@ Convert a prepared Unity or Tuanjie mini game into one Unity project.
 **下一步**
 
 - Open the project with grea project import-unity-minigame, which also checks it.
+
+### `source export-laya`
+
+Read a LayaAir resource cache and export an AI-readable tree: LAYAMODEL meshes to glb, plus sorted textures, scenes, materials, shaders, animations, interface packages, audio and configuration tables.
+
+**条件**
+
+- Exit code 0: every file was classified and no mesh was left undecoded; 1: some files failed or hold variants that are not decoded yet (compressed meshes, KTX textures), see unsupported and failures.
+
+**输入产物**
+
+- A directory of LayaAir resources: a runtime cache of hash-named files, or an unpacked resource folder. No code in it is executed; every file is read as bytes and identified by its magic number.
+
+**副作用**
+
+- Reads the source; writes an export tree (models/ images/ scenes/ materials/ shaders/ animations/ interface/ audio/ config/ other/), an index.jsonl and a laya-export.json summary. LAYAMODEL meshes become .glb; config-table archives stored without their leading byte are repaired and unpacked.
+
+**下一步**
+
+- Review laya-export.json; open the .glb models and run grea source convert-fairygui on interface/ packages.
 
 ### `source export-unity-animation`
 

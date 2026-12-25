@@ -64,6 +64,8 @@ from grea.contracts.interface_packages import documents as interface_package_doc
 outputs.update(interface_package_documents())
 from grea.contracts.unity_animation import documents as unity_animation_documents
 outputs.update(unity_animation_documents())
+from grea.contracts.laya import documents as laya_documents
+outputs.update(laya_documents())
 from grea.contracts.analysis import documents as analysis_documents
 outputs.update(analysis_documents())
 from grea.contracts.analysis_captures import documents as analysis_capture_documents
