@@ -4,6 +4,8 @@
 // window focus are never used. Modules that ignore BaseInputModule.inputOverride (InputSystemUIInputModule) block
 // with an explicit reason.
 //
+// A scenario holds steps or cases, an "autoplay" policy (GreaStepAutoplay.cs) or a "walk" (GreaStepWalk.cs).
+//
 // Exit codes: 0 all steps passed, 2 invalid scenario or setup, 3 a step could not be applied before its timeout,
 // 4 an assertion failed. Every line starts with "GREA-STEPS <utc> <id> <phase>".
 //
@@ -119,6 +121,29 @@ namespace GreaDevelopment.Steps
 
         /// <summary>A short state line for autoplay logs and results, for example "level=3 gold=120".</summary>
         public virtual string StateSummary() => null;
+
+        // ---------- walk (GreaStepWalk.cs) ----------
+
+        /// <summary>What the game's guide points at now; target is null while it points at nothing. Return false when this
+        /// project part has no guide.</summary>
+        public virtual bool GuideTarget(out GameObject target)
+        {
+            target = null;
+            return false;
+        }
+
+        /// <summary>The buttons that show a lit red dot now. Return null when this project part has no dots.</summary>
+        public virtual IEnumerable<GameObject> Dots() => null;
+
+        /// <summary>What the time line of a walk names, for example place, level or story step. Values that change by
+        /// themselves all the time, such as kills, belong in <see cref="ProgressToken"/>. "place" is where the player is.</summary>
+        public virtual IEnumerable<KeyValuePair<string, string>> WalkFacts() => null;
+
+        /// <summary>How many of an item the player has. Return null when the item is not this extension's.</summary>
+        public virtual long? Owned(string item) => null;
+
+        /// <summary>Every place the game's own tables say an item comes from, with the buttons that lead there.</summary>
+        public virtual IEnumerable<GreaWalkSource> WalkSources() => null;
     }
 
     public sealed class GreaStepScenario
@@ -132,6 +157,8 @@ namespace GreaDevelopment.Steps
         public GreaStepScenario[] Cases = Array.Empty<GreaStepScenario>();
         /// <summary>Rule-driven play instead of fixed steps (see GreaStepAutoplay.cs).</summary>
         public GreaAutoplayPolicy Autoplay;
+        /// <summary>Play like a person instead of fixed steps (see GreaStepWalk.cs).</summary>
+        public GreaWalkPlan Walk;
         /// <summary>The "platform" section as JSON, or null.</summary>
         public string Platform;
         public IDictionary<string, object> Raw;
@@ -195,7 +222,8 @@ namespace GreaDevelopment.Steps
         const float DefaultAssertSeconds = 5f;
 
         static readonly string[] CoreScenarioKeys =
-            { "id", "phase", "steps", "cases", "startupWait", "assertSeconds", "stripRichText", "note", "autoplay", "platform" };
+            { "id", "phase", "steps", "cases", "startupWait", "assertSeconds", "stripRichText", "note", "autoplay", "platform",
+              "walk" };
         static readonly string[] CoreStepKeys =
         {
             "root", "label", "note", "observe", "click", "clickText", "clickHidden", "clickGraphic", "clickSprite",
@@ -256,7 +284,7 @@ namespace GreaDevelopment.Steps
                     return;
                 }
             }
-            if (plan.Cases.Length == 0 && plan.Steps.Length == 0 && plan.Autoplay == null)
+            if (plan.Cases.Length == 0 && plan.Steps.Length == 0 && plan.Autoplay == null && plan.Walk == null)
             {
                 var detail = $"scenario {plan.Id} has no steps or cases and no extension runs phase '{plan.Phase}'";
                 Debug.LogError($"GREA-STEPS {DateTime.UtcNow:O} setup {detail}");
@@ -421,6 +449,12 @@ namespace GreaDevelopment.Steps
                     throw new InvalidDataException(where + "autoplay replaces steps and cases");
                 plan.Autoplay = ParseAutoplay(autoplay, where);
             }
+            if (raw.TryGetValue("walk", out var way))
+            {
+                if (where.Length > 0 || plan.Steps.Length > 0 || plan.Cases.Length > 0 || plan.Autoplay != null)
+                    throw new InvalidDataException(where + "walk replaces steps, cases and autoplay");
+                plan.Walk = ParseWalk(way, where);
+            }
             return plan;
         }
 
@@ -574,6 +608,11 @@ namespace GreaDevelopment.Steps
                 yield return RunAutoplay(scenario.Autoplay);
                 yield break;
             }
+            if (scenario.Walk != null)
+            {
+                yield return RunWalk(scenario.Walk);
+                yield break;
+            }
             if (scenario.Cases.Length == 0)
             {
                 yield return RunCase(scenario, code => exitCode = code);
@@ -633,7 +672,7 @@ namespace GreaDevelopment.Steps
             var path = Environment.GetEnvironmentVariable(ResultEnv);
             if (string.IsNullOrEmpty(path))
                 return;
-            var status = code == 0 ? "passed" : code == 3 ? "blocked" : code == 4 ? "failed" : "error";
+            var status = code == 0 ? "passed" : code == 3 ? "blocked" : code == 4 ? "failed" : code == 5 ? "timeout" : "error";
             File.WriteAllText(path, "{\"contract\":\"grea-steps-result/1\",\"scenario\":" + GreaStepJson.Quote(id) +
                 ",\"status\":\"" + status + "\",\"exitCode\":" + code + ",\"failedStep\":" + step +
                 ",\"detail\":" + GreaStepJson.Quote(detail) + "}\n", new UTF8Encoding(false));
@@ -1425,8 +1464,11 @@ namespace GreaDevelopment.Steps
             var candidates = ClickCandidates(root, step, selector).ToArray();
             var target = step.Occurrence > 0 ? Pick(candidates, step.Occurrence).FirstOrDefault() : candidates.FirstOrDefault();
             var hitRect = string.IsNullOrEmpty(step.ClickGraphic) ? target : target?.Find(step.ClickGraphic) as RectTransform;
-            if (hitRect == null)
-                return false;
+            return hitRect != null && RevealRect(hitRect, root.transform);
+        }
+
+        bool RevealRect(RectTransform hitRect, Transform root)
+        {
             var scroll = hitRect.GetComponentInParent<ScrollRect>();
             if (scroll == null)
                 return false;
@@ -1440,7 +1482,7 @@ namespace GreaDevelopment.Steps
             if (delta.magnitude < 12f || !TryDragScroll(scroll, delta, out var from, out var to))
                 return false;
             revealHint = point + delta;
-            Log($"drag scroll={PathOf(scroll.transform, root.transform)} from={from} to={to} target={point}");
+            Log($"drag scroll={PathOf(scroll.transform, root)} from={from} to={to} target={point}");
             return true;
         }
 
@@ -1521,6 +1563,7 @@ namespace GreaDevelopment.Steps
         }
 
         bool captureStalled;
+        string lastCapture;
 
         // A picture planned by the suite is worth having, never worth a result: every problem only becomes a log line.
         IEnumerator CapturePlanned(int index, string window)
@@ -1552,6 +1595,9 @@ namespace GreaDevelopment.Steps
             var directory = Environment.GetEnvironmentVariable(CaptureEnv);
             if (string.IsNullOrEmpty(directory))
                 directory = Environment.GetEnvironmentVariable("GREA_PROGRESSION_CAPTURE_DIR");
+            var run = Environment.GetEnvironmentVariable("GREA_PROGRESSION_RUN");
+            if (string.IsNullOrEmpty(directory) && scenario.Walk != null && !string.IsNullOrEmpty(run))
+                directory = System.IO.Path.Combine(run, "captures");
             if (string.IsNullOrEmpty(directory))
             {
                 skipped($"capture directory is missing ({CaptureEnv})");
@@ -1583,6 +1629,7 @@ namespace GreaDevelopment.Steps
                 var prefix = name ?? $"step-{index:D2}";
                 var path = System.IO.Path.Combine(directory, $"{prefix}-{DateTime.UtcNow:yyyyMMddTHHmmssfffffffZ}.png");
                 File.WriteAllBytes(path, png);
+                lastCapture = path;
                 Log($"capture {(name ?? $"step={index}")} size={frame.width}x{frame.height} path={path}");
                 done(true);
             }

@@ -1,0 +1,48 @@
+{
+  "id": "idle",
+  "phase": "walk",
+  "walk": {
+    "way": "idle",
+    "note": "数字只是这个示例的门槛",
+    "begin": {
+      "root": "HomeWindow",
+      "notRoot": [
+        "SignWindow",
+        "ForgeWindow",
+        "MallWindow",
+        "NoticeWindow"
+      ]
+    },
+    "messages": {
+      "allowed": [
+        "login",
+        "heartbeat"
+      ],
+      "pressSeconds": 1.5,
+      "buttons": {
+        "claim-sign": [
+          "ClaimButton"
+        ],
+        "upgrade": [
+          "@升级"
+        ],
+        "take-goods": [
+          "Goods10"
+        ]
+      }
+    },
+    "seconds": 20,
+    "stuckSeconds": 5,
+    "limits": {
+      "gapSeconds": 8,
+      "reopen": {
+        "times": 3,
+        "seconds": 30
+      },
+      "bounce": {
+        "times": 4,
+        "seconds": 20
+      }
+    }
+  }
+}

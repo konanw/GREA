@@ -1,0 +1,183 @@
+{
+  "schemaVersion": 1,
+  "contract": "grea-qa-progression-suite/1",
+  "runner": {
+    "app": "Build/vp/Newcomer.app",
+    "save": {
+      "file": "Library/none.json"
+    },
+    "player": {
+      "scenarioEnv": "GREA_STEPS_SCENARIO",
+      "timeoutSeconds": 180
+    },
+    "env": {
+      "GREA_VIEWPORT": "750x1334"
+    },
+    "workers": {
+      "max": 2,
+      "loadFraction": 4,
+      "minFreeMemoryPercent": 10
+    }
+  },
+  "profiles": {
+    "local": "."
+  },
+  "cases": [
+    {
+      "id": "sound/idle",
+      "profile": "local",
+      "seed": "fresh",
+      "scenario": "scenarios/idle.json",
+      "tags": [
+        "sound"
+      ]
+    },
+    {
+      "id": "sound/guide",
+      "profile": "local",
+      "seed": "fresh",
+      "scenario": "scenarios/guide.json",
+      "tags": [
+        "sound"
+      ]
+    },
+    {
+      "id": "sound/dots",
+      "profile": "local",
+      "seed": "fresh",
+      "scenario": "scenarios/dots.json",
+      "tags": [
+        "sound"
+      ]
+    },
+    {
+      "id": "sound/sources",
+      "profile": "local",
+      "seed": "fresh",
+      "scenario": "scenarios/sources.json",
+      "tags": [
+        "sound"
+      ]
+    },
+    {
+      "id": "faulty/guide-stops",
+      "profile": "local",
+      "seed": "fresh",
+      "scenario": "scenarios/guide.json",
+      "tags": [
+        "faulty"
+      ],
+      "env": {
+        "FIXTURE_FAULT": "guide"
+      }
+    },
+    {
+      "id": "faulty/covered-guide",
+      "profile": "local",
+      "seed": "fresh",
+      "scenario": "scenarios/guide.json",
+      "tags": [
+        "faulty"
+      ],
+      "env": {
+        "FIXTURE_FAULT": "covered"
+      }
+    },
+    {
+      "id": "faulty/covered-dots",
+      "profile": "local",
+      "seed": "fresh",
+      "scenario": "scenarios/dots.json",
+      "tags": [
+        "faulty"
+      ],
+      "env": {
+        "FIXTURE_FAULT": "covered"
+      }
+    },
+    {
+      "id": "faulty/claims-alone-idle",
+      "profile": "local",
+      "seed": "fresh",
+      "scenario": "scenarios/idle.json",
+      "tags": [
+        "faulty"
+      ],
+      "env": {
+        "FIXTURE_FAULT": "claim"
+      }
+    },
+    {
+      "id": "faulty/claims-alone-dots",
+      "profile": "local",
+      "seed": "fresh",
+      "scenario": "scenarios/dots.json",
+      "tags": [
+        "faulty"
+      ],
+      "env": {
+        "FIXTURE_FAULT": "claim"
+      }
+    },
+    {
+      "id": "faulty/popup-idle",
+      "profile": "local",
+      "seed": "fresh",
+      "scenario": "scenarios/idle.json",
+      "tags": [
+        "faulty"
+      ],
+      "env": {
+        "FIXTURE_FAULT": "popup"
+      }
+    },
+    {
+      "id": "faulty/popup-dots",
+      "profile": "local",
+      "seed": "fresh",
+      "scenario": "scenarios/dots.json",
+      "tags": [
+        "faulty"
+      ],
+      "env": {
+        "FIXTURE_FAULT": "popup"
+      }
+    },
+    {
+      "id": "faulty/source-gives-nothing",
+      "profile": "local",
+      "seed": "fresh",
+      "scenario": "scenarios/sources.json",
+      "tags": [
+        "faulty"
+      ],
+      "env": {
+        "FIXTURE_FAULT": "source"
+      }
+    },
+    {
+      "id": "faulty/useless-button",
+      "profile": "local",
+      "seed": "fresh",
+      "scenario": "scenarios/guide.json",
+      "tags": [
+        "faulty"
+      ],
+      "env": {
+        "FIXTURE_FAULT": "useless"
+      }
+    },
+    {
+      "id": "faulty/freezes",
+      "profile": "local",
+      "seed": "fresh",
+      "scenario": "scenarios/idle.json",
+      "tags": [
+        "faulty"
+      ],
+      "env": {
+        "FIXTURE_FAULT": "freeze"
+      }
+    }
+  ]
+}

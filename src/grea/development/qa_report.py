@@ -13,10 +13,10 @@ from jsonschema import Draft202012Validator
 
 from grea.contracts.qa_progression import RESULT_CONTRACT as SUITE
 from grea.contracts.qa_report import CONTRACT, GROUPS, INVENTORY, INVENTORY_CONTRACT
-from grea.contracts.qa_steps import AUTOPLAY_RESULT_CONTRACT as AUTOPLAY, RESULT_CONTRACT as STEPS
+from grea.contracts.qa_steps import AUTOPLAY_RESULT_CONTRACT as AUTOPLAY, RESULT_CONTRACT as STEPS, WALK_CONTRACT as WALK
 from grea.kernel.errors import fail
 from grea.kernel.io import load, new_output, read, safe, write_json
-from . import qa_conclusions
+from . import qa_conclusions, qa_walk
 from .qa_progression_triage import classify
 from .qa_text_audit import coverage, coverage_lines, group, markdown
 from .ui_smoke_report import CONTRACT as WINDOWS
@@ -76,6 +76,8 @@ def _scenario_windows(scene, cache):
     document = cache[path]
     if isinstance(document.get("autoplay"), dict):
         return _autoplay_windows(document, scene.get("runDir"))
+    if journal := (scene.get("walk") or {}).get("journal"):
+        return qa_walk.windows(qa_walk.rows(journal)) if Path(journal).is_file() else set()
     return _roots(document)
 
 
@@ -113,6 +115,8 @@ def _suite(path, document, cover):
                          clockStart=row.get("clockStart"), tags=tags.get(row["id"], [])))
         if issues := [*row.get("textIssues", ()), *(row.get("cold") or {}).get("textIssues", ())]:
             rows[-1]["textIssues"] = issues
+        if walk := row.get("walk"):
+            rows[-1]["walk"] = walk
         if row["status"] != "passed":
             lost = [dict(battle, file=f"{scene['runDir']}/{battle['file']}") for scene in (row, row.get("cold") or {}) for battle in (scene.get("battles") or {}).get("notWon", ())]
             if lost:
@@ -154,7 +158,19 @@ def _scene(path, document, cover):
                  evidence=str(path), detail=None if passed else detail, records=document.get("records"), tags=[])]
 
 
-_READERS = {SUITE: ("suite", _suite), WINDOWS: ("windows", _windows), STEPS: ("steps", _scene), AUTOPLAY: ("autoplay", _scene)}
+def _walk(path, document, cover):
+    """The journal of a walk the project ran by itself, without a suite."""
+    verdict = qa_walk.judge(document["events"])
+    passed = verdict["status"] == "passed"
+    for name in qa_walk.windows(document["events"]) if passed else ():
+        cover["windows"][name]["passed"] += 1
+    return [dict(id=document["events"][0].get("scenario") or path.stem, kind="walk", status=verdict["status"],
+                 **{"class": "passed" if passed else "unclassified"}, reason=None if passed else f"{len(verdict['findings'])} findings",
+                 durationSeconds=verdict["seconds"], evidence=str(path), detail=None if passed else verdict["findings"][0]["text"], tags=[],
+                 walk=dict(verdict, journal=str(path), page=None))]
+
+
+_READERS = {SUITE: ("suite", _suite), WINDOWS: ("windows", _windows), STEPS: ("steps", _scene), AUTOPLAY: ("autoplay", _scene), WALK: ("walk", _walk)}
 
 
 def _inventory(path):
@@ -238,7 +254,7 @@ def _cell(text, limit=160):
     return str(text if text not in (None, "") else "—").replace("|", "\\|").replace("\n", " ")[:limit]
 
 
-def _markdown(report):
+def _markdown(report, folder):
     total = Counter(row["status"] for row in report["rows"])
     lines = ["# QA report", "", f"**{report['status']}** · " + " · ".join(f"{key} {total[key]}" for key in STATUSES if total[key]), "",
              "| Source | Kind | Rows | Executed | Passed |", "| --- | --- | ---: | ---: | ---: |"]
@@ -259,6 +275,10 @@ def _markdown(report):
         lines += ["", f"## Battles not won in failed cases ({len(battles)})", "", "Repeat one with `grea qa battle-replay --record FILE`: the same course means the rules, not chance, decided it.", "",
                   "| Case | Level | Outcome | Seed | Record |", "| --- | --- | --- | --- | --- |"]
         lines += [f"| `{_cell(ident)}` | {_cell(battle['level'])} | {battle['outcome']} after {battle['seconds']:g} s | `{battle['seed']}` | {_cell(battle['file'], 300)} |" for ident, battle in battles[:_LISTED]]
+    for row in report["rows"]:
+        journal = (row.get("walk") or {}).get("journal")
+        if journal and Path(journal).is_file():
+            lines += ["", *qa_walk.lines(qa_walk.rows(journal), row["walk"], folder, "## Walk:", row["id"])]
     if report["textAudit"]:
         lines += ["", *coverage_lines(report["textAudit"])]
     if report["textIssues"]:
@@ -298,11 +318,11 @@ def report(inputs, out, inventory_path=None, previous_path=None, conclusions_pat
     for item in inputs:
         path = safe(item)
         if path.is_dir():
-            named = [path / name for name in ("results.json", "report.json", "result.json") if (path / name).is_file()]
+            named = [path / name for name in ("results.json", "report.json", "result.json", qa_walk.JOURNAL) if (path / name).is_file()]
             if not named:
                 fail("QA_REPORT_INPUT", str(path), "Expected a result file, or a directory with results.json or report.json")
             path = named[0]
-        document = _json(path)
+        document = dict(contract=WALK, events=qa_walk.rows(path)) if path.suffix == ".jsonl" else _json(path)
         contract = document.get("contract") if isinstance(document, dict) else None
         if contract not in _READERS:
             fail("QA_REPORT_INPUT", str(path), f"Unsupported result contract {contract!r}; expected one of {', '.join(sorted(_READERS))}")
@@ -336,7 +356,7 @@ def report(inputs, out, inventory_path=None, previous_path=None, conclusions_pat
         result["comparison"] = _compare(result, previous)
     stage = new_output(out, [Path(item) for item in inputs] + [Path(p) for p in (inventory_path, previous_path, conclusions_path) if p])
     write_json(stage / "report.json", result)
-    (stage / "report.md").write_text(_markdown(result), encoding="utf-8", newline="\n")
+    (stage / "report.md").write_text(_markdown(result, stage), encoding="utf-8", newline="\n")
     shares = {group: {key: result["coverage"][group].get(key) for key in ("exercised", "covered", "listed", "percent")
                       if key in result["coverage"][group]} for group in GROUPS}
     return dict(status="ok" if rows else "not_checked", outcome=result["status"], report=str(stage / "report.json"), markdown=str(stage / "report.md"),

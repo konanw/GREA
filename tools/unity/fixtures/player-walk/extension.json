@@ -1,0 +1,6 @@
+{
+  "contract": "grea-steps-extension/1",
+  "checks": [
+    "guide-done"
+  ]
+}
