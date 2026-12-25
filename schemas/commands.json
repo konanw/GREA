@@ -34046,6 +34046,121 @@
     },
     {
       "module": "source",
+      "action": "export-unity-assets",
+      "usage": "usage: grea source export-unity-assets [-h] --source SOURCE --output OUTPUT [--resume] [--no-animations] [--fps FPS] [--jobs JOBS] [--max-bundle-mb MAX_BUNDLE_MB]",
+      "description": "Export everything in Unity/Tuanjie packages to common formats: pictures, models, sounds, prefabs, scenes, materials, controllers and clips, with an account of every file and object.",
+      "parameters": [
+        {
+          "name": "source",
+          "flags": [
+            "--source"
+          ],
+          "dest": "source",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "A Unity/Tuanjie AssetBundle, or a directory of them; it is only read"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for the exported files, assets.jsonl, files.jsonl and unity-assets.json"
+        },
+        {
+          "name": "resume",
+          "flags": [
+            "--resume"
+          ],
+          "dest": "resume",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Go on with an export into --output that was interrupted; the source and the other options must be the same"
+        },
+        {
+          "name": "no-animations",
+          "flags": [
+            "--no-animations"
+          ],
+          "dest": "no_animations",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Leave out the animated .glb files; clips then only get their length, loop flag and events"
+        },
+        {
+          "name": "fps",
+          "flags": [
+            "--fps"
+          ],
+          "dest": "fps",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Override the clips' sample rate when sampling animations"
+        },
+        {
+          "name": "jobs",
+          "flags": [
+            "--jobs"
+          ],
+          "dest": "jobs",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 4,
+          "help": "Bundles read at the same time; each one is in memory as a whole (default: %(default)s)"
+        },
+        {
+          "name": "max-bundle-mb",
+          "flags": [
+            "--max-bundle-mb"
+          ],
+          "dest": "max_bundle_mb",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 1024,
+          "help": "Leave out larger bundles and report them (default: %(default)s)"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Exit code 0: every bundle was read, no object failed, and every reference was followed to a file that exists. 1: something failed or is missing, see failedTypes, problems and references; everything else was exported. 3: the source, the output or --resume cannot be used."
+      ],
+      "inputs": [
+        "One Unity/Tuanjie AssetBundle or a directory tree of them, UnityFS and older containers, including a Tuanjie .ab with a prefix and data.unity3d. Loose serialized files of an installed game (level0, *.assets) are not read, use source convert for them. Encrypted packages have to be decrypted first."
+      ],
+      "effects": [
+        "Reads the source; writes one file per asset below <kind>/<path of its bundle>/: textures and sprites as .png, meshes and terrains as .glb, sounds as .wav or as they were stored, videos, texts and fonts as they are, and prefabs, scenes, materials, shaders, animator controllers, clips and data assets as .json. animations/ holds one .glb per bundle with clips, see source export-unity-animation.",
+        "In the .json files a reference is {ref: path of the exported file} or {node: path of a node in the same file}; missing, builtin and unexported say why it leads nowhere. Values stay in Unity's axes, .glb files are in glTF's. A mesh gets the materials of a renderer that draws it, one with a picture in the source first, then one in its own bundle. A skinned mesh is the shape in the pose of its prefab without the skeleton, which is in animations/.",
+        "assets.jsonl has a row per exported file with what it uses; files.jsonl has a row per input file with the result of every class of object. In unity-assets.json, files.input is the sum of the states, and for each class objects = exported + inside (written in a prefab or scene) + read (facts only) + skipped + failed, with the reasons.",
+        "Not exported: compiled shader programs, light probes, navigation meshes and baked light data, cube maps whose faces are crunched into one stream, looks that a script sets while the game runs, and script fields of bundles built without type trees. Lines and points keep their positions only."
+      ],
+      "nextSteps": [
+        "Run asset check-glb on the output, and look at some files of every kind. After an interruption run the same command with --resume."
+      ]
+    },
+    {
+      "module": "source",
       "action": "export-unity-bulk",
       "usage": "usage: grea source export-unity-bulk [-h] --prepared PREPARED [--asset-ripper ASSET_RIPPER] --output OUT [--budget-seconds BUDGET_SECONDS] --deadline-utc DEADLINE_UTC --window-end-utc WINDOW_END_UTC",
       "description": "Export all frozen prepared containers in one separately bounded AssetRipper stage",

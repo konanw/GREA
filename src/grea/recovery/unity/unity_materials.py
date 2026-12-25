@@ -6,6 +6,7 @@ place. The tint is reported and not applied, because not every shader uses it.
 """
 import math
 import os
+from urllib.parse import quote
 
 # In this order, the first property that refers to a texture is the main one.
 MAIN_TEXTURES = ("_MainTex", "_BaseMap", "_BaseColorMap", "_Albedo", "_MainTexture", "_DiffuseTex",
@@ -68,6 +69,13 @@ def shader_tags(shader):
     return None if queue is None else queue + sign * step, tags.get("rendertype", "")
 
 
+def writer_spec(part, up):
+    """The shared glTF writer's material of one described sub-mesh; ``up`` leads from its .glb to the output directory."""
+    uri = part["texture"] and up + quote(part["texture"])
+    return (part["material"], uri, None if part["alphaMode"] == "OPAQUE" else part["alphaMode"],
+            texture_transform(part["tiling"]) if part["tiling"] else None, part.get("alphaCutoff"))
+
+
 def alpha_mode(material, read_shader):
     """``BLEND``, ``MASK`` or None for an opaque material.
 
@@ -75,11 +83,21 @@ def alpha_mode(material, read_shader):
     None when it is not at hand. Without any sign the material is opaque, whatever its texture has in the alpha channel:
     many textures keep other data there.
     """
+    return alpha_mode_of(alpha_signs(material), read_shader)
+
+
+def alpha_signs(material):
+    """``[queue, render type, whether it is set to blend, whether it is set to cut out]`` as the material itself states."""
     properties = material.m_SavedProperties
     floats = dict([*(properties.m_Floats or ()), *(properties.m_Ints or ())])
     queue = -1 if material.m_CustomRenderQueue is None else material.m_CustomRenderQueue
     kind = {name.lower(): value.lower() for name, value in (material.stringTagMap or ())}.get("rendertype", "")
-    blended, cut = floats.get("_Surface") == 1, floats.get("_AlphaClip") == 1
+    return [queue, kind, floats.get("_Surface") == 1, floats.get("_AlphaClip") == 1]
+
+
+def alpha_mode_of(signs, read_shader):
+    """As ``alpha_mode``, from what ``alpha_signs`` returned."""
+    queue, kind, blended, cut = signs
     if queue < 0 and not blended:
         shader_queue, shader_kind = read_shader() or (None, "")
         queue = queue if shader_queue is None else shader_queue

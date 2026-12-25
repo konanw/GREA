@@ -364,9 +364,32 @@ Add one `--dependency-source` for each package it depends on. References to miss
 
 The samples used for checking came from Unity 2021.3, 6000.6 and 6000.7; for 6000.6 and 6000.7 there are only small self-made projects, and the same content reads the same in both versions. In packages without type trees, script fields need a layout from `--unity-schema-manifest`; `[SerializeReference]` fields of 6000.7 cannot be read even then. AssetRipper 2.0.0 cannot read the serialized format of 6000.5 and later, so conversion writes a copy in the older format under `ProviderInput-<index>` in the output folder and gives that copy to AssetRipper. The original package is not changed, and `providerInputs` in `conversion-result.json` lists every copy. When a source uses a format that GREA cannot read, the result reports `UNITY_SOURCE_VERSION_UNSUPPORTED` with the Unity version and file format of the source.
 
-### Export only characters, animations and sounds
+### Export only the assets
 
 To look at the assets or use them as a reference, without a Unity project, export them straight from the bundles. This works with Unity and Tuanjie:
+
+```sh
+uv run grea source export-unity-assets --source ./bundles --output outputs/assets
+```
+
+Every asset becomes one file below `<kind>/<path of its bundle>/`. Textures and sprites are `.png`, models and terrains are `.glb`, and sounds are `.wav` or the format they were stored in. Videos, texts and fonts come out as they are. Prefabs, scenes, materials, shader properties, animator controllers, clip facts and data assets are `.json`. Animated skeletons are in `animations/`. A `ref` in a JSON file is the path of another exported file, so you can go from a prefab to its models, materials and textures.
+
+- `assets.jsonl` has a line for each exported file with the files it uses. `files.jsonl` has a line for each input file: how many objects of each class were exported or skipped, and why. `unity-assets.json` is the summary.
+- When a file or an object cannot be read, or a reference leads nowhere, the exit code is 1. Everything else is still exported.
+- After an interruption, run the same command with `--resume`. If the source has changed, export into a new directory instead.
+- If it takes too much memory, lower `--jobs`, or leave out very large bundles with `--max-bundle-mb`.
+
+What this command cannot do:
+
+- It does not decrypt. Encrypted bundles have to be decrypted first.
+- It reads bundles only, not the loose `level0` and `*.assets` files of an installed game. Use `source convert` for those.
+- Shaders keep their name, properties and tags, but not the compiled programs. Light probes, navigation meshes and baked lighting are not exported. Crunched cube maps that hold all six faces in one stream are not supported.
+- When a bundle was built without type information, a script component only gives the name of its script, not its fields.
+- A model gets its colours from a renderer that draws it. Textures that a game sets while it runs are not recognised; such a model has no texture, or the texture of an effect.
+
+It was tried on a small set of bundles from each of three Unity mobile games, 434 bundles and 10,508 files. Compared with another exporter, 652 pictures were identical in every pixel, and 931 models had the same number of vertices and triangles. 54 script components had no type information, so their fields could not be read.
+
+For characters and animations only, use the first command here:
 
 ```sh
 uv run grea source export-unity-animation --source ./bundles --output outputs/characters

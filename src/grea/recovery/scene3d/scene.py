@@ -15,8 +15,10 @@ The input ``character`` dict::
       "roots": [int, ...],                          # scene root node indices
       "meshes": [ {"name", "positions", "normals", "uvs", "indices",
                    "joints":[(4)], "weights":[(4)],     # optional skin
-                   "primitives":[(start, length, material_index_or_None)],
-                   "skinJoints":[int, ...], "inverseBind":[mat4, ...]} ],
+                   "primitives":[(start, length, material_index_or_None[, mode])],   # mode: 4 triangles, 1 lines, 3 a line, 0 points
+                   "skinJoints":[int, ...], "inverseBind":[mat4, ...],
+                   "matrix": mat4,                       # optional, places a mesh without a skin
+                   } ],
       "materials": [ (name, image_uri_or_None, alpha_or_None[, texture_transform_or_None[, alpha_cutoff_or_None]]), ... ],
                    # texture_transform: (offset_u, offset_v, scale_u, scale_v) in glTF texture space
       "animations": [ {"name",
@@ -34,6 +36,7 @@ from .gltf import (
     GlbBuilder,
 )
 
+TRIANGLES = 4
 _PATH_TYPE = {"translation": "VEC3", "scale": "VEC3", "rotation": "VEC4"}
 
 
@@ -104,18 +107,19 @@ def _add_mesh(builder, mesh, material_ids):
     primitives = []
     segments = mesh.get("primitives") or [(0, len(mesh["indices"]), None)]
     if len(segments) == 1:
-        start, length, material = segments[0]
-        primitive = {"attributes": attributes, "indices": index_accessor, "mode": 4}
+        start, length, material, mode = (*segments[0], TRIANGLES)[:4]
+        primitive = {"attributes": attributes, "indices": index_accessor, "mode": mode}
         if material is not None:
             primitive["material"] = material_ids[material]
         primitives.append(primitive)
     else:
-        for start, length, material in segments:
+        for segment in segments:
+            start, length, material, mode = (*segment, TRIANGLES)[:4]
             segment = builder.accessor(
                 mesh["indices"][start:start + length], "SCALAR",
                 UNSIGNED_INT if use_uint32 else UNSIGNED_SHORT, target=ELEMENT_ARRAY_BUFFER,
             )
-            primitive = {"attributes": attributes, "indices": segment, "mode": 4}
+            primitive = {"attributes": attributes, "indices": segment, "mode": mode}
             if material is not None:
                 primitive["material"] = material_ids[material]
             primitives.append(primitive)
@@ -125,6 +129,8 @@ def _add_mesh(builder, mesh, material_ids):
     if skinned:
         bind_accessor = builder.accessor(mesh["inverseBind"], "MAT4", FLOAT)
         mesh_node["skin"] = builder.skin(mesh["skinJoints"], bind_accessor)
+    elif mesh.get("matrix"):
+        mesh_node["matrix"] = list(mesh["matrix"])
     node = builder.node(**{k: v for k, v in mesh_node.items()})
     builder._doc["scenes"][0]["nodes"].append(node)
 

@@ -9,8 +9,11 @@ from pathlib import Path
 
 FIXTURE = Path(__file__).resolve().parents[2] / "fixtures" / "unity-6000.6" / "fixture.bundle"
 NUMBERS = {"float", "double"}
-CLASSES = {"GameObject": 1, "Transform": 4, "Material": 21, "Texture2D": 28, "Mesh": 43, "Shader": 48, "AnimationClip": 74, "Avatar": 90,
-           "AnimatorController": 91, "Animator": 95, "Animation": 111, "SkinnedMeshRenderer": 137, "AnimatorOverrideController": 221}
+CLASSES = {
+    "GameObject": 1, "Transform": 4, "Material": 21, "MeshRenderer": 23, "Texture2D": 28, "MeshFilter": 33, "Mesh": 43, "Shader": 48, "TextAsset": 49,
+    "BoxCollider": 65, "AnimationClip": 74, "AudioClip": 83, "Cubemap": 89, "Avatar": 90, "AnimatorController": 91, "Animator": 95, "RenderSettings": 104,
+    "Animation": 111, "MonoBehaviour": 114, "MonoScript": 115, "Texture3D": 117, "Font": 128, "SkinnedMeshRenderer": 137, "AssetBundle": 142,
+    "TerrainData": 156, "ParticleSystemRenderer": 199, "Texture2DArray": 187, "Sprite": 213, "AnimatorOverrideController": 221, "VideoClip": 329}
 
 
 def default(node):
@@ -20,6 +23,8 @@ def default(node):
         return ""
     if node.m_Type == "TypelessData":
         return b""
+    if node.m_Type == "pair":
+        return [default(part) for part in children]
     if children and children[0].m_Type == "Array":
         return []
     if children:
@@ -50,12 +55,13 @@ def merged(node, value):
     return value
 
 
-def bundle(name, objects, externals=()):
+def bundle(name, objects, externals=(), resources=None):
     """UnityFS bytes holding ``objects``: ``[(class name, path id, partial type tree)]`` in the serialized file ``name``.
 
-    ``externals`` names the serialized files that file ids 1, 2, ... refer to.
+    ``externals`` names the serialized files that file ids 1, 2, ... refer to, ``resources`` holds the raw files that lie next to it.
     """
     from UnityPy.files.SerializedFile import FileIdentifier
+    from UnityPy.streams import EndianBinaryReader
     from UnityPy.helpers.Tpk import get_typetree_node
     from UnityPy.helpers.TypeTreeNode import TypeTreeNode
 
@@ -77,6 +83,7 @@ def bundle(name, objects, externals=()):
         if index is None:
             made = copy.copy(kind)
             made.class_id, made.node, made.type_dependencies = class_id, node, ()
+            made.script_id = bytes(16) if class_id == 114 else made.script_id
             index = len(file.types)
             file.types.append(made)
         reader = copy.copy(pattern)
@@ -92,6 +99,9 @@ def bundle(name, objects, externals=()):
     file.mark_changed()
     old = next(key for key, item in env.file.files.items() if item is file)
     files = {name if key == old else key: item for key, item in env.file.files.items() if key == old}
+    for extra, data in (resources or {}).items():
+        files[extra] = EndianBinaryReader(data)
+        files[extra].flags = 0
     env.file.files = files
     file.name = name
     return env.file.save()
@@ -149,7 +159,7 @@ def skinned_mesh(name, hashes, *, vertices=((0, 0, 0), (1, 0, 0), (0, 1, 0)), bo
 def prefab(first, tree):
     """The objects of a prefab. ``tree`` is ``(name, options, [child, ...])``; ids count up from ``first``, two per node.
 
-    ``options``: ``position``, ``active`` and ``components``, a list of ``(class name, path id, type tree)``. Returns the objects
+    ``options``: ``position``, ``rotation``, ``active`` and ``components``, a list of ``(class name, path id, type tree)``. Returns the objects
     and ``{path below the top: path id of the Transform}``.
     """
     objects, nodes, counter = [], {}, iter(range(first, first + 10000, 2))
@@ -160,10 +170,11 @@ def prefab(first, tree):
         nodes[path] = item + 1
         x, y, z = options.get("position", (0, 0, 0))
         below = [add(child, item + 1, (path + "/" if path else "") + child[0]) for child in children]
-        objects.append(("GameObject", item, {"m_Name": name, "m_IsActive": options.get("active", True)}))
+        parts = [item + 1, *(path_id for _, path_id, _ in options.get("components", ()))]
+        objects.append(("GameObject", item, {"m_Name": name, "m_IsActive": options.get("active", True), "m_Component": [{"component": pointer(part)} for part in parts]}))
         objects.append(("Transform", item + 1, {
             "m_GameObject": pointer(item), "m_Father": pointer(father), "m_Children": [pointer(child) for child in below],
-            "m_LocalPosition": {"x": x, "y": y, "z": z}, "m_LocalRotation": {"x": 0, "y": 0, "z": 0, "w": 1},
+            "m_LocalPosition": {"x": x, "y": y, "z": z}, "m_LocalRotation": dict(zip("xyzw", options.get("rotation", (0, 0, 0, 1)))),
             "m_LocalScale": {"x": 1, "y": 1, "z": 1}}))
         for kind, path_id, component in options.get("components", ()):
             objects.append((kind, path_id, dict(component, m_GameObject=pointer(item))))
