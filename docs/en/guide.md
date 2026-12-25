@@ -1157,10 +1157,11 @@ Copy the `.tar` to a Linux server with Docker, unpack it and follow the `README.
 - Once the server is live, `ops.py admin` looks players up, makes up for losses, announces, disconnects, bans and checks the ledger.
 - To see when real players reach a step and where they stop, export with `ops.py admin progress` and compare with your targets by `grea server calibrate`; see [calibrating with real progress](../../plugin/skills/grea-release/references/真实进度校准.md) (Chinese).
 
-Before each upgrade, rehearse it on your machine with the old and the new package. `--play` names a program of your project that stands for the players; without it only the database tables are compared and the result is incomplete:
+Before each upgrade, make the package of the new version and rehearse on your machine with the old and the new one. `--play` names a program of your project that stands for the players; without it only the database tables are compared and the result is incomplete:
 
 ```sh
-uv run grea server release-rehearse --old outputs/server-1.0.0/demo-1.0.0-linux-amd64.tar --new outputs/server-1.1.0/demo-1.1.0-linux-amd64.tar --play "outputs/player" --out outputs/rehearsal
+uv run grea server release-pack --project outputs/my-server --settings outputs/my-server/release/release.json --version 1.1.0 --out outputs/server-1.1.0
+uv run grea server release-rehearse --old outputs/server-1.0.0/demo-1.0.0-linux-amd64.tar --new outputs/server-1.1.0/demo-1.1.0-linux-amd64.tar --play "./player" --out outputs/rehearsal
 ```
 
 The packages must be for the processor of this machine: on Apple silicon build them once more with `--architecture arm64`. The settings, the program for the players and the checklist are described in [server releases and rehearsals](../../plugin/skills/grea-release/references/服务端正式部署与升级演练.md).
