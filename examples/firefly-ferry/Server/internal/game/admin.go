@@ -12,8 +12,8 @@ import (
 )
 
 // What the ledger and the administrator commands (server admin help) need to
-// know of the game. The server counts two things: the products a player got,
-// and the pearls of the last save. Pearls are earned and spent on the device,
+// know of the game. The server counts the products a player got, and the
+// pearls and passed levels of the last save. Pearls are earned and spent on the device,
 // so their entries say how many changed between two saves, not for what.
 
 const (
@@ -21,11 +21,15 @@ const (
 	mostOnce = 5 // products of one kind in a grant, more only with --over
 )
 
-var pearls = command.Asset{Kind: "currency", ID: "pearls"}
+var (
+	pearls = command.Asset{Kind: "currency", ID: "pearls"}
+	// levels is how many levels a player has passed, for `admin progress` and grea server calibrate.
+	levels = command.Asset{Kind: "progress", ID: "levels"}
+)
 
 // Balances makes Module a command.Balancer.
 func (m *Module) Balances(s *State) map[command.Asset]int64 {
-	out := map[command.Asset]int64{pearls: s.Summary.Pearls}
+	out := map[command.Asset]int64{pearls: s.Summary.Pearls, levels: int64(s.Summary.Levels)}
 	for _, p := range s.Purchases {
 		out[command.Asset{Kind: product, ID: p.Product}]++
 	}

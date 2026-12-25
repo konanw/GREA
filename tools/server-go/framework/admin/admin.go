@@ -114,6 +114,7 @@ func specs[S any]() []spec[S] {
 		{"ledger", "[玩家]", "流水：货币和道具为什么增减、剩多少", false, (*tool[S]).ledger},
 		{"audit", "[玩家]", "拿流水和存档对账，有对不上的就算失败", false, (*tool[S]).audit},
 		{"export", "--day 日期", "打印一天的全部流水，一行一个 JSON", false, (*tool[S]).export},
+		{"progress", "--step 种类/编号", "打印每个玩家多久到哪一步，只有数字，没有名字、账号、编号和日期。给 grea server calibrate 用", false, (*tool[S]).progress},
 	}
 }
 

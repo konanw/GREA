@@ -31997,6 +31997,78 @@
     },
     {
       "module": "server",
+      "action": "calibrate",
+      "usage": "usage: grea server calibrate [-h] --data FILE --plan FILE [--simulated FILE] --output OUT",
+      "description": "Compare how players really get on with the targets and a simulation: how long every stretch takes, and where players stop.",
+      "parameters": [
+        {
+          "name": "data",
+          "flags": [
+            "--data"
+          ],
+          "dest": "data",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Output of `<server> admin progress`: numbers only, without names and accounts"
+        },
+        {
+          "name": "plan",
+          "flags": [
+            "--plan"
+          ],
+          "dest": "plan",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Targets and limits (progress-plan.schema.json)"
+        },
+        {
+          "name": "simulated",
+          "flags": [
+            "--simulated"
+          ],
+          "dest": "simulated",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "The same output from bots on a test server, or written by a simulation"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for calibration.md and calibration.json"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "A file with anything but the expected numbers in it is refused.",
+        "Exit code 0: every stretch is within the limits; 2: something stands out; 3: nothing stands out, but a stretch had too few players to judge."
+      ],
+      "effects": [
+        "Reads and writes local files only."
+      ],
+      "nextSteps": [
+        "Look at the stretches that are named, change the numbers of the game or the targets, and compare a new export after the next release."
+      ]
+    },
+    {
+      "module": "server",
       "action": "check",
       "usage": "usage: grea server check [-h] --project PROJECT [--package PACKAGE]",
       "description": "",

@@ -177,3 +177,38 @@ func (t *tool[S]) export(ctx context.Context, fs *flag.FlagSet, args []string) e
 		return encoder.Encode(row)
 	})
 }
+
+// progress prints a head and one course a line, for `grea server calibrate`.
+func (t *tool[S]) progress(ctx context.Context, fs *flag.FlagSet, args []string) error {
+	step := fs.String("step", "", "哪样东西的数量是进度，例如 progress/levels")
+	idle := fs.Duration("idle", 10*time.Minute, "两次变化隔多久以内算一直在玩")
+	only := fs.String("only", "", "只要账号以这几个字开头的，例如 robot:")
+	without := fs.String("without", "", "不要账号以这几个字开头的，例如 robot:")
+	if _, err := t.start(ctx, fs, args, 0, 0); err != nil {
+		return err
+	}
+	o := ledger.ProgressOptions{Realm: t.Config.Realm, Idle: *idle, Kept: t.Config.Storage.Ledger.RetainFor.D(), Wanted: func(account string) bool {
+		return strings.HasPrefix(account, *only) && (*without == "" || !strings.HasPrefix(account, *without))
+	}}
+	var ok bool
+	if o.Step.Kind, o.Step.ID, ok = strings.Cut(*step, "/"); !ok || *idle < time.Minute {
+		return errors.New("--step 写成 种类/编号，--idle 至少 1m")
+	}
+	courses, skipped, err := ledger.Progress(ctx, t.game, t.clock, t.Module, o)
+	if errors.Is(err, ledger.ErrNoBalances) {
+		return errors.New("这个游戏没有写怎么数进度（模块没有实现 command.Balancer）")
+	}
+	if err != nil {
+		return err
+	}
+	encoder := json.NewEncoder(t.out)
+	if err := encoder.Encode(map[string]any{"contract": "grea-progress/1", "step": *step, "idleMinutes": idle.Minutes(), "players": len(courses), "skipped": skipped}); err != nil {
+		return err
+	}
+	for _, c := range courses {
+		if err := encoder.Encode(c); err != nil {
+			return err
+		}
+	}
+	return nil
+}

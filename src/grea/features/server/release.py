@@ -1,4 +1,4 @@
-"""Release commands of a game server: settings, the package for a Linux machine, and the rehearsal of an upgrade."""
+"""Release commands of a game server: settings, the package for a Linux machine, the rehearsal of an upgrade, and what real players say about the pace."""
 
 import argparse
 
@@ -21,6 +21,12 @@ def _rehearse(args):
     from grea.development.server_rehearsal import rehearse
 
     return rehearse(args.old, args.new, args.out, args.play, args.secrets, args.config)
+
+
+def _calibrate(args):
+    from grea.development.server_calibrate import calibrate
+
+    return calibrate(args.data, args.plan, args.out, args.simulated)
 
 
 def _command(name, parser, summary, operation):
@@ -71,3 +77,14 @@ def commands():
                  next_steps=("Copy the down times and changed tables into the release checklist. Load balancer, public certificate and cron are not rehearsed.",))
     yield _command("release-rehearse", parser, "Rehearse a server upgrade on this machine: upgrade twice, roll back with and without saves, survive a broken release and a power cut, "
                    "restore and reset; reports down time and changed tables.", _rehearse)
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--data", required=True, metavar="FILE", help="Output of `<server> admin progress`: numbers only, without names and accounts")
+    parser.add_argument("--plan", required=True, metavar="FILE", help="Targets and limits (progress-plan.schema.json)")
+    parser.add_argument("--simulated", metavar="FILE", help="The same output from bots on a test server, or written by a simulation")
+    parser.add_argument("--out", required=True, help="New directory for calibration.md and calibration.json")
+    command_help(parser, conditions=("A file with anything but the expected numbers in it is refused.",
+                                     "Exit code 0: every stretch is within the limits; 2: something stands out; 3: nothing stands out, but a stretch had too few players to judge."),
+                 effects=("Reads and writes local files only.",),
+                 next_steps=("Look at the stretches that are named, change the numbers of the game or the targets, and compare a new export after the next release.",))
+    yield _command("calibrate", parser, "Compare how players really get on with the targets and a simulation: how long every stretch takes, and where players stop.", _calibrate)

@@ -1734,6 +1734,7 @@ Re-check one item after a manual fix and merge it when every check passes.
 |---|---|---|
 | `build` | `--project` | `--architecture` |
 | `build-local` | `--project` `--package` `--output` | — |
+| `calibrate` | `--data` `--plan` `--output` | `--simulated` |
 | `check` | `--project` | `--package…` |
 | `codec-extract` | `--sources…` `--output` | — |
 | `codec-go` | `--description` `--output` `--package` `--root…` | `--member…` `--prefix` |
@@ -1764,6 +1765,23 @@ Re-check one item after a manual fix and merge it when every check passes.
 | `toolchain` | — | — |
 | `unity-client` | `--project` | — |
 | `verify-local-run` | `--manifest` `--trace` | — |
+
+### `server calibrate`
+
+Compare how players really get on with the targets and a simulation: how long every stretch takes, and where players stop.
+
+**条件**
+
+- A file with anything but the expected numbers in it is refused.
+- Exit code 0: every stretch is within the limits; 2: something stands out; 3: nothing stands out, but a stretch had too few players to judge.
+
+**副作用**
+
+- Reads and writes local files only.
+
+**下一步**
+
+- Look at the stretches that are named, change the numbers of the game or the targets, and compare a new export after the next release.
 
 ### `server release-init`
 

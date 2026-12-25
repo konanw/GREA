@@ -214,8 +214,13 @@ func (m *Module) upload(ctx *command.Context, s *State, up *ferryv1.Upload) (*St
 		return s, command.Decision{}, err
 	}
 	d := command.Decision{Commit: true, Result: &ferryv1.Uploaded{Number: next.Number}}
-	if change := sum.Pearls - s.Summary.Pearls; change != 0 {
-		d.Ledger = []command.LedgerEntry{{Kind: pearls.Kind, ID: pearls.ID, Delta: change}}
+	for _, c := range []struct {
+		command.Asset
+		change int64
+	}{{pearls, sum.Pearls - s.Summary.Pearls}, {levels, int64(sum.Levels - s.Summary.Levels)}} {
+		if c.change != 0 {
+			d.Ledger = append(d.Ledger, command.LedgerEntry{Kind: c.Kind, ID: c.ID, Delta: c.change})
+		}
 	}
 	return &next, d, nil
 }

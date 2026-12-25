@@ -17,7 +17,7 @@ import subprocess
 import sys
 import tarfile
 
-from acceptance_release import build_player, prepare
+from acceptance_release import HERE, build_player, grea, prepare
 
 
 class Installed:
@@ -88,6 +88,11 @@ def walk(server):
     server.admin('grant', 'all', '--id', 'sorry-2', '--items', 'product/pearls.60:1', '--note', '维护', '--count', '3', '--yes', says=['已补发给 3 人'])
     server.admin('ledger', 'player-1', says=['gift:sorry-1:pearls.60:2', '剩 3', 'gift.grant'])
     server.admin('audit', says=['对了 3 人', '都对得上'])
+    courses = server.admin('progress', '--step', 'progress/levels')
+    if 'player' in courses.split('\n', 1)[1] or courses.count('"step":3') != 3:
+        raise SystemExit('the export has to hold the levels of three players and no names')
+    (server.players / 'people.jsonl').write_text(courses, encoding='utf-8')
+    grea('calibrate', '--data', server.players / 'people.jsonl', '--plan', HERE / 'Server/progress-plan.json', '--out', server.players / 'calibration', codes=(2, 3))
     server.admin('notice', '今晚更新', '--yes', says=['已交给服务器'])
 
     server.admin('ban', 'player-2', '--days', '1', '--reason', '测试', '--yes', says=['已做'])

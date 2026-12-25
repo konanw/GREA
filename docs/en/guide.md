@@ -997,6 +997,7 @@ Copy the `.tar` to a Linux server with Docker, unpack it and follow the `README.
 - A missing key, a full disk, a damaged package or a damaged backup is refused before the server stops.
 - After a power cut in the middle, `ops.py recover` goes back.
 - Once the server is live, `ops.py admin` looks players up, makes up for losses, announces, disconnects, bans and checks the ledger.
+- To see when real players reach a step and where they stop, export with `ops.py admin progress` and compare with your targets by `grea server calibrate`; see [calibrating with real progress](../../plugin/skills/grea-release/references/真实进度校准.md) (Chinese).
 
 Before each upgrade, rehearse it on your machine with the old and the new package. `--play` names a program of your project that stands for the players; without it only the database tables are compared and the result is incomplete:
 

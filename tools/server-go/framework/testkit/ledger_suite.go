@@ -2,6 +2,8 @@ package testkit
 
 import (
 	"context"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -178,6 +180,60 @@ func RunLedgerSuite(t *testing.T, open Opener) {
 		h.run("earn", 5)
 		if r := h.audit(); len(r.Findings) != 0 {
 			t.Fatalf("%+v", r)
+		}
+	})
+
+	t.Run("how far players got, without saying who", func(t *testing.T) {
+		h := newPurse(t, open)
+		lamps := func(n float64) {
+			gift, _ := structpb.NewStruct(map[string]any{"item/lamp": n})
+			payload, _ := anypb.New(gift)
+			if _, err := h.p.Execute(context.Background(), command.Call{Player: h.ref, System: true}, &v1.Command{OperationId: kernel.NewID(), Kind: "gift", ConfigVersion: "v1", Payload: payload}); err != nil {
+				h.t.Fatal(err)
+			}
+		}
+		h.run("earn", 5)
+		h.clock.Advance(5 * time.Minute)
+		lamps(1)
+		h.clock.Advance(10 * time.Hour) // away
+		lamps(1)
+		h.clock.Advance(4 * time.Minute)
+		lamps(2) // two steps at once
+		h.clock.Advance(time.Hour)
+		o := ledger.ProgressOptions{Realm: "r1", Step: command.Asset{Kind: "item", ID: "lamp"}, Idle: 10 * time.Minute}
+		progress := func() ([]ledger.Course, int) {
+			h.t.Helper()
+			courses, skipped, err := ledger.Progress(context.Background(), h.db, h.clock, h.p.Module, o)
+			if err != nil {
+				h.t.Fatal(err)
+			}
+			return courses, skipped
+		}
+		courses, skipped := progress()
+		if len(courses) != 1 || skipped != 0 {
+			t.Fatalf("%+v %d", courses, skipped)
+		}
+		c := courses[0]
+		want := []ledger.Reached{{Step: 1, Played: 5, Elapsed: 5}, {Step: 2, Played: 5, Elapsed: 605}, {Step: 3, Played: 9, Elapsed: 609}, {Step: 4, Played: 9, Elapsed: 609}}
+		if !slices.Equal(c.Steps, want) || c.Played != 9 || c.Elapsed != 609 || c.Quiet != 60 {
+			t.Fatalf("%+v", c)
+		}
+		if again, _ := progress(); again[0].ID == c.ID || strings.Contains(h.ref.PlayerId, c.ID) {
+			t.Fatal("the id of an export can be found again")
+		}
+		o.Wanted = func(account string) bool { return account != "acct" }
+		if none, skipped := progress(); len(none) != 0 || skipped != 0 {
+			t.Fatal("an unwanted account was counted")
+		}
+		// Whoever began before the ledger did is left out, not taken for quick.
+		o.Wanted, o.Kept = nil, time.Hour
+		if none, skipped := progress(); len(none) != 0 || skipped != 1 {
+			t.Fatalf("%+v %d", none, skipped)
+		}
+		o.Kept = 0
+		h.exec(`DELETE FROM grea_ledger WHERE revision<=2`)
+		if none, skipped := progress(); len(none) != 0 || skipped != 1 {
+			t.Fatalf("%+v %d", none, skipped)
 		}
 	})
 

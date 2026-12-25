@@ -140,6 +140,8 @@ uv run python examples/firefly-ferry/acceptance_release.py --output outputs/ferr
 examples/firefly-ferry/Server/bin/server admin audit -config examples/firefly-ferry/Server/data/bundle/server.json -data examples/firefly-ferry/Server/data
 ```
 
+真人多久过哪一关，用 `admin progress --step progress/levels` 导出，再和 [`progress-plan.json`](Server/progress-plan.json) 对照，做法见[真实进度校准](../../plugin/skills/grea-release/references/真实进度校准.md)。测试里造了一批卡在第 6 关的玩家，报告要指出来。
+
 ## 网页版
 
 ```sh
