@@ -981,6 +981,34 @@ The server owns the orders: the client creates one, the channel's callback or a 
 "billing": {"provider": {"type": "sandbox", "keyFile": "sandbox.key"}, "expireAfter": "24h", "reconcileEvery": "30s"}
 ```
 
+### Deploy to a server
+
+Create the settings once, review them, then build the package. It needs Docker; add `--pull` to download the pinned MySQL and Redis images when they are missing:
+
+```sh
+uv run grea server release-init --project outputs/my-server --package ./cmd/server
+uv run grea server release-pack --project outputs/my-server --settings outputs/my-server/release/release.json --version 1.0.0 --out outputs/server-1.0.0
+```
+
+Copy the `.tar` to a Linux server with Docker, unpack it and follow the `README.md` inside (in Chinese). It needs neither root nor network access. The one script `ops.py` installs, upgrades, rolls back, backs up, restores and resets:
+
+- An upgrade makes a backup first. When the new version does not start, the old version and its saves return by themselves, with the reason.
+- Restoring, resetting and rolling back with the saves happen only after you type a given phrase, and make a backup first.
+- A missing key, a full disk, a damaged package or a damaged backup is refused before the server stops.
+- After a power cut in the middle, `ops.py recover` goes back.
+
+Before each upgrade, rehearse it on your machine with the old and the new package. `--play` names a program of your project that stands for the players; without it only the database tables are compared and the result is incomplete:
+
+```sh
+uv run grea server release-rehearse --old outputs/server-1.0.0/demo-1.0.0-linux-amd64.tar --new outputs/server-1.1.0/demo-1.1.0-linux-amd64.tar --play "outputs/player" --out outputs/rehearsal
+```
+
+The packages must be for the processor of this machine: on Apple silicon build them once more with `--architecture arm64`. The settings, the program for the players and the checklist are described in [server releases and rehearsals](../../plugin/skills/grea-release/references/服务端正式部署与升级演练.md).
+
+**Known limits**: the whole flow ran in Docker on macOS and with a separate Docker inside a Linux container (arm64), where the whole Docker engine was also killed and recovered. It has not run on a real Linux server, and of the `amd64` package only the images were checked. Load balancer, public certificate, `crontab` and copying backups were not rehearsed. Only the single-process form is supported.
+
+### Example and references
+
 [Firefly Ferry](../../examples/firefly-ferry/README.md) (in Chinese) is a complete example with login, cloud saves, orders and a ranking. The built-in `sandbox` is for development only, and there is no real channel yet. An order paid twice is delivered once, and the extra payment is recorded as due for a refund. A payment whose amount or currency differs from the order is not delivered and is recorded the same way. The rules are in [orders and payment callbacks](../../plugin/skills/grea-develop/references/服务器命令事务与回执.md#订单与支付回调).
 
 Read [the Go server framework](../../plugin/skills/grea-develop/references/Go服务端六服框架.md) for development, and the [framework README](../../tools/server-go/framework/README.md) for its source code.

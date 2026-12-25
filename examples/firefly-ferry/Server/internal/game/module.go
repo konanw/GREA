@@ -18,12 +18,14 @@ import (
 	"google.golang.org/protobuf/types/known/anypb"
 
 	ferryv1 "example.com/firefly-ferry/api/ferryv1"
+	"example.com/firefly-ferry/internal/ops"
 	v1 "github.com/konanw/GREA/tools/server-go/framework/api/serverv1"
 	"github.com/konanw/GREA/tools/server-go/framework/command"
 	"github.com/konanw/GREA/tools/server-go/framework/config"
 	"github.com/konanw/GREA/tools/server-go/framework/host"
 	"github.com/konanw/GREA/tools/server-go/framework/kernel"
 	"github.com/konanw/GREA/tools/server-go/framework/rpc"
+	"github.com/konanw/GREA/tools/server-go/framework/services/gateway"
 	"github.com/konanw/GREA/tools/server-go/framework/stack"
 	"github.com/konanw/GREA/tools/server-go/framework/store"
 )
@@ -112,7 +114,7 @@ func Factory(c *config.Config) (stack.Game[*State], error) {
 	for _, p := range table.Products {
 		m.products[p.ID] = p
 	}
-	g := stack.Game[*State]{Module: m, Purchases: m, Migrations: []store.Set{ranking()}}
+	g := stack.Game[*State]{Module: m, Purchases: m, Migrations: []store.Set{ranking()}, Adapters: []gateway.Adapter{ops.Adapter{Game: c.Game, Realm: c.Realm}}}
 	// Quote has to know what a player already owns.
 	g.AddExtension(kernel.Game, "quotes", stack.Extension{Register: func(_ context.Context, _ *host.Env, _ *rpc.Server, r *stack.Resources) error {
 		m.commands = r.Commands

@@ -1,12 +1,15 @@
 """Create private credentials and certificates for one loopback Compose stack."""
 import argparse
-import hashlib
 import os
 from pathlib import Path
 import secrets
-import shutil
 import subprocess
+import sys
 import tempfile
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # python3 -I leaves the script's own directory out
+from credentials import create  # noqa: E402
 
 
 GAME = "__GAME__"
@@ -15,59 +18,8 @@ OWNERS = ("login", "world", "game", "billing", "chat")
 ROLES = (*OWNERS, "gateway")
 
 
-def openssl(*args):
-    subprocess.run(["openssl", *map(str, args)], check=True, stdout=subprocess.DEVNULL)
-
-
-def issue_cert(directory, ca, ca_key, name, san):
-    key = directory / "key.pem"
-    csr = directory / "request.pem"
-    extensions = directory / "extensions.cnf"
-    extensions.write_text(
-        "basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature\n"
-        "subjectKeyIdentifier=hash\nauthorityKeyIdentifier=keyid:always\n"
-        f"subjectAltName={san}\nextendedKeyUsage=serverAuth\n", encoding="utf-8")
-    openssl("req", "-new", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1",
-            "-nodes", "-subj", f"/CN={name}", "-keyout", key, "-out", csr)
-    openssl("x509", "-req", "-in", csr, "-CA", ca, "-CAkey", ca_key, "-CAcreateserial",
-            "-days", "90", "-extfile", extensions, "-out", directory / "cert.pem")
-    csr.unlink()
-    extensions.unlink()
-
-
 def prepare(private, profile, image):
-    for name in ("common", "mysql", "redis", "login", "owners"):
-        (private / name).mkdir()
-
-    ca = private / "common/ca.pem"
-    ca_key = private / "ca-key.pem"
-    openssl("req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1",
-            "-nodes", "-days", "90", "-subj", f"/CN={GAME} Compose development CA",
-            "-addext", "basicConstraints=critical,CA:TRUE",
-            "-addext", "keyUsage=critical,keyCertSign,cRLSign", "-addext", "subjectKeyIdentifier=hash",
-            "-keyout", ca_key, "-out", ca)
-    for directory, name, san in (
-        ("mysql", "mysql", "DNS:mysql"),
-        ("redis", "redis", "DNS:redis"),
-    ):
-        issue_cert(private / directory, ca, ca_key, name, san)
-    ca_key.unlink()
-    ca.with_suffix(".srl").unlink()
-    for name in ("mysql", "redis"):
-        shutil.copyfile(ca, private / name / "ca.pem")
-
-    (private / "mysql/root.password").write_text(secrets.token_hex(32), encoding="ascii")
-    for owner in OWNERS:
-        password = secrets.token_hex(32)
-        (private / f"mysql/{owner}.password").write_text(password, encoding="ascii")
-        (private / f"owners/{owner}.dsn").write_text(
-            f"{GAME}_{owner}:{password}@tcp(mysql:3306)/{GAME}_{owner}\n", encoding="ascii")
-    redis_password = secrets.token_hex(32)
-    (private / "common/redis.password").write_text(redis_password, encoding="ascii")
-    redis_hash = hashlib.sha256(redis_password.encode("ascii")).hexdigest()
-    (private / "redis/users.acl").write_text(
-        f"user default off\nuser {GAME} on #{redis_hash} ~{GAME}:* +ping +get +set +del +hello\n",
-        encoding="ascii")
+    create(private, GAME, {owner: f"{GAME}_{owner}" for owner in OWNERS})
     # Two development accounts: the player and another account (for isolation checks).
     (private / "login/devtokens").write_text(
         f"{secrets.token_hex(32)} {GAME}-tester\n{secrets.token_hex(32)} {GAME}-other\n", encoding="ascii")

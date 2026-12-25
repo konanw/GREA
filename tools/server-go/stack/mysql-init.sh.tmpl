@@ -1,15 +1,16 @@
 #!/bin/bash
 
 # Sourced by the official entrypoint during initial database creation: one database and account per owner.
-for owner in __OWNERS__; do
+for entry in __DATABASES__; do # <owner>:<database>, the account is called like the database
+    owner="${entry%%:*}"; database="${entry#*:}"
     password="$(cat "/run/__GAME__-mysql/${owner}.password")"
     if [[ ! "$password" =~ ^[0-9a-f]{64}$ ]]; then
         mysql_error "Invalid generated password for the ${owner} owner"
     fi
     docker_process_sql <<SQL
-CREATE DATABASE IF NOT EXISTS \`__GAME___${owner}\` CHARACTER SET utf8mb4;
-CREATE USER IF NOT EXISTS '__GAME___${owner}'@'%' IDENTIFIED BY '${password}' REQUIRE SSL;
-GRANT ALL PRIVILEGES ON \`__GAME___${owner}\`.* TO '__GAME___${owner}'@'%';
+CREATE DATABASE IF NOT EXISTS \`${database}\` CHARACTER SET utf8mb4;
+CREATE USER IF NOT EXISTS '${database}'@'%' IDENTIFIED BY '${password}' REQUIRE SSL;
+GRANT ALL PRIVILEGES ON \`${database}\`.* TO '${database}'@'%';
 SQL
 done
-unset owner password
+unset entry owner database password
