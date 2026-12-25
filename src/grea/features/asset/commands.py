@@ -189,6 +189,10 @@ def declared_commands():
     yield from direct_commands()
     from .unity_audio import command as audio_command
     yield audio_command()
+    from .fmod_banks import command as fmod_banks_command
+    yield fmod_banks_command()
+    from .glb_check import command as glb_check_command
+    yield glb_check_command()
     from .prepare_audio import command as prepare_audio_command
     yield prepare_audio_command()
     from .verify_audio import command as verify_audio_command

@@ -27,7 +27,9 @@ MESH = "Mesh"
 NO_RENDERER, NO_MATERIAL, NO_MAIN_TEXTURE = "noRenderer", "emptyMaterial", "noMainTexture"
 MISSING, MATERIAL_FAILED, TEXTURE_FAILED = "missingReference", "materialFailed", "textureFailed"
 # Why a mesh was not attached: nothing in the package draws it, its bones are another skeleton's, or it is unusable.
+# Two more for renderers: on an object that is switched off while others are drawn, or a glow over the body.
 UNUSED, OTHER_SKELETON, FAILED = "unused", "otherSkeleton", "failed"
+INACTIVE, EFFECT_LAYER = "inactive", "effectLayer"
 REASONS = (NO_RENDERER, NO_MATERIAL, NO_MAIN_TEXTURE, MISSING, MATERIAL_FAILED, TEXTURE_FAILED)
 
 
@@ -37,7 +39,7 @@ def _reason(error, mesh_name=""):
 
 def _part(**known):
     return dict(dict(material=None, materialSource=None, property=None, texture=None, textureSource=None, alphaMode=None,
-                     tiling=None, tint=None, reason=None, detail=None), **known)
+                     alphaCutoff=None, tiling=None, tint=None, reason=None, detail=None), **known)
 
 
 class MeshReader:
@@ -47,7 +49,7 @@ class MeshReader:
     ``unity_image_files.ImageFiles``. Calling the reader with a relative name returns ``{"meshes": [spec, ...],
     "standalone": [spec, ...], "unresolved": [reason, ...]}``: the meshes the package's own renderers draw, and those it
     only holds. A spec carries ``name``, ``decoded`` (see :func:`decode_mesh`), ``bind_poses``,
-    ``bone_name_hashes``, ``source`` (the bundle the mesh is in), ``renderer_source`` (the bundle its materials were
+    ``bone_name_hashes``, ``key`` (which mesh it is), ``active``, ``source`` (the bundle the mesh is in), ``renderer_source`` (the bundle its materials were
     taken from, or None), ``variants`` (how many bundles offered materials for a standalone mesh) and ``parts``: a
     callable that reads the materials, writes their textures and describes every sub-mesh, so that a mesh the caller
     leaves off costs no texture. A mesh that cannot be read is listed under ``unresolved``, or, when it is a standalone
@@ -93,6 +95,30 @@ class MeshReader:
                     standalone.append(spec)
         return found
 
+    def of_rig(self, rig):
+        """As calling the reader, for the renderers of a prefab's rig, see ``unity_prefab_rig.PrefabRigs``.
+
+        The renderer lists its bones as nodes, so the rig is matched through them and not through the names the mesh
+        was made with. Each spec also carries ``active``.
+        """
+        specs, unresolved = [], []
+        with quiet():
+            package = self.bundles.open(rig["source"])
+            file = next(member for member in package.members if member.name == rig["file"])
+            for drawn in rig["renderers"]:
+                try:
+                    renderer = file.objects[drawn["path_id"]].read()
+                    if not renderer.m_Mesh:
+                        continue
+                    spec = self._spec(package, rig["source"], package.follow(file, renderer.m_Mesh), renderer, rig["source"],
+                                      bones=drawn["bones"])
+                except Exception as error:  # noqa: BLE001 - one unreadable mesh is reported, not fatal
+                    unresolved.append(_reason(error))
+                    continue
+                if spec is not None:
+                    specs.append(dict(spec, active=drawn["active"]))
+        return dict(meshes=specs, standalone=[], unresolved=unresolved)
+
     @staticmethod
     def _name(reader):
         try:
@@ -100,16 +126,19 @@ class MeshReader:
         except Exception:  # noqa: BLE001 - damaged before its name
             return ""
 
-    def _spec(self, package, relative, reader, renderer, renderer_source):
+    def _spec(self, package, relative, reader, renderer, renderer_source, bones=()):
         """One decoded mesh as plain data, or ``None`` when it holds no geometry or has no bones to skin by."""
         mesh = reader.read()
         hashes = [int(value) for value in (mesh.m_BoneNameHashes or [])]
+        if bones and len(bones) == len(mesh.m_BindPose or []):
+            hashes = list(bones)
         if not hashes:
             return None  # not a skinned mesh -- a static prop mesh is not attached to the rig
         decoded = decode_mesh(mesh)
         if decoded is None:
             return None
-        spec = dict(name=mesh.m_Name or relative.rsplit("/", 1)[-1], decoded=decoded, bind_poses=list(mesh.m_BindPose or []),
+        spec = dict(key=(cab_name(reader.assets_file.name), reader.path_id), active=True,
+                    name=mesh.m_Name or relative.rsplit("/", 1)[-1], decoded=decoded, bind_poses=list(mesh.m_BindPose or []),
                     bone_name_hashes=hashes, source=package.source(reader), renderer_source=renderer_source, variants=0)
 
         def parts():
@@ -174,6 +203,7 @@ class MeshReader:
         part = _part(material=material.m_Name or "material", materialSource=package.source(reader))
         try:
             part["alphaMode"] = unity_materials.alpha_mode(material, lambda: self._shader(package, reader, material)) or "OPAQUE"
+            part["alphaCutoff"] = unity_materials.alpha_cutoff(material) if part["alphaMode"] == "MASK" else None
             found = unity_materials.main_texture(material.m_SavedProperties)
             if found is None:
                 return dict(part, reason=NO_MAIN_TEXTURE)

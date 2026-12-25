@@ -23,6 +23,10 @@ _ANIMATION = closed(
     error=_TEXT,  # present only on a clip that did not add up
 )
 
+# One .glb whose rig is the node tree of a prefab, because its package has no Avatar. ``referenced`` of its ``clips`` are
+# played by the prefab itself, the others only fit its nodes. ``candidates``: the most rigs that fitted one of the clips.
+_PREFAB_RIG = closed(["source", "file", "rigSource", "rig", "clips", "referenced", "candidates"],
+                     source=_TEXT, file=_TEXT, rigSource=_TEXT, rig=_TEXT, clips=_COUNT, referenced=_COUNT, candidates=_COUNT)
 _WITHOUT_SKELETON = closed(["source", "clips"], source=_TEXT, clips=_rows(_TEXT))
 # ``name`` is the clip name for a per-clip failure, and null when a whole package failed to read or write.
 _FAILURE = closed(["source", "name", "reason"], source=_TEXT, name=_TEXT_OR_NULL, reason=_TEXT)
@@ -31,23 +35,26 @@ _FAILURE = closed(["source", "name", "reason"], source=_TEXT, name=_TEXT_OR_NULL
 _SKIPPED = closed(["source", "reason"], source=_TEXT, reason=_TEXT)
 # One skinned mesh considered for attachment. ``reason`` says why it was not attached: ``unused``, nothing in the package
 # draws it and the package draws another one; ``otherSkeleton``, its bones matched the rig in too few cases, see
-# ``matchedBones``; ``failed``, it is listed in unresolvedMeshes.
+# ``matchedBones``; ``failed``, it is listed in unresolvedMeshes; ``inactive``, its object is switched off in the prefab while
+# others are drawn; ``effectLayer``, it is a glow: the body drawn a second time, or a
+# blended mesh without a picture, which glTF would show in place of the body or as a white sheet.
 # ``meshSource`` is the bundle the mesh is in. ``materialSource`` is the bundle its renderer is in: with ``variants``
 # above 0 the package had no renderer for the mesh, and that many bundles of the directory offered one.
 _NUMBERS = {"type": ["array", "null"], "items": _NUMBER, "minItems": 4, "maxItems": 4}
 # One sub-mesh of an attached mesh. Either ``texture`` (a path below the output directory) or ``reason`` is set.
 # ``tiling`` is Unity's scale x, scale y, offset x, offset y. ``tint`` is a colour of the material that is not applied.
 _SUBMESH = closed(
-    ["material", "materialSource", "property", "texture", "textureSource", "alphaMode", "tiling", "tint", "reason", "detail"],
+    ["material", "materialSource", "property", "texture", "textureSource", "alphaMode", "alphaCutoff", "tiling", "tint", "reason", "detail"],
     material=_TEXT_OR_NULL, materialSource=_TEXT_OR_NULL, property=_TEXT_OR_NULL, texture=_TEXT_OR_NULL,
-    textureSource=_TEXT_OR_NULL, alphaMode={"enum": ["OPAQUE", "MASK", "BLEND", None]}, tiling=_NUMBERS, tint=_NUMBERS,
+    textureSource=_TEXT_OR_NULL, alphaMode={"enum": ["OPAQUE", "MASK", "BLEND", None]}, alphaCutoff={"type": ["number", "null"]}, tiling=_NUMBERS, tint=_NUMBERS,
     reason={"enum": [None, "noRenderer", "emptyMaterial", "noMainTexture", "missingReference", "materialFailed",
                      "textureFailed"]},
     detail=_TEXT_OR_NULL)
 _MESH = closed(["source", "name", "vertices", "bones", "matchedBones", "attached", "reason", "meshSource", "materialSource",
                 "variants", "submeshes"],
                source=_TEXT, name=_TEXT, vertices=_COUNT, bones=_COUNT, matchedBones=_COUNT,
-               attached={"type": "boolean"}, reason={"enum": [None, "unused", "otherSkeleton", "failed"]}, meshSource=_TEXT, materialSource=_TEXT_OR_NULL, variants=_COUNT,
+               attached={"type": "boolean"}, reason={"enum": [None, "unused", "otherSkeleton", "failed", "inactive", "effectLayer"]},
+               meshSource=_TEXT, materialSource=_TEXT_OR_NULL, variants=_COUNT,
                submeshes=_rows(_SUBMESH))
 _TEXTURE = closed(["file", "name", "source", "width", "height", "format"],
                   file=_TEXT, name=_TEXT, source=_TEXT, width=_COUNT, height=_COUNT, format=_COUNT)
@@ -61,7 +68,7 @@ REPORT_DOCUMENT = {
     "$schema": SCHEMA,
     "title": "Report of exporting Unity/Tuanjie skeletal animation to glTF-binary",
     **closed(
-        ["schemaVersion", "contract", "status", "counts", "animations", "packagesWithoutSkeleton",
+        ["schemaVersion", "contract", "status", "counts", "animations", "packagesWithoutSkeleton", "prefabRigs",
          "ambiguousSkeleton", "clipsWithoutChannels", "quaternionDeviation", "failures", "skippedFiles",
          "meshes", "unresolvedMeshes", "textures", "failedTextures", "ambiguousFiles"],
         schemaVersion={"const": SCHEMA_VERSION},
@@ -70,6 +77,7 @@ REPORT_DOCUMENT = {
         counts={"type": "object", "additionalProperties": _COUNT},
         animations=_rows(_ANIMATION),
         packagesWithoutSkeleton=_rows(_WITHOUT_SKELETON),
+        prefabRigs=_rows(_PREFAB_RIG),
         ambiguousSkeleton=_rows(_TEXT),
         clipsWithoutChannels=_rows(_TEXT),
         quaternionDeviation=_rows(_TEXT),

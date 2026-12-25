@@ -9,6 +9,7 @@
     "counts",
     "animations",
     "packagesWithoutSkeleton",
+    "prefabRigs",
     "ambiguousSkeleton",
     "clipsWithoutChannels",
     "quaternionDeviation",
@@ -125,6 +126,48 @@
         }
       }
     },
+    "prefabRigs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "source",
+          "file",
+          "rigSource",
+          "rig",
+          "clips",
+          "referenced",
+          "candidates"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "file": {
+            "type": "string"
+          },
+          "rigSource": {
+            "type": "string"
+          },
+          "rig": {
+            "type": "string"
+          },
+          "clips": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "referenced": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "candidates": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
     "ambiguousSkeleton": {
       "type": "array",
       "items": {
@@ -233,7 +276,9 @@
               null,
               "unused",
               "otherSkeleton",
-              "failed"
+              "failed",
+              "inactive",
+              "effectLayer"
             ]
           },
           "meshSource": {
@@ -260,6 +305,7 @@
                 "texture",
                 "textureSource",
                 "alphaMode",
+                "alphaCutoff",
                 "tiling",
                 "tint",
                 "reason",
@@ -303,6 +349,12 @@
                     "MASK",
                     "BLEND",
                     null
+                  ]
+                },
+                "alphaCutoff": {
+                  "type": [
+                    "number",
+                    "null"
                   ]
                 },
                 "tiling": {

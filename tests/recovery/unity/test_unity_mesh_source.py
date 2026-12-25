@@ -47,7 +47,7 @@ class MeshProviderTests(unittest.TestCase):
                               unresolved=[])}
         entries, materials, rows, unresolved = _mesh_provider(raw.get)("pkg.ab", INDEX)
         self.assertEqual(len(entries), 2)
-        self.assertEqual(materials, [("red", None, None, None), ("blue", None, None, None)])
+        self.assertEqual(materials, [("red", None, None, None, None), ("blue", None, None, None, None)])
         # Each mesh's one sub-mesh points at its own material: the second is offset into the merged list.
         self.assertEqual(entries[0]["primitives"][0][2], 0)
         self.assertEqual(entries[1]["primitives"][0][2], 1)
@@ -64,12 +64,12 @@ class MeshProviderTests(unittest.TestCase):
         self.assertEqual(rows[1]["matchedBones"], 0)
 
     def test_the_texture_path_starts_at_the_glb(self):
-        part = _part("skin", texture="images/a b#1.png", alphaMode="MASK", tiling=(2, 4, 0.5, 0.25))
+        part = _part("skin", texture="images/a b#1.png", alphaMode="MASK", alphaCutoff=0.3, tiling=(2, 4, 0.5, 0.25))
         raw = {name: dict(meshes=[_spec("m", [0, 100], part)], unresolved=[]) for name in ("top.ab", "one/two/deep.ab")}
         found = {name: _mesh_provider(raw.get)(name, INDEX)[1][0] for name in raw}
         transform = (0.5, 1 - 4 - 0.25, 2, 4)
-        self.assertEqual(found["top.ab"], ("skin", "images/a%20b%231.png", "MASK", transform))
-        self.assertEqual(found["one/two/deep.ab"], ("skin", "../../images/a%20b%231.png", "MASK", transform))
+        self.assertEqual(found["top.ab"], ("skin", "images/a%20b%231.png", "MASK", transform, 0.3))
+        self.assertEqual(found["one/two/deep.ab"], ("skin", "../../images/a%20b%231.png", "MASK", transform, 0.3))
 
     def test_unresolved_meshes_pass_through(self):
         raw = {"pkg.ab": dict(meshes=[], unresolved=["KeyError: external mesh"])}
