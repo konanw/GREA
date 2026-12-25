@@ -10338,7 +10338,7 @@
     {
       "module": "build",
       "action": "release-size",
-      "usage": "usage: grea build release-size [-h] --build BUILD [--platform {weixin,googleplay}] [--editor-path EDITOR_PATH] [--config CONFIG]",
+      "usage": "usage: grea build release-size [-h] --build BUILD [--platform {weixin,googleplay}] [--editor-path EDITOR_PATH] [--weixin-package FOLDER] [--config CONFIG]",
       "description": "Report the sizes of a web or Android build by partition and the largest assets with the scenes that use them, and check them against the platform's hard limits and the project's targets.",
       "parameters": [
         {
@@ -10383,6 +10383,19 @@
           "repeatable": false,
           "default": null,
           "help": "Unity Editor whose bundletool measures an AAB; default: the installed supported version"
+        },
+        {
+          "name": "weixin-package",
+          "flags": [
+            "--weixin-package"
+          ],
+          "dest": "weixin_package",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Mini-game package made from this web build; without it the main package is not_checked"
         },
         {
           "name": "config",
@@ -10573,6 +10586,371 @@
         }
       ],
       "exclusiveGroups": []
+    },
+    {
+      "module": "build",
+      "action": "weixin-check",
+      "usage": "usage: grea build weixin-check [-h] --package FOLDER [--config CONFIG] [--data FILE] [--output FILE]",
+      "description": "Check a finished WeChat mini-game package: stripped program, entry, package sizes, syntax the platform refuses, a render setting iPhones cannot draw, test code and local addresses.",
+      "parameters": [
+        {
+          "name": "package",
+          "flags": [
+            "--package"
+          ],
+          "dest": "package",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Mini-game package: the folder with game.json that the WeChat DevTools open"
+        },
+        {
+          "name": "config",
+          "flags": [
+            "--config"
+          ],
+          "dest": "config",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Release settings of the project (Release/release.json); its weixin section names subpackage limits, test code and the smallest program"
+        },
+        {
+          "name": "data",
+          "flags": [
+            "--data"
+          ],
+          "dest": "data",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Unity data file, when the package leaves it on a server"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Also write the result to this new file, outside the package"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Reads the package alone; the Unity project is not needed. The syntax check needs Node.js.",
+        "The AppID is read from the package and from GREA_WEIXIN_APPID; it is never printed or stored.",
+        "Exit code 0: passed; 1: failed; 3: nothing failed, but a check could not run (not_run)."
+      ],
+      "effects": [
+        "Only reads the package."
+      ],
+      "nextSteps": [
+        "Send it with grea build weixin-send, then look at it on real phones: a passed check does not prove that it starts."
+      ]
+    },
+    {
+      "module": "build",
+      "action": "weixin-review",
+      "usage": "usage: grea build weixin-review [-h] --package FOLDER [--config CONFIG] [--data FILE] --version TEXT --output OUTPUT [--answers FILE] [--source FOLDER] [--server FOLDER]",
+      "description": "List what WeChat asks for before a mini-game version is submitted for review, look up what can be looked up, and leave the rest to a named person.",
+      "parameters": [
+        {
+          "name": "package",
+          "flags": [
+            "--package"
+          ],
+          "dest": "package",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Mini-game package: the folder with game.json that the WeChat DevTools open"
+        },
+        {
+          "name": "config",
+          "flags": [
+            "--config"
+          ],
+          "dest": "config",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Release settings of the project (Release/release.json); its weixin section names subpackage limits, test code and the smallest program"
+        },
+        {
+          "name": "data",
+          "flags": [
+            "--data"
+          ],
+          "dest": "data",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Unity data file, when the package leaves it on a server"
+        },
+        {
+          "name": "version",
+          "flags": [
+            "--version"
+          ],
+          "dest": "version",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Version that is to be submitted"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for review.md, review.json and answers.json"
+        },
+        {
+          "name": "answers",
+          "flags": [
+            "--answers"
+          ],
+          "dest": "answers",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "answers.json of an earlier run, filled in by a person"
+        },
+        {
+          "name": "source",
+          "flags": [
+            "--source"
+          ],
+          "dest": "source",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "The game's own client source, searched for interfaces that have to be declared; repeat it"
+        },
+        {
+          "name": "server",
+          "flags": [
+            "--server"
+          ],
+          "dest": "server",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "The game's server source, searched for calls of the content security interfaces"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Only a named person confirms an item (by and date in answers.json). An item without an answer stays not_run, and confirmations that belong to one version do not count for the next.",
+        "The AppID is read from the package and from GREA_WEIXIN_APPID; it is never printed or stored.",
+        "Exit code 0: every item is settled; 1: a problem; 3: an item is still not_run."
+      ],
+      "effects": [
+        "Only reads the inputs and writes the output directory. Submits nothing and opens no website."
+      ],
+      "nextSteps": [
+        "Fill in answers.json and run it again with --answers and a new --output."
+      ]
+    },
+    {
+      "module": "build",
+      "action": "weixin-send",
+      "usage": "usage: grea build weixin-send [-h] --package FOLDER [--config CONFIG] [--data FILE] --action {preview,upload} [--version TEXT] [--description TEXT] [--qr FILE] [--execute] [--also-close FOLDER] [--settle SETTLE] [--cli-path CLI_PATH]",
+      "description": "Preview or upload a mini-game package through the WeChat DevTools with cleared caches, and compare the sizes the platform received with the local package.",
+      "parameters": [
+        {
+          "name": "package",
+          "flags": [
+            "--package"
+          ],
+          "dest": "package",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Mini-game package: the folder with game.json that the WeChat DevTools open"
+        },
+        {
+          "name": "config",
+          "flags": [
+            "--config"
+          ],
+          "dest": "config",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Release settings of the project (Release/release.json); its weixin section names subpackage limits, test code and the smallest program"
+        },
+        {
+          "name": "data",
+          "flags": [
+            "--data"
+          ],
+          "dest": "data",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Unity data file, when the package leaves it on a server"
+        },
+        {
+          "name": "action",
+          "flags": [
+            "--action"
+          ],
+          "dest": "action",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "choices": [
+            "preview",
+            "upload"
+          ],
+          "default": null,
+          "help": "preview: a QR code for project members; upload: a development version in the platform's console"
+        },
+        {
+          "name": "version",
+          "flags": [
+            "--version"
+          ],
+          "dest": "version",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "upload: version shown in the console"
+        },
+        {
+          "name": "description",
+          "flags": [
+            "--description"
+          ],
+          "dest": "description",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "upload: what changed, shown in the console"
+        },
+        {
+          "name": "qr",
+          "flags": [
+            "--qr"
+          ],
+          "dest": "qr",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "preview: new .png file for the QR code"
+        },
+        {
+          "name": "execute",
+          "flags": [
+            "--execute"
+          ],
+          "dest": "execute",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Really send. Without it the command only checks and shows what would be sent"
+        },
+        {
+          "name": "also-close",
+          "flags": [
+            "--also-close"
+          ],
+          "dest": "also_close",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "Another project the DevTools may have open; repeat it. An open one can keep old files in the cache"
+        },
+        {
+          "name": "settle",
+          "flags": [
+            "--settle"
+          ],
+          "dest": "settle",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 4,
+          "help": "Seconds to wait for closing windows before the caches are cleared"
+        },
+        {
+          "name": "cli-path",
+          "flags": [
+            "--cli-path"
+          ],
+          "dest": "cli_path",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Command line tool of the WeChat DevTools; default: GREA_WEIXIN_CLI, then its usual place"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Preview and upload hand the package to WeChat: get the owner's agreement for each one first.",
+        "The DevTools are signed in and their service port is on (Settings, Security).",
+        "An upload is refused when weixin-check fails. The AppID is read from the package and from GREA_WEIXIN_APPID; it is never printed or stored.",
+        "Exit code 0: planned, or sent and the same sizes arrived; 1: the platform has another package; 2: the transfer failed; 3: sent, but no part could be compared."
+      ],
+      "effects": [
+        "With --execute: closes the named projects in the DevTools, clears their compile and file caches for all projects, and sends the package.",
+        "It never submits a version for review, releases one or changes the trial version."
+      ],
+      "nextSteps": [
+        "On a mismatch do not use the QR code or the version; close the DevTools and send again."
+      ]
     },
     {
       "module": "code",

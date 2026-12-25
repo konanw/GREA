@@ -11,6 +11,7 @@ import time
 from pathlib import Path
 from types import SimpleNamespace
 
+import brotli
 import pytest
 from jsonschema import Draft202012Validator
 
@@ -72,7 +73,7 @@ else:
         body += raw
     (out / "player.data").write_bytes(b"UnityWebData1.0\\0" + struct.pack("<I", head) + table + body)
     for name in ("player.wasm", "player.framework.js", "player.loader.js"):
-        (out / name).write_bytes(name.encode() * 50)
+        (out / name).write_bytes((b"\\0asm" if name.endswith(".wasm") else b"") + name.encode() * 50)
     (out.parent / "index.html").write_text("<html></html>")
 Path(job["report"]).write_text(json.dumps(report))
 sys.exit(0 if report["stage"] == "done" else 1)
@@ -396,6 +397,31 @@ def test_without_targets_the_hard_limits_still_apply(project, editor, tmp_path):
     assert result["sources"] and any("ServerData" in note for note in result["notes"])
     code, receipt = cli("build", "release-size", "--build", tmp_path / "one", "--config", tmp_path / "missing.json")
     assert code == 3 and receipt["error"]["code"] == "RELEASE_CONFIG"
+
+
+@unix
+def test_the_main_package_is_measured_on_the_mini_game_package_of_this_build(project, editor, tmp_path):
+    build.build(project, tmp_path / "one", editor)
+    package = tmp_path / "minigame"
+    (package / "code").mkdir(parents=True)
+    (package / "game.json").write_text(json.dumps(dict(subpackages=[dict(name="code", root="code/")])))
+    (package / "game.js").write_bytes(b"x" * 1000)
+    program = next((tmp_path / "one").rglob("player.wasm")).read_bytes()
+    (package / "code/1.wasm.br").write_bytes(brotli.compress(program))
+    code, receipt = cli("build", "release-size", "--build", tmp_path / "one", "--weixin-package", package)
+    result = receipt["result"]
+    main = 1000 + (package / "game.json").stat().st_size
+    assert code == 0 and {row["budget"]: row["state"] for row in result["checks"]} == dict(main="within", package="within")
+    assert result["partitions"]["main"]["compressedBytes"] == main
+    assert result["partitions"]["package"]["compressedBytes"] == main + (package / "code/1.wasm.br").stat().st_size
+    assert not any("没有主包" in note for note in result["notes"])
+    (package / "music.mp3").write_bytes(bytes(5 * 1024**2))
+    code, receipt = cli("build", "release-size", "--build", tmp_path / "one", "--weixin-package", package)
+    [over] = receipt["result"]["problems"]
+    assert code == 1 and over["budget"] == "main" and over["file"] == "music.mp3"
+    (package / "code/1.wasm.br").write_bytes(brotli.compress(program + b"another build"))
+    code, receipt = cli("build", "release-size", "--build", tmp_path / "one", "--weixin-package", package)
+    assert code == 3 and receipt["error"]["code"] == "WEIXIN_PACKAGE_OTHER_BUILD"
 
 
 def test_only_the_main_package_of_a_web_build_is_not_measured():

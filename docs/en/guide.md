@@ -606,7 +606,7 @@ uv run grea build release-size --build outputs/web-1
 ```
 
 - **Hard limits** are built in from the official WeChat mini-game documentation: 30M for the main package and all subpackages together, and 4M for the main package. The result names the documents and the date they were read. Over a hard limit the exit code is 1, and `problems` gives the excess, the largest file, and the largest asset in the data file with the scenes that use it.
-- **A web build has no platform project yet**, so the main package cannot be measured and is `not_checked`. The package counts the page, scripts and code. By default the data file is served from a server; add `"startupData": "package"` to count it in the package.
+- **A web build has no main package of its own**, so this item is `not_checked`. When you have made a WeChat mini-game package from it, add `--weixin-package <package>` to judge the main package and the whole package by that one. The package counts the page, scripts and code. By default the data file is served from a server; add `"startupData": "package"` to count it in the package.
 - **The first download** is the page, scripts, code and data file. It excludes `StreamingAssets` and anything the game downloads after it starts. The platform sets no hard limit for it.
 - **Asset attribution**: the build records every asset Unity packs into the data file. The result lists the 20 largest and why each one is included: the scenes that use it, the `Resources` folder or an asset there that references it, Unity's built-in assets, or a reference from other assets or settings. Asset sizes are uncompressed packed bytes, so do not add them to compressed file sizes.
 
@@ -622,6 +622,22 @@ A project can set its own targets in `Release/release.json`. A target stricter t
 ```
 
 Give a target as a byte count or as a binary unit such as `512KiB` or `3.5MiB` (1 MiB = 1,048,576 bytes). `remote` lists the folders, relative to the project, where `contentBuild` writes content served from a server. Their files are counted separately. A changed target needs no new build: pass the new settings file with `--config`. The result is saved in `size/attempt-1` below the output directory. All sizes are compressed bytes and a local estimate; the platform's developer tools decide its package limits.
+
+### Check and send a WeChat mini-game package
+
+GREA cannot make a mini-game package yet. Once you have made one with WeChat's official plugin, these three commands check it, send it and prepare the review. `--package` is the folder with `game.json` that the WeChat DevTools open:
+
+```sh
+uv run grea build weixin-check --package <package>
+uv run grea build weixin-send --package <package> --action upload --version 1.2.0 --description "Shop fix"
+uv run grea build weixin-review --package <package> --version 1.2.0 --output outputs/review-1
+```
+
+- **`weixin-check`** only reads the package and finds what would waste an upload: a stripped program, a size over the limit, new syntax WeChat refuses, a render setting that leaves iPhones black, and test code or local addresses in a release package. The syntax check needs Node.js. What it cannot check is `not_run`, with exit code 3, and does not count as passed.
+- **`weixin-send`** only lists what it would send unless you add `--execute`. With it, the command clears the caches of the DevTools, sends the package, and compares the size of each subpackage the platform received. The DevTools sometimes send an old package and still report success; this finds it. The command never submits a version for review and never releases one.
+- **`weixin-review`** writes a list. It looks up what it can; for the rest, a person fills in who confirmed it and when in `answers.json`, and you run it again with `--answers`. An item nobody confirmed stays `not_run`.
+
+Keep the real AppID in the environment variable `GREA_WEIXIN_APPID`. The commands compare it and never print it. A passed check does not prove that the game starts, so still look at it on phones. No real upload has been made with this command; its comparison was verified with a simulated command line tool.
 
 ### Check for original art that was not replaced
 
@@ -753,7 +769,7 @@ It returns `ok` when the folders are identical, or `partial` with a list of diff
 
 `grea build package-windows-portable` turns a finished Windows build into a single EXE. You have to install NSIS and 7-Zip.
 
-GREA cannot build WeChat or Douyin mini-game packages. For iOS it only creates the Xcode project; you sign and package it yourself. Submitting to any store is also up to you.
+GREA cannot build WeChat or Douyin mini-game packages; it can only check and send a finished WeChat package. For iOS it only creates the Xcode project; you sign and package it yourself. Submitting to any store is also up to you.
 
 ## Set up a Go server
 
