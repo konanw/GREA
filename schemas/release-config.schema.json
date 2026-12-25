@@ -27,6 +27,10 @@
       "type": "string",
       "pattern": "^[A-Za-z_][\\w.+]*\\.[A-Za-z_]\\w*$"
     },
+    "bundleManifest": {
+      "type": "string",
+      "pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$)).+\\.manifest$"
+    },
     "extraInputs": {
       "type": "array",
       "items": {
@@ -162,6 +166,14 @@
             "landscapeLeft",
             "landscapeRight"
           ]
+        },
+        "defines": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z_]\\w*$"
+          }
         },
         "cdn": {
           "type": "string",

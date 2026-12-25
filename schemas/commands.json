@@ -11553,7 +11553,7 @@
     {
       "module": "build",
       "action": "weixin-export",
-      "usage": "usage: grea build weixin-export [-h] --project PROJECT --output OUTPUT [--sdk FOLDER] [--scene ASSET] [--development] [--reuse-library] [--editor-path EDITOR_PATH] [--timeout TIMEOUT]",
+      "usage": "usage: grea build weixin-export [-h] --project PROJECT --output OUTPUT [--sdk FOLDER] [--scene ASSET] [--development] [--reuse-library] [--editor-path EDITOR_PATH] [--previous FILE] [--timeout TIMEOUT]",
       "description": "Make a WeChat mini-game package from a Unity project in one run: build, convert with WeChat's converter, correct it for this Unity, split, measure and check.",
       "parameters": [
         {
@@ -11648,6 +11648,19 @@
           "help": "Unity Editor executable; default: the installed supported version"
         },
         {
+          "name": "previous",
+          "flags": [
+            "--previous"
+          ],
+          "dest": "previous",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "weixin-export.json of the version players have: lists which files for the server are new"
+        },
+        {
           "name": "timeout",
           "flags": [
             "--timeout"
@@ -11675,7 +11688,7 @@
         "Signs in nowhere, uploads nothing and makes no preview code. Files for the project's server are only laid out in cdn/."
       ],
       "nextSteps": [
-        "Open minigame/ in the WeChat DevTools. A passed check does not prove that it starts.",
+        "Start it with grea build weixin-run. A passed check does not prove that it starts.",
         "Preview or upload with grea build weixin-send, after the owner agreed."
       ]
     },
@@ -11801,6 +11814,171 @@
       ],
       "nextSteps": [
         "Fill in answers.json and run it again with --answers and a new --output."
+      ]
+    },
+    {
+      "module": "build",
+      "action": "weixin-run",
+      "usage": "usage: grea build weixin-run [-h] --package FOLDER --output OUTPUT [--seconds SECONDS] [--start-timeout START_TIMEOUT] [--tap SECOND,X,Y] [--like-iphone] [--new-player] [--previous FILE] [--memory-growth MEMORY_GROWTH] [--settle SETTLE] [--cli-path CLI_PATH]",
+      "description": "Start a WeChat mini-game package in the DevTools of this machine and check the start, errors, the picture, its proportions and the engine's memory against an earlier version.",
+      "parameters": [
+        {
+          "name": "package",
+          "flags": [
+            "--package"
+          ],
+          "dest": "package",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Mini-game package: the folder with game.json; it is copied and never changed"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for weixin-run.json, console.txt and the pictures"
+        },
+        {
+          "name": "seconds",
+          "flags": [
+            "--seconds"
+          ],
+          "dest": "seconds",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 40,
+          "help": "How long to watch the game after its first frame"
+        },
+        {
+          "name": "start-timeout",
+          "flags": [
+            "--start-timeout"
+          ],
+          "dest": "start_timeout",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 120,
+          "help": "Limit for the first frame in seconds"
+        },
+        {
+          "name": "tap",
+          "flags": [
+            "--tap"
+          ],
+          "dest": "tap",
+          "type": "tap",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "Tap the game that long after its first frame; X and Y from 0 to 1, from the top left corner. Repeat it"
+        },
+        {
+          "name": "like-iphone",
+          "flags": [
+            "--like-iphone"
+          ],
+          "dest": "like_iphone",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Unity: without canvases of 32-bit floats, which mini-games on iPhones do not have. Finds black screens the simulator hides"
+        },
+        {
+          "name": "new-player",
+          "flags": [
+            "--new-player"
+          ],
+          "dest": "new_player",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Delete the saves this AppID has in the DevTools of this machine first. Otherwise the game goes on with them"
+        },
+        {
+          "name": "previous",
+          "flags": [
+            "--previous"
+          ],
+          "dest": "previous",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "weixin-run.json of an earlier version, watched the same way: compares the engine's memory"
+        },
+        {
+          "name": "memory-growth",
+          "flags": [
+            "--memory-growth"
+          ],
+          "dest": "memory_growth",
+          "type": "amount",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": "20MiB",
+          "help": "With --previous: more than this fails"
+        },
+        {
+          "name": "settle",
+          "flags": [
+            "--settle"
+          ],
+          "dest": "settle",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 4,
+          "help": "Seconds to wait for closing windows before the caches are cleared"
+        },
+        {
+          "name": "cli-path",
+          "flags": [
+            "--cli-path"
+          ],
+          "dest": "cli_path",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Command line tool of the WeChat DevTools; default: GREA_WEIXIN_CLI, then its usual place"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "The DevTools are signed in and their service port is on (Settings, Security).",
+        "GREA_WEIXIN_TEST_APPID: AppID to open the copy with, e.g. a test account; default: the package's own. It is never printed or stored in a result.",
+        "Exit code 0: it starts, keeps running, reports no error and shows a picture; 1: it does not; 2: the DevTools failed."
+      ],
+      "effects": [
+        "Opens a window of the DevTools with a copy of the package, clears their compile and file caches for all projects, and closes the window again.",
+        "The game runs for real: it connects to the servers it names. Use a package for a test server.",
+        "Uploads nothing and makes no preview code."
+      ],
+      "nextSteps": [
+        "Look at the pictures and read console.txt. A phone can still behave differently."
       ]
     },
     {

@@ -36,6 +36,7 @@ class Recipe:
     texture_library: dict    # colour space of the project -> the converter's library for it, switched on for the web
     modules: tuple           # parts of the engine the converter needs and does not declare; a project may have left them out
     script: tuple            # changes of the engine script, after the converter's own
+    start: tuple             # changes of game.js: GREA's own scripts run after the converter's and before the engine
     unmatched: frozenset     # the converter's own rules that find nothing on this engine, by fingerprint; each one was looked at
     unmatched_without: dict  # a text of the engine script -> rules that also find nothing when the game does not use that part
     copies: tuple            # files of the generated package that nothing loads
@@ -78,6 +79,11 @@ SDK = {
 """, ""),),
 }
 
+# Script of the package -> its source in development/targets.
+SCRIPTS = {"grea-calls.js": "WeixinCalls.js", "grea-files.js": "WeixinFiles.js", "grea-screen.js": "WeixinScreen.js"}
+_ENGINE = 'import commFrameWork from "./framework";'
+_ENTRY = (Change("start.own-scripts", "先载入存档、缺接口和画面大小的处理，再载入引擎", _ENGINE,
+                 "".join(f"import './{name[:-3]}';\n" for name in SCRIPTS) + _ENGINE),)
 _VIEWS = ", ".join("HEAP" + kind for kind in ("8", "U8", "16", "U16", "32", "U32", "F32", "F64"))
 _START = (
     Change("script.old-text-name", "旧的取文字函数名还有人用", "var UTF8ToString=(ptr,",
@@ -143,6 +149,14 @@ _DEVICE = (
            'if(eventHandler.eventTypeString==="blur")wx.onHide(()=>eventHandler.handlerFunc());'
            'else if(eventHandler.eventTypeString==="focus")wx.onShow(()=>eventHandler.handlerFunc());'
            "eventHandler.eventListenerFunc=function(event){"),
+)
+# See WeixinFiles.js. The engine calls it after every file that was written, not only when the game asks for a copy.
+_SAVES = (
+    Change("script.save-files", "存档和 PlayerPrefs 存进手机，小游戏里没有浏览器的数据库", "syncfs:(mount,populate,callback)=>{IDBFS.getLocalSet(",
+           "syncfs:(mount,populate,callback)=>{return GameGlobal.greaFiles.sync(IDBFS,mount,populate,callback);IDBFS.getLocalSet("),
+    # The start plugin brings a function of its own, which only makes an empty folder that nothing is copied from.
+    Change("script.save-start", "用引擎自己的文件初始化，启动插件带的那个不存盘", 'var unityFileSystemInit=Module["unityFileSystemInit"]||function(){', "var unityFileSystemInit=function(){"),
+    Change("script.save-always", "写完一个文件就存，不等游戏自己要求", '{autoPersist:!!Module["autoSyncPersistentDataPath"]}', "{autoPersist:true}"),
 )
 # Asset bundles stay in the platform's file cache instead of the engine's memory; the engine reads the parts it needs.
 _BUNDLES = (
@@ -213,7 +227,7 @@ RECIPES = (
         texture_library={"gamma": "Runtime/Plugins/SDK-WX-TextureMin-JS-WEBGL2.jslib.meta",
                          "linear": "Runtime/Plugins/SDK-WX-TextureMin-JS-WEBGL2-Linear.jslib.meta"},
         modules=("com.unity.modules.assetbundle",),
-        script=_START + _FRAME + _DEVICE + _BUNDLES + _MEMORY, unmatched=_UNMATCHED, unmatched_without=_UNMATCHED_WITHOUT,
+        script=_START + _FRAME + _DEVICE + _SAVES + _BUNDLES + _MEMORY, start=_ENTRY, unmatched=_UNMATCHED, unmatched_without=_UNMATCHED_WITHOUT,
         copies=("check-version.js", "events.js", "plugin-config.js", "texture-config.js", "unity-namespace.js", "weapp-adapter.js",
                 "unity-sdk", "images", "webgl.wasm.symbols.unityweb", "webgl.wasm.symbols.unityweb.br")),
 )

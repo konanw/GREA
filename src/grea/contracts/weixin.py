@@ -4,18 +4,20 @@ No document has a field for an AppID, a key or an address of the game: those sta
 """
 
 from .qa_smoke import SCHEMA, SHA256, closed
-from .release import MANIFEST_DOCUMENT
+from .release import MANIFEST_DOCUMENT, SMOKE_DOCUMENT
 
 CHECK = "grea-weixin-check/1"
 SEND = "grea-weixin-send/1"
 REVIEW = "grea-weixin-review/1"
 ANSWERS = "grea-weixin-review-answers/1"
 EXPORT = "grea-weixin-export/1"
+RUN = "grea-weixin-run/1"
 CHECK_FILE = "weixin-check.schema.json"
 SEND_FILE = "weixin-send.schema.json"
 REVIEW_FILE = "weixin-review.schema.json"
 ANSWERS_FILE = "weixin-review-answers.schema.json"
 EXPORT_FILE = "weixin-export.schema.json"
+RUN_FILE = "weixin-run.schema.json"
 
 _TEXT = {"type": "string", "minLength": 1}
 _TEXTS = {"type": "array", "items": _TEXT}
@@ -112,13 +114,13 @@ EXPORT_DOCUMENT = {
     "$schema": SCHEMA,
     "title": EXPORT,
     **closed(
-        ["contract", "verdict", "source", "tools", "parameters", "player", "patches", "converterRules", "package", "remote", "checks", "notes"],
+        ["contract", "verdict", "source", "tools", "parameters", "player", "patches", "converterRules", "package", "remote", "generated", "checks", "notes"],
         contract={"const": EXPORT}, verdict={"enum": ["passed", "failed", "not_checked"]}, source=_BUILT["source"],
         # The converter is known by the content of its files; recipe names the corrections registered for it.
         tools=closed(["unity", "emscripten", "converter"], unity=_TEXT, emscripten=_TEXT,
                      converter=closed(["commit", "sha256", "recipe"], commit=_TEXT, sha256=SHA256, recipe=_TEXT)),
-        parameters=closed(["orientation", "memoryMegabytes", "development", "scenes", "hasCdn"], orientation=_TEXT, memoryMegabytes=_COUNT,
-                          development={"type": "boolean"}, scenes=_TEXTS, hasCdn={"type": "boolean"}),
+        parameters=closed(["orientation", "memoryMegabytes", "development", "scenes", "hasCdn", "defines"], orientation=_TEXT, memoryMegabytes=_COUNT,
+                          development={"type": "boolean"}, scenes=_TEXTS, hasCdn={"type": "boolean"}, defines=_TEXTS),
         # contentSha256 of the web Player the package was made from.
         player=SHA256,
         # not_needed: the game does not use the part of the engine this correction is for.
@@ -129,6 +131,8 @@ EXPORT_DOCUMENT = {
                        sizes=CHECK_DOCUMENT["properties"]["sizes"], files=_BUILT["files"]),
         # What has to be put on the project's server, relative to the folder cdn.
         remote={"type": "array", "items": _BUILT["files"]["items"]},
+        # Files of the project the build made again with other content: what is committed and what is built are not the same.
+        generated=_TEXTS,
         # Only what ran. The DevTools and phones are never started by the export.
         checks=closed(["package", "size", "devtools", "phone"], package={"enum": ["passed", "failed", "not_checked"]},
                       size={"enum": ["within", "exceeded", "not_checked"]}, devtools={"const": "not_run"}, phone={"const": "not_run"}),
@@ -137,6 +141,33 @@ EXPORT_DOCUMENT = {
 }
 
 
+_BYTES_OR_NONE = {"type": ["integer", "null"], "minimum": 0}
+_NUMBER_OR_NONE = {"type": ["number", "null"]}
+
+# One start in the DevTools of this machine. null: could not be measured, e.g. the memory of a game without Unity.
+RUN_DOCUMENT = {
+    "$schema": SCHEMA,
+    "title": RUN,
+    **closed(
+        ["contract", "status", "reasons", "contentSha256", "seconds", "likeIphone", "newPlayer", "startSeconds", "framesPerSecond", "memoryBytes",
+         "previousMemoryBytes", "stretch", "screenshots", "issues", "notes"],
+        contract={"const": RUN}, status={"enum": ["passed", "failed"]}, reasons=_TEXTS, contentSha256=SHA256, seconds=_COUNT,
+        # Without canvases of 32-bit floats, which mini-games on iPhones do not have.
+        likeIphone={"type": "boolean"},
+        # Saves of earlier runs were deleted first.
+        newPlayer={"type": "boolean"}, startSeconds=_NUMBER_OR_NONE,
+        # Of the second half of the time. The simulator's own; it says nothing about a phone.
+        framesPerSecond=_NUMBER_OR_NONE,
+        # The most the engine held. It never gives memory back in a web build.
+        memoryBytes=_BYTES_OR_NONE, previousMemoryBytes=_BYTES_OR_NONE,
+        # How much higher (above 0) or wider (below 0) the picture is than the window it is stretched to.
+        stretch=_NUMBER_OR_NONE, screenshots=SMOKE_DOCUMENT["properties"]["screenshots"],
+        issues={"type": "array", "items": closed(["kind", "text", "count"], kind={"enum": ["exception", "engine"]}, text=_TEXT, count=_COUNT)},
+        notes=_TEXTS,
+    ),
+}
+
+
 def documents():
     return {CHECK_FILE: CHECK_DOCUMENT, SEND_FILE: SEND_DOCUMENT, REVIEW_FILE: REVIEW_DOCUMENT, ANSWERS_FILE: ANSWERS_DOCUMENT,
-            EXPORT_FILE: EXPORT_DOCUMENT}
+            EXPORT_FILE: EXPORT_DOCUMENT, RUN_FILE: RUN_DOCUMENT}

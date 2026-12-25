@@ -254,6 +254,16 @@ def test_release_settings_choose_scenes_and_extra_inputs(project, editor, tmp_pa
     refused("RELEASE_CONFIG", project, editor)
 
 
+@unix
+def test_the_manifest_of_the_bundles_reaches_the_editor(project, editor, tmp_path):
+    configure(project, contentBuild="Game.Editor.Content.Build", bundleManifest="Build/Bundles/WebGL.manifest")
+    build.build(project, tmp_path / "out", editor)
+    assert json.loads((tmp_path / "out/logs/job.json").read_text())["bundleManifest"] == "Build/Bundles/WebGL.manifest"
+    for bad in ("/tmp/a.manifest", "../a.manifest", "Build/../../a.manifest", "Build/a.txt"):
+        configure(project, bundleManifest=bad)
+        refused("RELEASE_CONFIG", project, editor)
+
+
 def test_release_settings_have_no_place_for_credentials():
     assert not any(word in name.lower() for name in CONFIG_DOCUMENT["properties"] for word in ("secret", "password", "key", "token"))
 

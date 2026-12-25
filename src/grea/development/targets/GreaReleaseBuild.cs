@@ -15,7 +15,7 @@ public static class GreaReleaseBuild
     [Serializable]
     class Job
     {
-        public string output, report, assets, contentBuild, target;
+        public string output, report, assets, contentBuild, target, bundleManifest;
         public string[] scenes;
         public bool development;
         // Android and iOS. Empty or 0: the project's own setting.
@@ -24,6 +24,7 @@ public static class GreaReleaseBuild
         public int buildNumber;
         // A web Player that a mini-game converter works on afterwards.
         public string emscriptenArgs;
+        public string[] defines;
     }
 
     [Serializable]
@@ -58,6 +59,9 @@ public static class GreaReleaseBuild
                 BuildContent(job.contentBuild);
                 AssetDatabase.Refresh();
             }
+            // An absent manifest would only be ignored by Unity, and the game would miss code while it runs.
+            if (!String.IsNullOrEmpty(job.bundleManifest) && !File.Exists(job.bundleManifest))
+                throw new FileNotFoundException("bundleManifest was not made by contentBuild: " + job.bundleManifest);
             report.stage = "scenes";
             report.missingScenes = job.scenes.Where(s => AssetDatabase.LoadAssetAtPath<SceneAsset>(s) == null).ToArray();
             if (report.missingScenes.Length > 0)
@@ -77,6 +81,8 @@ public static class GreaReleaseBuild
                 locationPathName = job.output,
                 target = target,
                 targetGroup = BuildPipeline.GetBuildTargetGroup(target),
+                extraScriptingDefines = job.defines ?? new string[0],
+                assetBundleManifestPath = String.IsNullOrEmpty(job.bundleManifest) ? null : job.bundleManifest,
                 // The detailed report adds which scenes use each asset; it does not change the built files.
                 options = BuildOptions.DetailedBuildReport | (job.development ? BuildOptions.Development : BuildOptions.None)
             });

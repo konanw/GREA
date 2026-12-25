@@ -189,7 +189,7 @@ def build(project, output, editor, *, scenes=(), development=False, reuse_librar
     guid = sha(encoded(origin))[:32]
     job, result, player, assets = logs / "job.json", logs / "build-result.json", output / PLAYER, logs / "assets.json"
     settings = dict(output=str(player), report=str(result), assets=str(assets), scenes=request["scenes"], development=development,
-                    contentBuild=request["contentBuild"] or "", target=EDITOR_TARGETS[platform][0])
+                    contentBuild=request["contentBuild"] or "", bundleManifest=request["config"].get("bundleManifest", ""), target=EDITOR_TARGETS[platform][0])
     if platform != "web":
         player.mkdir()
         settings.update(mobile.job(player, parameters, guid))

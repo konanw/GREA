@@ -8,6 +8,7 @@ import io
 import json
 import os
 from dataclasses import replace
+from xml.etree import ElementTree
 
 import pytest
 from jsonschema import Draft202012Validator
@@ -23,7 +24,8 @@ from tests.features import weixin_samples as made
 project, editor, unix = release.project, release.editor, release.unix
 REAL = weixin_recipes.RECIPES[0]
 SOUND = "_JS_Sound_Init"
-CHANGES = [(name, one) for name, rows in REAL.sdk.items() for one in rows] + [("framework.js", one) for one in REAL.script]
+CHANGES = ([(name, one) for name, rows in REAL.sdk.items() for one in rows] + [("framework.js", one) for one in REAL.script]
+           + [("game.js", one) for one in REAL.start])
 LIBRARIES = sorted(REAL.texture_library.values())
 
 # Stands in for Unity in the second run: the converter's output is made from the files of the Player.
@@ -95,7 +97,7 @@ def game(project, editor):
 
 def stage(project, succeeded=True, error="", unmatched=("known rule",), has_data=True, framework=None, files=None):
     texts = {
-        "game.js": "import './framework';\n", "framework.js": script() if framework is None else framework,
+        "game.js": 'import "./wx-game-kit/index";\nimport commFrameWork from "./framework";\n', "framework.js": script() if framework is None else framework,
         "game.json": json.dumps(dict(deviceOrientation="portrait", subpackages=[dict(name="wasmcode", root="wasmcode/"), dict(name="data-package", root="data-package/")])),
         "project.config.json": json.dumps(dict(appid="", projectname="game", setting=dict(es6=True))),
         "wx-game-kit/config.json": json.dumps(dict(project=dict(app=dict(name="game", appID="")))),
@@ -150,10 +152,10 @@ def test_one_command_makes_a_package_and_two_exports_give_the_same_document(game
 def test_the_editor_gets_what_the_converter_needs_before_the_build(game, sdk, editor, tmp_path):
     (game / "Packages/com.qq.weixin.minigame").mkdir()
     (game / "Packages/com.qq.weixin.minigame/own.cs").write_text("an older copy in the project")
-    release.configure(game, weixin=dict(memoryMegabytes=320, orientation="landscape"))
+    release.configure(game, weixin=dict(memoryMegabytes=320, orientation="landscape", defines=["MY_WEIXIN"]))
     run(game, sdk, editor, tmp_path / "out")
     first, second = (json.loads((tmp_path / "out/logs" / name).read_text()) for name in ("job.json", "weixin-job.json"))
-    assert "EXPORTED_FUNCTIONS=_main," in first["emscriptenArgs"] and "TOTAL_MEMORY=320MB" in first["emscriptenArgs"]
+    assert "EXPORTED_FUNCTIONS=_main," in first["emscriptenArgs"] and "TOTAL_MEMORY=320MB" in first["emscriptenArgs"] and first["defines"] == ["MY_WEIXIN"]
     assert (second["orientation"], second["memoryMegabytes"]) == ("Landscape", 320)
     installed = tmp_path / "out/workspace/Packages/com.qq.weixin.minigame"
     assert not (installed / "own.cs").exists() and not (installed / "Runtime/Baker").exists() and os.access(installed / "Editor/Brotli/macos/brotli", os.X_OK)
@@ -204,6 +206,39 @@ def test_files_for_the_server_are_laid_out_and_listed(game, sdk, editor, tmp_pat
     assert (tmp_path / "out/cdn/StreamingAssets/a.bundle").read_bytes() == b"a" and document["parameters"]["hasCdn"] is True
     release.configure(game)
     assert run(game, sdk, editor, tmp_path / "none")[1]["error"]["code"] == "WEIXIN_CDN"
+
+
+@unix
+def test_own_scripts_run_before_the_engine_and_yooasset_is_kept(game, sdk, editor, tmp_path):
+    run(game, sdk, editor, tmp_path / "out")
+    package = tmp_path / "out/minigame"
+    lines = (package / "game.js").read_text().splitlines()
+    assert lines[1:] == ["import './grea-calls';", "import './grea-files';", "import './grea-screen';", 'import commFrameWork from "./framework";']
+    assert all((package / name).is_file() for name in weixin_recipes.SCRIPTS)
+    link = (tmp_path / "out/workspace/Assets/GreaRelease/Weixin/link.xml").read_text()
+    assert ElementTree.fromstring(link).find("assembly").get("ignoreIfMissing") == "1" and link.count("FileSystem") == 3
+
+
+@unix
+def test_an_update_lists_only_new_files_and_names_overwritten_ones(game, sdk, editor, tmp_path):
+    release.configure(game, weixin=dict(cdn="https://cdn.example.com/game"), contentBuild="Game.Build", remote=["ServerData"])
+    (game / "Assets/remote.txt").write_text("ServerData")
+    run(game, sdk, editor, tmp_path / "one")
+    result = run(game, sdk, editor, tmp_path / "two", "--previous", tmp_path / "one/weixin-export.json")[1]["result"]
+    assert result["update"] == dict(files=[], bytes=0, total=3, overwritten=[]) and result["remote"]["files"] == 3
+    assert (tmp_path / "two/cdn/ServerData/bundles/b0.bundle").is_file()
+    rows = json.loads((tmp_path / "two/weixin-export.json").read_text())["remote"]
+    changed = [dict(rows[0], sha256="0" * 64), rows[1], dict(rows[2], path="ServerData/new.bundle")]
+    assert weixin_export.new_files(changed, tmp_path / "one/weixin-export.json") == dict(
+        files=["ServerData/new.bundle"], bytes=rows[2]["bytes"], total=3, overwritten=[rows[0]["path"]])
+
+
+@unix
+def test_files_the_build_makes_again_with_other_content_are_named(game, sdk, editor, tmp_path):
+    (game / "Assets/table.json").write_text("as committed")
+    assert run(game, sdk, editor, tmp_path / "same")[1]["result"]["generated"] == []
+    editor.write_text(editor.read_text().replace("report = dict(stage", '(project / "Assets/table.json").write_text("made from newer sources")\nreport = dict(stage', 1))
+    assert run(game, sdk, editor, tmp_path / "other")[1]["result"]["generated"] == ["Assets/table.json"]
 
 
 # -- versions ---------------------------------------------------------------------------------------------------------

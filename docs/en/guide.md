@@ -950,7 +950,15 @@ uv run grea build weixin-export --project outputs/ferry-single --sdk outputs/wei
 - `outputs/ferry-weixin/weixin-export.json` records the versions, the corrections and the files of the package. Two exports of the same source on the same computer give the same document.
 - When the project has `StreamingAssets`, write their download address into `weixin.cdn` of `Release/release.json`. The files for your server are then in the folder `cdn` of the output directory.
 
-A passed check does not prove that the game starts. Open it in the DevTools and on phones yourself; the document always lists these two as `not_run`.
+A passed check does not prove that the game starts. When you are signed in to the WeChat DevTools and their service port is on (Settings, Security), GREA can start it on this computer:
+
+```sh
+uv run grea build weixin-run --package outputs/ferry-weixin/minigame --output outputs/ferry-weixin-run
+```
+
+This checks whether the game starts, reports errors, or shows a black or stretched picture. With `--previous` it also compares the memory with an earlier version. Add `--like-iphone` to find black screens that only happen on iPhones. It uploads nothing, but it clears the compile cache of the DevTools. The simulator does not replace a phone, so still look at the game on phones yourself.
+
+Saves are kept on the phone without a change to your game. To keep the interface clear of the buttons in the top right corner, use `UIHost` or `SafeScreen.Area` of the framework.
 
 ### Check and send a WeChat mini-game package
 

@@ -1,6 +1,6 @@
 # Predefined assembly adapter 0.1.0
 
-An opt-in bridge for existing Unity code compiled into Assembly-CSharp. Embed this package and com.grea.framework 0.20.2 together. The facade is autoReferenced; core Contracts remains explicit. Projects with authored asmdefs should reference Grea.Foundation.Contracts directly instead.
+An opt-in bridge for existing Unity code compiled into Assembly-CSharp. Embed this package and com.grea.framework 0.21.0 together. The facade is autoReferenced; core Contracts remains explicit. Projects with authored asmdefs should reference Grea.Foundation.Contracts directly instead.
 
 LegacyLifetimeScope delegates to the existing scope implementation and exposes only BCL types. It adds no scheduler, scene object, update loop or persistence policy. The project adapter decides when a session ends, whether disable is pooling, and which resources it owns. Cancelling a generation must not wrap/reorder native coroutines. Hiding a pooled page must not discard its listeners unless its own contract requires rebinding.
 

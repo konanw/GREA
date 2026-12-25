@@ -13,6 +13,7 @@
     "converterRules",
     "package",
     "remote",
+    "generated",
     "checks",
     "notes"
   ],
@@ -117,7 +118,8 @@
         "memoryMegabytes",
         "development",
         "scenes",
-        "hasCdn"
+        "hasCdn",
+        "defines"
       ],
       "additionalProperties": false,
       "properties": {
@@ -141,6 +143,13 @@
         },
         "hasCdn": {
           "type": "boolean"
+        },
+        "defines": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
         }
       }
     },
@@ -300,6 +309,13 @@
             "pattern": "^[0-9a-f]{64}$"
           }
         }
+      }
+    },
+    "generated": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
       }
     },
     "checks": {
