@@ -13,7 +13,9 @@
     "clipsWithoutChannels",
     "quaternionDeviation",
     "failures",
-    "skippedFiles"
+    "skippedFiles",
+    "meshes",
+    "unresolvedMeshes"
   ],
   "additionalProperties": false,
   "properties": {
@@ -165,6 +167,63 @@
       }
     },
     "skippedFiles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "source",
+          "reason"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "meshes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "source",
+          "name",
+          "vertices",
+          "bones",
+          "matchedBones",
+          "attached"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "vertices": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "bones": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "matchedBones": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "attached": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "unresolvedMeshes": {
       "type": "array",
       "items": {
         "type": "object",

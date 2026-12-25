@@ -40,14 +40,20 @@ def convert_uv(uv):
     return [uv[0], 1.0 - uv[1]]
 
 
+def _cell(e, row, col):
+    """One ``e<row><col>`` of a bind-pose matrix, from a type-tree dict or a UnityPy ``Matrix4x4f``."""
+    key = "e%d%d" % (row, col)
+    return e[key] if isinstance(e, dict) else getattr(e, key)
+
+
 def convert_bind_pose(e):
-    """A bind-pose matrix (``{e00..e33}``, row-major, Unity column-vector ``M·v``) to a glTF
-    inverse-bind matrix: ``N = F·M·F`` with ``F = diag(-1, 1, 1, 1)``, returned as the 16
-    floats glTF stores column-major."""
+    """A bind-pose matrix (``e00..e33``, row-major, Unity column-vector ``M·v``; a type-tree dict or a
+    UnityPy ``Matrix4x4f``) to a glTF inverse-bind matrix: ``N = F·M·F`` with ``F = diag(-1, 1, 1, 1)``,
+    returned as the 16 floats glTF stores column-major."""
     out = []
     for col in range(4):
         for row in range(4):
-            out.append(_SIGN[row] * _SIGN[col] * e["e%d%d" % (row, col)])
+            out.append(_SIGN[row] * _SIGN[col] * _cell(e, row, col))
     return out
 
 

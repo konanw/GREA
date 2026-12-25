@@ -397,7 +397,7 @@ def _safe(relative):
     return _UNSAFE.sub("_", relative)
 
 
-def export_bundles(sources, output, *, skeleton=None, fps=None):
+def export_bundles(sources, output, *, skeleton=None, fps=None, mesh_provider=None):
     """Export skeletal animation from already-read bundles to glTF-binary, and return a report.
 
     ``sources`` is ``[(name, objects)]`` and ``objects`` is ``[(type name, type tree)]`` for one bundle;
@@ -405,14 +405,20 @@ def export_bundles(sources, output, *, skeleton=None, fps=None):
     single Avatar. Writes one ``<name>.glb`` per package under ``output`` (relative paths kept). A package that
     holds clips but no usable skeleton is reported, not silently skipped, and makes the exported count fall
     short of the found count. A package that raises while being read or written is recorded in ``failures``
-    (with ``name`` null) and the run continues to the next package. Choosing a skeleton for an animation-only
-    package by similarity, picking a preview mesh and grouping clips into files are deliberately left to the
-    caller.
+    (with ``name`` null) and the run continues to the next package.
+
+    ``mesh_provider``, when given, is called ``mesh_provider(name, index)`` once the rig node hierarchy is
+    built -- ``index`` maps each bone's path hash to its node -- and returns ``(mesh_entries, materials,
+    mesh_rows, unresolved_rows)``: the skinned meshes to attach to that package's glTF (resolved against the
+    rig through ``index``), their materials, one report row per considered mesh and one per mesh that could
+    not be read. Choosing a skeleton for an animation-only package by similarity and grouping clips into
+    files are deliberately left to the caller.
     """
     output = Path(output)
     external = first_skeleton(skeleton) if skeleton else None
     animations, failures, no_channels, deviations = [], [], [], []
     without_skeleton, ambiguous, files = [], [], 0
+    mesh_rows_all, unresolved_all, meshes_attached = [], [], 0
     clips_found = clips_exported = 0
 
     for name, objects in sources:
@@ -434,7 +440,13 @@ def export_bundles(sources, output, *, skeleton=None, fps=None):
                 else:
                     ambiguous.append(name)
                     rig = read_skeleton(avatars[0])
-            character, rows = build_document(name, rig, clips, fps=fps)
+            rig_nodes = build_skeleton(name, rig)
+            meshes, materials, mesh_rows, unresolved_rows = ([], [], [], [])
+            if mesh_provider is not None:
+                meshes, materials, mesh_rows, unresolved_rows = mesh_provider(name, rig_nodes["index"])
+            clip_animations, rows = build_animations(clips, rig_nodes["index"], rig_nodes["rest"], fps=fps)
+            character = dict(name=name, nodes=rig_nodes["nodes"], roots=rig_nodes["roots"],
+                             meshes=meshes, materials=materials, animations=clip_animations)
             target = output / (_safe(name) + ".glb")
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(build_glb(character))
@@ -443,6 +455,9 @@ def export_bundles(sources, output, *, skeleton=None, fps=None):
             continue
         files += 1
         clips_exported += len(rows)
+        mesh_rows_all.extend(mesh_rows)
+        unresolved_all.extend(unresolved_rows)
+        meshes_attached += sum(1 for row in mesh_rows if row.get("attached"))
         for row in rows:
             row["source"] = name
             animations.append(row)
@@ -453,11 +468,12 @@ def export_bundles(sources, output, *, skeleton=None, fps=None):
             if row.get("quaternionDeviation", 0) > 0.01:
                 deviations.append("%s:%s %s" % (name, row["name"], row["quaternionDeviation"]))
 
-    status = "ok" if clips_found == clips_exported and not failures else "partial"
+    status = "ok" if clips_found == clips_exported and not failures and not unresolved_all else "partial"
     return dict(
         schemaVersion=SCHEMA_VERSION, contract=CONTRACT, status=status,
         counts=dict(bundles=len(sources), clipsFound=clips_found, clipsExported=clips_exported,
-                    files=files, failed=len(failures)),
+                    files=files, failed=len(failures),
+                    meshesFound=len(mesh_rows_all), meshesAttached=meshes_attached),
         animations=animations,
         packagesWithoutSkeleton=without_skeleton,
         ambiguousSkeleton=ambiguous,
@@ -465,4 +481,6 @@ def export_bundles(sources, output, *, skeleton=None, fps=None):
         quaternionDeviation=deviations,
         failures=failures,
         skippedFiles=[],  # files that could not be read as a bundle -- a source-reading concern the caller fills in
+        meshes=mesh_rows_all,
+        unresolvedMeshes=unresolved_all,
     )

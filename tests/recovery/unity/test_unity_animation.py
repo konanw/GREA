@@ -15,6 +15,7 @@ from jsonschema import Draft202012Validator
 
 from grea.contracts.unity_animation import REPORT_DOCUMENT
 from grea.recovery.unity import unity_animation as anim
+from grea.recovery.unity import unity_mesh
 
 
 def words(*chunks):
@@ -249,6 +250,64 @@ class ExportBundlesTests(unittest.TestCase):
             self.assertIsNone(report["failures"][0]["name"])
             self.assertFalse((Path(tmp) / "bad.ab.glb").exists())
             self.assertTrue((Path(tmp) / "good.ab.glb").is_file())
+            Draft202012Validator(REPORT_DOCUMENT).validate(report)
+
+
+def _identity_bindpose():
+    return {"e%d%d" % (r, c): (1.0 if r == c else 0.0) for r in range(4) for c in range(4)}
+
+
+class MeshAttachmentTests(unittest.TestCase):
+    """A mesh_provider attaches a skinned mesh to the same glTF as the rig, and the report records it."""
+
+    # One triangle, every vertex on bone 0, two bones matching the rig (hashes 0 and 100).
+    DECODED = dict(vertices=[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]], normals=[], uvs=[],
+                   submeshes=[[(0, 1, 2)]], bone_indices=[(0, 0, 0, 0)] * 3,
+                   bone_weights=[(1.0, 0.0, 0.0, 0.0)] * 3, vertex_count=3)
+
+    def _provider(self, hashes):
+        def provider(name, index):
+            entry = unity_mesh.mesh_entry("m", self.DECODED, [_identity_bindpose(), _identity_bindpose()],
+                                          hashes, index, material_slots=[0])
+            rows = [dict(source=name, name="m", vertices=3, bones=len(hashes),
+                         matchedBones=sum(1 for h in hashes if h in index), attached=entry is not None)]
+            return ([entry] if entry else []), [("mat", None, None)], rows, []
+        return provider
+
+    def _own(self):
+        c = clip("walk", [transform_binding(100, 1)], dense_count=3, dense=[0, 0, 0, 2, 0, 0], dense_rate=1, stop=1.0)
+        return ("hero.ab", [("Avatar", RIG), ("AnimationClip", c)])
+
+    def test_mesh_is_attached_with_a_skin_and_reported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            report = anim.export_bundles([self._own()], Path(tmp), mesh_provider=self._provider([0, 100]))
+            gltf, binary = glb_parts((Path(tmp) / "hero.ab.glb").read_bytes())
+            self.assertEqual(len(gltf["meshes"]), 1)
+            self.assertEqual(len(gltf["skins"]), 1)
+            self.assertEqual(len(gltf["skins"][0]["joints"]), 2)      # one node per mesh bone
+            self.assertEqual(len(gltf["materials"]), 1)
+            self.assertEqual(report["counts"]["meshesAttached"], 1)
+            self.assertTrue(report["meshes"][0]["attached"])
+            self.assertEqual(report["status"], "ok")
+            Draft202012Validator(REPORT_DOCUMENT).validate(report)
+
+    def test_a_foreign_mesh_is_dropped_not_attached(self):
+        # Bones that do not match the rig at all: a different character's mesh sharing the package.
+        with tempfile.TemporaryDirectory() as tmp:
+            report = anim.export_bundles([self._own()], Path(tmp),
+                                         mesh_provider=self._provider([7, 8]))
+            gltf, _ = glb_parts((Path(tmp) / "hero.ab.glb").read_bytes())
+            self.assertNotIn("skins", gltf)
+            self.assertEqual(report["counts"]["meshesAttached"], 0)
+            self.assertFalse(report["meshes"][0]["attached"])
+
+    def test_unresolved_mesh_makes_the_status_partial(self):
+        def provider(name, index):
+            return [], [], [], [dict(source=name, reason="KeyError: external mesh not loaded")]
+        with tempfile.TemporaryDirectory() as tmp:
+            report = anim.export_bundles([self._own()], Path(tmp), mesh_provider=provider)
+            self.assertEqual(report["status"], "partial")
+            self.assertEqual(report["unresolvedMeshes"][0]["source"], "hero.ab")
             Draft202012Validator(REPORT_DOCUMENT).validate(report)
 
 

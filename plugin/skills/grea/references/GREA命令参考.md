@@ -591,7 +591,7 @@ Export skeletal animation from Unity/Tuanjie packages to glTF-binary: decode str
 
 **条件**
 
-- Exit code 0: every clip found was exported under a skeleton and every bundle-extension file was read; 1: some packages had clips but no skeleton, a clip or bundle could not be decoded, or a bundle-extension file was not readable, see packagesWithoutSkeleton, failures and skippedFiles.
+- Exit code 0: every clip found was exported under a skeleton, every bundle-extension file was read, and every renderer's mesh resolved; 1: some packages had clips but no skeleton, a clip or bundle could not be decoded, a bundle-extension file was not readable, or a mesh could not be resolved, see packagesWithoutSkeleton, failures, skippedFiles and unresolvedMeshes.
 
 **输入产物**
 
@@ -599,11 +599,11 @@ Export skeletal animation from Unity/Tuanjie packages to glTF-binary: decode str
 
 **副作用**
 
-- Reads the source; writes one <name>.glb per package (the skeleton as a node hierarchy and one animation per clip) and a unity-animation.json report. A package that holds clips but no usable skeleton is reported, not skipped, and a file with a bundle extension that is not readable UnityFS is listed under skippedFiles (with a normalize-tuanjie hint when it looks prefixed) rather than dropped silently. Transform curves only; choosing a skeleton for an animation-only package, preview meshes and grouping clips into files are left to the caller.
+- Reads the source; writes one <name>.glb per package (the skeleton as a node hierarchy, one animation per clip, and any SkinnedMeshRenderer mesh attached to that rig) and a unity-animation.json report. A mesh that lives in a sibling bundle resolves because a directory's bundles are read together; a mesh whose bones mostly do not match the rig is reported and left off as a different character's. A package that holds clips but no usable skeleton is reported, not skipped, and a file with a bundle extension that is not readable UnityFS is listed under skippedFiles (with a normalize-tuanjie hint when it looks prefixed) rather than dropped silently. Transform curves only, and textures are not exported yet; choosing a skeleton for an animation-only package and grouping clips into files are left to the caller.
 
 **下一步**
 
-- Open the .glb files in any glTF viewer; review unity-animation.json for unbound paths, empty clips, quaternion-deviation warnings and any skippedFiles (normalize prefixed .ab first).
+- Open the .glb files in any glTF viewer; review unity-animation.json for unbound paths, empty clips, quaternion-deviation warnings, dropped or unresolved meshes, and any skippedFiles (normalize prefixed .ab first).
 
 ### `source inspect`
 

@@ -29,13 +29,21 @@ _FAILURE = closed(["source", "name", "reason"], source=_TEXT, name=_TEXT_OR_NULL
 # A file with a bundle extension that could not be read as UnityFS (a non-bundle, or a Tuanjie .ab still
 # carrying its prefix); listed so it is not mistaken for exported. ``reason`` may hint at normalize-tuanjie.
 _SKIPPED = closed(["source", "reason"], source=_TEXT, reason=_TEXT)
+# One skinned mesh considered for attachment. ``attached`` is false for a mesh dropped as a different
+# character's (its bones matched the rig in too few cases); ``matchedBones`` of ``bones`` records that test.
+_MESH = closed(["source", "name", "vertices", "bones", "matchedBones", "attached"],
+               source=_TEXT, name=_TEXT, vertices=_COUNT, bones=_COUNT, matchedBones=_COUNT,
+               attached={"type": "boolean"})
+# A renderer whose mesh could not be read -- most often an external mesh whose bundle was not alongside it.
+_UNRESOLVED_MESH = closed(["source", "reason"], source=_TEXT, reason=_TEXT)
 
 REPORT_DOCUMENT = {
     "$schema": SCHEMA,
     "title": "Report of exporting Unity/Tuanjie skeletal animation to glTF-binary",
     **closed(
         ["schemaVersion", "contract", "status", "counts", "animations", "packagesWithoutSkeleton",
-         "ambiguousSkeleton", "clipsWithoutChannels", "quaternionDeviation", "failures", "skippedFiles"],
+         "ambiguousSkeleton", "clipsWithoutChannels", "quaternionDeviation", "failures", "skippedFiles",
+         "meshes", "unresolvedMeshes"],
         schemaVersion={"const": SCHEMA_VERSION},
         contract={"const": CONTRACT},
         status={"enum": ["ok", "partial"]},
@@ -47,6 +55,8 @@ REPORT_DOCUMENT = {
         quaternionDeviation=_rows(_TEXT),
         failures=_rows(_FAILURE),
         skippedFiles=_rows(_SKIPPED),
+        meshes=_rows(_MESH),
+        unresolvedMeshes=_rows(_UNRESOLVED_MESH),
     ),
 }
 
