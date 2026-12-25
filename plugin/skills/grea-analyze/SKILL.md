@@ -13,7 +13,7 @@ description: 游戏分析与立项。从有权分析的原包生成技术栈和�
 4. 给出系统与内容规模、客户端/服务器边界、目标路线、成本区间与主要风险。品类常见机制不当原版事实，不把传统人日直接除以 Agent 数。
 5. 需要结构化报告时按[分析证据归一工具](references/分析证据归一工具.md)编写输入；`evidence_report` 只校验和整理声明，不替分析者判断。
 
-**交付**研究结论、来源/覆盖表、成本前提、未知项，以及哪些证据会改变结论。**何时停下**：报告推荐不是开发授权；用户决定恢复后转 `grea-recover`，已有可维护工程或已批准的原创设计转 `grea-develop`。
+**交付**研究结论、来源/覆盖表、成本前提、未知项，以及哪些证据会改变结论。**何时停下**：报告推荐不是开发授权；用户决定恢复后转 `grea-recover`，已有可维护工程或已批准的原创设计转 `grea-develop`，要一路做到上线的转 [grea-remake](../grea-remake/SKILL.md)。
 
 有转换工程或实玩录屏时，给 `grea workflow analyze` 加 `--project`、`--convert` 或 `--recording`，报告会多出界面截图与录屏对照；配对由人在 `compare.html` 确认后用 `grea analyze confirm-pairs` 记录，见[界面截图与录屏对照](references/界面截图与录屏对照.md)。
 

@@ -15,6 +15,7 @@ description: 工程开发。在已有或已采用的 Unity 游戏工程或自有
 | 已有 Unity 工程按模块移除来源引擎残留 | 本技能，只减不增；不重新导出或重建工程 |
 | 获批新功能、调优、原型、换皮或自有 Go 服务 | 本技能，先选明确模式并绑定所需合同 |
 | 对照原版修复规则、画面、交互或时序差异 | 本技能的 parity 模式，以原版为基线 |
+| 从目标一路做到上线的二次开发，先定目标、功能和样品 | [grea-remake](../grea-remake/SKILL.md)，它指明当前一步，再回到本技能实现 |
 | 从来源材料恢复、跨引擎转换或形成新工程候选 | [grea-recover](../grea-recover/SKILL.md) |
 | 编写或运行验收场景、存档功能套件、后台 Player 冒烟与虚拟指针测试 | [grea-test](../grea-test/SKILL.md) |
 | 构建制品、验收目标 Player、封装或发布 | [grea-release](../grea-release/SKILL.md) |

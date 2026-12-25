@@ -798,6 +798,7 @@ After you [install the plugin](installation.md#install-the-plugin), say what you
 | `grea-develop` | Changing Unity projects, configuration, artwork and servers |
 | `grea-test` | Writing and running automated tests |
 | `grea-release` | Checking and packaging deliveries |
+| `grea-remake` | Carrying a recovered or existing game through to a new released version: what each step must deliver and what you decide first |
 
 It helps to say where the input is, where the result should go and which files must not change. For example:
 
