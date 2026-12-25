@@ -1,8 +1,10 @@
 """The parts of a rehearsal that need no Docker. The whole of it runs with examples/firefly-ferry/acceptance_release.py."""
 
 import http.server
+import importlib.util
 import threading
 import time
+from pathlib import Path
 
 import pytest
 from jsonschema import Draft202012Validator
@@ -13,6 +15,29 @@ from grea.development import server_rehearsal as rehearsal
 
 def test_changed_tables_include_those_that_only_one_side_has():
     assert rehearsal.changed({"a": "1", "b": "1", "c": "1"}, {"a": "1", "b": "2", "d": "1"}, {"c"}) == ["b", "d"]
+
+
+def dumped(*columns, row=""):
+    """What ops.py writes down about a dump with one table."""
+    path = Path(__file__).resolve().parents[2] / "tools/server-go/release/ops.py"
+    spec = importlib.util.spec_from_file_location("grea_release_ops", path)
+    ops = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ops)
+    seen = ops.Dump()
+    for line in ["USE `game`;", "CREATE TABLE `book` (", *(f"  {c}," for c in columns), "  PRIMARY KEY (`id`)", ") ENGINE=InnoDB AUTO_INCREMENT=7;", row]:
+        seen.feed(line.encode() + b"\n")
+    return {"tables": seen.digests(), "shapes": seen.shapes()}
+
+
+def test_a_column_added_to_an_empty_table_is_reported():
+    old, new = dumped("`id` int"), dumped("`id` int", "`reason` text")
+    assert old["tables"] == new["tables"]
+    assert rehearsal.upgraded(old, new) == (["game.book"], "新版本改了这些表，核对是不是应该改的：game.book。其中改了列或索引的：game.book")
+    assert rehearsal.upgraded(old, dumped("`id` int")) == ([], "没有别的表变化")
+    # Another row is not another shape, and a backup of an older release has no shapes.
+    row = dumped("`id` int", row="INSERT INTO `book` VALUES (1);")
+    assert rehearsal.upgraded(old, row) == (["game.book"], "新版本改了这些表，核对是不是应该改的：game.book")
+    assert rehearsal.upgraded({"tables": old["tables"]}, new) == ([], "没有别的表变化")
 
 
 def test_down_time_is_measured_from_outside():

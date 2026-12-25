@@ -131,9 +131,15 @@ class Dump:
 
     def __init__(self):
         self.databases, self.tables, self.database, self.complete = [], {}, "", False
+        self.columns, self.making = {}, ""  # 每张表有哪些列和索引；正在读哪张表的建表语句
 
     def feed(self, line):
-        if line.startswith(b"INSERT "):
+        if self.making:
+            if line.startswith(b")"):
+                self.making = ""
+            else:
+                self.columns[self.making].append(line.strip().rstrip(b",").decode("utf-8", "replace"))
+        elif line.startswith(b"INSERT "):
             name = line.split(b"`", 2)[1].decode()
             self.tables[f"{self.database}.{name}"].update(line)
         elif line.startswith(b"USE `"):
@@ -141,11 +147,16 @@ class Dump:
             if self.database not in self.databases:
                 self.databases.append(self.database)
         elif line.startswith(b"CREATE TABLE `"):
-            self.tables[f"{self.database}.{line.split(b'`', 2)[1].decode()}"] = hashlib.sha256()
+            self.making = f"{self.database}.{line.split(b'`', 2)[1].decode()}"
+            self.tables[self.making], self.columns[self.making] = hashlib.sha256(), []
         self.complete = line.startswith(DONE) if line.strip() else self.complete
 
     def digests(self):
         return {name: value.hexdigest() for name, value in sorted(self.tables.items())}
+
+    def shapes(self):
+        """每张表的列和索引的校验值，和内容分开：空表改了列，内容看不出来。"""
+        return {name: hashlib.sha256("\n".join(sorted(lines)).encode()).hexdigest() for name, lines in sorted(self.columns.items())}
 
 
 class Server:
@@ -363,7 +374,8 @@ class Server:
         try:
             seen = self.dump(part)
             facts = {"version": self.version(self.current), "createdUtc": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
-                     "bytes": part.stat().st_size, "sha256": file_sha256(part), "tables": seen.digests(), "settings": read_json(self.config)}
+                     "bytes": part.stat().st_size, "sha256": file_sha256(part), "tables": seen.digests(), "shapes": seen.shapes(),
+                     "settings": read_json(self.config)}
             write_json(self.facts_file(target), facts)
             os.replace(part, target)
             sync_folder(target.parent)
