@@ -123,3 +123,19 @@ def test_export_unity_animation_runs_in_the_managed_environment(tmp_path, plugin
     assert (receipt.get("error") or {}).get("code") != "UNITY_ANIMATION_ENVIRONMENT"
     assert self_report.is_file() and code in (0, 1)       # the command itself ran and wrote its report
     assert "ModuleNotFoundError" not in captured.out and "environment stopped" not in captured.out
+
+
+def test_mesh_reading_also_runs_in_the_managed_environment(tmp_path, plugin_environment, monkeypatch, capfd):
+    # Beyond the animation path, export-unity-animation reads skinned meshes too (unity_mesh_source imports
+    # UnityPy). The managed environment must satisfy that import as well: the report carries the mesh fields
+    # and no mesh step reports UnityPy as missing. Without the managed delegation the whole command stops
+    # before this, so this also guards ("source", "export-unity-animation") staying in COMMANDS.
+    monkeypatch.setattr("grea.providers.provider_path", lambda tool: sys.executable)
+    source = tmp_path / "src"
+    source.mkdir()
+    (source / "plain.ab").write_bytes(b"not a bundle")
+    route(["source", "export-unity-animation", "--source", str(source), "--output", str(tmp_path / "out")])
+    capfd.readouterr()
+    report = json.loads((tmp_path / "out" / "unity-animation.json").read_text())
+    assert "meshes" in report and "unresolvedMeshes" in report
+    assert all("ModuleNotFoundError" not in row["reason"] for row in report["unresolvedMeshes"])
