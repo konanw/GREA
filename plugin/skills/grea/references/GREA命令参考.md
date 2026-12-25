@@ -1059,6 +1059,7 @@ Roll back the owned changes in a recorded additive intake transaction.
 | `cocos-assets` | `--output` 任选一项 `--input` / `--config` | `--input` `--config` `--asset-index…` `--inventory` `--alias-root` `--pack-adapter` `--adapter` `--max-bytes` `--max-output-bytes` |
 | `collect-recovered-layout` | `--project` `--output` `--unity-editor` | `--budget-seconds` |
 | `complete-native-font` | `--request` `--expected-request` `--output` | — |
+| `export-spine` | `--source` `--output` | `--no-parts` `--no-preview` |
 | `export-unity-textures` | `--source` `--derivative` `--hydration-report` `--expected-hydration-sha256` `--selection-manifest` `--output` | `--provider-python` `--budget-seconds` |
 | `extract-fmod-banks` | `--source` `--output` | — |
 | `extract-unity-audio` | `--manifest` `--expected-manifest` `--output` | — |
@@ -1175,6 +1176,28 @@ Check that every asset taken into a project has a maker and a licence on record.
 **下一步**
 
 - Complete the provenance of the listed files in asset-sources.json: method, creator, license and licenseReference; with method ai also tool and model.
+
+### `asset export-spine`
+
+Export Spine skeletons to JSON of their own version, with the single parts of the atlas and a picture of the setup pose.
+
+**条件**
+
+- Exit code 0: everything was exported; 1: a skeleton failed, or an atlas, page or part is missing, see failed and incomplete; 3: there is no skeleton in the source.
+- The preview leaves out constraints, clipping and blend modes; it is no proof of how a game looks. Spine data and runtimes stay under Spine's own licence.
+
+**输入产物**
+
+- Binary skeletons of Spine 3.6, 3.8, 4.1 and 4.2, or JSON of any version. The atlas has the name of the skeleton and ends in .atlas, .atlas.txt or .atlas.bytes; it and its pages are looked up beside the skeleton, then by a name that exists only once in the source.
+
+**副作用**
+
+- Writes <name>.json in the version of the source; nothing is converted. <name>.parts/ holds the parts of the atlas, upright and with their transparent border; <name>.preview.png shows the setup pose with the first skin.
+- A binary file only counts as read when the reader arrives exactly at its end.
+
+**下一步**
+
+- To use a 3.8 skeleton in a new project, convert it with asset spine-upgrade.
 
 ### `asset extract-fmod-banks`
 

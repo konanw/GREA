@@ -1,7 +1,7 @@
 # FairyGUI 界面包转换
 
 > **用途**：识别来源里的 FairyGUI 界面包，转成 uGUI、TextMeshPro 和 AnimationClip，并处理没有覆盖的内容。  
-> **何时阅读**：来源（常见于 LayaAir 和 Cocos 小游戏）里出现以 `FGUI` 开头的文件，或代码里出现 `fgui`、`fairygui`、`UIPackage` 时阅读。  
+> **何时阅读**：来源（常见于 LayaAir 和 Cocos 小游戏）里出现以 `FGUI` 开头的文件，或者内含 `package.xml` 的 zip 和 `@sprites.txt`，或代码里出现 `fgui`、`fairygui`、`UIPackage` 时阅读。  
 > **所属技能**：`grea-recover`；共同规则见[执行规则与术语](../../grea/references/执行规则与术语.md)，目标形态见[跨引擎原生转换规范](跨引擎原生转换规范.md)。
 
 ## 步骤
@@ -21,6 +21,10 @@ grea source convert-fairygui --source UNPACKED_DIR --package NAME --font FONT.tt
 
 4. `native` 为 `completed` 表示全部 Prefab 已生成，重新打开后没有丢失脚本和引用。再逐条处理 `Analysis/interface-gaps.json`。
 5. 写界面脚本打开窗口、填数据、响应点击。完成后删除 `Assets/Game/Editor/Conversion`，工程不依赖转换脚本。
+
+早期编辑器发布的包（`packages.json` 里 `format` 为 `xml`）是一个内含 `package.xml` 的 zip，后缀可能是 `.bytes`、`.txt` 或 `.zip`。图片位置在旁边的 `<包名>@sprites.txt`，图集名为 `<包名>@atlas0.png`。从 Unity 资源包导出时，这几个文件常被分到不同目录，先放回一起。`problems` 会列出没有见过的写法，不要忽略。
+
+透明度单独存放的图集（`atlas0!a.png`，`separateAlpha` 为 `true`）会自动合并。图标带黑底，多半是缺了这个文件。
 
 图片文件按三种方式查找：包旁边的 `<包名>_<图集名>`；缓存索引（JSON 里键是原路径、值里有文件名）；Cocos 资源包的 `config.json`。图片可以是 PNG、JPEG、WebP、ASTC 和 KTX（ASTC、ETC）。
 

@@ -280,7 +280,7 @@ Many LayaAir and Cocos mini-games build their interface with FairyGUI and publis
 uv run grea source inspect-fairygui --source outputs/unpacked --output outputs/interface-packages
 ```
 
-`packages.json` lists the components, atlases and dependencies of each package, and the pictures and items that are missing. Packages and pictures are recognised by their content, so caches that renamed their files and Cocos bundles work too. Then convert:
+`packages.json` lists the components, atlases and dependencies of each package, and the pictures and items that are missing. Packages and pictures are recognised by their content, so caches that renamed their files and Cocos bundles work too. Packages published by early editors can be read as well: a zip with XML files, and beside it `<package>@sprites.txt` and `<package>@atlas0.png`. Keep these files together. Then convert:
 
 ```sh
 uv run grea source convert-fairygui --source outputs/unpacked --output outputs/interface-project --unity-editor /Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents/MacOS/Unity
@@ -295,7 +295,7 @@ Useful options:
 
 Everything without a counterpart is listed in `Analysis/interface-gaps.json`, most often lists with pages, the list that a combo box opens, blend modes and skewed objects. The command returns `partial` when there are gaps. Code that opens the views, fills them and answers clicks is yours to write; the conversion covers the interface itself.
 
-2,382 components from five mini-game sources were built with Unity 6000.7.1f1 without a lost reference, and those whose atlases were complete were compared picture by picture with FairyGUI's own Unity version. It has not been checked on phones.
+2,382 components from five mini-game sources were built with Unity 6000.7.1f1 without a lost reference, and those whose atlases were complete were compared picture by picture with FairyGUI's own Unity version. It has not been checked on phones. The early XML packages were read with 6,040 packages and 10,420 components of one game, and nothing in them was unknown; one interface was built in Unity and looked at, but not compared with the original.
 
 ## Convert a Unity package to a project
 
@@ -513,6 +513,16 @@ Spine 3.8 skeletons can be upgraded to 4.3 without the Spine editor:
 ```sh
 uv run grea asset spine-upgrade --input ./hero.skel --output outputs/hero
 ```
+
+To look at a skeleton or take its contents out, use `export-spine`. It reads `.skel` files of versions 3.6, 3.8, 4.1 and 4.2 and writes JSON of the same version; nothing is upgraded:
+
+```sh
+uv run grea asset export-spine --source ./skeletons --output outputs/skeletons
+```
+
+The atlas and its pictures have to be beside the skeleton, or have a name that exists only once in the source. Each skeleton gives `<name>.json`, the single parts in `<name>.parts/`, and `<name>.preview.png`. The preview is the setup pose without constraints, clipping and blend modes. It shows what a file holds and is no proof of how it looks in the game. When an atlas or a picture is missing, or a file is damaged, the exit code is 1 and `spine-export.json` names it.
+
+677 skeletons from several games were read (573 of version 3.6, 79 of 4.1 and 25 of 4.2), each exactly to the end of its file. 271 of them were exported with their atlases, and no part was missing. Version 3.8 was only checked with skeletons made for the test. Binary files of 3.7, 4.0 and 4.3 are not supported.
 
 ## Check a project after a merge
 
