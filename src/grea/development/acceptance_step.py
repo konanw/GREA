@@ -42,7 +42,7 @@ def configuration(path):
                 items.pattern(row["results"][key], f"{where}.results.{key}")
             elif place and (Path(place).is_absolute() or ".." in Path(place).parts):
                 fail("ACCEPTANCE_CONFIG", f"{where}.{key}", "Expected a place below the working tree")
-        words = [*row.get("command", ()), *row.get("env", {}).values()]
+        words = [*row.get("command", ()), *row.get("env", {}).values(), *row.get("busyEnv", {}).values()]
         if any("{product}" in word for word in words) and not made:
             fail("ACCEPTANCE_CONFIG", where, "{product} needs an earlier step with a product")
         if "segments" in row and SEGMENTS not in row["command"]:
@@ -58,10 +58,12 @@ def step_of(document, name):
     return row
 
 
-def run(project, config, name, output, *, segments=(), product=None):
+def run(project, config, name, output, *, segments=(), product=None, busy=False):
     """Run the step. ``segments`` limits it; every one of them has to appear in the result."""
     tree = Path(git(safe(project), "rev-parse", "--show-toplevel")).resolve()
     row = step_of(configuration(config), name)
+    if busy:
+        row = {**row, "env": {**row.get("env", {}), **row.get("busyEnv", {})}}
     if segments and SEGMENTS not in row["command"]:
         fail("ACCEPTANCE_SEGMENT", name, "This step always runs as a whole: its command has no {segments}")
     out = new_output(output, [tree])
@@ -89,7 +91,7 @@ def run(project, config, name, output, *, segments=(), product=None):
         said = Path(done["log"]).read_text(encoding="utf-8", errors="replace") if Path(done["log"]).is_file() else ""
         found, reason = items.read(row["results"], tree, said, since)
         known = {test["id"] for rows in found.values() for test in rows}
-        found["notRun"] += [dict(id=ident, text="no result for it") for ident in wanted if ident not in known]
+        found["notRun"] += [dict(id=ident, text="") for ident in wanted if ident not in known]
         result.update(items=found)
         if found["failed"]:
             result["reasons"].append(f"{len(found['failed'])} tests failed")

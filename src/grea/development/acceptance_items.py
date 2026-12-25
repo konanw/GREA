@@ -1,7 +1,7 @@
 """What the single tests of a command said: NUnit and JUnit files, or lines of its own output.
 
-A result is a dict of three lists, passed, failed and notRun, with one {id, text} per test. A test that did not run is
-never among the passed ones.
+A result is a dict of lists, passed, failed, notRun and busy, with one {id, text} per test. A test that did not run is
+never among the passed ones. "busy" is filled by the chain: failed on a machine that was too busy to say why.
 """
 
 from pathlib import Path
@@ -14,7 +14,7 @@ TEXT = 400
 
 
 def empty():
-    return dict(passed=[], failed=[], notRun=[])
+    return dict(passed=[], failed=[], notRun=[], busy=[])
 
 
 def _row(ident, text=""):

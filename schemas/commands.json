@@ -40399,7 +40399,7 @@
     {
       "module": "workflow",
       "action": "acceptance",
-      "usage": "usage: grea workflow acceptance [-h] --project PROJECT --config CONFIG --output OUTPUT [--take COMMIT] [--from REPOSITORY] [--message MESSAGE] [--segment [STEP=]NAME] [--detach | --dry-run]",
+      "usage": "usage: grea workflow acceptance [-h] --project PROJECT --config CONFIG --output OUTPUT [--take COMMIT] [--from REPOSITORY] [--message MESSAGE] [--segment [STEP=]NAME] [--previous RUN] [--detach | --dry-run]",
       "description": "Merge, build, test and accept a project in one run by its own list of steps, continue after an interruption, and name only what did not pass.",
       "parameters": [
         {
@@ -40494,6 +40494,19 @@
           "help": "Run only this segment of a suite, or of a command that takes {segments}; repeatable. Default: all of them"
         },
         {
+          "name": "previous",
+          "flags": [
+            "--previous"
+          ],
+          "dest": "previous",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Compare with this earlier run, or none. Default: every test with its latest result in the runs of the same tree next to --output"
+        },
+        {
           "name": "detach",
           "flags": [
             "--detach"
@@ -40545,7 +40558,7 @@
     {
       "module": "workflow",
       "action": "acceptance-step",
-      "usage": "usage: grea workflow acceptance-step [-h] --project PROJECT --config CONFIG --step STEP [--segment NAME] [--product PATH] --output OUT",
+      "usage": "usage: grea workflow acceptance-step [-h] --project PROJECT --config CONFIG --step STEP [--segment NAME] [--product PATH] [--busy] --output OUT",
       "description": "Run one command step of an acceptance chain and read the result of its single tests.",
       "parameters": [
         {
@@ -40612,6 +40625,19 @@
           "repeatable": false,
           "default": null,
           "help": "What an earlier step made, for {product} in the command"
+        },
+        {
+          "name": "busy",
+          "flags": [
+            "--busy"
+          ],
+          "dest": "busy",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Add the busyEnv of the step, as on a busy machine"
         },
         {
           "name": "output",

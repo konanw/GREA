@@ -343,7 +343,7 @@ class Flow:
             announce(f"[{number}/{len(self.steps) + 1}] {step.id}：开始" + (f"（第 {row['attempts']} 次）" if row["attempts"] > 1 else ""))
             started = time.monotonic()
             try:
-                receipt = execute(argv, directory, self.locks, self.stopping, lambda pid: self.launched(row, pid))
+                receipt = self.launch(argv, directory, row)
             except (KeyboardInterrupt, Stopped) as error:
                 if self.session["detached"] and os.name != "nt":  # A background run owns its whole process group.
                     processes.end_all([(pid, processes.started(pid)) for pid in processes.group(os.getpgrp())
@@ -359,6 +359,9 @@ class Flow:
             if not (retry and remaining):
                 break
         return row["status"]
+
+    def launch(self, argv, directory, row):
+        return execute(argv, directory, self.locks, self.stopping, lambda pid: self.launched(row, pid))
 
     def launched(self, row, pid):
         """Remember the step's process: it can outlive a run that was killed."""

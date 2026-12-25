@@ -35,7 +35,7 @@ def _acceptance(args):
 def _acceptance_step(args):
     from grea.development.acceptance_step import run
 
-    return run(args.project, args.config, args.step, args.out, segments=args.segment, product=args.product)
+    return run(args.project, args.config, args.step, args.out, segments=args.segment, product=args.product, busy=args.busy)
 
 
 def _run_resume(args):
@@ -80,6 +80,8 @@ def acceptance_commands():
     parser.add_argument("--message", help="Text of the merge commit; required with --take")
     parser.add_argument("--segment", action="append", default=[], metavar="[STEP=]NAME",
                         help="Run only this segment of a suite, or of a command that takes {segments}; repeatable. Default: all of them")
+    parser.add_argument("--previous", metavar="RUN", help="Compare with this earlier run, or none. Default: every test with its latest result "
+                        "in the runs of the same tree next to --output")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--detach", action="store_true", help=DETACH)
     mode.add_argument("--dry-run", action="store_true", help="Check the settings and list the steps without writing or starting anything")
@@ -102,6 +104,7 @@ def acceptance_commands():
     parser.add_argument("--step", required=True, help="Id of a step with a command")
     parser.add_argument("--segment", action="append", default=[], metavar="NAME", help="Run only this segment; the command must take {segments}; repeatable")
     parser.add_argument("--product", metavar="PATH", help="What an earlier step made, for {product} in the command")
+    parser.add_argument("--busy", action="store_true", help="Add the busyEnv of the step, as on a busy machine")
     parser.add_argument("--out", required=True, help="New directory outside the tree for step.json and the full log")
     command_help(parser, conditions=("Exit code 0: the command and all its tests passed. 2: something failed, a selected segment has no result, or no test ran.",),
                  effects=("Runs one command of the project in the tree, with your rights.",),

@@ -18,13 +18,14 @@ from grea.development import acceptance_items, acceptance_tree
 from grea.development.acceptance_step import PROCESS, SEGMENTS, configuration
 from grea.development.merge_gate import git
 from grea.development.qa_progression import first_failure
-from grea.host import processes
+from grea.host import load as machine_load, processes
 from grea.host.files import lock_descriptor
 from grea.kernel.errors import fail
 from grea.kernel.io import encoded, load, read, safe, sha, write_json
 
+from . import acceptance_report
 from .background import launch
-from .flow_runner import BASIS_TEXT, RECEIPT_BYTES, STATUS_TEXT, Flow, Outcome, Step, Stopped, announce, issue, receipt_failure, shell
+from .flow_runner import RECEIPT_BYTES, STATUS_TEXT, Flow, Outcome, Step, Stopped, announce, issue, receipt_failure
 from .to_player import suite_document
 
 NAME = "acceptance"
@@ -32,6 +33,7 @@ EDITOR = False
 CHAIN = "chain.json"
 HOLDER = "grea-acceptance.lock"
 SHOWN = 60
+POLL_SECONDS = 5
 NOT_VERIFIED = ["清单里没有写的检查", "真机和正式环境"]
 
 
@@ -41,8 +43,14 @@ def data_of(receipt):
     return data if isinstance(data, dict) else None
 
 
+def kept(path):
+    """A record of an earlier attempt, or None when that attempt was cut off before it."""
+    with contextlib.suppress(OSError, ValueError):
+        return load(read(path, max_bytes=RECEIPT_BYTES))
+
+
 class Acceptance(Flow):
-    start = None
+    start, again, busy, waited = None, False, False, 0
 
     @property
     def tree(self):
@@ -103,7 +111,12 @@ class Acceptance(Flow):
         self.start = start
         try:
             return super().run(start=start, **options)
-        except Stopped:  # while it waited for its turn
+        except (Stopped, KeyboardInterrupt):  # while it waited, for its turn or for the load: no command was running
+            step = next((step for step in self.steps if self.record(step.id).get("status") not in ("ok", "partial")), self.steps[0])
+            row = self.record(step.id) or dict(key=None, inputs={}, outputs={}, seconds=0, command=[], attempts=0, failures=[])
+            row.update(status="interrupted", failures=[*row["failures"], issue("STOPPED", "等待的时候按要求停止。")])
+            self.state["steps"][step.id] = row
+            self.save()
             return self.report()
 
     # -- reuse ---------------------------------------------------------------------------------------------------
@@ -113,9 +126,12 @@ class Acceptance(Flow):
         if not super().reusable(step):
             return False
         outputs = self.outputs(step.id)
-        if outputs["commit"] != acceptance_tree.head(self.tree):
+        if outputs["commit"] != acceptance_tree.head(self.tree) or outputs.get("busy"):
             return False
-        return "productSha256" not in outputs or outputs["productSha256"] == digest_of(outputs["product"])
+        if "productSha256" in outputs and outputs["productSha256"] != digest_of(outputs["product"]):
+            announce(f"{step.id}：上次做好的 {outputs['product']} 不在了或被改过，重新做。")
+            return False
+        return True
 
     def attempt_before(self, directory, key):
         """The newest earlier attempt of the same step with the same inputs, back to the last one that was to start afresh."""
@@ -152,7 +168,38 @@ class Acceptance(Flow):
         return None
 
     def perform(self, step, number):
-        if failure := self.ready(step):
+        """Run the step, and once more what failed on a busy machine, as soon as that has calmed down."""
+        status = self.once(step, number)
+        row = self.record(step.id)
+        if not row.get("outputs", {}).get("busy"):
+            return status
+        announce(f"{step.id}：{row['outputs']['busy']} 条是机器忙的时候没过的，等负载降下来重跑一次。")
+        row["status"] = "interrupted"  # What a run that ends while it waits leaves behind: resuming repeats them.
+        self.save()
+        calm = self.calm(self.limits["rerunWaitMinutes"])
+        row["status"] = status
+        self.save()
+        if not calm:
+            announce(f"{step.id}：负载一直没有降下来，没有重跑。")
+            return status
+        self.again = True
+        try:
+            return self.once(step, number)
+        finally:
+            self.again = False
+
+    def once(self, step, number):
+        failure = self.ready(step)
+        self.busy, self.waited = False, 0
+        if not failure and not self.again and self.limits and step.id in self.request["waiting"]:
+            begun = time.monotonic()
+            self.busy = not self.calm(self.limits["waitMinutes"])
+            self.waited = round(time.monotonic() - begun)
+            if self.busy and self.limits["whenBusy"] == "stop":
+                failure = issue("MACHINE_BUSY", f"机器负载等了 {self.waited // 60} 分钟仍高于 {self.limits['maxLoad']:g}，按清单停下。空下来以后用 run-resume 继续。")
+            elif self.busy:
+                announce(f"{step.id}：机器仍然忙，照跑，一次只跑一段。")
+        if failure:
             past = self.record(step.id)
             for later in self.steps[self.steps.index(step):]:
                 self.state["steps"].pop(later.id, None)
@@ -161,6 +208,39 @@ class Acceptance(Flow):
             self.save()
             return "blocked"
         return super().perform(step, number)
+
+    # -- the machine ---------------------------------------------------------------------------------------------
+
+    @property
+    def limits(self):
+        given = self.request["chain"].get("machine")
+        return given and dict({"waitMinutes": 30, "whenBusy": "one-at-a-time", "rerunWaitMinutes": 120}, **given)
+
+    def calm(self, minutes):
+        """Wait until the load is no longer above the limit. False when it still is after this time."""
+        deadline, told = time.monotonic() + 60 * minutes, False
+        while (value := machine_load.now()) is not None and value > self.limits["maxLoad"]:
+            if time.monotonic() >= deadline:
+                return False
+            if not told:
+                announce(f"机器负载 {value:g}，高于 {self.limits['maxLoad']:g}，最多等 {minutes:g} 分钟。")
+                told = True
+            if self.stopping():
+                raise Stopped
+            time.sleep(POLL_SECONDS)
+        return True
+
+    def launch(self, argv, directory, row):
+        with machine_load.Sampler() as sampler:
+            try:
+                return super().launch(argv, directory, row)
+            finally:
+                write_json(directory / "machine.json", dict(busy=self.busy, waitedSeconds=self.waited, samples=list(sampler.rows)))
+
+    def doubtful(self, directory, begun=None, ended=None):
+        """Whether the machine was too busy in this attempt, or in a part of it, for a failure to mean anything."""
+        seen = kept(directory / "machine.json")
+        return bool(self.limits and seen and (seen["busy"] or machine_load.exceeded(seen["samples"], self.limits["maxLoad"], begun, ended)))
 
     # -- answer --------------------------------------------------------------------------------------------------
 
@@ -174,34 +254,67 @@ class Acceptance(Flow):
 
     def summary(self):
         result = super().summary()
-        counts, failed, silent = dict(passed=0, failed=0, notRun=0), [], []
+        counts = dict(passed=0, failed=0, notRun=0, busy=0)
+        rows = dict(failed=[], notRun=[])
+        named = set()
         for name, found in self.results():
             for key in counts:
                 counts[key] += len(found[key])
-            failed += [dict(step=name, **row) for row in found["failed"]]
-            silent += [dict(step=name, **row) for row in found["notRun"]]
-        named = {row["step"] for row in failed}
+            for key in rows:
+                rows[key] += [dict(step=name, **row) for row in found[key]]
+            named |= {name} if found["failed"] or found["busy"] else set()
         for row in result["steps"]:  # A step without single tests, or one that broke before it had any.
             if row["status"] in ("error", "blocked", "partial", "interrupted") and row["id"] not in named:
                 last = (row.get("failures") or [dict(message=STATUS_TEXT[row["status"]])])[-1]
-                failed.append(dict(step=row["id"], id="", text=last["message"][:acceptance_items.TEXT]))
-        counts["failed"] = len(failed)
+                rows["failed"].append(dict(step=row["id"], id="", text=last["message"][:acceptance_items.TEXT]))
+        counts["failed"] = len(rows["failed"])
         commit = next((row["outputs"]["commit"] for row in reversed(result["steps"]) if "commit" in row.get("outputs", {})), None)
         package = next((row["outputs"] for row in reversed(result["steps"]) if "productSha256" in row.get("outputs", {})), None)
-        facts = dict(commit=commit, subject=git(self.tree, "log", "-1", "--format=%s", commit) if commit else None,
-                     packageSha256=package and package["productSha256"], counts=counts,
-                     notPassed=failed[:SHOWN], notRun=silent[:SHOWN], stepsNotRun=[row["id"] for row in result["steps"] if row["status"] == "planned"],
-                     outsideSelection=sum(row.get("outputs", {}).get("omitted", 0) for row in result["steps"]))
-        result["product"]["facts"] = facts
+        result["product"]["facts"] = dict(
+            commit=commit, subject=git(self.tree, "log", "-1", "--format=%s", commit) if commit else None,
+            packageSha256=package and package["productSha256"], counts=counts, notPassed=rows["failed"][:SHOWN], notRun=rows["notRun"][:SHOWN],
+            busy=self.busy_rows(), stepsNotRun=[row["id"] for row in result["steps"] if row["status"] == "planned"],
+            outsideSelection=sum(row.get("outputs", {}).get("omitted", 0) for row in result["steps"]), machine=self.machine(), comparison=None)
+        if counts["busy"] and not result["next"]:
+            result["next"] = ["grea", "workflow", "run-resume", "--run", str(self.root)]
         return result
 
+    def busy_rows(self):
+        """Everything that failed on a busy machine, with what the rerun said."""
+        shown = []
+        for name, found in self.results():
+            record = self.record(name)
+            first = record["outputs"].get("first") or dict(busy=[], place=None, load=None)
+            state = {row["id"]: kind for kind in ("passed", "failed", "notRun", "busy") for row in found[kind]}
+            now = f"{record['directory']}"
+            for row in first["busy"]:
+                again = state.get(row["id"], "passed" if record["status"] == "ok" else "failed")
+                shown.append(dict(step=name, **row, again=again, load=first["load"], places=[first["place"], now]))
+            known = {row["id"] for row in first["busy"]}
+            load_now = self.load_of(self.root / record["directory"])
+            shown += [dict(step=name, **row, again=None, load=load_now, places=[now]) for row in found["busy"] if row["id"] not in known]
+        return shown[:SHOWN]
+
+    def load_of(self, directory):
+        return machine_load.summary((kept(directory / "machine.json") or dict(samples=[]))["samples"])
+
+    def machine(self):
+        """How busy the machine was in every step, and over all attempts together."""
+        samples = [row for path in sorted(self.root.glob("steps/*/attempt-*/machine.json")) for row in (kept(path) or dict(samples=[]))["samples"]]
+        steps = {step.id: self.load_of(self.root / self.record(step.id)["directory"]) for step in self.steps if "directory" in self.record(step.id)}
+        return dict(processors=os.cpu_count(), limit=self.limits and self.limits["maxLoad"], load=machine_load.summary(samples),
+                    steps={name: value for name, value in steps.items() if value})
+
     def report(self):
-        result, code = super().report()
-        announce("\n" + "\n".join(answer(result)))
+        result = self.summary()  # A status query needs no comparison, which reads the results of many runs.
+        result["product"]["facts"]["comparison"] = acceptance_report.compare(
+            acceptance_report.verdicts(self.root), self.request["previous"], not self.request["segments"])
+        result, code = self.publish(result)
+        announce("\n" + "\n".join(acceptance_report.answer(result)))
         return result, code
 
     def text(self, result):
-        return markdown(result)
+        return acceptance_report.markdown(result)
 
 
 FLOW = Acceptance
@@ -220,9 +333,23 @@ def places(flow, row):
 
 
 def mark(flow, row, directory):
-    key = flow.record(row["id"])["key"]
-    write_json(directory / "identity.json", dict(key=key, afresh=flow.start is not None))
-    return [] if flow.start else list(flow.attempt_before(directory, key))
+    """Name this attempt, and return the earlier ones it may build on and the tests to repeat because the machine was busy."""
+    key, afresh = flow.record(row["id"])["key"], flow.start is not None and not flow.again
+    write_json(directory / "identity.json", dict(key=key, afresh=afresh))
+    earlier = [] if afresh else list(flow.attempt_before(directory, key))
+    last = earlier[0] if earlier else None
+    found = last and kept(last / "items.json")
+    if found and found["busy"]:
+        write_json(directory / "first.json", dict(busy=found["busy"], place=last.relative_to(flow.root).as_posix(), load=flow.load_of(last)))
+        return earlier, found
+    if last and not found and (first := kept(last / "first.json")):  # The rerun itself was cut off.
+        write_json(directory / "first.json", first)
+    return earlier, None
+
+
+def repeated(found):
+    """Names of the tests to repeat; none when the step has to run as a whole."""
+    return [row["id"] for row in found["busy"] + found["notRun"] if row["id"]] if found else []
 
 
 def gate_command(flow, row, directory):
@@ -255,15 +382,20 @@ def gate_judge(flow, row, receipt, directory):
 
 
 def step_command(flow, row, directory):
-    earlier = mark(flow, row, directory)
+    earlier, doubt = mark(flow, row, directory)
     argv = ["workflow", "acceptance-step", "--project", flow.tree, "--config", flow.root / CHAIN, "--step", row["id"], "--output", directory / "output"]
     if made := flow.made(row["id"]):
         argv += ["--product", made["path"]]
+    if flow.busy or flow.again:
+        argv += ["--busy"]
     segments = flow.segments(row["id"])
     if wanted := segments or row.get("segments"):
-        passed = passed_lines(row, wanted, earlier)
-        write_json(directory / "earlier.json", passed)
-        if passed:
+        again = repeated(doubt)
+        if again and set(again) <= set(wanted):
+            segments = again
+            write_json(directory / "earlier.json", {key: [test for test in doubt[key] if test["id"] not in again] for key in ("passed", "failed")})
+        elif passed := passed_lines(row, wanted, earlier):
+            write_json(directory / "earlier.json", dict(passed=[dict(id=name, text=f"passed in {place}") for name, place in passed.items()], failed=[]))
             segments = [name for name in wanted if name not in passed] or wanted[-1:]
     return argv + [word for name in segments for word in ("--segment", name)]
 
@@ -279,8 +411,8 @@ def passed_lines(row, wanted, earlier):
         log = folder / "output" / f"{row['id']}.log"
         said = log.read_text(encoding="utf-8", errors="replace") if log.is_file() else ""
         done = {test["id"] for test in acceptance_items.lines(row["results"], said)["passed"]}
-        past = load(read(folder / "earlier.json")) if (folder / "earlier.json").is_file() else {}
-        found.update({name: folder.name for name in wanted if name in done} | past)
+        past = (kept(folder / "earlier.json") or dict(passed=[]))["passed"]
+        found.update({name: folder.name for name in wanted if name in done or name in {test["id"] for test in past}})
         break
     return found
 
@@ -290,18 +422,23 @@ def step_judge(flow, row, receipt, directory):
     if data is None:
         return Outcome("error", failure=receipt_failure(receipt, "STEP_NOT_RUN")), acceptance_items.empty()
     found = data.get("items") or acceptance_items.empty()
-    if (directory / "earlier.json").is_file():
-        have = {test["id"] for test in found["passed"] + found["failed"]}
-        found["passed"] += [dict(id=name, text=f"passed in {place}") for name, place in load(read(directory / "earlier.json")).items() if name not in have]
+    have = {test["id"] for test in found["passed"] + found["failed"]}
+    earlier = kept(directory / "earlier.json") or acceptance_items.empty()
+    found["passed"] += [test for test in earlier["passed"] if test["id"] not in have]
+    old = [dict(test, old=True) for test in earlier["failed"] if test["id"] not in have]
+    found["failed"] += old
     outputs, follow_ups = dict(report=data["report"], log=data["log"]), []
     if made := data.get("product"):
         outputs.update(product=made["path"], productSha256=made["sha256"], productBytes=made["bytes"])
         if not made["fresh"]:
             follow_ups.append(issue("PRODUCT_OLD", f"{row['id']} 跑完了，但没有改动 {row['product']}，用的还是以前留下的那一份。"))
-    if data["status"] == "ok":
+    if (used := flow.made(row["id"])) and digest_of(used["path"]) != used["sha256"]:
+        follow_ups.append(issue("PRODUCT_TOUCHED", f"{row['id']} 运行时改了前面做好的 {used['path']}，之后测的已经不是打出来的那一份，"
+                                "接着跑也会重新打包。把改动挪到做它的那一步。"))
+    if data["status"] == "ok" and not old:
         return Outcome("ok", outputs=outputs, follow_ups=follow_ups), found
     return Outcome("error", outputs=outputs, follow_ups=follow_ups, failure=issue(
-        "STEP_FAILED", "；".join(data["reasons"])[:600] + f"。完整输出：{data['log']}", details=data["lastLines"][-12:])), found
+        "STEP_FAILED", ("；".join(data["reasons"]) or f"重跑的都过了，另有 {len(old)} 条上一次就没过")[:600] + f"。完整输出：{data['log']}", details=data["lastLines"][-12:])), found
 
 
 def suite_command(flow, row, directory):
@@ -309,8 +446,13 @@ def suite_command(flow, row, directory):
     document, _ = suite_document(Path(places(flow, row)), made and made["path"])
     (directory / "suite.json").write_bytes(encoded(document))
     argv = ["qa", "progression-suite", "--manifest", directory / "suite.json", "--output", directory / "output"]
+    if flow.busy or flow.again:
+        argv += ["--workers", "1"]
     wanted, tags = flow.segments(row["id"]), row.get("tags", [])
-    for folder in mark(flow, row, directory):
+    earlier, doubt = mark(flow, row, directory)
+    if again := repeated(doubt):
+        return [*argv, "--baseline", earlier[0] / "output/results.json", "--only", *again]
+    for folder in earlier:
         path = next((path for path in (folder / "output/results.json", folder / "output/unfinished.json") if path.is_file()), None)
         if path is None:
             continue
@@ -334,7 +476,14 @@ def suite_judge(flow, row, receipt, directory):
     for case in document["cases"]:
         kind = case.get("classification") or {}
         test = dict(id=case["id"], text="" if case["status"] == "passed" else first_failure((case.get("reruns") or [case])[0]) or case["status"])
-        found["passed" if case["status"] == "passed" else "notRun" if not case.get("runDir") else "failed"].append(test)
+        if case["status"] == "passed":
+            found["passed"].append(test)
+        elif not case.get("runDir"):
+            found["notRun"].append(test)
+        else:
+            ended = case.get("finishedAt")
+            when = dict(old=True) if case["source"]["kind"] == "baseline" else dict(window=[ended - case["durationSeconds"], ended]) if ended else {}
+            found["failed"].append(dict(test, **when))
         flaky += [case["id"]] if kind.get("class") == "flaky" else []
     outputs = dict(report=data["report"], summary=data["summary"], reportSha256=acceptance_tree.digest(Path(data["report"])), omitted=len(document["omitted"]))
     follow_ups = [issue("SUITE_FLAKY", "先没过、重跑才过：" + "、".join(flaky[:20]), count=len(flaky))] if flaky else []
@@ -352,6 +501,19 @@ def suite_judge(flow, row, receipt, directory):
 KINDS = {"mergeGate": (gate_command, gate_judge), "command": (step_command, step_judge), "suite": (suite_command, suite_judge)}
 
 
+def doubt(flow, row, directory, outcome, found, broken):
+    """Set apart what failed while the machine was too busy: it neither passed nor really failed."""
+    marks = [(test.pop("old", False), test.pop("window", (None, None)), test) for test in found["failed"]]
+    if "mergeGate" in row or broken or outcome.status != "error":
+        return
+    found["busy"] = [test for old, window, test in marks if not old and flow.doubtful(directory, *window)]
+    found["failed"] = [test for _, _, test in marks if test not in found["busy"]]
+    if not marks and flow.doubtful(directory):  # It broke as a whole, for example by running out of time.
+        found["busy"] = [dict(id="", text=outcome.failure["message"][:acceptance_items.TEXT])]
+    if found["busy"]:
+        outcome.failure["message"] = f"机器忙的时候有 {len(found['busy'])} 条没过，不算真失败。" + outcome.failure["message"]
+
+
 def judged(row, judge):
     """Every step is held to the same rules: it leaves the commit and the files of others alone, and its tests are kept."""
 
@@ -366,13 +528,16 @@ def judged(row, judge):
             elif others:
                 broken = issue("TREE_CHANGED", f"{row['id']} 运行以后，工作目录多了没提交的改动：" + "、".join(others[:8])
                                + "。是它该写的就加进清单的 generated。", count=len(others), details=others[:SHOWN])
+        doubt(flow, row, directory, outcome, found, broken)
         if broken:
             outcome.status, outcome.failure = "error", broken
         elif outcome.status == "error" and row.get("onFailure", "go-on" if "suite" in row else "stop") == "go-on" and outcome.outputs:
             outcome.status = "partial"
         acceptance_tree.leave(flow.tree, flow.generated, directory / "left")
         write_json(directory / "items.json", found)
-        outcome.outputs.update(commit=now, items=str(directory / "items.json"), itemsSha256=acceptance_tree.digest(directory / "items.json"))
+        if first := kept(directory / "first.json"):
+            outcome.outputs["first"] = first
+        outcome.outputs.update(busy=len(found["busy"]), commit=now, items=str(directory / "items.json"), itemsSha256=acceptance_tree.digest(directory / "items.json"))
         return outcome
 
     return decide
@@ -397,7 +562,14 @@ def suites(flow):
 
 
 def report_command(flow, directory):
-    return ["qa", "report", *(word for row in suites(flow) for word in ("--input", row["report"])), "--output", directory / "output"]
+    argv = ["qa", "report", *(word for row in suites(flow) for word in ("--input", row["report"])), "--output", directory / "output"]
+    for folder in flow.request["previous"] if not flow.request["segments"] else ():
+        # qa report compares coverage by the order of its inputs, so only a run with the same suites, all of them, will do.
+        request, last = (kept(Path(folder) / "flow.json") or {}).get("request", {}), Path(folder) / "steps" / directory.parent.name
+        places = sorted(last.glob("attempt-*/output/report.json"), key=lambda path: path.stat().st_mtime)
+        if places and not request.get("segments") and [row["id"] for row in request["chain"]["steps"]] == [row["id"] for row in flow.request["chain"]["steps"]]:
+            return [*argv, "--previous", places[-1]]
+    return argv
 
 
 def report_judge(receipt, flow, directory):
@@ -416,53 +588,6 @@ def steps(document):
     if any("suite" in row for row in document["request"]["chain"]["steps"]):
         rows.append(Step(REPORT_STEP, report_command, report_judge, inputs=lambda flow: dict(suites=[row["reportSha256"] for row in suites(flow)])))
     return rows
-
-
-# -- answer ------------------------------------------------------------------------------------------------------
-
-
-def answer(result):
-    """What a person reads first: only what did not pass, and for what it was."""
-    facts, counts = result["product"]["facts"], result["product"]["facts"]["counts"]
-    head = "全部通过" if result["status"] == "ok" and result["product"]["complete"] else "没有全部通过" if facts["notPassed"] else "还没有跑完"
-    lines = [f"{head}：没过 {counts['failed']}，没跑 {counts['notRun']}，过了 {counts['passed']}。"]
-    if facts["commit"]:
-        lines.append(f"提交 {facts['commit'][:10]} {facts['subject']}" + (f"；包 {facts['packageSha256'][:12]}" if facts["packageSha256"] else ""))
-    lines += [f"- 没过 {named(row)}" for row in facts["notPassed"]]
-    lines += [f"- 没跑 {named(row)}" for row in facts["notRun"]]
-    if facts["stepsNotRun"]:
-        lines.append("- 没跑的步骤：" + "、".join(facts["stepsNotRun"]))
-    if facts["outsideSelection"]:
-        lines.append(f"- 清单里另有 {facts['outsideSelection']} 段没有选，这次没跑")
-    return lines
-
-
-def named(row):
-    return " / ".join(filter(None, (row["step"], row["id"]))) + (f"：{row['text']}" if row["text"] else "")
-
-
-def markdown(result):
-    first, *rest = answer(result)
-    lines = [f"# {first}", "", *rest, ""]
-    if result["product"]["path"]:
-        lines += [f"包：`{result['product']['path']}`", ""]
-    if result["next"]:
-        lines += ["继续：", "", "```sh", shell(result["next"]), "```", ""]
-    lines += ["## 步骤", "", "| 步骤 | 结果 | 次数 | 用时（秒） | 记录 |", "| --- | --- | --- | --- | --- |"]
-    for row in result["steps"]:
-        outputs = row.get("outputs", {})
-        place = outputs.get("summary") or outputs.get("markdown") or outputs.get("log") or outputs.get("report") or row.get("directory", "")
-        lines.append(f"| {row['id']} | {STATUS_TEXT[row['status']]} | {row['attempts']} | {row.get('seconds', 0):.0f} | {'`' + place + '`' if place else ''} |")
-    failures = [(row["id"], item) for row in result["steps"] if row["status"] != "ok" for item in row.get("failures", [])[-1:]]
-    for step, item in failures:
-        lines += ["", f"## {step}", "", f"`{item['code']}` {item['message']}"]
-        if words := [word for word in item.get("details") or () if isinstance(word, str)]:
-            lines += ["", "```text", *words, "```"]
-    if result["followUps"]:
-        lines += ["", "## 要留意", "", *(f"- `{row['code']}` {row['message']}" for row in result["followUps"])]
-    lines += ["", "## 这一轮的条件", "", *(f"- {row['name']}：`{row['value']}`（{BASIS_TEXT[row['basis']]}）" for row in result["inferred"]),
-              "", "## 没有验证", "", *(f"- {item}" for item in result["notVerified"])]
-    return "\n".join(lines).rstrip() + "\n"
 
 
 # -- command -----------------------------------------------------------------------------------------------------
@@ -502,12 +627,18 @@ def prepare(args, output):
     source = args.source
     if source and Path(source).expanduser().exists():
         source = str(Path(source).expanduser().resolve())
+    previous = acceptance_report.earlier_runs(output, str(tree), NAME)
+    if args.previous:
+        previous = [] if args.previous == "none" else [str(Path(args.previous).expanduser().resolve())]
+        if previous and not (Path(previous[0]) / "flow.json").is_file():
+            fail("ACCEPTANCE_PREVIOUS", args.previous, "这不是一轮验收的输出目录。")
     inferred = [dict(name="工作目录", value=str(tree), basis="declared"), dict(name="清单", value=str(config), basis="declared"),
                 dict(name="开始时的提交", value=commit, basis="evidence", evidence=["HEAD"])]
     if args.take:
         inferred.append(dict(name="合入", value=args.take, basis="declared"))
     return dict(flow=NAME, source=dict(stateSha256=sha(commit.encode())), inferred=inferred, notVerified=NOT_VERIFIED, request=dict(
-        tree=str(tree), config=str(config), configSha256=sha(read(config)), chain=chain, gates=gates, take=args.take, source=source,
+        tree=str(tree), config=str(config), configSha256=sha(read(config)), chain=chain, gates=gates, take=args.take, source=source, previous=previous,
+        waiting=[row["id"] for row in chain["steps"] if "mergeGate" not in row],
         message=args.message, segments=chosen_segments(args.segment, chain["steps"])))
 
 

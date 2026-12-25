@@ -95,6 +95,15 @@ def _end(process):
         signal_group(process.pid, signal.SIGKILL)
 
 
+def _environment():
+    """The caller's environment. Python itself adds LC_CTYPE for its children when there is no locale (PEP 538), and a
+    shell script may read non-ASCII text differently because of it: the check would not run as it does by hand."""
+    given = dict(os.environ)
+    if given.get("LC_CTYPE") in ("C.UTF-8", "C.utf8", "UTF-8") and not given.get("LC_ALL") and given.get("LANG", "") in ("", "C", "POSIX"):
+        del given["LC_CTYPE"]
+    return given
+
+
 def run_check(row, tree, logs, started=lambda pid: None):
     """One check: its exit code, and what it had to say or must not say. ``started`` is told the process, which leads its own group."""
     folder, log = tree / row.get("folder", "."), logs / f"{row['id']}.log"
@@ -106,7 +115,7 @@ def run_check(row, tree, logs, started=lambda pid: None):
         with log.open("wb") as stream:
             process = subprocess.Popen([program, *row["command"][1:]], cwd=folder, stdin=subprocess.DEVNULL, stdout=stream,
                                        stderr=subprocess.STDOUT, start_new_session=os.name != "nt",
-                                       env={**os.environ, **row.get("env", {})})
+                                       env={**_environment(), **row.get("env", {})})
             try:
                 started(process.pid)
                 result["exitCode"] = process.wait(limit)

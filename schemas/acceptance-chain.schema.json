@@ -11,6 +11,38 @@
     "contract": {
       "const": "grea-acceptance-chain/1"
     },
+    "machine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "maxLoad"
+      ],
+      "properties": {
+        "maxLoad": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "waitMinutes": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1440,
+          "default": 30
+        },
+        "whenBusy": {
+          "enum": [
+            "one-at-a-time",
+            "stop"
+          ],
+          "default": "one-at-a-time"
+        },
+        "rerunWaitMinutes": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1440,
+          "default": 120
+        }
+      }
+    },
     "generated": {
       "type": "array",
       "items": {
@@ -111,6 +143,12 @@
                 "default": 3600
               },
               "env": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "busyEnv": {
                 "type": "object",
                 "additionalProperties": {
                   "type": "string"
