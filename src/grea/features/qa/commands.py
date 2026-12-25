@@ -12,6 +12,9 @@ def declared_commands():
     from .battle import battle_commands
 
     yield from battle_commands()
+    from .sound import command as sound_command
+
+    yield sound_command()
     yield from core_commands("qa", OPERATIONS)
     yield from helper_commands("qa", HELPERS)
     if RECOVERY:

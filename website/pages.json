@@ -46,6 +46,7 @@
           ["guide/merge-gate", "检查全过才推进分支", "Move a branch only when every check passes"],
           ["guide/quick-checks", "不开 Unity 查代码和文字", "Check code and text without Unity"],
           ["guide/side-by-side", "把参照和现在并排", "Put a reference and your version side by side"],
+          ["guide/sounds", "检查声音", "Check the sounds"],
           ["guide/tables", "管理配置表", "Manage configuration tables"],
           ["guide/artwork", "更换界面素材", "Replace UI artwork"],
           ["guide/testing", "自动测试游戏", "Test a game automatically"],

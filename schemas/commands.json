@@ -31103,6 +31103,81 @@
     },
     {
       "module": "qa",
+      "action": "sound-check",
+      "usage": "usage: grea qa sound-check [-h] [--sounds PATH] [--trace PATH] [--rules FILE] --output OUT",
+      "description": "Find sounds a person should listen to: ringing, too loud or quiet, clipped, clicking, empty or long files, and in a recording of the game sounds that repeat, overlap or come in a row.",
+      "parameters": [
+        {
+          "name": "sounds",
+          "flags": [
+            "--sounds"
+          ],
+          "dest": "sounds",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "Sound file, or folder searched for sound files; repeatable"
+        },
+        {
+          "name": "trace",
+          "flags": [
+            "--trace"
+          ],
+          "dest": "trace",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Recording of the game: the folder a test Player wrote with GREA_AUDIO_TRACE, one run-N in it, or a clips.jsonl"
+        },
+        {
+          "name": "rules",
+          "flags": [
+            "--rules"
+          ],
+          "dest": "rules",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "grea-sound-rules/1 JSON with the project's own limits, groups such as music and voices, and sounds already accepted. Default: built-in limits that are only examples"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for index.html and sound-check.json"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Give --sounds, --trace or both. Only with both can the check find a ringing sound that is heard all the time.",
+        "WAV files are read directly; other formats need ffmpeg.",
+        "A trace names the clip of an AudioSource. Sounds started with PlayOneShot are missing in it.",
+        "Exit code 0: nothing to listen to. 1: there are findings, or something could not be checked; it is listed. 2 or 3: nothing could be checked."
+      ],
+      "effects": [
+        "Sounds and recordings are only read. index.html plays them from where they are; it holds no copy."
+      ],
+      "nextSteps": [
+        "Open index.html and listen to what it lists, frequent sounds first. Numbers can reject a sound, they cannot approve one.",
+        "Enter a sound you want to keep under accepted in the rules, with the reason."
+      ]
+    },
+    {
+      "module": "qa",
       "action": "steps-check",
       "usage": "usage: grea qa steps-check [-h] --scenarios SCENARIOS [--extension EXTENSION] [--output OUT]",
       "description": "Validate UI step scenarios against the GreaStepRunner rules",

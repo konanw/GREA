@@ -50,6 +50,8 @@ from grea.contracts.style_check import documents as style_check_documents
 outputs.update(style_check_documents())
 from grea.contracts.rename_check import documents as rename_check_documents
 outputs.update(rename_check_documents())
+from grea.contracts.sound_check import documents as sound_check_documents
+outputs.update(sound_check_documents())
 from grea.contracts.qa_report import documents as qa_report_documents
 outputs.update(qa_report_documents())
 from grea.contracts.qa_conclusions import documents as qa_conclusions_documents
