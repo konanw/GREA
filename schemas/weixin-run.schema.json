@@ -1,0 +1,149 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "grea-weixin-run/1",
+  "type": "object",
+  "required": [
+    "contract",
+    "status",
+    "reasons",
+    "contentSha256",
+    "seconds",
+    "likeIphone",
+    "newPlayer",
+    "startSeconds",
+    "framesPerSecond",
+    "memoryBytes",
+    "previousMemoryBytes",
+    "stretch",
+    "screenshots",
+    "issues",
+    "notes"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "contract": {
+      "const": "grea-weixin-run/1"
+    },
+    "status": {
+      "enum": [
+        "passed",
+        "failed"
+      ]
+    },
+    "reasons": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "contentSha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "seconds": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "likeIphone": {
+      "type": "boolean"
+    },
+    "newPlayer": {
+      "type": "boolean"
+    },
+    "startSeconds": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "framesPerSecond": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "memoryBytes": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "previousMemoryBytes": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "stretch": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "screenshots": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "path",
+          "sha256",
+          "dominantShare"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "dominantShare": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      }
+    },
+    "issues": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "kind",
+          "text",
+          "count"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "exception",
+              "engine"
+            ]
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  }
+}

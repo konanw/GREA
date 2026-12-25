@@ -1866,8 +1866,9 @@ Play many battles of a project without Unity and report win rates, durations, ga
 | `release-smoke` | `--build` | `--viewport` `--seconds` `--start-timeout` `--browser-path` `--device` `--adb-path` |
 | `verify-payload-tree` | `expected` `actual` | `--exclude…` `--output` |
 | `weixin-check` | `--package` | `--config` `--data` `--output` |
-| `weixin-export` | `--project` `--output` | `--sdk` `--scene…` `--development` `--reuse-library` `--editor-path` `--timeout` |
+| `weixin-export` | `--project` `--output` | `--sdk` `--scene…` `--development` `--reuse-library` `--editor-path` `--previous` `--timeout` |
 | `weixin-review` | `--package` `--version` `--output` | `--config` `--data` `--answers` `--source…` `--server` |
+| `weixin-run` | `--package` `--output` | `--seconds` `--start-timeout` `--tap…` `--like-iphone` `--new-player` `--previous` `--memory-growth` `--settle` `--cli-path` |
 | `weixin-send` | `--package` `--action` | `--config` `--data` `--version` `--description` `--qr` `--execute` `--also-close…` `--settle` `--cli-path` |
 
 ### `build content-diff`
@@ -2145,7 +2146,7 @@ Make a WeChat mini-game package from a Unity project in one run: build, convert 
 
 **下一步**
 
-- Open minigame/ in the WeChat DevTools. A passed check does not prove that it starts.
+- Start it with grea build weixin-run. A passed check does not prove that it starts.
 - Preview or upload with grea build weixin-send, after the owner agreed.
 
 ### `build weixin-review`
@@ -2165,6 +2166,26 @@ List what WeChat asks for before a mini-game version is submitted for review, lo
 **下一步**
 
 - Fill in answers.json and run it again with --answers and a new --output.
+
+### `build weixin-run`
+
+Start a WeChat mini-game package in the DevTools of this machine and check the start, errors, the picture, its proportions and the engine's memory against an earlier version.
+
+**条件**
+
+- The DevTools are signed in and their service port is on (Settings, Security).
+- GREA_WEIXIN_TEST_APPID: AppID to open the copy with, e.g. a test account; default: the package's own. It is never printed or stored in a result.
+- Exit code 0: it starts, keeps running, reports no error and shows a picture; 1: it does not; 2: the DevTools failed.
+
+**副作用**
+
+- Opens a window of the DevTools with a copy of the package, clears their compile and file caches for all projects, and closes the window again.
+- The game runs for real: it connects to the servers it names. Use a package for a test server.
+- Uploads nothing and makes no preview code.
+
+**下一步**
+
+- Look at the pictures and read console.txt. A phone can still behave differently.
 
 ### `build weixin-send`
 

@@ -19,16 +19,22 @@ from grea.development.release.weixin_package import APP_ID, Package
 from grea.development.unity import VERSION
 from grea.kernel.errors import DevelopmentError, fail
 from grea.kernel.io import load, read, safe, write_json
+from grea.kernel.output_limits import BUILD_FILE_BYTES, digest_file
 
 from . import weixin_patches as patches
 from .weixin_check import APP_ID_VARIABLE, ECMA, check
 from .weixin_recipes import REPOSITORY, SDK_VARIABLE
+from .weixin_recipes import SCRIPTS as OWN_SCRIPTS
 
 TARGETS = TARGET.parent
 SCRIPTS = {
     "Assets/GreaRelease/Weixin/Grea.Release.Weixin.asmdef":
         b'{"name": "Grea.Release.Weixin", "references": ["Wx", "WxEditor"], "includePlatforms": ["Editor"], "autoReferenced": false}\n',
     "Assets/GreaRelease/Weixin/GreaReleaseWeixin.cs": (TARGETS / "GreaReleaseWeixin.cs").read_bytes(),
+    # YooAsset creates its file systems by name. Stripping removes them, and then no asset bundle can be opened.
+    "Assets/GreaRelease/Weixin/link.xml": ('<linker>\n  <assembly fullname="YooAsset" ignoreIfMissing="1">\n' + "".join(
+        f'    <type fullname="YooAsset.{name}FileSystem" preserve="all"/>\n' for name in ("Builtin", "Sandbox", "WebNetwork"))
+        + "  </assembly>\n</linker>\n").encode(),
 }
 GAME, CONVERTED, CDN, REPORT = "minigame", "converted", "cdn", "weixin-export.json"
 MEMORY = 256
@@ -101,8 +107,8 @@ def prepare(project, sdk, editor, scenes=(), development=False):
         fail("WEIXIN_PREREQUISITES", project, f"还缺 {len(lacking)} 样，没有开始构建：" + "".join(f"\n{number}. {text}。" for number, text in enumerate(lacking, 1)))
     color = "linear" if _setting(project, "m_ActiveColorSpace") == "1" else "gamma"
     memory = settings.get("memoryMegabytes", MEMORY)
-    converter = patches.Converter(*recipe, color, SCRIPTS, dict(emscriptenArgs=linker_arguments(memory)))
-    return request, converter, dict(orientation=screen, memoryMegabytes=memory, cdn=settings.get("cdn", ""), development=development), app_id
+    converter = patches.Converter(*recipe, color, SCRIPTS, dict(emscriptenArgs=linker_arguments(memory), defines=settings.get("defines", [])))
+    return request, converter, dict(orientation=screen, memoryMegabytes=memory, cdn=settings.get("cdn", ""), development=development, defines=settings.get("defines", [])), app_id
 
 
 def convert(output, request, settings, timeout):
@@ -142,9 +148,13 @@ def correct(output, converter, unmatched, module, app_id, title):
     for name in recipe.copies:
         path = game / name
         shutil.rmtree(path) if path.is_dir() else path.unlink(missing_ok=True)
-    script = game / "framework.js"
-    text, rows = patches.change(script.read_text(encoding="utf-8"), recipe.script, "framework.js")
-    script.write_bytes(text.encode("utf-8"))
+    script, rows = game / "framework.js", []
+    for path, changes in ((script, recipe.script), (game / "game.js", recipe.start)):
+        text, done = patches.change(path.read_text(encoding="utf-8"), changes, path.name)
+        path.write_bytes(text.encode("utf-8"))
+        rows += done
+    for name, source in OWN_SCRIPTS.items():
+        shutil.copyfile(TARGETS / source, game / name)
     patches.lower(module, script, TARGETS / "WeixinLowerSyntax.js", ECMA)
 
     def project(document):
@@ -173,7 +183,7 @@ def _setting_line(project, name):
     return found[1].strip() if found and found[1].strip() else "Game"
 
 
-def export(project, output, editor, *, sdk=None, scenes=(), development=False, reuse_library=False, timeout=7200, progress=lambda text: None):
+def export(project, output, editor, *, sdk=None, scenes=(), development=False, reuse_library=False, timeout=7200, previous=None, progress=lambda text: None):
     request, converter, settings, app_id = prepare(project, sdk, editor, scenes, development)
     output = safe(output)
     sdk = safe(sdk or os.environ[SDK_VARIABLE])
@@ -198,24 +208,51 @@ def export(project, output, editor, *, sdk=None, scenes=(), development=False, r
         parameters=dict({key: value for key, value in settings.items() if key != "cdn"}, scenes=request["scenes"], hasCdn=bool(settings["cdn"])),
         player=built["artifact"]["contentSha256"], patches=rows,
         converterRules=dict(unmatched=len(unmatched)),
-        package=dict(root=GAME, contentSha256=package.content_sha256, sizes=package.sizes(), files=package.files), remote=remote,
+        package=dict(root=GAME, contentSha256=package.content_sha256, sizes=package.sizes(), files=package.files), remote=remote, generated=generated(output),
         checks=dict(package=checked["verdict"], size=sizes["verdict"], devtools="not_run", phone="not_run"), notes=NOTES)
     Draft202012Validator(EXPORT_DOCUMENT).validate(result)
     write_json(output / REPORT, result)
     problems = [f"{row['id']}：{row['message']}" for row in checked["checks"] if row["state"] in ("failed", "warning", "not_run")]
     problems += [row["message"] for row in sizes["problems"]]
-    return dict({key: value for key, value in result.items() if key not in ("patches", "package")},
+    update = dict(update=new_files(remote, previous)) if previous else {}
+    return dict({key: value for key, value in result.items() if key not in ("patches", "package", "remote")}, **update,
+                remote=dict(files=len(remote), bytes=sum(row["bytes"] for row in remote), folder=str(output / CDN) if remote else None),
                 package={key: value for key, value in result["package"].items() if key != "files"},
                 patches={state: sum(row["state"] == state for row in rows) for state in ("applied", "not_needed")},
                 problems=problems, folder=str(output / GAME), report=str(output / REPORT), check=str(output / "weixin-check.json"), size=sizes["report"])
 
 
+def generated(output):
+    """Files of Assets that contentBuild made again and that are not the ones of the project any more."""
+    before = {row["path"]: row["sha256"] for row in load(read(output / "inputs.json", max_bytes=256 * 1024**2), max_nodes=8_000_000)["files"]}
+    root = output / "workspace"
+    return [name for name, value in before.items() if name.startswith("Assets/")
+            and (not (root / name).is_file() or digest_file(root / name, max_bytes=BUILD_FILE_BYTES) != value)]
+
+
+def new_files(remote, previous):
+    """What has to be uploaded, and what a player who had the earlier version downloads again at most."""
+    earlier = load(read(Path(previous), max_bytes=64 * 1024**2), max_nodes=8_000_000)
+    Draft202012Validator(EXPORT_DOCUMENT).validate(earlier)
+    before = {row["path"]: row["sha256"] for row in earlier["remote"]}
+    # A changed file under its old name would break players who still run the old package.
+    overwritten = [row["path"] for row in remote if before.get(row["path"], row["sha256"]) != row["sha256"]]
+    added = [row for row in remote if row["path"] not in before]
+    return dict(files=[row["path"] for row in added], bytes=sum(row["bytes"] for row in added), total=len(remote), overwritten=overwritten)
+
+
 def _remote(output, cdn):
     """What the game downloads while it runs, laid out as it has to lie below the address in weixin.cdn."""
     source = output / PLAYER / "StreamingAssets"
-    if not source.is_dir() or not any(path.is_file() for path in source.rglob("*")):
+    manifest = load(read(output / "release-manifest.json", max_bytes=256 * 1024**2), max_nodes=8_000_000)
+    roots = [name for name in manifest.get("remote", {}).get("roots", []) if name not in manifest["remote"]["missing"]]
+    has_player_files = source.is_dir() and any(path.is_file() for path in source.rglob("*"))
+    if not has_player_files and not roots:
         return []
     if not cdn:
-        fail("WEIXIN_CDN", source, "构建后 StreamingAssets 里有文件，小游戏要从服务器下载它们。在 Release/release.json 的 weixin.cdn 写下载地址，再做一次。")
-    shutil.copytree(source, output / CDN / "StreamingAssets")
+        fail("WEIXIN_CDN", source, "构建后 StreamingAssets 或 remote 的目录里有文件，小游戏要从服务器下载它们。在 Release/release.json 的 weixin.cdn 写下载地址，再做一次。")
+    if has_player_files:
+        shutil.copytree(source, output / CDN / "StreamingAssets")
+    for name in roots:
+        shutil.copytree(output / "workspace" / name, output / CDN / name, dirs_exist_ok=True)
     return artifact.inventory(output / CDN)

@@ -1,4 +1,4 @@
-# Grea Framework 0.20.2
+# Grea Framework 0.21.0
 
 MIT 自有源码；GREA 的标准 Unity 游戏框架，由原 `com.grea.foundation` 0.3.0、`com.grea.game` 0.15.0、`com.grea.ui.ugui` 0.3.2 与 `com.grea.editor` 0.3.2 合并而成。最低声明 Unity 6000.7。安装时把整个目录作为 embedded package 复制到工程的 `Packages/com.grea.framework`，保留全部 meta。
 
@@ -15,6 +15,11 @@ MIT 自有源码；GREA 的标准 Unity 游戏框架，由原 `com.grea.foundati
 `Grea.UI.UGUI`（界面宿主与模态面板）与 `Grea.Game.UGUI`（窗口导航的 uGUI 实现）职责相邻，合并时各自保留，尚未统一为一套界面层。
 
 ## 更新记录
+
+### 0.21.0
+
+- 新增 `SafeScreen.Area`：界面能放在哪里，单位和原点同 `Screen.safeArea`。Unity 在小游戏里把整个屏幕都当作安全区，这时改向微信要：避开刘海和圆角；竖屏还避开右上角的胶囊按钮，下面再空 6 个逻辑像素。电脑版微信的按钮在标题栏里，不避开。横屏不避开胶囊按钮，右上角不要放按钮。其他平台等于 `Screen.safeArea`。
+- `UIHost` 改用它，自己写的界面也应改用它。
 
 ### 0.20.2
 
@@ -69,6 +74,7 @@ MIT 自有源码；M2 候选基础包。最低声明 Unity 6000.7，当前测试
 | LifetimeScope / OperationStamp | `using (var scope = new LifetimeScope()) { var stamp = scope.Capture("load.1"); }`；每次打开创建新作用域作为代次；关闭先失效/取消，再逆序释放。异步结果在修改状态前调用 `stamp.ThrowIfStale()`。父退出使全部子代次失效。 |
 | Lease | `scope.Own(resource, x => x.Dispose())`；一次释放，多次 Dispose 无副作用；释放后 Value 抛异常；不支持多线程并发归还。 |
 | ServiceScope | `var app = new ServiceScope(serviceA, serviceB); await app.StartAsync(); ... await app.StopAsync();`；构造顺序启动，逆序清理，含初始化失败项。重复 Start/Stop 复用结果；失败作用域不重启，创建新实例。 |
+| SafeScreen | `SafeScreen.Area`；每帧读取并和上次比较，变了就重新摆。像素、左下角为原点。小游戏里向微信要，其他平台等于 `Screen.safeArea`；问不到时当作整个屏幕，只在控制台记一行。 |
 | AssetCatalog | 显式字典 key→Unity 对象；`catalog.Acquire<GameObject>("screen", scope)`；记录每 key 引用计数；找不到、类型错、对象已销毁均抛具体异常。对象本身是借用，不会 Unload/Destroy；句柄只释放引用声明。 |
 | AudioPlayer | `new AudioPlayer(ownerTransform, mixerGroup).Play(clip, scope, loop: true)`；显式宿主，可选 Mixer；句柄退出立即 Stop/清 clip，延迟 Destroy 子对象。无自动池化；非循环播放结束仍需释放句柄；暂停/静音由持有方控制句柄的 AudioSource。 |
 | FileSaveStore | `new FileSaveStore(absoluteTrustedRoot, "player", "qa", true)`；不自动选择 persistentDataPath。QA/玩家命名空间必不同；Read 缺档返回 null。Write 默认最大 1 MiB UTF-8，可由第五个参数 `maxBytes` 另定，带 envelope 版本与 SHA256，Flush→同目录 Move/Replace。**应用每次启动、读存档之前要调用一次 `Recover()`**：上次保存中途被结束会留下 `.pending`，不处理的话存档能读，但之后每次 `Write` 都抛 `IOException`。它提交完整的 `.pending`，隔离损坏的，必要时换回备份；没有完整副本时抛 `InvalidDataException`。网页版写完后由浏览器异步存进 IndexedDB，不需要在网页模板里打开自动同步。<br>实现 `ISharedSaveStore`：`using (store.Lock()) { 读; 写; }` 以存档旁的锁文件跨进程独占，其他持有者最多等待 2 秒，之后抛出 `IOException`，不在未加锁时写入。 |
