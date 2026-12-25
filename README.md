@@ -4,9 +4,9 @@ English | [简体中文](README.zh-CN.md) | [Documentation site](https://konanw.
 
 GREA turns game packages you have the right to use into Unity projects you can keep developing, and provides tools for the development, testing and release work that follows. It is for developers who need to move a game to another engine, rebuild a lost project or take over an old one. Use it from the command line, or as a plugin for Codex or Claude.
 
-![Converted example](docs/images/cocos-shop-unity.png)
+![The original game on the left, the recovered project on the right](docs/images/recovered-home.jpg)
 
-*The Cocos example in this repository, [`examples/cocos-shop`](examples/README.md) (notes in Chinese), converted and rendered in Unity. All artwork is self-made.*
+*Left: the original game. Right: the Unity project recovered from nothing but its package. The buttons on the right show label keys, because code fills in these texts while the game runs, and the code cannot be recovered. [Recover a package](docs/en/topics/recover-a-package.md) has the steps and compares every item. The game is the sample in this repository, with self-made artwork.*
 
 ## Quick start
 
@@ -19,7 +19,7 @@ uv run grea system version
 uv run grea workflow to-project --source examples/cocos-shop --output outputs/shop
 ```
 
-The second `grea` command turns the example into a Unity project that opens: it identifies the source, converts it, starts Unity for the import and checks the result. This takes about half a minute. On success `status` is `ok`, the exit code is 0 and `product.path` is the project folder. Open it in Unity, then open `Assets/Game/Content/Prefabs/Shop/Shop.prefab` to see [this window](docs/images/cocos-shop-unity.png). `outputs/shop/report.md` lists the result of each step and the remaining work (in Chinese).
+The second `grea` command turns the example into a Unity project that opens: it identifies the source, converts it, starts Unity for the import and checks the result. This takes about half a minute. On success `status` is `ok`, the exit code is 0 and `product.path` is the project folder. Open it in Unity, then open `Assets/Game/Content/Prefabs/Shop/Shop.prefab` to see the converted shop window. `outputs/shop/report.md` lists the result of each step and the remaining work (in Chinese).
 
 Continue after an interruption or a failure. Finished steps are not repeated:
 
@@ -44,6 +44,10 @@ GREA also has a framework and tools for making games: windows, saves, tables, ba
 ```sh
 uv run python examples/firefly-ferry/create.py --output outputs/firefly-ferry
 ```
+
+**Changing an existing game** has its own skill, `grea-remake`. It leads from the first decision to the release, and comes with a design standard for interfaces and art. Below is one page designed again by that standard; the first picture is the game as it is now, and no new artwork was made. [Both example pages](examples/remake-design/README.md) come with the filled-in design table (Chinese):
+
+![The market page before and after](examples/remake-design/集市.jpg)
 
 The [tutorial](docs/en/tutorial.md) changes it in nine chapters, from editing a table to updating released content. The sample game is only in the source repository, not in the plugin package. Its sounds are not covered by the MIT license; see [the notes of the sample](examples/firefly-ferry/README.md#素材) (Chinese).
 

@@ -1,6 +1,6 @@
 ---
 name: grea-remake
-description: 二次开发带路。把恢复出的或已有的游戏做成要上线的新版本时，从定目标一路带到上线以后，共九步，每一步说明现在该交什么、用哪条命令、缺什么就不往下走、什么时候必须停下来问用户，并附可以直接填的表格模板。只带路，具体的分析、恢复、开发、测试和发布由对应技能做。Use whenever the user wants a recovered or existing game carried through to a new released version, such as a remake, a sequel-like adaptation or a new platform with its own look and rules, or asks which step comes next, what must be delivered or decided before going on, or how to keep a multi-week adaptation from being redone; not for a single stage or a single change (grea-analyze, grea-recover, grea-develop, grea-test or grea-release).
+description: 二次开发带路。把恢复出的或已有的游戏做成要上线的新版本时，从定目标一路带到上线以后，共九步，每一步说明现在该交什么、用哪条命令、缺什么就不往下走、什么时候必须停下来问用户，并附界面和美术的设计规范、可以直接填的表格模板。只带路，具体的分析、恢复、开发、测试和发布由对应技能做。Use whenever the user wants a recovered or existing game carried through to a new released version, such as a remake, a sequel-like adaptation or a new platform with its own look and rules, or asks which step comes next, what must be delivered or decided before going on, or how to keep a multi-week adaptation from being redone; not for a single stage or a single change (grea-analyze, grea-recover, grea-develop, grea-test or grea-release).
 ---
 
 # GREA · 二次开发
@@ -35,7 +35,7 @@ description: 二次开发带路。把恢复出的或已有的游戏做成要上�
 | [2 列全集](references/二次开发九步.md#2-列全集) | 功能总表、观感基线 | [功能总表](references/功能总表模板.md)、[观感基线](references/观感基线模板.md) | 只有一个来源 |
 | [3 按需恢复](references/二次开发九步.md#3-按需恢复) | 恢复清单和恢复结果 | [功能总表](references/功能总表模板.md)的“恢复清单” | 说不出给谁用 |
 | [4 补规则](references/二次开发九步.md#4-补规则) | 规则清单 | [规则清单](references/规则清单模板.md) | “自定”的没列全、没问过 |
-| [5 出样品](references/二次开发九步.md#5-出样品) | 全部状态的整屏样品 | [页面状态表](references/页面状态表模板.md) | 用户没有点头 |
+| [5 出样品](references/二次开发九步.md#5-出样品) | 全部状态的整屏样品 | [页面设计表](references/页面设计表模板.md)、[页面状态表](references/页面状态表模板.md) | 用户没有点头 |
 | [6 实现](references/二次开发九步.md#6-实现) | 规范、组件、功能 | [页面状态表](references/页面状态表模板.md)的“开工前” | 检查没过 |
 | [7 验收](references/二次开发九步.md#7-验收) | 按玩家走法的验收结果 | [不碰会发生什么](references/不碰会发生什么模板.md) | 清单没给用户看过 |
 | [8 发布](references/二次开发九步.md#8-发布) | 演练记录和发布清单 | [发布和退回清单](references/发布和退回清单模板.md) | 这一次没有单独同意 |
@@ -44,6 +44,14 @@ description: 二次开发带路。把恢复出的或已有的游戏做成要上�
 - 产出放在工程自己的文档目录，例如 `Docs/二次开发/`，跟代码一起提交。状态只写 `已确认`、`待确认`、`不适用`、`not_run`，没做的写 `not_run` 并说明缺什么。
 - 任务进度照[开发计划与进度管理](../grea/references/开发计划与进度管理.md)维护，不在这里另写一份。
 - 目标变了就回到第 1 步改表，再往下看哪些产出作废。几个会话一起做时，先停下受影响的，确认都读到了新的一版再继续。
+
+## 怎样设计才不简陋
+
+出样品以前读[界面与美术设计规范](references/界面与美术设计规范.md)。最要紧的三条：
+
+- **在好底子上改，不从零做。** 先找有授权的成品，再考虑生成和自己画。2D 和 3D 都一样。
+- **每页先定一个主角。** 说不出玩家第一眼看哪里，就先不画。看不见的东西（天赋、符文、点数）也给它造一个实物。
+- **AI 搭舞台，不画界面。** 主角用模型或成品大图，框和按钮用组件，光由引擎打，字由引擎写。
 
 ## 交给哪个技能
 
