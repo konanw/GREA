@@ -149,6 +149,23 @@
               "pattern": "^[0-9]+(\\.[0-9]+)?(KiB|MiB|GiB)$"
             }
           ]
+        },
+        "memoryMegabytes": {
+          "type": "integer",
+          "minimum": 64,
+          "maximum": 1023
+        },
+        "orientation": {
+          "enum": [
+            "portrait",
+            "landscape",
+            "landscapeLeft",
+            "landscapeRight"
+          ]
+        },
+        "cdn": {
+          "type": "string",
+          "pattern": "^https://[^\\s/?#]+(/[^\\s?#]*)?$"
         }
       }
     }

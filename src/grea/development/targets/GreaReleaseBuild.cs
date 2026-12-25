@@ -22,6 +22,8 @@ public static class GreaReleaseBuild
         public string applicationId, version, package, buildGuid;
         public string[] architectures;
         public int buildNumber;
+        // A web Player that a mini-game converter works on afterwards.
+        public string emscriptenArgs;
     }
 
     [Serializable]
@@ -66,6 +68,7 @@ public static class GreaReleaseBuild
                 // Plain files: sizes stay readable and any static server can deliver them.
                 PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled;
                 PlayerSettings.WebGL.nameFilesAsHashes = false;
+                if (!String.IsNullOrEmpty(job.emscriptenArgs)) MiniGame(job);
             }
             else Mobile(job, target, report);
             var result = BuildPipeline.BuildPlayer(new BuildPlayerOptions
@@ -103,6 +106,19 @@ public static class GreaReleaseBuild
         var encoded = Environment.GetEnvironmentVariable("GREA_DEVELOPMENT_RELEASE_JOB_BASE64");
         var path = new System.Text.UTF8Encoding(false,true).GetString(Convert.FromBase64String(encoded));
         return JsonUtility.FromJson<Job>(File.ReadAllText(path));
+    }
+
+    // The converter only sees the finished files, so what it needs has to be set before the build.
+    static void MiniGame(Job job)
+    {
+        PlayerSettings.runInBackground = false;
+        PlayerSettings.WebGL.dataCaching = false;
+        PlayerSettings.WebGL.threadsSupport = false;
+        PlayerSettings.WebGL.wasm2023 = false;
+        PlayerSettings.WebGL.debugSymbolMode = WebGLDebugSymbolMode.External;
+        PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.WebGL, false);
+        PlayerSettings.SetGraphicsAPIs(BuildTarget.WebGL, new[] { UnityEngine.Rendering.GraphicsDeviceType.OpenGLES3 });
+        PlayerSettings.WebGL.emscriptenArgs = job.emscriptenArgs;
     }
 
     // Every change here is made in the project copy only.

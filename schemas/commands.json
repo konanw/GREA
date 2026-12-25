@@ -11552,6 +11552,135 @@
     },
     {
       "module": "build",
+      "action": "weixin-export",
+      "usage": "usage: grea build weixin-export [-h] --project PROJECT --output OUTPUT [--sdk FOLDER] [--scene ASSET] [--development] [--reuse-library] [--editor-path EDITOR_PATH] [--timeout TIMEOUT]",
+      "description": "Make a WeChat mini-game package from a Unity project in one run: build, convert with WeChat's converter, correct it for this Unity, split, measure and check.",
+      "parameters": [
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Unity project; it is copied and never changed"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory; the package is minigame/ in it"
+        },
+        {
+          "name": "sdk",
+          "flags": [
+            "--sdk"
+          ],
+          "dest": "sdk",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "WeChat's Unity converter, downloaded by you; default: GREA_WEIXIN_SDK"
+        },
+        {
+          "name": "scene",
+          "flags": [
+            "--scene"
+          ],
+          "dest": "scene",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "Scene to build, in order; default: Release/release.json, then the enabled scenes of the build settings"
+        },
+        {
+          "name": "development",
+          "flags": [
+            "--development"
+          ],
+          "dest": "development",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Development build, for finding a fault. weixin-check refuses it for release"
+        },
+        {
+          "name": "reuse-library",
+          "flags": [
+            "--reuse-library"
+          ],
+          "dest": "reuse_library",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Start from a copy of the project's Library to save the import time; close the project in Unity first"
+        },
+        {
+          "name": "editor-path",
+          "flags": [
+            "--editor-path"
+          ],
+          "dest": "editor_path",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Unity Editor executable; default: the installed supported version"
+        },
+        {
+          "name": "timeout",
+          "flags": [
+            "--timeout"
+          ],
+          "dest": "timeout",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 7200,
+          "help": "Limit for each of the two Unity runs in seconds"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "The Editor needs its WebGL module. The converter is not part of GREA; only registered versions are accepted, recognised by their content, and GREA's corrections stop when a text is not found exactly once.",
+        "GREA_WEIXIN_APPID holds the AppID. It is written into the package and into nothing else.",
+        "Exit code 0: exported and checked; 1: exported, but weixin-check or a size limit failed; 2: Unity or the converter failed; 3: something is missing or not registered, or a check could not run."
+      ],
+      "inputs": [
+        "Release/release.json, section weixin: orientation, memoryMegabytes, cdn, and the settings of weixin-check."
+      ],
+      "effects": [
+        "Writes only the output directory and starts Unity twice on a copy of the project: once for the web Player, once for the converter.",
+        "Signs in nowhere, uploads nothing and makes no preview code. Files for the project's server are only laid out in cdn/."
+      ],
+      "nextSteps": [
+        "Open minigame/ in the WeChat DevTools. A passed check does not prove that it starts.",
+        "Preview or upload with grea build weixin-send, after the owner agreed."
+      ]
+    },
+    {
+      "module": "build",
       "action": "weixin-review",
       "usage": "usage: grea build weixin-review [-h] --package FOLDER [--config CONFIG] [--data FILE] --version TEXT --output OUTPUT [--answers FILE] [--source FOLDER] [--server FOLDER]",
       "description": "List what WeChat asks for before a mini-game version is submitted for review, look up what can be looked up, and leave the rest to a named person.",
