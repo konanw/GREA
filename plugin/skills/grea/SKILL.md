@@ -31,9 +31,9 @@ GREA 维护来源恢复、工程采用、验证和发布工具；具体业务与
 - 合并 Unity 分支以后，先运行 `grea project merge-check`；几个人一起做时用 `grea project merge-gate`，检查全过才推进分支。
 - 要从 Unity 或团结资源包取出全部素材，用 `grea source export-unity-assets`；要在大量导出文件里找、看和取用，用 `grea asset index-assets`、`search-assets`、`preview-assets`、`take-assets`，见[资源制品与规则检查工具](references/资源制品与规则检查工具.md)。
 - 从合并、打包到整套验收，用 `grea workflow acceptance` 一条命令跑完，断了用 `run-resume` 接着跑，只看没过的。
-- 做 3D 场景、角色或特效时先定画面预算，每次合并跑 `grea project scene-check`，超了当场改。
-- 一段测试里要有几个玩家互相看、互相等：清单用例写 `players`；要一批机器人试玩测试服或量节奏：`grea server players-live`、`players-fast`。
-- 从 Unity 工程出微信小游戏包，用 `grea build weixin-export`。
+- 做 3D 场景、角色或特效时先定画面预算，每次合并跑 `grea project scene-check`，超了当场改；跑起来的开销用 `grea qa progression-suite --scene-budget` 一眼一眼量。
+- 一段测试里要有几个玩家，互相看、互相等、一起打、断线再回来：清单用例写 `players`；要一批机器人试玩测试服或量节奏：`grea server players-live`、`players-fast`。
+- 从 Unity 工程出微信小游戏包，用 `grea build weixin-export`；在本机的开发者工具里看它能不能启动，用 `grea build weixin-run`。
 - 服务端上线以后查玩家、补发、公告、封禁和对账，用部署包里的 `ops.py admin`；想知道真人多久到哪一步、停在哪，用 `grea server calibrate`。
 - 换过声音，或玩家说难听、一直叮叮响：用 `grea qa sound-check` 先挑出要听的。
 - 觉得“不像”却说不清差在哪：用 `grea evidence side-by-side` 把参照和现在的截图或录屏并排，方法见[对照方法](../grea-remake/references/对照方法.md)。
