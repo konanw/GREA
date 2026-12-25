@@ -1849,6 +1849,7 @@ Check C#, Go, Python and other sources against the project's own limits, unwante
 |---|---|---|
 | `build` | `--project` | `--architecture` |
 | `build-local` | `--project` `--package` `--output` | — |
+| `calibrate` | `--data` `--plan` `--output` | `--simulated` |
 | `check` | `--project` | `--package…` |
 | `codec-extract` | `--sources…` `--output` | — |
 | `codec-go` | `--description` `--output` `--package` `--root…` | `--member…` `--prefix` |
@@ -1872,6 +1873,9 @@ Check C#, Go, Python and other sources against the project's own limits, unwante
 | `players-live` | `--project` `--output` | `--package` `--players` `--for` `--drop` `--drop-every` `--set…` `--url` `--provider` `--credential-file` `--group` `--group-every` `--sample-every` `--speed` `--seed` `--server-pid` `--against-url` `--against-credential-file` `--against-server-pid` `--against-project` |
 | `protocol-diff` | `--before` `--after` | — |
 | `protocol-tools` | `--output` | — |
+| `release-init` | `--project` `--package` | `--output` `--game` |
+| `release-pack` | `--project` `--settings` `--version` `--output` | `--architecture` `--pull` |
+| `release-rehearse` | `--old` `--new` `--output` | `--play` `--secrets` `--config` |
 | `rewrite-plan` | `--project` `--spec` `--output` | `--jobs` `--agent` `--model` `--effort` `--timeout-minutes` |
 | `runtime-inspect` | `--compose` `--project-name` `--gateway-port` | — |
 | `server-go-project` | `--output` | `--game` `--module` |
@@ -1879,6 +1883,23 @@ Check C#, Go, Python and other sources against the project's own limits, unwante
 | `toolchain` | — | — |
 | `unity-client` | `--project` | — |
 | `verify-local-run` | `--manifest` `--trace` | — |
+
+### `server calibrate`
+
+Compare how players really get on with the targets and a simulation: how long every stretch takes, and where players stop.
+
+**条件**
+
+- A file with anything but the expected numbers in it is refused.
+- Exit code 0: every stretch is within the limits; 2: something stands out; 3: nothing stands out, but a stretch had too few players to judge.
+
+**副作用**
+
+- Reads and writes local files only.
+
+**下一步**
+
+- Look at the stretches that are named, change the numbers of the game or the targets, and compare a new export after the next release.
 
 ### `server players-compare`
 
@@ -1931,6 +1952,58 @@ Let many players without anybody in front of them play on a running test server:
 **下一步**
 
 - Read report.md: first how many attempts each step took, then how long. Refused requests with large counts are usually a mistake of the behaviour.
+
+### `server release-init`
+
+Write the release settings of a game server: names, databases, ports, limits, retention and stop commands.
+
+**条件**
+
+- The project uses the GREA Go server framework.
+
+**副作用**
+
+- Creates release.json (names, ports, limits, hooks, defaults) and server.json (production configuration). Existing settings are never overwritten.
+
+**下一步**
+
+- Review both files, keep them in version control, then run grea server release-pack.
+
+### `server release-pack`
+
+Build a server release: images and one script that installs, upgrades, rolls back, backs up, restores and resets on a Linux machine with Docker, without root and without network access.
+
+**条件**
+
+- Docker is running; the MySQL and Redis images named in release.json are on this machine, or --pull is given.
+- The package is refused when it would contain a private key, a file called like a secret, or a path of this machine.
+
+**副作用**
+
+- Creates images tagged <game>-server, <game>-mysql and <game>-redis in the local Docker.
+- Uses the network only with --pull. Nothing is sent to a server.
+
+**下一步**
+
+- Rehearse the upgrade with grea server release-rehearse, then copy the .tar to the server and follow README.md in it.
+
+### `server release-rehearse`
+
+Rehearse a server upgrade on this machine: upgrade twice, roll back with and without saves, survive a broken release and a power cut, restore and reset; reports down time and changed tables.
+
+**条件**
+
+- Docker is running and both packages are for the processor of this machine.
+- Exit code 0: every step passed; 2: a step failed; 3: nothing failed, but a step was not run.
+
+**副作用**
+
+- Starts its own containers on a free local port and removes them afterwards. An installed server is not touched.
+- Runs the command of --play.
+
+**下一步**
+
+- Copy the down times and changed tables into the release checklist. Load balancer, public certificate and cron are not rehearsed.
 
 ## qa · Player 实测、调试、输入与性能
 
