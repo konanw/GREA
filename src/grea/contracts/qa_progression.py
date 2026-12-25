@@ -1,5 +1,6 @@
 """Versioned input for a background Player progression suite."""
 
+from .qa_screens import SETTINGS as SCREENS
 from .qa_smoke import closed, manifest
 
 TIME_OF_DAY = r"^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$"
@@ -15,6 +16,9 @@ PLACE = STRING
 RELATIVE = {**STRING, "pattern": r"^(?!/)(?!.*(?:^|/)\.\.?(/|$))[^\x00]+$"}
 CASE_ID = {"type": "string", "pattern": r"^[A-Za-z0-9_-][A-Za-z0-9_.-]*(/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$"}
 ENV_NAME = {"type": "string", "pattern": r"^[A-Za-z_][A-Za-z0-9_]*$"}
+ENVIRONMENT = {"type": "object", "propertyNames": ENV_NAME, "additionalProperties": {"type": "string", "pattern": r"^[^\x00]*$"}}
+PLAYER_ID = {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,31}$", "not": {"enum": ["main", "all", "server"]}}
+ANY_PLAYER = {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,31}$"}
 POSITIVE = {"type": "number", "exclusiveMinimum": 0}
 INTEGER = {"type": "integer"}
 
@@ -102,6 +106,8 @@ MANIFEST = manifest(
         captureWindows=closed([], always={"type": "boolean", "default": False}, perWindow={**INTEGER, "minimum": 1, "maximum": 10, "default": 2}, window=STRING,
                               skip=array(STRING, uniqueItems=True),
                               settleSeconds={"type": "number", "minimum": 0, "maximum": 30, "default": 2}),
+        # How --screens shows every photographed page on several screens; "always" does it without the option.
+        screens=SCREENS,
         failureRules=array(closed(
             ["id", "class", "pattern"],
             id=CASE_ID, pattern=STRING, reason=STRING, cases=array(STRING, uniqueItems=True),
@@ -126,6 +132,18 @@ MANIFEST = manifest(
             "type": "object", "propertyNames": ENV_NAME,
             "additionalProperties": {"type": "string", "pattern": r"^[^\x00]*$"},
         },
+        # Other players in the same scene. Each is a program without a picture that speaks the game's protocol.
+        players=array(closed(["id", "command"], id=PLAYER_ID, command=array(STRING, minItems=1), env=ENVIRONMENT), minItems=1, maxItems=64),
+        seeEachOther={"type": "boolean", "default": True},
+        # What they do together: who has to take part, and to whom it must belong by the rules of the game.
+        targets=array(closed(["target"], target=STRING, by=array(ANY_PLAYER, minItems=1, uniqueItems=True), owners=array(ANY_PLAYER, uniqueItems=True)), minItems=1),
+        # Who loses the connection and comes back: how far each value of its state may differ afterwards, and whether the
+        # others still see it meanwhile.
+        comeBack=closed(["players"], players=array(ANY_PLAYER, minItems=1, uniqueItems=True), withinSeconds={**POSITIVE, "default": 30},
+                        keep={"type": "object", "minProperties": 1, "propertyNames": STRING, "additionalProperties": {"type": "number", "minimum": 0}},
+                        stillSeen={"type": "boolean"}, settleSeconds={"type": "number", "minimum": 0, "default": 2}),
+        # Runs before the server ends and writes what the server decided to {run}/players/server.jsonl.
+        referee=HOOK,
         snapshot=closed([], **{key: {k: v for k, v in rule.items() if k != "default"} for key, rule in SNAPSHOT.items()}),
         expect=EXPECT, ledger=array(LEDGER), tags=array(STRING, uniqueItems=True),
         cold=closed(["scenario"], scenario=PLACE, ledgerUnchanged={"type": "boolean"}, expect=EXPECT),

@@ -15,12 +15,14 @@ import (
 	"sync"
 	"time"
 
+	"github.com/konanw/GREA/tools/server-go/framework/admin"
 	v1 "github.com/konanw/GREA/tools/server-go/framework/api/serverv1"
 	"github.com/konanw/GREA/tools/server-go/framework/cache"
 	"github.com/konanw/GREA/tools/server-go/framework/command"
 	"github.com/konanw/GREA/tools/server-go/framework/config"
 	"github.com/konanw/GREA/tools/server-go/framework/host"
 	"github.com/konanw/GREA/tools/server-go/framework/kernel"
+	"github.com/konanw/GREA/tools/server-go/framework/ledger"
 	"github.com/konanw/GREA/tools/server-go/framework/rpc"
 	"github.com/konanw/GREA/tools/server-go/framework/services/billing"
 	"github.com/konanw/GREA/tools/server-go/framework/services/chat"
@@ -152,7 +154,7 @@ func (r *Resources) DB(o kernel.Owner) (*store.DB, error) {
 
 // OwnerSets lists the migrations of every owner.
 func (g Game[S]) OwnerSets() map[kernel.Owner][]store.Set {
-	gameSets := append([]store.Set{command.Migrations(), store.OutboxMigrations("grea.game.outbox")}, g.Migrations...)
+	gameSets := append([]store.Set{command.Migrations(), store.OutboxMigrations("grea.game.outbox"), admin.Migrations()}, g.Migrations...)
 	sets := map[kernel.Owner][]store.Set{
 		kernel.LoginData:   {login.Migrations()},
 		kernel.WorldData:   {world.Migrations()},
@@ -333,6 +335,12 @@ func (c *component[S]) Start(ctx context.Context, env *host.Env, server *rpc.Ser
 		env.Every(ctx, "game.outbox.prune", time.Hour, func(ctx context.Context) error {
 			return store.PruneDelivered(ctx, db, env.Clock.Now().Add(-24*time.Hour))
 		})
+		if keep := cfg.Storage.Ledger.RetainFor.D(); keep > 0 {
+			env.Every(ctx, "game.ledger.prune", time.Hour, func(ctx context.Context) error {
+				_, err := ledger.Prune(ctx, db, cfg.Game, cfg.Realm, env.Clock.Now().Add(-keep))
+				return err
+			})
+		}
 	case kernel.Billing:
 		db, _ := c.res.DB(kernel.BillingData)
 		factories := billing.Builtin()

@@ -95,15 +95,15 @@ def environment():
     return dict(os.environ, PYTHONPATH=str(Path(package_file).parent.parent), PYTHONUTF8="1", PYTHONIOENCODING="utf-8")
 
 
-def execute(argv, directory, lock=None, stopping=lambda: False, launched=lambda pid: None):
+def execute(argv, directory, locks=(), stopping=lambda: False, launched=lambda pid: None):
     """Run one public command and return its receipt. When the run is stopped, the command may clean up first.
 
-    The child inherits the run's lock, so a step that outlives a killed flow still keeps a second run away. Windows
-    cannot pass the lock on; there the child's job ends it together with the flow.
+    The child inherits the run's locks, so a step that outlives a killed flow still keeps a second run away. Windows
+    cannot pass a lock on; there the child's job ends it together with the flow.
     """
     with (directory / "receipt.json").open("xb") as out, (directory / "stderr.log").open("xb") as err:
         child = processes.Child([sys.executable, "-m", "grea.cli", *argv], directory, environment(), out, err,
-                                () if lock is None else (lock,))
+                                locks)
         try:
             launched(child.pid)
             while (code := child.wait(0.5)) is None:
@@ -145,7 +145,7 @@ class Flow:
         self.root, self.document, self.steps = root, document, steps
         self.request, self.source = document["request"], document["source"]
         self.state = self.stored()
-        self.lock, self.session, self.stop_signal = None, None, False
+        self.locks, self.session, self.stop_signal = (), None, False
 
     # -- persistence ---------------------------------------------------------------------------------------------
 
@@ -200,7 +200,7 @@ class Flow:
                         fail("FLOW_RUNNING", self.root, "这个流程正在运行，或上次启动的步骤还没有退出。"
                              "用 run-status 查看，用 run-stop 停止。")
                     time.sleep(0.1)
-            self.lock = stream.fileno()
+            self.locks = (stream.fileno(),)
             settings, self.state = self.state["settings"], self.stored()
             self.state["settings"].update(settings)
             self.session = self.state["session"] = dict(
@@ -212,7 +212,7 @@ class Flow:
             finally:
                 self.session["endedUtc"] = now()
                 self.save()
-                self.lock = None
+                self.locks = ()
 
     def stopping(self):
         """A signal to this process, or a request that names this very run; an older request no longer counts."""
@@ -267,9 +267,16 @@ class Flow:
         if start is not None and start not in [step.id for step in self.steps]:
             fail("FLOW_STEP", start, "步骤名应为：" + "、".join(step.id for step in self.steps))
 
+    def turn(self):
+        """What a flow holds besides its own directory while its steps run."""
+        return contextlib.nullcontext()
+
+    def text(self, result):
+        return markdown(result)
+
     def run(self, *, stop_after=None, start=None, token=None, detached=False):
         self.known_step(start)
-        with self.locked(token, detached):
+        with self.locked(token, detached), self.turn():
             fresh = False
             for number, step in enumerate(self.steps, 2):  # Step 1 is the identification that created the run.
                 fresh = fresh or step.id == start or not self.reusable(step)
@@ -336,7 +343,7 @@ class Flow:
             announce(f"[{number}/{len(self.steps) + 1}] {step.id}：开始" + (f"（第 {row['attempts']} 次）" if row["attempts"] > 1 else ""))
             started = time.monotonic()
             try:
-                receipt = execute(argv, directory, self.lock, self.stopping, lambda pid: self.launched(row, pid))
+                receipt = self.launch(argv, directory, row)
             except (KeyboardInterrupt, Stopped) as error:
                 if self.session["detached"] and os.name != "nt":  # A background run owns its whole process group.
                     processes.end_all([(pid, processes.started(pid)) for pid in processes.group(os.getpgrp())
@@ -352,6 +359,9 @@ class Flow:
             if not (retry and remaining):
                 break
         return row["status"]
+
+    def launch(self, argv, directory, row):
+        return execute(argv, directory, self.locks, self.stopping, lambda pid: self.launched(row, pid))
 
     def launched(self, row, pid):
         """Remember the step's process: it can outlive a run that was killed."""
@@ -405,7 +415,7 @@ class Flow:
     def publish(self, result):
         Draft202012Validator(DOCUMENT).validate(result)
         self.write("report.json", encoded(result))
-        self.write("report.md", markdown(result).encode())
+        self.write("report.md", self.text(result).encode())
         return result, EXIT[result["status"]]
 
 

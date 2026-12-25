@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "grea-progress/1",
+  "description": "One line of an export; the first is the head.",
+  "anyOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract",
+        "step",
+        "idleMinutes",
+        "players",
+        "skipped"
+      ],
+      "properties": {
+        "contract": {
+          "const": "grea-progress/1"
+        },
+        "step": {
+          "type": "string",
+          "minLength": 1
+        },
+        "idleMinutes": {
+          "type": "number",
+          "minimum": 0
+        },
+        "players": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "skipped": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "steps",
+        "played",
+        "elapsed",
+        "quiet"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{16}$"
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "step",
+              "played",
+              "elapsed"
+            ],
+            "properties": {
+              "step": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "played": {
+                "type": "number",
+                "minimum": 0
+              },
+              "elapsed": {
+                "type": "number",
+                "minimum": 0
+              }
+            }
+          }
+        },
+        "played": {
+          "type": "number",
+          "minimum": 0
+        },
+        "elapsed": {
+          "type": "number",
+          "minimum": 0
+        },
+        "quiet": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    }
+  ]
+}

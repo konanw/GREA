@@ -61,6 +61,11 @@ func Migrations() store.Set {
  created_ms BIGINT NOT NULL,
  PRIMARY KEY (game_id, realm_id, player_id, operation_id, seq)
 ){table}`, `CREATE INDEX grea_ledger_revision ON grea_ledger (game_id, realm_id, player_id, revision)`}},
+		// The defaults let the previous release of a server keep writing after a rollback.
+		{Version: 4, Name: "ledger reason", Statements: []string{`ALTER TABLE grea_ledger ADD COLUMN reason VARCHAR(128) NOT NULL DEFAULT ''`}},
+		{Version: 5, Name: "ledger detail", Statements: []string{`ALTER TABLE grea_ledger ADD COLUMN detail VARCHAR(160) NOT NULL DEFAULT ''`}},
+		{Version: 6, Name: "ledger balance", Statements: []string{`ALTER TABLE grea_ledger ADD COLUMN balance BIGINT NULL`}},
+		{Version: 7, Name: "ledger age", Statements: []string{`CREATE INDEX grea_ledger_age ON grea_ledger (game_id, realm_id, created_ms)`}},
 	}}
 }
 
@@ -90,6 +95,11 @@ type Call struct {
 	// which never move ownership forward).
 	RouteEpoch uint64
 	System     bool
+	// Detail is kept with the ledger entries that name none of their own.
+	Detail string
+	// OnResult runs at the end of the command's transaction with its outcome,
+	// also for a refusal and a replay. An error undoes the command.
+	OnResult func(ctx context.Context, tx *store.Tx, r *v1.CommandResult) error
 }
 
 type aggregate struct {
@@ -147,7 +157,10 @@ func (p *Pipeline[S]) Execute(ctx context.Context, call Call, cmd *v1.Command) (
 
 	var prepared any
 	if prep, ok := any(m).(Preparer); ok && prep.Prepares(cmd.Kind) {
-		replayed, err := p.replayOnly(ctx, call, cmd.OperationId, fingerprint)
+		var replayed *v1.CommandResult
+		if call.OnResult == nil { // it needs the transaction, which finds the receipt itself
+			replayed, err = p.replayOnly(ctx, call, cmd.OperationId, fingerprint)
+		}
 		if err != nil || replayed != nil {
 			if replayed != nil {
 				// Return the view through the normal path below.
@@ -166,7 +179,7 @@ func (p *Pipeline[S]) Execute(ctx context.Context, call Call, cmd *v1.Command) (
 	var haveState bool
 	var view string
 	var reply proto.Message
-	err = p.DB.Transact(ctx, p.Clock, func(tx *store.Tx) error {
+	work := func(tx *store.Tx) error {
 		result, view, haveState, reply = nil, "", false, nil
 		ref := call.Player
 		agg, err := lockAggregate(ctx, tx, ref)
@@ -228,6 +241,7 @@ func (p *Pipeline[S]) Execute(ctx context.Context, call Call, cmd *v1.Command) (
 			finalState, view, haveState = state, "", agg.exists
 			return nil
 		}
+		book := openBook(m, state, agg.exists)
 		next, decision, err := m.Apply(mctx, state, Input{OperationID: cmd.OperationId, Kind: cmd.Kind, Payload: payload, Revision: agg.revision})
 		if err != nil {
 			return err
@@ -262,7 +276,7 @@ func (p *Pipeline[S]) Execute(ctx context.Context, call Call, cmd *v1.Command) (
 			if err := saveAggregate(ctx, tx, ref, agg, account, revision, epoch, schema, m.ConfigVersion(), raw); err != nil {
 				return err
 			}
-			if err := appendLedger(ctx, tx, ref, cmd.OperationId, revision, decision.Ledger); err != nil {
+			if err := appendLedger(ctx, tx, ref, cmd.OperationId, revision, cmd.Kind, call.Detail, book.settle(next, decision.Ledger)); err != nil {
 				return err
 			}
 			for i := range decision.Events {
@@ -293,6 +307,12 @@ func (p *Pipeline[S]) Execute(ctx context.Context, call Call, cmd *v1.Command) (
 			return pruneReceipts(ctx, tx, ref, p.Retention)
 		}
 		return nil
+	}
+	err = p.DB.Transact(ctx, p.Clock, func(tx *store.Tx) error {
+		if err := work(tx); err != nil || call.OnResult == nil {
+			return err
+		}
+		return call.OnResult(ctx, tx, result)
 	})
 	if err != nil {
 		if errors.Is(err, store.ErrCommitUnknown) {
@@ -521,19 +541,6 @@ func saveReceipt(ctx context.Context, tx *store.Tx, ref *v1.PlayerRef, op, finge
  VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`, ref.GameId, ref.RealmId, ref.PlayerId, op, fingerprint, res.Code,
 		b(res.Outcome == v1.Outcome_OUTCOME_COMMITTED), msg, res.Revision, b(free), raw, tx.NowMs())
 	return err
-}
-
-func appendLedger(ctx context.Context, tx *store.Tx, ref *v1.PlayerRef, op string, revision uint64, entries []LedgerEntry) error {
-	for i, e := range entries {
-		if !kernel.ValidKey(e.Kind, 64) || !kernel.ValidKey(e.ID, 128) || e.Delta == 0 {
-			return kernel.Internal("invalid ledger entry")
-		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO grea_ledger(game_id, realm_id, player_id, operation_id, seq, asset_kind, asset_id, delta, revision, created_ms)
- VALUES(?,?,?,?,?,?,?,?,?,?)`, ref.GameId, ref.RealmId, ref.PlayerId, op, i, e.Kind, e.ID, e.Delta, revision, tx.NowMs()); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 // pruneReceipts deletes receipts that are both older than RetainFor and not

@@ -5,6 +5,8 @@
 // with an explicit reason.
 //
 // A scenario holds steps or cases, an "autoplay" policy (GreaStepAutoplay.cs) or a "walk" (GreaStepWalk.cs).
+// GreaStepScreens.cs shows a photographed page on several screens, GreaStepPlayers.cs meets other players,
+// GreaSceneMeter.cs measures what a 3D scene costs.
 //
 // Exit codes: 0 all steps passed, 2 invalid scenario or setup, 3 a step could not be applied before its timeout,
 // 4 an assertion failed. Every line starts with "GREA-STEPS <utc> <id> <phase>".
@@ -144,6 +146,19 @@ namespace GreaDevelopment.Steps
 
         /// <summary>Every place the game's own tables say an item comes from, with the buttons that lead there.</summary>
         public virtual IEnumerable<GreaWalkSource> WalkSources() => null;
+
+        // ---------- several players (GreaStepPlayers.cs) ----------
+
+        /// <summary>The name under which the other players see this one. Return null until this player is in the game.</summary>
+        public virtual string PlayerName() => null;
+
+        /// <summary>The names of the other players the game shows here now. Return null when this project part does not know;
+        /// an empty list means that nobody is in sight.</summary>
+        public virtual IEnumerable<string> SeenPlayers() => null;
+
+        /// <summary>What has to be as it was when this player comes back after losing its connection, as the game shows it now:
+        /// for example x, y and health. Return null when this project part does not know.</summary>
+        public virtual IEnumerable<KeyValuePair<string, double>> PlayerState() => null;
     }
 
     public sealed class GreaStepScenario
@@ -192,6 +207,10 @@ namespace GreaDevelopment.Steps
         public string Planned;
         /// <summary>What the simulated platform answers from this step on, as JSON, or null.</summary>
         public string Platform;
+        /// <summary>What another player must have done before this step, or null.</summary>
+        public GreaPlayerWait WaitPlayer;
+        /// <summary>What the other players are told when this step has passed, or null.</summary>
+        public string Tell;
         public IDictionary<string, object> Raw;
 
         public bool IsClick => !string.IsNullOrEmpty(Click);
@@ -232,7 +251,7 @@ namespace GreaDevelopment.Steps
             "inputText", "waitClickRoot", "waitClick", "waitClickDelay", "waitClickPriority", "dismissWaitClickRoot",
             "wait", "timeout", "assertSeconds", "waitForText", "captureViewport", "stripRichText", "text",
             "absentText", "textPath", "textTarget", "visible", "hidden", "active", "subtree", "toggle", "toggleOn",
-            "slider", "sliderValue", "platform",
+            "slider", "sliderValue", "platform", "waitPlayer", "tell",
         };
 
         static readonly List<GreaStepExtension> extensions = new List<GreaStepExtension>();
@@ -297,6 +316,7 @@ namespace GreaDevelopment.Steps
             instance = host.AddComponent<GreaStepRunner>();
             instance.pointer = host.AddComponent<GreaStepPointer>();
             instance.scenario = plan;
+            Application.quitting += () => WriteOwn("left");
         }
 
         // ---------- simulated platform ----------
@@ -492,6 +512,7 @@ namespace GreaDevelopment.Steps
                 Subtree = Str(raw, "subtree"),
                 Toggle = Str(raw, "toggle"), ToggleOn = Bool(raw, "toggleOn"),
                 Planned = Plan(raw), Platform = PlatformSection(raw, where),
+                WaitPlayer = ParsePlayerWait(raw, where), Tell = Str(raw, "tell"),
                 Slider = Str(raw, "slider"), SliderValue = Num(raw, "sliderValue", 0f), HasSlider = raw.ContainsKey("slider"),
             };
             if (raw.TryGetValue("clickOffset", out var offset))
@@ -556,6 +577,7 @@ namespace GreaDevelopment.Steps
         void Update()
         {
             pointer.BeginFrame();
+            Meet();
             var system = EventSystem.current;
             var current = system == null ? null : system.currentInputModule != null ? system.currentInputModule :
                 system.GetComponent<BaseInputModule>();
@@ -753,6 +775,13 @@ namespace GreaDevelopment.Steps
                         yield break;
                     }
                 }
+                if (step.CaptureViewport)
+                {
+                    yield return MeasureScene(i, step);
+                    yield return CaptureScreens(i, step);
+                }
+                if (step.Tell != null)
+                    Tell(step.Tell);
                 Log($"step={i} root={step.Root} label={step.Label}");
                 LogPlatform();
             }
@@ -817,6 +846,15 @@ namespace GreaDevelopment.Steps
                 new GreaStep { Label = "waiting for " + step.Root, SampleClickArea = true, Root = step.WaitClickRoot };
             while (!applied && Time.realtimeSinceStartup < deadline)
             {
+                var awaited = Awaited(step.WaitPlayer, out var isLost);
+                if (awaited != null)
+                {
+                    blocked = awaited;
+                    if (isLost)
+                        break;
+                    yield return new WaitForSecondsRealtime(0.1f);
+                    continue;
+                }
                 var root = Root(step.Root);
                 var choiceRoot = choiceStep != null && (root == null || IsClick(step)) ? Root(step.WaitClickRoot) : null;
                 if (step.DismissWaitClickRoot && choiceRoot != null)
@@ -1557,6 +1595,8 @@ namespace GreaDevelopment.Steps
                     yield return new WaitForSecondsRealtime(0.1f);
             }
             yield return CapturePlanned(index, step.Root);
+            if (Root(step.Root) != null)
+                yield return CaptureScreens(index, step);
             Log($"step={index} root={step.Root} label={step.Label}");
             // The next step looks at least once, so it reports its own reason when the window never came.
             next(Mathf.Max(deadline + Time.realtimeSinceStartup - seen, Time.realtimeSinceStartup + 0.1f));
@@ -1647,7 +1687,7 @@ namespace GreaDevelopment.Steps
 
         // A batch-mode Player never reaches end of frame, so ScreenCapture has no frame. When the GREA viewport runtime
         // (qa viewport-stage) is active, render its cameras into the emulated viewport and read that texture instead.
-        static Texture2D ViewportCapture()
+        internal static Texture2D ViewportCapture()
         {
             var screen = FindType("GreaDevelopment.Tools.GreaViewportScreen");
             var viewport = FindType("GreaDevelopment.Tools.GreaDevelopmentViewport");
@@ -1665,7 +1705,7 @@ namespace GreaDevelopment.Steps
             AppDomain.CurrentDomain.GetAssemblies().Select(assembly => assembly.GetType(name, false)).FirstOrDefault(type => type != null);
 
         // Built-in modules a project may disable are bound by name, so the runtime compiles without them.
-        static MethodInfo Optional(string type, string method, Type[] parameters) =>
+        internal static MethodInfo Optional(string type, string method, Type[] parameters) =>
             Type.GetType(type)?.GetMethod(method, BindingFlags.Public | BindingFlags.Static, null, parameters, null);
 
         void Describe(GameObject root)

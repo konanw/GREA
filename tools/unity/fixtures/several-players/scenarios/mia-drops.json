@@ -1,0 +1,37 @@
+{
+  "id": "mia-drops",
+  "phase": "play",
+  "startupWait": 60,
+  "steps": [
+    {
+      "root": "Meadow",
+      "click": "Enter",
+      "observe": "Meadow/People"
+    },
+    {
+      "root": "Meadow",
+      "waitPlayer": {
+        "player": "all",
+        "sees": "main"
+      },
+      "click": "Push"
+    },
+    {
+      "root": "Meadow",
+      "click": "Drop",
+      "wait": 1.5
+    },
+    {
+      "root": "Meadow",
+      "click": "Return",
+      "wait": 1.2
+    },
+    {
+      "root": "Meadow",
+      "text": [
+        "石头推开了，归 Cleo"
+      ],
+      "captureViewport": true
+    }
+  ]
+}

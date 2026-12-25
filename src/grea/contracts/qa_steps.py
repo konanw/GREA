@@ -20,8 +20,10 @@ AUTOPLAY_KEYS = ("tickSeconds", "stallSeconds", "startupStallSeconds", "timeoutS
 RULE_KEYS = ("id", "when", "do", "capture", "captureAfter", "captureEach", "holdFor", "once", "progress", "cooldown",
              "waitAfter", "max", "note")
 FLOW_KEYS = ("id", "kind", "until", "maxSeconds", "note")
-CONDITION_KEYS = ("root", "notRoot", "check", "args", "text", "absentText", "visible", "hidden", "active", "subtree",
+CONDITION_KEYS = ("root", "notRoot", "check", "args", "waitPlayer", "text", "absentText", "visible", "hidden", "active", "subtree",
                   "textPath", "textTarget")
+CONDITION_CHECKS = CONDITION_KEYS[5:]    # these look at the root
+WAIT_PLAYER_KEYS = ("player", "did", "sees", "times")
 WALK_KEYS = ("way", "begin", "until", "seconds", "stuckSeconds", "tickSeconds", "lookSeconds", "leave", "sources", "messages",
              "limits", "note")
 WALK_WAYS = ("idle", "guide", "dots", "sources")
@@ -36,7 +38,7 @@ STEP_KEYS = (
     "inputText", "waitClickRoot", "waitClick", "waitClickDelay", "waitClickPriority", "dismissWaitClickRoot",
     "wait", "timeout", "assertSeconds", "waitForText", "captureViewport", "stripRichText", "text",
     "absentText", "textPath", "textTarget", "visible", "hidden", "active", "subtree", "toggle", "toggleOn",
-    "slider", "sliderValue", "platform",
+    "slider", "sliderValue", "platform", "waitPlayer", "tell",
 )
 # The simulated platform SDK of com.grea.framework (SimulatedPlatform.cs); a test keeps these equal to it.
 PLATFORM_OPERATIONS = (
@@ -96,6 +98,12 @@ STEP_TYPES = {
     "visible": _NAMES, "hidden": _NAMES, "active": _NAMES, "subtree": _NAME,
     "toggle": _NAME, "toggleOn": _FLAG, "slider": _NAME, "sliderValue": {"type": "number", "minimum": 0, "maximum": 1},
     "platform": {"$ref": "#/$defs/platform"},
+    # What another player of the scene has done or sees before this step begins, and what the others are told after it.
+    "waitPlayer": {"type": "object", "additionalProperties": False, "required": ["player"],
+                   "properties": {"player": {**_NAME, "not": {"const": "main"}}, "did": _NAME, "sees": _NAME,
+                                  "times": {"type": "integer", "minimum": 1, "maximum": 10000}},
+                   "oneOf": [{"required": ["did"]}, {"required": ["sees"], "not": {"required": ["times"]}}]},
+    "tell": _NAME,
 }
 
 assert tuple(STEP_TYPES) == STEP_KEYS
@@ -107,9 +115,10 @@ _ROOTS = {"oneOf": [_NAME, {**_NAMES, "minItems": 1}]}
 CONDITION = {
     "type": "object",
     "properties": {"root": _ROOTS, "notRoot": _ROOTS, "check": _NAME, "args": {"type": "object"},
-                   **{key: STEP_TYPES[key] for key in CONDITION_KEYS[4:]}},
+                   "waitPlayer": STEP_TYPES["waitPlayer"],
+                   **{key: STEP_TYPES[key] for key in CONDITION_CHECKS}},
     "additionalProperties": False,
-    "anyOf": [{"required": ["root"]}, {"required": ["notRoot"]}, {"required": ["check"]}],
+    "anyOf": [{"required": ["root"]}, {"required": ["notRoot"]}, {"required": ["check"]}, {"required": ["waitPlayer"]}],
 }
 AUTOPLAY = {
     "type": "object",

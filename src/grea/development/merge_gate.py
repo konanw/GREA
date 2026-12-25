@@ -95,8 +95,17 @@ def _end(process):
         signal_group(process.pid, signal.SIGKILL)
 
 
-def run_check(row, tree, logs):
-    """One check: its exit code, and what it had to say or must not say."""
+def _environment():
+    """The caller's environment. Python itself adds LC_CTYPE for its children when there is no locale (PEP 538), and a
+    shell script may read non-ASCII text differently because of it: the check would not run as it does by hand."""
+    given = dict(os.environ)
+    if given.get("LC_CTYPE") in ("C.UTF-8", "C.utf8", "UTF-8") and not given.get("LC_ALL") and given.get("LANG", "") in ("", "C", "POSIX"):
+        del given["LC_CTYPE"]
+    return given
+
+
+def run_check(row, tree, logs, started=lambda pid: None):
+    """One check: its exit code, and what it had to say or must not say. ``started`` is told the process, which leads its own group."""
     folder, log = tree / row.get("folder", "."), logs / f"{row['id']}.log"
     began, limit = time.monotonic(), row.get("timeoutSeconds", 900)
     result, reasons = dict(id=row["id"], log=str(log)), []
@@ -105,8 +114,10 @@ def run_check(row, tree, logs):
         program = str(local) if "/" in row["command"][0] and local.is_file() else shutil.which(row["command"][0]) or row["command"][0]
         with log.open("wb") as stream:
             process = subprocess.Popen([program, *row["command"][1:]], cwd=folder, stdin=subprocess.DEVNULL, stdout=stream,
-                                       stderr=subprocess.STDOUT, start_new_session=os.name != "nt")
+                                       stderr=subprocess.STDOUT, start_new_session=os.name != "nt",
+                                       env={**_environment(), **row.get("env", {})})
             try:
+                started(process.pid)
                 result["exitCode"] = process.wait(limit)
                 if process.returncode:
                     reasons.append(f"exit code {process.returncode}")
@@ -131,16 +142,18 @@ def run_check(row, tree, logs):
     return result
 
 
-def _clean(tree):
-    return git(tree, "status", "--porcelain", "--untracked-files=normal").splitlines()
+def changed_files(tree):
+    """Files that differ from the commit, and new ones that Git does not ignore."""
+    rows = git(tree, "diff", "--name-only", "--no-renames", "-z", "HEAD") + "\0" + git(tree, "ls-files", "--others", "--exclude-standard", "-z")
+    return sorted({row for row in rows.split("\0") if row})
 
 
 def gate(project, config, output, *, commit=None, source=None, message=None, advance=False):
     tree = Path(git(safe(project), "rev-parse", "--show-toplevel")).resolve()
     settings = configuration(config)
     before = _branch(tree, settings["branch"])
-    if dirty := _clean(tree):
-        fail("MERGE_GATE_DIRTY", str(tree), f"Commit or remove these first: {', '.join(row[3:] for row in dirty[:8])}")
+    if dirty := changed_files(tree):
+        fail("MERGE_GATE_DIRTY", str(tree), f"Commit or remove these first: {', '.join(dirty[:8])}")
     if commit and not message:
         fail("CLI_USAGE", "--message", "Say in the merge commit what was taken")
     out = new_output(output, [tree])
@@ -158,9 +171,8 @@ def gate(project, config, output, *, commit=None, source=None, message=None, adv
     logs.mkdir()
     with ThreadPoolExecutor(settings.get("parallel", 4)) as pool:
         rows = list(pool.map(lambda row: run_check(row, tree, logs), settings["checks"]))
-    if (changed := _clean(tree)) or git(tree, "rev-parse", "HEAD") != head:
-        names = [row[3:] for row in changed[:20]]
-        rows.append(dict(id="working-tree", passed=False, seconds=0, reasons=["a check changed the working tree"], lastLines=names))
+    if (changed := changed_files(tree)) or git(tree, "rev-parse", "HEAD") != head:
+        rows.append(dict(id="working-tree", passed=False, seconds=0, reasons=["a check changed the working tree"], lastLines=changed[:20]))
     failed = [row for row in rows if not row["passed"]]
     result.update(status="failed" if failed else "ok", commits=int(git(tree, "rev-list", "--count", f"{before}..{head}")),
                   passed=[row["id"] for row in rows if row["passed"]], failed=failed, seconds={row["id"]: row["seconds"] for row in rows})

@@ -10,7 +10,7 @@ require (
 	github.com/gofrs/flock v0.13.2
 	github.com/google/uuid v1.6.0
 	github.com/gorilla/websocket v1.5.3
-	github.com/konanw/GREA/tools/server-go/framework v0.2.1
+	github.com/konanw/GREA/tools/server-go/framework v0.3.0
 	github.com/mattn/go-isatty v0.0.24
 	github.com/ncruces/go-strftime v1.1.0
 	github.com/redis/go-redis/v9 v9.23.0

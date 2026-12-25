@@ -104,6 +104,20 @@ if scene.get("hang") or (scene.get("retry") and Path.cwd().name == "attempt-1"):
     signal.signal(signal.SIGTERM, signal.SIG_IGN)
     time.sleep(90)
 time.sleep(scene.get("sleep", 0))
+if "meets" in scene:
+    # As GreaStepPlayers.cs does: this player, then what the others wrote.
+    meeting = Path(os.environ["GREA_PLAYERS"])
+    with (meeting / "main.jsonl").open("a") as own:
+        for row in scene["meets"]:
+            if "wait" in row:
+                other, deadline = meeting / (row["wait"] + ".jsonl"), time.monotonic() + 10
+                while time.monotonic() < deadline and not (other.exists() and any(word in other.read_text() for word in ('"did"', '"gone"'))):
+                    time.sleep(0.02)
+            else:
+                own.write(json.dumps(dict(at=time.time(), **row)) + "\n")
+                own.flush()
+elif "GREA_PLAYERS" in os.environ or "GREA_PLAYER" in os.environ:
+    sys.exit("a scene with one player was told of others")
 if "failTimes" in scene:
     # Fail the first N launches of this scene, whichever run directory they use.
     counter = Path(str(scene_path) + ".count")
@@ -160,6 +174,12 @@ for index, step in enumerate(scene.get("steps", ())):
         picture.parent.mkdir(parents=True, exist_ok=True)
         picture.write_bytes(bytes.fromhex(os.environ["SUITE_PNG"]))
         lines.append(f"GREA-STEPS now {scene['id']} main capture step={index} size=2x2 path={picture}")
+        for shape in json.loads(Path(os.environ["GREA_STEPS_SCREENS"]).read_bytes())["shapes"] if "GREA_STEPS_SCREENS" in os.environ else ():
+            size, page = [shape["width"], shape["height"]], step.get("observe") or step["root"]
+            with Path(os.environ["GREA_PROGRESSION_RUN"], "screens.jsonl").open("a") as stream:
+                stream.write(json.dumps(dict(contract="grea-screens/1", scenario=scene["id"], step=index, page=page, label="", screen=shape["id"],
+                    size=size, picture=str(picture), plates=[], texts=[], buttons=[dict(node="/" + page + "/Tiny", text="", area=[9, 9, 29, 29],
+                    seen=[9, 9, 29, 29], hit=9, tries=9, over=None)])) + "\n")
 logging.write_text("".join(line + "\n" for line in lines) + "scene done\n")
 trace("end")
 sys.exit(scene.get("exit", 0))
@@ -1053,6 +1073,23 @@ def test_capture_windows_photographs_the_selected_cases_and_indexes_them(suite, 
 
 
 @requires_posix_processes
+def test_screens_judges_every_window_on_every_screen_without_touching_the_verdict(suite, tmp_path):
+    manifest, scene, case, execute, _, write = suite
+    picture = tmp_path / "small.png"
+    Image.new("RGB", (64, 96)).save(picture)
+    manifest["runner"]["env"].update(SUITE_PNG=picture.read_bytes().hex(), GREA_VIEWPORT="1x1")
+    manifest["runner"]["screens"] = {"shapes": [dict(id="small", width=64, height=96)], "pages": ["shop", "mail"], "limits": {"buttonPixels": 400}}
+    case("shop", scenario=scene("shop", id="shop", steps=[{"root": "main", "click": "@Shop", "observe": "shop"}, {"root": "shop", "text": ["Gold"]}]))
+    assert execute("screens", screens=True)["shop"]["status"] == "passed"
+    found = json.loads((tmp_path / "screens/screens/screens.json").read_bytes())
+    assert {row["page"]: [one["kind"] for one in row["findings"]] for row in found["pages"]} == {"main": ["button-small"], "shop": ["button-small"]}
+    assert found["status"] == "partial" and [row["page"] for row in found["missing"]] == ["mail"]
+    assert not (tmp_path / "plain").exists() and "GREA_STEPS_SCREENS" not in json.dumps(manifest)
+    execute("plain")
+    assert not (tmp_path / "plain/screens").exists()
+
+
+@requires_posix_processes
 def test_pictures_do_not_change_the_verdict_of_a_long_settlement(suite, tmp_path):
     manifest, scene, case, execute, _, _ = suite
     picture = tmp_path / "pixel.png"
@@ -1217,3 +1254,38 @@ def test_the_step_that_stopped_a_scenario_is_the_reason(suite):
     row = execute()["shop"]
     assert [item["text"] for item in row["blockingLines"]] == [line, names]
     assert row["classification"]["signature"]["text"].endswith("detail=root absent")  # What else was on screen is no part of the fingerprint.
+
+
+@requires_posix_processes
+def test_what_a_killed_suite_had_finished_serves_as_a_baseline(suite, tmp_path, monkeypatch):
+    from grea.development import qa_report
+    from grea.kernel.errors import DevelopmentError
+
+    manifest, scene, case, execute, events, _ = suite
+    manifest["runner"]["workers"] = {"max": 1}
+    boot = case("boot", role="bootstrap")
+    boot["scenario"] = scene("boot", bootstrap=True)
+    case("one")
+    case("two")
+    original, seen = qa_progression._record, []
+
+    def record(*arguments):
+        original(*arguments)
+        seen.append(len(arguments[-1]))
+        if len(seen) == 2:
+            raise RuntimeError("killed")
+
+    monkeypatch.setattr(qa_progression, "_record", record)
+    with pytest.raises(RuntimeError):
+        execute("first")
+    folder = tmp_path.resolve() / "first"
+    assert not (folder / "results.json").exists()
+    left = json.loads((folder / qa_progression.UNFINISHED).read_text())
+    assert left["status"] == "unfinished" and [row["id"] for row in left["cases"]] == ["boot", "one"]
+    with pytest.raises(DevelopmentError, match="ended before it finished"):
+        qa_report.report([folder / qa_progression.UNFINISHED], tmp_path / "report")
+    monkeypatch.setattr(qa_progression, "_record", original)
+    rows = execute("second", baseline=folder / qa_progression.UNFINISHED)
+    assert {ident: (row["status"], row["source"]["kind"]) for ident, row in rows.items()} == dict(
+        boot=("passed", "baseline"), one=("passed", "baseline"), two=("passed", "executed"))
+    assert not (tmp_path.resolve() / "second" / qa_progression.UNFINISHED).exists()

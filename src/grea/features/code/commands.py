@@ -27,6 +27,8 @@ def declared_commands():
     yield provider_overlay_command()
     yield wasm_inspection_command()
     yield wasm_metadata_command()
+    from .style_check import command as style_check_command
+    yield style_check_command()
     from .wasm_method_diff import command as method_diff_command
     yield method_diff_command()
     yield record_code_command()

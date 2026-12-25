@@ -1,5 +1,5 @@
 {
-  "version": "2.7.0",
+  "version": "2.8.0",
   "modules": {
     "system": "版本、能力、工具发现和环境诊断",
     "workflow": "工作流、案例和验收范围",
@@ -11552,6 +11552,148 @@
     },
     {
       "module": "build",
+      "action": "weixin-export",
+      "usage": "usage: grea build weixin-export [-h] --project PROJECT --output OUTPUT [--sdk FOLDER] [--scene ASSET] [--development] [--reuse-library] [--editor-path EDITOR_PATH] [--previous FILE] [--timeout TIMEOUT]",
+      "description": "Make a WeChat mini-game package from a Unity project in one run: build, convert with WeChat's converter, correct it for this Unity, split, measure and check.",
+      "parameters": [
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Unity project; it is copied and never changed"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory; the package is minigame/ in it"
+        },
+        {
+          "name": "sdk",
+          "flags": [
+            "--sdk"
+          ],
+          "dest": "sdk",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "WeChat's Unity converter, downloaded by you; default: GREA_WEIXIN_SDK"
+        },
+        {
+          "name": "scene",
+          "flags": [
+            "--scene"
+          ],
+          "dest": "scene",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "Scene to build, in order; default: Release/release.json, then the enabled scenes of the build settings"
+        },
+        {
+          "name": "development",
+          "flags": [
+            "--development"
+          ],
+          "dest": "development",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Development build, for finding a fault. weixin-check refuses it for release"
+        },
+        {
+          "name": "reuse-library",
+          "flags": [
+            "--reuse-library"
+          ],
+          "dest": "reuse_library",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Start from a copy of the project's Library to save the import time; close the project in Unity first"
+        },
+        {
+          "name": "editor-path",
+          "flags": [
+            "--editor-path"
+          ],
+          "dest": "editor_path",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Unity Editor executable; default: the installed supported version"
+        },
+        {
+          "name": "previous",
+          "flags": [
+            "--previous"
+          ],
+          "dest": "previous",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "weixin-export.json of the version players have: lists which files for the server are new"
+        },
+        {
+          "name": "timeout",
+          "flags": [
+            "--timeout"
+          ],
+          "dest": "timeout",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 7200,
+          "help": "Limit for each of the two Unity runs in seconds"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "The Editor needs its WebGL module. The converter is not part of GREA; only registered versions are accepted, recognised by their content, and GREA's corrections stop when a text is not found exactly once.",
+        "GREA_WEIXIN_APPID holds the AppID. It is written into the package and into nothing else.",
+        "Exit code 0: exported and checked; 1: exported, but weixin-check or a size limit failed; 2: Unity or the converter failed; 3: something is missing or not registered, or a check could not run."
+      ],
+      "inputs": [
+        "Release/release.json, section weixin: orientation, memoryMegabytes, cdn, and the settings of weixin-check."
+      ],
+      "effects": [
+        "Writes only the output directory and starts Unity twice on a copy of the project: once for the web Player, once for the converter.",
+        "Signs in nowhere, uploads nothing and makes no preview code. Files for the project's server are only laid out in cdn/."
+      ],
+      "nextSteps": [
+        "Start it with grea build weixin-run. A passed check does not prove that it starts.",
+        "Preview or upload with grea build weixin-send, after the owner agreed."
+      ]
+    },
+    {
+      "module": "build",
       "action": "weixin-review",
       "usage": "usage: grea build weixin-review [-h] --package FOLDER [--config CONFIG] [--data FILE] --version TEXT --output OUTPUT [--answers FILE] [--source FOLDER] [--server FOLDER]",
       "description": "List what WeChat asks for before a mini-game version is submitted for review, look up what can be looked up, and leave the rest to a named person.",
@@ -11672,6 +11814,171 @@
       ],
       "nextSteps": [
         "Fill in answers.json and run it again with --answers and a new --output."
+      ]
+    },
+    {
+      "module": "build",
+      "action": "weixin-run",
+      "usage": "usage: grea build weixin-run [-h] --package FOLDER --output OUTPUT [--seconds SECONDS] [--start-timeout START_TIMEOUT] [--tap SECOND,X,Y] [--like-iphone] [--new-player] [--previous FILE] [--memory-growth MEMORY_GROWTH] [--settle SETTLE] [--cli-path CLI_PATH]",
+      "description": "Start a WeChat mini-game package in the DevTools of this machine and check the start, errors, the picture, its proportions and the engine's memory against an earlier version.",
+      "parameters": [
+        {
+          "name": "package",
+          "flags": [
+            "--package"
+          ],
+          "dest": "package",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Mini-game package: the folder with game.json; it is copied and never changed"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for weixin-run.json, console.txt and the pictures"
+        },
+        {
+          "name": "seconds",
+          "flags": [
+            "--seconds"
+          ],
+          "dest": "seconds",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 40,
+          "help": "How long to watch the game after its first frame"
+        },
+        {
+          "name": "start-timeout",
+          "flags": [
+            "--start-timeout"
+          ],
+          "dest": "start_timeout",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 120,
+          "help": "Limit for the first frame in seconds"
+        },
+        {
+          "name": "tap",
+          "flags": [
+            "--tap"
+          ],
+          "dest": "tap",
+          "type": "tap",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "Tap the game that long after its first frame; X and Y from 0 to 1, from the top left corner. Repeat it"
+        },
+        {
+          "name": "like-iphone",
+          "flags": [
+            "--like-iphone"
+          ],
+          "dest": "like_iphone",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Unity: without canvases of 32-bit floats, which mini-games on iPhones do not have. Finds black screens the simulator hides"
+        },
+        {
+          "name": "new-player",
+          "flags": [
+            "--new-player"
+          ],
+          "dest": "new_player",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Delete the saves this AppID has in the DevTools of this machine first. Otherwise the game goes on with them"
+        },
+        {
+          "name": "previous",
+          "flags": [
+            "--previous"
+          ],
+          "dest": "previous",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "weixin-run.json of an earlier version, watched the same way: compares the engine's memory"
+        },
+        {
+          "name": "memory-growth",
+          "flags": [
+            "--memory-growth"
+          ],
+          "dest": "memory_growth",
+          "type": "amount",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": "20MiB",
+          "help": "With --previous: more than this fails"
+        },
+        {
+          "name": "settle",
+          "flags": [
+            "--settle"
+          ],
+          "dest": "settle",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 4,
+          "help": "Seconds to wait for closing windows before the caches are cleared"
+        },
+        {
+          "name": "cli-path",
+          "flags": [
+            "--cli-path"
+          ],
+          "dest": "cli_path",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Command line tool of the WeChat DevTools; default: GREA_WEIXIN_CLI, then its usual place"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "The DevTools are signed in and their service port is on (Settings, Security).",
+        "GREA_WEIXIN_TEST_APPID: AppID to open the copy with, e.g. a test account; default: the package's own. It is never printed or stored in a result.",
+        "Exit code 0: it starts, keeps running, reports no error and shows a picture; 1: it does not; 2: the DevTools failed."
+      ],
+      "effects": [
+        "Opens a window of the DevTools with a copy of the package, clears their compile and file caches for all projects, and closes the window again.",
+        "The game runs for real: it connects to the servers it names. Use a package for a test server.",
+        "Uploads nothing and makes no preview code."
+      ],
+      "nextSteps": [
+        "Look at the pictures and read console.txt. A phone can still behave differently."
       ]
     },
     {
@@ -20288,6 +20595,66 @@
     },
     {
       "module": "code",
+      "action": "style-check",
+      "usage": "usage: grea code style-check [-h] --config CONFIG [--changed REVISION] [--output OUT]",
+      "description": "Check C#, Go, Python and other sources against the project's own limits, unwanted words and forbidden references between parts.",
+      "parameters": [
+        {
+          "name": "config",
+          "flags": [
+            "--config"
+          ],
+          "dest": "config",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "grea-style-check/1 JSON with the groups of files and their rules"
+        },
+        {
+          "name": "changed",
+          "flags": [
+            "--changed"
+          ],
+          "dest": "changed",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Look only at files that differ from this Git revision, new files included, or that changed in a range A..B"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory outside of the sources for style-check.json with every problem; without it the first 200 are printed"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "In a Git working tree files that Git ignores are not looked at.",
+        "Functions, statements, strings and imports are told apart for C#, Go and Python; other files only get the rules for lines, names and text.",
+        "Exit code 0: nothing more than \"allowed\". 1: problems. 2 or 3: the configuration cannot be used, or a group fits no file."
+      ],
+      "effects": [
+        "Files are only read."
+      ],
+      "nextSteps": [
+        "When canLower names a rule, lower the number in \"allowed\", so that old problems do not come back. Put the command among the checks of grea project merge-gate."
+      ]
+    },
+    {
+      "module": "code",
       "action": "types",
       "usage": "usage: grea code types [-h] --source SOURCE --selectors SELECTORS [--type-evidence TYPE_EVIDENCE] [--namespace NAMESPACE] --output OUT",
       "description": "Extract only statically proven source types/dependencies and write named fillable evidence gaps",
@@ -25906,6 +26273,79 @@
     },
     {
       "module": "project",
+      "action": "compile-check",
+      "usage": "usage: grea project compile-check [-h] --project PROJECT [--library PROJECT] [--player] [--output OUT]",
+      "description": "Compile the scripts of a Unity project in seconds without starting Unity, with the settings of Unity's last compilation.",
+      "parameters": [
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Unity project whose scripts are compiled; it is only read"
+        },
+        {
+          "name": "library",
+          "flags": [
+            "--library"
+          ],
+          "dest": "library",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Another copy of the project that Unity has compiled, for a copy that was never opened"
+        },
+        {
+          "name": "player",
+          "flags": [
+            "--player"
+          ],
+          "dest": "player",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Compile the way the last player build did, without the Editor. Finds runtime code that only compiles in the Editor"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for compile-check.json with every error; without it the first 100 are printed"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Unity must have compiled the project once, here or in the copy named by --library, and that Editor must still be installed.",
+        "Exit code 0: everything compiles. 1: there are errors, or something could not be checked, such as a new assembly or a changed package list. 2 or 3: the check could not run.",
+        "Assemblies that Unity itself leaves out for this platform are listed as leftOut and are not a problem."
+      ],
+      "effects": [
+        "Runs the C# compiler and the source generators of the project. Everything is written to a temporary folder; Unity is not started and may be open."
+      ],
+      "nextSteps": [
+        "Use it after a merge and before a build. It does not import assets or run tests."
+      ]
+    },
+    {
+      "module": "project",
       "action": "forecast-unity-gaps",
       "usage": "usage: grea project forecast-unity-gaps [-h] --project PROJECT [--focus FOCUS] --output OUT",
       "description": "List the recovery gaps an imported assemble-unity-sources project will reach (load, lifecycle, per-frame, focus) from its compiled IL",
@@ -27731,6 +28171,52 @@
     },
     {
       "module": "project",
+      "action": "rename-check",
+      "usage": "usage: grea project rename-check [-h] --config CONFIG [--output OUT]",
+      "description": "Find names that were replaced but are still in tables, Prefabs or strings of the code, where a player can see them.",
+      "parameters": [
+        {
+          "name": "config",
+          "flags": [
+            "--config"
+          ],
+          "dest": "config",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "grea-rename-check/1 JSON with the old and new names and the places to look at"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory outside of the project for rename-check.json with every finding; without it the first 200 are printed"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Looks at the values of JSON files, the texts of Prefabs and scenes, string literals of C#, Go and Python, and the lines of other files.",
+        "Exit code 0: no old name is left. 1: old names, or files that could not be read. 2 or 3: the configuration cannot be used, or a place fits no file."
+      ],
+      "effects": [
+        "Files are only read; nothing is renamed."
+      ],
+      "nextSteps": [
+        "Text that is part of a picture is not read: look at the pictures yourself. Put the command among the checks of grea project merge-gate."
+      ]
+    },
+    {
+      "module": "project",
       "action": "restore-unity-plan",
       "usage": "usage: grea project restore-unity-plan [-h] --index INDEX --expected-index EXPECTED_INDEX --output OUT",
       "description": "Reassemble the exact owned plan stage from its pinned index",
@@ -27774,6 +28260,102 @@
         }
       ],
       "exclusiveGroups": []
+    },
+    {
+      "module": "project",
+      "action": "scene-check",
+      "usage": "usage: grea project scene-check [-h] [--budget FILE] [--project PROJECT] [--platform {Android,iOS,WebGL,MiniGame,Standalone}] [--measured PATH] [--output OUT]",
+      "description": "Count triangles, draws, materials, texture memory, lights, shadows, effects, transparent things and particles of the 3D scenes and Prefabs of a Unity project, add what a running game measured, and name what is over the budget and what it comes from.",
+      "parameters": [
+        {
+          "name": "budget",
+          "flags": [
+            "--budget"
+          ],
+          "dest": "budget",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "grea-scene-budget/1 JSON: the project, its scenes, the limits of each platform and problems from before. Default: built-in limits that are only examples"
+        },
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Unity project to read. Default: the one named in the budget"
+        },
+        {
+          "name": "platform",
+          "flags": [
+            "--platform"
+          ],
+          "dest": "platform",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "choices": [
+            "Android",
+            "iOS",
+            "WebGL",
+            "MiniGame",
+            "Standalone"
+          ],
+          "default": null,
+          "help": "Platform whose limits, texture settings and picture settings count. Default: the one named in the budget"
+        },
+        {
+          "name": "measured",
+          "flags": [
+            "--measured"
+          ],
+          "dest": "measured",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "What a running game measured at the views of the budget: the output of qa progression-suite --scene-budget, a views.jsonl, or the log of a device with GREA-SCENE lines; repeatable"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory outside of the project for index.html and scene-check.json; without it the first 200 findings are printed"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Unity is not started and no build is needed. Scenes, Prefabs and materials must be saved as text (Force Text).",
+        "Everything that stands in a scene and is switched on is added up, near and far. What a camera sees at once, layers of transparent things and frame rates are only known in a running game: measure them with qa progression-suite --scene-budget and add --measured.",
+        "Meshes of Unity, FBX (binary), OBJ and glTF files are counted. Meshes made by code, terrains and other files are listed under notChecked.",
+        "Exit code 0: within the budget, or not more than \"allowed\". 1: something is over the budget, or a scene could not be read. 2 or 3: nothing could be checked."
+      ],
+      "effects": [
+        "The project is only read. index.html shows the pictures from where they are; it holds no copy."
+      ],
+      "nextSteps": [
+        "Every finding names what it comes from; start with the first. The page explains each kind in plain words.",
+        "To start with a project that is over its budget, copy allowedNow of scene-check.json to \"allowed\" of the budget and write down the reasons. Lower the values when canLower names them.",
+        "Put the command among the checks of grea project merge-gate."
+      ]
     },
     {
       "module": "project",
@@ -30618,7 +31200,7 @@
     {
       "module": "qa",
       "action": "progression-suite",
-      "usage": "usage: grea qa progression-suite [-h] --manifest MANIFEST --output OUT [--only ID [ID ...]] [--tag TAG] [--baseline BASELINE] [--foreground] [--workers WORKERS] [--rerun N] [--capture-windows]",
+      "usage": "usage: grea qa progression-suite [-h] --manifest MANIFEST --output OUT [--only ID [ID ...]] [--tag TAG] [--baseline BASELINE] [--foreground] [--workers WORKERS] [--rerun N] [--capture-windows] [--screens] [--font FILE] [--scene-budget FILE]",
       "description": "Run a background Player progression suite with isolated saves and cold readbacks",
       "parameters": [
         {
@@ -30685,7 +31267,7 @@
           "nargs": null,
           "repeatable": false,
           "default": null,
-          "help": "Previous results.json to reuse"
+          "help": "Previous results.json to reuse, or the unfinished.json of a suite that was killed"
         },
         {
           "name": "foreground",
@@ -30738,6 +31320,45 @@
           "repeatable": false,
           "default": false,
           "help": "Photograph every window the selected cases open, using runner.captureWindows or its defaults"
+        },
+        {
+          "name": "screens",
+          "flags": [
+            "--screens"
+          ],
+          "dest": "screens",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Photograph every window on several screens (plain, with a notch, tablet), find what does not fit and put the pictures side by side, using runner.screens or its defaults"
+        },
+        {
+          "name": "font",
+          "flags": [
+            "--font"
+          ],
+          "dest": "font",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "TrueType font for titles on the sheets of --screens that are not ASCII"
+        },
+        {
+          "name": "scene-budget",
+          "flags": [
+            "--scene-budget"
+          ],
+          "dest": "scene_budget",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "grea-scene-budget/1 JSON: measure its views and idle time at the steps they name; judge the result with grea project scene-check --measured"
         }
       ],
       "exclusiveGroups": []
@@ -30826,6 +31447,68 @@
           "repeatable": false,
           "default": null,
           "help": "Fresh directory for report.json and report.md"
+        }
+      ],
+      "exclusiveGroups": []
+    },
+    {
+      "module": "qa",
+      "action": "screens-report",
+      "usage": "usage: grea qa screens-report [-h] --input INPUT [--config CONFIG] [--font FILE] --output OUT",
+      "description": "Judge pages photographed on several screens again, with other limits or from several runs",
+      "parameters": [
+        {
+          "name": "input",
+          "flags": [
+            "--input"
+          ],
+          "dest": "input",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "Suite results.json or its directory, or a screens.jsonl; repeat it to put runs with different screens together"
+        },
+        {
+          "name": "config",
+          "flags": [
+            "--config"
+          ],
+          "dest": "config",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Screens, limits, expected pages and what to leave out, as in runner.screens (default: three screens)"
+        },
+        {
+          "name": "font",
+          "flags": [
+            "--font"
+          ],
+          "dest": "font",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "TrueType font for titles on the sheets that are not ASCII"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for the sheets, index.html, findings.md and screens.json"
         }
       ],
       "exclusiveGroups": []
@@ -30921,6 +31604,81 @@
         }
       ],
       "exclusiveGroups": []
+    },
+    {
+      "module": "qa",
+      "action": "sound-check",
+      "usage": "usage: grea qa sound-check [-h] [--sounds PATH] [--trace PATH] [--rules FILE] --output OUT",
+      "description": "Find sounds a person should listen to: ringing, too loud or quiet, clipped, clicking, empty or long files, and in a recording of the game sounds that repeat, overlap or come in a row.",
+      "parameters": [
+        {
+          "name": "sounds",
+          "flags": [
+            "--sounds"
+          ],
+          "dest": "sounds",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "Sound file, or folder searched for sound files; repeatable"
+        },
+        {
+          "name": "trace",
+          "flags": [
+            "--trace"
+          ],
+          "dest": "trace",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Recording of the game: the folder a test Player wrote with GREA_AUDIO_TRACE, one run-N in it, or a clips.jsonl"
+        },
+        {
+          "name": "rules",
+          "flags": [
+            "--rules"
+          ],
+          "dest": "rules",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "grea-sound-rules/1 JSON with the project's own limits, groups such as music and voices, and sounds already accepted. Default: built-in limits that are only examples"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for index.html and sound-check.json"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Give --sounds, --trace or both. Only with both can the check find a ringing sound that is heard all the time.",
+        "WAV files are read directly; other formats need ffmpeg.",
+        "A trace names the clip of an AudioSource. Sounds started with PlayOneShot are missing in it.",
+        "Exit code 0: nothing to listen to. 1: there are findings, or something could not be checked; it is listed. 2 or 3: nothing could be checked."
+      ],
+      "effects": [
+        "Sounds and recordings are only read. index.html plays them from where they are; it holds no copy."
+      ],
+      "nextSteps": [
+        "Open index.html and listen to what it lists, frequent sounds first. Numbers can reject a sound, they cannot approve one.",
+        "Enter a sound you want to keep under accepted in the rules, with the reason."
+      ]
     },
     {
       "module": "qa",
@@ -31997,6 +32755,78 @@
     },
     {
       "module": "server",
+      "action": "calibrate",
+      "usage": "usage: grea server calibrate [-h] --data FILE --plan FILE [--simulated FILE] --output OUT",
+      "description": "Compare how players really get on with the targets and a simulation: how long every stretch takes, and where players stop.",
+      "parameters": [
+        {
+          "name": "data",
+          "flags": [
+            "--data"
+          ],
+          "dest": "data",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Output of `<server> admin progress`: numbers only, without names and accounts"
+        },
+        {
+          "name": "plan",
+          "flags": [
+            "--plan"
+          ],
+          "dest": "plan",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Targets and limits (progress-plan.schema.json)"
+        },
+        {
+          "name": "simulated",
+          "flags": [
+            "--simulated"
+          ],
+          "dest": "simulated",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "The same output from bots on a test server, or written by a simulation"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for calibration.md and calibration.json"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "A file with anything but the expected numbers in it is refused.",
+        "Exit code 0: every stretch is within the limits; 2: something stands out; 3: nothing stands out, but a stretch had too few players to judge."
+      ],
+      "effects": [
+        "Reads and writes local files only."
+      ],
+      "nextSteps": [
+        "Look at the stretches that are named, change the numbers of the game or the targets, and compare a new export after the next release."
+      ]
+    },
+    {
+      "module": "server",
       "action": "check",
       "usage": "usage: grea server check [-h] --project PROJECT [--package PACKAGE]",
       "description": "",
@@ -32952,6 +33782,568 @@
     },
     {
       "module": "server",
+      "action": "players-compare",
+      "usage": "usage: grea server players-compare [-h] --before BEFORE --after AFTER --output OUT [--names BEFORE AFTER]",
+      "description": "Compare two reports of players step by step: attempts first, then minutes.",
+      "parameters": [
+        {
+          "name": "before",
+          "flags": [
+            "--before"
+          ],
+          "dest": "before",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Report of the earlier version, or of real players: report.json or the folder of the run"
+        },
+        {
+          "name": "after",
+          "flags": [
+            "--after"
+          ],
+          "dest": "after",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Report of the later version"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for comparison.md and comparison.json"
+        },
+        {
+          "name": "names",
+          "flags": [
+            "--names"
+          ],
+          "dest": "names",
+          "type": "str",
+          "required": false,
+          "nargs": 2,
+          "repeatable": false,
+          "default": [
+            "旧",
+            "新"
+          ],
+          "help": "Names of the two in the page"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Both reports have the same steps.",
+        "Milliseconds of two live runs are comparable only when both ran at the same time on the same machine: use players-live --against-url."
+      ],
+      "effects": [
+        "The reports are only read."
+      ],
+      "nextSteps": [
+        "Look at the changed steps: attempts first, then minutes. With few players, run other seeds before you believe a difference."
+      ]
+    },
+    {
+      "module": "server",
+      "action": "players-fast",
+      "usage": "usage: grea server players-fast [-h] --project PROJECT [--package PACKAGE] --output OUT [--players PLAYERS] [--for TIME] [--drop DROP] [--drop-every TIME] [--set NAME=VALUE] [--sample-every TIME] [--start TIME] [--seed SEED] [--against-project AGAINST_PROJECT] [--against-set NAME=VALUE]",
+      "description": "Let players play by the server's rules in virtual time, many days in a minute, and report how long they take to get where.",
+      "parameters": [
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Go module of the game server"
+        },
+        {
+          "name": "package",
+          "flags": [
+            "--package"
+          ],
+          "dest": "package",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": "./cmd/players",
+          "help": "The game's players, a main package on the framework package players (default ./cmd/players)"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for the reports"
+        },
+        {
+          "name": "players",
+          "flags": [
+            "--players"
+          ],
+          "dest": "players",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 100,
+          "help": "Players in all (default 100)"
+        },
+        {
+          "name": "for",
+          "flags": [
+            "--for"
+          ],
+          "dest": "for",
+          "type": "_duration",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": "1d",
+          "help": "Length of the run, such as 10m, 8h or 30d (default 1d)"
+        },
+        {
+          "name": "drop",
+          "flags": [
+            "--drop"
+          ],
+          "dest": "drop",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Connections cut at a time, to see that players go on afterwards"
+        },
+        {
+          "name": "drop-every",
+          "flags": [
+            "--drop-every"
+          ],
+          "dest": "drop_every",
+          "type": "_duration",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Time between two cuts"
+        },
+        {
+          "name": "set",
+          "flags": [
+            "--set"
+          ],
+          "dest": "set",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "An option of the game's own players; repeatable"
+        },
+        {
+          "name": "sample-every",
+          "flags": [
+            "--sample-every"
+          ],
+          "dest": "sample_every",
+          "type": "_duration",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Virtual time between two lines of the report (default one day)"
+        },
+        {
+          "name": "start",
+          "flags": [
+            "--start"
+          ],
+          "dest": "start",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "First moment, such as 2026-01-05T08:00:00Z (the default), so that daily limits come out the same in every run"
+        },
+        {
+          "name": "seed",
+          "flags": [
+            "--seed"
+          ],
+          "dest": "seed",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "The same seed gives the same report (default 1)"
+        },
+        {
+          "name": "against-project",
+          "flags": [
+            "--against-project"
+          ],
+          "dest": "against_project",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Go module with the earlier version: both play with the same seed, and the reports are compared"
+        },
+        {
+          "name": "against-set",
+          "flags": [
+            "--against-set"
+          ],
+          "dest": "against_set",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "Options of the earlier version instead of --set; repeatable"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "The game's players can run without a network: they use the server's own rules (players.NewRules) or move the server's scene themselves.",
+        "The rules use no chance and no time of their own, or two runs with one seed differ."
+      ],
+      "effects": [
+        "Nothing is started and no server is needed. The project is only read."
+      ],
+      "nextSteps": [
+        "Read report.md, or comparison.md for two versions. A step that takes more attempts by itself is where players get stuck."
+      ]
+    },
+    {
+      "module": "server",
+      "action": "players-live",
+      "usage": "usage: grea server players-live [-h] --project PROJECT [--package PACKAGE] --output OUT [--players PLAYERS] [--for TIME] [--drop DROP] [--drop-every TIME] [--set NAME=VALUE] [--url URL] [--provider {companion,devtoken}] [--credential-file CREDENTIAL_FILE] [--group GROUP] [--group-every TIME] [--sample-every TIME] [--speed SPEED] [--seed SEED] [--server-pid SERVER_PID] [--against-url AGAINST_URL] [--against-credential-file AGAINST_CREDENTIAL_FILE] [--against-server-pid AGAINST_SERVER_PID] [--against-project AGAINST_PROJECT]",
+      "description": "Let many players without anybody in front of them play on a running test server: joining in groups, losing connections, measured over time.",
+      "parameters": [
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Go module of the game server"
+        },
+        {
+          "name": "package",
+          "flags": [
+            "--package"
+          ],
+          "dest": "package",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": "./cmd/players",
+          "help": "The game's players, a main package on the framework package players (default ./cmd/players)"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for the reports"
+        },
+        {
+          "name": "players",
+          "flags": [
+            "--players"
+          ],
+          "dest": "players",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 10,
+          "help": "Players in all (default 10)"
+        },
+        {
+          "name": "for",
+          "flags": [
+            "--for"
+          ],
+          "dest": "for",
+          "type": "_duration",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": "5m",
+          "help": "Length of the run, such as 10m, 8h or 30d (default 5m)"
+        },
+        {
+          "name": "drop",
+          "flags": [
+            "--drop"
+          ],
+          "dest": "drop",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Connections cut at a time, to see that players go on afterwards"
+        },
+        {
+          "name": "drop-every",
+          "flags": [
+            "--drop-every"
+          ],
+          "dest": "drop_every",
+          "type": "_duration",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Time between two cuts"
+        },
+        {
+          "name": "set",
+          "flags": [
+            "--set"
+          ],
+          "dest": "set",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "An option of the game's own players; repeatable"
+        },
+        {
+          "name": "url",
+          "flags": [
+            "--url"
+          ],
+          "dest": "url",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Client address of the running server's gateway"
+        },
+        {
+          "name": "provider",
+          "flags": [
+            "--provider"
+          ],
+          "dest": "provider",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "choices": [
+            "companion",
+            "devtoken"
+          ],
+          "default": null,
+          "help": "How players sign in: companion for a local server (default), devtoken for a test server"
+        },
+        {
+          "name": "credential-file",
+          "flags": [
+            "--credential-file"
+          ],
+          "dest": "credential_file",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "The companion secret, or the file of tokens the test server reads"
+        },
+        {
+          "name": "group",
+          "flags": [
+            "--group"
+          ],
+          "dest": "group",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Players that join at a time (default all at once)"
+        },
+        {
+          "name": "group-every",
+          "flags": [
+            "--group-every"
+          ],
+          "dest": "group_every",
+          "type": "_duration",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Time between two groups, such as 30s"
+        },
+        {
+          "name": "sample-every",
+          "flags": [
+            "--sample-every"
+          ],
+          "dest": "sample_every",
+          "type": "_duration",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": "30s",
+          "help": "Time between two measurements (default 30s)"
+        },
+        {
+          "name": "speed",
+          "flags": [
+            "--speed"
+          ],
+          "dest": "speed",
+          "type": "float",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "How much faster than normal players act (default 1)"
+        },
+        {
+          "name": "seed",
+          "flags": [
+            "--seed"
+          ],
+          "dest": "seed",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "The same seed gives the same players (default 1)"
+        },
+        {
+          "name": "server-pid",
+          "flags": [
+            "--server-pid"
+          ],
+          "dest": "server_pid",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Process of the server on this machine, to measure its processor time and memory"
+        },
+        {
+          "name": "against-url",
+          "flags": [
+            "--against-url"
+          ],
+          "dest": "against_url",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "A second server with the earlier version: the same players play on both at the same time"
+        },
+        {
+          "name": "against-credential-file",
+          "flags": [
+            "--against-credential-file"
+          ],
+          "dest": "against_credential_file",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Secret or tokens of the earlier version (default those of --credential-file)"
+        },
+        {
+          "name": "against-server-pid",
+          "flags": [
+            "--against-server-pid"
+          ],
+          "dest": "against_server_pid",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Process of the earlier version"
+        },
+        {
+          "name": "against-project",
+          "flags": [
+            "--against-project"
+          ],
+          "dest": "against_project",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Go module of the earlier version, when its players differ too"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "The server is running and is a test server: players sign in only with the providers that a production configuration refuses.",
+        "All players come from one address. Raise gateway.clientRate on the test server, or the report lists RESOURCE_EXHAUSTED.",
+        "ok: no player lost the connection by itself. partial: some did, or could not get in; the report lists why."
+      ],
+      "effects": [
+        "Creates accounts and saves on that server. The project is only read."
+      ],
+      "nextSteps": [
+        "Read report.md: first how many attempts each step took, then how long. Refused requests with large counts are usually a mistake of the behaviour."
+      ]
+    },
+    {
+      "module": "server",
       "action": "protocol-diff",
       "usage": "usage: grea server protocol-diff [-h] --before BEFORE --after AFTER",
       "description": "",
@@ -33004,6 +34396,279 @@
         }
       ],
       "exclusiveGroups": []
+    },
+    {
+      "module": "server",
+      "action": "release-init",
+      "usage": "usage: grea server release-init [-h] --project PROJECT --package PACKAGE [--output OUT] [--game GAME]",
+      "description": "Write the release settings of a game server: names, databases, ports, limits, retention and stop commands.",
+      "parameters": [
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Go module of the game server"
+        },
+        {
+          "name": "package",
+          "flags": [
+            "--package"
+          ],
+          "dest": "package",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Main package, ./cmd/<name>"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory inside the project (default <project>/release)"
+        },
+        {
+          "name": "game",
+          "flags": [
+            "--game"
+          ],
+          "dest": "game",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Game of the server configuration (default from the local config)"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "The project uses the GREA Go server framework."
+      ],
+      "effects": [
+        "Creates release.json (names, ports, limits, hooks, defaults) and server.json (production configuration). Existing settings are never overwritten."
+      ],
+      "nextSteps": [
+        "Review both files, keep them in version control, then run grea server release-pack."
+      ]
+    },
+    {
+      "module": "server",
+      "action": "release-pack",
+      "usage": "usage: grea server release-pack [-h] --project PROJECT --settings FILE --version TEXT [--architecture {amd64,arm64}] [--pull] --output OUT",
+      "description": "Build a server release: images and one script that installs, upgrades, rolls back, backs up, restores and resets on a Linux machine with Docker, without root and without network access.",
+      "parameters": [
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Go module of the game server"
+        },
+        {
+          "name": "settings",
+          "flags": [
+            "--settings"
+          ],
+          "dest": "settings",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "release.json; server.json lies beside it"
+        },
+        {
+          "name": "version",
+          "flags": [
+            "--version"
+          ],
+          "dest": "version",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Name of this release, never used twice"
+        },
+        {
+          "name": "architecture",
+          "flags": [
+            "--architecture"
+          ],
+          "dest": "architecture",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "choices": [
+            "amd64",
+            "arm64"
+          ],
+          "default": "amd64",
+          "help": "Processor of the server"
+        },
+        {
+          "name": "pull",
+          "flags": [
+            "--pull"
+          ],
+          "dest": "pull",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Download the pinned MySQL and Redis images for that processor when they are missing"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for the .tar and package.json"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Docker is running; the MySQL and Redis images named in release.json are on this machine, or --pull is given.",
+        "The package is refused when it would contain a private key, a file called like a secret, or a path of this machine."
+      ],
+      "effects": [
+        "Creates images tagged <game>-server, <game>-mysql and <game>-redis in the local Docker.",
+        "Uses the network only with --pull. Nothing is sent to a server."
+      ],
+      "nextSteps": [
+        "Rehearse the upgrade with grea server release-rehearse, then copy the .tar to the server and follow README.md in it."
+      ]
+    },
+    {
+      "module": "server",
+      "action": "release-rehearse",
+      "usage": "usage: grea server release-rehearse [-h] --old FILE --new FILE [--play COMMAND] [--secrets FOLDER] [--config FILE] --output OUT",
+      "description": "Rehearse a server upgrade on this machine: upgrade twice, roll back with and without saves, survive a broken release and a power cut, restore and reset; reports down time and changed tables.",
+      "parameters": [
+        {
+          "name": "old",
+          "flags": [
+            "--old"
+          ],
+          "dest": "old",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Package that is in use now"
+        },
+        {
+          "name": "new",
+          "flags": [
+            "--new"
+          ],
+          "dest": "new",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Package that is to replace it"
+        },
+        {
+          "name": "play",
+          "flags": [
+            "--play"
+          ],
+          "dest": "play",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Program that plays on the server; it is started with seed, verify or online as its last argument and gets GREA_REHEARSAL_URL and GREA_REHEARSAL_DIR. Without it only the tables are compared"
+        },
+        {
+          "name": "secrets",
+          "flags": [
+            "--secrets"
+          ],
+          "dest": "secrets",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Test values for the files listed as secrets in release.json, laid out as below secrets/. Never use the real ones"
+        },
+        {
+          "name": "config",
+          "flags": [
+            "--config"
+          ],
+          "dest": "config",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "server.json to rehearse with, e.g. a copy of the one in use"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for rehearsal.md, rehearsal.json and transcript.log"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Docker is running and both packages are for the processor of this machine.",
+        "Exit code 0: every step passed; 2: a step failed; 3: nothing failed, but a step was not run."
+      ],
+      "effects": [
+        "Starts its own containers on a free local port and removes them afterwards. An installed server is not touched.",
+        "Runs the command of --play."
+      ],
+      "nextSteps": [
+        "Copy the down times and changed tables into the release checklist. Load balancer, public certificate and cron are not rehearsed."
+      ]
     },
     {
       "module": "server",
@@ -38759,6 +40424,275 @@
     },
     {
       "module": "workflow",
+      "action": "acceptance",
+      "usage": "usage: grea workflow acceptance [-h] --project PROJECT --config CONFIG --output OUTPUT [--take COMMIT] [--from REPOSITORY] [--message MESSAGE] [--segment [STEP=]NAME] [--previous RUN] [--detach | --dry-run]",
+      "description": "Merge, build, test and accept a project in one run by its own list of steps, continue after an interruption, and name only what did not pass.",
+      "parameters": [
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Git working tree used only for merging and accepting, without uncommitted changes"
+        },
+        {
+          "name": "config",
+          "flags": [
+            "--config"
+          ],
+          "dest": "config",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "grea-acceptance-chain/1 JSON with the steps of the project"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory outside the tree for this run; every step keeps its log and results there"
+        },
+        {
+          "name": "take",
+          "flags": [
+            "--take"
+          ],
+          "dest": "take",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Merge this commit in the first mergeGate step. Without it, what is already committed is accepted"
+        },
+        {
+          "name": "from",
+          "flags": [
+            "--from"
+          ],
+          "dest": "source",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Folder or remote that has the commit of --take"
+        },
+        {
+          "name": "message",
+          "flags": [
+            "--message"
+          ],
+          "dest": "message",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Text of the merge commit; required with --take"
+        },
+        {
+          "name": "segment",
+          "flags": [
+            "--segment"
+          ],
+          "dest": "segment",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": [],
+          "help": "Run only this segment of a suite, or of a command that takes {segments}; repeatable. Default: all of them"
+        },
+        {
+          "name": "previous",
+          "flags": [
+            "--previous"
+          ],
+          "dest": "previous",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Compare with this earlier run, or none. Default: every test with its latest result in the runs of the same tree next to --output"
+        },
+        {
+          "name": "detach",
+          "flags": [
+            "--detach"
+          ],
+          "dest": "detach",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Run in the background and return at once; watch it with run-status and end it with run-stop"
+        },
+        {
+          "name": "dry-run",
+          "flags": [
+            "--dry-run"
+          ],
+          "dest": "dry_run",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Check the settings and list the steps without writing or starting anything"
+        }
+      ],
+      "exclusiveGroups": [
+        {
+          "required": false,
+          "options": [
+            "detach",
+            "dry_run"
+          ]
+        }
+      ],
+      "conditions": [
+        "The steps are commands written in --config and run with your rights. Review the file first.",
+        "Only one run at a time works in a tree; a second one waits until the first has ended.",
+        "Exit code 0: everything passed. 1: every step ran, but something did not pass. 2: a step failed and the later ones did not run. 3: a person has to settle something first, for example a merge conflict."
+      ],
+      "effects": [
+        "Runs the steps in the tree. Files listed as generated are first set back to the commit; what they held is kept in the output directory. A mergeGate step may merge and move one local branch. Nothing is pushed."
+      ],
+      "nextSteps": [
+        "Read report.md: it lists only what did not pass, with the commit and the package it was for.",
+        "After an interruption or a fix run grea workflow run-resume. Finished steps and passed segments are kept as long as the commit and the package are the same."
+      ]
+    },
+    {
+      "module": "workflow",
+      "action": "acceptance-step",
+      "usage": "usage: grea workflow acceptance-step [-h] --project PROJECT --config CONFIG --step STEP [--segment NAME] [--product PATH] [--busy] --output OUT",
+      "description": "Run one command step of an acceptance chain and read the result of its single tests.",
+      "parameters": [
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Git working tree in which the command runs"
+        },
+        {
+          "name": "config",
+          "flags": [
+            "--config"
+          ],
+          "dest": "config",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "grea-acceptance-chain/1 JSON with the step"
+        },
+        {
+          "name": "step",
+          "flags": [
+            "--step"
+          ],
+          "dest": "step",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Id of a step with a command"
+        },
+        {
+          "name": "segment",
+          "flags": [
+            "--segment"
+          ],
+          "dest": "segment",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": [],
+          "help": "Run only this segment; the command must take {segments}; repeatable"
+        },
+        {
+          "name": "product",
+          "flags": [
+            "--product"
+          ],
+          "dest": "product",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "What an earlier step made, for {product} in the command"
+        },
+        {
+          "name": "busy",
+          "flags": [
+            "--busy"
+          ],
+          "dest": "busy",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Add the busyEnv of the step, as on a busy machine"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory outside the tree for step.json and the full log"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Exit code 0: the command and all its tests passed. 2: something failed, a selected segment has no result, or no test ran."
+      ],
+      "effects": [
+        "Runs one command of the project in the tree, with your rights."
+      ],
+      "nextSteps": [
+        "Use it to try a step while writing the settings; grea workflow acceptance runs all of them."
+      ]
+    },
+    {
+      "module": "workflow",
       "action": "analyze",
       "usage": "usage: grea workflow analyze [-h] --source SOURCE --output OUTPUT [--evidence EVIDENCE] [--remote PATH] [--recording RECORDING] [--project PROJECT] [--convert] [--crop CROP] [--exclude SPAN] [--editor-path EDITOR_PATH] [--screens DIR] [--configs DIR] [--judgments JUDGMENTS] [--detach | --dry-run]",
       "description": "Turn an original game package into a local analysis report: technology stack, platform facts and scale, each with its evidence.",
@@ -40573,7 +42507,7 @@
           "nargs": null,
           "repeatable": false,
           "default": null,
-          "help": "Repeat this step and the following ones: animations, assemble, build, captures, check, convert, copy, gameplay, import, package, prepare, report, scan, smoke, suite"
+          "help": "Repeat this step and the following ones: animations, assemble, build, captures, check, convert, copy, gameplay, import, package, prepare, report, scan, smoke, suite; for an acceptance run the ids in its settings"
         },
         {
           "name": "editor-path",

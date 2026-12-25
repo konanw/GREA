@@ -1,5 +1,6 @@
 """A small repository, a second one with work to take, and checks that are one-line Python programs."""
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -7,7 +8,7 @@ import time
 
 import pytest
 
-from grea.development.merge_gate import gate
+from grea.development.merge_gate import gate, run_check
 from grea.kernel.errors import DevelopmentError
 
 OKAY = [sys.executable, "-c", "print('16 of 16 build')"]
@@ -152,3 +153,25 @@ def test_command_line_reports_the_failed_check(places):
     assert done.returncode == 2, done.stderr
     assert json.loads(done.stdout)["result"]["data"]["failed"][0]["id"] == "bad"
     assert Path(root / "out/logs/bad.log").is_file()
+
+
+def test_files_in_the_way_are_named_in_full(places):
+    tree, _, root = places
+    (tree / "rules.txt").write_text("changed\n", encoding="utf-8")
+    (tree / "新.txt").write_text("x", encoding="utf-8")
+    with pytest.raises(DevelopmentError, match="Commit or remove these first: rules.txt, 新.txt$"):
+        gate(tree, settings(root, dict(id="build", command=OKAY)), root / "out")
+
+
+@pytest.mark.skipif(os.name == "nt", reason="needs a POSIX shell")
+def test_a_check_gets_the_locale_of_the_caller(tmp_path, monkeypatch):
+    def seen():
+        run_check(dict(id="say", command=["sh", "-c", "echo [$LC_CTYPE]"]), tmp_path, tmp_path)
+        return (tmp_path / "say.log").read_text().strip()
+
+    monkeypatch.delenv("LC_ALL", raising=False)
+    monkeypatch.delenv("LANG", raising=False)
+    monkeypatch.setenv("LC_CTYPE", "C.UTF-8")  # as Python leaves it for its children when there was none
+    assert seen() == "[]"
+    monkeypatch.setenv("LANG", "zh_CN.UTF-8")
+    assert seen() == "[C.UTF-8]"

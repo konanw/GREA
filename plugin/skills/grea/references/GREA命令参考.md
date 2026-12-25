@@ -41,10 +41,9 @@
 | 接收和修改工程 | `grea project validate-unity-project` | 检查工程的目录、依赖和程序集 |
 | 接收和修改工程 | `grea project adopt-plan` | 计划把转换结果并入现有工程 |
 | 接收和修改工程 | `grea project adopt-apply` | 执行并入计划，并在 Unity 中核对 |
-| 接收和修改工程 | `grea project adopt-rollback` | 撤销中断的并入 |
 | 接收和修改工程 | `grea prefab intake-plan` | 计划向现有工程新增 Prefab |
 | 接收和修改工程 | `grea prefab intake-apply` | 执行新增 Prefab 的计划 |
-| 接收和修改工程 | `grea prefab intake-rollback` | 撤销新增的 Prefab |
+| 接收和修改工程 | `grea project compile-check` | 不开 Unity，十几秒查一遍代码编不编得过 |
 | 接收和修改工程 | `grea project merge-gate` | 合入一个提交，并行跑项目自己的检查，全过才推进分支 |
 | 接收和修改工程 | `grea project unity-plan` | 计划一次 Unity 操作，例如修改 Prefab、移动资源、构建 macOS 包 |
 | 接收和修改工程 | `grea project unity-apply` | 执行 Unity 操作计划 |
@@ -60,9 +59,9 @@
 | 配置和代码 | `grea config schema-validate` | 按格式定义检查配置表 |
 | 配置和代码 | `grea config schema-generate` | 按格式定义生成读取配置表的 C# 和 Go 代码 |
 | 配置和代码 | `grea config reference-audit` | 找出没有定义的文本编号、错误码和其他编号 |
+| 配置和代码 | `grea code style-check` | 按项目自己的规则检查代码写法 |
 | 配置和代码 | `grea code rewrite-plan` | 计划一次工程代码重写 |
 | 配置和代码 | `grea code rewrite-run` | 运行代码重写任务，可中断后继续 |
-| 配置和代码 | `grea code rewrite-status` | 查看代码重写进度 |
 | 游戏服务端 | `grea server server-go-project` | 新建 Go 游戏服务端 |
 | 游戏服务端 | `grea server framework-sync` | 更新项目里的服务端框架副本 |
 | 游戏服务端 | `grea server framework-check` | 确认框架副本没有被改动 |
@@ -71,11 +70,12 @@
 | 游戏服务端 | `grea server local-bundle` | 生成随客户端发布的本地服务 |
 | 游戏服务端 | `grea server stack` | 生成开发用的部署包 |
 | 测试和验收 | `grea workflow to-player` | 一条命令把 Unity 工程构建成可后台测试的 macOS 包，并检查能否启动 |
+| 测试和验收 | `grea workflow acceptance` | 按清单从合并跑到验收，断了能接着跑，只列没过的 |
 | 测试和验收 | `grea qa steps-check` | 检查测试步骤写得对不对 |
 | 测试和验收 | `grea qa steps-stage` | 生成在游戏内执行测试步骤的组件 |
 | 测试和验收 | `grea qa viewport-stage` | 生成后台测试需要的视口组件 |
 | 测试和验收 | `grea qa player-run` | 启动构建好的游戏做冒烟测试 |
-| 测试和验收 | `grea qa progression-suite` | 按清单在后台批量运行测试 |
+| 测试和验收 | `grea qa progression-suite` | 按清单在后台批量运行测试，可在三种屏幕上各拍一张 |
 | 测试和验收 | `grea qa ui-smoke-run` | 逐个打开窗口做冒烟测试 |
 | 测试和验收 | `grea qa report` | 合并测试结果并统计覆盖和误报次数 |
 | 测试和验收 | `grea qa text-audit` | 找出显示给玩家的错误文字 |
@@ -123,6 +123,8 @@
 
 | 动作 | 必需参数 | 可选参数 |
 |---|---|---|
+| `acceptance` | `--project` `--config` `--output` | `--take` `--from` `--message` `--segment…` `--previous` `--detach` `--dry-run` |
+| `acceptance-step` | `--project` `--config` `--step` `--output` | `--segment…` `--product` `--busy` |
 | `analyze` | `--source` `--output` | `--evidence` `--remote…` `--recording…` `--project` `--convert` `--crop` `--exclude…` `--editor-path` `--screens…` `--configs` `--judgments` `--detach` `--dry-run` |
 | `case-status` | `--case-dir` | `--revision-id` `--max-hash-bytes` |
 | `init-case` | `--project-dir` `--source` `--mode` | `--required-dimensions…` `--source-engine` `--engine-version` `--source-format` `--target-platform` `--acceptance-profile` `--target-engine` `--backend` `--lifecycle-stage` `--work-mode` `--delivery-level` `--change-contract` |
@@ -133,6 +135,41 @@
 | `start-case-revision` | `--case-dir` `--candidate-root` `--candidate-files…` `--platform` `--qa-profile` | `--build-manifest` `--build-id` `--source` `--mode` `--required-dimensions-override…` `--lifecycle-stage` `--work-mode` `--delivery-level` `--change-contract` |
 | `to-player` | `--project` `--output` | `--scene…` `--prepare-method…` `--define…` `--viewport` `--suite` `--starter` `--editor-path` `--detach` `--dry-run` |
 | `to-project` | `--source` `--output` | `--remote…` `--source-profile` `--editor-path` `--stop-after` `--detach` `--dry-run` |
+
+### `workflow acceptance`
+
+Merge, build, test and accept a project in one run by its own list of steps, continue after an interruption, and name only what did not pass.
+
+**条件**
+
+- The steps are commands written in --config and run with your rights. Review the file first.
+- Only one run at a time works in a tree; a second one waits until the first has ended.
+- Exit code 0: everything passed. 1: every step ran, but something did not pass. 2: a step failed and the later ones did not run. 3: a person has to settle something first, for example a merge conflict.
+
+**副作用**
+
+- Runs the steps in the tree. Files listed as generated are first set back to the commit; what they held is kept in the output directory. A mergeGate step may merge and move one local branch. Nothing is pushed.
+
+**下一步**
+
+- Read report.md: it lists only what did not pass, with the commit and the package it was for.
+- After an interruption or a fix run grea workflow run-resume. Finished steps and passed segments are kept as long as the commit and the package are the same.
+
+### `workflow acceptance-step`
+
+Run one command step of an acceptance chain and read the result of its single tests.
+
+**条件**
+
+- Exit code 0: the command and all its tests passed. 2: something failed, a selected segment has no result, or no test ran.
+
+**副作用**
+
+- Runs one command of the project in the tree, with your rights.
+
+**下一步**
+
+- Use it to try a step while writing the settings; grea workflow acceptance runs all of them.
 
 ### `workflow analyze`
 
@@ -744,6 +781,7 @@ Prepare texture caches and run or resume ordered offline Unity conversions
 | `batch-apply` | `--plan` `--expected-plan` `--output` `--editor-path` | `--timeout` |
 | `batch-plan` | `--project` `--spec` `--output` | — |
 | `batch-recover` | `--transaction` `--output` `--editor-path` | `--timeout` `--expected-journal` |
+| `compile-check` | `--project` | `--library` `--player` `--output` |
 | `forecast-unity-gaps` | `--project` `--output` | `--focus` |
 | `freeze-native-selection` | `--candidate` `--prefab…` `--expected-manifest` `--expected-readback` `--output` | — |
 | `generate-unity-project` | `--project-root` `--run-dir` `--plan-id` | `--profile` `--timeout-seconds` `--max-output-bytes` `--max-inline-bytes` |
@@ -767,7 +805,9 @@ Prepare texture caches and run or resume ordered offline Unity conversions
 | `recover-unity-generation` | `--project-root` `--run-dir` | `--profile` `--timeout-seconds` `--max-output-bytes` `--max-inline-bytes` |
 | `refresh-unity-sources-apply` | `--plan` `--expected-plan` `--output` | — |
 | `refresh-unity-sources-plan` | `--request` `--expected-request` `--output` | — |
+| `rename-check` | `--config` | `--output` |
 | `restore-unity-plan` | `--index` `--expected-index` `--output` | — |
+| `scene-check` | — | `--budget` `--project` `--platform` `--measured…` `--output` |
 | `shard-unity-plan` | `--plan` `--output` `--expected-manifest` | `--max-new-chunks` |
 | `stage-reference-repairs` | `--project` `--spec` `--output` | — |
 | `structure-inspect` | `--project` `--output` | `--snapshot` `--exceptions` `--product-root` `--profile` `--summary` |
@@ -877,6 +917,24 @@ Restore an interrupted Unity asset batch from its existing journal.
 
 - May restore project files and launch Unity. Writes recovery evidence to --out.
 
+### `project compile-check`
+
+Compile the scripts of a Unity project in seconds without starting Unity, with the settings of Unity's last compilation.
+
+**条件**
+
+- Unity must have compiled the project once, here or in the copy named by --library, and that Editor must still be installed.
+- Exit code 0: everything compiles. 1: there are errors, or something could not be checked, such as a new assembly or a changed package list. 2 or 3: the check could not run.
+- Assemblies that Unity itself leaves out for this platform are listed as leftOut and are not a problem.
+
+**副作用**
+
+- Runs the C# compiler and the source generators of the project. Everything is written to a temporary folder; Unity is not started and may be open.
+
+**下一步**
+
+- Use it after a merge and before a build. It does not import assets or run tests.
+
 ### `project import-unity-minigame`
 
 Open a converted Unity or Tuanjie mini game in the target Unity version and check what loads.
@@ -929,6 +987,44 @@ Take a commit into a merge tree, run the project's own checks at once, and move 
 **下一步**
 
 - After a failure fix the named check, commit in the tree and run again without --take. Put grea project merge-check among the checks of a Unity project.
+
+### `project rename-check`
+
+Find names that were replaced but are still in tables, Prefabs or strings of the code, where a player can see them.
+
+**条件**
+
+- Looks at the values of JSON files, the texts of Prefabs and scenes, string literals of C#, Go and Python, and the lines of other files.
+- Exit code 0: no old name is left. 1: old names, or files that could not be read. 2 or 3: the configuration cannot be used, or a place fits no file.
+
+**副作用**
+
+- Files are only read; nothing is renamed.
+
+**下一步**
+
+- Text that is part of a picture is not read: look at the pictures yourself. Put the command among the checks of grea project merge-gate.
+
+### `project scene-check`
+
+Count triangles, draws, materials, texture memory, lights, shadows, effects, transparent things and particles of the 3D scenes and Prefabs of a Unity project, add what a running game measured, and name what is over the budget and what it comes from.
+
+**条件**
+
+- Unity is not started and no build is needed. Scenes, Prefabs and materials must be saved as text (Force Text).
+- Everything that stands in a scene and is switched on is added up, near and far. What a camera sees at once, layers of transparent things and frame rates are only known in a running game: measure them with qa progression-suite --scene-budget and add --measured.
+- Meshes of Unity, FBX (binary), OBJ and glTF files are counted. Meshes made by code, terrains and other files are listed under notChecked.
+- Exit code 0: within the budget, or not more than "allowed". 1: something is over the budget, or a scene could not be read. 2 or 3: nothing could be checked.
+
+**副作用**
+
+- The project is only read. index.html shows the pictures from where they are; it holds no copy.
+
+**下一步**
+
+- Every finding names what it comes from; start with the first. The page explains each kind in plain words.
+- To start with a project that is over its budget, copy allowedNow of scene-check.json to "allowed" of the budget and write down the reasons. Lower the values when canLower names them.
+- Put the command among the checks of grea project merge-gate.
 
 ### `project unity-apply`
 
@@ -1590,6 +1686,7 @@ Take an import out of the project again.
 | `rewrite-wiring` | `--project` | `--dry-run` |
 | `run-method-validation` | `--project` `--manifest` `--expected-manifest` `--output` | — |
 | `select` | `--source` `--selectors` `--output` 任选一项 `--type-evidence` / `--module-profile` | `--type-evidence` `--module-profile` |
+| `style-check` | `--config` | `--changed` `--output` |
 | `types` | `--source` `--selectors` `--output` | `--type-evidence` `--namespace` |
 | `unity-code-candidate` | `--source-report` `--expected-report` `--output` | `--method-id…` |
 | `unity-code-model` | `--inspection` `--output` | `--bulk` |
@@ -1673,6 +1770,24 @@ Re-check one item after a manual fix and merge it when every check passes.
 
 - Runs external compile checks and can update run state and merge into the run's integration copy.
 
+### `code style-check`
+
+Check C#, Go, Python and other sources against the project's own limits, unwanted words and forbidden references between parts.
+
+**条件**
+
+- In a Git working tree files that Git ignores are not looked at.
+- Functions, statements, strings and imports are told apart for C#, Go and Python; other files only get the rules for lines, names and text.
+- Exit code 0: nothing more than "allowed". 1: problems. 2 or 3: the configuration cannot be used, or a group fits no file.
+
+**副作用**
+
+- Files are only read.
+
+**下一步**
+
+- When canLower names a rule, lower the number in "allowed", so that old problems do not come back. Put the command among the checks of grea project merge-gate.
+
 ## config · 配置、表结构和生成
 
 | 动作 | 必需参数 | 可选参数 |
@@ -1734,6 +1849,7 @@ Re-check one item after a manual fix and merge it when every check passes.
 |---|---|---|
 | `build` | `--project` | `--architecture` |
 | `build-local` | `--project` `--package` `--output` | — |
+| `calibrate` | `--data` `--plan` `--output` | `--simulated` |
 | `check` | `--project` | `--package…` |
 | `codec-extract` | `--sources…` `--output` | — |
 | `codec-go` | `--description` `--output` `--package` `--root…` | `--member…` `--prefix` |
@@ -1752,8 +1868,14 @@ Re-check one item after a manual fix and merge it when every check passes.
 | `migration-state` | `--compose` `--project-name` `--owner` | — |
 | `module-generate` | `--spec` `--output` | — |
 | `module-plan` | `--project` `--spec` `--output` | — |
+| `players-compare` | `--before` `--after` `--output` | `--names` |
+| `players-fast` | `--project` `--output` | `--package` `--players` `--for` `--drop` `--drop-every` `--set…` `--sample-every` `--start` `--seed` `--against-project` `--against-set…` |
+| `players-live` | `--project` `--output` | `--package` `--players` `--for` `--drop` `--drop-every` `--set…` `--url` `--provider` `--credential-file` `--group` `--group-every` `--sample-every` `--speed` `--seed` `--server-pid` `--against-url` `--against-credential-file` `--against-server-pid` `--against-project` |
 | `protocol-diff` | `--before` `--after` | — |
 | `protocol-tools` | `--output` | — |
+| `release-init` | `--project` `--package` | `--output` `--game` |
+| `release-pack` | `--project` `--settings` `--version` `--output` | `--architecture` `--pull` |
+| `release-rehearse` | `--old` `--new` `--output` | `--play` `--secrets` `--config` |
 | `rewrite-plan` | `--project` `--spec` `--output` | `--jobs` `--agent` `--model` `--effort` `--timeout-minutes` |
 | `runtime-inspect` | `--compose` `--project-name` `--gateway-port` | — |
 | `server-go-project` | `--output` | `--game` `--module` |
@@ -1761,6 +1883,127 @@ Re-check one item after a manual fix and merge it when every check passes.
 | `toolchain` | — | — |
 | `unity-client` | `--project` | — |
 | `verify-local-run` | `--manifest` `--trace` | — |
+
+### `server calibrate`
+
+Compare how players really get on with the targets and a simulation: how long every stretch takes, and where players stop.
+
+**条件**
+
+- A file with anything but the expected numbers in it is refused.
+- Exit code 0: every stretch is within the limits; 2: something stands out; 3: nothing stands out, but a stretch had too few players to judge.
+
+**副作用**
+
+- Reads and writes local files only.
+
+**下一步**
+
+- Look at the stretches that are named, change the numbers of the game or the targets, and compare a new export after the next release.
+
+### `server players-compare`
+
+Compare two reports of players step by step: attempts first, then minutes.
+
+**条件**
+
+- Both reports have the same steps.
+- Milliseconds of two live runs are comparable only when both ran at the same time on the same machine: use players-live --against-url.
+
+**副作用**
+
+- The reports are only read.
+
+**下一步**
+
+- Look at the changed steps: attempts first, then minutes. With few players, run other seeds before you believe a difference.
+
+### `server players-fast`
+
+Let players play by the server's rules in virtual time, many days in a minute, and report how long they take to get where.
+
+**条件**
+
+- The game's players can run without a network: they use the server's own rules (players.NewRules) or move the server's scene themselves.
+- The rules use no chance and no time of their own, or two runs with one seed differ.
+
+**副作用**
+
+- Nothing is started and no server is needed. The project is only read.
+
+**下一步**
+
+- Read report.md, or comparison.md for two versions. A step that takes more attempts by itself is where players get stuck.
+
+### `server players-live`
+
+Let many players without anybody in front of them play on a running test server: joining in groups, losing connections, measured over time.
+
+**条件**
+
+- The server is running and is a test server: players sign in only with the providers that a production configuration refuses.
+- All players come from one address. Raise gateway.clientRate on the test server, or the report lists RESOURCE_EXHAUSTED.
+- ok: no player lost the connection by itself. partial: some did, or could not get in; the report lists why.
+
+**副作用**
+
+- Creates accounts and saves on that server. The project is only read.
+
+**下一步**
+
+- Read report.md: first how many attempts each step took, then how long. Refused requests with large counts are usually a mistake of the behaviour.
+
+### `server release-init`
+
+Write the release settings of a game server: names, databases, ports, limits, retention and stop commands.
+
+**条件**
+
+- The project uses the GREA Go server framework.
+
+**副作用**
+
+- Creates release.json (names, ports, limits, hooks, defaults) and server.json (production configuration). Existing settings are never overwritten.
+
+**下一步**
+
+- Review both files, keep them in version control, then run grea server release-pack.
+
+### `server release-pack`
+
+Build a server release: images and one script that installs, upgrades, rolls back, backs up, restores and resets on a Linux machine with Docker, without root and without network access.
+
+**条件**
+
+- Docker is running; the MySQL and Redis images named in release.json are on this machine, or --pull is given.
+- The package is refused when it would contain a private key, a file called like a secret, or a path of this machine.
+
+**副作用**
+
+- Creates images tagged <game>-server, <game>-mysql and <game>-redis in the local Docker.
+- Uses the network only with --pull. Nothing is sent to a server.
+
+**下一步**
+
+- Rehearse the upgrade with grea server release-rehearse, then copy the .tar to the server and follow README.md in it.
+
+### `server release-rehearse`
+
+Rehearse a server upgrade on this machine: upgrade twice, roll back with and without saves, survive a broken release and a power cut, restore and reset; reports down time and changed tables.
+
+**条件**
+
+- Docker is running and both packages are for the processor of this machine.
+- Exit code 0: every step passed; 2: a step failed; 3: nothing failed, but a step was not run.
+
+**副作用**
+
+- Starts its own containers on a free local port and removes them afterwards. An installed server is not touched.
+- Runs the command of --play.
+
+**下一步**
+
+- Copy the down times and changed tables into the release checklist. Load balancer, public certificate and cron are not rehearsed.
 
 ## qa · Player 实测、调试、输入与性能
 
@@ -1788,10 +2031,12 @@ Re-check one item after a manual fix and merge it when every check passes.
 | `play-run` | `--project` `--editor` `--scenario…` `--scenario-sha256…` `--output` | `--scene` `--viewport` `--server-binary` `--server-bundle` `--route` `--idle-seconds` |
 | `player-run` | `--manifest` `--output` `--expected-manifest` | `--duration` `--headless` `--smoke` `--attempts` |
 | `prepare` | `--spec` `--expected-spec` | `--output` |
-| `progression-suite` | `--manifest` `--output` | `--only…` `--tag…` `--baseline` `--foreground` `--workers` `--rerun` `--capture-windows` |
+| `progression-suite` | `--manifest` `--output` | `--only…` `--tag…` `--baseline` `--foreground` `--workers` `--rerun` `--capture-windows` `--screens` `--font` `--scene-budget` |
 | `report` | `--input…` `--output` | `--inventory` `--previous` `--conclusions` `--recent-days` |
+| `screens-report` | `--input…` `--output` | `--config` `--font` |
 | `smoke-prepare` | `--manifest` `--expected-manifest` `--output` | — |
 | `smoke-report` | `--manifest` `--expected-manifest` `--output` | — |
+| `sound-check` | `--output` | `--sounds…` `--trace` `--rules` |
 | `steps-check` | `--scenarios…` | `--extension` `--output` |
 | `steps-stage` | `--project` `--output` | `--directory` `--replace` |
 | `text-audit` | `--results…` `--output` | `--pattern…` `--ignore…` |
@@ -1837,6 +2082,26 @@ Play many battles of a project without Unity and report win rates, durations, ga
 
 - Open index.html. Run a record of a lost battle again with grea qa battle-replay.
 
+### `qa sound-check`
+
+Find sounds a person should listen to: ringing, too loud or quiet, clipped, clicking, empty or long files, and in a recording of the game sounds that repeat, overlap or come in a row.
+
+**条件**
+
+- Give --sounds, --trace or both. Only with both can the check find a ringing sound that is heard all the time.
+- WAV files are read directly; other formats need ffmpeg.
+- A trace names the clip of an AudioSource. Sounds started with PlayOneShot are missing in it.
+- Exit code 0: nothing to listen to. 1: there are findings, or something could not be checked; it is listed. 2 or 3: nothing could be checked.
+
+**副作用**
+
+- Sounds and recordings are only read. index.html plays them from where they are; it holds no copy.
+
+**下一步**
+
+- Open index.html and listen to what it lists, frequent sounds first. Numbers can reject a sound, they cannot approve one.
+- Enter a sound you want to keep under accepted in the rules, with the reason.
+
 ## build · 构建、备份、制品和封装
 
 | 动作 | 必需参数 | 可选参数 |
@@ -1866,7 +2131,9 @@ Play many battles of a project without Unity and report win rates, durations, ga
 | `release-smoke` | `--build` | `--viewport` `--seconds` `--start-timeout` `--browser-path` `--device` `--adb-path` |
 | `verify-payload-tree` | `expected` `actual` | `--exclude…` `--output` |
 | `weixin-check` | `--package` | `--config` `--data` `--output` |
+| `weixin-export` | `--project` `--output` | `--sdk` `--scene…` `--development` `--reuse-library` `--editor-path` `--previous` `--timeout` |
 | `weixin-review` | `--package` `--version` `--output` | `--config` `--data` `--answers` `--source…` `--server` |
+| `weixin-run` | `--package` `--output` | `--seconds` `--start-timeout` `--tap…` `--like-iphone` `--new-player` `--previous` `--memory-growth` `--settle` `--cli-path` |
 | `weixin-send` | `--package` `--action` | `--config` `--data` `--version` `--description` `--qr` `--execute` `--also-close…` `--settle` `--cli-path` |
 
 ### `build content-diff`
@@ -2123,6 +2390,30 @@ Check a finished WeChat mini-game package: stripped program, entry, package size
 
 - Send it with grea build weixin-send, then look at it on real phones: a passed check does not prove that it starts.
 
+### `build weixin-export`
+
+Make a WeChat mini-game package from a Unity project in one run: build, convert with WeChat's converter, correct it for this Unity, split, measure and check.
+
+**条件**
+
+- The Editor needs its WebGL module. The converter is not part of GREA; only registered versions are accepted, recognised by their content, and GREA's corrections stop when a text is not found exactly once.
+- GREA_WEIXIN_APPID holds the AppID. It is written into the package and into nothing else.
+- Exit code 0: exported and checked; 1: exported, but weixin-check or a size limit failed; 2: Unity or the converter failed; 3: something is missing or not registered, or a check could not run.
+
+**输入产物**
+
+- Release/release.json, section weixin: orientation, memoryMegabytes, cdn, and the settings of weixin-check.
+
+**副作用**
+
+- Writes only the output directory and starts Unity twice on a copy of the project: once for the web Player, once for the converter.
+- Signs in nowhere, uploads nothing and makes no preview code. Files for the project's server are only laid out in cdn/.
+
+**下一步**
+
+- Start it with grea build weixin-run. A passed check does not prove that it starts.
+- Preview or upload with grea build weixin-send, after the owner agreed.
+
 ### `build weixin-review`
 
 List what WeChat asks for before a mini-game version is submitted for review, look up what can be looked up, and leave the rest to a named person.
@@ -2140,6 +2431,26 @@ List what WeChat asks for before a mini-game version is submitted for review, lo
 **下一步**
 
 - Fill in answers.json and run it again with --answers and a new --output.
+
+### `build weixin-run`
+
+Start a WeChat mini-game package in the DevTools of this machine and check the start, errors, the picture, its proportions and the engine's memory against an earlier version.
+
+**条件**
+
+- The DevTools are signed in and their service port is on (Settings, Security).
+- GREA_WEIXIN_TEST_APPID: AppID to open the copy with, e.g. a test account; default: the package's own. It is never printed or stored in a result.
+- Exit code 0: it starts, keeps running, reports no error and shows a picture; 1: it does not; 2: the DevTools failed.
+
+**副作用**
+
+- Opens a window of the DevTools with a copy of the package, clears their compile and file caches for all projects, and closes the window again.
+- The game runs for real: it connects to the servers it names. Use a package for a test server.
+- Uploads nothing and makes no preview code.
+
+**下一步**
+
+- Look at the pictures and read console.txt. A phone can still behave differently.
 
 ### `build weixin-send`
 

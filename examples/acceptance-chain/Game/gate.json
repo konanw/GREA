@@ -1,0 +1,5 @@
+{
+  "contract": "grea-merge-gate/1",
+  "branch": "next",
+  "checks": [{"id": "rules", "command": ["python3", "Tools/check_rules.py"], "mustNotSay": ["failed"]}]
+}

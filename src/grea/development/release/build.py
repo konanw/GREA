@@ -61,8 +61,14 @@ def support(editor, platform):
     fail(f"RELEASE_{name.upper()}_MODULE", editor, f"这个 Unity 没有安装 {name} 构建支持。请在 Unity Hub 给 {VERSION} 添加 {name} 模块{extra}。")
 
 
-def plan(project, editor, scenes=(), development=False, platform="web"):
-    """Everything that can be decided and checked before the first copy."""
+def plan(project, editor, scenes=(), development=False, platform="web", lacking=None):
+    """Everything that can be decided and checked before the first copy. ``lacking``: a list that takes what is wrong with the
+    scenes instead of stopping there, for a caller that names it together with more that is missing."""
+    def scene(location, message):
+        if lacking is None:
+            fail("RELEASE_SCENES", location, message)
+        lacking.append(message)
+
     if platform == "web":
         artifact.compressor()
     project = copies.unity_project(project)
@@ -78,11 +84,11 @@ def plan(project, editor, scenes=(), development=False, platform="web"):
     chosen = list(scenes) or config.get("scenes") or copies.enabled_scenes(project)
     if not chosen:
         found = sorted(path.relative_to(project).as_posix() for path in (project / "Assets").rglob("*.unity"))
-        fail("RELEASE_SCENES", project, "构建设置里没有启用的场景。用 --scene 指定，候选：" + ("、".join(found[:10]) or "工程里没有场景"))
+        scene(project, "构建设置里没有启用的场景。用 --scene 指定，候选：" + ("、".join(found[:10]) or "工程里没有场景"))
     if not config.get("contentBuild"):  # Content building may create the entry scene.
-        for scene in chosen:
-            if not (project / scene).is_file():
-                fail("RELEASE_SCENES", scene, "找不到这个场景。")
+        for name in chosen:
+            if not (project / name).is_file():
+                scene(name, f"找不到场景 {name}。" if lacking is not None else "找不到这个场景。")
     version = module / "BuildTools/Emscripten/emscripten/emscripten-version.txt"
     return dict(project=project, editor=editor, extra=extra, scenes=chosen, development=development, config=config,
                 contentBuild=config.get("contentBuild"), viewport=config.get("viewport"),
@@ -105,11 +111,11 @@ def stop(process):
     process.wait()
 
 
-def run_editor(editor, workspace, job, log, timeout, platform="web"):
+def run_editor(editor, workspace, job, log, timeout, platform="web", method="GreaReleaseBuild.Run"):
     require_project(workspace)
     command = [str(editor), "-batchmode", "-nographics", "-projectPath", str(workspace), "-buildTarget", EDITOR_TARGETS[platform][0],
-               "-executeMethod", "GreaReleaseBuild.Run", "-logFile", str(log)]
-    with exit_on_terminate(), log.with_name("unity-console.log").open("wb") as console:
+               "-executeMethod", method, "-logFile", str(log)]
+    with exit_on_terminate(), log.with_name(log.stem + "-console.log").open("wb") as console:
         environment = editor_environment("GREA_DEVELOPMENT_RELEASE_JOB", job)
         if platform == "android":
             environment.update(mobile.android_home())
@@ -155,7 +161,9 @@ def remote_files(workspace, roots):
 
 
 def build(project, output, editor, *, scenes=(), development=False, reuse_library=False, timeout=7200, platform="web",
-          package="apk", version=None, build_number=None, progress=lambda text: None):
+          package="apk", version=None, build_number=None, addition=None, progress=lambda text: None):
+    """``addition``: what a further platform puts into the project copy. Its install(workspace) returns {name: SHA-256} of what
+    it added, which belongs to the identity of the build; its job is added to the Editor's."""
     request = plan(project, editor, scenes, development, platform)
     project = request["project"]
     output = new_output(output, [project])
@@ -171,9 +179,12 @@ def build(project, output, editor, *, scenes=(), development=False, reuse_librar
         path = workspace / OVERLAY / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(raw)
+    scripts = {name: sha(raw) for name, raw in scripts.items()}
+    if addition:
+        scripts.update(addition.install(workspace))
     tools = dict(grea=__version__, unity=VERSION, emscripten=request["emscripten"],
                  host=f"{host.system()}-{host.machine()}",
-                 buildScriptsSha256=sha(encoded({name: sha(raw) for name, raw in scripts.items()})))
+                 buildScriptsSha256=sha(encoded(scripts)))
     parameters = dict(platform=platform, development=development, scenes=request["scenes"], contentBuild=request["contentBuild"],
                       viewport=request["viewport"], library="reused" if reuse_library else "cold")
     if platform != "web":
@@ -184,10 +195,12 @@ def build(project, output, editor, *, scenes=(), development=False, reuse_librar
     guid = sha(encoded(origin))[:32]
     job, result, player, assets = logs / "job.json", logs / "build-result.json", output / PLAYER, logs / "assets.json"
     settings = dict(output=str(player), report=str(result), assets=str(assets), scenes=request["scenes"], development=development,
-                    contentBuild=request["contentBuild"] or "", target=EDITOR_TARGETS[platform][0])
+                    contentBuild=request["contentBuild"] or "", bundleManifest=request["config"].get("bundleManifest", ""), target=EDITOR_TARGETS[platform][0])
     if platform != "web":
         player.mkdir()
         settings.update(mobile.job(player, parameters, guid))
+    if addition:
+        settings.update(addition.job)
     write_json(job, settings)
     log = logs / "unity.log"
     progress(f"Unity 开始构建，日志：{log}")

@@ -34,6 +34,8 @@ from grea.contracts.qa_smoke import documents as qa_smoke_documents
 outputs.update(qa_smoke_documents())
 from grea.contracts.qa_progression import documents as qa_progression_documents
 outputs.update(qa_progression_documents())
+from grea.contracts.qa_screens import documents as qa_screens_documents
+outputs.update(qa_screens_documents())
 from grea.contracts.ui_smoke import documents as ui_smoke_documents
 outputs.update(ui_smoke_documents())
 from grea.contracts.qa_steps import documents as qa_steps_documents
@@ -44,8 +46,18 @@ from grea.contracts.merge_check import documents as merge_check_documents
 outputs.update(merge_check_documents())
 from grea.contracts.merge_gate import documents as merge_gate_documents
 outputs.update(merge_gate_documents())
+from grea.contracts.acceptance import documents as acceptance_documents
+outputs.update(acceptance_documents())
 from grea.contracts.side_by_side import documents as side_by_side_documents
 outputs.update(side_by_side_documents())
+from grea.contracts.style_check import documents as style_check_documents
+outputs.update(style_check_documents())
+from grea.contracts.rename_check import documents as rename_check_documents
+outputs.update(rename_check_documents())
+from grea.contracts.scene_budget import documents as scene_budget_documents
+outputs.update(scene_budget_documents())
+from grea.contracts.sound_check import documents as sound_check_documents
+outputs.update(sound_check_documents())
 from grea.contracts.qa_report import documents as qa_report_documents
 outputs.update(qa_report_documents())
 from grea.contracts.qa_conclusions import documents as qa_conclusions_documents
@@ -66,6 +78,12 @@ from grea.contracts.release import documents as release_documents
 outputs.update(release_documents())
 from grea.contracts.weixin import documents as weixin_documents
 outputs.update(weixin_documents())
+from grea.contracts.player_run import documents as player_run_documents
+outputs.update(player_run_documents())
+from grea.contracts.progress import documents as progress_documents
+outputs.update(progress_documents())
+from grea.contracts.server_release import documents as server_release_documents
+outputs.update(server_release_documents())
 from grea.contracts.content import documents as content_documents
 outputs.update(content_documents())
 from grea.contracts.battle import documents as battle_documents

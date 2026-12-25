@@ -12,14 +12,15 @@ from pathlib import Path, PurePosixPath
 from jsonschema import Draft202012Validator
 
 from grea.contracts.qa_steps import (
-    CONDITION_KEYS, CONTRACT, EXTENSION_CONTRACT, EXTENSION_FILENAME, FLOW_KEYS, SCENARIO_FILENAME, SCENARIO_KEYS,
+    CONDITION_CHECKS, CONTRACT, EXTENSION_CONTRACT, EXTENSION_FILENAME, FLOW_KEYS, SCENARIO_FILENAME, SCENARIO_KEYS,
     STEP_KEYS, documents)
 from grea.kernel.errors import fail
 from grea.kernel.io import inside, load, new_output, read, safe, sha, write_json
 
 TARGETS = Path(__file__).with_name("targets")
 RUNTIME = "GreaStepRunner.cs"
-RUNTIMES = (RUNTIME, "GreaStepAutoplay.cs", "GreaStepOutline.cs", "GreaStepWalk.cs")
+RUNTIMES = (RUNTIME, "GreaStepAutoplay.cs", "GreaStepOutline.cs", "GreaStepWalk.cs", "GreaStepScreens.cs", "GreaStepPlayers.cs",
+            "GreaSceneMeter.cs", "GreaSceneParts.cs", "GreaSceneLayers.cs", "Resources/GreaSceneLayers.shader")
 ASSEMBLY = "GreaSteps"
 DIRECTORY = "Assets/GreaSteps"
 MAX_FILES = 20000
@@ -98,7 +99,7 @@ def _condition_errors(condition, ext, where):
         errors.append((where, f"check {condition['check']} is not declared by the extension"))
     if "args" in condition and "check" not in condition:
         errors.append((where, "args needs check"))
-    if any(key in condition for key in CONDITION_KEYS[4:]) and "root" not in condition:
+    if any(key in condition for key in CONDITION_CHECKS) and "root" not in condition:
         errors.append((where, "text and visibility checks need a root"))
     return errors
 
@@ -247,6 +248,19 @@ def check(paths, extension_path=None, out=None):
     return report
 
 
+def source(name):
+    """One runtime file. The shader lies in a Resources folder of the project, because only its name leads to it."""
+    return read(TARGETS / PurePosixPath(name).name)
+
+
+def place(folder):
+    """Write the runtime files into a folder of a project."""
+    for name in RUNTIMES:
+        path = Path(folder) / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(source(name))
+
+
 def _asset_directory(relative):
     path = PurePosixPath(relative)
     if path.as_posix() != relative or path.parts[:1] != ("Assets",) or ".." in path.parts or "\\" in relative:
@@ -272,7 +286,7 @@ def stage(project, out, directory=DIRECTORY, replace=False):
                  "Expected an existing runtime to replace" if replace else "Runtime already exists; pass --replace")
         if name != RUNTIME and old is not None and not replace:
             fail("STEPS_STAGING_COLLISION", relative, "Runtime already exists; pass --replace")
-        planned.append((relative, read(TARGETS / name), old))
+        planned.append((relative, source(name), old))
     output = new_output(out, [root])
     files = []
     for relative, raw, old in planned:
@@ -294,15 +308,13 @@ def install(copy):
     root = safe(copy)
     present = [path for part in ("Assets", "Packages") for path in sorted((root / part).rglob(RUNTIME))]
     if present:
-        current = all((present[0].with_name(name)).is_file() and read(present[0].with_name(name)) == read(TARGETS / name) for name in RUNTIMES)
+        current = all((present[0].parent / name).is_file() and read(present[0].parent / name) == source(name) for name in RUNTIMES)
         return "own" if current else "old"
     packages = [root / "Packages" / name for name in ("manifest.json", "packages-lock.json")]
     named = any("com.unity.ugui" in load(read(path)).get("dependencies", {}) for path in packages if path.is_file())
     if not named and not (root / "Packages/com.unity.ugui").is_dir():
         return "no-ugui"
     folder = inside(root, DIRECTORY)
-    folder.mkdir(parents=True, exist_ok=True)
-    for name in RUNTIMES:
-        (folder / name).write_bytes(read(TARGETS / name))
+    place(folder)
     write_json(folder / f"{ASSEMBLY}.asmdef", dict(name=ASSEMBLY, references=["UnityEngine.UI"], autoReferenced=False))
     return "added"

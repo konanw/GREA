@@ -1,0 +1,17 @@
+{
+  "contract": "grea-sound-rules/1",
+  "limits": {"longest": 3},
+  "groups": [
+    {"name": "音乐", "match": ["music-*"], "loop": true, "limits": {"apart": null}},
+    {"name": "界面", "match": ["open.*", "close.*", "take*", "put*", "tick.*"], "limits": {"quietest": -50}}
+  ],
+  "recording": {
+    "perMinute": 40,
+    "row": {"count": 8, "gap": 1.0},
+    "often": {"perMinute": 10, "spike": 10, "pitch": 0.4, "high": 0.4}
+  },
+  "accepted": [
+    {"match": ["merge-*", "clink*", "coins.*"], "rules": ["ring"], "reason": "示例：合成和收钱故意用清脆的音，一次只响一声"},
+    {"match": ["fanfare.*", "gift.*", "levelup.*", "deliver.*", "ready.*"], "rules": ["ring"], "reason": "示例：庆祝用的旋律，不会连着响"}
+  ]
+}

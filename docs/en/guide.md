@@ -562,6 +562,136 @@ It merges the commit from `--from`, runs all checks at the same time, and moves 
 
 The commands in the configuration are run as they are. Read that file before you merge somebody else's branch.
 
+## Run everything from the merge to the acceptance
+
+Merging, packing tables, building, unit tests and acceptance started one by one need somebody to watch. Write the steps into a list and run them with one command. Try it first with the example of this repository. It makes a small market stall game, a working tree used only for merging, and a colleague's copy. A Python script stands in for the game, so it needs no Unity, but macOS or Linux:
+
+```sh
+uv run python examples/acceptance-chain/create.py --output outputs/stall
+```
+
+It ends by printing the commit of the colleague, which goes into `--take`:
+
+```sh
+uv run grea workflow acceptance --project outputs/stall/merge --config outputs/stall/merge/acceptance.json --from outputs/stall/colleague --take 1a2b3c4 --message "Sell fans" --output outputs/runs/1
+```
+
+At the end it lists only what did not pass, with the commit and the package it was for. The same is in `report.md` in the output directory.
+
+Now see it with one broken segment. With `--break` for the same example, the colleague commits once more and makes the drum too expensive to buy. The new commit is printed:
+
+```sh
+uv run python examples/acceptance-chain/create.py --output outputs/stall --break
+uv run grea workflow acceptance --project outputs/stall/merge --config outputs/stall/merge/acceptance.json --from outputs/stall/colleague --take 5d6e7f8 --message "Raise the price of the drum" --output outputs/runs/2
+```
+
+This time the exit code is 1. Only `accept / drum` is listed, marked as newly broken because it passed in run 1.
+
+The format of the list is [`acceptance-chain.schema.json`](../../schemas/acceptance-chain.schema.json); the example uses [`acceptance.json`](../../examples/acceptance-chain/Game/acceptance.json):
+
+```json
+{
+  "contract": "grea-acceptance-chain/1",
+  "generated": ["Content/*"],
+  "steps": [
+    {"id": "merge", "mergeGate": "gate.json", "advance": true},
+    {"id": "content", "command": ["python3", "Tools/pack_content.py"], "mustSay": ["^packed \\d+"]},
+    {"id": "package", "command": ["python3", "Tools/build.py"], "mustSay": ["^BUILD Succeeded"], "product": "Build/Stall.app"},
+    {"id": "unit", "command": ["python3", "Tools/unit_tests.py"], "results": {"junit": "Logs/tests.xml"}, "onFailure": "go-on"},
+    {"id": "accept", "suite": "QA/suite.json"}
+  ]
+}
+```
+
+- **Three kinds of steps**: `mergeGate` is the merge gate of the previous section, `command` is a command of the project, and `suite` is a manifest of `qa progression-suite`, which tests the package that an earlier `product` named.
+- **Single results**: `results` reads an NUnit or JUnit file, or finds every segment in the output of the command with regular expressions. No test at all, a result file from before, or a named segment without a result count as failed.
+- **After a failure**: a failed command stops the run, and the later steps are listed as not run. `"onFailure": "go-on"` lets them run all the same, which is the default for a suite.
+- **The working tree stays clean**: name the files that steps rewrite in `generated`. The next run first sets them back to the commit and keeps what they held in its output directory. A step that changes any other file has failed.
+- **Only some segments**: `--segment accept=kite`, repeatable; the step can be left out when only one step has segments. For a command, put `{segments}` into `command`.
+
+A run often takes hours: add `--detach` to run it in the background, watch it with `run-status` and end it with `run-stop`. After it was stopped, or after a fix, continue it:
+
+```sh
+uv run grea workflow run-resume --run outputs/runs/2
+```
+
+- **After a fix**: make it in the working tree and commit only the source files you changed, not the ones in `generated`. In the example, set `drum` in `outputs/stall/merge/Rules/prices.json` back to 45 and run `git -C outputs/stall/merge commit -m "Lower the price" Rules/prices.json`.
+- **After it was killed**: a command it started may still be running, and `run-resume` then refuses. End it with `run-stop` first. The segment that was cut off has not failed; it runs again when you continue. To try this with the example, set `STALL_SECONDS=20` before the run: every segment then takes 20 seconds longer, which leaves time to kill it. The process number is `process.pid` in `run-status`.
+
+While the commit and the package are the same, finished steps and passed segments are not repeated. After a new commit everything runs again, because one result speaks for one commit only. Only one run at a time works in a tree; a later one waits for it.
+
+Every test is compared with the last time it ran, and what is newly broken comes first. Earlier results are taken from runs of the same working tree that lie next to the output directory, so keep the runs together, like `outputs/runs/1` and `outputs/runs/2` above. Use `--previous` to compare with one certain run, and `--previous none` to compare with nothing.
+
+On a machine that is too busy, segments that wait for a number of seconds are the first to fail, and nobody can tell a defect from a delay. Set a limit for the load in the list. The number depends on your machine; this one is only an example:
+
+```json
+{"machine": {"maxLoad": 25, "waitMinutes": 30, "whenBusy": "one-at-a-time", "rerunWaitMinutes": 120}}
+```
+
+- Before each step it waits until the one-minute load average is below the limit, for `waitMinutes` at most.
+- If the machine is still busy, the step runs all the same, one segment at a time; `busyEnv` names the environment variables that make a command of the project do so. With `"whenBusy": "stop"` it stops and waits for a person, for the hours when somebody is watching.
+- What failed on a busy machine is listed separately. It neither passed nor really failed. It runs once more after the load has fallen, the second result counts, and the report shows both. If the load never falls, nothing is repeated; do it later with `run-resume`.
+
+When the list lies in the working tree, commit your change before you run it. To only try something, change a copy outside; the places in it still start at the working tree. For the example, set `maxLoad` to 1 and both numbers of minutes to 1, and run once more:
+
+```sh
+cp outputs/stall/merge/acceptance.json outputs/busy.json
+uv run grea workflow acceptance --project outputs/stall/merge --config outputs/busy.json --output outputs/runs/3
+```
+
+Without `machine` the load is only written down. Windows has no such number.
+
+All suites on a machine share one set of Player slots. While a suite of another working tree is running, the acceptance step waits in line and looks as if it stood still. It starts when its turn comes; there is nothing to do.
+
+## Check code and text without Unity
+
+After a change or a merge three commands tell within a minute whether something is obviously wrong. They only read files.
+
+**Does it compile?** The code as it is now is compiled again with the same compiler and the settings Unity used the last time:
+
+```sh
+uv run grea project compile-check --project ./MyUnityProject
+```
+
+Unity must have opened the project once. For a copy that was never opened, name one that was with `--library`. With `--player` the settings of the last player build are used, which finds code that only compiles in the Editor. New assemblies and new packages cannot be judged: they are listed in `notChecked`, and the exit code is 1, not a pass. Assets are not imported and no test is run.
+
+**Does it follow the rules?** The rules are the project's own; the format is [`style-check.schema.json`](../../schemas/style-check.schema.json):
+
+```json
+{
+  "contract": "grea-style-check/1",
+  "groups": [
+    {"id": "client", "files": ["Assets/*.cs"], "tests": ["*/Tests/*"], "maxLine": 140, "maxFunction": 80, "oneStatementPerLine": true,
+     "forbiddenUse": [{"files": ["Assets/Rules/*"], "pattern": "^UnityEngine", "reason": "规则代码不能用引擎"}],
+     "allowed": {"long-function": 3}}
+  ]
+}
+```
+
+```sh
+uv run grea code style-check --config style.json
+```
+
+Problems that were there before go into `allowed`; only more than that fails. When there are fewer, the report tells you to lower the number.
+
+**Are the old names gone?** Write down the old and new names and the places to look at; the format is [`rename-check.schema.json`](../../schemas/rename-check.schema.json):
+
+```json
+{
+  "contract": "grea-rename-check/1",
+  "renamed": {"公会": "宗门"},
+  "places": [{"id": "tables", "files": ["Config/*.json"]}, {"id": "pages", "files": ["Assets/*.prefab"]}, {"id": "code", "files": ["Assets/*.cs"]}]
+}
+```
+
+```sh
+uv run grea project rename-check --config names.json
+```
+
+It looks at the values in tables, the texts shown by Prefabs, changed instances included, and the strings in the code, not at comments. Text that is painted into a picture you have to look at yourself.
+
+All three can go into the `checks` of the merge gate.
+
 ## Put a reference and your version side by side
 
 When something looks wrong and nobody can say why, look at both at once. Pictures stand left and right:
@@ -583,6 +713,49 @@ uv run grea evidence side-by-side --plan examples/remake-design/对照.json --ou
 ```
 
 Open `index.html` in the output directory. A pair with a missing file or a recording that is too short is listed, and the exit code is 1. The command only puts things next to each other; it does not say which side is right.
+
+## Check the sounds
+
+A sound that is fine once can be unbearable every second. Start with the files: the command finds those that ring like a bell, are too loud, too quiet, clipped, empty or too long, or begin or end with a click. This uses the toy shop game that comes with the repository:
+
+```sh
+uv run grea qa sound-check --sounds examples/tide-toys/Project/assets/common/sounds --output outputs/sounds
+```
+
+The built-in limits are only examples. Write down in your own rules which files are music, which sounds you listened to and want to keep, and how loud is too loud. The format is [`sound-rules.schema.json`](../../schemas/sound-rules.schema.json):
+
+```sh
+uv run grea qa sound-check --sounds examples/tide-toys/Project/assets/common/sounds --rules examples/qa/sound-rules.json --output outputs/sounds-with-rules
+```
+
+Then check a recording of the game. A test Player that runs with `GREA_AUDIO_TRACE=<directory>` writes down when each sound starts. Give that folder to the same command with `--trace <directory>` to find sounds that start too often in a minute, come in a row or overlap. Sounds that are heard all the time are held to stricter limits and come first.
+
+Open `index.html` in the output directory and listen to each one. The exit code is 1 when there is something to listen to. The command can only point at suspects; whether a sound is pleasant is for a person to decide. See [checking sounds](../../plugin/skills/grea-test/references/声音体检.md) (in Chinese).
+
+## Check the cost of 3D scenes
+
+What makes a 3D game slow is hard to see: shadows, triangles, the number of materials, and the memory that textures take. This command reads the project files without starting Unity and puts the numbers of every scene next to a budget:
+
+```sh
+uv run grea project scene-check --project ./MyUnityProject --platform Android --output outputs/scenes
+```
+
+Open `index.html` in the output directory (the page is in Chinese). For each kind of cost it says what it is, why it makes a phone hot or slow, and what usually helps. Whatever is over the budget is listed with the things it mostly comes from. The built-in budget is only an example. Write your own limits into a file; the format is [`scene-budget.schema.json`](../../schemas/scene-budget.schema.json):
+
+```sh
+uv run grea project scene-check --budget ./MyUnityProject/scene-budget.json --output outputs/scenes-with-budget
+```
+
+Every platform has limits of its own. What was over the budget before goes into `allowed`; it may shrink but not grow. Exit code 1 means that something is over the budget, so the command can be one of the [checks before a merge](#move-a-branch-only-when-every-check-passes). No game runs here, so there are no frame rates.
+
+What the camera really sees has to be measured in a running game. Write a few places to look from into the budget and add `--scene-budget` to a test run. Every view is counted: triangles, draws, shadows and layers of see-through things, and how many frames are drawn while nobody touches the game:
+
+```sh
+uv run grea qa progression-suite --manifest suite.json --scene-budget ./MyUnityProject/scene-budget.json --output outputs/town-run
+uv run grea project scene-check --budget ./MyUnityProject/scene-budget.json --measured outputs/town-run --output outputs/town
+```
+
+The report shows a picture of every view and a map of its layers: the more see-through things lie over each other, the redder it is, so the costly spot is easy to see. Numbers from a computer do not count as results for a phone. See [scene budgets](../../plugin/skills/grea-develop/references/3D场景体检和画面预算.md) (in Chinese) for how to choose the limits and the views.
 
 ## Manage configuration tables
 
@@ -708,6 +881,10 @@ Step files are described in [the in-game step runner](../../plugin/skills/grea-t
 
 `--capture-windows` also takes a screenshot of every window and never changes a result. The game needs the current step runner for this: after upgrading GREA, update it with `qa steps-stage --replace` and build again.
 
+`--screens` photographs every window on a plain phone, a phone with a notch and a tablet and puts the three pictures side by side. Red frames mark what the notch covers, texts that overlap or do not fit, backgrounds that stop before the edge, and buttons that cannot be tapped; open `screens/index.html` in the output folder. A person decides whether a marked place is a defect, and pages that could not be photographed are listed. Screen sizes and limits go into `runner.screens` of the manifest, see [three screens at once](../../plugin/skills/grea-test/references/Player自动化验收与虚拟输入.md#三种屏幕一次拍完).
+
+A case can have several players: list them under `players` of the case in the manifest. Each is a program without a picture that speaks the game's protocol, and the suite connects all of them and the visible game to one server. A step can wait until another player has done something. If somebody was not seen, never came in or was lost on the way, the case fails and names that player. It can also check who owns what they did together and whether a player comes back as it was after losing its connection; what the server decided goes first. See [several players](../../plugin/skills/grea-test/references/Player自动化验收与虚拟输入.md#几个玩家一起验).
+
 A check that finds nothing to look at returns `not_checked`, which is not a pass. For example, `text-audit` can only read the logs of step scenarios; if some cases have no text to check, it lists them.
 
 ## Simulate many battles
@@ -794,9 +971,42 @@ A project can set its own targets in `Release/release.json`. A target stricter t
 
 Give a target as a byte count or as a binary unit such as `512KiB` or `3.5MiB` (1 MiB = 1,048,576 bytes). `remote` lists the folders, relative to the project, where `contentBuild` writes content served from a server. Their files are counted separately. A changed target needs no new build: pass the new settings file with `--config`. The result is saved in `size/attempt-1` below the output directory. All sizes are compressed bytes and a local estimate; the platform's developer tools decide its package limits.
 
+### Make a WeChat mini-game package
+
+One command turns a Unity project into a WeChat mini-game package. It builds the game, converts it with WeChat's plugin, applies corrections, splits the package, measures it and checks it.
+
+You need two things first. WeChat's Unity converter is third-party software and does not come with GREA. Download it and check out the registered commit:
+
+```sh
+git clone https://github.com/wechat-miniprogram/minigame-tuanjie-transform-sdk.git outputs/weixin-sdk
+git -C outputs/weixin-sdk checkout 71c054b05ccde920898277fe9c8e8c2c5a3b8055
+```
+
+Then put the AppID of your mini-game into the environment variable `GREA_WEIXIN_APPID` and export, here with the sample project made above for the web version:
+
+```sh
+uv run grea build weixin-export --project outputs/ferry-single --sdk outputs/weixin-sdk --output outputs/ferry-weixin
+```
+
+- Open `outputs/ferry-weixin/minigame` in the WeChat DevTools. The command signs in nowhere, uploads nothing and makes no preview code.
+- Your project is not changed and does not need the converter. Everything that is missing is listed at the start, not after the build.
+- The corrections are only for the registered versions of Unity and the converter. With another version, or when one of them does not fit, the command stops instead of guessing.
+- `outputs/ferry-weixin/weixin-export.json` records the versions, the corrections and the files of the package. Two exports of the same source on the same computer give the same document.
+- When the project has `StreamingAssets`, write their download address into `weixin.cdn` of `Release/release.json`. The files for your server are then in the folder `cdn` of the output directory.
+
+A passed check does not prove that the game starts. When you are signed in to the WeChat DevTools and their service port is on (Settings, Security), GREA can start it on this computer:
+
+```sh
+uv run grea build weixin-run --package outputs/ferry-weixin/minigame --output outputs/ferry-weixin-run
+```
+
+This checks whether the game starts, reports errors, or shows a black or stretched picture. With `--previous` it also compares the memory with an earlier version. Add `--like-iphone` to find black screens that only happen on iPhones. It uploads nothing, but it clears the compile cache of the DevTools. The simulator does not replace a phone, so still look at the game on phones yourself.
+
+Saves are kept on the phone without a change to your game. To keep the interface clear of the buttons in the top right corner, use `UIHost` or `SafeScreen.Area` of the framework.
+
 ### Check and send a WeChat mini-game package
 
-GREA cannot make a mini-game package yet. Once you have made one with WeChat's official plugin, these three commands check it, send it and prepare the review. `--package` is the folder with `game.json` that the WeChat DevTools open:
+These three commands check a package, send it and prepare the review. The package can come from `weixin-export` or from WeChat's own plugin. `--package` is the folder with `game.json` that the WeChat DevTools open:
 
 ```sh
 uv run grea build weixin-check --package <package>
@@ -980,6 +1190,37 @@ The server owns the orders: the client creates one, the channel's callback or a 
 ```json
 "billing": {"provider": {"type": "sandbox", "keyFile": "sandbox.key"}, "expireAfter": "24h", "reconcileEvery": "30s"}
 ```
+
+### Deploy to a server
+
+Create the settings once, review them, then build the package. It needs Docker; add `--pull` to download the pinned MySQL and Redis images when they are missing:
+
+```sh
+uv run grea server release-init --project outputs/my-server --package ./cmd/server
+uv run grea server release-pack --project outputs/my-server --settings outputs/my-server/release/release.json --version 1.0.0 --out outputs/server-1.0.0
+```
+
+Copy the `.tar` to a Linux server with Docker, unpack it and follow the `README.md` inside (in Chinese). It needs neither root nor network access. The one script `ops.py` installs, upgrades, rolls back, backs up, restores and resets:
+
+- An upgrade makes a backup first. When the new version does not start, the old version and its saves return by themselves, with the reason.
+- Restoring, resetting and rolling back with the saves happen only after you type a given phrase, and make a backup first.
+- A missing key, a full disk, a damaged package or a damaged backup is refused before the server stops.
+- After a power cut in the middle, `ops.py recover` goes back.
+- Once the server is live, `ops.py admin` looks players up, makes up for losses, announces, disconnects, bans and checks the ledger.
+- To see when real players reach a step and where they stop, export with `ops.py admin progress` and compare with your targets by `grea server calibrate`; see [calibrating with real progress](../../plugin/skills/grea-release/references/真实进度校准.md) (Chinese).
+
+Before each upgrade, make the package of the new version and rehearse on your machine with the old and the new one. `--play` names a program of your project that stands for the players; without it only the database tables are compared and the result is incomplete:
+
+```sh
+uv run grea server release-pack --project outputs/my-server --settings outputs/my-server/release/release.json --version 1.1.0 --out outputs/server-1.1.0
+uv run grea server release-rehearse --old outputs/server-1.0.0/demo-1.0.0-linux-amd64.tar --new outputs/server-1.1.0/demo-1.1.0-linux-amd64.tar --play "./player" --out outputs/rehearsal
+```
+
+The packages must be for the processor of this machine: on Apple silicon build them once more with `--architecture arm64`. The settings, the program for the players and the checklist are described in [server releases and rehearsals](../../plugin/skills/grea-release/references/服务端正式部署与升级演练.md).
+
+**Known limits**: the whole flow ran in Docker on macOS and with a separate Docker inside a Linux container (arm64), where the whole Docker engine was also killed and recovered. It has not run on a real Linux server, and of the `amd64` package only the images were checked. Load balancer, public certificate, `crontab` and copying backups were not rehearsed. Only the single-process form is supported.
+
+### Example and references
 
 [Firefly Ferry](../../examples/firefly-ferry/README.md) (in Chinese) is a complete example with login, cloud saves, orders and a ranking. The built-in `sandbox` is for development only, and there is no real channel yet. An order paid twice is delivered once, and the extra payment is recorded as due for a refund. A payment whose amount or currency differs from the order is not delivered and is recorded the same way. The rules are in [orders and payment callbacks](../../plugin/skills/grea-develop/references/服务器命令事务与回执.md#订单与支付回调).
 

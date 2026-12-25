@@ -1,6 +1,6 @@
 {
  "schemaVersion": 1, "game": "firefly-ferry", "realm": "local", "profile": "local", "instance": "local-1",
- "gateway": {"transports": ["websocket"], "listen": "127.0.0.1:0"},
+ "gateway": {"transports": ["websocket"], "listen": "127.0.0.1:0", "clientRate": 200, "clientBurst": 400},
  "storage": {"driver": "sqlite", "sqlite": {"path": "set-by-companion"}},
  "cache": {"driver": "memory"},
  "login": {"providers": [{"type": "companion", "credentialFile": "set-by-companion"}]},
