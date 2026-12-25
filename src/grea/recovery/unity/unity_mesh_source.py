@@ -10,6 +10,9 @@ package's meshes are gathered two ways:
   another bundle of the same directory that uses the mesh then supplies the materials. When several bundles do,
   they are variants of one model: the first by name is taken, and the number of them is kept.
 
+The two kinds are returned apart. A package that draws a mesh of its own can still hold others that nothing draws,
+an older version of the same body for example, and those must not be put on top of it.
+
 Meshes, materials and textures in other bundles are found through :mod:`grea.recovery.unity.unity_bundle_set`.
 This module reads and decodes only: turning the result into glTF nodes and the final ``skinJoints`` (which need the
 rig's node index) stays with the caller and the pure mapping; it writes no glTF and makes no coordinate change.
@@ -23,6 +26,8 @@ MESH = "Mesh"
 # Why a part of a mesh has no texture. The first four are how the source is made; the others are losses.
 NO_RENDERER, NO_MATERIAL, NO_MAIN_TEXTURE = "noRenderer", "emptyMaterial", "noMainTexture"
 MISSING, MATERIAL_FAILED, TEXTURE_FAILED = "missingReference", "materialFailed", "textureFailed"
+# Why a mesh was not attached: nothing in the package draws it, its bones are another skeleton's, or it is unusable.
+UNUSED, OTHER_SKELETON, FAILED = "unused", "otherSkeleton", "failed"
 REASONS = (NO_RENDERER, NO_MATERIAL, NO_MAIN_TEXTURE, MISSING, MATERIAL_FAILED, TEXTURE_FAILED)
 
 
@@ -40,11 +45,13 @@ class MeshReader:
 
     ``entries`` is ``[(absolute_path, relative_name)]``, every bundle of the source, and ``images`` an
     ``unity_image_files.ImageFiles``. Calling the reader with a relative name returns ``{"meshes": [spec, ...],
-    "unresolved": [reason, ...]}``. A spec carries ``name``, ``decoded`` (see :func:`decode_mesh`), ``bind_poses``,
+    "standalone": [spec, ...], "unresolved": [reason, ...]}``: the meshes the package's own renderers draw, and those it
+    only holds. A spec carries ``name``, ``decoded`` (see :func:`decode_mesh`), ``bind_poses``,
     ``bone_name_hashes``, ``source`` (the bundle the mesh is in), ``renderer_source`` (the bundle its materials were
     taken from, or None), ``variants`` (how many bundles offered materials for a standalone mesh) and ``parts``: a
     callable that reads the materials, writes their textures and describes every sub-mesh, so that a mesh the caller
-    leaves off costs no texture. A mesh that cannot be read is listed under ``unresolved``; the others still come back.
+    leaves off costs no texture. A mesh that cannot be read is listed under ``unresolved``, or, when it is a standalone
+    one, comes as ``{"name", "error"}``, because it only matters if it is needed. The others still come back.
     """
 
     def __init__(self, entries, images):
@@ -53,9 +60,10 @@ class MeshReader:
         self._users, self._shaders = {}, {}
 
     def __call__(self, relative):
-        specs, unresolved, seen = [], [], set()
+        specs, standalone, unresolved, seen = [], [], [], set()
+        found = dict(meshes=specs, standalone=standalone, unresolved=unresolved)
         if relative not in self.bundles.paths:
-            return dict(meshes=specs, unresolved=unresolved)
+            return found
         with quiet():
             package = self.bundles.open(relative)
             objects = [reader for member in package.members for reader in member.objects.values()]
@@ -73,18 +81,24 @@ class MeshReader:
                     continue
                 if spec is not None:
                     specs.append(spec)
-            # Standalone meshes the package holds but no local renderer bound (a base package's geometry).
+            # Meshes the package holds but none of its renderers draws: a base package's geometry, or leftovers.
             for reader in (r for r in objects if r.type.name == MESH):
                 if (id(reader.assets_file), reader.path_id) in seen:
                     continue
                 try:
                     spec = self._spec(package, relative, reader, None, None)
                 except Exception as error:  # noqa: BLE001
-                    unresolved.append(_reason(error, reader.peek_name() or ""))
-                    continue
+                    spec = dict(name=self._name(reader), error=_reason(error))
                 if spec is not None:
-                    specs.append(spec)
-        return dict(meshes=specs, unresolved=unresolved)
+                    standalone.append(spec)
+        return found
+
+    @staticmethod
+    def _name(reader):
+        try:
+            return reader.peek_name() or ""
+        except Exception:  # noqa: BLE001 - damaged before its name
+            return ""
 
     def _spec(self, package, relative, reader, renderer, renderer_source):
         """One decoded mesh as plain data, or ``None`` when it holds no geometry or has no bones to skin by."""

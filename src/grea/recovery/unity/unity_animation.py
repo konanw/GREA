@@ -479,7 +479,7 @@ def export_bundles(sources, output, *, skeleton=None, fps=None, mesh_provider=No
                 if not meshes:
                     raise
                 data = _Document(name, rig_nodes, clip_animations).glb()
-                mesh_rows = [dict(row, attached=False) for row in mesh_rows]
+                mesh_rows = [dict(row, attached=False, reason="failed") if row["attached"] else row for row in mesh_rows]
                 unresolved_rows = [*unresolved_rows, dict(
                     source=name, reason="meshes left off: %s: %s" % (type(error).__name__, error))]
             target.write_bytes(data)

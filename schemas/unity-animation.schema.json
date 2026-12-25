@@ -199,6 +199,7 @@
           "bones",
           "matchedBones",
           "attached",
+          "reason",
           "meshSource",
           "materialSource",
           "variants",
@@ -226,6 +227,14 @@
           },
           "attached": {
             "type": "boolean"
+          },
+          "reason": {
+            "enum": [
+              null,
+              "unused",
+              "otherSkeleton",
+              "failed"
+            ]
           },
           "meshSource": {
             "type": "string"

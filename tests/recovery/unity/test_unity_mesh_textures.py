@@ -66,6 +66,10 @@ class TextureExportTests(unittest.TestCase):
         self.assertEqual(counts["inputFiles"], files)
         self.assertEqual(counts["inputFiles"], sum(counts[key] for key in (
             "bundles", "withoutAnimation", "unreadable", "skipped", "notBundles")))
+        self.assertEqual(counts["meshesFound"], len(report["meshes"]))
+        self.assertEqual(counts["meshesFound"], sum(counts[key] for key in (
+            "meshesAttached", "meshesUnused", "meshesOtherSkeleton", "meshesFailed")))
+        self.assertEqual([row["attached"] for row in report["meshes"]], [row["reason"] is None for row in report["meshes"]])
         self.assertEqual(counts["submeshes"], len(parts))
         self.assertEqual(counts["submeshes"], counts["submeshesTextured"] + sum(counts[key] for key in unity_mesh_source.REASONS))
         for part in parts:
@@ -151,6 +155,24 @@ class TextureExportTests(unittest.TestCase):
         self.assertEqual(rows["body"]["submeshes"][0]["texture"], "images/white.png")
         self.assertEqual((rows["lonely"]["variants"], rows["lonely"]["submeshes"][0]["reason"]), (0, "noRenderer"))
         self.assertEqual((report["status"], report["counts"]["materialsFromVariant"], report["counts"]["texturesWritten"]), ("ok", 1, 1))
+
+    def test_a_leftover_mesh_is_not_put_on_top_of_the_one_the_package_draws(self):
+        drawn = [*MOVES, body(), renderer(pointer(5), pointer(10)), cloth(), skin()]
+        broken = "Mesh", 25, dict(body()[2], m_Name="broken", m_SubMeshes=[{"indexCount": 3, "topology": 5}])
+        report = self.export({"m/hero.ab": bundle("cab-hero", [*drawn, body("body", 15), broken]),  # equal in name and size
+                              "m/v1.ab": bundle("cab-v1", [renderer(pointer(15, 1), pointer(10)), cloth(), skin("old")], ["cab-hero"])})
+        self.assertEqual([(row["name"], row["reason"], len(row["submeshes"])) for row in report["meshes"]],
+                         [("body", None, 1), ("body", "unused", 0), ("broken", "unused", 0)])
+        self.assertEqual(len(self.models["m/hero.ab.glb"]["meshes"]), 1)
+        self.assertEqual((report["status"], report["counts"]["meshesUnused"], report["counts"]["noRenderer"]), ("ok", 2, 0))
+        self.assertEqual([row["name"] for row in report["textures"]], ["Skin"])  # the variant's was not even read
+        self.assertEqual(report["unresolvedMeshes"], [])
+
+    def test_a_mesh_nothing_draws_is_kept_when_what_the_package_draws_does_not_fit(self):
+        guest = [*MOVES, body("guest", 5, [7, 8]), renderer(pointer(5), pointer(10)), cloth(), skin(), body("body", 15)]
+        report = self.export({"hero.ab": bundle("cab-hero", guest)})
+        self.assertEqual({row["name"]: row["reason"] for row in report["meshes"]}, {"guest": "otherSkeleton", "body": None})
+        self.assertEqual((len(self.models["hero.ab.glb"]["meshes"]), report["counts"]["noRenderer"], report["textures"]), (1, 1, []))
 
     def test_a_texture_is_written_once_and_equal_names_do_not_collide(self):
         def hero(name):

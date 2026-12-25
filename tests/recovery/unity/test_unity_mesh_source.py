@@ -148,6 +148,7 @@ class ExportTests(unittest.TestCase):
             "hero.ab": bundle("cab-hero", [
                 *MOVES, body(), renderer(pointer(5)),
                 body("no-poses", 15, poses=1), body("no-such-bone", 25, bone=9), renderer(pointer(5, 1), 26),
+                renderer(pointer(15), 28), renderer(pointer(25), 29),
                 ("SkinnedMeshRenderer", 27, {})], ["cab-missing"]),
             "second.ab": bundle("cab-second", [*MOVES, body()])})
         self.assertEqual((report["status"], code, report["failures"]), ("partial", 1, []))

@@ -51,13 +51,15 @@ def _mesh_provider(read_meshes):
 
     ``read_meshes`` returns one package's decoded meshes, see ``unity_mesh_source.MeshReader``. For a package
     ``name`` the returned callback finalises them against the rig's ``index`` (hash -> node), merges their
-    materials, and reports one row per mesh (whether it was attached or dropped as a different character's, and
-    what each of its sub-meshes is coloured with) plus one row per mesh that could not be read or used.
+    materials, and reports one row per mesh (whether it was attached, or why not, and what each of its sub-meshes
+    is coloured with) plus one row per mesh that could not be read or used. Meshes the package holds but does not
+    draw are attached only when none of those it draws was.
     """
     from urllib.parse import quote
 
     from grea.recovery.unity.unity_materials import texture_transform
     from grea.recovery.unity.unity_mesh import mesh_entry
+    from grea.recovery.unity.unity_mesh_source import FAILED, OTHER_SKELETON, UNUSED
 
     def material(name, part):
         """The shared writer's material of one sub-mesh; the texture path is relative to the package's .glb."""
@@ -66,41 +68,62 @@ def _mesh_provider(read_meshes):
                 texture_transform(part["tiling"]) if part["tiling"] else None)
 
     def provider(name, index):
-        data = read_meshes(name) or dict(meshes=[], unresolved=[])
+        data = dict(dict(meshes=[], standalone=[], unresolved=[]), **(read_meshes(name) or {}))
         entries, materials, rows = [], [], []
         unresolved = [dict(source=name, reason=reason) for reason in data["unresolved"]]
-        for spec in data["meshes"]:
-            hashes, entry, parts = spec["bone_name_hashes"], None, []
+
+        def row(spec, reason, parts=()):
+            hashes = spec.get("bone_name_hashes", ())
+            rows.append(dict(source=name, name=spec["name"], vertices=len(spec.get("decoded", {}).get("vertices") or []),
+                             bones=len(hashes), matchedBones=sum(1 for h in hashes if h in index), attached=reason is None,
+                             reason=reason, meshSource=spec.get("source", name), materialSource=spec.get("renderer_source"),
+                             variants=spec.get("variants", 0), submeshes=list(parts)))
+
+        def attach(spec):
             try:
-                entry = mesh_entry(spec["name"], spec["decoded"], spec["bind_poses"], hashes, index)
+                if "error" in spec:
+                    raise ValueError(spec["error"])
+                entry = mesh_entry(spec["name"], spec["decoded"], spec["bind_poses"], spec["bone_name_hashes"], index)
             except Exception as error:  # noqa: BLE001 - one bad mesh is reported; the others are still attached
-                unresolved.append(dict(source=name, reason=spec["name"] + ": " + type(error).__name__ + ": " + str(error)[:160]))
-            if entry is not None:
-                parts, slots = spec["parts"](), []
-                for part in parts:
-                    slots.append(len(materials) if part["material"] else None)
-                    if part["material"]:
-                        materials.append(material(name, part))
-                entry["primitives"] = [(start, length, slot) for (start, length, _), slot in zip(entry["primitives"], slots)]
-                entries.append(entry)
-            rows.append(dict(source=name, name=spec["name"], vertices=len(spec["decoded"].get("vertices") or []),
-                             bones=len(hashes), matchedBones=sum(1 for h in hashes if h in index),
-                             attached=entry is not None, meshSource=spec["source"], materialSource=spec["renderer_source"],
-                             variants=spec["variants"], submeshes=parts))
+                reason = spec.get("error") or type(error).__name__ + ": " + str(error)[:160]
+                unresolved.append(dict(source=name, reason=spec["name"] + ": " + reason))
+                return row(spec, FAILED)
+            if entry is None:
+                return row(spec, OTHER_SKELETON)
+            parts, slots = spec["parts"](), []
+            for part in parts:
+                slots.append(len(materials) if part["material"] else None)
+                if part["material"]:
+                    materials.append(material(name, part))
+            entry["primitives"] = [(start, length, slot) for (start, length, _), slot in zip(entry["primitives"], slots)]
+            entries.append(entry)
+            return row(spec, None, parts)
+
+        for spec in data["meshes"]:
+            attach(spec)
+        drawn = bool(entries)
+        for spec in data["standalone"]:
+            if drawn:  # the package draws its own body; what it holds besides belongs to a variant or to nothing
+                row(spec, UNUSED)
+            else:
+                attach(spec)
         return entries, materials, rows, unresolved
 
     return provider
 
 
 def _material_counts(meshes, bundles, images):
-    """The counts of the sub-meshes that were written. ``submeshes`` is ``submeshesTextured`` plus the count of every reason."""
-    from grea.recovery.unity.unity_mesh_source import REASONS
+    """``meshesFound`` is ``meshesAttached`` plus the meshes left off for each reason. ``submeshes``, of the attached meshes
+    only, is ``submeshesTextured`` plus the count of every reason for having no texture."""
+    from grea.recovery.unity.unity_mesh_source import FAILED, OTHER_SKELETON, REASONS, UNUSED
 
     attached = [row for row in meshes if row["attached"]]
     parts = [(row, part) for row in attached for part in row["submeshes"]]
     counts = dict(submeshes=len(parts), submeshesTextured=sum(1 for _, part in parts if part["texture"]))
     counts.update({reason: sum(1 for _, part in parts if part["reason"] == reason) for reason in REASONS})
     counts.update(
+        {key: sum(1 for row in meshes if row["reason"] == reason) for key, reason in (
+            ("meshesUnused", UNUSED), ("meshesOtherSkeleton", OTHER_SKELETON), ("meshesFailed", FAILED))},
         texturesWritten=len(images.written), texturesFailed=len(images.failed),
         texturedFromOtherDirectory=sum(1 for row, part in parts if part["texture"]
                                        and not bundles.same_directory(row["source"], part["textureSource"])),
@@ -233,11 +256,13 @@ def unity_animation_commands():
                  "animation per clip, and the package's skinned meshes attached to that skeleton), the main texture of "
                  "every material as a PNG below images/, and a unity-animation.json report. The .glb files refer to the "
                  "pictures by relative path, so keep the output directory together. Meshes, materials and textures in "
-                 "other bundles are looked for in the same directory first, then in the whole source. A mesh without a "
-                 "renderer of its own takes the materials of the first bundle in its directory that draws it. A mesh "
-                 "whose bones mostly do not match the skeleton is reported and left off as another character's.",
+                 "other bundles are looked for in the same directory first, then in the whole source. A mesh that "
+                 "no renderer of its package draws is left off as unused when the package draws another one; otherwise "
+                 "it is attached with the materials of the first bundle in its directory that draws it. A mesh whose "
+                 "bones mostly do not match the skeleton is left off as another character's.",
                  "A mesh, material or texture that cannot be read is recorded, see unresolvedMeshes, the reason of each "
-                 "sub-mesh under meshes, and failedTextures; everything else still exports. In counts, submeshes = "
+                 "sub-mesh under meshes, and failedTextures; everything else still exports. In counts, meshesFound = "
+                 "meshesAttached + meshesUnused + meshesOtherSkeleton + meshesFailed, submeshes = "
                  "submeshesTextured + noRenderer + emptyMaterial + noMainTexture + missingReference + materialFailed + "
                  "textureFailed, and inputFiles = bundles + withoutAnimation (read, but no clip or Avatar) + unreadable "
                  "+ skipped + notBundles. A package that holds clips but no usable skeleton is reported, not skipped; a "
