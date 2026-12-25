@@ -5000,7 +5000,732 @@
         "idempotentHint": false,
         "openWorldHint": true
       }
+    },
+    {
+      "name": "index_assets",
+      "description": "Index a directory of exported assets: kind, name, category, size, faces, bones, clips and the references between files. The directory is only read.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Explicit local path; do not substitute a historical path."
+          },
+          "output": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Directory for the index, outside of the source: new, or that of an earlier index, which is brought up to date."
+          },
+          "config": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Optional file with categories, synonyms and sources (asset-library.schema.json)."
+          },
+          "check": {
+            "type": "boolean",
+            "default": false,
+            "description": "Only compare the directory with the index."
+          }
+        },
+        "required": [
+          "source",
+          "output"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "schema_version": {
+            "const": 1
+          },
+          "product": {
+            "const": "grea"
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "run_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "partial",
+              "error"
+            ]
+          },
+          "result": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "limits": {
+            "type": "object"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  },
+                  "message": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  },
+                  "retryable": {
+                    "type": "boolean"
+                  },
+                  "details": {
+                    "type": "object"
+                  },
+                  "next_action": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  }
+                },
+                "required": [
+                  "code",
+                  "message",
+                  "retryable",
+                  "details",
+                  "next_action"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "schema_version",
+          "product",
+          "version",
+          "operation",
+          "run_id",
+          "status",
+          "result",
+          "evidence",
+          "limitations",
+          "limits",
+          "error"
+        ],
+        "additionalProperties": false
+      },
+      "effects": [
+        "filesystem_read",
+        "filesystem_write"
+      ],
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "search_assets",
+      "description": "Search an asset index by words, kind, category, size, faces, bones or length. Without a condition: an overview. With asset: all about one.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Directory written by index_assets."
+          },
+          "words": {
+            "type": "string",
+            "minLength": 0,
+            "description": "Words that all have to be in the path, the name or a clip."
+          },
+          "asset": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Number or path of one asset to show with what it uses and what uses it."
+          },
+          "kinds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "description": "",
+              "enum": [
+                "image",
+                "sprite",
+                "model",
+                "animation",
+                "clip",
+                "prefab",
+                "scene",
+                "material",
+                "shader",
+                "controller",
+                "audio",
+                "video",
+                "font",
+                "text",
+                "data",
+                "spine",
+                "other"
+              ]
+            },
+            "description": "Only these kinds."
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "description": ""
+            },
+            "description": "Only these categories of the configuration."
+          },
+          "package": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Part of the name of the package it was exported from."
+          },
+          "textured": {
+            "type": "boolean",
+            "description": "Only models with, or without, a texture."
+          },
+          "animated": {
+            "type": "boolean",
+            "description": "Only files with, or without, clips."
+          },
+          "min_triangles": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Fewest triangles."
+          },
+          "max_triangles": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Most triangles."
+          },
+          "min_bones": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Fewest bones."
+          },
+          "min_size": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Smallest longer side of a picture."
+          },
+          "max_size": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Largest longer side of a picture."
+          },
+          "min_seconds": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Shortest sound or clip."
+          },
+          "max_seconds": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Longest sound or clip."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 20,
+            "maximum": 200,
+            "description": "Assets shown."
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 0,
+            "description": "Assets to skip."
+          }
+        },
+        "required": [
+          "index"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "schema_version": {
+            "const": 1
+          },
+          "product": {
+            "const": "grea"
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "run_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "partial",
+              "error"
+            ]
+          },
+          "result": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "limits": {
+            "type": "object"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  },
+                  "message": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  },
+                  "retryable": {
+                    "type": "boolean"
+                  },
+                  "details": {
+                    "type": "object"
+                  },
+                  "next_action": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  }
+                },
+                "required": [
+                  "code",
+                  "message",
+                  "retryable",
+                  "details",
+                  "next_action"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "schema_version",
+          "product",
+          "version",
+          "operation",
+          "run_id",
+          "status",
+          "result",
+          "evidence",
+          "limitations",
+          "limits",
+          "error"
+        ],
+        "additionalProperties": false
+      },
+      "effects": [
+        "filesystem_read"
+      ],
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "preview_assets",
+      "description": "Show up to 40 assets of an index on one sheet: pictures as they are, models from the front and the back, clips at three moments. Models need Blender. Open the returned files to see them.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Directory written by index_assets."
+          },
+          "assets": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Number or path of an asset, as search_assets shows it."
+            },
+            "description": "Chosen assets.",
+            "minItems": 1,
+            "maxItems": 200
+          },
+          "output": {
+            "type": "string",
+            "minLength": 1,
+            "description": "New directory for the pictures."
+          },
+          "renderer": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Blender executable. Omit for the one GREA installed, or an installed one."
+          },
+          "clip": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Clip to show. Omit for the first one."
+          },
+          "timeout": {
+            "type": "integer",
+            "minimum": 10,
+            "default": 300,
+            "maximum": 7200,
+            "description": "Limit for drawing, in seconds."
+          }
+        },
+        "required": [
+          "index",
+          "assets",
+          "output"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "schema_version": {
+            "const": 1
+          },
+          "product": {
+            "const": "grea"
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "run_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "partial",
+              "error"
+            ]
+          },
+          "result": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "limits": {
+            "type": "object"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  },
+                  "message": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  },
+                  "retryable": {
+                    "type": "boolean"
+                  },
+                  "details": {
+                    "type": "object"
+                  },
+                  "next_action": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  }
+                },
+                "required": [
+                  "code",
+                  "message",
+                  "retryable",
+                  "details",
+                  "next_action"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "schema_version",
+          "product",
+          "version",
+          "operation",
+          "run_id",
+          "status",
+          "result",
+          "evidence",
+          "limitations",
+          "limits",
+          "error"
+        ],
+        "additionalProperties": false
+      },
+      "effects": [
+        "filesystem_read",
+        "filesystem_write",
+        "process"
+      ],
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "take_assets",
+      "description": "Copy chosen assets with every file they refer to, and record maker and licence. Existing files with other content are never replaced.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Directory written by index_assets."
+          },
+          "assets": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Number or path of an asset, as search_assets shows it."
+            },
+            "description": "Chosen assets.",
+            "minItems": 1,
+            "maxItems": 200
+          },
+          "output": {
+            "type": "string",
+            "minLength": 1,
+            "description": "New directory, or one filled by this operation before; outside of the indexed directory."
+          }
+        },
+        "required": [
+          "index",
+          "assets",
+          "output"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "schema_version": {
+            "const": 1
+          },
+          "product": {
+            "const": "grea"
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "run_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": ""
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "partial",
+              "error"
+            ]
+          },
+          "result": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "limits": {
+            "type": "object"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  },
+                  "message": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  },
+                  "retryable": {
+                    "type": "boolean"
+                  },
+                  "details": {
+                    "type": "object"
+                  },
+                  "next_action": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": ""
+                  }
+                },
+                "required": [
+                  "code",
+                  "message",
+                  "retryable",
+                  "details",
+                  "next_action"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "schema_version",
+          "product",
+          "version",
+          "operation",
+          "run_id",
+          "status",
+          "result",
+          "evidence",
+          "limitations",
+          "limits",
+          "error"
+        ],
+        "additionalProperties": false
+      },
+      "effects": [
+        "filesystem_read",
+        "filesystem_write"
+      ],
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
     }
   ],
-  "sha256": "17e6d899a262c9733c4ecf54fc6b9dd67e9eabf40a99ae809525fa08464e05da"
+  "sha256": "ee0c63b8952b1f2290d91cb976c641450530119be90252d5a648309954d42d8b"
 }

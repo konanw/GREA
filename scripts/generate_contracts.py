@@ -76,6 +76,8 @@ from grea.contracts.unity_animation import documents as unity_animation_document
 outputs.update(unity_animation_documents())
 from grea.contracts.unity_assets import documents as unity_asset_documents
 outputs.update(unity_asset_documents())
+from grea.contracts.asset_library import documents as asset_library_documents
+outputs.update(asset_library_documents())
 from grea.contracts.tuanjie import documents as tuanjie_documents
 outputs.update(tuanjie_documents())
 from grea.contracts.laya import documents as laya_documents

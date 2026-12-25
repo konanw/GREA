@@ -409,6 +409,51 @@ The export has these limits:
 
 It was tried on a small set of bundles from each of three Unity mobile games, 553 bundles with 1,234 animations: 1,102 of them move something after the export. Most of the others only control effects or switch objects on and off, or have no matching skeleton.
 
+## Find and take assets
+
+An export often has tens of thousands of files, most of them with short names. Build an index first, then search, look at pictures and take what you need. The asset directory is only read. It can be any directory with assets, not only an export of GREA:
+
+```sh
+uv run grea asset index-assets --source outputs/assets --output outputs/assets-index --config asset-library.json
+uv run grea asset search-assets --index outputs/assets-index --words horse --kinds model --textured
+uv run grea asset preview-assets --index outputs/assets-index --assets 262 --assets 343 --output outputs/preview
+uv run grea asset take-assets --index outputs/assets-index --assets 262 --output my-game/Assets/Taken
+uv run grea asset check-sources --project my-game
+```
+
+**The index** holds the kind, name, package, size, triangles, bones, clips and length of every file, and which files refer to which. When the assets have changed, run the same command again; only the changed files are read. `--check` compares without changing the index.
+
+**The configuration** is optional. With it you can search by category and by other words, and the licence is filled in when you take assets:
+
+```json
+{
+  "contract": "grea-asset-library/1",
+  "categories": [
+    {"category": "mount", "kinds": ["model", "prefab"], "match": ["mount_", "zuoqi"], "notMatch": ["_shadow"]},
+    {"category": "interface", "match": ["(^|/)ui_"]}
+  ],
+  "synonyms": {"马": ["horse", "_ma_"]},
+  "sources": [
+    {"match": ["bundles/pack_a"],
+     "provenance": {"method": "purchased", "creator": "Some Studio", "license": "commercial", "licenseReference": "contract 2026-07"}}
+  ]
+}
+```
+
+`match` holds regular expressions. They are searched in the path, the name, the package and the path in the original project, without regard to case, and the first rule that fits counts. Assets that no rule fits are in the category `未分类` (unsorted); GREA does not guess.
+
+**Search**: all words have to fit. A word can be in the path, the name or the name of a clip. You can also filter by `--kinds`, `--categories`, triangles, bones, size and length. `--asset <number>` shows everything about one asset, with what it uses and what uses it. When `index.state` is `stale`, the directory has changed since it was indexed; run `asset index-assets` again.
+
+**Preview** puts the pictures on one sheet. Models are drawn from the front and the back, and clips at three moments. Prefabs and materials are shown by the models and pictures they use. Models need Blender. Without it, the result says which ones were not drawn, and pictures are shown all the same. GREA does not install Blender for a preview.
+
+**Take** copies the chosen assets and every file they refer to. The relative paths stay the same, so models still find their textures. A file with the same name and other content is never replaced. `asset-sources.json` next to the files records where each one came from, who made it and on what terms. What is not known is listed in `lacking`, and the exit code is 1. Until it is filled in, `build release-build` only builds with `--development`.
+
+- GREA checks that a licence is written down, not that it is valid.
+- A file that was moved or renamed after it was taken is not recognised; it is listed as `absent`.
+- Of sounds and videos, only the length of `.wav` files is known. `.fbx` and `.obj` files have no triangle count and no preview.
+
+It was measured on a Mac with an Apple M5 Pro and 64 GB of memory, with a directory of 1.21 million files. The first index took 3 minutes and 40 seconds and has about 1 GB. A query takes less than a second, and a search through MCP about 0.3 seconds. On the command line, each start of `grea` adds about 2 seconds.
+
 ## Recover C# code
 
 The result is C# for people to read and edit. It is not the original source. Methods that were not recovered are listed with the reason.

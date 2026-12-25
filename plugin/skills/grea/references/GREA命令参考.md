@@ -1054,6 +1054,7 @@ Roll back the owned changes in a recorded additive intake transaction.
 | `audit-unity-dependencies` | `--run-dir` `--assets` `--roots…` `--output` | `--timeout-seconds` `--max-output-bytes` `--max-inline-bytes` |
 | `check-conversion` | `--project` `--output` | `--source-version…` `--bundles…` `--jobs` |
 | `check-glb` | `--source` | `--output` |
+| `check-sources` | `--project` | — |
 | `classify-unity-shaders` | `--project` `--manifest` `--expected-manifest` `--output` | `--source-mapping` `--expected-source-mapping` |
 | `cocos-assets` | `--output` 任选一项 `--input` / `--config` | `--input` `--config` `--asset-index…` `--inventory` `--alias-root` `--pack-adapter` `--adapter` `--max-bytes` `--max-output-bytes` |
 | `collect-recovered-layout` | `--project` `--output` `--unity-editor` | `--budget-seconds` |
@@ -1070,6 +1071,7 @@ Roll back the owned changes in a recorded additive intake transaction.
 | `image-compress` | `--input` `--output` | `--apply` `--expected-source` |
 | `image-contact-sheet` | `--manifest` `--output` | `--font` `--columns` `--cell-size` `--native-size` |
 | `image-inspect` | `--input` | — |
+| `index-assets` | `--source` `--output` | `--config` `--check` |
 | `index-native-sprite-keys` | `--assets` `--sprites` `--output` | — |
 | `inspect-aliases` | `--source` `--expected-sha` `--output` | `--member` `--limit` `--alias` `--content-source` `--content-prefix` |
 | `inspect-numeric-texture` | `--run-dir` `--source` `--width` `--height` `--channels` `--dtype` | `--timeout-seconds` `--max-output-bytes` `--max-inline-bytes` `--endian` `--candidate` |
@@ -1095,6 +1097,7 @@ Roll back the owned changes in a recorded additive intake transaction.
 | `prepare-unity-startup-loader` | `--request` `--expected-request` `--output` | — |
 | `prepare-unity-text-carriers` | `--request` `--expected-request` `--output` | `--provider-python` |
 | `prepare-visual-assets` | `--texture-plan` `--atlas-plan` `--output` | `--font-plan` `--binding-plan` `--packable-sprites` |
+| `preview-assets` | `--index` `--assets…` `--output` | `--renderer` `--clip` `--timeout` |
 | `rebind-animation-paths` | `--project` `--bundles…` `--output` | `--include` `--jobs` `--apply` |
 | `rebind-missing-references` | `--project` `--bundles…` `--output` | `--include` `--jobs` `--renamed…` `--apply` |
 | `rebuild-serialized-shaders` | `--assets` `--output` | `--bundle…` |
@@ -1109,6 +1112,7 @@ Roll back the owned changes in a recorded additive intake transaction.
 | `resource-probe` | `--candidate` `--expected-manifest` `--shader` `--output` | — |
 | `resource-validate-step` | `--project` `--spec` | — |
 | `restore-material-curves` | `--project` `--bundles…` `--output` | `--include` `--jobs` `--apply` |
+| `search-assets` | `--index` | `--words` `--asset` `--kinds…` `--categories…` `--package` `--textured` `--animated` `--min-triangles` `--max-triangles` `--min-bones` `--min-size` `--max-size` `--min-seconds` `--max-seconds` `--limit` `--offset` |
 | `shader-probe` | `source` `--output` | — |
 | `snapshot-unity-assets` | `--run-dir` `--assets` `--output` | `--timeout-seconds` `--max-output-bytes` `--max-inline-bytes` |
 | `spine-upgrade` | `--input` `--output` | `--format` `--list` `--target-version` |
@@ -1117,6 +1121,7 @@ Roll back the owned changes in a recorded additive intake transaction.
 | `stage-native-references` | `--project` `--spec` `--output` | — |
 | `stage-recovered-layout` | `--project` `--inventory` `--output` | `--addresses` |
 | `static-asset-copy` | `--source` `--output` `--map…` | — |
+| `take-assets` | `--index` `--assets…` `--output` | — |
 | `unity-asset-ledger-check-plan` | `--snapshot` `--plan` `--output` | — |
 | `unity-asset-ledger-compare` | `--before` `--after` `--output` | — |
 | `unity-asset-ledger-compare-editor` | `--before` `--after` `--output` | — |
@@ -1154,6 +1159,23 @@ Check that exported .glb files are whole and that the pictures they refer to exi
 
 - Export damaged files again. For missing pictures, see failedTextures and the reason of each sub-mesh in the report of the export.
 
+### `asset check-sources`
+
+Check that every asset taken into a project has a maker and a licence on record.
+
+**条件**
+
+- Exit code 0: the source and licence of every taken file are written down. 1: some are missing, see incomplete. 3: there is no record, nothing was checked.
+- changed and absent are for information: a taken file may be edited, and one that was moved is not looked for.
+
+**输入产物**
+
+- Every asset-sources.json below the directory, except in the folders Unity makes itself.
+
+**下一步**
+
+- Complete the provenance of the listed files in asset-sources.json: method, creator, license and licenseReference; with method ai also tool and model.
+
 ### `asset extract-fmod-banks`
 
 Extract the sounds of FMOD .bank and .fsb files as named .wav files.
@@ -1174,6 +1196,93 @@ Extract the sounds of FMOD .bank and .fsb files as named .wav files.
 **下一步**
 
 - Listen to a few of the .wav files, and import those the project needs.
+
+### `asset index-assets`
+
+Index a directory of exported assets: kind, name, category, size, faces, bones, clips and the references between files. The directory is only read.
+
+**条件**
+
+- Exit code 0: the index is complete; damaged files are in it with their problem. 1: an assets.jsonl could not be read, or with --check the index is stale. 2: a path or the configuration cannot be used.
+- Sizes come from pictures, models, .wav files and what the export says; the length of other sounds and of videos is not known.
+
+**输入产物**
+
+- Any directory of asset files. Of an export of source export-unity-assets the assets.jsonl files are read too: they add the name, package, bones and references.
+- The configuration sorts assets into categories with regular expressions that are searched in the path, the name, the package and the path in the original project; the first rule that fits counts, and what no rule fits is 未分类. sources gives the maker and licence of assets in the same way. Without --config the index that is brought up to date keeps its own.
+
+**副作用**
+
+- Reads only the headers of the files and writes one SQLite file. Files with the same size and time as in the earlier index are not read again.
+
+**下一步**
+
+- asset search-assets --index OUTPUT --words with some words.
+
+### `asset preview-assets`
+
+Show up to 40 assets of an index on one sheet: pictures as they are, models from the front and the back, clips at three moments. Models need Blender. Open the returned files to see them.
+
+**条件**
+
+- Exit code 0: every asset is shown. 1: some are not, see notShown; without Blender these are the models, pictures are shown all the same. 2: an asset is not in the index.
+- farAway names parts of a model that lie so far off that they were left out of the picture.
+
+**输入产物**
+
+- A prefab, material or sprite is shown by the pictures and models it uses.
+
+**副作用**
+
+- Writes small pictures, one sheet of all of them, and Blender's log. Models are drawn in the background by Blender; it is never installed for this.
+
+**下一步**
+
+- Open sheet/sheet.png. The labels are the numbers of the assets.
+
+### `asset search-assets`
+
+Search an asset index by words, kind, category, size, faces, bones or length. Without a condition: an overview. With asset: all about one.
+
+**条件**
+
+- Exit code 0, also when nothing is found; 2: the index or the directory cannot be used.
+- index.state is current, stale (something changed since; run asset index-assets again) or partlyChecked (too many folders to look at all; asset index-assets --check does).
+- searchedFor shows the other spellings a word was looked for with.
+
+**输入产物**
+
+- The index of asset index-assets. The indexed directory has to be there.
+
+**副作用**
+
+- Reads the index and looks at the times of the folders for a quarter of a second. Nothing is written.
+
+**下一步**
+
+- Look at the assets with asset preview-assets before using them; a name says little. Then asset take-assets.
+
+### `asset take-assets`
+
+Copy chosen assets with every file they refer to, and record maker and licence. Existing files with other content are never replaced.
+
+**条件**
+
+- Exit code 0: everything was copied and every source is known. 1: copied, but a source, a licence or a file it refers to is missing. 2: nothing was copied.
+- GREA checks that a source is written down, not that a licence is valid.
+
+**输入产物**
+
+- The sources in the configuration of the index give the maker and the licence.
+
+**副作用**
+
+- Copies the assets and every file they refer to, at the same relative paths, so that references still work. A file that is there with other content is refused and nothing is copied.
+- Writes asset-sources.json next to them (asset-sources.schema.json): content, package, original path, maker and licence of every file. Keep it with the files.
+
+**下一步**
+
+- Fill in what is missing in asset-sources.json, or add it to the configuration and take the files again. asset check-sources tells what is left; build release-build refuses a project with files whose source is not known.
 
 ## art · 素材清单、原素材指纹和替换
 
@@ -1898,6 +2007,7 @@ Build a WebGL Player, an Android package or an Xcode project from a copy of a Un
 **条件**
 
 - The Editor needs the module of the platform; for Android with its SDK, NDK and OpenJDK. Git LFS files must be downloaded.
+- Files from asset take-assets need a maker and a licence on record; without them only --development builds.
 
 **输入产物**
 
