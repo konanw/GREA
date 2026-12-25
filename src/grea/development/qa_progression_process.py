@@ -22,6 +22,7 @@ from . import qa_players, qa_walk
 
 
 PLAYER_SECONDS, DRIVER_SECONDS = 180, 600  # default scene timeouts
+INTERRUPTED = "Suite interrupted"
 DEFAULT_ARGS = (
     "-batchmode", "-force-metal", "-screen-fullscreen", "0", "-screen-width", "750",
     "-screen-height", "1334", "-job-worker-count", "4",
@@ -163,7 +164,7 @@ class _LiveLog:
 
 def _check_cancel(cancel):
     if cancel.is_set():
-        raise Stopped("error", "Suite interrupted")
+        raise Stopped("error", INTERRUPTED)
 
 
 def _readiness(server, log, settings, cancel):

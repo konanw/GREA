@@ -142,6 +142,32 @@ def test_a_killed_run_goes_on_with_what_had_not_passed(stall, monkeypatch):
     assert result["product"]["facts"]["counts"]["passed"] == 8
 
 
+@posix
+def test_a_suite_that_was_told_to_stop_is_no_failure(stall, monkeypatch):
+    """Only the run itself is killed; its suite goes on, is stopped by run-stop and still writes a result."""
+    root, create = stall
+    new = create()
+    monkeypatch.setenv("STALL_SECONDS", "2")
+    accept(root, *take(root, new), "--detach")
+    first = root / "out/steps/06-accept/attempt-1/output/unfinished.json"
+    until(first.is_file)
+    session = background.observe(root / "out")[1]
+    os.kill(session["pid"], signal.SIGKILL)
+    until(lambda: not background.observe(root / "out")[2])
+    code, receipt = cli("workflow", "run-resume", "--run", root / "out")
+    assert code == 2 and "run-stop" in receipt["diagnostics"]
+    code, receipt = cli("workflow", "run-stop", "--run", root / "out")
+    assert code == 0 and receipt["result"]["next"][2] == "run-resume"
+    rows = json.loads(first.with_name("results.json").read_text(encoding="utf-8"))["cases"]
+    assert {row["status"] for row in rows} == {"passed", "error"}
+    monkeypatch.setenv("STALL_SECONDS", "0")
+    code, receipt = cli("workflow", "run-resume", "--run", root / "out")
+    result = receipt["result"]
+    assert code == 0 and states(result)["accept"] == ("ok", 2) and result["product"]["facts"]["counts"]["passed"] == 8
+    rows = json.loads((root / "out/steps/06-accept/attempt-2/output/results.json").read_text(encoding="utf-8"))["cases"]
+    assert 0 < sum(row["source"]["kind"] == "baseline" for row in rows) < 4
+
+
 # -- command steps, on every system ------------------------------------------------------------------------------
 
 
@@ -570,6 +596,20 @@ def test_it_says_what_is_newly_broken(tree):
     assert code == 2 and "ACCEPTANCE_PREVIOUS" in receipt["diagnostics"]
 
 
+def test_a_failure_on_a_busy_machine_does_not_hide_what_is_newly_broken(tree, machine):
+    chain(tree, python("play", "print(open('a.txt').read())", results=LINES), machine=dict(maxLoad=25, waitMinutes=0, rerunWaitMinutes=0))
+
+    def round_(name, text, load):
+        machine["load"] = load
+        commit(tree, "a.txt", text)
+        return go(tree, name=name)[1]["product"]["facts"]
+
+    round_("r1", "PASS duel\nPASS shop\n", 1.0)
+    assert [row["id"] for row in round_("r2", "PASS duel\nFAIL shop slow\n", 40.0)["busy"]] == ["shop"]
+    found = round_("r3", "PASS duel\nFAIL shop no coins\n", 1.0)["comparison"]
+    assert [(row["id"], Path(row["run"]).name) for row in found["broken"]] == [("shop", "r1")]
+
+
 def test_a_step_without_tests_can_be_newly_broken(tree):
     chain(tree, python("build", "raise SystemExit(open('a.txt').read() != 'good')"))
     commit(tree, "a.txt", "good")
@@ -588,3 +628,23 @@ def test_the_joined_report_compares_with_the_run_before(stall):
     assert accept(root, name="r2")[0] == 0
     report = json.loads((root / "r2/steps/07-report/attempt-1/output/report.json").read_text(encoding="utf-8"))
     assert report["comparison"]["broken"] == [] and report["comparison"]["added"] == []
+
+
+@posix
+def test_the_example_can_be_broken_in_the_same_tree(stall):
+    root, create = stall
+    assert accept(root, *take(root, create()), name="r1")[0] == 0
+    (root / "merge/notes.txt").write_text("x", encoding="utf-8")
+    code, result = accept(root, name="r2")
+    assert code == 3 and result["product"]["facts"]["comparison"] is None  # Nothing ran, so there is nothing to compare,
+    (root / "merge/notes.txt").unlink()
+    code, result = accept(root, *take(root, create(breaks=True)), name="r3")
+    compared = result["product"]["facts"]["comparison"]
+    assert code == 1 and [(row["step"], row["id"]) for row in compared["broken"]] == [("accept", "drum")]
+    assert [Path(row["run"]).name for row in compared["runs"]] == ["r1"]  # and later runs look past it.
+    # Mended and committed in the working tree, the same run starts again for the new commit.
+    prices = root / "merge/Rules/prices.json"
+    prices.write_text(prices.read_text(encoding="utf-8").replace('"drum": 75', '"drum": 45'), encoding="utf-8", newline="\n")
+    git(root / "merge", "commit", "-qm", "Price the drum as before", "Rules/prices.json")
+    code, receipt = cli("workflow", "run-resume", "--run", root / "r3")
+    assert code == 0 and git(root / "game", "log", "-1", "--format=%s", "next") == "Price the drum as before"

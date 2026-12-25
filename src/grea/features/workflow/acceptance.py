@@ -17,7 +17,7 @@ from grea.contracts.flow import EXIT, REPORT
 from grea.development import acceptance_items, acceptance_tree
 from grea.development.acceptance_step import PROCESS, SEGMENTS, configuration
 from grea.development.merge_gate import git
-from grea.development.qa_progression import first_failure
+from grea.development.qa_progression import cut_off, first_failure
 from grea.host import load as machine_load, processes
 from grea.host.files import lock_descriptor
 from grea.kernel.errors import fail
@@ -472,6 +472,8 @@ def suite_judge(flow, row, receipt, directory):
     if data is None or not Path(data.get("report") or "-").is_file():
         return Outcome("error", failure=receipt_failure(receipt, "SUITE_NOT_RUN")), found
     document = load(read(Path(data["report"]), max_bytes=RECEIPT_BYTES))
+    if any(cut_off(case) for case in document["cases"]):  # No answer yet: the next attempt keeps what had passed.
+        return Outcome("error", failure=issue("SUITE_STOPPED", "验收跑到一半被停下，没跑完的段不算没过。用 run-resume 接着跑。")), found
     flaky = []
     for case in document["cases"]:
         kind = case.get("classification") or {}
