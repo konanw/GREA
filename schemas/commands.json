@@ -32874,6 +32874,53 @@
     },
     {
       "module": "source",
+      "action": "export-laya",
+      "usage": "usage: grea source export-laya [-h] --source SOURCE --output OUTPUT",
+      "description": "Read a LayaAir resource cache and export an AI-readable tree: LAYAMODEL meshes to glb, plus sorted textures, scenes, materials, shaders, animations, interface packages, audio and configuration tables.",
+      "parameters": [
+        {
+          "name": "source",
+          "flags": [
+            "--source"
+          ],
+          "dest": "source",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "LayaAir resource directory or runtime cache; it is only read. Files are identified by content, whatever their names"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for the export tree and laya-export.json"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Exit code 0: every file was classified and no mesh was left undecoded; 1: some files failed or hold variants that are not decoded yet (compressed meshes, KTX textures), see unsupported and failures."
+      ],
+      "inputs": [
+        "A directory of LayaAir resources: a runtime cache of hash-named files, or an unpacked resource folder. No code in it is executed; every file is read as bytes and identified by its magic number."
+      ],
+      "effects": [
+        "Reads the source; writes an export tree (models/ images/ scenes/ materials/ shaders/ animations/ interface/ audio/ config/ other/), an index.jsonl and a laya-export.json summary. LAYAMODEL meshes become .glb; config-table archives stored without their leading byte are repaired and unpacked."
+      ],
+      "nextSteps": [
+        "Review laya-export.json; open the .glb models and run grea source convert-fairygui on interface/ packages."
+      ]
+    },
+    {
+      "module": "source",
       "action": "export-unity",
       "usage": "usage: grea source export-unity [-h] --source SOURCE [--dependency DEPENDENCY] [--asset-ripper ASSET_RIPPER] --output OUT [--budget-seconds BUDGET_SECONDS] [--managed-layouts]",
       "description": "Export a Unity bundle through an existing fixed AssetRipper in an isolated copy",
