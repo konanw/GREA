@@ -570,7 +570,8 @@ Read a LayaAir resource cache and export an AI-readable tree: LAYAMODEL meshes t
 
 **条件**
 
-- Exit code 0: every file was classified and no mesh was left undecoded; 1: some files failed or hold variants that are not decoded yet (compressed meshes, KTX textures), see unsupported and failures.
+- Exit code 0 (status ok): every file is accounted for, none failed, every LAYAMODEL mesh was decoded, and every character exported cleanly. KTX textures (including the float KTX that carry baked bone matrices) are copied as-is and listed in ktxTextures; they do not affect the exit code.
+- Exit code 1 (status partial): some files failed (failures), some LAYAMODEL meshes could not be decoded (unsupported, e.g. compressed-mesh variants), the file count did not reconcile, or a character has gaps: missing meshes/textures/nested prefabs (missing), dropped skins (skinsDropped), bones fallen back to the root (jointFallbacks), clip problems (clipsMissing/clipsWithoutChannels/clipsFailed), or a prefab with an Animator or renderer that produced no output (charactersDropped). See unsupported, failures and the characters[] report.
 
 **输入产物**
 

@@ -437,6 +437,29 @@ class CommandTests(unittest.TestCase):
             manifest = json.loads(Path(data["report"]).read_text())
             self.assertEqual(manifest["contract"], "grea-recovery-laya-export/1")
 
+    def test_ktx_only_cache_is_ok_with_exit_zero(self):
+        # KTX textures are copied as-is and listed in ktxTextures; they are not a
+        # decode failure, so a cache that holds only KTX (float/baked and compressed)
+        # reconciles to status ok and the command exits 0.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "cache"
+            root.mkdir()
+            identity = linalg.compose((0, 0, 0), (0, 0, 0, 1), (1, 1, 1))
+            (root / "bake.ktx").write_bytes(build_float_ktx([identity]))  # float KTX, no PNG twin
+            compressed = b"\xabKTX 11\xbb\r\n\x1a\n" + struct.pack("<I", 0x04030201)
+            for value in (0, 0, 0, 0x8D64, 0, 4, 4, 0, 0, 1, 1, 0):  # ETC2, not a float KTX
+                compressed += struct.pack("<I", value)
+            compressed += struct.pack("<I", 0) + b"\x00" * 8
+            (root / "atlas.ktx").write_bytes(compressed)  # compressed KTX, no PNG twin
+            output = Path(tmp) / "out"
+            code, receipt = self._run(["source", "export-laya", "--source", str(root), "--output", str(output)])
+            self.assertEqual((code, receipt["status"]), (0, "ok"))
+            document = json.loads(Path(receipt["result"]["report"]).read_text())
+            self.assertEqual(document["status"], "ok")
+            self.assertEqual(document["reconciliation"]["failed"], 0)
+            self.assertEqual(document["unsupported"], [])
+            self.assertEqual({t["name"] for t in document["ktxTextures"]}, {"bake.ktx", "atlas.ktx"})
+
     def test_missing_source_is_blocked(self):
         with tempfile.TemporaryDirectory() as tmp:
             code, receipt = self._run(
