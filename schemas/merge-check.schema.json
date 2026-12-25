@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "grea-merge-check/1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract"
+  ],
+  "properties": {
+    "contract": {
+      "const": "grea-merge-check/1"
+    },
+    "ignore": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "files",
+          "reason"
+        ],
+        "properties": {
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "conflict",
+                "duplicate-field",
+                "duplicate-id",
+                "broken-structure",
+                "missing-object",
+                "torn-override",
+                "duplicate-override",
+                "stale-override",
+                "broken-meta",
+                "duplicate-guid",
+                "meta-without-asset",
+                "asset-without-meta",
+                "generated-differs",
+                "generator-failed"
+              ]
+            },
+            "minItems": 1
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "root": {
+      "type": "string",
+      "minLength": 1
+    },
+    "generated": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "files",
+          "inputs",
+          "command"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1
+          },
+          "inputs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1
+          },
+          "command": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 7200,
+            "default": 600
+          }
+        }
+      }
+    }
+  }
+}

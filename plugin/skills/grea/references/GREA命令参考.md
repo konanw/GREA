@@ -679,6 +679,7 @@ Prepare texture caches and run or resume ordered offline Unity conversions
 | `import-unity-minigame` | `--candidate` `--output` | `--editor-path` `--budget-seconds` `--previews` |
 | `inspect` | `--project` | `--assets` |
 | `layout-migration` | `--from` `--to` `--output` | — |
+| `merge-check` | `--project` | `--changed` `--config` `--run-generators` `--output` |
 | `merge-conversion` | `--manifest` `--expected-manifest` `--output` | — |
 | `native-finish` | `--candidate` `--preparation` `--output` `--editor-path` `--expected-manifest` `--deadline-utc` `--window-end-utc` | `--budget-seconds` `--execute` `--previous-execution` |
 | `native-finish-plan` | `--candidate` `--output` | `--exclude-scene…` |
@@ -820,6 +821,24 @@ Open a converted Unity or Tuanjie mini game in the target Unity version and chec
 **下一步**
 
 - Open the project in Unity and read import.json for files Unity could not use, missing scripts and Shaders with errors.
+
+### `project merge-check`
+
+Find damage in a Unity project that a Git merge left without a conflict: doubled fields and IDs, broken or stale Prefab overrides, markers, .meta files and GUIDs.
+
+**条件**
+
+- After a merge commit use --changed HEAD^1; before committing the merge use --changed HEAD.
+- Exit code 0: nothing found. 1: problems. 2 or 3: the check could not run. Generated files that were not compared are listed and do not change the code.
+- Assets saved in binary form and files that Unity does not import are not read.
+
+**副作用**
+
+- The project is not changed. --run-generators starts the commands written in --config; review them first.
+
+**下一步**
+
+- Every problem has a file, a line, a reason and a fix. A clean result says nothing about how the game looks or runs.
 
 ### `project unity-apply`
 

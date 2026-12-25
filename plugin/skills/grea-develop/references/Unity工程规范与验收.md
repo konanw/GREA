@@ -126,6 +126,44 @@ A5 仅针对获准的既有工程迁移；参考工程不能代替它。无法�
 
 示例和测试素材只使用合成数据、自有图形或已明确可分发资源。恢复工程的原版行为仍按 [分层验收](../../grea-test/references/测试验收与结果交付.md) 分别判断，标准符合性与原版一致性在报告中占独立字段。
 
+### 合并以后先检查
+
+几个分支改同一个 Unity 工程时，Git 可能没有报冲突，Prefab 却已经合坏：同一个字段写了两遍、覆盖缺一截、对象被一边删掉而另一边还在用。编译和单元测试都不报，打开页面才出错。合并以后先运行：
+
+```bash
+grea project merge-check --project /absolute/UnityProject --changed HEAD^1
+```
+
+- 只读，不启动 Unity，不改工程。退出码 0 是没有问题，1 是有问题，2 和 3 是没有查成，可以直接用在提交检查和 CI 里。
+- `--changed` 只查和这个版本不同的文件，以及用到这些 Prefab 的其他 Prefab 和场景；合并还没有提交时写 `HEAD`，也可以写范围 `A..B`。读的都是工作目录里现在的内容。不写就查整个工程。
+- 每个问题有文件、行号、原因和怎样处理。合坏的 Prefab 不要手工拼：取回其中一方完整的文件，再在 Unity 里重做另一方的改动。
+
+| 规则 | 查什么 |
+| --- | --- |
+| `conflict` | 留下的冲突标记，包括 `.meta`；Git 还没有解决的文件，包括没有标记的图片等二进制文件 |
+| `duplicate-field`、`duplicate-id`、`broken-structure` | 字段写了两遍、对象编号重复、丢了内容或多出半行 |
+| `missing-object` | 节点或组件指向文件里已经没有的对象，或在列表里出现两次 |
+| `torn-override`、`duplicate-override`、`stale-override` | 覆盖缺一截、同一个属性覆盖两次、覆盖指向来源 Prefab 里已经删除的对象 |
+| `broken-meta`、`duplicate-guid`、`meta-without-asset`、`asset-without-meta` | `.meta` 没有 GUID、两个资源用同一个 GUID、资源和 `.meta` 少了一半。被 `.gitignore` 排除的和空文件夹的 `.meta` 不算 |
+| `generated-differs`、`generator-failed` | 生成物和重新生成的结果不一致，见下 |
+
+看过、确认没有问题的写进配置，下次不再报。生成物也写在这里，格式见 `schemas/merge-check.schema.json`：
+
+```json
+{
+  "contract": "grea-merge-check/1",
+  "ignore": [{"files": ["Assets/ThirdParty/*"], "rules": ["stale-override"], "reason": "插件自带，不改"}],
+  "root": "../..",
+  "generated": [
+    {"id": "tables", "files": ["Unity/Assets/Config/*.json"], "inputs": ["Tables/**/*", "Tools/export.py"], "command": ["python3", "Tools/export.py"]}
+  ]
+}
+```
+
+生成命令默认不运行，只在结果的 `generatedNotChecked` 里列出；加 `--config 文件 --run-generators` 才运行。它在临时目录里运行，那里只有 `inputs` 列出的文件，目录结构和 `root` 一样，所以生成脚本自己也要列进去。命令来自配置文件，运行别人的配置以前先看一遍。
+
+没有问题只说明文件没有合坏，不说明画面和玩法正确。二进制保存的资源、Unity 不导入的文件（`.` 开头、`~` 结尾）不查；来源是模型或工程外的包时，不判断它的覆盖是否失效。
+
 ### 标准采用完成条件
 
 项目声明采用范围、版本与例外；该范围的 A0–A5 必验项有对应证据且通过。只制定规范文本、建立目录或跑通 GREA 静态脚本，均不能标记框架已实现或项目已符合标准。

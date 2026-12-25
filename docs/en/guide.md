@@ -424,6 +424,18 @@ Spine 3.8 skeletons can be upgraded to 4.3 without the Spine editor:
 uv run grea asset spine-upgrade --input ./hero.skel --output outputs/hero
 ```
 
+## Check a project after a merge
+
+When several people change one Unity project, a Prefab can be broken although Git reported no conflict: a field is written twice, an override lost a part, or two assets share a GUID. The compiler and unit tests do not notice. Run this after a merge:
+
+```sh
+uv run grea project merge-check --project examples/firefly-ferry/Project
+```
+
+It only reads files and does not start Unity. With `--changed HEAD^1` it checks only the files this merge changed and the Prefabs that use them; `--output` names a new directory for the complete list of problems. The exit code is 0 when nothing was found and 1 when there are problems, so it fits a commit hook or CI. Every problem has a file, a line, a reason and a fix.
+
+Findings you accept and files made by a script go into a configuration file passed with `--config`; its format is [`merge-check.schema.json`](../../schemas/merge-check.schema.json). The generator commands in it run only with `--run-generators`: the files are made again in a temporary directory and compared.
+
 ## Manage configuration tables
 
 Write a schema that gives the type and range of each field; see [`shop.schema.json`](../../examples/config/shop.schema.json). Then check the data. Errors name the exact position. The sample data contains a wrong price on purpose:

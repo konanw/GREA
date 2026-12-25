@@ -24882,6 +24882,92 @@
     },
     {
       "module": "project",
+      "action": "merge-check",
+      "usage": "usage: grea project merge-check [-h] --project PROJECT [--changed REVISION] [--config CONFIG] [--run-generators] [--output OUT]",
+      "description": "Find damage in a Unity project that a Git merge left without a conflict: doubled fields and IDs, broken or stale Prefab overrides, markers, .meta files and GUIDs.",
+      "parameters": [
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Unity project to check; it is only read"
+        },
+        {
+          "name": "changed",
+          "flags": [
+            "--changed"
+          ],
+          "dest": "changed",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Check only files that differ from this Git revision, new files included, or that changed in a range A..B. Prefabs that use a changed Prefab are checked too. The working tree is read in both cases"
+        },
+        {
+          "name": "config",
+          "flags": [
+            "--config"
+          ],
+          "dest": "config",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "grea-merge-check/1 JSON with accepted findings and generated files"
+        },
+        {
+          "name": "run-generators",
+          "flags": [
+            "--run-generators"
+          ],
+          "dest": "run_generators",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Run the generator commands of --config in a temporary copy and compare the result. They are never run without this option"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for merge-check.json and merge-check.md with every problem; without it the first 200 are printed"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "After a merge commit use --changed HEAD^1; before committing the merge use --changed HEAD.",
+        "Exit code 0: nothing found. 1: problems. 2 or 3: the check could not run. Generated files that were not compared are listed and do not change the code.",
+        "Assets saved in binary form and files that Unity does not import are not read."
+      ],
+      "effects": [
+        "The project is not changed. --run-generators starts the commands written in --config; review them first."
+      ],
+      "nextSteps": [
+        "Every problem has a file, a line, a reason and a fix. A clean result says nothing about how the game looks or runs."
+      ]
+    },
+    {
+      "module": "project",
       "action": "merge-conversion",
       "usage": "usage: grea project merge-conversion [-h] --manifest MANIFEST --expected-manifest EXPECTED_MANIFEST --output OUTPUT",
       "description": "Merge converted assets into a fresh Unity project copy with GUID and MonoScript rebinding",
