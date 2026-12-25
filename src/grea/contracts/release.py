@@ -59,6 +59,15 @@ CONFIG_DOCUMENT = {
         androidArchitectures={"type": "array", "items": {"enum": list(ARCHITECTURES)}, "uniqueItems": True, "minItems": 1},
         # Folders, relative to the project, where contentBuild writes what is served from a server instead of the package.
         remote={**_PATHS, "minItems": 1},
+        # WeChat mini-game, read by weixin-check. The platform's own limits are built in; these are the project's.
+        weixin=closed(
+            [],
+            # Size limits by subpackage name; over one fails the check.
+            subpackages={"type": "object", "minProperties": 1, "additionalProperties": _BUDGET},
+            # Assemblies, type names or script files that only a test build may contain.
+            testCode=_PATHS,
+            # A smaller program counts as stripped by mistake. Default: 4 MiB, uncompressed.
+            smallestCode=_BUDGET),
     ),
 }
 
@@ -143,7 +152,7 @@ SIZE_DOCUMENT = {
                       sources={"type": "array", "items": _TEXT}, checked=_TEXT, unit=_TEXT),
         partitions=closed(["package"], main=_PART, package=_PART, startup=_PART, remote=_PART),
         # within / exceeded the hard limit, target_missed: within the limit but over the project's target,
-        # not_checked: the build cannot tell (a web build has no main package yet).
+        # not_checked: the build cannot tell (a web build has no main package without --weixin-package).
         checks={"type": "array", "items": closed(
             ["budget", "state", "limit", "target", "actual", "over"], budget={"enum": list(BUDGETS)},
             state={"enum": ["within", "exceeded", "target_missed", "not_checked"]}, limit={"type": ["integer", "null"], "minimum": 0},

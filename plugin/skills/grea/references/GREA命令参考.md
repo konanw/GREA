@@ -1576,9 +1576,12 @@ Play many battles of a project without Unity and report win rates, durations, ga
 | `release-build` | `--project` `--platform` `--output` | `--scene…` `--package` `--app-version` `--build-number` `--development` `--reuse-library` `--editor-path` `--timeout` |
 | `release-compare` | `--left` `--right` | — |
 | `release-package` | `--build` `--output` | `--channel…` `--test-signing` `--editor-path` |
-| `release-size` | `--build` | `--platform` `--editor-path` `--config` |
+| `release-size` | `--build` | `--platform` `--editor-path` `--weixin-package` `--config` |
 | `release-smoke` | `--build` | `--viewport` `--seconds` `--start-timeout` `--browser-path` `--device` `--adb-path` |
 | `verify-payload-tree` | `expected` `actual` | `--exclude…` `--output` |
+| `weixin-check` | `--package` | `--config` `--data` `--output` |
+| `weixin-review` | `--package` `--version` `--output` | `--config` `--data` `--answers` `--source…` `--server` |
+| `weixin-send` | `--package` `--action` | `--config` `--data` `--version` `--description` `--qr` `--execute` `--also-close…` `--settle` `--cli-path` |
 
 ### `build content-diff`
 
@@ -1814,6 +1817,62 @@ Start a web build in a headless browser, or an APK on one named Android device o
 **下一步**
 
 - Read smoke.json and the screenshots. Use release-build --development for readable stack traces.
+
+### `build weixin-check`
+
+Check a finished WeChat mini-game package: stripped program, entry, package sizes, syntax the platform refuses, a render setting iPhones cannot draw, test code and local addresses.
+
+**条件**
+
+- Reads the package alone; the Unity project is not needed. The syntax check needs Node.js.
+- The AppID is read from the package and from GREA_WEIXIN_APPID; it is never printed or stored.
+- Exit code 0: passed; 1: failed; 3: nothing failed, but a check could not run (not_run).
+
+**副作用**
+
+- Only reads the package.
+
+**下一步**
+
+- Send it with grea build weixin-send, then look at it on real phones: a passed check does not prove that it starts.
+
+### `build weixin-review`
+
+List what WeChat asks for before a mini-game version is submitted for review, look up what can be looked up, and leave the rest to a named person.
+
+**条件**
+
+- Only a named person confirms an item (by and date in answers.json). An item without an answer stays not_run, and confirmations that belong to one version do not count for the next.
+- The AppID is read from the package and from GREA_WEIXIN_APPID; it is never printed or stored.
+- Exit code 0: every item is settled; 1: a problem; 3: an item is still not_run.
+
+**副作用**
+
+- Only reads the inputs and writes the output directory. Submits nothing and opens no website.
+
+**下一步**
+
+- Fill in answers.json and run it again with --answers and a new --output.
+
+### `build weixin-send`
+
+Preview or upload a mini-game package through the WeChat DevTools with cleared caches, and compare the sizes the platform received with the local package.
+
+**条件**
+
+- Preview and upload hand the package to WeChat: get the owner's agreement for each one first.
+- The DevTools are signed in and their service port is on (Settings, Security).
+- An upload is refused when weixin-check fails. The AppID is read from the package and from GREA_WEIXIN_APPID; it is never printed or stored.
+- Exit code 0: planned, or sent and the same sizes arrived; 1: the platform has another package; 2: the transfer failed; 3: sent, but no part could be compared.
+
+**副作用**
+
+- With --execute: closes the named projects in the DevTools, clears their compile and file caches for all projects, and sends the package.
+- It never submits a version for review, releases one or changes the trial version.
+
+**下一步**
+
+- On a mismatch do not use the QR code or the version; close the DevTools and send again.
 
 ## evidence · 证据、画面、对照和验证回执
 

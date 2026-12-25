@@ -56,6 +56,8 @@ from grea.contracts.flow import documents as flow_documents
 outputs.update(flow_documents())
 from grea.contracts.release import documents as release_documents
 outputs.update(release_documents())
+from grea.contracts.weixin import documents as weixin_documents
+outputs.update(weixin_documents())
 from grea.contracts.content import documents as content_documents
 outputs.update(content_documents())
 from grea.contracts.battle import documents as battle_documents
@@ -89,6 +91,7 @@ skill_assets={
  'art-request.schema.json':'grea-develop',
  'art-result.schema.json':'grea-develop',
  'art-decisions.schema.json':'grea-release',
+ 'weixin-review-answers.schema.json':'grea-release',
  'qa-progression-suite.schema.json':'grea-test',
  'qa-steps-scenario.schema.json':'grea-test',
  'qa-steps-extension.schema.json':'grea-test',
