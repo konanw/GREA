@@ -47,6 +47,10 @@ def test_the_report_is_valid_and_not_run_is_not_a_pass():
     assert "没有演练完整" in text and "| 升级 | 通过 | 3.1 秒 | x.y | a/b c |" in text and "| not_run |" in text
 
 
+def test_a_container_is_not_called_a_server():
+    assert "容器" in rehearsal.place("Linux", True) and "容器" not in rehearsal.place("Linux", False) and "Darwin" in rehearsal.place("Darwin", False)
+
+
 def test_a_package_that_is_none_is_refused(tmp_path):
     import tarfile
 

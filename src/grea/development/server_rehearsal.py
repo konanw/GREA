@@ -530,6 +530,13 @@ def markdown(report):
     return "\n".join([*lines, "", *(f"- {note}" for note in report["notes"])]) + "\n"
 
 
+def place(system, contained):
+    """Where the rehearsal ran, so that a container is not taken for a server."""
+    if system != "Linux":
+        return f"在 {system} 的 Docker 里跑，没有在真的 Linux 服务器上跑"
+    return "在 Linux 容器里跑，没有在真的 Linux 服务器上跑" if contained else "在这台 Linux 上直接跑"
+
+
 def rehearse(old, new, out, play=None, secrets=None, config=None):
     old, new, target = safe(old), safe(new), safe(out)
     if target.exists():
@@ -563,7 +570,7 @@ def rehearse(old, new, out, play=None, secrets=None, config=None):
             "contract": REHEARSAL, "verdict": "failed" if "failed" in states else "passed" if states == {"passed"} and play else "incomplete",
             "createdUtc": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
             "machine": {"system": system, "architecture": architecture, "docker": engine,
-                        "note": "在这台 Linux 上直接跑" if platform.system() == "Linux" else f"在 {platform.system()} 的 Docker 里跑，没有在真的 Linux 服务器上跑"},
+                        "note": place(platform.system(), Path("/.dockerenv").exists())},
             "packages": packages, "steps": steps,
             "notes": ["连不上多久：从玩家用的端口每 0.1 秒问一次，加起来的时间。数据少、机器快的时候比正式服务器短。",
                       "没有演练的：负载均衡、对外证书、crontab、把备份复制到别处、真的把盘写满。",

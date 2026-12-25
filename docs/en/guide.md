@@ -877,7 +877,7 @@ uv run grea server release-rehearse --old outputs/server-1.0.0/demo-1.0.0-linux-
 
 The packages must be for the processor of this machine: on Apple silicon build them once more with `--architecture arm64`. The settings, the program for the players and the checklist are described in [server releases and rehearsals](../../plugin/skills/grea-release/references/服务端正式部署与升级演练.md).
 
-**Known limits**: the whole flow ran only in Docker on macOS. `ops.py` also ran in a Linux container with a simulated Docker, but not on a real Linux server. Load balancer, public certificate, `crontab` and copying backups were not rehearsed. Only the single-process form is supported.
+**Known limits**: the whole flow ran in Docker on macOS and with a separate Docker inside a Linux container (arm64), where the whole Docker engine was also killed and recovered. It has not run on a real Linux server, and of the `amd64` package only the images were checked. Load balancer, public certificate, `crontab` and copying backups were not rehearsed. Only the single-process form is supported.
 
 ### Example and references
 
