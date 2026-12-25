@@ -1,0 +1,11 @@
+{
+  "contract": "grea-acceptance-chain/1",
+  "generated": ["Content/*"],
+  "steps": [
+    {"id": "merge", "mergeGate": "gate.json", "advance": true},
+    {"id": "content", "command": ["python3", "Tools/pack_content.py"], "mustSay": ["^packed \\d+"]},
+    {"id": "package", "command": ["python3", "Tools/build.py"], "mustSay": ["^BUILD Succeeded"], "product": "Build/Stall.app"},
+    {"id": "unit", "command": ["python3", "Tools/unit_tests.py"], "results": {"junit": "Logs/tests.xml"}, "onFailure": "go-on"},
+    {"id": "accept", "suite": "QA/suite.json"}
+  ]
+}

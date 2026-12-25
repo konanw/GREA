@@ -61,7 +61,6 @@ COMMON = (
         ("code", "style-check", "按项目自己的规则检查代码写法"),
         ("code", "rewrite-plan", "计划一次工程代码重写"),
         ("code", "rewrite-run", "运行代码重写任务，可中断后继续"),
-        ("code", "rewrite-status", "查看代码重写进度"),
     )),
     ("游戏服务端", (
         ("server", "server-go-project", "新建 Go 游戏服务端"),
@@ -74,6 +73,7 @@ COMMON = (
     )),
     ("测试和验收", (
         ("workflow", "to-player", "一条命令把 Unity 工程构建成可后台测试的 macOS 包，并检查能否启动"),
+        ("workflow", "acceptance", "按清单从合并跑到验收，断了能接着跑，只列没过的"),
         ("qa", "steps-check", "检查测试步骤写得对不对"),
         ("qa", "steps-stage", "生成在游戏内执行测试步骤的组件"),
         ("qa", "viewport-stage", "生成后台测试需要的视口组件"),

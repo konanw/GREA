@@ -152,3 +152,11 @@ def test_command_line_reports_the_failed_check(places):
     assert done.returncode == 2, done.stderr
     assert json.loads(done.stdout)["result"]["data"]["failed"][0]["id"] == "bad"
     assert Path(root / "out/logs/bad.log").is_file()
+
+
+def test_files_in_the_way_are_named_in_full(places):
+    tree, _, root = places
+    (tree / "rules.txt").write_text("changed\n", encoding="utf-8")
+    (tree / "新.txt").write_text("x", encoding="utf-8")
+    with pytest.raises(DevelopmentError, match="Commit or remove these first: rules.txt, 新.txt$"):
+        gate(tree, settings(root, dict(id="build", command=OKAY)), root / "out")

@@ -187,12 +187,12 @@ def smoke_judge(receipt, flow, directory):
     return Outcome(status, outputs=outputs, facts=facts, follow_ups=follow_ups, failure=failure)
 
 
-def suite_document(path):
-    """The user's suite; its Player is replaced by the one this run builds."""
+def suite_document(path, player="/Player.app"):
+    """The user's suite; its Player is replaced by the one this run builds. None keeps the one it names."""
     raw = read(path)
     document = load(raw)
-    if isinstance(document, dict) and isinstance(document.get("runner"), dict):
-        document["runner"]["app"] = "/Player.app"
+    if player and isinstance(document, dict) and isinstance(document.get("runner"), dict):
+        document["runner"]["app"] = player
     error = next(Draft202012Validator(MANIFEST).iter_errors(document), None)
     if error:  # The value itself may be a credential in runner.env.
         fail("SUITE_INVALID", ".".join(map(str, error.absolute_path)) or "$", f"测试清单的字段不符合格式（{error.validator}）。")

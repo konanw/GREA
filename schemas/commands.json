@@ -30993,7 +30993,7 @@
           "nargs": null,
           "repeatable": false,
           "default": null,
-          "help": "Previous results.json to reuse"
+          "help": "Previous results.json to reuse, or the unfinished.json of a suite that was killed"
         },
         {
           "name": "foreground",
@@ -39230,6 +39230,249 @@
     },
     {
       "module": "workflow",
+      "action": "acceptance",
+      "usage": "usage: grea workflow acceptance [-h] --project PROJECT --config CONFIG --output OUTPUT [--take COMMIT] [--from REPOSITORY] [--message MESSAGE] [--segment [STEP=]NAME] [--detach | --dry-run]",
+      "description": "Merge, build, test and accept a project in one run by its own list of steps, continue after an interruption, and name only what did not pass.",
+      "parameters": [
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Git working tree used only for merging and accepting, without uncommitted changes"
+        },
+        {
+          "name": "config",
+          "flags": [
+            "--config"
+          ],
+          "dest": "config",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "grea-acceptance-chain/1 JSON with the steps of the project"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory outside the tree for this run; every step keeps its log and results there"
+        },
+        {
+          "name": "take",
+          "flags": [
+            "--take"
+          ],
+          "dest": "take",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Merge this commit in the first mergeGate step. Without it, what is already committed is accepted"
+        },
+        {
+          "name": "from",
+          "flags": [
+            "--from"
+          ],
+          "dest": "source",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Folder or remote that has the commit of --take"
+        },
+        {
+          "name": "message",
+          "flags": [
+            "--message"
+          ],
+          "dest": "message",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Text of the merge commit; required with --take"
+        },
+        {
+          "name": "segment",
+          "flags": [
+            "--segment"
+          ],
+          "dest": "segment",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": [],
+          "help": "Run only this segment of a suite, or of a command that takes {segments}; repeatable. Default: all of them"
+        },
+        {
+          "name": "detach",
+          "flags": [
+            "--detach"
+          ],
+          "dest": "detach",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Run in the background and return at once; watch it with run-status and end it with run-stop"
+        },
+        {
+          "name": "dry-run",
+          "flags": [
+            "--dry-run"
+          ],
+          "dest": "dry_run",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Check the settings and list the steps without writing or starting anything"
+        }
+      ],
+      "exclusiveGroups": [
+        {
+          "required": false,
+          "options": [
+            "detach",
+            "dry_run"
+          ]
+        }
+      ],
+      "conditions": [
+        "The steps are commands written in --config and run with your rights. Review the file first.",
+        "Only one run at a time works in a tree; a second one waits until the first has ended.",
+        "Exit code 0: everything passed. 1: every step ran, but something did not pass. 2: a step failed and the later ones did not run. 3: a person has to settle something first, for example a merge conflict."
+      ],
+      "effects": [
+        "Runs the steps in the tree. Files listed as generated are first set back to the commit; what they held is kept in the output directory. A mergeGate step may merge and move one local branch. Nothing is pushed."
+      ],
+      "nextSteps": [
+        "Read report.md: it lists only what did not pass, with the commit and the package it was for.",
+        "After an interruption or a fix run grea workflow run-resume. Finished steps and passed segments are kept as long as the commit and the package are the same."
+      ]
+    },
+    {
+      "module": "workflow",
+      "action": "acceptance-step",
+      "usage": "usage: grea workflow acceptance-step [-h] --project PROJECT --config CONFIG --step STEP [--segment NAME] [--product PATH] --output OUT",
+      "description": "Run one command step of an acceptance chain and read the result of its single tests.",
+      "parameters": [
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Git working tree in which the command runs"
+        },
+        {
+          "name": "config",
+          "flags": [
+            "--config"
+          ],
+          "dest": "config",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "grea-acceptance-chain/1 JSON with the step"
+        },
+        {
+          "name": "step",
+          "flags": [
+            "--step"
+          ],
+          "dest": "step",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Id of a step with a command"
+        },
+        {
+          "name": "segment",
+          "flags": [
+            "--segment"
+          ],
+          "dest": "segment",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": [],
+          "help": "Run only this segment; the command must take {segments}; repeatable"
+        },
+        {
+          "name": "product",
+          "flags": [
+            "--product"
+          ],
+          "dest": "product",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "What an earlier step made, for {product} in the command"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory outside the tree for step.json and the full log"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Exit code 0: the command and all its tests passed. 2: something failed, a selected segment has no result, or no test ran."
+      ],
+      "effects": [
+        "Runs one command of the project in the tree, with your rights."
+      ],
+      "nextSteps": [
+        "Use it to try a step while writing the settings; grea workflow acceptance runs all of them."
+      ]
+    },
+    {
+      "module": "workflow",
       "action": "analyze",
       "usage": "usage: grea workflow analyze [-h] --source SOURCE --output OUTPUT [--evidence EVIDENCE] [--remote PATH] [--recording RECORDING] [--project PROJECT] [--convert] [--crop CROP] [--exclude SPAN] [--editor-path EDITOR_PATH] [--screens DIR] [--configs DIR] [--judgments JUDGMENTS] [--detach | --dry-run]",
       "description": "Turn an original game package into a local analysis report: technology stack, platform facts and scale, each with its evidence.",
@@ -41044,7 +41287,7 @@
           "nargs": null,
           "repeatable": false,
           "default": null,
-          "help": "Repeat this step and the following ones: animations, assemble, build, captures, check, convert, copy, gameplay, import, package, prepare, report, scan, smoke, suite"
+          "help": "Repeat this step and the following ones: animations, assemble, build, captures, check, convert, copy, gameplay, import, package, prepare, report, scan, smoke, suite; for an acceptance run the ids in its settings"
         },
         {
           "name": "editor-path",

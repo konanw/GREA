@@ -162,7 +162,7 @@ def _qa_parameters(sub):
     suite.add_argument("--out", required=True, help="New directory for suite evidence and results")
     suite.add_argument("--only", nargs="+", metavar="ID", help="Run the specified case IDs")
     suite.add_argument("--tag", action="append", help="Run cases with any of these tags (repeatable)")
-    suite.add_argument("--baseline", help="Previous results.json to reuse")
+    suite.add_argument("--baseline", help="Previous results.json to reuse, or the unfinished.json of a suite that was killed")
     suite.add_argument("--foreground", action="store_true",
                        help="Launch visible Players (app without LSBackgroundOnly, no -batchmode) to watch the run")
     suite.add_argument("--workers", type=int, help="Maximum parallel Players for this run")
