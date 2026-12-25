@@ -1056,6 +1056,55 @@
               "pattern": "^[^\\x00]*$"
             }
           },
+          "players": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "command"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_-]{0,31}$",
+                  "not": {
+                    "enum": [
+                      "main",
+                      "all"
+                    ]
+                  }
+                },
+                "command": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "^[^\\x00]+$"
+                  },
+                  "minItems": 1
+                },
+                "env": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                  },
+                  "additionalProperties": {
+                    "type": "string",
+                    "pattern": "^[^\\x00]*$"
+                  }
+                }
+              }
+            },
+            "minItems": 1,
+            "maxItems": 64
+          },
+          "seeEachOther": {
+            "type": "boolean",
+            "default": true
+          },
           "snapshot": {
             "type": "object",
             "required": [],

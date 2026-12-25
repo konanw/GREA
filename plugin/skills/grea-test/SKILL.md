@@ -21,6 +21,7 @@ description: 测试验收。为游戏工程制定验收范围，编写和运行�
 | 查界面上的编号、占位符等错误文字，给每个窗口截图，比较改动前后的画面 | 本技能，[玩家不该看到的文字](references/Player自动化验收与虚拟输入.md#玩家不该看到的文字)、[窗口截图与前后对比](references/Player自动化验收与虚拟输入.md#窗口截图与前后对比)（`qa text-audit`、`qa captures-compare`） |
 | 查一批声音和一段游戏录音：像铃声、太响、爆音、有咔嗒声的文件，一分钟响太多次、连着响的声音 | 本技能，[声音体检](references/声音体检.md)（`qa sound-check`） |
 | 每一页在普通、带刘海、平板三种屏幕上各拍一张拼在一起，挑出压字、出框、露缝和点不到的按钮 | 本技能，[三种屏幕一次拍完](references/Player自动化验收与虚拟输入.md#三种屏幕一次拍完)（`qa progression-suite --screens`、`qa screens-report`） |
+| 一段测试里有几个玩家：互相看不看得见、步骤等对方做到哪一步、谁中途掉了 | 本技能，[几个玩家一起验](references/Player自动化验收与虚拟输入.md#几个玩家一起验)（清单用例写 `players`，步骤写 `waitPlayer`、`tell`） |
 | 不开画面批量模拟战斗，问某个养成状态下某关的通关率，找难度突变，重放打输的战斗 | 本技能，[战斗批量模拟与重放](references/战斗批量模拟与重放.md)（`qa battle-simulate`、`qa battle-replay`） |
 | 应用内虚拟指针、后台或锁屏后继续验收、批处理 Editor 场景 | 本技能，[Player 自动化验收与虚拟输入](references/Player自动化验收与虚拟输入.md) |
 | 后台 Player 竖屏视口、界面冒烟与全窗口冒烟 | 本技能，[后台 Player 竖屏视口](references/后台Player竖屏视口.md)、[后台 Player 界面冒烟](references/后台Player界面冒烟.md)、[Unity 全窗口冒烟](references/Unity全窗口冒烟.md) |

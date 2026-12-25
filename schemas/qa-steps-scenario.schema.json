@@ -309,6 +309,60 @@
         },
         "platform": {
           "$ref": "#/$defs/platform"
+        },
+        "waitPlayer": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "player"
+          ],
+          "properties": {
+            "player": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024,
+              "not": {
+                "const": "main"
+              }
+            },
+            "did": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024
+            },
+            "sees": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024
+            },
+            "times": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000
+            }
+          },
+          "oneOf": [
+            {
+              "required": [
+                "did"
+              ]
+            },
+            {
+              "required": [
+                "sees"
+              ],
+              "not": {
+                "required": [
+                  "times"
+                ]
+              }
+            }
+          ]
+        },
+        "tell": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
         }
       },
       "required": [
@@ -409,6 +463,55 @@
         "args": {
           "type": "object"
         },
+        "waitPlayer": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "player"
+          ],
+          "properties": {
+            "player": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024,
+              "not": {
+                "const": "main"
+              }
+            },
+            "did": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024
+            },
+            "sees": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024
+            },
+            "times": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000
+            }
+          },
+          "oneOf": [
+            {
+              "required": [
+                "did"
+              ]
+            },
+            {
+              "required": [
+                "sees"
+              ],
+              "not": {
+                "required": [
+                  "times"
+                ]
+              }
+            }
+          ]
+        },
         "text": {
           "type": "array",
           "items": {
@@ -483,6 +586,11 @@
         {
           "required": [
             "check"
+          ]
+        },
+        {
+          "required": [
+            "waitPlayer"
           ]
         }
       ]

@@ -104,6 +104,20 @@ if scene.get("hang") or (scene.get("retry") and Path.cwd().name == "attempt-1"):
     signal.signal(signal.SIGTERM, signal.SIG_IGN)
     time.sleep(90)
 time.sleep(scene.get("sleep", 0))
+if "meets" in scene:
+    # As GreaStepPlayers.cs does: this player, then what the others wrote.
+    meeting = Path(os.environ["GREA_PLAYERS"])
+    with (meeting / "main.jsonl").open("a") as own:
+        for row in scene["meets"]:
+            if "wait" in row:
+                other, deadline = meeting / (row["wait"] + ".jsonl"), time.monotonic() + 10
+                while time.monotonic() < deadline and not (other.exists() and any(word in other.read_text() for word in ('"did"', '"gone"'))):
+                    time.sleep(0.02)
+            else:
+                own.write(json.dumps(dict(at=time.time(), **row)) + "\n")
+                own.flush()
+elif "GREA_PLAYERS" in os.environ or "GREA_PLAYER" in os.environ:
+    sys.exit("a scene with one player was told of others")
 if "failTimes" in scene:
     # Fail the first N launches of this scene, whichever run directory they use.
     counter = Path(str(scene_path) + ".count")

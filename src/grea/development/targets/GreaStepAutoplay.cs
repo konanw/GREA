@@ -34,6 +34,7 @@ namespace GreaDevelopment.Steps
         public string[] Roots = Array.Empty<string>(), NotRoots = Array.Empty<string>();
         public GreaStep Assertions;
         public string Check;
+        public GreaPlayerWait WaitPlayer;
         public IDictionary<string, object> Raw;
     }
 
@@ -102,7 +103,7 @@ namespace GreaDevelopment.Steps
               "max", "note" };
         static readonly string[] FlowKeys = { "id", "kind", "until", "maxSeconds", "note" };
         static readonly string[] ConditionKeys =
-            { "root", "notRoot", "check", "args", "text", "absentText", "visible", "hidden", "active", "subtree", "textPath", "textTarget" };
+            { "root", "notRoot", "check", "args", "waitPlayer", "text", "absentText", "visible", "hidden", "active", "subtree", "textPath", "textTarget" };
 
         const int RepeatLimit = 20;
         readonly List<string> autoplayEvents = new List<string>();
@@ -193,12 +194,13 @@ namespace GreaDevelopment.Steps
             var condition = new GreaAutoplayCondition
             {
                 Raw = raw, Roots = Names(raw, "root", where), NotRoots = Names(raw, "notRoot", where), Check = Str(raw, "check"),
+                WaitPlayer = ParsePlayerWait(raw, where),
             };
             if (raw.ContainsKey("args") && !(raw["args"] is IDictionary<string, object>))
                 throw new InvalidDataException(where + "args must be an object");
             if (raw.ContainsKey("args") && condition.Check == null)
                 throw new InvalidDataException(where + "args needs check");
-            var assertions = raw.Where(pair => pair.Key != "root" && pair.Key != "notRoot" && pair.Key != "check" && pair.Key != "args")
+            var assertions = raw.Where(pair => pair.Key != "root" && pair.Key != "notRoot" && pair.Key != "check" && pair.Key != "args" && pair.Key != "waitPlayer")
                 .ToDictionary(pair => pair.Key, pair => pair.Value);
             if (assertions.Count > 0)
             {
@@ -207,8 +209,8 @@ namespace GreaDevelopment.Steps
                 assertions["root"] = condition.Roots[0];
                 condition.Assertions = ParseStep(assertions, 0, where);
             }
-            if (condition.Roots.Length == 0 && condition.NotRoots.Length == 0 && condition.Check == null)
-                throw new InvalidDataException(where + "needs root, notRoot or check");
+            if (condition.Roots.Length == 0 && condition.NotRoots.Length == 0 && condition.Check == null && condition.WaitPlayer == null)
+                throw new InvalidDataException(where + "needs root, notRoot, check or waitPlayer");
             return condition;
         }
 
@@ -264,6 +266,8 @@ namespace GreaDevelopment.Steps
         {
             if (condition == null)
                 return true;
+            if (Awaited(condition.WaitPlayer, out _) != null)
+                return false;
             foreach (var name in condition.Roots)
                 if (!Visible(name))
                     return false;

@@ -200,6 +200,48 @@ grea qa screens-report --input ./suite-screens --config ./screens.json --out ./s
 - 每页只看它停住时的样子，滑动区里没露出来的按钮和文字不判断。同时开着压暗的小窗时，只看小窗里的按钮。
 - 只量画布里的内容。场景模型、`SpriteRenderer` 和画在图里的字不查，人物有没有被挡住仍要看图。铺满画面的底图少于六成时（主界面后面是场景），不查边缘。
 
+#### 几个玩家一起验
+
+一个用例里可以有一个带画面的玩家，加几个不带画面的，连同一个服务器，互相等、互相看。不带画面的玩家是任何说得通游戏协议的程序（测试客户端、机器人），由套件启动和结束：
+
+```json
+{"id": "field/wave", "profile": "local", "seed": "fresh", "scenario": "scenarios/wave.json",
+ "players": [
+   {"id": "ben", "command": ["/absolute/bot", "--name", "Ben"]},
+   {"id": "cleo", "command": ["/absolute/bot", "--name", "Cleo"], "env": {"BOT_STYLE": "slow"}}]}
+```
+
+服务器就绪后先启动他们，再启动带画面的玩家。命令和 `env` 可以用套件的占位符，另有 `{player}`（编号）和 `{home}`（他自己的文件夹）；连接信息在服务器的就绪变量（`runner.server.readyEnv`）里。带画面的玩家编号固定是 `main`。
+
+**大家怎样说话**：每人在 `GREA_PLAYERS` 指的文件夹里只写自己的 `<编号>.jsonl`，读别人的。编号在 `GREA_PLAYER`，全部编号在 `GREA_PLAYERS_ALL`（逗号分隔）。一行一个 JSON，`at` 是本机时钟的秒数，写完一行就刷新：
+
+| 行 | 什么时候写 |
+| --- | --- |
+| `{"at": 1.5, "kind": "here", "as": "Ben"}` | 进了游戏，`as` 是别人看到的名字，每人不同 |
+| `{"at": 1.6, "kind": "sees", "names": ["Mia"]}` | 现在看得见的所有人，有变化就重写；一个也没有写空数组 |
+| `{"at": 2.0, "kind": "did", "name": "waved"}` | 做了一件别人可能在等的事 |
+| `{"at": 2.1, "kind": "failed", "detail": "…"}` | 自己发现不对 |
+| `{"at": 9.0, "kind": "left"}` | 做完了，要走 |
+
+带画面的玩家由步骤执行器写。项目扩展回答两个问题：`PlayerName()`（别人看到的名字，进游戏前返回空）和 `SeenPlayers()`（画面上现在有谁）。`SeenPlayers()` 要从画出来的人物上取，不要直接返回服务器说的名单，否则漏画的查不出来。步骤怎样等人、告诉人，见[等别的玩家](游戏内步骤执行器.md#等别的玩家)。
+
+**判定**：带画面的玩家通过了，下面任何一条成立，用例仍算失败，并点名是谁：
+
+| 报什么 | 意思 |
+| --- | --- |
+| A player who was not seen | 同时在场，却从没看见对方；写明谁没看见谁、他看见了谁 |
+| A player who never came into the game | 没有写过 `here` |
+| A player who was lost on the way | 没写 `left` 程序就结束了；写明退出码和最后做了什么。每人只点名一次 |
+| A player who does not say whom it sees | 没有写过 `sees`，无法判断，不当成通过 |
+| Two players who were never there together | 在场的时间没有重叠 |
+| A player who reports a problem | 写了 `failed` |
+
+只看过对方一次就算看见。场上本来就互相看不见的用例写 `"seeEachOther": false`。`players.md` 把所有人的记录按时间排成一张表，每个人的输出在 `players/<编号>.log`。
+
+- 带画面的玩家结束后，其余的人有 10 秒自己收尾，之后由套件结束，不算缺陷。
+- 每个用例有自己的运行目录、存档和玩家文件夹；几段同时跑时，服务器要自己挑空闲端口（监听 0 号端口），不要写死。
+- 冷读（`cold`）只启动带画面的玩家。没有服务器的游戏（`runner.save`）不能用 `players`。
+
 #### 合并结果与覆盖统计
 
 ```sh

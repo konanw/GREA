@@ -1,0 +1,31 @@
+{
+  "id": "wave",
+  "phase": "play",
+  "startupWait": 60,
+  "steps": [
+    {
+      "root": "Meadow",
+      "click": "Enter",
+      "observe": "Meadow/People"
+    },
+    {
+      "root": "Meadow",
+      "waitPlayer": {
+        "player": "all",
+        "sees": "main"
+      },
+      "click": "Wave",
+      "tell": "waved",
+      "timeout": 15
+    },
+    {
+      "root": "Meadow",
+      "waitPlayer": {
+        "player": "all",
+        "did": "waved"
+      },
+      "captureViewport": true,
+      "timeout": 15
+    }
+  ]
+}

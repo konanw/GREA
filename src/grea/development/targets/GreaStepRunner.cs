@@ -5,7 +5,7 @@
 // with an explicit reason.
 //
 // A scenario holds steps or cases, an "autoplay" policy (GreaStepAutoplay.cs) or a "walk" (GreaStepWalk.cs).
-// GreaStepScreens.cs shows a photographed page on several screens.
+// GreaStepScreens.cs shows a photographed page on several screens, GreaStepPlayers.cs meets other players.
 //
 // Exit codes: 0 all steps passed, 2 invalid scenario or setup, 3 a step could not be applied before its timeout,
 // 4 an assertion failed. Every line starts with "GREA-STEPS <utc> <id> <phase>".
@@ -145,6 +145,15 @@ namespace GreaDevelopment.Steps
 
         /// <summary>Every place the game's own tables say an item comes from, with the buttons that lead there.</summary>
         public virtual IEnumerable<GreaWalkSource> WalkSources() => null;
+
+        // ---------- several players (GreaStepPlayers.cs) ----------
+
+        /// <summary>The name under which the other players see this one. Return null until this player is in the game.</summary>
+        public virtual string PlayerName() => null;
+
+        /// <summary>The names of the other players the game shows here now. Return null when this project part does not know;
+        /// an empty list means that nobody is in sight.</summary>
+        public virtual IEnumerable<string> SeenPlayers() => null;
     }
 
     public sealed class GreaStepScenario
@@ -193,6 +202,10 @@ namespace GreaDevelopment.Steps
         public string Planned;
         /// <summary>What the simulated platform answers from this step on, as JSON, or null.</summary>
         public string Platform;
+        /// <summary>What another player must have done before this step, or null.</summary>
+        public GreaPlayerWait WaitPlayer;
+        /// <summary>What the other players are told when this step has passed, or null.</summary>
+        public string Tell;
         public IDictionary<string, object> Raw;
 
         public bool IsClick => !string.IsNullOrEmpty(Click);
@@ -233,7 +246,7 @@ namespace GreaDevelopment.Steps
             "inputText", "waitClickRoot", "waitClick", "waitClickDelay", "waitClickPriority", "dismissWaitClickRoot",
             "wait", "timeout", "assertSeconds", "waitForText", "captureViewport", "stripRichText", "text",
             "absentText", "textPath", "textTarget", "visible", "hidden", "active", "subtree", "toggle", "toggleOn",
-            "slider", "sliderValue", "platform",
+            "slider", "sliderValue", "platform", "waitPlayer", "tell",
         };
 
         static readonly List<GreaStepExtension> extensions = new List<GreaStepExtension>();
@@ -298,6 +311,7 @@ namespace GreaDevelopment.Steps
             instance = host.AddComponent<GreaStepRunner>();
             instance.pointer = host.AddComponent<GreaStepPointer>();
             instance.scenario = plan;
+            Application.quitting += () => WriteOwn("left");
         }
 
         // ---------- simulated platform ----------
@@ -493,6 +507,7 @@ namespace GreaDevelopment.Steps
                 Subtree = Str(raw, "subtree"),
                 Toggle = Str(raw, "toggle"), ToggleOn = Bool(raw, "toggleOn"),
                 Planned = Plan(raw), Platform = PlatformSection(raw, where),
+                WaitPlayer = ParsePlayerWait(raw, where), Tell = Str(raw, "tell"),
                 Slider = Str(raw, "slider"), SliderValue = Num(raw, "sliderValue", 0f), HasSlider = raw.ContainsKey("slider"),
             };
             if (raw.TryGetValue("clickOffset", out var offset))
@@ -557,6 +572,7 @@ namespace GreaDevelopment.Steps
         void Update()
         {
             pointer.BeginFrame();
+            Meet();
             var system = EventSystem.current;
             var current = system == null ? null : system.currentInputModule != null ? system.currentInputModule :
                 system.GetComponent<BaseInputModule>();
@@ -756,6 +772,8 @@ namespace GreaDevelopment.Steps
                 }
                 if (step.CaptureViewport)
                     yield return CaptureScreens(i, step);
+                if (step.Tell != null)
+                    Tell(step.Tell);
                 Log($"step={i} root={step.Root} label={step.Label}");
                 LogPlatform();
             }
@@ -820,6 +838,15 @@ namespace GreaDevelopment.Steps
                 new GreaStep { Label = "waiting for " + step.Root, SampleClickArea = true, Root = step.WaitClickRoot };
             while (!applied && Time.realtimeSinceStartup < deadline)
             {
+                var awaited = Awaited(step.WaitPlayer, out var isLost);
+                if (awaited != null)
+                {
+                    blocked = awaited;
+                    if (isLost)
+                        break;
+                    yield return new WaitForSecondsRealtime(0.1f);
+                    continue;
+                }
                 var root = Root(step.Root);
                 var choiceRoot = choiceStep != null && (root == null || IsClick(step)) ? Root(step.WaitClickRoot) : null;
                 if (step.DismissWaitClickRoot && choiceRoot != null)

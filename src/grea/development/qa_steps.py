@@ -12,14 +12,14 @@ from pathlib import Path, PurePosixPath
 from jsonschema import Draft202012Validator
 
 from grea.contracts.qa_steps import (
-    CONDITION_KEYS, CONTRACT, EXTENSION_CONTRACT, EXTENSION_FILENAME, FLOW_KEYS, SCENARIO_FILENAME, SCENARIO_KEYS,
+    CONDITION_CHECKS, CONTRACT, EXTENSION_CONTRACT, EXTENSION_FILENAME, FLOW_KEYS, SCENARIO_FILENAME, SCENARIO_KEYS,
     STEP_KEYS, documents)
 from grea.kernel.errors import fail
 from grea.kernel.io import inside, load, new_output, read, safe, sha, write_json
 
 TARGETS = Path(__file__).with_name("targets")
 RUNTIME = "GreaStepRunner.cs"
-RUNTIMES = (RUNTIME, "GreaStepAutoplay.cs", "GreaStepOutline.cs", "GreaStepWalk.cs", "GreaStepScreens.cs")
+RUNTIMES = (RUNTIME, "GreaStepAutoplay.cs", "GreaStepOutline.cs", "GreaStepWalk.cs", "GreaStepScreens.cs", "GreaStepPlayers.cs")
 ASSEMBLY = "GreaSteps"
 DIRECTORY = "Assets/GreaSteps"
 MAX_FILES = 20000
@@ -98,7 +98,7 @@ def _condition_errors(condition, ext, where):
         errors.append((where, f"check {condition['check']} is not declared by the extension"))
     if "args" in condition and "check" not in condition:
         errors.append((where, "args needs check"))
-    if any(key in condition for key in CONDITION_KEYS[4:]) and "root" not in condition:
+    if any(key in condition for key in CONDITION_CHECKS) and "root" not in condition:
         errors.append((where, "text and visibility checks need a root"))
     return errors
 

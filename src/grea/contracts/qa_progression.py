@@ -16,6 +16,8 @@ PLACE = STRING
 RELATIVE = {**STRING, "pattern": r"^(?!/)(?!.*(?:^|/)\.\.?(/|$))[^\x00]+$"}
 CASE_ID = {"type": "string", "pattern": r"^[A-Za-z0-9_-][A-Za-z0-9_.-]*(/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$"}
 ENV_NAME = {"type": "string", "pattern": r"^[A-Za-z_][A-Za-z0-9_]*$"}
+ENVIRONMENT = {"type": "object", "propertyNames": ENV_NAME, "additionalProperties": {"type": "string", "pattern": r"^[^\x00]*$"}}
+PLAYER_ID = {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,31}$", "not": {"enum": ["main", "all"]}}
 POSITIVE = {"type": "number", "exclusiveMinimum": 0}
 INTEGER = {"type": "integer"}
 
@@ -129,6 +131,9 @@ MANIFEST = manifest(
             "type": "object", "propertyNames": ENV_NAME,
             "additionalProperties": {"type": "string", "pattern": r"^[^\x00]*$"},
         },
+        # Other players in the same scene. Each is a program without a picture that speaks the game's protocol.
+        players=array(closed(["id", "command"], id=PLAYER_ID, command=array(STRING, minItems=1), env=ENVIRONMENT), minItems=1, maxItems=64),
+        seeEachOther={"type": "boolean", "default": True},
         snapshot=closed([], **{key: {k: v for k, v in rule.items() if k != "default"} for key, rule in SNAPSHOT.items()}),
         expect=EXPECT, ledger=array(LEDGER), tags=array(STRING, uniqueItems=True),
         cold=closed(["scenario"], scenario=PLACE, ledgerUnchanged={"type": "boolean"}, expect=EXPECT),
