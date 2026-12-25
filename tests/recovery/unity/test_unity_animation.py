@@ -134,14 +134,14 @@ class DocumentTests(unittest.TestCase):
     def test_translation_and_rotation_are_converted_to_gltf(self):
         c = clip("mov", [transform_binding(100, 1)], dense_count=3, dense=[0, 0, 0, 2, 3, 4], dense_rate=1, stop=1.0)
         document, rows = anim.build_document("rig", SKELETON, [c])
-        gltf, binary = glb_parts(document.glb())
+        gltf, binary = glb_parts(anim.build_glb(document))
         sampler = gltf["animations"][0]["samplers"][0]
         self.assertEqual(accessor(gltf, binary, sampler["output"])[-1], (-2.0, 3.0, 4.0))  # X negated
 
         q = [0, 0, math.sin(math.pi / 4), math.cos(math.pi / 4)]
         c = clip("rot", [transform_binding(100, 2)], dense_count=4, dense=[0, 0, 0, 1, *q], dense_rate=1, stop=1.0)
         document, rows = anim.build_document("rig", SKELETON, [c])
-        gltf, binary = glb_parts(document.glb())
+        gltf, binary = glb_parts(anim.build_glb(document))
         out = accessor(gltf, binary, gltf["animations"][0]["samplers"][0]["output"])[-1]
         self.assertAlmostEqual(out[2], -math.sin(math.pi / 4), places=5)  # y,z negated
         self.assertAlmostEqual(out[3], math.cos(math.pi / 4), places=5)
@@ -151,7 +151,7 @@ class DocumentTests(unittest.TestCase):
         self.assertEqual(anim.build_document("rig", SKELETON, [rest])[1][0]["channels"], 0)
         still = clip("still", [transform_binding(100, 1)], constant=[5.0, 0.0, 0.0], stop=0.0)
         document, rows = anim.build_document("rig", SKELETON, [still])
-        gltf, binary = glb_parts(document.glb())
+        gltf, binary = glb_parts(anim.build_glb(document))
         sampler = gltf["animations"][0]["samplers"][0]
         self.assertEqual(accessor(gltf, binary, sampler["input"]), [(0.0,)])
         self.assertEqual(accessor(gltf, binary, sampler["output"]), [(-5.0, 0.0, 0.0)])
@@ -163,7 +163,7 @@ class DocumentTests(unittest.TestCase):
         self.assertEqual((rows[0]["unbound"], rows[0]["channels"]), (1, 0))
 
     def test_node_hierarchy_and_glb_header(self):
-        gltf, _ = glb_parts(anim.build_document("rig", SKELETON, [])[0].glb())
+        gltf, _ = glb_parts(anim.build_glb(anim.build_document("rig", SKELETON, [])[0]))
         self.assertEqual(len(gltf["nodes"]), 3)  # a root plus the two bones
         root = gltf["scenes"][0]["nodes"][0]
         self.assertEqual(len(gltf["nodes"][root]["children"]), 1)
@@ -171,7 +171,7 @@ class DocumentTests(unittest.TestCase):
     def test_large_displacement_is_preserved_not_clamped(self):
         c = clip("far", [transform_binding(100, 1)], constant=[500.0, 0.0, 0.0], stop=0.0)
         document = anim.build_document("rig", SKELETON, [c])[0]
-        gltf, binary = glb_parts(document.glb())
+        gltf, binary = glb_parts(anim.build_glb(document))
         self.assertEqual(accessor(gltf, binary, gltf["animations"][0]["samplers"][0]["output"])[0], (-500.0, 0.0, 0.0))
 
 
