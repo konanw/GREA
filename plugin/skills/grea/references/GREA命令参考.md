@@ -1792,6 +1792,7 @@ Re-check one item after a manual fix and merge it when every check passes.
 | `report` | `--input…` `--output` | `--inventory` `--previous` `--conclusions` `--recent-days` |
 | `smoke-prepare` | `--manifest` `--expected-manifest` `--output` | — |
 | `smoke-report` | `--manifest` `--expected-manifest` `--output` | — |
+| `sound-check` | `--output` | `--sounds…` `--trace` `--rules` |
 | `steps-check` | `--scenarios…` | `--extension` `--output` |
 | `steps-stage` | `--project` `--output` | `--directory` `--replace` |
 | `text-audit` | `--results…` `--output` | `--pattern…` `--ignore…` |
@@ -1836,6 +1837,26 @@ Play many battles of a project without Unity and report win rates, durations, ga
 **下一步**
 
 - Open index.html. Run a record of a lost battle again with grea qa battle-replay.
+
+### `qa sound-check`
+
+Find sounds a person should listen to: ringing, too loud or quiet, clipped, clicking, empty or long files, and in a recording of the game sounds that repeat, overlap or come in a row.
+
+**条件**
+
+- Give --sounds, --trace or both. Only with both can the check find a ringing sound that is heard all the time.
+- WAV files are read directly; other formats need ffmpeg.
+- A trace names the clip of an AudioSource. Sounds started with PlayOneShot are missing in it.
+- Exit code 0: nothing to listen to. 1: there are findings, or something could not be checked; it is listed. 2 or 3: nothing could be checked.
+
+**副作用**
+
+- Sounds and recordings are only read. index.html plays them from where they are; it holds no copy.
+
+**下一步**
+
+- Open index.html and listen to what it lists, frequent sounds first. Numbers can reject a sound, they cannot approve one.
+- Enter a sound you want to keep under accepted in the rules, with the reason.
 
 ## build · 构建、备份、制品和封装
 
