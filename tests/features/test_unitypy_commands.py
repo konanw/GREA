@@ -24,7 +24,7 @@ COMMAND_MODULES = {
 ANALYSIS_READERS = {"features/analyze/unity_editions.py", "features/analyze/unity_textures.py"}
 BUNDLE_READERS = {f"recovery/unity/{name}.py" for name in (
     "unity_clip_paths", "unity_merged_curves", "unity_bundle_set", "unity_image_files", "unity_mesh", "unity_missing_references",
-    "unity_shader_export", "unity_trimmed_sprites")}
+    "unity_shader_export", "unity_trimmed_sprites", "unity_asset_survey", "unity_asset_writers", "unity_layered_pictures")}
 PROVIDER_WORKERS = {
     "recovery/sources/unity_hydrate_worker.py", "recovery/sources/unity_prefab_schema_worker.py",
     "recovery/sources/unity_worker.py",
@@ -123,6 +123,19 @@ def test_export_unity_animation_runs_in_the_managed_environment(tmp_path, plugin
     assert (receipt.get("error") or {}).get("code") != "UNITY_ANIMATION_ENVIRONMENT"
     assert self_report.is_file() and code in (0, 1)       # the command itself ran and wrote its report
     assert "ModuleNotFoundError" not in captured.out and "environment stopped" not in captured.out
+
+
+def test_export_unity_assets_and_its_workers_run_in_the_managed_environment(tmp_path, plugin_environment, monkeypatch, capfd):
+    # The bundles are read in processes of their own, which have to find UnityPy too.
+    monkeypatch.setattr("grea.providers.provider_path", lambda tool: sys.executable)
+    source = tmp_path / "src"
+    source.mkdir()
+    (source / "cut.ab").write_bytes(b"UnityFS\0" + bytes(60))
+    code = route(["source", "export-unity-assets", "--source", str(source), "--output", str(tmp_path / "out")])
+    out = capfd.readouterr().out
+    files = [json.loads(line) for line in (tmp_path / "out" / "files.jsonl").read_text().splitlines()]
+    assert (code, json.loads(out)["command"], [row["state"] for row in files]) == (1, "source export-unity-assets", ["damaged"])
+    assert "ModuleNotFoundError" not in out + str(files)
 
 
 @pytest.fixture

@@ -424,8 +424,9 @@ def first_skeleton(objects):
     return None
 
 
-def _safe(relative):
-    return _UNSAFE.sub("_", relative)
+def glb_path(relative):
+    """The file of a package below the output directory; ``relative`` is its path in the source, or that with a rig's name."""
+    return _UNSAFE.sub("_", relative) + ".glb"
 
 
 def _write(target, name, rig, clips, fps, mesh_provider):
@@ -525,7 +526,7 @@ def export_bundles(sources, output, *, skeleton=None, fps=None, mesh_provider=No
                         file += "_"
                     taken.add(file.lower())
                     jobs.append((file, group["rig"]["bones"], group["clips"], group["rig"]))
-                    prefab_rigs.append(dict(source=name, file=_safe(file) + ".glb", rigSource=group["rig"]["source"],
+                    prefab_rigs.append(dict(source=name, file=glb_path(file), rigSource=group["rig"]["source"],
                                             rig=group["rig"]["name"], clips=len(group["clips"]),
                                             referenced=group["referenced"], candidates=group["candidates"]))
                 if left and rigs:  # clips no prefab fits stay with the Avatar that has their nodes, or else with the first
@@ -544,7 +545,7 @@ def export_bundles(sources, output, *, skeleton=None, fps=None, mesh_provider=No
             provider = mesh_provider and (lambda index, file=file, prefab=prefab: (
                 mesh_provider(name, index) if file == name and prefab is None else mesh_provider(name, index, prefab, file)))
             try:
-                rows, mesh_rows, unresolved_rows = _write(output / (_safe(file) + ".glb"), file, bones, chosen, fps, provider)
+                rows, mesh_rows, unresolved_rows = _write(output / (glb_path(file)), file, bones, chosen, fps, provider)
             except Exception as error:  # noqa: BLE001
                 failures.append(dict(source=name, name=None, reason="%s: %s" % (type(error).__name__, error)))
                 continue
@@ -554,7 +555,7 @@ def export_bundles(sources, output, *, skeleton=None, fps=None, mesh_provider=No
             unresolved_all.extend(unresolved_rows)
             meshes_attached += sum(1 for row in mesh_rows if row.get("attached"))
             for row in rows:
-                row["source"] = name
+                row["source"], row["file"] = name, glb_path(file)
                 animations.append(row)
                 if row.get("error"):
                     failures.append(dict(source=name, name=row["name"], reason=row["error"]))

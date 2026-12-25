@@ -17,8 +17,8 @@ def _rows(item):
 
 
 _ANIMATION = closed(
-    ["name", "source", "seconds", "fps", "loop", "channels", "moving", "unbound", "other", "quaternionDeviation"],
-    name=_TEXT, source=_TEXT, seconds=_NUMBER, fps=_NAME_OR_NULL, loop={"type": "boolean"},
+    ["name", "source", "file", "seconds", "fps", "loop", "channels", "moving", "unbound", "other", "quaternionDeviation"],
+    name=_TEXT, source=_TEXT, file=_TEXT, seconds=_NUMBER, fps=_NAME_OR_NULL, loop={"type": "boolean"},
     channels=_COUNT, moving=_COUNT, unbound=_COUNT, other=_COUNT, quaternionDeviation=_NUMBER,
     error=_TEXT,  # present only on a clip that did not add up
 )
@@ -50,9 +50,9 @@ _SUBMESH = closed(
     reason={"enum": [None, "noRenderer", "emptyMaterial", "noMainTexture", "missingReference", "materialFailed",
                      "textureFailed"]},
     detail=_TEXT_OR_NULL)
-_MESH = closed(["source", "name", "vertices", "bones", "matchedBones", "attached", "reason", "meshSource", "materialSource",
+_MESH = closed(["source", "file", "name", "vertices", "bones", "matchedBones", "attached", "reason", "meshSource", "materialSource",
                 "variants", "submeshes"],
-               source=_TEXT, name=_TEXT, vertices=_COUNT, bones=_COUNT, matchedBones=_COUNT,
+               source=_TEXT, file=_TEXT, name=_TEXT, vertices=_COUNT, bones=_COUNT, matchedBones=_COUNT,
                attached={"type": "boolean"}, reason={"enum": [None, "unused", "otherSkeleton", "failed", "inactive", "effectLayer"]},
                meshSource=_TEXT, materialSource=_TEXT_OR_NULL, variants=_COUNT,
                submeshes=_rows(_SUBMESH))

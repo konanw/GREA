@@ -107,9 +107,11 @@ class _Hierarchy:
 
 
 class PrefabRigs:
-    """The rigs in the prefabs of a ``BundleSet``, read once when a package first needs one."""
+    """The rigs in the prefabs of a ``BundleSet``, read once when a package first needs one. ``among`` names the only bundles that hold any,
+    when that is known."""
 
-    def __init__(self, bundles):
+    def __init__(self, bundles, among=None):
+        self._among = among
         self._bundles = bundles
         self.failures = []  # bundles whose prefabs could not be read: [dict(source, reason)]
         self._rigs = None
@@ -125,7 +127,7 @@ class PrefabRigs:
     def _read_all(self):
         self._rigs, controllers = [], {}
         with quiet():
-            for relative in sorted(self._bundles.paths):
+            for relative in sorted(self._bundles.paths if self._among is None else self._among):
                 try:
                     package = self._bundles.open(relative)
                     for file in package.members:
