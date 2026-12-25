@@ -29,6 +29,7 @@ GREA 维护来源恢复、工程采用、验证和发布工具；具体业务与
 
 - 恢复完了但没有服务器规则：先看[服务器规则反推](../grea-develop/references/服务器规则反推.md)，多人在线的先用[多人规则提问清单](../grea-develop/references/多人规则提问清单.md)问一遍。
 - 合并 Unity 分支以后，先运行 `grea project merge-check`；几个人一起做时用 `grea project merge-gate`，检查全过才推进分支。
+- 要从 Unity 或团结资源包取出全部素材，用 `grea source export-unity-assets`；要在大量导出文件里找、看和取用，用 `grea asset index-assets`、`search-assets`、`preview-assets`、`take-assets`，见[资源制品与规则检查工具](references/资源制品与规则检查工具.md)。
 - 觉得“不像”却说不清差在哪：用 `grea evidence side-by-side` 把参照和现在的截图或录屏并排，方法见[对照方法](../grea-remake/references/对照方法.md)。
 - 还没有测试的工程，用 `grea workflow to-player --starter` 跑通第一段；失败查清后用 `grea qa conclude` 标结论。
 - 已有微信小游戏代码包时，用 `grea build weixin-check`、`weixin-send`、`weixin-review` 检查、核对上传和准备提审。
