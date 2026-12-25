@@ -1,0 +1,234 @@
+{
+  "schemaVersion": 1,
+  "contract": "grea-qa-progression-suite/1",
+  "runner": {
+    "app": "Build/vp/Meadow.app",
+    "server": {
+      "command": [
+        "python3",
+        "{profile}/server.py",
+        "{data}"
+      ],
+      "readyEnv": "MEADOW_READY"
+    },
+    "player": {
+      "scenarioEnv": "GREA_STEPS_SCENARIO",
+      "timeoutSeconds": 120
+    },
+    "env": {
+      "GREA_VIEWPORT": "750x1334",
+      "GREA_STEPS_CAPTURE_DIR": "{run}/captures"
+    },
+    "gateway": "gateway.jsonl",
+    "snapshot": {
+      "sqlite": "server-data/meadow.db",
+      "query": "select json from roles",
+      "jsonColumnKey": "json"
+    },
+    "workers": {
+      "max": 3,
+      "loadFraction": 4,
+      "minFreeMemoryPercent": 10
+    }
+  },
+  "profiles": {
+    "meadow": "meadow"
+  },
+  "cases": [
+    {
+      "id": "sound/first",
+      "profile": "meadow",
+      "seed": "fresh",
+      "scenario": "scenarios/wave.json",
+      "tags": [
+        "sound"
+      ],
+      "players": [
+        {
+          "id": "ben",
+          "command": [
+            "python3",
+            "{profile}/guest.py",
+            "Ben"
+          ]
+        },
+        {
+          "id": "cleo",
+          "command": [
+            "python3",
+            "{profile}/guest.py",
+            "Cleo"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sound/second",
+      "profile": "meadow",
+      "seed": "fresh",
+      "scenario": "scenarios/wave.json",
+      "tags": [
+        "sound"
+      ],
+      "players": [
+        {
+          "id": "ben",
+          "command": [
+            "python3",
+            "{profile}/guest.py",
+            "Ben"
+          ]
+        },
+        {
+          "id": "cleo",
+          "command": [
+            "python3",
+            "{profile}/guest.py",
+            "Cleo"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sound/walk",
+      "profile": "meadow",
+      "seed": "fresh",
+      "scenario": "scenarios/walk.json",
+      "tags": [
+        "sound"
+      ],
+      "players": [
+        {
+          "id": "ben",
+          "command": [
+            "python3",
+            "{profile}/guest.py",
+            "Ben"
+          ]
+        },
+        {
+          "id": "cleo",
+          "command": [
+            "python3",
+            "{profile}/guest.py",
+            "Cleo"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "faulty/unseen",
+      "profile": "meadow",
+      "seed": "fresh",
+      "scenario": "scenarios/wave.json",
+      "tags": [
+        "faulty"
+      ],
+      "players": [
+        {
+          "id": "ben",
+          "command": [
+            "python3",
+            "{profile}/guest.py",
+            "Ben"
+          ]
+        },
+        {
+          "id": "cleo",
+          "command": [
+            "python3",
+            "{profile}/guest.py",
+            "Cleo"
+          ]
+        }
+      ],
+      "env": {
+        "FIXTURE_FAULT": "hide:Cleo:Ben"
+      }
+    },
+    {
+      "id": "faulty/quits",
+      "profile": "meadow",
+      "seed": "fresh",
+      "scenario": "scenarios/wave.json",
+      "tags": [
+        "faulty"
+      ],
+      "players": [
+        {
+          "id": "ben",
+          "command": [
+            "python3",
+            "{profile}/guest.py",
+            "Ben"
+          ]
+        },
+        {
+          "id": "cleo",
+          "command": [
+            "python3",
+            "{profile}/guest.py",
+            "Cleo",
+            "quit"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "faulty/mute",
+      "profile": "meadow",
+      "seed": "fresh",
+      "scenario": "scenarios/wave.json",
+      "tags": [
+        "faulty"
+      ],
+      "players": [
+        {
+          "id": "ben",
+          "command": [
+            "python3",
+            "{profile}/guest.py",
+            "Ben",
+            "mute"
+          ]
+        },
+        {
+          "id": "cleo",
+          "command": [
+            "python3",
+            "{profile}/guest.py",
+            "Cleo"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "faulty/away",
+      "profile": "meadow",
+      "seed": "fresh",
+      "scenario": "scenarios/wave.json",
+      "tags": [
+        "faulty"
+      ],
+      "players": [
+        {
+          "id": "ben",
+          "command": [
+            "python3",
+            "{profile}/guest.py",
+            "Ben"
+          ]
+        },
+        {
+          "id": "cleo",
+          "command": [
+            "python3",
+            "{profile}/guest.py",
+            "Cleo",
+            "away"
+          ]
+        }
+      ]
+    }
+  ]
+}

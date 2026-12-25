@@ -18,7 +18,7 @@ from .qa_progression_clock import confirmed, environment_value
 from .qa_progression_evidence import copy_seed, decode_json, has_role, ledger, responses, saved, snapshot
 from .qa_server_identity import ForeignServer, taken, verify
 from .qa_text_audit import compile_rules, read_log
-from .qa_walk import settle
+from . import qa_players, qa_walk
 
 
 PLAYER_SECONDS, DRIVER_SECONDS = 180, 600  # default scene timeouts
@@ -189,7 +189,7 @@ def _readiness(server, log, settings, cancel):
             cancel.wait(min(POLL_SECONDS, remaining))
 
 
-def _wait_for_player(player, server, run, settings, cancel):
+def _wait_for_player(player, server, run, settings, cancel, company):
     timeout = settings.get("timeoutSeconds", PLAYER_SECONDS)
     deadline = time.monotonic() + timeout
     patterns = [pattern.encode() for pattern in settings.get("failFastPatterns", [])]
@@ -198,6 +198,7 @@ def _wait_for_player(player, server, run, settings, cancel):
         _check_cancel(cancel)
         if server.poll() is not None:
             raise Stopped("error", f"Server exited during the scene (exit {server.returncode})")
+        company.watch()
         code = player.poll()
         more = False
         for stream in logs:
@@ -290,7 +291,7 @@ def _hook(settings, *, run, env, log, cancel, label):
         raise Stopped("error", f"{label} exited with code {code}")
 
 
-def _drive(settings, driver, player, server, run, player_settings, cancel):
+def _drive(settings, driver, player, server, run, player_settings, cancel, company):
     """Wait for the host driver; the Player stays up until the driver has finished with it."""
     timeout = settings.get("timeoutSeconds", DRIVER_SECONDS)
     deadline = time.monotonic() + timeout
@@ -306,6 +307,7 @@ def _drive(settings, driver, player, server, run, player_settings, cancel):
                 if any(pattern in line for pattern in patterns):
                     match = {"file": stream.path.name, "text": line.decode(errors="replace")[:1000]}
                     raise Stopped("failed", "Player emitted a configured blocking line", match)
+        company.watch()
         player.poll()  # reap an exited Player so the driver sees its PID disappear
         code = driver.poll()
         if code is not None:
@@ -336,7 +338,7 @@ def _account(run, name, config):
     return saved(run, name, config["save"]) if "save" in config else snapshot(run, name, config["snapshot"])
 
 
-def _launch(config, executable, run, profile, scenario, cancel, result, phase="main"):
+def _launch(config, executable, run, profile, scenario, cancel, result, phase="main", players=()):
     data = run / "server-data"
     local = "save" in config
     home = data if local else run / "player-home"
@@ -380,17 +382,32 @@ def _launch(config, executable, run, profile, scenario, cancel, result, phase="m
             hook = config["beforePlayer"]
             _hook({**hook, "command": command_arguments(hook["command"], **paths)}, run=run, env=env,
                   log=run / "before-player.log", cancel=cancel, label="Before-Player hook")
-        with _owned([*launcher, str(executable), *args], run=run, env=env, log=run / "player-stdout.log") as player_process:
-            result["playerPid"] = player_process.pid
-            if "driver" not in config:
-                result["playerExit"] = _wait_for_player(player_process, local_server, run, player, cancel)
-                return
-            driver = config["driver"]
-            driver_env = {**env, "GREA_PROGRESSION_PLAYER_PID": str(player_process.pid)}
-            with _owned(command_arguments(driver["command"], **paths), run=run, env=driver_env,
-                        log=run / "driver.log") as driver_process:
-                result["driverExit"], result["playerExit"] = _drive(
-                    driver, driver_process, player_process, local_server, run, player, cancel)
+        # A case with one player must not inherit the folder of another one's scene.
+        for name in (qa_players.ENV, qa_players.OWN, qa_players.EVERYBODY):
+            env.pop(name, None)
+
+        def fill(words, **names):
+            return command_arguments(words, **paths, **names)
+        with qa_players.company(players, run, env, fill, _owned) as company:
+            if players:
+                env.update(qa_players.environment(run / qa_players.FOLDER, players, qa_players.MAIN))
+            _play(config, [*launcher, str(executable), *args], run, env, paths, local_server, company, cancel, result)
+            company.close(result["playerExit"], cancel)
+
+
+def _play(config, command, run, env, paths, local_server, company, cancel, result):
+    player = config["player"]
+    with _owned(command, run=run, env=env, log=run / "player-stdout.log") as player_process:
+        result["playerPid"] = player_process.pid
+        if "driver" not in config:
+            result["playerExit"] = _wait_for_player(player_process, local_server, run, player, cancel, company)
+            return
+        driver = config["driver"]
+        driver_env = {**env, "GREA_PROGRESSION_PLAYER_PID": str(player_process.pid)}
+        with _owned(command_arguments(driver["command"], **paths), run=run, env=driver_env,
+                    log=run / "driver.log") as driver_process:
+            result["driverExit"], result["playerExit"] = _drive(
+                driver, driver_process, player_process, local_server, run, player, cancel, company)
 
 
 def _prepare(config, settings, run, profile, cancel):
@@ -483,7 +500,7 @@ def run_scene(config, executable, run, profile, scenario, seed, checks, cancel, 
             seed = _prepare(config, checks["prepare"], run, profile, cancel)
         copy_seed(seed, run / "server-data", gateway_path)
         before = _account(run, "before", config)
-        _launch(config, executable, run, profile, scenario, cancel, result, phase)
+        _launch(config, executable, run, profile, scenario, cancel, result, phase, checks.get("players", ()))
     except Stopped as error:
         result.update(status=error.status, diagnostic=str(error))
         if error.line:
@@ -531,7 +548,11 @@ def run_scene(config, executable, run, profile, scenario, seed, checks, cancel, 
     if battles := collect_battles(run / "battles"):
         result["battles"] = battles
 
-    settle(result, run, scenario)
+    qa_walk.settle(result, run, scenario)
+    if phase == "main" and checks.get("players"):
+        if result["status"] == "failed":        # what stopped the main Player stays readable below what the others say
+            result.setdefault("blockingLines", _blocking_lines(run, config["player"].get("diagnosticPatterns", ())))
+        qa_players.settle(result, run, checks)
     if audit is not None:
         issues, result["textsRead"], missing = read_log(run / "player.log", compile_rules(audit))
         if missing:

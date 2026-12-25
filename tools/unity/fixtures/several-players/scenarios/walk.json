@@ -1,0 +1,19 @@
+{
+  "id": "walk",
+  "phase": "play",
+  "startupWait": 60,
+  "walk": {
+    "way": "guide",
+    "begin": {
+      "root": "Meadow"
+    },
+    "until": {
+      "waitPlayer": {
+        "player": "all",
+        "did": "waved"
+      }
+    },
+    "seconds": 30,
+    "stuckSeconds": 10
+  }
+}

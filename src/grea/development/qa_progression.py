@@ -188,7 +188,7 @@ def _offset(config, case, upstream):
 def _refresh(config, executable, refresh, directory, cancel):
     """Rebuild an expired seed by running its producing case again, without its cold check."""
     upstream, profile, seed, producer = refresh
-    checks = {key: upstream[key] for key in ("expect", "ledger", "timeoutSeconds", "env", "prepare", "snapshot", "captureSeconds") if key in upstream}
+    checks = {key: upstream[key] for key in ("expect", "ledger", "timeoutSeconds", "env", "prepare", "snapshot", "captureSeconds", "players", "seeEachOther") if key in upstream}
     offset = _offset(config, upstream, producer)
     result = run_scene({**config, "clockOffset": offset}, executable, directory / "seed-refresh",
                        _profile(profile, directory / "seed-refresh-profile", offset), Path(upstream["scenario"]), seed,
@@ -405,8 +405,8 @@ def first_failure(row):
 
 
 def _asserted(case, driven, walked=None):
-    """Whether the suite checks more than exit codes: gateway replies, the ledger, a cold restart, a role or a driver."""
-    return driven or bool(walked) or case.get("role") == "bootstrap" or any(case.get(key) for key in ("expect", "ledger", "cold"))
+    """Whether the suite checks more than exit codes: gateway replies, the ledger, a cold restart, a role, other players or a driver."""
+    return driven or bool(walked) or case.get("role") == "bootstrap" or any(case.get(key) for key in ("expect", "ledger", "cold", "players"))
 
 
 def _report(output, manifest_path, base, cases, dependencies, results, previous=None, compiled=(), audited=False,
@@ -471,6 +471,10 @@ def _report(output, manifest_path, base, cases, dependencies, results, previous=
         lines += ["", "## Walks", "", "| Case | Way | Result | Not checked | Time line |", "| --- | --- | --- | --- | --- |"]
         lines += [f"| `{row['id']}` | {row['walk']['way']} | {row['walk']['status']}, {len(row['walk']['findings'])} findings | "
                   f"{', '.join(row['walk']['notChecked']) or '—'} | {row['walk']['page'] or '—'} |" for row in walks]
+    if met := [row for row in rows if row.get("players")]:
+        lines += ["", "## Several players", "", "| Case | Players | Result | Time line |", "| --- | --- | --- | --- |"]
+        lines += [f"| `{row['id']}` | {', '.join(row['players']['players'])} | {row['players']['status']}, {len(row['players']['findings'])} findings | "
+                  f"{row['players']['page']} |" for row in met]
     texts = group({row["id"]: issues for row in rows
                    if (issues := [*row.get("textIssues", ()), *(row.get("cold") or {}).get("textIssues", ())])})
     read = dict(textAudit=coverage(rows)) if audited else {}
@@ -539,6 +543,14 @@ def run(manifest, output, *, only=None, tags=None, baseline=None, foreground=Fal
             raise ValueError(f"{case['id']}: {used[0]} needs a server; a game with runner.save has none")
         if "save" in config and case.get("role"):
             raise ValueError(f"{case['id']}: a game with runner.save starts every fresh case from an empty save; it needs no bootstrap")
+        if used := case.get("players"):
+            if "save" in config:
+                raise ValueError(f"{case['id']}: players needs a server; a game with runner.save has none")
+            if len({row["id"] for row in used}) != len(used):
+                raise ValueError(f"{case['id']}: two players have the same id")
+            for row in used:
+                for word in (row["command"], row.get("env", {}).values()):
+                    command_arguments(word, **{name: Path("/") / name for name in ("run", "profile", "data", "scenario", "phase", "player", "home")})
         if "snapshot" in case:
             _paths({**config, "snapshot": {**config["snapshot"], **case["snapshot"]}})
     for path, template in profiles.values():

@@ -22,6 +22,7 @@ description: 测试验收。为游戏工程制定验收范围，编写和运行�
 | 查界面上的编号、占位符等错误文字，给每个窗口截图，比较改动前后的画面 | 本技能，[玩家不该看到的文字](references/Player自动化验收与虚拟输入.md#玩家不该看到的文字)、[窗口截图与前后对比](references/Player自动化验收与虚拟输入.md#窗口截图与前后对比)（`qa text-audit`、`qa captures-compare`） |
 | 查一批声音和一段游戏录音：像铃声、太响、爆音、有咔嗒声的文件，一分钟响太多次、连着响的声音 | 本技能，[声音体检](references/声音体检.md)（`qa sound-check`） |
 | 每一页在普通、带刘海、平板三种屏幕上各拍一张拼在一起，挑出压字、出框、露缝和点不到的按钮 | 本技能，[三种屏幕一次拍完](references/Player自动化验收与虚拟输入.md#三种屏幕一次拍完)（`qa progression-suite --screens`、`qa screens-report`） |
+| 一段测试里有几个玩家：互相看不看得见、步骤等对方做到哪一步、谁中途掉了 | 本技能，[几个玩家一起验](references/Player自动化验收与虚拟输入.md#几个玩家一起验)（清单用例写 `players`，步骤写 `waitPlayer`、`tell`） |
 | 不开画面批量模拟战斗，问某个养成状态下某关的通关率，找难度突变，重放打输的战斗 | 本技能，[战斗批量模拟与重放](references/战斗批量模拟与重放.md)（`qa battle-simulate`、`qa battle-replay`） |
 | 让一批没有人操作的玩家玩服务端：多久走到哪一步、停在哪；断线重连、逐级加人和长跑；虚拟时间快速跑几十天；新旧两版并排 | 本技能，[机器人试玩](references/机器人试玩.md)（`server players-live`、`server players-fast`、`server players-compare`） |
 | 应用内虚拟指针、后台或锁屏后继续验收、批处理 Editor 场景 | 本技能，[Player 自动化验收与虚拟输入](references/Player自动化验收与虚拟输入.md) |
