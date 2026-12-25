@@ -1,0 +1,345 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "grea-weixin-export/1",
+  "type": "object",
+  "required": [
+    "contract",
+    "verdict",
+    "source",
+    "tools",
+    "parameters",
+    "player",
+    "patches",
+    "converterRules",
+    "package",
+    "remote",
+    "checks",
+    "notes"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "contract": {
+      "const": "grea-weixin-export/1"
+    },
+    "verdict": {
+      "enum": [
+        "passed",
+        "failed",
+        "not_checked"
+      ]
+    },
+    "source": {
+      "type": "object",
+      "required": [
+        "commit",
+        "dirty",
+        "ignoredInputs",
+        "inputsSha256",
+        "inputFiles"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "commit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "dirty": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "ignoredInputs": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "inputsSha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "inputFiles": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "tools": {
+      "type": "object",
+      "required": [
+        "unity",
+        "emscripten",
+        "converter"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "unity": {
+          "type": "string",
+          "minLength": 1
+        },
+        "emscripten": {
+          "type": "string",
+          "minLength": 1
+        },
+        "converter": {
+          "type": "object",
+          "required": [
+            "commit",
+            "sha256",
+            "recipe"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "commit": {
+              "type": "string",
+              "minLength": 1
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "recipe": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "parameters": {
+      "type": "object",
+      "required": [
+        "orientation",
+        "memoryMegabytes",
+        "development",
+        "scenes",
+        "hasCdn"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "orientation": {
+          "type": "string",
+          "minLength": 1
+        },
+        "memoryMegabytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "development": {
+          "type": "boolean"
+        },
+        "scenes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "hasCdn": {
+          "type": "boolean"
+        }
+      }
+    },
+    "player": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "patches": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "purpose",
+          "state"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "purpose": {
+            "type": "string",
+            "minLength": 1
+          },
+          "state": {
+            "enum": [
+              "applied",
+              "not_needed"
+            ]
+          }
+        }
+      }
+    },
+    "converterRules": {
+      "type": "object",
+      "required": [
+        "unmatched"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "unmatched": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "package": {
+      "type": "object",
+      "required": [
+        "root",
+        "contentSha256",
+        "sizes",
+        "files"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1
+        },
+        "contentSha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "sizes": {
+          "type": "object",
+          "required": [
+            "main",
+            "package",
+            "subpackages"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "main": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "package": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "subpackages": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "bytes"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "bytes": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          }
+        },
+        "files": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "path",
+              "bytes",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1
+              },
+              "bytes": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            }
+          }
+        }
+      }
+    },
+    "remote": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "path",
+          "bytes",
+          "sha256"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      }
+    },
+    "checks": {
+      "type": "object",
+      "required": [
+        "package",
+        "size",
+        "devtools",
+        "phone"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "package": {
+          "enum": [
+            "passed",
+            "failed",
+            "not_checked"
+          ]
+        },
+        "size": {
+          "enum": [
+            "within",
+            "exceeded",
+            "not_checked"
+          ]
+        },
+        "devtools": {
+          "const": "not_run"
+        },
+        "phone": {
+          "const": "not_run"
+        }
+      }
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  }
+}

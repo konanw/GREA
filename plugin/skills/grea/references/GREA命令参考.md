@@ -1944,6 +1944,7 @@ Find sounds a person should listen to: ringing, too loud or quiet, clipped, clic
 | `release-smoke` | `--build` | `--viewport` `--seconds` `--start-timeout` `--browser-path` `--device` `--adb-path` |
 | `verify-payload-tree` | `expected` `actual` | `--exclude…` `--output` |
 | `weixin-check` | `--package` | `--config` `--data` `--output` |
+| `weixin-export` | `--project` `--output` | `--sdk` `--scene…` `--development` `--reuse-library` `--editor-path` `--timeout` |
 | `weixin-review` | `--package` `--version` `--output` | `--config` `--data` `--answers` `--source…` `--server` |
 | `weixin-send` | `--package` `--action` | `--config` `--data` `--version` `--description` `--qr` `--execute` `--also-close…` `--settle` `--cli-path` |
 
@@ -2200,6 +2201,30 @@ Check a finished WeChat mini-game package: stripped program, entry, package size
 **下一步**
 
 - Send it with grea build weixin-send, then look at it on real phones: a passed check does not prove that it starts.
+
+### `build weixin-export`
+
+Make a WeChat mini-game package from a Unity project in one run: build, convert with WeChat's converter, correct it for this Unity, split, measure and check.
+
+**条件**
+
+- The Editor needs its WebGL module. The converter is not part of GREA; only registered versions are accepted, recognised by their content, and GREA's corrections stop when a text is not found exactly once.
+- GREA_WEIXIN_APPID holds the AppID. It is written into the package and into nothing else.
+- Exit code 0: exported and checked; 1: exported, but weixin-check or a size limit failed; 2: Unity or the converter failed; 3: something is missing or not registered, or a check could not run.
+
+**输入产物**
+
+- Release/release.json, section weixin: orientation, memoryMegabytes, cdn, and the settings of weixin-check.
+
+**副作用**
+
+- Writes only the output directory and starts Unity twice on a copy of the project: once for the web Player, once for the converter.
+- Signs in nowhere, uploads nothing and makes no preview code. Files for the project's server are only laid out in cdn/.
+
+**下一步**
+
+- Open minigame/ in the WeChat DevTools. A passed check does not prove that it starts.
+- Preview or upload with grea build weixin-send, after the owner agreed.
 
 ### `build weixin-review`
 

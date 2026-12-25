@@ -59,7 +59,7 @@ CONFIG_DOCUMENT = {
         androidArchitectures={"type": "array", "items": {"enum": list(ARCHITECTURES)}, "uniqueItems": True, "minItems": 1},
         # Folders, relative to the project, where contentBuild writes what is served from a server instead of the package.
         remote={**_PATHS, "minItems": 1},
-        # WeChat mini-game, read by weixin-check. The platform's own limits are built in; these are the project's.
+        # WeChat mini-game, read by weixin-export and weixin-check. The platform's own limits are built in; these are the project's.
         weixin=closed(
             [],
             # Size limits by subpackage name; over one fails the check.
@@ -67,7 +67,13 @@ CONFIG_DOCUMENT = {
             # Assemblies, type names or script files that only a test build may contain.
             testCode=_PATHS,
             # A smaller program counts as stripped by mistake. Default: 4 MiB, uncompressed.
-            smallestCode=_BUDGET),
+            smallestCode=_BUDGET,
+            # Read by weixin-export. Memory the engine takes at the start; a phone that has to enlarge it later may stop the game.
+            memoryMegabytes={"type": "integer", "minimum": 64, "maximum": 1023},
+            # Default: the project's own, unless it lets the phone decide.
+            orientation={"enum": ["portrait", "landscape", "landscapeLeft", "landscapeRight"]},
+            # Where the player's StreamingAssets and bundles are served.
+            cdn={"type": "string", "pattern": r"^https://[^\s/?#]+(/[^\s?#]*)?$"}),
     ),
 }
 

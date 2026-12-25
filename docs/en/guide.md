@@ -863,9 +863,34 @@ A project can set its own targets in `Release/release.json`. A target stricter t
 
 Give a target as a byte count or as a binary unit such as `512KiB` or `3.5MiB` (1 MiB = 1,048,576 bytes). `remote` lists the folders, relative to the project, where `contentBuild` writes content served from a server. Their files are counted separately. A changed target needs no new build: pass the new settings file with `--config`. The result is saved in `size/attempt-1` below the output directory. All sizes are compressed bytes and a local estimate; the platform's developer tools decide its package limits.
 
+### Make a WeChat mini-game package
+
+One command turns a Unity project into a WeChat mini-game package. It builds the game, converts it with WeChat's plugin, applies corrections, splits the package, measures it and checks it.
+
+You need two things first. WeChat's Unity converter is third-party software and does not come with GREA. Download it and check out the registered commit:
+
+```sh
+git clone https://github.com/wechat-miniprogram/minigame-tuanjie-transform-sdk.git outputs/weixin-sdk
+git -C outputs/weixin-sdk checkout 71c054b05ccde920898277fe9c8e8c2c5a3b8055
+```
+
+Then put the AppID of your mini-game into the environment variable `GREA_WEIXIN_APPID` and run:
+
+```sh
+uv run grea build weixin-export --project outputs/firefly-ferry --sdk outputs/weixin-sdk --output outputs/ferry-weixin
+```
+
+- Open `outputs/ferry-weixin/minigame` in the WeChat DevTools. The command signs in nowhere, uploads nothing and makes no preview code.
+- Your project is not changed and does not need the converter. Everything that is missing is listed at the start, not after the build.
+- The corrections are only for the registered versions of Unity and the converter. With another version, or when one of them does not fit, the command stops instead of guessing.
+- `outputs/ferry-weixin/weixin-export.json` records the versions, the corrections and the files of the package. Two exports of the same source on the same computer give the same document.
+- When the project has `StreamingAssets`, write their download address into `weixin.cdn` of `Release/release.json`. The files for your server are then in the folder `cdn` of the output directory.
+
+A passed check does not prove that the game starts. Open it in the DevTools and on phones yourself; the document always lists these two as `not_run`.
+
 ### Check and send a WeChat mini-game package
 
-GREA cannot make a mini-game package yet. Once you have made one with WeChat's official plugin, these three commands check it, send it and prepare the review. `--package` is the folder with `game.json` that the WeChat DevTools open:
+These three commands check a package, send it and prepare the review. The package can come from `weixin-export` or from WeChat's own plugin. `--package` is the folder with `game.json` that the WeChat DevTools open:
 
 ```sh
 uv run grea build weixin-check --package <package>

@@ -1,4 +1,4 @@
-"""WeChat mini-game commands: check a finished package, send it and prove what arrived, and the list before review."""
+"""WeChat mini-game commands: make a package from a Unity project, check a finished package, send it and prove what arrived, and the list before review."""
 
 import argparse
 
@@ -6,9 +6,23 @@ from grea.contracts.command import Command, command_help
 
 from .release import outcome, seconds
 from .weixin_check import APP_ID_VARIABLE
+from .weixin_recipes import SDK_VARIABLE
 from .weixin_send import CLI_VARIABLE
 
 CONDITIONS = "The AppID is read from the package and from " + APP_ID_VARIABLE + "; it is never printed or stored."
+
+
+def _export(args):
+    from grea.features.workflow.flow_runner import announce
+
+    from .release import _editor, _known_sources
+    from .weixin_export import export
+
+    if not args.development:
+        _known_sources(args.project)
+    result = export(args.project, args.output, _editor(args), sdk=args.sdk, scenes=args.scene or (), development=args.development,
+                    reuse_library=args.reuse_library, timeout=args.timeout, progress=announce)
+    return result, {"passed": 0, "failed": 1, "not_checked": 3}[result["verdict"]]
 
 
 def _check(args):
@@ -41,6 +55,28 @@ def _package(parser):
 
 
 def weixin_commands():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--project", required=True, help="Unity project; it is copied and never changed")
+    parser.add_argument("--output", required=True, help="New directory; the package is minigame/ in it")
+    parser.add_argument("--sdk", metavar="FOLDER", help=f"WeChat's Unity converter, downloaded by you; default: {SDK_VARIABLE}")
+    parser.add_argument("--scene", action="append", metavar="ASSET", help="Scene to build, in order; default: Release/release.json, then the enabled scenes of the build settings")
+    parser.add_argument("--development", action="store_true", help="Development build, for finding a fault. weixin-check refuses it for release")
+    parser.add_argument("--reuse-library", action="store_true", help="Start from a copy of the project's Library to save the import time; close the project in Unity first")
+    parser.add_argument("--editor-path", help="Unity Editor executable; default: the installed supported version")
+    parser.add_argument("--timeout", type=seconds(60, 86400), default=7200, help="Limit for each of the two Unity runs in seconds")
+    command_help(parser, conditions=("The Editor needs its WebGL module. The converter is not part of GREA; only registered versions are accepted, "
+                                     "recognised by their content, and GREA's corrections stop when a text is not found exactly once.",
+                                     f"{APP_ID_VARIABLE} holds the AppID. It is written into the package and into nothing else.",
+                                     "Exit code 0: exported and checked; 1: exported, but weixin-check or a size limit failed; 2: Unity or the converter "
+                                     "failed; 3: something is missing or not registered, or a check could not run."),
+                 inputs=("Release/release.json, section weixin: orientation, memoryMegabytes, cdn, and the settings of weixin-check.",),
+                 effects=("Writes only the output directory and starts Unity twice on a copy of the project: once for the web Player, once for the converter.",
+                          "Signs in nowhere, uploads nothing and makes no preview code. Files for the project's server are only laid out in cdn/."),
+                 next_steps=("Open minigame/ in the WeChat DevTools. A passed check does not prove that it starts.",
+                             "Preview or upload with grea build weixin-send, after the owner agreed."))
+    yield Command("build", "weixin-export", ("weixin-export",), parser, {}, "Make a WeChat mini-game package from a Unity project in one run: "
+                  "build, convert with WeChat's converter, correct it for this Unity, split, measure and check.", outcome(_export))
+
     parser = argparse.ArgumentParser()
     _package(parser)
     parser.add_argument("--output", metavar="FILE", help="Also write the result to this new file, outside the package")

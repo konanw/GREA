@@ -105,11 +105,11 @@ def stop(process):
     process.wait()
 
 
-def run_editor(editor, workspace, job, log, timeout, platform="web"):
+def run_editor(editor, workspace, job, log, timeout, platform="web", method="GreaReleaseBuild.Run"):
     require_project(workspace)
     command = [str(editor), "-batchmode", "-nographics", "-projectPath", str(workspace), "-buildTarget", EDITOR_TARGETS[platform][0],
-               "-executeMethod", "GreaReleaseBuild.Run", "-logFile", str(log)]
-    with exit_on_terminate(), log.with_name("unity-console.log").open("wb") as console:
+               "-executeMethod", method, "-logFile", str(log)]
+    with exit_on_terminate(), log.with_name(log.stem + "-console.log").open("wb") as console:
         environment = editor_environment("GREA_DEVELOPMENT_RELEASE_JOB", job)
         if platform == "android":
             environment.update(mobile.android_home())
@@ -155,7 +155,9 @@ def remote_files(workspace, roots):
 
 
 def build(project, output, editor, *, scenes=(), development=False, reuse_library=False, timeout=7200, platform="web",
-          package="apk", version=None, build_number=None, progress=lambda text: None):
+          package="apk", version=None, build_number=None, addition=None, progress=lambda text: None):
+    """``addition``: what a further platform puts into the project copy. Its install(workspace) returns {name: SHA-256} of what
+    it added, which belongs to the identity of the build; its job is added to the Editor's."""
     request = plan(project, editor, scenes, development, platform)
     project = request["project"]
     output = new_output(output, [project])
@@ -171,9 +173,12 @@ def build(project, output, editor, *, scenes=(), development=False, reuse_librar
         path = workspace / OVERLAY / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(raw)
+    scripts = {name: sha(raw) for name, raw in scripts.items()}
+    if addition:
+        scripts.update(addition.install(workspace))
     tools = dict(grea=__version__, unity=VERSION, emscripten=request["emscripten"],
                  host=f"{host.system()}-{host.machine()}",
-                 buildScriptsSha256=sha(encoded({name: sha(raw) for name, raw in scripts.items()})))
+                 buildScriptsSha256=sha(encoded(scripts)))
     parameters = dict(platform=platform, development=development, scenes=request["scenes"], contentBuild=request["contentBuild"],
                       viewport=request["viewport"], library="reused" if reuse_library else "cold")
     if platform != "web":
@@ -188,6 +193,8 @@ def build(project, output, editor, *, scenes=(), development=False, reuse_librar
     if platform != "web":
         player.mkdir()
         settings.update(mobile.job(player, parameters, guid))
+    if addition:
+        settings.update(addition.job)
     write_json(job, settings)
     log = logs / "unity.log"
     progress(f"Unity 开始构建，日志：{log}")
