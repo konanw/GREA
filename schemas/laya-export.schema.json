@@ -11,8 +11,12 @@
     "models",
     "configArchives",
     "ktxTextures",
+    "characters",
+    "charactersDropped",
     "unsupported",
+    "skipped",
     "failures",
+    "reconciliation",
     "index"
   ],
   "additionalProperties": false,
@@ -191,6 +195,142 @@
         }
       }
     },
+    "characters": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "source",
+          "nodes",
+          "meshes",
+          "skinned",
+          "baked",
+          "clipsReferenced",
+          "clips",
+          "clipsWithoutChannels",
+          "clipsMissing",
+          "clipsFailed",
+          "bakedInvalidFrames",
+          "textures",
+          "effectMeshesSkipped",
+          "hiddenMeshesSkipped",
+          "primitivesWithoutTexture",
+          "missing",
+          "clipIssues",
+          "skinsDropped",
+          "jointFallbacks"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "nodes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "meshes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "skinned": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "baked": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "clipsReferenced": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "clips": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "clipsWithoutChannels": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "clipsMissing": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "clipsFailed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "bakedInvalidFrames": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "textures": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "effectMeshesSkipped": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "hiddenMeshesSkipped": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "primitivesWithoutTexture": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "clipIssues": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "skinsDropped": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "jointFallbacks": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        }
+      }
+    },
+    "charactersDropped": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "source",
+          "reason"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      }
+    },
     "unsupported": {
       "type": "array",
       "items": {
@@ -206,6 +346,25 @@
             "type": "string"
           },
           "kind": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "skipped": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "source",
+          "reason"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "source": {
             "type": "string"
           },
           "reason": {
@@ -230,6 +389,38 @@
           "error": {
             "type": "string"
           }
+        }
+      }
+    },
+    "reconciliation": {
+      "type": "object",
+      "required": [
+        "inputFiles",
+        "exported",
+        "skipped",
+        "failed",
+        "balanced"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "inputFiles": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "exported": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "skipped": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "balanced": {
+          "type": "boolean"
         }
       }
     },
