@@ -6,7 +6,20 @@ using UnityEngine;
 public sealed class MeadowSteps : GreaStepExtension
 {
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-    static void Register() => GreaStepRunner.Register(new MeadowSteps());
+    static void Register()
+    {
+        GreaStepRunner.Register(new MeadowSteps());
+        UnityEngine.SceneManagement.SceneManager.sceneLoaded += (scene, mode) =>
+        {
+            var game = Object.FindFirstObjectByType<MeadowGame>();
+            game.Pushed += () => GreaStepRunner.Hit("stone-1");
+            game.StoneFell += (stone, owner) => GreaStepRunner.Fell(stone, owner);
+            game.Lost += GreaStepRunner.Away;
+            game.Returned += GreaStepRunner.Back;
+        };
+    }
+
+    public override IEnumerable<KeyValuePair<string, double>> PlayerState() => MeadowGame.Now.Body;
 
     public override string PlayerName() => MeadowGame.Now != null && MeadowGame.Now.IsIn ? MeadowGame.Own : null;
 

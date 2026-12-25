@@ -117,6 +117,246 @@
       ]
     },
     {
+      "id": "sound/push",
+      "profile": "meadow",
+      "seed": "fresh",
+      "scenario": "scenarios/push.json",
+      "tags": [
+        "sound"
+      ],
+      "players": [
+        {
+          "id": "ben",
+          "command": [
+            "python3",
+            "{profile}/guest.py",
+            "Ben",
+            "push:2"
+          ]
+        },
+        {
+          "id": "cleo",
+          "command": [
+            "python3",
+            "{profile}/guest.py",
+            "Cleo",
+            "push:2",
+            "drop"
+          ]
+        }
+      ],
+      "targets": [
+        {
+          "target": "stone-1",
+          "by": [
+            "main",
+            "ben",
+            "cleo"
+          ],
+          "owners": [
+            "cleo"
+          ]
+        }
+      ],
+      "comeBack": {
+        "players": [
+          "cleo"
+        ],
+        "withinSeconds": 10,
+        "keep": {
+          "x": 0,
+          "health": 0
+        },
+        "stillSeen": true,
+        "settleSeconds": 0.5
+      },
+      "referee": {
+        "command": [
+          "python3",
+          "{profile}/referee.py",
+          "{data}"
+        ]
+      }
+    },
+    {
+      "id": "sound/push-again",
+      "profile": "meadow",
+      "seed": "fresh",
+      "scenario": "scenarios/push.json",
+      "tags": [
+        "sound"
+      ],
+      "players": [
+        {
+          "id": "ben",
+          "command": [
+            "python3",
+            "{profile}/guest.py",
+            "Ben",
+            "push:2"
+          ]
+        },
+        {
+          "id": "cleo",
+          "command": [
+            "python3",
+            "{profile}/guest.py",
+            "Cleo",
+            "push:2",
+            "drop"
+          ]
+        }
+      ],
+      "targets": [
+        {
+          "target": "stone-1",
+          "by": [
+            "main",
+            "ben",
+            "cleo"
+          ],
+          "owners": [
+            "cleo"
+          ]
+        }
+      ],
+      "comeBack": {
+        "players": [
+          "cleo"
+        ],
+        "withinSeconds": 10,
+        "keep": {
+          "x": 0,
+          "health": 0
+        },
+        "stillSeen": true,
+        "settleSeconds": 0.5
+      },
+      "referee": {
+        "command": [
+          "python3",
+          "{profile}/referee.py",
+          "{data}"
+        ]
+      }
+    },
+    {
+      "id": "sound/main-drops",
+      "profile": "meadow",
+      "seed": "fresh",
+      "scenario": "scenarios/mia-drops.json",
+      "tags": [
+        "sound"
+      ],
+      "players": [
+        {
+          "id": "ben",
+          "command": [
+            "python3",
+            "{profile}/guest.py",
+            "Ben",
+            "push:2"
+          ]
+        },
+        {
+          "id": "cleo",
+          "command": [
+            "python3",
+            "{profile}/guest.py",
+            "Cleo",
+            "push:3"
+          ]
+        }
+      ],
+      "targets": [
+        {
+          "target": "stone-1",
+          "by": [
+            "main",
+            "ben",
+            "cleo"
+          ],
+          "owners": [
+            "cleo"
+          ]
+        }
+      ],
+      "comeBack": {
+        "players": [
+          "main"
+        ],
+        "withinSeconds": 10,
+        "keep": {
+          "x": 0,
+          "health": 0
+        },
+        "stillSeen": true,
+        "settleSeconds": 0.5
+      },
+      "referee": {
+        "command": [
+          "python3",
+          "{profile}/referee.py",
+          "{data}"
+        ]
+      }
+    },
+    {
+      "id": "sound/no-server",
+      "profile": "meadow",
+      "seed": "fresh",
+      "scenario": "scenarios/push.json",
+      "tags": [
+        "sound"
+      ],
+      "players": [
+        {
+          "id": "ben",
+          "command": [
+            "python3",
+            "{profile}/guest.py",
+            "Ben",
+            "push:2"
+          ]
+        },
+        {
+          "id": "cleo",
+          "command": [
+            "python3",
+            "{profile}/guest.py",
+            "Cleo",
+            "push:2",
+            "drop"
+          ]
+        }
+      ],
+      "targets": [
+        {
+          "target": "stone-1",
+          "by": [
+            "main",
+            "ben",
+            "cleo"
+          ],
+          "owners": [
+            "cleo"
+          ]
+        }
+      ],
+      "comeBack": {
+        "players": [
+          "cleo"
+        ],
+        "withinSeconds": 10,
+        "keep": {
+          "x": 0,
+          "health": 0
+        },
+        "stillSeen": true,
+        "settleSeconds": 0.5
+      }
+    },
+    {
       "id": "faulty/unseen",
       "profile": "meadow",
       "seed": "fresh",
@@ -229,6 +469,513 @@
           ]
         }
       ]
+    },
+    {
+      "id": "faulty/forgets",
+      "profile": "meadow",
+      "seed": "fresh",
+      "scenario": "scenarios/shown.json",
+      "tags": [
+        "faulty"
+      ],
+      "players": [
+        {
+          "id": "ben",
+          "command": [
+            "python3",
+            "{profile}/guest.py",
+            "Ben",
+            "push:2"
+          ]
+        },
+        {
+          "id": "cleo",
+          "command": [
+            "python3",
+            "{profile}/guest.py",
+            "Cleo",
+            "push:2",
+            "drop"
+          ]
+        }
+      ],
+      "targets": [
+        {
+          "target": "stone-1",
+          "by": [
+            "main",
+            "ben",
+            "cleo"
+          ],
+          "owners": [
+            "cleo"
+          ]
+        }
+      ],
+      "comeBack": {
+        "players": [
+          "cleo"
+        ],
+        "withinSeconds": 10,
+        "keep": {
+          "x": 0,
+          "health": 0
+        },
+        "stillSeen": true,
+        "settleSeconds": 0.5
+      },
+      "referee": {
+        "command": [
+          "python3",
+          "{profile}/referee.py",
+          "{data}"
+        ]
+      },
+      "env": {
+        "FIXTURE_FAULT": "forget"
+      }
+    },
+    {
+      "id": "faulty/lies",
+      "profile": "meadow",
+      "seed": "fresh",
+      "scenario": "scenarios/shown.json",
+      "tags": [
+        "faulty"
+      ],
+      "players": [
+        {
+          "id": "ben",
+          "command": [
+            "python3",
+            "{profile}/guest.py",
+            "Ben",
+            "push:2"
+          ]
+        },
+        {
+          "id": "cleo",
+          "command": [
+            "python3",
+            "{profile}/guest.py",
+            "Cleo",
+            "push:2",
+            "drop"
+          ]
+        }
+      ],
+      "targets": [
+        {
+          "target": "stone-1",
+          "by": [
+            "main",
+            "ben",
+            "cleo"
+          ],
+          "owners": [
+            "cleo"
+          ]
+        }
+      ],
+      "comeBack": {
+        "players": [
+          "cleo"
+        ],
+        "withinSeconds": 10,
+        "keep": {
+          "x": 0,
+          "health": 0
+        },
+        "stillSeen": true,
+        "settleSeconds": 0.5
+      },
+      "referee": {
+        "command": [
+          "python3",
+          "{profile}/referee.py",
+          "{data}"
+        ]
+      },
+      "env": {
+        "FIXTURE_FAULT": "lie"
+      }
+    },
+    {
+      "id": "faulty/mixes",
+      "profile": "meadow",
+      "seed": "fresh",
+      "scenario": "scenarios/shown.json",
+      "tags": [
+        "faulty"
+      ],
+      "players": [
+        {
+          "id": "ben",
+          "command": [
+            "python3",
+            "{profile}/guest.py",
+            "Ben",
+            "push:2"
+          ]
+        },
+        {
+          "id": "cleo",
+          "command": [
+            "python3",
+            "{profile}/guest.py",
+            "Cleo",
+            "push:2",
+            "drop"
+          ]
+        }
+      ],
+      "targets": [
+        {
+          "target": "stone-1",
+          "by": [
+            "main",
+            "ben",
+            "cleo"
+          ],
+          "owners": [
+            "cleo"
+          ]
+        }
+      ],
+      "comeBack": {
+        "players": [
+          "cleo"
+        ],
+        "withinSeconds": 10,
+        "keep": {
+          "x": 0,
+          "health": 0
+        },
+        "stillSeen": true,
+        "settleSeconds": 0.5
+      },
+      "referee": {
+        "command": [
+          "python3",
+          "{profile}/referee.py",
+          "{data}"
+        ]
+      },
+      "env": {
+        "FIXTURE_FAULT": "mix"
+      }
+    },
+    {
+      "id": "faulty/mixes-no-server",
+      "profile": "meadow",
+      "seed": "fresh",
+      "scenario": "scenarios/shown.json",
+      "tags": [
+        "faulty"
+      ],
+      "players": [
+        {
+          "id": "ben",
+          "command": [
+            "python3",
+            "{profile}/guest.py",
+            "Ben",
+            "push:2"
+          ]
+        },
+        {
+          "id": "cleo",
+          "command": [
+            "python3",
+            "{profile}/guest.py",
+            "Cleo",
+            "push:2",
+            "drop"
+          ]
+        }
+      ],
+      "targets": [
+        {
+          "target": "stone-1",
+          "by": [
+            "main",
+            "ben",
+            "cleo"
+          ],
+          "owners": [
+            "cleo"
+          ]
+        }
+      ],
+      "comeBack": {
+        "players": [
+          "cleo"
+        ],
+        "withinSeconds": 10,
+        "keep": {
+          "x": 0,
+          "health": 0
+        },
+        "stillSeen": true,
+        "settleSeconds": 0.5
+      },
+      "env": {
+        "FIXTURE_FAULT": "mix"
+      }
+    },
+    {
+      "id": "faulty/resets",
+      "profile": "meadow",
+      "seed": "fresh",
+      "scenario": "scenarios/shown.json",
+      "tags": [
+        "faulty"
+      ],
+      "players": [
+        {
+          "id": "ben",
+          "command": [
+            "python3",
+            "{profile}/guest.py",
+            "Ben",
+            "push:2"
+          ]
+        },
+        {
+          "id": "cleo",
+          "command": [
+            "python3",
+            "{profile}/guest.py",
+            "Cleo",
+            "push:2",
+            "drop"
+          ]
+        }
+      ],
+      "targets": [
+        {
+          "target": "stone-1",
+          "by": [
+            "main",
+            "ben",
+            "cleo"
+          ],
+          "owners": [
+            "cleo"
+          ]
+        }
+      ],
+      "comeBack": {
+        "players": [
+          "cleo"
+        ],
+        "withinSeconds": 10,
+        "keep": {
+          "x": 0,
+          "health": 0
+        },
+        "stillSeen": true,
+        "settleSeconds": 0.5
+      },
+      "referee": {
+        "command": [
+          "python3",
+          "{profile}/referee.py",
+          "{data}"
+        ]
+      },
+      "env": {
+        "FIXTURE_FAULT": "reset"
+      }
+    },
+    {
+      "id": "faulty/vanishes",
+      "profile": "meadow",
+      "seed": "fresh",
+      "scenario": "scenarios/shown.json",
+      "tags": [
+        "faulty"
+      ],
+      "players": [
+        {
+          "id": "ben",
+          "command": [
+            "python3",
+            "{profile}/guest.py",
+            "Ben",
+            "push:2"
+          ]
+        },
+        {
+          "id": "cleo",
+          "command": [
+            "python3",
+            "{profile}/guest.py",
+            "Cleo",
+            "push:2",
+            "drop"
+          ]
+        }
+      ],
+      "targets": [
+        {
+          "target": "stone-1",
+          "by": [
+            "main",
+            "ben",
+            "cleo"
+          ],
+          "owners": [
+            "cleo"
+          ]
+        }
+      ],
+      "comeBack": {
+        "players": [
+          "cleo"
+        ],
+        "withinSeconds": 10,
+        "keep": {
+          "x": 0,
+          "health": 0
+        },
+        "stillSeen": true,
+        "settleSeconds": 0.5
+      },
+      "referee": {
+        "command": [
+          "python3",
+          "{profile}/referee.py",
+          "{data}"
+        ]
+      },
+      "env": {
+        "FIXTURE_FAULT": "vanish"
+      }
+    },
+    {
+      "id": "faulty/never-returns",
+      "profile": "meadow",
+      "seed": "fresh",
+      "scenario": "scenarios/shown.json",
+      "tags": [
+        "faulty"
+      ],
+      "players": [
+        {
+          "id": "ben",
+          "command": [
+            "python3",
+            "{profile}/guest.py",
+            "Ben",
+            "push:2"
+          ]
+        },
+        {
+          "id": "cleo",
+          "command": [
+            "python3",
+            "{profile}/guest.py",
+            "Cleo",
+            "push:2",
+            "lost"
+          ]
+        }
+      ],
+      "targets": [
+        {
+          "target": "stone-1",
+          "by": [
+            "main",
+            "ben",
+            "cleo"
+          ],
+          "owners": [
+            "cleo"
+          ]
+        }
+      ],
+      "comeBack": {
+        "players": [
+          "cleo"
+        ],
+        "withinSeconds": 10,
+        "keep": {
+          "x": 0,
+          "health": 0
+        },
+        "stillSeen": true,
+        "settleSeconds": 0.5
+      },
+      "referee": {
+        "command": [
+          "python3",
+          "{profile}/referee.py",
+          "{data}"
+        ]
+      }
+    },
+    {
+      "id": "faulty/idle-helper",
+      "profile": "meadow",
+      "seed": "fresh",
+      "scenario": "scenarios/shown.json",
+      "tags": [
+        "faulty"
+      ],
+      "players": [
+        {
+          "id": "ben",
+          "command": [
+            "python3",
+            "{profile}/guest.py",
+            "Ben",
+            "mute"
+          ]
+        },
+        {
+          "id": "cleo",
+          "command": [
+            "python3",
+            "{profile}/guest.py",
+            "Cleo",
+            "push:2",
+            "drop"
+          ]
+        }
+      ],
+      "targets": [
+        {
+          "target": "stone-1",
+          "by": [
+            "main",
+            "ben",
+            "cleo"
+          ],
+          "owners": [
+            "cleo"
+          ]
+        }
+      ],
+      "comeBack": {
+        "players": [
+          "cleo"
+        ],
+        "withinSeconds": 10,
+        "keep": {
+          "x": 0,
+          "health": 0
+        },
+        "stillSeen": true,
+        "settleSeconds": 0.5
+      },
+      "referee": {
+        "command": [
+          "python3",
+          "{profile}/referee.py",
+          "{data}"
+        ]
+      }
     }
   ]
 }

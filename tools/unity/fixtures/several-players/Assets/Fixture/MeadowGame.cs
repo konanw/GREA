@@ -9,7 +9,10 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-/// <summary>A small self-made game for several players: a meadow where everybody sees who else is there and can wave.</summary>
+/// <summary>
+/// A small self-made game for several players: a meadow where everybody sees who else is there, can wave, and can push a
+/// stone with the others. "断线" loses the connection, as a dead network does.
+/// </summary>
 public sealed class MeadowGame : MonoBehaviour
 {
     public const string Own = "Mia";
@@ -17,10 +20,14 @@ public sealed class MeadowGame : MonoBehaviour
 
     public static MeadowGame Now;
     public bool IsIn;
-    public List<string> Shown = new List<string>();
+    public Dictionary<string, double> Body = new Dictionary<string, double>();
+    public event System.Action Pushed, Lost, Returned;
+    public event System.Action<string, string> StoneFell;
 
     readonly ConcurrentQueue<string> inbox = new ConcurrentQueue<string>();
+    TcpClient client;
     StreamWriter line;
+    bool isReturning;
     Font font;
     RectTransform meadow, figures;
     Text news;
@@ -41,8 +48,39 @@ public sealed class MeadowGame : MonoBehaviour
 
     void Enter()
     {
+        Destroy(GameObject.Find("Enter"));
+        figures = new GameObject("People", typeof(RectTransform)).GetComponent<RectTransform>();
+        figures.SetParent(meadow, false);
+        news = Label("News", meadow, "", 34, new Vector2(0, 480), new Vector2(700, 160));
+        Label("Word", Picture("Stone", meadow, new Vector2(0, -250), new Vector2(180, 140), Wood), "石头", 32, Vector2.zero, new Vector2(180, 140));
+        Button("Wave", "招手", new Vector2(-230, -500), () => line.WriteLine("{\"op\":\"wave\"}"));
+        Button("Push", "推石头", new Vector2(0, -500), () =>
+        {
+            line.WriteLine("{\"op\":\"push\"}");
+            Pushed?.Invoke();
+        });
+        Button("Drop", "断线", new Vector2(230, -500), Drop);
+        Connect();
+        IsIn = true;
+    }
+
+    void Drop()
+    {
+        Lost?.Invoke();
+        client.Close();
+        Destroy(GameObject.Find("Drop"));
+        Button("Return", "重连", new Vector2(230, -500), () =>
+        {
+            Destroy(GameObject.Find("Return"));
+            isReturning = true;
+            Connect();
+        });
+    }
+
+    void Connect()
+    {
         var address = Regex.Match(System.Environment.GetEnvironmentVariable("MEADOW_READY") ?? "", "\"address\": *\"([^:]+):(\\d+)\"");
-        var client = new TcpClient(address.Groups[1].Value, int.Parse(address.Groups[2].Value));
+        client = new TcpClient(address.Groups[1].Value, int.Parse(address.Groups[2].Value));
         line = new StreamWriter(client.GetStream()) { AutoFlush = true, NewLine = "\n" };
         var reader = new StreamReader(client.GetStream());
         new Thread(() =>
@@ -52,15 +90,9 @@ public sealed class MeadowGame : MonoBehaviour
                 for (string text; (text = reader.ReadLine()) != null;)
                     inbox.Enqueue(text);
             }
-            catch (IOException) { }
+            catch (System.Exception error) when (error is IOException || error is System.ObjectDisposedException) { }
         }) { IsBackground = true }.Start();
         line.WriteLine($"{{\"op\":\"enter\",\"name\":\"{Own}\"}}");
-        Destroy(GameObject.Find("Enter"));
-        figures = new GameObject("People", typeof(RectTransform)).GetComponent<RectTransform>();
-        figures.SetParent(meadow, false);
-        news = Label("News", meadow, "", 34, new Vector2(0, 480), new Vector2(700, 160));
-        Button("Wave", "招手", new Vector2(0, -500), () => line.WriteLine("{\"op\":\"wave\"}"));
-        IsIn = true;
     }
 
     void Update()
@@ -70,6 +102,20 @@ public sealed class MeadowGame : MonoBehaviour
             var names = Regex.Matches(text, "\"([A-Z][a-z]+)\"").Cast<Match>().Select(match => match.Groups[1].Value).ToList();
             if (text.Contains("\"people\""))
                 Show(names);
+            else if (text.Contains("\"you\""))
+            {
+                foreach (Match value in Regex.Matches(text, "\"(x|health)\": *([\\d.]+)"))
+                    Body[value.Groups[1].Value] = double.Parse(value.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture);
+                if (isReturning)
+                    Returned?.Invoke();
+                isReturning = false;
+            }
+            else if (text.Contains("\"fell\""))
+            {
+                Destroy(GameObject.Find("Stone"));
+                news.text = "石头推开了，归 " + names[0];
+                StoneFell?.Invoke(Regex.Match(text, "stone-\\d+").Value, news.text.Split(' ').Last());
+            }
             else if (names[0] != Own)
                 news.text += names[0] + " 向你招手\n";
         }
@@ -79,7 +125,6 @@ public sealed class MeadowGame : MonoBehaviour
     {
         foreach (Transform figure in figures)
             Destroy(figure.gameObject);
-        Shown = names;
         for (int index = 0; index <= names.Count; index++)
         {
             var name = index == 0 ? Own : names[index - 1];
@@ -110,8 +155,8 @@ public sealed class MeadowGame : MonoBehaviour
 
     void Button(string name, string words, Vector2 at, UnityEngine.Events.UnityAction act)
     {
-        var plate = Picture(name, meadow, at, new Vector2(300, 110), Paper);
+        var plate = Picture(name, meadow, at, new Vector2(210, 110), Paper);
         plate.gameObject.AddComponent<Button>().onClick.AddListener(act);
-        Label("Word", plate, words, 40, Vector2.zero, new Vector2(300, 110));
+        Label("Word", plate, words, 40, Vector2.zero, new Vector2(210, 110));
     }
 }

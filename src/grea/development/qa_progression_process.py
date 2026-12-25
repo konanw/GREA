@@ -338,7 +338,8 @@ def _account(run, name, config):
     return saved(run, name, config["save"]) if "save" in config else snapshot(run, name, config["snapshot"])
 
 
-def _launch(config, executable, run, profile, scenario, cancel, result, phase="main", players=()):
+def _launch(config, executable, run, profile, scenario, cancel, result, phase="main", checks=None):
+    checks = checks or {}
     data = run / "server-data"
     local = "save" in config
     home = data if local else run / "player-home"
@@ -353,11 +354,19 @@ def _launch(config, executable, run, profile, scenario, cancel, result, phase="m
     env = {**os.environ, **_environment(config.get("env", {}), paths), player["scenarioEnv"]: str(scenario),
            "GREA_PROGRESSION_RUN": str(run), "GREA_PROGRESSION_PHASE": phase, BATTLE_RECORDS: str(run / "battles")}
     env.pop(server.get("readyEnv"), None)
+    # A case with one player must not inherit the folder of another one's scene.
+    for name in (qa_players.ENV, qa_players.OWN, qa_players.EVERYBODY):
+        env.pop(name, None)
     _clock(env, config)
+    players = checks.get("players", ()) if phase == "main" else ()
+    server_env = env
+    if players:
+        (run / qa_players.FOLDER).mkdir()
+        server_env = {**env, **qa_players.environment(run / qa_players.FOLDER, players, qa_players.SERVER)}
     server_log = run / "server.log"
     _check_cancel(cancel)
     with (nullcontext(_NoServer()) if local else
-          _owned(command_arguments(server["command"], **paths), run=run, env=env, log=server_log, server=True)) as local_server:
+          _owned(command_arguments(server["command"], **paths), run=run, env=server_env, log=server_log, server=True)) as local_server:
         if not local:
             result["serverPid"] = local_server.pid
             try:
@@ -382,9 +391,6 @@ def _launch(config, executable, run, profile, scenario, cancel, result, phase="m
             hook = config["beforePlayer"]
             _hook({**hook, "command": command_arguments(hook["command"], **paths)}, run=run, env=env,
                   log=run / "before-player.log", cancel=cancel, label="Before-Player hook")
-        # A case with one player must not inherit the folder of another one's scene.
-        for name in (qa_players.ENV, qa_players.OWN, qa_players.EVERYBODY):
-            env.pop(name, None)
 
         def fill(words, **names):
             return command_arguments(words, **paths, **names)
@@ -393,6 +399,11 @@ def _launch(config, executable, run, profile, scenario, cancel, result, phase="m
                 env.update(qa_players.environment(run / qa_players.FOLDER, players, qa_players.MAIN))
             _play(config, [*launcher, str(executable), *args], run, env, paths, local_server, company, cancel, result)
             company.close(result["playerExit"], cancel)
+        if players and "referee" in checks:
+            hook = checks["referee"]
+            _hook({**hook, "command": command_arguments(hook["command"], **paths)}, run=run,
+                  env={**env, **qa_players.environment(run / qa_players.FOLDER, players, qa_players.SERVER)},
+                  log=run / "referee.log", cancel=cancel, label="Referee")
 
 
 def _play(config, command, run, env, paths, local_server, company, cancel, result):
@@ -500,7 +511,7 @@ def run_scene(config, executable, run, profile, scenario, seed, checks, cancel, 
             seed = _prepare(config, checks["prepare"], run, profile, cancel)
         copy_seed(seed, run / "server-data", gateway_path)
         before = _account(run, "before", config)
-        _launch(config, executable, run, profile, scenario, cancel, result, phase, checks.get("players", ()))
+        _launch(config, executable, run, profile, scenario, cancel, result, phase, checks)
     except Stopped as error:
         result.update(status=error.status, diagnostic=str(error))
         if error.line:
