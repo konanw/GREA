@@ -20288,6 +20288,66 @@
     },
     {
       "module": "code",
+      "action": "style-check",
+      "usage": "usage: grea code style-check [-h] --config CONFIG [--changed REVISION] [--output OUT]",
+      "description": "Check C#, Go, Python and other sources against the project's own limits, unwanted words and forbidden references between parts.",
+      "parameters": [
+        {
+          "name": "config",
+          "flags": [
+            "--config"
+          ],
+          "dest": "config",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "grea-style-check/1 JSON with the groups of files and their rules"
+        },
+        {
+          "name": "changed",
+          "flags": [
+            "--changed"
+          ],
+          "dest": "changed",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Look only at files that differ from this Git revision, new files included, or that changed in a range A..B"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory outside of the sources for style-check.json with every problem; without it the first 200 are printed"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "In a Git working tree files that Git ignores are not looked at.",
+        "Functions, statements, strings and imports are told apart for C#, Go and Python; other files only get the rules for lines, names and text.",
+        "Exit code 0: nothing more than \"allowed\". 1: problems. 2 or 3: the configuration cannot be used, or a group fits no file."
+      ],
+      "effects": [
+        "Files are only read."
+      ],
+      "nextSteps": [
+        "When canLower names a rule, lower the number in \"allowed\", so that old problems do not come back. Put the command among the checks of grea project merge-gate."
+      ]
+    },
+    {
+      "module": "code",
       "action": "types",
       "usage": "usage: grea code types [-h] --source SOURCE --selectors SELECTORS [--type-evidence TYPE_EVIDENCE] [--namespace NAMESPACE] --output OUT",
       "description": "Extract only statically proven source types/dependencies and write named fillable evidence gaps",
@@ -25906,6 +25966,79 @@
     },
     {
       "module": "project",
+      "action": "compile-check",
+      "usage": "usage: grea project compile-check [-h] --project PROJECT [--library PROJECT] [--player] [--output OUT]",
+      "description": "Compile the scripts of a Unity project in seconds without starting Unity, with the settings of Unity's last compilation.",
+      "parameters": [
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Unity project whose scripts are compiled; it is only read"
+        },
+        {
+          "name": "library",
+          "flags": [
+            "--library"
+          ],
+          "dest": "library",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Another copy of the project that Unity has compiled, for a copy that was never opened"
+        },
+        {
+          "name": "player",
+          "flags": [
+            "--player"
+          ],
+          "dest": "player",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Compile the way the last player build did, without the Editor. Finds runtime code that only compiles in the Editor"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for compile-check.json with every error; without it the first 100 are printed"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Unity must have compiled the project once, here or in the copy named by --library, and that Editor must still be installed.",
+        "Exit code 0: everything compiles. 1: there are errors, or something could not be checked, such as a new assembly or a changed package list. 2 or 3: the check could not run.",
+        "Assemblies that Unity itself leaves out for this platform are listed as leftOut and are not a problem."
+      ],
+      "effects": [
+        "Runs the C# compiler and the source generators of the project. Everything is written to a temporary folder; Unity is not started and may be open."
+      ],
+      "nextSteps": [
+        "Use it after a merge and before a build. It does not import assets or run tests."
+      ]
+    },
+    {
+      "module": "project",
       "action": "forecast-unity-gaps",
       "usage": "usage: grea project forecast-unity-gaps [-h] --project PROJECT [--focus FOCUS] --output OUT",
       "description": "List the recovery gaps an imported assemble-unity-sources project will reach (load, lifecycle, per-frame, focus) from its compiled IL",
@@ -27728,6 +27861,52 @@
         }
       ],
       "exclusiveGroups": []
+    },
+    {
+      "module": "project",
+      "action": "rename-check",
+      "usage": "usage: grea project rename-check [-h] --config CONFIG [--output OUT]",
+      "description": "Find names that were replaced but are still in tables, Prefabs or strings of the code, where a player can see them.",
+      "parameters": [
+        {
+          "name": "config",
+          "flags": [
+            "--config"
+          ],
+          "dest": "config",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "grea-rename-check/1 JSON with the old and new names and the places to look at"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory outside of the project for rename-check.json with every finding; without it the first 200 are printed"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Looks at the values of JSON files, the texts of Prefabs and scenes, string literals of C#, Go and Python, and the lines of other files.",
+        "Exit code 0: no old name is left. 1: old names, or files that could not be read. 2 or 3: the configuration cannot be used, or a place fits no file."
+      ],
+      "effects": [
+        "Files are only read; nothing is renamed."
+      ],
+      "nextSteps": [
+        "Text that is part of a picture is not read: look at the pictures yourself. Put the command among the checks of grea project merge-gate."
+      ]
     },
     {
       "module": "project",

@@ -1,0 +1,187 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "grea-style-check/1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract",
+    "groups"
+  ],
+  "properties": {
+    "contract": {
+      "const": "grea-style-check/1"
+    },
+    "root": {
+      "type": "string",
+      "minLength": 1
+    },
+    "groups": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "files"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1
+          },
+          "exclude": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1
+          },
+          "tests": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1
+          },
+          "maxLine": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "maxFile": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "maxFunction": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "oneStatementPerLine": {
+            "type": "boolean"
+          },
+          "forbiddenNames": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1
+          },
+          "forbiddenText": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "pattern",
+                "reason"
+              ],
+              "properties": {
+                "pattern": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "reason": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "where": {
+                  "enum": [
+                    "strings",
+                    "code",
+                    "all"
+                  ],
+                  "default": "all"
+                },
+                "exclude": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "minItems": 1
+                }
+              }
+            }
+          },
+          "forbiddenUse": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "files",
+                "pattern",
+                "reason"
+              ],
+              "properties": {
+                "files": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "minItems": 1
+                },
+                "pattern": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "reason": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          },
+          "allowed": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "file-name": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "long-file": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "long-function": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "long-line": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "crowded-line": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "forbidden-text": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "forbidden-use": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

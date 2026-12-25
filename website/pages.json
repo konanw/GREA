@@ -44,6 +44,7 @@
           ["guide/repair", "检查和修复转换后的工程", "Check and repair a converted project"],
           ["guide/merge", "检查合并后的工程", "Check a project after a merge"],
           ["guide/merge-gate", "检查全过才推进分支", "Move a branch only when every check passes"],
+          ["guide/quick-checks", "不开 Unity 查代码和文字", "Check code and text without Unity"],
           ["guide/side-by-side", "把参照和现在并排", "Put a reference and your version side by side"],
           ["guide/tables", "管理配置表", "Manage configuration tables"],
           ["guide/artwork", "更换界面素材", "Replace UI artwork"],

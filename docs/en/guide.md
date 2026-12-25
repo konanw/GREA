@@ -562,6 +562,55 @@ It merges the commit from `--from`, runs all checks at the same time, and moves 
 
 The commands in the configuration are run as they are. Read that file before you merge somebody else's branch.
 
+## Check code and text without Unity
+
+After a change or a merge three commands tell within a minute whether something is obviously wrong. They only read files.
+
+**Does it compile?** The code as it is now is compiled again with the same compiler and the settings Unity used the last time:
+
+```sh
+uv run grea project compile-check --project ./MyUnityProject
+```
+
+Unity must have opened the project once. For a copy that was never opened, name one that was with `--library`. With `--player` the settings of the last player build are used, which finds code that only compiles in the Editor. New assemblies and new packages cannot be judged: they are listed in `notChecked`, and the exit code is 1, not a pass. Assets are not imported and no test is run.
+
+**Does it follow the rules?** The rules are the project's own; the format is [`style-check.schema.json`](../../schemas/style-check.schema.json):
+
+```json
+{
+  "contract": "grea-style-check/1",
+  "groups": [
+    {"id": "client", "files": ["Assets/*.cs"], "tests": ["*/Tests/*"], "maxLine": 140, "maxFunction": 80, "oneStatementPerLine": true,
+     "forbiddenUse": [{"files": ["Assets/Rules/*"], "pattern": "^UnityEngine", "reason": "规则代码不能用引擎"}],
+     "allowed": {"long-function": 3}}
+  ]
+}
+```
+
+```sh
+uv run grea code style-check --config style.json
+```
+
+Problems that were there before go into `allowed`; only more than that fails. When there are fewer, the report tells you to lower the number.
+
+**Are the old names gone?** Write down the old and new names and the places to look at; the format is [`rename-check.schema.json`](../../schemas/rename-check.schema.json):
+
+```json
+{
+  "contract": "grea-rename-check/1",
+  "renamed": {"公会": "宗门"},
+  "places": [{"id": "tables", "files": ["Config/*.json"]}, {"id": "pages", "files": ["Assets/*.prefab"]}, {"id": "code", "files": ["Assets/*.cs"]}]
+}
+```
+
+```sh
+uv run grea project rename-check --config names.json
+```
+
+It looks at the values in tables, the texts shown by Prefabs, changed instances included, and the strings in the code, not at comments. Text that is painted into a picture you have to look at yourself.
+
+All three can go into the `checks` of the merge gate.
+
 ## Put a reference and your version side by side
 
 When something looks wrong and nobody can say why, look at both at once. Pictures stand left and right:

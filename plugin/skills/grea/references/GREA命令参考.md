@@ -41,10 +41,9 @@
 | 接收和修改工程 | `grea project validate-unity-project` | 检查工程的目录、依赖和程序集 |
 | 接收和修改工程 | `grea project adopt-plan` | 计划把转换结果并入现有工程 |
 | 接收和修改工程 | `grea project adopt-apply` | 执行并入计划，并在 Unity 中核对 |
-| 接收和修改工程 | `grea project adopt-rollback` | 撤销中断的并入 |
 | 接收和修改工程 | `grea prefab intake-plan` | 计划向现有工程新增 Prefab |
 | 接收和修改工程 | `grea prefab intake-apply` | 执行新增 Prefab 的计划 |
-| 接收和修改工程 | `grea prefab intake-rollback` | 撤销新增的 Prefab |
+| 接收和修改工程 | `grea project compile-check` | 不开 Unity，十几秒查一遍代码编不编得过 |
 | 接收和修改工程 | `grea project merge-gate` | 合入一个提交，并行跑项目自己的检查，全过才推进分支 |
 | 接收和修改工程 | `grea project unity-plan` | 计划一次 Unity 操作，例如修改 Prefab、移动资源、构建 macOS 包 |
 | 接收和修改工程 | `grea project unity-apply` | 执行 Unity 操作计划 |
@@ -60,6 +59,7 @@
 | 配置和代码 | `grea config schema-validate` | 按格式定义检查配置表 |
 | 配置和代码 | `grea config schema-generate` | 按格式定义生成读取配置表的 C# 和 Go 代码 |
 | 配置和代码 | `grea config reference-audit` | 找出没有定义的文本编号、错误码和其他编号 |
+| 配置和代码 | `grea code style-check` | 按项目自己的规则检查代码写法 |
 | 配置和代码 | `grea code rewrite-plan` | 计划一次工程代码重写 |
 | 配置和代码 | `grea code rewrite-run` | 运行代码重写任务，可中断后继续 |
 | 配置和代码 | `grea code rewrite-status` | 查看代码重写进度 |
@@ -744,6 +744,7 @@ Prepare texture caches and run or resume ordered offline Unity conversions
 | `batch-apply` | `--plan` `--expected-plan` `--output` `--editor-path` | `--timeout` |
 | `batch-plan` | `--project` `--spec` `--output` | — |
 | `batch-recover` | `--transaction` `--output` `--editor-path` | `--timeout` `--expected-journal` |
+| `compile-check` | `--project` | `--library` `--player` `--output` |
 | `forecast-unity-gaps` | `--project` `--output` | `--focus` |
 | `freeze-native-selection` | `--candidate` `--prefab…` `--expected-manifest` `--expected-readback` `--output` | — |
 | `generate-unity-project` | `--project-root` `--run-dir` `--plan-id` | `--profile` `--timeout-seconds` `--max-output-bytes` `--max-inline-bytes` |
@@ -767,6 +768,7 @@ Prepare texture caches and run or resume ordered offline Unity conversions
 | `recover-unity-generation` | `--project-root` `--run-dir` | `--profile` `--timeout-seconds` `--max-output-bytes` `--max-inline-bytes` |
 | `refresh-unity-sources-apply` | `--plan` `--expected-plan` `--output` | — |
 | `refresh-unity-sources-plan` | `--request` `--expected-request` `--output` | — |
+| `rename-check` | `--config` | `--output` |
 | `restore-unity-plan` | `--index` `--expected-index` `--output` | — |
 | `shard-unity-plan` | `--plan` `--output` `--expected-manifest` | `--max-new-chunks` |
 | `stage-reference-repairs` | `--project` `--spec` `--output` | — |
@@ -877,6 +879,24 @@ Restore an interrupted Unity asset batch from its existing journal.
 
 - May restore project files and launch Unity. Writes recovery evidence to --out.
 
+### `project compile-check`
+
+Compile the scripts of a Unity project in seconds without starting Unity, with the settings of Unity's last compilation.
+
+**条件**
+
+- Unity must have compiled the project once, here or in the copy named by --library, and that Editor must still be installed.
+- Exit code 0: everything compiles. 1: there are errors, or something could not be checked, such as a new assembly or a changed package list. 2 or 3: the check could not run.
+- Assemblies that Unity itself leaves out for this platform are listed as leftOut and are not a problem.
+
+**副作用**
+
+- Runs the C# compiler and the source generators of the project. Everything is written to a temporary folder; Unity is not started and may be open.
+
+**下一步**
+
+- Use it after a merge and before a build. It does not import assets or run tests.
+
 ### `project import-unity-minigame`
 
 Open a converted Unity or Tuanjie mini game in the target Unity version and check what loads.
@@ -929,6 +949,23 @@ Take a commit into a merge tree, run the project's own checks at once, and move 
 **下一步**
 
 - After a failure fix the named check, commit in the tree and run again without --take. Put grea project merge-check among the checks of a Unity project.
+
+### `project rename-check`
+
+Find names that were replaced but are still in tables, Prefabs or strings of the code, where a player can see them.
+
+**条件**
+
+- Looks at the values of JSON files, the texts of Prefabs and scenes, string literals of C#, Go and Python, and the lines of other files.
+- Exit code 0: no old name is left. 1: old names, or files that could not be read. 2 or 3: the configuration cannot be used, or a place fits no file.
+
+**副作用**
+
+- Files are only read; nothing is renamed.
+
+**下一步**
+
+- Text that is part of a picture is not read: look at the pictures yourself. Put the command among the checks of grea project merge-gate.
 
 ### `project unity-apply`
 
@@ -1590,6 +1627,7 @@ Take an import out of the project again.
 | `rewrite-wiring` | `--project` | `--dry-run` |
 | `run-method-validation` | `--project` `--manifest` `--expected-manifest` `--output` | — |
 | `select` | `--source` `--selectors` `--output` 任选一项 `--type-evidence` / `--module-profile` | `--type-evidence` `--module-profile` |
+| `style-check` | `--config` | `--changed` `--output` |
 | `types` | `--source` `--selectors` `--output` | `--type-evidence` `--namespace` |
 | `unity-code-candidate` | `--source-report` `--expected-report` `--output` | `--method-id…` |
 | `unity-code-model` | `--inspection` `--output` | `--bulk` |
@@ -1672,6 +1710,24 @@ Re-check one item after a manual fix and merge it when every check passes.
 **副作用**
 
 - Runs external compile checks and can update run state and merge into the run's integration copy.
+
+### `code style-check`
+
+Check C#, Go, Python and other sources against the project's own limits, unwanted words and forbidden references between parts.
+
+**条件**
+
+- In a Git working tree files that Git ignores are not looked at.
+- Functions, statements, strings and imports are told apart for C#, Go and Python; other files only get the rules for lines, names and text.
+- Exit code 0: nothing more than "allowed". 1: problems. 2 or 3: the configuration cannot be used, or a group fits no file.
+
+**副作用**
+
+- Files are only read.
+
+**下一步**
+
+- When canLower names a rule, lower the number in "allowed", so that old problems do not come back. Put the command among the checks of grea project merge-gate.
 
 ## config · 配置、表结构和生成
 
