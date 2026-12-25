@@ -725,7 +725,16 @@ Open `index.html` in the output directory (the page is in Chinese). For each kin
 uv run grea project scene-check --budget ./MyUnityProject/scene-budget.json --output outputs/scenes-with-budget
 ```
 
-Every platform has limits of its own. What was over the budget before goes into `allowed`; it may shrink but not grow. Exit code 1 means that something is over the budget, so the command can be one of the [checks before a merge](#move-a-branch-only-when-every-check-passes). No game runs here, so there are no frame rates, and nothing counts as a result for a phone. See [scene budgets](../../plugin/skills/grea-develop/references/3D场景体检和画面预算.md) (in Chinese) for how to choose the limits.
+Every platform has limits of its own. What was over the budget before goes into `allowed`; it may shrink but not grow. Exit code 1 means that something is over the budget, so the command can be one of the [checks before a merge](#move-a-branch-only-when-every-check-passes). No game runs here, so there are no frame rates.
+
+What the camera really sees has to be measured in a running game. Write a few places to look from into the budget and add `--scene-budget` to a test run. Every view is counted: triangles, draws, shadows and layers of see-through things, and how many frames are drawn while nobody touches the game:
+
+```sh
+uv run grea qa progression-suite --manifest suite.json --scene-budget ./MyUnityProject/scene-budget.json --output outputs/town-run
+uv run grea project scene-check --budget ./MyUnityProject/scene-budget.json --measured outputs/town-run --output outputs/town
+```
+
+The report shows a picture of every view and a map of its layers: the more see-through things lie over each other, the redder it is, so the costly spot is easy to see. Numbers from a computer do not count as results for a phone. See [scene budgets](../../plugin/skills/grea-develop/references/3D场景体检和画面预算.md) (in Chinese) for how to choose the limits and the views.
 
 ## Manage configuration tables
 

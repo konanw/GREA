@@ -246,10 +246,11 @@ class Project:
         return next((unquote(name or older) for number, name, old, older in OLD_ID.findall(text) if int(number or old) == ident), None)
 
     def mesh(self, link, home):
-        """(triangles, has simpler versions of itself) of the mesh a filter points to. ``home`` is the file that holds the filter."""
+        """(triangles of each part, has simpler versions of itself) of the mesh a filter points to; for a model file the sum instead
+        of the parts. ``home`` is the file that holds the filter."""
         ident, guid = link
         if ident in models.BUILT_IN and guid and guid.startswith("0000000000000000"):
-            return models.BUILT_IN[ident][1], False
+            return [models.BUILT_IN[ident][1]], False
         path = self.path(guid) if guid else home
         if path is None:
             raise models.Uncounted("the mesh is not in the project")

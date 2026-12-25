@@ -28264,8 +28264,8 @@
     {
       "module": "project",
       "action": "scene-check",
-      "usage": "usage: grea project scene-check [-h] [--budget FILE] [--project PROJECT] [--platform {Android,iOS,WebGL,MiniGame,Standalone}] [--output OUT]",
-      "description": "Count triangles, draws, materials, texture memory, lights, shadows, effects, transparent things and particles of the 3D scenes and Prefabs of a Unity project, and name what is over the budget and what it comes from.",
+      "usage": "usage: grea project scene-check [-h] [--budget FILE] [--project PROJECT] [--platform {Android,iOS,WebGL,MiniGame,Standalone}] [--measured PATH] [--output OUT]",
+      "description": "Count triangles, draws, materials, texture memory, lights, shadows, effects, transparent things and particles of the 3D scenes and Prefabs of a Unity project, add what a running game measured, and name what is over the budget and what it comes from.",
       "parameters": [
         {
           "name": "budget",
@@ -28314,6 +28314,19 @@
           "help": "Platform whose limits, texture settings and picture settings count. Default: the one named in the budget"
         },
         {
+          "name": "measured",
+          "flags": [
+            "--measured"
+          ],
+          "dest": "measured",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "What a running game measured at the views of the budget: the output of qa progression-suite --scene-budget, a views.jsonl, or the log of a device with GREA-SCENE lines; repeatable"
+        },
+        {
           "name": "output",
           "flags": [
             "--output",
@@ -28331,7 +28344,7 @@
       "exclusiveGroups": [],
       "conditions": [
         "Unity is not started and no build is needed. Scenes, Prefabs and materials must be saved as text (Force Text).",
-        "Everything that stands in a scene and is switched on is added up, near and far. What a camera sees at once, layers of transparent things and frame rates are only known in a running game.",
+        "Everything that stands in a scene and is switched on is added up, near and far. What a camera sees at once, layers of transparent things and frame rates are only known in a running game: measure them with qa progression-suite --scene-budget and add --measured.",
         "Meshes of Unity, FBX (binary), OBJ and glTF files are counted. Meshes made by code, terrains and other files are listed under notChecked.",
         "Exit code 0: within the budget, or not more than \"allowed\". 1: something is over the budget, or a scene could not be read. 2 or 3: nothing could be checked."
       ],
@@ -31187,7 +31200,7 @@
     {
       "module": "qa",
       "action": "progression-suite",
-      "usage": "usage: grea qa progression-suite [-h] --manifest MANIFEST --output OUT [--only ID [ID ...]] [--tag TAG] [--baseline BASELINE] [--foreground] [--workers WORKERS] [--rerun N] [--capture-windows] [--screens] [--font FILE]",
+      "usage": "usage: grea qa progression-suite [-h] --manifest MANIFEST --output OUT [--only ID [ID ...]] [--tag TAG] [--baseline BASELINE] [--foreground] [--workers WORKERS] [--rerun N] [--capture-windows] [--screens] [--font FILE] [--scene-budget FILE]",
       "description": "Run a background Player progression suite with isolated saves and cold readbacks",
       "parameters": [
         {
@@ -31333,6 +31346,19 @@
           "repeatable": false,
           "default": null,
           "help": "TrueType font for titles on the sheets of --screens that are not ASCII"
+        },
+        {
+          "name": "scene-budget",
+          "flags": [
+            "--scene-budget"
+          ],
+          "dest": "scene_budget",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "grea-scene-budget/1 JSON: measure its views and idle time at the steps they name; judge the result with grea project scene-check --measured"
         }
       ],
       "exclusiveGroups": []

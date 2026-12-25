@@ -15,6 +15,11 @@ SURFACE = re.compile(r"^    - _Surface: ([\d.]+)", re.M)
 TAGGED = re.compile(r"^    RenderType: (\w+)", re.M)
 SHADER_QUEUE = re.compile(r'"Queue"\s*=\s*"(\w+)\s*(?:([+-])\s*(\d+))?"', re.I)
 BLENDS = re.compile(r"^\s*Blend\s+(?!Off|One\s+Zero)", re.M | re.I)
+PASS, MODE = re.compile(r"^\s*Pass\b", re.M), re.compile(r'"LightMode"\s*=\s*"(\w*)"', re.I)
+# Passes the pipelines of Unity draw. A shader that has none of them only keeps a part of a mesh from being drawn.
+DRAWN = {"always", "forwardbase", "deferred", "prepassbase", "prepassfinal", "vertex", "vertexlm", "srpdefaultunlit", "universalforward", "universalforwardonly",
+         "universalgbuffer", "universal2d", "lightweightforward", "forward", "forwardonly", "gbuffer"}
+THROWS = re.compile(r'"LightMode"\s*=\s*"ShadowCaster"|^\s*UsePass\s+"[^"]*ShadowCaster|^\s*Fallback\s+(?!Off)"', re.M | re.I)
 GRAPH_SURFACE = re.compile(r'"m_SurfaceType":\s*(\d)')
 QUEUES = {"background": 1000, "geometry": 2000, "alphatest": 2450, "geometrylast": 2500, "transparent": 3000, "overlay": 4000}
 CLEAR_FROM = 2501
@@ -26,6 +31,11 @@ PIPELINE = re.compile(rf"^  m_CustomRenderPipeline: {LINK}", re.M)
 QUALITY_PLATFORM = {"Android": "Android", "iOS": "iPhone", "WebGL": "WebGL", "MiniGame": "WebGL", "Standalone": "Standalone"}
 
 
+def _draws(text):
+    modes = [name.lower() for name in MODE.findall(text)]
+    return "UsePass" in text or "#pragma surface" in text or len(PASS.findall(text)) != len(modes) or not modes or any(name in DRAWN for name in modes)
+
+
 class Look:
     def __init__(self, project):
         self.project, self.materials, self.shaders, self.profiles = project, {}, {}, {}
@@ -33,21 +43,22 @@ class Look:
     # ---------- materials ----------
 
     def _shader(self, ident, guid):
-        """(whether a shader is drawn among the clear things, whether it mixes with what is behind it), as far as its source tells."""
+        """(whether a shader is drawn among the clear things, whether it mixes with what is behind it, whether it can throw a shadow,
+        whether it draws at all), as far as its source tells."""
         if guid is None or guid.startswith("0000000000000000"):
-            return ident in CLEAR_SHADERS, True
+            return ident in CLEAR_SHADERS, True, True, True
         if guid not in self.shaders:
             path = self.project.path(guid)
-            answer = False, True
+            answer = False, True, True, True
             if path:
                 text = (self.project.root / path).read_text(encoding="utf-8", errors="replace")
                 if path.endswith(".shadergraph"):
                     surface = GRAPH_SURFACE.search(text)
-                    answer = bool(surface and surface[1] == "1"), True
+                    answer = bool(surface and surface[1] == "1"), True, True, True
                 else:
                     queue = SHADER_QUEUE.search(text)
                     move = int(queue[3]) * (1 if queue[2] == "+" else -1) if queue and queue[3] else 0
-                    answer = bool(queue) and QUEUES.get(queue[1].lower(), 2000) + move >= CLEAR_FROM, bool(BLENDS.search(text)) or "Blend" not in text and "#pragma surface" in text
+                    answer = bool(queue) and QUEUES.get(queue[1].lower(), 2000) + move >= CLEAR_FROM, bool(BLENDS.search(text)) or "Blend" not in text and "#pragma surface" in text, bool(THROWS.search(text)), _draws(text)
             self.shaders[guid] = answer
         return self.shaders[guid]
 
@@ -55,7 +66,8 @@ class Look:
         """{name, path, clear, textures} of a material. ``home`` is the file that points to it."""
         ident, guid = link
         if isinstance(ident, str):   # inside a model file
-            return dict(key=ident, name=ident.rsplit(":", 1)[-1], clear=False, textures=())
+            path, name = ident.rsplit(":", 1)
+            return dict(key=ident, name=Path(path).name if name == "None" else name, clear=False, textures=())
         if guid and guid.startswith("0000000000000000"):
             return dict(key=f"unity:{ident}", name="a material of Unity", clear=ident in CLEAR_MATERIALS, textures=())
         path = self.project.path(guid) if guid else home
@@ -84,7 +96,7 @@ class Look:
             textures |= set(above["textures"])
             row["clear"] = above["clear"]
         queue, shader, surface, tagged = QUEUE.search(body), SHADER.search(body), SURFACE.search(body), TAGGED.search(body)
-        late, mixes = self._shader(int(shader[1]), shader[2] or None) if shader else (False, True)
+        late, mixes, row["throws"], row["drawn"] = self._shader(int(shader[1]), shader[2] or None) if shader else (False, True, True, True)
         if queue and int(queue[1]) >= 0:
             row["clear"] = int(queue[1]) >= CLEAR_FROM
         elif surface:
@@ -93,9 +105,19 @@ class Look:
             row["clear"] = tagged[1] == "Transparent"
         elif shader:
             row["clear"] = late
-        row["clear"] = row["clear"] and mixes   # some solid things are only drawn late, which costs nothing
+        row["late"], row["clear"] = row["clear"], row["clear"] and mixes   # some solid things are only drawn late, which costs nothing
         row["textures"] = tuple(sorted(textures))
         return row
+
+    def solid(self):
+        """Names of materials that are drawn among the clear things although their shader mixes nothing."""
+        names = set()
+        for guid, path in self.project.paths.items():
+            if path.startswith("Assets/") and path.endswith(".mat"):
+                row = self.material((2100000, guid), path)
+                if row.get("late") and not row["clear"]:
+                    names.add(row["name"])
+        return sorted(names)
 
     # ---------- effects ----------
 

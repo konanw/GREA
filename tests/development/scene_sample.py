@@ -33,9 +33,10 @@ class Town:
 
     # ---------- assets ----------
 
-    def mesh(self, path, triangles):
-        return self.file(path, f"{HEAD}--- !u!43 &4300000\nMesh:\n  m_Name: x\n  serializedVersion: 12\n  m_SubMeshes:\n  - serializedVersion: 2\n    firstByte: 0\n"
-                               f"    indexCount: {triangles * 3}\n    topology: 0\n    vertexCount: 3\n")
+    def mesh(self, path, *triangles):
+        """A mesh asset with one part for every number of triangles."""
+        parts = "".join(f"  - serializedVersion: 2\n    firstByte: 0\n    indexCount: {count * 3}\n    topology: 0\n    vertexCount: 3\n" for count in triangles)
+        return self.file(path, f"{HEAD}--- !u!43 &4300000\nMesh:\n  m_Name: x\n  serializedVersion: 12\n  m_SubMeshes:\n{parts}")
 
     def texture(self, path, size=(256, 256), *, mode="RGB", largest=2048, compression=1, mipmaps=1, kind=0, own="", power=1):
         Image.new(mode, size, "teal").save(self.root / "picture.png")
@@ -202,13 +203,14 @@ def fbx(objects, version=7400):
 
 
 SHADER = 'Shader "Town/%s" {\n  SubShader {\n    Tags { "Queue"="%s" }\n    Pass {\n      %s\n      HLSLPROGRAM\n      ENDHLSL\n    }\n  }\n}\n'
+SHADOW = 'Tags { "LightMode"="UniversalForward" }\n    }\n    Pass {\n      Tags { "LightMode"="ShadowCaster" }'
 
 
 def town(root, scene=None, shadows=0):
     """The good town: a ground, twelve houses with a simpler version, a well from an FBX file, a tree, some smoke and one light without shadows."""
     made = Town(root)
     made.pipeline(shadows)
-    made.file("Assets/Town/Solid.shader", SHADER % ("Solid", "Geometry", ""))
+    made.file("Assets/Town/Solid.shader", SHADER % ("Solid", "Geometry", SHADOW))
     made.file("Assets/Town/Clear.shader", SHADER % ("Clear", "Transparent", "Blend SrcAlpha OneMinusSrcAlpha"))
     made.file("Assets/Town/Late.shader", SHADER % ("Late", "Transparent-400", "Blend One Zero"))
     made.texture("Assets/Town/墙 面.png", (512, 512))

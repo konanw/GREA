@@ -17,6 +17,7 @@ from grea.contracts.qa_progression import MANIFEST, RESULT_CONTRACT, from_folder
 from grea.kernel.errors import fail
 from grea.kernel.io import load, new_output, read, write_json
 from . import qa_captures, qa_screens
+from .scene import measured
 from .qa_progression_clock import shift, started as clock_started
 from .qa_progression_evidence import parse_path
 from .qa_progression_process import DEFAULT_ARGS, background_executable, command_arguments, player_arguments, run_scene
@@ -508,12 +509,24 @@ def _report(output, manifest_path, base, cases, dependencies, results, previous=
                 playerStarted=player_started)
 
 
+def scene_views(budget):
+    """What a Player needs to know to measure the views of a scene budget."""
+    from .scene.budget import read_budget
+    from .scene.files import Project
+    from .scene.look import Look
+
+    rules = read_budget(budget)
+    project = (Path(budget).resolve().parent / rules["project"]).resolve()
+    return measured.settings(rules, Look(Project(project)).solid() if (project / "Assets").is_dir() else ())
+
+
 def run(manifest, output, *, only=None, tags=None, baseline=None, foreground=False, workers=None, rerun=None, capture_windows=False,
-        screens=False, font=None):
+        screens=False, font=None, scene_budget=None):
     """Run the suite; ``foreground`` launches visible Players (no -batchmode), ``workers`` caps parallel Players and
     ``rerun`` runs failed cases again that many times after the first pass. ``capture_windows`` photographs every window
     the selected cases open, with the settings of runner.captureWindows. ``screens`` does that on every screen of
-    runner.screens and judges the pictures; ``font`` writes titles that are not ASCII on the sheets."""
+    runner.screens and judges the pictures; ``font`` writes titles that are not ASCII on the sheets.
+    ``scene_budget`` measures the views of that budget at the steps it names."""
     manifest_path = Path(manifest).resolve()
     baseline_path = Path(baseline).resolve() if baseline else None
     document = _manifest(manifest_path)
@@ -531,6 +544,7 @@ def run(manifest, output, *, only=None, tags=None, baseline=None, foreground=Fal
     turned = qa_screens.settings(config.get("screens")) if screens or config.get("screens", {}).get("always") else None
     if font is not None:
         qa_screens.check_font(font)
+    views = scene_views(scene_budget) if scene_budget else None
     compiled = rules(config.get("failureRules"))
     compile_rules(config.get("textAudit"))  # reject a bad pattern before any Player starts
     clocks = [config.get("clock"), config.get("rerun", {}).get("clockProbe"), *(case.get("clock") for case in document["cases"])]
@@ -597,6 +611,8 @@ def run(manifest, output, *, only=None, tags=None, baseline=None, foreground=Fal
         if turned:
             copies = qa_screens.prepare(copies, root / "screen-settings", turned)
         cases = {case["id"]: case for case in copies}
+    if views and selected:
+        cases.update({case["id"]: case for case in measured.prepare([cases[ident] for ident in selected], root / "scene-settings", views)})
     if selected:
         def record():
             _record(root, manifest_path, cases, dependencies, results)
@@ -613,4 +629,8 @@ def run(manifest, output, *, only=None, tags=None, baseline=None, foreground=Fal
         if turned:
             index = load(read(root / "captures/index.json"))
             outcome["screens"] = qa_screens.report([root], root / "screens", turned, font=font, extra=index["missing"])
+    if views and selected:
+        rows, _ = measured.collect(root)
+        outcome["scene"] = dict(views=len(views["views"]), measured=len({row["view"] for row in rows if "view" in row and "problem" not in row}),
+                                next=["grea", "project", "scene-check", "--budget", str(Path(scene_budget).resolve()), "--measured", str(root), "--output", str(root.parent / f"{root.name}-scene")])
     return outcome
