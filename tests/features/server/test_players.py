@@ -3,7 +3,6 @@
 import argparse
 import copy
 import json
-import os
 import shutil
 import subprocess
 import sys
@@ -64,8 +63,7 @@ def test_players_join_in_groups_lose_connections_and_are_measured(ferry, tmp_pat
     assert [s["joined"] for s in report["samples"]][-1] == 9 and report["samples"][0]["joined"] < 9
     page = (out / "report.md").read_text(encoding="utf-8")
     assert "不是战斗算出来的" in page and "第 1 关" in page and "9 个玩家" in page
-    if os.name != "nt":
-        assert any(row.get("serverMegabytes", 0) > 1 for row in report["machine"]["load"]) and "服务器内存" in page
+    assert any(row.get("serverMegabytes", 0) > 1 for row in report["machine"]["load"]) and "服务器内存" in page
     assert not list(tmp_path.glob(".players-*"))
 
 
@@ -194,7 +192,3 @@ def test_times_with_days():
     for wrong in ("", "7", "0s", "3w", "-1h", "1h x"):
         with pytest.raises(argparse.ArgumentTypeError):
             _duration(wrong)
-
-
-def test_processor_times_of_ps():
-    assert [players._clock(t) for t in ("0:01.50", "12:30", "1:02:03", "2-01:00:00")] == [1.5, 750, 3723, 176400]

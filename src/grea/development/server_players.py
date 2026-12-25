@@ -15,6 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from grea.contracts.player_run import COMPARISON, CONTRACT
+from grea.host import processes
 from grea.host.provider_tools import executable_or_install
 from grea.kernel.io import write_json
 
@@ -54,25 +55,6 @@ def build(project, package, folder):
     return program
 
 
-def _clock(text):
-    """Seconds of a processor time as ps prints it: [[days-]hours:]minutes:seconds."""
-    days, _, rest = text.rpartition('-')
-    seconds = 0.0
-    for part in rest.split(':'):
-        seconds = seconds * 60 + float(part)
-    return seconds + 86400 * int(days or 0)
-
-
-def process(pid):
-    """Processor seconds and memory in bytes of one process, None when it is gone or the system has no ps."""
-    try:
-        done = subprocess.run(['ps', '-o', 'time=,rss=', '-p', str(pid)], capture_output=True, text=True, timeout=10)
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-    parts = done.stdout.split()
-    return (_clock(parts[0]), int(parts[1]) * 1024) if len(parts) == 2 else None
-
-
 class Machine:
     """Measures the machine, and the server when its process is known, until it is stopped."""
 
@@ -99,7 +81,7 @@ class Machine:
         row = dict(seconds=round(now - self._began, 1))
         if load := getattr(os, 'getloadavg', None):
             row['machine'] = round(load()[0], 2)
-        if self.pid and (seen := process(self.pid)):
+        if self.pid and (seen := processes.usage(self.pid)):
             row['serverMegabytes'] = round(seen[1] / 1e6, 1)
             if self._last and now - self._last[0] >= 1:
                 row['serverPercent'] = round(max(0.0, 100 * (seen[0] - self._last[1]) / (now - self._last[0])), 1)
@@ -147,7 +129,7 @@ def play(kind, sides, out, arguments, every=30.0):
         raise ValueError(f'{target} exists already; every run gets a folder of its own')
     for side in sides:
         side['project'] = Path(side['project']).expanduser().resolve()
-        if side.get('pid') and not process(side['pid']):
+        if side.get('pid') and not processes.usage(side['pid']):
             raise ValueError(f'There is no process {side["pid"]} to measure')
     target.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='.players-', dir=target.parent) as work:

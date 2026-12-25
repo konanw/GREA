@@ -35,6 +35,27 @@ def same(pid, identity):
     return identity is not None and started(pid) == identity
 
 
+def usage(pid):
+    """Processor seconds and memory in bytes of a live process, or None when it has ended or is not ours to inspect."""
+    if os.name == 'nt':
+        return _windows_usage(pid)
+    try:
+        done = subprocess.run(['ps', '-o', 'time=,rss=', '-p', str(pid)], capture_output=True, text=True, timeout=10, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    parts = done.stdout.split()
+    return (_clock(parts[0]), int(parts[1]) * 1024) if len(parts) == 2 else None
+
+
+def _clock(text):
+    """Seconds of a processor time as ps prints it: [[days-]hours:]minutes:seconds."""
+    days, _, rest = text.rpartition('-')
+    seconds = 0.0
+    for part in rest.split(':'):
+        seconds = seconds * 60 + float(part)
+    return seconds + 86400 * int(days or 0)
+
+
 def _members(pgid):
     """Process ids of a POSIX process group, with those that have ended and wait to be collected."""
     if sys.platform == 'darwin':
@@ -273,7 +294,8 @@ def _open(pid, access):
     return _kernel().OpenProcess(access, False, pid)
 
 
-def _created(handle):
+def _times(handle):
+    """Creation, end, kernel and user time of a process that still runs, in units of 100 nanoseconds; None when it has ended."""
     import ctypes
     from ctypes import wintypes
     kernel = _kernel()
@@ -282,4 +304,31 @@ def _created(handle):
     times = [wintypes.FILETIME() for _ in range(4)]
     if not kernel.GetProcessTimes(handle, *map(ctypes.byref, times)):
         return None
-    return str(times[0].dwHighDateTime << 32 | times[0].dwLowDateTime)
+    return [time.dwHighDateTime << 32 | time.dwLowDateTime for time in times]
+
+
+def _created(handle):
+    times = _times(handle)
+    return times and str(times[0])
+
+
+def _windows_usage(pid):
+    import ctypes
+    from ctypes import wintypes
+
+    class Memory(ctypes.Structure):  # PROCESS_MEMORY_COUNTERS
+        _fields_ = [('size', wintypes.DWORD), ('faults', wintypes.DWORD), ('peak', ctypes.c_size_t), ('used', ctypes.c_size_t),
+                    *[(f'other{number}', ctypes.c_size_t) for number in range(6)]]
+
+    kernel = _kernel()
+    kernel.K32GetProcessMemoryInfo.argtypes = [wintypes.HANDLE, ctypes.POINTER(Memory), wintypes.DWORD]
+    handle = _open(pid, 0x1000 | 0x100000 | 0x10)  # QUERY_LIMITED_INFORMATION | SYNCHRONIZE | VM_READ
+    if not handle:
+        return None
+    try:
+        times, memory = _times(handle), Memory(size=ctypes.sizeof(Memory))
+        if not times or not kernel.K32GetProcessMemoryInfo(handle, ctypes.byref(memory), memory.size):
+            return None
+        return (times[2] + times[3]) / 1e7, memory.used
+    finally:
+        kernel.CloseHandle(handle)
