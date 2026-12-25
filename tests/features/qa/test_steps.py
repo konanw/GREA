@@ -263,7 +263,8 @@ def test_a_test_copy_gets_the_runner_only_when_it_has_none(tmp_path):
     assert qa_steps.install(copy) == "no-ugui" and not (copy / "Assets/GreaSteps").exists()
     write(copy / "Packages/manifest.json", {"dependencies": {"com.unity.ugui": "2.6.0"}})
     assert qa_steps.install(copy) == "added"
-    assert {path.name for path in (copy / "Assets/GreaSteps").iterdir()} == {*qa_steps.RUNTIMES, "GreaSteps.asmdef"}
+    folder = copy / "Assets/GreaSteps"
+    assert {path.relative_to(folder).as_posix() for path in folder.rglob("*") if path.is_file()} == {*qa_steps.RUNTIMES, "GreaSteps.asmdef"}
     assert qa_steps.install(copy) == "own"
     write(copy / "Assets/GreaSteps/GreaStepRunner.cs", "// the project's own version\n")
     assert qa_steps.install(copy) == "old"

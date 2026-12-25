@@ -1,10 +1,11 @@
 """Hold the facts of a project against its budget, and name for everything over it what it comes from."""
 from collections import defaultdict
 from fnmatch import fnmatchcase
+from statistics import median
 
 from jsonschema import Draft202012Validator
 
-from grea.contracts.scene_budget import CONTRACT, LIMITS, RULES, SCHEMA
+from grea.contracts.scene_budget import CONTRACT, LIMITS, RULES, SAMPLES, SCHEMA, SETTLE
 from grea.kernel.errors import fail
 from grea.kernel.io import load, read, safe
 
@@ -24,7 +25,12 @@ def read_budget(path=None, platform=None):
     platform = platform or document.get("platform") or fail("SCENE_BUDGET", "platform", "Name the platform in the budget or with --platform; every platform has a budget of its own")
     own = document.get("platforms", {}).get(platform, {})
     limits = _over(_over(LIMITS, document.get("limits", {})), own.get("limits", {}))
-    return dict(platform=platform, limits=limits, packing=own.get("packing"), scenes=document.get("scenes"), prefabs=document.get("prefabs"), exclude=document.get("exclude", []),
+    names = [row["id"].casefold() for row in document.get("views", ())]
+    if len(names) != len(set(names)):
+        fail("SCENE_BUDGET", "views", "Two views have the same id")
+    views = [dict(row, limits=_over(limits["view"], row.get("limits", {}))) for row in document.get("views", ())]
+    return dict(views=views, idle=document.get("idle"), settleSeconds=document.get("settleSeconds", SETTLE), samples=document.get("samples", SAMPLES),
+                platform=platform, limits=limits, packing=own.get("packing"), scenes=document.get("scenes"), prefabs=document.get("prefabs"), exclude=document.get("exclude", []),
                 groups=[dict(row, limits=_over(limits, row["limits"])) for row in document.get("groups", ())], allowed=document.get("allowed", []),
                 project=document.get("project", "."), source=str(path) if path else None)
 
@@ -114,6 +120,31 @@ class Judge:
         if not row["mipmaps"] and not row["picture"] and limit["mipmapsFrom"] is not None and max(row["width"], row["height"]) >= limit["mipmapsFrom"]:
             self.say("texture-no-mipmaps", "texture", path, max(row["width"], row["height"]), limit["mipmapsFrom"] - 1, items, **facts)
 
+    # ---------- one look in the running game ----------
+
+    def view(self, row, limit):
+        """One measured view. The counters of Unity decide; the things the camera sees tell where the numbers come from."""
+        count = lambda name: row["counters"][name][1] if row["counters"].get(name) else None
+        seen, shadows = row["parts"], row["shadows"]
+        named = lambda key, rows: [(part["name"], part[key], f"{part['count']} times" if part["count"] > 1 else "") for part in rows if part[key]]
+        say = lambda rule, value, most, items=(), **more: self.say(rule, "view", row["name"], value, most, items, **more) if value is not None else None
+        say("view-triangles", count("triangles"), limit["triangles"], named("triangles", seen), again=shadows["triangles"])
+        say("view-draws", count("draws"), limit["draws"], named("draws", seen))
+        say("view-passes", count("passes"), limit["passes"], named("draws", seen), materials=row["materials"])
+        covers = [(part["name"], round(part["covers"], 2), f"{part['count']} times" if part["count"] > 1 else "") for part in seen if part["covers"] >= .005]
+        say("view-layers", row.get("layersMean"), limit["layers"], covers)
+        say("view-layers-peak", row.get("layersPeak"), limit["layersPeak"], covers, share=row.get("layersShare"))
+        say("view-shadows", shadows["count"], limit["shadowCasters"], named("triangles", shadows["parts"]), lights=shadows["lights"], again=shadows["triangles"])
+        say("view-textures", round(row["textureBytes"] / MB, 1), limit["textureMB"], [(one["name"], round(one["bytes"] / MB, 2), "x".join(map(str, one["size"]))) for one in row["textures"]])
+        say("view-meshes", round(row["meshBytes"] / MB, 1), limit["meshMB"], named("triangles", seen))
+        for rule, key, most in (("view-draw-time", "draw", "drawMs"), ("view-graphics-time", "graphics", "graphicsMs")):
+            say(rule, row["ms"][key] and round(median(row["ms"][key]), 2), limit[most])
+
+    def rest(self, row, limit):
+        idle = row["idle"]
+        self.say("idle-frames", "idle", row["name"], round(idle["framesPerSecond"]), limit["framesPerSecond"],
+                 asked=idle["targetFrameRate"] if idle["targetFrameRate"] > 0 else None, after=idle["after"])
+
     # ---------- what was there before ----------
 
     def sort(self):
@@ -133,14 +164,22 @@ class Judge:
         return open_, known, lower
 
 
+def _typical(names):
+    """Many things share a simple mesh; the name of most of them says what they are."""
+    kinds = defaultdict(list)
+    for name in names:
+        kinds[name.rstrip("0123456789 ()")].append(name)
+    return min(min(kinds.items(), key=lambda row: (-len(row[1]), row[0]))[1], key=lambda name: (len(name), name))
+
+
 def together(parts, key):
     """Equal meshes and particle systems in one line each: (name, sum, how many)."""
     groups = defaultdict(list)
     for part in parts:
-        groups[part["mesh"] or part["name"]].append(part)
+        groups[part["mesh"] or part["name"], part["clear"]].append(part)
     rows = []
     for group in groups.values():
         amount = sum(part[key] for part in group)
         if amount:
-            rows.append((group[0]["name"], amount, f"{len(group)} times" if len(group) > 1 else ""))
+            rows.append((_typical([part["name"] for part in group]), amount, f"{len(group)} times" if len(group) > 1 else ""))
     return rows

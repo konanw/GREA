@@ -13,7 +13,7 @@ grea qa viewport-stage --project ./MyUnityProject --output ./viewport-stage
 设置 `GREA_VIEWPORT=750x1334` 后，运行时在首个场景加载前创建一张该尺寸的离屏纹理，此后每帧处理两件事：
 
 - 未指定渲染目标的相机都改为渲染到这张纹理。
-- 根 Overlay 画布，以及没有相机的 ScreenSpaceCamera 画布，都交给最高深度的视口相机绘制，排序层与排序值保持不变。
+- 根 Overlay 画布，以及没有相机的 ScreenSpaceCamera 画布，都交给最高深度的视口相机绘制，排序层与排序值保持不变。URP 工程里，视口相机叠在场景最上面那台相机的相机栈里，不然界面会把场景盖掉。画布放在 UI 层，不要和场景共用 Default 层，否则场景会被画两遍。
 
 带刘海的屏幕另设 `GREA_VIEWPORT_SAFE=0,88,0,68`，依次是安全区离左、上、右、下边的像素，游戏读到的 `Screen.safeArea` 随之变化；不设时安全区是整个屏幕。运行中可以用 `GreaViewportScreen.Set(宽, 高, 安全区)` 换一种屏幕，[三种屏幕一次拍完](Player自动化验收与虚拟输入.md#三种屏幕一次拍完)就是这样做的。
 

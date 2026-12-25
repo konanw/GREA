@@ -7,7 +7,7 @@ from grea.contracts.scene_budget import REPORT, RULES
 from grea.kernel.errors import fail
 from grea.kernel.io import new_output, write_json
 
-from . import textures
+from . import measured, textures
 from .budget import Judge, matches, read_budget
 from .files import Project, Unreadable
 from .look import Look
@@ -74,7 +74,42 @@ def _short(facts, used):
                 particles=sum(part["particles"] for part in parts), bones=max((part["bones"] for part in parts), default=0), hidden=facts["hidden"])
 
 
-def check(output=None, budget=None, project=None, platform=None):
+def _devices(seen, rest):
+    """Where the measurement was made; a computer says nothing about a phone."""
+    return sorted({f"{row['device']['platform']}, {row['device']['model']}" for row in (*seen, *rest)})
+
+
+def _measured(sources, settings, judge, out, gaps):
+    """Judge the views and the idle time of a running game. Returns the rows for the report."""
+    rows, broken = [], 0
+    for source in sources:
+        more, bad = measured.collect(source)
+        rows, broken = rows + more, broken + bad
+    if broken:
+        gaps.append(dict(path="views.jsonl", reason="some lines of the measurement cannot be read", unread=True))
+    seen, wanted = measured.views(rows, out), {row["id"]: row for row in settings["views"]}
+    for row in seen:
+        if "problem" in row:
+            gaps.append(dict(path=row["name"], reason=row["problem"], unread=True))
+            continue
+        if out and (times := measured.performance(row, {key: settings[key] for key in ("settleSeconds", "samples")})):
+            write_json(out / f"{row['name'].replace('/', '-')}.performance.json", times)
+        judge.view(row, wanted[row["view"]]["limits"] if row["view"] in wanted else settings["limits"]["view"])
+        if missing := [name for name, value in row["counters"].items() if value is None and name in ("triangles", "draws", "passes")]:
+            gaps.append(dict(path=row["name"], reason="this Player does not tell " + ", ".join(missing), unread=True))
+        if "layersMean" not in row:
+            gaps.append(dict(path=row["name"], reason="there is no map of see-through layers", unread=True))
+    gaps += [dict(path=name, reason="this view was not measured", unread=True) for name in wanted if name not in {row["view"] for row in seen}]
+    rest = [row for row in rows if "idle" in row]
+    rest = [dict(row, name=f"{row['case']}/idle" if len(rest) > 1 and row.get("case") else "idle") for row in rest]
+    for row in rest:
+        judge.rest(row, settings["limits"]["idle"])
+    if settings["idle"] and not rest:
+        gaps.append(dict(path="idle", reason="this view was not measured", unread=True))
+    return [{key: value for key, value in row.items() if key != "folder"} for row in seen if "problem" not in row], [{**row["idle"], "device": row["device"], "name": row["name"]} for row in rest]
+
+
+def check(output=None, budget=None, project=None, platform=None, running=()):
     """Write scene-check.json and index.html: every scene next to its budget, and everything over it with what it comes from."""
     settings = read_budget(budget, platform)
     root = Path(project).resolve() if project else (Path(budget).resolve().parent / settings["project"]).resolve() if budget else fail("CLI_USAGE", "--project", "Name the Unity project")
@@ -96,9 +131,10 @@ def check(output=None, budget=None, project=None, platform=None):
         judge.prefab(row, blamed)
     for path, row in used.items():
         judge.texture(row, users[path])
+    seen, rest = _measured(running, settings, judge, out, gaps) if running else ([], [])
     over, known, lower = judge.sort()
     report = dict(contract=REPORT, budget=settings, project=str(root), platform=settings["platform"], picture=picture, scenes=[_short(row, used) for row in judge_scenes],
-                  prefabs=len(judge_prefabs), textures=len(used), over=over, known=known, canLower=lower, notChecked=gaps, running="not_run",
+                  prefabs=len(judge_prefabs), textures=len(used), over=over, known=known, canLower=lower, notChecked=gaps, running="measured" if seen or rest else "not_run", views=seen, idle=rest,
                   allowedNow=[dict(match=[row["path"]], rule=row["rule"], value=row["value"], reason="there before the budget") for row in over])
     if out:
         write_json(out / "scene-check.json", report)
@@ -107,4 +143,4 @@ def check(output=None, budget=None, project=None, platform=None):
     return dict(status="not_checked" if not facts else "partial" if over or any(row.get("unread") for row in gaps) else "ok", report=str(out / "scene-check.json") if out else None, page=str(out / "index.html") if out else None, platform=settings["platform"],
                 scenes=len(judge_scenes), prefabs=len(judge_prefabs), textures=len(used), over=counts,
                 first=[dict(rule=row["rule"], path=row["path"], value=row["value"], limit=row["limit"], mostly=[item["name"] for item in row["items"][:3]]) for row in over[:SHOWN if out else SHOWN_ALONE]],
-                known=len(known), canLower=len(lower), notChecked=len(gaps), running="not_run")
+                known=len(known), canLower=len(lower), notChecked=len(gaps), views=len(seen), running=report["running"], device=_devices(seen, rest))

@@ -19,6 +19,7 @@ description: 测试验收。为游戏工程制定验收范围，编写和运行�
 | 每个用例独立起服务与 Player、继承存档、冷读与核账 | 本技能，[按清单运行存档功能套件](references/Player自动化验收与虚拟输入.md#按清单运行存档功能套件)（`qa progression-suite`） |
 | 失败分类、有限重跑、可控时钟，合并多份结果并统计覆盖 | 本技能，[按清单运行存档功能套件](references/Player自动化验收与虚拟输入.md#按清单运行存档功能套件)、[合并结果与覆盖统计](references/Player自动化验收与虚拟输入.md#合并结果与覆盖统计)（`qa report`） |
 | 查界面上的编号、占位符等错误文字，给每个窗口截图，比较改动前后的画面 | 本技能，[玩家不该看到的文字](references/Player自动化验收与虚拟输入.md#玩家不该看到的文字)、[窗口截图与前后对比](references/Player自动化验收与虚拟输入.md#窗口截图与前后对比)（`qa text-audit`、`qa captures-compare`） |
+| 量 3D 场景的每一眼：面数、绘制次数、半透明叠几层、阴影，没人碰时跑多少帧 | `qa progression-suite --scene-budget`，写法见[3D 场景体检和画面预算](../grea-develop/references/3D场景体检和画面预算.md#跑起来一眼一眼地量) |
 | 查一批声音和一段游戏录音：像铃声、太响、爆音、有咔嗒声的文件，一分钟响太多次、连着响的声音 | 本技能，[声音体检](references/声音体检.md)（`qa sound-check`） |
 | 每一页在普通、带刘海、平板三种屏幕上各拍一张拼在一起，挑出压字、出框、露缝和点不到的按钮 | 本技能，[三种屏幕一次拍完](references/Player自动化验收与虚拟输入.md#三种屏幕一次拍完)（`qa progression-suite --screens`、`qa screens-report`） |
 | 不开画面批量模拟战斗，问某个养成状态下某关的通关率，找难度突变，重放打输的战斗 | 本技能，[战斗批量模拟与重放](references/战斗批量模拟与重放.md)（`qa battle-simulate`、`qa battle-replay`） |

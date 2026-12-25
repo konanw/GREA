@@ -5,7 +5,7 @@
 // with an explicit reason.
 //
 // A scenario holds steps or cases, an "autoplay" policy (GreaStepAutoplay.cs) or a "walk" (GreaStepWalk.cs).
-// GreaStepScreens.cs shows a photographed page on several screens.
+// GreaStepScreens.cs shows a photographed page on several screens, GreaSceneMeter.cs measures what a 3D scene costs there.
 //
 // Exit codes: 0 all steps passed, 2 invalid scenario or setup, 3 a step could not be applied before its timeout,
 // 4 an assertion failed. Every line starts with "GREA-STEPS <utc> <id> <phase>".
@@ -755,7 +755,10 @@ namespace GreaDevelopment.Steps
                     }
                 }
                 if (step.CaptureViewport)
+                {
+                    yield return MeasureScene(i, step);
                     yield return CaptureScreens(i, step);
+                }
                 Log($"step={i} root={step.Root} label={step.Label}");
                 LogPlatform();
             }
@@ -1652,7 +1655,7 @@ namespace GreaDevelopment.Steps
 
         // A batch-mode Player never reaches end of frame, so ScreenCapture has no frame. When the GREA viewport runtime
         // (qa viewport-stage) is active, render its cameras into the emulated viewport and read that texture instead.
-        static Texture2D ViewportCapture()
+        internal static Texture2D ViewportCapture()
         {
             var screen = FindType("GreaDevelopment.Tools.GreaViewportScreen");
             var viewport = FindType("GreaDevelopment.Tools.GreaDevelopmentViewport");
@@ -1670,7 +1673,7 @@ namespace GreaDevelopment.Steps
             AppDomain.CurrentDomain.GetAssemblies().Select(assembly => assembly.GetType(name, false)).FirstOrDefault(type => type != null);
 
         // Built-in modules a project may disable are bound by name, so the runtime compiles without them.
-        static MethodInfo Optional(string type, string method, Type[] parameters) =>
+        internal static MethodInfo Optional(string type, string method, Type[] parameters) =>
             Type.GetType(type)?.GetMethod(method, BindingFlags.Public | BindingFlags.Static, null, parameters, null);
 
         void Describe(GameObject root)

@@ -33,14 +33,13 @@ def recover(out):
 
 def build(out):
     """Step 6. The converted project, the files of this example, and the window and scene that ShopSetup makes."""
-    from grea.development.qa_steps import RUNTIMES, TARGETS
+    from grea.development.qa_steps import place
     from grea.features.workflow.editors import find_editor
     project = out / 'Project'
     converted = json.loads((out / 'recovered/report.json').read_text(encoding='utf-8'))['product']['path']
     shutil.copytree(converted, project, ignore=shutil.ignore_patterns('Temp', 'Logs', 'UserSettings'))
     shutil.copytree(HERE / 'Project', project, dirs_exist_ok=True)
-    for name in RUNTIMES:
-        shutil.copyfile(TARGETS / name, project / 'Assets/Shop/Tests' / name)
+    place(project / 'Assets/Shop/Tests')
     manifest = project / 'Packages/manifest.json'
     packages = json.loads(manifest.read_text(encoding='utf-8'))
     packages['dependencies']['com.unity.modules.jsonserialize'] = '1.0.0'

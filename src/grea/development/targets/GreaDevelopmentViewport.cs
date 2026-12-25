@@ -1,5 +1,8 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 [assembly: UnityEngine.Scripting.AlwaysLinkAssembly]
 
@@ -102,8 +105,39 @@ namespace GreaDevelopment.Tools {
             overlay.farClipPlane = 1000f;
             overlay.targetTexture = Texture;
             Canvas.preWillRenderCanvases += Redirect;
+            RenderPipelineManager.beginCameraRendering += Emit;
             Redirect();
         }
+
+        /// <summary>A Player without a window draws only when told to, and then a scriptable pipeline leaves the interface out.</summary>
+        static void Emit(ScriptableRenderContext context, Camera camera) {
+            if (Application.isBatchMode && camera.targetTexture == Texture) ScriptableRenderContext.EmitGeometryForCamera(camera);
+        }
+
+        // ---------- Universal Render Pipeline ----------
+
+        const string Universal = "UnityEngine.Rendering.Universal.UniversalAdditionalCameraData";
+        Camera below;
+
+        /// <summary>The Universal pipeline clears the picture for every camera of its own, so the camera of the interface has to
+        /// ride on the last camera of the scene. The pipeline is an optional package and is only reached by name.</summary>
+        void Stack() {
+            var pipeline = GraphicsSettings.currentRenderPipeline;
+            var kind = pipeline == null ? null : pipeline.GetType().Assembly.GetType(Universal, false);
+            if (kind == null) return;
+            var type = kind.GetProperty("renderType");
+            bool IsBase(Camera camera) => !camera.TryGetComponent(kind, out var data) || (int)type.GetValue(data) == 0;
+            var last = Array.FindAll(Camera.allCameras, camera => camera != overlay && camera.targetTexture == Texture && camera.cullingMask != 0 && IsBase(camera))
+                .OrderByDescending(camera => camera.depth).FirstOrDefault();
+            if (last == below) return;
+            List<Camera> StackOf(Camera camera) => kind.GetProperty("cameraStack").GetValue(Data(camera, kind)) as List<Camera>;
+            if (below != null) StackOf(below)?.Remove(overlay);
+            below = last;
+            type.SetValue(Data(overlay, kind), Enum.ToObject(type.PropertyType, last == null ? 0 : 1));
+            if (last != null) StackOf(last)?.Add(overlay);
+        }
+
+        static Component Data(Camera camera, Type kind) => camera.TryGetComponent(kind, out var data) ? data : camera.gameObject.AddComponent(kind);
 
         /// <summary>The cameras keep the texture, so only its size changes.</summary>
         internal static void Resize(int width, int height) {
@@ -118,6 +152,7 @@ namespace GreaDevelopment.Tools {
 
         void OnDestroy() {
             Canvas.preWillRenderCanvases -= Redirect;
+            RenderPipelineManager.beginCameraRendering -= Emit;
             if (Texture != null) { Texture.Release(); Destroy(Texture); Texture = null; }
             if (instance == this) instance = null;
         }
@@ -155,6 +190,7 @@ namespace GreaDevelopment.Tools {
                 overlay.cullingMask |= 1 << canvas.gameObject.layer;
                 canvases++;
             }
+            Stack();
             if (!reported && (cameras > 0 || canvases > 0)) {
                 reported = true;
                 Debug.Log("GREA-VIEWPORT " + Status());

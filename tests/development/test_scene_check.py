@@ -165,7 +165,7 @@ def test_shadows_that_the_platform_never_draws_are_not_reported(tmp_path):
     made.pipeline(1)
     result, report = look(tmp_path, "again", budget=limits)
     row = report["over"][0]
-    assert row["rule"] == "realtime-shadows" and row["lights"] == ["Sun 2"] and row["casters"] == 15 and "Tree" not in json.dumps(row)
+    assert row["rule"] == "realtime-shadows" and row["lights"] == ["Sun 2"] and row["casters"] == 15 and "Tree" not in json.dumps(row)   # the leaves are see-through
 
 
 def test_features_of_the_renderer_count_as_effects_in_every_scene(tmp_path):
@@ -208,6 +208,27 @@ def test_a_material_of_a_model_can_be_replaced_in_the_scene(tmp_path):
     assert (scene(report)["triangles"], scene(report)["transparent"], scene(report)["materials"]) == (301 + 80 + 80, 1, 3)
 
 
+def test_a_material_that_draws_nothing_hides_its_part_of_a_mesh(tmp_path):
+    objects = Objects()
+    made = town(tmp_path / "小镇 工程", objects, shadows=1)
+    made.file("Assets/Town/Hollow.shader", SHADER % ("Hollow", "Geometry", 'Tags { "LightMode"="Never" }'))
+    made.material("Assets/Town/Hollow.mat", shader="Assets/Town/Hollow.shader")
+    made.file("Assets/Town/Flat.shader", SHADER % ("Flat", "Geometry", ""))
+    made.material("Assets/Town/Flat.mat", shader="Assets/Town/Flat.shader")
+    made.mesh("Assets/Town/Both.asset", 700, 90)
+    objects = Objects()
+    objects.drawn("Near", "Assets/Town/Both.asset", [WALL, "Assets/Town/Hollow.mat"])
+    objects.drawn("Far", "Assets/Town/Both.asset", ["Assets/Town/Hollow.mat", WALL])
+    objects.drawn("Nothing", "Assets/Town/Both.asset", ["Assets/Town/Hollow.mat", "Assets/Town/Hollow.mat"])
+    objects.drawn("Twice", "Assets/Town/House.asset", [WALL, WALL])   # what is left over draws the last part again, as in Unity
+    objects.drawn("Flat", 10210, ["Assets/Town/Flat.mat"])
+    objects.light("Sun", shadows=1)
+    made.scene("Assets/Town/Town.unity", objects)
+    _, report = look(tmp_path)
+    assert (scene(report)["triangles"], scene(report)["draws"], scene(report)["materials"]) == (700 + 90 + 2 * 1200 + 2, 5, 2)
+    assert report["over"][0]["rule"] == "realtime-shadows" and report["over"][0]["casters"] == 3   # a shader without a shadow pass throws none
+
+
 def test_things_drawn_late_without_mixing_are_solid(tmp_path):
     objects = Objects()
     made = town(tmp_path / "小镇 工程")
@@ -240,10 +261,14 @@ def test_a_model_with_levels_in_its_names_has_a_simpler_version(tmp_path):
 
 
 def test_obj_and_gltf_files_are_counted(tmp_path):
-    (tmp_path / "a.obj").write_text("v 0 0 0\no Cube\nusemtl red\nf 1 2 3 4\nf 1 2 3\n", encoding="utf-8")
+    # What Unity made of the same two files: one mesh "default" of the objects, one mesh for each group.
+    (tmp_path / "a.obj").write_text("mtllib x.mtl\nv 0 0 0\no A\nusemtl red\nf 1 2 3 4\no B\nf 1 2 3\n", encoding="utf-8")
+    (tmp_path / "g.obj").write_text("v 0 0 0\ng A\nusemtl red\nf 1 2 3\ng B\nf 2 4 3\nf 1 3 2\n", encoding="utf-8")
     (tmp_path / "b.gltf").write_text(json.dumps(dict(accessors=[dict(count=36), dict(count=10)], meshes=[dict(name="M", primitives=[dict(attributes=dict(POSITION=1), indices=0), dict(attributes=dict(POSITION=1), mode=5)])],
                                                      nodes=[dict(name="N", mesh=0)])), encoding="utf-8")
-    assert [(row["name"], row["triangles"], row["materials"]) for row in models.read(tmp_path / "a.obj")] == [("Cube", 3, ["red"])]
+    assert [(row["name"], row["triangles"], row["materials"]) for row in models.read(tmp_path / "a.obj")] == [("default", 3, ["red"])]
+    assert [(row["name"], row["triangles"], row["materials"]) for row in models.read(tmp_path / "g.obj")] == [("A", 1, [None]), ("B", 2, [None])]
+    assert ids.mesh_id("default") == -2432090755550338912 and ids.object_id(("A",)) == 2894476360537694669 and ids.component_id("MeshRenderer", ("A",)) == -9031078559272982003
     assert [(row["name"], row["triangles"]) for row in models.read(tmp_path / "b.gltf")] == [("N", 12 + 8)]
 
 
@@ -291,27 +316,80 @@ def size(tmp_path, platform, family=None, **options):
     return found.width, found.height, found.format, found.bytes
 
 
-@pytest.mark.parametrize("platform, family, options, wanted", [
-    ("Android", None, dict(size=(512, 512), mipmaps=0), (512, 512, "ASTC 6x6", 86 * 86 * 16)),
-    ("Android", None, dict(size=(512, 512), compression=2, mipmaps=0), (512, 512, "ASTC 4x4", 512 * 512)),
-    ("Android", "etc2", dict(size=(512, 512), mode="RGBA", mipmaps=0), (512, 512, "ETC2 RGBA", 512 * 512)),
-    ("WebGL", None, dict(size=(512, 512), mipmaps=0), (512, 512, "DXT1", 512 * 512 // 2)),
-    ("WebGL", None, dict(size=(512, 512), mode="RGBA"), (512, 512, "DXT5", 512 * 512 * 4 // 3)),
-    ("Standalone", None, dict(size=(300, 500), mipmaps=0), (256, 512, "DXT1", 256 * 512 // 2)),
-    ("WebGL", None, dict(size=(301, 500), power=0, mipmaps=0), (301, 500, "RGBA32", 301 * 500 * 4)),
-    ("Android", None, dict(size=(301, 500), power=0, mipmaps=0), (301, 500, "ASTC 6x6", 51 * 84 * 16)),
-    ("Android", None, dict(size=(2000, 1000), power=0, largest=1024, mipmaps=0), (1024, 512, "ASTC 6x6", 171 * 86 * 16)),
-    ("Android", None, dict(size=(64, 64), compression=0, mipmaps=0), (64, 64, "RGBA32", 64 * 64 * 4)),
-])
-def test_textures_take_the_memory_of_their_import_format(tmp_path, platform, family, options, wanted):
-    assert size(tmp_path, platform, family, **options) == wanted
+# What Unity 6000.7.1f1 made of pictures with these settings on each platform: format and bytes with all smaller copies.
+# Each row: (width, height, alpha, to a power of two, mipmaps, compression, texture type, largest side), size in memory, formats.
+UNITY = [
+    ((256, 256, 0, 1, 1, 3, 0, 2048), (256, 256), dict(Standalone=("DXT1", 43704), Android=("ETC_RGB4", 43704), WebGL=("DXT1", 43704), iOS=("ASTC_8x8", 21888))),
+    ((256, 256, 0, 1, 1, 1, 0, 2048), (256, 256), dict(Standalone=("DXT1", 43704), Android=("ETC_RGB4", 43704), WebGL=("DXT1", 43704), iOS=("ASTC_6x6", 40096))),
+    ((256, 256, 0, 1, 1, 2, 0, 2048), (256, 256), dict(Standalone=("BC7", 87408), Android=("ETC_RGB4", 43704), WebGL=("DXT1", 43704), iOS=("ASTC_4x4", 87408))),
+    ((256, 256, 0, 1, 1, 0, 0, 2048), (256, 256), dict(Standalone=("RGB24", 262143), Android=("RGB24", 262143), WebGL=("RGB24", 262143), iOS=("RGB24", 262143))),
+    ((256, 256, 1, 1, 1, 3, 0, 2048), (256, 256), dict(Standalone=("DXT5", 87408), Android=("ETC2_RGBA8", 87408), WebGL=("DXT5", 87408), iOS=("ASTC_8x8", 21888))),
+    ((256, 256, 1, 1, 1, 1, 0, 2048), (256, 256), dict(Standalone=("DXT5", 87408), Android=("ETC2_RGBA8", 87408), WebGL=("DXT5", 87408), iOS=("ASTC_6x6", 40096))),
+    ((256, 256, 1, 1, 1, 2, 0, 2048), (256, 256), dict(Standalone=("BC7", 87408), Android=("ETC2_RGBA8", 87408), WebGL=("DXT5", 87408), iOS=("ASTC_4x4", 87408))),
+    ((256, 256, 1, 1, 1, 0, 0, 2048), (256, 256), dict(Standalone=("RGBA32", 349524), Android=("RGBA32", 349524), WebGL=("RGBA32", 349524), iOS=("RGBA32", 349524))),
+    ((300, 200, 1, 0, 1, 1, 0, 2048), (300, 200), dict(Standalone=("RGBA32", 319840), Android=("RGBA32", 319840), WebGL=("RGBA32", 319840), iOS=("RGBA32", 319840))),
+    ((300, 200, 1, 0, 0, 1, 0, 2048), (300, 200), dict(Standalone=("DXT5", 60000), Android=("ETC2_RGBA8", 60000), WebGL=("DXT5", 60000), iOS=("ASTC_6x6", 27200))),
+    ((300, 200, 0, 0, 1, 1, 0, 2048), (300, 200), dict(Standalone=("RGB24", 239880), Android=("RGB24", 239880), WebGL=("RGB24", 239880), iOS=("RGBA32", 319840))),
+    ((301, 200, 1, 0, 0, 1, 0, 2048), (301, 200), dict(Standalone=("RGBA32", 240800), Android=("RGBA32", 240800), WebGL=("RGBA32", 240800), iOS=("ASTC_6x6", 27744))),
+    ((300, 500, 1, 1, 1, 1, 0, 2048), (256, 512), dict(Standalone=("DXT5", 174800), Android=("ETC2_RGBA8", 174800), WebGL=("DXT5", 174800), iOS=("ASTC_6x6", 79696))),
+    ((384, 384, 1, 1, 1, 1, 0, 2048), (512, 512), dict(Standalone=("DXT5", 349552), Android=("ETC2_RGBA8", 349552), WebGL=("DXT5", 349552), iOS=("ASTC_6x6", 158432))),
+    ((700, 130, 1, 1, 1, 1, 0, 2048), (512, 128), dict(Standalone=("DXT5", 87440), Android=("ETC2_RGBA8", 87440), WebGL=("DXT5", 87440), iOS=("ASTC_6x6", 40800))),
+    ((96, 96, 1, 1, 1, 1, 0, 2048), (128, 128), dict(Standalone=("DXT5", 21872), Android=("ETC2_RGBA8", 21872), WebGL=("DXT5", 21872), iOS=("ASTC_6x6", 10512))),
+    ((1000, 600, 1, 0, 0, 1, 0, 512), (512, 307), dict(Standalone=("RGBA32", 628736), Android=("RGBA32", 628736), WebGL=("RGBA32", 628736), iOS=("ASTC_6x6", 71552))),
+    ((2000, 1000, 0, 1, 1, 1, 0, 512), (512, 256), dict(Standalone=("DXT1", 87400), Android=("ETC_RGB4", 87400), WebGL=("DXT1", 87400), iOS=("ASTC_6x6", 79696))),
+    ((1000, 333, 1, 0, 0, 1, 0, 256), (256, 85), dict(Standalone=("RGBA32", 87040), Android=("RGBA32", 87040), WebGL=("RGBA32", 87040), iOS=("ASTC_6x6", 10320))),
+    ((256, 256, 0, 1, 1, 1, 1, 2048), (256, 256), dict(Standalone=("DXT5", 87408), Android=("ETC_RGB4", 43704), WebGL=("DXT5", 87408), iOS=("ASTC_6x6", 40096))),
+    ((256, 256, 0, 1, 1, 2, 1, 2048), (256, 256), dict(Standalone=("BC7", 87408), Android=("ETC_RGB4", 43704), WebGL=("DXT5", 87408), iOS=("ASTC_4x4", 87408))),
+    ((300, 200, 1, 0, 0, 1, 8, 2048), (300, 200), dict(Standalone=("DXT5", 60000), Android=("ETC2_RGBA8", 60000), WebGL=("DXT5", 60000), iOS=("ASTC_6x6", 27200))),
+    ((301, 203, 1, 0, 0, 1, 8, 2048), (301, 203), dict(Standalone=("RGBA32", 244412), Android=("RGBA32", 244412), WebGL=("RGBA32", 244412), iOS=("ASTC_6x6", 27744))),
+    ((3, 3, 1, 0, 0, 1, 0, 2048), (3, 3), dict(Standalone=("RGBA32", 36), Android=("RGBA32", 36), WebGL=("RGBA32", 36), iOS=("ASTC_6x6", 16))),
+    ((256, 64, 1, 1, 1, 1, 0, 2048), (256, 64), dict(Standalone=("DXT5", 21904), Android=("ETC2_RGBA8", 21904), WebGL=("DXT5", 21904), iOS=("ASTC_6x6", 10528))),
+    ((256, 256, 1, 1, 1, 1, 10, 2048), (256, 256), dict(Standalone=("Alpha8", 87381), Android=("Alpha8", 87381), WebGL=("Alpha8", 87381), iOS=("ASTC_6x6", 40096))),
+]
+
+
+@pytest.mark.parametrize("platform", ["Standalone", "Android", "WebGL", "iOS"])
+def test_textures_take_the_memory_unity_gives_them(tmp_path, platform):
+    made = town(tmp_path / "t")
+    for index, ((width, height, alpha, power, mipmaps, compression, kind, largest), wanted, formats) in enumerate(UNITY):
+        path = made.texture(f"Assets/{index}.png", (width, height), mode="RGBA" if alpha else "RGB", power=power, mipmaps=mipmaps, compression=compression, kind=kind, largest=largest)
+        found = textures.imported(made.root, path, platform)
+        name, size = formats[platform]
+        assert (found.width, found.height) == wanted, index
+        if name in ("RGB24", "RGBA32"):
+            # Unity states three bytes for a pixel without alpha; graphics chips keep four.
+            assert not found.packed and found.bytes in (size, (size * 4 + 2) // 3), (index, found)
+        else:
+            assert (found.format.replace(" ", "_").replace("ETC2_RGBA", "ETC2_RGBA8").replace("ETC", "ETC_RGB4") if found.format == "ETC" else
+                    "ETC2_RGBA8" if found.format == "ETC2 RGBA" else found.format.replace(" ", "_")) == name and found.bytes == size, (index, found)
+
+
+def test_android_packs_what_the_project_settings_say(tmp_path):
+    made = town(tmp_path / "t")
+    path = made.texture("Assets/T.png", (256, 256))
+    assert textures.imported(made.root, path, "Android").format == "ETC"
+    (made.root / "ProjectSettings/ProjectSettings.asset").write_text("PlayerSettings:\n  m_BuildTargetDefaultTextureCompressionFormat:\n  - serializedVersion: 3\n    m_BuildTarget: Android\n    m_Formats: 03000000\n", encoding="utf-8")
+    assert textures.imported(made.root, path, "Android").format == "ASTC 6x6" and textures.imported(made.root, path, "WebGL", "astc").format == "ASTC 6x6"
+
+
+def test_layers_and_sides_of_a_texture_are_counted(tmp_path):
+    made = town(tmp_path / "t")
+    path = made.texture("Assets/T.png", (1024, 512), power=0)
+    meta = made.root / f"{path}.meta"
+    text = meta.read_text(encoding="utf-8")
+    meta.write_text(text.replace("textureShape: 1", "textureShape: 4\n  flipbookRows: 1\n  flipbookColumns: 2"), encoding="utf-8")
+    sheet = textures.imported(made.root, path, "iOS")
+    assert (sheet.width, sheet.height, sheet.format) == (512, 512, "ASTC 6x6") and sheet.bytes == 2 * 158432
+    meta.write_text(text.replace("textureShape: 1", "textureShape: 2"), encoding="utf-8")
+    cube = textures.imported(made.root, path, "iOS")
+    assert (cube.width, cube.height) == (256, 256) and cube.bytes == 6 * 40096
 
 
 def test_the_settings_of_the_platform_win(tmp_path):
     own = "  - serializedVersion: 4\n    buildTarget: WebGL\n    maxTextureSize: 128\n    textureFormat: 50\n    textureCompression: 1\n    overridden: 1\n" \
           "  - serializedVersion: 4\n    buildTarget: Android\n    maxTextureSize: 64\n    textureFormat: 4\n    textureCompression: 1\n    overridden: 0\n"
     assert size(tmp_path / "a", "WebGL", own=own, mipmaps=0) == (128, 128, "ASTC 6x6", 22 * 22 * 16)
-    assert size(tmp_path / "b", "Android", own=own, mipmaps=0)[:3] == (256, 256, "ASTC 6x6")
+    assert size(tmp_path / "b", "Android", own=own, mipmaps=0)[:3] == (256, 256, "ETC")
     assert size(tmp_path / "c", "MiniGame", own=own, mipmaps=0)[:2] == (128, 128)
     mini = own + "  - serializedVersion: 4\n    buildTarget: WeixinMiniGame\n    maxTextureSize: 32\n    textureFormat: 48\n    textureCompression: 1\n    overridden: 1\n"
     assert size(tmp_path / "d", "MiniGame", own=mini, mipmaps=0)[:3] == (32, 32, "ASTC 4x4")
@@ -320,13 +398,17 @@ def test_the_settings_of_the_platform_win(tmp_path):
 def test_a_picture_that_cannot_be_packed_says_why(tmp_path):
     objects = Objects()
     made = town(tmp_path / "小镇 工程", objects)
-    made.texture("Assets/Town/Poster.png", (601, 800), power=0)
-    made.material("Assets/Town/Poster.mat", ["Assets/Town/Poster.png"], shader="Assets/Town/Solid.shader")
-    objects.drawn("Poster", 10210, ["Assets/Town/Poster.mat"])
+    for name, mipmaps in (("Poster", 0), ("Banner", 1)):
+        made.texture(f"Assets/Town/{name}.png", (601, 800), power=0, mipmaps=mipmaps, kind=8 if not mipmaps else 0)
+        made.material(f"Assets/Town/{name}.mat", [f"Assets/Town/{name}.png"], shader="Assets/Town/Solid.shader")
+        objects.drawn(name, 10210, [f"Assets/Town/{name}.mat"])
     made.scene("Assets/Town/Town.unity", objects)
-    assert look(tmp_path)[0]["status"] == "ok"
-    result, report = look(tmp_path, "web", "WebGL")
-    assert [(row["rule"], row["path"]) for row in report["over"]] == [("texture-unpacked", "Assets/Town/Poster.png")] and "不是 4 的倍数" in Path(result["page"]).read_text(encoding="utf-8")
+    web, report = look(tmp_path, "web", "WebGL")
+    assert [(row["rule"], row["path"], row["note"]) for row in report["over"]] == [("texture-unpacked", "Assets/Town/Banner.png", "mipmaps"), ("texture-unpacked", "Assets/Town/Poster.png", "sides")]
+    page = Path(web["page"]).read_text(encoding="utf-8")
+    assert "边长不是 4 的倍数，这个平台压不了" in page and "边长又不是 2 的次方" in page
+    phone, report = look(tmp_path, "phone", "iOS")
+    assert [(row["path"], row["note"]) for row in report["over"]] == [("Assets/Town/Banner.png", "mipmaps")]   # ASTC takes any side, but not with mipmaps
 
 
 # ---------- the budget ----------
@@ -379,7 +461,7 @@ def test_a_platform_and_a_project_are_needed(tmp_path):
 
 def test_every_rule_has_words_and_every_limit_a_rule():
     assert set(words.RULES) == set(RULES) and all(len(row) == 4 and all(row) for row in words.RULES.values())
-    assert {name for _, _, name in words.COLUMNS} | {"withoutLod"} == set(LIMITS["scene"])
+    assert {name for _, _, name in words.COLUMNS} | {"withoutLod"} == set(LIMITS["scene"]) and {row[2] for row in words.LOOKS} == set(LIMITS["view"])
 
 
 def test_the_command(tmp_path):

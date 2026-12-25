@@ -174,6 +174,8 @@ def _qa_parameters(sub):
                        help="Photograph every window on several screens (plain, with a notch, tablet), find what does not fit and put the "
                             "pictures side by side, using runner.screens or its defaults")
     suite.add_argument("--font", metavar="FILE", help="TrueType font for titles on the sheets of --screens that are not ASCII")
+    suite.add_argument("--scene-budget", metavar="FILE", help="grea-scene-budget/1 JSON: measure its views and idle time at the steps they name; "
+                       "judge the result with grea project scene-check --measured")
     screens = qa.add_parser("screens-report", help="Judge pages photographed on several screens again, with other limits or from several runs")
     screens.add_argument("--input", required=True, action="append",
                          help="Suite results.json or its directory, or a screens.jsonl; repeat it to put runs with different screens together")
@@ -208,7 +210,7 @@ def _qa(a):
         from grea.development.qa_progression import run
 
         return run(a.manifest, a.out, only=a.only, tags=a.tag, baseline=a.baseline, foreground=a.foreground,
-                   workers=a.workers, rerun=a.rerun, capture_windows=a.capture_windows, screens=a.screens, font=a.font)
+                   workers=a.workers, rerun=a.rerun, capture_windows=a.capture_windows, screens=a.screens, font=a.font, scene_budget=a.scene_budget)
     if a.action == "screens-report":
         from grea.development.qa_screens import read_settings, report
 

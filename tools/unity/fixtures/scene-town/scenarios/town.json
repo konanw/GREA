@@ -1,0 +1,13 @@
+{
+  "id": "town",
+  "phase": "play",
+  "startupWait": 60,
+  "steps": [
+    {
+      "root": "Hud",
+      "label": "town square",
+      "wait": 2,
+      "captureViewport": true
+    }
+  ]
+}

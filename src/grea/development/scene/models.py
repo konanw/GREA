@@ -25,12 +25,12 @@ class Uncounted(ValueError):
 
 
 def mesh_asset(body):
-    """(triangles, has simpler versions of itself) of the body of a Mesh object in a text asset."""
+    """(triangles of each part, has simpler versions of itself) of the body of a Mesh object in a text asset."""
     parts = SUBMESH.findall(body)
     if not parts:
         raise Uncounted("the mesh has no parts")
     levels = LEVELS.search(body)
-    return sum(TOPOLOGY.get(int(kind), lambda count: 0)(int(count)) for count, kind in parts), bool(levels and int(levels[1] or levels[2]) > 1)
+    return [TOPOLOGY.get(int(kind), lambda count: 0)(int(count)) for count, kind in parts], bool(levels and int(levels[1] or levels[2]) > 1)
 
 
 # ---------- FBX ----------
@@ -135,23 +135,20 @@ def _fbx(path):
 # ---------- OBJ and glTF ----------
 
 def _obj(path):
-    found, now = [], None
+    """Unity makes one mesh of every group ("g") and calls what stands before the first one "default"; objects ("o") are not told apart."""
+    found, now, library = {}, "default", False
     with path.open(encoding="utf-8", errors="replace") as stream:
         for line in stream:
             word, _, rest = line.strip().partition(" ")
-            if word in ("o", "g"):
-                now = None if not rest.strip() else dict(name=rest.strip(), triangles=0, bones=0, materials=[])
-                if now:
-                    found.append(now)
-            elif word in ("usemtl", "f"):
-                if now is None:
-                    now = dict(name="default", triangles=0, bones=0, materials=[])
-                    found.append(now)
-                if word == "f":
-                    now["triangles"] += max(0, len(rest.split()) - 2)
-                elif rest.strip() not in now["materials"]:
-                    now["materials"].append(rest.strip())
-    return [dict(row, materials=row["materials"] or [None]) for row in found if row["triangles"]]
+            row = found.setdefault(now, dict(name=now, triangles=0, bones=0, materials=[]))
+            if word == "g":
+                now = rest.strip() or "default"
+            elif word == "f":
+                row["triangles"] += max(0, len(rest.split()) - 2)
+            elif word == "usemtl" and library and rest.strip() not in row["materials"]:
+                row["materials"].append(rest.strip())
+            library = library or word == "mtllib"
+    return [dict(row, materials=row["materials"] or [None]) for row in found.values() if row["triangles"]]
 
 
 def _gltf(path):

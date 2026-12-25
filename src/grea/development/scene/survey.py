@@ -40,6 +40,14 @@ def _simpler(tree):
     return far - near, near
 
 
+def _drawn(counts, slots):
+    """Triangles that are really drawn. Each material draws one part of the mesh, and those that are left over the last part again.
+    Of a model file only the sum is known."""
+    if isinstance(counts, int):
+        return counts
+    return sum(counts[min(at, len(counts) - 1)] for at, one in enumerate(slots) if one and one.get("drawn", True))
+
+
 class Survey:
     def __init__(self, project: Project, look):
         self.project, self.look = project, look
@@ -57,9 +65,12 @@ class Survey:
                 open_["a terrain, whose surface depends on the distance"] += 1
             if row["kind"] not in RENDERERS or not row["enabled"] or row["owner"] not in shown or ident in far:
                 continue
-            materials = [self.look.material(link, path) for link in row["materials"] if link[0]]
+            slots = [self.look.material(link, path) if link[0] else None for link in row["materials"]]
+            materials = [one for one in slots if one and one.get("drawn", True)]
+            if not materials and row["kind"] in (RENDERER, SKINNED):
+                continue    # without a material that draws, nothing of it is seen
             part = dict(name=shown[row["owner"]], kind="mesh", mesh=None, triangles=0, draws=max(1, len(materials)), materials=materials, bones=row.get("bones", 0),
-                        casts=row["casts"], clear=any(one["clear"] for one in materials), simpler=ident in near, particles=0)
+                        casts=row["casts"] and any(one.get("throws", True) for one in materials), clear=any(one["clear"] for one in materials), simpler=ident in near, particles=0)
             if row["kind"] in (RENDERER, SKINNED):
                 owner = row if row["kind"] == SKINNED else by_owner.get((row["owner"], FILTER))
                 link = owner and owner.get("mesh")
@@ -68,7 +79,8 @@ class Survey:
                     continue
                 part["mesh"] = f"{self.project.path(link[1]) if link[1] and self.project.path(link[1]) else 'unity' if link[1] else path}:{link[0]}"
                 try:
-                    part["triangles"], within = self.project.mesh(link, path)
+                    counts, within = self.project.mesh(link, path)
+                    part["triangles"] = _drawn(counts, slots)
                     part["simpler"] = part["simpler"] or within
                 except (Uncounted, Unreadable, OSError) as error:
                     open_[str(error)] += 1

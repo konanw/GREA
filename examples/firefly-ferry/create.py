@@ -39,9 +39,8 @@ def create(output, tests=False, online=False):
     if tests:
         # The step runner of GREA, compiled only where FERRY_QA is defined (see Assets/Game/Tests/Player).
         sys.path.insert(0, str(ROOT / 'src'))
-        from grea.development.qa_steps import RUNTIMES, TARGETS
-        for name in RUNTIMES:
-            shutil.copyfile(TARGETS / name, output / 'Assets/Game/Tests/Player' / name)
+        from grea.development.qa_steps import place
+        place(output / 'Assets/Game/Tests/Player')
     return output
 
 

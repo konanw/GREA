@@ -770,7 +770,7 @@ Prepare texture caches and run or resume ordered offline Unity conversions
 | `refresh-unity-sources-plan` | `--request` `--expected-request` `--output` | — |
 | `rename-check` | `--config` | `--output` |
 | `restore-unity-plan` | `--index` `--expected-index` `--output` | — |
-| `scene-check` | — | `--budget` `--project` `--platform` `--output` |
+| `scene-check` | — | `--budget` `--project` `--platform` `--measured…` `--output` |
 | `shard-unity-plan` | `--plan` `--output` `--expected-manifest` | `--max-new-chunks` |
 | `stage-reference-repairs` | `--project` `--spec` `--output` | — |
 | `structure-inspect` | `--project` `--output` | `--snapshot` `--exceptions` `--product-root` `--profile` `--summary` |
@@ -970,12 +970,12 @@ Find names that were replaced but are still in tables, Prefabs or strings of the
 
 ### `project scene-check`
 
-Count triangles, draws, materials, texture memory, lights, shadows, effects, transparent things and particles of the 3D scenes and Prefabs of a Unity project, and name what is over the budget and what it comes from.
+Count triangles, draws, materials, texture memory, lights, shadows, effects, transparent things and particles of the 3D scenes and Prefabs of a Unity project, add what a running game measured, and name what is over the budget and what it comes from.
 
 **条件**
 
 - Unity is not started and no build is needed. Scenes, Prefabs and materials must be saved as text (Force Text).
-- Everything that stands in a scene and is switched on is added up, near and far. What a camera sees at once, layers of transparent things and frame rates are only known in a running game.
+- Everything that stands in a scene and is switched on is added up, near and far. What a camera sees at once, layers of transparent things and frame rates are only known in a running game: measure them with qa progression-suite --scene-budget and add --measured.
 - Meshes of Unity, FBX (binary), OBJ and glTF files are counted. Meshes made by code, terrains and other files are listed under notChecked.
 - Exit code 0: within the budget, or not more than "allowed". 1: something is over the budget, or a scene could not be read. 2 or 3: nothing could be checked.
 
@@ -1866,7 +1866,7 @@ Check C#, Go, Python and other sources against the project's own limits, unwante
 | `play-run` | `--project` `--editor` `--scenario…` `--scenario-sha256…` `--output` | `--scene` `--viewport` `--server-binary` `--server-bundle` `--route` `--idle-seconds` |
 | `player-run` | `--manifest` `--output` `--expected-manifest` | `--duration` `--headless` `--smoke` `--attempts` |
 | `prepare` | `--spec` `--expected-spec` | `--output` |
-| `progression-suite` | `--manifest` `--output` | `--only…` `--tag…` `--baseline` `--foreground` `--workers` `--rerun` `--capture-windows` `--screens` `--font` |
+| `progression-suite` | `--manifest` `--output` | `--only…` `--tag…` `--baseline` `--foreground` `--workers` `--rerun` `--capture-windows` `--screens` `--font` `--scene-budget` |
 | `report` | `--input…` `--output` | `--inventory` `--previous` `--conclusions` `--recent-days` |
 | `screens-report` | `--input…` `--output` | `--config` `--font` |
 | `smoke-prepare` | `--manifest` `--expected-manifest` `--output` | — |
