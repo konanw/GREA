@@ -154,6 +154,10 @@ namespace GreaDevelopment.Steps
         /// <summary>The names of the other players the game shows here now. Return null when this project part does not know;
         /// an empty list means that nobody is in sight.</summary>
         public virtual IEnumerable<string> SeenPlayers() => null;
+
+        /// <summary>What has to be as it was when this player comes back after losing its connection, as the game shows it now:
+        /// for example x, y and health. Return null when this project part does not know.</summary>
+        public virtual IEnumerable<KeyValuePair<string, double>> PlayerState() => null;
     }
 
     public sealed class GreaStepScenario

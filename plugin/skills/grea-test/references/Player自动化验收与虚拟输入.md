@@ -220,10 +220,14 @@ grea qa screens-report --input ./suite-screens --config ./screens.json --out ./s
 | `{"at": 1.5, "kind": "here", "as": "Ben"}` | 进了游戏，`as` 是别人看到的名字，每人不同 |
 | `{"at": 1.6, "kind": "sees", "names": ["Mia"]}` | 现在看得见的所有人，有变化就重写；一个也没有写空数组 |
 | `{"at": 2.0, "kind": "did", "name": "waved"}` | 做了一件别人可能在等的事 |
+| `{"at": 2.0, "kind": "hit", "target": "stone-1"}` | 在一件要一起做的事上出了力，例如打了首领 |
+| `{"at": 3.0, "kind": "fell", "target": "stone-1", "owners": ["Ben"]}` | 游戏告诉他这件事成了、归谁；没有归属写空数组 |
+| `{"at": 4.0, "kind": "state", "values": {"x": 1, "health": 80}}` | 自己现在的位置、血量等，写在 `away` 之前和 `back` 之后 |
+| `{"at": 4.1, "kind": "away"}`、`{"at": 6.0, "kind": "back"}` | 断线了；连回来，而且自己的画面已经恢复 |
 | `{"at": 2.1, "kind": "failed", "detail": "…"}` | 自己发现不对 |
 | `{"at": 9.0, "kind": "left"}` | 做完了，要走 |
 
-带画面的玩家由步骤执行器写。项目扩展回答两个问题：`PlayerName()`（别人看到的名字，进游戏前返回空）和 `SeenPlayers()`（画面上现在有谁）。`SeenPlayers()` 要从画出来的人物上取，不要直接返回服务器说的名单，否则漏画的查不出来。步骤怎样等人、告诉人，见[等别的玩家](游戏内步骤执行器.md#等别的玩家)。
+带画面的玩家由步骤执行器写。项目扩展回答 `PlayerName()`（别人看到的名字，进游戏前返回空）、`SeenPlayers()`（画面上现在有谁）和 `PlayerState()`（位置、血量），并在相应的时候调用 `GreaStepRunner.Hit`、`Fell`、`Away`、`Back`。归属要取自画面上显示的名字。`SeenPlayers()` 要从画出来的人物上取，不要直接返回服务器说的名单，否则漏画的查不出来。步骤怎样等人、告诉人，见[等别的玩家](游戏内步骤执行器.md#等别的玩家)。
 
 **判定**：带画面的玩家通过了，下面任何一条成立，用例仍算失败，并点名是谁：
 
@@ -236,8 +240,38 @@ grea qa screens-report --input ./suite-screens --config ./screens.json --out ./s
 | Two players who were never there together | 在场的时间没有重叠 |
 | A player who reports a problem | 写了 `failed` |
 
+| Something they should have done together | 目标没有完成，或有人没出力、出了力服务器没算 |
+| A player who was not told | 出过力，却没有被告知目标完成 |
+| It belongs to the wrong player | 归属不对，见下面 |
+| A player who did not come back | 没连回来、回来太慢，或本该断线却没断 |
+| A player who came back changed | 回来后的位置、血量接不上 |
+| A lost connection the others saw differently | 断线期间别人看得见或看不见他，和规则不符；或回来后别人看不见他 |
+
 只看过对方一次就算看见。场上本来就互相看不见的用例写 `"seeEachOther": false`。`players.md` 把所有人的记录按时间排成一张表，每个人的输出在 `players/<编号>.log`。
 
+**一起做的事和归属**：在用例里写 `targets`，说明谁该出力、按游戏规则该归谁：
+
+```json
+"targets": [{"target": "stone-1", "by": ["main", "ben", "cleo"], "owners": ["cleo"]}],
+"referee": {"command": ["/absolute/referee", "{data}"]}
+```
+
+- 几个玩家可能一起说错，所以有服务器的结论时以它为准：`referee` 在玩家都走了以后、服务器结束以前运行，从数据库或日志里读出结论，按同样的格式写到 `GREA_PLAYERS` 里的 `server.jsonl`。`fell` 行可以加 `"hits": ["Mia", "Ben"]`，写明服务器算了谁的份；`state` 行加 `"of": "Cleo"`。`at` 写事情发生的时刻。服务端自己也能直接写这个文件。
+- 没有服务器的结论时，只比各人说的，`players.md`、`summary.md` 和 `results.json` 的 `notChecked` 都写明没有和服务器核对。
+- 服务器也可能算错，写了 `owners` 才查得出来。
+- 每个目标的名字只代表一个，同一种再来一个要换名字。
+
+**断线后回来**：在用例里写 `comeBack`：
+
+```json
+"comeBack": {"players": ["cleo"], "withinSeconds": 10, "keep": {"x": 1, "health": 0}, "stillSeen": true, "settleSeconds": 2}
+```
+
+`players` 是必须断一次线的人；`keep` 是回来后每个数值最多能差多少，有服务器的 `state` 就和它比，否则和断线前比并写进 `notChecked`；`stillSeen` 是断线期间别人该不该还看得见他，不写就只报告各人看到的；断线超过 `settleSeconds` 秒以后才看。断线期间目标完成了，归属照样按 `targets` 查。
+
+步骤可以等这些事：`did` 写 `hit stone-1`、`fell stone-1`、`away` 或 `back`。
+
+- 不带画面的玩家可以断线重连而不结束程序，重连后再写一次 `here` 也可以，以第一次为准。一个程序里有多个玩家时，每人写各自的文件；清单里只有一个编号的程序，只算一个玩家。
 - 带画面的玩家结束后，其余的人有 10 秒自己收尾，之后由套件结束，不算缺陷。
 - 每个用例有自己的运行目录、存档和玩家文件夹；几段同时跑时，服务器要自己挑空闲端口（监听 0 号端口），不要写死。
 - 冷读（`cold`）只启动带画面的玩家。没有服务器的游戏（`runner.save`）不能用 `players`。

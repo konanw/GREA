@@ -27,6 +27,7 @@ from .qa_progression_triage import CLASSES, FAILING, classify, match, rules, sig
 
 
 STAMP = re.compile(r"^GREA-STEPS \S+ ")
+TOGETHER = ("players", "seeEachOther", "targets", "comeBack", "referee")     # keys of a case with several players
 STATUSES = ("passed", "failed", "blocked", "timeout", "error")
 UNFINISHED = "unfinished.json"  # what a suite that was killed leaves behind; --baseline takes it like a results.json
 
@@ -188,7 +189,7 @@ def _offset(config, case, upstream):
 def _refresh(config, executable, refresh, directory, cancel):
     """Rebuild an expired seed by running its producing case again, without its cold check."""
     upstream, profile, seed, producer = refresh
-    checks = {key: upstream[key] for key in ("expect", "ledger", "timeoutSeconds", "env", "prepare", "snapshot", "captureSeconds", "players", "seeEachOther") if key in upstream}
+    checks = {key: upstream[key] for key in ("expect", "ledger", "timeoutSeconds", "env", "prepare", "snapshot", "captureSeconds", *TOGETHER) if key in upstream}
     offset = _offset(config, upstream, producer)
     result = run_scene({**config, "clockOffset": offset}, executable, directory / "seed-refresh",
                        _profile(profile, directory / "seed-refresh-profile", offset), Path(upstream["scenario"]), seed,
@@ -475,6 +476,7 @@ def _report(output, manifest_path, base, cases, dependencies, results, previous=
         lines += ["", "## Several players", "", "| Case | Players | Result | Time line |", "| --- | --- | --- | --- |"]
         lines += [f"| `{row['id']}` | {', '.join(row['players']['players'])} | {row['players']['status']}, {len(row['players']['findings'])} findings | "
                   f"{row['players']['page']} |" for row in met]
+        lines += [f"\nNot checked in `{row['id']}`: {'; '.join(row['players']['notChecked'])}." for row in met if row["players"]["notChecked"]]
     texts = group({row["id"]: issues for row in rows
                    if (issues := [*row.get("textIssues", ()), *(row.get("cold") or {}).get("textIssues", ())])})
     read = dict(textAudit=coverage(rows)) if audited else {}
@@ -543,11 +545,20 @@ def run(manifest, output, *, only=None, tags=None, baseline=None, foreground=Fal
             raise ValueError(f"{case['id']}: {used[0]} needs a server; a game with runner.save has none")
         if "save" in config and case.get("role"):
             raise ValueError(f"{case['id']}: a game with runner.save starts every fresh case from an empty save; it needs no bootstrap")
+        if idle := [key for key in TOGETHER[1:] if key in case and not case.get("players")]:
+            raise ValueError(f"{case['id']}: {idle[0]} needs players")
         if used := case.get("players"):
             if "save" in config:
                 raise ValueError(f"{case['id']}: players needs a server; a game with runner.save has none")
             if len({row["id"] for row in used}) != len(used):
                 raise ValueError(f"{case['id']}: two players have the same id")
+            named = {name for row in case.get("targets", ()) for key in ("by", "owners") for name in row.get(key, ())} | set(case.get("comeBack", {}).get("players", ()))
+            if unknown := sorted(named - {"main", *(row["id"] for row in used)}):
+                raise ValueError(f"{case['id']}: there is no player {unknown[0]}")
+            if len({row["target"] for row in case.get("targets", ())}) != len(case.get("targets", ())):
+                raise ValueError(f"{case['id']}: two targets have the same name")
+            if "referee" in case:
+                command_arguments(case["referee"]["command"], **{name: Path("/") / name for name in ("run", "profile", "data", "scenario", "phase")})
             for row in used:
                 for word in (row["command"], row.get("env", {}).values()):
                     command_arguments(word, **{name: Path("/") / name for name in ("run", "profile", "data", "scenario", "phase", "player", "home")})

@@ -1072,7 +1072,8 @@
                   "not": {
                     "enum": [
                       "main",
-                      "all"
+                      "all",
+                      "server"
                     ]
                   }
                 },
@@ -1104,6 +1105,108 @@
           "seeEachOther": {
             "type": "boolean",
             "default": true
+          },
+          "targets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "target"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "target": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "^[^\\x00]+$"
+                },
+                "by": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_-]{0,31}$"
+                  },
+                  "minItems": 1,
+                  "uniqueItems": true
+                },
+                "owners": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_-]{0,31}$"
+                  },
+                  "uniqueItems": true
+                }
+              }
+            },
+            "minItems": 1
+          },
+          "comeBack": {
+            "type": "object",
+            "required": [
+              "players"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "players": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_-]{0,31}$"
+                },
+                "minItems": 1,
+                "uniqueItems": true
+              },
+              "withinSeconds": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "default": 30
+              },
+              "keep": {
+                "type": "object",
+                "minProperties": 1,
+                "propertyNames": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "^[^\\x00]+$"
+                },
+                "additionalProperties": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "stillSeen": {
+                "type": "boolean"
+              },
+              "settleSeconds": {
+                "type": "number",
+                "minimum": 0,
+                "default": 2
+              }
+            }
+          },
+          "referee": {
+            "type": "object",
+            "required": [
+              "command"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "command": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "^[^\\x00]+$"
+                },
+                "minItems": 1
+              },
+              "timeoutSeconds": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "default": 60
+              }
+            }
           },
           "snapshot": {
             "type": "object",

@@ -5,6 +5,10 @@
 //   {"at":…,"kind":"here","as":"Mia"}         it is in the game, under this name
 //   {"at":…,"kind":"sees","names":["Ben"]}    everybody it sees now, written again whenever that changes
 //   {"at":…,"kind":"did","name":"waved"}      something the others may wait for
+//   {"at":…,"kind":"hit","target":"stone"}    it did its part on something they do together
+//   {"at":…,"kind":"fell","target":"stone","owners":["Ben"]}   it was shown that this is done, and whose it is
+//   {"at":…,"kind":"state","values":{"x":1}}  how it stands, before "away" and after "back"
+//   {"at":…,"kind":"away"}, {"at":…,"kind":"back"}             it lost its connection, and has it again
 //   {"at":…,"kind":"left"}                    it has finished and goes
 // A step waits with "waitPlayer" and tells with "tell". Only grea judges who saw whom.
 using System;
@@ -65,7 +69,37 @@ namespace GreaDevelopment.Steps
         /// <summary>For the project's test code: tell the other players that something was done.</summary>
         public static void Tell(string name) => WriteOwn("did", "name", name);
 
-        static void WriteOwn(string kind, string key = null, object value = null)
+        /// <summary>For the project's test code: this player did its part on a target they work on together. A target's
+        /// name stands for one of them, so a second one of its kind needs another name.</summary>
+        public static void Hit(string target) => WriteOwn("hit", "target", target);
+
+        /// <summary>For the project's test code: the game has shown that a target is done and to whom it belongs. Take the
+        /// names from what is shown; nobody is an answer too.</summary>
+        public static void Fell(string target, params string[] owners) =>
+            WriteOwn("fell", "target", target, "owners", owners.Cast<object>().ToList());
+
+        /// <summary>For the project's test code: the connection is lost.</summary>
+        public static void Away()
+        {
+            WriteState();
+            WriteOwn("away");
+        }
+
+        /// <summary>For the project's test code: the connection is there again and the game shows this player's own state.</summary>
+        public static void Back()
+        {
+            WriteOwn("back");
+            WriteState();
+        }
+
+        static void WriteState()
+        {
+            var state = extensions.Select(extension => extension.PlayerState()).FirstOrDefault(values => values != null);
+            if (state != null)
+                WriteOwn("state", "values", state.ToDictionary(pair => pair.Key, pair => (object)pair.Value));
+        }
+
+        static void WriteOwn(string kind, params object[] fields)
         {
             var folder = PlayersFolder;
             if (string.IsNullOrEmpty(folder))
@@ -76,8 +110,8 @@ namespace GreaDevelopment.Steps
                 ownFile = new StreamWriter(System.IO.Path.Combine(folder, MainPlayer + ".jsonl"), true, new UTF8Encoding(false)) { AutoFlush = true, NewLine = "\n" };
             }
             var row = new Dictionary<string, object> { ["at"] = Math.Round((DateTime.UtcNow - DateTime.UnixEpoch).TotalSeconds, 3), ["kind"] = kind };
-            if (key != null)
-                row[key] = value;
+            for (int at = 0; at < fields.Length; at += 2)
+                row[(string)fields[at]] = fields[at + 1];
             ownFile.WriteLine(GreaStepJson.Write(row));
         }
 
@@ -99,7 +133,7 @@ namespace GreaDevelopment.Steps
                 ownSight = sight;
             }
             foreach (var file in Directory.Exists(PlayersFolder) ? Directory.GetFiles(PlayersFolder, "*.jsonl") : Array.Empty<string>())
-                if (System.IO.Path.GetFileNameWithoutExtension(file) is var id && id != MainPlayer)
+                if (System.IO.Path.GetFileNameWithoutExtension(file) is var id && id != MainPlayer && id != "server")
                     Read(FellowOf(id), file);
         }
 
@@ -147,10 +181,19 @@ namespace GreaDevelopment.Steps
                     fellow.Last = "it came";
                     break;
                 case "did":
-                    var name = Str(row, "name") ?? "";
-                    fellow.Done.TryGetValue(name, out var times);
-                    fellow.Done[name] = times + 1;
-                    fellow.Last = "it did " + name;
+                    Count(fellow, Str(row, "name") ?? "");
+                    break;
+                case "hit": // a step waits for these as "hit stone", "fell stone", "away" and "back"
+                    Count(fellow, "hit " + Str(row, "target"));
+                    break;
+                case "fell":
+                    Count(fellow, "fell " + Str(row, "target"));
+                    break;
+                case "away":
+                    Count(fellow, "away");
+                    break;
+                case "back":
+                    Count(fellow, "back");
                     break;
                 case "sees":
                     fellow.Seen = new HashSet<string>(Strings(row, "names") ?? Array.Empty<string>());
@@ -165,6 +208,13 @@ namespace GreaDevelopment.Steps
                     fellow.Last = $"its program ended with code {Num(row, "code", 0f)}";
                     break;
             }
+        }
+
+        static void Count(Fellow fellow, string deed)
+        {
+            fellow.Done.TryGetValue(deed, out var times);
+            fellow.Done[deed] = times + 1;
+            fellow.Last = "it did " + deed;
         }
 
         /// <summary>Why the other players are not there yet, or null. isLost: they never will be.</summary>
