@@ -109,7 +109,7 @@ def example_commands():
 def test_the_programs_of_the_sample_have_the_documented_options(command):
     name, *words = shlex.split(command)
     source = (ROOT / name).read_text(encoding='utf-8')
-    declared = {found: rest for found, rest in re.findall(r"add_argument\('(--[a-z-]+)'(.*)", source)}
+    declared = {found: rest for found, rest in re.findall(r"""add_argument\(['"](--[a-z-]+)['"](.*)""", source)}
     assert {word for word in words if word.startswith('--')} <= set(declared)
     if '--only' in words:
         sections = re.search(r'^SECTIONS = \((.*)\)', source, re.M)[1]
@@ -124,7 +124,7 @@ def test_the_user_guide_uses_places_that_exist_or_that_it_made_before():
     commands = [line.strip() for name in names for _, body in BLOCK.findall((ROOT / name).read_text(encoding='utf-8')) for line in body.splitlines()]
     for command in commands:
         made |= {found.rstrip('/') for found in re.findall(r'--(?:output|out|store|native-out|log) (outputs/[\w./-]+)', command)}
-        made |= {command.split()[-1]} if command.startswith('cp ') or 'unpack-wxapkg' in command else set()
+        made |= {command.split()[-1]} if command.startswith(('cp ', 'git clone ')) or 'unpack-wxapkg' in command else set()
     used = {word for command in commands if not command.startswith('#') for word in re.findall(r'(?<![\w/])(?:outputs|examples)/[\w./-]+', command)}
     assert [word for word in used if word.startswith('examples/') and not (ROOT / word).exists()] == []
     assert sorted(word for word in used if word.startswith('outputs/') and not any(word == one or word.startswith(one + '/') for one in made)) == []

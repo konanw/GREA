@@ -938,10 +938,10 @@ git clone https://github.com/wechat-miniprogram/minigame-tuanjie-transform-sdk.g
 git -C outputs/weixin-sdk checkout 71c054b05ccde920898277fe9c8e8c2c5a3b8055
 ```
 
-Then put the AppID of your mini-game into the environment variable `GREA_WEIXIN_APPID` and run:
+Then put the AppID of your mini-game into the environment variable `GREA_WEIXIN_APPID` and export, here with the sample project made above for the web version:
 
 ```sh
-uv run grea build weixin-export --project outputs/firefly-ferry --sdk outputs/weixin-sdk --output outputs/ferry-weixin
+uv run grea build weixin-export --project outputs/ferry-single --sdk outputs/weixin-sdk --output outputs/ferry-weixin
 ```
 
 - Open `outputs/ferry-weixin/minigame` in the WeChat DevTools. The command signs in nowhere, uploads nothing and makes no preview code.
