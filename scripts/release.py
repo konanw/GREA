@@ -102,7 +102,7 @@ def prepare(tag, out, require_tag=False):
     (out/'release-notes.md').write_text(
         f'GREA {tag}\n\n'+('预发行版本。' if prerelease else '正式版本。')+
         f'版本 `{package}`，源码提交 `{sha}`。\n\n'+
-        changes+'\n\n通用插件提供六个技能和 Python 入口。解压后使用 uv 运行 launch.py install，'
+        changes+'\n\n通用插件提供七个技能和 Python 入口。解压后使用 uv 运行 launch.py install，'
         '并在该目录中通过 codex plugin marketplace add . 和 codex plugin add grea@grea-local 注册插件。'
         '原生验证范围见随包报告。\n', encoding='utf-8')
     return manifest

@@ -21,6 +21,7 @@ description: 测试验收。为游戏工程制定验收范围，编写和运行�
 | 不开画面批量模拟战斗，问某个养成状态下某关的通关率，找难度突变，重放打输的战斗 | 本技能，[战斗批量模拟与重放](references/战斗批量模拟与重放.md)（`qa battle-simulate`、`qa battle-replay`） |
 | 应用内虚拟指针、后台或锁屏后继续验收、批处理 Editor 场景 | 本技能，[Player 自动化验收与虚拟输入](references/Player自动化验收与虚拟输入.md) |
 | 后台 Player 竖屏视口、界面冒烟与全窗口冒烟 | 本技能，[后台 Player 竖屏视口](references/后台Player竖屏视口.md)、[后台 Player 界面冒烟](references/后台Player界面冒烟.md)、[Unity 全窗口冒烟](references/Unity全窗口冒烟.md) |
+| 二次开发的验收标准，先列“玩家不碰会发生什么”给用户看 | [grea-remake 第 7 步](../grea-remake/references/二次开发九步.md#7-验收) |
 | 发现缺陷后修复代码、资源或配置 | [grea-develop](../grea-develop/SKILL.md)，修完回到本技能复验 |
 | 构建候选、目标 Player 验收的制品身份、封装与发布 | [grea-release](../grea-release/SKILL.md) |
 
