@@ -44,6 +44,8 @@ from grea.contracts.merge_check import documents as merge_check_documents
 outputs.update(merge_check_documents())
 from grea.contracts.merge_gate import documents as merge_gate_documents
 outputs.update(merge_gate_documents())
+from grea.contracts.acceptance import documents as acceptance_documents
+outputs.update(acceptance_documents())
 from grea.contracts.side_by_side import documents as side_by_side_documents
 outputs.update(side_by_side_documents())
 from grea.contracts.qa_report import documents as qa_report_documents

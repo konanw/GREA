@@ -562,6 +562,52 @@ It merges the commit from `--from`, runs all checks at the same time, and moves 
 
 The commands in the configuration are run as they are. Read that file before you merge somebody else's branch.
 
+## Run everything from the merge to the acceptance
+
+Merging, packing tables, building, unit tests and acceptance started one by one need somebody to watch. Write the steps into a list and run them with one command. Try it first with the example of this repository. It makes a small market stall game, a working tree used only for merging, and a colleague's copy. A Python script stands in for the game, so it needs no Unity, but macOS or Linux:
+
+```sh
+uv run python examples/acceptance-chain/create.py --output outputs/stall
+```
+
+It ends by printing the commit of the colleague, which goes into `--take`:
+
+```sh
+uv run grea workflow acceptance --project outputs/stall/merge --config outputs/stall/merge/acceptance.json --from outputs/stall/colleague --take 1a2b3c4 --message "Sell fans" --output outputs/stall-run
+```
+
+At the end it lists only what did not pass, with the commit and the package it was for. The same is in `report.md` in the output directory. Make the example again with `--break` to see it with one broken segment.
+
+The format of the list is [`acceptance-chain.schema.json`](../../schemas/acceptance-chain.schema.json); the example uses [`acceptance.json`](../../examples/acceptance-chain/Game/acceptance.json):
+
+```json
+{
+  "contract": "grea-acceptance-chain/1",
+  "generated": ["Content/*"],
+  "steps": [
+    {"id": "merge", "mergeGate": "gate.json", "advance": true},
+    {"id": "content", "command": ["python3", "Tools/pack_content.py"], "mustSay": ["^packed \\d+"]},
+    {"id": "package", "command": ["python3", "Tools/build.py"], "mustSay": ["^BUILD Succeeded"], "product": "Build/Stall.app"},
+    {"id": "unit", "command": ["python3", "Tools/unit_tests.py"], "results": {"junit": "Logs/tests.xml"}, "onFailure": "go-on"},
+    {"id": "accept", "suite": "QA/suite.json"}
+  ]
+}
+```
+
+- **Three kinds of steps**: `mergeGate` is the merge gate of the previous section, `command` is a command of the project, and `suite` is a manifest of `qa progression-suite`, which tests the package that an earlier `product` named.
+- **Single results**: `results` reads an NUnit or JUnit file, or finds every segment in the output of the command with regular expressions. No test at all, a result file from before, or a named segment without a result count as failed.
+- **After a failure**: a failed command stops the run, and the later steps are listed as not run. `"onFailure": "go-on"` lets them run all the same, which is the default for a suite.
+- **The working tree stays clean**: name the files that steps rewrite in `generated`. The next run first sets them back to the commit and keeps what they held in its output directory. A step that changes any other file has failed.
+- **Only some segments**: `--segment accept=kite`, repeatable; the step can be left out when only one step has segments. For a command, put `{segments}` into `command`.
+
+A run often takes hours: add `--detach` to run it in the background, watch it with `run-status` and end it with `run-stop`. After it was killed or stopped, or after a fix, continue it:
+
+```sh
+uv run grea workflow run-resume --run outputs/stall-run
+```
+
+While the commit and the package are the same, finished steps and passed segments are not repeated. After a new commit everything runs again, because one result speaks for one commit only. Only one run at a time works in a tree; a later one waits for it.
+
 ## Put a reference and your version side by side
 
 When something looks wrong and nobody can say why, look at both at once. Pictures stand left and right:

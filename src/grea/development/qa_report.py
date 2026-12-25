@@ -326,6 +326,8 @@ def report(inputs, out, inventory_path=None, previous_path=None, conclusions_pat
         contract = document.get("contract") if isinstance(document, dict) else None
         if contract not in _READERS:
             fail("QA_REPORT_INPUT", str(path), f"Unsupported result contract {contract!r}; expected one of {', '.join(sorted(_READERS))}")
+        if document.get("status") == "unfinished":  # Its cases say nothing about those that were still to come.
+            fail("QA_REPORT_INPUT", str(path), "The suite was ended before it finished; continue it with --baseline")
         kind, reader = _READERS[contract]
         found = reader(path, document, cover)
         source = len(sources)

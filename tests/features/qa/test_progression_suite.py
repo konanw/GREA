@@ -1217,3 +1217,38 @@ def test_the_step_that_stopped_a_scenario_is_the_reason(suite):
     row = execute()["shop"]
     assert [item["text"] for item in row["blockingLines"]] == [line, names]
     assert row["classification"]["signature"]["text"].endswith("detail=root absent")  # What else was on screen is no part of the fingerprint.
+
+
+@requires_posix_processes
+def test_what_a_killed_suite_had_finished_serves_as_a_baseline(suite, tmp_path, monkeypatch):
+    from grea.development import qa_report
+    from grea.kernel.errors import DevelopmentError
+
+    manifest, scene, case, execute, events, _ = suite
+    manifest["runner"]["workers"] = {"max": 1}
+    boot = case("boot", role="bootstrap")
+    boot["scenario"] = scene("boot", bootstrap=True)
+    case("one")
+    case("two")
+    original, seen = qa_progression._record, []
+
+    def record(*arguments):
+        original(*arguments)
+        seen.append(len(arguments[-1]))
+        if len(seen) == 2:
+            raise RuntimeError("killed")
+
+    monkeypatch.setattr(qa_progression, "_record", record)
+    with pytest.raises(RuntimeError):
+        execute("first")
+    folder = tmp_path.resolve() / "first"
+    assert not (folder / "results.json").exists()
+    left = json.loads((folder / qa_progression.UNFINISHED).read_text())
+    assert left["status"] == "unfinished" and [row["id"] for row in left["cases"]] == ["boot", "one"]
+    with pytest.raises(DevelopmentError, match="ended before it finished"):
+        qa_report.report([folder / qa_progression.UNFINISHED], tmp_path / "report")
+    monkeypatch.setattr(qa_progression, "_record", original)
+    rows = execute("second", baseline=folder / qa_progression.UNFINISHED)
+    assert {ident: (row["status"], row["source"]["kind"]) for ident, row in rows.items()} == dict(
+        boot=("passed", "baseline"), one=("passed", "baseline"), two=("passed", "executed"))
+    assert not (tmp_path.resolve() / "second" / qa_progression.UNFINISHED).exists()

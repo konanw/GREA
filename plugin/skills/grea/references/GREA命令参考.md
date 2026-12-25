@@ -62,7 +62,6 @@
 | 配置和代码 | `grea config reference-audit` | 找出没有定义的文本编号、错误码和其他编号 |
 | 配置和代码 | `grea code rewrite-plan` | 计划一次工程代码重写 |
 | 配置和代码 | `grea code rewrite-run` | 运行代码重写任务，可中断后继续 |
-| 配置和代码 | `grea code rewrite-status` | 查看代码重写进度 |
 | 游戏服务端 | `grea server server-go-project` | 新建 Go 游戏服务端 |
 | 游戏服务端 | `grea server framework-sync` | 更新项目里的服务端框架副本 |
 | 游戏服务端 | `grea server framework-check` | 确认框架副本没有被改动 |
@@ -71,6 +70,7 @@
 | 游戏服务端 | `grea server local-bundle` | 生成随客户端发布的本地服务 |
 | 游戏服务端 | `grea server stack` | 生成开发用的部署包 |
 | 测试和验收 | `grea workflow to-player` | 一条命令把 Unity 工程构建成可后台测试的 macOS 包，并检查能否启动 |
+| 测试和验收 | `grea workflow acceptance` | 按清单从合并跑到验收，断了能接着跑，只列没过的 |
 | 测试和验收 | `grea qa steps-check` | 检查测试步骤写得对不对 |
 | 测试和验收 | `grea qa steps-stage` | 生成在游戏内执行测试步骤的组件 |
 | 测试和验收 | `grea qa viewport-stage` | 生成后台测试需要的视口组件 |
@@ -123,6 +123,8 @@
 
 | 动作 | 必需参数 | 可选参数 |
 |---|---|---|
+| `acceptance` | `--project` `--config` `--output` | `--take` `--from` `--message` `--segment…` `--detach` `--dry-run` |
+| `acceptance-step` | `--project` `--config` `--step` `--output` | `--segment…` `--product` |
 | `analyze` | `--source` `--output` | `--evidence` `--remote…` `--recording…` `--project` `--convert` `--crop` `--exclude…` `--editor-path` `--screens…` `--configs` `--judgments` `--detach` `--dry-run` |
 | `case-status` | `--case-dir` | `--revision-id` `--max-hash-bytes` |
 | `init-case` | `--project-dir` `--source` `--mode` | `--required-dimensions…` `--source-engine` `--engine-version` `--source-format` `--target-platform` `--acceptance-profile` `--target-engine` `--backend` `--lifecycle-stage` `--work-mode` `--delivery-level` `--change-contract` |
@@ -133,6 +135,41 @@
 | `start-case-revision` | `--case-dir` `--candidate-root` `--candidate-files…` `--platform` `--qa-profile` | `--build-manifest` `--build-id` `--source` `--mode` `--required-dimensions-override…` `--lifecycle-stage` `--work-mode` `--delivery-level` `--change-contract` |
 | `to-player` | `--project` `--output` | `--scene…` `--prepare-method…` `--define…` `--viewport` `--suite` `--starter` `--editor-path` `--detach` `--dry-run` |
 | `to-project` | `--source` `--output` | `--remote…` `--source-profile` `--editor-path` `--stop-after` `--detach` `--dry-run` |
+
+### `workflow acceptance`
+
+Merge, build, test and accept a project in one run by its own list of steps, continue after an interruption, and name only what did not pass.
+
+**条件**
+
+- The steps are commands written in --config and run with your rights. Review the file first.
+- Only one run at a time works in a tree; a second one waits until the first has ended.
+- Exit code 0: everything passed. 1: every step ran, but something did not pass. 2: a step failed and the later ones did not run. 3: a person has to settle something first, for example a merge conflict.
+
+**副作用**
+
+- Runs the steps in the tree. Files listed as generated are first set back to the commit; what they held is kept in the output directory. A mergeGate step may merge and move one local branch. Nothing is pushed.
+
+**下一步**
+
+- Read report.md: it lists only what did not pass, with the commit and the package it was for.
+- After an interruption or a fix run grea workflow run-resume. Finished steps and passed segments are kept as long as the commit and the package are the same.
+
+### `workflow acceptance-step`
+
+Run one command step of an acceptance chain and read the result of its single tests.
+
+**条件**
+
+- Exit code 0: the command and all its tests passed. 2: something failed, a selected segment has no result, or no test ran.
+
+**副作用**
+
+- Runs one command of the project in the tree, with your rights.
+
+**下一步**
+
+- Use it to try a step while writing the settings; grea workflow acceptance runs all of them.
 
 ### `workflow analyze`
 

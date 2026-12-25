@@ -28,6 +28,7 @@ from .qa_progression_triage import CLASSES, FAILING, classify, match, rules, sig
 
 STAMP = re.compile(r"^GREA-STEPS \S+ ")
 STATUSES = ("passed", "failed", "blocked", "timeout", "error")
+UNFINISHED = "unfinished.json"  # what a suite that was killed leaves behind; --baseline takes it like a results.json
 
 
 def _manifest(path):
@@ -260,7 +261,16 @@ def _cancellation():
             signal.signal(sig, handler)
 
 
-def _execute(config, executable, output, cases, dependencies, order, profiles, selected, results, cancel):
+def _record(output, manifest_path, cases, dependencies, results):
+    """Save the cases finished so far, so that ending the suite in the middle does not lose them."""
+    rows = [{"id": ident, "profile": cases[ident]["profile"], "dependency": dependencies[ident],
+             "source": {"kind": "executed" if row["runDir"] else "unrun"}, **row} for ident, row in results.items()]
+    pending = output / ".unfinished.tmp"
+    write_json(pending, dict(schemaVersion=1, contract=RESULT_CONTRACT, manifest=str(manifest_path), status="unfinished", cases=rows))
+    pending.replace(output / UNFINISHED)
+
+
+def _execute(config, executable, output, cases, dependencies, order, profiles, selected, results, cancel, record=lambda: None):
     slots = PlayerSlots(config.get("workers", {}))
     pending = {ident: index for index, ident in enumerate(order, 1) if ident in selected}
     active = {}
@@ -330,6 +340,8 @@ def _execute(config, executable, output, cases, dependencies, order, profiles, s
                     ident, fd = active.pop(future)
                     os.close(fd)
                     results[ident] = future.result()
+                if done:
+                    record()
             elif pending:
                 cancel.wait(0.2)
     except BaseException:
@@ -341,7 +353,7 @@ def _execute(config, executable, output, cases, dependencies, order, profiles, s
             os.close(fd)
 
 
-def _rerun(config, executable, output, cases, dependencies, order, profiles, executed, results, compiled, cancel):
+def _rerun(config, executable, output, cases, dependencies, order, profiles, executed, results, compiled, cancel, record):
     """Run failed cases again after the first pass; every replaced attempt stays in the row's "reruns"."""
     policy = config.get("rerun", {})
     limited = {**config, "workers": {**config.get("workers", {}), "max": policy.get("workers", 1)}}
@@ -359,7 +371,7 @@ def _rerun(config, executable, output, cases, dependencies, order, profiles, exe
             if ident in executed and results[ident]["status"] == "blocked" and dependencies[ident] in again:
                 again.add(ident)
         replaced = {ident: results.pop(ident) for ident in again}
-        _execute(limited, executable, output / f"rerun-{index}", cases, dependencies, order, profiles, again, results, cancel)
+        _execute(limited, executable, output / f"rerun-{index}", cases, dependencies, order, profiles, again, results, cancel, record)
         for ident, row in replaced.items():
             # A case blocked by its seed never ran, so it is no failed attempt of its own.
             earlier = row.get("reruns", []) + ([] if row["status"] == "blocked" else [summary(row)])
@@ -386,7 +398,7 @@ def _clock_probe(config, executable, output, cases, dependencies, order, profile
         results[ident]["clockProbe"] = {**summary(row), "clockStart": row.get("clockStart")}
 
 
-def _first_failure(row):
+def first_failure(row):
     """The failure in words for a reader: the lines that name it, without the marks every log line carries."""
     said = [STAMP.sub("", line["text"]) for line in (row.get("blockingLines") or ())[:2]]
     return " / ".join(said or [(signature(row) or {}).get("text") or row.get("diagnostic") or ""])[:400]
@@ -446,7 +458,7 @@ def _report(output, manifest_path, base, cases, dependencies, results, previous=
         for row in attention:
             found = row["classification"]
             first = (row.get("reruns") or [row])[0]
-            text = _first_failure(first).replace("|", "\\|")
+            text = first_failure(first).replace("|", "\\|")
             name = found["class"] + (f" ({found['rule']})" if found.get("rule") else "")
             lines.append(f"| `{row['id']}` | {name} | {found.get('reason') or '—'} | {text} |")
         lines += ["", "Look into each one, then record what it was: `grea qa conclude --results <this folder> --case <id> "
@@ -553,12 +565,16 @@ def run(manifest, output, *, only=None, tags=None, baseline=None, foreground=Fal
         copies = qa_captures.plan(list(cases.values()), root / "scenarios", root / "captures", photos, selected)
         cases = {case["id"]: case for case in copies}
     if selected:
+        def record():
+            _record(root, manifest_path, cases, dependencies, results)
+
         with _cancellation() as cancel:
-            _execute(config, executable, root, cases, dependencies, order, profiles, selected, results, cancel)
-            _rerun(config, executable, root, cases, dependencies, order, profiles, selected, results, compiled, cancel)
+            _execute(config, executable, root, cases, dependencies, order, profiles, selected, results, cancel, record)
+            _rerun(config, executable, root, cases, dependencies, order, profiles, selected, results, compiled, cancel, record)
             _clock_probe(config, executable, root, cases, dependencies, order, profiles, selected, results, compiled, cancel)
     outcome = _report(root, manifest_path, baseline_path, cases, dependencies, results, previous, compiled,
                       audited=config.get("textAudit") is not None, driven="driver" in config)
+    (root / UNFINISHED).unlink(missing_ok=True)
     if photos and selected:
         outcome["captures"] = qa_captures.index(root, [{"id": ident, **results[ident]} for ident in cases if ident in selected], photos)
     return outcome
