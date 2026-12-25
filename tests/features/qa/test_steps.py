@@ -151,7 +151,7 @@ def test_stage_writes_the_runtime_overlay_and_receipt(tmp_path):
     staged = tmp_path / "overlay/Assets/Tools/QA/GreaStepRunner.cs"
     assert staged.read_bytes() == RUNTIME.read_bytes()
     assert (tmp_path / "overlay/Assets/Tools/QA/GreaStepAutoplay.cs").read_bytes() == AUTOPLAY.read_bytes()
-    assert [row["replaces"] for row in receipt["files"]] == [None, None]
+    assert [row["replaces"] for row in receipt["files"]] == [None] * len(qa_steps.RUNTIMES)
     assert json.loads((tmp_path / "overlay/apply.json").read_text())["activation"]["scenario"] == "GREA_STEPS_SCENARIO"
 
 
@@ -247,3 +247,24 @@ def test_autoplay_runtime_declares_its_exit_codes_and_result():
 def test_a_folder_without_scenarios_is_not_a_passed_check(tmp_path):
     report = qa_steps.check([tmp_path])
     assert (report["status"], report["files"]) == ("not_checked", 0)
+
+
+def test_long_pauses_are_listed_but_allowed(tmp_path):
+    write(tmp_path / "a.json", {"id": "s", "cases": [{"id": "one", "steps": [{"root": "r", "wait": 1}, {"root": "r", "wait": 20}]}]})
+    write(tmp_path / "b.json", scenario(root="r", visible=["Done"], assertSeconds=60))
+    report = qa_steps.check([tmp_path])
+    assert report["status"] == "passed"
+    assert [(Path(row["file"]).name, row["path"], row["seconds"]) for row in report["fixedWaits"]] == [("a.json", "$.cases[0].steps[1]", 20)]
+
+
+def test_a_test_copy_gets_the_runner_only_when_it_has_none(tmp_path):
+    copy = unity(tmp_path)
+    write(copy / "Packages/manifest.json", {"dependencies": {"com.unity.modules.ui": "1.0.0"}})
+    assert qa_steps.install(copy) == "no-ugui" and not (copy / "Assets/GreaSteps").exists()
+    write(copy / "Packages/manifest.json", {"dependencies": {"com.unity.ugui": "2.6.0"}})
+    assert qa_steps.install(copy) == "added"
+    assert {path.name for path in (copy / "Assets/GreaSteps").iterdir()} == {*qa_steps.RUNTIMES, "GreaSteps.asmdef"}
+    assert qa_steps.install(copy) == "own"
+    write(copy / "Assets/GreaSteps/GreaStepRunner.cs", "// the project's own version\n")
+    assert qa_steps.install(copy) == "old"
+    assert (copy / "Assets/GreaSteps/GreaStepRunner.cs").read_text().startswith("// the project's")

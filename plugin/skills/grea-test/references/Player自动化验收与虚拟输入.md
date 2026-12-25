@@ -46,6 +46,7 @@ Player 侧探针由 `GreaDevelopmentPlayProbe.cs` 改编而来时，须与 `play
 Player 内的场景执行用 GREA 通用的[游戏内步骤执行器](游戏内步骤执行器.md)（`runner.player.scenarioEnv` 填 `GREA_STEPS_SCENARIO`），项目只写业务扩展；已有自写驱动的项目也可沿用自己的环境变量。用 `grea qa progression-suite --manifest <suite.json> --out <新目录>` 运行。采用 [套件清单 schema](../assets/qa-progression-suite.schema.json)，固定 `schemaVersion: 1` 和 `contract: "grea-qa-progression-suite/1"`。准备 `LSBackgroundOnly=true` 的专用 `.app`、本地服务器和 profile。用户要在前台观看时加 `--foreground`，使用去掉 `LSBackgroundOnly` 的同一 Player 副本，运行器不加 `-batchmode`，视口画面按比例显示在窗口内，`--workers <N>` 限制同时打开的窗口数。场景、profile、应用及现成种子用绝对路径，或相对清单所在文件夹的路径。服务器命令为参数数组，可在参数中引用 `{profile}`、`{data}`、`{run}` 和 `{scenario}`。
 
 - `runner.server` 等待服务器日志中以 `readyPrefix` 开头的完整行，将行尾 JSON 写入 Player 的 `readyEnv`。省略前缀时，从 `readyEnv` 去掉末尾 `_JSON` 再加一个空格。就绪时间默认 30 秒。
+- **只测这次启动的服务器。** 就绪行里的本机地址，监听进程必须属于套件刚启动的进程组。端口被别的进程占用、或同时被别的进程监听时，用例记为 `error`，不启动 Player。服务器自己报告端口被占而退出时，原因也会写明。默认看就绪 JSON 顶层的 `url`、`tcpAddress`、`address`、`addr`、`listen`、`endpoint`、`port`；地址在别处，或其中有不归本服务器的地址时，用 `runner.server.addressPaths` 指明，例如 `["game.ws"]`，指明的每一处都必须核对通过。没有地址可核对时用例照常运行，结果的 `serverNotConfirmed` 和 `summary.md` 会写明没有确认。最省事的做法是让服务器监听端口 0，由系统分配，再把实际地址写进就绪行。
 - `runner.player.scenarioEnv` 接收场景绝对路径，`runner.env` 覆盖继承的环境，用例级 `env` 再覆盖 `runner.env`（主场景与冷读共用），用于多账号等身份切换。Player 的 `CFFIXED_USER_HOME` 指向本次私有目录。默认使用批处理、Metal 和 750 × 1334，`args` 可指定项目参数。自定义 `-logFile` 时绑定 `{run}/player.log`。Player 超时默认 180 秒，个别长流程用例（如整局战斗）用用例级 `timeoutSeconds` 放宽，主场景与冷读共用，不改全局快速失败。用 `failFastPatterns` 声明项目记录的终止行子串，匹配后立即失败。用 `diagnosticPatterns` 声明项目驱动的失败原因行子串，失败用例的阻塞行优先取日志中最早匹配的 8 行，未匹配时回退到通用错误关键字和日志尾部。服务器提前退出也会立即结束本场景。默认只尝试一次，`runner.retries: 1` 增加一次从原种子开始的尝试。
 - 没有服务端的单机游戏：`runner` 里不写 `server`、`gateway`、`snapshot` 和 `clock`，改写 `save`，例如 `{"file": "Library/Application Support/<应用标识>/save/player/save.v1", "format": "grea-save"}`。`file` 相对 Player 的用户目录，`format` 为 `json`（默认，整个文件是一个 JSON）或 `grea-save`（框架 `FileSaveStore` 写的文件）。此时 `server-data` 就是 Player 的用户目录，种子复制、`ledger` 和冷读的用法不变，`ledger` 直接读存档里的字段；`expect`、用例级 `snapshot` 和 `role: bootstrap` 不可用。`profiles` 仍要写，填任意一个已有目录。
 - `runner.gateway` 是相对单次运行目录的 JSONL 路径。`expect` 的 `cmd`、`ret` 匹配 `event=result`，每条匹配结果至少有一个同消息号的 `event=send`。`count` 指定该组合的精确结果次数，省略时至少一次。
@@ -67,9 +68,31 @@ Player 内的场景执行用 GREA 通用的[游戏内步骤执行器](游戏内�
   - `environment`、`known`、`clock`：由 `runner.failureRules` 声明，每条含 `id`、`class`、对诊断与阻塞行匹配的正则 `pattern`，可用 `cases` 通配符限定用例，`reason` 写明依据；规则优先于基线，`known` 不重跑。只为已查清原因的失败写规则，不用来掩盖未知失败。
   失败指纹 `signature` 去掉时间、路径、标识和数字后取状态加首要失败行，用来判断两次失败是否同一原因。`summary.md` 的 Needs attention 一节按类列出全部未通过和偶发用例。
 - 主机共享名额默认上限 6。首个名额固定可用，其余在 1 分钟负载低于核心数的 60% 且空闲内存至少 40% 时开放。用 `runner.workers` 调整。每个用例的写入、冷读及显式重试占同一个名额。
+- 结果的 `reached` 写明 `selected`、`executed`、`passed` 和沿用基线的 `reused`；`executed` 只算真正启动过 Player 的。点了名却没有执行的用例算失败，`summary.md` 单独列出。`--only` 点名的用例被 `--tag` 排除、标签写错没有用例使用时，命令直接拒绝，一条都不跑。
 - `--only <id...>` 按 ID 筛选。`--tag <tag>` 可重复，同组标签取并集，与 ID 筛选取交集。单独提供 `--baseline <results.json>` 时重跑上次未通过和新增用例。配合筛选时重跑匹配用例。执行所需的上游优先沿用基线的成功存档，缺失时补跑。其余已有结果保留 `source` 与原始证据路径。
 
 `results.json` 记录状态、耗时、核对明细、失败日志和基线来源，`summary.md` 汇总结果。按 `runDir` 查单次日志和 `before.json`、`after.json`。快照不可读时保存 `null` 和对应诊断，未生成的网关轨迹保存为空文件并标记 `gatewayPresent: false`。上游失败的用例记为 `blocked`。用例没有写 `expect`、`ledger`、`cold`，不是 bootstrap，套件也没有主机驱动时，通过只说明 Player 正常退出：这类用例仍记为 `passed`，但带 `noAssertions: true`，`results.json` 的 `noAssertions` 和 `summary.md` 列出它们，回执给出数量。启动冒烟可以这样写；需要证明业务结果的用例补上核对。场景文件里的步骤断言体现在 Player 退出码中，套件不另计。汇总中有未通过的结果时命令返回非零，包括沿用的结果。保留基线输出目录可供后续增量和证据回查。需要前台采样或画面核对时，沿用本节的目标构建验收约定。
+
+#### 给失败标结论
+
+自动分类说明失败怎样重复，不说明谁错了。查清一条就记一条：
+
+```sh
+grea qa conclude --results ./suite-out --case shop-buy --as false-alarm --reason "窗口动画没放完就点了" --log ./Tools/QA/conclusions.json
+grea qa report --input ./suite-out --conclusions ./Tools/QA/conclusions.json --recent-days 30 --out ./qa-report
+```
+
+| `--as` | 用在 |
+| --- | --- |
+| `defect` | 游戏真的错了 |
+| `false-alarm` | 游戏没错，测试不可靠，例如点早了、机器忙 |
+| `outdated` | 游戏按新要求改过，测试还在核对旧的 |
+
+- **结论由查看过现场的人或代理给出**，工具不推测、不预填。没有查清就先不标。`--reason` 写看到了什么。
+- 重跑后才通过的用例（`flaky`）也失败过一次，同样可以标。被种子挡住的（`blocked`）没有执行过，标它等的那一条。
+- 记录文件只增不改，跟着项目保存；对同一次失败再标一次即为更正，以最后一次为准。
+- 报告按用例列出最近若干天的误报次数、最近一次误报的日期、真问题和标准过时的次数，并列出 `--input` 里还没有结论的失败。误报多的用例先修测试，不要放宽标准。
+- 结论不改变通过与否：标成误报的失败仍是失败，修好测试再跑。
 
 #### 玩家不该看到的文字
 

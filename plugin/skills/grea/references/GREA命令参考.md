@@ -76,7 +76,7 @@
 | 测试和验收 | `grea qa player-run` | 启动构建好的游戏做冒烟测试 |
 | 测试和验收 | `grea qa progression-suite` | 按清单在后台批量运行测试 |
 | 测试和验收 | `grea qa ui-smoke-run` | 逐个打开窗口做冒烟测试 |
-| 测试和验收 | `grea qa report` | 合并测试结果并统计覆盖 |
+| 测试和验收 | `grea qa report` | 合并测试结果并统计覆盖和误报次数 |
 | 测试和验收 | `grea qa text-audit` | 找出显示给玩家的错误文字 |
 | 测试和验收 | `grea qa captures-compare` | 比较两次测试的截图 |
 | 测试和验收 | `grea qa performance-compare` | 比较两次性能测量 |
@@ -131,7 +131,7 @@
 | `run-status` | `--run` | `--wait-seconds` |
 | `run-stop` | `--run` | — |
 | `start-case-revision` | `--case-dir` `--candidate-root` `--candidate-files…` `--platform` `--qa-profile` | `--build-manifest` `--build-id` `--source` `--mode` `--required-dimensions-override…` `--lifecycle-stage` `--work-mode` `--delivery-level` `--change-contract` |
-| `to-player` | `--project` `--output` | `--scene…` `--prepare-method…` `--define…` `--viewport` `--suite` `--editor-path` `--detach` `--dry-run` |
+| `to-player` | `--project` `--output` | `--scene…` `--prepare-method…` `--define…` `--viewport` `--suite` `--starter` `--editor-path` `--detach` `--dry-run` |
 | `to-project` | `--source` `--output` | `--remote…` `--source-profile` `--editor-path` `--stop-after` `--detach` `--dry-run` |
 
 ### `workflow analyze`
@@ -202,6 +202,7 @@ Turn a Unity project into a macOS Player that is tested in the background: copy,
 **条件**
 
 - macOS only. Without --suite only the start of the Player is checked, not the gameplay.
+- The step runner and the viewport runtime are added to the copy when the project has none of its own.
 
 **副作用**
 
@@ -1486,6 +1487,7 @@ Re-check one item after a manual fix and merge it when every check passes.
 | `bind` | `--project` `--build` `--profile` `--expected-owner` `--run` `--output` | `--backend` `--window` |
 | `captures-compare` | `--old` `--new` `--output` | `--per-window` `--limit` `--minimum` |
 | `collect` | `--project` `--build` `--profile` `--expected-owner` | `--run` `--output` |
+| `conclude` | `--results` `--case` `--as` `--reason` `--log` | — |
 | `debug-inspect` | `--session` | — |
 | `debug-screenshot` | `--session` `--input` `--expected` | — |
 | `debug-start` | `--manifest` `--expected` `--output` | `--duration` `--width` `--height` `--observation-spec` `--expected-observation` `--deadline-utc` |
@@ -1503,7 +1505,7 @@ Re-check one item after a manual fix and merge it when every check passes.
 | `player-run` | `--manifest` `--output` `--expected-manifest` | `--duration` `--headless` `--smoke` `--attempts` |
 | `prepare` | `--spec` `--expected-spec` | `--output` |
 | `progression-suite` | `--manifest` `--output` | `--only…` `--tag…` `--baseline` `--foreground` `--workers` `--rerun` `--capture-windows` |
-| `report` | `--input…` `--output` | `--inventory` `--previous` |
+| `report` | `--input…` `--output` | `--inventory` `--previous` `--conclusions` `--recent-days` |
 | `smoke-prepare` | `--manifest` `--expected-manifest` `--output` | — |
 | `smoke-report` | `--manifest` `--expected-manifest` `--output` | — |
 | `steps-check` | `--scenarios…` | `--extension` `--output` |

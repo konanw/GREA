@@ -1,5 +1,7 @@
 from argparse import Namespace
 import json
+import socket
+from pathlib import Path
 import plistlib
 import sys
 
@@ -251,6 +253,19 @@ cases.mkdir()
     options.server_ready_env = "TEST_READY"
     assert run(options)["completed"]
     assert (options.out / "launch-00001/server.log").read_text() == "available\n"
+
+
+@pytest.mark.skipif(not Path("/usr/sbin/lsof").is_file(), reason="needs lsof, as macOS has it")
+def test_windows_are_not_opened_against_a_server_of_somebody_else(tmp_path, monkeypatch):
+    options, binary = fake_options(tmp_path, monkeypatch)
+    script(binary, "raise RuntimeError('should never launch')")
+    with socket.create_server(("127.0.0.1", 0)) as other:
+        server = tmp_path / "server"
+        script(server, f"import sys\nprint('READY {{\"port\": {other.getsockname()[1]}}}', flush=True)\nsys.stdin.read()\n")
+        options.server_bin, options.server_ready_prefix, options.server_ready_env = str(server), "READY ", "TEST_READY"
+        with pytest.raises(DevelopmentError, match="UI_SMOKE_SERVER_FOREIGN"):
+            run(options)
+    assert not list(options.out.glob("attempt-*"))
 
 
 def test_driver_treats_absent_entry_as_generic_open():

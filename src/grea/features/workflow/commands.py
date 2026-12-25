@@ -94,12 +94,16 @@ def flow_commands():
     parser.add_argument("--define", action="append", default=[], metavar="SYMBOL",
                         help="Scripting symbol for this build only, for example the one that enables the project's test assembly; repeatable")
     parser.add_argument("--viewport", default="750x1334", metavar="WIDTHxHEIGHT", help="Screen size the Player is tested at")
-    parser.add_argument("--suite", help="Progression suite manifest for grea qa progression-suite; its runner.app is replaced by the new Player")
+    tests = parser.add_mutually_exclusive_group()
+    tests.add_argument("--suite", help="Progression suite manifest for grea qa progression-suite; its runner.app is replaced by the new Player")
+    tests.add_argument("--starter", action="store_true", help="No suite yet: write a first one from the screen the game starts with to "
+                       "first-suite in the output directory, and run it")
     parser.add_argument("--editor-path", help="Unity Editor executable; default: the installed supported version")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--detach", action="store_true", help=DETACH)
     mode.add_argument("--dry-run", action="store_true", help="Show what was found and the planned commands without writing or starting anything")
-    command_help(parser, conditions=("macOS only. Without --suite only the start of the Player is checked, not the gameplay.",),
+    command_help(parser, conditions=("macOS only. Without --suite only the start of the Player is checked, not the gameplay.",
+                                     "The step runner and the viewport runtime are added to the copy when the project has none of its own.",),
                  effects=("Writes the output directory, starts Unity for a copy of the project and runs the Player in the background. "
                           "The project itself is not changed.",),
                  next_steps=("Look at the startup screenshot named in the receipt and read report.md.",

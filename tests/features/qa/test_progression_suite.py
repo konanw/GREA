@@ -34,6 +34,9 @@ if scene.get("ready") == "never":
 else:
     prefix = os.environ.get("SUITE_PREFIX", "SUITE_READY ")
     payload = {"data": str(data), "profile": str(profile)}
+    payload.update(scene.get("readyMore", {}))
+    if scene.get("portTaken"):
+        sys.exit("listen tcp 127.0.0.1:8080: bind: address already in use")
     clock = os.environ.get("SUITE_CLOCK", "")
     if clock and not scene.get("ignoresClock"):
         payload["clockOffsetSeconds"] = float(clock.removeprefix("offset:").removesuffix("s"))
@@ -1120,3 +1123,68 @@ def test_a_game_without_a_server_is_checked_by_its_save_file(suite):
     manifest["runner"]["gateway"] = "gateway.jsonl"
     with pytest.raises(Exception, match="QA_PROGRESSION_MANIFEST"):
         execute("mixed")
+
+
+@requires_posix_processes
+def test_a_named_case_that_would_not_run_is_refused(suite, tmp_path):
+    _, _, case, execute, _, _ = suite
+    case("shop", tags=["economy"])
+    case("map")
+    for options, message in ((dict(only=["shop", "map"], tags=["economy"]), "none of the selected tags: map"),
+                             (dict(tags=["economy", "ecomony"]), "No selected case has the tag: ecomony"),
+                             (dict(only=["shop", "gone"]), "Unknown case IDs: gone")):
+        with pytest.raises(ValueError, match=message):
+            execute("refused", **options)
+    assert not (tmp_path.resolve() / "refused").exists()
+
+
+@requires_posix_processes
+def test_results_say_how_many_cases_ran(suite, tmp_path):
+    _, scene, case, execute, _, _ = suite
+    case("good", scenario=scene("good", bootstrap=True))
+    case("bad", scenario=scene("bad", bootstrap=True, exit=4))
+    case("after", seed="case:bad")
+    case("no-server", scenario=scene("no-server", ready="exit"))
+    execute("one")
+    result = json.loads((tmp_path.resolve() / "one/results.json").read_text())
+    assert result["status"] == "failed" and result["reached"] == dict(selected=4, executed=2, passed=1, reused=0)
+    text = (tmp_path.resolve() / "one/summary.md").read_text()
+    assert "Selected 4, executed 2, passed 1." in text
+    assert "Selected but never executed, which counts as failed: `after`, `no-server`" in text and "grea qa conclude" in text
+    execute("two", baseline=tmp_path.resolve() / "one/results.json", only=["bad"])
+    assert json.loads((tmp_path.resolve() / "two/results.json").read_text())["reached"] == dict(selected=1, executed=1, passed=0, reused=3)
+
+
+@requires_posix_processes
+@pytest.mark.skipif(not Path("/usr/sbin/lsof").is_file(), reason="needs lsof, as macOS has it")
+def test_the_player_is_never_sent_to_a_server_of_somebody_else(suite, tmp_path):
+    _, scene, case, execute, events, _ = suite
+    other = subprocess.Popen([sys.executable, "-c", "import socket, time; s = socket.create_server(('127.0.0.1', 0)); print(s.getsockname()[1], flush=True); time.sleep(60)"],
+                             stdout=subprocess.PIPE, text=True, start_new_session=True)
+    try:
+        port = int(other.stdout.readline())
+        case("foreign", scenario=scene("foreign", readyMore={"url": f"http://127.0.0.1:{port}"}))
+        case("taken", scenario=scene("taken", portTaken=True))
+        case("unknown")
+        rows = execute()
+    finally:
+        other.kill()
+        other.wait()
+        other.stdout.close()
+    assert rows["foreign"]["status"] == "error" and f"Port {port} is used by another process (PID {other.pid})" in rows["foreign"]["diagnostic"]
+    assert rows["taken"]["status"] == "error" and "its port is in use" in rows["taken"]["diagnostic"]
+    assert {name for name, _, _ in events()} == {"unknown"}  # The other two Players were never started.
+    result = json.loads((tmp_path.resolve() / "output/results.json").read_text())
+    assert rows["unknown"]["status"] == "passed" and result["serverNotConfirmed"] == ["unknown"]
+    assert "Not confirmed that the Player used the server" in (tmp_path.resolve() / "output/summary.md").read_text()
+
+
+@requires_posix_processes
+def test_the_step_that_stopped_a_scenario_is_the_reason(suite):
+    _, scene, case, execute, _, _ = suite
+    line = "GREA-STEPS 2026-01-01T00:00:00Z shop main blocked step=0 root=Shop click=Buy detail=root absent"
+    names = "GREA-STEPS 2026-01-01T00:00:00Z shop main on screen: roots=Canvas buttons=BuyButton"
+    case("shop", scenario=scene("shop", log=[line, names, "memorysetup-allocator-block-count=1", "cleanup failed"], exit=3))
+    row = execute()["shop"]
+    assert [item["text"] for item in row["blockingLines"]] == [line, names]
+    assert row["classification"]["signature"]["text"].endswith("detail=root absent")  # What else was on screen is no part of the fingerprint.

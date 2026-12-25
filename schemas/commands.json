@@ -27894,6 +27894,85 @@
     },
     {
       "module": "qa",
+      "action": "conclude",
+      "usage": "usage: grea qa conclude [-h] --results RESULTS --case ID --as {defect,false-alarm,outdated} --reason REASON --log FILE",
+      "description": "Record what you found out about a failed case: a real defect, a false alarm or an outdated test",
+      "parameters": [
+        {
+          "name": "results",
+          "flags": [
+            "--results"
+          ],
+          "dest": "results",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "results.json of qa progression-suite, or the directory holding it"
+        },
+        {
+          "name": "case",
+          "flags": [
+            "--case"
+          ],
+          "dest": "case",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "The failed case; also one that passed only when it was repeated"
+        },
+        {
+          "name": "as",
+          "flags": [
+            "--as"
+          ],
+          "dest": "conclusion",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "choices": [
+            "defect",
+            "false-alarm",
+            "outdated"
+          ],
+          "default": null,
+          "help": "defect: the game is wrong. false-alarm: the game was right, the test was unreliable. outdated: the game was changed on purpose, the test still expects the old behaviour"
+        },
+        {
+          "name": "reason",
+          "flags": [
+            "--reason"
+          ],
+          "dest": "reason",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "What was found, in one sentence"
+        },
+        {
+          "name": "log",
+          "flags": [
+            "--log"
+          ],
+          "dest": "log",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "The project's conclusions file; created when it does not exist. A later conclusion about the same failure corrects the earlier one"
+        }
+      ],
+      "exclusiveGroups": []
+    },
+    {
+      "module": "qa",
       "action": "debug-inspect",
       "usage": "usage: grea qa debug-inspect [-h] --session SESSION",
       "description": "",
@@ -29013,7 +29092,7 @@
     {
       "module": "qa",
       "action": "report",
-      "usage": "usage: grea qa report [-h] --input INPUT [--inventory INVENTORY] [--previous PREVIOUS] --output OUT",
+      "usage": "usage: grea qa report [-h] --input INPUT [--inventory INVENTORY] [--previous PREVIOUS] [--conclusions FILE] [--recent-days RECENT_DAYS] --output OUT",
       "description": "Merge QA results into one report with failure classes and coverage",
       "parameters": [
         {
@@ -29054,6 +29133,32 @@
           "repeatable": false,
           "default": null,
           "help": "Earlier report.json built from the same inputs in the same order, for comparison"
+        },
+        {
+          "name": "conclusions",
+          "flags": [
+            "--conclusions"
+          ],
+          "dest": "conclusions",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Conclusions written by qa conclude: adds the false alarms of every case, and the failures nobody has judged yet"
+        },
+        {
+          "name": "recent-days",
+          "flags": [
+            "--recent-days"
+          ],
+          "dest": "recent_days",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 30,
+          "help": "Count the conclusions about failures of this many days (default 30)"
         },
         {
           "name": "output",
@@ -39412,7 +39517,7 @@
     {
       "module": "workflow",
       "action": "to-player",
-      "usage": "usage: grea workflow to-player [-h] --project PROJECT --output OUTPUT [--scene SCENE] [--prepare-method CLASS.METHOD] [--define SYMBOL] [--viewport WIDTHxHEIGHT] [--suite SUITE] [--editor-path EDITOR_PATH] [--detach | --dry-run]",
+      "usage": "usage: grea workflow to-player [-h] --project PROJECT --output OUTPUT [--scene SCENE] [--prepare-method CLASS.METHOD] [--define SYMBOL] [--viewport WIDTHxHEIGHT] [--suite SUITE | --starter] [--editor-path EDITOR_PATH] [--detach | --dry-run]",
       "description": "Turn a Unity project into a macOS Player that is tested in the background: copy, build, package, startup check and an optional test suite.",
       "parameters": [
         {
@@ -39507,6 +39612,19 @@
           "help": "Progression suite manifest for grea qa progression-suite; its runner.app is replaced by the new Player"
         },
         {
+          "name": "starter",
+          "flags": [
+            "--starter"
+          ],
+          "dest": "starter",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "No suite yet: write a first one from the screen the game starts with to first-suite in the output directory, and run it"
+        },
+        {
           "name": "editor-path",
           "flags": [
             "--editor-path"
@@ -39550,13 +39668,21 @@
         {
           "required": false,
           "options": [
+            "suite",
+            "starter"
+          ]
+        },
+        {
+          "required": false,
+          "options": [
             "detach",
             "dry_run"
           ]
         }
       ],
       "conditions": [
-        "macOS only. Without --suite only the start of the Player is checked, not the gameplay."
+        "macOS only. Without --suite only the start of the Player is checked, not the gameplay.",
+        "The step runner and the viewport runtime are added to the copy when the project has none of its own."
       ],
       "effects": [
         "Writes the output directory, starts Unity for a copy of the project and runs the Player in the background. The project itself is not changed."

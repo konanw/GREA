@@ -659,6 +659,8 @@ namespace GreaDevelopment.Steps
                 if (!applied)
                 {
                     Fail(i, $"blocked step={i} root={step.Root} click={step.Click} detail={blocked}");
+                    if (blocked == "root absent")
+                        Log("on screen: " + OnScreen());
                     Describe(Root(step.Root));
                     done(3);
                     yield break;

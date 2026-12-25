@@ -16,6 +16,7 @@ from grea.kernel.io import read, write_json
 from .battle.records import VARIABLE as BATTLE_RECORDS, collect as collect_battles
 from .qa_progression_clock import confirmed, environment_value
 from .qa_progression_evidence import copy_seed, decode_json, has_role, ledger, responses, saved, snapshot
+from .qa_server_identity import ForeignServer, taken, verify
 from .qa_text_audit import compile_rules, read_log
 
 
@@ -27,6 +28,8 @@ DEFAULT_ARGS = (
 TEMPLATE = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*)\}")
 DIAGNOSTIC = re.compile(r"error|fatal|exception|block|timeout|timed.out|fail", re.IGNORECASE)
 POLL_SECONDS = 0.05
+# How GreaStepRunner names the step that stopped a scenario; the lines around it are consequences.
+STEP_FAILURE = re.compile(r"^GREA-STEPS \S+ .*?\b(?:blocked|assertion) (?:step|scenario|case|detail)\b|^GREA-STEPS \S+ setup |^GREA-STEPS \S+ .*? on screen: ")
 SCREEN_TEXT = "GREA_STEPS_SCREEN_TEXT"  # GreaStepRunner.ScreenTextEnv
 
 
@@ -212,7 +215,21 @@ def _wait_for_player(player, server, run, settings, cancel):
             cancel.wait(min(POLL_SECONDS, remaining))
 
 
+def _step_failures(log):
+    found = []
+    if log.is_file():
+        with log.open("rb") as stream:
+            for raw in stream:
+                if raw.startswith(b"GREA-STEPS ") and STEP_FAILURE.search(line := raw.decode(errors="replace").rstrip("\r\n")):
+                    found.append({"file": log.name, "text": line[:1000]})
+                    if len(found) == 8:
+                        break
+    return found
+
+
 def _blocking_lines(run, patterns=()):
+    if not patterns and (named := _step_failures(run / "player.log")):
+        return named
     if patterns:
         found = []
         for name in ("player.log", "player-stdout.log", "server.log", "prepare.log", "before-player.log", "driver.log"):
@@ -340,13 +357,22 @@ def _launch(config, executable, run, profile, scenario, cancel, result, phase="m
           _owned(command_arguments(server["command"], **paths), run=run, env=env, log=server_log, server=True)) as local_server:
         if not local:
             result["serverPid"] = local_server.pid
-            payload = _readiness(local_server, server_log, server, cancel)
+            try:
+                payload = _readiness(local_server, server_log, server, cancel)
+            except Stopped as error:
+                if taken(server_log):
+                    raise Stopped("error", f"The server could not start because its port is in use; nothing was tested. {error}") from error
+                raise
             _check_cancel(cancel)
             if (offset := config.get("clockOffset", 0)) and not confirmed(decode_json(payload), offset):
                 raise Stopped("error", f"Server did not confirm the {offset:.0f} s clock shift in its ready line "
                                        f"(clockOffsetSeconds); it would test the wrong time")
             if local_server.poll() is not None:
                 raise Stopped("error", f"Server exited after readiness (exit {local_server.returncode})")
+            try:
+                result["serverIdentity"] = verify(decode_json(payload), local_server.pid, server.get("addressPaths", ()))
+            except ForeignServer as error:
+                raise Stopped("error", str(error)) from error
             env[server["readyEnv"]] = payload
         env["CFFIXED_USER_HOME"] = str(home)
         if "beforePlayer" in config:

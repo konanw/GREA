@@ -65,6 +65,8 @@ MANIFEST = manifest(
             ["command", "readyEnv"],
             command=array(STRING, minItems=1), readyEnv=ENV_NAME, readyPrefix=STRING,
             readyTimeoutSeconds={**POSITIVE, "default": 30}, clockEnv=ENV_NAME,
+            # Where the ready line names the addresses the Player uses; the started server must own their ports.
+            addressPaths=array(STRING, minItems=1, uniqueItems=True),
         ),
         player=closed(
             ["scenarioEnv"],
