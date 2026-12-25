@@ -13,7 +13,7 @@ if not __package__:
 
 from grea.recovery.io import read, sha, write_json
 from grea.recovery.sources.compiled import fail
-from grea.recovery.unity import unity_67_source
+from grea.recovery.unity import unity_67_source, unity_tuanjie
 
 # UnityPy 1.25.4 reads serialized files up to format 23 (Unity 6000.5 and 6000.6) and UnityFS up to format 8.
 READER_SERIALIZED_FORMAT = 23
@@ -152,9 +152,19 @@ def load(raw, revision=None):
         raise ValueError('Not a Unity version: ' + revision + '; write it like 2022.3.16f1')
     if isinstance(raw, (str, Path)):
         with open(raw, 'rb') as stream:
-            facts = container_facts(stream.read(256))
-        raw = str(raw)
+            header = stream.read(unity_tuanjie.WINDOW)
+        # A Tuanjie AssetBundle keeps a standard UnityFS container after a short random prefix; strip it
+        # so the pinned reader sees the bytes it knows. Only a validated prefix reads the whole file, so
+        # ordinary bundles keep the path and the directory next to them where resource streams are found.
+        stripped = unity_tuanjie.strip_prefix(Path(raw).read_bytes()) if unity_tuanjie.looks_prefixed(header) else None
+        if stripped is None:
+            facts = container_facts(header)
+            raw = str(raw)
+        else:
+            raw = stripped
+            facts = container_facts(raw)
     else:
+        raw = unity_tuanjie.normalize(raw)
         facts = container_facts(raw)
     if (facts.get('bundleFormat') or 0) > MAX_BUNDLE_FORMAT:
         raise UnsupportedUnitySource(facts, 'the bundle uses a newer UnityFS format')
