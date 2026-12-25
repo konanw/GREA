@@ -33007,6 +33007,79 @@
     },
     {
       "module": "source",
+      "action": "export-unity-animation",
+      "usage": "usage: grea source export-unity-animation [-h] --source SOURCE --output OUTPUT [--skeleton SKELETON] [--fps FPS]",
+      "description": "Export skeletal animation from Unity/Tuanjie packages to glTF-binary: decode streamed, dense and constant transform curves against the Avatar skeleton and write the rig and one animation per clip.",
+      "parameters": [
+        {
+          "name": "source",
+          "flags": [
+            "--source"
+          ],
+          "dest": "source",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "A Unity/Tuanjie AssetBundle, or a directory of them; it is only read"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for the .glb files and the unity-animation.json report"
+        },
+        {
+          "name": "skeleton",
+          "flags": [
+            "--skeleton"
+          ],
+          "dest": "skeleton",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "A bundle whose Avatar supplies the rig for packages that hold only animation; without it each package uses its own single Avatar"
+        },
+        {
+          "name": "fps",
+          "flags": [
+            "--fps"
+          ],
+          "dest": "fps",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Override the clips' sample rate when sampling"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Exit code 0: every clip found was exported under a skeleton and every bundle-extension file was read; 1: some packages had clips but no skeleton, a clip or bundle could not be decoded, or a bundle-extension file was not readable, see packagesWithoutSkeleton, failures and skippedFiles."
+      ],
+      "inputs": [
+        "One Unity/Tuanjie AssetBundle, or a directory tree of them, holding AnimationClip and (for the rig) Avatar objects. Byte-complete standard UnityFS packages, including a Tuanjie .ab that carries a prefix: the prefix is stripped automatically on read, so no separate normalise step is needed."
+      ],
+      "effects": [
+        "Reads the source; writes one <name>.glb per package (the skeleton as a node hierarchy and one animation per clip) and a unity-animation.json report. A package that holds clips but no usable skeleton is reported, not skipped, and a file with a bundle extension that is not readable UnityFS is listed under skippedFiles, as is a bundle whose recorded size does not match the file. In counts, inputFiles = bundles + withoutAnimation (read, but no clip or Avatar) + unreadable + skipped + notBundles. Transform curves only; choosing a skeleton for an animation-only package, preview meshes and grouping clips into files are left to the caller."
+      ],
+      "nextSteps": [
+        "Open the .glb files in any glTF viewer; review unity-animation.json for unbound paths, empty clips, quaternion-deviation warnings and any skippedFiles (a cut-off or padded bundle has to be fetched again)."
+      ]
+    },
+    {
+      "module": "source",
       "action": "export-unity-bulk",
       "usage": "usage: grea source export-unity-bulk [-h] --prepared PREPARED [--asset-ripper ASSET_RIPPER] --output OUT [--budget-seconds BUDGET_SECONDS] --deadline-utc DEADLINE_UTC --window-end-utc WINDOW_END_UTC",
       "description": "Export all frozen prepared containers in one separately bounded AssetRipper stage",

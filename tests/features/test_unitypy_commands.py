@@ -102,3 +102,23 @@ def test_the_older_recover_entry_uses_the_managed_environment_too(plugin_environ
 def test_a_managed_run_never_delegates_again(plugin_environment, monkeypatch):
     monkeypatch.setenv(unitypy_commands.MANAGED, "1")
     assert unitypy_commands.delegate("asset", "extract-unity-text", []) is None
+
+
+def test_export_unity_animation_runs_in_the_managed_environment(tmp_path, plugin_environment, monkeypatch, capfd):
+    # With no UnityPy in this process, export-unity-animation must delegate to the managed environment (it is
+    # in COMMANDS) instead of failing every package with ModuleNotFoundError. The managed interpreter here is
+    # the test's own, which has UnityPy. Dropping ("source", "export-unity-animation") from COMMANDS makes this
+    # fail: the command then runs in-process without UnityPy and stops with UNITY_ANIMATION_ENVIRONMENT,
+    # writing no report.
+    monkeypatch.setattr("grea.providers.provider_path", lambda tool: sys.executable)
+    source = tmp_path / "src"
+    source.mkdir()
+    (source / "plain.ab").write_bytes(b"not a bundle")
+    code = route(["source", "export-unity-animation", "--source", str(source), "--output", str(tmp_path / "out")])
+    captured = capfd.readouterr()
+    receipt = json.loads(captured.out)
+    self_report = tmp_path / "out" / "unity-animation.json"
+    assert receipt["command"] == "source export-unity-animation"
+    assert (receipt.get("error") or {}).get("code") != "UNITY_ANIMATION_ENVIRONMENT"
+    assert self_report.is_file() and code in (0, 1)       # the command itself ran and wrote its report
+    assert "ModuleNotFoundError" not in captured.out and "environment stopped" not in captured.out

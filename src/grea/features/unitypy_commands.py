@@ -21,6 +21,7 @@ COMMANDS = frozenset({
     ("config", "export-config-tables"),
     ("prefab", "prepare-hosts"),
     ("source", "decode-mono-layouts"),
+    ("source", "export-unity-animation"),
 })
 
 

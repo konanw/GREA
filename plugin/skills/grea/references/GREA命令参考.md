@@ -459,6 +459,7 @@ Cut gameplay recordings into scenes and keep one steady keyframe per distinct sc
 | `export` | `--plan` `--output` | `--label-profile` |
 | `export-laya` | `--source` `--output` | — |
 | `export-unity` | `--source` `--output` | `--dependency…` `--asset-ripper` `--budget-seconds` `--managed-layouts` |
+| `export-unity-animation` | `--source` `--output` | `--skeleton` `--fps` |
 | `export-unity-bulk` | `--prepared` `--output` `--deadline-utc` `--window-end-utc` | `--asset-ripper` `--budget-seconds` |
 | `freeze-handoff` | `--candidate` `--native-contract` `--verification` `--expected-manifest` `--output` | `--apply-owned` |
 | `freeze-unity-handoff` | `--candidate` `--texture-cache` `--source-manifest` `--source-root` `--expected-manifest` `--output` | — |
@@ -585,6 +586,26 @@ Read a LayaAir resource cache and export an AI-readable tree: LAYAMODEL meshes t
 **下一步**
 
 - Review laya-export.json; open the .glb models and run grea source convert-fairygui on interface/ packages.
+
+### `source export-unity-animation`
+
+Export skeletal animation from Unity/Tuanjie packages to glTF-binary: decode streamed, dense and constant transform curves against the Avatar skeleton and write the rig and one animation per clip.
+
+**条件**
+
+- Exit code 0: every clip found was exported under a skeleton and every bundle-extension file was read; 1: some packages had clips but no skeleton, a clip or bundle could not be decoded, or a bundle-extension file was not readable, see packagesWithoutSkeleton, failures and skippedFiles.
+
+**输入产物**
+
+- One Unity/Tuanjie AssetBundle, or a directory tree of them, holding AnimationClip and (for the rig) Avatar objects. Byte-complete standard UnityFS packages, including a Tuanjie .ab that carries a prefix: the prefix is stripped automatically on read, so no separate normalise step is needed.
+
+**副作用**
+
+- Reads the source; writes one <name>.glb per package (the skeleton as a node hierarchy and one animation per clip) and a unity-animation.json report. A package that holds clips but no usable skeleton is reported, not skipped, and a file with a bundle extension that is not readable UnityFS is listed under skippedFiles, as is a bundle whose recorded size does not match the file. In counts, inputFiles = bundles + withoutAnimation (read, but no clip or Avatar) + unreadable + skipped + notBundles. Transform curves only; choosing a skeleton for an animation-only package, preview meshes and grouping clips into files are left to the caller.
+
+**下一步**
+
+- Open the .glb files in any glTF viewer; review unity-animation.json for unbound paths, empty clips, quaternion-deviation warnings and any skippedFiles (a cut-off or padded bundle has to be fetched again).
 
 ### `source inspect`
 
