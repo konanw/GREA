@@ -105,7 +105,7 @@ def test_copy_prepares_a_project_without_touching_the_original(tmp_path):
     assert (copy / "Library/ArtifactDB").is_file() and not (copy / "Library/Bee").exists() and not (copy / "Temp").exists()
     assert result["notCopied"] == ["Builds", "My.sln", "Temp"] and result["importCacheCopied"]
     assert result["changes"] == dict(addedModules=["com.unity.modules.audio", "com.unity.modules.imageconversion"],
-                                     embeddedPackages=["com.example.tool"], monoInsteadOfIl2cpp=True)
+                                     embeddedPackages=["com.example.tool"], monoInsteadOfIl2cpp=True, stepRunner="no-ugui")
     assert (copy / "Tools/pack.json").is_file() and not (copy / ".git").exists()
     dependencies = json.loads((copy / "Packages/manifest.json").read_bytes())["dependencies"]
     assert "com.example.tool" not in dependencies and (copy / "Packages/com.example.tool/package.json").is_file()

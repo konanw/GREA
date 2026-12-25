@@ -10,6 +10,8 @@ description: 测试验收。为游戏工程制定验收范围，编写和运行�
 | 任务 | 路由 |
 | --- | --- |
 | 制定验收范围、证据分层、失效与复用、交付结果 | 本技能，[测试验收与结果交付](references/测试验收与结果交付.md) |
+| 工程还没有任何测试，要最快跑通第一段 | 本技能，[工程到后台测试包](references/工程到后台测试包.md#还没有测试清单先跑通第一段)（`workflow to-player --starter`） |
+| 给失败标结论（真问题、误报、标准过时），统计每条用例的误报次数 | 本技能，[给失败标结论](references/Player自动化验收与虚拟输入.md#给失败标结论)（`qa conclude`、`qa report --conclusions`） |
 | 把工程变成能在后台测试的 macOS Player，做启动冒烟或接着跑测试清单 | 本技能，[工程到后台测试包](references/工程到后台测试包.md)（`workflow to-player`） |
 | 编写或运行声明式步骤场景、给项目接入通用执行器 | 本技能，[游戏内步骤执行器](references/游戏内步骤执行器.md)（`qa steps-check`、`qa steps-stage`） |
 | 新账号从头玩、推关、按解锁顺序串流程（规则驱动，不写固定步骤） | 本技能，[自动游玩](references/游戏内步骤执行器.md#自动游玩)（场景写 `autoplay`，项目扩展实现流程类型与业务读数） |

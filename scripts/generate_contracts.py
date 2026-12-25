@@ -44,6 +44,8 @@ from grea.contracts.merge_check import documents as merge_check_documents
 outputs.update(merge_check_documents())
 from grea.contracts.qa_report import documents as qa_report_documents
 outputs.update(qa_report_documents())
+from grea.contracts.qa_conclusions import documents as qa_conclusions_documents
+outputs.update(qa_conclusions_documents())
 from grea.contracts.lifecycle_data import documents as lifecycle_data_documents
 outputs.update(lifecycle_data_documents())
 from grea.contracts.reviewed_bodies import documents as reviewed_body_documents

@@ -506,7 +506,19 @@ See what it looks like first. This command builds Firefly Ferry for background t
 uv run grea workflow to-player --project outputs/my-ferry --output outputs/my-player --define FERRY_QA --prepare-method Ferry.EditorTools.FerryContentBuild.App --suite examples/qa/ferry-suite.json
 ```
 
-To write a test from nothing, follow [Let it test itself](tutorial/05-let-it-test-itself.md) in the tutorial. For a project of your own the steps are:
+To write a test from nothing, follow [Let it test itself](tutorial/05-let-it-test-itself.md) in the tutorial. For a project of your own, start with one command that runs a first test:
+
+```sh
+uv run grea workflow to-player --project outputs/my-ferry --output outputs/my-first-test --starter
+```
+
+It adds the step runner to a copy of the project, builds and starts it, sees which buttons the first screen has, writes a first step file and manifest, and runs them. The project itself is not changed; its interface has to use uGUI. The version of Firefly Ferry without a server takes about two minutes. The buttons named in the result are the names you can use in your next steps. Both files are in `outputs/my-first-test/first-suite`, and you can change them without building again:
+
+```sh
+uv run grea qa progression-suite --manifest outputs/my-first-test/first-suite/suite.json --output outputs/my-second-test
+```
+
+This first test only waits for the screen and takes a picture. It does not click anything. If your game shows no screen until its own server runs, write the manifest as described below. The steps from here:
 
 1. **Write the steps.** Each step says which window to use, what to click and what should appear; see [`buy-item.json`](../../examples/qa/buy-item.json). Check the file first:
 
@@ -514,7 +526,7 @@ To write a test from nothing, follow [Let it test itself](tutorial/05-let-it-tes
    uv run grea qa steps-check --scenarios examples/qa/buy-item.json
    ```
 
-2. **Add the runner to your project.** Generate the scripts and copy the files from the output folder into the project, in an assembly that is only used for testing. For Firefly Ferry, `create.py --tests` has done this. If you build the game yourself and need screenshots in the background, also add the component from the second command. `workflow to-player` in the next step adds it for you.
+2. **Add the runner to your project.** Skip this while you only write ordinary steps: `workflow to-player` adds the runner to the copy if the project has none. You need it for extensions of your own, for example to check numbers in the account. Generate the scripts and copy the files from the output folder into the project, in an assembly that is only used for testing. For Firefly Ferry, `create.py --tests` has done this. If you build the game yourself and need screenshots in the background, also add the component from the second command. `workflow to-player` in the next step adds it for you.
 
    ```sh
    uv run grea qa steps-stage --project outputs/my-ferry --output outputs/steps --directory Assets/Tools/QA
@@ -531,7 +543,16 @@ To write a test from nothing, follow [Let it test itself](tutorial/05-let-it-tes
 
    You do not need a real platform SDK to test purchases, ads and login. If the project uses the framework's platform adapter, a `platform` section in a step can cancel a payment, let it time out or cut the network after it. See [`purchase.json`](../../examples/qa/purchase.json) for an example and [the platform SDK adapter](../../plugin/skills/grea-develop/references/平台SDK适配层.md) for the setup. [Firefly Ferry](../../examples/firefly-ferry/README.md) (in Chinese) shows how a complete game handles every way a payment or an ad can end.
 
-4. **Read the results.** `grea qa report` combines several runs, `grea qa text-audit` finds untranslated IDs and placeholders, and `grea qa captures-compare` compares the screenshots of two runs, including changes in colour only.
+4. **Read the results and judge the failures.** The results say how many cases were selected, executed and passed. A case that was named but not executed counts as failed. When you know the cause of a failure, record whether it was a real defect (`defect`), a false alarm (`false-alarm`) or a test that no longer matches the game (`outdated`). This is for a person to decide; the tool does not guess:
+
+   ```sh
+   uv run grea qa conclude --results outputs/my-second-test --case first --as false-alarm --reason "界面还没出来就去查" --log outputs/qa-conclusions.json
+   uv run grea qa report --input outputs/my-second-test --conclusions outputs/qa-conclusions.json --output outputs/my-report
+   ```
+
+   The report lists the false alarms of each case in the last 30 days, and the failures nobody has judged yet. Keep the file with your project.
+
+   `grea qa report` also combines several runs, `grea qa text-audit` finds untranslated IDs and placeholders, and `grea qa captures-compare` compares the screenshots of two runs, including changes in colour only.
 
 Step files are described in [the in-game step runner](../../plugin/skills/grea-test/references/游戏内步骤执行器.md), and manifests in [automated Player tests](../../plugin/skills/grea-test/references/Player自动化验收与虚拟输入.md#按清单运行存档功能套件).
 

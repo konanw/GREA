@@ -6,6 +6,7 @@ from contextlib import contextmanager
 from graphlib import CycleError, TopologicalSorter
 import os
 from pathlib import Path
+import re
 import signal
 import threading
 import time
@@ -25,6 +26,7 @@ from .qa_text_audit import compile_rules, coverage, coverage_lines, group, markd
 from .qa_progression_triage import CLASSES, FAILING, classify, match, rules, signature, summary
 
 
+STAMP = re.compile(r"^GREA-STEPS \S+ ")
 STATUSES = ("passed", "failed", "blocked", "timeout", "error")
 
 
@@ -58,6 +60,8 @@ def _paths(config):
         raise ValueError("Server readiness, scenario and Player home environment variables must be distinct")
     # Validate templates before creating evidence directories or starting a process.
     command_arguments(config["server"]["command"], **paths)
+    for path in config["server"].get("addressPaths", ()):
+        parse_path(path)
     parse_path(config["snapshot"].get("rolePath", "role"))
 
 
@@ -150,8 +154,10 @@ def _selection(cases, dependencies, order, previous, only, tags):
     if only or tags:
         selected = {ident for ident, case in cases.items()
                     if (not only or ident in only) and (not tags or set(tags).intersection(case.get("tags", ())))}
-        if not selected:
-            raise ValueError("No cases match the selected IDs and tags")
+        if missed := sorted(set(only or ()) - selected):
+            raise ValueError(f"Named cases would not run, because they have none of the selected tags: {', '.join(missed)}")
+        if unused := sorted(tag for tag in set(tags or ()) if not any(tag in cases[ident].get("tags", ()) for ident in selected)):
+            raise ValueError(f"No selected case has the tag: {', '.join(unused)}")
     else:
         selected = {ident for ident in cases if previous.get(ident, {}).get("status") != "passed"}
     for ident in reversed(order):
@@ -380,6 +386,12 @@ def _clock_probe(config, executable, output, cases, dependencies, order, profile
         results[ident]["clockProbe"] = {**summary(row), "clockStart": row.get("clockStart")}
 
 
+def _first_failure(row):
+    """The failure in words for a reader: the lines that name it, without the marks every log line carries."""
+    said = [STAMP.sub("", line["text"]) for line in (row.get("blockingLines") or ())[:2]]
+    return " / ".join(said or [(signature(row) or {}).get("text") or row.get("diagnostic") or ""])[:400]
+
+
 def _asserted(case, driven):
     """Whether the suite checks more than exit codes: gateway replies, the ledger, a cold restart, a role or a driver."""
     return driven or case.get("role") == "bootstrap" or any(case.get(key) for key in ("expect", "ledger", "cold"))
@@ -404,9 +416,23 @@ def _report(output, manifest_path, base, cases, dependencies, results, previous=
             row["noAssertions"] = True
         rows.append(row)
     counts = Counter(row["status"] for row in rows)
+    fresh = [row for row in rows if row["source"]["kind"] != "baseline"]
+    # Executed means that the Player was started for the case, not only that its folder was prepared.
+    executed = [row for row in fresh if any("playerPid" in attempt for attempt in row.get("attempts", ()))]
+    reached = dict(selected=len(fresh), executed=len(executed),
+                   passed=sum(row["status"] == "passed" for row in executed),
+                   reused=len(rows) - len(fresh))
+    unchecked = [row["id"] for row in executed if (row.get("serverIdentity") or {}).get("status") == "not_checked"]
     classes = Counter(row["classification"]["class"] for row in rows)
     status = "passed" if all(row["status"] == "passed" for row in rows) else "failed"
-    lines = ["# Progression suite", "", f"**{status}** · " + " · ".join(f"{key} {counts[key]}" for key in STATUSES)]
+    lines = ["# Progression suite", "", f"**{status}** · " + " · ".join(f"{key} {counts[key]}" for key in STATUSES),
+             "", f"Selected {reached['selected']}, executed {reached['executed']}, passed {reached['passed']}"
+             + (f"; {reached['reused']} results reused from the baseline" if reached["reused"] else "") + "."]
+    if never := [row["id"] for row in fresh if row not in executed]:
+        lines += ["", f"Selected but never executed, which counts as failed: {', '.join(f'`{ident}`' for ident in never)}"]
+    if unchecked:
+        lines += ["", f"Not confirmed that the Player used the server this run started ({len(unchecked)} cases): "
+                  + executed[[row["id"] for row in executed].index(unchecked[0])]["serverIdentity"]["reason"] + "."]
     unasserted = [row["id"] for row in rows if row.get("noAssertions")]
     if unasserted:
         lines += ["", f"Passed without assertions: {len(unasserted)} (no expect, ledger, cold check or driver; only the "
@@ -420,9 +446,11 @@ def _report(output, manifest_path, base, cases, dependencies, results, previous=
         for row in attention:
             found = row["classification"]
             first = (row.get("reruns") or [row])[0]
-            text = ((signature(first) or {}).get("text") or first.get("diagnostic") or "").replace("|", "\\|")[:200]
+            text = _first_failure(first).replace("|", "\\|")
             name = found["class"] + (f" ({found['rule']})" if found.get("rule") else "")
             lines.append(f"| `{row['id']}` | {name} | {found.get('reason') or '—'} | {text} |")
+        lines += ["", "Look into each one, then record what it was: `grea qa conclude --results <this folder> --case <id> "
+                  "--as defect|false-alarm|outdated --reason <what you found> --log <project file>`."]
     lines += ["", "## Cases", "", "| Case | Status | Time (s) | Cold | Source |", "| --- | --- | ---: | --- | --- |"]
     for row in rows:
         cold = (row.get("cold") or {}).get("status", "—")
@@ -444,13 +472,14 @@ def _report(output, manifest_path, base, cases, dependencies, results, previous=
     totals = {key: counts[key] for key in STATUSES}
     write_json(pending_report, dict(schemaVersion=1, contract=RESULT_CONTRACT, manifest=str(manifest_path),
                                     baseline=str(base) if base else None, status=status,
-                                    counts=totals, classes={name: classes[name] for name in CLASSES if classes[name]},
+                                    counts=totals, reached=reached, serverNotConfirmed=unchecked,
+                                    classes={name: classes[name] for name in CLASSES if classes[name]},
                                     omitted=omitted, noAssertions=unasserted, textIssues=texts, **read, cases=rows))
     pending_report.replace(report)
     player_started = any(
         "playerPid" in attempt for row in rows if row["source"]["kind"] == "executed" for attempt in row["attempts"]
     )
-    return dict(status=status, report=str(report), summary=str(outcomepath), counts=totals,
+    return dict(status=status, report=str(report), summary=str(outcomepath), counts=totals, reached=reached, serverNotConfirmed=len(unchecked),
                 classes={name: classes[name] for name in CLASSES if classes[name]}, noAssertions=len(unasserted),
                 textIssues=len(texts),
                 **(dict(textAudit=read["textAudit"]["status"], textsRead=read["textAudit"]["textsRead"]) if audited else {}),
@@ -501,7 +530,9 @@ def run(manifest, output, *, only=None, tags=None, baseline=None, foreground=Fal
     selected = _selection(cases, dependencies, order, previous, only, tags)
     results = {ident: row for ident, row in previous.items() if ident in cases and ident not in selected}
     app = Path(config["app"]).resolve()
-    inputs = [manifest_path, app, *(path for path, _ in profiles.values())]
+    inputs = [manifest_path, app]
+    if "save" not in config:  # Without a server nobody reads the profile folder, so the results may lie below it.
+        inputs.extend(path for path, _ in profiles.values())
     if baseline_path is not None:
         inputs.append(baseline_path)
     inputs.extend(Path(row["runDir"]) for row in results.values() if row["runDir"] is not None)

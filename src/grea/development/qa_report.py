@@ -16,6 +16,7 @@ from grea.contracts.qa_report import CONTRACT, GROUPS, INVENTORY, INVENTORY_CONT
 from grea.contracts.qa_steps import AUTOPLAY_RESULT_CONTRACT as AUTOPLAY, RESULT_CONTRACT as STEPS
 from grea.kernel.errors import fail
 from grea.kernel.io import load, new_output, read, safe, write_json
+from . import qa_conclusions
 from .qa_progression_triage import classify
 from .qa_text_audit import coverage, coverage_lines, group, markdown
 from .ui_smoke_report import CONTRACT as WINDOWS
@@ -240,9 +241,9 @@ def _cell(text, limit=160):
 def _markdown(report):
     total = Counter(row["status"] for row in report["rows"])
     lines = ["# QA report", "", f"**{report['status']}** · " + " · ".join(f"{key} {total[key]}" for key in STATUSES if total[key]), "",
-             "| Source | Kind | Rows | Passed |", "| --- | --- | ---: | ---: |"]
+             "| Source | Kind | Rows | Executed | Passed |", "| --- | --- | ---: | ---: | ---: |"]
     for source in report["sources"]:
-        lines.append(f"| {_cell(source['path'])} | {source['kind']} | {source['rows']} | {source['passed']} |")
+        lines.append(f"| {_cell(source['path'])} | {source['kind']} | {source['rows']} | {source.get('executed', '—')} | {source['passed']} |")
     for source in report["sources"]:
         if source.get("unobserved"):
             lines += ["", f"{len(source['unobserved'])} planned windows of {_cell(source['path'])} were never observed: "
@@ -252,6 +253,8 @@ def _markdown(report):
         lines += ["", "## Needs attention", "", " · ".join(f"{name} {count}" for name, count in report["classes"].items() if name != "passed"),
                   "", "| Id | Class | Reason | Detail |", "| --- | --- | --- | --- |"]
         lines += [f"| `{_cell(row['id'])}` | {row['class']} | {_cell(row['reason'])} | {_cell(row['detail'], 240)} |" for row in attention]
+    if report["conclusions"]:
+        lines += qa_conclusions.lines(report["conclusions"], _cell)
     if battles := [(row["id"], battle) for row in report["rows"] for battle in row.get("battles", ())]:
         lines += ["", f"## Battles not won in failed cases ({len(battles)})", "", "Repeat one with `grea qa battle-replay --record FILE`: the same course means the rules, not chance, decided it.", "",
                   "| Case | Level | Outcome | Seed | Record |", "| --- | --- | --- | --- | --- |"]
@@ -287,7 +290,9 @@ def _markdown(report):
     return "\n".join(lines) + "\n"
 
 
-def report(inputs, out, inventory_path=None, previous_path=None):
+def report(inputs, out, inventory_path=None, previous_path=None, conclusions_path=None, days=qa_conclusions.DAYS):
+    if days < 1:
+        fail("QA_REPORT_DAYS", days, "Expected at least one day")
     cover = {group: defaultdict(Counter) for group in GROUPS}
     sources, rows, suites = [], [], []
     for item in inputs:
@@ -306,6 +311,8 @@ def report(inputs, out, inventory_path=None, previous_path=None):
         source = len(sources)
         sources.append(dict(path=str(path), kind=kind, contract=contract, rows=len(found),
                             passed=sum(row["class"] == "passed" for row in found)))
+        if isinstance(document.get("reached"), dict):
+            sources[-1]["executed"] = document["reached"]["executed"]
         if contract == WINDOWS and document.get("unobserved"):
             sources[-1]["unobserved"] = document["unobserved"]
         suites.extend(document["cases"] if contract == SUITE else ())
@@ -322,15 +329,18 @@ def report(inputs, out, inventory_path=None, previous_path=None):
                   sources=sources, classes=dict(classes.most_common()), coverage=_coverage(cover, inventory),
                   inventory=str(inventory_path) if inventory_path else None,
                   textIssues=group({row["id"]: row["textIssues"] for row in rows if row.get("textIssues")}),
-                  textAudit=coverage(suites) if suites else None, rows=rows)
+                  textAudit=coverage(suites) if suites else None,
+                  conclusions=qa_conclusions.section(conclusions_path, suites, days) if conclusions_path else None, rows=rows)
     if previous is not None:
         # Sources are matched by position, so the same inputs must be given in the same order.
         result["comparison"] = _compare(result, previous)
-    stage = new_output(out, [Path(item) for item in inputs] + [Path(p) for p in (inventory_path, previous_path) if p])
+    stage = new_output(out, [Path(item) for item in inputs] + [Path(p) for p in (inventory_path, previous_path, conclusions_path) if p])
     write_json(stage / "report.json", result)
     (stage / "report.md").write_text(_markdown(result), encoding="utf-8", newline="\n")
     shares = {group: {key: result["coverage"][group].get(key) for key in ("exercised", "covered", "listed", "percent")
                       if key in result["coverage"][group]} for group in GROUPS}
     return dict(status="ok" if rows else "not_checked", outcome=result["status"], report=str(stage / "report.json"), markdown=str(stage / "report.md"),
-                rows=len(rows), classes=result["classes"], textIssues=len(result["textIssues"]),
+                rows=len(rows), passed=sum(row["class"] == "passed" for row in rows), classes=result["classes"],
+                **(dict(falseAlarms=sum(row["false-alarm"] for row in result["conclusions"]["cases"].values()),
+                        withoutConclusion=result["conclusions"]["open"]) if result["conclusions"] else {}), textIssues=len(result["textIssues"]),
                 textAudit=result["textAudit"] and result["textAudit"]["status"], coverage=shares)

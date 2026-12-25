@@ -13,6 +13,7 @@ from jsonschema import Draft202012Validator
 from grea import __version__
 from grea.contracts.flow import EXIT, REPORT
 from grea.contracts.qa_progression import MANIFEST, from_folder
+from grea.development import qa_starter
 from grea.development.build_player import METHOD, product_name, project_state, scenes
 from grea.development.context import inspect
 from grea.development.viewport import size
@@ -32,6 +33,8 @@ SMOKE_SECONDS = 30
 TEST_BUILD = "发布构建：这是后台测试用的 Mono 包，画面尺寸是模拟的，不能拿去发布"
 NO_SUITE = ["玩法：没有提供测试清单，只确认了 Player 能启动、能出画面", "画面内容是否正确", TEST_BUILD]
 WITH_SUITE = ["测试清单没有覆盖的玩法", "画面内容是否正确", TEST_BUILD]
+WITH_STARTER = ["玩法：自动生成的第一段只看启动后的界面，没有点任何按钮", "画面内容是否正确", TEST_BUILD]
+STARTER = "first-suite"
 
 
 def supported():
@@ -81,6 +84,12 @@ def copy_judge(receipt, flow, directory):
     if changed := project_unchanged(flow):
         return Outcome("error", failure=changed)
     follow_ups = []
+    runner = data["changes"].get("stepRunner")
+    if runner == "old":
+        follow_ups.append(issue("STEP_RUNNER_OLD", "工程里的步骤执行器和这个 GREA 版本不同，测试用的是工程里的那一份。"
+                                                   "用 grea qa steps-stage --replace 更新。"))
+    if runner == "no-ugui":
+        follow_ups.append(issue("STEP_RUNNER_NO_UGUI", "工程没有使用 uGUI，没有放入步骤执行器，不能运行步骤场景。"))
     if data["changes"]["monoInsteadOfIl2cpp"]:
         follow_ups.append(issue("TEST_BACKEND", "工程设置为 IL2CPP，测试包改用 Mono。只在 IL2CPP 下出现的问题要另外验证。"))
     return Outcome("ok", follow_ups=follow_ups, outputs=dict(
@@ -142,6 +151,8 @@ def smoke_judge(receipt, flow, directory):
     findings = {row["code"]: row for row in data["findings"]}
     outputs = dict(report=data["report"], log=data["log"])
     facts = {"启动观察（秒）": round(data["seconds"]), "异常": data["exceptions"]}
+    if data.get("outline"):
+        outputs.update(outline=data["outline"], home=data["home"])
     if data["screen"]:
         outputs["screen"] = facts["截图"] = data["screen"]["path"]
     follow_ups = []
@@ -163,6 +174,16 @@ def smoke_judge(receipt, flow, directory):
         if code in findings:
             status = result
             failure = issue(code, message + findings[code]["message"], count=findings[code].get("count"))
+    if flow.request.get("starter") and status != "error":
+        seen = qa_starter.outline(data.get("outline"))
+        if seen is None:
+            return Outcome("error", outputs=outputs, facts=facts, follow_ups=follow_ups, failure=issue(
+                "STARTER_NO_SCREEN", "启动后没有读到 uGUI 界面，不能生成第一段测试。看启动截图和日志：可能还在加载、"
+                "工程自己的步骤执行器没有编译进来（用 --define），或界面不是 uGUI。"))
+        made = qa_starter.write(flow.root / STARTER, seen, flow.outputs("package")["player"], flow.request["viewport"], data["home"])
+        facts["第一段测试"] = made["suite"]
+        if made["buttons"]:
+            facts["启动后能点的按钮"] = "、".join(made["buttons"])
     return Outcome(status, outputs=outputs, facts=facts, follow_ups=follow_ups, failure=failure)
 
 
@@ -181,8 +202,12 @@ def suite_document(path):
     return document, sha(encoded(identity))
 
 
+def suite_path(flow):
+    return flow.root / STARTER / qa_starter.SUITE if flow.request.get("starter") else Path(flow.request["suite"])
+
+
 def suite_command(flow, directory):
-    document, _ = suite_document(Path(flow.request["suite"]))
+    document, _ = suite_document(suite_path(flow))
     document["runner"]["app"] = flow.outputs("package")["player"]
     document["runner"].setdefault("env", {}).setdefault("GREA_VIEWPORT", flow.request["viewport"])
     (directory / "suite.json").write_bytes(encoded(document))
@@ -207,6 +232,8 @@ def suite_judge(receipt, flow, directory):
     if data.get("textAudit") in ("not_checked", "partly_checked"):
         follow_ups.append(issue("SUITE_TEXTS_NOT_CHECKED", "清单要求检查界面文字，但" + (
             "没有读到任何文字，等于没有检查。" if data["textAudit"] == "not_checked" else "部分用例没有文字可查，逐条列在测试结果里。")))
+    if data.get("serverNotConfirmed"):
+        follow_ups.append(issue("SUITE_SERVER_NOT_CONFIRMED", "不能确认测试连的是这次启动的服务器，见测试结果。", count=data["serverNotConfirmed"]))
     if data["status"] == "passed":
         return Outcome("ok", outputs=outputs, follow_ups=follow_ups, facts={"测试": f"{passed}/{total} 通过"})
     return Outcome("partial", outputs=outputs, follow_ups=follow_ups, facts={"测试": f"{passed}/{total} 通过"}, failure=issue(
@@ -230,10 +257,10 @@ def steps(document):
         Step("smoke", smoke_command, smoke_judge,
              inputs=lambda flow: dict(manifestSha256=flow.outputs("package")["manifestSha256"])),
     ]
-    if document["request"]["suite"]:
+    if document["request"]["suite"] or document["request"].get("starter"):
         rows.append(Step("suite", suite_command, suite_judge, inputs=lambda flow: dict(
             manifestSha256=flow.outputs("package")["manifestSha256"],
-            suiteSha256=suite_document(Path(flow.request["suite"]))[1])))
+            suiteSha256=suite_document(suite_path(flow))[1])))
     return rows
 
 
@@ -273,15 +300,20 @@ def prepare(args, project, output):
     suite = None
     if args.suite:
         suite = str(Path(args.suite).expanduser().resolve())
-        suite_document(Path(suite))
+        planned_suite, _ = suite_document(Path(suite))
+        if "save" not in planned_suite["runner"]:  # The suite step would refuse this, but only after the build.
+            for value in planned_suite["profiles"].values():
+                folder = Path(value["template"] if isinstance(value, dict) else value).resolve()
+                if output == folder or output.is_relative_to(folder):
+                    fail("FLOW_OUTPUT_OVERLAP", output, f"输出目录不能放在清单的 profiles 目录里：{folder}")
     editor, basis = (declared_editor(args.editor_path), "declared") if args.editor_path else (find_editor(), "installed")
     if not editor:
         raise Missing(missing_editor(), inferred)
     inferred.append(dict(name="editor", value=editor, basis=basis))
     return dict(flow=NAME, source=dict(stateSha256=state_digest(project), editorVersion=version), inferred=inferred,
                 request=dict(project=str(project), scenes=chosen, viewport=args.viewport, product=product_name(project),
-                             suite=suite, editor=editor, prepare=args.prepare_method, defines=args.define),
-                notVerified=WITH_SUITE if suite else NO_SUITE)
+                             suite=suite, starter=args.starter, editor=editor, prepare=args.prepare_method, defines=args.define),
+                notVerified=WITH_SUITE if suite else WITH_STARTER if args.starter else NO_SUITE)
 
 
 def planned(document, output):
@@ -299,7 +331,7 @@ def planned(document, output):
                    "<package 产生>", "--output", place(5, "smoke"), "--viewport", request["viewport"], "--duration", str(SMOKE_SECONDS)]),
     ]
     result = [dict(id=name, status="planned", attempts=0, command=["grea", "build", *words]) for name, words in rows]
-    if request["suite"]:
+    if request["suite"] or request["starter"]:
         folder = output / "steps/06-suite/attempt-1"
         result.append(dict(id="suite", status="planned", attempts=0, command=[
             "grea", "qa", "progression-suite", "--manifest", str(folder / "suite.json"), "--output", str(folder / "output")]))
