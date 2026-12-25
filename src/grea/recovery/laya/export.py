@@ -133,7 +133,7 @@ def export(source, output):
             _copy(path, sink, "other", stem + ".bin")
             record = {"category": "other", "name": stem + ".bin", "source": relative, "bytes": _safe_size(path),
                       "note": f"unsupported LAYAMODEL: {error}"}
-        except (LayaModelError, ConfigArchiveError, OSError, ValueError) as error:
+        except Exception as error:  # one unreadable file must not void the whole export
             failures.append({"source": relative, "error": f"{type(error).__name__}: {error}"})
             continue
         counts[record["category"]] += 1
@@ -248,24 +248,26 @@ def _build_characters(source, output, sink, files, index, counts):
             continue
         if not (isinstance(document, dict) and any(k in document for k in ("_$child", "_$comp", "_$prefab"))):
             continue
+        # One bad prefab must not void the whole export: resolving, building the glb
+        # and writing it are all guarded, any failure is recorded and the run goes on.
         try:
             resolved, resolved_summary = character_pass.resolve(
                 relative, ctx, load_bytes=load_bytes, texture_uri=texture_uri
             )
-        except (LayaModelError, ValueError, KeyError, OSError) as error:
+            if not resolved["meshes"] and not resolved["animations"]:
+                # A prefab with a renderer or an animator that yielded nothing is a
+                # problem worth reporting; a plain scene/UI node legitimately yields none.
+                if resolved_summary["clipsReferenced"] or resolved_summary["missing"]:
+                    reason = ("has an animator but produced no mesh or animation channels"
+                              if resolved_summary["clipsReferenced"] else "mesh or prefab references did not resolve")
+                    characters_dropped.append({"source": relative, "reason": reason})
+                continue
+            glb = scene3d.build_glb(resolved)
+            target, name = sink.path("characters", (resolved["name"] or path.stem) + ".glb")
+            target.write_bytes(glb)
+        except Exception as error:
             character_failures.append({"source": relative, "error": f"{type(error).__name__}: {error}"})
             continue
-        if not resolved["meshes"] and not resolved["animations"]:
-            # A prefab with a renderer or an animator that yielded nothing is a
-            # problem worth reporting; a plain scene/UI node legitimately yields none.
-            if resolved_summary["clipsReferenced"] or resolved_summary["missing"]:
-                reason = ("has an animator but produced no mesh or animation channels"
-                          if resolved_summary["clipsReferenced"] else "mesh or prefab references did not resolve")
-                characters_dropped.append({"source": relative, "reason": reason})
-            continue
-        glb = scene3d.build_glb(resolved)
-        target, name = sink.path("characters", (resolved["name"] or path.stem) + ".glb")
-        target.write_bytes(glb)
         counts["characters"] += 1
         summary = {"name": name, "source": relative, **resolved_summary}
         characters.append(summary)

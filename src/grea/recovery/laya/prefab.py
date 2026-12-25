@@ -23,6 +23,20 @@ def strip_version(path):
     return _VERSION_SUFFIX.sub("", path)
 
 
+def ref_key(ref):
+    """A node reference as a key in an id scope.
+
+    A reference may be a plain id, or a list of ids naming the path down through
+    nested prefabs (``["outerId", "innerId"]``). Nested-prefab ids are re-keyed into
+    the outer scope as ``"outerId/innerId"`` (see :func:`_build_instance`), so a list
+    reference is joined with ``"/"`` to match; a plain id passes through unchanged.
+    Shared by ``_$override``/``_$parent`` patching and a renderer's ``_bones[]._$ref``.
+    """
+    if isinstance(ref, list):
+        return "/".join(ref)
+    return ref
+
+
 def _vector(data, keys, defaults):
     data = data or {}
     return [float(default if data.get(key) is None else data[key]) for key, default in zip(keys, defaults)]
@@ -129,8 +143,7 @@ def _build_instance(data, base, ids, ctx, depth):
     # Overrides and extra children are declared by the OUTER document, so they
     # resolve in the outer ``ids`` scope; the inner prefab keeps its ``inner`` scope.
     for child in data.get("_$child") or []:
-        key = child.get("_$override") or child.get("_$parent")
-        key = "/".join(key) if isinstance(key, list) else key
+        key = ref_key(child.get("_$override") or child.get("_$parent"))
         target = inner.get(key) if key else None
         if "_$override" in child:
             if target:

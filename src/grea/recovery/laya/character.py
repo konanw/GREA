@@ -98,8 +98,21 @@ def resolve(prefab_relpath, ctx, *, load_bytes, texture_uri, default_fps=30):
     summary = {"nodes": len(order), "meshes": 0, "skinned": 0, "baked": 0,
                "clipsReferenced": 0, "clips": 0, "clipsWithoutChannels": 0,
                "clipsMissing": 0, "clipsFailed": 0, "bakedInvalidFrames": 0,
-               "textures": 0, "effectMeshesSkipped": 0, "primitivesWithoutTexture": 0,
+               "textures": 0, "effectMeshesSkipped": 0, "hiddenMeshesSkipped": 0,
+               "primitivesWithoutTexture": 0,
                "missing": [], "clipIssues": [], "skinsDropped": [], "jointFallbacks": []}
+
+    # A node is visible only if it and every ancestor is active. Hidden meshes (swapped
+    # equipment, spare effects) must not be drawn when the character has a visible body;
+    # but a body that is hidden by default and shown by code is kept when nothing else is.
+    visible = {}
+    stack = [(root, True)]
+    while stack:
+        current, parent_visible = stack.pop()
+        is_visible = parent_visible and bool(current.active)
+        visible[id(current)] = is_visible
+        for child in current.children:
+            stack.append((child, is_visible))
 
     for node in order:  # a nested prefab that could not be instantiated is not silent
         if node.lost:
@@ -115,15 +128,20 @@ def resolve(prefab_relpath, ctx, *, load_bytes, texture_uri, default_fps=30):
             elif any(tag in kind for tag in _RENDERERS):
                 renderer = (component, base, kind, scope)
         if mesh_ref and renderer:
+            hidden = (not visible[id(node)]) or (not renderer[0].get("enabled", True))
             _bind_mesh(node, index_of, nodes, mesh_ref, renderer, ctx, root_index,
-                       pending, baked_renderers, summary, load_bytes, texture_uri)
+                       pending, baked_renderers, summary, load_bytes, texture_uri, hidden)
 
-    # An all-effect mesh is only a glow plane to drop when the character still has an
-    # ordinary mesh; with nothing else, that mesh is the body, so keep it and its texture.
-    has_ordinary = any(not item["effect_only"] for item in pending)
+    # An all-effect glow plane or a hidden mesh (swapped gear, spare effect) is dropped
+    # only while a visible ordinary mesh remains; with none, that mesh is the body, so it
+    # is kept with its texture — including a body that is hidden by default and shown by code.
+    visible_ordinary = any(not (item["effect_only"] or item["hidden"]) for item in pending)
     for item in pending:
-        if item["effect_only"] and has_ordinary:
-            summary["effectMeshesSkipped"] += 1
+        if visible_ordinary and (item["effect_only"] or item["hidden"]):
+            if item["effect_only"]:
+                summary["effectMeshesSkipped"] += 1
+            else:
+                summary["hiddenMeshesSkipped"] += 1
             continue
         _emit_mesh(item, meshes, materials, material_index, summary)
 
@@ -187,7 +205,7 @@ def _segment_blocks(mesh):
 
 
 def _bind_mesh(node, index_of, nodes, mesh_ref, renderer, ctx, root_index,
-               pending, baked_renderers, summary, load_bytes, texture_uri):
+               pending, baked_renderers, summary, load_bytes, texture_uri, hidden=False):
     ref, mesh_base = mesh_ref
     component, renderer_base, kind, scope = renderer
     path = _ref_path(ref)
@@ -210,7 +228,7 @@ def _bind_mesh(node, index_of, nodes, mesh_ref, renderer, ctx, root_index,
         "indices": mesh["indices"],
     }
     record = {"entry": entry, "blocks": _segment_blocks(mesh), "specs": specs,
-              "effect_only": effect_only, "skinned": False, "baked": False,
+              "effect_only": effect_only, "hidden": hidden, "skinned": False, "baked": False,
               "jointFallback": None, "skinDropped": None}
 
     has_weights = bool(mesh["attributes"].get("BLENDINDICES")) and bool(mesh["bind"])
@@ -347,7 +365,10 @@ def _joint_nodes(renderer_component, scope, index_of, root_index):
     joints, fallbacks = [], 0
     for bone in renderer_component.get("_bones") or []:
         ref = bone.get("_$ref") if isinstance(bone, dict) else bone
-        target = scope.get(ref) if ref is not None else None
+        # A _$ref may be a list naming the path into a nested prefab; turn it into the
+        # same "outer/inner" scope key the nested ids were re-keyed under.
+        key = prefab.ref_key(ref)
+        target = scope.get(key) if key is not None else None
         if target is None or id(target) not in index_of:
             joints.append(root_index)
             fallbacks += 1
