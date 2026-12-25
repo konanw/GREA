@@ -61,8 +61,14 @@ def support(editor, platform):
     fail(f"RELEASE_{name.upper()}_MODULE", editor, f"这个 Unity 没有安装 {name} 构建支持。请在 Unity Hub 给 {VERSION} 添加 {name} 模块{extra}。")
 
 
-def plan(project, editor, scenes=(), development=False, platform="web"):
-    """Everything that can be decided and checked before the first copy."""
+def plan(project, editor, scenes=(), development=False, platform="web", lacking=None):
+    """Everything that can be decided and checked before the first copy. ``lacking``: a list that takes what is wrong with the
+    scenes instead of stopping there, for a caller that names it together with more that is missing."""
+    def scene(location, message):
+        if lacking is None:
+            fail("RELEASE_SCENES", location, message)
+        lacking.append(message)
+
     if platform == "web":
         artifact.compressor()
     project = copies.unity_project(project)
@@ -78,11 +84,11 @@ def plan(project, editor, scenes=(), development=False, platform="web"):
     chosen = list(scenes) or config.get("scenes") or copies.enabled_scenes(project)
     if not chosen:
         found = sorted(path.relative_to(project).as_posix() for path in (project / "Assets").rglob("*.unity"))
-        fail("RELEASE_SCENES", project, "构建设置里没有启用的场景。用 --scene 指定，候选：" + ("、".join(found[:10]) or "工程里没有场景"))
+        scene(project, "构建设置里没有启用的场景。用 --scene 指定，候选：" + ("、".join(found[:10]) or "工程里没有场景"))
     if not config.get("contentBuild"):  # Content building may create the entry scene.
-        for scene in chosen:
-            if not (project / scene).is_file():
-                fail("RELEASE_SCENES", scene, "找不到这个场景。")
+        for name in chosen:
+            if not (project / name).is_file():
+                scene(name, f"找不到场景 {name}。" if lacking is not None else "找不到这个场景。")
     version = module / "BuildTools/Emscripten/emscripten/emscripten-version.txt"
     return dict(project=project, editor=editor, extra=extra, scenes=chosen, development=development, config=config,
                 contentBuild=config.get("contentBuild"), viewport=config.get("viewport"),

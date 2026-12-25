@@ -81,9 +81,9 @@ def _exposed(project):
 
 def prepare(project, sdk, editor, scenes=(), development=False):
     """Everything that can be known before the first copy. All that is missing is named at once, not one item for each attempt."""
-    request = plan(project, editor, scenes, development, "web")
-    project, settings = request["project"], request["config"].get("weixin", {})
     lacking, recipe = [], None
+    request = plan(project, editor, scenes, development, "web", lacking)
+    project, settings = request["project"], request["config"].get("weixin", {})
     sdk = sdk or os.environ.get(SDK_VARIABLE)
     if not sdk:
         lacking.append(f"没有给出微信的 Unity 转换插件：从 {REPOSITORY} 下载，用 --sdk 或环境变量 {SDK_VARIABLE} 写它的目录")
@@ -104,7 +104,7 @@ def prepare(project, sdk, editor, scenes=(), development=False):
     if not settings.get("cdn") and streaming.is_dir() and any(path.is_file() and path.suffix != ".meta" for path in streaming.rglob("*")):
         lacking.append("Assets/StreamingAssets 里有文件，小游戏要从服务器下载它们：在 Release/release.json 的 weixin.cdn 写下载地址")
     if lacking:
-        fail("WEIXIN_PREREQUISITES", project, f"还缺 {len(lacking)} 样，没有开始构建：" + "".join(f"\n{number}. {text}。" for number, text in enumerate(lacking, 1)))
+        fail("WEIXIN_PREREQUISITES", project, f"还缺 {len(lacking)} 样，没有开始构建：" + "".join(f"\n{number}. {text.rstrip('。')}。" for number, text in enumerate(lacking, 1)))
     color = "linear" if _setting(project, "m_ActiveColorSpace") == "1" else "gamma"
     memory = settings.get("memoryMegabytes", MEMORY)
     converter = patches.Converter(*recipe, color, SCRIPTS, dict(emscriptenArgs=linker_arguments(memory), defines=settings.get("defines", [])))
