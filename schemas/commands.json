@@ -34920,8 +34920,8 @@
           "required": false,
           "nargs": null,
           "repeatable": false,
-          "default": 4,
-          "help": "Bundles read at the same time; each one is in memory as a whole (default: %(default)s)"
+          "default": null,
+          "help": "Bundles read at the same time; each one is in memory as a whole (default: half of the processors, at most 4)"
         },
         {
           "name": "max-bundle-mb",
