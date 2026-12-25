@@ -23,7 +23,8 @@ COMMAND_MODULES = {
 # tests/features/analyze/test_unitypy_environment.py runs it, and the flow that calls it, without UnityPy.
 ANALYSIS_READERS = {"features/analyze/unity_editions.py", "features/analyze/unity_textures.py"}
 BUNDLE_READERS = {f"recovery/unity/{name}.py" for name in (
-    "unity_clip_paths", "unity_merged_curves", "unity_missing_references", "unity_shader_export", "unity_trimmed_sprites")}
+    "unity_clip_paths", "unity_merged_curves", "unity_mesh", "unity_mesh_source", "unity_missing_references",
+    "unity_shader_export", "unity_trimmed_sprites")}
 PROVIDER_WORKERS = {
     "recovery/sources/unity_hydrate_worker.py", "recovery/sources/unity_prefab_schema_worker.py",
     "recovery/sources/unity_worker.py",
