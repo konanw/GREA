@@ -39,6 +39,16 @@ CONFIG = {
     "type": "object", "additionalProperties": False, "required": ["contract", "steps"],
     "properties": {
         "contract": {"const": CONTRACT},
+        # When the machine is too busy, measured as the system's one-minute load average. Without it the load is only reported.
+        "machine": {"type": "object", "additionalProperties": False, "required": ["maxLoad"], "properties": {
+            "maxLoad": {"type": "number", "exclusiveMinimum": 0},
+            # A command or suite waits this long for the load to fall below maxLoad before it starts.
+            "waitMinutes": {"type": "number", "minimum": 0, "maximum": 1440, "default": 30},
+            # Still too busy: "one-at-a-time" runs it all the same, with one Player and "busyEnv"; "stop" waits for a person.
+            "whenBusy": {"enum": ["one-at-a-time", "stop"], "default": "one-at-a-time"},
+            # What failed while the load was above maxLoad runs once more after it has fallen; this long is waited for that.
+            "rerunWaitMinutes": {"type": "number", "minimum": 0, "maximum": 1440, "default": 120},
+        }},
         # Files under version control, or not ignored, that the steps write themselves. * also matches folders below.
         # Any other change of the working tree counts as a failure of the step that made it.
         "generated": _TEXTS,
@@ -51,6 +61,8 @@ CONFIG = {
             _step(["command"], command=_TEXTS, folder=_TEXT, mustSay=_CHECK["mustSay"], mustNotSay=_CHECK["mustNotSay"],
                   timeoutSeconds={"type": "integer", "minimum": 1, "maximum": 86400, "default": 3600},
                   env={"type": "object", "additionalProperties": {"type": "string"}},
+                  # Added to env when the machine is busy and for a rerun, so that the command runs one thing at a time.
+                  busyEnv={"type": "object", "additionalProperties": {"type": "string"}},
                   # The segments of a whole run. With them a run that was killed repeats only what had not passed.
                   segments={**_TEXTS, "uniqueItems": True},
                   results=RESULTS,

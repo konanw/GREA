@@ -123,8 +123,8 @@
 
 | 动作 | 必需参数 | 可选参数 |
 |---|---|---|
-| `acceptance` | `--project` `--config` `--output` | `--take` `--from` `--message` `--segment…` `--detach` `--dry-run` |
-| `acceptance-step` | `--project` `--config` `--step` `--output` | `--segment…` `--product` |
+| `acceptance` | `--project` `--config` `--output` | `--take` `--from` `--message` `--segment…` `--previous` `--detach` `--dry-run` |
+| `acceptance-step` | `--project` `--config` `--step` `--output` | `--segment…` `--product` `--busy` |
 | `analyze` | `--source` `--output` | `--evidence` `--remote…` `--recording…` `--project` `--convert` `--crop` `--exclude…` `--editor-path` `--screens…` `--configs` `--judgments` `--detach` `--dry-run` |
 | `case-status` | `--case-dir` | `--revision-id` `--max-hash-bytes` |
 | `init-case` | `--project-dir` `--source` `--mode` | `--required-dimensions…` `--source-engine` `--engine-version` `--source-format` `--target-platform` `--acceptance-profile` `--target-engine` `--backend` `--lifecycle-stage` `--work-mode` `--delivery-level` `--change-contract` |

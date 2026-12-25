@@ -14,8 +14,8 @@ from jsonschema import Draft202012Validator
 
 from grea.common import package_root
 from grea.contracts.flow import DOCUMENT
-from grea.features.workflow import background, flow_runner
-from grea.host import processes
+from grea.features.workflow import acceptance, background, flow_runner
+from grea.host import load, processes
 
 from development.test_merge_gate import commit, git
 from .test_to_project import cli
@@ -79,7 +79,7 @@ def test_the_example_goes_from_merge_to_report(stall):
     code, result = accept(root, *take(root, new))
     facts = result["product"]["facts"]
     assert code == 0 and result["status"] == "ok" and result["product"]["complete"] and result["next"] is None
-    assert facts["counts"] == dict(passed=8, failed=0, notRun=0) and facts["subject"] == "Take the fans"
+    assert facts["counts"] == dict(passed=8, failed=0, notRun=0, busy=0) and facts["subject"] == "Take the fans"
     head = git(root / "merge", "rev-parse", "HEAD")
     assert facts["commit"] == head == git(root / "game", "rev-parse", "next") and new in git(root / "merge", "rev-list", "HEAD").split()
     report = (root / "out/report.md").read_text(encoding="utf-8")
@@ -99,7 +99,7 @@ def test_only_the_broken_segment_is_named(stall):
     root, create = stall
     code, result = accept(root, *take(root, create(breaks=True)))
     assert code == 1 and result["status"] == "partial" and not result["product"]["complete"]
-    assert failed(result) == [("accept", "drum")] and result["product"]["facts"]["counts"] == dict(passed=7, failed=1, notRun=0)
+    assert failed(result) == [("accept", "drum")] and result["product"]["facts"]["counts"] == dict(passed=7, failed=1, notRun=0, busy=0)
     report = (root / "out/report.md").read_text(encoding="utf-8")
     assert "没过 accept / drum" in report and "costs 75" in report and "kite" not in report and "lantern" not in report
 
@@ -255,7 +255,7 @@ def test_a_second_run_waits_for_the_first(tree):
     time.sleep(1.5)
     assert background.status(tree.parent / "second")["steps"][1]["status"] == "planned"
     third = go(tree, "--detach", name="third")[1]
-    assert third["state"] == "running" and background.halt(tree.parent / "third")["state"] != "running"  # Stopped while it waits.
+    assert third["state"] == "running" and background.halt(tree.parent / "third")["state"] == "interrupted"  # Stopped while it waits.
     (tree.parent / "go").touch()
     for name in ("out", "second"):
         until(lambda name=name: background.status(tree.parent / name)["state"] == "ok")
@@ -344,6 +344,10 @@ def test_an_old_result_or_a_missing_package_is_no_proof(tree):
     (tree.parent / "chain.json").write_text(json.dumps(document))
     code, result = go(tree, name="third")
     assert code == 0 and [row["code"] for row in result["followUps"]] == ["PRODUCT_OLD"]
+    document["steps"][1]["command"][2] = "import sys; open(sys.argv[1], 'a').write('.')"
+    (tree.parent / "chain.json").write_text(json.dumps(document))
+    code, result = go(tree, name="fourth")
+    assert code == 0 and [row["code"] for row in result["followUps"]] == ["PRODUCT_OLD", "PRODUCT_TOUCHED"]
     old.write_text("changed")  # The package of a finished step was replaced: the step has to run again.
     code, result = resume(tree, name="third")
     assert states(result) == dict(package=("ok", 2), use=("ok", 2))
@@ -402,3 +406,185 @@ def test_one_step_by_itself(tree):
     assert code == 0 and receipt["result"]["data"]["items"]["passed"] == [dict(id="a", text="")]
     code, receipt = cli("workflow", "acceptance-step", "--project", tree, "--config", config, "--step", "two", "--output", tree.parent / "b")
     assert code != 0 and "ACCEPTANCE_STEP" in json.dumps(receipt)
+
+
+# -- a busy machine ----------------------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def machine(monkeypatch):
+    """The load average as this test sets it: a number, or a function that is asked every time."""
+    state = dict(load=1.0)
+    monkeypatch.setattr(load, "now", lambda: state["load"]() if callable(state["load"]) else state["load"])
+    monkeypatch.setattr(load, "SECONDS", 0.05)
+    monkeypatch.setattr(acceptance, "POLL_SECONDS", 0.02)
+    return state
+
+
+def busy_while(state, path):
+    """Busy until the first attempt has written ``path``, calm for the rerun."""
+    state["load"] = lambda: 1.0 if path.exists() and time.time() - path.stat().st_mtime > 0.4 else 40.0
+
+
+WAITS = dict(maxLoad=25, waitMinutes=0, rerunWaitMinutes=1)
+RAID = ("import os, pathlib, sys\ntried = pathlib.Path('../tried')\nfirst = not tried.exists()\nif first: tried.touch()\n"
+        "print('ran', sys.argv[1:], os.environ.get('ONE'))\n"
+        "for name in sys.argv[1:] or ['duel', 'shop', 'raid']:\n"
+        "    print('FAIL' if name == 'shop' or name == 'raid' and first else 'PASS', name)")
+
+
+def raid(**more):
+    step = python("play", RAID, results=LINES, segments=["duel", "shop", "raid"], busyEnv=dict(ONE="1"), **more)
+    step["command"].append("{segments}")
+    return step
+
+
+def test_what_failed_on_a_busy_machine_is_repeated_once_and_both_are_told(tree, machine):
+    busy_while(machine, tree.parent / "tried")
+    chain(tree, raid(), machine=WAITS)
+    code, result = go(tree)
+    facts = result["product"]["facts"]
+    assert code == 2 and states(result) == dict(play=("error", 2)) and facts["counts"] == dict(passed=2, failed=1, notRun=0, busy=0)
+    assert {(row["id"], row["again"]) for row in facts["busy"]} == {("shop", "failed"), ("raid", "passed")}
+    assert all(row["places"] == ["steps/02-play/attempt-1", "steps/02-play/attempt-2"] and row["load"]["peak"] == 40 for row in facts["busy"])
+    logs = [(tree.parent / f"out/steps/02-play/attempt-{number}/output/play.log").read_text().splitlines()[0] for number in (1, 2)]
+    assert logs == ["ran [] 1", "ran ['raid', 'shop'] 1"] or logs == ["ran [] 1", "ran ['shop', 'raid'] 1"]
+    report = (tree.parent / "out/report.md").read_text(encoding="utf-8")
+    assert "没过 play / shop" in report and "忙时没过，重跑过了 play / raid" in report and "| 重跑还是没过 |" in report
+    assert facts["machine"]["load"]["peak"] == 40 and facts["machine"]["limit"] == 25 and "最高 40" in report
+
+
+def test_a_machine_that_stays_busy_leaves_the_question_open(tree, machine):
+    machine["load"] = 40.0
+    chain(tree, raid(onFailure="go-on"), python("next", "print(1)"), machine=dict(WAITS, rerunWaitMinutes=0))
+    code, result = go(tree)
+    facts = result["product"]["facts"]
+    assert code == 1 and states(result) == dict(play=("partial", 1), next=("ok", 1)) and facts["counts"]["failed"] == 0 and facts["counts"]["busy"] == 2
+    assert {row["again"] for row in facts["busy"]} == {None} and result["next"][2] == "run-resume"
+    assert "忙时没过，还没有重跑 play / raid" in (tree.parent / "out/report.md").read_text(encoding="utf-8")
+    machine["load"] = 1.0
+    code, result = resume(tree)  # Repeats only those two.
+    facts = result["product"]["facts"]
+    assert code == 1 and states(result)["play"] == ("partial", 2) and failed(result) == [("play", "shop")] and facts["counts"]["busy"] == 0
+    assert {(row["id"], row["again"]) for row in facts["busy"]} == {("shop", "failed"), ("raid", "passed")}
+
+
+def test_a_step_as_a_whole_is_repeated_too(tree, machine):
+    busy_while(machine, tree.parent / "tried")
+    chain(tree, python("one", "import pathlib; p = pathlib.Path('../tried'); done = p.exists(); done or p.touch(); raise SystemExit(not done)"), machine=WAITS)
+    code, result = go(tree)
+    row, = result["product"]["facts"]["busy"]
+    assert code == 0 and states(result) == dict(one=("ok", 2)) and (row["id"], row["again"]) == ("", "passed") and "exit code 1" in row["text"]
+
+
+def test_a_failure_on_a_calm_machine_is_a_failure(tree, machine):
+    chain(tree, raid(), machine=WAITS)
+    code, result = go(tree)
+    facts = result["product"]["facts"]
+    assert code == 2 and states(result) == dict(play=("error", 1)) and facts["counts"]["failed"] == 2 and facts["busy"] == []
+    log = (tree.parent / "out/steps/02-play/attempt-1/output/play.log").read_text()
+    assert log.startswith("ran [] None")
+    # Without a limit in the settings nobody can say what busy means; the load is only written down.
+    machine["load"] = 40.0
+    (tree.parent / "tried").unlink()
+    chain(tree, raid())
+    code, result = go(tree, name="second")
+    facts = result["product"]["facts"]
+    assert facts["counts"]["failed"] == 2 and facts["busy"] == [] and facts["machine"]["load"]["mean"] == 40 and facts["machine"]["limit"] is None
+
+
+def test_it_waits_for_a_calm_machine_or_stops_for_a_person(tree, machine):
+    begun = time.monotonic()
+    machine["load"] = lambda: 40.0 if time.monotonic() < begun + 1 else 3.0
+    chain(tree, python("one", "print(1)"), machine=dict(maxLoad=25, waitMinutes=1))
+    code, result = go(tree)
+    assert code == 0 and time.monotonic() > begun + 1 and result["product"]["facts"]["machine"]["load"]["peak"] == 3
+    machine["load"] = 40.0
+    chain(tree, python("one", "print(1)"), machine=dict(maxLoad=25, waitMinutes=0, whenBusy="stop"))
+    code, result = go(tree, name="second")
+    assert code == 3 and result["reason"]["code"] == "MACHINE_BUSY" and states(result) == dict(one=("blocked", 0))
+    machine["load"] = 1.0
+    assert resume(tree, name="second")[0] == 0
+
+
+def test_stopping_while_it_waits_for_the_rerun_keeps_the_question_open(tree, machine, monkeypatch):
+    machine["load"] = 40.0
+    chain(tree, raid(onFailure="go-on"), python("next", "print(1)"), machine=WAITS)
+    monkeypatch.setattr(acceptance.Acceptance, "stopping", lambda flow: flow.record("play").get("outputs", {}).get("busy", 0) > 0)
+    code, result = go(tree)
+    assert code == 2 and states(result) == dict(play=("interrupted", 1), next=("planned", 0)) and result["reason"]["code"] == "STOPPED"
+    monkeypatch.undo()
+    monkeypatch.setattr(load, "now", lambda: 1.0)
+    code, result = resume(tree)
+    assert states(result) == dict(play=("partial", 2), next=("ok", 1)) and failed(result) == [("play", "shop")]
+
+
+def test_a_system_without_a_load_average_does_not_wait(tree, machine):
+    machine["load"] = None
+    chain(tree, python("one", "print(1)"), machine=dict(maxLoad=25))
+    code, result = go(tree)
+    assert code == 0 and result["product"]["facts"]["machine"]["load"] is None
+    assert "读不到机器负载" in (tree.parent / "out/report.md").read_text(encoding="utf-8")
+
+
+@posix
+def test_segments_of_a_suite_that_failed_on_a_busy_machine(stall, machine):
+    root, create = stall
+    new = create(breaks=True)
+    config = json.loads((root / "merge/acceptance.json").read_text(encoding="utf-8"))
+    (root / "chain.json").write_text(json.dumps(dict(config, machine=WAITS)), encoding="utf-8")
+    busy_while(machine, root / "out/steps/06-accept/attempt-1/output/results.json")
+    code, result = accept(root, *take(root, new), config=root / "chain.json")
+    facts = result["product"]["facts"]
+    assert code == 1 and states(result)["accept"] == ("partial", 2) and failed(result) == [("accept", "drum")]
+    assert [(row["id"], row["again"]) for row in facts["busy"]] == [("drum", "failed")] and facts["counts"]["passed"] == 7
+    command = next(row["command"] for row in result["steps"] if row["id"] == "accept")
+    assert command[command.index("--workers") + 1] == "1" and command[-2:] == ["--only", "drum"]
+
+
+# -- since the last time -----------------------------------------------------------------------------------------
+
+
+def test_it_says_what_is_newly_broken(tree):
+    chain(tree, python("play", "print(open('a.txt').read())", results=LINES))
+
+    def round_(name, text, *more):
+        commit(tree, "a.txt", text)
+        return go(tree, *more, name=name)[1]["product"]["facts"]["comparison"]
+
+    assert round_("r1", "PASS duel\nPASS shop\nFAIL raid x\nPASS lost\n") is None
+    found = round_("r2", "PASS duel\nFAIL shop no coins\nPASS raid\nPASS fresh\n")
+    ids = {kind: [row["id"] for row in found[kind]] for kind in ("broken", "still", "fixed", "added", "gone")}
+    assert ids == dict(broken=["shop"], still=[], fixed=["raid"], added=["fresh"], gone=["lost"])
+    report = (tree.parent / "r2/report.md").read_text(encoding="utf-8")
+    assert "没过 play / shop（新坏，r1 里是过的）：no coins" in report and "修好 play / raid" in report and "上一轮有、这次没有 1 条：play / lost" in report
+    # The third run did not get to shop. The fourth compares every test with the last time it ran.
+    round_("r3", "PASS duel\n")
+    found = round_("r4", "FAIL duel\nFAIL shop still\n")
+    assert [row["id"] for row in found["broken"]] == ["duel"] and [row["id"] for row in found["still"]] == ["shop"]
+    assert Path(found["still"][0]["run"]).name == "r2"
+    found = round_("r5", "FAIL duel\n", "--previous", tree.parent / "r1")
+    assert [row["id"] for row in found["broken"]] == ["duel"] and len(found["runs"]) == 1
+    assert round_("r6", "FAIL duel \n", "--previous", "none") is None
+    code, receipt = cli("workflow", "acceptance", "--project", tree, "--config", tree.parent / "chain.json", "--output", tree.parent / "r7", "--previous", tree)
+    assert code == 2 and "ACCEPTANCE_PREVIOUS" in receipt["diagnostics"]
+
+
+def test_a_step_without_tests_can_be_newly_broken(tree):
+    chain(tree, python("build", "raise SystemExit(open('a.txt').read() != 'good')"))
+    commit(tree, "a.txt", "good")
+    assert go(tree, name="r1")[0] == 0
+    commit(tree, "a.txt", "bad")
+    result = go(tree, name="r2")[1]
+    assert [(row["step"], row["id"]) for row in result["product"]["facts"]["comparison"]["broken"]] == [("build", "")]
+    assert "没过 build（新坏，r1 里是过的）" in (tree.parent / "r2/report.md").read_text(encoding="utf-8")
+
+
+@posix
+def test_the_joined_report_compares_with_the_run_before(stall):
+    root, create = stall
+    new = create()
+    assert accept(root, *take(root, new), name="r1")[0] == 0
+    assert accept(root, name="r2")[0] == 0
+    report = json.loads((root / "r2/steps/07-report/attempt-1/output/report.json").read_text(encoding="utf-8"))
+    assert report["comparison"]["broken"] == [] and report["comparison"]["added"] == []

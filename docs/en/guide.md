@@ -608,6 +608,20 @@ uv run grea workflow run-resume --run outputs/stall-run
 
 While the commit and the package are the same, finished steps and passed segments are not repeated. After a new commit everything runs again, because one result speaks for one commit only. Only one run at a time works in a tree; a later one waits for it.
 
+Every test is compared with the last time it ran, and what is newly broken comes first. Earlier results are taken from runs of the same working tree that lie next to the output directory, so keep the runs together, for example `outputs/runs/1` and `outputs/runs/2`. Use `--previous` to compare with one certain run, and `--previous none` to compare with nothing.
+
+On a machine that is too busy, segments that wait for a number of seconds are the first to fail, and nobody can tell a defect from a delay. Set a limit for the load in the list. The number depends on your machine; this one is only an example:
+
+```json
+{"machine": {"maxLoad": 25, "waitMinutes": 30, "whenBusy": "one-at-a-time", "rerunWaitMinutes": 120}}
+```
+
+- Before each step it waits until the one-minute load average is below the limit, for `waitMinutes` at most.
+- If the machine is still busy, the step runs all the same, one segment at a time; `busyEnv` names the environment variables that make a command of the project do so. With `"whenBusy": "stop"` it stops and waits for a person, for the hours when somebody is watching.
+- What failed on a busy machine is listed separately. It neither passed nor really failed. It runs once more after the load has fallen, the second result counts, and the report shows both. If the load never falls, nothing is repeated; do it later with `run-resume`.
+
+Without `machine` the load is only written down. Windows has no such number.
+
 ## Put a reference and your version side by side
 
 When something looks wrong and nobody can say why, look at both at once. Pictures stand left and right:
