@@ -18,3 +18,6 @@ def declared_commands():
     from grea.features.server.players import commands as players_commands
 
     yield from players_commands()
+    from grea.features.server.release import commands as release_commands
+
+    yield from release_commands()

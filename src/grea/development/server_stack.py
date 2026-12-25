@@ -177,7 +177,7 @@ def generate(project, package, out=None, port_single=18080, port_distributed=180
     copies = "".join(f"RUN mkdir -p /out/assets/{Path(a).parent.as_posix()} && cp -RL {a} /out/assets/{a}\n" for a in sorted(assets))
     values = {"__GAME__": game, "__ENV__": env, "__BINARY__": binary, "__PACKAGE__": package, "__OUT__": out_rel,
               "__PORT_SINGLE__": str(port_single), "__PORT_DISTRIBUTED__": str(port_distributed),
-              "__ASSET_COPIES__": copies, "__OWNERS__": " ".join(OWNERS), "__ROLES__": ",".join(ROLES),
+              "__ASSET_COPIES__": copies, "__OWNERS__": " ".join(OWNERS), "__DATABASES__": " ".join(f"{o}:{game}_{o}" for o in OWNERS), "__ROLES__": ",".join(ROLES),
               "__ROOT_REL__": os.path.relpath(root, target).replace(os.sep, "/")}
     for template in sorted(TEMPLATES.iterdir()):
         if template.is_file():
