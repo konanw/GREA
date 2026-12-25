@@ -46,12 +46,45 @@ def _read_source(path):
     return rows
 
 
+def _mesh_provider(read_meshes):
+    """A callback for :func:`export_bundles`: attach each package's skinned meshes, resolved against the rig.
+
+    ``read_meshes`` returns one package's decoded meshes, see ``unity_mesh_source.MeshReader``. For a package
+    ``name`` the returned callback finalises them against the rig's ``index`` (hash -> node), merges their
+    materials, and reports one row per mesh (whether it was attached or dropped as a different character's) plus
+    one row per mesh that could not be read or used.
+    """
+    from grea.recovery.unity.unity_mesh import mesh_entry
+
+    def provider(name, index):
+        data = read_meshes(name) or dict(meshes=[], unresolved=[])
+        entries, materials, rows = [], [], []
+        unresolved = [dict(source=name, reason=reason) for reason in data["unresolved"]]
+        for spec in data["meshes"]:
+            hashes, entry = spec["bone_name_hashes"], None
+            slots = [len(materials) + slot for slot in spec["material_slots"]]
+            try:
+                entry = mesh_entry(spec["name"], spec["decoded"], spec["bind_poses"], hashes, index, material_slots=slots)
+            except Exception as error:  # noqa: BLE001 - one bad mesh is reported; the others are still attached
+                unresolved.append(dict(source=name, reason=spec["name"] + ": " + type(error).__name__ + ": " + str(error)[:160]))
+            rows.append(dict(source=name, name=spec["name"], vertices=len(spec["decoded"].get("vertices") or []),
+                             bones=len(hashes), matchedBones=sum(1 for h in hashes if h in index),
+                             attached=entry is not None))
+            if entry is not None:
+                entries.append(entry)
+                materials.extend(spec["materials"])
+        return entries, materials, rows, unresolved
+
+    return provider
+
+
 def _export(args):
     import importlib.util
 
     from grea.kernel.errors import fail
     from grea.kernel.io import new_output, safe, write_json
     from grea.recovery.unity.unity_animation import export_bundles
+    from grea.recovery.unity.unity_mesh_source import MeshReader
 
     # UnityPy is kept out of the installed plugin's own environment; this command is registered in
     # unitypy_commands.COMMANDS so it runs in the managed UnityPy environment instead. If it still runs
@@ -78,7 +111,7 @@ def _export(args):
     else:
         base, files = source, sorted(p for p in source.rglob("*") if p.is_file() and not p.is_symlink())
 
-    sources, read_failures, skipped = [], [], []
+    sources, read_failures, skipped, bundles = [], [], [], []
     without_animation = not_bundles = 0
     for path in files:
         relative = path.name if source.is_file() else str(path.relative_to(base))
@@ -95,6 +128,8 @@ def _export(args):
                 whole = True
         # Every input file ends up in exactly one place, so the counts add up to inputFiles. The loader returns an
         # empty environment for junk rather than raising, so an exception alone does not tell a bundle from junk.
+        if read_error is None and (objects or whole):
+            bundles.append((path, relative))  # any readable bundle may hold the mesh another package refers to
         if objects:
             sources.append((relative, objects))
         elif whole and read_error is not None:
@@ -115,7 +150,9 @@ def _export(args):
         except Exception as error:
             fail("UNITY_ANIMATION_SKELETON", str(skeleton_path), "The skeleton bundle could not be read: " + str(error)[:160], "blocked")
 
-    document = export_bundles(sources, output, skeleton=skeleton_objects, fps=args.fps)
+    # Meshes are read package by package while exporting; a mesh that fails is recorded and the rig still exports.
+    document = export_bundles(sources, output, skeleton=skeleton_objects, fps=args.fps,
+                              mesh_provider=_mesh_provider(MeshReader(bundles)))
     document["failures"] = read_failures + document["failures"]
     document["counts"]["failed"] = len(document["failures"])
     document["skippedFiles"] = skipped
@@ -134,6 +171,8 @@ def _export(args):
         quaternionDeviation=document["quaternionDeviation"][:20],
         failures=document["failures"][:20],
         skippedFiles=document["skippedFiles"][:20],
+        meshes=document["meshes"][:40],
+        unresolvedMeshes=document["unresolvedMeshes"][:20],
         report=str(output / "unity-animation.json"),
     )
     return result, 0 if document["status"] == "ok" else 1
@@ -151,19 +190,24 @@ def unity_animation_commands():
         inputs=("One Unity/Tuanjie AssetBundle, or a directory tree of them, holding AnimationClip and (for the rig) "
                 "Avatar objects. Byte-complete standard UnityFS packages, including a Tuanjie .ab that carries a "
                 "prefix: the prefix is stripped automatically on read, so no separate normalise step is needed.",),
-        effects=("Reads the source; writes one <name>.glb per package (the skeleton as a node hierarchy and one "
-                 "animation per clip) and a unity-animation.json report. A package that holds clips but no usable "
-                 "skeleton is reported, not skipped, and a file with a bundle extension that is not readable UnityFS "
+        effects=("Reads the source; writes one <name>.glb per package (the skeleton as a node hierarchy, one "
+                 "animation per clip, and the package's skinned meshes attached to that skeleton) and a "
+                 "unity-animation.json report. A mesh in another bundle of the same directory is found and attached; a "
+                 "mesh whose bones mostly do not match the skeleton is reported and left off as another character's. A "
+                 "mesh that cannot be read is listed under unresolvedMeshes and the animation still exports. A "
+                 "package that holds clips but no usable skeleton is reported, not skipped, and a file with a bundle extension that is not readable UnityFS "
                  "is listed under skippedFiles, as is a bundle whose recorded size does not match the file. In counts, "
                  "inputFiles = bundles + withoutAnimation (read, but no clip or Avatar) + unreadable + skipped + "
-                 "notBundles. Transform curves only; choosing a skeleton for an "
-                 "animation-only package, preview meshes and grouping clips into files are left to the caller.",),
-        conditions=("Exit code 0: every clip found was exported under a skeleton and every bundle-extension file was "
-                    "read; 1: some packages had clips but no skeleton, a clip or bundle could not be decoded, or a "
-                    "bundle-extension file was not readable, see packagesWithoutSkeleton, failures and skippedFiles.",),
+                 "notBundles. Transform curves only; materials carry a name but no "
+                 "texture, and static meshes are not exported. Choosing a skeleton for an animation-only package and "
+                 "grouping clips into files are left to the caller.",),
+        conditions=("Exit code 0: every clip found was exported under a skeleton, every bundle-extension file was "
+                    "read, and every skinned mesh was readable; 1: some packages had clips but no skeleton, a clip, "
+                    "bundle or mesh could not be decoded, or a bundle-extension file was not readable, see "
+                    "packagesWithoutSkeleton, failures, unresolvedMeshes and skippedFiles.",),
         next_steps=("Open the .glb files in any glTF viewer; review unity-animation.json for unbound paths, empty "
-                    "clips, quaternion-deviation warnings and any skippedFiles (a cut-off or padded bundle has to be "
-                    "fetched again).",),
+                    "clips, quaternion-deviation warnings, meshes that were not attached and any skippedFiles "
+                    "(a cut-off or padded bundle has to be fetched again).",),
     )
     yield Command(
         "source", "export-unity-animation", ("export-unity-animation",), parser, {},

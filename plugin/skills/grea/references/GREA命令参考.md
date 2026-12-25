@@ -593,7 +593,7 @@ Export skeletal animation from Unity/Tuanjie packages to glTF-binary: decode str
 
 **条件**
 
-- Exit code 0: every clip found was exported under a skeleton and every bundle-extension file was read; 1: some packages had clips but no skeleton, a clip or bundle could not be decoded, or a bundle-extension file was not readable, see packagesWithoutSkeleton, failures and skippedFiles.
+- Exit code 0: every clip found was exported under a skeleton, every bundle-extension file was read, and every skinned mesh was readable; 1: some packages had clips but no skeleton, a clip, bundle or mesh could not be decoded, or a bundle-extension file was not readable, see packagesWithoutSkeleton, failures, unresolvedMeshes and skippedFiles.
 
 **输入产物**
 
@@ -601,11 +601,11 @@ Export skeletal animation from Unity/Tuanjie packages to glTF-binary: decode str
 
 **副作用**
 
-- Reads the source; writes one <name>.glb per package (the skeleton as a node hierarchy and one animation per clip) and a unity-animation.json report. A package that holds clips but no usable skeleton is reported, not skipped, and a file with a bundle extension that is not readable UnityFS is listed under skippedFiles, as is a bundle whose recorded size does not match the file. In counts, inputFiles = bundles + withoutAnimation (read, but no clip or Avatar) + unreadable + skipped + notBundles. Transform curves only; choosing a skeleton for an animation-only package, preview meshes and grouping clips into files are left to the caller.
+- Reads the source; writes one <name>.glb per package (the skeleton as a node hierarchy, one animation per clip, and the package's skinned meshes attached to that skeleton) and a unity-animation.json report. A mesh in another bundle of the same directory is found and attached; a mesh whose bones mostly do not match the skeleton is reported and left off as another character's. A mesh that cannot be read is listed under unresolvedMeshes and the animation still exports. A package that holds clips but no usable skeleton is reported, not skipped, and a file with a bundle extension that is not readable UnityFS is listed under skippedFiles, as is a bundle whose recorded size does not match the file. In counts, inputFiles = bundles + withoutAnimation (read, but no clip or Avatar) + unreadable + skipped + notBundles. Transform curves only; materials carry a name but no texture, and static meshes are not exported. Choosing a skeleton for an animation-only package and grouping clips into files are left to the caller.
 
 **下一步**
 
-- Open the .glb files in any glTF viewer; review unity-animation.json for unbound paths, empty clips, quaternion-deviation warnings and any skippedFiles (a cut-off or padded bundle has to be fetched again).
+- Open the .glb files in any glTF viewer; review unity-animation.json for unbound paths, empty clips, quaternion-deviation warnings, meshes that were not attached and any skippedFiles (a cut-off or padded bundle has to be fetched again).
 
 ### `source inspect`
 

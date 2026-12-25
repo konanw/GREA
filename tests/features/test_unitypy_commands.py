@@ -23,7 +23,8 @@ COMMAND_MODULES = {
 # tests/features/analyze/test_unitypy_environment.py runs it, and the flow that calls it, without UnityPy.
 ANALYSIS_READERS = {"features/analyze/unity_editions.py", "features/analyze/unity_textures.py"}
 BUNDLE_READERS = {f"recovery/unity/{name}.py" for name in (
-    "unity_clip_paths", "unity_merged_curves", "unity_missing_references", "unity_shader_export", "unity_trimmed_sprites")}
+    "unity_clip_paths", "unity_merged_curves", "unity_mesh", "unity_mesh_source", "unity_missing_references",
+    "unity_shader_export", "unity_trimmed_sprites")}
 PROVIDER_WORKERS = {
     "recovery/sources/unity_hydrate_worker.py", "recovery/sources/unity_prefab_schema_worker.py",
     "recovery/sources/unity_worker.py",
@@ -122,3 +123,24 @@ def test_export_unity_animation_runs_in_the_managed_environment(tmp_path, plugin
     assert (receipt.get("error") or {}).get("code") != "UNITY_ANIMATION_ENVIRONMENT"
     assert self_report.is_file() and code in (0, 1)       # the command itself ran and wrote its report
     assert "ModuleNotFoundError" not in captured.out and "environment stopped" not in captured.out
+
+
+@pytest.fixture
+def animated_character():
+    """A self-made bundle with a rig, a clip and a skinned mesh; made before UnityPy is hidden from this process."""
+    from recovery.unity.test_unity_mesh_source import MOVES, body, bundle
+
+    return bundle("cab-hero", [*MOVES, body()])
+
+
+def test_mesh_reading_also_runs_in_the_managed_environment(tmp_path, animated_character, plugin_environment, monkeypatch, capfd):
+    # Reading skinned meshes needs UnityPy too, so an installed plugin has to export them through the managed environment.
+    monkeypatch.setattr("grea.providers.provider_path", lambda tool: sys.executable)
+    source = tmp_path / "hero.ab"
+    source.write_bytes(animated_character)
+    code = route(["source", "export-unity-animation", "--source", str(source), "--output", str(tmp_path / "out")])
+    receipt = json.loads(capfd.readouterr().out)
+    report = json.loads((tmp_path / "out" / "unity-animation.json").read_text())
+    assert (code, receipt["status"], report["unresolvedMeshes"]) == (0, "ok", [])
+    assert (report["counts"]["clipsExported"], report["counts"]["meshesAttached"]) == (1, 1)
+    assert (tmp_path / "out" / "hero.ab.glb").is_file()

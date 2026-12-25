@@ -31,6 +31,7 @@ import struct
 from bisect import bisect_right
 from pathlib import Path
 
+from grea.recovery.scene3d import build_glb
 from grea.recovery.unity.unity_merged_curves import TRANSFORM_WIDTH
 
 SCHEMA_VERSION = 1
@@ -244,59 +245,7 @@ def read_skeleton(avatar):
     return bones
 
 
-# --- glTF-binary assembly ---
-
-class _Document:
-    """A minimal glTF-binary writer: nodes with a rest pose and one animation per clip. No third-party library."""
-
-    def __init__(self, name):
-        self.bin = bytearray()
-        self.gltf = dict(asset=dict(version="2.0", generator="GREA"), scene=0, scenes=[dict(nodes=[])],
-                         nodes=[], accessors=[], bufferViews=[], buffers=[], animations=[])
-        self.name = name
-        self._zero_time = None
-
-    def _accessor(self, payload, component_type, kind, count, bounds=None):
-        while len(self.bin) % 4:
-            self.bin.append(0)
-        self.gltf["bufferViews"].append(dict(buffer=0, byteOffset=len(self.bin), byteLength=len(payload)))
-        self.bin += payload
-        accessor = dict(bufferView=len(self.gltf["bufferViews"]) - 1, componentType=component_type,
-                        count=count, type=kind)
-        if bounds is not None:
-            accessor["min"], accessor["max"] = bounds
-        self.gltf["accessors"].append(accessor)
-        return len(self.gltf["accessors"]) - 1
-
-    def time_input(self, times):
-        payload = struct.pack("<%df" % len(times), *times)
-        return self._accessor(payload, 5126, "SCALAR", len(times), ([min(times)], [max(times)]))
-
-    def zero_time(self):
-        if self._zero_time is None:
-            self._zero_time = self._accessor(struct.pack("<f", 0.0), 5126, "SCALAR", 1, ([0.0], [0.0]))
-        return self._zero_time
-
-    def vectors(self, rows, kind):
-        size = 4 if kind == "VEC4" else 3
-        payload = b"".join(struct.pack("<%df" % size, *row) for row in rows)
-        return self._accessor(payload, 5126, kind, len(rows))
-
-    def node(self, **fields):
-        self.gltf["nodes"].append({k: v for k, v in fields.items() if v is not None})
-        return len(self.gltf["nodes"]) - 1
-
-    def glb(self):
-        while len(self.bin) % 4:
-            self.bin.append(0)
-        document = {k: v for k, v in self.gltf.items() if v != []}
-        document["buffers"] = [dict(byteLength=len(self.bin))]
-        text = json.dumps(document, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-        text += b" " * (-len(text) % 4)
-        header = struct.pack("<4sII", b"glTF", 2, 28 + len(text) + len(self.bin))
-        return (header + struct.pack("<II", len(text), 0x4E4F534A) + text
-                + struct.pack("<II", len(self.bin), 0x004E4942) + bytes(self.bin))
-
+# --- glTF-binary assembly (via the shared engine-neutral writer in recovery/scene3d) ---
 
 def _still(frames):
     first = frames[0]
@@ -316,49 +265,6 @@ def _continuous(rotation, rest):
     return result
 
 
-def build_document(name, skeleton, clips, *, fps=None):
-    """Assemble a glTF-binary document for a rig and its clips.
-
-    ``skeleton`` is :func:`read_skeleton`'s output; ``clips`` is a list of ``AnimationClip`` type trees.
-    Returns ``(document, rows)`` where ``document`` is a :class:`_Document` and ``rows`` is one report dict
-    per clip. Channels that never leave the rest pose are dropped; a channel that holds a single constant
-    value keeps one key frame.
-    """
-    document = _Document(name)
-    index, rest = {}, {}
-    children = {}
-    root = document.node(name=name, children=[])
-    document.gltf["scenes"][0]["nodes"].append(root)
-    order = sorted(range(len(skeleton)), key=lambda i: _depth(skeleton, i))
-    for i in order:
-        bone = skeleton[i]
-        translation = to_gltf_translation(bone["translation"])
-        rotation = list(to_gltf_rotation(bone["rotation"])) if len(bone["rotation"]) == 4 else [0.0, 0.0, 0.0, 1.0]
-        node = document.node(name=bone["path"].rsplit("/", 1)[-1] or "root", translation=translation,
-                             rotation=rotation, scale=bone["scale"] or None, extras=dict(path=bone["path"]))
-        index[bone["hash"]] = node
-        rest[bone["hash"]] = dict(translation=translation, rotation=rotation, scale=bone["scale"])
-        parent = index.get(skeleton[bone["parent"]]["hash"]) if 0 <= bone["parent"] < len(skeleton) else root
-        children.setdefault(parent, []).append(node)
-    for parent, kids in children.items():
-        document.gltf["nodes"][parent]["children"] = kids
-    if not children.get(root):
-        document.gltf["nodes"][root].pop("children", None)
-
-    rows = []
-    for clip in clips:
-        try:
-            rows.append(_add_clip(document, clip, index, rest, fps))
-        except AnimationError as error:
-            # One clip that does not add up is isolated and reported; the rest of the rig still exports.
-            rows.append(dict(name=clip.get("m_Name", ""), error=str(error), seconds=0.0,
-                             fps=clip.get("m_SampleRate"), loop=bool(clip.get("m_MuscleClip", {}).get("m_LoopTime")),
-                             channels=0, moving=0, unbound=0, other=0, quaternionDeviation=0.0))
-    if not document.gltf["animations"]:
-        document.gltf.pop("animations")
-    return document, rows
-
-
 def _depth(skeleton, i):
     depth, guard = 0, 0
     while 0 <= skeleton[i]["parent"] < len(skeleton) and guard < len(skeleton):
@@ -368,11 +274,106 @@ def _depth(skeleton, i):
     return depth
 
 
-def _add_clip(document, clip, index, rest, fps):
+class _Document:
+    """A rig with its clips and meshes, written by the shared writer.
+
+    The shared writer keeps names, transforms and channels. Each bone's full path, and each clip's length and loop
+    flag, are added to the written glTF as ``extras``: bone names repeat within a rig, so only the path identifies one.
+    """
+
+    def __init__(self, name, rig, animations, meshes=(), materials=()):
+        self._character = dict(name=name, nodes=rig["nodes"], roots=rig["roots"], meshes=list(meshes),
+                               materials=list(materials), animations=animations)
+
+    def glb(self):
+        data = build_glb(self._character)
+        length = struct.unpack_from("<I", data, 12)[0]
+        gltf = json.loads(data[20:20 + length])
+        for kind in ("nodes", "animations"):
+            for written, given in zip(gltf.get(kind, ()), self._character[kind]):
+                if "extras" in given:
+                    written["extras"] = given["extras"]
+        text = json.dumps(gltf, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        text += b" " * (-len(text) % 4)
+        rest = data[20 + length:]
+        return data[:8] + struct.pack("<II", 20 + len(text) + len(rest), len(text)) + data[16:20] + text + rest
+
+
+def build_skeleton(name, skeleton):
+    """Build the glTF node hierarchy for a rig, ready for the shared writer.
+
+    ``skeleton`` is :func:`read_skeleton`'s output. Returns ``{"nodes", "roots", "index", "rest"}``:
+    ``nodes`` are scene3d node dicts in glTF order (a synthetic root followed by the bones, each parent
+    before its children), ``roots`` are the scene-root node indices, ``index`` maps every bone's path hash
+    to its node index (a skinned mesh resolves its joints through this), and ``rest`` keeps each bone's
+    converted rest pose so channels that never move can be dropped. Coordinates are already in glTF space.
+    """
+    nodes = [dict(name=name, children=[])]
+    root = 0
+    index, rest, children = {}, {}, {}
+    order = sorted(range(len(skeleton)), key=lambda i: _depth(skeleton, i))
+    for i in order:
+        bone = skeleton[i]
+        translation = to_gltf_translation(bone["translation"])
+        rotation = list(to_gltf_rotation(bone["rotation"])) if len(bone["rotation"]) == 4 else [0.0, 0.0, 0.0, 1.0]
+        scale = list(bone["scale"]) if bone["scale"] else [1.0, 1.0, 1.0]
+        node = len(nodes)
+        nodes.append(dict(name=bone["path"].rsplit("/", 1)[-1] or "root",
+                          translation=translation, rotation=rotation, scale=scale, extras=dict(path=bone["path"])))
+        index[bone["hash"]] = node
+        rest[bone["hash"]] = dict(translation=translation, rotation=rotation, scale=scale)
+        parent = index.get(skeleton[bone["parent"]]["hash"]) if 0 <= bone["parent"] < len(skeleton) else root
+        children.setdefault(parent, []).append(node)
+    for parent, kids in children.items():
+        nodes[parent]["children"] = kids
+    if not children.get(root):
+        nodes[root].pop("children", None)
+    return dict(nodes=nodes, roots=[root], index=index, rest=rest)
+
+
+def build_animations(clips, index, rest, *, fps=None):
+    """Convert ``AnimationClip`` type trees to shared-writer animation descriptions.
+
+    ``index`` and ``rest`` come from :func:`build_skeleton`. Returns ``(animations, rows)``: one animation
+    dict ``{"name", "channels":[{"node", "path", "times", "values"}]}`` per clip that has any channel which
+    leaves the rest pose, and one report row per clip. A channel that never moves is dropped; a channel that
+    holds a single offset value keeps one key frame. A clip whose bindings do not add up is isolated: its row
+    carries the error and it contributes no animation.
+    """
+    animations, rows = [], []
+    for clip in clips:
+        try:
+            animation, row = _add_clip(clip, index, rest, fps)
+        except AnimationError as error:
+            # One clip that does not add up is isolated and reported; the rest of the rig still exports.
+            rows.append(dict(name=clip.get("m_Name", ""), error=str(error), seconds=0.0,
+                             fps=clip.get("m_SampleRate"), loop=bool(clip.get("m_MuscleClip", {}).get("m_LoopTime")),
+                             channels=0, moving=0, unbound=0, other=0, quaternionDeviation=0.0))
+            continue
+        if animation is not None:
+            animations.append(animation)
+        rows.append(row)
+    return animations, rows
+
+
+def build_document(name, skeleton, clips, *, fps=None):
+    """Assemble a glTF-binary document for a rig and its clips.
+
+    ``skeleton`` is :func:`read_skeleton`'s output; ``clips`` is a list of ``AnimationClip`` type trees.
+    Returns ``(document, rows)`` where ``document`` is a :class:`_Document` and ``rows`` is one report dict
+    per clip. Channels that never leave the rest pose are dropped; a channel that holds a single constant
+    value keeps one key frame.
+    """
+    rig = build_skeleton(name, skeleton)
+    animations, rows = build_animations(clips, rig["index"], rig["rest"], fps=fps)
+    return _Document(name, rig, animations), rows
+
+
+def _add_clip(clip, index, rest, fps):
+    """One clip to ``(animation_or_None, row)``; ``animation`` is None when no channel leaves the rest pose."""
     sampled = sample_clip(clip, fps=fps)
     times = sampled["times"]
-    time_input = None
-    samplers, channels, moving, unbound = [], [], 0, 0
+    channels, moving, unbound = [], 0, 0
     for node_hash, slots in sampled["transforms"].items():
         if node_hash not in index:
             unbound += 1
@@ -390,24 +391,21 @@ def _add_clip(document, clip, index, rest, fps):
             if still and default is not None and all(abs(a - b) < 1e-5 for a, b in zip(frames[0], default)):
                 continue
             if still:
-                output = document.vectors(frames[:1], "VEC4" if path == "rotation" else "VEC3")
-                sampler_input = document.zero_time()
+                # A constant offset from the rest pose: one key frame is enough. The shared writer writes the
+                # sampler's time accessor with its own min/max, so a single zero time is a valid input.
+                channel_times, channel_values = [0.0], [tuple(frames[0])]
             else:
                 moving += 1
-                if time_input is None:
-                    time_input = document.time_input(times)
-                output = document.vectors(frames, "VEC4" if path == "rotation" else "VEC3")
-                sampler_input = time_input
-            samplers.append(dict(input=sampler_input, output=output, interpolation="LINEAR"))
-            channels.append(dict(sampler=len(samplers) - 1, target=dict(node=index[node_hash], path=path)))
+                channel_times, channel_values = times, [tuple(frame) for frame in frames]
+            channels.append(dict(node=index[node_hash], path=path, times=channel_times, values=channel_values))
     seconds = round(times[-1], 3) if times else 0.0
     loop = bool(clip["m_MuscleClip"].get("m_LoopTime"))
-    if channels:
-        document.gltf["animations"].append(dict(name=clip.get("m_Name", ""), samplers=samplers, channels=channels,
-                                                 extras=dict(seconds=seconds, loop=loop)))
-    return dict(name=clip.get("m_Name", ""), seconds=seconds, fps=clip.get("m_SampleRate"), loop=loop,
-                channels=len(channels), moving=moving, unbound=unbound, other=sampled["other"],
-                quaternionDeviation=round(sampled["maxQuaternionDeviation"], 6))
+    animation = (dict(name=clip.get("m_Name", ""), channels=channels, extras=dict(seconds=seconds, loop=loop))
+                 if channels else None)
+    row = dict(name=clip.get("m_Name", ""), seconds=seconds, fps=clip.get("m_SampleRate"), loop=loop,
+               channels=len(channels), moving=moving, unbound=unbound, other=sampled["other"],
+               quaternionDeviation=round(sampled["maxQuaternionDeviation"], 6))
+    return animation, row
 
 
 def first_skeleton(objects):
@@ -422,7 +420,7 @@ def _safe(relative):
     return _UNSAFE.sub("_", relative)
 
 
-def export_bundles(sources, output, *, skeleton=None, fps=None):
+def export_bundles(sources, output, *, skeleton=None, fps=None, mesh_provider=None):
     """Export skeletal animation from already-read bundles to glTF-binary, and return a report.
 
     ``sources`` is ``[(name, objects)]`` and ``objects`` is ``[(type name, type tree)]`` for one bundle;
@@ -430,14 +428,20 @@ def export_bundles(sources, output, *, skeleton=None, fps=None):
     single Avatar. Writes one ``<name>.glb`` per package under ``output`` (relative paths kept). A package that
     holds clips but no usable skeleton is reported, not silently skipped, and makes the exported count fall
     short of the found count. A package that raises while being read or written is recorded in ``failures``
-    (with ``name`` null) and the run continues to the next package. Choosing a skeleton for an animation-only
-    package by similarity, picking a preview mesh and grouping clips into files are deliberately left to the
-    caller.
+    (with ``name`` null) and the run continues to the next package.
+
+    ``mesh_provider``, when given, is called ``mesh_provider(name, index)`` once the rig node hierarchy is
+    built -- ``index`` maps each bone's path hash to its node -- and returns ``(mesh_entries, materials,
+    mesh_rows, unresolved_rows)``: the skinned meshes to attach to that package's glTF (resolved against the
+    rig through ``index``), their materials, one report row per considered mesh and one per mesh that could
+    not be read. Choosing a skeleton for an animation-only package by similarity and grouping clips into
+    files are deliberately left to the caller.
     """
     output = Path(output)
     external = first_skeleton(skeleton) if skeleton else None
     animations, failures, no_channels, deviations = [], [], [], []
     without_skeleton, ambiguous, files = [], [], 0
+    mesh_rows_all, unresolved_all, meshes_attached = [], [], 0
     clips_found = clips_exported = 0
 
     for name, objects in sources:
@@ -459,15 +463,34 @@ def export_bundles(sources, output, *, skeleton=None, fps=None):
                 else:
                     ambiguous.append(name)
                     rig = read_skeleton(avatars[0])
-            document, rows = build_document(name, rig, clips, fps=fps)
+            rig_nodes = build_skeleton(name, rig)
+            meshes, materials, mesh_rows, unresolved_rows = ([], [], [], [])
+            if mesh_provider is not None:
+                try:
+                    meshes, materials, mesh_rows, unresolved_rows = mesh_provider(name, rig_nodes["index"])
+                except Exception as error:  # noqa: BLE001 - the animation is exported without its meshes
+                    unresolved_rows = [dict(source=name, reason="%s: %s" % (type(error).__name__, error))]
+            clip_animations, rows = build_animations(clips, rig_nodes["index"], rig_nodes["rest"], fps=fps)
             target = output / (_safe(name) + ".glb")
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(document.glb())
+            try:
+                data = _Document(name, rig_nodes, clip_animations, meshes, materials).glb()
+            except Exception as error:  # noqa: BLE001 - a mesh the writer refuses must not cost the animation
+                if not meshes:
+                    raise
+                data = _Document(name, rig_nodes, clip_animations).glb()
+                mesh_rows = [dict(row, attached=False) for row in mesh_rows]
+                unresolved_rows = [*unresolved_rows, dict(
+                    source=name, reason="meshes left off: %s: %s" % (type(error).__name__, error))]
+            target.write_bytes(data)
         except Exception as error:  # noqa: BLE001 - a bad package is a reported outcome, not a crash
             failures.append(dict(source=name, name=None, reason="%s: %s" % (type(error).__name__, error)))
             continue
         files += 1
         clips_exported += len(rows)
+        mesh_rows_all.extend(mesh_rows)
+        unresolved_all.extend(unresolved_rows)
+        meshes_attached += sum(1 for row in mesh_rows if row.get("attached"))
         for row in rows:
             row["source"] = name
             animations.append(row)
@@ -478,11 +501,12 @@ def export_bundles(sources, output, *, skeleton=None, fps=None):
             if row.get("quaternionDeviation", 0) > 0.01:
                 deviations.append("%s:%s %s" % (name, row["name"], row["quaternionDeviation"]))
 
-    status = "ok" if clips_found == clips_exported and not failures else "partial"
+    status = "ok" if clips_found == clips_exported and not failures and not unresolved_all else "partial"
     return dict(
         schemaVersion=SCHEMA_VERSION, contract=CONTRACT, status=status,
         counts=dict(bundles=len(sources), clipsFound=clips_found, clipsExported=clips_exported,
-                    files=files, failed=len(failures)),
+                    files=files, failed=len(failures),
+                    meshesFound=len(mesh_rows_all), meshesAttached=meshes_attached),
         animations=animations,
         packagesWithoutSkeleton=without_skeleton,
         ambiguousSkeleton=ambiguous,
@@ -490,4 +514,6 @@ def export_bundles(sources, output, *, skeleton=None, fps=None):
         quaternionDeviation=deviations,
         failures=failures,
         skippedFiles=[],  # files that could not be read as a bundle -- a source-reading concern the caller fills in
+        meshes=mesh_rows_all,
+        unresolvedMeshes=unresolved_all,
     )
