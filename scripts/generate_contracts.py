@@ -40,8 +40,12 @@ from grea.contracts.qa_steps import documents as qa_steps_documents
 outputs.update(qa_steps_documents())
 from grea.contracts.reference_audit import documents as reference_audit_documents
 outputs.update(reference_audit_documents())
+from grea.contracts.merge_check import documents as merge_check_documents
+outputs.update(merge_check_documents())
 from grea.contracts.qa_report import documents as qa_report_documents
 outputs.update(qa_report_documents())
+from grea.contracts.qa_conclusions import documents as qa_conclusions_documents
+outputs.update(qa_conclusions_documents())
 from grea.contracts.lifecycle_data import documents as lifecycle_data_documents
 outputs.update(lifecycle_data_documents())
 from grea.contracts.reviewed_bodies import documents as reviewed_body_documents
@@ -56,6 +60,8 @@ from grea.contracts.flow import documents as flow_documents
 outputs.update(flow_documents())
 from grea.contracts.release import documents as release_documents
 outputs.update(release_documents())
+from grea.contracts.weixin import documents as weixin_documents
+outputs.update(weixin_documents())
 from grea.contracts.content import documents as content_documents
 outputs.update(content_documents())
 from grea.contracts.battle import documents as battle_documents
@@ -93,6 +99,7 @@ skill_assets={
  'art-request.schema.json':'grea-develop',
  'art-result.schema.json':'grea-develop',
  'art-decisions.schema.json':'grea-release',
+ 'weixin-review-answers.schema.json':'grea-release',
  'qa-progression-suite.schema.json':'grea-test',
  'qa-steps-scenario.schema.json':'grea-test',
  'qa-steps-extension.schema.json':'grea-test',

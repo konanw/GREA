@@ -79,7 +79,7 @@ COMMON = (
         ("qa", "player-run", "启动构建好的游戏做冒烟测试"),
         ("qa", "progression-suite", "按清单在后台批量运行测试"),
         ("qa", "ui-smoke-run", "逐个打开窗口做冒烟测试"),
-        ("qa", "report", "合并测试结果并统计覆盖"),
+        ("qa", "report", "合并测试结果并统计覆盖和误报次数"),
         ("qa", "text-audit", "找出显示给玩家的错误文字"),
         ("qa", "captures-compare", "比较两次测试的截图"),
         ("qa", "performance-compare", "比较两次性能测量"),

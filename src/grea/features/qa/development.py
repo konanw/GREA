@@ -308,14 +308,37 @@ def _report_parameters(sub):
                    help="Repeatable results.json / report.json / GREA_STEPS_RESULT file, or the directory holding one")
     p.add_argument("--inventory", help="Project inventory (grea-qa-inventory/1) of windows, protocol commands and tags")
     p.add_argument("--previous", help="Earlier report.json built from the same inputs in the same order, for comparison")
+    p.add_argument("--conclusions", metavar="FILE", help="Conclusions written by qa conclude: adds the false alarms of every case, and the "
+                   "failures nobody has judged yet")
+    p.add_argument("--recent-days", type=int, default=30, help="Count the conclusions about failures of this many days (default 30)")
     p.add_argument("--out", required=True, help="Fresh directory for report.json and report.md")
+
+
+@actions.declare("conclude")
+def _conclude_parameters(sub):
+    p = sub.add_parser("conclude", help="Record what you found out about a failed case: a real defect, a false alarm or an outdated test")
+    p.add_argument("--results", required=True, help="results.json of qa progression-suite, or the directory holding it")
+    p.add_argument("--case", required=True, metavar="ID", help="The failed case; also one that passed only when it was repeated")
+    p.add_argument("--as", dest="conclusion", required=True, choices=("defect", "false-alarm", "outdated"),
+                   help="defect: the game is wrong. false-alarm: the game was right, the test was unreliable. outdated: the game was changed "
+                        "on purpose, the test still expects the old behaviour")
+    p.add_argument("--reason", required=True, help="What was found, in one sentence")
+    p.add_argument("--log", required=True, metavar="FILE", help="The project's conclusions file; created when it does not exist. A later "
+                   "conclusion about the same failure corrects the earlier one")
+
+
+@actions.handle("conclude")
+def _conclude(a):
+    from grea.development import qa_conclusions
+
+    return qa_conclusions.conclude(a.results, a.case, a.conclusion, a.reason, a.log)
 
 
 @actions.handle("report")
 def _report(a):
     from grea.development import qa_report
 
-    return qa_report.report(a.input, a.out, a.inventory, a.previous)
+    return qa_report.report(a.input, a.out, a.inventory, a.previous, a.conclusions, a.recent_days)
 
 
 @actions.declare("steps")

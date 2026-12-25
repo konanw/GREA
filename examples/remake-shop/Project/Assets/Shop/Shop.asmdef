@@ -1,0 +1,5 @@
+{
+    "name": "Remake.Shop",
+    "references": ["Grea.Foundation.Contracts", "Grea.Foundation.Runtime", "UnityEngine.UI"],
+    "autoReferenced": true
+}

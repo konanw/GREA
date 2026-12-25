@@ -1,6 +1,6 @@
 ---
 name: grea
-description: GREA 游戏工作流总入口。目标或工程状态不明、任务跨多个阶段，或询问 GREA 自身的命令、参数、安装、插件与 MCP 连接时使用，没有对应阶段时先加载本技能再调用 GREA 工具；阶段明确时直接用对应技能。Use as the entry point for GREA game workflows, and load it before calling GREA tools when no stage skill fits, whenever the goal or project state is unclear, the task spans several stages, or the question is about GREA itself (its commands, parameters, installation, plugin or MCP connection); a task that clearly belongs to one stage goes to grea-analyze, grea-recover, grea-develop, grea-test or grea-release instead.
+description: GREA 游戏工作流总入口。目标或工程状态不明、任务跨多个阶段而又不是做一个要上线的新版本，或询问 GREA 自身的命令、参数、安装、插件与 MCP 连接时使用，没有对应阶段时先加载本技能再调用 GREA 工具；阶段明确时直接用对应技能。Use as the entry point for GREA game workflows, and load it before calling GREA tools when no stage skill fits, whenever the goal or project state is unclear, the task spans several stages, or the question is about GREA itself (its commands, parameters, installation, plugin or MCP connection); a task that clearly belongs to one stage goes to grea-analyze, grea-recover, grea-develop, grea-test or grea-release, and carrying a game through to a new released version goes to grea-remake instead.
 ---
 
 # GREA · 分析、恢复、开发、测试与发布
@@ -9,7 +9,7 @@ description: GREA 游戏工作流总入口。目标或工程状态不明、任�
 
 GREA 维护来源恢复、工程采用、验证和发布工具；具体业务与实际可玩结果由游戏开发者负责。先核用户目标、工程状态、工具版本和已有证据，再选阶段。
 
-## 六个模块
+## 七个模块
 
 | 当前任务 | 技能 | 本阶段出口 |
 | --- | --- | --- |
@@ -18,11 +18,19 @@ GREA 维护来源恢复、工程采用、验证和发布工具；具体业务与
 | 采用工程、补业务、功能开发、换皮、Go服务、治理与修复 | [grea-develop](../grea-develop/SKILL.md) | 可维护工程、已实现功能和受影响验证 |
 | 制定与执行验收：步骤场景、存档功能套件、后台 Player、冒烟与画面对照 | [grea-test](../grea-test/SKILL.md) | 绑定构建身份的逐步证据、通过/失败/未验证结论 |
 | 构建、候选验收、打包、版本说明及获准发布 | [grea-release](../grea-release/SKILL.md) | 身份一致的制品、校验与交付说明 |
+| 把恢复出的或已有的游戏做成要上线的新版本，不知道下一步该交什么 | [grea-remake](../grea-remake/SKILL.md) | 九步里现在这一步的产出，和要用户先定的事 |
 | 维护GREA自身的Skill、调用合同或插件 | 本入口（GREA 总）的维护参考（`maintain`） | 规范/接口修订、兼容检查与明确的本地验证 |
 
-一般顺序为分析、恢复、开发、测试、发布，每个阶段分别核授权和交接条件；开发中的受影响验证和发布前的目标 Player 验收都按测试模块的规则执行。已有工程直接进入开发，已有可验候选直接进入交付；只读取证不自动触发转换。换皮、Go 服务、Unity/Cocos 规范是 `grea-develop` 的专题；旧模式 `reskin`、`evolve`、`port`、`deliver` 仍是兼容参数，旧技能名的映射见[技能迁移表](assets/skill-layout.json)。
+一般顺序为分析、恢复、开发、测试、发布，要做成一个上线的新版本时由 `grea-remake` 从头串到尾；每个阶段分别核授权和交接条件；开发中的受影响验证和发布前的目标 Player 验收都按测试模块的规则执行。已有工程直接进入开发，已有可验候选直接进入交付；只读取证不自动触发转换。换皮、Go 服务、Unity/Cocos 规范是 `grea-develop` 的专题；旧模式 `reskin`、`evolve`、`port`、`deliver` 仍是兼容参数，旧技能名的映射见[技能迁移表](assets/skill-layout.json)。
 
 复刻已有游戏时，使用原版 Prefab、对照原版实机截图或录屏并尽量恢复原版逻辑；二开区域按已批准的设计。见[原版画面对照与回查](../grea-test/references/测试验收与结果交付.md#开发与ui对照)。
+
+容易漏掉的几条：
+
+- 恢复完了但没有服务器规则：先看[服务器规则反推](../grea-develop/references/服务器规则反推.md)，多人在线的先用[多人规则提问清单](../grea-develop/references/多人规则提问清单.md)问一遍。
+- 合并 Unity 分支以后，先运行 `grea project merge-check`。
+- 还没有测试的工程，用 `grea workflow to-player --starter` 跑通第一段；失败查清后用 `grea qa conclude` 标结论。
+- 已有微信小游戏代码包时，用 `grea build weixin-check`、`weixin-send`、`weixin-review` 检查、核对上传和准备提审。
 
 **何时停下**：缺授权、目标或关键证据时先问；“发布看看”未说明本地预览还是远端发布时，只做本地改动与检查，不猜远端、可见性或渠道。GREA 文档/插件维护不进入游戏构建链。
 

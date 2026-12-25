@@ -2,6 +2,7 @@
 
 import contextlib
 from datetime import datetime, timezone
+import json
 import os
 from pathlib import Path
 import plistlib
@@ -18,6 +19,7 @@ from grea.host.processes import signal_group
 from grea.kernel.errors import fail
 from grea.kernel.io import encoded, read, safe, sha
 from .play_probe import PlayerSession
+from .qa_server_identity import ForeignServer, verify
 from .ui_smoke import configuration, runtime_config
 from .ui_smoke_report import journal, record
 
@@ -90,6 +92,11 @@ def _server(command, prefix, variable, timeout, log_dir, lock_fd):
                 if not isinstance(value, str) or not value or "\x00" in value:
                     fail("UI_SMOKE_SERVER_TIMEOUT", command[0], "Server did not provide the configured readiness line")
                 extra[variable] = value
+                with contextlib.suppress(json.JSONDecodeError):  # A project may report its readiness in another form.
+                    try:
+                        verify(json.loads(value), proc.pid)
+                    except ForeignServer as error:
+                        fail("UI_SMOKE_SERVER_FOREIGN", command[0], str(error))
             yield extra, proc
         finally:
             _stop(proc, server=True)
