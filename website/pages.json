@@ -39,6 +39,7 @@
           ["guide/cocos", "把 Cocos 包转成 Unity 工程", "Convert a Cocos package to Unity"],
           ["guide/fairygui", "把 FairyGUI 界面转成 Unity 界面", "Convert a FairyGUI interface to Unity"],
           ["guide/unity", "把 Unity 包转成工程", "Convert a Unity package to a project"],
+          ["guide/assets", "查找和取用素材", "Find and take assets"],
           ["guide/code", "恢复 C# 代码", "Recover C# code"],
           ["guide/repair", "检查和修复转换后的工程", "Check and repair a converted project"],
           ["guide/merge", "检查合并后的工程", "Check a project after a merge"],
