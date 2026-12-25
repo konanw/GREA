@@ -128,6 +128,22 @@ uv run python examples/firefly-ferry/serve.py --project outputs/ferry-online
 
 改了 `ferry.proto` 之后运行 `Server/api/generate.sh`。
 
+想看一批玩家同时联网会怎样，让服务端开着，另开一个终端（地址用服务端打印的）：
+
+```sh
+uv run grea server players-live --project examples/firefly-ferry/Server --url http://127.0.0.1:8080 --credential-file examples/firefly-ferry/Server/data/companion.credential --players 20 --group 5 --group-every 15s --for 3m --speed 60 --drop 3 --drop-every 20s --out outputs/ferry-players
+```
+
+20 个玩家分四批进来，按 60 倍速过河、强化、看排行，每 20 秒断开 3 个，断开的重新连上接着玩。`report.md` 写着每一关打了几次、停在哪里。行为在 [`Server/internal/players`](Server/internal/players/ferryman.go)。**输赢由这份行为决定，不是战斗算出来的**，难度要看 `campaign.py`。
+
+同一份行为也能不起服务端，按服务端的规则在虚拟时间里玩。下面让 200 个玩家每天玩 40 分钟，玩 30 天，并把第 7 关调难，和原来的并排比，几十秒跑完：
+
+```sh
+uv run grea server players-fast --project examples/firefly-ferry/Server --players 200 --for 30d --set sitting=40m --set harder=7 --against-set sitting=40m --against-set harder=0 --out outputs/ferry-thirty-days
+```
+
+`comparison.md` 会指出第 7 关要打的次数变多了。
+
 ## 网页版
 
 ```sh

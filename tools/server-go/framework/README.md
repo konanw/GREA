@@ -10,6 +10,7 @@
 | `services/*` | login、world、game、billing、chat、gateway |
 | `stack` | 装配、`Main` 子命令、本地启动器 |
 | `testkit` | 一致性套件、协议客户端、端到端场景 |
+| `players` | 没有人操作的玩家：游戏写一份行为，框架管连接、加人、断线、采样和报告，只能进测试服；同一份行为也能不连网，在虚拟时间里快速跑 |
 
 ## 在项目中使用
 

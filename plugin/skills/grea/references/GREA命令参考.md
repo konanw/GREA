@@ -1845,6 +1845,9 @@ Check C#, Go, Python and other sources against the project's own limits, unwante
 | `migration-state` | `--compose` `--project-name` `--owner` | — |
 | `module-generate` | `--spec` `--output` | — |
 | `module-plan` | `--project` `--spec` `--output` | — |
+| `players-compare` | `--before` `--after` `--output` | `--names` |
+| `players-fast` | `--project` `--output` | `--package` `--players` `--for` `--drop` `--drop-every` `--set…` `--sample-every` `--start` `--seed` `--against-project` `--against-set…` |
+| `players-live` | `--project` `--output` | `--package` `--players` `--for` `--drop` `--drop-every` `--set…` `--url` `--provider` `--credential-file` `--group` `--group-every` `--sample-every` `--speed` `--seed` `--server-pid` `--against-url` `--against-credential-file` `--against-server-pid` `--against-project` |
 | `protocol-diff` | `--before` `--after` | — |
 | `protocol-tools` | `--output` | — |
 | `rewrite-plan` | `--project` `--spec` `--output` | `--jobs` `--agent` `--model` `--effort` `--timeout-minutes` |
@@ -1854,6 +1857,58 @@ Check C#, Go, Python and other sources against the project's own limits, unwante
 | `toolchain` | — | — |
 | `unity-client` | `--project` | — |
 | `verify-local-run` | `--manifest` `--trace` | — |
+
+### `server players-compare`
+
+Compare two reports of players step by step: attempts first, then minutes.
+
+**条件**
+
+- Both reports have the same steps.
+- Milliseconds of two live runs are comparable only when both ran at the same time on the same machine: use players-live --against-url.
+
+**副作用**
+
+- The reports are only read.
+
+**下一步**
+
+- Look at the changed steps: attempts first, then minutes. With few players, run other seeds before you believe a difference.
+
+### `server players-fast`
+
+Let players play by the server's rules in virtual time, many days in a minute, and report how long they take to get where.
+
+**条件**
+
+- The game's players can run without a network: they use the server's own rules (players.NewRules) or move the server's scene themselves.
+- The rules use no chance and no time of their own, or two runs with one seed differ.
+
+**副作用**
+
+- Nothing is started and no server is needed. The project is only read.
+
+**下一步**
+
+- Read report.md, or comparison.md for two versions. A step that takes more attempts by itself is where players get stuck.
+
+### `server players-live`
+
+Let many players without anybody in front of them play on a running test server: joining in groups, losing connections, measured over time.
+
+**条件**
+
+- The server is running and is a test server: players sign in only with the providers that a production configuration refuses.
+- All players come from one address. Raise gateway.clientRate on the test server, or the report lists RESOURCE_EXHAUSTED.
+- ok: no player lost the connection by itself. partial: some did, or could not get in; the report lists why.
+
+**副作用**
+
+- Creates accounts and saves on that server. The project is only read.
+
+**下一步**
+
+- Read report.md: first how many attempts each step took, then how long. Refused requests with large counts are usually a mistake of the behaviour.
 
 ## qa · Player 实测、调试、输入与性能
 
