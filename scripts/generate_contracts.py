@@ -34,6 +34,8 @@ from grea.contracts.qa_smoke import documents as qa_smoke_documents
 outputs.update(qa_smoke_documents())
 from grea.contracts.qa_progression import documents as qa_progression_documents
 outputs.update(qa_progression_documents())
+from grea.contracts.qa_screens import documents as qa_screens_documents
+outputs.update(qa_screens_documents())
 from grea.contracts.ui_smoke import documents as ui_smoke_documents
 outputs.update(ui_smoke_documents())
 from grea.contracts.qa_steps import documents as qa_steps_documents

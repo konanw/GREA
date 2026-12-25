@@ -78,7 +78,7 @@ COMMON = (
         ("qa", "steps-stage", "生成在游戏内执行测试步骤的组件"),
         ("qa", "viewport-stage", "生成后台测试需要的视口组件"),
         ("qa", "player-run", "启动构建好的游戏做冒烟测试"),
-        ("qa", "progression-suite", "按清单在后台批量运行测试"),
+        ("qa", "progression-suite", "按清单在后台批量运行测试，可在三种屏幕上各拍一张"),
         ("qa", "ui-smoke-run", "逐个打开窗口做冒烟测试"),
         ("qa", "report", "合并测试结果并统计覆盖和误报次数"),
         ("qa", "text-audit", "找出显示给玩家的错误文字"),

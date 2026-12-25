@@ -5,6 +5,7 @@
 // with an explicit reason.
 //
 // A scenario holds steps or cases, an "autoplay" policy (GreaStepAutoplay.cs) or a "walk" (GreaStepWalk.cs).
+// GreaStepScreens.cs shows a photographed page on several screens.
 //
 // Exit codes: 0 all steps passed, 2 invalid scenario or setup, 3 a step could not be applied before its timeout,
 // 4 an assertion failed. Every line starts with "GREA-STEPS <utc> <id> <phase>".
@@ -753,6 +754,8 @@ namespace GreaDevelopment.Steps
                         yield break;
                     }
                 }
+                if (step.CaptureViewport)
+                    yield return CaptureScreens(i, step);
                 Log($"step={i} root={step.Root} label={step.Label}");
                 LogPlatform();
             }
@@ -1557,6 +1560,8 @@ namespace GreaDevelopment.Steps
                     yield return new WaitForSecondsRealtime(0.1f);
             }
             yield return CapturePlanned(index, step.Root);
+            if (Root(step.Root) != null)
+                yield return CaptureScreens(index, step);
             Log($"step={index} root={step.Root} label={step.Label}");
             // The next step looks at least once, so it reports its own reason when the window never came.
             next(Mathf.Max(deadline + Time.realtimeSinceStartup - seen, Time.realtimeSinceStartup + 0.1f));

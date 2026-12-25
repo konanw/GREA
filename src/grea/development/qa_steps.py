@@ -19,7 +19,7 @@ from grea.kernel.io import inside, load, new_output, read, safe, sha, write_json
 
 TARGETS = Path(__file__).with_name("targets")
 RUNTIME = "GreaStepRunner.cs"
-RUNTIMES = (RUNTIME, "GreaStepAutoplay.cs", "GreaStepOutline.cs", "GreaStepWalk.cs")
+RUNTIMES = (RUNTIME, "GreaStepAutoplay.cs", "GreaStepOutline.cs", "GreaStepWalk.cs", "GreaStepScreens.cs")
 ASSEMBLY = "GreaSteps"
 DIRECTORY = "Assets/GreaSteps"
 MAX_FILES = 20000

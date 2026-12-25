@@ -30797,7 +30797,7 @@
     {
       "module": "qa",
       "action": "progression-suite",
-      "usage": "usage: grea qa progression-suite [-h] --manifest MANIFEST --output OUT [--only ID [ID ...]] [--tag TAG] [--baseline BASELINE] [--foreground] [--workers WORKERS] [--rerun N] [--capture-windows]",
+      "usage": "usage: grea qa progression-suite [-h] --manifest MANIFEST --output OUT [--only ID [ID ...]] [--tag TAG] [--baseline BASELINE] [--foreground] [--workers WORKERS] [--rerun N] [--capture-windows] [--screens] [--font FILE]",
       "description": "Run a background Player progression suite with isolated saves and cold readbacks",
       "parameters": [
         {
@@ -30917,6 +30917,32 @@
           "repeatable": false,
           "default": false,
           "help": "Photograph every window the selected cases open, using runner.captureWindows or its defaults"
+        },
+        {
+          "name": "screens",
+          "flags": [
+            "--screens"
+          ],
+          "dest": "screens",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Photograph every window on several screens (plain, with a notch, tablet), find what does not fit and put the pictures side by side, using runner.screens or its defaults"
+        },
+        {
+          "name": "font",
+          "flags": [
+            "--font"
+          ],
+          "dest": "font",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "TrueType font for titles on the sheets of --screens that are not ASCII"
         }
       ],
       "exclusiveGroups": []
@@ -31005,6 +31031,68 @@
           "repeatable": false,
           "default": null,
           "help": "Fresh directory for report.json and report.md"
+        }
+      ],
+      "exclusiveGroups": []
+    },
+    {
+      "module": "qa",
+      "action": "screens-report",
+      "usage": "usage: grea qa screens-report [-h] --input INPUT [--config CONFIG] [--font FILE] --output OUT",
+      "description": "Judge pages photographed on several screens again, with other limits or from several runs",
+      "parameters": [
+        {
+          "name": "input",
+          "flags": [
+            "--input"
+          ],
+          "dest": "input",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "Suite results.json or its directory, or a screens.jsonl; repeat it to put runs with different screens together"
+        },
+        {
+          "name": "config",
+          "flags": [
+            "--config"
+          ],
+          "dest": "config",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Screens, limits, expected pages and what to leave out, as in runner.screens (default: three screens)"
+        },
+        {
+          "name": "font",
+          "flags": [
+            "--font"
+          ],
+          "dest": "font",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "TrueType font for titles on the sheets that are not ASCII"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for the sheets, index.html, findings.md and screens.json"
         }
       ],
       "exclusiveGroups": []
