@@ -90,7 +90,7 @@ def resolve(prefab_relpath, ctx, *, load_bytes, texture_uri, default_fps=30):
             "children": [index_of[id(child)] for child in node.children],
         })
 
-    bone_index = {key: index_of[id(value)] for key, value in ids.items() if id(value) in index_of}
+    root_index = index_of[id(root)]
     materials, material_index = [], {}
     meshes, animations = [], []
     baked_renderers = {}  # renderer node index -> {"ktx", "joints", "bind", "boneCount"}
@@ -98,18 +98,23 @@ def resolve(prefab_relpath, ctx, *, load_bytes, texture_uri, default_fps=30):
     summary = {"nodes": len(order), "meshes": 0, "skinned": 0, "baked": 0,
                "clipsReferenced": 0, "clips": 0, "clipsWithoutChannels": 0,
                "clipsMissing": 0, "clipsFailed": 0, "bakedInvalidFrames": 0,
-               "textures": 0, "missing": [], "clipIssues": []}
+               "textures": 0, "missing": [], "clipIssues": [],
+               "skinsDropped": [], "jointFallbacks": []}
+
+    for node in order:  # a nested prefab that could not be instantiated is not silent
+        if node.lost:
+            summary["missing"].append({"what": "prefab", "ref": node.lost_ref, "error": node.lost_reason})
 
     for node in order:
         mesh_ref = renderer = None
-        for component, base, _scope in node.components:
+        for component, base, scope in node.components:
             kind = _component_type(component)
             if kind == _MESH_FILTER:
                 mesh_ref = (component.get("sharedMesh"), base)
             elif any(tag in kind for tag in _RENDERERS):
-                renderer = (component, base, kind)
+                renderer = (component, base, kind, scope)
         if mesh_ref and renderer:
-            _bind_mesh(node, index_of, nodes, mesh_ref, renderer, ctx, bone_index, meshes,
+            _bind_mesh(node, index_of, nodes, mesh_ref, renderer, ctx, root_index, meshes,
                        materials, material_index, baked_renderers, summary, load_bytes, texture_uri)
 
     for node in order:
@@ -154,10 +159,10 @@ def _materials_of(renderer_component, base, ctx, materials, material_index, summ
     return specs
 
 
-def _bind_mesh(node, index_of, nodes, mesh_ref, renderer, ctx, bone_index, meshes,
+def _bind_mesh(node, index_of, nodes, mesh_ref, renderer, ctx, root_index, meshes,
                materials, material_index, baked_renderers, summary, load_bytes, texture_uri):
     ref, mesh_base = mesh_ref
-    component, renderer_base, kind = renderer
+    component, renderer_base, kind, scope = renderer
     path = _ref_path(ref)
     source = ctx.resolve(mesh_base, path) if path else None
     if not source:
@@ -209,13 +214,25 @@ def _bind_mesh(node, index_of, nodes, mesh_ref, renderer, ctx, bone_index, meshe
             baked_renderers[node_index] = {"ktx": ktx_bytes, "joints": joints,
                                            "bind": mesh["bind"], "boneCount": len(joints)}
     else:
-        joints = _joint_nodes(component, bone_index)
-        skinnable = "Skinned" in kind and has_weights and joints and len(joints) == len(mesh["bind"])
+        joints, fallbacks = _joint_nodes(component, scope, index_of, root_index)
+        bone_count_ok = len(joints) == len(mesh["bind"])
+        skinnable = "Skinned" in kind and has_weights and joints and bone_count_ok
         if skinnable:
             joint_values, weights = global_joints(mesh, baked=False)
             entry.update({"joints": joint_values, "weights": weights,
                           "skinJoints": joints, "inverseBind": mesh["bind"]})
             summary["skinned"] += 1
+            if fallbacks:  # some bones did not resolve and were pinned to the root
+                summary["jointFallbacks"].append(
+                    {"mesh": mesh["name"], "prefab": renderer_base, "count": fallbacks})
+        elif has_weights:  # had bone data but no usable skin: say so, don't drop it silently
+            if "Skinned" not in kind:
+                why = f"{kind} carries bone data but is not a skinned renderer"
+            elif not joints:
+                why = "renderer has no _bones"
+            else:
+                why = f"{len(joints)} bones do not match {len(mesh['bind'])} bind matrices"
+            summary["skinsDropped"].append({"mesh": mesh["name"], "prefab": renderer_base, "why": why})
     meshes.append(entry)
 
 
@@ -230,16 +247,25 @@ def _primitives(mesh, specs):
     return primitives
 
 
-def _joint_nodes(renderer_component, bone_index):
-    """Translate a renderer's ``_bones[]._$ref`` ids into glTF node indices."""
-    joints = []
+def _joint_nodes(renderer_component, scope, index_of, root_index):
+    """Translate a renderer's ``_bones[]._$ref`` ids into glTF node indices.
+
+    ``scope`` is the id map of the prefab the renderer is defined in, so a renderer
+    inside a nested prefab resolves against that prefab's own ids. A bone that is
+    ``null`` or does not resolve is pinned to the root node and counted, so one
+    missing bone degrades that joint instead of dropping the whole skin. Returns
+    ``(joints, fallbacks)``.
+    """
+    joints, fallbacks = [], 0
     for bone in renderer_component.get("_bones") or []:
         ref = bone.get("_$ref") if isinstance(bone, dict) else bone
-        node = bone_index.get(ref)
-        if node is None:
-            return []
-        joints.append(node)
-    return joints
+        target = scope.get(ref) if ref is not None else None
+        if target is None or id(target) not in index_of:
+            joints.append(root_index)
+            fallbacks += 1
+        else:
+            joints.append(index_of[id(target)])
+    return joints, fallbacks
 
 
 def _follow(node, path, index_of):

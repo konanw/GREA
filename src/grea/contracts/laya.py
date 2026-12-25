@@ -32,19 +32,25 @@ _KTX = closed(
 _UNSUPPORTED = closed(["source", "kind", "reason"], source=_TEXT, kind=_TEXT, reason=_TEXT)
 _FAILURE = closed(["source", "error"], source=_TEXT, error=_TEXT)
 _SKIPPED = closed(["source", "reason"], source=_TEXT, reason=_TEXT)
+# A prefab that resolved but produced no character file (e.g. an animator that drove nothing).
+_DROPPED = closed(["source", "reason"], source=_TEXT, reason=_TEXT)
 
 # One reassembled character (skeleton + skinned mesh + bound textures + clips).
 # Every referenced clip lands in exactly one bucket:
 # clipsReferenced == clips + clipsWithoutChannels + clipsMissing + clipsFailed.
+# skinsDropped/jointFallbacks record meshes whose skin was lost or partly pinned to
+# the root, so a missing bone or scope is never silent.
 _CHARACTER = closed(
     ["name", "source", "nodes", "meshes", "skinned", "baked", "clipsReferenced", "clips",
      "clipsWithoutChannels", "clipsMissing", "clipsFailed", "bakedInvalidFrames",
-     "textures", "missing", "clipIssues"],
+     "textures", "missing", "clipIssues", "skinsDropped", "jointFallbacks"],
     name=_TEXT, source=_TEXT, nodes=_COUNT, meshes=_COUNT, skinned=_COUNT, baked=_COUNT,
     clipsReferenced=_COUNT, clips=_COUNT, clipsWithoutChannels=_COUNT, clipsMissing=_COUNT,
     clipsFailed=_COUNT, bakedInvalidFrames=_COUNT, textures=_COUNT,
     missing={"type": "array", "items": {"type": "object"}},
     clipIssues={"type": "array", "items": {"type": "object"}},
+    skinsDropped={"type": "array", "items": {"type": "object"}},
+    jointFallbacks={"type": "array", "items": {"type": "object"}},
 )
 
 # input files == exported + skipped + failed, so nothing is silently dropped.
@@ -58,8 +64,8 @@ EXPORT_DOCUMENT = {
     "title": "AI-readable export of a LayaAir resource cache",
     **closed(
         ["schemaVersion", "contract", "status", "source", "counts", "models",
-         "configArchives", "ktxTextures", "characters", "unsupported", "skipped",
-         "failures", "reconciliation", "index"],
+         "configArchives", "ktxTextures", "characters", "charactersDropped",
+         "unsupported", "skipped", "failures", "reconciliation", "index"],
         schemaVersion={"const": SCHEMA_VERSION},
         contract={"const": CONTRACT},
         status={"enum": ["ok", "partial"]},
@@ -69,6 +75,7 @@ EXPORT_DOCUMENT = {
         configArchives=_rows(_ARCHIVE),
         ktxTextures=_rows(_KTX),
         characters=_rows(_CHARACTER),
+        charactersDropped=_rows(_DROPPED),
         unsupported=_rows(_UNSUPPORTED),
         skipped=_rows(_SKIPPED),
         failures=_rows(_FAILURE),

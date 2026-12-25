@@ -696,6 +696,82 @@ class CharacterExportTests(unittest.TestCase):
                     found = True
             self.assertTrue(found, "bone0 frame-1 translation (3,0,0) not recovered")
 
+    def _nested_cache(self, root):
+        """An outer prefab that only nests an inner prefab which carries the skin."""
+        root.mkdir(parents=True)
+        blend_indices = [(0, 1, 0, 0), (1, 0, 0, 0), (0, 0, 0, 0), (1, 0, 0, 0)]
+        blend_weights = [(0.5, 0.5, 0, 0), (1.0, 0, 0, 0), (1.0, 0, 0, 0), (1.0, 0, 0, 0)]
+        (root / "mesh.lm").write_bytes(build_skinned_lm(
+            bones=("Hips", "Spine"), bone_map=[0, 1],
+            blend_indices=blend_indices, blend_weights=blend_weights))
+        (root / "inner.lh").write_text(json.dumps({"version": "LAYAHIERARCHY:12", "data": {
+            "_$id": "iroot", "name": "InnerRoot", "_$child": [
+                {"_$id": "ihips", "name": "Hips", "_$child": [{"_$id": "ispine", "name": "Spine"}]},
+                {"_$id": "imesh", "name": "Mesh", "_$comp": [
+                    {"_$type": "MeshFilter", "sharedMesh": {"_$uuid": "mesh.lm"}},
+                    {"_$type": "SkinnedMeshRenderer", "sharedMaterials": [],
+                     "_bones": [{"_$ref": "ihips"}, {"_$ref": "ispine"}]}]}]}}))
+        (root / "outer.lh").write_text(json.dumps({"version": "LAYAHIERARCHY:12", "data": {
+            "_$id": "oroot", "name": "Outer",
+            "_$child": [{"_$id": "slot", "_$prefab": "inner.lh"}]}}))
+
+    def test_nested_prefab_keeps_its_skin(self):
+        # The inner renderer's _bones ids live in the inner prefab's scope; the outer
+        # document renamed them, so a global lookup used to miss and drop the skin.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "cache"
+            self._nested_cache(root)
+            output = Path(tmp) / "out"
+            output.mkdir()
+            document = export(root, output)
+
+            Draft202012Validator(EXPORT_DOCUMENT).validate(document)
+            outer = next(c for c in document["characters"] if c["source"] == "outer.lh")
+            self.assertEqual(outer["skinned"], 1)
+            self.assertEqual(outer["skinsDropped"], [])
+            self.assertEqual(outer["jointFallbacks"], [])
+            glb = (output / "characters" / outer["name"]).read_bytes()
+            json_len = struct.unpack_from("<I", glb, 12)[0]
+            gltf = json.loads(glb[20:20 + json_len])
+            self.assertIn("skins", gltf)
+            self.assertEqual(len(gltf["skins"][0]["joints"]), 2)
+            self.assertIn("JOINTS_0", gltf["meshes"][0]["primitives"][0]["attributes"])
+
+    def _degraded_cache(self, root):
+        """A skinned mesh with a null / unresolvable bone, plus a missing nested prefab."""
+        root.mkdir(parents=True)
+        blend_indices = [(0, 1, 0, 0), (1, 0, 0, 0), (0, 0, 0, 0), (1, 0, 0, 0)]
+        blend_weights = [(0.5, 0.5, 0, 0), (1.0, 0, 0, 0), (1.0, 0, 0, 0), (1.0, 0, 0, 0)]
+        (root / "mesh.lm").write_bytes(build_skinned_lm(
+            bones=("Hips", "Spine"), bone_map=[0, 1],
+            blend_indices=blend_indices, blend_weights=blend_weights))
+        (root / "char.lh").write_text(json.dumps({"version": "LAYAHIERARCHY:12", "data": {
+            "_$id": "root", "name": "Degraded", "_$child": [
+                {"_$id": "meshnode", "name": "Mesh", "_$comp": [
+                    {"_$type": "MeshFilter", "sharedMesh": {"_$uuid": "mesh.lm"}},
+                    {"_$type": "SkinnedMeshRenderer", "sharedMaterials": [],
+                     "_bones": [None, {"_$ref": "ghost"}]}]},
+                {"_$id": "slot", "_$prefab": "ghost.lh"}]}}))
+
+    def test_missing_bones_and_prefab_are_reported_not_silent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "cache"
+            self._degraded_cache(root)
+            output = Path(tmp) / "out"
+            output.mkdir()
+            document = export(root, output)
+
+            Draft202012Validator(EXPORT_DOCUMENT).validate(document)
+            self.assertEqual(document["status"], "partial")
+            char = next(c for c in document["characters"] if c["source"] == "char.lh")
+            # Skin is kept (both bones pinned to the root), not dropped, and counted.
+            self.assertEqual(char["skinned"], 1)
+            self.assertEqual(char["skinsDropped"], [])
+            self.assertEqual(char["jointFallbacks"][0]["count"], 2)
+            self.assertEqual(char["jointFallbacks"][0]["prefab"], "char.lh")
+            # The unresolved nested prefab is recorded rather than silently skipped.
+            self.assertTrue(any(entry["what"] == "prefab" for entry in char["missing"]))
+
     def test_float_ktx_is_kept_not_skipped(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "cache"
