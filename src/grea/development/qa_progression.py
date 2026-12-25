@@ -20,7 +20,7 @@ from . import qa_captures, qa_screens
 from .scene import measured
 from .qa_progression_clock import shift, started as clock_started
 from .qa_progression_evidence import parse_path
-from .qa_progression_process import DEFAULT_ARGS, background_executable, command_arguments, player_arguments, run_scene
+from .qa_progression_process import DEFAULT_ARGS, INTERRUPTED, background_executable, command_arguments, player_arguments, run_scene
 from .qa_progression_slots import PlayerSlots
 from .qa_progression_templates import render_profile
 from .qa_text_audit import compile_rules, coverage, coverage_lines, group, markdown
@@ -272,6 +272,11 @@ def _record(output, manifest_path, cases, dependencies, results):
     pending.replace(output / UNFINISHED)
 
 
+def cut_off(row):
+    """The suite was told to stop before this case had come to its end."""
+    return row["status"] == "error" and INTERRUPTED in (row.get("diagnostic") or "")
+
+
 def _execute(config, executable, output, cases, dependencies, order, profiles, selected, results, cancel, record=lambda: None):
     slots = PlayerSlots(config.get("workers", {}))
     pending = {ident: index for index, ident in enumerate(order, 1) if ident in selected}
@@ -312,7 +317,7 @@ def _execute(config, executable, output, cases, dependencies, order, profiles, s
             for ident, index in sorted(pending.items(), key=urgency):
                 upstream = dependencies[ident]
                 if cancel.is_set():
-                    results[ident] = _unrun("error", "Suite interrupted before execution")
+                    results[ident] = _unrun("error", f"{INTERRUPTED} before execution")
                 elif upstream is not None and upstream not in results:
                     continue
                 elif upstream is not None and results[upstream]["status"] != "passed":

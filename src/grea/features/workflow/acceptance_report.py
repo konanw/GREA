@@ -50,14 +50,14 @@ def _about(folder):
 
 def compare(now, folders, whole):
     """Every test against its latest earlier result. ``whole``: nothing was left out, so a missing test is worth a line."""
-    if not folders:
+    seen_in = {folder: seen for folder in folders if (seen := verdicts(folder))}  # A run that was stopped at once says nothing.
+    folders = list(seen_in)
+    if not folders or not now:
         return None
-    before, place, newest = {}, {}, {}
-    for index, folder in enumerate(folders):
-        seen = verdicts(folder)
-        newest = newest or seen
+    before, place, newest = {}, {}, seen_in[folders[0]]
+    for index, seen in enumerate(seen_in.values()):
         for key, state in seen.items():
-            if key not in before:
+            if key not in before or before[key] == "busy" != state:  # What failed on a busy machine is no verdict.
                 before[key], place[key] = state, index
     rows = dict(broken=[], still=[], fixed=[], added=[], gone=[])
     for key, state in sorted(now.items()):
