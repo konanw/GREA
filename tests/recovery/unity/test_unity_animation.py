@@ -252,5 +252,37 @@ class ExportBundlesTests(unittest.TestCase):
             Draft202012Validator(REPORT_DOCUMENT).validate(report)
 
 
+class SkippedFileTests(unittest.TestCase):
+    """The command must list, not silently drop, a bundle-extension file it cannot read."""
+
+    def test_unreadable_bundle_files_are_reported_and_counted(self):
+        import argparse
+
+        from grea.features.source import unity_animation_export as cmd
+
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "src"
+            src.mkdir()
+            (src / "junk.ab").write_bytes(b"this is not a bundle at all")
+            # UnityFS signature after a short prefix -- a Tuanjie .ab that still needs normalising.
+            (src / "prefixed.ab").write_bytes(b"\x07\x11\x02\x03UnityFS\x00" + b"\x00" * 64)
+            (src / "notes.txt").write_bytes(b"not a bundle, and not a bundle extension")
+            out = Path(tmp) / "out"
+            args = argparse.Namespace(source=str(src), output=str(out), skeleton=None, fps=None)
+
+            result, code = cmd._export(args)
+            report = json.loads((out / "unity-animation.json").read_text())
+            skipped = {row["source"]: row["reason"] for row in report["skippedFiles"]}
+
+            self.assertIn("junk.ab", skipped)
+            self.assertIn("prefixed.ab", skipped)
+            self.assertNotIn("notes.txt", skipped)                       # not a bundle extension -> silent
+            self.assertIn("normalize-tuanjie", skipped["prefixed.ab"])    # prefix hint
+            self.assertNotIn("normalize-tuanjie", skipped["junk.ab"])     # not prefixed -> no hint
+            self.assertEqual(report["counts"]["skipped"], 2)
+            self.assertEqual((report["status"], code), ("partial", 1))
+            Draft202012Validator(REPORT_DOCUMENT).validate(report)
+
+
 if __name__ == "__main__":
     unittest.main()
