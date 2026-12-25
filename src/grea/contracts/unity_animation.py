@@ -26,8 +26,8 @@ _ANIMATION = closed(
 _WITHOUT_SKELETON = closed(["source", "clips"], source=_TEXT, clips=_rows(_TEXT))
 # ``name`` is the clip name for a per-clip failure, and null when a whole package failed to read or write.
 _FAILURE = closed(["source", "name", "reason"], source=_TEXT, name=_TEXT_OR_NULL, reason=_TEXT)
-# A file with a bundle extension that could not be read as UnityFS (a non-bundle, or a Tuanjie .ab still
-# carrying its prefix); listed so it is not mistaken for exported. ``reason`` may hint at normalize-tuanjie.
+# A file that is no readable UnityFS bundle despite its extension, or whose UnityFS header records another size
+# than the file has; listed so it is not mistaken for exported. A valid Tuanjie prefix is read, never listed.
 _SKIPPED = closed(["source", "reason"], source=_TEXT, reason=_TEXT)
 
 REPORT_DOCUMENT = {
