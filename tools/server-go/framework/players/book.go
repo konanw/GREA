@@ -28,12 +28,14 @@ type book struct {
 }
 
 type record struct {
-	before time.Duration // online time of the earlier connections
+	online time.Duration // of the earlier connections
 	since  time.Time     // zero while offline
 	did    map[string]int64
 	marks  map[string]mark
 	ended  bool
 	last   string
+
+	commands int64 // sent in a fast run; they number the operation ids
 }
 
 // mark is the moment a player reached a step.
@@ -56,9 +58,9 @@ func (b *book) add() *record {
 
 func (b *book) playedLocked(r *record) time.Duration {
 	if r.since.IsZero() {
-		return r.before
+		return r.online
 	}
-	return r.before + time.Duration(float64(b.clock.Now().Sub(r.since))*b.speed)
+	return r.online + time.Duration(float64(b.clock.Now().Sub(r.since))*b.speed)
 }
 
 func (b *book) played(r *record) time.Duration {
@@ -80,7 +82,7 @@ func (b *book) joined(r *record, lost time.Duration, again bool) {
 func (b *book) left(r *record) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	r.before, r.since = b.playedLocked(r), time.Time{}
+	r.online, r.since = b.playedLocked(r), time.Time{}
 	b.online--
 }
 

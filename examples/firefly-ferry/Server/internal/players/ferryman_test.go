@@ -1,6 +1,7 @@
 package players
 
 import (
+	"bytes"
 	"context"
 	"flag"
 	"io"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/konanw/GREA/tools/server-go/framework/config"
 	"github.com/konanw/GREA/tools/server-go/framework/host"
+	"github.com/konanw/GREA/tools/server-go/framework/kernel"
 	"github.com/konanw/GREA/tools/server-go/framework/players"
 	"github.com/konanw/GREA/tools/server-go/framework/stack"
 
@@ -75,7 +77,54 @@ func ferrymen(t *testing.T, args ...string) (players.Game[players.Wire], error) 
 	if err := flags.Parse(args); err != nil {
 		t.Fatal(err)
 	}
-	return build(players.Run{Seed: 1})
+	return build(players.Run{Seed: 1, Clock: kernel.SystemClock})
+}
+
+const table = "../../../Project/Assets/Game/Content/Config/store.json"
+
+func fast(t *testing.T, o players.FastOptions, args ...string) *players.Report {
+	t.Helper()
+	flags := flag.NewFlagSet("test", flag.ContinueOnError)
+	build := Setup(flags)
+	if err := flags.Parse(append(args, "-store", table)); err != nil {
+		t.Fatal(err)
+	}
+	clock := players.NewVirtual(o)
+	g, err := build(players.Run{Seed: o.Seed, Fast: true, Clock: clock})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := players.Fast(t.Context(), g, clock, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
+func TestAWeekWithoutAServerIsTheSameTwice(t *testing.T) {
+	o := players.FastOptions{Players: 30, For: 7 * 24 * time.Hour, Drop: 1, DropEvery: 5 * time.Hour, SampleEvery: 28 * time.Hour, Seed: 3}
+	first, second := fast(t, o, "-sitting", "40m"), fast(t, o, "-sitting", "40m")
+	if !bytes.Equal(first.JSON(), second.JSON()) {
+		t.Error("one seed, two reports")
+	}
+	if last := first.Steps[len(first.Steps)-1]; last.Reached != 30 || len(first.Errors)+len(first.Refused) != 0 || first.Seconds != 7*24*3600 {
+		t.Errorf("%+v, errors %v, refused %v", last, first.Errors, first.Refused)
+	}
+	// Everybody plays in the first hour of each day; four hours later nobody is there.
+	if now := first.Samples[0]; now.Online != 0 || now.Seconds != 28*3600 || now.Acts < 1000 {
+		t.Errorf("%+v", first.Samples)
+	}
+}
+
+func TestTheReportFindsTheHarderCrossing(t *testing.T) {
+	o := players.FastOptions{Players: 80, For: 8 * time.Hour, Seed: 1}
+	before, after := fast(t, o), fast(t, o, "-harder", "7")
+	for n := range crossings {
+		was, is := before.Steps[n].Own.Did["渡河"].Middle, after.Steps[n].Own.Did["渡河"].Middle
+		if harder := is >= was*1.5 && is >= was+1; harder != (n+1 == 7) {
+			t.Errorf("crossing %d took %v attempts and now %v", n+1, was, is)
+		}
+	}
 }
 
 func TestFerrymenPlayOnARealServerAndGoOnAfterALostConnection(t *testing.T) {

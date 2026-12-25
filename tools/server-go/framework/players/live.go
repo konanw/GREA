@@ -182,18 +182,22 @@ func (s *seat[L]) play(ctx context.Context) {
 		s.game.Close(link)
 		b.left(r)
 		lost = time.Now()
+		pausing := jitter(retryMin)
+		var rest Rest
 		switch {
 		case errors.Is(err, ErrDone):
 			b.end(r)
 			return
 		case ctx.Err() != nil:
 			return
+		case errors.As(err, &rest):
+			lost, pausing = time.Time{}, time.Duration(float64(max(time.Duration(rest), 0))/s.speed)
 		case errors.Is(err, errCut):
 			b.dropped()
 		default:
 			b.failed("act: " + err.Error())
 		}
-		if !pause(ctx, jitter(retryMin)) {
+		if !pause(ctx, pausing) {
 			return
 		}
 	}

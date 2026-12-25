@@ -1752,7 +1752,9 @@ Re-check one item after a manual fix and merge it when every check passes.
 | `migration-state` | `--compose` `--project-name` `--owner` | — |
 | `module-generate` | `--spec` `--output` | — |
 | `module-plan` | `--project` `--spec` `--output` | — |
-| `players-live` | `--project` `--output` | `--package` `--url` `--provider` `--credential-file` `--players` `--group` `--group-every` `--for` `--drop` `--drop-every` `--sample-every` `--speed` `--seed` `--server-pid` `--set…` |
+| `players-compare` | `--before` `--after` `--output` | `--names` |
+| `players-fast` | `--project` `--output` | `--package` `--players` `--for` `--drop` `--drop-every` `--set…` `--sample-every` `--start` `--seed` `--against-project` `--against-set…` |
+| `players-live` | `--project` `--output` | `--package` `--players` `--for` `--drop` `--drop-every` `--set…` `--url` `--provider` `--credential-file` `--group` `--group-every` `--sample-every` `--speed` `--seed` `--server-pid` `--against-url` `--against-credential-file` `--against-server-pid` `--against-project` |
 | `protocol-diff` | `--before` `--after` | — |
 | `protocol-tools` | `--output` | — |
 | `rewrite-plan` | `--project` `--spec` `--output` | `--jobs` `--agent` `--model` `--effort` `--timeout-minutes` |
@@ -1762,6 +1764,40 @@ Re-check one item after a manual fix and merge it when every check passes.
 | `toolchain` | — | — |
 | `unity-client` | `--project` | — |
 | `verify-local-run` | `--manifest` `--trace` | — |
+
+### `server players-compare`
+
+Compare two reports of players step by step: attempts first, then minutes.
+
+**条件**
+
+- Both reports have the same steps.
+- Milliseconds of two live runs are comparable only when both ran at the same time on the same machine: use players-live --against-url.
+
+**副作用**
+
+- The reports are only read.
+
+**下一步**
+
+- Look at the changed steps: attempts first, then minutes. With few players, run other seeds before you believe a difference.
+
+### `server players-fast`
+
+Let players play by the server's rules in virtual time, many days in a minute, and report how long they take to get where.
+
+**条件**
+
+- The game's players can run without a network: they use the server's own rules (players.NewRules) or move the server's scene themselves.
+- The rules use no chance and no time of their own, or two runs with one seed differ.
+
+**副作用**
+
+- Nothing is started and no server is needed. The project is only read.
+
+**下一步**
+
+- Read report.md, or comparison.md for two versions. A step that takes more attempts by itself is where players get stuck.
 
 ### `server players-live`
 

@@ -12,9 +12,11 @@ import (
 	"flag"
 	"fmt"
 	"math"
+	"path/filepath"
 	"time"
 
 	"github.com/konanw/GREA/tools/server-go/framework/command"
+	"github.com/konanw/GREA/tools/server-go/framework/config"
 	"github.com/konanw/GREA/tools/server-go/framework/players"
 
 	ferryv1 "example.com/firefly-ferry/api/ferryv1"
@@ -49,6 +51,9 @@ type ferryman struct {
 	out    bool // on the river, also while the connection is lost
 	save   save
 	number uint64 // of the cloud save this one continues
+
+	sitting time.Duration // how long at a time, 0: without end
+	sat     time.Time     // when this sitting began
 }
 
 // Setup makes the players; -harder is there to see that a report finds the
@@ -56,10 +61,12 @@ type ferryman struct {
 func Setup(flags *flag.FlagSet) func(players.Run) (players.Game[players.Wire], error) {
 	door := players.Doors(flags)
 	harder := flags.Int("harder", 0, "a crossing (1 to 10) that needs a much stronger boat")
-	return func(players.Run) (players.Game[players.Wire], error) {
+	sitting := flags.Duration("sitting", 0, "how long a player plays at a time before the next day, 0: without end")
+	table := flags.String("store", "../Project/Assets/Game/Content/Config/store.json", "the game's table of products, for a run without a server")
+	return func(run players.Run) (players.Game[players.Wire], error) {
 		g := players.Game[players.Wire]{Note: note, Connect: door.Connect, Close: door.Close,
 			Mind: func(p *players.Player) players.Mind[players.Wire] {
-				return &ferryman{p: p, skill: 0.8 + 0.4*p.Rand.Float64(), harder: int32(*harder)}
+				return &ferryman{p: p, skill: 0.8 + 0.4*p.Rand.Float64(), harder: int32(*harder), sitting: *sitting}
 			}}
 		for n := range crossings {
 			g.Steps = append(g.Steps, crossing(n+1))
@@ -68,8 +75,32 @@ func Setup(flags *flag.FlagSet) func(players.Run) (players.Game[players.Wire], e
 		if *harder < 0 || *harder > crossings {
 			return g, fmt.Errorf("there are crossings 1 to %d", crossings)
 		}
+		if run.Fast {
+			rules, err := byTheRules(run, *table)
+			if err != nil {
+				return g, err
+			}
+			g.Connect, g.Close = rules.Connect, rules.Close
+		}
 		return g, nil
 	}
+}
+
+// byTheRules is the server's own module without the server.
+func byTheRules(run players.Run, table string) (*players.Rules[*game.State], error) {
+	file, err := filepath.Abs(table)
+	if err != nil {
+		return nil, err
+	}
+	module, err := json.Marshal(map[string]string{"store": file})
+	if err != nil {
+		return nil, err
+	}
+	g, err := game.Factory(&config.Config{Game: "firefly-ferry", Module: module})
+	if err != nil {
+		return nil, err
+	}
+	return players.NewRules(context.Background(), g.Module, run.Clock, run.Seed, g.Migrations...)
 }
 
 func crossing(n int) string { return fmt.Sprintf("第 %d 关", n) }
@@ -78,6 +109,9 @@ func endless() string       { return fmt.Sprintf("长夜 %d 波", goodWaves) }
 // Join takes the save of the cloud: after a lost connection the last upload
 // may or may not have arrived.
 func (f *ferryman) Join(ctx context.Context, w players.Wire) error {
+	if f.sat.IsZero() {
+		f.sat = f.p.Now()
+	}
 	cloud := &ferryv1.CloudSave{}
 	if exists, err := w.Read(ctx, "save", nil, cloud); err != nil || !exists || cloud.Number == 0 {
 		return err
@@ -89,6 +123,11 @@ func (f *ferryman) Join(ctx context.Context, w players.Wire) error {
 // Act sets out, and the next time comes back with the result.
 func (f *ferryman) Act(ctx context.Context, w players.Wire) (time.Duration, error) {
 	if !f.out {
+		if f.sitting > 0 && f.p.Now().Sub(f.sat) >= f.sitting {
+			next := f.sat.Add(24 * time.Hour).Sub(f.p.Now())
+			f.sat = time.Time{}
+			return 0, players.Rest(next)
+		}
 		for f.save.Pearls >= upgrade {
 			f.p.Did("强化")
 			f.save.Pearls, f.save.Boat = f.save.Pearls-upgrade, f.save.Boat+1

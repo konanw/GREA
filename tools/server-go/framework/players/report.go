@@ -3,7 +3,6 @@ package players
 import (
 	"cmp"
 	"encoding/json"
-	"maps"
 	"slices"
 	"time"
 )
@@ -15,7 +14,8 @@ const Contract = "grea-player-run"
 type Report struct {
 	Contract      string `json:"contract"`
 	SchemaVersion int    `json:"schemaVersion"`
-	// Kind is "live": real connections to a running server.
+	// Kind is "live", real connections to a running server, or "fast", the
+	// rules in virtual time without a network. Seconds are then virtual too.
 	Kind string `json:"kind"`
 	Note string `json:"note,omitempty"`
 	Seed uint64 `json:"seed"`
@@ -43,6 +43,15 @@ type Step struct {
 	Name    string            `json:"name"`
 	Reached int               `json:"reached"`
 	Stopped int               `json:"stopped"`
+	Did     map[string]Spread `json:"did"`
+	Minutes Spread            `json:"minutes"`
+	// Own counts from the step before: what this step alone took. It shows
+	// where a change is, while Did and Minutes carry it on to every later step.
+	Own Leg `json:"own"`
+}
+
+// Leg is the way from one step to the next.
+type Leg struct {
 	Did     map[string]Spread `json:"did"`
 	Minutes Spread            `json:"minutes"`
 }
@@ -97,8 +106,8 @@ func (b *book) report(kind, note string, seed uint64, took time.Duration, sample
 			r.Ended++
 		}
 	}
-	for _, name := range b.steps {
-		r.Steps = append(r.Steps, b.step(name))
+	for n := range b.steps {
+		r.Steps = append(r.Steps, b.step(n))
 	}
 	for key, n := range b.turned {
 		r.Refused = append(r.Refused, Refusal{What: key[0], Code: key[1], Count: n})
@@ -118,32 +127,61 @@ func (b *book) report(kind, note string, seed uint64, took time.Duration, sample
 	return r
 }
 
-func (b *book) step(name string) Step {
-	s := Step{Name: name, Did: map[string]Spread{}}
-	var minutes []float64
-	names := map[string]bool{}
+func (b *book) step(n int) Step {
+	name := b.steps[n]
+	s := Step{Name: name}
+	var total, own []mark
 	for _, x := range b.records {
-		if m, ok := x.marks[name]; ok {
-			minutes = append(minutes, m.at.Minutes())
-			for what := range m.did {
-				names[what] = true
-			}
-		}
 		if x.last == name && !x.ended {
 			s.Stopped++
 		}
-	}
-	s.Reached, s.Minutes = len(minutes), spread(minutes)
-	for _, what := range slices.Sorted(maps.Keys(names)) {
-		var counts []float64
-		for _, x := range b.records {
-			if m, ok := x.marks[name]; ok {
-				counts = append(counts, float64(m.did[what]))
-			}
+		m, ok := x.marks[name]
+		if !ok {
+			continue
 		}
-		s.Did[what] = spread(counts)
+		total, own = append(total, m), append(own, m.since(x.before(b.steps[:n])))
 	}
+	s.Reached = len(total)
+	s.Did, s.Minutes = spreads(total)
+	s.Own.Did, s.Own.Minutes = spreads(own)
 	return s
+}
+
+// before is the last of the steps the player reached; steps can be skipped.
+func (r *record) before(steps []string) (last mark) {
+	for _, name := range steps {
+		if m, ok := r.marks[name]; ok && m.at >= last.at {
+			last = m
+		}
+	}
+	return last
+}
+
+func (m mark) since(before mark) mark {
+	out := mark{at: max(m.at-before.at, 0), did: map[string]int64{}}
+	for what, n := range m.did {
+		out.did[what] = max(n-before.did[what], 0)
+	}
+	return out
+}
+
+func spreads(marks []mark) (map[string]Spread, Spread) {
+	did, minutes := map[string]Spread{}, []float64{}
+	names := map[string]bool{}
+	for _, m := range marks {
+		minutes = append(minutes, m.at.Minutes())
+		for what := range m.did {
+			names[what] = true
+		}
+	}
+	for what := range names {
+		var counts []float64
+		for _, m := range marks {
+			counts = append(counts, float64(m.did[what]))
+		}
+		did[what] = spread(counts)
+	}
+	return did, spread(minutes)
 }
 
 // JSON is the report as it is written to a file.

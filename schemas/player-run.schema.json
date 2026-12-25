@@ -12,7 +12,9 @@
     },
     "kind": {
       "enum": [
-        "live"
+        "live",
+        "fast",
+        "recorded"
       ]
     },
     "note": {
@@ -105,6 +107,65 @@
               "middle",
               "high"
             ]
+          },
+          "own": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "did": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "low": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "middle": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "high": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "low",
+                    "middle",
+                    "high"
+                  ]
+                }
+              },
+              "minutes": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "low": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "middle": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "high": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "low",
+                  "middle",
+                  "high"
+                ]
+              }
+            },
+            "required": [
+              "did",
+              "minutes"
+            ]
           }
         },
         "required": [
@@ -112,7 +173,8 @@
           "reached",
           "stopped",
           "did",
-          "minutes"
+          "minutes",
+          "own"
         ]
       }
     },
@@ -270,6 +332,10 @@
           "type": "integer",
           "minimum": 1
         },
+        "seconds": {
+          "type": "number",
+          "minimum": 0
+        },
         "load": {
           "type": "array",
           "items": {
@@ -302,6 +368,7 @@
       "required": [
         "system",
         "processors",
+        "seconds",
         "load"
       ]
     }

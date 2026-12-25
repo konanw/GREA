@@ -1,7 +1,11 @@
 // Package players plays a game without anybody in front of it. The game writes
 // one behaviour, what a player sees and what it does about it, and the package
-// runs it as real clients of a running server (Live): players join in groups,
-// lose their connections and come back, and are measured all the time.
+// runs it in two ways:
+//
+//   - Live: as real clients of a running server. Players join in groups, lose
+//     their connections and come back, and are measured all the time.
+//   - Fast: without a network in virtual time, many days in a minute, to see
+//     how long it takes to get where. The same seed gives the same report.
 //
 // The behaviour talks to the server through a link of the game's own type L.
 // A game on the framework's client protocol uses Wire and needs no code for
@@ -25,6 +29,12 @@ import (
 // ErrDone from Mind.Act ends the player: there is nothing left to do.
 var ErrDone = errors.New("the player has finished")
 
+// Rest from Mind.Act takes the player offline for a while, for example until
+// the next day. It is no lost connection; Join follows when the player is back.
+type Rest time.Duration
+
+func (r Rest) Error() string { return "the player rests for " + time.Duration(r).String() }
+
 // Game is what a game gives: how a player connects and how it thinks.
 type Game[L any] struct {
 	// Steps are the steps of the way through the game, in order. The report
@@ -41,11 +51,20 @@ type Game[L any] struct {
 	// Mind makes the behaviour of one player. It lives as long as the player,
 	// through lost connections.
 	Mind func(p *Player) Mind[L]
+	// World is called every Tick of virtual time in a fast run, before any
+	// player acts at that moment. A game whose server fights the battles moves
+	// its scene here; a game that only answers requests leaves it nil. Live
+	// does not use it: a running server moves by itself.
+	World func(now time.Time)
+	Tick  time.Duration
 }
 
 func (g Game[L]) check() error {
 	if g.Connect == nil || g.Close == nil || g.Mind == nil {
 		return errors.New("a game needs Connect, Close and Mind")
+	}
+	if (g.World != nil) != (g.Tick > 0) {
+		return errors.New("World and Tick belong together")
 	}
 	seen := map[string]bool{}
 	for _, s := range g.Steps {
