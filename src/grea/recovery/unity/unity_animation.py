@@ -489,4 +489,5 @@ def export_bundles(sources, output, *, skeleton=None, fps=None):
         clipsWithoutChannels=no_channels,
         quaternionDeviation=deviations,
         failures=failures,
+        skippedFiles=[],  # files that could not be read as a bundle -- a source-reading concern the caller fills in
     )

@@ -26,13 +26,16 @@ _ANIMATION = closed(
 _WITHOUT_SKELETON = closed(["source", "clips"], source=_TEXT, clips=_rows(_TEXT))
 # ``name`` is the clip name for a per-clip failure, and null when a whole package failed to read or write.
 _FAILURE = closed(["source", "name", "reason"], source=_TEXT, name=_TEXT_OR_NULL, reason=_TEXT)
+# A file with a bundle extension that could not be read as UnityFS (a non-bundle, or a Tuanjie .ab still
+# carrying its prefix); listed so it is not mistaken for exported. ``reason`` may hint at normalize-tuanjie.
+_SKIPPED = closed(["source", "reason"], source=_TEXT, reason=_TEXT)
 
 REPORT_DOCUMENT = {
     "$schema": SCHEMA,
     "title": "Report of exporting Unity/Tuanjie skeletal animation to glTF-binary",
     **closed(
         ["schemaVersion", "contract", "status", "counts", "animations", "packagesWithoutSkeleton",
-         "ambiguousSkeleton", "clipsWithoutChannels", "quaternionDeviation", "failures"],
+         "ambiguousSkeleton", "clipsWithoutChannels", "quaternionDeviation", "failures", "skippedFiles"],
         schemaVersion={"const": SCHEMA_VERSION},
         contract={"const": CONTRACT},
         status={"enum": ["ok", "partial"]},
@@ -43,6 +46,7 @@ REPORT_DOCUMENT = {
         clipsWithoutChannels=_rows(_TEXT),
         quaternionDeviation=_rows(_TEXT),
         failures=_rows(_FAILURE),
+        skippedFiles=_rows(_SKIPPED),
     ),
 }
 
