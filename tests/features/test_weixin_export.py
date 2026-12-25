@@ -187,10 +187,11 @@ def test_everything_that_is_missing_is_named_at_once(game, sdk, editor, tmp_path
     (game / "Assets/Pipeline.asset").write_text("%YAML 1.1\nMonoBehaviour:\n    m_UseExposure: 1\n")
     (game / "Assets/StreamingAssets").mkdir()
     (game / "Assets/StreamingAssets/list.txt").write_text("a")
+    (game / "ProjectSettings/EditorBuildSettings.asset").write_text("m_Scenes: []\n")
     code, answer = cli("build", "weixin-export", "--project", game, "--editor-path", editor, "--output", tmp_path / "out")
     message = answer["error"]["message"]
-    assert code == 3 and answer["error"]["code"] == "WEIXIN_PREREQUISITES" and "还缺 5 样" in message
-    for word in (weixin_recipes.SDK_VARIABLE, weixin_check.APP_ID_VARIABLE, "weixin.orientation", "Assets/Pipeline.asset", "weixin.cdn"):
+    assert code == 3 and answer["error"]["code"] == "WEIXIN_PREREQUISITES" and "还缺 6 样" in message
+    for word in ("Assets/Boot.unity", weixin_recipes.SDK_VARIABLE, weixin_check.APP_ID_VARIABLE, "weixin.orientation", "Assets/Pipeline.asset", "weixin.cdn"):
         assert word in message
     assert not (tmp_path / "out").exists()
 
