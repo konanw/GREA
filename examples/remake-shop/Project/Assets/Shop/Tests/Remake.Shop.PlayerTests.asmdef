@@ -1,0 +1,6 @@
+{
+    "name": "Remake.Shop.PlayerTests",
+    "references": ["Remake.Shop", "UnityEngine.UI"],
+    "autoReferenced": false,
+    "defineConstraints": ["SHOP_QA"]
+}

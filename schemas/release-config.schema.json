@@ -108,6 +108,49 @@
       },
       "uniqueItems": true,
       "minItems": 1
+    },
+    "weixin": {
+      "type": "object",
+      "required": [],
+      "additionalProperties": false,
+      "properties": {
+        "subpackages": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "string",
+                "pattern": "^[0-9]+(\\.[0-9]+)?(KiB|MiB|GiB)$"
+              }
+            ]
+          }
+        },
+        "testCode": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "smallestCode": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "string",
+              "pattern": "^[0-9]+(\\.[0-9]+)?(KiB|MiB|GiB)$"
+            }
+          ]
+        }
+      }
     }
   }
 }

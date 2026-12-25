@@ -238,3 +238,54 @@ def test_a_project_changed_during_the_run_needs_a_new_run(bench, monkeypatch):
     code, receipt = call(bench)
     assert code == 2 and receipt["result"]["reason"]["code"] == "SOURCE_CHANGED"
     assert resume(bench)[1]["result"]["reason"]["code"] == "SOURCE_CHANGED" and steps.calls == ["player-copy"]
+
+
+@pytest.mark.skipif(flow_runner.os.name == "nt", reason="A suite names its files by absolute POSIX paths")
+def test_a_project_without_a_suite_gets_a_first_one_and_runs_it(bench, monkeypatch):
+    steps = Steps(bench, monkeypatch)
+    steps.counts = dict(passed=1, failed=0)
+    code, receipt = call(bench, "--starter")
+    assert code == 2 and receipt["result"]["reason"]["code"] == "STARTER_NO_SCREEN" and "progression-suite" not in steps.calls
+    outline = write(bench / "outline.json", dict(contract="grea-steps-outline/1", roots=["Canvas"], texts=[], buttons=[
+        dict(root="Canvas", name="Start", path="/Start", text="开始", reachable=True, since=2)]))
+    steps.smoke = dict(outline=str(outline), home=str(bench / "home"))
+    code, receipt = resume(bench)
+    result = receipt["result"]
+    assert code == 0 and result["product"]["complete"] and result["product"]["facts"]["测试"] == "1/1 通过"
+    assert result["product"]["facts"]["启动后能点的按钮"] == "Start（开始）" and "没有点任何按钮" in result["notVerified"][0]
+    first = bench / "run/first-suite/first.json"
+    assert json.loads(first.read_text(encoding="utf-8"))["steps"][0]["visible"] == ["Start"]
+    write(first, {"id": "first", "steps": [{"root": "Canvas", "click": "Start"}]})  # The project goes on from here.
+    code, receipt = resume(bench)
+    assert code == 0 and steps.calls.count("player-smoke") == 2 and steps.calls.count("progression-suite") == 2
+    assert json.loads(first.read_text())["steps"][0]["click"] == "Start"
+
+
+def test_a_suite_and_a_starter_exclude_each_other(bench):
+    code, _ = call(bench, "--starter", "--suite", "x.json")
+    assert code == 2 and not (bench / "run").exists()
+
+
+def test_the_step_runner_of_the_project_is_named_when_it_differs(bench, monkeypatch):
+    steps = Steps(bench, monkeypatch)
+    real = steps.player_copy
+    for state, code in (("old", "STEP_RUNNER_OLD"), ("no-ugui", "STEP_RUNNER_NO_UGUI")):
+        steps.player_copy = lambda options, output: (lambda data: data | dict(changes=data["changes"] | dict(stepRunner=state)))(real(options, output))
+        outcome = to_player.copy_judge(dict(exit_code=0, result=dict(data=steps.player_copy(None, bench / state))),
+                                       type("Flow", (), dict(request=dict(project=str(bench / "project")),
+                                                             source=dict(stateSha256=to_player.state_digest(str(bench / "project"))))), bench)
+        assert outcome.status == "ok" and code in [row["code"] for row in outcome.follow_ups]
+
+
+@pytest.mark.skipif(flow_runner.os.name == "nt", reason="A suite names its files by absolute POSIX paths")
+def test_results_below_a_profile_are_refused_before_the_build(bench):
+    path = suite(bench)
+    document = json.loads(path.read_text())
+    document["profiles"]["default"] = "."
+    code, receipt = call(bench, "--suite", write(path, document))
+    assert code == 2 and "FLOW_OUTPUT_OVERLAP" in receipt["diagnostics"] and not (bench / "run").exists()
+    for name in ("server", "gateway", "snapshot"):
+        del document["runner"][name]
+    document["runner"]["save"] = {"file": "save.json"}  # Without a server the folder is not read.
+    code, _ = call(bench, "--dry-run", "--suite", write(path, document))
+    assert code == 0

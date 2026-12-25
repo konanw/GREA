@@ -1,4 +1,4 @@
-"""The six-skill package upgrades managed installs and rejects stale entries."""
+"""The seven-skill package upgrades managed installs and rejects stale entries."""
 import json
 from pathlib import Path
 import shutil
@@ -49,7 +49,7 @@ class SkillSetDistributionTests(unittest.TestCase):
                 shutil.copytree(destination / name, isolated / name)
             result = check_skill_closure.check(isolated)
             self.assertTrue(result['ok'], result['errors'])
-            self.assertEqual(result['skills'], 6)
+            self.assertEqual(result['skills'], len(self.layout()['canonical_skills']))
 
     def test_build_and_sync_reject_stale_extra_skill_before_writing(self):
         with tempfile.TemporaryDirectory() as tmp:

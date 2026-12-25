@@ -76,7 +76,7 @@
 | 测试和验收 | `grea qa player-run` | 启动构建好的游戏做冒烟测试 |
 | 测试和验收 | `grea qa progression-suite` | 按清单在后台批量运行测试 |
 | 测试和验收 | `grea qa ui-smoke-run` | 逐个打开窗口做冒烟测试 |
-| 测试和验收 | `grea qa report` | 合并测试结果并统计覆盖 |
+| 测试和验收 | `grea qa report` | 合并测试结果并统计覆盖和误报次数 |
 | 测试和验收 | `grea qa text-audit` | 找出显示给玩家的错误文字 |
 | 测试和验收 | `grea qa captures-compare` | 比较两次测试的截图 |
 | 测试和验收 | `grea qa performance-compare` | 比较两次性能测量 |
@@ -131,7 +131,7 @@
 | `run-status` | `--run` | `--wait-seconds` |
 | `run-stop` | `--run` | — |
 | `start-case-revision` | `--case-dir` `--candidate-root` `--candidate-files…` `--platform` `--qa-profile` | `--build-manifest` `--build-id` `--source` `--mode` `--required-dimensions-override…` `--lifecycle-stage` `--work-mode` `--delivery-level` `--change-contract` |
-| `to-player` | `--project` `--output` | `--scene…` `--prepare-method…` `--define…` `--viewport` `--suite` `--editor-path` `--detach` `--dry-run` |
+| `to-player` | `--project` `--output` | `--scene…` `--prepare-method…` `--define…` `--viewport` `--suite` `--starter` `--editor-path` `--detach` `--dry-run` |
 | `to-project` | `--source` `--output` | `--remote…` `--source-profile` `--editor-path` `--stop-after` `--detach` `--dry-run` |
 
 ### `workflow analyze`
@@ -202,6 +202,7 @@ Turn a Unity project into a macOS Player that is tested in the background: copy,
 **条件**
 
 - macOS only. Without --suite only the start of the Player is checked, not the gameplay.
+- The step runner and the viewport runtime are added to the copy when the project has none of its own.
 
 **副作用**
 
@@ -724,6 +725,7 @@ Prepare texture caches and run or resume ordered offline Unity conversions
 | `import-unity-minigame` | `--candidate` `--output` | `--editor-path` `--budget-seconds` `--previews` |
 | `inspect` | `--project` | `--assets` |
 | `layout-migration` | `--from` `--to` `--output` | — |
+| `merge-check` | `--project` | `--changed` `--config` `--run-generators` `--output` |
 | `merge-conversion` | `--manifest` `--expected-manifest` `--output` | — |
 | `native-finish` | `--candidate` `--preparation` `--output` `--editor-path` `--expected-manifest` `--deadline-utc` `--window-end-utc` | `--budget-seconds` `--execute` `--previous-execution` |
 | `native-finish-plan` | `--candidate` `--output` | `--exclude-scene…` |
@@ -865,6 +867,24 @@ Open a converted Unity or Tuanjie mini game in the target Unity version and chec
 **下一步**
 
 - Open the project in Unity and read import.json for files Unity could not use, missing scripts and Shaders with errors.
+
+### `project merge-check`
+
+Find damage in a Unity project that a Git merge left without a conflict: doubled fields and IDs, broken or stale Prefab overrides, markers, .meta files and GUIDs.
+
+**条件**
+
+- After a merge commit use --changed HEAD^1; before committing the merge use --changed HEAD.
+- Exit code 0: nothing found. 1: problems. 2 or 3: the check could not run. Generated files that were not compared are listed and do not change the code.
+- Assets saved in binary form and files that Unity does not import are not read.
+
+**副作用**
+
+- The project is not changed. --run-generators starts the commands written in --config; review them first.
+
+**下一步**
+
+- Every problem has a file, a line, a reason and a fix. A clean result says nothing about how the game looks or runs.
 
 ### `project unity-apply`
 
@@ -1531,6 +1551,7 @@ Re-check one item after a manual fix and merge it when every check passes.
 | `bind` | `--project` `--build` `--profile` `--expected-owner` `--run` `--output` | `--backend` `--window` |
 | `captures-compare` | `--old` `--new` `--output` | `--per-window` `--limit` `--minimum` |
 | `collect` | `--project` `--build` `--profile` `--expected-owner` | `--run` `--output` |
+| `conclude` | `--results` `--case` `--as` `--reason` `--log` | — |
 | `debug-inspect` | `--session` | — |
 | `debug-screenshot` | `--session` `--input` `--expected` | — |
 | `debug-start` | `--manifest` `--expected` `--output` | `--duration` `--width` `--height` `--observation-spec` `--expected-observation` `--deadline-utc` |
@@ -1548,7 +1569,7 @@ Re-check one item after a manual fix and merge it when every check passes.
 | `player-run` | `--manifest` `--output` `--expected-manifest` | `--duration` `--headless` `--smoke` `--attempts` |
 | `prepare` | `--spec` `--expected-spec` | `--output` |
 | `progression-suite` | `--manifest` `--output` | `--only…` `--tag…` `--baseline` `--foreground` `--workers` `--rerun` `--capture-windows` |
-| `report` | `--input…` `--output` | `--inventory` `--previous` |
+| `report` | `--input…` `--output` | `--inventory` `--previous` `--conclusions` `--recent-days` |
 | `smoke-prepare` | `--manifest` `--expected-manifest` `--output` | — |
 | `smoke-report` | `--manifest` `--expected-manifest` `--output` | — |
 | `steps-check` | `--scenarios…` | `--extension` `--output` |
@@ -1621,9 +1642,12 @@ Play many battles of a project without Unity and report win rates, durations, ga
 | `release-build` | `--project` `--platform` `--output` | `--scene…` `--package` `--app-version` `--build-number` `--development` `--reuse-library` `--editor-path` `--timeout` |
 | `release-compare` | `--left` `--right` | — |
 | `release-package` | `--build` `--output` | `--channel…` `--test-signing` `--editor-path` |
-| `release-size` | `--build` | `--platform` `--editor-path` `--config` |
+| `release-size` | `--build` | `--platform` `--editor-path` `--weixin-package` `--config` |
 | `release-smoke` | `--build` | `--viewport` `--seconds` `--start-timeout` `--browser-path` `--device` `--adb-path` |
 | `verify-payload-tree` | `expected` `actual` | `--exclude…` `--output` |
+| `weixin-check` | `--package` | `--config` `--data` `--output` |
+| `weixin-review` | `--package` `--version` `--output` | `--config` `--data` `--answers` `--source…` `--server` |
+| `weixin-send` | `--package` `--action` | `--config` `--data` `--version` `--description` `--qr` `--execute` `--also-close…` `--settle` `--cli-path` |
 
 ### `build content-diff`
 
@@ -1859,6 +1883,62 @@ Start a web build in a headless browser, or an APK on one named Android device o
 **下一步**
 
 - Read smoke.json and the screenshots. Use release-build --development for readable stack traces.
+
+### `build weixin-check`
+
+Check a finished WeChat mini-game package: stripped program, entry, package sizes, syntax the platform refuses, a render setting iPhones cannot draw, test code and local addresses.
+
+**条件**
+
+- Reads the package alone; the Unity project is not needed. The syntax check needs Node.js.
+- The AppID is read from the package and from GREA_WEIXIN_APPID; it is never printed or stored.
+- Exit code 0: passed; 1: failed; 3: nothing failed, but a check could not run (not_run).
+
+**副作用**
+
+- Only reads the package.
+
+**下一步**
+
+- Send it with grea build weixin-send, then look at it on real phones: a passed check does not prove that it starts.
+
+### `build weixin-review`
+
+List what WeChat asks for before a mini-game version is submitted for review, look up what can be looked up, and leave the rest to a named person.
+
+**条件**
+
+- Only a named person confirms an item (by and date in answers.json). An item without an answer stays not_run, and confirmations that belong to one version do not count for the next.
+- The AppID is read from the package and from GREA_WEIXIN_APPID; it is never printed or stored.
+- Exit code 0: every item is settled; 1: a problem; 3: an item is still not_run.
+
+**副作用**
+
+- Only reads the inputs and writes the output directory. Submits nothing and opens no website.
+
+**下一步**
+
+- Fill in answers.json and run it again with --answers and a new --output.
+
+### `build weixin-send`
+
+Preview or upload a mini-game package through the WeChat DevTools with cleared caches, and compare the sizes the platform received with the local package.
+
+**条件**
+
+- Preview and upload hand the package to WeChat: get the owner's agreement for each one first.
+- The DevTools are signed in and their service port is on (Settings, Security).
+- An upload is refused when weixin-check fails. The AppID is read from the package and from GREA_WEIXIN_APPID; it is never printed or stored.
+- Exit code 0: planned, or sent and the same sizes arrived; 1: the platform has another package; 2: the transfer failed; 3: sent, but no part could be compared.
+
+**副作用**
+
+- With --execute: closes the named projects in the DevTools, clears their compile and file caches for all projects, and sends the package.
+- It never submits a version for review, releases one or changes the trial version.
+
+**下一步**
+
+- On a mismatch do not use the QR code or the version; close the DevTools and send again.
 
 ## evidence · 证据、画面、对照和验证回执
 

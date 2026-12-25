@@ -1,0 +1,6 @@
+{
+  "id": "restart",
+  "steps": [
+    {"root": "ShopWindow", "label": "重新打开，买过的还在", "text": ["Points 34   Coins 100   Gems 0", "Sold"], "captureViewport": true}
+  ]
+}

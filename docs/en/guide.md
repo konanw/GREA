@@ -424,6 +424,18 @@ Spine 3.8 skeletons can be upgraded to 4.3 without the Spine editor:
 uv run grea asset spine-upgrade --input ./hero.skel --output outputs/hero
 ```
 
+## Check a project after a merge
+
+When several people change one Unity project, a Prefab can be broken although Git reported no conflict: a field is written twice, an override lost a part, or two assets share a GUID. The compiler and unit tests do not notice. Run this after a merge:
+
+```sh
+uv run grea project merge-check --project examples/firefly-ferry/Project
+```
+
+It only reads files and does not start Unity. With `--changed HEAD^1` it checks only the files this merge changed and the Prefabs that use them; `--output` names a new directory for the complete list of problems. The exit code is 0 when nothing was found and 1 when there are problems, so it fits a commit hook or CI. Every problem has a file, a line, a reason and a fix.
+
+Findings you accept and files made by a script go into a configuration file passed with `--config`; its format is [`merge-check.schema.json`](../../schemas/merge-check.schema.json). The generator commands in it run only with `--run-generators`: the files are made again in a temporary directory and compared.
+
 ## Manage configuration tables
 
 Write a schema that gives the type and range of each field; see [`shop.schema.json`](../../examples/config/shop.schema.json). Then check the data. Errors name the exact position. The sample data contains a wrong price on purpose:
@@ -494,7 +506,19 @@ See what it looks like first. This command builds Firefly Ferry for background t
 uv run grea workflow to-player --project outputs/my-ferry --output outputs/my-player --define FERRY_QA --prepare-method Ferry.EditorTools.FerryContentBuild.App --suite examples/qa/ferry-suite.json
 ```
 
-To write a test from nothing, follow [Let it test itself](tutorial/05-let-it-test-itself.md) in the tutorial. For a project of your own the steps are:
+To write a test from nothing, follow [Let it test itself](tutorial/05-let-it-test-itself.md) in the tutorial. For a project of your own, start with one command that runs a first test:
+
+```sh
+uv run grea workflow to-player --project outputs/my-ferry --output outputs/my-first-test --starter
+```
+
+It adds the step runner to a copy of the project, builds and starts it, sees which buttons the first screen has, writes a first step file and manifest, and runs them. The project itself is not changed; its interface has to use uGUI. The version of Firefly Ferry without a server takes about two minutes. The buttons named in the result are the names you can use in your next steps. Both files are in `outputs/my-first-test/first-suite`, and you can change them without building again:
+
+```sh
+uv run grea qa progression-suite --manifest outputs/my-first-test/first-suite/suite.json --output outputs/my-second-test
+```
+
+This first test only waits for the screen and takes a picture. It does not click anything. If your game shows no screen until its own server runs, write the manifest as described below. The steps from here:
 
 1. **Write the steps.** Each step says which window to use, what to click and what should appear; see [`buy-item.json`](../../examples/qa/buy-item.json). Check the file first:
 
@@ -502,7 +526,7 @@ To write a test from nothing, follow [Let it test itself](tutorial/05-let-it-tes
    uv run grea qa steps-check --scenarios examples/qa/buy-item.json
    ```
 
-2. **Add the runner to your project.** Generate the scripts and copy the files from the output folder into the project, in an assembly that is only used for testing. For Firefly Ferry, `create.py --tests` has done this. If you build the game yourself and need screenshots in the background, also add the component from the second command. `workflow to-player` in the next step adds it for you.
+2. **Add the runner to your project.** Skip this while you only write ordinary steps: `workflow to-player` adds the runner to the copy if the project has none. You need it for extensions of your own, for example to check numbers in the account. Generate the scripts and copy the files from the output folder into the project, in an assembly that is only used for testing. For Firefly Ferry, `create.py --tests` has done this. If you build the game yourself and need screenshots in the background, also add the component from the second command. `workflow to-player` in the next step adds it for you.
 
    ```sh
    uv run grea qa steps-stage --project outputs/my-ferry --output outputs/steps --directory Assets/Tools/QA
@@ -519,7 +543,16 @@ To write a test from nothing, follow [Let it test itself](tutorial/05-let-it-tes
 
    You do not need a real platform SDK to test purchases, ads and login. If the project uses the framework's platform adapter, a `platform` section in a step can cancel a payment, let it time out or cut the network after it. See [`purchase.json`](../../examples/qa/purchase.json) for an example and [the platform SDK adapter](../../plugin/skills/grea-develop/references/平台SDK适配层.md) for the setup. [Firefly Ferry](../../examples/firefly-ferry/README.md) (in Chinese) shows how a complete game handles every way a payment or an ad can end.
 
-4. **Read the results.** `grea qa report` combines several runs, `grea qa text-audit` finds untranslated IDs and placeholders, and `grea qa captures-compare` compares the screenshots of two runs, including changes in colour only.
+4. **Read the results and judge the failures.** The results say how many cases were selected, executed and passed. A case that was named but not executed counts as failed. When you know the cause of a failure, record whether it was a real defect (`defect`), a false alarm (`false-alarm`) or a test that no longer matches the game (`outdated`). This is for a person to decide; the tool does not guess:
+
+   ```sh
+   uv run grea qa conclude --results outputs/my-second-test --case first --as false-alarm --reason "界面还没出来就去查" --log outputs/qa-conclusions.json
+   uv run grea qa report --input outputs/my-second-test --conclusions outputs/qa-conclusions.json --output outputs/my-report
+   ```
+
+   The report lists the false alarms of each case in the last 30 days, and the failures nobody has judged yet. Keep the file with your project.
+
+   `grea qa report` also combines several runs, `grea qa text-audit` finds untranslated IDs and placeholders, and `grea qa captures-compare` compares the screenshots of two runs, including changes in colour only.
 
 Step files are described in [the in-game step runner](../../plugin/skills/grea-test/references/游戏内步骤执行器.md), and manifests in [automated Player tests](../../plugin/skills/grea-test/references/Player自动化验收与虚拟输入.md#按清单运行存档功能套件).
 
@@ -594,7 +627,7 @@ uv run grea build release-size --build outputs/web-1
 ```
 
 - **Hard limits** are built in from the official WeChat mini-game documentation: 30M for the main package and all subpackages together, and 4M for the main package. The result names the documents and the date they were read. Over a hard limit the exit code is 1, and `problems` gives the excess, the largest file, and the largest asset in the data file with the scenes that use it.
-- **A web build has no platform project yet**, so the main package cannot be measured and is `not_checked`. The package counts the page, scripts and code. By default the data file is served from a server; add `"startupData": "package"` to count it in the package.
+- **A web build has no main package of its own**, so this item is `not_checked`. When you have made a WeChat mini-game package from it, add `--weixin-package <package>` to judge the main package and the whole package by that one. The package counts the page, scripts and code. By default the data file is served from a server; add `"startupData": "package"` to count it in the package.
 - **The first download** is the page, scripts, code and data file. It excludes `StreamingAssets` and anything the game downloads after it starts. The platform sets no hard limit for it.
 - **Asset attribution**: the build records every asset Unity packs into the data file. The result lists the 20 largest and why each one is included: the scenes that use it, the `Resources` folder or an asset there that references it, Unity's built-in assets, or a reference from other assets or settings. Asset sizes are uncompressed packed bytes, so do not add them to compressed file sizes.
 
@@ -610,6 +643,22 @@ A project can set its own targets in `Release/release.json`. A target stricter t
 ```
 
 Give a target as a byte count or as a binary unit such as `512KiB` or `3.5MiB` (1 MiB = 1,048,576 bytes). `remote` lists the folders, relative to the project, where `contentBuild` writes content served from a server. Their files are counted separately. A changed target needs no new build: pass the new settings file with `--config`. The result is saved in `size/attempt-1` below the output directory. All sizes are compressed bytes and a local estimate; the platform's developer tools decide its package limits.
+
+### Check and send a WeChat mini-game package
+
+GREA cannot make a mini-game package yet. Once you have made one with WeChat's official plugin, these three commands check it, send it and prepare the review. `--package` is the folder with `game.json` that the WeChat DevTools open:
+
+```sh
+uv run grea build weixin-check --package <package>
+uv run grea build weixin-send --package <package> --action upload --version 1.2.0 --description "Shop fix"
+uv run grea build weixin-review --package <package> --version 1.2.0 --output outputs/review-1
+```
+
+- **`weixin-check`** only reads the package and finds what would waste an upload: a stripped program, a size over the limit, new syntax WeChat refuses, a render setting that leaves iPhones black, and test code or local addresses in a release package. The syntax check needs Node.js. What it cannot check is `not_run`, with exit code 3, and does not count as passed.
+- **`weixin-send`** only lists what it would send unless you add `--execute`. With it, the command clears the caches of the DevTools, sends the package, and compares the size of each subpackage the platform received. The DevTools sometimes send an old package and still report success; this finds it. The command never submits a version for review and never releases one.
+- **`weixin-review`** writes a list. It looks up what it can; for the rest, a person fills in who confirmed it and when in `answers.json`, and you run it again with `--answers`. An item nobody confirmed stays `not_run`.
+
+Keep the real AppID in the environment variable `GREA_WEIXIN_APPID`. The commands compare it and never print it. A passed check does not prove that the game starts, so still look at it on phones. No real upload has been made with this command; its comparison was verified with a simulated command line tool.
 
 ### Check for original art that was not replaced
 
@@ -741,7 +790,7 @@ It returns `ok` when the folders are identical, or `partial` with a list of diff
 
 `grea build package-windows-portable` turns a finished Windows build into a single EXE. You have to install NSIS and 7-Zip.
 
-GREA cannot build WeChat or Douyin mini-game packages. For iOS it only creates the Xcode project; you sign and package it yourself. Submitting to any store is also up to you.
+GREA cannot build WeChat or Douyin mini-game packages; it can only check and send a finished WeChat package. For iOS it only creates the Xcode project; you sign and package it yourself. Submitting to any store is also up to you.
 
 ## Set up a Go server
 
@@ -798,6 +847,7 @@ After you [install the plugin](installation.md#install-the-plugin), say what you
 | `grea-develop` | Changing Unity projects, configuration, artwork and servers |
 | `grea-test` | Writing and running automated tests |
 | `grea-release` | Checking and packaging deliveries |
+| `grea-remake` | Carrying a recovered or existing game through to a new released version: what each step must deliver and what you decide first |
 
 It helps to say where the input is, where the result should go and which files must not change. For example:
 

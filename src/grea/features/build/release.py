@@ -110,7 +110,7 @@ def _size(args):
     from grea.features.workflow.editors import declared_editor, find_editor
 
     editor = declared_editor(args.editor_path) if args.editor_path else find_editor() if platform_of(args.build) == "android" else None
-    result = size(args.build, args.config, args.platform, editor)
+    result = size(args.build, args.config, args.platform, editor, args.weixin_package)
     return result, {"within": 0, "exceeded": 1, "not_checked": 3}[result["verdict"]]
 
 
@@ -189,6 +189,7 @@ def release_commands():
     parser.add_argument("--build", required=True, help="Output directory of release-build")
     parser.add_argument("--platform", choices=list(PLATFORMS), help="Platform whose hard package limits apply; default: weixin for a web build, googleplay for Android")
     parser.add_argument("--editor-path", help="Unity Editor whose bundletool measures an AAB; default: the installed supported version")
+    parser.add_argument("--weixin-package", metavar="FOLDER", help="Mini-game package made from this web build; without it the main package is not_checked")
     parser.add_argument("--config", help="Release settings with the project's targets; default: the Release/release.json the build used")
     command_help(parser, conditions=("The platform's hard limits are built in, with their source and date. Targets are main, "
                                      "package and startup in Release/release.json, as bytes or e.g. 3.5MiB; missing one only "

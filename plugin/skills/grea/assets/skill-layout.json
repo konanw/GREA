@@ -6,7 +6,8 @@
     "grea-recover",
     "grea-develop",
     "grea-test",
-    "grea-release"
+    "grea-release",
+    "grea-remake"
   ],
   "legacy_skill_names": {
     "grea-evidence": "grea-recover",
@@ -21,7 +22,7 @@
     "grea-delivery": "grea-release",
     "grea-research": "grea-analyze"
   },
-  "scope": "Name migration only. Install six Skills; legacy tool IDs, workflow modes and CLI/MCP input contracts are unchanged.",
+  "scope": "Name migration only. Install seven Skills; legacy tool IDs, workflow modes and CLI/MCP input contracts are unchanged.",
   "split_responsibilities": {
     "grea-evidence": {
       "original_observation": "grea-analyze",

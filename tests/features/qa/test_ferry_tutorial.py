@@ -123,7 +123,7 @@ def test_the_user_guide_uses_places_that_exist_or_that_it_made_before():
     names = [path.relative_to(ROOT).as_posix() for path in (*CHAPTERS['docs/教程'], ROOT / 'docs/使用指南.md', ROOT / 'docs/专题/还原一个安装包.md')]
     commands = [line.strip() for name in names for _, body in BLOCK.findall((ROOT / name).read_text(encoding='utf-8')) for line in body.splitlines()]
     for command in commands:
-        made |= {found.rstrip('/') for found in re.findall(r'--(?:output|out|store|native-out) (outputs/[\w./-]+)', command)}
+        made |= {found.rstrip('/') for found in re.findall(r'--(?:output|out|store|native-out|log) (outputs/[\w./-]+)', command)}
         made |= {command.split()[-1]} if command.startswith('cp ') or 'unpack-wxapkg' in command else set()
     used = {word for command in commands if not command.startswith('#') for word in re.findall(r'(?<![\w/])(?:outputs|examples)/[\w./-]+', command)}
     assert [word for word in used if word.startswith('examples/') and not (ROOT / word).exists()] == []
