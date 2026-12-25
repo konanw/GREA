@@ -460,6 +460,7 @@ Cut gameplay recordings into scenes and keep one steady keyframe per distinct sc
 | `export` | `--plan` `--output` | `--label-profile` |
 | `export-laya` | `--source` `--output` | — |
 | `export-unity` | `--source` `--output` | `--dependency…` `--asset-ripper` `--budget-seconds` `--managed-layouts` |
+| `export-unity-animation` | `--source` `--output` | `--skeleton` `--fps` |
 | `export-unity-bulk` | `--prepared` `--output` `--deadline-utc` `--window-end-utc` | `--asset-ripper` `--budget-seconds` |
 | `freeze-handoff` | `--candidate` `--native-contract` `--verification` `--expected-manifest` `--output` | `--apply-owned` |
 | `freeze-unity-handoff` | `--candidate` `--texture-cache` `--source-manifest` `--source-root` `--expected-manifest` `--output` | — |
@@ -472,6 +473,7 @@ Cut gameplay recordings into scenes and keep one steady keyframe per distinct sc
 | `inspect-unity` | `--source` `--output` | `--schema-manifest` `--provider-python` `--budget-seconds` `--bundle-manifest` `--unity-object-value-limit` `--unity-container-value-limit` |
 | `laya-contract-audit` | `--converter` `--mesh…` | `--global-skin` `--particles` |
 | `normalize` | `--manifest` `--output` | — |
+| `normalize-tuanjie` | `--source` `--output` | — |
 | `plan` | `--ir` `--namespace` `--target-profile` `--output` | `--static-source-bundle` `--expected-static-source-bundle` `--system-font-resolution` `--expected-system-font-resolution` `--static-font-generation` `--expected-static-font-generation` `--bindings` `--animation…` |
 | `plan-conversion-batches` | `--manifest` `--expected-manifest` `--output` | — |
 | `preflight` | `--candidate` `--output` | `--log` `--progress` |
@@ -571,7 +573,8 @@ Read a LayaAir resource cache and export an AI-readable tree: LAYAMODEL meshes t
 
 **条件**
 
-- Exit code 0: every file was classified and no mesh was left undecoded; 1: some files failed or hold variants that are not decoded yet (compressed meshes, KTX textures), see unsupported and failures.
+- Exit code 0 (status ok): every file is accounted for, none failed, every LAYAMODEL mesh was decoded, and every character exported cleanly. KTX textures (including the float KTX that carry baked bone matrices) are copied as-is and listed in ktxTextures; they do not affect the exit code.
+- Exit code 1 (status partial): some files failed (failures), some LAYAMODEL meshes could not be decoded (unsupported, e.g. compressed-mesh variants), the file count did not reconcile, or a character has gaps: missing meshes/textures/nested prefabs (missing), dropped skins (skinsDropped), bones fallen back to the root (jointFallbacks), clip problems (clipsMissing/clipsWithoutChannels/clipsFailed), or a prefab with an Animator or renderer that produced no output (charactersDropped). See unsupported, failures and the characters[] report.
 
 **输入产物**
 
@@ -584,6 +587,26 @@ Read a LayaAir resource cache and export an AI-readable tree: LAYAMODEL meshes t
 **下一步**
 
 - Review laya-export.json; open the .glb models and run grea source convert-fairygui on interface/ packages.
+
+### `source export-unity-animation`
+
+Export skeletal animation from Unity/Tuanjie packages to glTF-binary: decode streamed, dense and constant transform curves against the Avatar skeleton and write the rig and one animation per clip.
+
+**条件**
+
+- Exit code 0: every clip found was exported under a skeleton and every bundle-extension file was read; 1: some packages had clips but no skeleton, a clip or bundle could not be decoded, or a bundle-extension file was not readable, see packagesWithoutSkeleton, failures and skippedFiles.
+
+**输入产物**
+
+- One Unity/Tuanjie AssetBundle, or a directory tree of them, holding AnimationClip and (for the rig) Avatar objects. Byte-complete standard UnityFS packages, including a Tuanjie .ab that carries a prefix: the prefix is stripped automatically on read, so no separate normalise step is needed.
+
+**副作用**
+
+- Reads the source; writes one <name>.glb per package (the skeleton as a node hierarchy and one animation per clip) and a unity-animation.json report. A package that holds clips but no usable skeleton is reported, not skipped, and a file with a bundle extension that is not readable UnityFS is listed under skippedFiles, as is a bundle whose recorded size does not match the file. In counts, inputFiles = bundles + withoutAnimation (read, but no clip or Avatar) + unreadable + skipped + notBundles. Transform curves only; choosing a skeleton for an animation-only package, preview meshes and grouping clips into files are left to the caller.
+
+**下一步**
+
+- Open the .glb files in any glTF viewer; review unity-animation.json for unbound paths, empty clips, quaternion-deviation warnings and any skippedFiles (a cut-off or padded bundle has to be fetched again).
 
 ### `source inspect`
 
@@ -620,6 +643,26 @@ Find the FairyGUI interface packages of a source and list their components, pict
 **下一步**
 
 - grea source convert-fairygui --source DIR --output PROJECT
+
+### `source normalize-tuanjie`
+
+Remove the variable-length prefix from Tuanjie AssetBundles and write byte-complete standard UnityFS packages, so the pinned Unity reader and exporter read them unchanged.
+
+**条件**
+
+- Exit code 0: every file that looked like a bundle became a byte-complete standard UnityFS package; 1: some files carried a UnityFS signature whose recorded size did not match the file, or could not be read, see failures.
+
+**输入产物**
+
+- One Tuanjie AssetBundle, or a directory tree of them. Each file is read as bytes; the random prefix a Tuanjie bundle carries before the UnityFS container is removed by locating the signature and confirming the container's recorded size reaches the end of the file. No key or decryption is used.
+
+**副作用**
+
+- Reads the source; writes a standard UnityFS copy of every bundle under the output directory, keeping the relative paths, plus a tuanjie-normalize.json report. Files that are already standard UnityFS are copied unchanged; files that are not bundles are left out and counted as skipped.
+
+**下一步**
+
+- Read the standard UnityFS copies with any Tuanjie-aware Unity command, for example grea source export-unity or grea source inspect.
 
 ### `source prepare-unity-minigame`
 

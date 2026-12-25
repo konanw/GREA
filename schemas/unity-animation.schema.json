@@ -1,0 +1,187 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Report of exporting Unity/Tuanjie skeletal animation to glTF-binary",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "contract",
+    "status",
+    "counts",
+    "animations",
+    "packagesWithoutSkeleton",
+    "ambiguousSkeleton",
+    "clipsWithoutChannels",
+    "quaternionDeviation",
+    "failures",
+    "skippedFiles"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "contract": {
+      "const": "grea-recovery-unity-animation/1"
+    },
+    "status": {
+      "enum": [
+        "ok",
+        "partial"
+      ]
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "animations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "source",
+          "seconds",
+          "fps",
+          "loop",
+          "channels",
+          "moving",
+          "unbound",
+          "other",
+          "quaternionDeviation"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "seconds": {
+            "type": "number"
+          },
+          "fps": {
+            "type": [
+              "string",
+              "number",
+              "null"
+            ]
+          },
+          "loop": {
+            "type": "boolean"
+          },
+          "channels": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "moving": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "unbound": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "other": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "quaternionDeviation": {
+            "type": "number"
+          },
+          "error": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "packagesWithoutSkeleton": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "source",
+          "clips"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "clips": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "ambiguousSkeleton": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "clipsWithoutChannels": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "quaternionDeviation": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "failures": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "source",
+          "name",
+          "reason"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "skippedFiles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "source",
+          "reason"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

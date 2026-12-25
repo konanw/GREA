@@ -33476,7 +33476,8 @@
       ],
       "exclusiveGroups": [],
       "conditions": [
-        "Exit code 0: every file was classified and no mesh was left undecoded; 1: some files failed or hold variants that are not decoded yet (compressed meshes, KTX textures), see unsupported and failures."
+        "Exit code 0 (status ok): every file is accounted for, none failed, every LAYAMODEL mesh was decoded, and every character exported cleanly. KTX textures (including the float KTX that carry baked bone matrices) are copied as-is and listed in ktxTextures; they do not affect the exit code.",
+        "Exit code 1 (status partial): some files failed (failures), some LAYAMODEL meshes could not be decoded (unsupported, e.g. compressed-mesh variants), the file count did not reconcile, or a character has gaps: missing meshes/textures/nested prefabs (missing), dropped skins (skinsDropped), bones fallen back to the root (jointFallbacks), clip problems (clipsMissing/clipsWithoutChannels/clipsFailed), or a prefab with an Animator or renderer that produced no output (charactersDropped). See unsupported, failures and the characters[] report."
       ],
       "inputs": [
         "A directory of LayaAir resources: a runtime cache of hash-named files, or an unpacked resource folder. No code in it is executed; every file is read as bytes and identified by its magic number."
@@ -33572,6 +33573,79 @@
         }
       ],
       "exclusiveGroups": []
+    },
+    {
+      "module": "source",
+      "action": "export-unity-animation",
+      "usage": "usage: grea source export-unity-animation [-h] --source SOURCE --output OUTPUT [--skeleton SKELETON] [--fps FPS]",
+      "description": "Export skeletal animation from Unity/Tuanjie packages to glTF-binary: decode streamed, dense and constant transform curves against the Avatar skeleton and write the rig and one animation per clip.",
+      "parameters": [
+        {
+          "name": "source",
+          "flags": [
+            "--source"
+          ],
+          "dest": "source",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "A Unity/Tuanjie AssetBundle, or a directory of them; it is only read"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for the .glb files and the unity-animation.json report"
+        },
+        {
+          "name": "skeleton",
+          "flags": [
+            "--skeleton"
+          ],
+          "dest": "skeleton",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "A bundle whose Avatar supplies the rig for packages that hold only animation; without it each package uses its own single Avatar"
+        },
+        {
+          "name": "fps",
+          "flags": [
+            "--fps"
+          ],
+          "dest": "fps",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Override the clips' sample rate when sampling"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Exit code 0: every clip found was exported under a skeleton and every bundle-extension file was read; 1: some packages had clips but no skeleton, a clip or bundle could not be decoded, or a bundle-extension file was not readable, see packagesWithoutSkeleton, failures and skippedFiles."
+      ],
+      "inputs": [
+        "One Unity/Tuanjie AssetBundle, or a directory tree of them, holding AnimationClip and (for the rig) Avatar objects. Byte-complete standard UnityFS packages, including a Tuanjie .ab that carries a prefix: the prefix is stripped automatically on read, so no separate normalise step is needed."
+      ],
+      "effects": [
+        "Reads the source; writes one <name>.glb per package (the skeleton as a node hierarchy and one animation per clip) and a unity-animation.json report. A package that holds clips but no usable skeleton is reported, not skipped, and a file with a bundle extension that is not readable UnityFS is listed under skippedFiles, as is a bundle whose recorded size does not match the file. In counts, inputFiles = bundles + withoutAnimation (read, but no clip or Avatar) + unreadable + skipped + notBundles. Transform curves only; choosing a skeleton for an animation-only package, preview meshes and grouping clips into files are left to the caller."
+      ],
+      "nextSteps": [
+        "Open the .glb files in any glTF viewer; review unity-animation.json for unbound paths, empty clips, quaternion-deviation warnings and any skippedFiles (a cut-off or padded bundle has to be fetched again)."
+      ]
     },
     {
       "module": "source",
@@ -34422,6 +34496,53 @@
         }
       ],
       "exclusiveGroups": []
+    },
+    {
+      "module": "source",
+      "action": "normalize-tuanjie",
+      "usage": "usage: grea source normalize-tuanjie [-h] --source SOURCE --output OUTPUT",
+      "description": "Remove the variable-length prefix from Tuanjie AssetBundles and write byte-complete standard UnityFS packages, so the pinned Unity reader and exporter read them unchanged.",
+      "parameters": [
+        {
+          "name": "source",
+          "flags": [
+            "--source"
+          ],
+          "dest": "source",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "A Tuanjie AssetBundle (.ab) or a directory of them; it is only read"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for the standard UnityFS copies and the tuanjie-normalize.json report"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Exit code 0: every file that looked like a bundle became a byte-complete standard UnityFS package; 1: some files carried a UnityFS signature whose recorded size did not match the file, or could not be read, see failures."
+      ],
+      "inputs": [
+        "One Tuanjie AssetBundle, or a directory tree of them. Each file is read as bytes; the random prefix a Tuanjie bundle carries before the UnityFS container is removed by locating the signature and confirming the container's recorded size reaches the end of the file. No key or decryption is used."
+      ],
+      "effects": [
+        "Reads the source; writes a standard UnityFS copy of every bundle under the output directory, keeping the relative paths, plus a tuanjie-normalize.json report. Files that are already standard UnityFS are copied unchanged; files that are not bundles are left out and counted as skipped."
+      ],
+      "nextSteps": [
+        "Read the standard UnityFS copies with any Tuanjie-aware Unity command, for example grea source export-unity or grea source inspect."
+      ]
     },
     {
       "module": "source",

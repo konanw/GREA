@@ -27,16 +27,21 @@ from pathlib import Path
 
 from grea.contracts.laya import CONTRACT, SCHEMA_VERSION
 
+from grea.recovery import scene3d
+
+from . import character as character_pass
+from . import prefab as prefab_graph
 from .classify import Kind, classify, json_category
 from .config_archive import ConfigArchiveError, entries as archive_entries
 from .model import LayaModelError, LayaUnsupported, parse_model, write_glb
 
 CATEGORIES = (
     "models", "images", "scenes", "materials", "shaders",
-    "animations", "interface", "audio", "config", "other",
+    "animations", "interface", "audio", "config", "characters", "other",
 )
 MAX_FILE_BYTES = 64 * 1024 * 1024
 _HEAD_BYTES = 64
+_FLOAT_KTX_FORMATS = (0x881A, 0x8814)  # RGBA16F / RGBA32F baked matrices, always kept
 
 
 class _Output:
@@ -104,9 +109,11 @@ def export(source, output):
         for name in names
         if not (Path(root) / name).is_symlink()
     )
+    image_stems = _image_stems(files)
 
     counts = {category: 0 for category in CATEGORIES}
     models, config_archives, ktx_textures, unsupported, failures = [], [], [], [], []
+    skipped = []
     index = []
 
     for path in files:
@@ -116,6 +123,9 @@ def export(source, output):
             size = path.stat().st_size
             head = _head(path)
             kind = classify(head)
+            if kind == Kind.KTX and _is_duplicate_ktx(head, stem, image_stems):
+                skipped.append({"source": relative, "reason": "same-name PNG already exported"})
+                continue
             record = _handle(path, relative, stem, size, kind, sink, models, config_archives,
                              ktx_textures, unsupported)
         except LayaUnsupported as error:
@@ -123,20 +133,40 @@ def export(source, output):
             _copy(path, sink, "other", stem + ".bin")
             record = {"category": "other", "name": stem + ".bin", "source": relative, "bytes": _safe_size(path),
                       "note": f"unsupported LAYAMODEL: {error}"}
-        except (LayaModelError, ConfigArchiveError, OSError, ValueError) as error:
+        except Exception as error:  # one unreadable file must not void the whole export
             failures.append({"source": relative, "error": f"{type(error).__name__}: {error}"})
             continue
         counts[record["category"]] += 1
         index.append(record)
 
+    exported = len(index)  # one row per input file, before the derived character rows
+    characters, character_failures, characters_dropped = _build_characters(
+        source, output, sink, files, index, counts)
+
     (output / "index.jsonl").write_text(
         "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in index), encoding="utf-8", newline="\n"
     )
 
+    accounted = exported + len(skipped) + len(failures)
     counts["files"] = len(files)
     counts["failures"] = len(failures)
     counts["unsupported"] = len(unsupported)
-    status = "ok" if not failures and not unsupported else "partial"
+    counts["skipped"] = len(skipped)
+    reconciliation = {
+        "inputFiles": len(files),
+        "exported": exported,
+        "skipped": len(skipped),
+        "failed": len(failures),
+        "balanced": accounted == len(files),
+    }
+    character_issues = any(
+        character[key] for character in characters
+        for key in ("clipsWithoutChannels", "clipsMissing", "clipsFailed",
+                    "skinsDropped", "jointFallbacks", "missing")
+    )
+    status = ("ok" if reconciliation["balanced"] and not failures and not unsupported
+              and not character_failures and not character_issues and not characters_dropped
+              else "partial")
     return {
         "schemaVersion": SCHEMA_VERSION,
         "contract": CONTRACT,
@@ -146,10 +176,104 @@ def export(source, output):
         "models": models,
         "configArchives": config_archives,
         "ktxTextures": ktx_textures,
+        "characters": characters,
+        "charactersDropped": characters_dropped,
         "unsupported": unsupported,
-        "failures": failures,
+        "skipped": skipped,
+        "failures": failures + character_failures,
+        "reconciliation": reconciliation,
         "index": str(output / "index.jsonl"),
     }
+
+
+def _image_stems(files):
+    """Casefolded stems of the PNG/JPG pictures, to spot KTX duplicates of them."""
+    stems = set()
+    for path in files:
+        if path.is_symlink():
+            continue
+        try:
+            head = _head(path, 8)
+        except OSError:
+            continue
+        if classify(head) in (Kind.PNG, Kind.JPG):
+            stems.add((path.stem or path.name).casefold())
+    return stems
+
+
+def _is_duplicate_ktx(head, stem, image_stems):
+    """A non-float KTX that only duplicates a PNG already exported is skipped.
+
+    Float KTX textures carry baked bone matrices (not a picture) and are always
+    kept; a compressed KTX with the same stem as a PNG is a redundant copy.
+    """
+    if len(head) >= 44 and _ktx_header(head)["internalFormat"] in _FLOAT_KTX_FORMATS:
+        return False
+    return stem.casefold() in image_stems
+
+
+def _build_characters(source, output, sink, files, index, counts):
+    """Second pass: assemble prefabs into skinned/animated/textured ``characters/``."""
+    by = {prefab_graph.strip_version(p.relative_to(source).as_posix()).lower():
+          p.relative_to(source).as_posix() for p in files}
+    images = {row["source"]: f"images/{row['name']}"
+              for row in index if row["category"] == "images"}
+    cache = {}
+
+    def load_json(relative):
+        if relative not in cache:
+            document = json.loads((source / relative).read_bytes().decode("utf-8", "replace"))
+            if isinstance(document, dict) and isinstance(document.get("data"), dict):
+                document = document["data"]
+            cache[relative] = document
+        return cache[relative]
+
+    def load_bytes(relative):
+        return _read(source / relative)
+
+    def texture_uri(texture_source):
+        target = images.get(texture_source)
+        return f"../{target}" if target else None
+
+    ctx = prefab_graph.Context(load_json, by)
+    characters, character_failures, characters_dropped = [], [], []
+    for path in files:
+        relative = path.relative_to(source).as_posix()
+        try:
+            head = _head(path, 8)
+            if classify(head) not in (Kind.JSON, Kind.LAYA_STRING):
+                continue
+            document = load_json(relative)
+        except (OSError, ValueError):
+            continue
+        if not (isinstance(document, dict) and any(k in document for k in ("_$child", "_$comp", "_$prefab"))):
+            continue
+        # One bad prefab must not void the whole export: resolving, building the glb
+        # and writing it are all guarded, any failure is recorded and the run goes on.
+        try:
+            resolved, resolved_summary = character_pass.resolve(
+                relative, ctx, load_bytes=load_bytes, texture_uri=texture_uri
+            )
+            if not resolved["meshes"] and not resolved["animations"]:
+                # A prefab with a renderer or an animator that yielded nothing is a
+                # problem worth reporting; a plain scene/UI node legitimately yields none.
+                if resolved_summary["clipsReferenced"] or resolved_summary["missing"]:
+                    reason = ("has an animator but produced no mesh or animation channels"
+                              if resolved_summary["clipsReferenced"] else "mesh or prefab references did not resolve")
+                    characters_dropped.append({"source": relative, "reason": reason})
+                continue
+            glb = scene3d.build_glb(resolved)
+            target, name = sink.path("characters", (resolved["name"] or path.stem) + ".glb")
+            target.write_bytes(glb)
+        except Exception as error:
+            character_failures.append({"source": relative, "error": f"{type(error).__name__}: {error}"})
+            continue
+        counts["characters"] += 1
+        summary = {"name": name, "source": relative, **resolved_summary}
+        characters.append(summary)
+        index.append({"category": "characters", "name": name, "source": relative,
+                      "bytes": len(glb), **resolved_summary})
+    return characters, character_failures, characters_dropped
 
 
 def _safe_size(path):

@@ -114,58 +114,73 @@ class _Reader:
         return text, offset + 2 + length
 
 
-def parse_model(data):
-    """Decode the first MESH block of a LAYAMODEL buffer into readable geometry.
+def read_header(data):
+    """Parse the shared LayaAir container header (model, animation, hierarchy).
 
-    Returns a dict with ``version``, ``name``, ``declaration`` (the attribute
-    string), ``stride``, ``vertexCount``, ``indexCount``, ``triangleCount``,
-    ``positions``/``normals``/``uvs`` (lists of tuples), ``indices`` (a list of
-    ints), ``bones`` (a list of names) and ``bounds`` (``{"min": [..], "max":
-    [..]}`` or ``None``).
-
-    Raises ``LayaUnsupported`` for the compressed variants and ``LayaModelError``
-    for anything that does not match the layout.
+    Returns ``(reader, version, data_offset, block_starts, strings, cursor)``
+    where ``cursor`` sits just past the strings descriptor. Every ``LAYA*`` binary
+    begins this way; strings are read from ``data_offset + stringsOffset``.
     """
     reader = _Reader(data)
     version, cursor = reader.string(0)
-    if not version.startswith("LAYAMODEL"):
-        raise LayaModelError(f"not a LAYAMODEL buffer: {version!r}")
-    if "COMPRESSION" in version:
-        raise LayaUnsupported(f"compressed mesh variant {version!r} is not decoded")
-
     data_offset = reader.u32(cursor)
-    reader.u32(cursor + 4)  # dataSize, validated by later reads
-    cursor += 8
-
+    cursor += 8  # dataOffset (read) + dataSize (validated by later reads)
     block_count = reader.u16(cursor)
     cursor += 2
-    blocks = []
-    for index in range(block_count):
-        start = reader.u32(cursor + index * 8)
-        length = reader.u32(cursor + index * 8 + 4)
-        blocks.append((start, length))
+    block_starts = [reader.u32(cursor + index * 8) for index in range(block_count)]
     cursor += block_count * 8
-
     strings_offset = reader.u32(cursor)
     string_count = reader.u16(cursor + 4)
+    cursor += 6
     string_cursor = data_offset + strings_offset
     strings = []
     for _ in range(string_count):
         text, string_cursor = reader.string(string_cursor)
         strings.append(text)
+    return reader, version, data_offset, block_starts, strings, cursor
+
+
+def parse_model(data):
+    """Decode the first MESH block of a LAYAMODEL buffer into readable geometry.
+
+    Returns a dict with ``version``, ``name``, ``declaration`` (the attribute
+    string), ``stride``, ``vertexCount``, ``indexCount``, ``triangleCount``,
+    ``positions``/``normals``/``uvs`` (lists of tuples), ``attributes`` (every
+    declared attribute keyed by name), ``indices``, ``submeshes`` (per-block draw
+    segments with bone maps), ``bones``, ``bind`` (inverse-bind matrices) and
+    ``bounds`` (``{"min": [..], "max": [..]}`` or ``None``).
+
+    Raises ``LayaUnsupported`` for the compressed variants and ``LayaModelError``
+    for anything that does not match the layout.
+    """
+    reader, version, data_offset, block_starts, strings, _cursor = read_header(data)
+    if not version.startswith("LAYAMODEL"):
+        raise LayaModelError(f"not a LAYAMODEL buffer: {version!r}")
+    if "COMPRESSION" in version:
+        raise LayaUnsupported(f"compressed mesh variant {version!r} is not decoded")
 
     def name_of(index):
         if not 0 <= index < len(strings):
             raise LayaModelError(f"string index {index} is out of range ({len(strings)})")
         return strings[index]
 
-    for block_start, _block_length in blocks:
+    mesh, submeshes = None, []
+    for block_start in block_starts:
         position = block_start
-        if name_of(reader.u16(position)) != "MESH":
-            continue
+        kind = name_of(reader.u16(position))
         position += 2
-        return _parse_mesh(reader, position, data_offset, version, name_of)
-    raise LayaModelError("no MESH block in the LAYAMODEL buffer")
+        if kind == "MESH":
+            mesh = _parse_mesh(reader, position, data_offset, version, name_of)
+        elif kind == "SUBMESH":
+            submeshes.append(_parse_submesh(reader, position, data_offset))
+        elif kind == "UVSIZE":
+            continue  # only the texture width/height; irrelevant to geometry
+        else:
+            raise LayaModelError(f"unknown LAYAMODEL block {kind!r}")
+    if mesh is None:
+        raise LayaModelError("no MESH block in the LAYAMODEL buffer")
+    mesh["submeshes"] = submeshes
+    return mesh
 
 
 def _parse_mesh(reader, position, data_offset, version, name_of):
@@ -184,12 +199,12 @@ def _parse_mesh(reader, position, data_offset, version, name_of):
         declaration = name_of(reader.u16(position + 8))
         position += 10
 
-    attributes = declaration.split(",")
-    stride = sum(ATTRIBUTE_BYTES.get(name, 0) for name in attributes)
+    attribute_names = declaration.split(",")
+    stride = sum(ATTRIBUTE_BYTES.get(name, 0) for name in attribute_names)
     if stride == 0:
         raise LayaModelError(f"vertex declaration {declaration!r} has no known attributes")
     offsets, running = {}, 0
-    for name in attributes:
+    for name in attribute_names:
         offsets.setdefault(name, running)
         running += ATTRIBUTE_BYTES.get(name, 0)
 
@@ -202,22 +217,25 @@ def _parse_mesh(reader, position, data_offset, version, name_of):
         raise LayaModelError(f"index buffer of {index_bytes} bytes is not a multiple of {index_width}")
     index_count = index_bytes // index_width
 
-    positions, normals, uvs = _read_vertices(reader, vb_start, vertex_count, stride, offsets)
+    attributes = _read_vertices(reader, vb_start, vertex_count, stride, offsets, attribute_names)
     indices = _read_indices(reader, index_start, index_count, vertex_count, use_uint32)
 
-    bounds, bones = None, []
+    bounds = None
     if version.endswith("0501"):
         bounds = {
             "min": [round(reader.f32(position + i * 4), 6) for i in range(3)],
             "max": [round(reader.f32(position + 12 + i * 4), 6) for i in range(3)],
         }
         position += 24
-        bone_count = reader.u16(position)
+    bone_count = reader.u16(position)
+    position += 2
+    bones = []
+    for _ in range(bone_count):
+        bones.append(name_of(reader.u16(position)))
         position += 2
-        for _ in range(bone_count):
-            bones.append(name_of(reader.u16(position)))
-            position += 2
+    bind = _read_bind(reader, position, data_offset)
 
+    uvs = attributes.get("UV") or attributes.get("UV0") or []
     return {
         "version": version,
         "name": mesh_name,
@@ -226,32 +244,61 @@ def _parse_mesh(reader, position, data_offset, version, name_of):
         "vertexCount": vertex_count,
         "indexCount": index_count,
         "triangleCount": index_count // 3,
-        "positions": positions,
-        "normals": normals,
+        "positions": attributes.get("POSITION", []),
+        "normals": attributes.get("NORMAL", []),
         "uvs": uvs,
+        "attributes": attributes,
         "indices": indices,
         "bones": bones,
+        "bind": bind,
         "bounds": bounds,
     }
 
 
-def _read_vertices(reader, vb_start, vertex_count, stride, offsets):
-    position_offset = offsets.get("POSITION")
-    normal_offset = offsets.get("NORMAL")
-    uv_offset = offsets.get("UV", offsets.get("UV0"))
-    positions, normals, uvs = [], [], []
+def _parse_submesh(reader, position, data_offset):
+    """Read one SUBMESH block's draw segments: (indexStart, indexCount, boneMap)."""
+    position += 10  # submesh name index and reserved fields, unused here
+    segment_count = reader.u16(position)
+    position += 2
+    segments = []
+    for _ in range(segment_count):
+        start = reader.u32(position)
+        length = reader.u32(position + 4)
+        bone_offset = reader.u32(position + 8)
+        bone_bytes = reader.u32(position + 12)
+        position += 16
+        bone_map = [reader.u16(data_offset + bone_offset + i * 2) for i in range(bone_bytes // 2)]
+        segments.append((start, length, bone_map))
+    return segments
+
+
+def _read_bind(reader, position, data_offset):
+    """Read the inverse-bind matrices (16 float32 each) that follow the bone names."""
+    bind_start = data_offset + reader.u32(position)
+    bind_bytes = reader.u32(position + 4)
+    if bind_bytes % 64:
+        raise LayaModelError(f"bind buffer of {bind_bytes} bytes is not a multiple of 64")
+    matrices = []
+    for index in range(bind_bytes // 64):
+        base = bind_start + index * 64
+        matrices.append(tuple(reader.f32(base + i * 4) for i in range(16)))
+    return matrices
+
+
+def _read_vertices(reader, vb_start, vertex_count, stride, offsets, attribute_names):
+    """Read every declared attribute into lists of component tuples, keyed by name."""
+    attributes = {name: [] for name in attribute_names}
+    skinned = ("BLENDINDICES", "BLENDINDICES0")
     for index in range(vertex_count):
         base = vb_start + index * stride
-        if position_offset is not None:
-            at = base + position_offset
-            positions.append((reader.f32(at), reader.f32(at + 4), reader.f32(at + 8)))
-        if normal_offset is not None:
-            at = base + normal_offset
-            normals.append((reader.f32(at), reader.f32(at + 4), reader.f32(at + 8)))
-        if uv_offset is not None:
-            at = base + uv_offset
-            uvs.append((reader.f32(at), reader.f32(at + 4)))
-    return positions, normals, uvs
+        for name in attribute_names:
+            at = base + offsets[name]
+            if name in skinned:
+                attributes[name].append(tuple(reader.u8(at + i) for i in range(4)))
+            else:
+                count = ATTRIBUTE_BYTES[name] // 4
+                attributes[name].append(tuple(reader.f32(at + i * 4) for i in range(count)))
+    return attributes
 
 
 def _read_indices(reader, index_start, index_count, vertex_count, use_uint32):
