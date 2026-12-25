@@ -9,7 +9,7 @@ from pathlib import Path
 
 FIXTURE = Path(__file__).resolve().parents[2] / "fixtures" / "unity-6000.6" / "fixture.bundle"
 NUMBERS = {"float", "double"}
-CLASSES = {"Material": 21, "Mesh": 43, "AnimationClip": 74, "Avatar": 90, "SkinnedMeshRenderer": 137}
+CLASSES = {"Material": 21, "Texture2D": 28, "Mesh": 43, "Shader": 48, "AnimationClip": 74, "Avatar": 90, "SkinnedMeshRenderer": 137}
 
 
 def default(node):
@@ -38,6 +38,8 @@ def merged(node, value):
     """``value`` with every field it leaves out filled in, for dicts and lists of any depth."""
     if node.m_Type == "OffsetPtr" and "data" not in value:
         value = {"data": value}  # the plain samples leave this wrapper out
+    if node.m_Type == "pair":
+        return [merged(part, item) for part, item in zip(node.m_Children, value, strict=True)]
     if isinstance(value, dict):
         fields = {item.m_Name: item for item in node.m_Children}
         assert set(value) <= set(fields), set(value) - set(fields)
@@ -104,8 +106,30 @@ def packed(values, bits):
     return {"m_NumItems": len(values), "m_BitSize": bits, "m_Data": list(number.to_bytes((len(values) * bits + 7) // 8, "little"))}
 
 
-def skinned_mesh(name, hashes, *, vertices=((0, 0, 0), (1, 0, 0), (0, 1, 0)), bone=0, poses=None, weights=(1, 0, 0, 0)):
-    """One triangle whose vertices all hang on ``bone``: position, UV, four weights and four bone indices."""
+def texture(name, *, size=(4, 4), number=4, data=None):
+    """A texture whose bottom row is red and whose other rows are blue; Unity stores the bottom row first."""
+    width, height = size
+    if data is None:
+        data = b"\xff\0\0\x80" * width + b"\0\0\xff\x80" * width * (height - 1)
+    return {"m_Name": name, "m_Width": width, "m_Height": height, "m_TextureFormat": number, "m_MipCount": 1, "m_ImageCount": 1,
+            "m_TextureDimension": 2, "m_CompleteImageSize": len(data), "image data": data}
+
+
+def material(name, textures=(), *, queue=-1, floats=(), colours=(), tags=(), shader=None):
+    """``textures``: ``[(property, pointer[, (scale x, scale y, offset x, offset y)])]``."""
+    entries = []
+    for property_name, target, *tiled in textures:
+        scale_x, scale_y, offset_x, offset_y = tiled[0] if tiled else (1, 1, 0, 0)
+        entries.append((property_name, {"m_Texture": target, "m_Scale": {"x": scale_x, "y": scale_y},
+                                        "m_Offset": {"x": offset_x, "y": offset_y}}))
+    return {"m_Name": name, "m_CustomRenderQueue": queue, "stringTagMap": list(tags), "m_Shader": shader or pointer(0),
+            "m_SavedProperties": {"m_TexEnvs": entries, "m_Floats": list(floats),
+                                  "m_Colors": [(key, dict(zip("rgba", value))) for key, value in colours]}}
+
+
+def skinned_mesh(name, hashes, *, vertices=((0, 0, 0), (1, 0, 0), (0, 1, 0)), bone=0, poses=None, weights=(1, 0, 0, 0), parts=1):
+    """One triangle, drawn by each of ``parts`` sub-meshes, whose vertices all hang on ``bone``: position, UV, four
+    weights and four bone indices."""
     channels = [{"stream": 0, "offset": 0, "format": 0, "dimension": 0} for _ in range(14)]
     channels[0] = {"stream": 0, "offset": 0, "format": 0, "dimension": 3}
     channels[4] = {"stream": 0, "offset": 12, "format": 0, "dimension": 2}
@@ -116,6 +140,6 @@ def skinned_mesh(name, hashes, *, vertices=((0, 0, 0), (1, 0, 0), (0, 1, 0)), bo
     return {
         "m_Name": name, "m_BindPose": [identity] * (len(hashes) if poses is None else poses),
         "m_BoneNameHashes": list(hashes), "m_IndexBuffer": list(struct.pack("<3H", 0, 1, 2)),
-        "m_SubMeshes": [{"indexCount": 3, "vertexCount": len(vertices)}],
+        "m_SubMeshes": [{"indexCount": 3, "vertexCount": len(vertices)}] * parts,
         "m_VertexData": {"m_VertexCount": len(vertices), "m_Channels": channels, "m_DataSize": data},
     }

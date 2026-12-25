@@ -20,6 +20,7 @@ SIGNATURE = b"UnityFS\0"
 # signature deep inside block data is never considered. The size check below is the real guard.
 SEARCH_LIMIT = 519
 WINDOW = SEARCH_LIMIT + len(SIGNATURE)
+HEADER_BYTES = WINDOW + 256  # the signature at its last place, then the version strings and the size
 _SIZE = struct.Struct(">q")  # the container size, big-endian, after the version strings
 
 
@@ -42,11 +43,16 @@ def prefix_length(raw):
     when the container's recorded size reaches exactly the end of the file, so the result always names a
     byte-complete container with nothing before or after it.
     """
-    magic = raw.find(SIGNATURE, 0, SEARCH_LIMIT)
+    return container_start(raw, len(raw))
+
+
+def container_start(header, file_size):
+    """:func:`prefix_length` of a file from its first bytes and its size; ``HEADER_BYTES`` of them are enough."""
+    magic = header.find(SIGNATURE, 0, SEARCH_LIMIT)
     if magic < 0:
         return None
-    size = _recorded_size(raw, magic)
-    if size is None or magic + size != len(raw):
+    size = _recorded_size(header, magic)
+    if size is None or magic + size != file_size:
         return None
     return magic
 

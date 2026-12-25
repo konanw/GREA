@@ -516,4 +516,5 @@ def export_bundles(sources, output, *, skeleton=None, fps=None, mesh_provider=No
         skippedFiles=[],  # files that could not be read as a bundle -- a source-reading concern the caller fills in
         meshes=mesh_rows_all,
         unresolvedMeshes=unresolved_all,
+        textures=[], failedTextures=[], ambiguousFiles=[],  # the caller's as well, when its mesh_provider writes images
     )

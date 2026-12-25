@@ -17,7 +17,8 @@ The input ``character`` dict::
                    "joints":[(4)], "weights":[(4)],     # optional skin
                    "primitives":[(start, length, material_index_or_None)],
                    "skinJoints":[int, ...], "inverseBind":[mat4, ...]} ],
-      "materials": [ (name, image_uri_or_None, alpha_or_None), ... ],
+      "materials": [ (name, image_uri_or_None, alpha_or_None[, texture_transform_or_None]), ... ],
+                   # texture_transform: (offset_u, offset_v, scale_u, scale_v) in glTF texture space
       "animations": [ {"name",
                        "channels":[{"node":int, "path":"translation|rotation|scale",
                                     "times":[float], "values":[tuple]}]} ],

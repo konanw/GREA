@@ -14,7 +14,6 @@ from jsonschema import Draft202012Validator
 from grea.contracts.unity_animation import REPORT_DOCUMENT
 from grea.features.source import unity_animation_export
 from grea.features.source.unity_animation_export import _mesh_provider
-from grea.recovery.unity import unity_mesh_source
 
 from .test_unity_animation import RIG, clip, glb_parts, transform_binding
 from .unity_bundle_samples import bundle, pointer, skinned_mesh
@@ -30,9 +29,13 @@ def _decoded(bones=2):
                 bone_weights=[(1.0, 0.0, 0.0, 0.0)] * 3, vertex_count=3)
 
 
-def _spec(name, hashes, material):
-    return dict(name=name, decoded=_decoded(), bind_poses=[_identity() for _ in hashes],
-                bone_name_hashes=list(hashes), materials=[(material, None, None)], material_slots=[0])
+def _part(material, **known):
+    return dict(dict(material=material, texture=None, alphaMode="OPAQUE", tiling=None), **known)
+
+
+def _spec(name, hashes, *parts):
+    return dict(name=name, decoded=_decoded(), bind_poses=[_identity() for _ in hashes], bone_name_hashes=list(hashes),
+                source="pkg.ab", renderer_source="pkg.ab", variants=0, parts=lambda: list(parts))
 
 
 INDEX = {0: 1, 100: 2}  # a two-bone rig: path hash -> glTF node
@@ -40,11 +43,11 @@ INDEX = {0: 1, 100: 2}  # a two-bone rig: path hash -> glTF node
 
 class MeshProviderTests(unittest.TestCase):
     def test_two_meshes_merge_materials_with_offset_slots(self):
-        raw = {"pkg.ab": dict(meshes=[_spec("m0", [0, 100], "red"), _spec("m1", [0, 100], "blue")],
+        raw = {"pkg.ab": dict(meshes=[_spec("m0", [0, 100], _part("red")), _spec("m1", [0, 100], _part("blue"))],
                               unresolved=[])}
         entries, materials, rows, unresolved = _mesh_provider(raw.get)("pkg.ab", INDEX)
         self.assertEqual(len(entries), 2)
-        self.assertEqual(materials, [("red", None, None), ("blue", None, None)])
+        self.assertEqual(materials, [("red", None, None, None), ("blue", None, None, None)])
         # Each mesh's one sub-mesh points at its own material: the second is offset into the merged list.
         self.assertEqual(entries[0]["primitives"][0][2], 0)
         self.assertEqual(entries[1]["primitives"][0][2], 1)
@@ -52,13 +55,21 @@ class MeshProviderTests(unittest.TestCase):
         self.assertEqual(unresolved, [])
 
     def test_foreign_mesh_is_reported_but_not_attached(self):
-        raw = {"pkg.ab": dict(meshes=[_spec("ok", [0, 100], "a"), _spec("foreign", [7, 8], "b")],
-                              unresolved=[])}
+        foreign = dict(_spec("foreign", [7, 8]), parts=lambda: self.fail("a mesh that is left off must not cost a texture"))
+        raw = {"pkg.ab": dict(meshes=[_spec("ok", [0, 100], _part("a")), foreign], unresolved=[])}
         entries, materials, rows, _ = _mesh_provider(raw.get)("pkg.ab", INDEX)
         self.assertEqual(len(entries), 1)
         attached = {row["name"]: row["attached"] for row in rows}
         self.assertEqual(attached, {"ok": True, "foreign": False})
         self.assertEqual(rows[1]["matchedBones"], 0)
+
+    def test_the_texture_path_starts_at_the_glb(self):
+        part = _part("skin", texture="images/a b#1.png", alphaMode="MASK", tiling=(2, 4, 0.5, 0.25))
+        raw = {name: dict(meshes=[_spec("m", [0, 100], part)], unresolved=[]) for name in ("top.ab", "one/two/deep.ab")}
+        found = {name: _mesh_provider(raw.get)(name, INDEX)[1][0] for name in raw}
+        transform = (0.5, 1 - 4 - 0.25, 2, 4)
+        self.assertEqual(found["top.ab"], ("skin", "images/a%20b%231.png", "MASK", transform))
+        self.assertEqual(found["one/two/deep.ab"], ("skin", "../../images/a%20b%231.png", "MASK", transform))
 
     def test_unresolved_meshes_pass_through(self):
         raw = {"pkg.ab": dict(meshes=[], unresolved=["KeyError: external mesh"])}
@@ -68,29 +79,6 @@ class MeshProviderTests(unittest.TestCase):
 
     def test_a_package_with_no_meshes_yields_nothing(self):
         self.assertEqual(_mesh_provider({}.get)("absent.ab", INDEX), ([], [], [], []))
-
-
-class _Pointer:
-    def __init__(self, name):
-        self._name = name
-
-    def read(self):
-        return type("Material", (), {"m_Name": self._name})()
-
-
-class _Renderer:
-    def __init__(self, names):
-        self.m_Materials = [_Pointer(n) for n in names]
-
-
-class MaterialExtractionTests(unittest.TestCase):
-    def test_materials_and_slots_from_a_renderer(self):
-        specs, slots = unity_mesh_source._materials(_Renderer(["body", "cloak"]))
-        self.assertEqual(specs, [("body", None, None), ("cloak", None, None)])
-        self.assertEqual(slots, [0, 1])
-
-    def test_a_renderer_with_no_materials(self):
-        self.assertEqual(unity_mesh_source._materials(_Renderer([])), ([], []))
 
 
 HASHES = [0, 100]

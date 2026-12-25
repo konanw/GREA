@@ -589,11 +589,11 @@ Read a LayaAir resource cache and export an AI-readable tree: LAYAMODEL meshes t
 
 ### `source export-unity-animation`
 
-Export skeletal animation from Unity/Tuanjie packages to glTF-binary: decode streamed, dense and constant transform curves against the Avatar skeleton and write the rig and one animation per clip.
+Export animated characters from Unity/Tuanjie packages to glTF-binary: decode streamed, dense and constant transform curves against the Avatar skeleton and write the rig, one animation per clip, and the skinned meshes with their main textures.
 
 **条件**
 
-- Exit code 0: every clip found was exported under a skeleton, every bundle-extension file was read, and every skinned mesh was readable; 1: some packages had clips but no skeleton, a clip, bundle or mesh could not be decoded, or a bundle-extension file was not readable, see packagesWithoutSkeleton, failures, unresolvedMeshes and skippedFiles.
+- Exit code 0: every clip found was exported under a skeleton, every bundle-extension file was read, and every skinned mesh, material and main texture that is referred to was found and readable; 1: some packages had clips but no skeleton, a clip, bundle, mesh, material or texture could not be found or decoded, or a bundle-extension file was not readable, see packagesWithoutSkeleton, failures, unresolvedMeshes, meshes, failedTextures and skippedFiles.
 
 **输入产物**
 
@@ -601,7 +601,9 @@ Export skeletal animation from Unity/Tuanjie packages to glTF-binary: decode str
 
 **副作用**
 
-- Reads the source; writes one <name>.glb per package (the skeleton as a node hierarchy, one animation per clip, and the package's skinned meshes attached to that skeleton) and a unity-animation.json report. A mesh in another bundle of the same directory is found and attached; a mesh whose bones mostly do not match the skeleton is reported and left off as another character's. A mesh that cannot be read is listed under unresolvedMeshes and the animation still exports. A package that holds clips but no usable skeleton is reported, not skipped, and a file with a bundle extension that is not readable UnityFS is listed under skippedFiles, as is a bundle whose recorded size does not match the file. In counts, inputFiles = bundles + withoutAnimation (read, but no clip or Avatar) + unreadable + skipped + notBundles. Transform curves only; materials carry a name but no texture, and static meshes are not exported. Choosing a skeleton for an animation-only package and grouping clips into files are left to the caller.
+- Reads the source; writes one <name>.glb per package (the skeleton as a node hierarchy, one animation per clip, and the package's skinned meshes attached to that skeleton), the main texture of every material as a PNG below images/, and a unity-animation.json report. The .glb files refer to the pictures by relative path, so keep the output directory together. Meshes, materials and textures in other bundles are looked for in the same directory first, then in the whole source. A mesh without a renderer of its own takes the materials of the first bundle in its directory that draws it. A mesh whose bones mostly do not match the skeleton is reported and left off as another character's.
+- A mesh, material or texture that cannot be read is recorded, see unresolvedMeshes, the reason of each sub-mesh under meshes, and failedTextures; everything else still exports. In counts, submeshes = submeshesTextured + noRenderer + emptyMaterial + noMainTexture + missingReference + materialFailed + textureFailed, and inputFiles = bundles + withoutAnimation (read, but no clip or Avatar) + unreadable + skipped + notBundles. A package that holds clips but no usable skeleton is reported, not skipped; a file with a bundle extension that is not readable UnityFS, or whose recorded size does not match the file, is listed under skippedFiles.
+- Transform curves only. Of a material only the main texture, its tiling and the way it is blended are used; its tint is reported and not applied. Static meshes are not exported. Choosing a skeleton for an animation-only package and grouping clips into files are left to the caller.
 
 **下一步**
 
