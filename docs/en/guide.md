@@ -573,10 +573,19 @@ uv run python examples/acceptance-chain/create.py --output outputs/stall
 It ends by printing the commit of the colleague, which goes into `--take`:
 
 ```sh
-uv run grea workflow acceptance --project outputs/stall/merge --config outputs/stall/merge/acceptance.json --from outputs/stall/colleague --take 1a2b3c4 --message "Sell fans" --output outputs/stall-run
+uv run grea workflow acceptance --project outputs/stall/merge --config outputs/stall/merge/acceptance.json --from outputs/stall/colleague --take 1a2b3c4 --message "Sell fans" --output outputs/runs/1
 ```
 
-At the end it lists only what did not pass, with the commit and the package it was for. The same is in `report.md` in the output directory. Make the example again with `--break` to see it with one broken segment.
+At the end it lists only what did not pass, with the commit and the package it was for. The same is in `report.md` in the output directory.
+
+Now see it with one broken segment. With `--break` for the same example, the colleague commits once more and makes the drum too expensive to buy. The new commit is printed:
+
+```sh
+uv run python examples/acceptance-chain/create.py --output outputs/stall --break
+uv run grea workflow acceptance --project outputs/stall/merge --config outputs/stall/merge/acceptance.json --from outputs/stall/colleague --take 5d6e7f8 --message "Raise the price of the drum" --output outputs/runs/2
+```
+
+This time the exit code is 1. Only `accept / drum` is listed, marked as newly broken because it passed in run 1.
 
 The format of the list is [`acceptance-chain.schema.json`](../../schemas/acceptance-chain.schema.json); the example uses [`acceptance.json`](../../examples/acceptance-chain/Game/acceptance.json):
 
@@ -600,15 +609,18 @@ The format of the list is [`acceptance-chain.schema.json`](../../schemas/accepta
 - **The working tree stays clean**: name the files that steps rewrite in `generated`. The next run first sets them back to the commit and keeps what they held in its output directory. A step that changes any other file has failed.
 - **Only some segments**: `--segment accept=kite`, repeatable; the step can be left out when only one step has segments. For a command, put `{segments}` into `command`.
 
-A run often takes hours: add `--detach` to run it in the background, watch it with `run-status` and end it with `run-stop`. After it was killed or stopped, or after a fix, continue it:
+A run often takes hours: add `--detach` to run it in the background, watch it with `run-status` and end it with `run-stop`. After it was stopped, or after a fix, continue it:
 
 ```sh
-uv run grea workflow run-resume --run outputs/stall-run
+uv run grea workflow run-resume --run outputs/runs/2
 ```
+
+- **After a fix**: make it in the working tree and commit only the source files you changed, not the ones in `generated`. In the example, set `drum` in `outputs/stall/merge/Rules/prices.json` back to 45 and run `git -C outputs/stall/merge commit -m "Lower the price" Rules/prices.json`.
+- **After it was killed**: a command it started may still be running, and `run-resume` then refuses. End it with `run-stop` first. The segment that was cut off has not failed; it runs again when you continue. To try this with the example, set `STALL_SECONDS=20` before the run: every segment then takes 20 seconds longer, which leaves time to kill it. The process number is `process.pid` in `run-status`.
 
 While the commit and the package are the same, finished steps and passed segments are not repeated. After a new commit everything runs again, because one result speaks for one commit only. Only one run at a time works in a tree; a later one waits for it.
 
-Every test is compared with the last time it ran, and what is newly broken comes first. Earlier results are taken from runs of the same working tree that lie next to the output directory, so keep the runs together, for example `outputs/runs/1` and `outputs/runs/2`. Use `--previous` to compare with one certain run, and `--previous none` to compare with nothing.
+Every test is compared with the last time it ran, and what is newly broken comes first. Earlier results are taken from runs of the same working tree that lie next to the output directory, so keep the runs together, like `outputs/runs/1` and `outputs/runs/2` above. Use `--previous` to compare with one certain run, and `--previous none` to compare with nothing.
 
 On a machine that is too busy, segments that wait for a number of seconds are the first to fail, and nobody can tell a defect from a delay. Set a limit for the load in the list. The number depends on your machine; this one is only an example:
 
@@ -620,7 +632,16 @@ On a machine that is too busy, segments that wait for a number of seconds are th
 - If the machine is still busy, the step runs all the same, one segment at a time; `busyEnv` names the environment variables that make a command of the project do so. With `"whenBusy": "stop"` it stops and waits for a person, for the hours when somebody is watching.
 - What failed on a busy machine is listed separately. It neither passed nor really failed. It runs once more after the load has fallen, the second result counts, and the report shows both. If the load never falls, nothing is repeated; do it later with `run-resume`.
 
+When the list lies in the working tree, commit your change before you run it. To only try something, change a copy outside; the places in it still start at the working tree. For the example, set `maxLoad` to 1 and both numbers of minutes to 1, and run once more:
+
+```sh
+cp outputs/stall/merge/acceptance.json outputs/busy.json
+uv run grea workflow acceptance --project outputs/stall/merge --config outputs/busy.json --output outputs/runs/3
+```
+
 Without `machine` the load is only written down. Windows has no such number.
+
+All suites on a machine share one set of Player slots. While a suite of another working tree is running, the acceptance step waits in line and looks as if it stood still. It starts when its turn comes; there is nothing to do.
 
 ## Check code and text without Unity
 

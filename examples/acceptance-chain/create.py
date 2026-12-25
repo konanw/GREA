@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Make the places the example needs: the game, a tree used only for merging, and a colleague's copy with one new commit.
 
-The commit raises a price. With --break it does so far enough that one segment of the acceptance no longer passes.
+The commit sells one more thing. With --break it also raises a price so far that one segment of the acceptance no longer
+passes. For an example that is already there, --break adds only that commit to the colleague's copy.
 """
 import argparse
 import json
@@ -24,17 +25,16 @@ def settle(folder):
     git(folder, "config", "core.autocrlf", "false")
 
 
-def raised(folder, breaks=False):
+def priced(folder, message, **new):
     prices = json.loads((folder / "Rules/prices.json").read_text(encoding="utf-8"))
-    prices["fan"] = 8
-    if breaks:
-        prices["drum"] = 75
-    (folder / "Rules/prices.json").write_text(json.dumps(prices) + "\n", encoding="utf-8", newline="\n")
-    git(folder, "commit", "-qam", "Sell fans")
+    (folder / "Rules/prices.json").write_text(json.dumps(prices | new) + "\n", encoding="utf-8", newline="\n")
+    git(folder, "commit", "-qam", message)
     return git(folder, "rev-parse", "HEAD")
 
 
 def create(out, breaks=False):
+    if breaks and (out / "colleague").is_dir():
+        return priced(out / "colleague", "Raise the price of the drum", drum=75)
     out.mkdir(parents=True)
     game, merge, colleague = out / "game", out / "merge", out / "colleague"
     shutil.copytree(HERE / "Game", game, ignore=shutil.ignore_patterns("Build", "Logs", "__pycache__"))
@@ -48,7 +48,7 @@ def create(out, breaks=False):
     git(game, "worktree", "add", "-q", "--detach", str(merge), "next")
     git(out, "clone", "-q", str(game), str(colleague))
     settle(colleague)
-    return raised(colleague, breaks)
+    return priced(colleague, "Sell fans", fan=8, **({"drum": 75} if breaks else {}))
 
 
 if __name__ == "__main__":
@@ -56,4 +56,9 @@ if __name__ == "__main__":
     parser.add_argument("--output", required=True, type=Path, help="New folder")
     parser.add_argument("--break", dest="breaks", action="store_true")
     options = parser.parse_args()
-    print(create(options.output.resolve(), options.breaks))
+    try:
+        print(create(options.output.resolve(), options.breaks))
+    except FileExistsError:
+        parser.error(f"{options.output} already exists; choose another folder")
+    except subprocess.CalledProcessError as error:
+        parser.error((error.stderr or error.stdout).strip())

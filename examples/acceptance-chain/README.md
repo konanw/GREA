@@ -17,4 +17,4 @@ uv run python examples/acceptance-chain/create.py --output outputs/stall
 | `Game/QA/suite.json` | 四段验收和每段应剩的钱 |
 | `Game/Tools/` | 清单里调用的脚本，相当于真实项目自己的工具 |
 
-加 `--break` 时，同事把鼓涨到了买不起的价钱，验收里只有 `drum` 一段不过。环境变量 `STALL_SECONDS=20` 让每一段多花 20 秒，可以在中途杀掉再用 `run-resume` 接着跑。
+对已经建好的例子加 `--break`，同事再提交一次，把鼓涨到买不起的价钱，验收里只有 `drum` 一段不过；还没有建过时，一次建好坏的。环境变量 `STALL_SECONDS=20` 让每一段多花 20 秒，可以在中途杀掉，再用 `run-stop` 和 `run-resume` 接着跑。
