@@ -5,7 +5,7 @@ import io
 import json
 import tempfile
 import unittest
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from types import SimpleNamespace
 from unittest import mock
 
@@ -240,6 +240,34 @@ class TextureExportTests(unittest.TestCase):
             report = self.export({"hero.ab": bundle("cab-hero", [*MOVES, body(), renderer(pointer(5), pointer(10)), cloth(), skin()])})
         self.assertEqual((report["counts"]["textureFailed"], report["textures"]), (1, []))
         self.assertIn("disk full", report["failedTextures"][0]["reason"])
+
+
+class PlatformTests(unittest.TestCase):
+    """What Windows paths would change, checked on every platform."""
+
+    NAMES = ["m/hero.ab", "m/V2.ab", "m/v1.ab", "m-2/b.ab", "M/z.ab", "a.ab", "m/sub/v0.ab"]
+    ROOTS = PurePosixPath("/src"), PureWindowsPath("C:\\src")
+
+    def test_files_are_named_and_ordered_alike(self):
+        expected = sorted(self.NAMES, key=lambda name: PurePosixPath(name).parts)
+        for root in self.ROOTS:
+            with self.subTest(type(root).__name__):
+                named = unity_animation_export._named([root / name for name in self.NAMES], root)
+                self.assertEqual([name for _, name in named], expected)
+                self.assertEqual([path for path, _ in named], [root / name for name in expected])
+
+    def test_the_same_bundle_is_chosen(self):
+        for root in self.ROOTS:
+            with self.subTest(type(root).__name__):
+                bundles = unity_bundle_set.BundleSet([])
+                bundles.paths = {name: root / name for name in ("m/hero.ab", "m/v2.ab", "m/V3.ab", "a/v0.ab", "b/only.ab")}
+                bundles._names = lambda path: ["CAB-skin"] if path.name.lower().startswith("v") else ["cab-" + path.stem]
+                self.assertEqual(bundles.neighbours("m/hero.ab"), ["m/V3.ab", "m/v2.ab"])
+                self.assertEqual(bundles.find("cab-skin", "m/hero.ab"), "m/V3.ab")  # the directory comes before the name
+                self.assertEqual(bundles.find("cab-skin", "b/only.ab"), "a/v0.ab")
+                self.assertEqual(bundles.find("cab-only", "m/hero.ab"), "b/only.ab")
+                self.assertTrue(bundles.same_directory("m/hero.ab", "m/v2.ab"))
+                self.assertFalse(bundles.same_directory("m/hero.ab", "a/v0.ab"))
 
 
 class ImageFileTests(unittest.TestCase):

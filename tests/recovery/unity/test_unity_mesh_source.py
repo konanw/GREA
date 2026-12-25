@@ -109,7 +109,7 @@ class ExportTests(unittest.TestCase):
             self.assertEqual(counts["inputFiles"], len(files))
             self.assertEqual(counts["inputFiles"], sum(counts[key] for key in (
                 "bundles", "withoutAnimation", "unreadable", "skipped", "notBundles")))
-            written = {str(path.relative_to(output)): glb_parts(path.read_bytes())[0] for path in output.rglob("*.glb")}
+            written = {path.relative_to(output).as_posix(): glb_parts(path.read_bytes())[0] for path in output.rglob("*.glb")}
             return report, code, written
 
     def assert_skinned(self, gltf, meshes=1):

@@ -11,6 +11,15 @@ CONTAINER = (b"UnityFS\0", b"UnityWeb\0", b"UnityRaw\0", b"TuanjieWebData1.0\0",
 BUNDLE_SUFFIXES = (".ab", ".bundle", ".unity3d")
 
 
+def _named(paths, base):
+    """``[(path, name in the report)]`` of the files below ``base``, named and ordered alike on every platform.
+
+    Windows writes paths with backslashes and sorts them without regard to case. The order decides which of two
+    textures with one name keeps it, so both are taken from the plain parts of the path.
+    """
+    return sorted(((path, path.relative_to(base).as_posix()) for path in paths), key=lambda row: row[1].split("/"))
+
+
 def _container(path):
     """``(is a whole container, why not)`` for a file that yielded no clip or Avatar.
 
@@ -162,14 +171,13 @@ def _export(args):
     output = new_output(args.output, inputs)
 
     if source.is_file():
-        base, files = source.parent, [source]
+        files = _named([source], source.parent)
     else:
-        base, files = source, sorted(p for p in source.rglob("*") if p.is_file() and not p.is_symlink())
+        files = _named((p for p in source.rglob("*") if p.is_file() and not p.is_symlink()), source)
 
     sources, read_failures, skipped, bundles = [], [], [], []
     without_animation = not_bundles = 0
-    for path in files:
-        relative = path.name if source.is_file() else str(path.relative_to(base))
+    for path, relative in files:
         whole = mismatch = objects = read_error = None
         try:
             objects = _read_source(path)
