@@ -39,6 +39,8 @@ def usage(pid):
     """Processor seconds and memory in bytes of a live process, or None when it has ended or is not ours to inspect."""
     if os.name == 'nt':
         return _windows_usage(pid)
+    if sys.platform != 'darwin':
+        return _linux_usage(pid)
     try:
         done = subprocess.run(['ps', '-o', 'time=,rss=', '-p', str(pid)], capture_output=True, text=True, timeout=10, stdin=subprocess.DEVNULL)
     except (OSError, subprocess.TimeoutExpired):
@@ -264,11 +266,27 @@ def _darwin(pid):
     return struct.unpack_from('I', buffer, 4)[0], struct.unpack_from('I', buffer, 100)[0], f'{seconds}.{micros:06d}'
 
 
+def _linux_fields(pid):
+    """The fields of /proc/<pid>/stat after the program's name, which may hold spaces: the state is the first."""
+    with open(f'/proc/{pid}/stat', encoding='utf-8', errors='replace') as stream:
+        return stream.read().rpartition(')')[2].split()
+
+
+def _linux_usage(pid):
+    """ps would give whole seconds only."""
+    try:
+        fields = _linux_fields(pid)
+    except OSError:
+        return None
+    if fields[0] in 'ZX':
+        return None
+    return (int(fields[11]) + int(fields[12])) / os.sysconf('SC_CLK_TCK'), int(fields[21]) * os.sysconf('SC_PAGE_SIZE')
+
+
 def _linux(pid):
     """(state, process group, start time) from /proc; the boot id separates equal tick counts of two boots."""
     try:
-        with open(f'/proc/{pid}/stat', encoding='utf-8', errors='replace') as stream:
-            fields = stream.read().rpartition(')')[2].split()
+        fields = _linux_fields(pid)
         with open('/proc/sys/kernel/random/boot_id', encoding='ascii') as stream:
             boot = stream.read().strip()
     except OSError:
