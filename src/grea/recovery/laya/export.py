@@ -133,14 +133,15 @@ def export(source, output):
             _copy(path, sink, "other", stem + ".bin")
             record = {"category": "other", "name": stem + ".bin", "source": relative, "bytes": _safe_size(path),
                       "note": f"unsupported LAYAMODEL: {error}"}
-        except (LayaModelError, ConfigArchiveError, OSError, ValueError) as error:
+        except Exception as error:  # one unreadable file must not void the whole export
             failures.append({"source": relative, "error": f"{type(error).__name__}: {error}"})
             continue
         counts[record["category"]] += 1
         index.append(record)
 
     exported = len(index)  # one row per input file, before the derived character rows
-    characters, character_failures = _build_characters(source, output, sink, files, index, counts)
+    characters, character_failures, characters_dropped = _build_characters(
+        source, output, sink, files, index, counts)
 
     (output / "index.jsonl").write_text(
         "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in index), encoding="utf-8", newline="\n"
@@ -158,12 +159,14 @@ def export(source, output):
         "failed": len(failures),
         "balanced": accounted == len(files),
     }
-    clip_issues = any(
+    character_issues = any(
         character[key] for character in characters
-        for key in ("clipsWithoutChannels", "clipsMissing", "clipsFailed")
+        for key in ("clipsWithoutChannels", "clipsMissing", "clipsFailed",
+                    "skinsDropped", "jointFallbacks", "missing")
     )
     status = ("ok" if reconciliation["balanced"] and not failures and not unsupported
-              and not character_failures and not clip_issues else "partial")
+              and not character_failures and not character_issues and not characters_dropped
+              else "partial")
     return {
         "schemaVersion": SCHEMA_VERSION,
         "contract": CONTRACT,
@@ -174,6 +177,7 @@ def export(source, output):
         "configArchives": config_archives,
         "ktxTextures": ktx_textures,
         "characters": characters,
+        "charactersDropped": characters_dropped,
         "unsupported": unsupported,
         "skipped": skipped,
         "failures": failures + character_failures,
@@ -232,7 +236,7 @@ def _build_characters(source, output, sink, files, index, counts):
         return f"../{target}" if target else None
 
     ctx = prefab_graph.Context(load_json, by)
-    characters, character_failures = [], []
+    characters, character_failures, characters_dropped = [], [], []
     for path in files:
         relative = path.relative_to(source).as_posix()
         try:
@@ -244,24 +248,32 @@ def _build_characters(source, output, sink, files, index, counts):
             continue
         if not (isinstance(document, dict) and any(k in document for k in ("_$child", "_$comp", "_$prefab"))):
             continue
+        # One bad prefab must not void the whole export: resolving, building the glb
+        # and writing it are all guarded, any failure is recorded and the run goes on.
         try:
             resolved, resolved_summary = character_pass.resolve(
                 relative, ctx, load_bytes=load_bytes, texture_uri=texture_uri
             )
-        except (LayaModelError, ValueError, KeyError, OSError) as error:
+            if not resolved["meshes"] and not resolved["animations"]:
+                # A prefab with a renderer or an animator that yielded nothing is a
+                # problem worth reporting; a plain scene/UI node legitimately yields none.
+                if resolved_summary["clipsReferenced"] or resolved_summary["missing"]:
+                    reason = ("has an animator but produced no mesh or animation channels"
+                              if resolved_summary["clipsReferenced"] else "mesh or prefab references did not resolve")
+                    characters_dropped.append({"source": relative, "reason": reason})
+                continue
+            glb = scene3d.build_glb(resolved)
+            target, name = sink.path("characters", (resolved["name"] or path.stem) + ".glb")
+            target.write_bytes(glb)
+        except Exception as error:
             character_failures.append({"source": relative, "error": f"{type(error).__name__}: {error}"})
             continue
-        if not resolved["meshes"] and not resolved["animations"]:
-            continue
-        glb = scene3d.build_glb(resolved)
-        target, name = sink.path("characters", (resolved["name"] or path.stem) + ".glb")
-        target.write_bytes(glb)
         counts["characters"] += 1
         summary = {"name": name, "source": relative, **resolved_summary}
         characters.append(summary)
         index.append({"category": "characters", "name": name, "source": relative,
                       "bytes": len(glb), **resolved_summary})
-    return characters, character_failures
+    return characters, character_failures, characters_dropped
 
 
 def _safe_size(path):

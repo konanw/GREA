@@ -125,17 +125,22 @@ def test_export_unity_animation_runs_in_the_managed_environment(tmp_path, plugin
     assert "ModuleNotFoundError" not in captured.out and "environment stopped" not in captured.out
 
 
-def test_mesh_reading_also_runs_in_the_managed_environment(tmp_path, plugin_environment, monkeypatch, capfd):
-    # Beyond the animation path, export-unity-animation reads skinned meshes too (unity_mesh_source imports
-    # UnityPy). The managed environment must satisfy that import as well: the report carries the mesh fields
-    # and no mesh step reports UnityPy as missing. Without the managed delegation the whole command stops
-    # before this, so this also guards ("source", "export-unity-animation") staying in COMMANDS.
+@pytest.fixture
+def animated_character():
+    """A self-made bundle with a rig, a clip and a skinned mesh; made before UnityPy is hidden from this process."""
+    from recovery.unity.test_unity_mesh_source import MOVES, body, bundle
+
+    return bundle("cab-hero", [*MOVES, body()])
+
+
+def test_mesh_reading_also_runs_in_the_managed_environment(tmp_path, animated_character, plugin_environment, monkeypatch, capfd):
+    # Reading skinned meshes needs UnityPy too, so an installed plugin has to export them through the managed environment.
     monkeypatch.setattr("grea.providers.provider_path", lambda tool: sys.executable)
-    source = tmp_path / "src"
-    source.mkdir()
-    (source / "plain.ab").write_bytes(b"not a bundle")
-    route(["source", "export-unity-animation", "--source", str(source), "--output", str(tmp_path / "out")])
-    capfd.readouterr()
+    source = tmp_path / "hero.ab"
+    source.write_bytes(animated_character)
+    code = route(["source", "export-unity-animation", "--source", str(source), "--output", str(tmp_path / "out")])
+    receipt = json.loads(capfd.readouterr().out)
     report = json.loads((tmp_path / "out" / "unity-animation.json").read_text())
-    assert "meshes" in report and "unresolvedMeshes" in report
-    assert all("ModuleNotFoundError" not in row["reason"] for row in report["unresolvedMeshes"])
+    assert (code, receipt["status"], report["unresolvedMeshes"]) == (0, "ok", [])
+    assert (report["counts"]["clipsExported"], report["counts"]["meshesAttached"]) == (1, 1)
+    assert (tmp_path / "out" / "hero.ab.glb").is_file()

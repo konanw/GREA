@@ -26,15 +26,15 @@ _ANIMATION = closed(
 _WITHOUT_SKELETON = closed(["source", "clips"], source=_TEXT, clips=_rows(_TEXT))
 # ``name`` is the clip name for a per-clip failure, and null when a whole package failed to read or write.
 _FAILURE = closed(["source", "name", "reason"], source=_TEXT, name=_TEXT_OR_NULL, reason=_TEXT)
-# A file with a bundle extension that could not be read as UnityFS (a non-bundle, or a Tuanjie .ab still
-# carrying its prefix); listed so it is not mistaken for exported. ``reason`` may hint at normalize-tuanjie.
+# A file that is no readable UnityFS bundle despite its extension, or whose UnityFS header records another size
+# than the file has; listed so it is not mistaken for exported. A valid Tuanjie prefix is read, never listed.
 _SKIPPED = closed(["source", "reason"], source=_TEXT, reason=_TEXT)
-# One skinned mesh considered for attachment. ``attached`` is false for a mesh dropped as a different
-# character's (its bones matched the rig in too few cases); ``matchedBones`` of ``bones`` records that test.
+# One skinned mesh considered for attachment. ``attached`` is false for a mesh dropped as a different character's
+# (its bones matched the rig in too few cases, see ``matchedBones``) or one listed in unresolvedMeshes as unusable.
 _MESH = closed(["source", "name", "vertices", "bones", "matchedBones", "attached"],
                source=_TEXT, name=_TEXT, vertices=_COUNT, bones=_COUNT, matchedBones=_COUNT,
                attached={"type": "boolean"})
-# A renderer whose mesh could not be read -- most often an external mesh whose bundle was not alongside it.
+# A mesh that could not be read or used -- most often one in a bundle that was not alongside; the animation exports.
 _UNRESOLVED_MESH = closed(["source", "reason"], source=_TEXT, reason=_TEXT)
 
 REPORT_DOCUMENT = {

@@ -9,55 +9,70 @@ from grea.features.build.release import outcome
 WANTED = ("AnimationClip", "Avatar")
 CONTAINER = (b"UnityFS\0", b"UnityWeb\0", b"UnityRaw\0", b"TuanjieWebData1.0\0", b"UnityWebData1.0\0")
 BUNDLE_SUFFIXES = (".ab", ".bundle", ".unity3d")
-_PREFIX_SCAN = 519  # a Tuanjie .ab hides UnityFS behind a short random prefix; look for it this far in
 
 
-def _looks_prefixed(head):
-    """A standard UnityFS signature sitting after offset 0 within the first bytes -- the mark of a
-    Tuanjie ``.ab`` that still carries its variable-length prefix and must be normalized first."""
-    return 0 < head.find(b"UnityFS\0", 0, _PREFIX_SCAN)
+def _container(path):
+    """``(is a whole container, why not)`` for a file that yielded no clip or Avatar.
+
+    A validated Tuanjie prefix counts as a standard container, because the loader reads it like one. A UnityFS
+    signature whose recorded size does not match the file is a cut or padded bundle; ``(False, None)`` is a file
+    that is no bundle at all.
+    """
+    from grea.recovery.unity import unity_tuanjie
+
+    data = path.read_bytes()
+    if unity_tuanjie.prefix_length(data) is not None:
+        return True, None
+    head = data[:unity_tuanjie.WINDOW]
+    if head.startswith(unity_tuanjie.SIGNATURE) or unity_tuanjie.looks_prefixed(head):
+        return False, "UnityFS signature found but its recorded size does not match the file (cut off, or with extra bytes)"
+    return head.startswith(CONTAINER), None
 
 
 def _read_source(path):
     """``[(type name, type tree)]`` for the AnimationClip and Avatar objects in one Unity source file."""
+    from grea.recovery.unity import unity_tuanjie
     from grea.recovery.unity.unity_source_formats import load as load_unity_source
 
+    data = Path(path).read_bytes()
+    objects = load_unity_source(data).objects
+    if not objects and unity_tuanjie.prefix_length(data) is not None:
+        # UnityPy prints a parse error and returns nothing; without this a damaged bundle would pass as an empty one.
+        raise ValueError("the bundle is complete but none of its objects could be read")
     rows = []
-    for obj in load_unity_source(Path(path).read_bytes()).objects:
+    for obj in objects:
         if obj.type.name in WANTED:
             rows.append((obj.type.name, obj.read_typetree()))
     return rows
 
 
-def _mesh_provider(raw_meshes_by_source):
+def _mesh_provider(read_meshes):
     """A callback for :func:`export_bundles`: attach each package's skinned meshes, resolved against the rig.
 
-    ``raw_meshes_by_source`` is :func:`read_meshes_by_source`'s output. For a package ``name`` the returned
-    callback finalises the decoded meshes against the rig's ``index`` (hash -> node), merges their materials,
-    and reports one row per mesh (whether it was attached or dropped as a different character's) plus one row
-    per mesh that could not be read.
+    ``read_meshes`` returns one package's decoded meshes, see ``unity_mesh_source.MeshReader``. For a package
+    ``name`` the returned callback finalises them against the rig's ``index`` (hash -> node), merges their
+    materials, and reports one row per mesh (whether it was attached or dropped as a different character's) plus
+    one row per mesh that could not be read or used.
     """
     from grea.recovery.unity.unity_mesh import mesh_entry
 
     def provider(name, index):
-        data = raw_meshes_by_source.get(name)
-        if not data:
-            return [], [], [], []
+        data = read_meshes(name) or dict(meshes=[], unresolved=[])
         entries, materials, rows = [], [], []
+        unresolved = [dict(source=name, reason=reason) for reason in data["unresolved"]]
         for spec in data["meshes"]:
-            offset = len(materials)
-            materials.extend(spec["materials"])
-            slots = [offset + slot for slot in spec["material_slots"]]
-            entry = mesh_entry(spec["name"], spec["decoded"], spec["bind_poses"],
-                               spec["bone_name_hashes"], index, material_slots=slots)
-            hashes = spec["bone_name_hashes"]
-            rows.append(dict(source=name, name=spec["name"],
-                             vertices=len(spec["decoded"].get("vertices") or []),
+            hashes, entry = spec["bone_name_hashes"], None
+            slots = [len(materials) + slot for slot in spec["material_slots"]]
+            try:
+                entry = mesh_entry(spec["name"], spec["decoded"], spec["bind_poses"], hashes, index, material_slots=slots)
+            except Exception as error:  # noqa: BLE001 - one bad mesh is reported; the others are still attached
+                unresolved.append(dict(source=name, reason=spec["name"] + ": " + type(error).__name__ + ": " + str(error)[:160]))
+            rows.append(dict(source=name, name=spec["name"], vertices=len(spec["decoded"].get("vertices") or []),
                              bones=len(hashes), matchedBones=sum(1 for h in hashes if h in index),
                              attached=entry is not None))
             if entry is not None:
                 entries.append(entry)
-        unresolved = [dict(source=name, reason=reason) for reason in data["unresolved"]]
+                materials.extend(spec["materials"])
         return entries, materials, rows, unresolved
 
     return provider
@@ -69,6 +84,7 @@ def _export(args):
     from grea.kernel.errors import fail
     from grea.kernel.io import new_output, safe, write_json
     from grea.recovery.unity.unity_animation import export_bundles
+    from grea.recovery.unity.unity_mesh_source import MeshReader
 
     # UnityPy is kept out of the installed plugin's own environment; this command is registered in
     # unitypy_commands.COMMANDS so it runs in the managed UnityPy environment instead. If it still runs
@@ -95,36 +111,37 @@ def _export(args):
     else:
         base, files = source, sorted(p for p in source.rglob("*") if p.is_file() and not p.is_symlink())
 
-    sources, read_failures, skipped, bundle_files = [], [], [], []
+    sources, read_failures, skipped, bundles = [], [], [], []
+    without_animation = not_bundles = 0
     for path in files:
         relative = path.name if source.is_file() else str(path.relative_to(base))
-        with open(path, "rb") as handle:
-            head = handle.read(_PREFIX_SCAN + len(b"UnityFS\0"))
-        if head.startswith(CONTAINER) or path.suffix.lower() in BUNDLE_SUFFIXES:
-            # A candidate bundle, loaded again (into a shared per-directory environment) for skinned meshes,
-            # so a mesh that lives in a sibling bundle resolves. Non-bundles are left out.
-            bundle_files.append((str(path), relative))
+        whole = mismatch = objects = read_error = None
         try:
             objects = _read_source(path)
-            read_error = None
+            if not objects:
+                whole, mismatch = _container(path)
         except Exception as error:  # the loader raised partway through a bundle it could not finish
-            objects, read_error = None, type(error).__name__ + ": " + str(error)[:160]
+            read_error = type(error).__name__ + ": " + str(error)[:160]
+            try:
+                whole, mismatch = _container(path)
+            except OSError:  # the file itself cannot be read
+                whole = True
+        # Every input file ends up in exactly one place, so the counts add up to inputFiles. The loader returns an
+        # empty environment for junk rather than raising, so an exception alone does not tell a bundle from junk.
+        if read_error is None and (objects or whole):
+            bundles.append((path, relative))  # any readable bundle may hold the mesh another package refers to
         if objects:
             sources.append((relative, objects))
-            continue
-        # No usable objects. A standard container at offset 0 is a real bundle: a decode error is a failure,
-        # and an empty-but-valid bundle (no clip or Avatar) is skipped silently. Otherwise a file that carries
-        # a bundle extension is not readable UnityFS -- most often a non-bundle or a Tuanjie .ab that still has
-        # its prefix; it is listed under skippedFiles so it is never mistaken for exported. The loader returns
-        # an empty environment for junk rather than raising, so this cannot lean on an exception alone.
-        if head.startswith(CONTAINER):
-            if read_error is not None:
-                read_failures.append(dict(source=relative, name="", reason=read_error))
+        elif whole and read_error is not None:
+            read_failures.append(dict(source=relative, name="", reason=read_error))
+        elif whole:
+            without_animation += 1  # read fine, but holds no clip and no Avatar: meshes, materials, textures
+        elif mismatch:
+            skipped.append(dict(source=relative, reason=mismatch))
         elif path.suffix.lower() in BUNDLE_SUFFIXES:
-            reason = read_error or "not a readable UnityFS bundle"
-            if _looks_prefixed(head):
-                reason += "; looks prefixed -- run `grea source normalize-tuanjie` first"
-            skipped.append(dict(source=relative, reason=reason))
+            skipped.append(dict(source=relative, reason=read_error or "not a readable UnityFS bundle"))
+        else:
+            not_bundles += 1
 
     skeleton_objects = None
     if skeleton_path is not None:
@@ -133,25 +150,15 @@ def _export(args):
         except Exception as error:
             fail("UNITY_ANIMATION_SKELETON", str(skeleton_path), "The skeleton bundle could not be read: " + str(error)[:160], "blocked")
 
-    # Decode skinned meshes (resolving sibling-bundle references) so each package's rig also carries its mesh.
-    # Mesh reading never blocks the animation export: a failure is recorded and the rigs still export.
-    raw_meshes, mesh_read_error = {}, None
-    try:
-        from grea.recovery.unity.unity_mesh_source import read_meshes_by_source
-
-        raw_meshes = read_meshes_by_source(bundle_files)
-    except Exception as error:  # noqa: BLE001 - mesh reading is best-effort alongside the animation export
-        mesh_read_error = type(error).__name__ + ": " + str(error)[:160]
-
+    # Meshes are read package by package while exporting; a mesh that fails is recorded and the rig still exports.
     document = export_bundles(sources, output, skeleton=skeleton_objects, fps=args.fps,
-                              mesh_provider=_mesh_provider(raw_meshes) if raw_meshes else None)
+                              mesh_provider=_mesh_provider(MeshReader(bundles)))
     document["failures"] = read_failures + document["failures"]
     document["counts"]["failed"] = len(document["failures"])
     document["skippedFiles"] = skipped
-    document["counts"]["skipped"] = len(skipped)
-    if mesh_read_error is not None:
-        document["unresolvedMeshes"].append(dict(source="*", reason=mesh_read_error))
-    if (read_failures or skipped or document["unresolvedMeshes"]) and document["status"] == "ok":
+    document["counts"].update(inputFiles=len(files), withoutAnimation=without_animation, unreadable=len(read_failures),
+                              skipped=len(skipped), notBundles=not_bundles)
+    if (read_failures or skipped) and document["status"] == "ok":
         document["status"] = "partial"
     write_json(output / "unity-animation.json", document)
 
@@ -181,24 +188,26 @@ def unity_animation_commands():
     command_help(
         parser,
         inputs=("One Unity/Tuanjie AssetBundle, or a directory tree of them, holding AnimationClip and (for the rig) "
-                "Avatar objects. Byte-complete standard UnityFS packages are expected; a Tuanjie .ab that carries a "
-                "prefix must be normalized to standard UnityFS first.",),
+                "Avatar objects. Byte-complete standard UnityFS packages, including a Tuanjie .ab that carries a "
+                "prefix: the prefix is stripped automatically on read, so no separate normalise step is needed.",),
         effects=("Reads the source; writes one <name>.glb per package (the skeleton as a node hierarchy, one "
-                 "animation per clip, and any SkinnedMeshRenderer mesh attached to that rig) and a "
-                 "unity-animation.json report. A mesh that lives in a sibling bundle resolves because a directory's "
-                 "bundles are read together; a mesh whose bones mostly do not match the rig is reported and left off "
-                 "as a different character's. A package that holds clips but no usable skeleton is reported, not "
-                 "skipped, and a file with a bundle extension that is not readable UnityFS is listed under "
-                 "skippedFiles (with a normalize-tuanjie hint when it looks prefixed) rather than dropped silently. "
-                 "Transform curves only, and textures are not exported yet; choosing a skeleton for an "
-                 "animation-only package and grouping clips into files are left to the caller.",),
+                 "animation per clip, and the package's skinned meshes attached to that skeleton) and a "
+                 "unity-animation.json report. A mesh in another bundle of the same directory is found and attached; a "
+                 "mesh whose bones mostly do not match the skeleton is reported and left off as another character's. A "
+                 "mesh that cannot be read is listed under unresolvedMeshes and the animation still exports. A "
+                 "package that holds clips but no usable skeleton is reported, not skipped, and a file with a bundle extension that is not readable UnityFS "
+                 "is listed under skippedFiles, as is a bundle whose recorded size does not match the file. In counts, "
+                 "inputFiles = bundles + withoutAnimation (read, but no clip or Avatar) + unreadable + skipped + "
+                 "notBundles. Transform curves only; materials carry a name but no "
+                 "texture, and static meshes are not exported. Choosing a skeleton for an animation-only package and "
+                 "grouping clips into files are left to the caller.",),
         conditions=("Exit code 0: every clip found was exported under a skeleton, every bundle-extension file was "
-                    "read, and every renderer's mesh resolved; 1: some packages had clips but no skeleton, a clip or "
-                    "bundle could not be decoded, a bundle-extension file was not readable, or a mesh could not be "
-                    "resolved, see packagesWithoutSkeleton, failures, skippedFiles and unresolvedMeshes.",),
+                    "read, and every skinned mesh was readable; 1: some packages had clips but no skeleton, a clip, "
+                    "bundle or mesh could not be decoded, or a bundle-extension file was not readable, see "
+                    "packagesWithoutSkeleton, failures, unresolvedMeshes and skippedFiles.",),
         next_steps=("Open the .glb files in any glTF viewer; review unity-animation.json for unbound paths, empty "
-                    "clips, quaternion-deviation warnings, dropped or unresolved meshes, and any skippedFiles "
-                    "(normalize prefixed .ab first).",),
+                    "clips, quaternion-deviation warnings, meshes that were not attached and any skippedFiles "
+                    "(a cut-off or padded bundle has to be fetched again).",),
     )
     yield Command(
         "source", "export-unity-animation", ("export-unity-animation",), parser, {},

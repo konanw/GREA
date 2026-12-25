@@ -23,6 +23,7 @@ writing is the shared engine-neutral writer's job -- this module writes no glTF 
 
 # Basis change that turns Unity's left-handed frame into glTF's right-handed one: negate X.
 _SIGN = (-1.0, 1.0, 1.0, 1.0)
+WEIGHT_STEPS = 31  # a compressed skin stores a weight as a 5-bit number out of this
 
 
 def convert_position(vertex):
@@ -72,10 +73,13 @@ def _flatten_submeshes(submeshes):
 def sanitize_skin(joints, weights):
     """Make one vertex's four ``(joint, weight)`` pairs valid for glTF.
 
-    The decoder can leave a negative or junk weight on a bone a vertex does not really use
-    (seen as a lone ``-27`` where the slot should be empty). glTF wants non-negative weights
-    that sum to one, so negatives are clamped to zero, the weights renormalised, and any slot
-    whose weight is now zero is pointed at joint 0 (the convention for an unused slot)."""
+    glTF wants non-negative weights that sum to one. A negative weight can only be damaged data --
+    :func:`decode_mesh` has already restored the fourth weight of a compressed skin -- so it is
+    clamped to zero, the weights are renormalised, and any slot whose weight is zero is pointed at
+    joint 0 (the convention for an unused slot)."""
+    # A mesh skinned to fewer than four bones per vertex stores only that many, and with one bone no weight at all.
+    joints = [*joints, 0, 0, 0, 0][:4]
+    weights = [*(weights or (1.0,)), 0.0, 0.0, 0.0, 0.0][:4]
     clamped = [w if w > 0 else 0.0 for w in weights]
     total = sum(clamped)
     if total > 1e-9:
@@ -104,7 +108,7 @@ def mesh_entry(name, decoded, bind_poses, bone_name_hashes, hash_to_node, *,
     CRC-32 path hash to a rig node index. ``material_slots`` gives a character-level material
     index per sub-mesh (``None`` for an unbound sub-mesh). A mesh whose bones match the rig in
     fewer than ``min_bound_fraction`` of cases is a different character's mesh and returns
-    ``None``."""
+    ``None``. Raises ``ValueError`` when the skin data contradicts itself, which would give an invalid glTF."""
     total = len(bone_name_hashes)
     if total == 0 or not decoded.get("vertices"):
         return None
@@ -117,9 +121,21 @@ def mesh_entry(name, decoded, bind_poses, bone_name_hashes, hash_to_node, *,
     primitives = [(start, length, slots[i] if i < len(slots) else None)
                   for i, (start, length) in enumerate(spans)]
 
+    count = len(decoded["vertices"])
+    bone_indices = decoded["bone_indices"]
+    bone_weights = decoded["bone_weights"] or [None] * len(bone_indices)
+    if len(bind_poses) != total:
+        raise ValueError("%d bind poses for %d bones" % (len(bind_poses), total))
+    if len(bone_indices) != count or len(bone_weights) != count:
+        raise ValueError("skin data for %d of %d vertices" % (min(len(bone_indices), len(bone_weights)), count))
+    if any(not 0 <= index < count for index in flat):
+        raise ValueError("a triangle points at a vertex the mesh does not have")
+
     joints, weights = [], []
-    for raw_joints, raw_weights in zip(decoded["bone_indices"], decoded["bone_weights"]):
+    for raw_joints, raw_weights in zip(bone_indices, bone_weights):
         j, w = sanitize_skin(raw_joints, raw_weights)
+        if max(j) >= total or min(j) < 0:
+            raise ValueError("a vertex is bound to bone %d of %d" % (max(j), total))
         joints.append(j)
         weights.append(w)
 
@@ -140,23 +156,44 @@ def mesh_entry(name, decoded, bind_poses, bone_name_hashes, hash_to_node, *,
     return entry
 
 
+def restore_fourth_weights(bone_weights):
+    """The weights of a compressed skin with the fourth one of each vertex as the mesh means it.
+
+    A compressed skin stores up to three weights per vertex in 31sts and leaves the fourth to be worked out as
+    what is missing to one. UnityPy 1.25.4 does that as ``1 - sum`` on the 31sts instead of ``(31 - sum) / 31``,
+    so 15, 9 and 3 give -26 rather than 4/31. Only a value that is exactly this mistake is replaced: an unused
+    fourth slot stays empty, and a reader that has the sum right is left alone."""
+    restored = []
+    for weights in bone_weights:
+        stored = round(sum(weights[:3]) * WEIGHT_STEPS)
+        if stored < WEIGHT_STEPS and weights[3] == 1 - stored:
+            weights = (*weights[:3], (WEIGHT_STEPS - stored) / WEIGHT_STEPS)
+        restored.append(weights)
+    return restored
+
+
 def decode_mesh(unity_mesh):
     """Decode a UnityPy ``Mesh`` object to plain lists, or ``None`` if it has no geometry.
 
     ``MeshHandler`` unpacks compressed vertex and skin data and corrects a compressed mesh's
-    ``m_VertexCount`` of 0, so an empty result here means the mesh really holds no vertices."""
+    ``m_VertexCount`` of 0, so an empty result here means the mesh really holds no vertices.
+    Only the weights of a compressed skin need :func:`restore_fourth_weights`."""
     from UnityPy.helpers.MeshHelper import MeshHandler
 
     handler = MeshHandler(unity_mesh)
     handler.process()
     if not handler.m_Vertices or (handler.m_VertexCount or 0) <= 0:
         return None
+    bone_weights = handler.m_BoneWeights or []
+    compressed = getattr(unity_mesh, "m_CompressedMesh", None)
+    if compressed is not None and compressed.m_Weights.m_NumItems > 0:
+        bone_weights = restore_fourth_weights(bone_weights)
     return dict(
         vertices=handler.m_Vertices,
         normals=handler.m_Normals,
         uvs=handler.m_UV0,
         submeshes=handler.get_triangles(),
-        bone_weights=handler.m_BoneWeights or [],
+        bone_weights=bone_weights,
         bone_indices=handler.m_BoneIndices or [],
         vertex_count=handler.m_VertexCount,
     )

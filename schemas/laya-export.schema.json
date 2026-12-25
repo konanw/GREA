@@ -12,6 +12,7 @@
     "configArchives",
     "ktxTextures",
     "characters",
+    "charactersDropped",
     "unsupported",
     "skipped",
     "failures",
@@ -212,8 +213,13 @@
           "clipsFailed",
           "bakedInvalidFrames",
           "textures",
+          "effectMeshesSkipped",
+          "hiddenMeshesSkipped",
+          "primitivesWithoutTexture",
           "missing",
-          "clipIssues"
+          "clipIssues",
+          "skinsDropped",
+          "jointFallbacks"
         ],
         "additionalProperties": false,
         "properties": {
@@ -267,6 +273,18 @@
             "type": "integer",
             "minimum": 0
           },
+          "effectMeshesSkipped": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "hiddenMeshesSkipped": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "primitivesWithoutTexture": {
+            "type": "integer",
+            "minimum": 0
+          },
           "missing": {
             "type": "array",
             "items": {
@@ -278,6 +296,37 @@
             "items": {
               "type": "object"
             }
+          },
+          "skinsDropped": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "jointFallbacks": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        }
+      }
+    },
+    "charactersDropped": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "source",
+          "reason"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
           }
         }
       }

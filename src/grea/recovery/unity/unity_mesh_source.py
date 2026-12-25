@@ -1,7 +1,7 @@
 """Read Unity/Tuanjie skinned meshes from resource packages, ready for glTF attachment.
 
 This is the engine-specific companion to the pure mapping in :mod:`grea.recovery.unity.unity_mesh`.
-It loads the packages and decodes the skinned meshes of each one, keyed by the package's relative path. A
+It decodes the skinned meshes of one package at a time, so a large directory is never held in memory. A
 ``Mesh`` carries its own bind poses and bone-name hashes, so it can be skinned to the rig on its own; a
 package's meshes are gathered two ways and de-duplicated by mesh:
 
@@ -9,28 +9,23 @@ package's meshes are gathered two ways and de-duplicated by mesh:
 * as standalone ``Mesh`` objects, for a package that holds the geometry but binds it elsewhere (a base package
   whose meshes are referenced by separate variant packages that carry only the renderers and materials).
 
-A mesh that a renderer references in a sibling bundle resolves because a directory's bundles are loaded into
-one environment. Materials that live only in such variant packages are not matched back here yet, so a
+A mesh that a renderer references in another bundle of the same directory resolves: that bundle is found by the
+name of the serialized file inside it and loaded next to the package. Materials that live only in such variant packages are not matched back here yet, so a
 standalone mesh is attached without a material. This module reads and decodes only: turning the result into
 glTF nodes and the final ``skinJoints`` (which need the rig's node index) stays with the caller and the pure
 mapping, it writes no glTF and makes no coordinate change, and textures are not exported.
 """
-from collections import defaultdict
+import contextlib
+import os
+import sys
 from pathlib import Path
 
-from grea.recovery.unity import unity_67_source
+from grea.recovery.unity import unity_67_source, unity_tuanjie
 from grea.recovery.unity.unity_mesh import decode_mesh
+from grea.recovery.unity.unity_source_formats import REVISION_VARIABLE, _assume_revision, _members
 
 MESH_RENDERER = "SkinnedMeshRenderer"
 MESH = "Mesh"
-
-
-def _bytes(path):
-    data = Path(path).read_bytes()
-    # A Tuanjie 6.7 bundle is rewritten into the formats the reader knows, exactly as the single-file loader does.
-    if unity_67_source.may_need_rewrite(data[:256]):
-        return unity_67_source.rewrite(data)
-    return data
 
 
 def _materials(renderer):
@@ -66,74 +61,113 @@ def _spec(mesh, fallback_name, materials, slots):
     )
 
 
-def _mesh_path_id(mesh):
-    reader = getattr(mesh, "object_reader", None)
-    return getattr(reader, "path_id", None)
+def _cab(path):
+    """The name a bundle member is referenced by: the last part of ``archive:/CAB-x/CAB-x``, in lower case."""
+    return path.replace("\\", "/").rsplit("/", 1)[-1].lower()
 
 
-def read_meshes_by_source(entries):
-    """Decode skinned meshes from packages, grouped by the package's relative path.
+def _reason(error, mesh_name=""):
+    return (mesh_name + ": " if mesh_name else "") + type(error).__name__ + ": " + str(error)[:160]
 
-    ``entries`` is ``[(absolute_path, relative_name)]``. Returns ``{relative_name: {"meshes": [spec, ...],
-    "unresolved": [reason, ...]}}``; a spec carries ``name``, ``decoded`` (see :func:`decode_mesh`),
-    ``bind_poses``, ``bone_name_hashes``, ``materials`` and ``material_slots``. Only packages that hold a
-    renderer or a skinned mesh appear. Files are grouped by directory and each group is loaded into one
-    environment, so a renderer whose mesh lives in a sibling bundle resolves; a renderer whose mesh still
-    cannot be read is listed under ``unresolved`` rather than dropped silently.
+
+class MeshReader:
+    """Reads the skinned meshes of one package on request, following references into its directory.
+
+    ``entries`` is ``[(absolute_path, relative_name)]``, every bundle of the source. Calling the reader with a
+    relative name returns ``{"meshes": [spec, ...], "unresolved": [reason, ...]}``; a spec carries ``name``,
+    ``decoded`` (see :func:`decode_mesh`), ``bind_poses``, ``bone_name_hashes``, ``materials`` and
+    ``material_slots``. A mesh that cannot be read is listed under ``unresolved`` and the others still come back.
     """
-    import UnityPy
 
-    by_directory = defaultdict(list)
-    for absolute, relative in entries:
-        by_directory[str(Path(absolute).parent)].append((absolute, relative))
+    def __init__(self, entries):
+        self._paths = {relative: Path(absolute) for absolute, relative in entries}
+        self._indexes = {}
 
-    result = {}
-    for group in by_directory.values():
-        environment = UnityPy.Environment()
-        serialized_to_source = {}
-        for absolute, relative in group:
-            try:
-                bundle = environment.load_file(_bytes(absolute), name=str(absolute))
-            except Exception:  # noqa: BLE001 - an unreadable sibling is the animation path's concern, not this one
+    @staticmethod
+    @contextlib.contextmanager
+    def _quiet():
+        # UnityPy prints parse failures; keep them off a command's JSON output, as the source loader does.
+        with contextlib.redirect_stdout(sys.stderr), _assume_revision(os.environ.get(REVISION_VARIABLE)):
+            yield
+
+    @staticmethod
+    def _load(environment, path):
+        """The serialized files of one bundle, read into ``environment`` in the formats the reader knows."""
+        data = unity_67_source.rewrite(unity_tuanjie.normalize(path.read_bytes()))
+        return list(_members(environment.load_file(data, name=str(path))))
+
+    @staticmethod
+    def _environment():
+        import UnityPy
+
+        # Without a path UnityPy searches the working directory for every reference it cannot resolve.
+        return UnityPy.Environment(path="")
+
+    def _index(self, directory):
+        """``{serialized file name: bundle path}`` for one directory, built when a reference first needs it."""
+        if directory not in self._indexes:
+            index = self._indexes[directory] = {}
+            for path in self._paths.values():
+                if path.parent != directory:
+                    continue
+                try:
+                    for member in self._load(self._environment(), path):
+                        index.setdefault(_cab(member.name), path)
+                except Exception:  # noqa: BLE001 - an unreadable neighbour is reported by the animation path
+                    continue
+        return self._indexes[directory]
+
+    def _load_referenced(self, environment, path, own, renderer):
+        """Load the bundles that hold a renderer's mesh and materials, when they are not in the package itself."""
+        file = renderer.object_reader.assets_file
+        loaded = {_cab(member.name) for member in own}
+        for pointer in [renderer.m_Mesh, *(renderer.m_Materials or [])]:
+            if not pointer or not 0 < pointer.m_FileID <= len(file.externals):
                 continue
-            members = getattr(bundle, "files", None)
-            for name in (members.keys() if members else ()):
-                serialized_to_source[name] = relative
-
-        renderers, meshes = defaultdict(list), defaultdict(list)
-        for reader in environment.objects:
-            relative = serialized_to_source.get(getattr(reader.assets_file, "name", None))
-            if relative is None:
+            name = _cab(file.externals[pointer.m_FileID - 1].path)
+            if name in loaded or environment.get_cab(name) is not None:
                 continue
-            if reader.type.name == MESH_RENDERER:
-                renderers[relative].append(reader)
-            elif reader.type.name == MESH:
-                meshes[relative].append(reader)
+            target = self._index(path.parent).get(name)
+            if target is not None:
+                self._load(environment, target)
 
-        for relative in set(renderers) | set(meshes):
-            specs, unresolved, seen = [], [], set()
+    def __call__(self, relative):
+        path = self._paths.get(relative)
+        specs, unresolved, seen = [], [], set()
+        if path is None:
+            return dict(meshes=specs, unresolved=unresolved)
+        fallback = relative.rsplit("/", 1)[-1]
+        with self._quiet():
+            environment = self._environment()
+            own = self._load(environment, path)
+            objects = [reader for member in own for reader in member.objects.values()]
             # Renderer-bound meshes first, so the mesh is carried with its materials.
-            for reader in renderers[relative]:
+            for reader in (r for r in objects if r.type.name == MESH_RENDERER):
                 try:
                     renderer = reader.read()
-                    mesh = renderer.m_Mesh.read()
-                    spec = _spec(mesh, relative.rsplit("/", 1)[-1], *_materials(renderer))
-                except Exception as error:  # noqa: BLE001 - an unresolved external mesh is reported, not fatal
-                    unresolved.append(type(error).__name__ + ": " + str(error)[:120])
+                    if not renderer.m_Mesh:
+                        continue  # a renderer that was left without a mesh has nothing to attach
+                    self._load_referenced(environment, path, own, renderer)
+                    target = renderer.m_Mesh.deref()
+                    seen.add((target.assets_file.name, target.path_id))
+                    spec = _spec(target.read(), fallback, *_materials(renderer))
+                except Exception as error:  # noqa: BLE001 - one unreadable mesh is reported, not fatal
+                    unresolved.append(_reason(error))
                     continue
-                seen.add(_mesh_path_id(mesh))
                 if spec is not None:
                     specs.append(spec)
             # Standalone meshes the package holds but no local renderer bound (a base package's geometry).
-            for reader in meshes[relative]:
-                if reader.path_id in seen:
+            for reader in (r for r in objects if r.type.name == MESH):
+                if (reader.assets_file.name, reader.path_id) in seen:
                     continue
+                name = ""
                 try:
-                    spec = _spec(reader.read(), relative.rsplit("/", 1)[-1], [], [])
+                    mesh = reader.read()
+                    name = getattr(mesh, "m_Name", "")
+                    spec = _spec(mesh, fallback, [], [])
                 except Exception as error:  # noqa: BLE001
-                    unresolved.append(type(error).__name__ + ": " + str(error)[:120])
+                    unresolved.append(_reason(error, name))
                     continue
                 if spec is not None:
                     specs.append(spec)
-            result[relative] = dict(meshes=specs, unresolved=unresolved)
-    return result
+        return dict(meshes=specs, unresolved=unresolved)

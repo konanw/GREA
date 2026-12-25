@@ -24,6 +24,7 @@ take plain type-tree dicts so they can be exercised without a resource package. 
 is used. The low-level curve stores and the binding widths are shared with ``unity_merged_curves``, which
 reads the same clips for a different purpose (rebuilding merged material curves as key frames).
 """
+import json
 import math
 import re
 import struct
@@ -273,6 +274,31 @@ def _depth(skeleton, i):
     return depth
 
 
+class _Document:
+    """A rig with its clips and meshes, written by the shared writer.
+
+    The shared writer keeps names, transforms and channels. Each bone's full path, and each clip's length and loop
+    flag, are added to the written glTF as ``extras``: bone names repeat within a rig, so only the path identifies one.
+    """
+
+    def __init__(self, name, rig, animations, meshes=(), materials=()):
+        self._character = dict(name=name, nodes=rig["nodes"], roots=rig["roots"], meshes=list(meshes),
+                               materials=list(materials), animations=animations)
+
+    def glb(self):
+        data = build_glb(self._character)
+        length = struct.unpack_from("<I", data, 12)[0]
+        gltf = json.loads(data[20:20 + length])
+        for kind in ("nodes", "animations"):
+            for written, given in zip(gltf.get(kind, ()), self._character[kind]):
+                if "extras" in given:
+                    written["extras"] = given["extras"]
+        text = json.dumps(gltf, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        text += b" " * (-len(text) % 4)
+        rest = data[20 + length:]
+        return data[:8] + struct.pack("<II", 20 + len(text) + len(rest), len(text)) + data[16:20] + text + rest
+
+
 def build_skeleton(name, skeleton):
     """Build the glTF node hierarchy for a rig, ready for the shared writer.
 
@@ -293,7 +319,7 @@ def build_skeleton(name, skeleton):
         scale = list(bone["scale"]) if bone["scale"] else [1.0, 1.0, 1.0]
         node = len(nodes)
         nodes.append(dict(name=bone["path"].rsplit("/", 1)[-1] or "root",
-                          translation=translation, rotation=rotation, scale=scale))
+                          translation=translation, rotation=rotation, scale=scale, extras=dict(path=bone["path"])))
         index[bone["hash"]] = node
         rest[bone["hash"]] = dict(translation=translation, rotation=rotation, scale=scale)
         parent = index.get(skeleton[bone["parent"]]["hash"]) if 0 <= bone["parent"] < len(skeleton) else root
@@ -330,21 +356,17 @@ def build_animations(clips, index, rest, *, fps=None):
     return animations, rows
 
 
-def build_document(name, skeleton, clips, *, fps=None, meshes=None, materials=None):
-    """Assemble a scene3d ``character`` description for a rig, its clips and any skinned meshes.
+def build_document(name, skeleton, clips, *, fps=None):
+    """Assemble a glTF-binary document for a rig and its clips.
 
-    ``skeleton`` is :func:`read_skeleton`'s output; ``clips`` is a list of ``AnimationClip`` type trees;
-    ``meshes`` is a list of already-finalised scene3d mesh entries (see :mod:`grea.recovery.unity.unity_mesh`,
-    whose joints are resolved through :func:`build_skeleton`'s ``index``) and ``materials`` a list of
-    ``(name, image_uri, alpha)`` specs. Returns ``(character, rows)`` where ``character`` is the dict
-    :func:`grea.recovery.scene3d.build_glb` serialises to glTF-binary and ``rows`` is one report dict per
-    clip. Channels that never leave the rest pose are dropped.
+    ``skeleton`` is :func:`read_skeleton`'s output; ``clips`` is a list of ``AnimationClip`` type trees.
+    Returns ``(document, rows)`` where ``document`` is a :class:`_Document` and ``rows`` is one report dict
+    per clip. Channels that never leave the rest pose are dropped; a channel that holds a single constant
+    value keeps one key frame.
     """
     rig = build_skeleton(name, skeleton)
     animations, rows = build_animations(clips, rig["index"], rig["rest"], fps=fps)
-    character = dict(name=name, nodes=rig["nodes"], roots=rig["roots"],
-                     meshes=list(meshes or []), materials=list(materials or []), animations=animations)
-    return character, rows
+    return _Document(name, rig, animations), rows
 
 
 def _add_clip(clip, index, rest, fps):
@@ -378,7 +400,8 @@ def _add_clip(clip, index, rest, fps):
             channels.append(dict(node=index[node_hash], path=path, times=channel_times, values=channel_values))
     seconds = round(times[-1], 3) if times else 0.0
     loop = bool(clip["m_MuscleClip"].get("m_LoopTime"))
-    animation = dict(name=clip.get("m_Name", ""), channels=channels) if channels else None
+    animation = (dict(name=clip.get("m_Name", ""), channels=channels, extras=dict(seconds=seconds, loop=loop))
+                 if channels else None)
     row = dict(name=clip.get("m_Name", ""), seconds=seconds, fps=clip.get("m_SampleRate"), loop=loop,
                channels=len(channels), moving=moving, unbound=unbound, other=sampled["other"],
                quaternionDeviation=round(sampled["maxQuaternionDeviation"], 6))
@@ -443,13 +466,23 @@ def export_bundles(sources, output, *, skeleton=None, fps=None, mesh_provider=No
             rig_nodes = build_skeleton(name, rig)
             meshes, materials, mesh_rows, unresolved_rows = ([], [], [], [])
             if mesh_provider is not None:
-                meshes, materials, mesh_rows, unresolved_rows = mesh_provider(name, rig_nodes["index"])
+                try:
+                    meshes, materials, mesh_rows, unresolved_rows = mesh_provider(name, rig_nodes["index"])
+                except Exception as error:  # noqa: BLE001 - the animation is exported without its meshes
+                    unresolved_rows = [dict(source=name, reason="%s: %s" % (type(error).__name__, error))]
             clip_animations, rows = build_animations(clips, rig_nodes["index"], rig_nodes["rest"], fps=fps)
-            character = dict(name=name, nodes=rig_nodes["nodes"], roots=rig_nodes["roots"],
-                             meshes=meshes, materials=materials, animations=clip_animations)
             target = output / (_safe(name) + ".glb")
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(build_glb(character))
+            try:
+                data = _Document(name, rig_nodes, clip_animations, meshes, materials).glb()
+            except Exception as error:  # noqa: BLE001 - a mesh the writer refuses must not cost the animation
+                if not meshes:
+                    raise
+                data = _Document(name, rig_nodes, clip_animations).glb()
+                mesh_rows = [dict(row, attached=False) for row in mesh_rows]
+                unresolved_rows = [*unresolved_rows, dict(
+                    source=name, reason="meshes left off: %s: %s" % (type(error).__name__, error))]
+            target.write_bytes(data)
         except Exception as error:  # noqa: BLE001 - a bad package is a reported outcome, not a crash
             failures.append(dict(source=name, name=None, reason="%s: %s" % (type(error).__name__, error)))
             continue

@@ -10,6 +10,7 @@ import struct
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from jsonschema import Draft202012Validator
 
@@ -135,14 +136,14 @@ class DocumentTests(unittest.TestCase):
     def test_translation_and_rotation_are_converted_to_gltf(self):
         c = clip("mov", [transform_binding(100, 1)], dense_count=3, dense=[0, 0, 0, 2, 3, 4], dense_rate=1, stop=1.0)
         document, rows = anim.build_document("rig", SKELETON, [c])
-        gltf, binary = glb_parts(anim.build_glb(document))
+        gltf, binary = glb_parts(document.glb())
         sampler = gltf["animations"][0]["samplers"][0]
         self.assertEqual(accessor(gltf, binary, sampler["output"])[-1], (-2.0, 3.0, 4.0))  # X negated
 
         q = [0, 0, math.sin(math.pi / 4), math.cos(math.pi / 4)]
         c = clip("rot", [transform_binding(100, 2)], dense_count=4, dense=[0, 0, 0, 1, *q], dense_rate=1, stop=1.0)
         document, rows = anim.build_document("rig", SKELETON, [c])
-        gltf, binary = glb_parts(anim.build_glb(document))
+        gltf, binary = glb_parts(document.glb())
         out = accessor(gltf, binary, gltf["animations"][0]["samplers"][0]["output"])[-1]
         self.assertAlmostEqual(out[2], -math.sin(math.pi / 4), places=5)  # y,z negated
         self.assertAlmostEqual(out[3], math.cos(math.pi / 4), places=5)
@@ -152,7 +153,7 @@ class DocumentTests(unittest.TestCase):
         self.assertEqual(anim.build_document("rig", SKELETON, [rest])[1][0]["channels"], 0)
         still = clip("still", [transform_binding(100, 1)], constant=[5.0, 0.0, 0.0], stop=0.0)
         document, rows = anim.build_document("rig", SKELETON, [still])
-        gltf, binary = glb_parts(anim.build_glb(document))
+        gltf, binary = glb_parts(document.glb())
         sampler = gltf["animations"][0]["samplers"][0]
         self.assertEqual(accessor(gltf, binary, sampler["input"]), [(0.0,)])
         self.assertEqual(accessor(gltf, binary, sampler["output"]), [(-5.0, 0.0, 0.0)])
@@ -164,15 +165,23 @@ class DocumentTests(unittest.TestCase):
         self.assertEqual((rows[0]["unbound"], rows[0]["channels"]), (1, 0))
 
     def test_node_hierarchy_and_glb_header(self):
-        gltf, _ = glb_parts(anim.build_glb(anim.build_document("rig", SKELETON, [])[0]))
+        gltf, _ = glb_parts(anim.build_document("rig", SKELETON, [])[0].glb())
         self.assertEqual(len(gltf["nodes"]), 3)  # a root plus the two bones
         root = gltf["scenes"][0]["nodes"][0]
         self.assertEqual(len(gltf["nodes"][root]["children"]), 1)
 
+    def test_bone_paths_and_clip_length_are_kept_as_extras(self):
+        c = clip("mov", [transform_binding(100, 1)], dense_count=3, dense=[0, 0, 0, 2, 3, 4], stop=1.0, loop=1)
+        data = anim.build_document("rig", SKELETON, [c])[0].glb()
+        gltf, _ = glb_parts(data)
+        self.assertEqual([node.get("extras") for node in gltf["nodes"]], [None, {"path": ""}, {"path": "root/child"}])
+        self.assertEqual(gltf["animations"][0]["extras"], {"seconds": 1.0, "loop": True})
+        self.assertEqual(struct.unpack_from("<I", data, 8)[0], len(data))
+
     def test_large_displacement_is_preserved_not_clamped(self):
         c = clip("far", [transform_binding(100, 1)], constant=[500.0, 0.0, 0.0], stop=0.0)
         document = anim.build_document("rig", SKELETON, [c])[0]
-        gltf, binary = glb_parts(anim.build_glb(document))
+        gltf, binary = glb_parts(document.glb())
         self.assertEqual(accessor(gltf, binary, gltf["animations"][0]["samplers"][0]["output"])[0], (-500.0, 0.0, 0.0))
 
 
@@ -301,6 +310,23 @@ class MeshAttachmentTests(unittest.TestCase):
             self.assertEqual(report["counts"]["meshesAttached"], 0)
             self.assertFalse(report["meshes"][0]["attached"])
 
+    def test_a_mesh_step_that_raises_costs_neither_the_animation_nor_the_report(self):
+        def broken(name, index):
+            raise KeyError("mesh")
+
+        def refused(name, index):  # an entry the glTF writer cannot serialise
+            entries, materials, rows, _ = self._provider([0, 100])(name, index)
+            return [dict(entries[0], joints=[("x",) * 4] * 3)], materials, rows, []
+        for provider in (broken, refused):
+            with self.subTest(provider.__name__), tempfile.TemporaryDirectory() as tmp:
+                report = anim.export_bundles([self._own()], Path(tmp), mesh_provider=provider)
+                gltf, _ = glb_parts((Path(tmp) / "hero.ab.glb").read_bytes())
+                self.assertEqual(len(gltf["animations"]), 1)
+                self.assertNotIn("meshes", gltf)
+                self.assertEqual((report["counts"]["clipsExported"], report["counts"]["meshesAttached"]), (1, 0))
+                self.assertEqual((report["status"], len(report["unresolvedMeshes"]), report["failures"]), ("partial", 1, []))
+                Draft202012Validator(REPORT_DOCUMENT).validate(report)
+
     def test_unresolved_mesh_makes_the_status_partial(self):
         def provider(name, index):
             return [], [], [], [dict(source=name, reason="KeyError: external mesh not loaded")]
@@ -311,10 +337,30 @@ class MeshAttachmentTests(unittest.TestCase):
             Draft202012Validator(REPORT_DOCUMENT).validate(report)
 
 
-class SkippedFileTests(unittest.TestCase):
-    """The command must list, not silently drop, a bundle-extension file it cannot read."""
+FIXTURES = Path(__file__).resolve().parents[2] / "fixtures"
+PREFIX = bytes(range(1, 41))
 
-    def test_unreadable_bundle_files_are_reported_and_counted(self):
+
+def animated_bundle():
+    """A self-made UnityFS bundle whose clip moves root/child: the committed fixture, its clip refilled in memory."""
+    from grea.recovery.unity.unity_source_formats import load
+
+    env = load((FIXTURES / "unity-content/unity-6000.6.bundle").read_bytes())
+    made = next(obj for obj in env.objects if obj.type.name == "AnimationClip")
+    tree = made.read_typetree()
+    tree["m_Name"] = "walk"
+    tree["m_ClipBindingConstant"]["genericBindings"] = [dict(
+        transform_binding(100, 1), script={"m_FileID": 0, "m_PathID": 0}, customType=0, isPPtrCurve=0, isIntCurve=0,
+        isSerializeReferenceCurve=0, metaData=0)]
+    tree["m_MuscleClip"]["m_Clip"]["data"]["m_ConstantClip"]["data"] = [2.0, 0.0, 0.0]
+    made.save_typetree(tree)
+    return env.file.save()
+
+
+class SourceFileTests(unittest.TestCase):
+    """Every input file is exported, counted or listed with the real reason."""
+
+    def export(self, files, skeleton=None):
         import argparse
 
         from grea.features.source import unity_animation_export as cmd
@@ -322,25 +368,69 @@ class SkippedFileTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             src = Path(tmp) / "src"
             src.mkdir()
-            (src / "junk.ab").write_bytes(b"this is not a bundle at all")
-            # UnityFS signature after a short prefix -- a Tuanjie .ab that still needs normalising.
-            (src / "prefixed.ab").write_bytes(b"\x07\x11\x02\x03UnityFS\x00" + b"\x00" * 64)
-            (src / "notes.txt").write_bytes(b"not a bundle, and not a bundle extension")
+            for name, data in files.items():
+                (src / name).write_bytes(data)
+            rig, read = None, cmd._read_source
+            if skeleton:  # no self-made bundle holds an Avatar, so only the rig is handed over as a type tree
+                rig = Path(tmp) / "rig.ab"
+                rig.write_bytes(b"rig")
             out = Path(tmp) / "out"
-            args = argparse.Namespace(source=str(src), output=str(out), skeleton=None, fps=None)
-
-            result, code = cmd._export(args)
+            args = argparse.Namespace(source=str(src), output=str(out), skeleton=rig and str(rig), fps=None)
+            with mock.patch.object(cmd, "_read_source", lambda path: skeleton if Path(path).name == "rig.ab" else read(path)):
+                _, code = cmd._export(args)
             report = json.loads((out / "unity-animation.json").read_text())
-            skipped = {row["source"]: row["reason"] for row in report["skippedFiles"]}
-
-            self.assertIn("junk.ab", skipped)
-            self.assertIn("prefixed.ab", skipped)
-            self.assertNotIn("notes.txt", skipped)                       # not a bundle extension -> silent
-            self.assertIn("normalize-tuanjie", skipped["prefixed.ab"])    # prefix hint
-            self.assertNotIn("normalize-tuanjie", skipped["junk.ab"])     # not prefixed -> no hint
-            self.assertEqual(report["counts"]["skipped"], 2)
-            self.assertEqual((report["status"], code), ("partial", 1))
             Draft202012Validator(REPORT_DOCUMENT).validate(report)
+            counts = report["counts"]
+            self.assertEqual(counts["inputFiles"], len(files))
+            self.assertEqual(counts["inputFiles"], sum(counts[key] for key in (
+                "bundles", "withoutAnimation", "unreadable", "skipped", "notBundles")))
+            self.assertNotIn("normalize-tuanjie", json.dumps(report))
+            return report, code, {str(p.relative_to(out)): p.read_bytes() for p in out.rglob("*.glb")}
+
+    def test_a_file_that_is_no_bundle_is_listed_by_its_extension(self):
+        report, code, _ = self.export({"junk.ab": b"this is not a bundle at all", "notes.txt": b"not a bundle either"})
+        self.assertEqual(report["skippedFiles"], [{"source": "junk.ab", "reason": "not a readable UnityFS bundle"}])
+        self.assertEqual((report["counts"]["notBundles"], report["status"], code), (1, "partial", 1))
+
+    def test_a_bundle_without_animation_is_counted_with_or_without_a_prefix(self):
+        bundle = (FIXTURES / "unity-6000.6/fixture.bundle").read_bytes()
+        report, code, _ = self.export({"bare.ab": bundle, "prefixed.ab": PREFIX + bundle})
+        self.assertEqual((report["skippedFiles"], report["failures"]), ([], []))
+        self.assertEqual((report["counts"]["withoutAnimation"], report["status"], code), (2, "ok", 0))
+
+    def test_a_prefixed_bundle_with_animation_exports_directly(self):
+        bundle = animated_bundle()
+        report, code, files = self.export({"bare.ab": bundle, "prefixed.ab": PREFIX + bundle}, [("Avatar", RIG)])
+        self.assertEqual((report["status"], code, report["counts"]["clipsExported"]), ("ok", 0, 2))
+        self.assertEqual(set(files), {"bare.ab.glb", "prefixed.ab.glb"})
+        for data in files.values():
+            document, _ = glb_parts(data)
+            self.assertEqual([len(a["channels"]) for a in document["animations"]], [1])
+
+    def test_a_cut_or_padded_bundle_names_the_size_mismatch(self):
+        bundle = (FIXTURES / "unity-6000.6/fixture.bundle").read_bytes()
+        report, code, _ = self.export({"cut.ab": PREFIX + bundle[:-5], "padded.ab": PREFIX + bundle + b"tail",
+                                       "bare-cut.ab": bundle[:-5]})
+        reasons = {row["source"]: row["reason"] for row in report["skippedFiles"]}
+        self.assertEqual(set(reasons), {"cut.ab", "padded.ab", "bare-cut.ab"})
+        for reason in reasons.values():
+            self.assertIn("recorded size does not match the file", reason)
+        self.assertEqual((report["status"], code), ("partial", 1))
+
+    def test_a_bundle_with_damaged_content_is_a_failure_not_an_empty_one(self):
+        bundle = bytearray((FIXTURES / "unity-6000.6/fixture.bundle").read_bytes())
+        middle = len(bundle) // 2
+        bundle[middle:middle + 64] = b"\xff" * 64  # the recorded size still matches
+        report, code, _ = self.export({"damaged.ab": bytes(bundle), "prefixed.ab": PREFIX + bytes(bundle)})
+        self.assertEqual([row["source"] for row in report["failures"]], ["damaged.ab", "prefixed.ab"])
+        self.assertEqual((report["counts"]["withoutAnimation"], report["status"], code), (0, "partial", 1))
+
+    def test_a_read_error_in_a_valid_prefixed_bundle_is_a_failure(self):
+        bundle = bytearray((FIXTURES / "unity-6000.6/fixture.bundle").read_bytes())
+        bundle[8:12] = (99).to_bytes(4, "big")  # a UnityFS format the reader refuses; the size still matches
+        report, code, _ = self.export({"new.ab": PREFIX + bytes(bundle)})
+        self.assertEqual([row["source"] for row in report["failures"]], ["new.ab"])
+        self.assertEqual((report["skippedFiles"], report["status"], code), ([], "partial", 1))
 
 
 if __name__ == "__main__":

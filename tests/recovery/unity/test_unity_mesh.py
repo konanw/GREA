@@ -5,8 +5,12 @@ coordinate and skin conversions here were pinned against reference exports, so t
 asserted below are the reference's own.
 """
 import unittest
+import unittest.mock
 
 import grea.recovery.unity.unity_mesh as mesh
+from grea.recovery.unity.unity_source_formats import load
+
+from .unity_bundle_samples import bundle, packed, skinned_mesh
 
 
 def identity():
@@ -56,8 +60,8 @@ class SkinJointTests(unittest.TestCase):
 
 
 class SanitizeTests(unittest.TestCase):
-    def test_clamps_junk_weight_normalizes_and_zeroes_its_joint(self):
-        joints, weights = mesh.sanitize_skin((2, 0, 3, 4), (0.7419, 0.0968, 0.0645, -27))
+    def test_a_damaged_negative_weight_is_dropped_with_its_joint(self):
+        joints, weights = mesh.sanitize_skin((2, 0, 3, 4), (0.75, 0.125, 0.125, -0.5))
         self.assertEqual(joints[3], 0)                       # unused slot -> joint 0
         self.assertTrue(all(w >= 0 for w in weights))
         self.assertAlmostEqual(sum(weights), 1.0, places=6)
@@ -67,6 +71,56 @@ class SanitizeTests(unittest.TestCase):
         self.assertEqual(joints, (1, 2, 0, 0))
         self.assertAlmostEqual(weights[0], 0.5)
         self.assertAlmostEqual(sum(weights), 1.0, places=6)
+
+    def test_fewer_than_four_bones_per_vertex_are_filled_up(self):
+        self.assertEqual(mesh.sanitize_skin((3, 4), (0.75, 0.25)), ((3, 4, 0, 0), (0.75, 0.25, 0.0, 0.0)))
+        self.assertEqual(mesh.sanitize_skin((3,), None), ((3, 0, 0, 0), (1.0, 0.0, 0.0, 0.0)))
+
+
+class CompressedSkinTests(unittest.TestCase):
+    """Self-made meshes read through the real decoder: weights are 31sts, and a fourth one is left to be worked out."""
+
+    # (stored weights, bones) of one vertex; three weights below 31 are followed by one more bone.
+    STORED = [((15, 9, 3), (4, 3, 2, 1)), ((1, 0, 0), (1, 2, 3, 4)), ((0, 0, 0), (1, 2, 3, 4)),
+              ((31,), (3,)), ((20, 11), (2, 4)), ((10, 11, 10), (1, 2, 3))]
+
+    def decode(self, tree):
+        data = bundle("cab-mesh", [("Mesh", 5, tree)])
+        return mesh.decode_mesh(next(reader for reader in load(data).objects if reader.type.name == "Mesh").read())
+
+    def test_the_fourth_weight_is_what_is_missing_to_one_and_keeps_its_bone(self):
+        weights = [value for stored, _ in self.STORED for value in stored]
+        bones = [value for _, used in self.STORED for value in used]
+        points = [value for i in range(len(self.STORED)) for value in (i, i % 2, 0)]
+        tree = dict(skinned_mesh("body", [0, 1, 2, 3, 4], vertices=()), m_CompressedMesh={
+            "m_Vertices": dict(packed(points, 4), m_Start=0.0, m_Range=15.0),  # a compressed mesh packs its positions too
+            "m_Weights": packed(weights, 5), "m_BoneIndices": packed(bones, 3)})
+        decoded = self.decode(tree)
+        self.assertEqual(decoded["vertex_count"], len(self.STORED))
+        for (stored, used), found, joints in zip(self.STORED, decoded["bone_weights"], decoded["bone_indices"], strict=True):
+            with self.subTest(stored=stored):
+                expected = [value / 31 for value in stored]
+                if len(used) == 4:
+                    expected.append((31 - sum(stored)) / 31)
+                expected += [0.0] * (4 - len(expected))
+                for one, other in zip(found, expected, strict=True):
+                    self.assertAlmostEqual(one, other, places=12)
+                self.assertAlmostEqual(sum(found), 1.0, places=12)
+                self.assertEqual(tuple(joints), (*used, *[0] * (4 - len(used))))
+                exported_joints, exported = mesh.sanitize_skin(joints, found)
+                self.assertAlmostEqual(exported[3], expected[3], places=12)
+                self.assertEqual(exported_joints[3], used[3] if len(used) == 4 else 0)
+
+    def test_an_uncompressed_mesh_keeps_its_weights(self):
+        for given in ((0.5, 0.25, 0.125, 0.125), (0.5, 0.25, 0.125, 0.0), (1.0, 0.0, 0.0, 0.0), (0.0, 0.0, 0.0, 1.0)):
+            with self.subTest(given=given), unittest.mock.patch.object(mesh, "restore_fourth_weights") as restore:
+                decoded = self.decode(skinned_mesh("body", [0, 1], weights=given))
+                self.assertEqual(decoded["bone_weights"], [given] * 3)
+                restore.assert_not_called()
+
+    def test_a_reader_that_has_the_sum_right_is_left_alone(self):
+        right = [(15 / 31, 9 / 31, 3 / 31, 4 / 31), (1 / 31, 0.0, 0.0, 30 / 31), (1.0, 0.0, 0.0, 0.0)]
+        self.assertEqual(mesh.restore_fourth_weights(right), right)
 
 
 class MeshEntryTests(unittest.TestCase):
@@ -117,6 +171,12 @@ class MeshEntryTests(unittest.TestCase):
         entry = mesh.mesh_entry("m", decoded, [identity(), identity()], [1, 2], {1: 0, 2: 1})
         self.assertNotIn("normals", entry)
         self.assertNotIn("uvs", entry)
+
+    def test_contradicting_skin_data_is_refused(self):
+        for change, poses in ((dict(bone_indices=[(9, 0, 0, 0)] * 3), 2), (dict(bone_indices=[(0, 0, 0, 0)]), 2),
+                              (dict(submeshes=[[(0, 1, 3)]]), 2), ({}, 1)):
+            with self.subTest(change=change, poses=poses), self.assertRaises(ValueError):
+                mesh.mesh_entry("m", dict(self._decoded(), **change), [identity()] * poses, [100, 200], {100: 0, 200: 1})
 
     def test_empty_mesh_is_none(self):
         decoded = self._decoded()

@@ -23,6 +23,20 @@ def strip_version(path):
     return _VERSION_SUFFIX.sub("", path)
 
 
+def ref_key(ref):
+    """A node reference as a key in an id scope.
+
+    A reference may be a plain id, or a list of ids naming the path down through
+    nested prefabs (``["outerId", "innerId"]``). Nested-prefab ids are re-keyed into
+    the outer scope as ``"outerId/innerId"`` (see :func:`_build_instance`), so a list
+    reference is joined with ``"/"`` to match; a plain id passes through unchanged.
+    Shared by ``_$override``/``_$parent`` patching and a renderer's ``_bones[]._$ref``.
+    """
+    if isinstance(ref, list):
+        return "/".join(ref)
+    return ref
+
+
 def _vector(data, keys, defaults):
     data = data or {}
     return [float(default if data.get(key) is None else data[key]) for key, default in zip(keys, defaults)]
@@ -41,6 +55,8 @@ class Node:
         self.components = []
         self.children = []
         self.lost = False
+        self.lost_ref = None       # the _$prefab reference that could not be instantiated
+        self.lost_reason = None
         self.apply(data)
 
     def apply(self, data):
@@ -93,12 +109,18 @@ class Context:
 
 
 def build(data, base, ids, ctx, depth=0):
-    """Build the node tree rooted at ``data``, recording ids in ``ids``."""
+    """Build the node tree rooted at ``data``, recording ids in ``ids``.
+
+    ``ids`` is the id scope of the prefab currently being built: every node in it,
+    and every component, carries this same scope, so a component's ``_$ref`` ids
+    (for example a renderer's ``_bones``) resolve against the prefab they are defined
+    in rather than against an outer document that renamed the ids.
+    """
     if "_$prefab" in data:
         return _build_instance(data, base, ids, ctx, depth)
     node = Node(data, base)
     ids[data.get("_$id")] = node
-    node.components = [(component, base, {}) for component in data.get("_$comp") or []]
+    node.components = [(component, base, ids) for component in data.get("_$comp") or []]
     node.children = [build(child, base, ids, ctx, depth) for child in data.get("_$child") or []]
     return node
 
@@ -108,6 +130,8 @@ def _build_instance(data, base, ids, ctx, depth):
     if not reference or depth > _MAX_PREFAB_DEPTH:
         node = Node(data, base)
         node.lost = True
+        node.lost_ref = data["_$prefab"]
+        node.lost_reason = "nesting too deep" if reference else "prefab not found"
         ids[data.get("_$id")] = node
         return node
     inner = {}
@@ -116,30 +140,31 @@ def _build_instance(data, base, ids, ctx, depth):
     ids[data.get("_$id")] = node
     for key, value in inner.items():
         ids[f"{data.get('_$id')}/{key}"] = value
+    # Overrides and extra children are declared by the OUTER document, so they
+    # resolve in the outer ``ids`` scope; the inner prefab keeps its ``inner`` scope.
     for child in data.get("_$child") or []:
-        key = child.get("_$override") or child.get("_$parent")
-        key = "/".join(key) if isinstance(key, list) else key
+        key = ref_key(child.get("_$override") or child.get("_$parent"))
         target = inner.get(key) if key else None
         if "_$override" in child:
             if target:
                 target.apply(child)
-                _patch(target, child, base)
+                _patch(target, child, base, ids)
         else:
             (target or node).children.append(build(child, base, ids, ctx, depth))
-    _patch(node, data, base)
+    _patch(node, data, base, ids)
     return node
 
 
-def _patch(node, data, base):
+def _patch(node, data, base, scope):
     for component in data.get("_$comp") or []:
         override = component.get("_$override")
         if not override:
-            node.components.append((component, base, {}))
+            node.components.append((component, base, scope))
             continue
-        for index, (existing, existing_base, scope) in enumerate(node.components):
+        for index, (existing, existing_base, existing_scope) in enumerate(node.components):
             if existing.get("_$type") == override:
                 merged = {**existing, **{k: v for k, v in component.items() if k != "_$override"}}
-                node.components[index] = (merged, base if "sharedMaterials" in component else existing_base, scope)
+                node.components[index] = (merged, base if "sharedMaterials" in component else existing_base, existing_scope)
                 break
 
 

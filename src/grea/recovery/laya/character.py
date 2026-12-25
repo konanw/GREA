@@ -90,7 +90,7 @@ def resolve(prefab_relpath, ctx, *, load_bytes, texture_uri, default_fps=30):
             "children": [index_of[id(child)] for child in node.children],
         })
 
-    bone_index = {key: index_of[id(value)] for key, value in ids.items() if id(value) in index_of}
+    root_index = index_of[id(root)]
     materials, material_index = [], {}
     meshes, animations = [], []
     baked_renderers = {}  # renderer node index -> {"ktx", "joints", "bind", "boneCount"}
@@ -98,19 +98,52 @@ def resolve(prefab_relpath, ctx, *, load_bytes, texture_uri, default_fps=30):
     summary = {"nodes": len(order), "meshes": 0, "skinned": 0, "baked": 0,
                "clipsReferenced": 0, "clips": 0, "clipsWithoutChannels": 0,
                "clipsMissing": 0, "clipsFailed": 0, "bakedInvalidFrames": 0,
-               "textures": 0, "missing": [], "clipIssues": []}
+               "textures": 0, "effectMeshesSkipped": 0, "hiddenMeshesSkipped": 0,
+               "primitivesWithoutTexture": 0,
+               "missing": [], "clipIssues": [], "skinsDropped": [], "jointFallbacks": []}
 
+    # A node is visible only if it and every ancestor is active. Hidden meshes (swapped
+    # equipment, spare effects) must not be drawn when the character has a visible body;
+    # but a body that is hidden by default and shown by code is kept when nothing else is.
+    visible = {}
+    stack = [(root, True)]
+    while stack:
+        current, parent_visible = stack.pop()
+        is_visible = parent_visible and bool(current.active)
+        visible[id(current)] = is_visible
+        for child in current.children:
+            stack.append((child, is_visible))
+
+    for node in order:  # a nested prefab that could not be instantiated is not silent
+        if node.lost:
+            summary["missing"].append({"what": "prefab", "ref": node.lost_ref, "error": node.lost_reason})
+
+    pending = []
     for node in order:
         mesh_ref = renderer = None
-        for component, base, _scope in node.components:
+        for component, base, scope in node.components:
             kind = _component_type(component)
             if kind == _MESH_FILTER:
                 mesh_ref = (component.get("sharedMesh"), base)
             elif any(tag in kind for tag in _RENDERERS):
-                renderer = (component, base, kind)
+                renderer = (component, base, kind, scope)
         if mesh_ref and renderer:
-            _bind_mesh(node, index_of, nodes, mesh_ref, renderer, ctx, bone_index, meshes,
-                       materials, material_index, baked_renderers, summary, load_bytes, texture_uri)
+            hidden = (not visible[id(node)]) or (not renderer[0].get("enabled", True))
+            _bind_mesh(node, index_of, nodes, mesh_ref, renderer, ctx, root_index,
+                       pending, baked_renderers, summary, load_bytes, texture_uri, hidden)
+
+    # An all-effect glow plane or a hidden mesh (swapped gear, spare effect) is dropped
+    # only while a visible ordinary mesh remains; with none, that mesh is the body, so it
+    # is kept with its texture — including a body that is hidden by default and shown by code.
+    visible_ordinary = any(not (item["effect_only"] or item["hidden"]) for item in pending)
+    for item in pending:
+        if visible_ordinary and (item["effect_only"] or item["hidden"]):
+            if item["effect_only"]:
+                summary["effectMeshesSkipped"] += 1
+            else:
+                summary["hiddenMeshesSkipped"] += 1
+            continue
+        _emit_mesh(item, meshes, materials, material_index, summary)
 
     for node in order:
         for component, base, _scope in node.components:
@@ -118,6 +151,15 @@ def resolve(prefab_relpath, ctx, *, load_bytes, texture_uri, default_fps=30):
                 for state_name, clip_source, _uuid, _loop in prefab.clips(component, base, ctx):
                     _bind_clip(node, state_name, clip_source, ctx, index_of, nodes,
                                baked_renderers, posed, animations, summary, load_bytes, default_fps)
+
+    # Several Animators can each name an "idle"; a player plays one, so the body and
+    # its weapon drift apart. Merge same-named clips; a real per-channel clash is kept
+    # apart and reported instead of silently overwritten.
+    merged, conflicts = _merge_animations(animations)
+    animations[:] = merged
+    for name in conflicts:
+        summary["clipIssues"].append(
+            {"state": name, "source": None, "why": "duplicate animation kept separate (channel conflict)"})
 
     base_name = posixpath.splitext(prefab.strip_version(prefab_relpath).rsplit("/", 1)[-1])[0]
     character = {
@@ -131,8 +173,15 @@ def resolve(prefab_relpath, ctx, *, load_bytes, texture_uri, default_fps=30):
     return character, summary
 
 
-def _materials_of(renderer_component, base, ctx, materials, material_index, summary, texture_uri):
-    specs = []
+def _materials_of(renderer_component, base, ctx, texture_uri):
+    """Per submesh: its bound material ``(name, uri, alpha)`` or None, and whether
+    every resolved material is an additive effect (so the whole mesh is a glow plane).
+
+    Effect materials are bound here like any other, not dropped: a mesh that mixes an
+    effect submesh with ordinary ones must keep the effect submesh's own material, and
+    a body made entirely of effect materials must keep its texture.
+    """
+    specs, resolved = [], []
     for ref in renderer_component.get("sharedMaterials") or []:
         path = _ref_path(ref)
         source = ctx.resolve(base, path) if path else None
@@ -140,24 +189,25 @@ def _materials_of(renderer_component, base, ctx, materials, material_index, summ
             specs.append(None)
             continue
         info = ctx.material(source)
-        if info["effect"]:  # additive glow planes are excluded from the character
-            specs.append(None)
-            continue
+        resolved.append(info)
         uri = texture_uri(info["textureSource"]) if info["textureSource"] else None
-        if uri:
-            summary["textures"] += 1
-        spec = (info["name"], uri, info["alpha"])
-        if spec not in material_index:
-            material_index[spec] = len(materials)
-            materials.append(spec)
-        specs.append(material_index[spec])
-    return specs
+        specs.append((info["name"], uri, info["alpha"]))
+    effect_only = bool(resolved) and all(info["effect"] for info in resolved)
+    return specs, effect_only
 
 
-def _bind_mesh(node, index_of, nodes, mesh_ref, renderer, ctx, bone_index, meshes,
-               materials, material_index, baked_renderers, summary, load_bytes, texture_uri):
+def _segment_blocks(mesh):
+    """Per submesh, its list of ``(start, length)`` draw segments (bone-split pieces)."""
+    blocks = mesh.get("submeshes") or []
+    if not blocks:
+        return [[(0, len(mesh["indices"]))]]
+    return [[(start, length) for (start, length, _bone_map) in block] for block in blocks]
+
+
+def _bind_mesh(node, index_of, nodes, mesh_ref, renderer, ctx, root_index,
+               pending, baked_renderers, summary, load_bytes, texture_uri, hidden=False):
     ref, mesh_base = mesh_ref
-    component, renderer_base, kind = renderer
+    component, renderer_base, kind, scope = renderer
     path = _ref_path(ref)
     source = ctx.resolve(mesh_base, path) if path else None
     if not source:
@@ -169,16 +219,17 @@ def _bind_mesh(node, index_of, nodes, mesh_ref, renderer, ctx, bone_index, meshe
         summary["missing"].append({"what": "mesh", "ref": source, "error": str(error)})
         return
 
-    specs = _materials_of(component, renderer_base, ctx, materials, material_index, summary, texture_uri)
+    specs, effect_only = _materials_of(component, renderer_base, ctx, texture_uri)
     entry = {
         "name": mesh["name"],
         "positions": mesh["positions"],
         "normals": mesh["normals"],
         "uvs": mesh["uvs"],
         "indices": mesh["indices"],
-        "primitives": _primitives(mesh, specs),
     }
-    summary["meshes"] += 1
+    record = {"entry": entry, "blocks": _segment_blocks(mesh), "specs": specs,
+              "effect_only": effect_only, "hidden": hidden, "skinned": False, "baked": False,
+              "jointFallback": None, "skinDropped": None}
 
     has_weights = bool(mesh["attributes"].get("BLENDINDICES")) and bool(mesh["bind"])
     texture_ref = _ref_path(component.get("simpleAnimatorTexture"))
@@ -203,43 +254,127 @@ def _bind_mesh(node, index_of, nodes, mesh_ref, renderer, ctx, bone_index, meshe
         joint_values, weights = global_joints(mesh, baked=True)
         entry.update({"joints": joint_values, "weights": weights,
                       "skinJoints": joints, "inverseBind": mesh["bind"]})
-        summary["skinned"] += 1
-        summary["baked"] += 1
+        record["skinned"] = True
+        record["baked"] = True
         if ktx_bytes is not None:
             baked_renderers[node_index] = {"ktx": ktx_bytes, "joints": joints,
                                            "bind": mesh["bind"], "boneCount": len(joints)}
     else:
-        joints = _joint_nodes(component, bone_index)
-        skinnable = "Skinned" in kind and has_weights and joints and len(joints) == len(mesh["bind"])
+        joints, fallbacks = _joint_nodes(component, scope, index_of, root_index)
+        bone_count_ok = len(joints) == len(mesh["bind"])
+        skinnable = "Skinned" in kind and has_weights and joints and bone_count_ok
         if skinnable:
             joint_values, weights = global_joints(mesh, baked=False)
             entry.update({"joints": joint_values, "weights": weights,
                           "skinJoints": joints, "inverseBind": mesh["bind"]})
-            summary["skinned"] += 1
-    meshes.append(entry)
+            record["skinned"] = True
+            if fallbacks:  # some bones did not resolve and were pinned to the root
+                record["jointFallback"] = {"mesh": mesh["name"], "prefab": renderer_base, "count": fallbacks}
+        elif has_weights:  # had bone data but no usable skin: say so, don't drop it silently
+            if "Skinned" not in kind:
+                why = f"{kind} carries bone data but is not a skinned renderer"
+            elif not joints:
+                why = "renderer has no _bones"
+            else:
+                why = f"{len(joints)} bones do not match {len(mesh['bind'])} bind matrices"
+            record["skinDropped"] = {"mesh": mesh["name"], "prefab": renderer_base, "why": why}
+    pending.append(record)
 
 
-def _primitives(mesh, specs):
-    segments = [segment for block in mesh.get("submeshes", []) for segment in block]
-    if not segments or not specs:
-        return [(0, len(mesh["indices"]), specs[0] if specs else None)]
+def _emit_mesh(record, meshes, materials, material_index, summary):
+    """Intern a kept mesh's per-submesh materials and lay out its primitives.
+
+    Every draw segment of one submesh shares that submesh's material, so bone-split
+    pieces no longer slide onto the next material. A submesh with no material, or one
+    whose material carries no texture, counts toward ``primitivesWithoutTexture``.
+    """
+    specs = record["specs"]
     primitives = []
-    for position, (start, length, _bone_map) in enumerate(segments):
-        material = specs[position] if position < len(specs) else specs[-1]
-        primitives.append((start, length, material))
-    return primitives
+    for submesh_index, segments in enumerate(record["blocks"]):
+        if submesh_index < len(specs):
+            spec = specs[submesh_index]
+        else:
+            spec = specs[-1] if specs else None
+        if spec is None:
+            material_id = None
+        else:
+            if spec not in material_index:
+                material_index[spec] = len(materials)
+                materials.append(spec)
+            material_id = material_index[spec]
+            if spec[1]:
+                summary["textures"] += 1
+        untextured = material_id is None or materials[material_id][1] is None
+        for start, length in segments:
+            primitives.append((start, length, material_id))
+            if untextured:
+                summary["primitivesWithoutTexture"] += 1
+    record["entry"]["primitives"] = primitives
+    meshes.append(record["entry"])
+    summary["meshes"] += 1
+    if record["skinned"]:
+        summary["skinned"] += 1
+    if record["baked"]:
+        summary["baked"] += 1
+    if record["jointFallback"]:
+        summary["jointFallbacks"].append(record["jointFallback"])
+    if record["skinDropped"]:
+        summary["skinsDropped"].append(record["skinDropped"])
 
 
-def _joint_nodes(renderer_component, bone_index):
-    """Translate a renderer's ``_bones[]._$ref`` ids into glTF node indices."""
-    joints = []
+def _merge_animations(animations):
+    """Merge clips that share a name into one, de-duplicating identical channels.
+
+    Two clips with a channel on the same ``(node, path)`` but different keys genuinely
+    conflict (one would silently overwrite the other), so those clips are kept separate
+    and the name is returned for the report. Returns ``(merged, conflicting_names)``.
+    """
+    groups = {}
+    for clip in animations:
+        groups.setdefault(clip["name"], []).append(clip)
+    merged, conflicts = [], []
+    for name, group in groups.items():
+        if len(group) == 1:
+            merged.append(group[0])
+            continue
+        seen, conflict = {}, False
+        for clip in group:
+            for channel in clip["channels"]:
+                key = (channel["node"], channel["path"])
+                if key in seen and seen[key] != channel:
+                    conflict = True
+                else:
+                    seen[key] = channel
+        if conflict:
+            merged.extend(group)
+            conflicts.append(name)
+        else:
+            merged.append({"name": name, "channels": list(seen.values())})
+    return merged, conflicts
+
+
+def _joint_nodes(renderer_component, scope, index_of, root_index):
+    """Translate a renderer's ``_bones[]._$ref`` ids into glTF node indices.
+
+    ``scope`` is the id map of the prefab the renderer is defined in, so a renderer
+    inside a nested prefab resolves against that prefab's own ids. A bone that is
+    ``null`` or does not resolve is pinned to the root node and counted, so one
+    missing bone degrades that joint instead of dropping the whole skin. Returns
+    ``(joints, fallbacks)``.
+    """
+    joints, fallbacks = [], 0
     for bone in renderer_component.get("_bones") or []:
         ref = bone.get("_$ref") if isinstance(bone, dict) else bone
-        node = bone_index.get(ref)
-        if node is None:
-            return []
-        joints.append(node)
-    return joints
+        # A _$ref may be a list naming the path into a nested prefab; turn it into the
+        # same "outer/inner" scope key the nested ids were re-keyed under.
+        key = prefab.ref_key(ref)
+        target = scope.get(key) if key is not None else None
+        if target is None or id(target) not in index_of:
+            joints.append(root_index)
+            fallbacks += 1
+        else:
+            joints.append(index_of[id(target)])
+    return joints, fallbacks
 
 
 def _follow(node, path, index_of):
