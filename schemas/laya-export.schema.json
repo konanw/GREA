@@ -213,6 +213,8 @@
           "clipsFailed",
           "bakedInvalidFrames",
           "textures",
+          "effectMeshesSkipped",
+          "primitivesWithoutTexture",
           "missing",
           "clipIssues",
           "skinsDropped",
@@ -267,6 +269,14 @@
             "minimum": 0
           },
           "textures": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "effectMeshesSkipped": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "primitivesWithoutTexture": {
             "type": "integer",
             "minimum": 0
           },

@@ -772,6 +772,127 @@ class CharacterExportTests(unittest.TestCase):
             # The unresolved nested prefab is recorded rather than silently skipped.
             self.assertTrue(any(entry["what"] == "prefab" for entry in char["missing"]))
 
+    _EFFECT_MAT = {"version": "LAYAMATERIAL:04", "props": {
+        "type": "Effect", "renderQueue": 3000,
+        "textures": [{"name": "u_AlbedoTexture", "path": "tex.png"}]}}
+    _PLAIN_MAT = {"version": "LAYAMATERIAL:04", "props": {
+        "renderQueue": 2000, "textures": [{"name": "u_AlbedoTexture", "path": "tex.png"}]}}
+
+    def _one_skinned_mesh(self, root):
+        root.mkdir(parents=True)
+        blend_indices = [(0, 1, 0, 0), (1, 0, 0, 0), (0, 0, 0, 0), (1, 0, 0, 0)]
+        blend_weights = [(0.5, 0.5, 0, 0), (1.0, 0, 0, 0), (1.0, 0, 0, 0), (1.0, 0, 0, 0)]
+        (root / "mesh.lm").write_bytes(build_skinned_lm(
+            bones=("Hips", "Spine"), bone_map=[0, 1],
+            blend_indices=blend_indices, blend_weights=blend_weights))
+        (root / "tex.png").write_bytes(PNG)
+
+    def test_effect_only_body_keeps_its_texture(self):
+        # With no ordinary mesh present, an all-effect mesh is the body: keep its texture.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "cache"
+            self._one_skinned_mesh(root)
+            (root / "fx.lmat").write_text(json.dumps(self._EFFECT_MAT))
+            (root / "char.lh").write_text(json.dumps({"version": "LAYAHIERARCHY:12", "data": {
+                "_$id": "root", "name": "Glowbody", "_$child": [
+                    {"_$id": "hips", "name": "Hips", "_$child": [{"_$id": "spine", "name": "Spine"}]},
+                    {"_$id": "meshnode", "name": "Mesh", "_$comp": [
+                        {"_$type": "MeshFilter", "sharedMesh": {"_$uuid": "mesh.lm"}},
+                        {"_$type": "SkinnedMeshRenderer", "sharedMaterials": [{"_$uuid": "fx.lmat"}],
+                         "_bones": [{"_$ref": "hips"}, {"_$ref": "spine"}]}]}]}}))
+            output = Path(tmp) / "out"
+            output.mkdir()
+            document = export(root, output)
+
+            Draft202012Validator(EXPORT_DOCUMENT).validate(document)
+            char = next(c for c in document["characters"] if c["source"] == "char.lh")
+            self.assertEqual(char["meshes"], 1)
+            self.assertEqual(char["effectMeshesSkipped"], 0)
+            self.assertEqual(char["textures"], 1)
+            self.assertEqual(char["primitivesWithoutTexture"], 0)
+            glb = (output / "characters" / char["name"]).read_bytes()
+            json_len = struct.unpack_from("<I", glb, 12)[0]
+            gltf = json.loads(glb[20:20 + json_len])
+            self.assertIsNotNone(gltf["materials"][0]["pbrMetallicRoughness"].get("baseColorTexture"))
+
+    def test_effect_plane_is_skipped_and_counted_beside_an_ordinary_body(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "cache"
+            self._one_skinned_mesh(root)
+            (root / "mat.lmat").write_text(json.dumps(self._PLAIN_MAT))
+            (root / "fx.lmat").write_text(json.dumps(self._EFFECT_MAT))
+            (root / "char.lh").write_text(json.dumps({"version": "LAYAHIERARCHY:12", "data": {
+                "_$id": "root", "name": "BodyPlusGlow", "_$child": [
+                    {"_$id": "hips", "name": "Hips", "_$child": [{"_$id": "spine", "name": "Spine"}]},
+                    {"_$id": "body", "name": "Body", "_$comp": [
+                        {"_$type": "MeshFilter", "sharedMesh": {"_$uuid": "mesh.lm"}},
+                        {"_$type": "SkinnedMeshRenderer", "sharedMaterials": [{"_$uuid": "mat.lmat"}],
+                         "_bones": [{"_$ref": "hips"}, {"_$ref": "spine"}]}]},
+                    {"_$id": "glow", "name": "Glow", "_$comp": [
+                        {"_$type": "MeshFilter", "sharedMesh": {"_$uuid": "mesh.lm"}},
+                        {"_$type": "MeshRenderer", "sharedMaterials": [{"_$uuid": "fx.lmat"}]}]}]}}))
+            output = Path(tmp) / "out"
+            output.mkdir()
+            document = export(root, output)
+
+            Draft202012Validator(EXPORT_DOCUMENT).validate(document)
+            char = next(c for c in document["characters"] if c["source"] == "char.lh")
+            self.assertEqual(char["meshes"], 1)             # only the body survives
+            self.assertEqual(char["effectMeshesSkipped"], 1)  # the glow plane, counted not silent
+            self.assertEqual(char["skinsDropped"], [])      # the skipped plane is not a dropped skin
+            self.assertEqual(char["textures"], 1)
+            self.assertEqual(char["primitivesWithoutTexture"], 0)
+
+    def test_split_submesh_segments_share_one_material(self):
+        # A submesh split for the bone-palette limit must keep one material across its
+        # segments; a second submesh (here an untextured effect) keeps its own material.
+        from grea.recovery.laya.character import _emit_mesh
+        record = {
+            "entry": {"name": "m", "positions": [], "normals": [], "uvs": [],
+                      "indices": list(range(9))},
+            "blocks": [[(0, 3), (3, 3)], [(6, 3)]],  # submesh 0 split into two; submesh 1 single
+            "specs": [("body", "../images/body.png", None), ("fx", None, "BLEND")],
+            "effect_only": False, "skinned": False, "baked": False,
+            "jointFallback": None, "skinDropped": None,
+        }
+        meshes, materials, material_index = [], [], {}
+        summary = {"meshes": 0, "skinned": 0, "baked": 0, "textures": 0,
+                   "primitivesWithoutTexture": 0, "jointFallbacks": [], "skinsDropped": []}
+        _emit_mesh(record, meshes, materials, material_index, summary)
+
+        self.assertEqual([material for _s, _l, material in meshes[0]["primitives"]], [0, 0, 1])
+        self.assertEqual(materials[0][1], "../images/body.png")  # body keeps its texture
+        self.assertIsNone(materials[1][1])                       # the effect submesh keeps its own material
+        self.assertEqual(summary["textures"], 1)
+        self.assertEqual(summary["primitivesWithoutTexture"], 1)  # only the untextured fx segment
+
+    def test_same_named_clips_from_two_animators_merge(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "cache"
+            root.mkdir(parents=True)
+            (root / "a.lani").write_bytes(build_lani("Hips"))
+            (root / "b.lani").write_bytes(build_lani("Weapon"))
+            (root / "char.lh").write_text(json.dumps({"version": "LAYAHIERARCHY:12", "data": {
+                "_$id": "root", "name": "TwoRigs", "_$comp": [
+                    {"_$type": "Animator", "controllerLayers": [{"states": [
+                        {"name": "idle", "clip": {"_$uuid": "a.lani"}}]}]},
+                    {"_$type": "Animator", "controllerLayers": [{"states": [
+                        {"name": "idle", "clip": {"_$uuid": "b.lani"}}]}]}],
+                "_$child": [{"_$id": "hips", "name": "Hips"}, {"_$id": "weapon", "name": "Weapon"}]}}))
+            output = Path(tmp) / "out"
+            output.mkdir()
+            document = export(root, output)
+
+            Draft202012Validator(EXPORT_DOCUMENT).validate(document)
+            char = next(c for c in document["characters"] if c["source"] == "char.lh")
+            self.assertEqual(char["clipsReferenced"], 2)
+            self.assertEqual(char["clipIssues"], [])  # different targets, so no conflict
+            glb = (output / "characters" / char["name"]).read_bytes()
+            json_len = struct.unpack_from("<I", glb, 12)[0]
+            gltf = json.loads(glb[20:20 + json_len])
+            self.assertEqual(len(gltf["animations"]), 1)          # merged into one "idle"
+            self.assertEqual(len(gltf["animations"][0]["channels"]), 2)  # both rigs' channels kept
+
     def test_float_ktx_is_kept_not_skipped(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "cache"

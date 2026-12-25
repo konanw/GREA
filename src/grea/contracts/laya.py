@@ -43,10 +43,12 @@ _DROPPED = closed(["source", "reason"], source=_TEXT, reason=_TEXT)
 _CHARACTER = closed(
     ["name", "source", "nodes", "meshes", "skinned", "baked", "clipsReferenced", "clips",
      "clipsWithoutChannels", "clipsMissing", "clipsFailed", "bakedInvalidFrames",
-     "textures", "missing", "clipIssues", "skinsDropped", "jointFallbacks"],
+     "textures", "effectMeshesSkipped", "primitivesWithoutTexture",
+     "missing", "clipIssues", "skinsDropped", "jointFallbacks"],
     name=_TEXT, source=_TEXT, nodes=_COUNT, meshes=_COUNT, skinned=_COUNT, baked=_COUNT,
     clipsReferenced=_COUNT, clips=_COUNT, clipsWithoutChannels=_COUNT, clipsMissing=_COUNT,
     clipsFailed=_COUNT, bakedInvalidFrames=_COUNT, textures=_COUNT,
+    effectMeshesSkipped=_COUNT, primitivesWithoutTexture=_COUNT,
     missing={"type": "array", "items": {"type": "object"}},
     clipIssues={"type": "array", "items": {"type": "object"}},
     skinsDropped={"type": "array", "items": {"type": "object"}},
