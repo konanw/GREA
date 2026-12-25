@@ -1,0 +1,328 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "grea-player-run",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "contract": {
+      "const": "grea-player-run"
+    },
+    "schemaVersion": {
+      "const": 1
+    },
+    "kind": {
+      "enum": [
+        "live"
+      ]
+    },
+    "note": {
+      "type": "string",
+      "minLength": 1
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "players": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "ended": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "seconds": {
+      "type": "number",
+      "minimum": 0
+    },
+    "speed": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "reached": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "stopped": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "did": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "low": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "middle": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "high": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "low",
+                "middle",
+                "high"
+              ]
+            }
+          },
+          "minutes": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "low": {
+                "type": "number",
+                "minimum": 0
+              },
+              "middle": {
+                "type": "number",
+                "minimum": 0
+              },
+              "high": {
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "low",
+              "middle",
+              "high"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "reached",
+          "stopped",
+          "did",
+          "minutes"
+        ]
+      }
+    },
+    "refused": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "what": {
+            "type": "string",
+            "minLength": 1
+          },
+          "code": {
+            "type": "string",
+            "minLength": 1
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "what",
+          "code",
+          "count"
+        ]
+      }
+    },
+    "errors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "text",
+          "count"
+        ]
+      }
+    },
+    "drops": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "rejoins": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "rejoinMs": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "low": {
+          "type": "number",
+          "minimum": 0
+        },
+        "middle": {
+          "type": "number",
+          "minimum": 0
+        },
+        "high": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "low",
+        "middle",
+        "high"
+      ]
+    },
+    "requests": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "slowestMs": {
+      "type": "number",
+      "minimum": 0
+    },
+    "samples": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "seconds": {
+            "type": "number",
+            "minimum": 0
+          },
+          "joined": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "online": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "acts": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "requests": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "middleMs": {
+            "type": "number",
+            "minimum": 0
+          },
+          "highMs": {
+            "type": "number",
+            "minimum": 0
+          },
+          "rejoins": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "errors": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "seconds",
+          "joined",
+          "online",
+          "acts",
+          "requests",
+          "middleMs",
+          "highMs",
+          "rejoins",
+          "errors"
+        ]
+      }
+    },
+    "machine": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "system": {
+          "type": "string",
+          "minLength": 1
+        },
+        "processors": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "load": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "seconds": {
+                "type": "number",
+                "minimum": 0
+              },
+              "machine": {
+                "type": "number",
+                "minimum": 0
+              },
+              "serverPercent": {
+                "type": "number",
+                "minimum": 0
+              },
+              "serverMegabytes": {
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "seconds"
+            ]
+          }
+        }
+      },
+      "required": [
+        "system",
+        "processors",
+        "load"
+      ]
+    }
+  },
+  "required": [
+    "contract",
+    "schemaVersion",
+    "kind",
+    "seed",
+    "players",
+    "ended",
+    "seconds",
+    "speed",
+    "steps",
+    "refused",
+    "errors",
+    "drops",
+    "rejoins",
+    "rejoinMs",
+    "requests",
+    "slowestMs",
+    "samples"
+  ]
+}

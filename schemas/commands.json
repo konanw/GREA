@@ -32952,6 +32952,252 @@
     },
     {
       "module": "server",
+      "action": "players-live",
+      "usage": "usage: grea server players-live [-h] --project PROJECT [--package PACKAGE] --output OUT [--url URL] [--provider {companion,devtoken}] [--credential-file CREDENTIAL_FILE] [--players PLAYERS] [--group GROUP] [--group-every DURATION] [--for DURATION] [--drop DROP] [--drop-every DURATION] [--sample-every DURATION] [--speed SPEED] [--seed SEED] [--server-pid SERVER_PID] [--set NAME=VALUE]",
+      "description": "Let many players without anybody in front of them play on a running test server: joining in groups, losing connections, measured over time.",
+      "parameters": [
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Go module of the game server"
+        },
+        {
+          "name": "package",
+          "flags": [
+            "--package"
+          ],
+          "dest": "package",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": "./cmd/players",
+          "help": "The game's players, a main package on the framework package players (default ./cmd/players)"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for report.md, report.json and run.log"
+        },
+        {
+          "name": "url",
+          "flags": [
+            "--url"
+          ],
+          "dest": "url",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Client address of the running server's gateway"
+        },
+        {
+          "name": "provider",
+          "flags": [
+            "--provider"
+          ],
+          "dest": "provider",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "choices": [
+            "companion",
+            "devtoken"
+          ],
+          "default": null,
+          "help": "How players sign in: companion for a local server (default), devtoken for a test server"
+        },
+        {
+          "name": "credential-file",
+          "flags": [
+            "--credential-file"
+          ],
+          "dest": "credential_file",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "The companion secret, or the file of tokens the test server reads"
+        },
+        {
+          "name": "players",
+          "flags": [
+            "--players"
+          ],
+          "dest": "players",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 10,
+          "help": "Players in all (default 10)"
+        },
+        {
+          "name": "group",
+          "flags": [
+            "--group"
+          ],
+          "dest": "group",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Players that join at a time (default all at once)"
+        },
+        {
+          "name": "group-every",
+          "flags": [
+            "--group-every"
+          ],
+          "dest": "group_every",
+          "type": "_seconds",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Time between two groups, such as 30s"
+        },
+        {
+          "name": "for",
+          "flags": [
+            "--for"
+          ],
+          "dest": "for",
+          "type": "_seconds",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": "5m",
+          "help": "Length of the run, such as 10m or 8h (default 5m)"
+        },
+        {
+          "name": "drop",
+          "flags": [
+            "--drop"
+          ],
+          "dest": "drop",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Connections cut at a time, to see that players come back and nothing leaks"
+        },
+        {
+          "name": "drop-every",
+          "flags": [
+            "--drop-every"
+          ],
+          "dest": "drop_every",
+          "type": "_seconds",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Time between two cuts"
+        },
+        {
+          "name": "sample-every",
+          "flags": [
+            "--sample-every"
+          ],
+          "dest": "sample_every",
+          "type": "_seconds",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": "30s",
+          "help": "Time between two measurements (default 30s)"
+        },
+        {
+          "name": "speed",
+          "flags": [
+            "--speed"
+          ],
+          "dest": "speed",
+          "type": "float",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "How much faster than normal players act (default 1)"
+        },
+        {
+          "name": "seed",
+          "flags": [
+            "--seed"
+          ],
+          "dest": "seed",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "The same seed gives the same players (default 1)"
+        },
+        {
+          "name": "server-pid",
+          "flags": [
+            "--server-pid"
+          ],
+          "dest": "server_pid",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Process of the server on this machine, to measure its processor time and memory"
+        },
+        {
+          "name": "set",
+          "flags": [
+            "--set"
+          ],
+          "dest": "set",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "An option of the game's own players; repeatable"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "The server is running and is a test server: players sign in only with the providers that a production configuration refuses.",
+        "All players come from one address. Raise gateway.clientRate on the test server, or the report lists RESOURCE_EXHAUSTED.",
+        "ok: no player lost the connection by itself. partial: some did, or could not get in; the report lists why."
+      ],
+      "effects": [
+        "Creates accounts and saves on that server. The project is only read."
+      ],
+      "nextSteps": [
+        "Read report.md: first how many attempts each step took, then how long. Refused requests with large counts are usually a mistake of the behaviour."
+      ]
+    },
+    {
+      "module": "server",
       "action": "protocol-diff",
       "usage": "usage: grea server protocol-diff [-h] --before BEFORE --after AFTER",
       "description": "",

@@ -1752,6 +1752,7 @@ Re-check one item after a manual fix and merge it when every check passes.
 | `migration-state` | `--compose` `--project-name` `--owner` | — |
 | `module-generate` | `--spec` `--output` | — |
 | `module-plan` | `--project` `--spec` `--output` | — |
+| `players-live` | `--project` `--output` | `--package` `--url` `--provider` `--credential-file` `--players` `--group` `--group-every` `--for` `--drop` `--drop-every` `--sample-every` `--speed` `--seed` `--server-pid` `--set…` |
 | `protocol-diff` | `--before` `--after` | — |
 | `protocol-tools` | `--output` | — |
 | `rewrite-plan` | `--project` `--spec` `--output` | `--jobs` `--agent` `--model` `--effort` `--timeout-minutes` |
@@ -1761,6 +1762,24 @@ Re-check one item after a manual fix and merge it when every check passes.
 | `toolchain` | — | — |
 | `unity-client` | `--project` | — |
 | `verify-local-run` | `--manifest` `--trace` | — |
+
+### `server players-live`
+
+Let many players without anybody in front of them play on a running test server: joining in groups, losing connections, measured over time.
+
+**条件**
+
+- The server is running and is a test server: players sign in only with the providers that a production configuration refuses.
+- All players come from one address. Raise gateway.clientRate on the test server, or the report lists RESOURCE_EXHAUSTED.
+- ok: no player lost the connection by itself. partial: some did, or could not get in; the report lists why.
+
+**副作用**
+
+- Creates accounts and saves on that server. The project is only read.
+
+**下一步**
+
+- Read report.md: first how many attempts each step took, then how long. Refused requests with large counts are usually a mistake of the behaviour.
 
 ## qa · Player 实测、调试、输入与性能
 
