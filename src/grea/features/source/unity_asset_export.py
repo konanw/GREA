@@ -243,7 +243,7 @@ def _export(args):
         inventory.add_bundles([(name, folders.folder(name), size, modified) for name, size, modified in bundles])
         inventory.set("settings", settings)
     try:
-        run(inventory, output / STATE, output, root, args.jobs)
+        run(inventory, output / STATE, output, root, args.jobs or max(1, min(4, (os.cpu_count() or 2) // 2)))
         if not args.no_animations:
             _move(inventory, output, root, args.fps)
         document = _report(inventory, output, others, not args.no_animations)
@@ -279,7 +279,7 @@ def unity_asset_commands():
     parser.add_argument("--resume", action="store_true", help="Go on with an export into --output that was interrupted; the source and the other options must be the same")
     parser.add_argument("--no-animations", action="store_true", help="Leave out the animated .glb files; clips then only get their length, loop flag and events")
     parser.add_argument("--fps", type=_positive(240), help="Override the clips' sample rate when sampling animations")
-    parser.add_argument("--jobs", type=_positive(64), default=max(1, min(4, (os.cpu_count() or 2) // 2)), help="Bundles read at the same time; each one is in memory as a whole (default: %(default)s)")
+    parser.add_argument("--jobs", type=_positive(64), help="Bundles read at the same time; each one is in memory as a whole (default: half of the processors, at most 4)")
     parser.add_argument("--max-bundle-mb", type=_positive(16384), default=1024, help="Leave out larger bundles and report them (default: %(default)s)")
     command_help(
         parser,
