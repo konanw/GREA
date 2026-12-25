@@ -40,6 +40,8 @@ from grea.contracts.qa_steps import documents as qa_steps_documents
 outputs.update(qa_steps_documents())
 from grea.contracts.reference_audit import documents as reference_audit_documents
 outputs.update(reference_audit_documents())
+from grea.contracts.merge_check import documents as merge_check_documents
+outputs.update(merge_check_documents())
 from grea.contracts.qa_report import documents as qa_report_documents
 outputs.update(qa_report_documents())
 from grea.contracts.lifecycle_data import documents as lifecycle_data_documents
