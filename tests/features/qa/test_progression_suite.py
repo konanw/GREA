@@ -160,6 +160,12 @@ for index, step in enumerate(scene.get("steps", ())):
         picture.parent.mkdir(parents=True, exist_ok=True)
         picture.write_bytes(bytes.fromhex(os.environ["SUITE_PNG"]))
         lines.append(f"GREA-STEPS now {scene['id']} main capture step={index} size=2x2 path={picture}")
+        for shape in json.loads(Path(os.environ["GREA_STEPS_SCREENS"]).read_bytes())["shapes"] if "GREA_STEPS_SCREENS" in os.environ else ():
+            size, page = [shape["width"], shape["height"]], step.get("observe") or step["root"]
+            with Path(os.environ["GREA_PROGRESSION_RUN"], "screens.jsonl").open("a") as stream:
+                stream.write(json.dumps(dict(contract="grea-screens/1", scenario=scene["id"], step=index, page=page, label="", screen=shape["id"],
+                    size=size, picture=str(picture), plates=[], texts=[], buttons=[dict(node="/" + page + "/Tiny", text="", area=[9, 9, 29, 29],
+                    seen=[9, 9, 29, 29], hit=9, tries=9, over=None)])) + "\n")
 logging.write_text("".join(line + "\n" for line in lines) + "scene done\n")
 trace("end")
 sys.exit(scene.get("exit", 0))
@@ -1050,6 +1056,23 @@ def test_capture_windows_photographs_the_selected_cases_and_indexes_them(suite, 
     assert index["counts"] == dict(pictures=2, windows=2, windowsWithPicture=2, missing={})
     assert {row["window"]: row["file"] for row in index["pictures"]} == {"main": "shop/step-00.png", "shop": "shop/step-02.png"}
     assert (tmp_path / "photos/captures/shop/step-00.png").is_file()
+
+
+@requires_posix_processes
+def test_screens_judges_every_window_on_every_screen_without_touching_the_verdict(suite, tmp_path):
+    manifest, scene, case, execute, _, write = suite
+    picture = tmp_path / "small.png"
+    Image.new("RGB", (64, 96)).save(picture)
+    manifest["runner"]["env"].update(SUITE_PNG=picture.read_bytes().hex(), GREA_VIEWPORT="1x1")
+    manifest["runner"]["screens"] = {"shapes": [dict(id="small", width=64, height=96)], "pages": ["shop", "mail"], "limits": {"buttonPixels": 400}}
+    case("shop", scenario=scene("shop", id="shop", steps=[{"root": "main", "click": "@Shop", "observe": "shop"}, {"root": "shop", "text": ["Gold"]}]))
+    assert execute("screens", screens=True)["shop"]["status"] == "passed"
+    found = json.loads((tmp_path / "screens/screens/screens.json").read_bytes())
+    assert {row["page"]: [one["kind"] for one in row["findings"]] for row in found["pages"]} == {"main": ["button-small"], "shop": ["button-small"]}
+    assert found["status"] == "partial" and [row["page"] for row in found["missing"]] == ["mail"]
+    assert not (tmp_path / "plain").exists() and "GREA_STEPS_SCREENS" not in json.dumps(manifest)
+    execute("plain")
+    assert not (tmp_path / "plain/screens").exists()
 
 
 @requires_posix_processes

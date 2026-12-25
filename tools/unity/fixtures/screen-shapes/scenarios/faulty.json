@@ -1,0 +1,67 @@
+{
+  "id": "faulty",
+  "phase": "play",
+  "startupWait": 60,
+  "steps": [
+    {
+      "root": "Stall",
+      "observe": "Shop",
+      "label": "水果摊"
+    },
+    {
+      "root": "Shop",
+      "click": "OpenNotch",
+      "observe": "Notch",
+      "label": "Notch",
+      "visible": [
+        "Notch"
+      ],
+      "captureViewport": true
+    },
+    {
+      "root": "Notch",
+      "click": "HighBack",
+      "observe": "Shop"
+    },
+    {
+      "root": "Shop",
+      "click": "OpenWords",
+      "observe": "Words",
+      "label": "Words",
+      "visible": [
+        "Words"
+      ],
+      "captureViewport": true
+    },
+    {
+      "root": "Words",
+      "click": "Back",
+      "observe": "Shop"
+    },
+    {
+      "root": "Shop",
+      "click": "OpenGaps",
+      "observe": "Gaps",
+      "label": "Gaps",
+      "visible": [
+        "Gaps"
+      ],
+      "captureViewport": true
+    },
+    {
+      "root": "Gaps",
+      "click": "Back",
+      "observe": "Shop"
+    },
+    {
+      "root": "Shop",
+      "click": "OpenTaps",
+      "observe": "Taps",
+      "label": "Taps",
+      "visible": [
+        "Taps"
+      ],
+      "captureViewport": true
+    }
+  ]
+}

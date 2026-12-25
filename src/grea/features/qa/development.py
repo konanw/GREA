@@ -170,6 +170,16 @@ def _qa_parameters(sub):
                        help="Run failed cases again up to N times (0-5) after the first pass, overriding runner.rerun.max")
     suite.add_argument("--capture-windows", action="store_true",
                        help="Photograph every window the selected cases open, using runner.captureWindows or its defaults")
+    suite.add_argument("--screens", action="store_true",
+                       help="Photograph every window on several screens (plain, with a notch, tablet), find what does not fit and put the "
+                            "pictures side by side, using runner.screens or its defaults")
+    suite.add_argument("--font", metavar="FILE", help="TrueType font for titles on the sheets of --screens that are not ASCII")
+    screens = qa.add_parser("screens-report", help="Judge pages photographed on several screens again, with other limits or from several runs")
+    screens.add_argument("--input", required=True, action="append",
+                         help="Suite results.json or its directory, or a screens.jsonl; repeat it to put runs with different screens together")
+    screens.add_argument("--config", help="Screens, limits, expected pages and what to leave out, as in runner.screens (default: three screens)")
+    screens.add_argument("--font", metavar="FILE", help="TrueType font for titles on the sheets that are not ASCII")
+    screens.add_argument("--out", required=True, help="New directory for the sheets, index.html, findings.md and screens.json")
     audit = qa.add_parser("text-audit", help="Find raw text IDs, unfilled placeholders and program values shown to the player")
     audit.add_argument("--results", required=True, action="append", help="Suite results.json or its directory (repeatable)")
     audit.add_argument("--pattern", action="append", default=[], metavar="ID=REGEX",
@@ -198,7 +208,11 @@ def _qa(a):
         from grea.development.qa_progression import run
 
         return run(a.manifest, a.out, only=a.only, tags=a.tag, baseline=a.baseline, foreground=a.foreground,
-                   workers=a.workers, rerun=a.rerun, capture_windows=a.capture_windows)
+                   workers=a.workers, rerun=a.rerun, capture_windows=a.capture_windows, screens=a.screens, font=a.font)
+    if a.action == "screens-report":
+        from grea.development.qa_screens import read_settings, report
+
+        return report(a.input, a.out, read_settings(a.config) if a.config else None, font=a.font)
     if a.action == "text-audit":
         from grea.development.qa_text_audit import audit
 

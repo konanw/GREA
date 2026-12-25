@@ -75,7 +75,7 @@
 | 测试和验收 | `grea qa steps-stage` | 生成在游戏内执行测试步骤的组件 |
 | 测试和验收 | `grea qa viewport-stage` | 生成后台测试需要的视口组件 |
 | 测试和验收 | `grea qa player-run` | 启动构建好的游戏做冒烟测试 |
-| 测试和验收 | `grea qa progression-suite` | 按清单在后台批量运行测试 |
+| 测试和验收 | `grea qa progression-suite` | 按清单在后台批量运行测试，可在三种屏幕上各拍一张 |
 | 测试和验收 | `grea qa ui-smoke-run` | 逐个打开窗口做冒烟测试 |
 | 测试和验收 | `grea qa report` | 合并测试结果并统计覆盖和误报次数 |
 | 测试和验收 | `grea qa text-audit` | 找出显示给玩家的错误文字 |
@@ -1788,8 +1788,9 @@ Re-check one item after a manual fix and merge it when every check passes.
 | `play-run` | `--project` `--editor` `--scenario…` `--scenario-sha256…` `--output` | `--scene` `--viewport` `--server-binary` `--server-bundle` `--route` `--idle-seconds` |
 | `player-run` | `--manifest` `--output` `--expected-manifest` | `--duration` `--headless` `--smoke` `--attempts` |
 | `prepare` | `--spec` `--expected-spec` | `--output` |
-| `progression-suite` | `--manifest` `--output` | `--only…` `--tag…` `--baseline` `--foreground` `--workers` `--rerun` `--capture-windows` |
+| `progression-suite` | `--manifest` `--output` | `--only…` `--tag…` `--baseline` `--foreground` `--workers` `--rerun` `--capture-windows` `--screens` `--font` |
 | `report` | `--input…` `--output` | `--inventory` `--previous` `--conclusions` `--recent-days` |
+| `screens-report` | `--input…` `--output` | `--config` `--font` |
 | `smoke-prepare` | `--manifest` `--expected-manifest` `--output` | — |
 | `smoke-report` | `--manifest` `--expected-manifest` `--output` | — |
 | `steps-check` | `--scenarios…` | `--extension` `--output` |

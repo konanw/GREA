@@ -13,13 +13,16 @@ namespace GreaDevelopment.Tools {
     /// </summary>
     public static class GreaViewportScreen {
         public const string Variable = "GREA_VIEWPORT";
+        /// <summary>Optional insets of the safe area in pixels: "left,top,right,bottom".</summary>
+        public const string SafeVariable = "GREA_VIEWPORT_SAFE";
         static bool parsed;
         static int requestedWidth, requestedHeight;
+        static Rect requestedSafe;
 
         public static bool Active { get { Parse(); return requestedWidth > 0; } }
         public static int width => Active ? requestedWidth : Screen.width;
         public static int height => Active ? requestedHeight : Screen.height;
-        public static Rect safeArea => Active ? new Rect(0f, 0f, requestedWidth, requestedHeight) : Screen.safeArea;
+        public static Rect safeArea => Active ? requestedSafe : Screen.safeArea;
         /// <summary>The texture all redirected cameras draw into; null when the viewport is not active.</summary>
         public static RenderTexture Target => GreaDevelopmentViewport.Texture;
 
@@ -39,8 +42,33 @@ namespace GreaDevelopment.Tools {
             parsed = true;
             if (TryParse(Environment.GetEnvironmentVariable(Variable), out var w, out var h)) {
                 requestedWidth = w; requestedHeight = h;
+                requestedSafe = TryParseSafe(Environment.GetEnvironmentVariable(SafeVariable), w, h, out var safe) ? safe : new Rect(0f, 0f, w, h);
             }
         }
+
+        /// <summary>Accepts "0,88,0,68"; insets that leave no room are refused.</summary>
+        public static bool TryParseSafe(string value, int w, int h, out Rect safe) {
+            safe = default;
+            var parts = (value ?? "").Split(',');
+            var insets = new float[4];
+            if (parts.Length != 4) return false;
+            for (var i = 0; i < 4; i++)
+                if (!float.TryParse(parts[i].Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out insets[i]) ||
+                    insets[i] < 0f) return false;
+            safe = new Rect(insets[0], insets[3], w - insets[0] - insets[2], h - insets[1] - insets[3]);
+            return safe.width > 0f && safe.height > 0f;
+        }
+
+        /// <summary>Become another screen while the game runs, as a foldable device does: the game sees the new size and safe
+        /// area (origin at the lower left) from the next read on. False when the viewport is not active.</summary>
+        public static bool Set(int w, int h, Rect safe) {
+            if (Texture == null || w < 16 || h < 16 || w > 8192 || h > 8192) return false;
+            requestedWidth = w; requestedHeight = h; requestedSafe = safe;
+            GreaDevelopmentViewport.Resize(w, h);
+            return true;
+        }
+
+        static RenderTexture Texture => GreaDevelopmentViewport.Texture;
     }
 
     /// <summary>Redirects cameras and overlay canvases into the emulated viewport; created only when it is active.</summary>
@@ -75,6 +103,17 @@ namespace GreaDevelopment.Tools {
             overlay.targetTexture = Texture;
             Canvas.preWillRenderCanvases += Redirect;
             Redirect();
+        }
+
+        /// <summary>The cameras keep the texture, so only its size changes.</summary>
+        internal static void Resize(int width, int height) {
+            if (Texture.width == width && Texture.height == height) return;
+            Texture.Release();
+            Texture.width = width; Texture.height = height;
+            Texture.Create();
+            // A camera takes its aspect from the texture only when it is told to look again.
+            foreach (var camera in Camera.allCameras)
+                if (camera.targetTexture == Texture) { camera.targetTexture = null; camera.targetTexture = Texture; }
         }
 
         void OnDestroy() {

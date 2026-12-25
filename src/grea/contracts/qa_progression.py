@@ -1,5 +1,6 @@
 """Versioned input for a background Player progression suite."""
 
+from .qa_screens import SETTINGS as SCREENS
 from .qa_smoke import closed, manifest
 
 TIME_OF_DAY = r"^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$"
@@ -102,6 +103,8 @@ MANIFEST = manifest(
         captureWindows=closed([], always={"type": "boolean", "default": False}, perWindow={**INTEGER, "minimum": 1, "maximum": 10, "default": 2}, window=STRING,
                               skip=array(STRING, uniqueItems=True),
                               settleSeconds={"type": "number", "minimum": 0, "maximum": 30, "default": 2}),
+        # How --screens shows every photographed page on several screens; "always" does it without the option.
+        screens=SCREENS,
         failureRules=array(closed(
             ["id", "class", "pattern"],
             id=CASE_ID, pattern=STRING, reason=STRING, cases=array(STRING, uniqueItems=True),

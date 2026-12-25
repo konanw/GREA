@@ -8,12 +8,14 @@ macOS 的批处理 Player（`-batchmode`，打包为 `LSBackgroundOnly`）不论
 grea qa viewport-stage --project ./MyUnityProject --output ./viewport-stage
 ```
 
-产物 `Assets/GreaViewport/` 中包含 `GreaDevelopmentViewport.cs` 和独立程序集 `GreaViewport.asmdef`，另有 `apply.json` 记录路径与 SHA256。目标位置已有不同内容的同名文件时，命令拒绝写出。审阅后把文件放入工程，正常构建 Mac Player。没有环境变量 `GREA_VIEWPORT` 时，该程序集不创建任何对象，`GreaViewportScreen` 原样返回真实 `Screen`。
+产物 `Assets/GreaViewport/` 中包含 `GreaDevelopmentViewport.cs` 和独立程序集 `GreaViewport.asmdef`，另有 `apply.json` 记录路径与 SHA256。目标位置已有不同内容的同名文件时，命令拒绝写出；升级 GREA 后先删掉工程里旧的 `Assets/GreaViewport/`，再重新暂存。审阅后把文件放入工程，正常构建 Mac Player。没有环境变量 `GREA_VIEWPORT` 时，该程序集不创建任何对象，`GreaViewportScreen` 原样返回真实 `Screen`。
 
 设置 `GREA_VIEWPORT=750x1334` 后，运行时在首个场景加载前创建一张该尺寸的离屏纹理，此后每帧处理两件事：
 
 - 未指定渲染目标的相机都改为渲染到这张纹理。
 - 根 Overlay 画布，以及没有相机的 ScreenSpaceCamera 画布，都交给最高深度的视口相机绘制，排序层与排序值保持不变。
+
+带刘海的屏幕另设 `GREA_VIEWPORT_SAFE=0,88,0,68`，依次是安全区离左、上、右、下边的像素，游戏读到的 `Screen.safeArea` 随之变化；不设时安全区是整个屏幕。运行中可以用 `GreaViewportScreen.Set(宽, 高, 安全区)` 换一种屏幕，[三种屏幕一次拍完](Player自动化验收与虚拟输入.md#三种屏幕一次拍完)就是这样做的。
 
 于是画布的 `pixelRect`、`CanvasScaler` 和 uGUI 射线都按请求的尺寸工作。日志中的 `GREA-VIEWPORT {...}` 一行记录请求尺寸、宿主 `Screen` 尺寸、DPI、纹理尺寸，以及被改道的相机数和画布数。`GreaDevelopmentPlayInput.Render` 和 `ViewSize` 会自动读取这张纹理。
 

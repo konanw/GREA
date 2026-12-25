@@ -708,6 +708,8 @@ Step files are described in [the in-game step runner](../../plugin/skills/grea-t
 
 `--capture-windows` also takes a screenshot of every window and never changes a result. The game needs the current step runner for this: after upgrading GREA, update it with `qa steps-stage --replace` and build again.
 
+`--screens` photographs every window on a plain phone, a phone with a notch and a tablet and puts the three pictures side by side. Red frames mark what the notch covers, texts that overlap or do not fit, backgrounds that stop before the edge, and buttons that cannot be tapped; open `screens/index.html` in the output folder. A person decides whether a marked place is a defect, and pages that could not be photographed are listed. Screen sizes and limits go into `runner.screens` of the manifest, see [three screens at once](../../plugin/skills/grea-test/references/Player自动化验收与虚拟输入.md#三种屏幕一次拍完).
+
 A check that finds nothing to look at returns `not_checked`, which is not a pass. For example, `text-audit` can only read the logs of step scenarios; if some cases have no text to check, it lists them.
 
 ## Simulate many battles

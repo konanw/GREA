@@ -157,6 +157,49 @@ grea qa captures-compare --old /absolute/before-out --new /absolute/after-out --
 
 `--capture-windows` 还会在 Player 日志里记录每个窗口显示了哪些图（步骤组件的 `GREA_STEPS_PICTURES=1`，`pictures window=` 开头的行）。`grea art inventory --shown <套件输出>` 用它补全按名称加载的图的用途。旧版步骤组件不写这些行，清单会报 `ART_SHOWN_MISSING`；用 `qa steps-stage --replace` 更新后重新构建。
 
+#### 三种屏幕一次拍完
+
+一条命令把每个窗口在普通、带刘海、平板三种屏幕上各拍一张，量出文字、按钮和底图的位置，挑出要看的地方，并把三张拼在一起：
+
+```sh
+grea qa progression-suite --manifest ./suite.json --out ./suite-screens --screens --font ./MyFont.ttf
+```
+
+打开 `suite-screens/screens/index.html` 看图。红框的编号和图下、网页上的说明对应，同一处毛病在几种屏幕上用同一个编号，列表里每一行都有的毛病合成一条；图上压暗的部分是设备会挡住的地方，不是游戏画的。`findings.md` 是文字清单，`screens.json` 是全部数据。`--font` 只用来在拼图上写中文，不给时拼图上用编号，网页不受影响。
+
+| 查什么 | `kind` |
+| --- | --- |
+| 文字或按钮被刘海、圆角、底部横条压住 | `under-notch` |
+| 字压着字；字出屏幕；字超出它所在的底图；格子太小，有字没画出来 | `text-over-text`、`text-off-screen`、`text-out-of-frame`、`text-cut` |
+| 底图没有铺到屏幕边；靠近上下边的底图整行变色 | `edge-gap`、`edge-seam` |
+| 按钮点不到（被挡或没有能接收点击的图）；太小；出屏幕 | `button-covered`、`button-small`、`button-off-screen` |
+
+每一条都写明页面、屏幕和节点路径。这些是机器量出来、要人看的地方，不是结论，也不改变用例的通过与否。返回的 `status`：`ok` 没有要看的，`review` 有，`partial` 有页面或屏幕没拍到，`not_checked` 一张也没有。没拍到的逐条列在 `missing`，写明原因；`partial` 不能报告为画面正常。
+
+`runner.screens` 可选，不写时用默认的三种屏幕：
+
+| 字段 | 含义 |
+| --- | --- |
+| `always` | 不带选项也这样拍，默认 `false` |
+| `shapes` | 屏幕，每种写 `id`、`width`、`height`，可加 `title`、`safe`（安全区离左、上、右、下边多少像素，游戏读到的 `Screen.safeArea` 就是它）、`corner`（圆角半径）和 `cutouts`（刘海、胶囊按钮的矩形 `[左, 上, 右, 下]`）。给了 `cutouts` 就只算它和圆角，否则安全区以外都算会被挡住。某种屏幕的门槛不同时在它自己的 `limits` 里写，例如平板实物大，同样像素的按钮更好点。默认是 750×1334、750×1624（上 88、下 68、圆角 78）和 750×1000 |
+| `pages` | 必须拍到的窗口名，没拍到就列进 `missing` |
+| `limits` | 门槛，字段见[清单 schema](../assets/qa-progression-suite.schema.json) 的 `runner.screens.limits`。默认值只是例子，由项目自己定；像素按 750 宽的屏幕写，随宽度放大 |
+| `settleSeconds` | 换屏幕后等多久再拍，默认 0.5 |
+| `ignore` | 有意这样做的地方：必须写 `reason`，再用 `kind`、`page`、`screen`、`node` 限定，名字可用 `*`。放过几处会写在报告里 |
+
+只改门槛或 `ignore` 时不必重跑游戏：
+
+```sh
+grea qa screens-report --input ./suite-screens --config ./screens.json --out ./screens-again
+```
+
+使用前要知道：
+
+- Player 里要有当前版本的步骤执行器和[竖屏视口](后台Player竖屏视口.md)，并用 `qa viewport-player` 处理过。旧版本换不了屏幕，报告会写明原因，并把所有页面列为没拍到。
+- 屏幕是在游戏运行中切换的，和折叠屏一样。只在启动时读一次屏幕大小或安全区的游戏，要每种屏幕各跑一次：`shapes` 每次只写一种，最后用一份写齐三种的 `--config` 和多个 `--input` 合成一份报告。
+- 每页只看它停住时的样子，滑动区里没露出来的按钮和文字不判断。同时开着压暗的小窗时，只看小窗里的按钮。
+- 只量画布里的内容。场景模型、`SpriteRenderer` 和画在图里的字不查，人物有没有被挡住仍要看图。铺满画面的底图少于六成时（主界面后面是场景），不查边缘。
+
 #### 合并结果与覆盖统计
 
 ```sh

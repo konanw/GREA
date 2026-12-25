@@ -16,7 +16,7 @@ from jsonschema import Draft202012Validator
 from grea.contracts.qa_progression import MANIFEST, RESULT_CONTRACT, from_folder
 from grea.kernel.errors import fail
 from grea.kernel.io import load, new_output, read, write_json
-from . import qa_captures
+from . import qa_captures, qa_screens
 from .qa_progression_clock import shift, started as clock_started
 from .qa_progression_evidence import parse_path
 from .qa_progression_process import DEFAULT_ARGS, background_executable, command_arguments, player_arguments, run_scene
@@ -490,10 +490,12 @@ def _report(output, manifest_path, base, cases, dependencies, results, previous=
                 playerStarted=player_started)
 
 
-def run(manifest, output, *, only=None, tags=None, baseline=None, foreground=False, workers=None, rerun=None, capture_windows=False):
+def run(manifest, output, *, only=None, tags=None, baseline=None, foreground=False, workers=None, rerun=None, capture_windows=False,
+        screens=False, font=None):
     """Run the suite; ``foreground`` launches visible Players (no -batchmode), ``workers`` caps parallel Players and
     ``rerun`` runs failed cases again that many times after the first pass. ``capture_windows`` photographs every window
-    the selected cases open, with the settings of runner.captureWindows."""
+    the selected cases open, with the settings of runner.captureWindows. ``screens`` does that on every screen of
+    runner.screens and judges the pictures; ``font`` writes titles that are not ASCII on the sheets."""
     manifest_path = Path(manifest).resolve()
     baseline_path = Path(baseline).resolve() if baseline else None
     document = _manifest(manifest_path)
@@ -508,6 +510,9 @@ def run(manifest, output, *, only=None, tags=None, baseline=None, foreground=Fal
         if not 0 <= rerun <= 5:
             raise ValueError("--rerun must be between 0 and 5")
         config["rerun"] = {**config.get("rerun", {}), "max": rerun}
+    turned = qa_screens.settings(config.get("screens")) if screens or config.get("screens", {}).get("always") else None
+    if font is not None:
+        qa_screens.check_font(font)
     compiled = rules(config.get("failureRules"))
     compile_rules(config.get("textAudit"))  # reject a bad pattern before any Player starts
     clocks = [config.get("clock"), config.get("rerun", {}).get("clockProbe"), *(case.get("clock") for case in document["cases"])]
@@ -547,10 +552,15 @@ def run(manifest, output, *, only=None, tags=None, baseline=None, foreground=Fal
         if case["seed"].startswith("/"):
             inputs.append(Path(case["seed"]).resolve())
     executable = background_executable(app, foreground) if selected else None
-    photos = qa_captures.settings(config.get("captureWindows")) if capture_windows or config.get("captureWindows", {}).get("always") else None
+    photos = None
+    if turned or capture_windows or config.get("captureWindows", {}).get("always"):
+        # One moment of a window is enough to see it on every screen; a project that wants more says so.
+        photos = qa_captures.settings({**({"perWindow": 1} if turned and not capture_windows else {}), **config.get("captureWindows", {})})
     root = new_output(Path(output).absolute().parent.resolve() / Path(output).name, inputs)
     if photos and selected:
         copies = qa_captures.plan(list(cases.values()), root / "scenarios", root / "captures", photos, selected)
+        if turned:
+            copies = qa_screens.prepare(copies, root / "screen-settings", turned)
         cases = {case["id"]: case for case in copies}
     if selected:
         with _cancellation() as cancel:
@@ -561,4 +571,7 @@ def run(manifest, output, *, only=None, tags=None, baseline=None, foreground=Fal
                       audited=config.get("textAudit") is not None, driven="driver" in config)
     if photos and selected:
         outcome["captures"] = qa_captures.index(root, [{"id": ident, **results[ident]} for ident in cases if ident in selected], photos)
+        if turned:
+            index = load(read(root / "captures/index.json"))
+            outcome["screens"] = qa_screens.report([root], root / "screens", turned, font=font, extra=index["missing"])
     return outcome
