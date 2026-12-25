@@ -39,7 +39,7 @@ def _configuration(path):
     return document, root
 
 
-def _files(root):
+def project_files(root):
     """Relative paths of the project's files. In a Git working tree ignored files do not count."""
     listed = git(root, "ls-files", "--cached", "--others", "--exclude-standard", "-z")
     if listed is not None:
@@ -51,7 +51,7 @@ def _files(root):
     return sorted(found)
 
 
-def _any(name, patterns):
+def fits(name, patterns):
     return any(fnmatchcase(name, pattern) for pattern in patterns)
 
 
@@ -62,7 +62,7 @@ def inspect(root, name, group):
     if b"\0" in raw[:4096]:
         return found
     text = raw.decode("utf-8-sig", "replace").replace("\r\n", "\n")
-    lines, test = text.split("\n"), _any(name, group.get("tests", ()))
+    lines, test = text.split("\n"), fits(name, group.get("tests", ()))
     source = Source(text, Path(name).suffix.lower())
     if limit := group.get("maxLine"):
         found += [("long-line", number, f"{len(line)} characters, at most {limit}") for number, line in enumerate(lines, 1) if len(line) > limit]
@@ -76,7 +76,7 @@ def inspect(root, name, group):
     if limit := group.get("maxFunction"):
         found += [("long-function", first, f"{last - first + 1} lines, at most {limit}") for first, last in source.functions() if last - first + 1 > limit]
     for rule in group.get("forbiddenText", ()):
-        if _any(name, rule.get("exclude", ())):
+        if fits(name, rule.get("exclude", ())):
             continue
         where = rule.get("where", "all")
         rows = source.strings if where == "strings" else enumerate((source.code if where == "code" else text).split("\n"), 1)
@@ -84,14 +84,14 @@ def inspect(root, name, group):
             if hit := re.search(rule["pattern"], line):
                 found.append(("forbidden-text", number + line.count("\n", 0, hit.start()), f"{hit[0][:80]}: {rule['reason']}"))
     for rule in group.get("forbiddenUse", ()):
-        if _any(name, rule["files"]):
+        if fits(name, rule["files"]):
             found += [("forbidden-use", number, f"{used}: {rule['reason']}") for number, used in source.uses() if re.search(rule["pattern"], used)]
     return found
 
 
 def check(config, *, changed=None, output=None):
     document, root = _configuration(config)
-    names = _files(root)
+    names = project_files(root)
     if changed is not None:
         edited = changed_files(root, changed)
         names = [name for name in names if (root / name).resolve() in edited]
@@ -99,7 +99,7 @@ def check(config, *, changed=None, output=None):
     problems, groups = [], []
     with ThreadPoolExecutor(4) as pool:
         for group in document["groups"]:
-            mine = [name for name in names if _any(name, group["files"]) and not _any(name, group.get("exclude", ()))]
+            mine = [name for name in names if fits(name, group["files"]) and not fits(name, group.get("exclude", ()))]
             rows = [dict(group=group["id"], rule=rule, file=name, line=line, text=text)
                     for name, found in zip(mine, pool.map(lambda name: inspect(root, name, group), mine)) for rule, line, text in found]
             counts, allowed = Counter(row["rule"] for row in rows), group.get("allowed", {})

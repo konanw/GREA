@@ -29,3 +29,5 @@ def declared_commands():
     yield merge_gate_command()
     from .compile_check import command as compile_check_command
     yield compile_check_command()
+    from .rename_check import command as rename_check_command
+    yield rename_check_command()
