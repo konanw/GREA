@@ -267,11 +267,12 @@ grea qa screens-report --input ./suite-screens --config ./screens.json --out ./s
 "comeBack": {"players": ["cleo"], "withinSeconds": 10, "keep": {"x": 1, "health": 0}, "stillSeen": true, "settleSeconds": 2}
 ```
 
-`players` 是必须断一次线的人；`keep` 是回来后每个数值最多能差多少，有服务器的 `state` 就和它比，否则和断线前比并写进 `notChecked`；`stillSeen` 是断线期间别人该不该还看得见他，不写就只报告各人看到的；断线超过 `settleSeconds` 秒以后才看。断线期间目标完成了，归属照样按 `targets` 查。
+`players` 是必须断一次线的人；`keep` 是回来后每个数值最多能差多少，有服务器的 `state` 就和它比，否则和断线前比并写进 `notChecked`；`stillSeen` 是断线期间别人该不该还看得见他，不写就只报告各人看到的；断线超过 `settleSeconds` 秒以后才看。别人在那以后才第一次写 `sees`（例如玩家名单要打开窗口才看得到），就不判他，写进 `notChecked`。断线期间目标完成了，归属照样按 `targets` 查。
 
 步骤可以等这些事：`did` 写 `hit stone-1`、`fell stone-1`、`away` 或 `back`。
 
 - 不带画面的玩家可以断线重连而不结束程序，重连后再写一次 `here` 也可以，以第一次为准。一个程序里有多个玩家时，每人写各自的文件；清单里只有一个编号的程序，只算一个玩家。
+- 用服务端框架的 `players` 包当别的玩家：每个玩家启动一个程序，参数写 `live -players=1` 和各自的 `-account`、`-seed`。包一层原来的行为就够：`Join` 和 `Act` 之后写 `sees`，在 `Close` 里写 `away`（自己玩完了写 `left`），下一次 `Join` 成功后写 `back`。断线用 `-drop=1 -drop-every=15s`。
 - 带画面的玩家结束后，其余的人有 10 秒自己收尾，之后由套件结束，不算缺陷。
 - 每个用例有自己的运行目录、存档和玩家文件夹；几段同时跑时，服务器要自己挑空闲端口（监听 0 号端口），不要写死。
 - 冷读（`cold`）只启动带画面的玩家。没有服务器的游戏（`runner.save`）不能用 `players`。

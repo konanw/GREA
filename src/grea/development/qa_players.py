@@ -303,7 +303,7 @@ class Judge:
     def watched(self, ident, since, until, rule):
         """Whether the others still see a player who is away, and see it again afterwards."""
         name, settle = self.names[ident], rule.get("settleSeconds", 2)
-        told, still = {}, rule.get("stillSeen")
+        told, late, still = {}, [], rule.get("stillSeen")
         for other in self.names:
             if other == ident or other in self.lost or not self.stay_covers(other, since) or not (sights := self.of(other, "sees")):
                 continue
@@ -311,15 +311,22 @@ class Judge:
             def sees(at):
                 last = next((row for row in reversed(sights) if row["at"] <= at), None)
                 return last is not None and name in last["names"]
+            first = sights[0]["at"]     # a game may show the others only in a window; one who has not looked yet knows nothing
             if until - since > settle and not self.is_away(other, until):
-                # Not the last moment: the others meet somebody who returns before that player's own game is ready.
-                told[other] = sees(since + settle)
-                if still and told[other]:
-                    told[other] = all(name in row["names"] for row in sights if since + settle < row["at"] < until)
-            if self.stay(other)[1] - until > settle and not sees(until + settle):
+                if first > since + settle:
+                    late.append(other)
+                else:
+                    # Not the last moment: the others meet somebody who returns before that player's own game is ready.
+                    told[other] = sees(since + settle)
+                    if still and told[other]:
+                        told[other] = all(name in row["names"] for row in sights if since + settle < row["at"] < until)
+            if self.stay(other)[1] - until > settle and first <= until + settle and not sees(until + settle):
                 self.say("sight", other, f"{other} no longer sees {ident} after its return")
+        if late:
+            self.unchecked.append(f"whether {', '.join(late)} saw {ident} while it was away: the first look around came later")
         if not told:
-            self.unchecked.append(f"whether the others saw {ident} while it was away: it was back within {settle:g} s (comeBack.settleSeconds)")
+            if not late:
+                self.unchecked.append(f"whether the others saw {ident} while it was away: it was back within {settle:g} s (comeBack.settleSeconds)")
         elif still is None:
             facts = ", ".join(f"{other} {'still saw it' if one else 'did not see it'}" for other, one in told.items())
             self.unchecked.append(f"whether the others should see {ident} while it is away (comeBack.stillSeen): {facts}")
