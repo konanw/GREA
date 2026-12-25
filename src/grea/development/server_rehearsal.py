@@ -64,6 +64,20 @@ def changed(before, after, ignore=()):
     return sorted(name for name in {*before, *after} if before.get(name) != after.get(name) and name not in ignore)
 
 
+def upgraded(was, now, ignore=()):
+    """What the new release did to the tables, and the sentence for the report. A column added to an empty table shows
+    only in the shapes, which backups made by older releases do not have."""
+    content = changed(was["tables"], now["tables"], ignore)
+    old, new = was.get("shapes", {}), now.get("shapes", {})
+    reshaped = [name for name in changed(old, new) if name in old and name in new]
+    found = sorted({*content, *reshaped})
+    real = [name for name in found if not name.endswith(MIGRATIONS)]
+    message = "新版本改了这些表，核对是不是应该改的：" + "、".join(real) if real else "没有别的表变化"
+    if reshaped:
+        message += "。其中改了列或索引的：" + "、".join(reshaped)
+    return found, message
+
+
 class Watch(threading.Thread):
     """Asks the port players use ten times a second and remembers when nobody answered."""
 
@@ -296,11 +310,9 @@ class Rehearsal:
             reason = self.upgrade_online(entry, self.new)
             expect(self.version() == new, "the version did not change")
             record = json.loads((self.home / "current/record.json").read_text(encoding="utf-8"))
-            before = self.facts(self.home / "backup" / record["backup"])["tables"]
-            after, _ = self.tables()
-            found = entry["changedTables"] = changed(before, after, self.quiet)
-            real = [name for name in found if not name.endswith(MIGRATIONS)]
-            entry["message"] = "新版本改了这些表，核对是不是应该改的：" + "、".join(real) if real else "没有别的表变化"
+            was = self.facts(self.home / "backup" / record["backup"])
+            _, made = self.tables()
+            entry["changedTables"], entry["message"] = upgraded(was, self.facts(made), self.quiet)
             self.play("verify")
         self.first_notice = reason
 
