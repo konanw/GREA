@@ -147,7 +147,7 @@ def test_a_suite_that_was_told_to_stop_is_no_failure(stall, monkeypatch):
     """Only the run itself is killed; its suite goes on, is stopped by run-stop and still writes a result."""
     root, create = stall
     new = create()
-    monkeypatch.setenv("STALL_SECONDS", "2")
+    monkeypatch.setenv("STALL_SECONDS", "10")  # Two of four run at a time: the rest is still at it when run-stop comes.
     accept(root, *take(root, new), "--detach")
     first = root / "out/steps/06-accept/attempt-1/output/unfinished.json"
     until(first.is_file)
