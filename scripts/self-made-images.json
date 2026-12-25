@@ -1,5 +1,5 @@
 {
-  "docs/images/cocos-shop-unity.png": "0b851172543f9934165ee827e6c4dc579659b5459b6f27fa47070a6a2452f76f",
+  "docs/images/recovered-home.jpg": "62f0c5861ae5f136462c59593d5a9f248c9f2bd36fc31b8e9425263f67382b1d",
   "docs/images/topics/background-captures.jpg": "0198dc89201cb2846130b4b1ba0d4938585d0269456f022b377b3d4e801da837",
   "docs/images/topics/content-fallback.jpg": "b782ebbbc3128c53a8398573f8eeafad85e8aa0515118c5d6836eae75c5dff12",
   "docs/images/topics/icon-before-after.jpg": "19698825afd643e5594f85db0ae9908eb5887ae7c085ddb0a4ed59649207504d",
@@ -253,6 +253,8 @@
   "examples/firefly-ferry/Project/Assets/Game/Content/Images/Ui/star-off.png": "63e3fd5cf09bd4b5e9790d0638fcb47b77f3b9fbeaca3a7970a690170d138b77",
   "examples/firefly-ferry/Project/Assets/Game/Content/Images/Ui/star.png": "4617e6205b6e0fb8d9d60af3e92701ff7413c2be995493f8c04d11e881373f05",
   "examples/firefly-ferry/Project/Assets/Game/Content/Images/Ui/title.png": "02a78bb2d74eaa7ba4733758728bf59c78efee9ae38ff76cdaac8661c4473c89",
+  "examples/remake-design/排行榜.jpg": "f0865fe964736718dc6b9fdaf396bc8bb34b0f93e7c2eb4f78cbc9eafb250792",
+  "examples/remake-design/集市.jpg": "0e3cfe41fc960a12faafb8f21791baa5caf4af86546adafac475d702bbf92c8e",
   "examples/remake-shop/二次开发/状态.jpg": "39c321c258dc0e3adf30325c8fb78b2cf3923246440f4444ffcd40bafe61ac8d",
   "examples/tide-toys/Project/assets/bay/buildings/aquarium-0.png": "b828147726a621542c37a2dd0a1e01cd4c2bd8a9894da392c64fc17cceda7f61",
   "examples/tide-toys/Project/assets/bay/buildings/aquarium-1.png": "58b58c6f65743892c0286483982bd8bf215cb3b8ecc3092a9c650df5edafd5da",
