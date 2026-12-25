@@ -807,6 +807,7 @@ Prepare texture caches and run or resume ordered offline Unity conversions
 | `refresh-unity-sources-plan` | `--request` `--expected-request` `--output` | — |
 | `rename-check` | `--config` | `--output` |
 | `restore-unity-plan` | `--index` `--expected-index` `--output` | — |
+| `scene-check` | — | `--budget` `--project` `--platform` `--output` |
 | `shard-unity-plan` | `--plan` `--output` `--expected-manifest` | `--max-new-chunks` |
 | `stage-reference-repairs` | `--project` `--spec` `--output` | — |
 | `structure-inspect` | `--project` `--output` | `--snapshot` `--exceptions` `--product-root` `--profile` `--summary` |
@@ -1003,6 +1004,27 @@ Find names that were replaced but are still in tables, Prefabs or strings of the
 **下一步**
 
 - Text that is part of a picture is not read: look at the pictures yourself. Put the command among the checks of grea project merge-gate.
+
+### `project scene-check`
+
+Count triangles, draws, materials, texture memory, lights, shadows, effects, transparent things and particles of the 3D scenes and Prefabs of a Unity project, and name what is over the budget and what it comes from.
+
+**条件**
+
+- Unity is not started and no build is needed. Scenes, Prefabs and materials must be saved as text (Force Text).
+- Everything that stands in a scene and is switched on is added up, near and far. What a camera sees at once, layers of transparent things and frame rates are only known in a running game.
+- Meshes of Unity, FBX (binary), OBJ and glTF files are counted. Meshes made by code, terrains and other files are listed under notChecked.
+- Exit code 0: within the budget, or not more than "allowed". 1: something is over the budget, or a scene could not be read. 2 or 3: nothing could be checked.
+
+**副作用**
+
+- The project is only read. index.html shows the pictures from where they are; it holds no copy.
+
+**下一步**
+
+- Every finding names what it comes from; start with the first. The page explains each kind in plain words.
+- To start with a project that is over its budget, copy allowedNow of scene-check.json to "allowed" of the budget and write down the reasons. Lower the values when canLower names them.
+- Put the command among the checks of grea project merge-gate.
 
 ### `project unity-apply`
 

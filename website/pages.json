@@ -48,6 +48,7 @@
           ["guide/acceptance", "从合并到验收跑成一条", "Run everything from the merge to the acceptance"],
           ["guide/side-by-side", "把参照和现在并排", "Put a reference and your version side by side"],
           ["guide/sounds", "检查声音", "Check the sounds"],
+          ["guide/scenes", "3D 场景体检", "Check the cost of 3D scenes"],
           ["guide/tables", "管理配置表", "Manage configuration tables"],
           ["guide/artwork", "更换界面素材", "Replace UI artwork"],
           ["guide/testing", "自动测试游戏", "Test a game automatically"],

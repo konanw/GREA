@@ -31,3 +31,5 @@ def declared_commands():
     yield compile_check_command()
     from .rename_check import command as rename_check_command
     yield rename_check_command()
+    from .scene_check import command as scene_check_command
+    yield scene_check_command()
