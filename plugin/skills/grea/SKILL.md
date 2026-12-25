@@ -25,6 +25,13 @@ GREA 维护来源恢复、工程采用、验证和发布工具；具体业务与
 
 复刻已有游戏时，使用原版 Prefab、对照原版实机截图或录屏并尽量恢复原版逻辑；二开区域按已批准的设计。见[原版画面对照与回查](../grea-test/references/测试验收与结果交付.md#开发与ui对照)。
 
+容易漏掉的几条：
+
+- 恢复完了但没有服务器规则：先看[服务器规则反推](../grea-develop/references/服务器规则反推.md)，多人在线的先用[多人规则提问清单](../grea-develop/references/多人规则提问清单.md)问一遍。
+- 合并 Unity 分支以后，先运行 `grea project merge-check`。
+- 还没有测试的工程，用 `grea workflow to-player --starter` 跑通第一段；失败查清后用 `grea qa conclude` 标结论。
+- 已有微信小游戏代码包时，用 `grea build weixin-check`、`weixin-send`、`weixin-review` 检查、核对上传和准备提审。
+
 **何时停下**：缺授权、目标或关键证据时先问；“发布看看”未说明本地预览还是远端发布时，只做本地改动与检查，不猜远端、可见性或渠道。GREA 文档/插件维护不进入游戏构建链。
 
 ## 按需参考
