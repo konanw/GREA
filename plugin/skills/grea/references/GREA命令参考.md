@@ -1579,6 +1579,9 @@ Re-check one item after a manual fix and merge it when every check passes.
 | `module-plan` | `--project` `--spec` `--output` | — |
 | `protocol-diff` | `--before` `--after` | — |
 | `protocol-tools` | `--output` | — |
+| `release-init` | `--project` `--package` | `--output` `--game` |
+| `release-pack` | `--project` `--settings` `--version` `--output` | `--architecture` `--pull` |
+| `release-rehearse` | `--old` `--new` `--output` | `--play` `--secrets` `--config` |
 | `rewrite-plan` | `--project` `--spec` `--output` | `--jobs` `--agent` `--model` `--effort` `--timeout-minutes` |
 | `runtime-inspect` | `--compose` `--project-name` `--gateway-port` | — |
 | `server-go-project` | `--output` | `--game` `--module` |
@@ -1586,6 +1589,58 @@ Re-check one item after a manual fix and merge it when every check passes.
 | `toolchain` | — | — |
 | `unity-client` | `--project` | — |
 | `verify-local-run` | `--manifest` `--trace` | — |
+
+### `server release-init`
+
+Write the release settings of a game server: names, databases, ports, limits, retention and stop commands.
+
+**条件**
+
+- The project uses the GREA Go server framework.
+
+**副作用**
+
+- Creates release.json (names, ports, limits, hooks, defaults) and server.json (production configuration). Existing settings are never overwritten.
+
+**下一步**
+
+- Review both files, keep them in version control, then run grea server release-pack.
+
+### `server release-pack`
+
+Build a server release: images and one script that installs, upgrades, rolls back, backs up, restores and resets on a Linux machine with Docker, without root and without network access.
+
+**条件**
+
+- Docker is running; the MySQL and Redis images named in release.json are on this machine, or --pull is given.
+- The package is refused when it would contain a private key, a file called like a secret, or a path of this machine.
+
+**副作用**
+
+- Creates images tagged <game>-server, <game>-mysql and <game>-redis in the local Docker.
+- Uses the network only with --pull. Nothing is sent to a server.
+
+**下一步**
+
+- Rehearse the upgrade with grea server release-rehearse, then copy the .tar to the server and follow README.md in it.
+
+### `server release-rehearse`
+
+Rehearse a server upgrade on this machine: upgrade twice, roll back with and without saves, survive a broken release and a power cut, restore and reset; reports down time and changed tables.
+
+**条件**
+
+- Docker is running and both packages are for the processor of this machine.
+- Exit code 0: every step passed; 2: a step failed; 3: nothing failed, but a step was not run.
+
+**副作用**
+
+- Starts its own containers on a free local port and removes them afterwards. An installed server is not touched.
+- Runs the command of --play.
+
+**下一步**
+
+- Copy the down times and changed tables into the release checklist. Load balancer, public certificate and cron are not rehearsed.
 
 ## qa · Player 实测、调试、输入与性能
 

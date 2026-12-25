@@ -15,3 +15,6 @@ def declared_commands():
         yield from stage_commands("server", RECOVERY, "recovery")
     if DEVELOPMENT:
         yield from stage_commands("server", DEVELOPMENT, "development")
+    from grea.features.server.release import commands as release_commands
+
+    yield from release_commands()
