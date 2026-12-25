@@ -3707,6 +3707,81 @@
     },
     {
       "module": "asset",
+      "action": "export-spine",
+      "usage": "usage: grea asset export-spine [-h] --source SOURCE --output OUTPUT [--no-parts] [--no-preview]",
+      "description": "Export Spine skeletons to JSON of their own version, with the single parts of the atlas and a picture of the setup pose.",
+      "parameters": [
+        {
+          "name": "source",
+          "flags": [
+            "--source"
+          ],
+          "dest": "source",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "A .skel, .skel.bytes or Spine .json file, or a directory that is searched for them; it is only read"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for the JSON files, parts, previews and spine-export.json"
+        },
+        {
+          "name": "no-parts",
+          "flags": [
+            "--no-parts"
+          ],
+          "dest": "no_parts",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Do not write the single parts of the atlases"
+        },
+        {
+          "name": "no-preview",
+          "flags": [
+            "--no-preview"
+          ],
+          "dest": "no_preview",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Do not draw the setup pose"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Exit code 0: everything was exported; 1: a skeleton failed, or an atlas, page or part is missing, see failed and incomplete; 3: there is no skeleton in the source.",
+        "The preview leaves out constraints, clipping and blend modes; it is no proof of how a game looks. Spine data and runtimes stay under Spine's own licence."
+      ],
+      "inputs": [
+        "Binary skeletons of Spine 3.6, 3.8, 4.1 and 4.2, or JSON of any version. The atlas has the name of the skeleton and ends in .atlas, .atlas.txt or .atlas.bytes; it and its pages are looked up beside the skeleton, then by a name that exists only once in the source."
+      ],
+      "effects": [
+        "Writes <name>.json in the version of the source; nothing is converted. <name>.parts/ holds the parts of the atlas, upright and with their transparent border; <name>.preview.png shows the setup pose with the first skin.",
+        "A binary file only counts as read when the reader arrives exactly at its end."
+      ],
+      "nextSteps": [
+        "To use a 3.8 skeleton in a new project, convert it with asset spine-upgrade."
+      ]
+    },
+    {
+      "module": "asset",
       "action": "export-unity-textures",
       "usage": "usage: grea asset export-unity-textures [-h] --source SOURCE --derivative DERIVATIVE --hydration-report HYDRATION_REPORT --expected-hydration-sha256 EXPECTED_HYDRATION_SHA256 --selection-manifest SELECTION_MANIFEST --output OUT [--provider-python PROVIDER_PYTHON] [--budget-seconds BUDGET_SECONDS]",
       "description": "Export exact selected hydrated Texture2D pixels as PNG candidates without whole-container AssetRipper export",

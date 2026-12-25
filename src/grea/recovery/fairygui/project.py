@@ -56,7 +56,7 @@ def _piece(builder, package, item):
     found = builder.source.packages[package]
     sprite = found.package.sprites[item]
     atlas = found.package.by_id.get(sprite["atlas"], {})
-    return cut(atlas_picture(builder.atlas(found, sprite["atlas"])), sprite, atlas.get("size"))
+    return cut(atlas_picture(builder.atlas(found, sprite["atlas"]), found.alphas.get(sprite["atlas"])), sprite, atlas.get("size"))
 
 
 def _pictures(builder, plan, out):

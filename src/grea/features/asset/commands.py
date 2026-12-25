@@ -193,6 +193,8 @@ def declared_commands():
     yield fmod_banks_command()
     from .glb_check import command as glb_check_command
     yield glb_check_command()
+    from .spine_export import command as spine_export_command
+    yield spine_export_command()
     from .prepare_audio import command as prepare_audio_command
     yield prepare_audio_command()
     from .verify_audio import command as verify_audio_command
