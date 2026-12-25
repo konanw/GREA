@@ -180,6 +180,24 @@ def test_whether_the_others_see_a_player_who_is_away():
     assert [one["text"] for one in full(never_again, RETURN)[0]] == ["main no longer sees ben after its return"]
 
 
+def test_who_has_not_looked_yet_says_nothing_about_a_lost_connection():
+    # The game shows the others in a window, and Mia opens it once Ben is back, or long after that.
+    for first in (6.5, 9):
+        files = dropped()
+        files["main"] = [dict(at=0, kind="here", **{"as": "Mia"}), dict(at=first, kind="sees", names=["Ben"]), dict(at=20, kind="left")]
+        found, unchecked = full(files, RETURN, state(x=5, health=80))
+        assert found == [] and unchecked == ["whether main saw ben while it was away: the first look around came later"]
+    # Somebody else who did look is still judged.
+    files["cleo"] = [*here("Cleo", "Ben", "Mia")[:-1], dict(at=3.2, kind="sees", names=["Mia"]), dict(at=6.2, kind="sees", names=["Ben", "Mia"]), dict(at=20, kind="left")]
+    files["main"][1]["names"] = files["ben"][1]["names"] = ["Ben", "Cleo", "Mia"]
+    found, unchecked = full(files, RETURN, state(x=5, health=80))
+    assert [(one["kind"], one["player"]) for one in found] == [("sight", "cleo")] and len(unchecked) == 1
+    # First looked while Ben was back already and did not find Ben.
+    files = dropped()
+    files["main"] = [dict(at=0, kind="here", **{"as": "Mia"}), dict(at=6.5, kind="sees", names=[]), dict(at=9, kind="sees", names=["Ben"]), dict(at=20, kind="left")]
+    assert [one["text"] for one in full(files, RETURN)[0]] == ["main no longer sees ben after its return"]
+
+
 def test_a_return_that_was_not_tested_is_no_success():
     assert [one["text"] for one in full(dropped(back=None), RETURN)[0]] == ["ben lost its connection and never came back"]
     assert "never did" in full(dict(main=here("Mia", "Ben"), ben=here("Ben", "Mia")), RETURN)[0][0]["text"]
