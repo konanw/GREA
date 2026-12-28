@@ -1,20 +1,17 @@
 import hashlib
 import json
-import shutil
-import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 
+from dotnet_sdk import require_sdk
+from grea.common import GreaError
+from grea.host.provider_tools import resolve
 from grea.recovery.evidence.evidence_queries import query_methods
 from grea.recovery.sources.compiled import ParseError
 from grea.recovery.unity.unity_code_sources import MAX_SOURCE_BYTES, inspect
 
 
-UNITY_CSC = Path("/Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents/Resources/Scripting/DotNetSdk/sdk/8.0.318/Roslyn/bincore/csc.dll")
-UNITY_RESPONSE = Path(__file__).resolve().parents[3] / ".private/v050-resources-20261026/clip-compile.rsp"
-ILSPY = Path(__file__).resolve().parents[3] / "grea/bin/ilspy"
-DOTNET = shutil.which("dotnet")
 FIXTURE = """namespace GreaRecoveryFixture.Economy {
     public static class PriceMath {
         public static int AddNonNegative(int left, int right) {
@@ -38,32 +35,27 @@ FIXTURE = """namespace GreaRecoveryFixture.Economy {
 """
 
 
-@unittest.skipUnless(UNITY_CSC.is_file() and UNITY_RESPONSE.is_file() and ILSPY.is_file() and DOTNET,
-                     "Unity 6000.7.1f1 SDK and registered ILSpy provider are required for the legal Mono fixture")
+def ilspy():
+    """`grea system run-tool` installs ILSpy on first use; the tests do not download it themselves."""
+    try:
+        return resolve("ilspy", install=False)
+    except GreaError:
+        raise unittest.SkipTest("ILSpy is not installed")
+
+
 class UnityCodeSourceTests(unittest.TestCase):
     def _compile_fixture(self, root: Path) -> tuple[Path, str]:
         source = root / "OrderModule.cs"
         assembly = root / "OrderModule.dll"
         source.write_text(FIXTURE, encoding="utf-8")
-        references = []
-        for line in UNITY_RESPONSE.read_text(encoding="utf-8").splitlines():
-            value = line.strip().strip('"')
-            if value.startswith("-r:"):
-                references.append('"' + value + '"')
-        rsp = root / "fixture.rsp"
-        rsp.write_text("\n".join(['"-nologo"', '"-target:library"', '"-deterministic+"',
-                                    '"-out:' + str(assembly) + '"', *references,
-                                    '"' + str(source) + '"']) + "\n", encoding="utf-8")
-        proc = subprocess.run([DOTNET, str(UNITY_CSC), "@" + str(rsp)], capture_output=True, timeout=60, check=False)
-        self.assertEqual(proc.returncode, 0, "Unity SDK fixture compilation failed")
-        self.assertTrue(assembly.is_file())
+        require_sdk().compile(assembly, source, target="library")
         return assembly, hashlib.sha256(assembly.read_bytes()).hexdigest()
 
     def test_mono_fixture_decompiles_bodies_and_resolves_cross_class_call_without_execution(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp).resolve()
             assembly, source_hash = self._compile_fixture(root)
-            result = inspect(assembly, root / "candidate", expected_sha256=source_hash, family="mono", provider=ILSPY)
+            result = inspect(assembly, root / "candidate", expected_sha256=source_hash, family="mono", provider=ilspy())
             report = json.loads(Path(result["report"]).read_text(encoding="utf-8"))
             self.assertEqual(result["status"], "decompiled_body_not_verified")
             self.assertFalse(report["sourceCodeExecuted"])
@@ -81,7 +73,7 @@ class UnityCodeSourceTests(unittest.TestCase):
             root = Path(temp).resolve()
             assembly, source_hash = self._compile_fixture(root)
             with self.assertRaisesRegex(ParseError, "UNITY_CODE_INPUT_CHANGED"):
-                inspect(assembly, root / "bad-hash", expected_sha256="0" * 64, provider=ILSPY)
+                inspect(assembly, root / "bad-hash", expected_sha256="0" * 64, provider=ilspy())
             dummy = root / "Dummy.dll"
             dummy.write_bytes(b"CODEPHPY-not-a-PE-image")
             result = inspect(dummy, root / "not-pe", expected_sha256=hashlib.sha256(dummy.read_bytes()).hexdigest())

@@ -1,0 +1,7 @@
+{
+  "id": "ask-only",
+  "steps": [
+    {"root": "ShopWindow", "label": "点一下只是问", "click": "Item1/Buy", "wait": 0.3, "text": ["Buy?", "Points 40   Coins 0   Gems 0"], "captureViewport": true},
+    {"root": "ShopWindow", "label": "不点第二下，3 秒后收回", "wait": 4, "text": ["Points 40   Coins 0   Gems 0"], "absentText": ["Buy?", "Sold"]}
+  ]
+}

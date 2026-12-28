@@ -6,7 +6,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 SKILLS = ROOT/'plugin/skills'
-NAMES = ('grea', 'grea-analyze', 'grea-recover', 'grea-develop', 'grea-test', 'grea-release')
+NAMES = ('grea', 'grea-analyze', 'grea-recover', 'grea-develop', 'grea-test', 'grea-release', 'grea-remake')
 # Agent Skills limit, also enforced by Codex's skill validator; Claude Code truncates its listing at 1,536.
 MAX_DESCRIPTION = 1024
 CJK = re.compile(r'[一-鿿]')
@@ -34,7 +34,7 @@ def yaml_string(path, key):
 
 
 class SkillDescriptionTests(unittest.TestCase):
-    def test_six_skills_have_chinese_text_then_one_english_use_sentence(self):
+    def test_seven_skills_have_chinese_text_then_one_english_use_sentence(self):
         self.assertEqual(sorted(p.name for p in SKILLS.iterdir() if (p/'SKILL.md').is_file()), sorted(NAMES))
         for name in NAMES:
             with self.subTest(skill=name):

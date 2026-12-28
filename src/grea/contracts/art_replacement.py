@@ -1,5 +1,7 @@
 """Replacing original art: what is asked for, what comes back, and what a person accepted."""
 
+from grea.kernel import asset_sources
+
 from .art import INVENTORY
 from .qa_smoke import SCHEMA, SHA256, closed
 
@@ -10,9 +12,9 @@ COMPARE = "grea-art-compare/1"
 REVIEW = "grea-art-review/1"
 CONFIRMATIONS = "grea-art-confirmations/1"
 KINDS = ("panel", "background", "icon", "picture")
-METHODS = ("human", "ai", "purchased", "open-license")
+METHODS = asset_sources.METHODS
 # Without these nothing is imported. GREA checks that they are there, never whether a licence is valid.
-PROVENANCE_REQUIRED = ("method", "creator", "license", "licenseReference")
+PROVENANCE_REQUIRED = asset_sources.REQUIRED
 
 _TEXT = {"type": "string", "minLength": 1, "maxLength": 4096}
 _COUNT = {"type": "integer", "minimum": 0}

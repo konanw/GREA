@@ -71,7 +71,7 @@ def test_proxy_checksums_are_the_ones_go_computes(tmp_path, monkeypatch):
     monkeypatch.setenv('GOFLAGS', '-modcacherw')
     found, given = module.identity(), module.provide()
     assert (given['sum'], given['goModSum']) == (found['sum'], found['goModSum'])
-    archive, = (tmp_path / 'home').rglob('*.zip')
+    archive, = (tmp_path / 'home/go-proxy').rglob('*.zip')
     with zipfile.ZipFile(archive) as z:
         assert {n.split('@', 1)[1].split('/', 1)[1] for n in z.namelist()} == set(found['files'])
     with pytest.raises(ValueError, match='not in the Go module cache'):

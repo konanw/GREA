@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from grea.recovery.prefab.static.prefab_static_sort_queue import StaticSortQueueError, build_queue, for_root, prepare, to_creator_proxy_spec, to_unity_proxy_spec
+from grea.recovery.prefab.static.prefab_static_sort_queue import StaticSortQueueError, build_queue, for_root, prepare, to_unity_proxy_spec
 
 
 def node(source_id, parent=None, children=None):
@@ -89,7 +89,7 @@ class StaticSortQueueTests(unittest.TestCase):
         self.assertEqual(["title", "text", "button", "overlay", "panel"],
                          [row["node"] for row in sorted_result["queueByRoot"]["root"]])
 
-    def test_creator_empty_graphics_retains_original_event_and_typed_no_draw_mapping(self):
+    def test_empty_graphics_keeps_its_draw_event(self):
         with tempfile.TemporaryDirectory() as temp:
             plan, manifest, manifest_path = _hash_bound_fixture(temp)
             root_instance = manifest["assets"][0]["document"]["instances"][0]
@@ -106,45 +106,11 @@ class StaticSortQueueTests(unittest.TestCase):
             manifest_path.write_bytes(raw_manifest)
             plan["sourceManifestSha256"] = hashlib.sha256(raw_manifest).hexdigest()
 
-            creator = to_creator_proxy_spec(plan, manifest, "root")
             unity = to_unity_proxy_spec(plan, manifest, "root")
-            original_event = next((index, event) for index, event in enumerate(creator["sourceOriginalDrawEvents"])
-                                  if event["kind"] == "renderer" and event["sourceComponentId"] == source_id)
-            self.assertNotIn(source_id, {event["sourceComponentId"] for event in creator["sourceDrawEvents"]
-                                         if event["kind"] == "renderer"})
-            row = next(row for row in creator["nonDrawRenderers"] if row["sourceId"] == source_id)
-            mapping = next(row for row in creator["sourceNonDrawRenderers"] if row["sourceComponentId"] == source_id)
-            self.assertEqual("empty-command-stream", row["noDrawReason"])
-            self.assertFalse(row["nativeEnabledExpected"])
-            self.assertEqual("not-serialized-empty-in-fixed-state", row["sourceDrawingCommands"])
-            self.assertEqual("source-render-event", mapping["disposition"])
-            self.assertEqual(original_event[0], mapping["sourceEventIndex"])
             self.assertIn(source_id, {event["sourceComponentId"] for event in unity["drawEvents"]
                                       if event["kind"] == "renderer"})
 
-    def test_creator_null_sprite_policy_must_agree_with_source_binding(self):
-        with tempfile.TemporaryDirectory() as temp:
-            plan, manifest, _ = _hash_bound_fixture(temp)
-            sprite = next(row for row in plan["components"] if row["type"] == "cc.Sprite")
-            sprite["needsSpriteBinding"] = False
-            with self.assertRaisesRegex(ValueError, "null source frame conflicts with native binding policy"):
-                to_creator_proxy_spec(plan, manifest, "root")
-
-    def test_creator_nonempty_source_sprite_reference_cannot_pass_as_no_draw(self):
-        with tempfile.TemporaryDirectory() as temp:
-            plan, manifest, manifest_path = _hash_bound_fixture(temp)
-            raw = next(row for row in manifest["assets"][0]["document"]["instances"]
-                       if isinstance(row, dict) and row.get("__type__") == "cc.Sprite")
-            raw["_spriteFrame"] = {"__uuid__": "source-frame-uuid"}
-            raw_manifest = json.dumps(manifest, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8") + b"\n"
-            manifest_path.write_bytes(raw_manifest)
-            plan["sourceManifestSha256"] = hashlib.sha256(raw_manifest).hexdigest()
-            sprite = next(row for row in plan["components"] if row["type"] == "cc.Sprite")
-            sprite["needsSpriteBinding"] = True
-            with self.assertRaisesRegex(ValueError, "source reference is nonempty but its native binding is unresolved"):
-                to_creator_proxy_spec(plan, manifest, "root")
-
-    def test_hash_bound_neutral_manifest_emits_both_proxy_specs_and_mask_queue(self):
+    def test_hash_bound_neutral_manifest_emits_proxy_spec_and_mask_queue(self):
         with tempfile.TemporaryDirectory() as temp:
             plan, manifest, manifest_path = _hash_bound_fixture(temp)
             result = prepare(plan, manifest)
@@ -158,9 +124,7 @@ class StaticSortQueueTests(unittest.TestCase):
             self.assertTrue(any(event[0] == "maskEnter" for event in root["sourceDrawEvents"]))
 
             unity_spec = to_unity_proxy_spec(plan, manifest, "root")
-            creator_spec = to_creator_proxy_spec(plan, manifest, "root")
             self.assertEqual(plan["sourceManifestSha256"], unity_spec["sourceManifestSha256"])
-            self.assertEqual(plan["sourceManifestSha256"], creator_spec["sourceManifestSha256"])
             self.assertTrue(unity_spec["prefabPath"].startswith("Assets/"))
             self.assertIn("sourceFields", unity_spec)
             self.assertIn("sourceSortRoots", unity_spec)
@@ -170,13 +134,6 @@ class StaticSortQueueTests(unittest.TestCase):
             self.assertFalse(sprite_row["sourceTextureBound"])
             label_row = next(row for row in unity_spec["renderers"] if row["sourceType"] == "cc.Label")
             self.assertTrue(label_row["sourceTextEmpty"])
-            self.assertTrue(creator_spec["sourceDrawEvents"])
-            self.assertTrue(creator_spec["masks"])
-            null_sprite = next(row for row in creator_spec["nonDrawRenderers"] if row["sourceType"] == "cc.Sprite")
-            self.assertTrue(null_sprite["sourceEnabled"])
-            self.assertTrue(null_sprite["sourceNeedsSpriteBinding"])
-            self.assertFalse(null_sprite["nativeEnabledExpected"])
-            self.assertEqual("null-sprite-frame", null_sprite["noDrawReason"])
             self.assertEqual("fixture:prefab", unity_spec["sourcePrefabId"])
 
             # Manifest bytes are the binding. A changed in-memory or on-disk
@@ -213,117 +170,12 @@ class StaticSortQueueTests(unittest.TestCase):
             manifest_path.write_bytes(manifest_bytes)
             plan["sourceManifestSha256"] = hashlib.sha256(manifest_bytes).hexdigest()
 
-            creator = to_creator_proxy_spec(plan, manifest, "root")
             unity = to_unity_proxy_spec(plan, manifest, "root")
-            rich = next(row for row in creator["renderers"] if row["sourceType"] == "cc.RichText")
-            self.assertEqual("<color=#fff>hi</color>", rich["sourceFields"]["_N$string"])
-            self.assertEqual(hashlib.sha256(rich["sourceFieldsJson"].encode("utf-8")).hexdigest(), rich["sourceFieldsSha256"])
-            self.assertEqual("native-font-fixture", rich["nativeFontAssetId"])
-            self.assertEqual("Arial", rich["targetSystemFontFamily"])
-            self.assertTrue(any(row["sourceActive"] is False and row["sourceEnabled"] is True and
-                                row["sourceType"] == "cc.Sprite" for row in creator["nonDrawRenderers"]))
-            self.assertTrue(any(row["sourceComponentId"] in {x["sourceComponentId"] for x in creator["sourceOriginalDrawEvents"]
-                                                               if x["kind"] == "renderer"} and
-                                row["disposition"] == "source-render-event" and row["sourceEventIndex"] is not None
-                                for row in creator["sourceNonDrawRenderers"]))
-            self.assertTrue(any(row["disposition"] == "source-component-only" and row["sourceEventIndex"] is None
-                                for row in creator["sourceNonDrawRenderers"]))
-            self.assertNotIn("before", [event["node"] for event in creator["sourceDrawEvents"] if event["kind"] == "renderer"])
             unity_rich = next(row for row in unity["renderers"] if row["sourceType"] == "cc.RichText")
             self.assertEqual("TMPro.TextMeshProUGUI", unity_rich["expectedGraphicType"])
             self.assertEqual("hi", unity_rich["sourceText"])
             self.assertTrue(any(row["sourceActive"] is False and row["sourceType"] == "cc.Sprite"
                                 for row in unity["nonDrawRenderers"]))
-
-    def test_creator_unresolved_nonempty_sprite_reference_is_a_blocking_gap(self):
-        with tempfile.TemporaryDirectory() as temp:
-            plan, manifest, manifest_path = _hash_bound_fixture(temp)
-            document = manifest["assets"][0]["document"]["instances"]
-            sprite = next(row for row in plan["components"] if row["type"] == "cc.Sprite")
-            node_index = next(index for index, row in enumerate(document)
-                              if row.get("__type__") == "cc.Node" and row.get("_name", "").lower() == sprite["node"].lower())
-            component_index = int(sprite["sourceId"].rsplit("/", 1)[1])
-            raw_index = document[node_index]["_components"][component_index]["__id__"]
-            source_uuid = "fixture-unresolved-sprite-frame"
-            document[raw_index]["_spriteFrame"] = {"__uuid__": source_uuid}
-            sprite["spriteFrame"] = None
-            sprite["needsSpriteBinding"] = True
-            raw_manifest = json.dumps(manifest, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8") + b"\n"
-            manifest_path.write_bytes(raw_manifest)
-            plan["sourceManifestSha256"] = hashlib.sha256(raw_manifest).hexdigest()
-
-            with self.assertRaisesRegex(StaticSortQueueError, "source reference is nonempty but its native binding is unresolved"):
-                to_creator_proxy_spec(plan, manifest, "root")
-
-    def test_creator_disabled_bound_sprite_keeps_exact_native_frame_asset(self):
-        with tempfile.TemporaryDirectory() as temp:
-            plan, manifest, manifest_path = _hash_bound_fixture(temp)
-            document = manifest["assets"][0]["document"]["instances"]
-            sprite = next(row for row in plan["components"] if row["type"] == "cc.Sprite")
-            node_index = next(index for index, row in enumerate(document)
-                              if row.get("__type__") == "cc.Node" and row.get("_name", "").lower() == sprite["node"].lower())
-            component_index = int(sprite["sourceId"].rsplit("/", 1)[1])
-            raw_index = document[node_index]["_components"][component_index]["__id__"]
-            source_uuid = "fixture-bound-sprite-frame"
-            target_uuid = "12345678-1234-4234-8234-1234567890ab"
-            document[raw_index]["_spriteFrame"] = {"__uuid__": source_uuid}
-            sprite.update({"enabled": False, "spriteFrame": "fixture:frame", "needsSpriteBinding": False})
-            plan["assets"] = [{"sourceId": "fixture:frame", "uuid": target_uuid, "kind": "sprite"}]
-            raw_manifest = json.dumps(manifest, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8") + b"\n"
-            manifest_path.write_bytes(raw_manifest)
-            plan["sourceManifestSha256"] = hashlib.sha256(raw_manifest).hexdigest()
-
-            creator = to_creator_proxy_spec(plan, manifest, "root")
-            row = next(row for row in creator["nonDrawRenderers"] if row["sourceId"] == sprite["sourceId"])
-            self.assertEqual("disabled-source", row["noDrawReason"])
-            self.assertEqual(source_uuid, row["sourceSpriteFrameUuid"])
-            self.assertEqual("fixture:frame", row["sourceSpriteFrameAssetId"])
-            self.assertEqual(target_uuid, row["nativeSpriteImageUuidExpected"])
-            self.assertFalse(row["sourceNeedsSpriteBinding"])
-            self.assertFalse(row["sourceEnabled"])
-            self.assertFalse(row["nativeEnabledExpected"])
-
-    def test_creator_valid_bound_sprite_without_optional_flag_defaults_false(self):
-        with tempfile.TemporaryDirectory() as temp:
-            plan, manifest, manifest_path = _hash_bound_fixture(temp)
-            document = manifest["assets"][0]["document"]["instances"]
-            sprite = next(row for row in plan["components"] if row["type"] == "cc.Sprite")
-            node_index = next(index for index, row in enumerate(document)
-                              if row.get("__type__") == "cc.Node" and row.get("_name", "").lower() == sprite["node"].lower())
-            component_index = int(sprite["sourceId"].rsplit("/", 1)[1])
-            raw_index = document[node_index]["_components"][component_index]["__id__"]
-            document[raw_index]["_spriteFrame"] = {"__uuid__": "fixture-bound-frame"}
-            sprite["spriteFrame"] = "fixture:frame"
-            sprite.pop("needsSpriteBinding")
-            image_uuid = "12345678-1234-4234-8234-1234567890ab"
-            plan["assets"] = [{"sourceId": "fixture:frame", "uuid": image_uuid, "kind": "sprite"}]
-            raw_manifest = json.dumps(manifest, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8") + b"\n"
-            manifest_path.write_bytes(raw_manifest)
-            plan["sourceManifestSha256"] = hashlib.sha256(raw_manifest).hexdigest()
-
-            active = to_creator_proxy_spec(plan, manifest, "root")
-            self.assertTrue(any(row["sourceComponentId"] == sprite["sourceId"] for row in active["renderers"]))
-            self.assertFalse(any(row["sourceId"] == sprite["sourceId"] for row in active["nonDrawRenderers"]))
-
-            source_node = next(row for row in plan["nodes"] if row["sourceId"] == sprite["node"])
-            source_node["active"] = False
-            inactive = to_creator_proxy_spec(plan, manifest, "root")
-            row = next(row for row in inactive["nonDrawRenderers"] if row["sourceId"] == sprite["sourceId"])
-            self.assertFalse(row["sourceNeedsSpriteBinding"])
-            self.assertFalse(row["sourceNeedsSpriteBindingDeclared"])
-            self.assertEqual("fixture:frame", row["sourceSpriteFrameAssetId"])
-            self.assertEqual(image_uuid, row["nativeSpriteImageUuidExpected"])
-            self.assertEqual("inactive-source", row["noDrawReason"])
-            self.assertTrue(row["nativeEnabledExpected"])
-
-            # The omission is only optional for an existing exact source
-            # frame. A null frame still requires explicit source policy.
-            plan, manifest, manifest_path = _hash_bound_fixture(temp)
-            for component_row in plan["components"]:
-                if component_row["type"] == "cc.Sprite":
-                    component_row.pop("needsSpriteBinding")
-            with self.assertRaisesRegex(StaticSortQueueError, "null source frame conflicts with native binding policy"):
-                to_creator_proxy_spec(plan, manifest, "root")
 
     def test_proxy_plan_rejects_unbalanced_mask_events(self):
         nodes = [node("root", children=["mask"]), node("mask", "root", ["inside"]), node("inside", "mask")]

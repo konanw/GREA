@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "contract": "grea-qa-progression-suite/1",
+  "profiles": {"local": "."},
+  "runner": {
+    "app": "../Build/Stall.app",
+    "save": {"file": "save.json"},
+    "player": {"scenarioEnv": "STALL_SCENE", "args": ["-logFile", "{run}/player.log"]},
+    "workers": {"max": 2}
+  },
+  "cases": [
+    {"id": "lantern", "profile": "local", "seed": "fresh", "scenario": "lantern.json", "ledger": [{"path": "coins", "equals": 48}]},
+    {"id": "kite", "profile": "local", "seed": "fresh", "scenario": "kite.json", "ledger": [{"path": "coins", "equals": 30}]},
+    {"id": "two-things", "profile": "local", "seed": "fresh", "scenario": "two-things.json", "ledger": [{"path": "coins", "equals": 18}]},
+    {"id": "drum", "profile": "local", "seed": "fresh", "scenario": "drum.json", "ledger": [{"path": "coins", "equals": 15}]}
+  ]
+}

@@ -1,11 +1,9 @@
 import json
-import re
-import shutil
-import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 
+from dotnet_sdk import UNITY_SDK, require_sdk, run_compiler
 from grea.recovery.code.js import code_architecture_candidate as candidate_builder
 from grea.recovery.code.js.code_architecture_candidate import assemble_native_candidate, script_guid
 from grea.recovery.candidate_snapshot import snapshot, verify
@@ -276,48 +274,21 @@ namespace Game.Domain.Core { public record PlayerState(int Coins); }'''
         self.assertEqual(caught.exception.code, 'ARCH_CANDIDATE_DUPLICATE_GUID')
         self.assertFalse(self.output.exists())
 
-    def test_pinned_unity_csharp9_references_fail_record_without_shim_and_pass_with_it(self):
-        repo = Path(__file__).resolve().parents[4]
-        response_path = repo / '.private/v060-architecture-first-20261027/NativeAudioNativeProbe01/Evidence/editor-compile.rsp'
-        dotnet = shutil.which('dotnet')
-        if not response_path.is_file() or not dotnet:
-            self.skipTest('Pinned Unity C# compiler response or dotnet SDK is unavailable')
-        sdks = subprocess.run([dotnet, '--list-sdks'], capture_output=True, text=True, check=False)
-        sdk_entries = []
-        for line in sdks.stdout.splitlines():
-            match = re.fullmatch(r'([^ ]+) \[(.+)/sdk\]', line.strip())
-            if match:
-                sdk_entries.append(Path(match.group(2)) / 'sdk' / match.group(1) / 'Roslyn/bincore/csc.dll')
-        csc_files = sorted(path for path in sdk_entries if path.is_file())
-        if not csc_files:
-            self.skipTest('Roslyn csc.dll is unavailable')
-        lines = response_path.read_text(encoding='utf-8').splitlines()
-        switches = [line.strip('"') for line in lines if line.startswith((
-            '"/reference:', '"-reference:', '"/langversion:', '"-langversion:',
-            '"/nostdlib', '"-nostdlib', '"/define:', '"-define:', '"/unsafe', '"-unsafe'))]
-        refs = [line.split(':', 1)[1] for line in switches if line.startswith(('/reference:', '-reference:'))]
-        if not any('/Applications/Unity/Hub/Editor/6000.7.1f1/' in ref for ref in refs):
-            self.skipTest('Response does not pin Unity 6000.7.1f1 managed references')
-        if not any('/ref/netstandard2.1/' in ref for ref in refs):
-            self.skipTest('Response does not pin netstandard2.1 reference assemblies')
-        if any(not Path(ref).is_file() for ref in refs):
-            self.skipTest('One or more pinned managed references are unavailable')
-        self.assertTrue(any('/langversion:9' in line for line in switches))
-        self.assertFalse(any(line.startswith(('/define:', '-define:')) for line in switches))
+    def test_unity_csharp9_references_fail_record_without_shim_and_pass_with_it(self):
+        reference = UNITY_SDK.parent / 'NetStandard/ref/2.1.0/netstandard.dll'
+        if not reference.is_file():
+            self.skipTest('The netstandard2.1 reference assembly of Unity is unavailable')
+        sdk = require_sdk()
         source = 'namespace Probe { public record Row(int Value) { public int Next { get; init; } } }\n'
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory); probe = root / 'Probe.cs'; probe.write_text(source, encoding='utf-8')
-            response = root / 'probe.rsp'
-            base = switches + ['/nologo', '/target:library', f'/out:{root}/Probe.dll', str(probe)]
-            response.write_text('\n'.join(base) + '\n', encoding='utf-8')
-            missing = subprocess.run([dotnet, str(csc_files[-1]), '@' + str(response)],
-                                     capture_output=True, text=True, check=False)
+            shim = root / 'IsExternalInit.cs'; shim.write_bytes(candidate_builder.EXTERNAL_INIT_SOURCE)
+            command = [sdk.dotnet, sdk.compiler, '-nologo', '-nostdlib', '-langversion:9', '-target:library',
+                       f'-r:{reference}', f'-out:{root}/Probe.dll', str(probe)]
+            missing = run_compiler(command)
             self.assertNotEqual(missing.returncode, 0)
             self.assertIn('CS0518', missing.stdout + missing.stderr)
-            shim = root / 'IsExternalInit.cs'; shim.write_bytes(candidate_builder.EXTERNAL_INIT_SOURCE)
-            response.write_text('\n'.join(base + [str(shim)]) + '\n', encoding='utf-8')
-            supplied = subprocess.run([dotnet, str(csc_files[-1]), '@' + str(response)],
-                                      capture_output=True, text=True, check=False)
+            supplied = run_compiler([*command, str(shim)])
             self.assertEqual(supplied.returncode, 0, supplied.stdout + supplied.stderr)
 
     def test_empty_placeholder_type_is_rejected(self):

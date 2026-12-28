@@ -137,7 +137,8 @@ namespace Grea
             state.Entry=entry;
             string type=entry.NativeKind;
             if (type==null) return;
-            var component=AttachNative(type,entry.Owner.gameObject,entry.Spec.native as Component);
+            bool ownText=type=="cc.RichText" && !(entry.Spec.native as Component) && Array.Exists(entry.Owner.components,other=>other.type=="cc.Label");
+            var component=ownText ? AttachOwnRichText(entry.Owner.gameObject) : AttachNative(type,entry.Owner.gameObject,entry.Spec.native as Component);
             if (component) entry.Spec.native=component;
             if (IsLabel(type) && component is UnityEngine.UI.Graphic label) label.color=entry.Owner.sourceColor;
             var authored = new Dictionary<string,object>();
@@ -174,7 +175,7 @@ namespace Grea
                     object v=authored.TryGetValue(field.Key,out var original) ? original :
                         state.Values.TryGetValue(field.Key,out var saved) ? saved : field.Default();
                     state.Values[field.Key]=v;
-                    if (state.Native && (entry.Spec.nativeDefaults || entry.Spec.id.StartsWith("runtime:",StringComparison.Ordinal)))
+                    if (state.Native && (ownText || entry.Spec.nativeDefaults || entry.Spec.id.StartsWith("runtime:",StringComparison.Ordinal)))
                         field.Write?.Invoke(state,v);
                 }
             }

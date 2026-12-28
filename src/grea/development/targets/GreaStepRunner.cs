@@ -4,6 +4,10 @@
 // window focus are never used. Modules that ignore BaseInputModule.inputOverride (InputSystemUIInputModule) block
 // with an explicit reason.
 //
+// A scenario holds steps or cases, an "autoplay" policy (GreaStepAutoplay.cs) or a "walk" (GreaStepWalk.cs).
+// GreaStepScreens.cs shows a photographed page on several screens, GreaStepPlayers.cs meets other players,
+// GreaSceneMeter.cs measures what a 3D scene costs.
+//
 // Exit codes: 0 all steps passed, 2 invalid scenario or setup, 3 a step could not be applied before its timeout,
 // 4 an assertion failed. Every line starts with "GREA-STEPS <utc> <id> <phase>".
 //
@@ -119,6 +123,42 @@ namespace GreaDevelopment.Steps
 
         /// <summary>A short state line for autoplay logs and results, for example "level=3 gold=120".</summary>
         public virtual string StateSummary() => null;
+
+        // ---------- walk (GreaStepWalk.cs) ----------
+
+        /// <summary>What the game's guide points at now; target is null while it points at nothing. Return false when this
+        /// project part has no guide.</summary>
+        public virtual bool GuideTarget(out GameObject target)
+        {
+            target = null;
+            return false;
+        }
+
+        /// <summary>The buttons that show a lit red dot now. Return null when this project part has no dots.</summary>
+        public virtual IEnumerable<GameObject> Dots() => null;
+
+        /// <summary>What the time line of a walk names, for example place, level or story step. Values that change by
+        /// themselves all the time, such as kills, belong in <see cref="ProgressToken"/>. "place" is where the player is.</summary>
+        public virtual IEnumerable<KeyValuePair<string, string>> WalkFacts() => null;
+
+        /// <summary>How many of an item the player has. Return null when the item is not this extension's.</summary>
+        public virtual long? Owned(string item) => null;
+
+        /// <summary>Every place the game's own tables say an item comes from, with the buttons that lead there.</summary>
+        public virtual IEnumerable<GreaWalkSource> WalkSources() => null;
+
+        // ---------- several players (GreaStepPlayers.cs) ----------
+
+        /// <summary>The name under which the other players see this one. Return null until this player is in the game.</summary>
+        public virtual string PlayerName() => null;
+
+        /// <summary>The names of the other players the game shows here now. Return null when this project part does not know;
+        /// an empty list means that nobody is in sight.</summary>
+        public virtual IEnumerable<string> SeenPlayers() => null;
+
+        /// <summary>What has to be as it was when this player comes back after losing its connection, as the game shows it now:
+        /// for example x, y and health. Return null when this project part does not know.</summary>
+        public virtual IEnumerable<KeyValuePair<string, double>> PlayerState() => null;
     }
 
     public sealed class GreaStepScenario
@@ -132,6 +172,8 @@ namespace GreaDevelopment.Steps
         public GreaStepScenario[] Cases = Array.Empty<GreaStepScenario>();
         /// <summary>Rule-driven play instead of fixed steps (see GreaStepAutoplay.cs).</summary>
         public GreaAutoplayPolicy Autoplay;
+        /// <summary>Play like a person instead of fixed steps (see GreaStepWalk.cs).</summary>
+        public GreaWalkPlan Walk;
         /// <summary>The "platform" section as JSON, or null.</summary>
         public string Platform;
         public IDictionary<string, object> Raw;
@@ -165,6 +207,10 @@ namespace GreaDevelopment.Steps
         public string Planned;
         /// <summary>What the simulated platform answers from this step on, as JSON, or null.</summary>
         public string Platform;
+        /// <summary>What another player must have done before this step, or null.</summary>
+        public GreaPlayerWait WaitPlayer;
+        /// <summary>What the other players are told when this step has passed, or null.</summary>
+        public string Tell;
         public IDictionary<string, object> Raw;
 
         public bool IsClick => !string.IsNullOrEmpty(Click);
@@ -195,7 +241,8 @@ namespace GreaDevelopment.Steps
         const float DefaultAssertSeconds = 5f;
 
         static readonly string[] CoreScenarioKeys =
-            { "id", "phase", "steps", "cases", "startupWait", "assertSeconds", "stripRichText", "note", "autoplay", "platform" };
+            { "id", "phase", "steps", "cases", "startupWait", "assertSeconds", "stripRichText", "note", "autoplay", "platform",
+              "walk" };
         static readonly string[] CoreStepKeys =
         {
             "root", "label", "note", "observe", "click", "clickText", "clickHidden", "clickGraphic", "clickSprite",
@@ -204,7 +251,7 @@ namespace GreaDevelopment.Steps
             "inputText", "waitClickRoot", "waitClick", "waitClickDelay", "waitClickPriority", "dismissWaitClickRoot",
             "wait", "timeout", "assertSeconds", "waitForText", "captureViewport", "stripRichText", "text",
             "absentText", "textPath", "textTarget", "visible", "hidden", "active", "subtree", "toggle", "toggleOn",
-            "slider", "sliderValue", "platform",
+            "slider", "sliderValue", "platform", "waitPlayer", "tell",
         };
 
         static readonly List<GreaStepExtension> extensions = new List<GreaStepExtension>();
@@ -256,7 +303,7 @@ namespace GreaDevelopment.Steps
                     return;
                 }
             }
-            if (plan.Cases.Length == 0 && plan.Steps.Length == 0 && plan.Autoplay == null)
+            if (plan.Cases.Length == 0 && plan.Steps.Length == 0 && plan.Autoplay == null && plan.Walk == null)
             {
                 var detail = $"scenario {plan.Id} has no steps or cases and no extension runs phase '{plan.Phase}'";
                 Debug.LogError($"GREA-STEPS {DateTime.UtcNow:O} setup {detail}");
@@ -269,6 +316,7 @@ namespace GreaDevelopment.Steps
             instance = host.AddComponent<GreaStepRunner>();
             instance.pointer = host.AddComponent<GreaStepPointer>();
             instance.scenario = plan;
+            Application.quitting += () => WriteOwn("left");
         }
 
         // ---------- simulated platform ----------
@@ -421,6 +469,12 @@ namespace GreaDevelopment.Steps
                     throw new InvalidDataException(where + "autoplay replaces steps and cases");
                 plan.Autoplay = ParseAutoplay(autoplay, where);
             }
+            if (raw.TryGetValue("walk", out var way))
+            {
+                if (where.Length > 0 || plan.Steps.Length > 0 || plan.Cases.Length > 0 || plan.Autoplay != null)
+                    throw new InvalidDataException(where + "walk replaces steps, cases and autoplay");
+                plan.Walk = ParseWalk(way, where);
+            }
             return plan;
         }
 
@@ -458,6 +512,7 @@ namespace GreaDevelopment.Steps
                 Subtree = Str(raw, "subtree"),
                 Toggle = Str(raw, "toggle"), ToggleOn = Bool(raw, "toggleOn"),
                 Planned = Plan(raw), Platform = PlatformSection(raw, where),
+                WaitPlayer = ParsePlayerWait(raw, where), Tell = Str(raw, "tell"),
                 Slider = Str(raw, "slider"), SliderValue = Num(raw, "sliderValue", 0f), HasSlider = raw.ContainsKey("slider"),
             };
             if (raw.TryGetValue("clickOffset", out var offset))
@@ -522,6 +577,7 @@ namespace GreaDevelopment.Steps
         void Update()
         {
             pointer.BeginFrame();
+            Meet();
             var system = EventSystem.current;
             var current = system == null ? null : system.currentInputModule != null ? system.currentInputModule :
                 system.GetComponent<BaseInputModule>();
@@ -572,6 +628,11 @@ namespace GreaDevelopment.Steps
             if (scenario.Autoplay != null)
             {
                 yield return RunAutoplay(scenario.Autoplay);
+                yield break;
+            }
+            if (scenario.Walk != null)
+            {
+                yield return RunWalk(scenario.Walk);
                 yield break;
             }
             if (scenario.Cases.Length == 0)
@@ -633,7 +694,7 @@ namespace GreaDevelopment.Steps
             var path = Environment.GetEnvironmentVariable(ResultEnv);
             if (string.IsNullOrEmpty(path))
                 return;
-            var status = code == 0 ? "passed" : code == 3 ? "blocked" : code == 4 ? "failed" : "error";
+            var status = code == 0 ? "passed" : code == 3 ? "blocked" : code == 4 ? "failed" : code == 5 ? "timeout" : "error";
             File.WriteAllText(path, "{\"contract\":\"grea-steps-result/1\",\"scenario\":" + GreaStepJson.Quote(id) +
                 ",\"status\":\"" + status + "\",\"exitCode\":" + code + ",\"failedStep\":" + step +
                 ",\"detail\":" + GreaStepJson.Quote(detail) + "}\n", new UTF8Encoding(false));
@@ -659,6 +720,8 @@ namespace GreaDevelopment.Steps
                 if (!applied)
                 {
                     Fail(i, $"blocked step={i} root={step.Root} click={step.Click} detail={blocked}");
+                    if (blocked == "root absent")
+                        Log("on screen: " + OnScreen());
                     Describe(Root(step.Root));
                     done(3);
                     yield break;
@@ -712,6 +775,13 @@ namespace GreaDevelopment.Steps
                         yield break;
                     }
                 }
+                if (step.CaptureViewport)
+                {
+                    yield return MeasureScene(i, step);
+                    yield return CaptureScreens(i, step);
+                }
+                if (step.Tell != null)
+                    Tell(step.Tell);
                 Log($"step={i} root={step.Root} label={step.Label}");
                 LogPlatform();
             }
@@ -776,6 +846,15 @@ namespace GreaDevelopment.Steps
                 new GreaStep { Label = "waiting for " + step.Root, SampleClickArea = true, Root = step.WaitClickRoot };
             while (!applied && Time.realtimeSinceStartup < deadline)
             {
+                var awaited = Awaited(step.WaitPlayer, out var isLost);
+                if (awaited != null)
+                {
+                    blocked = awaited;
+                    if (isLost)
+                        break;
+                    yield return new WaitForSecondsRealtime(0.1f);
+                    continue;
+                }
                 var root = Root(step.Root);
                 var choiceRoot = choiceStep != null && (root == null || IsClick(step)) ? Root(step.WaitClickRoot) : null;
                 if (step.DismissWaitClickRoot && choiceRoot != null)
@@ -1250,8 +1329,7 @@ namespace GreaDevelopment.Steps
                             blocked = "target outside viewport";
                         continue;
                     }
-                    var handler = slider == null ? ExecuteEvents.GetEventHandler<IPointerClickHandler>(front) :
-                        ExecuteEvents.GetEventHandler<IPointerDownHandler>(front);
+                    var handler = slider == null ? ClickHandler(front) : ExecuteEvents.GetEventHandler<IPointerDownHandler>(front);
                     if (handler == null || !(handler.transform == target || handler.transform.IsChildOf(target) ||
                         (selector.StartsWith("@", StringComparison.Ordinal) && target.IsChildOf(handler.transform) &&
                          handler.transform.IsChildOf(root.transform))))
@@ -1265,7 +1343,7 @@ namespace GreaDevelopment.Steps
                         blocked = "button disabled";
                         continue;
                     }
-                    receipt = slider == null ? GreaClickReceipt.On(handler) : null;
+                    receipt = slider == null && handler.GetComponent<IPointerClickHandler>() != null ? GreaClickReceipt.On(handler) : null;
                     pointer.Click(point, step.HoldFrames);
                     clicked = handlerButton;
                     var choice = priority?.Length > 0 ? $" choice={string.Join(" ", VisibleText(target.gameObject, null, step).Take(2))}" : "";
@@ -1281,7 +1359,39 @@ namespace GreaDevelopment.Steps
             hits.Clear();
             var system = EventSystem.current;
             system.RaycastAll(new PointerEventData(system) { position = point }, hits);
-            return hits.Count == 0 ? null : hits[0].gameObject;
+            foreach (var hit in hits)
+                if (!PassesTouch(hit.gameObject))
+                    return hit.gameObject;
+            return null;
+        }
+
+        // A node of a converted Cocos game takes the press and the release instead of a click (Grea.CreatorNodePointer),
+        // and may let the touch through to what lies behind it. The type is looked up by name: most projects have none.
+        static GameObject ClickHandler(GameObject front) =>
+            ExecuteEvents.GetEventHandler<IPointerClickHandler>(front) ?? SourcePointer(front)?.gameObject;
+
+        static MonoBehaviour SourcePointer(GameObject front)
+        {
+            foreach (var item in front.GetComponentsInParent<MonoBehaviour>())
+                if (item != null && item.isActiveAndEnabled && item.GetType().FullName == "Grea.CreatorNodePointer")
+                    return item;
+            return null;
+        }
+
+        // The touch nodes of a converted Cocos game hand a drag on to the scroll view around them.
+        static GameObject DragTarget(GameObject front)
+        {
+            var handler = front == null ? null : ExecuteEvents.GetEventHandler<IDragHandler>(front);
+            while (handler != null && handler.GetComponent<ScrollRect>() == null && SourcePointer(handler)?.gameObject == handler)
+                handler = handler.transform.parent == null ? null : ExecuteEvents.GetEventHandler<IDragHandler>(handler.transform.parent.gameObject);
+            return handler;
+        }
+
+        static bool PassesTouch(GameObject front)
+        {
+            var pointer = SourcePointer(front);
+            return pointer != null && ExecuteEvents.GetEventHandler<IPointerClickHandler>(front) == null &&
+                pointer.GetType().GetProperty("PassesTouch")?.GetValue(pointer) is true;
         }
 
         static bool InScreen(Vector2 point) => point.x >= 0 && point.x < Screen.width && point.y >= 0 && point.y < Screen.height;
@@ -1310,7 +1420,7 @@ namespace GreaDevelopment.Steps
         /// <summary>For extensions: click a screen point when the front click handler there is the expected object.</summary>
         public bool ClickPoint(Vector2 point, GameObject handler)
         {
-            if (!CanPoint || !InScreen(point) || ExecuteEvents.GetEventHandler<IPointerClickHandler>(FrontObject(point)) != handler)
+            if (!CanPoint || !InScreen(point) || (FrontObject(point) is var front && (front == null || ClickHandler(front) != handler)))
                 return false;
             pointer.Click(point);
             return true;
@@ -1341,7 +1451,7 @@ namespace GreaDevelopment.Steps
             foreach (var offset in RaycastSamples)
             {
                 var point = visible.center + Vector2.Scale(offset, visible.size);
-                if (ExecuteEvents.GetEventHandler<IDragHandler>(FrontObject(point)) != scroll.gameObject)
+                if (DragTarget(FrontObject(point)) != scroll.gameObject)
                     continue;
                 float distance = requested;
                 if (direction.x > 0) distance = Mathf.Min(distance, (Screen.width - 1 - point.x) / direction.x);
@@ -1392,8 +1502,11 @@ namespace GreaDevelopment.Steps
             var candidates = ClickCandidates(root, step, selector).ToArray();
             var target = step.Occurrence > 0 ? Pick(candidates, step.Occurrence).FirstOrDefault() : candidates.FirstOrDefault();
             var hitRect = string.IsNullOrEmpty(step.ClickGraphic) ? target : target?.Find(step.ClickGraphic) as RectTransform;
-            if (hitRect == null)
-                return false;
+            return hitRect != null && RevealRect(hitRect, root.transform);
+        }
+
+        bool RevealRect(RectTransform hitRect, Transform root)
+        {
             var scroll = hitRect.GetComponentInParent<ScrollRect>();
             if (scroll == null)
                 return false;
@@ -1407,7 +1520,7 @@ namespace GreaDevelopment.Steps
             if (delta.magnitude < 12f || !TryDragScroll(scroll, delta, out var from, out var to))
                 return false;
             revealHint = point + delta;
-            Log($"drag scroll={PathOf(scroll.transform, root.transform)} from={from} to={to} target={point}");
+            Log($"drag scroll={PathOf(scroll.transform, root)} from={from} to={to} target={point}");
             return true;
         }
 
@@ -1482,12 +1595,15 @@ namespace GreaDevelopment.Steps
                     yield return new WaitForSecondsRealtime(0.1f);
             }
             yield return CapturePlanned(index, step.Root);
+            if (Root(step.Root) != null)
+                yield return CaptureScreens(index, step);
             Log($"step={index} root={step.Root} label={step.Label}");
             // The next step looks at least once, so it reports its own reason when the window never came.
             next(Mathf.Max(deadline + Time.realtimeSinceStartup - seen, Time.realtimeSinceStartup + 0.1f));
         }
 
         bool captureStalled;
+        string lastCapture;
 
         // A picture planned by the suite is worth having, never worth a result: every problem only becomes a log line.
         IEnumerator CapturePlanned(int index, string window)
@@ -1519,6 +1635,9 @@ namespace GreaDevelopment.Steps
             var directory = Environment.GetEnvironmentVariable(CaptureEnv);
             if (string.IsNullOrEmpty(directory))
                 directory = Environment.GetEnvironmentVariable("GREA_PROGRESSION_CAPTURE_DIR");
+            var run = Environment.GetEnvironmentVariable("GREA_PROGRESSION_RUN");
+            if (string.IsNullOrEmpty(directory) && scenario.Walk != null && !string.IsNullOrEmpty(run))
+                directory = System.IO.Path.Combine(run, "captures");
             if (string.IsNullOrEmpty(directory))
             {
                 skipped($"capture directory is missing ({CaptureEnv})");
@@ -1550,6 +1669,7 @@ namespace GreaDevelopment.Steps
                 var prefix = name ?? $"step-{index:D2}";
                 var path = System.IO.Path.Combine(directory, $"{prefix}-{DateTime.UtcNow:yyyyMMddTHHmmssfffffffZ}.png");
                 File.WriteAllBytes(path, png);
+                lastCapture = path;
                 Log($"capture {(name ?? $"step={index}")} size={frame.width}x{frame.height} path={path}");
                 done(true);
             }
@@ -1567,7 +1687,7 @@ namespace GreaDevelopment.Steps
 
         // A batch-mode Player never reaches end of frame, so ScreenCapture has no frame. When the GREA viewport runtime
         // (qa viewport-stage) is active, render its cameras into the emulated viewport and read that texture instead.
-        static Texture2D ViewportCapture()
+        internal static Texture2D ViewportCapture()
         {
             var screen = FindType("GreaDevelopment.Tools.GreaViewportScreen");
             var viewport = FindType("GreaDevelopment.Tools.GreaDevelopmentViewport");
@@ -1585,7 +1705,7 @@ namespace GreaDevelopment.Steps
             AppDomain.CurrentDomain.GetAssemblies().Select(assembly => assembly.GetType(name, false)).FirstOrDefault(type => type != null);
 
         // Built-in modules a project may disable are bound by name, so the runtime compiles without them.
-        static MethodInfo Optional(string type, string method, Type[] parameters) =>
+        internal static MethodInfo Optional(string type, string method, Type[] parameters) =>
             Type.GetType(type)?.GetMethod(method, BindingFlags.Public | BindingFlags.Static, null, parameters, null);
 
         void Describe(GameObject root)

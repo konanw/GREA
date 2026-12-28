@@ -47,6 +47,14 @@ def test_spine_cache_modes_match_sdk_and_preserve_authored_mode():
         assert json.loads(fields) == {'has_defaultCacheMode': True, 'v_defaultCacheMode': 2}
 
 
+def test_only_the_default_animation_of_a_skeleton_plays_by_itself():
+    # The engine starts defaultAnimation; _animationName only remembers what the editor showed last.
+    def animation(**stored):
+        return json.loads(authored_fields({'__type__': 'sp.Skeleton', 'loop': False, **stored}, 'main:skeleton', [])).get('v_animation')
+    assert animation(_animationName='roll') is None
+    assert animation(_animationName='roll', defaultAnimation='idle') == 'idle'
+
+
 def test_creator3_internal_spine_types_are_bound_to_native_adapters_only_for_creator3():
     aliases = {'cc.internal.SpineSkeleton', 'cc.internal.SpineSkeletonData'}
     assert aliases <= bindings('38')
@@ -116,6 +124,12 @@ def test_rich_text_exports_its_wrapping_width_and_line_height():
     fields['__type__'] = 'cc.Label'
     assert 'maxWidth' not in authored_fields(fields, 'bundle:tree')
     assert 'sealed class RichTextValues' in authored_template((ROOT / 'targets/CreatorAuthored.cs').read_text())
+
+
+def test_rich_text_keeps_its_own_font():
+    fields = json.loads(authored_fields({'__type__': 'cc.RichText', '_N$font': {'__uuid__': 'bold-face'},
+                                         '_isSystemFontUsed': False}, 'bundle:tree'))
+    assert fields['v_font'] == {'assetId': 'bundle:bold-face'} and fields['v_useSystemFont'] is False
 
 
 def test_deferred_hierarchy_retains_inline_and_indexed_native_identity():

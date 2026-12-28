@@ -133,9 +133,9 @@ namespace Grea
                 nativeAssets.Add(view, new NativeAsset { value = a });
                 view.Add("name", a.name);
                 if (a is Sprite sprite) {
-                    view.Add("getRect", V.HostFunction(0,(r,args) => new Record {{"x",sprite.rect.x},{"y",sprite.rect.y},{"width",sprite.rect.width},{"height",sprite.rect.height}}));
+                    view.Add("getRect", V.HostFunction(0,(r,args) => { var area = CreatorAssetIndex.SourceRect(sprite); return new Record {{"x",area.x},{"y",area.y},{"width",area.width},{"height",area.height}}; }));
                     var original = binding?.originalFrameSize ?? Vector2.zero;
-                    if (original.x<=0 || original.y<=0) original=sprite.rect.size;
+                    if (original.x<=0 || original.y<=0) original=CreatorAssetIndex.SourceRect(sprite).size;
                     view.Add("getOriginalSize", V.HostFunction(0,(r,args) => new Record {{"width",original.x},{"height",original.y}}));
                 }
                 SourceEngineNodes.Property(view, "refCount", r => nativeAssets.GetValue((Record)r, _ => new NativeAsset()).references);
@@ -205,7 +205,10 @@ namespace Grea
                 SourceEngineNodes.Property(game,"frameTime",r=>frameTime,(r,value)=>frameTime=V.ToNumber(value));
                 Method("cc.game.setFrameRate",1,(r,a)=>{SetFrameRate(Arg(a));return V.Undefined;});
                 Method("cc.game.getFrameRate",0,(r,a)=>rate);
-            } else Method("cc.game.setFrameRate", 1, (r,a) => { Application.targetFrameRate = (int)Number(Arg(a)); return V.Undefined; });
+            } else {
+                Method("cc.game.setFrameRate", 1, (r,a) => { Application.targetFrameRate = (int)Number(Arg(a)); return V.Undefined; });
+                Method("cc.game.end", 0, (r,a) => { Application.Quit(); return V.Undefined; });
+            }
             if (!usesResolutionPolicies) {
                 Method("cc.view.getDesignResolutionSize", 0, (r,a) => {
                     var size = (object)V.Index(r,"_designResolutionSize");
@@ -239,7 +242,7 @@ namespace Grea
                 });
                 Property("cc.Node","is3DNode",r=>Marker(Node(r)).sourceIs3D,(r,v)=>Marker(Node(r)).sourceIs3D=V.Truth(v));
                 Property("cc.Node","groupIndex",r=>Marker(Node(r)).sourceGroupIndex,(r,v)=>{
-                    Marker(Node(r)).sourceGroupIndex=(int)V.UInt32(v);V.InvokeMember(r,"emit",new object[]{"group-changed",r});
+                    Marker(Node(r)).sourceGroupIndex=(int)V.UInt32(v);CreatorCamera24.Queue(Node(r));V.InvokeMember(r,"emit",new object[]{"group-changed",r});
                 });
                 object game=(object)V.Index((object)V.GlobalValue("cc"),"game");
                 Property("cc.Node","group",r=>{
@@ -364,6 +367,13 @@ namespace Grea
                 if (surface) surface.enabled=enabled && surface.HasFrame;
                 image.enabled = enabled;
                 return;
+            }
+            if (e.NativeKind == "cc.Layout") {
+                // The layout the importer set up for this node rests with its source component.
+                foreach (var group in e.Owner.GetComponents<NativeChildLayoutGroup>()) {
+                    group.enabled=enabled;
+                    if (group.TryGetComponent<ContentSizeFitter>(out var fitter)) fitter.enabled=enabled;
+                }
             }
             if (e.Spec.native is CreatorStencilMask mask) { mask.SetClippingEnabled(enabled); return; }
             if (e.Spec.native is Renderer renderer) { renderer.enabled=enabled;return; }

@@ -15,13 +15,16 @@ public static class GreaReleaseBuild
     [Serializable]
     class Job
     {
-        public string output, report, assets, contentBuild, target;
+        public string output, report, assets, contentBuild, target, bundleManifest;
         public string[] scenes;
         public bool development;
         // Android and iOS. Empty or 0: the project's own setting.
         public string applicationId, version, package, buildGuid;
         public string[] architectures;
         public int buildNumber;
+        // A web Player that a mini-game converter works on afterwards.
+        public string emscriptenArgs;
+        public string[] defines;
     }
 
     [Serializable]
@@ -56,6 +59,9 @@ public static class GreaReleaseBuild
                 BuildContent(job.contentBuild);
                 AssetDatabase.Refresh();
             }
+            // An absent manifest would only be ignored by Unity, and the game would miss code while it runs.
+            if (!String.IsNullOrEmpty(job.bundleManifest) && !File.Exists(job.bundleManifest))
+                throw new FileNotFoundException("bundleManifest was not made by contentBuild: " + job.bundleManifest);
             report.stage = "scenes";
             report.missingScenes = job.scenes.Where(s => AssetDatabase.LoadAssetAtPath<SceneAsset>(s) == null).ToArray();
             if (report.missingScenes.Length > 0)
@@ -66,6 +72,7 @@ public static class GreaReleaseBuild
                 // Plain files: sizes stay readable and any static server can deliver them.
                 PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled;
                 PlayerSettings.WebGL.nameFilesAsHashes = false;
+                if (!String.IsNullOrEmpty(job.emscriptenArgs)) MiniGame(job);
             }
             else Mobile(job, target, report);
             var result = BuildPipeline.BuildPlayer(new BuildPlayerOptions
@@ -74,6 +81,8 @@ public static class GreaReleaseBuild
                 locationPathName = job.output,
                 target = target,
                 targetGroup = BuildPipeline.GetBuildTargetGroup(target),
+                extraScriptingDefines = job.defines ?? new string[0],
+                assetBundleManifestPath = String.IsNullOrEmpty(job.bundleManifest) ? null : job.bundleManifest,
                 // The detailed report adds which scenes use each asset; it does not change the built files.
                 options = BuildOptions.DetailedBuildReport | (job.development ? BuildOptions.Development : BuildOptions.None)
             });
@@ -103,6 +112,19 @@ public static class GreaReleaseBuild
         var encoded = Environment.GetEnvironmentVariable("GREA_DEVELOPMENT_RELEASE_JOB_BASE64");
         var path = new System.Text.UTF8Encoding(false,true).GetString(Convert.FromBase64String(encoded));
         return JsonUtility.FromJson<Job>(File.ReadAllText(path));
+    }
+
+    // The converter only sees the finished files, so what it needs has to be set before the build.
+    static void MiniGame(Job job)
+    {
+        PlayerSettings.runInBackground = false;
+        PlayerSettings.WebGL.dataCaching = false;
+        PlayerSettings.WebGL.threadsSupport = false;
+        PlayerSettings.WebGL.wasm2023 = false;
+        PlayerSettings.WebGL.debugSymbolMode = WebGLDebugSymbolMode.External;
+        PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.WebGL, false);
+        PlayerSettings.SetGraphicsAPIs(BuildTarget.WebGL, new[] { UnityEngine.Rendering.GraphicsDeviceType.OpenGLES3 });
+        PlayerSettings.WebGL.emscriptenArgs = job.emscriptenArgs;
     }
 
     // Every change here is made in the project copy only.

@@ -46,6 +46,7 @@ Player 侧探针由 `GreaDevelopmentPlayProbe.cs` 改编而来时，须与 `play
 Player 内的场景执行用 GREA 通用的[游戏内步骤执行器](游戏内步骤执行器.md)（`runner.player.scenarioEnv` 填 `GREA_STEPS_SCENARIO`），项目只写业务扩展；已有自写驱动的项目也可沿用自己的环境变量。用 `grea qa progression-suite --manifest <suite.json> --out <新目录>` 运行。采用 [套件清单 schema](../assets/qa-progression-suite.schema.json)，固定 `schemaVersion: 1` 和 `contract: "grea-qa-progression-suite/1"`。准备 `LSBackgroundOnly=true` 的专用 `.app`、本地服务器和 profile。用户要在前台观看时加 `--foreground`，使用去掉 `LSBackgroundOnly` 的同一 Player 副本，运行器不加 `-batchmode`，视口画面按比例显示在窗口内，`--workers <N>` 限制同时打开的窗口数。场景、profile、应用及现成种子用绝对路径，或相对清单所在文件夹的路径。服务器命令为参数数组，可在参数中引用 `{profile}`、`{data}`、`{run}` 和 `{scenario}`。
 
 - `runner.server` 等待服务器日志中以 `readyPrefix` 开头的完整行，将行尾 JSON 写入 Player 的 `readyEnv`。省略前缀时，从 `readyEnv` 去掉末尾 `_JSON` 再加一个空格。就绪时间默认 30 秒。
+- **只测这次启动的服务器。** 就绪行里的本机地址，监听进程必须属于套件刚启动的进程组。端口被别的进程占用、或同时被别的进程监听时，用例记为 `error`，不启动 Player。服务器自己报告端口被占而退出时，原因也会写明。默认看就绪 JSON 顶层的 `url`、`tcpAddress`、`address`、`addr`、`listen`、`endpoint`、`port`；地址在别处，或其中有不归本服务器的地址时，用 `runner.server.addressPaths` 指明，例如 `["game.ws"]`，指明的每一处都必须核对通过。没有地址可核对时用例照常运行，结果的 `serverNotConfirmed` 和 `summary.md` 会写明没有确认。最省事的做法是让服务器监听端口 0，由系统分配，再把实际地址写进就绪行。
 - `runner.player.scenarioEnv` 接收场景绝对路径，`runner.env` 覆盖继承的环境，用例级 `env` 再覆盖 `runner.env`（主场景与冷读共用），用于多账号等身份切换。Player 的 `CFFIXED_USER_HOME` 指向本次私有目录。默认使用批处理、Metal 和 750 × 1334，`args` 可指定项目参数。自定义 `-logFile` 时绑定 `{run}/player.log`。Player 超时默认 180 秒，个别长流程用例（如整局战斗）用用例级 `timeoutSeconds` 放宽，主场景与冷读共用，不改全局快速失败。用 `failFastPatterns` 声明项目记录的终止行子串，匹配后立即失败。用 `diagnosticPatterns` 声明项目驱动的失败原因行子串，失败用例的阻塞行优先取日志中最早匹配的 8 行，未匹配时回退到通用错误关键字和日志尾部。服务器提前退出也会立即结束本场景。默认只尝试一次，`runner.retries: 1` 增加一次从原种子开始的尝试。
 - 没有服务端的单机游戏：`runner` 里不写 `server`、`gateway`、`snapshot` 和 `clock`，改写 `save`，例如 `{"file": "Library/Application Support/<应用标识>/save/player/save.v1", "format": "grea-save"}`。`file` 相对 Player 的用户目录，`format` 为 `json`（默认，整个文件是一个 JSON）或 `grea-save`（框架 `FileSaveStore` 写的文件）。此时 `server-data` 就是 Player 的用户目录，种子复制、`ledger` 和冷读的用法不变，`ledger` 直接读存档里的字段；`expect`、用例级 `snapshot` 和 `role: bootstrap` 不可用。`profiles` 仍要写，填任意一个已有目录。
 - `runner.gateway` 是相对单次运行目录的 JSONL 路径。`expect` 的 `cmd`、`ret` 匹配 `event=result`，每条匹配结果至少有一个同消息号的 `event=send`。`count` 指定该组合的精确结果次数，省略时至少一次。
@@ -67,9 +68,31 @@ Player 内的场景执行用 GREA 通用的[游戏内步骤执行器](游戏内�
   - `environment`、`known`、`clock`：由 `runner.failureRules` 声明，每条含 `id`、`class`、对诊断与阻塞行匹配的正则 `pattern`，可用 `cases` 通配符限定用例，`reason` 写明依据；规则优先于基线，`known` 不重跑。只为已查清原因的失败写规则，不用来掩盖未知失败。
   失败指纹 `signature` 去掉时间、路径、标识和数字后取状态加首要失败行，用来判断两次失败是否同一原因。`summary.md` 的 Needs attention 一节按类列出全部未通过和偶发用例。
 - 主机共享名额默认上限 6。首个名额固定可用，其余在 1 分钟负载低于核心数的 60% 且空闲内存至少 40% 时开放。用 `runner.workers` 调整。每个用例的写入、冷读及显式重试占同一个名额。
+- 结果的 `reached` 写明 `selected`、`executed`、`passed` 和沿用基线的 `reused`；`executed` 只算真正启动过 Player 的。点了名却没有执行的用例算失败，`summary.md` 单独列出。`--only` 点名的用例被 `--tag` 排除、标签写错没有用例使用时，命令直接拒绝，一条都不跑。
 - `--only <id...>` 按 ID 筛选。`--tag <tag>` 可重复，同组标签取并集，与 ID 筛选取交集。单独提供 `--baseline <results.json>` 时重跑上次未通过和新增用例。配合筛选时重跑匹配用例。执行所需的上游优先沿用基线的成功存档，缺失时补跑。其余已有结果保留 `source` 与原始证据路径。
 
 `results.json` 记录状态、耗时、核对明细、失败日志和基线来源，`summary.md` 汇总结果。按 `runDir` 查单次日志和 `before.json`、`after.json`。快照不可读时保存 `null` 和对应诊断，未生成的网关轨迹保存为空文件并标记 `gatewayPresent: false`。上游失败的用例记为 `blocked`。用例没有写 `expect`、`ledger`、`cold`，不是 bootstrap，套件也没有主机驱动时，通过只说明 Player 正常退出：这类用例仍记为 `passed`，但带 `noAssertions: true`，`results.json` 的 `noAssertions` 和 `summary.md` 列出它们，回执给出数量。启动冒烟可以这样写；需要证明业务结果的用例补上核对。场景文件里的步骤断言体现在 Player 退出码中，套件不另计。汇总中有未通过的结果时命令返回非零，包括沿用的结果。保留基线输出目录可供后续增量和证据回查。需要前台采样或画面核对时，沿用本节的目标构建验收约定。
+
+#### 给失败标结论
+
+自动分类说明失败怎样重复，不说明谁错了。查清一条就记一条：
+
+```sh
+grea qa conclude --results ./suite-out --case shop-buy --as false-alarm --reason "窗口动画没放完就点了" --log ./Tools/QA/conclusions.json
+grea qa report --input ./suite-out --conclusions ./Tools/QA/conclusions.json --recent-days 30 --out ./qa-report
+```
+
+| `--as` | 用在 |
+| --- | --- |
+| `defect` | 游戏真的错了 |
+| `false-alarm` | 游戏没错，测试不可靠，例如点早了、机器忙 |
+| `outdated` | 游戏按新要求改过，测试还在核对旧的 |
+
+- **结论由查看过现场的人或代理给出**，工具不推测、不预填。没有查清就先不标。`--reason` 写看到了什么。
+- 重跑后才通过的用例（`flaky`）也失败过一次，同样可以标。被种子挡住的（`blocked`）没有执行过，标它等的那一条。
+- 记录文件只增不改，跟着项目保存；对同一次失败再标一次即为更正，以最后一次为准。
+- 报告按用例列出最近若干天的误报次数、最近一次误报的日期、真问题和标准过时的次数，并列出 `--input` 里还没有结论的失败。误报多的用例先修测试，不要放宽标准。
+- 结论不改变通过与否：标成误报的失败仍是失败，修好测试再跑。
 
 #### 玩家不该看到的文字
 
@@ -133,6 +156,126 @@ grea qa captures-compare --old /absolute/before-out --new /absolute/after-out --
 截图按用例、阶段、窗口和步骤配对，`index.html` 左旧右新，按变化像素的占比从大到小排列；任何一个颜色通道变化明显都算变化，按钮只换颜色也能看出来。同一窗口默认最多两对。完整数据在 `captures-compare.json`，`unpaired`、`windowsOnlyInOld` 列出没配上的。两轮都要有截图，一对都配不上时返回 `not_checked`。清单原有的 `captureViewport` 截图同样可用。动画、倒计时和随机内容每轮都不同，差异只说明该看哪几张，由人判断；没看过的不能报告为画面正常。
 
 `--capture-windows` 还会在 Player 日志里记录每个窗口显示了哪些图（步骤组件的 `GREA_STEPS_PICTURES=1`，`pictures window=` 开头的行）。`grea art inventory --shown <套件输出>` 用它补全按名称加载的图的用途。旧版步骤组件不写这些行，清单会报 `ART_SHOWN_MISSING`；用 `qa steps-stage --replace` 更新后重新构建。
+
+#### 三种屏幕一次拍完
+
+一条命令把每个窗口在普通、带刘海、平板三种屏幕上各拍一张，量出文字、按钮和底图的位置，挑出要看的地方，并把三张拼在一起：
+
+```sh
+grea qa progression-suite --manifest ./suite.json --out ./suite-screens --screens --font ./MyFont.ttf
+```
+
+打开 `suite-screens/screens/index.html` 看图。红框的编号和图下、网页上的说明对应，同一处毛病在几种屏幕上用同一个编号，列表里每一行都有的毛病合成一条；图上压暗的部分是设备会挡住的地方，不是游戏画的。`findings.md` 是文字清单，`screens.json` 是全部数据。`--font` 只用来在拼图上写中文，不给时拼图上用编号，网页不受影响。
+
+| 查什么 | `kind` |
+| --- | --- |
+| 文字或按钮被刘海、圆角、底部横条压住 | `under-notch` |
+| 字压着字；字出屏幕；字超出它所在的底图；格子太小，有字没画出来 | `text-over-text`、`text-off-screen`、`text-out-of-frame`、`text-cut` |
+| 底图没有铺到屏幕边；靠近上下边的底图整行变色 | `edge-gap`、`edge-seam` |
+| 按钮点不到（被挡或没有能接收点击的图）；太小；出屏幕 | `button-covered`、`button-small`、`button-off-screen` |
+
+每一条都写明页面、屏幕和节点路径。这些是机器量出来、要人看的地方，不是结论，也不改变用例的通过与否。返回的 `status`：`ok` 没有要看的，`review` 有，`partial` 有页面或屏幕没拍到，`not_checked` 一张也没有。没拍到的逐条列在 `missing`，写明原因；`partial` 不能报告为画面正常。
+
+`runner.screens` 可选，不写时用默认的三种屏幕：
+
+| 字段 | 含义 |
+| --- | --- |
+| `always` | 不带选项也这样拍，默认 `false` |
+| `shapes` | 屏幕，每种写 `id`、`width`、`height`，可加 `title`、`safe`（安全区离左、上、右、下边多少像素，游戏读到的 `Screen.safeArea` 就是它）、`corner`（圆角半径）和 `cutouts`（刘海、胶囊按钮的矩形 `[左, 上, 右, 下]`）。给了 `cutouts` 就只算它和圆角，否则安全区以外都算会被挡住。某种屏幕的门槛不同时在它自己的 `limits` 里写，例如平板实物大，同样像素的按钮更好点。默认是 750×1334、750×1624（上 88、下 68、圆角 78）和 750×1000 |
+| `pages` | 必须拍到的窗口名，没拍到就列进 `missing` |
+| `limits` | 门槛，字段见[清单 schema](../assets/qa-progression-suite.schema.json) 的 `runner.screens.limits`。默认值只是例子，由项目自己定；像素按 750 宽的屏幕写，随宽度放大 |
+| `settleSeconds` | 换屏幕后等多久再拍，默认 0.5 |
+| `ignore` | 有意这样做的地方：必须写 `reason`，再用 `kind`、`page`、`screen`、`node` 限定，名字可用 `*`。放过几处会写在报告里 |
+
+只改门槛或 `ignore` 时不必重跑游戏：
+
+```sh
+grea qa screens-report --input ./suite-screens --config ./screens.json --out ./screens-again
+```
+
+使用前要知道：
+
+- Player 里要有当前版本的步骤执行器和[竖屏视口](后台Player竖屏视口.md)，并用 `qa viewport-player` 处理过。旧版本换不了屏幕，报告会写明原因，并把所有页面列为没拍到。
+- 屏幕是在游戏运行中切换的，和折叠屏一样。只在启动时读一次屏幕大小或安全区的游戏，要每种屏幕各跑一次：`shapes` 每次只写一种，最后用一份写齐三种的 `--config` 和多个 `--input` 合成一份报告。
+- 每页只看它停住时的样子，滑动区里没露出来的按钮和文字不判断。同时开着压暗的小窗时，只看小窗里的按钮。
+- 只量画布里的内容。场景模型、`SpriteRenderer` 和画在图里的字不查，人物有没有被挡住仍要看图。铺满画面的底图少于六成时（主界面后面是场景），不查边缘。
+
+#### 几个玩家一起验
+
+一个用例里可以有一个带画面的玩家，加几个不带画面的，连同一个服务器，互相等、互相看。不带画面的玩家是任何说得通游戏协议的程序（测试客户端、机器人），由套件启动和结束：
+
+```json
+{"id": "field/wave", "profile": "local", "seed": "fresh", "scenario": "scenarios/wave.json",
+ "players": [
+   {"id": "ben", "command": ["/absolute/bot", "--name", "Ben"]},
+   {"id": "cleo", "command": ["/absolute/bot", "--name", "Cleo"], "env": {"BOT_STYLE": "slow"}}]}
+```
+
+服务器就绪后先启动他们，再启动带画面的玩家。命令和 `env` 可以用套件的占位符，另有 `{player}`（编号）和 `{home}`（他自己的文件夹）；连接信息在服务器的就绪变量（`runner.server.readyEnv`）里。带画面的玩家编号固定是 `main`。
+
+**大家怎样说话**：每人在 `GREA_PLAYERS` 指的文件夹里只写自己的 `<编号>.jsonl`，读别人的。编号在 `GREA_PLAYER`，全部编号在 `GREA_PLAYERS_ALL`（逗号分隔）。一行一个 JSON，`at` 是本机时钟的秒数，写完一行就刷新：
+
+| 行 | 什么时候写 |
+| --- | --- |
+| `{"at": 1.5, "kind": "here", "as": "Ben"}` | 进了游戏，`as` 是别人看到的名字，每人不同 |
+| `{"at": 1.6, "kind": "sees", "names": ["Mia"]}` | 现在看得见的所有人，有变化就重写；一个也没有写空数组 |
+| `{"at": 2.0, "kind": "did", "name": "waved"}` | 做了一件别人可能在等的事 |
+| `{"at": 2.0, "kind": "hit", "target": "stone-1"}` | 在一件要一起做的事上出了力，例如打了首领 |
+| `{"at": 3.0, "kind": "fell", "target": "stone-1", "owners": ["Ben"]}` | 游戏告诉他这件事成了、归谁；没有归属写空数组 |
+| `{"at": 4.0, "kind": "state", "values": {"x": 1, "health": 80}}` | 自己现在的位置、血量等，写在 `away` 之前和 `back` 之后 |
+| `{"at": 4.1, "kind": "away"}`、`{"at": 6.0, "kind": "back"}` | 断线了；连回来，而且自己的画面已经恢复 |
+| `{"at": 2.1, "kind": "failed", "detail": "…"}` | 自己发现不对 |
+| `{"at": 9.0, "kind": "left"}` | 做完了，要走 |
+
+带画面的玩家由步骤执行器写。项目扩展回答 `PlayerName()`（别人看到的名字，进游戏前返回空）、`SeenPlayers()`（画面上现在有谁）和 `PlayerState()`（位置、血量），并在相应的时候调用 `GreaStepRunner.Hit`、`Fell`、`Away`、`Back`。归属要取自画面上显示的名字。`SeenPlayers()` 要从画出来的人物上取，不要直接返回服务器说的名单，否则漏画的查不出来。步骤怎样等人、告诉人，见[等别的玩家](游戏内步骤执行器.md#等别的玩家)。
+
+**判定**：带画面的玩家通过了，下面任何一条成立，用例仍算失败，并点名是谁：
+
+| 报什么 | 意思 |
+| --- | --- |
+| A player who was not seen | 同时在场，却从没看见对方；写明谁没看见谁、他看见了谁 |
+| A player who never came into the game | 没有写过 `here` |
+| A player who was lost on the way | 没写 `left` 程序就结束了；写明退出码和最后做了什么。每人只点名一次 |
+| A player who does not say whom it sees | 没有写过 `sees`，无法判断，不当成通过 |
+| Two players who were never there together | 在场的时间没有重叠 |
+| A player who reports a problem | 写了 `failed` |
+
+| Something they should have done together | 目标没有完成，或有人没出力、出了力服务器没算 |
+| A player who was not told | 出过力，却没有被告知目标完成 |
+| It belongs to the wrong player | 归属不对，见下面 |
+| A player who did not come back | 没连回来、回来太慢，或本该断线却没断 |
+| A player who came back changed | 回来后的位置、血量接不上 |
+| A lost connection the others saw differently | 断线期间别人看得见或看不见他，和规则不符；或回来后别人看不见他 |
+
+只看过对方一次就算看见。场上本来就互相看不见的用例写 `"seeEachOther": false`。`players.md` 把所有人的记录按时间排成一张表，每个人的输出在 `players/<编号>.log`。
+
+**一起做的事和归属**：在用例里写 `targets`，说明谁该出力、按游戏规则该归谁：
+
+```json
+"targets": [{"target": "stone-1", "by": ["main", "ben", "cleo"], "owners": ["cleo"]}],
+"referee": {"command": ["/absolute/referee", "{data}"]}
+```
+
+- 几个玩家可能一起说错，所以有服务器的结论时以它为准：`referee` 在玩家都走了以后、服务器结束以前运行，从数据库或日志里读出结论，按同样的格式写到 `GREA_PLAYERS` 里的 `server.jsonl`。`fell` 行可以加 `"hits": ["Mia", "Ben"]`，写明服务器算了谁的份；`state` 行加 `"of": "Cleo"`。`at` 写事情发生的时刻。服务端自己也能直接写这个文件。
+- 没有服务器的结论时，只比各人说的，`players.md`、`summary.md` 和 `results.json` 的 `notChecked` 都写明没有和服务器核对。
+- 服务器也可能算错，写了 `owners` 才查得出来。
+- 每个目标的名字只代表一个，同一种再来一个要换名字。
+
+**断线后回来**：在用例里写 `comeBack`：
+
+```json
+"comeBack": {"players": ["cleo"], "withinSeconds": 10, "keep": {"x": 1, "health": 0}, "stillSeen": true, "settleSeconds": 2}
+```
+
+`players` 是必须断一次线的人；`keep` 是回来后每个数值最多能差多少，有服务器的 `state` 就和它比，否则和断线前比并写进 `notChecked`；`stillSeen` 是断线期间别人该不该还看得见他，不写就只报告各人看到的；断线超过 `settleSeconds` 秒以后才看。别人在那以后才第一次写 `sees`（例如玩家名单要打开窗口才看得到），就不判他，写进 `notChecked`。断线期间目标完成了，归属照样按 `targets` 查。
+
+步骤可以等这些事：`did` 写 `hit stone-1`、`fell stone-1`、`away` 或 `back`。
+
+- 不带画面的玩家可以断线重连而不结束程序，重连后再写一次 `here` 也可以，以第一次为准。一个程序里有多个玩家时，每人写各自的文件；清单里只有一个编号的程序，只算一个玩家。
+- 用服务端框架的 `players` 包当别的玩家：每个玩家启动一个程序，参数写 `live -players=1` 和各自的 `-account`、`-seed`。包一层原来的行为就够：`Join` 和 `Act` 之后写 `sees`，在 `Close` 里写 `away`（自己玩完了写 `left`），下一次 `Join` 成功后写 `back`。断线用 `-drop=1 -drop-every=15s`。
+- 带画面的玩家结束后，其余的人有 10 秒自己收尾，之后由套件结束，不算缺陷。
+- 每个用例有自己的运行目录、存档和玩家文件夹；几段同时跑时，服务器要自己挑空闲端口（监听 0 号端口），不要写死。
+- 冷读（`cold`）只启动带画面的玩家。没有服务器的游戏（`runner.save`）不能用 `players`。
 
 #### 合并结果与覆盖统计
 

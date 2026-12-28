@@ -76,7 +76,7 @@ namespace Grea
             while (completionQueue.Count != 0 && completionQueue.Peek().frame != Time.frameCount) {
                 var completion = completionQueue.Dequeue();
                 try { V.CallFunction(completion.callback, V.Undefined); }
-                catch (Exception error) { V.LogSink("error", V.DescribeThrown((object)V.Caught(error))); }
+                catch (Exception error) { V.LogSink("error", V.Inspect((object)V.Caught(error))); }
                 V.RunJobs();
             }
             CreatorContent.Advance();

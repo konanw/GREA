@@ -7,7 +7,8 @@ from pathlib import Path
 from PIL import Image
 
 from grea.recovery.io import write_json
-from grea.recovery.prefab.static.prefab_static_asset_completion import SCHEMA, apply, emit, prepare_for_target
+from grea.recovery.prefab.static.prefab_static_asset_completion import (
+    SCHEMA, StaticAssetCompletionError, _write, apply, emit, prepare_for_target)
 from grea.recovery.sources.compiled import ParseError, decode_pack_section, source_asset_key
 
 
@@ -176,6 +177,12 @@ class StaticAssetCompletionTests(unittest.TestCase):
             frame = next(row for row in prepared["plan"]["textures"] if row["id"] == "gameAsset:" + FRAME)
             self.assertNotEqual("Assets/Game/Content/Images/Test/frame.png", frame["path"])
             self.assertRegex(Path(frame["path"]).stem, r"^frame__[0-9a-f]{10}$")
+
+    def test_a_second_payload_with_the_same_target_is_named_in_the_error(self):
+        with tempfile.TemporaryDirectory() as temp:
+            _write(Path(temp), b"one", "assets/frame.png", "png")
+            with self.assertRaisesRegex(StaticAssetCompletionError, "collision: assets/frame.png"):
+                _write(Path(temp), b"two", "assets/frame.png", "png")
 
 
 if __name__ == "__main__":

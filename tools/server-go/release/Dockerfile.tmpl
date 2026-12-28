@@ -1,0 +1,11 @@
+# 程序在外面编译好再放进来，构建时不联网。根证书和时区数据取自同一个包里的 MySQL 镜像：
+# 没有根证书就连不上平台的登录和支付接口；没有时区数据，TZ 会悄悄变成 UTC。
+ARG ROOTS
+FROM ${ROOTS} AS roots
+
+FROM scratch
+COPY --from=roots /etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem /etc/ssl/certs/ca-certificates.crt
+COPY --from=roots /usr/share/zoneinfo /usr/share/zoneinfo
+COPY app/ /app/
+WORKDIR /app
+ENTRYPOINT ["/app/__BINARY__"]

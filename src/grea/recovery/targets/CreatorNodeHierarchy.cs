@@ -13,6 +13,10 @@ namespace Grea
         public static Func<GameObject, bool> IsPresentationChild;
         public static Func<GameObject, string> ImportedId;
         public static Action ParentSettled;
+        // A node was given a parent in a source tree.
+        public static Action<GameObject> NodeParented;
+        // Ends the source components below a node at once.
+        public static Action<GameObject> ReleaseComponents;
         public static bool ChangingParent { get; private set; }
         static readonly List<Record> pendingDestroy = new List<Record>();
 
@@ -70,6 +74,7 @@ namespace Grea
                 if (!keepWorld) RestoreSourceParentSpace(node.transform, localPosition);
                 if (parent == null || !Reference(parent).Scene) Unpersist(receiver);
                 Reparented(receiver, old, parent);
+                if (parent != null) NodeParented?.Invoke(node);
             } finally {
                 ChangingParent = outer;
                 if (!outer) ParentSettled?.Invoke();

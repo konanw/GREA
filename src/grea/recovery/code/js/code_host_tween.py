@@ -9,6 +9,7 @@ PATHS = ('cc.tween', 'cc.Tween', 'cc.Tween.prototype.to', 'cc.Tween.prototype.st
          'cc.Tween.prototype.delay', 'cc.Tween.prototype.call', 'cc.Tween.prototype.tag', 'cc.Tween.stopAllByTag',
          'cc.Tween.prototype.by', 'cc.Tween.prototype.set', 'cc.Tween.stopAll',
          'cc.Tween.prototype.parallel', 'cc.Tween.prototype.sequence', 'cc.Tween.prototype.then',
+         'cc.Tween.prototype.show', 'cc.Tween.prototype.hide', 'cc.Tween.prototype.removeSelf', 'cc.Tween.prototype.clone',
          'cc.Tween.prototype.union', 'cc.Tween.prototype.repeat', 'cc.Tween.prototype.repeatForever',
          'cc.director.getActionManager', *code_host_tween_easing.PATHS)
 
@@ -16,6 +17,7 @@ TEMPLATE = r'''
     private const double TweenEpsilon = 1.192092896e-7;
     private sealed class TweenStep {
         internal object Callback;
+        internal System.Action<object> Act;
         internal double Duration;
         internal TweenProperty[] Properties;
         internal TweenBranch[] Branches;
@@ -326,6 +328,11 @@ TEMPLATE = r'''
                 CLASSNAME.CallFunction(step.Callback, CLASSNAME.Undefined, run.Target);
                 continue;
             }
+            if (step.Act != null) {
+                run.Index++;
+                step.Act(run.Target);
+                continue;
+            }
             if (step.Assign) {
                 foreach (var property in step.Properties)
                     CLASSNAME.WriteProperty(run.Target, property.Name, property.Destination);
@@ -376,7 +383,7 @@ TEMPLATE = r'''
         view.Add("isDone", Fn(0,(r,a)=>!run.Active));
         run.View=view;
         AddRun(run,false);
-        if (run.Steps.Length == 1 && run.Steps[0].Branches == null && run.Steps[0].Callback == null && !run.Steps[0].Assign) {
+        if (run.Steps.Length == 1 && run.Steps[0].Branches == null && run.Steps[0].Callback == null && run.Steps[0].Act == null && !run.Steps[0].Assign) {
             try { CaptureTweenStart(run); }
             catch { run.Stop(); PruneTweens(); throw; }
         }
@@ -480,6 +487,9 @@ TEMPLATE = r'''
         finally { advancingTweens = false; PruneTweens(); }
     }
 
+    private static void AddAct(CLASSNAMEObject prototype, string name, System.Func<object[], System.Action<object>> make) =>
+        prototype.Add(name, Fn(1, (r, a) => { TweenOf(r).Steps.Add(new TweenStep {Act = make(a)}); return r; }));
+
     private void InstallTweens(CLASSNAMEObject cc) {
         InstallTweenEasing(cc);
         var ctor = new CLASSNAMEFunction(1, (receiver, args, self) => {
@@ -528,6 +538,25 @@ TEMPLATE = r'''
             object callback=Arg(a,0);
             if(!CLASSNAME.IsCallable(callback))throw CLASSNAME.ThrowError("TypeError","Tween callback must be callable");
             TweenOf(r).Steps.Add(new TweenStep{Callback=callback});return r;
+        }));
+        foreach (bool shown in new[] {true, false})
+            AddAct(prototype, shown ? "show" : "hide", a => target => {
+                // The renderers of the whole subtree, not the node: its scripts keep running.
+                object renderer = CLASSNAME.ReadProperty(cc, modernTweenOptions ? "UIRenderer" : "RenderComponent");
+                var found = (System.Collections.IList)CLASSNAME.InvokeMember(target, "getComponentsInChildren", new[] {renderer});
+                foreach (object component in found) CLASSNAME.WriteProperty(component, "enabled", shown);
+            });
+        AddAct(prototype, "removeSelf", a => {
+            object cleanup = CLASSNAME.IsUndefined(Arg(a, 0)) ? true : Arg(a, 0);
+            return target => CLASSNAME.InvokeMember(target, "removeFromParent", new[] {cleanup});
+        });
+        prototype.Add("clone", Fn(1, (r, a) => {
+            var copy = (CLASSNAMEObject)ctor.Construct(new object[] {Arg(a, 0)});
+            var group = ComposeTweens(new[] {r}, false);
+            // The copy moves the target it was made for, not the one of the original.
+            foreach (var branch in group.Branches) branch.Owner = null;
+            if (group.Branches.Length != 0) TweenOf(copy).Steps.Add(group);
+            return copy;
         }));
         prototype.Add("tag",Fn(1,(r,a)=>{TweenOf(r).Tag=Arg(a,0);return r;}));
         ctor.Properties.Add("stopAllByTag",Fn(2,(r,a)=>{StopTagged(Arg(a,0),Arg(a,1),true);return CLASSNAME.Undefined;}));

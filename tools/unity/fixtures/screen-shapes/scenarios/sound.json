@@ -1,0 +1,41 @@
+{
+  "id": "sound",
+  "phase": "play",
+  "startupWait": 60,
+  "steps": [
+    {
+      "root": "Stall",
+      "observe": "Shop",
+      "label": "水果摊",
+      "visible": [
+        "OpenBag"
+      ],
+      "captureViewport": true
+    },
+    {
+      "root": "Shop",
+      "click": "OpenBag",
+      "observe": "Bag",
+      "label": "仓库",
+      "visible": [
+        "Bag"
+      ],
+      "captureViewport": true
+    },
+    {
+      "root": "Bag",
+      "click": "Back",
+      "observe": "Shop"
+    },
+    {
+      "root": "Shop",
+      "click": "OpenMail",
+      "observe": "Mail",
+      "label": "信件",
+      "visible": [
+        "Mail"
+      ],
+      "captureViewport": true
+    }
+  ]
+}

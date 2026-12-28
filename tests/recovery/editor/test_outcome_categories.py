@@ -64,7 +64,7 @@ def test_every_code_the_editor_and_the_verifier_write_has_a_cause():
         written.update(re.findall(r"diagnostic\('([A-Z][A-Z0-9_]+)'", text[text.index(start):]))
     # Follow-up work and notes that never count as a failed check.
     written -= {'SOURCE_GAPS', 'LABEL_LINE_METRICS_REQUIRE_REFERENCE', 'BITMAP_QUAD_READBACK_MISMATCH', 'NATIVE_TTF_LINEBOX_HEIGHT',
-                'EDITOR_NOT_RUN', 'SPINE_DYNAMIC_BEHAVIOR_INCOMPLETE', 'ANIMATION_DYNAMIC_CURVES_NOT_LOWERED'}
+                'PICTURE_SCALED_DOWN', 'EDITOR_NOT_RUN', 'SPINE_DYNAMIC_BEHAVIOR_INCOMPLETE', 'ANIMATION_DYNAMIC_CURVES_NOT_LOWERED'}
     assert len(written) > 60
     assert sorted(code for code in written if category(dict(code=code)) == 'UNEXPECTED') == []
 

@@ -21,6 +21,7 @@ TEMPLATE = r'''
         modernTweenOptions = true;
         CLASSNAME.DeleteProperty(tweenPrototype, "bezierTo");
         CLASSNAME.DeleteProperty(tweenPrototype, "bezierBy");
+        foreach (string name in new[] { "flipX", "flipY", "blink" }) CLASSNAME.DeleteProperty(tweenPrototype, name);
         tweenEasing.DefineHidden("elasticOutIn", TweenCurve("elasticOutIn"));
     }
 

@@ -25,35 +25,32 @@ namespace Grea
                 return result;
             }
             if (kind == "object" && value is Record record) {
-                var result = new Record();
-                foreach (object key in record.Keys)
-                    result.Add(key, RestoreMember(record.ReadKey(key), resolve, host));
-                AddSerializedDefaults(record, result, host);
+                var instance = Construct(record, host);
+                var result = instance ?? new Record();
+                foreach (object key in record.Keys) {
+                    object member = RestoreMember(record.ReadKey(key), resolve, host);
+                    if (instance == null) result.Add(key, member);
+                    else if (!Equals(key, "__type__")) V.WriteProperty(result, key, member);
+                }
                 return result;
             }
             return value;
         }
 
-        static void AddSerializedDefaults(Record serialized, Record result, Profile host)
+        // The engine creates an inline value from its class: properties left at their defaults are omitted from the data,
+        // and scripts call its methods (cc.Component.EventHandler above all). Limited to event handlers and registered
+        // script data classes, since native objects and components require their own scene and asset bindings.
+        static Record Construct(Record serialized, Profile host)
         {
             if (!(serialized.ReadKey("__type__") is Record type) ||
-                !Equals(type.ReadKey("kind"), "string") || !(type.ReadKey("value") is string name)) return;
-
-            // Creator can omit default-valued properties in a typed inline record.
-            // Limit construction to registered script data classes, since native objects
-            // and components require their own scene and asset bindings.
-            object cc = V.GlobalValue("cc");
-            object constructor = V.InvokeMember((object)V.Index(cc, "js"), "getClassByName", new object[] { name });
-            if (!V.IsCallable(constructor) ||
-                V.InstanceOf((object)V.Index(constructor, "prototype"), (object)V.Index(cc, "Component"))) return;
-            var script = host.Scripts.Find(entry => ReferenceEquals(entry.Class, constructor));
-            if (script == null) return;
-            var missing = script.Properties.Where(property => !serialized.Contains(property.Name)).ToArray();
-            if (missing.Length == 0) return;
-
-            if (V.Construct(constructor, Array.Empty<object>()) is Record defaults)
-                foreach (var property in missing)
-                    if (defaults.Contains(property.Name)) result.Add(property.Name, defaults.ReadKey(property.Name));
+                !Equals(type.ReadKey("kind"), "string") || !(type.ReadKey("value") is string name)) return null;
+            object cc = V.GlobalValue("cc"), js = (object)V.Index(cc, "js");
+            object constructor = V.InvokeMember(js, "getClassByName", new object[] { name });
+            if (!V.IsCallable(constructor) || V.InstanceOf((object)V.Index(constructor, "prototype"), (object)V.Index(cc, "Component"))) return null;
+            if (name != "cc.ClickEvent" && !host.Scripts.Exists(entry => ReferenceEquals(entry.Class, constructor))) return null;
+            var instance = V.Construct(constructor, Array.Empty<object>()) as Record;
+            instance?.DefineHidden("__type__", name);
+            return instance;
         }
 
         static object RestoreMember(object item, Func<string, string, object> resolve, Profile host)

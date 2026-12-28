@@ -295,7 +295,7 @@ def install(project,rows,spool,*,configs,remote_assets=()):
         constants['COMPONENT_TYPES'] = creator_component_types.registrations('38')
         for filename in ('CreatorWidget.cs', 'Creator38ComponentLifecycle.cs', 'CreatorComponentTypes.cs', 'RecoveredSourceNode.cs',
                          'SourceSceneLifecycle.cs', 'CreatorFieldSnapshots.cs', 'SourceComponentViews.cs',
-                         'CreatorFrameImage.cs', 'CreatorSpriteMaterial.cs', 'CreatorSubtreeCamera.cs', 'CreatorCamera24.cs', 'CreatorCustomGraphic.cs', 'CreatorComponentState.cs', 'CreatorComponentVisuals.cs', 'CreatorComponentControls.cs', 'CreatorComponentMedia.cs', 'CreatorDrawing.cs', 'CreatorMaskShape.cs', 'CreatorSpinePlayback.cs', 'CreatorAuthored.cs'):
+                         'CreatorFrameImage.cs', 'CreatorSpriteMaterial.cs', 'CreatorSpineMaterial.cs', 'CreatorSubtreeCamera.cs', 'CreatorCamera24.cs', 'CreatorCustomGraphic.cs', 'CreatorComponentState.cs', 'CreatorComponentVisuals.cs', 'CreatorRichMarkup.cs', 'CreatorComponentControls.cs', 'CreatorComponentMedia.cs', 'CreatorDrawing.cs', 'CreatorMaskShape.cs', 'CreatorSpinePlayback.cs', 'CreatorAuthored.cs'):
             body = (TARGETS/filename).read_text()
             if filename == 'CreatorAuthored.cs':
                 body = creator_component_types.authored_template(body)

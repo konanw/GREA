@@ -1,4 +1,5 @@
 import json
+import re
 import subprocess
 from pathlib import Path
 
@@ -15,6 +16,18 @@ def test_creator38_frame_rate_members_are_bound_by_the_native_host():
     assert {'cc.game.frameRate','cc.game.frameTime','cc.game.setFrameRate','cc.game.getFrameRate'} <= creator38_package.HOST_PATHS
     assert 'cc.Size.prototype.clone' in creator38_package.HOST_PATHS
     assert {'cc.isDisplayStats','cc.setDisplayStats'} <= creator38_package.HOST_PATHS
+
+
+def assert_runtime_assembly_stands_alone(project):
+    """The source runtime is an assembly of its own: the component layer refers to it, never the other way round."""
+    scripts = project/'Assets/Game/Scripts'
+    code = {path: re.sub(r'//[^\n]*|"(?:\\.|[^"\\\n])*"', '', path.read_text()) for path in scripts.rglob('*.cs')}
+    runtime = {path for path in code if (scripts/'SourcePackage') in path.parents}
+    types = lambda paths: {name for path in paths for name in re.findall(r'(?m)^ {0,4}\S[^\n]*\b(?:class|struct|interface|enum) (\w+)', code[path])}
+    outside = {name for name in types(set(code) - runtime) - types(runtime) if re.match('Creator|Source|Native|Recovered', name)}
+    assert 'CreatorCamera24' in outside and runtime
+    used = {(path.name, name) for path in runtime for name in set(re.findall(r'\b[A-Z]\w+\b', code[path])) & outside}
+    assert not used
 
 
 def test_creator38_package_uses_its_engine_and_genuine_declared_entry(tmp_path,monkeypatch):
@@ -48,6 +61,7 @@ def test_creator38_package_uses_its_engine_and_genuine_declared_entry(tmp_path,m
     hierarchy=project/'Assets/Game/Scripts/SourcePackage/Unity'
     assert all((hierarchy/f).is_file() for f in ('SourceEngineNodes.cs','CreatorNodeHierarchy.cs','Creator38NodeHierarchy.cs',
                                                 'CreatorHttpRequests.cs'))
+    assert_runtime_assembly_stands_alone(project)
     startup_source=(hierarchy/'Creator38Startup.cs').read_text()
     assert startup_source.index('CreatorHttpRequests.Open(') < startup_source.index('Run("entry.js")')
     assert 'CreatorHttpRequests.Advance();' in startup_source

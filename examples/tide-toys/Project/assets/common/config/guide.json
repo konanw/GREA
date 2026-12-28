@@ -1,0 +1,13 @@
+[
+  { "scene": "board", "say": "guide.hello", "happy": false },
+  { "scene": "board", "say": "guide.tap", "target": "source", "until": "made" },
+  { "scene": "board", "say": "guide.merge", "target": "pair", "until": "merged" },
+  { "scene": "board", "say": "guide.deliver", "target": "order", "until": "delivered" },
+  { "scene": "board", "say": "guide.pier", "target": "pier", "until": "scene" },
+  { "scene": "pier", "say": "guide.site", "target": "site", "until": "window" },
+  { "scene": "pier", "say": "", "target": "build", "until": "built" },
+  { "scene": "pier", "say": "guide.back", "target": "board", "until": "scene" },
+  { "scene": "board", "say": "guide.gift", "target": "gift", "until": "placed" },
+  { "scene": "board", "say": "guide.boxes", "target": "boxes", "until": "merged" },
+  { "scene": "board", "say": "guide.sand", "happy": true }
+]

@@ -4,9 +4,9 @@
 
 GREA 把你有权使用的游戏包还原成可以继续开发的 Unity 工程，并提供后续的开发、测试和发布工具。它面向需要迁移引擎、找回丢失工程或接手旧项目的开发者，可以在命令行使用，也可以作为插件交给 Codex 或 Claude 操作。
 
-![示例转换结果](docs/images/cocos-shop-unity.png)
+![左边是原游戏，右边是还原出的工程](docs/images/recovered-home.jpg)
 
-*仓库自带的 Cocos 示例 [`examples/cocos-shop`](examples/README.md)，转换后在 Unity 中渲染的画面。素材全部自制。*
+*左边是原游戏，右边是只用它的安装包还原出的 Unity 工程。右边按钮上是编号，因为这些字由代码在运行时填写，而代码还原不出来。过程和对账结果见[还原一个安装包](docs/专题/还原一个安装包.md)，用的是仓库自带的示例游戏，素材全部自制。*
 
 ## 快速开始
 
@@ -19,7 +19,7 @@ uv run grea system version
 uv run grea workflow to-project --source examples/cocos-shop --output outputs/shop
 ```
 
-第二条 `grea` 命令把示例转成能打开的 Unity 工程：识别来源、转换、启动 Unity 导入、检查，大约半分钟。完成时 `status` 为 `ok`、退出码为 0，工程位置在 `product.path`。用 Unity 打开它，再打开 `Assets/Game/Content/Prefabs/Shop/Shop.prefab`，看到的就是[这个界面](docs/images/cocos-shop-unity.png)。`outputs/shop/report.md` 列出每一步的结果和剩余工作。
+第二条 `grea` 命令把示例转成能打开的 Unity 工程：识别来源、转换、启动 Unity 导入、检查，大约半分钟。完成时 `status` 为 `ok`、退出码为 0，工程位置在 `product.path`。用 Unity 打开它，再打开 `Assets/Game/Content/Prefabs/Shop/Shop.prefab`，就能看到转换出的商店界面。`outputs/shop/report.md` 列出每一步的结果和剩余工作。
 
 中断或失败后继续，已完成的步骤不会重做：
 
@@ -44,6 +44,10 @@ GREA 也提供做游戏的框架和工具：窗口、存档、配置表、战斗
 ```sh
 uv run python examples/firefly-ferry/create.py --output outputs/firefly-ferry
 ```
+
+**改现成的游戏**时，技能 `grea-remake` 从定目标一路带到上线，并附界面和美术的设计规范。下面是照规范重新设计的一页，左一是游戏里现在的样子，素材没有新画，[两页的完整例子](examples/remake-design/README.md)里有填好的设计表：
+
+![集市改前和改后](examples/remake-design/集市.jpg)
 
 [教程](docs/教程.md)用九章带你改它，从改一张表到更新线上内容。示例游戏只在源码仓库里，不随安装包分发；它的声音不在 MIT 许可的范围内，见[示例说明](examples/firefly-ferry/README.md#素材)。
 
@@ -110,7 +114,9 @@ uv run grea build verify-payload-tree examples/cocos-shop outputs/shop/steps/02-
 - Unity 6000.6 和 6000.7 打出的资源只用自制的小工程验证过。AssetRipper 2.0.0 读不了这两个版本的文件格式，转换时先生成一份旧格式的副本交给它导出。
 - Cocos 工程导入 Unity 后会逐项核对，没通过的按原因归类并给出处理办法。真实游戏大多仍有没转出的内容，常见的是粒子、拖尾和原包里没有的图片，见[看懂核对结果](docs/使用指南.md#看懂核对结果)。
 - 使用系统字体的文字默认不会转换，需要自己指定字体。
-- Spine 动画的播放画面，以及转换后控件的点击和滚动，还没有逐项验证。
+- Creator 3.x 工程转换后，贴着屏幕边缘的界面可能偏移半屏。删掉场景画布上的 `NativeRectConstraints` 组件可以避开。
+- Creator 3.x 工程里，如果内层 Prefab 的根节点只拦截触摸、没有图片（弹窗常见），导入 Unity 时可能中断。给根节点加一张图片，或把拦截放到子节点上可以避开。
+- 一个 Cocos 2.4.11 小游戏转换后能在 macOS 上从启动玩到结算，见[直接运行原版脚本](docs/使用指南.md#直接运行原版脚本)。3.x 的玩法、Spine 动画的播放画面还没有逐项验证。
 
 ## 在 Codex 或 Claude 中使用
 
@@ -142,7 +148,7 @@ uv run grea build verify-payload-tree examples/cocos-shop outputs/shop/steps/02-
 ## 文档与反馈
 
 - [使用指南](docs/使用指南.md)：按任务查步骤
-- [专题](docs/专题/README.md)：从 Cocos 到 Unity、恢复 C# 代码、支付与补单，讲道理和取舍
+- [专题](docs/专题/README.md)：16 篇，讲道理和取舍，例如怎样确认转换对了、怎样测试、调难度和更新内容
 - [教程](docs/教程.md)：用《萤火渡口》从改一张表走到更新线上内容
 - [安装与平台](docs/安装与平台.md)：插件、离线使用、外部工具
 - [故障排查](docs/故障排查.md)：常见错误与处理

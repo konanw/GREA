@@ -104,7 +104,7 @@ namespace Grea
             V.WriteProperty(evt,"currentTarget",owner);
             V.WriteProperty(evt,"eventPhase",2);
             try { V.InvokeMember(owner,"emit",new object[] {type,evt}); }
-            catch (Exception error) { V.LogSink("error", V.DescribeThrown((object)V.Caught(error))); }
+            catch (Exception error) { V.LogSink("error", V.Inspect((object)V.Caught(error))); }
         }
 
         public static void AdvanceSystemInput(float delta)

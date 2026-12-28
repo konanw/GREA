@@ -49,7 +49,7 @@
 
 ## 技能
 
-- 插件有六个技能：`grea`（总入口）、`grea-analyze`（分析）、`grea-recover`（恢复）、`grea-develop`（开发）、`grea-test`（测试）、`grea-release`（发布）。
+- 插件有七个技能：`grea`（总入口）、`grea-analyze`（分析）、`grea-recover`（恢复）、`grea-develop`（开发）、`grea-test`（测试）、`grea-release`（发布）、`grea-remake`（二次开发，从头带到上线）。
 - 规范以 `plugin/skills/*/SKILL.md` 和 `references/` 为准，共用参考在 `plugin/skills/grea/references/`。文件名直接说明内容，不加编号，在插件内唯一。
 - 技能不得依赖仓库 `docs/` 中的内容，因为技能可以单独分发。
 - 修改命令或参数时，同步更新技能中的用法，并运行 `check_skill_closure.py` 和 `check_skill_commands.py`。

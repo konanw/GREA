@@ -98,6 +98,14 @@ def test_machine_readable_catalogs_are_complete_and_carry_no_tier():
     assert one == [row for row in catalog["commands"] if (row["module"], row["action"]) == ("source", "convert")]
 
 
+@pytest.mark.parametrize("processors", [1, 128])
+def test_the_catalog_is_the_same_on_every_computer(processors):
+    """A default worked out from the computer would make the committed catalog wrong everywhere else."""
+    code = f"import os, json; os.cpu_count = lambda: {processors}; from grea.commands.interface import inventory; print(json.dumps(inventory()))"
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, encoding="utf-8", check=True)
+    assert json.loads(done.stdout)["commands"] == committed()["commands"]
+
+
 def test_the_listing_is_printed_by_the_installed_entry_point():
     run = subprocess.run([sys.executable, "-m", "grea.cli", "commands"], capture_output=True, encoding="utf-8",
                          check=True)

@@ -363,6 +363,13 @@ def _scroll_static_evidence_still_matches(detail,native,source_id):
         return False
     common=('contract','schemaVersion','sourceId','node','horizontal','vertical','contentNode','viewportNode')
     if any(owner_fields.get(key)!=scene_fields.get(key) for key in common):return False
+    # Where the source leaves the content to its code, the saved ScrollRect has none either, and maybe no viewport.
+    from grea.recovery.unity.unity_scroll_evidence import reference_is_empty
+    bound=['content','viewport']
+    if detail.get('contentAssignedByCode')is True:
+        bound=[prefix for prefix in bound if not(detail.get(prefix+'Node')is None and detail.get(prefix+'Identity')is None
+            and reference_is_empty(scene_fields,prefix)and reference_is_empty(owner_fields,prefix))]
+        if 'content'in bound:return False
     for fields,phase in ((scene_fields,'saved-scene-correspondence'),
                          (owner_fields,'persistent-saved-prefab')):
         if (fields.get('contract')!='grea-recovery-unity-saved-scroll-static/1'
@@ -370,11 +377,9 @@ def _scroll_static_evidence_still_matches(detail,native,source_id):
                 or fields.get('phase')!=phase
                 or fields.get('sourceId')!=source_id or fields.get('node')!=native.get('node')
                 or type(fields.get('horizontal'))is not bool or type(fields.get('vertical'))is not bool
-                or fields.get('contentPersistent')is not True
-                or fields.get('viewportPersistent')is not True):
+                or any(fields.get(prefix+'Persistent')is not True for prefix in bound)):
             return False
-        for guid_key,file_key in (('guid','localFileId'),('contentGuid','contentLocalFileId'),
-                                  ('viewportGuid','viewportLocalFileId')):
+        for guid_key,file_key in (('guid','localFileId'),*((prefix+'Guid',prefix+'LocalFileId')for prefix in bound)):
             if (not isinstance(fields.get(guid_key),str)
                     or re.fullmatch(r'[0-9a-f]{32}',fields[guid_key])is None
                     or type(fields.get(file_key))is not int or fields[file_key]==0
@@ -386,8 +391,7 @@ def _scroll_static_evidence_still_matches(detail,native,source_id):
             or type(detail.get('vertical'))is not bool
             or scene_fields.get('horizontal')is not detail.get('horizontal')
             or scene_fields.get('vertical')is not detail.get('vertical')
-            or scene_fields.get('contentNode')!=detail.get('contentNode')
-            or scene_fields.get('viewportNode')!=detail.get('viewportNode')):
+            or any(scene_fields.get(prefix+'Node')!=detail.get(prefix+'Node')for prefix in bound)):
         return False
     owner_scroll=detail.get('ownerScrollIdentity')
     if (not isinstance(owner_scroll,dict)
@@ -401,7 +405,7 @@ def _scroll_static_evidence_still_matches(detail,native,source_id):
         return False
     owner_rects=detail.get('ownerRectTransformIdentity')
     if not isinstance(owner_rects,dict):return False
-    for prefix in ('content','viewport'):
+    for prefix in bound:
         payload=detail.get(prefix+'Identity')
         if not isinstance(payload,dict):return False
         guid=payload.get('guid');local_id=payload.get('localFileId')

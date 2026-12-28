@@ -319,8 +319,12 @@ class Analysis:
             item = self.summaries.get(identity)
             return (item is not None and (item['row'].get('base') or {}).get('kind') != 'unresolved'
                     and all(storage(f) is not None for f in item['typed'].values()))
+        # A class that names a base this analysis could not find may extend any class no content uses by itself. That one
+        # stays with the source runtime: converted alone, its methods would find no component on the derived class.
+        unknown = any((row.get('base') or {}).get('kind') == 'unresolved' for row in self.rows if row['registered'])
         return [item for identity, item in self.summaries.items()
                 if item['row']['registered'] and item['row']['scope'] == 'source_script'
+                and (item['instances'] or not unknown)
                 and clean(identity) and all(clean(parent) for parent in item['chain'])]
 
     def candidates(self, allowed, types=None):
@@ -785,18 +789,32 @@ def export_plan(engine_sources, snapshots, gaps=None, dispatched=frozenset()):
     Classes whose script UUID appears in more than one source are left to the carriers. ``dispatched`` names the
     methods serialized data calls by name (button handlers, animation events); their classes keep the host prototype.
     """
-    entries = []
+    plans = []
     for digest, path in sorted((engine_sources or {}).items()):
         if b'cc._RF.push' not in Path(path).read_bytes():
             continue
         try:
-            entries.extend(source_plan(digest, path, snapshots, gaps, dispatched))
+            plans.append((digest, source_plan(digest, path, snapshots, gaps, dispatched)))
         except (ValueError, OSError, subprocess.SubprocessError) as error:
             # Its classes stay with the carriers and the source runtime; the scenes and Prefabs do not depend on this.
             if gaps is None:
                 raise
             gaps.append(dict(script=None, uuid=None, classId=None, instances=0, sourceSha256=digest,
                              reasons=[dict(kind='source_not_converted', message=str(error)[:2000])]))
+    # Plain classes become C# files named after them. A second copy of the same library (a mini game's open data context
+    # carries its own engine) would write them again: the script whose components the content uses most keeps them, the
+    # other one stays whole with the source runtime.
+    entries, written = [], set()
+    for digest, planned in sorted(plans, key=lambda plan: (-sum(e.get('instances') or 0 for e in plan[1]), plan[0])):
+        plain = {e['className'] for e in planned if e.get('record')}
+        if plain & written:
+            if gaps is not None:
+                gaps.append(dict(script=None, uuid=None, classId=None, instances=0, sourceSha256=digest, reasons=[dict(
+                    kind='source_not_converted', message='Another script of the package declares the same plain classes: '
+                    + ', '.join(sorted(plain & written)[:8]))]))
+            continue
+        written |= plain
+        entries.extend(planned)
     owners = Counter(script_identity(e['uuid']) for e in entries if not e.get('record'))
     return [e for e in entries if e.get('record') or owners[script_identity(e['uuid'])] == 1]
 

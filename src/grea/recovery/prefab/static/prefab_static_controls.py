@@ -365,7 +365,7 @@ def emit_unity(report, output):
              "sourceEffectNormalizedGlslSha256": source_effect_sha}]
 
 
-def verify(bindings, readback, target="creator"):
+def verify(bindings, readback):
     """Strictly compare static-control readback rows with their frozen bindings."""
     if not isinstance(bindings, list) or not isinstance(readback, list):
         return ["static control bindings/readback must both be arrays"]
@@ -386,7 +386,7 @@ def verify(bindings, readback, target="creator"):
         row = actual.get(sid)
         if row is None:
             continue
-        expected_type=("GreaRecoveryStaticEditBox" if spec["sourceType"]=="cc.EditBox" else spec.get("nativeCreatorType")) if target=="creator" else ("NativeStaticEditBox" if spec['sourceType']=='cc.EditBox' else "NativeStaticGraphics")
+        expected_type="NativeStaticEditBox" if spec['sourceType']=='cc.EditBox' else "NativeStaticGraphics"
         if row.get("nativeType") != expected_type or row.get("enabled") is not False:
             errors.append(f"native static-control type/disabled state differs: {sid}")
         if spec.get("sourceType") == "cc.EditBox":
@@ -419,7 +419,7 @@ def verify(bindings, readback, target="creator"):
                 if not isinstance(observed, Mapping):
                     errors.append(f"Graphics native material identity differs: {sid}/{index}")
                     continue
-                native_identity=(observed.get("assetGuid")==expected_material.get("unityMaterialGuid") and bool(observed.get("localFileId")) and observed.get("persistent")is True) if target=="unity" else (observed.get("nativeUuid")=="f0416e68-0200-4b77-a926-4f9d16e494da" and observed.get("nativeEffectUuid")=="1c02ae6f-4492-4915-b8f8-7492a3b1e4cd")
+                native_identity=(observed.get("assetGuid")==expected_material.get("unityMaterialGuid") and bool(observed.get("localFileId")) and observed.get("persistent")is True)
                 if (not isinstance(observed, Mapping) or observed.get("sourceId") != expected_material.get("sourceId") or
                         not native_identity or observed.get("verified") is not True):
                     errors.append(f"Graphics native material identity differs: {sid}/{index}")

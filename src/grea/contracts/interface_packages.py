@@ -18,12 +18,13 @@ def _rows(item):
 
 
 _PACKAGE = closed(
-    ["id", "name", "version", "file", "originalPath", "counts", "components", "atlases", "sounds", "dependencies", "missingItems", "problems"],
-    id=_TEXT, name=_TEXT, version={"type": "integer", "minimum": 1}, file=_TEXT,
+    ["id", "name", "format", "version", "file", "originalPath", "counts", "components", "atlases", "sounds", "dependencies", "missingItems", "problems"],
+    id=_TEXT, name=_TEXT, format={"enum": ["binary", "xml"]}, version={"type": ["integer", "null"], "minimum": 1},  # The XML packages of early editors have no version.
+    file=_TEXT,
     originalPath=_TEXT,  # The path the game uses; differs from file in caches and bundles that rename files.
     counts={"type": "object", "additionalProperties": _COUNT},
     components=_rows(closed(["id", "name", "path", "size", "exported", "extension", "objects"], id=_TEXT, name=_NAME, path=_NAME, size=_SIZE, exported=_FLAG, extension=_NAME, objects={"type": ["integer", "null"]})),
-    atlases=_rows(closed(["file", "size", "found"], file=_TEXT, size=_SIZE, found=_FLAG, actualSize=_SIZE, problem=_TEXT)),
+    atlases=_rows(closed(["file", "size", "found"], file=_TEXT, size=_SIZE, found=_FLAG, separateAlpha=_FLAG, actualSize=_SIZE, problem=_TEXT)),
     sounds=_rows(closed(["name", "file", "found"], name=_NAME, file=_NAME, found=_FLAG)), dependencies=_rows(closed(["id", "name", "found"], id=_TEXT, name=_NAME, found=_FLAG)),
     missingItems=_rows(closed(["package", "item", "usedBy"], package=_TEXT, item=_TEXT, usedBy=_STRINGS)), problems=_STRINGS)
 

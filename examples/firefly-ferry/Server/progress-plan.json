@@ -1,0 +1,15 @@
+{
+ "contract": "grea-progress-plan/1",
+ "measure": "played",
+ "steps": [
+  {"step": 1, "name": "第 1 关", "minutes": 2},
+  {"step": 2, "name": "第 2 关", "minutes": 5},
+  {"step": 3, "name": "第 3 关", "minutes": 8},
+  {"step": 4, "name": "第 4 关", "minutes": 12},
+  {"step": 5, "name": "第 5 关", "minutes": 16},
+  {"step": 6, "name": "第 6 关", "minutes": 20},
+  {"step": 7, "name": "第 7 关", "minutes": 25},
+  {"step": 8, "name": "第 8 关", "minutes": 30}
+ ],
+ "limits": {"ratio": 1.6, "stopShare": 0.25, "quietMinutes": 1440, "minPlayers": 20}
+}

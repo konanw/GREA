@@ -1,0 +1,42 @@
+{
+  "contract": "grea-scene-budget/1",
+  "project": "Project",
+  "platform": "Standalone",
+  "scenes": [
+    "Assets/Town/*"
+  ],
+  "limits": {
+    "scene": {
+      "shadowLights": 0,
+      "effects": 0
+    }
+  },
+  "views": [
+    {
+      "id": "front",
+      "title": "正面",
+      "at": "town square"
+    },
+    {
+      "id": "down",
+      "title": "往下看",
+      "at": "town square",
+      "position": [
+        0,
+        18,
+        -2
+      ],
+      "rotation": [
+        80,
+        0,
+        0
+      ],
+      "fieldOfView": 50
+    }
+  ],
+  "idle": {
+    "at": "town square",
+    "after": 5,
+    "seconds": 5
+  }
+}

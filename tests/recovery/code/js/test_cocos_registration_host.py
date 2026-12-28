@@ -381,6 +381,8 @@ def test_director_dispatches_the_incoming_scene_before_installing_it(tmp_path):
         cc.director.once(event,function(s){seen.push([s.name,s.uuid,s instanceof cc.Scene,
             cc.director.getScene()===null,this===target]);},target);
         cc.director.on(event,function(s){seen.push(s._name);},target);
+        cc.game.on("named",function(){seen.push("named");});cc.game.on("kept",function(){seen.push("kept");});
+        cc.game.targetOff("named");cc.game.targetOff();cc.game.emit("named");cc.game.emit("kept");
         exports.read=function(){return [event,seen,cc.director.getScene().uuid,cc.director instanceof cc.Director];};
         exports.clear=function(){cc.director.targetOff(target);};
     });require("director.js");''')
@@ -400,7 +402,7 @@ def test_director_dispatches_the_incoming_scene_before_installing_it(tmp_path):
     }}'''
     assert compile_check(tmp_path, {**draft['files'], 'DirectorCheck.cs': cs.encode()}, h['namespace'],
                          'DirectorCheck.Run()') == [2, 1, 0, ['director_before_scene_launch',
-                             [['Home','one',True,True,True], 'Home', 'Town'], 'three', True]]
+                             ['kept', ['Home','one',True,True,True], 'Home', 'Town'], 'three', True]]
 
 
 def test_canvas_constructor_identity_and_independent_rgba_bitmaps(tmp_path):

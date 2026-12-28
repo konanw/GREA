@@ -54,4 +54,4 @@ def compatible(saved, current, phase):
     required = current[phase]['files']
     if any(files.get(p) != digest for p, digest in required.items()): return False
     return (files.get('io.py') == LEGACY_IO and current[phase]['core']['io'] == LEGACY_CORE
-            and (phase!='normalize' or current[phase]['libraries']=={'Pillow':'12.2.0','texture2ddecoder':'1.0.6'}))
+            and (phase!='normalize' or current[phase]['libraries']=={'Pillow':'13.0.0','texture2ddecoder':'1.0.6'}))

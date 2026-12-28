@@ -156,7 +156,10 @@ namespace Grea
                 if(IsPointer(type))UpdatePointer(r);
             });
             Setter("targetOff",1,(r,a)=>{
-                foreach(var l in Listeners(r).ToArray())if(V.StrictEqual(l.Target,Arg(a,0)))Forget(r,l);
+                // The engine takes the name of an event as well: all its listeners go. Nothing given removes nothing.
+                object given=Arg(a,0);
+                if(!V.Truth(given))return;
+                foreach(var l in Listeners(r).ToArray())if(given is string name?l.Type==name:V.StrictEqual(l.Target,given))Forget(r,l);
                 UpdatePointer(r);
             });
             Method("hasEventListener",ModernEvents?3:1,(r,a)=>Listeners(r).Exists(l=>l.Type==V.ToStringValue(Arg(a,0)) &&

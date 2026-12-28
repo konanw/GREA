@@ -9,6 +9,7 @@ import subprocess
 from pathlib import Path
 
 COMMANDS = frozenset({
+    ("asset", "extract-fmod-banks"),
     ("asset", "extract-unity-audio"),
     ("asset", "extract-unity-text"),
     ("asset", "prepare-curve-data"),
@@ -21,6 +22,8 @@ COMMANDS = frozenset({
     ("config", "export-config-tables"),
     ("prefab", "prepare-hosts"),
     ("source", "decode-mono-layouts"),
+    ("source", "export-unity-animation"),
+    ("source", "export-unity-assets"),
 })
 
 

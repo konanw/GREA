@@ -84,6 +84,9 @@ namespace Grea
         {
             if(type=="cc.Button") {
                 var button=s.As<Button>();
+                // A 2.4 script class that extends cc.Button handles its own touches (Creator24Button.js); the Unity control
+                // only keeps whether it is interactable.
+                if (!Modern && s.Entry.Script!=null) { button.transition=Selectable.Transition.None; return; }
                 BindControlSurface(button);
                 button.onClick.AddListener(()=>Emit(s,"click","clickEvents",s.Entry.Value));
             }
@@ -99,7 +102,11 @@ namespace Grea
                 });
             }
             if(type=="cc.ToggleContainer") AttachToggleContainer(s);
-            if(type=="cc.Slider")s.As<Slider>().onValueChanged.AddListener(v=>Emit(s,"slide","slideEvents",s.Entry.Value));
+            if(type=="cc.ScrollView") BindScrollSurface(s.Owner);
+            if(type=="cc.Slider") {
+                BindControlSurface(s.As<Slider>());
+                s.As<Slider>().onValueChanged.AddListener(v=>Emit(s,"slide","slideEvents",s.Entry.Value));
+            }
             if(type=="cc.EditBox") {
                 var input=s.As<InputField>();
                 if (!input.textComponent) {
@@ -111,6 +118,23 @@ namespace Grea
                 input.onValueChanged.AddListener(v=>Emit(s,"text-changed","textChanged",v));
                 input.onEndEdit.AddListener(v=>Emit(s,"editing-did-ended","editingDidEnded",s.Entry.Value));
             }
+        }
+
+        // Creator hears a touch anywhere on the node of a scroll view, also between its items.
+        static void BindScrollSurface(GameObject view)
+        {
+            const string name = "Source scroll area";
+            var area = view.transform.Find(name)?.gameObject ?? new GameObject(name, typeof(RectTransform), typeof(NativeInputBlockerSurface), typeof(LayoutElement));
+            area.hideFlags = HideFlags.DontSave;
+            area.layer = view.layer;
+            area.GetComponent<LayoutElement>().ignoreLayout = true;
+            var rect = (RectTransform)area.transform;
+            rect.SetParent(view.transform, false);
+            rect.SetAsFirstSibling();
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+            area.GetComponent<NativeInputBlockerSurface>().canvasRenderer.cullTransparentMesh = false;
         }
 
         static void BindControlSurface(Selectable button)
@@ -139,7 +163,7 @@ namespace Grea
         {
             Family("cc.Button");
             Property("interactable",()=>true,(s,v)=>s.As<Selectable>().interactable=V.Truth(v),s=>s.As<Selectable>().interactable);
-            Property("transition",()=>0,(s,v)=>s.As<Selectable>().transition=I(v)==2?Selectable.Transition.SpriteSwap:I(v)==1?Selectable.Transition.ColorTint:Selectable.Transition.None);
+            Property("transition",()=>0,(s,v)=>s.As<Selectable>().transition=!Modern && s.Entry?.Script!=null?Selectable.Transition.None:I(v)==2?Selectable.Transition.SpriteSwap:I(v)==1?Selectable.Transition.ColorTint:Selectable.Transition.None);
             Property("target",()=>null,(s,v)=>{var target=Target(v);if(target)s.As<Selectable>().targetGraphic=target.GetComponent<Graphic>();});
             Property("clickEvents",()=>new Values());
             Family("cc.Toggle");
@@ -166,7 +190,19 @@ namespace Grea
             Family("cc.Slider");
             Property("progress",()=>.1,(s,v)=>s.As<Slider>().SetValueWithoutNotify(Mathf.Clamp01(F(v))),s=>(double)s.As<Slider>().normalizedValue);
             Property("direction",()=>0,(s,v)=>s.As<Slider>().direction=I(v)==0?Slider.Direction.LeftToRight:Slider.Direction.BottomToTop);
-            Property("handle",()=>null,(s,v)=>s.As<Slider>().handleRect=Target(v));
+            Property("handle",()=>null,(s,v)=>{
+                // Unity moves the handle as soon as it knows it: a saved Prefab keeps the authored place.
+                if(!Application.isPlaying)return;
+                var handle=Target(v);var slider=s.As<Slider>();
+                if(!handle || slider.handleRect==handle){slider.handleRect=handle;return;}
+                // Unity stretches the handle across the slider and keeps its authored offset; in Creator the node keeps its
+                // size and sits on the slider's axis.
+                var size=handle.rect.size;
+                slider.handleRect=handle;
+                handle.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,size.x);
+                handle.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,size.y);
+                handle.anchoredPosition=Vector2.zero;
+            });
             Property("slideEvents",()=>new Values());
             Family("cc.EditBox");
             Property("string",()=>"", (s,v)=>s.As<InputField>().SetTextWithoutNotify(V.ToStringValue(v)),s=>s.As<InputField>().text);

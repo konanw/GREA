@@ -1,0 +1,10 @@
+{
+  "id": "saving-cut",
+  "phase": "operate",
+  "startupWait": 40,
+  "steps": [
+    {"root": "HomeWindow", "label": "上次保存到一半就结束了，进度还在", "player": {"level": 6, "coins": 870, "pearls": 145}, "captureViewport": true},
+    {"root": "HomeWindow", "label": "打开渡资", "click": "IdleButton", "observe": "IdleWindow", "visible": ["TakeButton"]},
+    {"root": "IdleWindow", "label": "收取，能再次保存", "click": "TakeButton", "waitClosed": true, "player": {"coins": 1974}}
+  ]
+}

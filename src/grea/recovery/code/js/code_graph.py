@@ -84,7 +84,8 @@ def draft_records(source, *, module_ids=(), package_factories=False):
                 try:
                     # The first record inventories the whole source, including
                     # declaration keys. Function records remain independently bounded.
-                    row=load(line,max_nodes=6_000_000 if first and large else 3_000_000,max_depth=600)
+                    # The statements of one module are read whole: a start-up script of 1.5 MB is a single record.
+                    row=load(line,max_nodes=8_000_000 if module_ids else 6_000_000 if first and large else 3_000_000,max_depth=600)
                 except (RecursionError,ValueError):
                     if module_ids:fail('CODE_MODULE_AST_RECORD',source.name,'Complete module statement AST is required')
                     marker=b',"ast":';metadata,found,_=line.partition(marker)

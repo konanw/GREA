@@ -108,6 +108,11 @@ func (m Module) Apply(ctx *command.Context, s *State, in command.Input) (*State,
 	return s, command.Decision{}, errors.New("unknown kind")
 }
 
+// Balances counts what the ledger books, so that `<binary> admin audit` can compare it with the states.
+func (m Module) Balances(s *State) map[command.Asset]int64 {
+	return map[command.Asset]int64{{Kind: "currency", ID: "total"}: s.Total}
+}
+
 func (m Module) View(_ *command.Context, s *State, _ string, _ *anypb.Any) (proto.Message, error) {
 	return wrapperspb.Int64(s.Total), nil
 }

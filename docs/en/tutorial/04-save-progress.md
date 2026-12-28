@@ -145,6 +145,6 @@ Press Play and open the journal. The button says "Take the gift". Press it: 100 
 
 ## What happens on the disk
 
-`Do` makes sure that memory never holds half a change. Writing the file is the work of the framework's `FileSaveStore`. It writes a new file beside the old one, checks it, and only then replaces the old one. If the power fails halfway, the old save is still there. The file starts with a checksum, and a file that does not match it is not used.
+`Do` makes sure that memory never holds half a change. Writing the file is the work of the framework's `FileSaveStore`. It writes a new file beside the old one, checks it, and only then replaces the old one. If the power fails halfway, the old save is still there; at the next start `FerryBootstrap` first calls `Recover()`, which clears away the half-written file, and then saving goes on. The file starts with a checksum, and a file that does not match it is not used.
 
 Next: [Let it test itself](05-let-it-test-itself.md).

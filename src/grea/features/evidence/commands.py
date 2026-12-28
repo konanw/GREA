@@ -15,3 +15,7 @@ def declared_commands():
         yield from stage_commands("evidence", RECOVERY, "recovery")
     if DEVELOPMENT:
         yield from stage_commands("evidence", DEVELOPMENT, "development")
+    from .side_by_side import command as side_by_side_command
+    yield side_by_side_command()
+    from .gallery import commands as gallery_commands
+    yield from gallery_commands()

@@ -64,9 +64,15 @@ def open_picture(raw):
 
 
 @lru_cache(maxsize=4)
-def atlas_picture(path):
-    """An atlas file. The last few stay open: pictures are cut package by package."""
-    return open_picture(path.read_bytes())
+def atlas_picture(path, alpha=None):
+    """An atlas file. The last few stay open: pictures are cut package by package.
+
+    ``alpha`` is a second file with the opacity as grey, which publishers for phones write when the format of the atlas has none."""
+    picture = open_picture(path.read_bytes())
+    if alpha:
+        opacity = open_picture(alpha.read_bytes()).getchannel("G")
+        picture.putalpha(opacity if opacity.size == picture.size else opacity.resize(picture.size, Image.LANCZOS))
+    return picture
 
 
 def cut(atlas, sprite, recorded=None):

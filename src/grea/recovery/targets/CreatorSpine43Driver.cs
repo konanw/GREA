@@ -10,7 +10,7 @@ using UnityEngine.UI;
 
 namespace Grea
 {
-    public sealed class CreatorSpine43Driver : ICreatorSpinePlayback, ICreatorSpineClock, ICreatorSpineCache, ICreatorSpineSetupPose, ICreatorSpineTint
+    public sealed class CreatorSpine43Driver : ICreatorSpinePlayback, ICreatorSpineClock, ICreatorSpineCache, ICreatorSpineSetupPose, ICreatorSpineTint, ICreatorSpineMaterial
     {
         static readonly FieldInfo currentInstructions = typeof(SkeletonGraphic).GetField("currentInstructions",
             BindingFlags.Instance | BindingFlags.NonPublic);
@@ -188,7 +188,9 @@ namespace Grea
                 observed=state;
             }
             animation.timeScale=scale;
-            if (data is CreatorSpine43DataAsset recovered && recovered.straightAlphaMaterial) {
+            if (effect) {
+                if (graphic.material != effect) graphic.material = effect;
+            } else if (data is CreatorSpine43DataAsset recovered && recovered.straightAlphaMaterial) {
                 var material = pma ? data.atlasAssets[0].PrimaryMaterial : recovered.straightAlphaMaterial;
                 if (graphic.material != material) graphic.material = material;
             }
@@ -196,6 +198,14 @@ namespace Grea
             if(!string.IsNullOrEmpty(selectedSkin) && selectedSkin!=skin && graphic.Skeleton?.Data.FindSkin(selectedSkin)!=null) {
                 graphic.Skeleton.SetSkin(selectedSkin);graphic.Skeleton.SetupPoseSlots();skin=selectedSkin;
             }
+            ApplyVisible();
+        }
+        // A material of the game's own effect replaces the one of the atlas; null returns to that one at the next Configure.
+        Material effect;
+        public void SetMaterial(Material material)
+        {
+            effect = material;
+            if (material) graphic.material = material;
         }
         public ICreatorSpineAnimation FindAnimation(string name)=>AnimationView(graphic.Skeleton?.Data.FindAnimation(name));
         public void SetMix(string from,string to,float duration)=>animation.AnimationState?.Data.SetMix(from,to,duration);
@@ -208,7 +218,7 @@ namespace Grea
             var clip=graphic.Skeleton.Data.FindAnimation(name);
             if(clip==null)return null;
             if(cacheMode!=0) {
-                current=new CachedTrack{Clip=clip,Loop=loop};queueTime=0;
+                current=new CachedTrack{Clip=clip,Loop=loop};queueTime=0;ApplyVisible();
                 DrawCached(0);
                 return null;
             }
@@ -229,7 +239,19 @@ namespace Grea
             lastFrame = null;
             if (graphic.isActiveAndEnabled) graphic.UpdateMesh();
         }
-        public void Enable(bool value)=>graphic.enabled=value;
+        // Cached playback shows recorded frames only, so a skeleton nothing was played on yet stays invisible.
+        bool enabled=true;
+        public void Enable(bool value){enabled=value;ApplyVisible();}
+        void ApplyVisible()
+        {
+            bool visible=enabled && (cacheMode==0 || current!=null);
+            if(graphic.enabled!=visible)graphic.enabled=visible;
+            // spine-unity fills the renderers of a disabled graphic as well, now or when the animation component starts.
+            if(graphic.canvasRenderer.cull==visible) {
+                graphic.canvasRenderer.cull=!visible;
+                foreach(var renderer in graphic.canvasRenderers)if(renderer)renderer.cull=!visible;
+            }
+        }
         // 4.3: freezing also stops mesh generation, so the clock is taken over through the update timing instead.
         public void SetSourceClock(bool enabled){sourceClock=enabled;ApplyClock();}
         void ApplyClock()=>animation.UpdateTiming=sourceClock || cacheMode!=0?UpdateTiming.ManualUpdate:UpdateTiming.InUpdate;
@@ -239,11 +261,12 @@ namespace Grea
             if(mode==cacheMode)return;
             animation.AnimationState?.ClearTracks();
             graphic.Skeleton?.SetupPose();
-            ResetCachedPlayback(); cacheMode=mode; ApplyClock();
+            ResetCachedPlayback(); cacheMode=mode; ApplyClock(); ApplyVisible();
         }
         CreatorSpine43FrameCache Cache=>cache ?? (cache=cacheMode==1?
             CreatorSpine43FrameCache.Shared(graphic.Skeleton.Data):new CreatorSpine43FrameCache());
         public void InvalidateCache()=>cache?.Invalidate();
+        public string Playing=>current?.Clip.Name;
         public void WarmCache(string name)
         {
             var skel=graphic.Skeleton;
@@ -283,7 +306,7 @@ namespace Grea
         }
         public void Advance(float seconds)
         {
-            if (!graphic.isActiveAndEnabled || !graphic.IsValid) return;
+            if (!enabled || !graphic.gameObject.activeInHierarchy || !graphic.IsValid) return;
             if(cacheMode!=0){AdvanceCached(seconds*animation.timeScale);return;}
             animation.Update(seconds);
             graphic.UpdateMesh();

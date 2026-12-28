@@ -1,0 +1,8 @@
+{
+  "id": "buy",
+  "steps": [
+    {"root": "ShopWindow", "label": "问要不要买", "click": "Item1/Buy", "wait": 0.3, "text": ["Buy?"]},
+    {"root": "ShopWindow", "label": "再点一下，买到", "click": "Item1/Buy", "wait": 0.3, "text": ["+100 coins", "Sold", "Points 34   Coins 100   Gems 0"], "captureViewport": true},
+    {"root": "ShopWindow", "label": "差的数字跟着变", "wait": 3, "text": ["Need 94"], "captureViewport": true}
+  ]
+}

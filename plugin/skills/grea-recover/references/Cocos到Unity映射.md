@@ -47,7 +47,7 @@ Unity 汇总回执超过 128 MiB 时，`grea source verify --level editor` 和 `
 
 没通过的项按原因归类，写在 `project native-import` 的 `result.failures` 和 `workflow to-project` 的后续工作里（后者的代码为 `CHECK_` 加类别），每类带对象数、影响和处理办法。处理时先看对象数多的类别；`ASSET_NOT_RECOVERED` 先确认来源里有没有这个文件，来源缺少的另列为 `SOURCE_ASSETS_MISSING`。出现 `UNEXPECTED` 表示报告还不认识这个代码，应当反馈。
 
-工程没有兼容代码时，没有原生对应的组件由替代组件显示，计划里写在 `substitute`，核对时登记为 `substitute-component`：文字和富文本用 uGUI `Text`（字体是 Unity 自带字体），描边和阴影用对应的效果组件，椭圆、图片和反向矩形遮罩用 `Mask`，`sp.Skeleton` 在有 Spine 4.3 提供方时用 `SkeletonGraphic`，场景里的 `cc.Canvas` 用 `Canvas`，`cc.Camera` 只保留层级顺序。替代组件列在后续工作 `SUBSTITUTE_COMPONENTS` 里，每种都写明和来源的差别。兼容代码播放的粒子和拖尾参数没有逐项核对，列在 `EFFECTS_NOT_COMPARED`。同一节点只能有一个图形，第二个文字会列为没有转出。
+工程没有兼容代码时，没有原生对应的组件由替代组件显示，计划里写在 `substitute`，核对时登记为 `substitute-component`：文字和富文本用 `CreatorText`（继承 uGUI `Text`，按 Creator 的规则换行，数字和单词不拆开；字体是 Unity 自带字体），描边和阴影用对应的效果组件，椭圆、图片和反向矩形遮罩用 `Mask`，`sp.Skeleton` 在有 Spine 4.3 提供方时用 `SkeletonGraphic`，场景里的 `cc.Canvas` 用 `Canvas`，`cc.Camera` 只保留层级顺序。替代组件列在后续工作 `SUBSTITUTE_COMPONENTS` 里，每种都写明和来源的差别。兼容代码播放的粒子和拖尾参数没有逐项核对，列在 `EFFECTS_NOT_COMPARED`。一边超过 8192 像素的图片按比例缩小后导入，显示大小不变，列在 `PICTURES_SCALED_DOWN`。同一节点只能有一个图形，第二个文字会列为没有转出。
 
 Creator 3.8 的贴图指向图片资源，图片可能由另一个资源包提供。精灵和 Spine 都沿这条引用找到唯一的图片；几个包给出不同内容时不猜，按缺少处理。贴图的编码以文件头为准：扩展名是 `.pvr`、内容是 ASTC 的文件按 ASTC 解码，真正的 PVR 还不支持。Creator 3.8.2 起 `cc.LabelOutline` 自己没有数值，只打开文字组件里保存的描边，GREA 把两者当成同一个描边。
 
@@ -208,6 +208,21 @@ Prefab 和场景保存原生组件、类型化字段和同图引用。来源脚�
 Creator 2.4 的单 Pass 材质从 `_techniqueIndex` 选择 technique，再从 `_techniqueData["0"]` 读取该 technique 第一个 Pass 的宏和属性。整包导出用 `glslangValidator`、`spirv-cross` 转译来源 GLSL。普通 Sprite 的 `texture` 绑定 Unity 主纹理，浮点与向量保留来源属性名供脚本调用。验收采样效果时应向材质传入已知纹理并读回 Player 像素。使用其他顶点流、深度或模板状态的材质须单独核对导出诊断。
 
 Creator 2.4 可用 `RenderTexture.initWithSize` 创建目标，把它赋给 `Camera.targetTexture`，再调用 `Camera.render(node)` 捕获指定子树。2.4 相机默认清除深度和模板，勾选颜色位后使用 `backgroundColor`，初值是不透明黑。运行时 `SpriteFrame` 读取该目标，可作为下一遍材质的输入或最终 Sprite 的画面。Creator 3.8 的标准颜色目标通过 `initialize`、`reset`、`resize` 管理，用 `SpriteFrame.texture` 绑定。2.4 的 `readPixels(data,x,y,w,h)` 与 3.8 的 `readPixels(x,y,w,h,buffer)` 都支持写入已有类型数组的指定视图。验收连续采样时，在下一遍开始前读取上一遍的目标，并核对最终屏幕的方向和像素。Unity 的 `Camera.onPostRender` 回调发生时，uGUI 绘制仍可能在队列中。
+
+## 2.4 包直接运行原版脚本
+
+认得出启动脚本时，整包导出附带兼容代码和由原版脚本翻译出的 C#，`sourceStartup.status` 为 `installed`。启动脚本可以是单独的 `index.js`，可以在分包的 `game.js` 里，也可以和引擎打在同一个文件里。开放数据域是另一个小程序，按 `app-config.json` 的 `openDataContext` 排除。
+
+原版脚本依赖的下列行为按引擎实现，排查问题时先对照：
+
+- 触摸：不吞事件的监听把触摸继续传给后面的节点和控件。滚动视图收得到内部节点的触摸，开始滚动时内部节点收到取消。`targetOff` 传事件名时移除该事件的全部监听。
+- 骨骼：只自动播放 `defaultAnimation`。`_animationName` 是编辑器留下的记录，不会播放。缓存模式下还没有播放过的骨骼不显示。
+- 相机：`cullingMask` 不含第 0 组的相机显示各自的节点分组，跟随节点移动和缩放，点击也通过该相机换算。
+- 场景：`runSceneImmediate`、`runScene` 切换到保存好的 Unity 场景。前一个场景的 `onDestroy` 全部执行完，才执行下一个场景的 `onLoad`。
+- 布局：脚本关闭 `cc.Layout` 后，对应的 Unity 布局组件一起停用，由脚本自己摆放节点。
+- 按钮：继承 `cc.Button` 的脚本由来源代码处理触摸，直接使用的 `cc.Button` 是 Unity 按钮。
+
+平台接口需要本地替身。换行时不会保持数字完整，“10” 可能拆在两行，发现时调整文本宽度。用 `grea workflow to-player` 出包并检查启动，`PLAYER_SOURCE_ERRORS` 给出原版脚本停下的位置；玩法仍要用步骤场景验证。
 
 ## 外部依赖与链接
 

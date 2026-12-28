@@ -1,0 +1,20 @@
+[
+  {"id": "gear-4", "chain": "gear", "upTo": 4, "coins": 30, "gifts": []},
+  {"id": "gear-6", "chain": "gear", "upTo": 6, "coins": 60, "gifts": ["snack2"]},
+  {"id": "gear-8", "chain": "gear", "upTo": 8, "coins": 150, "gifts": ["glue1", "bag1"]},
+  {"id": "cloth-4", "chain": "cloth", "upTo": 4, "coins": 30, "gifts": []},
+  {"id": "cloth-6", "chain": "cloth", "upTo": 6, "coins": 60, "gifts": ["snack2"]},
+  {"id": "cloth-8", "chain": "cloth", "upTo": 8, "coins": 150, "gifts": ["glue1", "bag1"]},
+  {"id": "shell-4", "chain": "shell", "upTo": 4, "coins": 30, "gifts": []},
+  {"id": "shell-6", "chain": "shell", "upTo": 6, "coins": 60, "gifts": ["snack2"]},
+  {"id": "shell-8", "chain": "shell", "upTo": 8, "coins": 150, "gifts": ["glue1", "bag1"]},
+  {"id": "wood-4", "chain": "wood", "upTo": 4, "coins": 30, "gifts": []},
+  {"id": "wood-6", "chain": "wood", "upTo": 6, "coins": 60, "gifts": ["snack2"]},
+  {"id": "wood-8", "chain": "wood", "upTo": 8, "coins": 150, "gifts": ["glue1", "bag1"]},
+  {"id": "paper-4", "chain": "paper", "upTo": 4, "coins": 30, "gifts": []},
+  {"id": "paper-6", "chain": "paper", "upTo": 6, "coins": 60, "gifts": ["snack2"]},
+  {"id": "paper-8", "chain": "paper", "upTo": 8, "coins": 150, "gifts": ["glue1", "bag1"]},
+  {"id": "glass-4", "chain": "glass", "upTo": 4, "coins": 30, "gifts": []},
+  {"id": "glass-6", "chain": "glass", "upTo": 6, "coins": 60, "gifts": ["snack2"]},
+  {"id": "glass-8", "chain": "glass", "upTo": 8, "coins": 150, "gifts": ["glue1", "bag1"]}
+]

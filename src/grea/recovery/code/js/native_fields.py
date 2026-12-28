@@ -424,19 +424,23 @@ HOST_NODES = '''
 '''
 
 
-def source_owners(project, source=None):
+def source_owners(project, source=None, span=None):
     """The native owners the plan stage produced, or None. ``source`` keeps those of one script: the host runs only the
-    start-up script, and a byte offset names a function of its own script alone."""
+    start-up script, and a byte offset names a function of its own script alone. ``span`` narrows a file that packs
+    that script together with the engine to the script's own bytes."""
     receipt = project / NATIVE_OWNERS
     if not receipt.is_file():
         return None
     owners = json.loads(receipt.read_bytes())
-    return dict(owners, classes=[entry for entry in owners['classes'] if source is None or entry.get('sourceSha256') in (None, source)])
+    def runs(entry):
+        return ((source is None or entry.get('sourceSha256') in (None, source))
+                and (span is None or all(span[0] <= m['marker'] < span[1] for m in entry.get('methods', []))))
+    return dict(owners, classes=[entry for entry in owners['classes'] if runs(entry)])
 
 
-def emit(writes, project, host, source=None):
+def emit(writes, project, host, source=None, span=None):
     """Write the glue for the native owners of one script; returns their receipt or None."""
-    owners = source_owners(project, source)
+    owners = source_owners(project, source, span)
     if owners is None:
         return None
     install = []

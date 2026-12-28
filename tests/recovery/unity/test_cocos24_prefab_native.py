@@ -25,7 +25,7 @@ def write_probe_project(project):
         'static GameObject SaveWithPrefabRootAnchor(', 'static void SetPrefabRootAnchor(',
         '[Serializable] public class MotionKey ', '[Serializable] public class MotionTrack ',
         '[Serializable] public class MotionSpec ', '[Serializable] public class MotionProbe ',
-        'static bool IsCreator24Ui(',
+        'static bool IsCreator24Ui(', 'static bool IsGeneratedSpineSubmesh(',
     ))
     hierarchy = (TARGETS / 'Creator24NodeHierarchy.cs').read_text()
     members += declaration(hierarchy, 'static partial void RestoreSourceParentSpace(').replace('partial void', 'void')
@@ -38,6 +38,9 @@ using UnityEngine;
 namespace Grea { public class CreatorAnimationPlayback : MonoBehaviour {
 public ClipSlot[] slots; public ClipSlot defaultSlot; public bool playOnLoad;
 ''' + declarations + '} public class NativeEulerAnimation : MonoBehaviour {} }')
+    # Stand-ins with the names of the optional spine-unity types.
+    for name in ('SkeletonGraphic', 'SkeletonSubmeshGraphic'):
+        (project / f'Assets/{name}.cs').write_text(f'public class {name} : UnityEngine.MonoBehaviour {{}}')
     (editor / 'CreatorAnimationImporter.cs').write_text((TARGETS / 'CreatorAnimationImporter.cs').read_text())
     (editor / 'PrefabExportProbe.cs').write_text('''using System;
 using System.Collections.Generic;
@@ -52,6 +55,7 @@ public static partial class GreaRecoveryImporter {
 }
 public class NodeSpec { public string[] components; }
 public class Plan { public MotionSpec[] animations; public ComponentSpec FindComponent(string id) => null; }
+static partial void IdentifyOptionalGeneratedSpineChild(Transform child, ref bool generated);
 static partial void BindAnimationPlayback(Plan plan, Dictionary<string,GameObject> nodes, Dictionary<string,NodeSpec> specs, string[] ids);
 static AnimationClip CreateMotionClip(MotionSpec motion, Func<MotionTrack,Transform> target) => throw new InvalidOperationException();
 ''' + members + '\n' + PROBE + '\n}')
@@ -134,6 +138,11 @@ public static void Probe() {
     Require(PrefabUtility.GetPrefabAssetType(variant)==PrefabAssetType.Variant &&
         ((RectTransform)variant.transform).anchorMin==new Vector2(.5f,.5f) && rect.anchorMin==mount.pivot,
         "variant anchor and restoration");
+    var skeleton = Rect("Skeleton"); skeleton.gameObject.AddComponent<SkeletonGraphic>();
+    var page = Rect("Renderer0", skeleton); page.gameObject.AddComponent<SkeletonSubmeshGraphic>();
+    var plain = Rect("Renderer1", skeleton);
+    Require(IsGeneratedSpineSubmesh(page) && !IsGeneratedSpineSubmesh(plain) && !IsGeneratedSpineSubmesh(skeleton),
+        "the drawn pages of a skeleton are not source nodes");
     Debug.Log("Cocos 2.4 prefab export probe passed");
 }
 '''

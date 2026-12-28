@@ -1,0 +1,41 @@
+{
+  "id": "sources",
+  "phase": "walk",
+  "walk": {
+    "way": "sources",
+    "note": "数字只是这个示例的门槛",
+    "begin": {
+      "root": "HomeWindow",
+      "notRoot": [
+        "SignWindow",
+        "ForgeWindow",
+        "MallWindow",
+        "NoticeWindow"
+      ]
+    },
+    "messages": {
+      "allowed": [
+        "login",
+        "heartbeat"
+      ],
+      "pressSeconds": 1.5,
+      "buttons": {
+        "claim-sign": [
+          "ClaimButton"
+        ],
+        "upgrade": [
+          "@升级"
+        ],
+        "take-goods": [
+          "Goods10"
+        ]
+      }
+    },
+    "seconds": 90,
+    "stuckSeconds": 6,
+    "leave": [
+      "CloseButton",
+      "@知道了"
+    ]
+  }
+}

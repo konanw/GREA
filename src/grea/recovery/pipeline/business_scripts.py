@@ -21,7 +21,7 @@ OPERATION_ROOT = ROOT + 'SourcePackage/Operations/'
 # These are GREA's own templates. Their placement follows their concrete Unity/API responsibility.
 TEMPLATES = {
     'Bootstrap': 'SourcePackageStartup',
-    'Bootstrap/Lifecycle': 'SourceSceneLifecycle',
+    'Bootstrap/Lifecycle': 'SourceSceneLifecycle Creator24Scheduler Creator24Director',
     # A folder named Resources is a Unity Resources folder, whatever it holds.
     'Services/Content/Runtime': 'CreatorContent CreatorAssetIndex CreatorAssetPackages CreatorLoadedAssets CreatorNodePool CreatorNamedSpriteAtlas',
     'Services/Networking/Runtime': 'CreatorNetworkValues CreatorHttpRequests CreatorWebSockets',
@@ -34,9 +34,9 @@ TEMPLATES = {
     'Presentation/Rendering/Runtime': 'CreatorRuntimeFrames CreatorRuntimeTexture CreatorRenderTextures Creator24Texture CreatorRenderOutput',
     'Presentation/SceneGraph/Runtime': 'SourceEngineNodes CreatorNodeScene CreatorNodeTransform Creator24NodeTransform CreatorNodeClone CreatorComponentEvents Creator24NodeHierarchy CreatorNodeHierarchy CreatorNodeEvents CreatorVectorMath',
     'Presentation/SceneGraph/Bindings': 'RecoveredSourceNode RecoveredSourceScene CreatorFieldSnapshots SourceComponentViews CreatorComponentTypes CreatorComponentState CreatorAuthored',
-    'Presentation/UI/Bindings': 'CreatorWidget CreatorComponentVisuals CreatorComponentControls CreatorComponentMedia CreatorDrawing CreatorMaskShape CreatorCustomGraphic CreatorFrameImage CreatorSpriteMaterial',
+    'Presentation/UI/Bindings': 'CreatorWidget CreatorRichMarkup CreatorComponentVisuals CreatorComponentControls CreatorComponentMedia CreatorDrawing CreatorMaskShape CreatorCustomGraphic CreatorFrameImage CreatorSpriteMaterial',
     'Presentation/Camera/Bindings': 'CreatorCamera24 CreatorSubtreeCamera CreatorCanvasProjection',
-    'Presentation/Spine/Bindings': 'CreatorSpine43DataAsset CreatorSpine43Driver CreatorSpine43FrameCache CreatorSpinePlayback CreatorSkeletonMesh',
+    'Presentation/Spine/Bindings': 'CreatorSpineMaterial CreatorSpine43DataAsset CreatorSpine43Driver CreatorSpine43FrameCache CreatorSpinePlayback CreatorSkeletonMesh',
     'Gameplay/Physics/Bindings': 'Creator24CollisionManager',
 }
 TEMPLATE_FOLDERS = {name: folder for folder, names in TEMPLATES.items() for name in names.split()}

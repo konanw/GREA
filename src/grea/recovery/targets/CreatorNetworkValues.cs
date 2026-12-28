@@ -84,7 +84,7 @@ namespace Grea
                     if (V.IsCallable(callback)) V.CallFunction(callback, target, evt);
                     else if (V.IsCallable((object)V.Index(callback, "handleEvent")))
                         V.InvokeMember(callback, "handleEvent", new object[]{evt});
-                } catch (Exception error) { V.LogSink("error", V.DescribeThrown((object)V.Caught(error))); }
+                } catch (Exception error) { V.LogSink("error", V.Inspect((object)V.Caught(error))); }
             }
         }
     }

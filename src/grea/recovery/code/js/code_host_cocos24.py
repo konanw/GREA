@@ -573,7 +573,9 @@ SYS_CONSTANTS
             return CLASSNAME.Undefined;
         }));
         owner.DefineHidden("targetOff", Fn(1, (r, a) => {
-            foreach (var l in listeners.ToArray()) if (CLASSNAME.StrictEqual(l.Target, Arg(a, 0))) remove(l);
+            object given = Arg(a, 0);
+            if (!CLASSNAME.Truth(given)) return CLASSNAME.Undefined;
+            foreach (var l in listeners.ToArray()) if (given is string ? l.Key == (string)given : CLASSNAME.StrictEqual(l.Target, given)) remove(l);
             return CLASSNAME.Undefined;
         }));
         System.Func<string, object[], int> deliver = (key, data) => {

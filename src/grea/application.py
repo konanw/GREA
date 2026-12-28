@@ -99,6 +99,9 @@ def dispatch(operation,arguments=_OMITTED,cancel=None):
             result = handler(**args, cancel=cancel)
             if result.get('seedChanges') or result.get('humanFiles'): status='partial'
         elif operation=='plan_workflow':result=workflows.plan(**args)
+        elif operation in ('index_assets','search_assets','preview_assets','take_assets'):
+            from .features.asset.library import commands as library
+            result,code=getattr(library,operation)(**args);status='partial' if code else 'ok'
         elif operation=='start_case_revision':
             from .case_revisions import start
             result=start(**args)

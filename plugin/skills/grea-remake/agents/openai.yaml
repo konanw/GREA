@@ -1,0 +1,7 @@
+interface:
+  display_name: "GREA · 二次开发"
+  short_description: "Walk a recovered game through nine steps to launch"
+  default_prompt: "使用 $grea-remake，先判断现在在九步里的哪一步，列出这一步该交什么、缺什么，以及要我先定的事。"
+  icon_small: "./assets/icon_64.png"
+  icon_large: "./assets/logo_light.svg"
+  brand_color: "#20C8A0"

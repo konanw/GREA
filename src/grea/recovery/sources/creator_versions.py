@@ -6,7 +6,7 @@ from .compiled import fail
 BUNDLE = re.compile(r'cocos-([23]\.\d+(?:\.\d+)?)-bundle\Z')
 VERSION = re.compile(r'[23]\.\d+\.\d+(?:[-+][\w.-]+)?\Z')
 BASELINES = {'2': '2.4', '3': '3.8'}
-SPECIAL = {'2.4.11': 'cocos-2.4.11-bundle', '3.4.1': 'cocos-3.4.1-bundle'}
+SPECIAL = {'3.4.1': 'cocos-3.4.1-bundle'}
 DEFAULT = {'2': 'cocos-2.4.15-bundle', '3': 'cocos-3.8.7-bundle'}
 
 

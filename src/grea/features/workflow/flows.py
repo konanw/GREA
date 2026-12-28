@@ -25,6 +25,10 @@ def module_of(name):
         from . import analyze
 
         return analyze
+    if name == "acceptance":
+        from . import acceptance
+
+        return acceptance
     fail("FLOW_UNKNOWN", name, "这个版本的 GREA 没有该流程。")
 
 
@@ -32,7 +36,8 @@ def opened(root):
     from .flow_runner import Flow
 
     document = Flow.document_at(root)
-    return Flow(root, document, module_of(document["flow"]).steps(document))
+    module = module_of(document["flow"])
+    return getattr(module, "FLOW", Flow)(root, document, module.steps(document))
 
 
 def resume(run, start=None, editor_path=None, detach=False):

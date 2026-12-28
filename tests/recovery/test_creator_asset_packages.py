@@ -375,11 +375,13 @@ for(const baseline of ['24','38']){
 def test_only_top_level_creator24_bundle_factories_are_registered(tmp_path):
     source = b'define("src/scripts/one/index.js",function(r,m){m.exports=42;});'
     nested = b'function wrap(){const captured=1; define("src/scripts/two/index.js",function(r,m){m.exports=captured;});}'
-    raw=source+nested
+    # A bundle published as a subpackage keeps its script in that subpackage's game.js; the game's own entry is not one.
+    subpackage = b'define("subpackages/three/game.js",function(require,module,exports){module.exports=7;});'
+    raw=source+nested+subpackage+b'define("game.js",function(r,m){m.exports=1;});'
     (tmp_path/sha(raw)).write_bytes(raw)
     found=creator_asset_packages.scripts24([dict(category='Code',suffix='.js',path='game.js',sha256=sha(raw))],tmp_path)
-    assert set(found)=={'src/scripts/one/index.js'}
-    body,evidence=next(iter(found.values()))
+    assert set(found)=={'src/scripts/one/index.js','subpackages/three/game.js'}
+    body,evidence=found['src/scripts/one/index.js']
     assert source.startswith(body) and evidence['sha256']==sha(raw[evidence['start']:evidence['end']])
 
 

@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "grea-weixin-send/1",
+  "type": "object",
+  "required": [
+    "contract",
+    "status",
+    "action",
+    "contentSha256",
+    "check",
+    "parts",
+    "notes"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "contract": {
+      "const": "grea-weixin-send/1"
+    },
+    "status": {
+      "enum": [
+        "planned",
+        "sent",
+        "mismatch",
+        "unverified"
+      ]
+    },
+    "action": {
+      "enum": [
+        "preview",
+        "upload"
+      ]
+    },
+    "version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1
+    },
+    "contentSha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "check": {
+      "enum": [
+        "passed",
+        "failed",
+        "not_checked"
+      ]
+    },
+    "parts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "localBytes",
+          "platformBytes",
+          "state"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "localBytes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "platformBytes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "state": {
+            "enum": [
+              "same",
+              "different",
+              "missing",
+              "extra",
+              "not_compared"
+            ]
+          }
+        }
+      }
+    },
+    "sentUtc": {
+      "type": "string",
+      "minLength": 1
+    },
+    "qr": {
+      "type": "string",
+      "minLength": 1
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  }
+}

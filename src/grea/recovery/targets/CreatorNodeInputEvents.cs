@@ -249,6 +249,28 @@ namespace Grea
             return targets;
         }
 
+        // The touches held by nodes below ``inside`` end as cancelled.
+        internal static void CancelTouches(Transform inside,PointerEventData data)
+        {
+            int id=data.pointerId<0 ? 0 : data.pointerId;
+            if(!claimedTouches.TryGetValue(id,out var claims))return;
+            foreach(var go in claims.ToArray()) {
+                if(!go || go.transform==inside || !go.transform.IsChildOf(inside))continue;
+                claims.Remove(go);
+                var evt=InputEvent(1,data);
+                V.WriteProperty(evt,"type",PointerNames[3]);
+                if(!ModernEvents)V.WriteProperty(evt,"_eventCode",3);
+                Dispatch(BindNode(go),evt);
+            }
+        }
+
+        internal static bool PassesTouch(GameObject go)
+        {
+            var state=Reference(BindNode(go));
+            return !ModernEvents && (state.SystemPaused || !state.SwallowTouches ||
+                state.Listeners==null || !state.Listeners.Exists(l=>IsPointer(l.Type) && IsTouch(l.Type)));
+        }
+
         internal static void Pointer(GameObject first,int index,PointerEventData data)
         {
             int id=data.pointerId<0 ? 0 : data.pointerId;

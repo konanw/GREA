@@ -27,6 +27,10 @@
       "type": "string",
       "pattern": "^[A-Za-z_][\\w.+]*\\.[A-Za-z_]\\w*$"
     },
+    "bundleManifest": {
+      "type": "string",
+      "pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$)).+\\.manifest$"
+    },
     "extraInputs": {
       "type": "array",
       "items": {
@@ -108,6 +112,74 @@
       },
       "uniqueItems": true,
       "minItems": 1
+    },
+    "weixin": {
+      "type": "object",
+      "required": [],
+      "additionalProperties": false,
+      "properties": {
+        "subpackages": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "string",
+                "pattern": "^[0-9]+(\\.[0-9]+)?(KiB|MiB|GiB)$"
+              }
+            ]
+          }
+        },
+        "testCode": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "smallestCode": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "string",
+              "pattern": "^[0-9]+(\\.[0-9]+)?(KiB|MiB|GiB)$"
+            }
+          ]
+        },
+        "memoryMegabytes": {
+          "type": "integer",
+          "minimum": 64,
+          "maximum": 1023
+        },
+        "orientation": {
+          "enum": [
+            "portrait",
+            "landscape",
+            "landscapeLeft",
+            "landscapeRight"
+          ]
+        },
+        "defines": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z_]\\w*$"
+          }
+        },
+        "cdn": {
+          "type": "string",
+          "pattern": "^https://[^\\s/?#]+(/[^\\s?#]*)?$"
+        }
+      }
     }
   }
 }

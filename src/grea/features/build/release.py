@@ -59,9 +59,21 @@ def _build(args):
         fail("RELEASE_PACKAGE_FORMAT", args.platform, "--package 只用于 Android。")
     if args.platform == "web" and (args.app_version or args.build_number):
         fail("RELEASE_VERSION", args.platform, "--app-version 和 --build-number 只用于 Android 和 iOS。")
+    if not args.development:
+        _known_sources(args.project)
     return build(args.project, args.output, editor, scenes=args.scene or (), development=args.development,
                  reuse_library=args.reuse_library, timeout=args.timeout, platform=args.platform, package=args.package or "apk",
                  version=args.app_version, build_number=args.build_number, progress=announce), 0
+
+
+def _known_sources(project):
+    """A release must not hold assets that were taken from somewhere without a maker and a licence on record."""
+    from grea.kernel.asset_sources import check
+
+    lacking = check(Path(project).absolute())["incomplete"]
+    if lacking:
+        fail("RELEASE_ASSET_SOURCES", lacking[0]["file"], f"有 {len(lacking)} 个取用的素材没有写明来源或授权，不能做正式构建。用 grea asset check-sources --project 查看，"
+             "在 asset-sources.json 里补齐；试验构建可以加 --development。", "blocked")
 
 
 def _editor(args):
@@ -110,7 +122,7 @@ def _size(args):
     from grea.features.workflow.editors import declared_editor, find_editor
 
     editor = declared_editor(args.editor_path) if args.editor_path else find_editor() if platform_of(args.build) == "android" else None
-    result = size(args.build, args.config, args.platform, editor)
+    result = size(args.build, args.config, args.platform, editor, args.weixin_package)
     return result, {"within": 0, "exceeded": 1, "not_checked": 3}[result["verdict"]]
 
 
@@ -143,7 +155,8 @@ def release_commands():
     parser.add_argument("--editor-path", help="Unity Editor executable; default: the installed supported version")
     parser.add_argument("--timeout", type=seconds(60, 86400), default=7200, help="Limit for the Unity run in seconds")
     command_help(parser, conditions=("The Editor needs the module of the platform; for Android with its SDK, NDK and OpenJDK. "
-                                     "Git LFS files must be downloaded.",),
+                                     "Git LFS files must be downloaded.",
+                                     "Files from asset take-assets need a maker and a licence on record; without them only --development builds."),
                  inputs=("A Unity project, optionally with Release/release.json (release-config.schema.json): scenes, viewport, contentBuild, extraInputs, budget, startupData, remote, applicationId and androidArchitectures.",),
                  effects=("Writes only the output directory and starts Unity on a copy of the project. The copy with its Library stays there; delete it when it is no longer needed.",
                           "Android: Gradle's downloads and the test key are kept in GREA's folder. The symbols for native crashes go to symbols/."),
@@ -189,6 +202,7 @@ def release_commands():
     parser.add_argument("--build", required=True, help="Output directory of release-build")
     parser.add_argument("--platform", choices=list(PLATFORMS), help="Platform whose hard package limits apply; default: weixin for a web build, googleplay for Android")
     parser.add_argument("--editor-path", help="Unity Editor whose bundletool measures an AAB; default: the installed supported version")
+    parser.add_argument("--weixin-package", metavar="FOLDER", help="Mini-game package made from this web build; without it the main package is not_checked")
     parser.add_argument("--config", help="Release settings with the project's targets; default: the Release/release.json the build used")
     command_help(parser, conditions=("The platform's hard limits are built in, with their source and date. Targets are main, "
                                      "package and startup in Release/release.json, as bytes or e.g. 3.5MiB; missing one only "

@@ -12,6 +12,17 @@ namespace Grea
     public static class CreatorCanvasProjection
     {
         static readonly Dictionary<Canvas,Camera> cameras = new Dictionary<Canvas,Camera>();
+        static int extraLayers;
+        // The camera that shows the interface, and the part of the screen the source viewport covers in pixels.
+        public static Camera InterfaceCamera { get { foreach (var camera in cameras.Values) if (camera) return camera; return null; } }
+        public static Rect? PixelViewport { get; private set; }
+        public static void ShowLayers(int layers)
+        {
+            extraLayers = layers;
+            foreach (var pair in cameras) if (pair.Key && pair.Value) pair.Value.cullingMask = 1 << pair.Key.gameObject.layer | layers;
+        }
+        // A canvas shown by another camera than the interface's, in packages that have such cameras.
+        public static System.Func<Canvas,bool> HasOwnCamera;
         static readonly HashSet<Transform> roots = new HashSet<Transform>();
         static Rect viewport;
         static Vector2 scale;
@@ -67,8 +78,9 @@ namespace Grea
                 : Rect.MinMaxRect(Mathf.Max(0, Mathf.Round(viewport.xMin)), Mathf.Max(0, Mathf.Round(viewport.yMin)),
                     Mathf.Min(CreatorRenderOutput.Width, Mathf.Round(viewport.xMax)), Mathf.Min(CreatorRenderOutput.Height, Mathf.Round(viewport.yMax)));
             if (clip.width <= 0 || clip.height <= 0) return;
+            PixelViewport = clip;
             foreach (var canvas in root.GetComponentsInChildren<Canvas>(true)) {
-                if (!canvas.isRootCanvas) continue;
+                if (!canvas.isRootCanvas || HasOwnCamera?.Invoke(canvas) == true) continue;
                 if (!cameras.TryGetValue(canvas, out var camera) || !camera) {
                     var go = new GameObject("Creator viewport camera", typeof(Camera));
                     go.hideFlags = HideFlags.DontSave;
@@ -79,7 +91,7 @@ namespace Grea
                     camera.orthographic = true;
                     camera.clearFlags = CameraClearFlags.Depth;
                     camera.depth = 100;
-                    camera.cullingMask = 1 << canvas.gameObject.layer;
+                    camera.cullingMask = 1 << canvas.gameObject.layer | extraLayers;
                     cameras[canvas] = camera;
                 }
                 canvas.renderMode = RenderMode.WorldSpace;

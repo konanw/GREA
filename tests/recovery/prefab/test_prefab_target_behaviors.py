@@ -17,18 +17,12 @@ class TargetBehaviorTests(unittest.TestCase):
                    localFileId=i+1,fieldsVerified=True,enabled=False,
                    fields=[dict(name='delay',type='float',numberValue=struct.unpack('f',struct.pack('f',0.3))[0])])
               for i,c in enumerate(components)]
-        self.assertEqual(verify_bindings(components,rows,'prefab','unity','owner'),[])
-        self.assertTrue(verify_bindings(components,rows[:1],'prefab','unity','owner'))
+        self.assertEqual(verify_bindings(components,rows,'prefab','owner'),[])
+        self.assertTrue(verify_bindings(components,rows[:1],'prefab','owner'))
         bad=deepcopy(rows);bad[1]['localFileId']=bad[0]['localFileId']
-        self.assertTrue(verify_bindings(components,bad,'prefab','unity','owner'))
+        self.assertTrue(verify_bindings(components,bad,'prefab','owner'))
         bad=deepcopy(rows);bad[0]['fields'][0]['numberValue']=0.4
-        self.assertTrue(verify_bindings(components,bad,'prefab','unity','owner'))
-        creator=deepcopy(rows)
-        for i,row in enumerate(creator):
-            row['localFileId']='component-'+str(i);row['fields'][0]['numberValue']=0.3
-        self.assertEqual(verify_bindings(components,creator,'prefab','creator','owner'),[])
-        creator[0]['fields'][0]['numberValue']=True
-        self.assertTrue(verify_bindings(components,creator,'prefab','creator','owner'))
+        self.assertTrue(verify_bindings(components,bad,'prefab','owner'))
 
     def component(self):
         return {'sourceId':'source#2','nativeBehavior':{'targets':{'unity':{

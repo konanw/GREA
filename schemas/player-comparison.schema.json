@@ -1,0 +1,276 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "grea-player-comparison",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "contract": {
+      "const": "grea-player-comparison"
+    },
+    "schemaVersion": {
+      "const": 1
+    },
+    "share": {
+      "type": "number",
+      "minimum": 0
+    },
+    "sides": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "enum": [
+              "live",
+              "fast",
+              "recorded"
+            ]
+          },
+          "players": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "seconds": {
+            "type": "number",
+            "minimum": 0
+          },
+          "speed": {
+            "type": "number",
+            "minimum": 0
+          },
+          "seed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "refused": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "errors": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "requests": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1
+          },
+          "machine": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "system": {
+                "type": "string",
+                "minLength": 1
+              },
+              "processors": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "seconds": {
+                "type": "number",
+                "minimum": 0
+              },
+              "load": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "seconds": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "machine": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "serverPercent": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "serverMegabytes": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "seconds"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "system",
+              "processors",
+              "seconds",
+              "load"
+            ]
+          },
+          "middleMs": {
+            "type": "number",
+            "minimum": 0
+          },
+          "highMs": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "players",
+          "seconds",
+          "speed",
+          "seed",
+          "refused",
+          "errors",
+          "requests"
+        ]
+      }
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "reached": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "did": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "low": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "middle": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "high": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "low",
+                  "middle",
+                  "high"
+                ]
+              }
+            }
+          },
+          "minutes": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "low": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "middle": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "high": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "low",
+                "middle",
+                "high"
+              ]
+            }
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "what": {
+                  "enum": [
+                    "reached",
+                    "attempts",
+                    "minutes"
+                  ]
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "direction": {
+                  "enum": [
+                    -1,
+                    1
+                  ]
+                }
+              },
+              "required": [
+                "what",
+                "kind",
+                "direction"
+              ]
+            }
+          }
+        },
+        "required": [
+          "name",
+          "reached",
+          "did",
+          "minutes",
+          "changes"
+        ]
+      }
+    },
+    "changed": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  },
+  "required": [
+    "contract",
+    "schemaVersion",
+    "share",
+    "sides",
+    "steps",
+    "changed"
+  ]
+}

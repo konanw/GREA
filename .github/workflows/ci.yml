@@ -30,6 +30,9 @@ jobs:
       - name: Compare the Go framework's version, sources and tag for a release
         if: startsWith(github.ref, 'refs/tags/')
         run: uv run python scripts/framework_version.py --release
+      - name: Check the locked dependencies for known vulnerabilities before a release
+        if: startsWith(github.ref, 'refs/tags/')
+        run: uv run python scripts/check_vulnerabilities.py
       - run: uv run python scripts/generate_contracts.py --check
       - run: uv run python scripts/generate_platform_matrix.py --check
       - run: uv run python scripts/generate_command_reference.py --check

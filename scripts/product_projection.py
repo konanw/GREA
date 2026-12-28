@@ -12,8 +12,8 @@ INTERNAL_PREFIXES = (
     'src/grea/kernel/io.py', 'src/grea/kernel/errors.py', 'src/grea/kernel/output_limits.py',
     'src/grea/kernel/owned_fs.py', 'src/grea/kernel/candidate_snapshot.py',
     'tests/recovery/', 'tests/development/',
-    'examples/development/', 'schemas/development/', 'schemas/recovery/',
-    'scripts/recovery/', 'scripts/development/', 'modules/grea-recovery/',
+    'schemas/development/', 'schemas/recovery/',
+    'scripts/recovery/', 'modules/grea-recovery/',
 )
 
 
@@ -31,8 +31,8 @@ def included(name, *, bundle_runtime=False):
     if name == 'scripts/sync_skill.py':
         return True
     return not (internal_source(name) or name.endswith('.gitignore') or
-                # The complete sample game is several megabytes of pictures; links to it point to the repository.
-                name.startswith(('.github/', 'scripts/', 'website/', 'examples/firefly-ferry/')) or
+                # The complete sample games are several megabytes of pictures; links to them point to the repository.
+                name.startswith(('.github/', 'scripts/', 'website/', 'examples/firefly-ferry/', 'examples/tide-toys/', 'examples/remake-design/')) or
                 name.startswith('tests/') and not name.startswith('tests/unity/'))
 
 

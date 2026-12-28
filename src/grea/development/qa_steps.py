@@ -12,16 +12,19 @@ from pathlib import Path, PurePosixPath
 from jsonschema import Draft202012Validator
 
 from grea.contracts.qa_steps import (
-    CONDITION_KEYS, CONTRACT, EXTENSION_CONTRACT, EXTENSION_FILENAME, FLOW_KEYS, SCENARIO_FILENAME, SCENARIO_KEYS,
+    CONDITION_CHECKS, CONTRACT, EXTENSION_CONTRACT, EXTENSION_FILENAME, FLOW_KEYS, SCENARIO_FILENAME, SCENARIO_KEYS,
     STEP_KEYS, documents)
 from grea.kernel.errors import fail
 from grea.kernel.io import inside, load, new_output, read, safe, sha, write_json
 
 TARGETS = Path(__file__).with_name("targets")
 RUNTIME = "GreaStepRunner.cs"
-RUNTIMES = (RUNTIME, "GreaStepAutoplay.cs")
+RUNTIMES = (RUNTIME, "GreaStepAutoplay.cs", "GreaStepOutline.cs", "GreaStepWalk.cs", "GreaStepScreens.cs", "GreaStepPlayers.cs",
+            "GreaSceneMeter.cs", "GreaSceneParts.cs", "GreaSceneLayers.cs", "Resources/GreaSceneLayers.shader")
+ASSEMBLY = "GreaSteps"
 DIRECTORY = "Assets/GreaSteps"
 MAX_FILES = 20000
+LONG_WAIT = 3  # Seconds; a longer fixed pause usually stands for a condition nobody wrote down.
 
 
 def extension(path):
@@ -96,7 +99,7 @@ def _condition_errors(condition, ext, where):
         errors.append((where, f"check {condition['check']} is not declared by the extension"))
     if "args" in condition and "check" not in condition:
         errors.append((where, "args needs check"))
-    if any(key in condition for key in CONDITION_KEYS[4:]) and "root" not in condition:
+    if any(key in condition for key in CONDITION_CHECKS) and "root" not in condition:
         errors.append((where, "text and visibility checks need a root"))
     return errors
 
@@ -134,6 +137,18 @@ def _autoplay_errors(policy, ext, where):
     return errors
 
 
+def _walk_errors(walk, ext, where):
+    if not isinstance(walk, dict):
+        return []
+    errors = [error for key in ("begin", "until") for error in _condition_errors(walk.get(key), ext, f"{where}{key}")]
+    way = walk.get("way")
+    if way != "idle" and "stuckSeconds" not in walk:
+        errors.append((where, "stuckSeconds is required: how long the player may be unable to go on"))
+    if "sources" in walk and way != "sources":
+        errors.append((where, "sources belongs to the way sources"))
+    return errors
+
+
 def _scenario_errors(doc, ext, where, top):
     errors = []
     known = set(SCENARIO_KEYS) | set(ext["scenarioKeys"])
@@ -148,8 +163,12 @@ def _scenario_errors(doc, ext, where, top):
         if not top or steps or cases:
             errors.append((where, "autoplay replaces steps and cases"))
         errors.extend(_autoplay_errors(doc["autoplay"], ext, where + "autoplay."))
-    elif not owned and not steps and not cases:
-        errors.append((where, "needs steps, cases or autoplay (or a phase the extension declares)"))
+    if "walk" in doc:
+        if not top or steps or cases or "autoplay" in doc:
+            errors.append((where, "walk replaces steps, cases and autoplay"))
+        errors.extend(_walk_errors(doc["walk"], ext, where + "walk."))
+    if not {"walk", "autoplay"} & set(doc) and not owned and not steps and not cases:
+        errors.append((where, "needs steps, cases or autoplay or walk (or a phase the extension declares)"))
     step_known = set(STEP_KEYS) | set(ext["stepKeys"])
     for index, step in enumerate(steps):
         if isinstance(step, dict):
@@ -175,8 +194,21 @@ def _files(paths):
     return list(dict.fromkeys(seen))
 
 
+def _placed(doc, where="$"):
+    """Every step of a scenario and of its cases, with its place in the file."""
+    for index, step in enumerate(doc.get("steps") or () if isinstance(doc.get("steps"), list) else ()):
+        if isinstance(step, dict):
+            yield f"{where}.steps[{index}]", step
+    for index, case in enumerate(doc.get("cases") or () if isinstance(doc.get("cases"), list) else ()):
+        if isinstance(case, dict):
+            yield from _placed(case, f"{where}.cases[{index}]")
+
+
 def check(paths, extension_path=None, out=None):
-    """Validate scenario files; returns a report and writes report.json when out is given."""
+    """Validate scenario files; returns a report and writes report.json when out is given.
+
+    fixedWaits lists long pauses by the clock. They are allowed, but a step that waits for what it needs to see is
+    faster on a quiet machine and does not fail on a busy one."""
     ext = extension(extension_path)
     validator = Draft202012Validator(documents()[SCENARIO_FILENAME])
     files = _files(paths)
@@ -200,16 +232,33 @@ def check(paths, extension_path=None, out=None):
             if isinstance(step, dict):
                 usage.update(step.keys())
         rows.append(dict(file=str(path), errors=[dict(path=p, message=m) for p, m in problems]))
+        rows[-1].update(fixed=[dict(path=place, seconds=step["wait"]) for place, step in _placed(doc)
+                               if type(step.get("wait")) in (int, float) and step["wait"] > LONG_WAIT])
     failed = [row for row in rows if row["errors"]]
     report = dict(contract=CONTRACT, status="failed" if failed else "passed" if rows else "not_checked", files=len(rows),
                   passed=len(rows) - len(failed), failed=len(failed),
                   extension=str(extension_path) if extension_path else None,
-                  stepKeyUsage=dict(sorted(usage.items())), failures=failed)
+                  stepKeyUsage=dict(sorted(usage.items())),
+                  failures=[dict(file=row["file"], errors=row["errors"]) for row in failed],
+                  fixedWaits=[dict(file=row["file"], **item) for row in rows for item in row.get("fixed", ())])
     if out:
         output = new_output(out, [Path(p) for p in paths] + ([Path(extension_path)] if extension_path else []))
         write_json(output / "report.json", report)
         report = dict(report, report=str(output / "report.json"))
     return report
+
+
+def source(name):
+    """One runtime file. The shader lies in a Resources folder of the project, because only its name leads to it."""
+    return read(TARGETS / PurePosixPath(name).name)
+
+
+def place(folder):
+    """Write the runtime files into a folder of a project."""
+    for name in RUNTIMES:
+        path = Path(folder) / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(source(name))
 
 
 def _asset_directory(relative):
@@ -220,7 +269,7 @@ def _asset_directory(relative):
 
 
 def stage(project, out, directory=DIRECTORY, replace=False):
-    """Write GreaStepRunner.cs and GreaStepAutoplay.cs under directory into a fresh overlay with an apply.json receipt.
+    """Write the runtime files under directory into a fresh overlay with an apply.json receipt.
 
     replace must match whether the runner is already installed; a runtime file added since that install is new."""
     root = safe(project)
@@ -237,7 +286,7 @@ def stage(project, out, directory=DIRECTORY, replace=False):
                  "Expected an existing runtime to replace" if replace else "Runtime already exists; pass --replace")
         if name != RUNTIME and old is not None and not replace:
             fail("STEPS_STAGING_COLLISION", relative, "Runtime already exists; pass --replace")
-        planned.append((relative, read(TARGETS / name), old))
+        planned.append((relative, source(name), old))
     output = new_output(out, [root])
     files = []
     for relative, raw, old in planned:
@@ -250,3 +299,22 @@ def stage(project, out, directory=DIRECTORY, replace=False):
                                    result="GREA_STEPS_RESULT"))
     write_json(output / "apply.json", receipt)
     return dict(receipt, report=str(output / "apply.json"))
+
+
+def install(copy):
+    """Put the runtime into a test copy of a project, in an assembly of its own; the project's own runtime stays.
+
+    Returns what the copy now holds: added, own (the current files), old (another version of them) or no-ugui."""
+    root = safe(copy)
+    present = [path for part in ("Assets", "Packages") for path in sorted((root / part).rglob(RUNTIME))]
+    if present:
+        current = all((present[0].parent / name).is_file() and read(present[0].parent / name) == source(name) for name in RUNTIMES)
+        return "own" if current else "old"
+    packages = [root / "Packages" / name for name in ("manifest.json", "packages-lock.json")]
+    named = any("com.unity.ugui" in load(read(path)).get("dependencies", {}) for path in packages if path.is_file())
+    if not named and not (root / "Packages/com.unity.ugui").is_dir():
+        return "no-ugui"
+    folder = inside(root, DIRECTORY)
+    place(folder)
+    write_json(folder / f"{ASSEMBLY}.asmdef", dict(name=ASSEMBLY, references=["UnityEngine.UI"], autoReferenced=False))
+    return "added"

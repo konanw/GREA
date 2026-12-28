@@ -44,8 +44,8 @@ public class Image : MaskableGraphic {
  public enum Type { Simple, Sliced, Tiled, Filled }
 }
 }'''
-SOURCE_IMAGE_CARRIER = '''namespace DodGame {
-public class DodImage : UnityEngine.UI.Image { }
+SOURCE_IMAGE_CARRIER = '''namespace SampleGame {
+public class SampleImage : UnityEngine.UI.Image { }
 }'''
 OUTLINE_CS = '''namespace UnityEngine.UI {
 public class Outline : Shadow { }
@@ -119,7 +119,7 @@ def graph_fixture(tmp_path, *, image_type=0, direction=0, value=0.75, minimum=0.
                   fill_active=True, image_enabled=1):
     sdk_root, binding_plan, slider_script_id = binding_fixture(tmp_path)
     candidate = tmp_path / "candidate"
-    carrier_path = "Assets/Scripts/DodImage.cs"
+    carrier_path = "Assets/Scripts/SampleImage.cs"
     carrier_raw = SOURCE_IMAGE_CARRIER.encode()
     carrier_sha = write(candidate / carrier_path, carrier_raw)
     candidate_manifest = {"files": [{"path": carrier_path, "sha256": carrier_sha, "bytes": len(carrier_raw)}]}
@@ -135,9 +135,9 @@ def graph_fixture(tmp_path, *, image_type=0, direction=0, value=0.75, minimum=0.
 
     script = dict(sourceObjectId=slider_script_id, type="MonoScript", identity=identity(20), data={
         "m_AssemblyName": "UnityEngine.UI.dll", "m_Namespace": "UnityEngine.UI", "m_ClassName": "Slider", "m_Name": "Slider"})
-    dod_script_id = "script-dodimage"
-    dod_script = dict(sourceObjectId=dod_script_id, type="MonoScript", identity=identity(21), data={
-        "m_AssemblyName": "GameBase.dll", "m_Namespace": "DodGame", "m_ClassName": "DodImage", "m_Name": "DodImage"})
+    image_script_id = "script-sampleimage"
+    dod_script = dict(sourceObjectId=image_script_id, type="MonoScript", identity=identity(21), data={
+        "m_AssemblyName": "SampleBase.dll", "m_Namespace": "SampleGame", "m_ClassName": "SampleImage", "m_Name": "SampleImage"})
     outline_script = dict(sourceObjectId="script-outline", type="MonoScript", identity=identity(22), data={
         "m_AssemblyName": "UnityEngine.UI.dll", "m_Namespace": "UnityEngine.UI", "m_ClassName": "Outline", "m_Name": "Outline"})
     shadow_script = dict(sourceObjectId="script-shadow", type="MonoScript", identity=identity(23), data={
@@ -195,7 +195,7 @@ def graph_fixture(tmp_path, *, image_type=0, direction=0, value=0.75, minimum=0.
     graph = dict(contract="grea-recovery-unity-prefab-source-graph/1", sourceUnityVersions=["2021.3.30f1"],
                  reachableObjects=objects, referenceEdges=edges, gameObjects=game_objects)
     return graph, binding_plan, dict(root=sdk_root, candidate=candidate, manifest=candidate_manifest,
-                                     pins={dod_script_id: {"path": carrier_path, "sha256": carrier_sha}})
+                                     pins={image_script_id: {"path": carrier_path, "sha256": carrier_sha}})
 
 
 def plan(fx, **kwargs):

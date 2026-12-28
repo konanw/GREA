@@ -43,7 +43,7 @@ class EngineVersionTests(unittest.TestCase):
             root=Path(t).resolve();config=fixture(root/'source');data=load(read(config));data.pop('engineVersion');write_json(config,data)
             (config.parent/'game.js').write_text('cc.ENGINE_VERSION="2.4.11"; throw Error("never execute");')
             report=convert_package(config.parent,'unity6',root/'out')
-            self.assertTrue(report['sourceCodeParserExecuted']);self.assertEqual(report['structuredRecovery']['sourceProfile'],'cocos-2.4.11-bundle')
+            self.assertTrue(report['sourceCodeParserExecuted']);self.assertEqual(report['structuredRecovery']['sourceProfile'],'cocos-2.4.15-bundle')
             self.assertNotEqual(report['structuredRecovery']['status'],'failed',report['structuredRecovery'])
             inspected=load(read(root/'out/Structured/inspect/source-manifest.json'));self.assertEqual(inspected['sourceVersion'],'2.4.11')
             self.assertTrue((root/'out/UnityProject/manifest.json').exists());self.assertFalse((root/'out/CocosProject').exists())

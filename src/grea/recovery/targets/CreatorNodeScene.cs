@@ -93,6 +93,17 @@ namespace Grea
             }
         }
 
+        // Keeps the running source scene while Unity replaces the scene it was loaded from.
+        public static void HoldRunningScene()
+        {
+            if (runningScene == null || holdingScene || !Reference(runningScene).Object) return;
+            var go = NativeNode(runningScene);
+            if (go.transform.parent) return;
+            originalUnityScene = go.scene;
+            UnityEngine.Object.DontDestroyOnLoad(go);
+            holdingScene = true;
+        }
+
         static string SceneId(Record scene) => V.ToStringValue((object)V.Index(scene, "uuid"));
 
         // The source scene owns its Unity hierarchy until the incoming scene can adopt persistent children.
@@ -117,8 +128,12 @@ namespace Grea
                 SetParent(node, incoming);
                 if (index >= 0) SetSibling(node, index);
             }
-            if (release && previous != null && Reference(previous).Object)
-                UnityEngine.Object.Destroy(NativeNode(previous));
+            // Through the source lifecycle: components of the previous scene still get onDisable and onDestroy, and as in the
+            // engine all of them before the first onLoad of the next scene.
+            if (release && previous != null && Reference(previous).Object) {
+                ReleaseComponents?.Invoke(NativeNode(previous));
+                DestroyNode(previous);
+            }
             SyncUnityScene();
         }
 

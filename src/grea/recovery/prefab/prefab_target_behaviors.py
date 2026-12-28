@@ -20,7 +20,7 @@ def binding(component, target, namespace):
     if row.get('requiredProviders'):
         return None
     path = row.get('scriptPath', '')
-    if not path.startswith(PREFIX[target]) or Path(path).name != row['component'] + ('.cs' if target == 'unity' else '.ts'):
+    if not path.startswith(PREFIX[target]) or Path(path).name != row['component'] + '.cs':
         fail('BEHAVIOR_TARGET_PATH', component['sourceId'], 'Unexpected generated script path')
     fields = []
     for field in row.get('fields', []):
@@ -72,7 +72,7 @@ def emit(plan, plan_root, target, output):
         metadata.write_text('fileFormatVersion: 2\nguid: ' + item['identity'] + '\n', newline='\n')
 
 
-def verify_bindings(components, rows, asset_identity, target, owner):
+def verify_bindings(components, rows, asset_identity, owner):
     """Verify persisted declarations, without promoting their runtime status."""
     from grea.recovery.io import diagnostic
     import struct
@@ -90,8 +90,7 @@ def verify_bindings(components, rows, asset_identity, target, owner):
     for source_id, component in expected.items():
         row, spec = actual[source_id], component['behaviorBinding']
         local_id = row.get('localFileId')
-        valid_id = (type(local_id) is int and local_id != 0) if target == 'unity' else (isinstance(local_id, str) and bool(local_id))
-        if not valid_id or local_id in native_ids:
+        if type(local_id) is not int or local_id == 0 or local_id in native_ids:
             return gap('Persistent component identities are absent or duplicated')
         native_ids.add(local_id)
         if (row.get('assetGuid') != asset_identity or not asset_identity or
@@ -108,7 +107,7 @@ def verify_bindings(components, rows, asset_identity, target, owner):
             observed = by_name[field['name']]
             key = 'numberValue' if field['type'] == 'float' else 'boolValue'
             value = field[key]
-            if field['type'] == 'float' and target == 'unity':
+            if field['type'] == 'float':
                 value = struct.unpack('f', struct.pack('f', value))[0]
             typed = type(observed.get(key)) in (int, float) if field['type'] == 'float' else type(observed.get(key)) is bool
             if observed.get('type') != field['type'] or not typed or observed[key] != value:

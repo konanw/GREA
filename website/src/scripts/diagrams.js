@@ -4,7 +4,10 @@ const blocks = [...document.querySelectorAll('pre[data-language="mermaid"]')].ma
   const figure = document.createElement('div');
   figure.className = 'diagram';
   figure.setAttribute('role', 'img');
-  (pre.closest('.expressive-code') ?? pre).replaceWith(figure);
+  const block = pre.closest('.expressive-code') ?? pre;
+  // The first block of a page carries the styles of all its code blocks.
+  document.head.append(...block.querySelectorAll('link[rel="stylesheet"]'));
+  block.replaceWith(figure);
   return { source, figure };
 });
 

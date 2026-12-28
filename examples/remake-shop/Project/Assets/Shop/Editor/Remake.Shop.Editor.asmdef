@@ -1,0 +1,6 @@
+{
+    "name": "Remake.Shop.Editor",
+    "references": ["Remake.Shop", "UnityEngine.UI"],
+    "includePlatforms": ["Editor"],
+    "autoReferenced": false
+}

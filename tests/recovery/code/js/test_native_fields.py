@@ -119,6 +119,12 @@ def test_the_host_takes_only_the_owners_of_the_script_it_runs(tmp_path):
     assert 'NativeMethodForwards.Start_go(r1, a2)' in writes[path].decode()
     assert 'Components.Other' not in writes[native_fields.GLUE].decode()
 
+    # A start-up script packed into one file with the engine: classes outside the script's own bytes are not in the host.
+    receipt.write_text(json.dumps(dict(classes=[owners[0], dict(owners[0], className='Engine', methods=[
+        dict(owners[0]['methods'][0], className='Engine', start=900, marker=900)])])))
+    packed = native_fields.source_owners(tmp_path, 'first', [30, 200])
+    assert [entry['className'] for entry in packed['classes']] == ['Start']
+
 
 RUNTIME = """var n=function(e,t,i,o){return t},t=function(a,b){};
 cc._RF.push({exports:{}},"list-uuid","RowList");
@@ -437,6 +443,21 @@ def test_plain_classes_in_a_chain_keep_overridden_calls_on_the_source_object(tmp
     assert 'SourceServices.Current.Set(__source, "v", (object)1.0, ' in init['body']
     step = next(m for m in records['B']['nativeMethods'] if m['name'] == 'step')
     assert f'{records["A"]["className"]}.step(__source)' in step['body']
+
+
+def test_a_second_copy_of_the_same_plain_classes_stays_with_the_source_runtime(tmp_path):
+    # A mini game's open data context ships its own copy of the engine and helpers.
+    game, copy, gaps = tmp_path / 'game.js', tmp_path / 'context.js', []
+    game.write_text(INHERIT)
+    copy.write_text(INHERIT.replace('sound-uuid', 'other-uuid').replace('this.v=1', 'this.v=2'))
+    entries = class_shapes.export_plan({'a': copy, 'b': game}, [], gaps)
+    records = [e for e in entries if e.get('record')]
+    assert len({e['className'] for e in records}) == len(records) == 2 and len({e['sourceSha256'] for e in records}) == 1
+    reason, = [r for g in gaps for r in g['reasons'] if r['kind'] == 'source_not_converted']
+    assert 'declares the same plain classes' in reason['message']
+    prepared = carriers.prepare([], 'unity', 'Grea.StaticFields.Nx', tmp_path / 'out', native=entries)
+    carriers.emit(dict(staticFieldScripts=prepared['scripts'], nativeClassOwners=prepared['nativeOwners']),
+                  tmp_path / 'out', 'unity', tmp_path / 'project')
 
 
 def test_methods_that_instances_replace_are_called_through_the_source_object(tmp_path):

@@ -43,7 +43,7 @@ public static partial class GreaRecoveryImporter
         switch(plan.kind) {
             case "text":case "richText": {
                 if(node.GetComponent<Graphic>())return null; // A node draws one Graphic.
-                var text=node.AddComponent<Text>();
+                var text=node.AddComponent<CreatorText>();
                 bool rich=plan.kind=="richText";
                 text.font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
                 text.text=(rich?plan.markup:c.text)??"";

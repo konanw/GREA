@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "packages": {
     "com.grea.framework": {
-      "version": "0.20.2",
-      "treeSha256": "768b313612633fb1ac453d742ae9d03ce1e03dbb273f9ffa9772408c41db9d5b"
+      "version": "0.21.0",
+      "treeSha256": "8e154327ac1fc37870b9ddaa7997084d8da72f34b2252e932864b29d080ba0f6"
     }
   }
 }

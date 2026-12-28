@@ -96,14 +96,6 @@ class StaticRetainedAssetTests(unittest.TestCase):
             self.assertEqual(contract["copies"], [{key: row[key] for key in ("source", "target", "sha256")}
                                                    for row in contract["payloads"]])
 
-    def test_creator_source_asset_array_field_type_is_asset_array(self):
-        from grea.recovery.prefab.static.prefab_static_carriers import _creator_script
-        script = _creator_script("GreaRecovery.Tests", "RetainedFields", [{"name": "_materials", "fieldName": "__sf_000_materials",
-                                   "kind": "array", "storageType": "UnityEngine.Object[]", "elementKind": "asset_ref",
-                                   "sourceDeclaredType": "", "refValues": [], "creatorType": "", "creatorElementType": "Asset"}])
-        self.assertIn("import { _decorator, Asset, Component } from 'cc';", script)
-        self.assertIn("@property([Asset]) public __sf_000_materials: Asset[] = [];", script)
-
     def test_builtin_material_does_not_fall_back_when_effect_proof_is_missing(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp); plan, manifest_path, _, _ = self._fixture(root)

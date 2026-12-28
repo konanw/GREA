@@ -85,3 +85,41 @@ def test_nested_tweens_and_position_curves(tmp_path, modern):
                       [9, 2, 'side,next'], [13, 8, 9], [21, 10] if modern else [], 'side,next', [5, 2, 9, 3],
                       [True, [1, 7], 1, 9, ['child', 'parent']] if modern else
                       [True, [3, 5], 5, 5, ['clone', 'child', True, 'stop', 'parent']]]
+
+
+@pytest.mark.parametrize('modern', [False, True], ids=['creator24', 'creator38'])
+def test_instant_tween_actions_reach_the_target(tmp_path, modern):
+    source = tmp_path / 'acts.js'
+    source.write_text('''define("acts.js",function(require,module) {
+        module.exports=function(modern) {
+            var parts=[{enabled:true},{enabled:true}], left=[], seen=[];
+            var node={n:0,scaleX:2,opacity:200,getComponentsInChildren:function(){return parts;},removeFromParent:function(clean){left.push(clean);}};
+            var manager=cc.director.getActionManager(), look=function(){seen.push([parts[0].enabled,parts[1].enabled]);};
+            cc.tween(node).hide().call(look).show().call(look).removeSelf().start();
+            manager.update(0);manager.update(1);
+            var base=cc.tween(node).by(1,{n:3}), other={n:10};
+            base.clone(other).start();
+            manager.update(0);manager.update(1);
+            var curve=[];
+            if(!modern){
+                cc.tween(node).flipX().blink(1,2).start();
+                manager.update(0);manager.update(.1);curve.push(node.scaleX,node.opacity);
+                manager.update(.3);curve.push(node.opacity);manager.update(1);curve.push(node.opacity);
+            }
+            return [seen,left,node.n,other.n,curve,typeof cc.Tween.prototype.flipX];
+        };
+    });''')
+    draft = prepare(source, host_profile='cocos-2.4-registration')
+    host = draft['report']['hostProfile']
+    register = '\n'.join(f'V.DefineModule({json.dumps(row["packageId"])}, {row["targetClass"]}.Create());'
+                         for row in host['rootFactories'])
+    cs = f'''using {host['namespace']}; using V = {host['namespace']}.{host['valueAdapter']};
+    public static class ActCheck {{ public static object Run() {{
+        var host = {host['targetClass']}.InstallForSource();
+        {'host.UseModernTweenOptions();' if modern else ''}
+        {register}
+        return V.CallFunction((object)V.RequireModule("acts.js",null),V.Undefined,{str(modern).lower()});
+    }} }}'''
+    actual = compile_check(tmp_path, {**draft['files'], 'ActCheck.cs': cs.encode()}, host['namespace'], 'ActCheck.Run()')
+    assert actual == [[[False, False], [True, True]], [True], 0, 13, [] if modern else [-2, 0, 255, 200],
+                      'undefined' if modern else 'function']

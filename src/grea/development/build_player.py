@@ -16,7 +16,7 @@ from pathlib import Path
 from grea.kernel.errors import DevelopmentError, fail
 from grea.kernel.io import encoded, inside, load, new_output, read, safe, sha, write_json
 from grea.kernel.output_limits import BUILD_FILE_BYTES, digest_file
-from . import unity, viewport
+from . import qa_steps, unity, viewport
 from .context import inspect
 from grea.kernel.unity_version import require_project
 
@@ -35,6 +35,9 @@ OPEN_SECONDS, BUILD_SECONDS = 3 * 3600, unity.LONGEST_TIMEOUT
 BUILD_ATTEMPTS = 3
 METHOD = re.compile(r"[A-Za-z_][\w+]*(?:\.[A-Za-z_][\w+]*)+")
 EXCEPTION = re.compile(r"^(?:[A-Za-z_][\w.+`]*)?Exception\b.*", re.M)
+# A converted Cocos game reports what stopped its own code this way instead of throwing out of the engine.
+SOURCE_ERROR = re.compile(r"^GREA (?:(?:source package|source scene launch|Creator38 source) stopped"
+                          r"|Creator38 source rejected|source lifecycle|source component construct)\b.*|^GreaJsValues_\w+Throw: .*", re.M)
 MISSING_SCRIPT = re.compile(r"^The referenced script .* is missing!.*", re.M)
 
 
@@ -197,7 +200,7 @@ def copy_project(project, output, editor, timeout=OPEN_SECONDS):
             if entry.name not in UNCOPIED_CACHE:
                 _clone(entry, copy / "Library" / entry.name)
     added, embedded = _packages(source, copy)
-    changed = dict(addedModules=added, embeddedPackages=embedded, monoInsteadOfIl2cpp=_mono(copy))
+    changed = dict(addedModules=added, embeddedPackages=embedded, monoInsteadOfIl2cpp=_mono(copy), stepRunner=qa_steps.install(copy))
     runtime = copy / viewport.FOLDER
     for path in sorted(runtime.glob("*.cs")) + sorted(runtime.glob("*.asmdef")):
         path.unlink()  # The copy always uses the runtime of this GREA version.
@@ -370,7 +373,8 @@ def smoke(manifest, expected, output, size="%dx%d" % viewport.DEFAULT, duration=
     log = output / "player.log"
     environment = {name: value for name, value in os.environ.items() if not name.startswith("GREA_")}
     environment.update({viewport.VARIABLE: f"{width}x{height}", "GREA_AUDIO_TRACE": str(output / "trace"),
-                        "GREA_AUDIO_TRACE_FRAMES": "1", "CFFIXED_USER_HOME": str(output / "home")})
+                        "GREA_AUDIO_TRACE_FRAMES": "1", "GREA_STEPS_OUTLINE": str(output / "outline.json"),
+                        "CFFIXED_USER_HOME": str(output / "home")})
     command = [str(executable), *DEFAULT_ARGS, "-logFile", str(log)]
     started = time.monotonic()
     with (output / "console.log").open("wb") as console:
@@ -380,6 +384,7 @@ def smoke(manifest, expected, output, size="%dx%d" % viewport.DEFAULT, duration=
     seconds = round(time.monotonic() - started, 1)
     text = log.read_text(encoding="utf-8", errors="replace") if log.is_file() else ""
     exceptions, missing = EXCEPTION.findall(text), MISSING_SCRIPT.findall(text)
+    source_errors = SOURCE_ERROR.findall(text)
     frames = sorted(output.glob("trace/run-*/frames/*.jpg"))
     screen = None
     for frame in reversed(frames):  # The last one may have been cut off when the Player was ended.
@@ -399,10 +404,14 @@ def smoke(manifest, expected, output, size="%dx%d" % viewport.DEFAULT, duration=
         findings.append(dict(code="PLAYER_VIEWPORT", message=f"The picture has {screen['size']} instead of {[width, height]} pixels."))
     if exceptions:
         findings.append(dict(code="PLAYER_EXCEPTIONS", message=exceptions[0][:500], count=len(exceptions)))
+    if source_errors:
+        findings.append(dict(code="PLAYER_SOURCE_ERRORS", message=source_errors[0][:500], count=len(source_errors)))
     result = dict(status="partial" if findings else "ok", contract=SMOKE, player=str(app), seconds=seconds, exitCode=code,
                   stoppedByBudget=code is None, findings=findings, exceptions=len(exceptions),
+                  sourceErrorSamples=[line[:500] for line in dict.fromkeys(source_errors)][:10],
                   exceptionSamples=[line[:500] for line in dict.fromkeys(exceptions)][:10],
-                  missingScripts=len(missing), pictures=len(frames), screen=screen, log=str(log),
+                  missingScripts=len(missing), pictures=len(frames), screen=screen, log=str(log), home=str(output / "home"),
+                  outline=str(output / "outline.json") if (output / "outline.json").is_file() else None,
                   limits=["Startup only. No input was sent, and neither gameplay nor the picture was judged."])
     write_json(output / "player-smoke.json", result)
     return dict(result, report=str(output / "player-smoke.json"))

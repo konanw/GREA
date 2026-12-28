@@ -1068,7 +1068,7 @@ public static partial class CLASSNAME {
             timerClock = System.Math.Max(timerClock, next.Due);
             if (next.Repeat) { next.Due += next.Interval; next.Order = ++timerOrder; } else next.Cancelled = true;
             try { CallFunction(next.Callback, Undef, next.Arguments); }
-            catch (System.Exception error) { LogSink("error", "Uncaught error in timer: " + DescribeThrown((object)Caught(error))); }
+            catch (System.Exception error) { LogSink("error", "Uncaught error in timer: " + Inspect((object)Caught(error))); }
             RunJobs();
         }
         timers.RemoveAll(timer => timer.Cancelled);

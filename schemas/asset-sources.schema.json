@@ -1,0 +1,134 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "grea-asset-sources/1",
+  "type": "object",
+  "required": [
+    "contract",
+    "files"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "contract": {
+      "const": "grea-asset-sources/1"
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "file",
+          "sha256",
+          "origin",
+          "reason",
+          "provenance"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "file": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "origin": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "package": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "originalPath": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "enum": [
+              "selected",
+              "used"
+            ]
+          },
+          "provenance": {
+            "type": "object",
+            "required": [],
+            "additionalProperties": false,
+            "properties": {
+              "method": {
+                "enum": [
+                  "human",
+                  "ai",
+                  "purchased",
+                  "open-license"
+                ]
+              },
+              "creator": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096
+              },
+              "license": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096
+              },
+              "licenseReference": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096
+              },
+              "tool": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096
+              },
+              "toolVersion": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096
+              },
+              "model": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096
+              },
+              "promptReference": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096
+              },
+              "references": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4096
+                }
+              },
+              "restrictions": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4096
+                }
+              },
+              "sourceUrl": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

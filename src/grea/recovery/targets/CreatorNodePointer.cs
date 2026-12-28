@@ -30,17 +30,105 @@ namespace Grea
             if(area)area.SetActive(value);
             enabled=value;
         }
-        void OnDisable() { SourceEngineNodes.ReleaseInput(gameObject); }
+        void OnDisable() { SourceEngineNodes.ReleaseInput(gameObject); control = drag = null; dragging = false; }
+        // Whether a touch goes on to what lies behind this node, for tools that look for what a tap reaches.
+        public bool PassesTouch => SourceEngineNodes.PassesTouch(gameObject);
         internal bool Owns(Transform child) => area && area.transform==child;
-        public void OnPointerDown(PointerEventData e){ if(e.pointerId<0)SourceEngineNodes.Pointer(gameObject,4,e);SourceEngineNodes.Pointer(gameObject,0,e); }
+        public void OnPointerDown(PointerEventData e){ if(e.pointerId<0)SourceEngineNodes.Pointer(gameObject,4,e);SourceEngineNodes.Pointer(gameObject,0,e); PressControls(e); }
         public void OnPointerUp(PointerEventData e){ if(e.pointerId<0)SourceEngineNodes.Pointer(gameObject,8,e);
             var hit=e.pointerCurrentRaycast.gameObject;bool inside=hit && (hit==gameObject || hit.transform.IsChildOf(transform));
-            SourceEngineNodes.Pointer(gameObject,inside?2:3,e); }
+            SourceEngineNodes.Pointer(gameObject,inside?2:3,e); ReleaseControls(e); }
         public void OnPointerMove(PointerEventData e){ if(e.pointerId<0)SourceEngineNodes.Pointer(gameObject,5,e); }
-        public void OnDrag(PointerEventData e){SourceEngineNodes.Pointer(gameObject,1,e);}
+        public void OnDrag(PointerEventData e){DragControls(e);SourceEngineNodes.Pointer(gameObject,1,e);}
         public void OnPointerEnter(PointerEventData e){if(e.pointerId<0)SourceEngineNodes.Pointer(gameObject,6,e);}
         public void OnPointerExit(PointerEventData e){if(e.pointerId<0)SourceEngineNodes.Pointer(gameObject,7,e);}
-        public void OnScroll(PointerEventData e){SourceEngineNodes.Pointer(gameObject,9,e);}
+        public void OnScroll(PointerEventData e)
+        {
+            SourceEngineNodes.Pointer(gameObject,9,e);
+            FindControls(e);
+            for (var node = drag ? drag.transform : null; node; node = node.parent) if (Send<IScrollHandler>(node.gameObject, c => c.OnScroll(e))) break;
+            control = drag = null;
+        }
+
+        // Unity gives a press to the front object only. In Creator the controls below hear of it as well: a scroll view hears
+        // the touches of everything inside it, and a listener that does not swallow lets a touch go on to what lies behind it.
+        static readonly List<RaycastResult> found = new List<RaycastResult>();
+        GameObject control, drag;
+        bool dragging;
+
+        static bool Send<T>(GameObject target, System.Action<T> call) where T : IEventSystemHandler
+        {
+            bool any = false;
+            if (!target || !target.activeInHierarchy) return false;
+            foreach (var item in target.GetComponents<T>()) {
+                if (item is CreatorNodePointer || item is Behaviour behaviour && !behaviour.isActiveAndEnabled) continue;
+                call(item);
+                any = true;
+            }
+            return any;
+        }
+
+        static bool Has<T>(Transform node) where T : IEventSystemHandler => Send<T>(node.gameObject, _ => {});
+
+        void FindControls(PointerEventData e)
+        {
+            control = drag = null;
+            dragging = false;
+            if (!EventSystem.current) return;
+            found.Clear();
+            EventSystem.current.RaycastAll(e, found);
+            bool reached = false;
+            foreach (var hit in found) {
+                if (!reached && !hit.gameObject.transform.IsChildOf(transform)) continue;
+                reached = true;
+                bool stops = false;
+                for (var node = hit.gameObject.transform; node; node = node.parent) {
+                    // What sits on this node gets its events from Unity.
+                    if (node != transform) {
+                        if (!control && Has<IPointerDownHandler>(node)) { control = node.gameObject; stops = true; }
+                        if (!drag && Has<IDragHandler>(node)) drag = node.gameObject;
+                    }
+                    if (node.TryGetComponent<CreatorNodePointer>(out var listener) && listener.isActiveAndEnabled && !listener.PassesTouch) stops = true;
+                }
+                if (stops || drag) break;
+            }
+        }
+
+        void PressControls(PointerEventData e)
+        {
+            FindControls(e);
+            Send<IPointerDownHandler>(control, c => c.OnPointerDown(e));
+            Send<IInitializePotentialDragHandler>(drag, c => c.OnInitializePotentialDrag(e));
+        }
+
+        void DragControls(PointerEventData e)
+        {
+            if (!drag) return;
+            if (!dragging) {
+                dragging = true;
+                // Scrolling takes the touch away from what is inside the scroll view.
+                if (drag.GetComponent<ScrollRect>()) {
+                    SourceEngineNodes.CancelTouches(drag.transform, e);
+                    if (control && control != drag && control.transform.IsChildOf(drag.transform)) {
+                        Send<IPointerUpHandler>(control, c => c.OnPointerUp(e));
+                        control = null;
+                    }
+                }
+                Send<IBeginDragHandler>(drag, c => c.OnBeginDrag(e));
+            }
+            Send<IDragHandler>(drag, c => c.OnDrag(e));
+        }
+
+        void ReleaseControls(PointerEventData e)
+        {
+            var pressed = control;
+            Send<IPointerUpHandler>(pressed, c => c.OnPointerUp(e));
+            if (dragging) Send<IEndDragHandler>(drag, c => c.OnEndDrag(e));
+            FindControls(e);
+            if (pressed && pressed == control) Send<IPointerClickHandler>(pressed, c => c.OnPointerClick(e));
+            control = drag = null;
+            dragging = false;
+        }
     }
 
     internal sealed class CreatorNodePointerArea : Image

@@ -1,0 +1,291 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "grea-screens/1",
+  "type": "object",
+  "required": [],
+  "additionalProperties": false,
+  "properties": {
+    "always": {
+      "type": "boolean",
+      "default": false
+    },
+    "shapes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "width",
+          "height"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 64,
+            "maximum": 8192
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 64,
+            "maximum": 8192
+          },
+          "safe": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 8192
+            },
+            "minItems": 4,
+            "maxItems": 4
+          },
+          "corner": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "cutouts": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 8192
+              },
+              "minItems": 4,
+              "maxItems": 4
+            }
+          },
+          "limits": {
+            "type": "object",
+            "required": [],
+            "additionalProperties": false,
+            "properties": {
+              "notchShare": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "notchShareAtEdge": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "textOverlap": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "textOverlapPixels": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 8192
+              },
+              "textPixels": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 8192
+              },
+              "buttonHit": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "buttonPixels": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 8192
+              },
+              "buttonOffScreen": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "edgePixels": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 8192
+              },
+              "seamColor": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 8192
+              }
+            }
+          }
+        }
+      },
+      "minItems": 1,
+      "maxItems": 8,
+      "default": [
+        {
+          "id": "normal",
+          "width": 750,
+          "height": 1334
+        },
+        {
+          "id": "notch",
+          "width": 750,
+          "height": 1624,
+          "safe": [
+            0,
+            88,
+            0,
+            68
+          ],
+          "corner": 78
+        },
+        {
+          "id": "tablet",
+          "width": 750,
+          "height": 1000,
+          "limits": {
+            "buttonPixels": 20
+          }
+        }
+      ]
+    },
+    "settleSeconds": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 30,
+      "default": 0.5
+    },
+    "pages": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1024
+      },
+      "uniqueItems": true,
+      "maxItems": 5000
+    },
+    "limits": {
+      "type": "object",
+      "required": [],
+      "additionalProperties": false,
+      "properties": {
+        "notchShare": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.1
+        },
+        "notchShareAtEdge": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.5
+        },
+        "textOverlap": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.35
+        },
+        "textOverlapPixels": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 8192,
+          "default": 4
+        },
+        "textPixels": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 8192,
+          "default": 3
+        },
+        "buttonHit": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.5
+        },
+        "buttonPixels": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 8192,
+          "default": 40
+        },
+        "buttonOffScreen": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.25
+        },
+        "edgePixels": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 8192,
+          "default": 2
+        },
+        "seamColor": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 8192,
+          "default": 12
+        }
+      }
+    },
+    "ignore": {
+      "type": "array",
+      "maxItems": 1000,
+      "items": {
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "kind": {
+            "enum": [
+              "under-notch",
+              "text-over-text",
+              "text-off-screen",
+              "text-out-of-frame",
+              "text-cut",
+              "edge-gap",
+              "edge-seam",
+              "button-covered",
+              "button-small",
+              "button-off-screen"
+            ]
+          },
+          "page": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "screen": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "node": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          }
+        }
+      }
+    }
+  }
+}

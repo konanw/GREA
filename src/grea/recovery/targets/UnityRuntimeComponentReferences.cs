@@ -86,15 +86,23 @@ public static partial class GreaRecoveryImporter
                         continue;
                     }
                     if (!property.isArray || info.FieldType.GetElementType() == null) continue;
+                    // One target that did not exist yet left the whole array unassigned: give it its length and every target.
+                    bool unassigned = property.arraySize == 0, filled = false;
+                    if (unassigned) property.arraySize = field.refValues.Length;
                     for (int i = 0; i < field.refValues.Length && i < property.arraySize; i++) {
                         var element = property.GetArrayElementAtIndex(i);
                         if (string.IsNullOrEmpty(field.refValues[i]) || element.propertyType != SerializedPropertyType.ObjectReference ||
                             element.objectReferenceValue) continue;
-                        var native = RuntimeBoundNative(plan, nodes, field.refValues[i], info.FieldType.GetElementType());
+                        var elementType = info.FieldType.GetElementType();
+                        var native = RuntimeBoundNative(plan, nodes, field.refValues[i], elementType);
+                        if (native == null && unassigned && StaticReference(plan, nodes, field.refValues[i]) is UnityEngine.Object known &&
+                            known && elementType.IsInstanceOfType(known)) native = known;
                         if (native == null) { unresolved?.Add(c.sourceId + "." + field.sourceFieldName + "[" + i + "] -> " + field.refValues[i]); continue; }
                         links.Add(Link(c, field, field.refValues[i], native, i));
+                        filled = true;
                         if (!dryRun) { element.objectReferenceValue = native; changed = true; }
                     }
+                    if (unassigned && !filled) property.arraySize = 0;
                 }
                 if (changed) serialized.ApplyModifiedPropertiesWithoutUndo();
             }

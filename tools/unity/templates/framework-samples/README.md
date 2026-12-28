@@ -33,7 +33,7 @@ python3 scripts/testing/build-framework-sample.py --source .private/sample-battl
 
 正常启动使用每个应用自己的 `Application.persistentDataPath`，分别进入 `numeric-combat-player` 或 `grid-puzzle-player`。QA 必须同时提供 `--grea-qa --grea-qa-root /absolute/new-qa-root`，否则明确失败。QA 只进入对应 `*-qa` 子目录，并显示 FAIL NEXT SAVE，用于下一次**确实需要保存**的操作失败注入。普通启动不显示该按钮。路径不得指向游戏原工程或真实玩家目录。
 
-损坏/未知版本在启动显示 LOAD ERROR，保留原件，不自动清档或调用 Recover。示例只演示单写者、本地小档；崩溃断电、多进程与多端同步不在承诺中。状态日志用于回读，不依赖命令文件、录制、IPC 或其他应用运行。
+启动时先调用 `Recover()`：上次保存中途被结束留下的半份文件会补完或改名留存，否则之后每次保存都会失败；存档损坏而备份完好时换回备份，坏的那份改名留存。没有完整副本或版本未知时显示 LOAD ERROR，保留原件，不自动清档。示例只演示单写者、本地小档；真实断电、多进程与多端同步不在承诺中。状态日志用于回读，不依赖命令文件、录制、IPC 或其他应用运行。
 
 ## 修改与恢复
 

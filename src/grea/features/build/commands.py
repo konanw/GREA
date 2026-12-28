@@ -11,8 +11,10 @@ def declared_commands():
 
     from .content import content_commands
     from .release import release_commands
+    from .weixin import weixin_commands
 
     yield from release_commands()
+    yield from weixin_commands()
     yield from content_commands()
     yield from core_commands("build", OPERATIONS)
     yield from helper_commands("build", HELPERS)

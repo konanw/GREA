@@ -100,7 +100,8 @@ public static class Observe
     result = compile_check(tmp_path, {
         **draft["files"], "CreatorFieldSnapshots.cs": runtime.encode(), "Observe.cs": harness.encode(),
     }, namespace, "Observe.Run()")
+    # An inline value is an instance of its class, as the engine builds it: what the constructor sets is there too.
     assert result == [
-        "ViewData", 0, True, None, False, "UnknownData", 1, "serialised",
+        "ViewData", 0, True, None, True, "UnknownData", 1, "serialised",
         True, True, True, True, None, False, 1.25, None, True, "literal", "opaque",
     ]

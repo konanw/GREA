@@ -31,6 +31,21 @@ namespace Grea
             }
         }
 
+        // Scripts also play a sound through a component they construct themselves and never add to a node.
+        static AudioSource Sound(State s)
+        {
+            if (s.Native) return s.As<AudioSource>();
+            var go=new GameObject("Source sound",typeof(AudioSource));
+            go.hideFlags=HideFlags.DontSave;
+            UnityEngine.Object.DontDestroyOnLoad(go);
+            var sound=go.GetComponent<AudioSource>();
+            sound.playOnAwake=false;
+            s.ImportNative=sound;
+            foreach (var field in fields["cc.AudioSource"])
+                if (field.Write!=null && s.Values.TryGetValue(field.Key,out var value)) field.Write(s,value);
+            return sound;
+        }
+
         static void InstallMedia()
         {
             bool modern=Modern;
@@ -74,11 +89,18 @@ namespace Grea
             Property("playOnLoad",()=>true,(s,v)=>s.As<AudioSource>().playOnAwake=V.Truth(v));
             Property("currentTime",()=>0,(s,v)=>{if(s.As<AudioSource>().clip)s.As<AudioSource>().time=F(v);},s=>(double)s.As<AudioSource>().time);
             Property("isPlaying",()=>false,null,s=>s.As<AudioSource>().isPlaying);
-            Method("play",0,(s,a)=>{s.As<AudioSource>().Play();return Undefined;});
-            Method("pause",0,(s,a)=>{s.As<AudioSource>().Pause();return Undefined;});
-            Method("resume",0,(s,a)=>{s.As<AudioSource>().UnPause();return Undefined;});
-            Method("stop",0,(s,a)=>{s.As<AudioSource>().Stop();return Undefined;});
-            Method("playOneShot",2,(s,a)=>{var clip=CreatorAssetPackages.Native(Arg(a)) as AudioClip;if(clip)s.As<AudioSource>().PlayOneShot(clip,a.Length>1?F(a[1]):1);return Undefined;});
+            Method("play",0,(s,a)=>{Sound(s).Play();return Undefined;});
+            Method("pause",0,(s,a)=>{Sound(s).Pause();return Undefined;});
+            Method("resume",0,(s,a)=>{Sound(s).UnPause();return Undefined;});
+            Method("stop",0,(s,a)=>{Sound(s).Stop();return Undefined;});
+            Method("playOneShot",2,(s,a)=>{var clip=CreatorAssetPackages.Native(Arg(a)) as AudioClip;if(clip)Sound(s).PlayOneShot(clip,a.Length>1?F(a[1]):1);return Undefined;});
+            if(!modern) {
+                Property("mute",()=>false,(s,v)=>s.As<AudioSource>().mute=V.Truth(v));
+                Method("rewind",0,(s,a)=>{Sound(s).time=0;return Undefined;});
+                Method("getCurrentTime",0,(s,a)=>(double)Sound(s).time);
+                Method("setCurrentTime",1,(s,a)=>{var sound=Sound(s);if(sound.clip)sound.time=Mathf.Clamp(F(Arg(a)),0,Mathf.Max(0,sound.clip.length-.01f));return Undefined;});
+                Method("getDuration",0,(s,a)=>{var sound=Sound(s);return sound.clip?(double)sound.clip.length:0;});
+            }
             Family(modern?"cc.ParticleSystem2D":"cc.ParticleSystem");
             Property("duration",()=>-1,(s,v)=>{var p=s.As<ParticleSystem>();bool running=p.isPlaying;p.Stop(false,ParticleSystemStopBehavior.StopEmittingAndClear);
                 var m=p.main;m.loop=F(v)<0;if(F(v)>0)m.duration=F(v);if(running)p.Play(false);});
@@ -126,6 +148,16 @@ namespace Grea
                 });
                 Method("__preload",0,(s,a)=>{s.As<CreatorSpinePlayback>().Prepare();return Undefined;});
                 Property("paused",()=>false);
+                // The serialized material, there from the start: scripts ask for it before the component is enabled.
+                Property("authoredMaterial",()=>null,(s,v)=>{
+                    V.WriteProperty(s.Entry.Value,"_materials",new Values{v});
+                    CreatorSpineMaterial.Bind(s.As<CreatorSpinePlayback>(),v);
+                });
+                Method("_updateMaterial",0,(s,a)=>{
+                    if (s.Native is CreatorSpinePlayback playback && s.Entry!=null)
+                        CreatorSpineMaterial.Bind(playback,Index(Index(s.Entry.Value,"_materials"),"0"));
+                    return Undefined;
+                });
                 Method("update",1,(s,a)=>{
                     if (!V.Truth(FieldValue(s,"paused"))) s.As<CreatorSpinePlayback>().Advance(F(Arg(a)));
                     return Undefined;
@@ -136,7 +168,12 @@ namespace Grea
             Property("loop",()=>true);
             Property("premultipliedAlpha",()=>true,(s,v)=>s.As<CreatorSpinePlayback>().SetPma(V.Truth(v)));
             Property("timeScale",()=>1,(s,v)=>s.As<CreatorSpinePlayback>().SetTimeScale(F(v)));
-            Property("animation",()=>"",(s,v)=>{string name=V.ToStringValue(v);if(name.Length>0)s.As<CreatorSpinePlayback>().Play(0,name,V.Truth(FieldValue(s,"loop")),false,0);});
+            Property("animation",()=>"",(s,v)=>{
+                string name=V.Truth(v)?V.ToStringValue(v):"";
+                var spine=s.As<CreatorSpinePlayback>();
+                if(name.Length>0)spine.Play(0,name,V.Truth(FieldValue(s,"loop")),false,0);
+                else if(spine.CacheMode==0 && spine.Playing.Length>0){spine.Clear(0);spine.ResetSetupPose(true,true);}
+            },s=>s.As<CreatorSpinePlayback>().Playing);
             Method("setSkin",1,(s,a)=>{s.As<CreatorSpinePlayback>().SetSkin(V.ToStringValue(a[0]));return Undefined;});
             Method("setToSetupPose",0,(s,a)=>{s.As<CreatorSpinePlayback>()?.ResetSetupPose(true,true);return Undefined;});
             Method("setBonesToSetupPose",0,(s,a)=>{s.As<CreatorSpinePlayback>()?.ResetSetupPose(true,false);return Undefined;});
