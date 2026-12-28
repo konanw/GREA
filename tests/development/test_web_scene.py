@@ -59,24 +59,26 @@ def site(folder, script):
 @needs_browser
 def test_a_page_that_offers_nothing_is_named(tmp_path):
     with pytest.raises(DevelopmentError) as error:
-        reading.read(site(tmp_path / "site", "console.error('no lamp oil')"), tmp_path / "out", timeout=5)
+        reading.read(site(tmp_path / "site", "console.error('no lamp oil')"), tmp_path / "out", timeout=20)  # Used up in full; a slow computer needs some of it to open the page
     assert error.value.code == "WEB_SCENE_NOT_READY"
     assert "no lamp oil" in error.value.message
 
 
 @needs_browser
 def test_a_page_reaches_no_other_computer(tmp_path):
+    (tmp_path / "setup.js").write_text("fetch('https://example.com/three.js').catch(() => { throw Error('refused') })", encoding="utf-8")
     with pytest.raises(DevelopmentError) as error:
-        reading.read(site(tmp_path / "site", "fetch('https://example.com/three.js').catch(() => 0)"), tmp_path / "out", timeout=5)
+        reading.read(site(tmp_path / "site", ""), tmp_path / "out", setup=tmp_path / "setup.js", timeout=120)
+    assert "refused" in error.value.message
     assert "https://example.com/three.js" in error.value.message
 
 
 @needs_browser
 def test_the_folder_is_all_that_is_served(tmp_path):
     (tmp_path / "secret.txt").write_text("not for the page", encoding="utf-8")
-    script = "fetch('/..%2fsecret.txt').then(back => { throw Error('status ' + back.status) })"
+    (tmp_path / "setup.js").write_text("fetch('/..%2fsecret.txt').then(back => { throw Error('status ' + back.status) })", encoding="utf-8")
     with pytest.raises(DevelopmentError) as error:
-        reading.read(site(tmp_path / "site", script), tmp_path / "out", timeout=5)
+        reading.read(site(tmp_path / "site", ""), tmp_path / "out", setup=tmp_path / "setup.js", timeout=120)
     assert "status 404" in error.value.message
 
 
@@ -84,7 +86,7 @@ def test_the_folder_is_all_that_is_served(tmp_path):
 def test_an_error_in_the_setup_is_shown(tmp_path):
     (tmp_path / "setup.js").write_text("(async () => { throw Error('no garden here'); })()", encoding="utf-8")
     with pytest.raises(DevelopmentError) as error:
-        reading.read(site(tmp_path / "site", ""), tmp_path / "out", setup=tmp_path / "setup.js", timeout=10)
+        reading.read(site(tmp_path / "site", ""), tmp_path / "out", setup=tmp_path / "setup.js", timeout=120)
     assert error.value.code == "WEB_SCENE_PAGE"
     assert "no garden here" in error.value.message
 

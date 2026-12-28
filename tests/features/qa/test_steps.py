@@ -186,7 +186,7 @@ def test_the_runner_knows_the_touch_nodes_of_a_converted_cocos_game():
 def test_player_fixture_scenarios_check_as_documented():
     fixture = Path(__file__).resolve().parents[3] / "tools/unity/fixtures/step-runner/scenarios"
     report = qa_steps.check([fixture])
-    assert report["files"] == 10
+    assert report["files"] == 11
     assert [Path(row["file"]).name for row in report["failures"]] == ["invalid.json"]
     fixture = fixture.parent
     report = qa_steps.check([fixture / "autoplay"], fixture / "autoplay-extension.json")

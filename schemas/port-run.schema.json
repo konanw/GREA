@@ -1,0 +1,171 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "grea-port-run/1",
+  "type": "object",
+  "required": [
+    "contract",
+    "client",
+    "build",
+    "scenario",
+    "scenarioSha256",
+    "start",
+    "viewport",
+    "status",
+    "steps",
+    "messages",
+    "problems"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "contract": {
+      "const": "grea-port-run/1"
+    },
+    "client": {
+      "enum": [
+        "original",
+        "new"
+      ]
+    },
+    "build": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 400
+    },
+    "system": {
+      "oneOf": [
+        {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "codeSha256": {
+      "oneOf": [
+        {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "scenario": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 400
+    },
+    "scenarioSha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "start": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 400
+    },
+    "viewport": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "status": {
+      "enum": [
+        "passed",
+        "failed"
+      ]
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "index",
+          "label",
+          "kind",
+          "texts"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "index": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "label": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "click",
+              "look",
+              "request"
+            ]
+          },
+          "texts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "hidden": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "picture": {
+            "type": "string"
+          },
+          "failure": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "messages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "direction",
+          "id",
+          "body",
+          "step"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "direction": {
+            "enum": [
+              "send",
+              "receive"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400
+          },
+          "body": {},
+          "step": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "state": {},
+    "problems": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

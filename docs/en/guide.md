@@ -548,6 +548,24 @@ The atlas and its pictures have to be beside the skeleton, or have a name that e
 
 677 skeletons from several games were read (573 of version 3.6, 79 of 4.1 and 25 of 4.2), each exactly to the end of its file. 271 of them were exported with their atlases, and no part was missing. 327 skeletons of version 3.8 from another game were read to the end as well, and the JSON written for them agrees in every value with the older 3.8 reader of GREA; the preview was looked at for only 3 of them. Binary files of 3.7, 4.0 and 4.3 are not supported.
 
+## Write a game again, system by system
+
+If the original still runs on your computer and you want to write it again in new C#, use the `port-*` commands. They list the systems of the original, check the new code, let both versions play the same steps and compare the results, and keep the order: two pilots first, and no other system before they were played. Finished systems are handed to you as versions to accept.
+
+```sh
+uv run grea code port-inventory --source ./original/scripts --rules ./port/rules.json --output ./port/inventory
+uv run grea code port-check --plan ./port/port.json
+uv run grea code port-play-original --url http://127.0.0.1:8080/ --scenario ./port/scenarios/mail.json --start new-account --output ./port/runs/mail-original
+uv run grea code port-read-player --log ./player.log --scenario ./port/scenarios/mail.json --start new-account --build 1 --output ./port/runs/mail-new
+uv run grea code port-compare --original ./port/runs/mail-original --new ./port/runs/mail-new --output ./port/runs/mail-compare
+uv run grea code port-status --plan ./port/port.json
+```
+
+- `port-inventory` lists the modules no system claims; forgotten features are usually there. The original scripts are only read as text.
+- `port-play-original` plays the original by real touches in its own background browser, which can reach nothing but this computer. It supports web builds of Creator 3.x.
+- `port-compare` judges by the messages sent, the texts on screen and the final state. Pictures are ranked by difference for a person to look at.
+- The full procedure, the template of a specification and the format of the plan are in the `grea-develop` skill (in Chinese). The tools were tested on self-made samples; no complete game has gone through the procedure yet.
+
 ## Check a project after a merge
 
 When several people change one Unity project, a Prefab can be broken although Git reported no conflict: a field is written twice, an override lost a part, or two assets share a GUID. The compiler and unit tests do not notice. Run this after a merge:

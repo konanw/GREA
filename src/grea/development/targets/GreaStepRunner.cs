@@ -1793,6 +1793,17 @@ namespace GreaDevelopment.Steps
             (name.EndsWith("(Clone)", StringComparison.Ordinal) ? name.Substring(0, name.Length - 7) : name).Trim().Replace(' ', '_');
 
         public void Log(string message) => Debug.Log($"GREA-STEPS {DateTime.UtcNow:O} {scope} {message}");
+
+        /// <summary>Record a message of the game while a scenario runs, to compare it with the original client
+        /// (grea code port-read-player). Give the decoded body as JSON; without a running scenario nothing happens.</summary>
+        public static void RecordMessage(bool sent, string id, string json) =>
+            instance?.Log($"message {(sent ? "send" : "receive")} {id} {Line(json)}");
+
+        /// <summary>Record the save or server state as JSON; the last one before the end of the scenario counts.</summary>
+        public static void RecordState(string json) => instance?.Log("state " + Line(json));
+
+        static string Line(string json) =>
+            string.IsNullOrEmpty(json) ? "null" : json.Replace('\r', ' ').Replace('\n', ' ');
     }
 
     /// <summary>Virtual mouse for BaseInputModule.inputOverride: clicks with an optional hold and frame-stepped drags.</summary>

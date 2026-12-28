@@ -1780,6 +1780,15 @@ Take an import out of the project again.
 | `normalize-il2cpp-metadata` | `--metadata` `--expected-metadata` `--output` | `--recipe` `--expected-recipe` `--binary` `--expected-binary` |
 | `overlay-provider-members` | `--manifest` `--expected-manifest` `--unity-editor` `--output` | — |
 | `plan-method-batches` | `--manifest` `--expected-manifest` `--output` | — |
+| `port-check` | `--plan` | `--system…` `--report` |
+| `port-compare` | `--original` `--new` `--output` | `--plan` `--original-state` `--new-state` |
+| `port-inventory` | `--source…` `--rules` `--output` | `--project` |
+| `port-mark` | `--plan` `--system` `--event` | `--evidence…` `--note` `--by` `--hours` |
+| `port-play-client` | `--address` `--scenario` `--start` `--build` `--output` | `--plays` `--adapter…` `--plan` `--system` `--first-seconds` |
+| `port-play-original` | `--url` `--scenario` `--start` `--output` | `--adapter…` `--viewport` `--scale` `--build` `--first-seconds` |
+| `port-read-player` | `--log` `--scenario` `--start` `--build` `--output` | `--plan` `--system` `--state` |
+| `port-status` | `--plan` | — |
+| `port-version` | `--plan` `--version` `--event` `--note` | `--build` `--by` `--system…` |
 | `postprocess` | `--candidate` `--expected-manifest` `--selected-path…` `--task-file` `--output` | `--evidence-root` `--evidence-file…` `--codex` `--budget-seconds` `--idle-seconds` `--prepare-only` |
 | `postprocess-resume` | `--run` `--session` | — |
 | `prepare-corpus-replay` | `--manifest` `--expected-manifest` `--output` | — |
@@ -1845,6 +1854,99 @@ Take an import out of the project again.
 | `wasm-code-candidate` | `--source-report…` `--expected-report…` `--method…` `--output` | — |
 | `wasm-code-source` | `--source` `--expected-source` `--metadata` `--expected-metadata` `--method-map` `--expected-method-map` `--decoded-segments` `--output` | `--brotli-provider` `--method-id…` |
 | `wasm-method-diff` | `--wasm…` `--metadata` `--method-id…` `--vectors` `--output` 任选一项 `--assembly…` / `--source` | `--source-request` `--assembly…` `--source` `--assembly-name` `--reference…` |
+
+### `code port-check`
+
+Check specifications, scenarios, new code and Prefab nodes of a reimplementation, and that every file and message has one owner.
+
+**下一步**
+
+- Correct every finding. A justified exception goes into rules.allowed of the plan, with its reason.
+
+### `code port-compare`
+
+Compare sent messages, window texts and final state of the original and the new client, and rank their pictures for a person.
+
+**条件**
+
+- Both runs need the same scenario file, starting save and viewport.
+
+**下一步**
+
+- Open index.html and look at the pictures; they never decide the result.
+
+### `code port-inventory`
+
+List the modules, messages, tables and prefabs of each system of the original, with everything no system claims, and draft the plan.
+
+**输入产物**
+
+- Published Creator scripts (Browserify table or System.register) and a rules file following schemas/port-inventory-rules.schema.json.
+
+**副作用**
+
+- Reads the scripts as text and runs nothing of them. Writes only the new directory.
+
+**下一步**
+
+- Look through unassigned, shared and contestedMessages in inventory.json, correct the rules, then complete the draft port.json by hand.
+
+### `code port-mark`
+
+Record the next step of a system; refused when an earlier step is missing, evidence is old or the pilots are not finished.
+
+**副作用**
+
+- Appends one event to the state file beside the plan.
+
+### `code port-play-client`
+
+Play a step scenario on a new client that still runs the original's scripts for the systems not written again yet.
+
+**条件**
+
+- --plan and --system go together.
+
+**输入产物**
+
+- A running client that answers on its test port to the lines: js EXPRESSION, touch start|move|end X Y, shot, problems.
+
+### `code port-play-original`
+
+Play a step scenario on the original in an own background browser and record its messages, texts, pictures and state.
+
+**条件**
+
+- Creator 3.x originals. The scenario uses steps, not cases or autoplay.
+
+**输入产物**
+
+- A local web address that already serves the original and its server.
+
+**副作用**
+
+- Starts one headless browser with its own empty profile and ends it. The browser resolves no name besides this computer.
+
+### `code port-read-player`
+
+Turn the log of a Player that played a step scenario into a run that can be compared with the original.
+
+**条件**
+
+- --plan and --system go together.
+- Read the log right after the run: the digest kept is that of the code as it is now.
+
+### `code port-version`
+
+Hand finished systems to the user as one version, or record that the user accepted or rejected it.
+
+**条件**
+
+- Every system of the version has to be switched and unchanged since it was played.
+
+**副作用**
+
+- Appends one event to the state file beside the plan.
 
 ### `code rewrite-apply`
 

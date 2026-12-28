@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Self-made stand-in for a Creator 3 game: the shop of tools/unity/fixtures/step-runner</title>
+<style>body{margin:0}canvas{width:100vw;height:100vh;display:block}</style>
+<canvas id="GameCanvas"></canvas>
+<script>
+// Only the few engine calls the recorder uses, and a shop that behaves like the Unity fixture. ?wrong=1 sells another amount.
+const WIDTH = 750, HEIGHT = 1334, canvas = document.getElementById('GameCanvas');
+canvas.width = innerWidth * devicePixelRatio; canvas.height = innerHeight * devicePixelRatio;
+class Vec3 { constructor(x, y, z) { Object.assign(this, { x, y, z }); } }
+class UITransform { constructor(node, width, height) { Object.assign(this, { node, width, height, anchorX: 0.5, anchorY: 0.5 }); }
+  convertToWorldSpaceAR(point) { let { x, y } = point; for (let at = this.node; at; at = at.parent) { x += at.x; y += at.y; } return new Vec3(x, y, 0); } }
+class Label { constructor(string) { this.string = string; this.enabled = true; } }
+class Camera { constructor() { this.enabled = true; this.visibility = 1; }
+  worldToScreen(point) { return new Vec3((point.x + WIDTH / 2) * canvas.width / WIDTH, (point.y + HEIGHT / 2) * canvas.height / HEIGHT, 0); } }
+class Node { constructor(name, parent, x = 0, y = 0, width = 0, height = 0) { Object.assign(this, { name, parent, x, y, active: true, layer: 1, children: [], parts: [] }); if (width) this.parts.push(new UITransform(this, width, height)); parent?.children.push(this); }
+  get activeInHierarchy() { return this.active && (!this.parent || this.parent.activeInHierarchy); }
+  getComponent(type) { return this.parts.find(part => part instanceof type) ?? null; }
+  getComponentsInChildren(type) { return [...this.parts.filter(part => part instanceof type), ...this.children.flatMap(child => child.getComponentsInChildren(type))]; } }
+const scene = new Node('scene', null), stage = new Node('Canvas', scene, 0, 0, WIDTH, HEIGHT);
+stage.parts.push(new Camera());
+const label = (parent, name, text, x, y) => { const node = new Node(name, parent, x, y, 200, 60); node.parts.push(new Label(text)); return node; };
+const button = (parent, name, text, x, y, press) => { const node = new Node(name, parent, x, y, 200, 90); node.press = press; label(node, 'Label', text, 0, 0); return node; };
+const panel = name => new Node(name, stage, 0, 0, WIDTH, HEIGHT);
+
+const socket = { sent: [], send: (id, body) => globalThis.greaOriginal?.record('send', id, body) };
+const main = panel('MainWindow'), shop = panel('ShopWindow'), popup = panel('ConfirmPopup');
+shop.active = popup.active = false;
+let pending = 0;
+const sold = [];
+button(main, 'ShopButton', '商店', 0, 0, () => { shop.active = true; });
+button(main, 'SlipButton', '滑动', 0, -400, () => {});
+label(main, 'SlipStatus', '未点中', 0, -500);
+button(main, 'BattleButton', '开战', 0, 400, () => {});
+label(main, 'LevelStatus', '已通过 0 关', 0, 300);
+button(main, 'LevelButton', '闯关', 0, 200, () => {});
+button(shop, 'CloseButton', '关闭', 250, 600, () => { shop.active = false; });
+const status = label(shop, 'Status', '', 0, 520), list = new Node('GoodsList', shop, 0, -150, 700, 1000);
+status.active = false;
+for (let index = 1; index <= 20; index++) {
+  const item = new Node('GoodsItem', list, 0, 440 - 130 * (index - 1), 680, 120);
+  label(item, 'Name', '礼包 ' + index, -180, 0);
+  const gone = label(item, 'SoldOut', '已售罄', 200, 0), buy = button(item, 'BuyButton', '购买', 200, 0, () => { pending = index; popup.active = true; });
+  gone.active = false;
+  item.sell = () => { gone.active = true; buy.active = false; };
+}
+button(popup, 'm_btnOk', '确定', 0, 0, () => {
+  popup.active = false;
+  socket.send('shop.buy', { item: pending, count: new URLSearchParams(location.search).has('wrong') ? 2 : 1 });
+  setTimeout(() => { list.children[pending - 1].sell(); status.getComponent(Label).string = '已售罄：礼包 ' + pending; status.active = true; sold.push(pending); }, 300);
+});
+
+const nodes = function* (node) { if (!node.active) return; yield node; for (const child of node.children) yield* nodes(child); };
+const where = node => { const place = node.getComponent(UITransform), at = place.convertToWorldSpaceAR(new Vec3(0, 0, 0)); return { x: at.x + WIDTH / 2, y: HEIGHT / 2 - at.y, width: place.width, height: place.height }; };
+addEventListener('touchend', event => {
+  const { clientX, clientY } = event.changedTouches[0], x = clientX / innerWidth * WIDTH, y = clientY / innerHeight * HEIGHT;
+  // The topmost panel takes every touch.
+  const top = [popup, shop, main].find(one => one.active);
+  [...nodes(top)].find(node => { if (!node.press) return false; const box = where(node); return Math.abs(box.x - x) < box.width / 2 && Math.abs(box.y - y) < box.height / 2; })?.press();
+});
+const pen = canvas.getContext('2d');
+(function draw() {
+  pen.setTransform(canvas.width / WIDTH, 0, 0, canvas.height / HEIGHT, 0, 0);
+  pen.fillStyle = popup.active ? '#222' : shop.active ? '#4d4033' : '#33334d'; pen.fillRect(0, 0, WIDTH, HEIGHT);
+  pen.font = '36px sans-serif'; pen.textAlign = 'center'; pen.textBaseline = 'middle';
+  for (const node of nodes([popup, shop, main].find(one => one.active))) {
+    const box = node.getComponent(UITransform) && where(node), text = node.getComponent(Label);
+    if (node.press) { pen.fillStyle = '#66b366'; pen.fillRect(box.x - box.width / 2, box.y - box.height / 2, box.width, box.height); }
+    if (text) { pen.fillStyle = 'white'; pen.fillText(text.string, box.x, box.y); }
+  }
+  requestAnimationFrame(draw);
+})();
+globalThis.shopState = () => ({ sold });
+// Like a published engine: not every class is exported by name.
+const register = { UITransform, Label, Camera, Vec3 };
+globalThis.cc = { Label, director: { getScene: () => scene }, game: { canvas }, js: { getClassByName: name => register[name.slice(3)] } };
+</script>

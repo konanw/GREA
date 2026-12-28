@@ -122,10 +122,10 @@ class WebSocket:
 class Browser:
     """One page in an own headless browser. ``listener(method, params)`` sees every event while the caller waits."""
 
-    def __init__(self, executable, profile, size, listener):
+    def __init__(self, executable, profile, size, listener, flags=()):
         self.listener, self.number, self.answers, self.version = listener, 0, {}, ""
         self.process = subprocess.Popen(
-            [executable, *FLAGS, f"--user-data-dir={profile}", f"--window-size={size[0]},{size[1]}", "about:blank"],
+            [executable, *FLAGS, *flags, f"--user-data-dir={profile}", f"--window-size={size[0]},{size[1]}", "about:blank"],
             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=os.name != "nt")
         self.connection = None
         try:

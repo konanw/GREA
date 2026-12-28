@@ -1,0 +1,69 @@
+GREA-STEPS 2026-12-21T15:14:33.3427260Z fixture-record operate start view=750x1334 steps=6
+GREA-STEPS 2026-12-21T15:14:33.5514650Z fixture-record operate click label=打开商店 target=/ShopButton point=(375.00, 667.00) view=750x1334
+GREA-STEPS 2026-12-21T15:14:34.1704690Z fixture-record operate observe root=/Canvas/ShopWindow text=关闭|礼包 1|购买|礼包 2|礼包 3|礼包 4|礼包 5|礼包 6|礼包 7|礼包 8|礼包 9|礼包 10|礼包 11|礼包 12|礼包 13|礼包 14|礼包 15|礼包 16|礼包 17|礼包 18|礼包 19|礼包 20
+GREA-STEPS 2026-12-21T15:14:34.1708240Z fixture-record operate control /CloseButton enabled=True text=关闭
+GREA-STEPS 2026-12-21T15:14:34.1708910Z fixture-record operate control /GoodsList/Viewport/Content/GoodsItem(Clone)/BuyButton enabled=True text=购买
+GREA-STEPS 2026-12-21T15:14:34.1709260Z fixture-record operate control /GoodsList/Viewport/Content/GoodsItem(Clone)/BuyButton enabled=True text=购买
+GREA-STEPS 2026-12-21T15:14:34.1709570Z fixture-record operate control /GoodsList/Viewport/Content/GoodsItem(Clone)/BuyButton enabled=True text=购买
+GREA-STEPS 2026-12-21T15:14:34.1709940Z fixture-record operate control /GoodsList/Viewport/Content/GoodsItem(Clone)/BuyButton enabled=True text=购买
+GREA-STEPS 2026-12-21T15:14:34.1710220Z fixture-record operate control /GoodsList/Viewport/Content/GoodsItem(Clone)/BuyButton enabled=True text=购买
+GREA-STEPS 2026-12-21T15:14:34.1710510Z fixture-record operate control /GoodsList/Viewport/Content/GoodsItem(Clone)/BuyButton enabled=True text=购买
+GREA-STEPS 2026-12-21T15:14:34.1710830Z fixture-record operate control /GoodsList/Viewport/Content/GoodsItem(Clone)/BuyButton enabled=True text=购买
+GREA-STEPS 2026-12-21T15:14:34.1711120Z fixture-record operate control /GoodsList/Viewport/Content/GoodsItem(Clone)/BuyButton enabled=True text=购买
+GREA-STEPS 2026-12-21T15:14:34.1711410Z fixture-record operate control /GoodsList/Viewport/Content/GoodsItem(Clone)/BuyButton enabled=True text=购买
+GREA-STEPS 2026-12-21T15:14:34.1711700Z fixture-record operate control /GoodsList/Viewport/Content/GoodsItem(Clone)/BuyButton enabled=True text=购买
+GREA-STEPS 2026-12-21T15:14:34.1711980Z fixture-record operate control /GoodsList/Viewport/Content/GoodsItem(Clone)/BuyButton enabled=True text=购买
+GREA-STEPS 2026-12-21T15:14:34.1712260Z fixture-record operate control /GoodsList/Viewport/Content/GoodsItem(Clone)/BuyButton enabled=True text=购买
+GREA-STEPS 2026-12-21T15:14:34.1712560Z fixture-record operate control /GoodsList/Viewport/Content/GoodsItem(Clone)/BuyButton enabled=True text=购买
+GREA-STEPS 2026-12-21T15:14:34.1712830Z fixture-record operate control /GoodsList/Viewport/Content/GoodsItem(Clone)/BuyButton enabled=True text=购买
+GREA-STEPS 2026-12-21T15:14:34.1713110Z fixture-record operate control /GoodsList/Viewport/Content/GoodsItem(Clone)/BuyButton enabled=True text=购买
+GREA-STEPS 2026-12-21T15:14:34.1713420Z fixture-record operate control /GoodsList/Viewport/Content/GoodsItem(Clone)/BuyButton enabled=True text=购买
+GREA-STEPS 2026-12-21T15:14:34.1713690Z fixture-record operate control /GoodsList/Viewport/Content/GoodsItem(Clone)/BuyButton enabled=True text=购买
+GREA-STEPS 2026-12-21T15:14:34.1713960Z fixture-record operate control /GoodsList/Viewport/Content/GoodsItem(Clone)/BuyButton enabled=True text=购买
+GREA-STEPS 2026-12-21T15:14:34.1714270Z fixture-record operate control /GoodsList/Viewport/Content/GoodsItem(Clone)/BuyButton enabled=True text=购买
+GREA-STEPS 2026-12-21T15:14:34.1714560Z fixture-record operate control /GoodsList/Viewport/Content/GoodsItem(Clone)/BuyButton enabled=True text=购买
+GREA-STEPS 2026-12-21T15:14:34.3818480Z fixture-record operate capture step=0 size=750x1334 path=/captures/step-00.png
+GREA-STEPS 2026-12-21T15:14:34.3819640Z fixture-record operate step=0 root=MainWindow label=打开商店
+GREA-STEPS 2026-12-21T15:14:34.3832240Z fixture-record operate click label=购买礼包 3 target=/GoodsList/Viewport/Content/GoodsItem(Clone)/BuyButton point=(515.00, 697.00) view=750x1334
+GREA-STEPS 2026-12-21T15:14:34.9874740Z fixture-record operate observe root=/Canvas/ConfirmPopup text=确定
+GREA-STEPS 2026-12-21T15:14:34.9876070Z fixture-record operate control /m_btnOk enabled=True text=确定
+GREA-STEPS 2026-12-21T15:14:34.9876520Z fixture-record operate step=1 root=ShopWindow label=购买礼包 3
+GREA-STEPS 2026-12-21T15:14:34.9877660Z fixture-record operate click label=确认 target=/m_btnOk point=(375.00, 667.00) view=750x1334
+GREA-STEPS 2026-12-21T15:14:34.9887860Z fixture-record operate message send shop.buy {"item":3,"count":1}
+GREA-STEPS 2026-12-21T15:14:35.5902680Z fixture-record operate observe root absent
+GREA-STEPS 2026-12-21T15:14:35.5904260Z fixture-record operate step=2 root=ConfirmPopup label=确认
+GREA-STEPS 2026-12-21T15:14:36.2395150Z fixture-record operate message receive shop.sold {"item":3}
+GREA-STEPS 2026-12-21T15:14:36.2396880Z fixture-record operate state {"sold":[3]}
+GREA-STEPS 2026-12-21T15:14:36.2914140Z fixture-record operate observe root=/Canvas/ShopWindow text=关闭|已售罄：礼包 3|礼包 1|购买|礼包 2|礼包 3|已售罄|礼包 4|礼包 5|礼包 6|礼包 7|礼包 8|礼包 9|礼包 10|礼包 11|礼包 12|礼包 13|礼包 14|礼包 15|礼包 16|礼包 17|礼包 18|礼包 19|礼包 20
+GREA-STEPS 2026-12-21T15:14:36.2915370Z fixture-record operate control /CloseButton enabled=True text=关闭
+GREA-STEPS 2026-12-21T15:14:36.2915740Z fixture-record operate control /GoodsList/Viewport/Content/GoodsItem(Clone)/BuyButton enabled=True text=购买
+GREA-STEPS 2026-12-21T15:14:36.2916160Z fixture-record operate control /GoodsList/Viewport/Content/GoodsItem(Clone)/BuyButton enabled=True text=购买
+GREA-STEPS 2026-12-21T15:14:36.2916440Z fixture-record operate control /GoodsList/Viewport/Content/GoodsItem(Clone)/BuyButton enabled=True text=购买
+GREA-STEPS 2026-12-21T15:14:36.2916720Z fixture-record operate control /GoodsList/Viewport/Content/GoodsItem(Clone)/BuyButton enabled=True text=购买
+GREA-STEPS 2026-12-21T15:14:36.2917020Z fixture-record operate control /GoodsList/Viewport/Content/GoodsItem(Clone)/BuyButton enabled=True text=购买
+GREA-STEPS 2026-12-21T15:14:36.2917280Z fixture-record operate control /GoodsList/Viewport/Content/GoodsItem(Clone)/BuyButton enabled=True text=购买
+GREA-STEPS 2026-12-21T15:14:36.2917540Z fixture-record operate control /GoodsList/Viewport/Content/GoodsItem(Clone)/BuyButton enabled=True text=购买
+GREA-STEPS 2026-12-21T15:14:36.2917850Z fixture-record operate control /GoodsList/Viewport/Content/GoodsItem(Clone)/BuyButton enabled=True text=购买
+GREA-STEPS 2026-12-21T15:14:36.2918100Z fixture-record operate control /GoodsList/Viewport/Content/GoodsItem(Clone)/BuyButton enabled=True text=购买
+GREA-STEPS 2026-12-21T15:14:36.2918360Z fixture-record operate control /GoodsList/Viewport/Content/GoodsItem(Clone)/BuyButton enabled=True text=购买
+GREA-STEPS 2026-12-21T15:14:36.2918630Z fixture-record operate control /GoodsList/Viewport/Content/GoodsItem(Clone)/BuyButton enabled=True text=购买
+GREA-STEPS 2026-12-21T15:14:36.2918890Z fixture-record operate control /GoodsList/Viewport/Content/GoodsItem(Clone)/BuyButton enabled=True text=购买
+GREA-STEPS 2026-12-21T15:14:36.2919150Z fixture-record operate control /GoodsList/Viewport/Content/GoodsItem(Clone)/BuyButton enabled=True text=购买
+GREA-STEPS 2026-12-21T15:14:36.2919400Z fixture-record operate control /GoodsList/Viewport/Content/GoodsItem(Clone)/BuyButton enabled=True text=购买
+GREA-STEPS 2026-12-21T15:14:36.2919660Z fixture-record operate control /GoodsList/Viewport/Content/GoodsItem(Clone)/BuyButton enabled=True text=购买
+GREA-STEPS 2026-12-21T15:14:36.2919910Z fixture-record operate control /GoodsList/Viewport/Content/GoodsItem(Clone)/BuyButton enabled=True text=购买
+GREA-STEPS 2026-12-21T15:14:36.2920650Z fixture-record operate control /GoodsList/Viewport/Content/GoodsItem(Clone)/BuyButton enabled=True text=购买
+GREA-STEPS 2026-12-21T15:14:36.2921010Z fixture-record operate control /GoodsList/Viewport/Content/GoodsItem(Clone)/BuyButton enabled=True text=购买
+GREA-STEPS 2026-12-21T15:14:36.2921330Z fixture-record operate control /GoodsList/Viewport/Content/GoodsItem(Clone)/BuyButton enabled=True text=购买
+GREA-STEPS 2026-12-21T15:14:36.3132720Z fixture-record operate capture step=3 size=750x1334 path=/captures/step-03.png
+GREA-STEPS 2026-12-21T15:14:36.3133650Z fixture-record operate step=3 root=ShopWindow label=已售罄
+GREA-STEPS 2026-12-21T15:14:36.3139090Z fixture-record operate click label=关闭商店 target=/CloseButton point=(625.00, 1267.00) view=750x1334
+GREA-STEPS 2026-12-21T15:14:36.9160390Z fixture-record operate observe root absent
+GREA-STEPS 2026-12-21T15:14:36.9161700Z fixture-record operate step=4 root=ShopWindow label=关闭商店
+GREA-STEPS 2026-12-21T15:14:37.5165470Z fixture-record operate observe root=/Canvas/MainWindow text=商店|滑动|未点中|开战|已通过 0 关|闯关
+GREA-STEPS 2026-12-21T15:14:37.5166610Z fixture-record operate control /ShopButton enabled=True text=商店
+GREA-STEPS 2026-12-21T15:14:37.5166980Z fixture-record operate control /SlipButton enabled=True text=滑动
+GREA-STEPS 2026-12-21T15:14:37.5167280Z fixture-record operate control /BattleButton enabled=True text=开战
+GREA-STEPS 2026-12-21T15:14:37.5167560Z fixture-record operate control /PlayButton enabled=True text=闯关
+GREA-STEPS 2026-12-21T15:14:37.5167860Z fixture-record operate step=5 root=MainWindow label=回到主界面
+GREA-STEPS 2026-12-21T15:14:37.5169950Z fixture-record operate scenario steps completed

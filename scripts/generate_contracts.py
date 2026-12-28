@@ -110,6 +110,8 @@ from grea.contracts.art import documents as art_documents
 outputs.update(art_documents())
 from grea.contracts.art_replacement import documents as art_replacement_documents
 outputs.update(art_replacement_documents())
+from grea.contracts.port import documents as port_documents
+outputs.update(port_documents())
 outputs['unity-capabilities.json']=capability_matrix()
 # Input documents authored from Skills ship the same generated schema bytes.
 # Runtime contracts remain canonical here, never manually copied into references.
@@ -124,6 +126,8 @@ skill_assets={
  'art-ledger.schema.json':'grea-develop',
  'art-request.schema.json':'grea-develop',
  'art-result.schema.json':'grea-develop',
+ 'port-plan.schema.json':'grea-develop',
+ 'port-inventory-rules.schema.json':'grea-develop',
  'art-decisions.schema.json':'grea-release',
  'weixin-review-answers.schema.json':'grea-release',
  'qa-progression-suite.schema.json':'grea-test',

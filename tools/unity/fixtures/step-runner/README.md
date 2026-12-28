@@ -28,6 +28,13 @@ fail a step), `absent-settle` 3 at step 2 about 5 s after step 0 (the planned pi
 Run `long-settle` through `qa progression-suite` with and without `--capture-windows`: both pass.
 Without the viewport runtime a batch-mode Player is 640×480 and cannot capture; `pass` then fails at its capture step.
 
+## Comparison with an original
+
+`record` 0: buys one item and records the message, the answer and the state with `GreaStepRunner.RecordMessage` and
+`RecordState`. `tests/fixtures/port` holds a web page that behaves the same and the log of one such run; the test
+`tests/development/test_port.py` plays the page and compares both. After a change of the shop or of the log lines, run
+`record` again and replace `player-log.txt` (only the `GREA-STEPS` lines, pictures as `/captures/step-NN.png`).
+
 ## Autoplay
 
 `FixtureLevels` adds a level game to the main window: 闯关 opens a battle that waits for a skill choice (攻击/防御/治疗),
