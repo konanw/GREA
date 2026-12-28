@@ -23,6 +23,8 @@ def declared_commands():
         yield from stage_commands("project", DEVELOPMENT, "development")
     from .unity_minigame import command as import_command
     yield import_command()
+    from .laya_game import command as laya_command
+    yield laya_command()
     from .merge_check import command as merge_check_command
     yield merge_check_command()
     from .merge_gate import command as merge_gate_command

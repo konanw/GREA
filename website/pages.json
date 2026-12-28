@@ -38,6 +38,7 @@
           ["guide/analyse", "分析原包的技术栈和量级", "Analyse the technology and scale of a package"],
           ["guide/cocos", "把 Cocos 包转成 Unity 工程", "Convert a Cocos package to Unity"],
           ["guide/fairygui", "把 FairyGUI 界面转成 Unity 界面", "Convert a FairyGUI interface to Unity"],
+          ["guide/laya", "把 LayaAir 游戏转成 Unity 工程", "Convert a LayaAir game to a Unity project"],
           ["guide/unity", "把 Unity 包转成工程", "Convert a Unity package to a project"],
           ["guide/assets", "查找和取用素材", "Find and take assets"],
           ["guide/code", "恢复 C# 代码", "Recover C# code"],

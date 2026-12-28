@@ -966,7 +966,7 @@
         "Exit code 3 means nothing analysable was found, or the package must be prepared first."
       ],
       "inputs": [
-        "Unity and Cocos Creator are counted in full; LayaAir, Egret and Cocos2d-x are only identified.",
+        "Unity, Cocos Creator and LayaAir 2.x are counted; Egret and Cocos2d-x are only identified.",
         "Unity data and Creator bundles that live on a server are counted from --remote; without it they are listed as not covered.",
         "An encrypted WeChat package stops with the command that decrypts it."
       ],
@@ -27194,6 +27194,76 @@
     },
     {
       "module": "project",
+      "action": "import-laya-game",
+      "usage": "usage: grea project import-laya-game [-h] --candidate CANDIDATE --output OUTPUT [--editor-path EDITOR_PATH] [--budget-seconds BUDGET_SECONDS]",
+      "description": "Build the Prefabs, scenes and materials of a converted LayaAir game in Unity and check them.",
+      "parameters": [
+        {
+          "name": "candidate",
+          "flags": [
+            "--candidate"
+          ],
+          "dest": "candidate",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "UnityProject written by grea source convert-laya-game; it is only read"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for the imported project and import.json"
+        },
+        {
+          "name": "editor-path",
+          "flags": [
+            "--editor-path"
+          ],
+          "dest": "editor_path",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Unity Editor executable; default: the installed supported version"
+        },
+        {
+          "name": "budget-seconds",
+          "flags": [
+            "--budget-seconds"
+          ],
+          "dest": "budget_seconds",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 7200,
+          "help": "Limit for each Editor run"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Exit code 0: everything was built and no reference is lost; 1: see problems in import.json. The pictures are not compared with the original game."
+      ],
+      "effects": [
+        "Starts Unity in the background, up to four times, for a copy of the project; the candidate is not changed."
+      ],
+      "nextSteps": [
+        "Open the project in Unity and go through UnityProject/Analysis for what was not converted."
+      ]
+    },
+    {
+      "module": "project",
       "action": "import-unity-minigame",
       "usage": "usage: grea project import-unity-minigame [-h] --candidate CANDIDATE --output OUTPUT [--editor-path EDITOR_PATH] [--budget-seconds BUDGET_SECONDS] [--previews NUMBER]",
       "description": "Open a converted Unity or Tuanjie mini game in the target Unity version and check what loads.",
@@ -36760,6 +36830,194 @@
     },
     {
       "module": "source",
+      "action": "convert-laya",
+      "usage": "usage: grea source convert-laya [-h] --source SOURCE --output OUTPUT [--name NAME] [--materials FILE] [--unity-editor UNITY_EDITOR] [--budget-seconds BUDGET_SECONDS]",
+      "description": "Turn models, effects, animations and maps of a LayaAir 2.x game into a Unity project with native assets.",
+      "parameters": [
+        {
+          "name": "source",
+          "flags": [
+            "--source"
+          ],
+          "dest": "source",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Unpacked game directory; it is only read. References in the files are paths from this directory"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for the Unity project"
+        },
+        {
+          "name": "name",
+          "flags": [
+            "--name"
+          ],
+          "dest": "name",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "Name of a .lh or .ls file without its ending, repeatable; what it uses comes along. Default: all"
+        },
+        {
+          "name": "materials",
+          "flags": [
+            "--materials"
+          ],
+          "dest": "materials",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "JSON that gives the material types of the game their own shaders: {type: {shader, name, properties, modes, numbers}}"
+        },
+        {
+          "name": "unity-editor",
+          "flags": [
+            "--unity-editor"
+          ],
+          "dest": "unity_editor",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Unity executable that builds and checks the assets in the background. Without it the project is written and the assets are not built yet"
+        },
+        {
+          "name": "budget-seconds",
+          "flags": [
+            "--budget-seconds"
+          ],
+          "dest": "budget_seconds",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 3600,
+          "help": "Limit for each of the two Editor runs"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Exit code 0: built, and everything has a counterpart; 1: there are gaps, or no Editor was given.",
+        "Analysis/world-gaps.json lists what was not converted."
+      ],
+      "inputs": [
+        ".lh and .ls node trees as JSON, .lm meshes of version 05 and 0501 and .lani animations of version 04, plain or packed, and pictures as PNG, JPEG, KTX or ASTC. A game that keeps them in files of its own must be unpacked first."
+      ],
+      "effects": [
+        "Writes a project for the Universal Render Pipeline with meshes, materials, Prefabs, scenes, particle systems and animations, and no LayaAir code. The Editor runs twice without a window."
+      ],
+      "nextSteps": [
+        "Go through the gaps, then delete Assets/Game/Editor/Conversion. Interfaces are converted with grea source convert-fairygui."
+      ]
+    },
+    {
+      "module": "source",
+      "action": "convert-laya-game",
+      "usage": "usage: grea source convert-laya-game [-h] --source SOURCE [--remote PATH] --output OUTPUT [--materials FILE] [--font [NAME=]FILE]",
+      "description": "Turn a whole LayaAir 2.x game, its packages and downloads, into one Unity project.",
+      "parameters": [
+        {
+          "name": "source",
+          "flags": [
+            "--source"
+          ],
+          "dest": "source",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Plain wxapkg, unpacked directory, or a folder with the main package and its subpackages; it is only read"
+        },
+        {
+          "name": "remote",
+          "flags": [
+            "--remote"
+          ],
+          "dest": "remote",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "Downloaded resources: a WeChat gamecaches folder, a JSON index of url and path, or a CDN mirror folder; repeatable"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for Source, UnityProject and conversion.json"
+        },
+        {
+          "name": "materials",
+          "flags": [
+            "--materials"
+          ],
+          "dest": "materials",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "JSON that gives the material types of the game their own shaders, as for grea source convert-laya"
+        },
+        {
+          "name": "font",
+          "flags": [
+            "--font"
+          ],
+          "dest": "font",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "Font file for the texts of FairyGUI interfaces, as for grea source convert-fairygui"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Exit code 0: everything has a counterpart; 1: there are gaps, see UnityProject/Analysis.",
+        "Interfaces of LayaAir itself, .sk skeletons, LayaAir 3.x files and game code are not converted."
+      ],
+      "inputs": [
+        "FairyGUI packages, .lh and .ls trees, LayaAir atlases, pictures, sounds, JSON tables and Spine 3.8. Files may be packed with Brotli.",
+        "Files that a game keeps in containers of its own must be unpacked first."
+      ],
+      "effects": [
+        "Copies the packages and downloads together, then writes one Unity project. Nothing is downloaded and no Editor is started."
+      ],
+      "nextSteps": [
+        "grea project import-laya-game --candidate PROJECT --output DIR builds the assets in Unity. grea workflow to-project runs both."
+      ]
+    },
+    {
+      "module": "source",
       "action": "convert-unity-minigame",
       "usage": "usage: grea source convert-unity-minigame [-h] --prepared PREPARED --output OUTPUT [--max-files MAX_FILES] [--max-bytes MAX_BYTES] [--budget-seconds BUDGET_SECONDS]",
       "description": "Convert a prepared Unity or Tuanjie mini game into one Unity project.",
@@ -41626,7 +41884,7 @@
         }
       ],
       "inputs": [
-        "Unity and Cocos Creator are counted in full; LayaAir and Egret are only identified. An encrypted WeChat package stops with the command that decrypts it.",
+        "Unity, Cocos Creator and LayaAir 2.x are counted; Egret is only identified. An encrypted WeChat package stops with the command that decrypts it.",
         "With --recording, --project or --convert a captures step adds interface pictures and the recording comparison.",
         "The gameplay step extracts interface text, configs, products and picture statistics; the pictures of the captures step are used like --screens. The judgments are written afterwards and passed with --judgments, in a new run or to analyze report."
       ],
@@ -44245,7 +44503,7 @@
       "module": "workflow",
       "action": "to-project",
       "usage": "usage: grea workflow to-project [-h] --source SOURCE [--remote PATH] --output OUTPUT [--source-profile SOURCE_PROFILE] [--editor-path EDITOR_PATH] [--stop-after {convert,import}] [--detach | --dry-run]",
-      "description": "Turn an original Creator package or a Unity mini game into a Unity project that opens: identify, assemble or prepare, convert, import, health check and one report.",
+      "description": "Turn an original Creator package, a LayaAir 2.x game or a Unity mini game into a Unity project that opens: identify, assemble or prepare, convert, import, health check and one report.",
       "parameters": [
         {
           "name": "source",
@@ -44258,7 +44516,7 @@
           "nargs": null,
           "repeatable": false,
           "default": null,
-          "help": "Original Creator package, or a Unity or Tuanjie mini game: a plain wxapkg, an APK (Creator only), an unpacked directory, or a folder with the main package and its subpackages"
+          "help": "Original Creator package, a LayaAir 2.x game, or a Unity or Tuanjie mini game: a plain wxapkg, an APK (Creator only), an unpacked directory, or a folder with the main package and its subpackages"
         },
         {
           "name": "remote",
@@ -44366,11 +44624,11 @@
         }
       ],
       "conditions": [
-        "Scripts of a Unity game keep their fields but have no method bodies. Encrypted or rewritten data is reported, never undone."
+        "Scripts of a Unity game keep their fields but have no method bodies; scripts of a LayaAir game are not converted. Encrypted or rewritten data is reported, never undone."
       ],
       "inputs": [
-        "A Creator 2.x or 3.x package or directory, or a WeChat mini game made with Unity 2021.2 or newer or Tuanjie 2022.3. Other sources stop with the commands to use instead.",
-        "The Player data and bundles of most Unity mini games are downloaded after start: give the download cache with --remote."
+        "A Creator 2.x or 3.x package or directory, a LayaAir 2.x mini game, or a WeChat mini game made with Unity 2021.2 or newer or Tuanjie 2022.3. Other sources stop with the commands to use instead.",
+        "Most content of Unity and LayaAir mini games is downloaded after start: give the download cache with --remote."
       ],
       "effects": [
         "Writes the output directory and starts Unity for the import. The source and other projects are not changed."
