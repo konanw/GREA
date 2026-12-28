@@ -1,0 +1,30 @@
+{
+  "id": "shown",
+  "phase": "play",
+  "startupWait": 60,
+  "steps": [
+    {
+      "root": "Meadow",
+      "click": "Enter",
+      "observe": "Meadow/People"
+    },
+    {
+      "root": "Meadow",
+      "waitPlayer": {
+        "player": "cleo",
+        "did": "back"
+      },
+      "click": "Push",
+      "timeout": 15
+    },
+    {
+      "root": "Meadow",
+      "waitPlayer": {
+        "player": "ben",
+        "did": "fell stone-1"
+      },
+      "timeout": 8,
+      "wait": 1.2
+    }
+  ]
+}

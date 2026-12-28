@@ -4,9 +4,22 @@
 package main
 
 import (
+	"fmt"
+	"os"
+
 	"github.com/konanw/GREA/tools/server-go/framework/stack"
 
 	"example.com/firefly-ferry/internal/game"
+	"example.com/firefly-ferry/internal/ops"
 )
 
-func main() { stack.Main(game.Factory) }
+func main() {
+	if len(os.Args) > 1 && os.Args[1] == "notice" {
+		if err := ops.Notice(os.Args[2:]); err != nil {
+			fmt.Fprintln(os.Stderr, "error:", err)
+			os.Exit(1)
+		}
+		return
+	}
+	stack.Main(game.Factory)
+}

@@ -34,14 +34,34 @@ from grea.contracts.qa_smoke import documents as qa_smoke_documents
 outputs.update(qa_smoke_documents())
 from grea.contracts.qa_progression import documents as qa_progression_documents
 outputs.update(qa_progression_documents())
+from grea.contracts.qa_screens import documents as qa_screens_documents
+outputs.update(qa_screens_documents())
 from grea.contracts.ui_smoke import documents as ui_smoke_documents
 outputs.update(ui_smoke_documents())
 from grea.contracts.qa_steps import documents as qa_steps_documents
 outputs.update(qa_steps_documents())
 from grea.contracts.reference_audit import documents as reference_audit_documents
 outputs.update(reference_audit_documents())
+from grea.contracts.merge_check import documents as merge_check_documents
+outputs.update(merge_check_documents())
+from grea.contracts.merge_gate import documents as merge_gate_documents
+outputs.update(merge_gate_documents())
+from grea.contracts.acceptance import documents as acceptance_documents
+outputs.update(acceptance_documents())
+from grea.contracts.side_by_side import documents as side_by_side_documents
+outputs.update(side_by_side_documents())
+from grea.contracts.style_check import documents as style_check_documents
+outputs.update(style_check_documents())
+from grea.contracts.rename_check import documents as rename_check_documents
+outputs.update(rename_check_documents())
+from grea.contracts.scene_budget import documents as scene_budget_documents
+outputs.update(scene_budget_documents())
+from grea.contracts.sound_check import documents as sound_check_documents
+outputs.update(sound_check_documents())
 from grea.contracts.qa_report import documents as qa_report_documents
 outputs.update(qa_report_documents())
+from grea.contracts.qa_conclusions import documents as qa_conclusions_documents
+outputs.update(qa_conclusions_documents())
 from grea.contracts.lifecycle_data import documents as lifecycle_data_documents
 outputs.update(lifecycle_data_documents())
 from grea.contracts.reviewed_bodies import documents as reviewed_body_documents
@@ -56,12 +76,30 @@ from grea.contracts.flow import documents as flow_documents
 outputs.update(flow_documents())
 from grea.contracts.release import documents as release_documents
 outputs.update(release_documents())
+from grea.contracts.weixin import documents as weixin_documents
+outputs.update(weixin_documents())
+from grea.contracts.player_run import documents as player_run_documents
+outputs.update(player_run_documents())
+from grea.contracts.progress import documents as progress_documents
+outputs.update(progress_documents())
+from grea.contracts.server_release import documents as server_release_documents
+outputs.update(server_release_documents())
 from grea.contracts.content import documents as content_documents
 outputs.update(content_documents())
 from grea.contracts.battle import documents as battle_documents
 outputs.update(battle_documents())
 from grea.contracts.interface_packages import documents as interface_package_documents
 outputs.update(interface_package_documents())
+from grea.contracts.unity_animation import documents as unity_animation_documents
+outputs.update(unity_animation_documents())
+from grea.contracts.unity_assets import documents as unity_asset_documents
+outputs.update(unity_asset_documents())
+from grea.contracts.asset_library import documents as asset_library_documents
+outputs.update(asset_library_documents())
+from grea.contracts.tuanjie import documents as tuanjie_documents
+outputs.update(tuanjie_documents())
+from grea.contracts.laya import documents as laya_documents
+outputs.update(laya_documents())
 from grea.contracts.analysis import documents as analysis_documents
 outputs.update(analysis_documents())
 from grea.contracts.analysis_captures import documents as analysis_capture_documents
@@ -91,6 +129,7 @@ skill_assets={
  'port-plan.schema.json':'grea-develop',
  'port-inventory-rules.schema.json':'grea-develop',
  'art-decisions.schema.json':'grea-release',
+ 'weixin-review-answers.schema.json':'grea-release',
  'qa-progression-suite.schema.json':'grea-test',
  'qa-steps-scenario.schema.json':'grea-test',
  'qa-steps-extension.schema.json':'grea-test',

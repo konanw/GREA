@@ -23,7 +23,8 @@ COMMAND_MODULES = {
 # tests/features/analyze/test_unitypy_environment.py runs it, and the flow that calls it, without UnityPy.
 ANALYSIS_READERS = {"features/analyze/unity_editions.py", "features/analyze/unity_textures.py"}
 BUNDLE_READERS = {f"recovery/unity/{name}.py" for name in (
-    "unity_clip_paths", "unity_merged_curves", "unity_missing_references", "unity_shader_export", "unity_trimmed_sprites")}
+    "unity_clip_paths", "unity_merged_curves", "unity_bundle_set", "unity_image_files", "unity_mesh", "unity_missing_references",
+    "unity_shader_export", "unity_trimmed_sprites", "unity_asset_survey", "unity_asset_writers", "unity_layered_pictures")}
 PROVIDER_WORKERS = {
     "recovery/sources/unity_hydrate_worker.py", "recovery/sources/unity_prefab_schema_worker.py",
     "recovery/sources/unity_worker.py",
@@ -102,3 +103,59 @@ def test_the_older_recover_entry_uses_the_managed_environment_too(plugin_environ
 def test_a_managed_run_never_delegates_again(plugin_environment, monkeypatch):
     monkeypatch.setenv(unitypy_commands.MANAGED, "1")
     assert unitypy_commands.delegate("asset", "extract-unity-text", []) is None
+
+
+def test_export_unity_animation_runs_in_the_managed_environment(tmp_path, plugin_environment, monkeypatch, capfd):
+    # With no UnityPy in this process, export-unity-animation must delegate to the managed environment (it is
+    # in COMMANDS) instead of failing every package with ModuleNotFoundError. The managed interpreter here is
+    # the test's own, which has UnityPy. Dropping ("source", "export-unity-animation") from COMMANDS makes this
+    # fail: the command then runs in-process without UnityPy and stops with UNITY_ANIMATION_ENVIRONMENT,
+    # writing no report.
+    monkeypatch.setattr("grea.providers.provider_path", lambda tool: sys.executable)
+    source = tmp_path / "src"
+    source.mkdir()
+    (source / "plain.ab").write_bytes(b"not a bundle")
+    code = route(["source", "export-unity-animation", "--source", str(source), "--output", str(tmp_path / "out")])
+    captured = capfd.readouterr()
+    receipt = json.loads(captured.out)
+    self_report = tmp_path / "out" / "unity-animation.json"
+    assert receipt["command"] == "source export-unity-animation"
+    assert (receipt.get("error") or {}).get("code") != "UNITY_ANIMATION_ENVIRONMENT"
+    assert self_report.is_file() and code in (0, 1)       # the command itself ran and wrote its report
+    assert "ModuleNotFoundError" not in captured.out and "environment stopped" not in captured.out
+
+
+def test_export_unity_assets_and_its_workers_run_in_the_managed_environment(tmp_path, plugin_environment, monkeypatch, capfd):
+    # The bundles are read in processes of their own, which have to find UnityPy too.
+    monkeypatch.setattr("grea.providers.provider_path", lambda tool: sys.executable)
+    source = tmp_path / "src"
+    source.mkdir()
+    (source / "cut.ab").write_bytes(b"UnityFS\0" + bytes(60))
+    code = route(["source", "export-unity-assets", "--source", str(source), "--output", str(tmp_path / "out")])
+    out = capfd.readouterr().out
+    files = [json.loads(line) for line in (tmp_path / "out" / "files.jsonl").read_text().splitlines()]
+    assert (code, json.loads(out)["command"], [row["state"] for row in files]) == (1, "source export-unity-assets", ["damaged"])
+    assert "ModuleNotFoundError" not in out + str(files)
+
+
+@pytest.fixture
+def animated_character():
+    """A self-made bundle with a rig, a clip and a textured skinned mesh; made before UnityPy is hidden from this process."""
+    from recovery.unity.test_unity_mesh_source import MOVES, body, bundle
+    from recovery.unity.test_unity_mesh_textures import cloth, pointer, renderer, skin
+
+    return bundle("cab-hero", [*MOVES, body(), renderer(pointer(5), pointer(10)), cloth(), skin()])
+
+
+def test_mesh_reading_also_runs_in_the_managed_environment(tmp_path, animated_character, plugin_environment, monkeypatch, capfd):
+    # Reading skinned meshes and decoding textures needs UnityPy too, so an installed plugin has to export them through the managed environment.
+    monkeypatch.setattr("grea.providers.provider_path", lambda tool: sys.executable)
+    source = tmp_path / "hero.ab"
+    source.write_bytes(animated_character)
+    code = route(["source", "export-unity-animation", "--source", str(source), "--output", str(tmp_path / "out")])
+    receipt = json.loads(capfd.readouterr().out)
+    report = json.loads((tmp_path / "out" / "unity-animation.json").read_text())
+    assert (code, receipt["status"], report["unresolvedMeshes"]) == (0, "ok", [])
+    assert (report["counts"]["clipsExported"], report["counts"]["meshesAttached"]) == (1, 1)
+    assert report["counts"]["submeshesTextured"] == 1
+    assert (tmp_path / "out" / "hero.ab.glb").is_file() and (tmp_path / "out" / "images" / "Skin.png").is_file()

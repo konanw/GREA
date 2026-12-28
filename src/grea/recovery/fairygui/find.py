@@ -14,6 +14,7 @@ from pathlib import Path, PurePosixPath
 from .binary import FormatProblem
 from .pictures import PictureProblem, open_picture
 from .reader import opened
+from .xml_reader import SPRITES, XmlPackage, is_package
 
 MAX_PACKAGE = 64 * 1024**2
 MAX_INDEX = 64 * 1024**2
@@ -107,16 +108,29 @@ class Files:
     def relative(self, path):
         return path.relative_to(self.root).as_posix()
 
-    def beside(self, package_path, stems, file):
-        """The file ``<package>_<file>`` next to the package; failing that, the only one of that name anywhere."""
+    def beside(self, package_path, stems, file, mark="_"):
+        """The file ``<package>_<file>`` next to the package; failing that, the only one of that name anywhere. Early packages use ``@``."""
         home = PurePosixPath(self.original[package_path]).parent
         wanted, suffix = PurePosixPath(file).with_suffix("").name, PurePosixPath(file).suffix.lower()
         for stem in stems:
-            names = [name for name in self.by_stem.get(f"{stem}_{wanted}".casefold(), ()) if not name.endswith(".meta")]
+            names = [name for name in self.by_stem.get(f"{stem}{mark}{wanted}".casefold(), ()) if not name.endswith(".meta")]
             near = [name for name in names if PurePosixPath(name).parent == home] or (names if len({self.names[name] for name in names}) == 1 else [])
             if near:
                 return self.names[min(near, key=lambda name: (PurePosixPath(name).suffix.lower() != suffix, name))]
         return None
+
+
+def _stems(files, path, *names):
+    """What the names of the files of a package may begin with."""
+    return list(dict.fromkeys((PurePosixPath(files.original[path]).with_suffix("").name, *names)))
+
+
+def _early(files, path):
+    """A package of an early editor: a zip, with a text file beside it that says where the pictures lie. None for any other zip."""
+    if not is_package(path):
+        return None
+    places = files.beside(path, _stems(files, path), SPRITES + ".txt", "@")
+    return XmlPackage(path.read_bytes(), places.read_text(encoding="utf-8-sig", errors="replace") if places else None)
 
 
 class Found:
@@ -125,8 +139,10 @@ class Found:
     def __init__(self, files, path, package):
         self.path, self.package = path, package
         self.source = files.relative(path)
-        stems = list(dict.fromkeys((PurePosixPath(files.original[path]).with_suffix("").name, package.name)))
-        self.files = {item["id"]: files.beside(path, stems, item["file"]) for item in package.items if item.get("file")}
+        stems, mark = _stems(files, path, package.name), "@" if isinstance(package, XmlPackage) else "_"
+        self.files = {item["id"]: files.beside(path, stems, item["file"], mark) for item in package.items if item.get("file") and item["kind"] not in ("font", "misc")}
+        apart = {item["id"]: files.beside(path, stems, "{}!a{}".format(*os.path.splitext(item["file"])), mark) for item in package.items if item["kind"] == "atlas" and item.get("file")}
+        self.alphas = {item: file for item, file in apart.items() if file}
         self.components, self.problems = {}, []
 
     def component(self, item):
@@ -150,12 +166,13 @@ class Source:
                 continue
             with path.open("rb") as stream:
                 start = stream.read(4)
+            zipped = start == b"PK\3\4"
             # Only a package that some game compressed needs a closer look; the usual containers and pictures are skipped by their first bytes.
-            if start != b"FGUI" and (path.stat().st_size > MAX_PACKAGE // 4 or start in (b"OggS", b"RIFF", b"\x89PNG", b"\xabKTX", b"Unit", b"PK\3\4") or start[:3] in (b"\xff\xd8\xff", b"ID3")
+            if start != b"FGUI" and not zipped and (path.stat().st_size > MAX_PACKAGE // 4 or start in (b"OggS", b"RIFF", b"\x89PNG", b"\xabKTX", b"Unit") or start[:3] in (b"\xff\xd8\xff", b"ID3")
                                      or path.suffix.lower() in (".js", ".cjs", ".map", ".json", ".txt", ".html", ".css", ".ttf", ".otf", ".meta")):
                 continue
             try:
-                package = opened(path.read_bytes())
+                package = _early(self.files, path) if zipped else opened(path.read_bytes())
             except (FormatProblem, IndexError, OSError, UnicodeDecodeError, zlib.error) as error:
                 self.unreadable.append(dict(file=self.files.relative(path), problem=str(error)))
                 continue
@@ -207,7 +224,7 @@ def references(found):
 
 def _atlas(found, item):
     path = found.files.get(item["id"])
-    row = dict(file=item["file"], size=item["size"], found=path is not None)
+    row = dict(file=item["file"], size=item["size"], found=path is not None, **(dict(separateAlpha=True) if item["id"] in found.alphas else {}))
     if path:
         try:
             size = list(open_picture(path.read_bytes()).size)
@@ -237,7 +254,7 @@ def listing(source):
                 components.append(dict(id=item["id"], name=item["name"], path=item["path"], size=item["size"], exported=item["exported"], extension=item["extension"],
                                        objects=len(content["objects"]) if content else None))
         rows.append(dict(
-            id=package.id, name=package.name, version=package.version, file=found.source, originalPath=source.files.original[found.path], counts=dict(sorted(counts.items())),
+            id=package.id, name=package.name, version=package.version, format="xml" if isinstance(package, XmlPackage) else "binary", file=found.source, originalPath=source.files.original[found.path], counts=dict(sorted(counts.items())),
             components=components, atlases=[_atlas(found, item) for item in package.items if item["kind"] == "atlas"],
             sounds=[dict(name=item["name"], file=item["file"], found=found.files.get(item["id"]) is not None) for item in package.items if item["kind"] == "sound"],
             dependencies=[dict(entry, found=entry["id"] in source.packages) for entry in package.dependencies],

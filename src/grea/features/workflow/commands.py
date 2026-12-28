@@ -26,6 +26,18 @@ def _analyze(args):
     return run(args)
 
 
+def _acceptance(args):
+    from .acceptance import run
+
+    return run(args)
+
+
+def _acceptance_step(args):
+    from grea.development.acceptance_step import run
+
+    return run(args.project, args.config, args.step, args.out, segments=args.segment, product=args.product, busy=args.busy)
+
+
 def _run_resume(args):
     from .flows import resume
 
@@ -52,6 +64,54 @@ def _wait_seconds(text):
 
 
 DETACH = "Run in the background and return at once; watch it with run-status and end it with run-stop"
+
+
+def acceptance_commands():
+    from grea.contracts.acceptance import CONTRACT
+    from grea.contracts.command import Command, command_help, structured
+    from grea.development.result import development_result
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--project", required=True, help="Git working tree used only for merging and accepting, without uncommitted changes")
+    parser.add_argument("--config", required=True, help=f"{CONTRACT} JSON with the steps of the project")
+    parser.add_argument("--output", required=True, help="New directory outside the tree for this run; every step keeps its log and results there")
+    parser.add_argument("--take", metavar="COMMIT", help="Merge this commit in the first mergeGate step. Without it, what is already committed is accepted")
+    parser.add_argument("--from", dest="source", metavar="REPOSITORY", help="Folder or remote that has the commit of --take")
+    parser.add_argument("--message", help="Text of the merge commit; required with --take")
+    parser.add_argument("--segment", action="append", default=[], metavar="[STEP=]NAME",
+                        help="Run only this segment of a suite, or of a command that takes {segments}; repeatable. Default: all of them")
+    parser.add_argument("--previous", metavar="RUN", help="Compare with this earlier run, or none. Default: every test with its latest result "
+                        "in the runs of the same tree next to --output")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--detach", action="store_true", help=DETACH)
+    mode.add_argument("--dry-run", action="store_true", help="Check the settings and list the steps without writing or starting anything")
+    command_help(parser,
+                 conditions=("The steps are commands written in --config and run with your rights. Review the file first.",
+                             "Only one run at a time works in a tree; a second one waits until the first has ended.",
+                             "Exit code 0: everything passed. 1: every step ran, but something did not pass. 2: a step failed and the later ones "
+                             "did not run. 3: a person has to settle something first, for example a merge conflict."),
+                 effects=("Runs the steps in the tree. Files listed as generated are first set back to the commit; what they held is kept in the output "
+                          "directory. A mergeGate step may merge and move one local branch. Nothing is pushed.",),
+                 next_steps=("Read report.md: it lists only what did not pass, with the commit and the package it was for.",
+                             "After an interruption or a fix run grea workflow run-resume. Finished steps and passed segments are kept as long as "
+                             "the commit and the package are the same."))
+    yield Command("workflow", "acceptance", ("acceptance",), parser, {}, "Merge, build, test and accept a project in one run by its own list of steps, "
+                  "continue after an interruption, and name only what did not pass.", structured(_acceptance))
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--project", required=True, help="Git working tree in which the command runs")
+    parser.add_argument("--config", required=True, help=f"{CONTRACT} JSON with the step")
+    parser.add_argument("--step", required=True, help="Id of a step with a command")
+    parser.add_argument("--segment", action="append", default=[], metavar="NAME", help="Run only this segment; the command must take {segments}; repeatable")
+    parser.add_argument("--product", metavar="PATH", help="What an earlier step made, for {product} in the command")
+    parser.add_argument("--busy", action="store_true", help="Add the busyEnv of the step, as on a busy machine")
+    parser.add_argument("--out", required=True, help="New directory outside the tree for step.json and the full log")
+    command_help(parser, conditions=("Exit code 0: the command and all its tests passed. 2: something failed, a selected segment has no result, or no test ran.",),
+                 effects=("Runs one command of the project in the tree, with your rights.",),
+                 next_steps=("Use it to try a step while writing the settings; grea workflow acceptance runs all of them.",))
+    yield Command("workflow", "acceptance-step", ("acceptance-step",), parser, dict(command="workflow", action="acceptance-step"),
+                  "Run one command step of an acceptance chain and read the result of its single tests.",
+                  structured(lambda args: development_result(args, operation=_acceptance_step)))
 
 
 def flow_commands():
@@ -94,12 +154,16 @@ def flow_commands():
     parser.add_argument("--define", action="append", default=[], metavar="SYMBOL",
                         help="Scripting symbol for this build only, for example the one that enables the project's test assembly; repeatable")
     parser.add_argument("--viewport", default="750x1334", metavar="WIDTHxHEIGHT", help="Screen size the Player is tested at")
-    parser.add_argument("--suite", help="Progression suite manifest for grea qa progression-suite; its runner.app is replaced by the new Player")
+    tests = parser.add_mutually_exclusive_group()
+    tests.add_argument("--suite", help="Progression suite manifest for grea qa progression-suite; its runner.app is replaced by the new Player")
+    tests.add_argument("--starter", action="store_true", help="No suite yet: write a first one from the screen the game starts with to "
+                       "first-suite in the output directory, and run it")
     parser.add_argument("--editor-path", help="Unity Editor executable; default: the installed supported version")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--detach", action="store_true", help=DETACH)
     mode.add_argument("--dry-run", action="store_true", help="Show what was found and the planned commands without writing or starting anything")
-    command_help(parser, conditions=("macOS only. Without --suite only the start of the Player is checked, not the gameplay.",),
+    command_help(parser, conditions=("macOS only. Without --suite only the start of the Player is checked, not the gameplay.",
+                                     "The step runner and the viewport runtime are added to the copy when the project has none of its own.",),
                  effects=("Writes the output directory, starts Unity for a copy of the project and runs the Player in the background. "
                           "The project itself is not changed.",),
                  next_steps=("Look at the startup screenshot named in the receipt and read report.md.",
@@ -144,9 +208,12 @@ def flow_commands():
     yield Command("workflow", "analyze", ("analyze",), parser, {}, "Turn an original game package into a local analysis "
                   "report: technology stack, platform facts and scale, each with its evidence.", structured(_analyze))
 
+    yield from acceptance_commands()
+
     parser = argparse.ArgumentParser()
     parser.add_argument("--run", required=True, help="Output directory of an earlier workflow run")
-    parser.add_argument("--from", dest="start", metavar="STEP", help="Repeat this step and the following ones: " + ", ".join(step_names()))
+    parser.add_argument("--from", dest="start", metavar="STEP", help="Repeat this step and the following ones: " + ", ".join(step_names())
+                        + "; for an acceptance run the ids in its settings")
     parser.add_argument("--editor-path", help="Use this Unity Editor from now on; finished steps that do not use it are kept")
     parser.add_argument("--detach", action="store_true", help=DETACH)
     command_help(parser, conditions=("A step is reused only with the same GREA version, inputs and result files.",),

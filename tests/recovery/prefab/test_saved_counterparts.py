@@ -151,6 +151,15 @@ def test_a_skeleton_renderer_belongs_to_the_component_that_plays_it():
     assert 'COMPONENT_UNOWNED_NATIVE_GRAPHIC' in judged([source], [target], renderer(enabled=True, owner=GUID_B + ':5'))
 
 
+def test_a_cached_skeleton_without_a_frame_is_saved_with_its_renderer_off():
+    source = source_component(kind='sp.Skeleton', nativeType=None, convertible=False)
+    target = saved(source, 'Grea.CreatorSpinePlayback', 'source-runtime-component')
+    renderer = lambda **change: lambda plan, readback: replaced(plan, readback, kind='cached-spine-graphic', **change)
+    assert judged([source], [target], renderer(enabled=False)) == set()
+    assert 'COMPONENT_UNOWNED_NATIVE_GRAPHIC' in judged([source], [target], renderer(enabled=True))
+    assert 'COMPONENT_UNOWNED_NATIVE_GRAPHIC' in judged([source], [target], renderer(enabled=False, owner=GUID_B + ':5'))
+
+
 def test_a_nested_prefab_component_is_known_by_its_own_step_of_the_path():
     source, target = runtime_label()
 

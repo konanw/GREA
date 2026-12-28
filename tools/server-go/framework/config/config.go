@@ -153,6 +153,11 @@ type Receipts struct {
 	KeepLatest int `json:"keepLatest,omitempty"`
 }
 
+type Ledger struct {
+	// Entries older than RetainFor are deleted; 0 keeps them all.
+	RetainFor Duration `json:"retainFor,omitempty"`
+}
+
 type Storage struct {
 	// "sqlite" (local) or "mysql" (single, distributed).
 	Driver string                      `json:"driver"`
@@ -162,6 +167,7 @@ type Storage struct {
 	// servers run the binary's `migrate -config <file>` as an explicit deployment step.
 	AutoMigrate bool     `json:"autoMigrate,omitempty"`
 	Receipts    Receipts `json:"receipts,omitempty"`
+	Ledger      Ledger   `json:"ledger,omitempty"`
 }
 
 type MemoryCache struct {
@@ -535,6 +541,9 @@ func (c *Config) Validate() error {
 	}
 	if c.Storage.Receipts.KeepLatest < 1 || c.Storage.Receipts.RetainFor.D() < time.Hour {
 		bad("receipts keep at least 1 entry and at least 1h")
+	}
+	if keep := c.Storage.Ledger.RetainFor.D(); keep != 0 && keep < 24*time.Hour {
+		bad("storage.ledger.retainFor must be at least 24h, or absent to keep the ledger")
 	}
 
 	// Cache.

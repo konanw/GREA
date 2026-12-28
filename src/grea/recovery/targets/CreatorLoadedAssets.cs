@@ -279,8 +279,8 @@ namespace Grea
                 view.Add("width",texture.width);view.Add("height",texture.height);}
             if (asset is Sprite sprite) {
                 if (!String.IsNullOrEmpty(entry.textureId)) view.Add("__sourceTexture",entry.textureId);
-                view.Add("getRect",V.HostFunction(0,(r,a)=>new Record{{"x",sprite.rect.x},{"y",sprite.rect.y},{"width",sprite.rect.width},{"height",sprite.rect.height}}));
-                view.Add("getOriginalSize",V.HostFunction(0,(r,a)=>new Record{{"width",entry.original?.Length==2?entry.original[0]:sprite.rect.width},{"height",entry.original?.Length==2?entry.original[1]:sprite.rect.height}}));
+                view.Add("getRect",V.HostFunction(0,(r,a)=>{var area=CreatorAssetIndex.SourceRect(sprite);return new Record{{"x",area.x},{"y",area.y},{"width",area.width},{"height",area.height}};}));
+                view.Add("getOriginalSize",V.HostFunction(0,(r,a)=>new Record{{"width",entry.original?.Length==2?entry.original[0]:CreatorAssetIndex.SourceRect(sprite).width},{"height",entry.original?.Length==2?entry.original[1]:CreatorAssetIndex.SourceRect(sprite).height}}));
             }
             if (storage=="scene" && !asset) view.Add("scene",new Record{{"__unityScene",entry.path}});
             if (storage=="scene" && asset is GameObject template) {

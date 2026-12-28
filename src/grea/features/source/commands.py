@@ -34,6 +34,14 @@ def declared_commands():
 
     from .fairygui import fairygui_commands
     yield from fairygui_commands()
+    from .unity_animation_export import unity_animation_commands
+    yield from unity_animation_commands()
+    from .unity_asset_export import unity_asset_commands
+    yield from unity_asset_commands()
+    from .tuanjie_normalize import tuanjie_commands
+    yield from tuanjie_commands()
+    from .laya_export import laya_commands
+    yield from laya_commands()
     from .assemble_package import command as assemble_command
     yield assemble_command()
     from .unity_minigame import commands as unity_minigame_commands

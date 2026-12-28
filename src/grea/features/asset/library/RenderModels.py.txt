@@ -1,0 +1,115 @@
+# Run by Blender: draws the .glb files of a job list. One line of JSON per file on standard output, marked with GREA.
+import json
+import math
+import sys
+
+import bpy
+from mathutils import Vector
+
+FAR = 10
+
+
+def points_of(meshes, frames):
+    """``{mesh object: points in all frames}``, of large meshes only some of the points."""
+    found = {item: [] for item in meshes}
+    for frame in frames:
+        bpy.context.scene.frame_set(frame)
+        graph = bpy.context.evaluated_depsgraph_get()
+        for item in meshes:
+            shape = item.evaluated_get(graph)
+            mesh = shape.to_mesh()
+            step = max(1, len(mesh.vertices) // 2000)
+            found[item] += [shape.matrix_world @ vertex.co for vertex in list(mesh.vertices)[::step]]
+            shape.to_mesh_clear()
+    return {item: points for item, points in found.items() if points}
+
+
+def box(points):
+    low, high = (Vector([pick(point[axis] for point in points) for axis in range(3)]) for pick in (min, max))
+    return (low + high) / 2, max((high - low).length, 1e-4)
+
+
+def together(points):
+    """The meshes that belong in one picture. Games hide a part by putting it a kilometre away; with it, nothing else would be visible."""
+    boxes = {item: box(held) for item, held in points.items()}
+    left = sorted(boxes, key=lambda item: boxes[item][0].length)
+    group = [left.pop(0)]
+    while True:
+        middle, size = box([point for item in group for point in points[item]])
+        near = [item for item in left if (boxes[item][0] - middle).length <= FAR * (size + boxes[item][1])]
+        if not near:
+            return group
+        group += near
+        left = [item for item in left if item not in near]
+
+
+def play(clip):
+    """Only the clip is heard; returns its last frame."""
+    last, found = 0, False
+    for item in (*bpy.data.objects, *bpy.data.shape_keys):
+        if item.animation_data:
+            item.animation_data.action = None
+            for track in item.animation_data.nla_tracks:
+                track.is_solo = False
+                track.mute = track.name != clip
+                if not track.mute:
+                    found = True
+                    last = max(last, *(strip.frame_end for strip in track.strips))
+    if clip and not found:
+        raise ValueError("it has no clip of this name")
+    return last
+
+
+def draw(job):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.gltf(filepath=job["file"])
+    scene = bpy.context.scene
+    # The importer adds a ball that stands for the bones.
+    meshes = [item for item in scene.objects if item.type == "MESH" and not item.name.startswith("Icosphere")]
+    for item in scene.objects:
+        item.hide_render = item not in meshes
+    last = play(job["clip"])
+    count = len(job["pictures"])
+    frames = [round(last * number / max(count, 1)) for number in range(count)] if job["clip"] else [0]
+    points = points_of(meshes, frames)
+    if not points:
+        raise ValueError("nothing in it can be drawn")
+    group = together(points)
+    for item in meshes:
+        item.hide_render = item not in group
+    seen = [point for item in group for point in points[item]]
+    middle, size = box(seen)
+    camera = bpy.data.objects.new("view", bpy.data.cameras.new("view"))
+    scene.collection.objects.link(camera)
+    scene.camera = camera
+    camera.data.type = "ORTHO"
+    camera.data.clip_start, camera.data.clip_end = size * 0.01, size * 10
+    scene.render.engine = "BLENDER_WORKBENCH"
+    scene.display.shading.light, scene.display.shading.color_type = "STUDIO", "TEXTURE"
+    scene.display.shading.show_backface_culling = False
+    scene.render.film_transparent = True
+    scene.render.image_settings.file_format, scene.render.image_settings.color_mode = "PNG", "RGBA"
+    scene.render.resolution_x = scene.render.resolution_y = job["size"]
+    for number, picture in enumerate(job["pictures"]):
+        turn = 0.45 if job["clip"] or not number % 2 else 0.45 + math.pi
+        towards = Vector((math.sin(turn), -math.cos(turn), 0.3)).normalized()
+        look = towards.to_track_quat("Z", "Y")
+        across, up = look @ Vector((1, 0, 0)), look @ Vector((0, 1, 0))
+        sides = [(min(reach), max(reach)) for reach in ([(point - middle).dot(axis) for point in seen] for axis in (across, up))]
+        camera.data.ortho_scale = max(max(high - low for low, high in sides), size * 1e-3) * 1.06
+        camera.location = middle + across * sum(sides[0]) / 2 + up * sum(sides[1]) / 2 + towards * size * 3
+        camera.rotation_euler = look.to_euler()
+        scene.frame_set(frames[number] if job["clip"] else 0)
+        scene.render.filepath = picture
+        bpy.ops.render.render(write_still=True)
+    return [item.name for item in points if item not in group]
+
+
+with open(sys.argv[sys.argv.index("--") + 1], encoding="utf-8") as stream:
+    jobs = json.load(stream)
+for job in jobs:
+    try:
+        away, reason = draw(job), None
+    except Exception as error:  # one broken model must not cost the others their pictures
+        away, reason = [], "%s: %s" % (type(error).__name__, str(error)[:300])
+    print("\nGREA " + json.dumps(dict(number=job["number"], reason=reason, farAway=away)), flush=True)

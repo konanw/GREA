@@ -32,8 +32,8 @@ def badge(size, color, edge):
     return image
 
 
-def packages():
-    """The bytes of both packages and the two atlas pictures."""
+def packages(package=package):
+    """Both packages, as ``package`` writes them, and the two atlas pictures."""
     atlas, shared = Image.new("RGBA", (256, 128)), Image.new("RGBA", (128, 64))
     panel = badge((48, 48), "#f0e0c0", "#a06030")
     atlas.paste(panel, (0, 0))
@@ -139,5 +139,23 @@ def write(folder):
     (home / "Shared.bin").write_bytes(parts)
     atlas.save(home / "Sample_atlas0.png")
     shared.save(home / "Shared_atlas0.png")
+    (folder / "game.json").write_text(json.dumps(dict(orientation="portrait")), encoding="utf-8", newline="\n")
+    return folder
+
+
+def write_early(folder):
+    """The same source as an early editor published it: zip files, and a text file beside each."""
+    from tests.recovery import fairygui_xml
+
+    def zipped(items, sprites, id, name, dependencies=()):
+        return fairygui_xml.package(items, sprites, id, name)
+
+    main, parts, atlas, shared = packages(zipped)
+    home = folder / "res/ui"
+    home.mkdir(parents=True)
+    for name, (raw, places), picture in (("Sample", main, atlas), ("Shared", parts, shared)):
+        (home / f"{name}.bytes").write_bytes(raw)
+        (home / f"{name}@sprites.txt").write_text(places, encoding="utf-8", newline="\n")
+        picture.save(home / f"{name}@atlas0.png")
     (folder / "game.json").write_text(json.dumps(dict(orientation="portrait")), encoding="utf-8", newline="\n")
     return folder

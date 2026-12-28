@@ -32,7 +32,7 @@ def included(name, *, bundle_runtime=False):
         return True
     return not (internal_source(name) or name.endswith('.gitignore') or
                 # The complete sample games are several megabytes of pictures; links to them point to the repository.
-                name.startswith(('.github/', 'scripts/', 'website/', 'examples/firefly-ferry/', 'examples/tide-toys/')) or
+                name.startswith(('.github/', 'scripts/', 'website/', 'examples/firefly-ferry/', 'examples/tide-toys/', 'examples/remake-design/')) or
                 name.startswith('tests/') and not name.startswith('tests/unity/'))
 
 

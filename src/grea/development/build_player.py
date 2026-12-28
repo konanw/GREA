@@ -16,7 +16,7 @@ from pathlib import Path
 from grea.kernel.errors import DevelopmentError, fail
 from grea.kernel.io import encoded, inside, load, new_output, read, safe, sha, write_json
 from grea.kernel.output_limits import BUILD_FILE_BYTES, digest_file
-from . import unity, viewport
+from . import qa_steps, unity, viewport
 from .context import inspect
 from grea.kernel.unity_version import require_project
 
@@ -200,7 +200,7 @@ def copy_project(project, output, editor, timeout=OPEN_SECONDS):
             if entry.name not in UNCOPIED_CACHE:
                 _clone(entry, copy / "Library" / entry.name)
     added, embedded = _packages(source, copy)
-    changed = dict(addedModules=added, embeddedPackages=embedded, monoInsteadOfIl2cpp=_mono(copy))
+    changed = dict(addedModules=added, embeddedPackages=embedded, monoInsteadOfIl2cpp=_mono(copy), stepRunner=qa_steps.install(copy))
     runtime = copy / viewport.FOLDER
     for path in sorted(runtime.glob("*.cs")) + sorted(runtime.glob("*.asmdef")):
         path.unlink()  # The copy always uses the runtime of this GREA version.
@@ -373,7 +373,8 @@ def smoke(manifest, expected, output, size="%dx%d" % viewport.DEFAULT, duration=
     log = output / "player.log"
     environment = {name: value for name, value in os.environ.items() if not name.startswith("GREA_")}
     environment.update({viewport.VARIABLE: f"{width}x{height}", "GREA_AUDIO_TRACE": str(output / "trace"),
-                        "GREA_AUDIO_TRACE_FRAMES": "1", "CFFIXED_USER_HOME": str(output / "home")})
+                        "GREA_AUDIO_TRACE_FRAMES": "1", "GREA_STEPS_OUTLINE": str(output / "outline.json"),
+                        "CFFIXED_USER_HOME": str(output / "home")})
     command = [str(executable), *DEFAULT_ARGS, "-logFile", str(log)]
     started = time.monotonic()
     with (output / "console.log").open("wb") as console:
@@ -409,7 +410,8 @@ def smoke(manifest, expected, output, size="%dx%d" % viewport.DEFAULT, duration=
                   stoppedByBudget=code is None, findings=findings, exceptions=len(exceptions),
                   sourceErrorSamples=[line[:500] for line in dict.fromkeys(source_errors)][:10],
                   exceptionSamples=[line[:500] for line in dict.fromkeys(exceptions)][:10],
-                  missingScripts=len(missing), pictures=len(frames), screen=screen, log=str(log),
+                  missingScripts=len(missing), pictures=len(frames), screen=screen, log=str(log), home=str(output / "home"),
+                  outline=str(output / "outline.json") if (output / "outline.json").is_file() else None,
                   limits=["Startup only. No input was sent, and neither gameplay nor the picture was judged."])
     write_json(output / "player-smoke.json", result)
     return dict(result, report=str(output / "player-smoke.json"))

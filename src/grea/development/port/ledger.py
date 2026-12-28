@@ -6,11 +6,15 @@ looked at. The user is asked once per version: finished systems are delivered to
 list of events that only ``mark`` and ``version`` append to; stages are worked out from it and never stored.
 """
 
+from contextlib import contextmanager
 from datetime import datetime, timezone
+from pathlib import Path
+import tempfile
 
 from grea.contracts.port import COMPARISON, EVENTS, STATE, VERSION_EVENTS
+from grea.host.files import atomic_write, file_lock
 from grea.kernel.errors import fail
-from grea.kernel.io import load, read, safe, sha, write_json
+from grea.kernel.io import encoded, load, read, safe, sha
 from .check import ownership, system_problems
 from .plan import MEGABYTE, Plan
 
@@ -30,6 +34,19 @@ def events(plan):
     if value.get("contract") != STATE or not all(row.get("event") in (*EVENTS, *VERSION_EVENTS) for row in value.get("events", [])):
         fail("PORT_STATE", str(path), "Not a state file of this version")
     return value["events"]
+
+
+@contextmanager
+def _turn(plan):
+    """One at a time from reading the list to writing it, or an event of somebody else gets lost. The lock lies outside of the project."""
+    guard = Path(tempfile.gettempdir()) / f"grea-port-{sha(str(state_path(plan).resolve()).encode())[:16]}.lock"
+    guard.touch()
+    with file_lock(guard):
+        yield
+
+
+def _add(plan, rows, entry):
+    atomic_write(state_path(plan), encoded(dict(contract=STATE, events=[*rows, entry])))
 
 
 def standing(plan, name, rows):
@@ -133,8 +150,14 @@ def _compared(plan, name, now, evidence):
     return kept
 
 
-def mark(plan_path, name, event, *, evidence=(), note=None, by=None, hours=None):
+def mark(plan_path, name, event, **details):
+    """Add one event of a system when it may come next."""
     plan = Plan(plan_path)
+    with _turn(plan):
+        return _mark(plan, name, event, **details)
+
+
+def _mark(plan, name, event, *, evidence=(), note=None, by=None, hours=None):
     plan.system(name)
     rows = events(plan)
     now = _all(plan, rows)
@@ -167,7 +190,7 @@ def mark(plan_path, name, event, *, evidence=(), note=None, by=None, hours=None)
             fail("PORT_SWITCH", name, "The plan needs switchFile, so that the original can be chosen again")
     entry = dict(at=datetime.now(timezone.utc).isoformat(timespec="seconds"), system=name, event=event, codeSha256=plan.digest(name),
                  **{key: value for key, value in (("note", note), ("by", by), ("hours", hours), ("evidence", kept)) if value})
-    write_json(state_path(plan), dict(contract=STATE, events=[*rows, entry]))
+    _add(plan, rows, entry)
     look = sum(one["picturesToLookAt"] for one in kept)
     return dict(status="ok", system=name, event=event, **({"picturesToLookAt": look} if look else {}), report=str(state_path(plan)), **standing(plan, name, [*rows, entry]))
 
@@ -204,9 +227,14 @@ def _versions(plan, rows, now):
     return result
 
 
-def version(plan_path, name, event, *, build=None, note=None, by=None, systems=()):
+def version(plan_path, name, event, **details):
     """Hand a version to the user, or record the answer."""
     plan = Plan(plan_path)
+    with _turn(plan):
+        return _version(plan, name, event, **details)
+
+
+def _version(plan, name, event, *, build=None, note=None, by=None, systems=()):
     if name not in plan.versions:
         fail("PORT_VERSION", str(name), "Not in the plan. Known: " + (", ".join(plan.versions) or "none"))
     rows = events(plan)
@@ -234,7 +262,7 @@ def version(plan_path, name, event, *, build=None, note=None, by=None, systems=(
         fail("PORT_SYSTEM", name, "Only rejected takes --system")
     entry = dict(at=datetime.now(timezone.utc).isoformat(timespec="seconds"), version=name, event=event, note=note,
                  **{key: value for key, value in (("build", build), ("by", by), ("systems", list(dict.fromkeys(systems)))) if value})
-    write_json(state_path(plan), dict(contract=STATE, events=[*rows, entry]))
+    _add(plan, rows, entry)
     rows = [*rows, entry]
     return dict(status="ok", version=name, event=event, report=str(state_path(plan)), **_versions(plan, rows, _all(plan, rows))[name])
 

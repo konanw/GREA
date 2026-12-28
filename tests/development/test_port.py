@@ -1,4 +1,5 @@
 """Writing a game again system by system: inventory, checks, runs of both clients, their comparison and the order of steps."""
+from concurrent.futures import ThreadPoolExecutor
 import json
 import shutil
 import threading
@@ -366,6 +367,21 @@ def test_other_systems_wait_for_the_pilots(game):
 def test_what_a_pilot_needs_may_start_with_it(game):
     change(game, lambda plan: plan["systems"]["mail"].update(dependsOn=["shop"]))
     assert ledger.mark(game / "port/port.json", "shop", "started")["stage"] == "writing"
+
+
+def test_marks_at_the_same_time_all_stay(game):
+    plan, turns = game / "port/port.json", 12
+    ledger.mark(plan, "mail", "started")
+    start = threading.Barrier(turns)
+
+    def rework(turn):
+        start.wait()
+        ledger.mark(plan, "mail", "rework", note=f"try {turn}")
+
+    with ThreadPoolExecutor(turns) as pool:
+        list(pool.map(rework, range(turns)))
+    rows = json.loads((game / "port/port.state.json").read_text(encoding="utf-8"))["events"]
+    assert sorted(row["note"] for row in rows[1:]) == sorted(f"try {turn}" for turn in range(turns))
 
 
 def test_no_step_can_be_skipped(game):

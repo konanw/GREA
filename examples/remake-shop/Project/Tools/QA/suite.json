@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "contract": "grea-qa-progression-suite/1",
+  "profiles": {"local": "."},
+  "runner": {
+    "app": "/Player.app",
+    "save": {"file": "Library/Application Support/org.grea.samples.remakeshop/player/save.v1", "format": "grea-save"},
+    "player": {"scenarioEnv": "GREA_STEPS_SCENARIO"},
+    "env": {"GREA_STEPS_CAPTURE_DIR": "{run}/captures", "GREA_STEPS_RESULT": "{run}/steps.json"}
+  },
+  "cases": [
+    {"id": "untouched", "profile": "local", "seed": "fresh", "scenario": "untouched.json"},
+    {"id": "ask-only", "profile": "local", "seed": "fresh", "scenario": "ask-only.json"},
+    {"id": "buy", "profile": "local", "seed": "fresh", "scenario": "buy.json",
+     "ledger": [{"path": "points", "equals": 34}, {"path": "coins", "equals": 100}],
+     "cold": {"scenario": "restart.json", "ledgerUnchanged": true}}
+  ]
+}

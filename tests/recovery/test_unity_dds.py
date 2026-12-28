@@ -40,7 +40,7 @@ class UnityDdsTests(unittest.TestCase):
         self.assertEqual(rgba, bytes((255, 0, 0, 255)) * 16)
         self.assertEqual(descriptor, dict(format="DDS", fourcc="DXT5", width=4,
                                           height=4, payloadBytes=16,
-                                          decoder="Pillow12.2.0"))
+                                          decoder="Pillow13.0.0"))
 
     def test_astc_wrong_decoder_version_has_dependency_version_diagnostic(self):
         from grea.recovery.sources.unity_worker import decode_cached_texture
@@ -78,7 +78,7 @@ class UnityDdsTests(unittest.TestCase):
 
     def test_pillow_dependency_is_pinned_and_reported(self):
         with patch("grea.recovery.sources.unity_dds.version", return_value="12.1.0"):
-            with self.assertRaisesRegex(DdsDependencyError, "Pillow==12.2.0"):
+            with self.assertRaisesRegex(DdsDependencyError, "Pillow==13.0.0"):
                 decode_dds_dxt5(dds(), 4, 4)
         with patch("grea.recovery.sources.unity_dds.version", side_effect=__import__(
                 "importlib.metadata").metadata.PackageNotFoundError("Pillow")):

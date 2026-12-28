@@ -302,6 +302,7 @@
   "targets/CreatorSubtreeCamera.cs",
   "targets/CreatorSystem.cs",
   "targets/CreatorSystemInput.cs",
+  "targets/CreatorText.cs",
   "targets/CreatorTextLayout.cs",
   "targets/CreatorVectorMath.cs",
   "targets/CreatorViewport.js",

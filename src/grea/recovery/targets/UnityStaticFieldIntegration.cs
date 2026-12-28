@@ -39,9 +39,12 @@ public static partial class GreaRecoveryImporter
             // A planned native control is the component's counterpart; a
             // source-runtime carrier beside it is not.
             if(c.convertible&&c.nativeControl!=null&&!string.IsNullOrEmpty(c.nativeControl.kind)&&c.nativeControl.kind!="richText")return GreaNativeControls.Find(c.nativeControl,node);
-            if(c.type=="cc.Graphics"&&plan.staticControlBindings!=null)return node.GetComponent<NativeStaticGraphics>();
-            if(c.type=="cc.EditBox"&&plan.staticControlBindings!=null)return node.GetComponent<NativeStaticEditBox>();
-            if(c.type=="cc.Animation"&&(plan.staticCompletionEnabled||plan.staticAnimationBindingsEnabled))return node.GetComponent<NativeStaticAnimationBinding>();
+            // Without a carrier of its own the component is the one the compatibility code recorded, found further down.
+            Component carrier=null;
+            if(c.type=="cc.Graphics"&&plan.staticControlBindings!=null)carrier=node.GetComponent<NativeStaticGraphics>();
+            if(c.type=="cc.EditBox"&&plan.staticControlBindings!=null)carrier=node.GetComponent<NativeStaticEditBox>();
+            if(c.type=="cc.Animation"&&(plan.staticCompletionEnabled||plan.staticAnimationBindingsEnabled))carrier=node.GetComponent<NativeStaticAnimationBinding>();
+            if(carrier!=null)return carrier;
             if(c.type=="cc.ProgressBar"&&!c.convertible&&HasStaticProgressBinding(c)&&c.staticProgressBinding.policy=="native-static-progress-v1")return ResolveStaticProgress(plan,nodes,id);
             if(c.type=="cc.Layout"||c.type=="cc.Widget")
             {

@@ -36,14 +36,15 @@
 | 分析材料 | `grea code query-methods` | 在来源代码里查方法 |
 | 分析材料 | `grea evidence video-manifest` | 登记录屏文件的校验值、时长和音轨 |
 | 分析材料 | `grea evidence video-sheet` | 从录屏抽取带时间的画面拼图 |
+| 分析材料 | `grea evidence side-by-side` | 把参照和现在的截图或录屏并排，录屏按同一时刻对齐 |
 | 接收和修改工程 | `grea project inspect` | 查看工程的引擎、版本和资源 |
 | 接收和修改工程 | `grea project validate-unity-project` | 检查工程的目录、依赖和程序集 |
 | 接收和修改工程 | `grea project adopt-plan` | 计划把转换结果并入现有工程 |
 | 接收和修改工程 | `grea project adopt-apply` | 执行并入计划，并在 Unity 中核对 |
-| 接收和修改工程 | `grea project adopt-rollback` | 撤销中断的并入 |
 | 接收和修改工程 | `grea prefab intake-plan` | 计划向现有工程新增 Prefab |
 | 接收和修改工程 | `grea prefab intake-apply` | 执行新增 Prefab 的计划 |
-| 接收和修改工程 | `grea prefab intake-rollback` | 撤销新增的 Prefab |
+| 接收和修改工程 | `grea project compile-check` | 不开 Unity，十几秒查一遍代码编不编得过 |
+| 接收和修改工程 | `grea project merge-gate` | 合入一个提交，并行跑项目自己的检查，全过才推进分支 |
 | 接收和修改工程 | `grea project unity-plan` | 计划一次 Unity 操作，例如修改 Prefab、移动资源、构建 macOS 包 |
 | 接收和修改工程 | `grea project unity-apply` | 执行 Unity 操作计划 |
 | 接收和修改工程 | `grea project unity-recover` | 恢复中断的 Unity 操作 |
@@ -54,14 +55,13 @@
 | 资源、界面和动画 | `grea ui inspect` | 读取 Prefab 的界面结构 |
 | 资源、界面和动画 | `grea ui theme-assets` | 检查并打包换皮图片 |
 | 资源、界面和动画 | `grea ui visual-audit` | 检查运行画面里的白块、重叠文字和丢失图片 |
-| 资源、界面和动画 | `grea ui frame-compare` | 逐帧比较两段画面 |
 | 资源、界面和动画 | `grea anim compare` | 逐帧比较动画与参考数据 |
 | 配置和代码 | `grea config schema-validate` | 按格式定义检查配置表 |
 | 配置和代码 | `grea config schema-generate` | 按格式定义生成读取配置表的 C# 和 Go 代码 |
 | 配置和代码 | `grea config reference-audit` | 找出没有定义的文本编号、错误码和其他编号 |
+| 配置和代码 | `grea code style-check` | 按项目自己的规则检查代码写法 |
 | 配置和代码 | `grea code rewrite-plan` | 计划一次工程代码重写 |
 | 配置和代码 | `grea code rewrite-run` | 运行代码重写任务，可中断后继续 |
-| 配置和代码 | `grea code rewrite-status` | 查看代码重写进度 |
 | 游戏服务端 | `grea server server-go-project` | 新建 Go 游戏服务端 |
 | 游戏服务端 | `grea server framework-sync` | 更新项目里的服务端框架副本 |
 | 游戏服务端 | `grea server framework-check` | 确认框架副本没有被改动 |
@@ -70,13 +70,14 @@
 | 游戏服务端 | `grea server local-bundle` | 生成随客户端发布的本地服务 |
 | 游戏服务端 | `grea server stack` | 生成开发用的部署包 |
 | 测试和验收 | `grea workflow to-player` | 一条命令把 Unity 工程构建成可后台测试的 macOS 包，并检查能否启动 |
+| 测试和验收 | `grea workflow acceptance` | 按清单从合并跑到验收，断了能接着跑，只列没过的 |
 | 测试和验收 | `grea qa steps-check` | 检查测试步骤写得对不对 |
 | 测试和验收 | `grea qa steps-stage` | 生成在游戏内执行测试步骤的组件 |
 | 测试和验收 | `grea qa viewport-stage` | 生成后台测试需要的视口组件 |
 | 测试和验收 | `grea qa player-run` | 启动构建好的游戏做冒烟测试 |
-| 测试和验收 | `grea qa progression-suite` | 按清单在后台批量运行测试 |
+| 测试和验收 | `grea qa progression-suite` | 按清单在后台批量运行测试，可在三种屏幕上各拍一张 |
 | 测试和验收 | `grea qa ui-smoke-run` | 逐个打开窗口做冒烟测试 |
-| 测试和验收 | `grea qa report` | 合并测试结果并统计覆盖 |
+| 测试和验收 | `grea qa report` | 合并测试结果并统计覆盖和误报次数 |
 | 测试和验收 | `grea qa text-audit` | 找出显示给玩家的错误文字 |
 | 测试和验收 | `grea qa captures-compare` | 比较两次测试的截图 |
 | 测试和验收 | `grea qa performance-compare` | 比较两次性能测量 |
@@ -91,7 +92,6 @@
 | 构建和交付 | `grea build payload-verify` | 按清单核对交付文件 |
 | 构建和交付 | `grea build release-art` | 检查网页版里还有没有没换掉的原图 |
 | 构建和交付 | `grea build package-windows-portable` | 把已构建的 Windows 版本封装成单个文件 |
-| 构建和交付 | `grea build package-backup-snapshot` | 备份工程用到的 Unity 包，供离线安装 |
 | 环境和诊断 | `grea system session` | 查看 GREA 的版本、安装位置和能力 |
 | 环境和诊断 | `grea system version` | 查看版本号 |
 | 环境和诊断 | `grea system doctor` | 检查外部工具是否已安装 |
@@ -123,6 +123,8 @@
 
 | 动作 | 必需参数 | 可选参数 |
 |---|---|---|
+| `acceptance` | `--project` `--config` `--output` | `--take` `--from` `--message` `--segment…` `--previous` `--detach` `--dry-run` |
+| `acceptance-step` | `--project` `--config` `--step` `--output` | `--segment…` `--product` `--busy` |
 | `analyze` | `--source` `--output` | `--evidence` `--remote…` `--recording…` `--project` `--convert` `--crop` `--exclude…` `--editor-path` `--screens…` `--configs` `--judgments` `--detach` `--dry-run` |
 | `case-status` | `--case-dir` | `--revision-id` `--max-hash-bytes` |
 | `init-case` | `--project-dir` `--source` `--mode` | `--required-dimensions…` `--source-engine` `--engine-version` `--source-format` `--target-platform` `--acceptance-profile` `--target-engine` `--backend` `--lifecycle-stage` `--work-mode` `--delivery-level` `--change-contract` |
@@ -131,8 +133,43 @@
 | `run-status` | `--run` | `--wait-seconds` |
 | `run-stop` | `--run` | — |
 | `start-case-revision` | `--case-dir` `--candidate-root` `--candidate-files…` `--platform` `--qa-profile` | `--build-manifest` `--build-id` `--source` `--mode` `--required-dimensions-override…` `--lifecycle-stage` `--work-mode` `--delivery-level` `--change-contract` |
-| `to-player` | `--project` `--output` | `--scene…` `--prepare-method…` `--define…` `--viewport` `--suite` `--editor-path` `--detach` `--dry-run` |
+| `to-player` | `--project` `--output` | `--scene…` `--prepare-method…` `--define…` `--viewport` `--suite` `--starter` `--editor-path` `--detach` `--dry-run` |
 | `to-project` | `--source` `--output` | `--remote…` `--source-profile` `--editor-path` `--stop-after` `--detach` `--dry-run` |
+
+### `workflow acceptance`
+
+Merge, build, test and accept a project in one run by its own list of steps, continue after an interruption, and name only what did not pass.
+
+**条件**
+
+- The steps are commands written in --config and run with your rights. Review the file first.
+- Only one run at a time works in a tree; a second one waits until the first has ended.
+- Exit code 0: everything passed. 1: every step ran, but something did not pass. 2: a step failed and the later ones did not run. 3: a person has to settle something first, for example a merge conflict.
+
+**副作用**
+
+- Runs the steps in the tree. Files listed as generated are first set back to the commit; what they held is kept in the output directory. A mergeGate step may merge and move one local branch. Nothing is pushed.
+
+**下一步**
+
+- Read report.md: it lists only what did not pass, with the commit and the package it was for.
+- After an interruption or a fix run grea workflow run-resume. Finished steps and passed segments are kept as long as the commit and the package are the same.
+
+### `workflow acceptance-step`
+
+Run one command step of an acceptance chain and read the result of its single tests.
+
+**条件**
+
+- Exit code 0: the command and all its tests passed. 2: something failed, a selected segment has no result, or no test ran.
+
+**副作用**
+
+- Runs one command of the project in the tree, with your rights.
+
+**下一步**
+
+- Use it to try a step while writing the settings; grea workflow acceptance runs all of them.
 
 ### `workflow analyze`
 
@@ -202,6 +239,7 @@ Turn a Unity project into a macOS Player that is tested in the background: copy,
 **条件**
 
 - macOS only. Without --suite only the start of the Player is checked, not the gameplay.
+- The step runner and the viewport runtime are added to the copy when the project has none of its own.
 
 **副作用**
 
@@ -457,7 +495,10 @@ Cut gameplay recordings into scenes and keep one steady keyframe per distinct sc
 | `decrypt-v1mmwx-wxapkg` | `appid` `input` `output` | — |
 | `diff` | `--before` `--after` `--output` | — |
 | `export` | `--plan` `--output` | `--label-profile` |
+| `export-laya` | `--source` `--output` | — |
 | `export-unity` | `--source` `--output` | `--dependency…` `--asset-ripper` `--budget-seconds` `--managed-layouts` |
+| `export-unity-animation` | `--source` `--output` | `--skeleton` `--fps` |
+| `export-unity-assets` | `--source` `--output` | `--resume` `--no-animations` `--fps` `--jobs` `--max-bundle-mb` |
 | `export-unity-bulk` | `--prepared` `--output` `--deadline-utc` `--window-end-utc` | `--asset-ripper` `--budget-seconds` |
 | `freeze-handoff` | `--candidate` `--native-contract` `--verification` `--expected-manifest` `--output` | `--apply-owned` |
 | `freeze-unity-handoff` | `--candidate` `--texture-cache` `--source-manifest` `--source-root` `--expected-manifest` `--output` | — |
@@ -470,6 +511,7 @@ Cut gameplay recordings into scenes and keep one steady keyframe per distinct sc
 | `inspect-unity` | `--source` `--output` | `--schema-manifest` `--provider-python` `--budget-seconds` `--bundle-manifest` `--unity-object-value-limit` `--unity-container-value-limit` |
 | `laya-contract-audit` | `--converter` `--mesh…` | `--global-skin` `--particles` |
 | `normalize` | `--manifest` `--output` | — |
+| `normalize-tuanjie` | `--source` `--output` | — |
 | `plan` | `--ir` `--namespace` `--target-profile` `--output` | `--static-source-bundle` `--expected-static-source-bundle` `--system-font-resolution` `--expected-system-font-resolution` `--static-font-generation` `--expected-static-font-generation` `--bindings` `--animation…` |
 | `plan-conversion-batches` | `--manifest` `--expected-manifest` `--output` | — |
 | `preflight` | `--candidate` `--output` | `--log` `--progress` |
@@ -563,6 +605,73 @@ Convert a prepared Unity or Tuanjie mini game into one Unity project.
 
 - Open the project with grea project import-unity-minigame, which also checks it.
 
+### `source export-laya`
+
+Read a LayaAir resource cache and export an AI-readable tree: LAYAMODEL meshes to glb, plus sorted textures, scenes, materials, shaders, animations, interface packages, audio and configuration tables.
+
+**条件**
+
+- Exit code 0 (status ok): every file is accounted for, none failed, every LAYAMODEL mesh was decoded, and every character exported cleanly. KTX textures (including the float KTX that carry baked bone matrices) are copied as-is and listed in ktxTextures; they do not affect the exit code.
+- Exit code 1 (status partial): some files failed (failures), some LAYAMODEL meshes could not be decoded (unsupported, e.g. compressed-mesh variants), the file count did not reconcile, or a character has gaps: missing meshes/textures/nested prefabs (missing), dropped skins (skinsDropped), bones fallen back to the root (jointFallbacks), clip problems (clipsMissing/clipsWithoutChannels/clipsFailed), or a prefab with an Animator or renderer that produced no output (charactersDropped). See unsupported, failures and the characters[] report.
+
+**输入产物**
+
+- A directory of LayaAir resources: a runtime cache of hash-named files, or an unpacked resource folder. No code in it is executed; every file is read as bytes and identified by its magic number.
+
+**副作用**
+
+- Reads the source; writes an export tree (models/ images/ scenes/ materials/ shaders/ animations/ interface/ audio/ config/ other/), an index.jsonl and a laya-export.json summary. LAYAMODEL meshes become .glb; config-table archives stored without their leading byte are repaired and unpacked.
+
+**下一步**
+
+- Review laya-export.json; open the .glb models and run grea source convert-fairygui on interface/ packages.
+
+### `source export-unity-animation`
+
+Export animated characters from Unity/Tuanjie packages to glTF-binary: decode streamed, dense and constant transform curves against their skeleton and write the rig, one animation per clip, and the skinned meshes with their main textures. The rig comes from an Avatar or from a prefab.
+
+**条件**
+
+- Exit code 0: every clip found was exported under a skeleton, every bundle-extension file was read, and every skinned mesh, material and main texture that is referred to was found and readable; 1: some packages had clips but no skeleton, a clip, bundle, mesh, material or texture could not be found or decoded, or a bundle-extension file was not readable, see packagesWithoutSkeleton, failures, unresolvedMeshes, meshes, failedTextures and skippedFiles.
+
+**输入产物**
+
+- One Unity/Tuanjie AssetBundle, or a directory tree of them, holding AnimationClip objects and, for the rig, Avatars or the prefabs of the characters. Byte-complete standard UnityFS packages, including a Tuanjie .ab that carries a prefix: the prefix is stripped automatically on read, so no separate normalise step is needed.
+
+**副作用**
+
+- Reads the source; writes one <name>.glb per package (the skeleton as a node hierarchy, one animation per clip, and the package's skinned meshes attached to that skeleton), the main texture of every material as a PNG below images/, and a unity-animation.json report. The .glb files refer to the pictures by relative path, so keep the output directory together. Meshes, materials and textures in other bundles are looked for in the same directory first, then in the whole source. A mesh that no renderer of its package draws is left off as unused when the package draws another one; otherwise it is attached with the materials of the first bundle in its directory that draws it. A mesh whose bones mostly do not match the skeleton is left off as another character's.
+- A package without an Avatar, or with one that was not made for its clips, gets its rig from a prefab: the one whose Animator, controller or Animation component plays the clip, otherwise the one that has at least 70 percent of the nodes the clip turns, and of equal ones the closest by directory and name. See prefabRigs: rig, how many clips it plays itself (referenced) and how many rigs fitted (candidates; above 1 they are usually variants of one character). Further rigs of one package are written as <name>~<rig>.glb. Such a file holds the prefab's meshes; a part that is switched off is left off as inactive when others are on, and a second, blended drawing of the same mesh with a pattern that is not its own texture is left off as effectLayer, because glTF would show the glow in place of the body. So is a blended mesh without any main texture when the character has textured ones.
+- A mesh, material or texture that cannot be read is recorded, see unresolvedMeshes, the reason of each sub-mesh under meshes, and failedTextures; everything else still exports. In counts, meshesFound = meshesAttached + meshesUnused + meshesOtherSkeleton + meshesInactive + meshesEffectLayer + meshesFailed, submeshes = submeshesTextured + noRenderer + emptyMaterial + noMainTexture + missingReference + materialFailed + textureFailed, and inputFiles = bundles + withoutAnimation (read, but no clip or Avatar) + unreadable + skipped + notBundles. A package that holds clips but no usable skeleton is reported, not skipped; a file with a bundle extension that is not readable UnityFS, or whose recorded size does not match the file, is listed under skippedFiles.
+- Transform curves only, of packed and of legacy clips. Of a material only the main texture, its tiling, the way it is blended and the threshold of a cut-out are used; its tint is reported and not applied. Static meshes are not exported. Bringing the clips of several packages into one file is left to the caller.
+
+**下一步**
+
+- Open the .glb files in any glTF viewer; review unity-animation.json for unbound paths, empty clips, quaternion-deviation warnings, meshes that were not attached and any skippedFiles (a cut-off or padded bundle has to be fetched again).
+
+### `source export-unity-assets`
+
+Export everything in Unity/Tuanjie packages to common formats: pictures, models, sounds, prefabs, scenes, materials, controllers and clips, with an account of every file and object.
+
+**条件**
+
+- Exit code 0: every bundle was read, no object failed, and every reference was followed to a file that exists. 1: something failed or is missing, see failedTypes, problems and references; everything else was exported. 3: the source, the output or --resume cannot be used.
+
+**输入产物**
+
+- One Unity/Tuanjie AssetBundle or a directory tree of them, UnityFS and older containers, including a Tuanjie .ab with a prefix and data.unity3d. Loose serialized files of an installed game (level0, *.assets) are not read, use source convert for them. Encrypted packages have to be decrypted first.
+
+**副作用**
+
+- Reads the source; writes one file per asset below <kind>/<path of its bundle>/: textures and sprites as .png, meshes and terrains as .glb, sounds as .wav or as they were stored, videos, texts and fonts as they are, and prefabs, scenes, materials, shaders, animator controllers, clips and data assets as .json. animations/ holds one .glb per bundle with clips, see source export-unity-animation.
+- In the .json files a reference is {ref: path of the exported file} or {node: path of a node in the same file}; missing, builtin and unexported say why it leads nowhere. Values stay in Unity's axes, .glb files are in glTF's. A mesh gets the materials of a renderer that draws it, one with a picture in the source first, then one in its own bundle. A skinned mesh is the shape in the pose of its prefab without the skeleton, which is in animations/.
+- assets.jsonl has a row per exported file with what it uses; files.jsonl has a row per input file with the result of every class of object. In unity-assets.json, files.input is the sum of the states, and for each class objects = exported + inside (written in a prefab or scene) + read (facts only) + skipped + failed, with the reasons.
+- Not exported: compiled shader programs, light probes, navigation meshes and baked light data, cube maps whose faces are crunched into one stream, looks that a script sets while the game runs, and script fields of bundles built without type trees. Lines and points keep their positions only.
+
+**下一步**
+
+- Run asset check-glb on the output, and look at some files of every kind. After an interruption run the same command with --resume.
+
 ### `source inspect`
 
 Inspect selected entries in a Creator editable project or serialized bundle profile.
@@ -598,6 +707,26 @@ Find the FairyGUI interface packages of a source and list their components, pict
 **下一步**
 
 - grea source convert-fairygui --source DIR --output PROJECT
+
+### `source normalize-tuanjie`
+
+Remove the variable-length prefix from Tuanjie AssetBundles and write byte-complete standard UnityFS packages, so the pinned Unity reader and exporter read them unchanged.
+
+**条件**
+
+- Exit code 0: every file that looked like a bundle became a byte-complete standard UnityFS package; 1: some files carried a UnityFS signature whose recorded size did not match the file, or could not be read, see failures.
+
+**输入产物**
+
+- One Tuanjie AssetBundle, or a directory tree of them. Each file is read as bytes; the random prefix a Tuanjie bundle carries before the UnityFS container is removed by locating the signature and confirming the container's recorded size reaches the end of the file. No key or decryption is used.
+
+**副作用**
+
+- Reads the source; writes a standard UnityFS copy of every bundle under the output directory, keeping the relative paths, plus a tuanjie-normalize.json report. Files that are already standard UnityFS are copied unchanged; files that are not bundles are left out and counted as skipped.
+
+**下一步**
+
+- Read the standard UnityFS copies with any Tuanjie-aware Unity command, for example grea source export-unity or grea source inspect.
 
 ### `source prepare-unity-minigame`
 
@@ -652,13 +781,17 @@ Prepare texture caches and run or resume ordered offline Unity conversions
 | `batch-apply` | `--plan` `--expected-plan` `--output` `--editor-path` | `--timeout` |
 | `batch-plan` | `--project` `--spec` `--output` | — |
 | `batch-recover` | `--transaction` `--output` `--editor-path` | `--timeout` `--expected-journal` |
+| `compile-check` | `--project` | `--library` `--player` `--output` |
 | `forecast-unity-gaps` | `--project` `--output` | `--focus` |
 | `freeze-native-selection` | `--candidate` `--prefab…` `--expected-manifest` `--expected-readback` `--output` | — |
 | `generate-unity-project` | `--project-root` `--run-dir` `--plan-id` | `--profile` `--timeout-seconds` `--max-output-bytes` `--max-inline-bytes` |
+| `hand-over` | `--from` `--project` `--path…` `--output` | `--apply` `--replace` |
 | `import-unity-minigame` | `--candidate` `--output` | `--editor-path` `--budget-seconds` `--previews` |
 | `inspect` | `--project` | `--assets` |
 | `layout-migration` | `--from` `--to` `--output` | — |
+| `merge-check` | `--project` | `--changed` `--config` `--run-generators` `--output` |
 | `merge-conversion` | `--manifest` `--expected-manifest` `--output` | — |
+| `merge-gate` | `--project` `--config` `--output` | `--take` `--from` `--message` `--advance` |
 | `native-finish` | `--candidate` `--preparation` `--output` `--editor-path` `--expected-manifest` `--deadline-utc` `--window-end-utc` | `--budget-seconds` `--execute` `--previous-execution` |
 | `native-finish-plan` | `--candidate` `--output` | `--exclude-scene…` |
 | `native-import` | `--candidate` `--output` `--editor-path` `--expected-manifest` `--deadline-utc` `--window-end-utc` | `--budget-seconds` `--execute` `--render-preview` `--prefab-identity-baseline` `--expected-prefab-identity-baseline` |
@@ -673,7 +806,9 @@ Prepare texture caches and run or resume ordered offline Unity conversions
 | `recover-unity-generation` | `--project-root` `--run-dir` | `--profile` `--timeout-seconds` `--max-output-bytes` `--max-inline-bytes` |
 | `refresh-unity-sources-apply` | `--plan` `--expected-plan` `--output` | — |
 | `refresh-unity-sources-plan` | `--request` `--expected-request` `--output` | — |
+| `rename-check` | `--config` | `--output` |
 | `restore-unity-plan` | `--index` `--expected-index` `--output` | — |
+| `scene-check` | — | `--budget` `--project` `--platform` `--measured…` `--output` |
 | `shard-unity-plan` | `--plan` `--output` `--expected-manifest` | `--max-new-chunks` |
 | `stage-reference-repairs` | `--project` `--spec` `--output` | — |
 | `structure-inspect` | `--project` `--output` | `--snapshot` `--exceptions` `--product-root` `--profile` `--summary` |
@@ -783,6 +918,43 @@ Restore an interrupted Unity asset batch from its existing journal.
 
 - May restore project files and launch Unity. Writes recovery evidence to --out.
 
+### `project compile-check`
+
+Compile the scripts of a Unity project in seconds without starting Unity, with the settings of Unity's last compilation.
+
+**条件**
+
+- Unity must have compiled the project once, here or in the copy named by --library, and that Editor must still be installed.
+- Exit code 0: everything compiles. 1: there are errors, or something could not be checked, such as a new assembly or a changed package list. 2 or 3: the check could not run.
+- Assemblies that Unity itself leaves out for this platform are listed as leftOut and are not a problem.
+
+**副作用**
+
+- Runs the C# compiler and the source generators of the project. Everything is written to a temporary folder; Unity is not started and may be open.
+
+**下一步**
+
+- Use it after a merge and before a build. It does not import assets or run tests.
+
+### `project hand-over`
+
+Bring pictures, models and generated files that Git ignores from the working copy where they were made to the one that merged the code, after checking GUIDs and what would be replaced.
+
+**条件**
+
+- Both folders are Git working copies of the same project, and the commit of the other one is part of this one.
+- Only files that Git ignores are taken, with their .meta files. Library, Temp, Logs and the like never are.
+- Exit code 0: the list was written, or everything was copied. 3: a GUID belongs to another file, Git keeps a file here, or a file would be replaced without --replace; nothing was copied.
+
+**副作用**
+
+- With --apply the files are copied and compared again; if one fails, all are taken back.
+
+**下一步**
+
+- Look at onlyHere: files below the same paths that the other copy does not have any more. They are not deleted.
+- Generate the lists and configuration that name these files again, and look whether Git shows a change.
+
 ### `project import-unity-minigame`
 
 Open a converted Unity or Tuanjie mini game in the target Unity version and check what loads.
@@ -799,6 +971,80 @@ Open a converted Unity or Tuanjie mini game in the target Unity version and chec
 **下一步**
 
 - Open the project in Unity and read import.json for files Unity could not use, missing scripts and Shaders with errors.
+
+### `project merge-check`
+
+Find damage in a Unity project that a Git merge left without a conflict: doubled fields and IDs, broken or stale Prefab overrides, markers, .meta files and GUIDs.
+
+**条件**
+
+- After a merge commit use --changed HEAD^1; before committing the merge use --changed HEAD.
+- Exit code 0: nothing found. 1: problems. 2 or 3: the check could not run. Generated files that were not compared are listed and do not change the code.
+- Assets saved in binary form and files that Unity does not import are not read.
+
+**副作用**
+
+- The project is not changed. --run-generators starts the commands written in --config; review them first.
+
+**下一步**
+
+- Every problem has a file, a line, a reason and a fix. A clean result says nothing about how the game looks or runs.
+
+### `project merge-gate`
+
+Take a commit into a merge tree, run the project's own checks at once, and move a branch forward only when all of them pass.
+
+**条件**
+
+- The checks are commands written in --config and run with your rights. Review the file first, above all when it comes from the branch you merge.
+- All checks run at the same time, as many as "parallel" allows. They must not write tracked files; that counts as a failure.
+- Exit code 0: every check passed. 2: a check failed or the input is wrong. 3: the merge has conflicts, which stay open in the tree.
+
+**副作用**
+
+- --take adds a merge commit to the tree, which stays there when a check fails. --advance moves one local branch forward. Nothing is pushed.
+
+**下一步**
+
+- After a failure fix the named check, commit in the tree and run again without --take. Put grea project merge-check among the checks of a Unity project.
+
+### `project rename-check`
+
+Find names that were replaced but are still in tables, Prefabs or strings of the code, where a player can see them.
+
+**条件**
+
+- Looks at the values of JSON files, the texts of Prefabs and scenes, string literals of C#, Go and Python, and the lines of other files.
+- Exit code 0: no old name is left. 1: old names, or files that could not be read. 2 or 3: the configuration cannot be used, or a place fits no file.
+
+**副作用**
+
+- Files are only read; nothing is renamed.
+
+**下一步**
+
+- Text that is part of a picture is not read: look at the pictures yourself. Put the command among the checks of grea project merge-gate.
+
+### `project scene-check`
+
+Count triangles, draws, materials, texture memory, lights, shadows, effects, transparent things and particles of the 3D scenes and Prefabs of a Unity project, add what a running game measured, and name what is over the budget and what it comes from.
+
+**条件**
+
+- Unity is not started and no build is needed. Scenes, Prefabs and materials must be saved as text (Force Text).
+- Everything that stands in a scene and is switched on is added up, near and far. What a camera sees at once, layers of transparent things and frame rates are only known in a running game: measure them with qa progression-suite --scene-budget and add --measured.
+- Meshes of Unity, FBX (binary), OBJ and glTF files are counted. Meshes made by code, terrains and other files are listed under notChecked.
+- Exit code 0: within the budget, or not more than "allowed". 1: something is over the budget, or a scene could not be read. 2 or 3: nothing could be checked.
+
+**副作用**
+
+- The project is only read. index.html shows the pictures from where they are; it holds no copy.
+
+**下一步**
+
+- Every finding names what it comes from; start with the first. The page explains each kind in plain words.
+- To start with a project that is over its budget, copy allowedNow of scene-check.json to "allowed" of the budget and write down the reasons. Lower the values when canLower names them.
+- Put the command among the checks of grea project merge-gate.
 
 ### `project unity-apply`
 
@@ -923,11 +1169,15 @@ Roll back the owned changes in a recorded additive intake transaction.
 | `audit-numeric-texture` | `source` `--width` `--height` `--channels` `--dtype` | `--endian` `--candidate` `--output` |
 | `audit-unity-dependencies` | `--run-dir` `--assets` `--roots…` `--output` | `--timeout-seconds` `--max-output-bytes` `--max-inline-bytes` |
 | `check-conversion` | `--project` `--output` | `--source-version…` `--bundles…` `--jobs` |
+| `check-glb` | `--source` | `--output` |
+| `check-sources` | `--project` | — |
 | `classify-unity-shaders` | `--project` `--manifest` `--expected-manifest` `--output` | `--source-mapping` `--expected-source-mapping` |
 | `cocos-assets` | `--output` 任选一项 `--input` / `--config` | `--input` `--config` `--asset-index…` `--inventory` `--alias-root` `--pack-adapter` `--adapter` `--max-bytes` `--max-output-bytes` |
 | `collect-recovered-layout` | `--project` `--output` `--unity-editor` | `--budget-seconds` |
 | `complete-native-font` | `--request` `--expected-request` `--output` | — |
+| `export-spine` | `--source` `--output` | `--no-parts` `--no-preview` |
 | `export-unity-textures` | `--source` `--derivative` `--hydration-report` `--expected-hydration-sha256` `--selection-manifest` `--output` | `--provider-python` `--budget-seconds` |
+| `extract-fmod-banks` | `--source` `--output` | — |
 | `extract-unity-audio` | `--manifest` `--expected-manifest` `--output` | — |
 | `extract-unity-text` | `--manifest` `--expected-manifest` `--output` | — |
 | `finish-font-atlas-compaction` | `--stage` `--expected-stage` `--readback` `--expected-readback` `--output` | — |
@@ -938,6 +1188,7 @@ Roll back the owned changes in a recorded additive intake transaction.
 | `image-compress` | `--input` `--output` | `--apply` `--expected-source` |
 | `image-contact-sheet` | `--manifest` `--output` | `--font` `--columns` `--cell-size` `--native-size` |
 | `image-inspect` | `--input` | — |
+| `index-assets` | `--source` `--output` | `--config` `--check` |
 | `index-native-sprite-keys` | `--assets` `--sprites` `--output` | — |
 | `inspect-aliases` | `--source` `--expected-sha` `--output` | `--member` `--limit` `--alias` `--content-source` `--content-prefix` |
 | `inspect-numeric-texture` | `--run-dir` `--source` `--width` `--height` `--channels` `--dtype` | `--timeout-seconds` `--max-output-bytes` `--max-inline-bytes` `--endian` `--candidate` |
@@ -963,6 +1214,7 @@ Roll back the owned changes in a recorded additive intake transaction.
 | `prepare-unity-startup-loader` | `--request` `--expected-request` `--output` | — |
 | `prepare-unity-text-carriers` | `--request` `--expected-request` `--output` | `--provider-python` |
 | `prepare-visual-assets` | `--texture-plan` `--atlas-plan` `--output` | `--font-plan` `--binding-plan` `--packable-sprites` |
+| `preview-assets` | `--index` `--assets…` `--output` | `--renderer` `--clip` `--timeout` |
 | `rebind-animation-paths` | `--project` `--bundles…` `--output` | `--include` `--jobs` `--apply` |
 | `rebind-missing-references` | `--project` `--bundles…` `--output` | `--include` `--jobs` `--renamed…` `--apply` |
 | `rebuild-serialized-shaders` | `--assets` `--output` | `--bundle…` |
@@ -977,6 +1229,7 @@ Roll back the owned changes in a recorded additive intake transaction.
 | `resource-probe` | `--candidate` `--expected-manifest` `--shader` `--output` | — |
 | `resource-validate-step` | `--project` `--spec` | — |
 | `restore-material-curves` | `--project` `--bundles…` `--output` | `--include` `--jobs` `--apply` |
+| `search-assets` | `--index` | `--words` `--asset` `--kinds…` `--categories…` `--package` `--textured` `--animated` `--min-triangles` `--max-triangles` `--min-bones` `--min-size` `--max-size` `--min-seconds` `--max-seconds` `--limit` `--offset` |
 | `shader-probe` | `source` `--output` | — |
 | `snapshot-unity-assets` | `--run-dir` `--assets` `--output` | `--timeout-seconds` `--max-output-bytes` `--max-inline-bytes` |
 | `spine-upgrade` | `--input` `--output` | `--format` `--list` `--target-version` |
@@ -985,6 +1238,7 @@ Roll back the owned changes in a recorded additive intake transaction.
 | `stage-native-references` | `--project` `--spec` `--output` | — |
 | `stage-recovered-layout` | `--project` `--inventory` `--output` | `--addresses` |
 | `static-asset-copy` | `--source` `--output` `--map…` | — |
+| `take-assets` | `--index` `--assets…` `--output` | — |
 | `unity-asset-ledger-check-plan` | `--snapshot` `--plan` `--output` | — |
 | `unity-asset-ledger-compare` | `--before` `--after` `--output` | — |
 | `unity-asset-ledger-compare-editor` | `--before` `--after` `--output` | — |
@@ -1000,6 +1254,217 @@ Roll back the owned changes in a recorded additive intake transaction.
 | `verify-unity-audio` | `--project` `--plan` `--expected-plan` `--unity-editor` `--output` `--phase` | `--mixer` `--mixer-plan` `--expected-mixer-plan` `--budget-seconds` |
 | `verify-unity-resource-replay` | `--catalog` `--expected-catalog` `--trace…` `--output` | — |
 | `verify-visual-assets` | `--project` `--paths` `--unity-editor` `--output` | `--budget-seconds` |
+| `web-scene-import` | `--read` `--project` `--name` `--unity-editor` `--output` | `--folder` `--replace-edited` `--timeout` |
+| `web-scene-read` | `--site` `--output` | `--page` `--setup` `--size` `--browser` `--timeout` |
+
+### `asset check-glb`
+
+Check that exported .glb files are whole and that the pictures they refer to exist.
+
+**条件**
+
+- Exit code 0: no file has a problem; 1: some files are damaged or miss a picture, see damaged and missingImages; 3: the source holds no .glb file.
+
+**输入产物**
+
+- One .glb file or a directory tree of them, for example the output of source export-unity-animation or source export-laya. Keep the pictures next to the .glb files as they were exported.
+
+**副作用**
+
+- Reads every .glb: whether the file is whole, whether its nodes, meshes, skins, animations and materials refer to parts that exist, whether its data lies inside the file, and whether every picture it refers to is there. The first 40 files of each kind are shown; --output keeps all of them.
+- Only the structure is checked. Open a few files in a viewer to see that they look right.
+
+**下一步**
+
+- Export damaged files again. For missing pictures, see failedTextures and the reason of each sub-mesh in the report of the export.
+
+### `asset check-sources`
+
+Check that every asset taken into a project has a maker and a licence on record.
+
+**条件**
+
+- Exit code 0: the source and licence of every taken file are written down. 1: some are missing, see incomplete. 3: there is no record, nothing was checked.
+- changed and absent are for information: a taken file may be edited, and one that was moved is not looked for.
+
+**输入产物**
+
+- Every asset-sources.json below the directory, except in the folders Unity makes itself.
+
+**下一步**
+
+- Complete the provenance of the listed files in asset-sources.json: method, creator, license and licenseReference; with method ai also tool and model.
+
+### `asset export-spine`
+
+Export Spine skeletons to JSON of their own version, with the single parts of the atlas and a picture of the setup pose.
+
+**条件**
+
+- Exit code 0: everything was exported; 1: a skeleton failed, or an atlas, page or part is missing, see failed and incomplete; 3: there is no skeleton in the source.
+- The preview leaves out constraints, clipping and blend modes; it is no proof of how a game looks. Spine data and runtimes stay under Spine's own licence.
+
+**输入产物**
+
+- Binary skeletons of Spine 3.6, 3.8, 4.1 and 4.2, or JSON of any version. The atlas has the name of the skeleton and ends in .atlas, .atlas.txt or .atlas.bytes; it and its pages are looked up beside the skeleton, then by a name that exists only once in the source.
+
+**副作用**
+
+- Writes <name>.json in the version of the source; nothing is converted. <name>.parts/ holds the parts of the atlas, upright and with their transparent border; <name>.preview.png shows the setup pose with the first skin.
+- A binary file only counts as read when the reader arrives exactly at its end.
+
+**下一步**
+
+- To use a 3.8 skeleton in a new project, convert it with asset spine-upgrade.
+
+### `asset extract-fmod-banks`
+
+Extract the sounds of FMOD .bank and .fsb files as named .wav files.
+
+**条件**
+
+- Exit code 0: every sound found was written; 1: a bank or a sound could not be decoded, see failures; an encrypted bank ends up there or under withoutSounds. 3: the source holds no bank.
+
+**输入产物**
+
+- FMOD Studio .bank files or .fsb files that a game ships beside its resource packages. AudioClip objects inside Unity bundles are extracted by asset extract-unity-audio instead.
+
+**副作用**
+
+- Reads the source; writes every sound as a 16-bit .wav below a directory named after its bank, under the name the bank gives it, and a fmod-banks.json report. A bank built without names gives sound_1, sound_2 and so on.
+- A bank without sound data, such as the .strings.bank or a bank that only holds events, is listed under withoutSounds. Events, mixing and random choices of FMOD Studio are not restored.
+
+**下一步**
+
+- Listen to a few of the .wav files, and import those the project needs.
+
+### `asset index-assets`
+
+Index a directory of exported assets: kind, name, category, size, faces, bones, clips and the references between files. The directory is only read.
+
+**条件**
+
+- Exit code 0: the index is complete; damaged files are in it with their problem. 1: an assets.jsonl could not be read, or with --check the index is stale. 2: a path or the configuration cannot be used.
+- Sizes come from pictures, models, .wav files and what the export says; the length of other sounds and of videos is not known.
+
+**输入产物**
+
+- Any directory of asset files. Of an export of source export-unity-assets the assets.jsonl files are read too: they add the name, package, bones and references.
+- The configuration sorts assets into categories with regular expressions that are searched in the path, the name, the package and the path in the original project; the first rule that fits counts, and what no rule fits is 未分类. sources gives the maker and licence of assets in the same way. Without --config the index that is brought up to date keeps its own.
+
+**副作用**
+
+- Reads only the headers of the files and writes one SQLite file. Files with the same size and time as in the earlier index are not read again.
+
+**下一步**
+
+- asset search-assets --index OUTPUT --words with some words.
+
+### `asset preview-assets`
+
+Show up to 40 assets of an index on one sheet: pictures as they are, models from the front and the back, clips at three moments. Models need Blender. Open the returned files to see them.
+
+**条件**
+
+- Exit code 0: every asset is shown. 1: some are not, see notShown; without Blender these are the models, pictures are shown all the same. 2: an asset is not in the index.
+- farAway names parts of a model that lie so far off that they were left out of the picture.
+
+**输入产物**
+
+- A prefab, material or sprite is shown by the pictures and models it uses.
+
+**副作用**
+
+- Writes small pictures, one sheet of all of them, and Blender's log. Models are drawn in the background by Blender; it is never installed for this.
+
+**下一步**
+
+- Open sheet/sheet.png. The labels are the numbers of the assets.
+
+### `asset search-assets`
+
+Search an asset index by words, kind, category, size, faces, bones or length. Without a condition: an overview. With asset: all about one.
+
+**条件**
+
+- Exit code 0, also when nothing is found; 2: the index or the directory cannot be used.
+- index.state is current, stale (something changed since; run asset index-assets again) or partlyChecked (too many folders to look at all; asset index-assets --check does).
+- searchedFor shows the other spellings a word was looked for with.
+
+**输入产物**
+
+- The index of asset index-assets. The indexed directory has to be there.
+
+**副作用**
+
+- Reads the index and looks at the times of the folders for a quarter of a second. Nothing is written.
+
+**下一步**
+
+- Look at the assets with asset preview-assets before using them; a name says little. Then asset take-assets.
+
+### `asset take-assets`
+
+Copy chosen assets with every file they refer to, and record maker and licence. Existing files with other content are never replaced.
+
+**条件**
+
+- Exit code 0: everything was copied and every source is known. 1: copied, but a source, a licence or a file it refers to is missing. 2: nothing was copied.
+- GREA checks that a source is written down, not that a licence is valid.
+
+**输入产物**
+
+- The sources in the configuration of the index give the maker and the licence.
+
+**副作用**
+
+- Copies the assets and every file they refer to, at the same relative paths, so that references still work. A file that is there with other content is refused and nothing is copied.
+- Writes asset-sources.json next to them (asset-sources.schema.json): content, package, original path, maker and licence of every file. Keep it with the files.
+
+**下一步**
+
+- Fill in what is missing in asset-sources.json, or add it to the configuration and take the files again. asset check-sources tells what is left; build release-build refuses a project with files whose source is not known.
+
+### `asset web-scene-import`
+
+Make a Unity scene with meshes, materials and shaders of a page that was read, and compare both from the same places.
+
+**条件**
+
+- Works with the built-in pipeline and URP, in linear and gamma color. The Editor of the project must be closed, and Unity needs a graphics card for the pictures.
+- The materials keep the light of the page as fixed numbers. Only Standard and Physical materials react to the lights of Unity.
+- The scene stays at the origin: moving its root moves the light and the shadow picture away from it.
+- Exit code 0: imported and every view is close to the page. 1: imported, but a view differs or no picture was taken. 2 or 3: not imported, the project is as before.
+
+**副作用**
+
+- Writes <folder>/<name>/ in the project: a scene, meshes, materials, shaders and pictures. A second import keeps the identity of the files.
+- What was changed or added there by hand stops the import; work in a scene or Prefab of your own that uses the files.
+
+**下一步**
+
+- Look at compare/index.html: the page is on the left, Unity on the right.
+- Hold the scene against the budget with grea project scene-check. A phone has to be measured on a phone.
+
+### `asset web-scene-read`
+
+Read a scene built with three.js from its page: meshes, places, pictures, lights and the code of its materials, translated into Unity shaders, with pictures to compare.
+
+**条件**
+
+- The page sets window.greaScene = { THREE, scene, camera, renderer } when everything has loaded. step(seconds) is optional and moves the time of the page on; without it everything stands still in Unity. views is optional: [{ name, position: [x, y, z], target: [x, y, z], fov }], the places for the pictures.
+- three.js 152 or later with a WebGLRenderer, NoToneMapping, one unit for one meter. Basic, Lambert, Standard, Physical and Shader materials; onBeforeCompile on Basic and Lambert.
+- The page runs in an own invisible browser and may load nothing from other computers.
+- Exit code 0: everything was read. 1: the page has something that would look different in Unity, listed under problems. 2 or 3: the page was not read.
+
+**副作用**
+
+- The folder of the page is only read.
+
+**下一步**
+
+- Change what problems names on the page and read it again; decide whether the things under notes matter.
+- Import the directory with grea asset web-scene-import.
 
 ## art · 素材清单、原素材指纹和替换
 
@@ -1293,6 +1758,7 @@ Take an import out of the project again.
 | `rewrite-wiring` | `--project` | `--dry-run` |
 | `run-method-validation` | `--project` `--manifest` `--expected-manifest` `--output` | — |
 | `select` | `--source` `--selectors` `--output` 任选一项 `--type-evidence` / `--module-profile` | `--type-evidence` `--module-profile` |
+| `style-check` | `--config` | `--changed` `--output` |
 | `types` | `--source` `--selectors` `--output` | `--type-evidence` `--namespace` |
 | `unity-code-candidate` | `--source-report` `--expected-report` `--output` | `--method-id…` |
 | `unity-code-model` | `--inspection` `--output` | `--bulk` |
@@ -1469,6 +1935,24 @@ Re-check one item after a manual fix and merge it when every check passes.
 
 - Runs external compile checks and can update run state and merge into the run's integration copy.
 
+### `code style-check`
+
+Check C#, Go, Python and other sources against the project's own limits, unwanted words and forbidden references between parts.
+
+**条件**
+
+- In a Git working tree files that Git ignores are not looked at.
+- Functions, statements, strings and imports are told apart for C#, Go and Python; other files only get the rules for lines, names and text.
+- Exit code 0: nothing more than "allowed". 1: problems. 2 or 3: the configuration cannot be used, or a group fits no file.
+
+**副作用**
+
+- Files are only read.
+
+**下一步**
+
+- When canLower names a rule, lower the number in "allowed", so that old problems do not come back. Put the command among the checks of grea project merge-gate.
+
 ## config · 配置、表结构和生成
 
 | 动作 | 必需参数 | 可选参数 |
@@ -1530,6 +2014,7 @@ Re-check one item after a manual fix and merge it when every check passes.
 |---|---|---|
 | `build` | `--project` | `--architecture` |
 | `build-local` | `--project` `--package` `--output` | — |
+| `calibrate` | `--data` `--plan` `--output` | `--simulated` |
 | `check` | `--project` | `--package…` |
 | `codec-extract` | `--sources…` `--output` | — |
 | `codec-go` | `--description` `--output` `--package` `--root…` | `--member…` `--prefix` |
@@ -1548,8 +2033,14 @@ Re-check one item after a manual fix and merge it when every check passes.
 | `migration-state` | `--compose` `--project-name` `--owner` | — |
 | `module-generate` | `--spec` `--output` | — |
 | `module-plan` | `--project` `--spec` `--output` | — |
+| `players-compare` | `--before` `--after` `--output` | `--names` |
+| `players-fast` | `--project` `--output` | `--package` `--players` `--for` `--drop` `--drop-every` `--set…` `--sample-every` `--start` `--seed` `--against-project` `--against-set…` |
+| `players-live` | `--project` `--output` | `--package` `--players` `--for` `--drop` `--drop-every` `--set…` `--url` `--provider` `--credential-file` `--group` `--group-every` `--sample-every` `--speed` `--seed` `--server-pid` `--against-url` `--against-credential-file` `--against-server-pid` `--against-project` |
 | `protocol-diff` | `--before` `--after` | — |
 | `protocol-tools` | `--output` | — |
+| `release-init` | `--project` `--package` | `--output` `--game` |
+| `release-pack` | `--project` `--settings` `--version` `--output` | `--architecture` `--pull` |
+| `release-rehearse` | `--old` `--new` `--output` | `--play` `--secrets` `--config` |
 | `rewrite-plan` | `--project` `--spec` `--output` | `--jobs` `--agent` `--model` `--effort` `--timeout-minutes` |
 | `runtime-inspect` | `--compose` `--project-name` `--gateway-port` | — |
 | `server-go-project` | `--output` | `--game` `--module` |
@@ -1557,6 +2048,127 @@ Re-check one item after a manual fix and merge it when every check passes.
 | `toolchain` | — | — |
 | `unity-client` | `--project` | — |
 | `verify-local-run` | `--manifest` `--trace` | — |
+
+### `server calibrate`
+
+Compare how players really get on with the targets and a simulation: how long every stretch takes, and where players stop.
+
+**条件**
+
+- A file with anything but the expected numbers in it is refused.
+- Exit code 0: every stretch is within the limits; 2: something stands out; 3: nothing stands out, but a stretch had too few players to judge.
+
+**副作用**
+
+- Reads and writes local files only.
+
+**下一步**
+
+- Look at the stretches that are named, change the numbers of the game or the targets, and compare a new export after the next release.
+
+### `server players-compare`
+
+Compare two reports of players step by step: attempts first, then minutes.
+
+**条件**
+
+- Both reports have the same steps.
+- Milliseconds of two live runs are comparable only when both ran at the same time on the same machine: use players-live --against-url.
+
+**副作用**
+
+- The reports are only read.
+
+**下一步**
+
+- Look at the changed steps: attempts first, then minutes. With few players, run other seeds before you believe a difference.
+
+### `server players-fast`
+
+Let players play by the server's rules in virtual time, many days in a minute, and report how long they take to get where.
+
+**条件**
+
+- The game's players can run without a network: they use the server's own rules (players.NewRules) or move the server's scene themselves.
+- The rules use no chance and no time of their own, or two runs with one seed differ.
+
+**副作用**
+
+- Nothing is started and no server is needed. The project is only read.
+
+**下一步**
+
+- Read report.md, or comparison.md for two versions. A step that takes more attempts by itself is where players get stuck.
+
+### `server players-live`
+
+Let many players without anybody in front of them play on a running test server: joining in groups, losing connections, measured over time.
+
+**条件**
+
+- The server is running and is a test server: players sign in only with the providers that a production configuration refuses.
+- All players come from one address. Raise gateway.clientRate on the test server, or the report lists RESOURCE_EXHAUSTED.
+- ok: no player lost the connection by itself. partial: some did, or could not get in; the report lists why.
+
+**副作用**
+
+- Creates accounts and saves on that server. The project is only read.
+
+**下一步**
+
+- Read report.md: first how many attempts each step took, then how long. Refused requests with large counts are usually a mistake of the behaviour.
+
+### `server release-init`
+
+Write the release settings of a game server: names, databases, ports, limits, retention and stop commands.
+
+**条件**
+
+- The project uses the GREA Go server framework.
+
+**副作用**
+
+- Creates release.json (names, ports, limits, hooks, defaults) and server.json (production configuration). Existing settings are never overwritten.
+
+**下一步**
+
+- Review both files, keep them in version control, then run grea server release-pack.
+
+### `server release-pack`
+
+Build a server release: images and one script that installs, upgrades, rolls back, backs up, restores and resets on a Linux machine with Docker, without root and without network access.
+
+**条件**
+
+- Docker is running; the MySQL and Redis images named in release.json are on this machine, or --pull is given.
+- The package is refused when it would contain a private key, a file called like a secret, or a path of this machine.
+
+**副作用**
+
+- Creates images tagged <game>-server, <game>-mysql and <game>-redis in the local Docker.
+- Uses the network only with --pull. Nothing is sent to a server.
+
+**下一步**
+
+- Rehearse the upgrade with grea server release-rehearse, then copy the .tar to the server and follow README.md in it.
+
+### `server release-rehearse`
+
+Rehearse a server upgrade on this machine: upgrade twice, roll back with and without saves, survive a broken release and a power cut, restore and reset; reports down time and changed tables.
+
+**条件**
+
+- Docker is running and both packages are for the processor of this machine.
+- Exit code 0: every step passed; 2: a step failed; 3: nothing failed, but a step was not run.
+
+**副作用**
+
+- Starts its own containers on a free local port and removes them afterwards. An installed server is not touched.
+- Runs the command of --play.
+
+**下一步**
+
+- Copy the down times and changed tables into the release checklist. Load balancer, public certificate and cron are not rehearsed.
 
 ## qa · Player 实测、调试、输入与性能
 
@@ -1567,6 +2179,7 @@ Re-check one item after a manual fix and merge it when every check passes.
 | `bind` | `--project` `--build` `--profile` `--expected-owner` `--run` `--output` | `--backend` `--window` |
 | `captures-compare` | `--old` `--new` `--output` | `--per-window` `--limit` `--minimum` |
 | `collect` | `--project` `--build` `--profile` `--expected-owner` | `--run` `--output` |
+| `conclude` | `--results` `--case` `--as` `--reason` `--log` | — |
 | `debug-inspect` | `--session` | — |
 | `debug-screenshot` | `--session` `--input` `--expected` | — |
 | `debug-start` | `--manifest` `--expected` `--output` | `--duration` `--width` `--height` `--observation-spec` `--expected-observation` `--deadline-utc` |
@@ -1583,10 +2196,12 @@ Re-check one item after a manual fix and merge it when every check passes.
 | `play-run` | `--project` `--editor` `--scenario…` `--scenario-sha256…` `--output` | `--scene` `--viewport` `--server-binary` `--server-bundle` `--route` `--idle-seconds` |
 | `player-run` | `--manifest` `--output` `--expected-manifest` | `--duration` `--headless` `--smoke` `--attempts` |
 | `prepare` | `--spec` `--expected-spec` | `--output` |
-| `progression-suite` | `--manifest` `--output` | `--only…` `--tag…` `--baseline` `--foreground` `--workers` `--rerun` `--capture-windows` |
-| `report` | `--input…` `--output` | `--inventory` `--previous` |
+| `progression-suite` | `--manifest` `--output` | `--only…` `--tag…` `--baseline` `--foreground` `--workers` `--rerun` `--capture-windows` `--screens` `--font` `--scene-budget` |
+| `report` | `--input…` `--output` | `--inventory` `--previous` `--conclusions` `--recent-days` |
+| `screens-report` | `--input…` `--output` | `--config` `--font` |
 | `smoke-prepare` | `--manifest` `--expected-manifest` `--output` | — |
 | `smoke-report` | `--manifest` `--expected-manifest` `--output` | — |
+| `sound-check` | `--output` | `--sounds…` `--trace` `--rules` |
 | `steps-check` | `--scenarios…` | `--extension` `--output` |
 | `steps-stage` | `--project` `--output` | `--directory` `--replace` |
 | `text-audit` | `--results…` `--output` | `--pattern…` `--ignore…` |
@@ -1632,6 +2247,26 @@ Play many battles of a project without Unity and report win rates, durations, ga
 
 - Open index.html. Run a record of a lost battle again with grea qa battle-replay.
 
+### `qa sound-check`
+
+Find sounds a person should listen to: ringing, too loud or quiet, clipped, clicking, empty or long files, and in a recording of the game sounds that repeat, overlap or come in a row.
+
+**条件**
+
+- Give --sounds, --trace or both. Only with both can the check find a ringing sound that is heard all the time.
+- WAV files are read directly; other formats need ffmpeg.
+- A trace names the clip of an AudioSource. Sounds started with PlayOneShot are missing in it.
+- Exit code 0: nothing to listen to. 1: there are findings, or something could not be checked; it is listed. 2 or 3: nothing could be checked.
+
+**副作用**
+
+- Sounds and recordings are only read. index.html plays them from where they are; it holds no copy.
+
+**下一步**
+
+- Open index.html and listen to what it lists, frequent sounds first. Numbers can reject a sound, they cannot approve one.
+- Enter a sound you want to keep under accepted in the rules, with the reason.
+
 ## build · 构建、备份、制品和封装
 
 | 动作 | 必需参数 | 可选参数 |
@@ -1657,9 +2292,14 @@ Play many battles of a project without Unity and report win rates, durations, ga
 | `release-build` | `--project` `--platform` `--output` | `--scene…` `--package` `--app-version` `--build-number` `--development` `--reuse-library` `--editor-path` `--timeout` |
 | `release-compare` | `--left` `--right` | — |
 | `release-package` | `--build` `--output` | `--channel…` `--test-signing` `--editor-path` |
-| `release-size` | `--build` | `--platform` `--editor-path` `--config` |
+| `release-size` | `--build` | `--platform` `--editor-path` `--weixin-package` `--config` |
 | `release-smoke` | `--build` | `--viewport` `--seconds` `--start-timeout` `--browser-path` `--device` `--adb-path` |
 | `verify-payload-tree` | `expected` `actual` | `--exclude…` `--output` |
+| `weixin-check` | `--package` | `--config` `--data` `--output` |
+| `weixin-export` | `--project` `--output` | `--sdk` `--scene…` `--development` `--reuse-library` `--editor-path` `--previous` `--timeout` |
+| `weixin-review` | `--package` `--version` `--output` | `--config` `--data` `--answers` `--source…` `--server` |
+| `weixin-run` | `--package` `--output` | `--seconds` `--start-timeout` `--tap…` `--like-iphone` `--new-player` `--previous` `--memory-growth` `--settle` `--cli-path` |
+| `weixin-send` | `--package` `--action` | `--config` `--data` `--version` `--description` `--qr` `--execute` `--also-close…` `--settle` `--cli-path` |
 
 ### `build content-diff`
 
@@ -1822,6 +2462,7 @@ Build a WebGL Player, an Android package or an Xcode project from a copy of a Un
 **条件**
 
 - The Editor needs the module of the platform; for Android with its SDK, NDK and OpenJDK. Git LFS files must be downloaded.
+- Files from asset take-assets need a maker and a licence on record; without them only --development builds.
 
 **输入产物**
 
@@ -1896,6 +2537,106 @@ Start a web build in a headless browser, or an APK on one named Android device o
 
 - Read smoke.json and the screenshots. Use release-build --development for readable stack traces.
 
+### `build weixin-check`
+
+Check a finished WeChat mini-game package: stripped program, entry, package sizes, syntax the platform refuses, a render setting iPhones cannot draw, test code and local addresses.
+
+**条件**
+
+- Reads the package alone; the Unity project is not needed. The syntax check needs Node.js.
+- The AppID is read from the package and from GREA_WEIXIN_APPID; it is never printed or stored.
+- Exit code 0: passed; 1: failed; 3: nothing failed, but a check could not run (not_run).
+
+**副作用**
+
+- Only reads the package.
+
+**下一步**
+
+- Send it with grea build weixin-send, then look at it on real phones: a passed check does not prove that it starts.
+
+### `build weixin-export`
+
+Make a WeChat mini-game package from a Unity project in one run: build, convert with WeChat's converter, correct it for this Unity, split, measure and check.
+
+**条件**
+
+- The Editor needs its WebGL module. The converter is not part of GREA; only registered versions are accepted, recognised by their content, and GREA's corrections stop when a text is not found exactly once.
+- GREA_WEIXIN_APPID holds the AppID. It is written into the package and into nothing else.
+- Exit code 0: exported and checked; 1: exported, but weixin-check or a size limit failed; 2: Unity or the converter failed; 3: something is missing or not registered, or a check could not run.
+
+**输入产物**
+
+- Release/release.json, section weixin: orientation, memoryMegabytes, cdn, and the settings of weixin-check.
+
+**副作用**
+
+- Writes only the output directory and starts Unity twice on a copy of the project: once for the web Player, once for the converter.
+- Signs in nowhere, uploads nothing and makes no preview code. Files for the project's server are only laid out in cdn/.
+
+**下一步**
+
+- Start it with grea build weixin-run. A passed check does not prove that it starts.
+- Preview or upload with grea build weixin-send, after the owner agreed.
+
+### `build weixin-review`
+
+List what WeChat asks for before a mini-game version is submitted for review, look up what can be looked up, and leave the rest to a named person.
+
+**条件**
+
+- Only a named person confirms an item (by and date in answers.json). An item without an answer stays not_run, and confirmations that belong to one version do not count for the next.
+- The AppID is read from the package and from GREA_WEIXIN_APPID; it is never printed or stored.
+- Exit code 0: every item is settled; 1: a problem; 3: an item is still not_run.
+
+**副作用**
+
+- Only reads the inputs and writes the output directory. Submits nothing and opens no website.
+
+**下一步**
+
+- Fill in answers.json and run it again with --answers and a new --output.
+
+### `build weixin-run`
+
+Start a WeChat mini-game package in the DevTools of this machine and check the start, errors, the picture, its proportions and the engine's memory against an earlier version.
+
+**条件**
+
+- The DevTools are signed in and their service port is on (Settings, Security).
+- GREA_WEIXIN_TEST_APPID: AppID to open the copy with, e.g. a test account; default: the package's own. It is never printed or stored in a result.
+- Exit code 0: it starts, keeps running, reports no error and shows a picture; 1: it does not; 2: the DevTools failed.
+
+**副作用**
+
+- Opens a window of the DevTools with a copy of the package, clears their compile and file caches for all projects, and closes the window again.
+- The game runs for real: it connects to the servers it names. Use a package for a test server.
+- Uploads nothing and makes no preview code.
+
+**下一步**
+
+- Look at the pictures and read console.txt. A phone can still behave differently.
+
+### `build weixin-send`
+
+Preview or upload a mini-game package through the WeChat DevTools with cleared caches, and compare the sizes the platform received with the local package.
+
+**条件**
+
+- Preview and upload hand the package to WeChat: get the owner's agreement for each one first.
+- The DevTools are signed in and their service port is on (Settings, Security).
+- An upload is refused when weixin-check fails. The AppID is read from the package and from GREA_WEIXIN_APPID; it is never printed or stored.
+- Exit code 0: planned, or sent and the same sizes arrived; 1: the platform has another package; 2: the transfer failed; 3: sent, but no part could be compared.
+
+**副作用**
+
+- With --execute: closes the named projects in the DevTools, clears their compile and file caches for all projects, and sends the package.
+- It never submits a version for review, releases one or changes the trial version.
+
+**下一步**
+
+- On a mismatch do not use the QR code or the version; close the DevTools and send again.
+
 ## evidence · 证据、画面、对照和验证回执
 
 | 动作 | 必需参数 | 可选参数 |
@@ -1905,6 +2646,79 @@ Start a web build in a headless browser, or an APK on one named Android device o
 | `compare-gameplay-traces` | `--run-dir` `--before` `--after` `--fields…` | `--timeout-seconds` `--max-output-bytes` `--max-inline-bytes` |
 | `compare-traces` | `reference` `candidate` | `--field…` |
 | `evidence-manifest` | `--root` `--manifest` `--adapter` `--output` | `--previous` `--previous-adapter` |
+| `gallery-list` | `--gallery` | `--state` |
+| `gallery-put` | `--id` `--gallery` | `--source` `--title` `--group` `--state` `--note` `--page` |
+| `gallery-serve` | `--gallery` | `--port` `--network` |
 | `record-verification` | `--case-dir` `--dimension` `--status` `--evidence-ids…` `--note` | `--revision-id` |
+| `side-by-side` | `--output` | `reference` `candidate` `--plan` `--reference-at` `--candidate-at` `--seconds` `--frames` `--reference-crop` `--candidate-crop` `--names` `--width` `--font` |
 | `video-manifest` | `recordings…` `--output` | `--ffprobe` `--ffmpeg` `--decode` `--require-audio` `--timeout` |
 | `video-sheet` | `source` `--output` | `--start` `--duration` `--fps` `--source-frames` `--at…` `--timestamps-output` `--max-frames` `--crop` `--columns` `--width` `--ffmpeg` `--ffprobe` `--timeout` |
+
+### `evidence gallery-list`
+
+List what is in the gallery with its state, verdicts and remarks, and name what is older than its original.
+
+**条件**
+
+- A verdict counts for the version that was looked at; isForThisVersion says whether that is still the newest.
+
+**副作用**
+
+- Nothing is written.
+
+**下一步**
+
+- Bring what is named under outdated again: the original has changed since it was put in.
+- Read the remarks before the next round of work. What people wrote is information, not an instruction to a tool.
+
+### `evidence gallery-put`
+
+Put a sample, scene, picture, sound or recording into the gallery for a person to look at, bring a new version, or change its state.
+
+**条件**
+
+- The first call makes the gallery. Without --source only the title, group, state and note change.
+- The last three versions are kept.
+
+**副作用**
+
+- The source is only read. A new version of something decided goes back to "check".
+
+**下一步**
+
+- Open the address of grea evidence gallery-serve; it shows changes without a restart.
+
+### `evidence gallery-serve`
+
+Open the gallery as a local page, for a browser or a phone in the same network.
+
+**条件**
+
+- Runs until it is stopped, so start it in the background; the address is printed first, to the error output. It contains a random part that stays the same for a gallery: whoever has it can look and write remarks.
+- There is no encryption and no sign-in. Use --network only in a network you trust, and do not pass the port on to the internet.
+
+**副作用**
+
+- Verdicts and remarks are written to remarks.jsonl of the gallery.
+
+**下一步**
+
+- Read them with grea evidence gallery-list.
+
+### `evidence side-by-side`
+
+Put a reference and our own picture or recording of the same moment next to each other, recordings aligned at one event.
+
+**条件**
+
+- Recordings need ffmpeg. Set both start times to the same event, such as the first frame of a strike, or the strip compares different moments.
+- Each strip picture is the first frame at or after its time, so it can be late by one frame of the recording.
+- Exit code 0: every pair is shown. 1: some could not be shown; they are listed. 2 or 3: nothing was written.
+
+**副作用**
+
+- The sources are only read. The results contain parts of them: keep them where the sources may be kept.
+
+**下一步**
+
+- Look at every sheet and write down each difference. The command does not say which side is right.

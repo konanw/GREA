@@ -1,0 +1,8 @@
+{
+  "id": "saving-cut-restart",
+  "phase": "operate",
+  "startupWait": 40,
+  "steps": [
+    {"root": "HomeWindow", "label": "重新打开，刚才保存的还在", "player": {"coins": 1974, "level": 6}, "captureViewport": true}
+  ]
+}

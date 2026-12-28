@@ -207,3 +207,12 @@ class PluginBundleTests(unittest.TestCase):
             self.assertEqual(commands[0], commands[1])
             self.assertEqual(commands[0][-2:], [str(tree/'launch.py'), 'mcp'])
             self.assertEqual(commands[0][0], 'uv')
+
+    def test_verifier_reports_what_a_failed_launcher_said(self):
+        import verify_plugin
+        said = "import sys; print('out'); print('the reason', file=sys.stderr); sys.exit(int(sys.argv[1]))"
+        with patch.object(sys, 'stderr', io.StringIO()) as errors:
+            self.assertEqual(verify_plugin.launcher_output([sys.executable, '-c', said, '0']).strip(), b'out')
+            with self.assertRaisesRegex(Exception, 'exited with 2: the reason'):
+                verify_plugin.launcher_output([sys.executable, '-c', said, '2'])
+        self.assertEqual(errors.getvalue().count('the reason'), 2)

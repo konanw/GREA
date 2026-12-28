@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "grea-qa-conclusions/1",
+  "type": "object",
+  "required": [
+    "contract",
+    "entries"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "contract": {
+      "const": "grea-qa-conclusions/1"
+    },
+    "entries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "case",
+          "failedAt",
+          "conclusion",
+          "reason",
+          "concludedUtc"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "case": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "conclusion": {
+            "enum": [
+              "defect",
+              "false-alarm",
+              "outdated"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "failedAt": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "concludedUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "signature": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "failure": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "maxItems": 100000
+    }
+  }
+}

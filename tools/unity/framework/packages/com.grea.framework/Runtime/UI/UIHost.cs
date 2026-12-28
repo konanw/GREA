@@ -51,10 +51,12 @@ namespace Grea.UI.UGUI
         }
         void LateUpdate()
         {
-            if (!safeAreaRoot || Screen.width <= 0 || Screen.height <= 0 || Screen.safeArea.width <= 0 || Screen.safeArea.height <= 0) return;
+            if (!safeAreaRoot || Screen.width <= 0 || Screen.height <= 0) return;
+            var area = SafeScreen.Area;
+            if (area.width <= 0 || area.height <= 0) return;
             var viewport = new Vector2(Screen.width, Screen.height);
-            if (lastViewport == viewport && lastSafeArea == Screen.safeArea) return;
-            ApplySafeArea(Screen.safeArea, viewport); lastViewport = viewport; lastSafeArea = Screen.safeArea;
+            if (lastViewport == viewport && lastSafeArea == area) return;
+            ApplySafeArea(area, viewport); lastViewport = viewport; lastSafeArea = area;
         }
         void Start() { started = true; Initialize(); }
         void OnEnable() { if (started) Initialize(); }

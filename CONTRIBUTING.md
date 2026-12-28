@@ -16,7 +16,7 @@ Tests and examples use small self-made files. Rules that only serve one game bel
 
 ## Development setup
 
-You need Git and [uv](https://docs.astral.sh/uv/getting-started/installation/). Development uses Python 3.12; the runtime supports 3.10 and later.
+You need Git and [uv](https://docs.astral.sh/uv/getting-started/installation/). Development uses Python 3.12; the runtime supports 3.11 and later.
 
 ```sh
 git clone https://github.com/konanw/GREA.git

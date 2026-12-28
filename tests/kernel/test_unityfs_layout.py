@@ -1,10 +1,13 @@
 """The block table rewrite of UnityFS format 9, on containers written here. No Unity library takes part."""
+import io
 import struct
+from pathlib import Path
 
 import pytest
 
 from grea.kernel import unityfs_layout as layout
 
+REAL = Path(__file__).resolve().parents[1] / "fixtures"
 FILES = {"CAB-1": bytes(range(256)) * 3, "CAB-1.resS": b"pixels" * 50}
 
 
@@ -111,3 +114,54 @@ def test_a_false_table_size_asks_for_no_memory():
     size, packed, _, flags = struct.unpack_from(">qIII", raw, at)
     with pytest.raises(layout.LayoutError, match="does not fit"):
         layout.to_format_8(raw[:at] + struct.pack(">qIII", size, packed, 2**32 - 1, flags | 3) + raw[at + 20:], unused)
+
+
+def old_container(*, version=8, at_end=False, aligned=None, table=None, revision=b"2022.3.1f1", size=0):
+    """The headers and names of a container of formats 6 to 8; its content is one block that no test may read."""
+    info = bytes(16) + struct.pack(">i", 1) + struct.pack(">IIH", 500, 500, 0) + struct.pack(">i", 2)
+    info += struct.pack(">qqI", 0, 400, 4) + b"CAB-2\0" + struct.pack(">qqI", 400, 100, 0) + b"CAB-2.resS\0"
+    info = table(info) if table else info
+    head = b"UnityFS\0" + struct.pack(">I", version) + b"5.x.x\0" + revision + b"\0"
+    start = len(head) + 20
+    if version > 6 if aligned is None else aligned:
+        start = (start + 15) // 16 * 16
+    body = bytes(500) + info if at_end else info + bytes(500)
+    return (head + struct.pack(">qIII", start + len(body) + size, len(info), len(info), 0xC0 if at_end else 0x40)).ljust(start, b"\0") + body
+
+
+@pytest.mark.parametrize("options", [{}, {"version": 7}, {"version": 6}, {"version": 6, "aligned": True}, {"at_end": True},
+                                     {"version": 6, "at_end": True}])
+def test_file_names_of_old_formats(options):
+    raw = b"prefix" + old_container(**options)
+    assert layout.file_names(io.BytesIO(raw), 6, unused, unused) == ["CAB-2", "CAB-2.resS"]
+
+
+def test_file_names_reads_no_content():
+    class Counting(io.BytesIO):
+        taken = 0
+
+        def read(self, size=-1):
+            data = super().read(size)
+            self.taken += len(data)
+            return data
+
+    stream = Counting(container({"CAB-1": bytes(1_000_000)}, 1_000_000))
+    assert layout.file_names(stream, 0, unused, unused) == ["CAB-1"]
+    assert stream.taken < 1000
+
+
+@pytest.mark.parametrize("raw", [
+    b"", b"UnityFS\0", b"not a bundle at all", old_container(version=5), old_container(version=10), old_container(size=1),
+    old_container()[:-1], old_container(table=lambda info: info[:30]), old_container(table=lambda info: info + b"x"),
+    old_container(table=lambda info: info[:16] + struct.pack(">i", 10**6) + info[20:]),
+])
+def test_file_names_refuses_what_it_does_not_know(raw):
+    with pytest.raises(layout.LayoutError):
+        layout.file_names(io.BytesIO(raw), 0, unused, unused)
+
+
+def test_file_names_of_compressed_block_tables():
+    lz4 = pytest.importorskip("lz4.block")
+    raw = (REAL / "unity-6000.6/fixture.bundle").read_bytes()
+    names = layout.file_names(io.BytesIO(raw), 0, lambda data, size: lz4.decompress(data, size), unused)
+    assert len(names) == 2 and names[1] == names[0] + ".resource"

@@ -9,3 +9,7 @@ import (
 func TestCommandSuiteSQLite(t *testing.T) { RunCommandSuite(t, SQLite) }
 
 func TestCommandSuiteMySQL(t *testing.T) { RunCommandSuite(t, MySQL) }
+
+func TestLedgerSuiteSQLite(t *testing.T) { RunLedgerSuite(t, SQLite) }
+
+func TestLedgerSuiteMySQL(t *testing.T) { RunLedgerSuite(t, MySQL) }

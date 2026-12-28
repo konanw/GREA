@@ -1,0 +1,7 @@
+{
+  "id": "untouched",
+  "steps": [
+    {"root": "ShopWindow", "label": "刚进来", "text": ["Points 40   Coins 0   Gems 0", "Need 88"], "captureViewport": true},
+    {"root": "ShopWindow", "label": "12 秒不碰，什么都没买", "wait": 12, "text": ["Points 40   Coins 0   Gems 0", "Need 88"], "absentText": ["Sold", "Buy?"]}
+  ]
+}

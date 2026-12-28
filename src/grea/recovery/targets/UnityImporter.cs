@@ -453,6 +453,13 @@ public static partial class GreaRecoveryImporter
         }
         WriteNativeProgress("running");
     }
+    // Without a graphics device, as an import runs, Unity cannot create a texture with a side above this. It scales a larger
+    // picture down and lowers its pixels per unit by the same factor, so it keeps its size on screen.
+    const int LargestPicture=8192;
+    internal static bool PictureSizeMatches(Sprite sprite,float width,float height) {
+        float scale=Mathf.Min(1f,LargestPicture/Mathf.Max(width,height)),tolerance=scale<1f?1f:.01f;
+        return Mathf.Abs(sprite.rect.width-width*scale)<=tolerance&&Mathf.Abs(sprite.rect.height-height*scale)<=tolerance;
+    }
     static Dictionary<string,Sprite> ImportTextures(Plan plan) {
         var sprites=new Dictionary<string,Sprite>();
         const int batchSize=128;
@@ -490,7 +497,7 @@ public static partial class GreaRecoveryImporter
             importer.alphaIsTransparency = true;
             importer.npotScale = TextureImporterNPOTScale.None;
             importer.textureCompression = TextureImporterCompression.Uncompressed;
-            importer.maxTextureSize = 16384;
+            importer.maxTextureSize = LargestPicture;
             // Color space / alpha origin remains unknown in Analysis, never asserted as matched.
 
                     AssetDatabase.WriteImportSettingsIfDirty(item.path);

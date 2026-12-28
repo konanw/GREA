@@ -1,5 +1,8 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 [assembly: UnityEngine.Scripting.AlwaysLinkAssembly]
 
@@ -13,13 +16,16 @@ namespace GreaDevelopment.Tools {
     /// </summary>
     public static class GreaViewportScreen {
         public const string Variable = "GREA_VIEWPORT";
+        /// <summary>Optional insets of the safe area in pixels: "left,top,right,bottom".</summary>
+        public const string SafeVariable = "GREA_VIEWPORT_SAFE";
         static bool parsed;
         static int requestedWidth, requestedHeight;
+        static Rect requestedSafe;
 
         public static bool Active { get { Parse(); return requestedWidth > 0; } }
         public static int width => Active ? requestedWidth : Screen.width;
         public static int height => Active ? requestedHeight : Screen.height;
-        public static Rect safeArea => Active ? new Rect(0f, 0f, requestedWidth, requestedHeight) : Screen.safeArea;
+        public static Rect safeArea => Active ? requestedSafe : Screen.safeArea;
         /// <summary>The texture all redirected cameras draw into; null when the viewport is not active.</summary>
         public static RenderTexture Target => GreaDevelopmentViewport.Texture;
 
@@ -39,8 +45,33 @@ namespace GreaDevelopment.Tools {
             parsed = true;
             if (TryParse(Environment.GetEnvironmentVariable(Variable), out var w, out var h)) {
                 requestedWidth = w; requestedHeight = h;
+                requestedSafe = TryParseSafe(Environment.GetEnvironmentVariable(SafeVariable), w, h, out var safe) ? safe : new Rect(0f, 0f, w, h);
             }
         }
+
+        /// <summary>Accepts "0,88,0,68"; insets that leave no room are refused.</summary>
+        public static bool TryParseSafe(string value, int w, int h, out Rect safe) {
+            safe = default;
+            var parts = (value ?? "").Split(',');
+            var insets = new float[4];
+            if (parts.Length != 4) return false;
+            for (var i = 0; i < 4; i++)
+                if (!float.TryParse(parts[i].Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out insets[i]) ||
+                    insets[i] < 0f) return false;
+            safe = new Rect(insets[0], insets[3], w - insets[0] - insets[2], h - insets[1] - insets[3]);
+            return safe.width > 0f && safe.height > 0f;
+        }
+
+        /// <summary>Become another screen while the game runs, as a foldable device does: the game sees the new size and safe
+        /// area (origin at the lower left) from the next read on. False when the viewport is not active.</summary>
+        public static bool Set(int w, int h, Rect safe) {
+            if (Texture == null || w < 16 || h < 16 || w > 8192 || h > 8192) return false;
+            requestedWidth = w; requestedHeight = h; requestedSafe = safe;
+            GreaDevelopmentViewport.Resize(w, h);
+            return true;
+        }
+
+        static RenderTexture Texture => GreaDevelopmentViewport.Texture;
     }
 
     /// <summary>Redirects cameras and overlay canvases into the emulated viewport; created only when it is active.</summary>
@@ -74,11 +105,54 @@ namespace GreaDevelopment.Tools {
             overlay.farClipPlane = 1000f;
             overlay.targetTexture = Texture;
             Canvas.preWillRenderCanvases += Redirect;
+            RenderPipelineManager.beginCameraRendering += Emit;
             Redirect();
+        }
+
+        /// <summary>A Player without a window draws only when told to, and then a scriptable pipeline leaves the interface out.</summary>
+        static void Emit(ScriptableRenderContext context, Camera camera) {
+            if (Application.isBatchMode && camera.targetTexture == Texture) ScriptableRenderContext.EmitGeometryForCamera(camera);
+        }
+
+        // ---------- Universal Render Pipeline ----------
+
+        const string Universal = "UnityEngine.Rendering.Universal.UniversalAdditionalCameraData";
+        Camera below;
+
+        /// <summary>The Universal pipeline clears the picture for every camera of its own, so the camera of the interface has to
+        /// ride on the last camera of the scene. The pipeline is an optional package and is only reached by name.</summary>
+        void Stack() {
+            var pipeline = GraphicsSettings.currentRenderPipeline;
+            var kind = pipeline == null ? null : pipeline.GetType().Assembly.GetType(Universal, false);
+            if (kind == null) return;
+            var type = kind.GetProperty("renderType");
+            bool IsBase(Camera camera) => !camera.TryGetComponent(kind, out var data) || (int)type.GetValue(data) == 0;
+            var last = Array.FindAll(Camera.allCameras, camera => camera != overlay && camera.targetTexture == Texture && camera.cullingMask != 0 && IsBase(camera))
+                .OrderByDescending(camera => camera.depth).FirstOrDefault();
+            if (last == below) return;
+            List<Camera> StackOf(Camera camera) => kind.GetProperty("cameraStack").GetValue(Data(camera, kind)) as List<Camera>;
+            if (below != null) StackOf(below)?.Remove(overlay);
+            below = last;
+            type.SetValue(Data(overlay, kind), Enum.ToObject(type.PropertyType, last == null ? 0 : 1));
+            if (last != null) StackOf(last)?.Add(overlay);
+        }
+
+        static Component Data(Camera camera, Type kind) => camera.TryGetComponent(kind, out var data) ? data : camera.gameObject.AddComponent(kind);
+
+        /// <summary>The cameras keep the texture, so only its size changes.</summary>
+        internal static void Resize(int width, int height) {
+            if (Texture.width == width && Texture.height == height) return;
+            Texture.Release();
+            Texture.width = width; Texture.height = height;
+            Texture.Create();
+            // A camera takes its aspect from the texture only when it is told to look again.
+            foreach (var camera in Camera.allCameras)
+                if (camera.targetTexture == Texture) { camera.targetTexture = null; camera.targetTexture = Texture; }
         }
 
         void OnDestroy() {
             Canvas.preWillRenderCanvases -= Redirect;
+            RenderPipelineManager.beginCameraRendering -= Emit;
             if (Texture != null) { Texture.Release(); Destroy(Texture); Texture = null; }
             if (instance == this) instance = null;
         }
@@ -116,6 +190,7 @@ namespace GreaDevelopment.Tools {
                 overlay.cullingMask |= 1 << canvas.gameObject.layer;
                 canvases++;
             }
+            Stack();
             if (!reported && (cameras > 0 || canvases > 0)) {
                 reported = true;
                 Debug.Log("GREA-VIEWPORT " + Status());

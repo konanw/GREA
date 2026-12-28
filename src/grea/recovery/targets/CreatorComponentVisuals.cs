@@ -43,7 +43,7 @@ namespace Grea
                 target = tr.gameObject;
                 if (target.TryGetComponent<T>(out current)) return current;
             }
-            var graphic = target.AddComponent<T>();
+            var graphic = (T)target.AddComponent(typeof(T) == typeof(Text) ? typeof(CreatorText) : typeof(T));
             // Creator registers input on nodes and controls, independently of their display components.
             graphic.raycastTarget = false;
             return graphic;
@@ -432,7 +432,7 @@ namespace Grea
             var value=s.Values.TryGetValue("spriteFrame",out var frame)?frame:null;
             var runtime=CreatorAssetPackages.Frame(value);
             if (!image.sprite && runtime==null) return;
-            var area=runtime!=null ? runtime.Region : image.sprite.rect;
+            var area=runtime!=null ? runtime.Region : CreatorAssetIndex.SourceRect(image.sprite);
             if (value is Record && I(mode)==2 && V.IsCallable(Index(value,"getOriginalSize"))) {
                 var size=(object)V.InvokeMember(value,"getOriginalSize",Array.Empty<object>());area.size=new Vector2(Axis(size,"width"),Axis(size,"height"));
             }
@@ -532,9 +532,8 @@ namespace Grea
                 text.verticalOverflow = VerticalWrapMode.Overflow;
                 CreatorTextLayout.SetLineHeight(text, lineHeight);
                 if (limit == 0) width = text.preferredWidth;
-                var generator = text.cachedTextGeneratorForLayout;
-                if (!generator.Populate(text.text, text.GetGenerationSettings(new Vector2(width, 0)))) return;
-                lines = generator.lineCount;
+                lines = CreatorTextLayout.Lines(text, width);
+                if (lines == 0) return;
             } else if (state.Native is TMP_Text label && label.font && label.fontSize > 0) {
                 // A label in a Prefab being built has not run Awake and has no mesh; GetTextInfo would
                 // dereference it. Keep the authored size; the label refits once it is enabled.

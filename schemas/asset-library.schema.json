@@ -1,0 +1,188 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "grea-asset-library/1",
+  "type": "object",
+  "required": [
+    "contract"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "contract": {
+      "const": "grea-asset-library/1"
+    },
+    "categories": {
+      "type": "array",
+      "maxItems": 1000,
+      "items": {
+        "type": "object",
+        "required": [
+          "category",
+          "match"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "match": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            },
+            "minItems": 1,
+            "maxItems": 1000
+          },
+          "notMatch": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            },
+            "minItems": 1,
+            "maxItems": 1000
+          },
+          "kinds": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "image",
+                "sprite",
+                "model",
+                "animation",
+                "clip",
+                "prefab",
+                "scene",
+                "material",
+                "shader",
+                "controller",
+                "audio",
+                "video",
+                "font",
+                "text",
+                "data",
+                "spine",
+                "other"
+              ]
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          }
+        }
+      }
+    },
+    "synonyms": {
+      "type": "object",
+      "maxProperties": 20000,
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "minItems": 1,
+        "maxItems": 1000
+      }
+    },
+    "sources": {
+      "type": "array",
+      "maxItems": 1000,
+      "items": {
+        "type": "object",
+        "required": [
+          "match",
+          "provenance"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "match": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            },
+            "minItems": 1,
+            "maxItems": 1000
+          },
+          "provenance": {
+            "type": "object",
+            "required": [],
+            "additionalProperties": false,
+            "properties": {
+              "method": {
+                "enum": [
+                  "human",
+                  "ai",
+                  "purchased",
+                  "open-license"
+                ]
+              },
+              "creator": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096
+              },
+              "license": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096
+              },
+              "licenseReference": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096
+              },
+              "tool": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096
+              },
+              "toolVersion": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096
+              },
+              "model": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096
+              },
+              "promptReference": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096
+              },
+              "references": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4096
+                }
+              },
+              "restrictions": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4096
+                }
+              },
+              "sourceUrl": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -45,7 +45,7 @@ class StageContractTests(unittest.TestCase):
         self.assertFalse(contracts.compatible(saved,current,'inspect'))
 
     def test_legacy_file_comparison_requires_normalize_dependencies(self):
-        libraries = {'Pillow': '12.2.0', 'texture2ddecoder': '1.0.6'}
+        libraries = {'Pillow': '13.0.0', 'texture2ddecoder': '1.0.6'}
         with patch.object(contracts, 'io_contract', return_value=contracts.LEGACY_CORE), \
                 patch.object(contracts, 'version', side_effect=libraries.__getitem__):
             current = phase_signatures()

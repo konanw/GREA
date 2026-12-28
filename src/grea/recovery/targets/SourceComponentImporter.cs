@@ -69,7 +69,8 @@ public static partial class GreaRecoveryImporter
         var owner=child.parent.GetComponent<RecoveredSourceNode>();
         if (!owner) return;
         foreach(var binding in owner.components ?? Array.Empty<RecoveredSourceNode.Binding>()) {
-            if (binding?.native is Graphic graphic && graphic.transform==child && child.name==graphic.GetType().Name) {
+            if (binding?.native is Graphic graphic && graphic.transform==child &&
+                child.name==(graphic is Text ? nameof(Text) : graphic.GetType().Name)) {
                 generated=true;return;
             }
         }
@@ -204,7 +205,7 @@ public static partial class GreaRecoveryImporter
                 if (runtimeComponent is Creator24SortOrder || runtimeComponent is Creator24SortRoot || runtimeComponent is CreatorLabelOutline)
                     ((Behaviour)runtimeComponent).enabled = c.enabled;
                 // Switched off in the source: it is saved that way, and switched on when a script switches the source on.
-                if (!c.enabled && (runtimeComponent is Graphic || runtimeComponent is Selectable)) ((Behaviour)runtimeComponent).enabled = false;
+                if (!c.enabled && (runtimeComponent is Graphic || runtimeComponent is Selectable || runtimeComponent is ScrollRect)) ((Behaviour)runtimeComponent).enabled = false;
                 var binding = new RecoveredSourceNode.Binding {
                     id = c.sourceId, type = c.type, enabled = c.enabled, nativeDefaults=true,
                     authored=authored, native = runtimeComponent ? runtimeComponent : native,

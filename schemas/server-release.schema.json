@@ -1,0 +1,345 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "grea-server-release/1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract",
+    "game",
+    "package",
+    "assets",
+    "services",
+    "databases",
+    "port",
+    "socketPath",
+    "timeZone",
+    "images",
+    "memory",
+    "mysqlOptions",
+    "home",
+    "secrets",
+    "hooks",
+    "resetSettings",
+    "certificateDays",
+    "operator"
+  ],
+  "properties": {
+    "contract": {
+      "const": "grea-server-release/1"
+    },
+    "game": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{1,23}$"
+    },
+    "package": {
+      "type": "string",
+      "pattern": "^\\./cmd/[A-Za-z0-9_-]+$"
+    },
+    "assets": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "services": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "server",
+        "mysql",
+        "redis"
+      ],
+      "properties": {
+        "server": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{0,30}$"
+        },
+        "mysql": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{0,30}$"
+        },
+        "redis": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{0,30}$"
+        }
+      }
+    },
+    "databases": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "login",
+        "world",
+        "game",
+        "billing",
+        "chat"
+      ],
+      "properties": {
+        "login": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,31}$"
+        },
+        "world": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,31}$"
+        },
+        "game": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,31}$"
+        },
+        "billing": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,31}$"
+        },
+        "chat": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,31}$"
+        }
+      }
+    },
+    "port": {
+      "type": "integer",
+      "minimum": 1024,
+      "maximum": 65535
+    },
+    "socketPath": {
+      "type": "string",
+      "pattern": "^/"
+    },
+    "timeZone": {
+      "type": "string",
+      "minLength": 1
+    },
+    "images": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mysql",
+        "redis"
+      ],
+      "properties": {
+        "mysql": {
+          "type": "string",
+          "pattern": "@sha256:[0-9a-f]{64}$"
+        },
+        "redis": {
+          "type": "string",
+          "pattern": "@sha256:[0-9a-f]{64}$"
+        }
+      }
+    },
+    "memory": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "server",
+        "mysql",
+        "redis"
+      ],
+      "properties": {
+        "server": {
+          "type": "string",
+          "pattern": "^[0-9]+[mg]$"
+        },
+        "mysql": {
+          "type": "string",
+          "pattern": "^[0-9]+[mg]$"
+        },
+        "redis": {
+          "type": "string",
+          "pattern": "^[0-9]+[mg]$"
+        }
+      }
+    },
+    "mysqlOptions": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^--"
+      }
+    },
+    "home": {
+      "type": "string",
+      "pattern": "^/[^:,%]+$"
+    },
+    "secrets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "file",
+          "purpose"
+        ],
+        "properties": {
+          "file": {
+            "type": "string",
+            "pattern": "^[a-z]+/[A-Za-z0-9._-]+$"
+          },
+          "purpose": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "hooks": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "notice",
+        "close",
+        "open"
+      ],
+      "properties": {
+        "notice": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "close": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "open": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "resetSettings": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "certificateDays": {
+      "type": "integer",
+      "minimum": 30,
+      "maximum": 3650
+    },
+    "operator": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "listen",
+        "publicUrl",
+        "webOrigins",
+        "startSeconds",
+        "stopSeconds",
+        "backup",
+        "disk",
+        "bandwidth",
+        "keepReleases"
+      ],
+      "properties": {
+        "listen": {
+          "type": "string",
+          "pattern": "^.*:[0-9]{2,5}$"
+        },
+        "publicUrl": {
+          "type": "string"
+        },
+        "webOrigins": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "startSeconds": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 3600
+        },
+        "stopSeconds": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 3600
+        },
+        "backup": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "keepDaily",
+            "at",
+            "copyTo",
+            "verifyRestore"
+          ],
+          "properties": {
+            "keepDaily": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "at": {
+              "type": "string",
+              "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+            },
+            "copyTo": {
+              "type": "string"
+            },
+            "verifyRestore": {
+              "type": "boolean"
+            }
+          }
+        },
+        "disk": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "minFreePercent",
+            "minFreeMegabytes"
+          ],
+          "properties": {
+            "minFreePercent": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 90
+            },
+            "minFreeMegabytes": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "bandwidth": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "players",
+            "kilobitsPerPlayer",
+            "linkMegabits"
+          ],
+          "properties": {
+            "players": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "kilobitsPerPlayer": {
+              "type": "number",
+              "minimum": 0
+            },
+            "linkMegabits": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        },
+        "keepReleases": {
+          "type": "integer",
+          "minimum": 2
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "id": "push",
+  "phase": "play",
+  "startupWait": 60,
+  "steps": [
+    {
+      "root": "Meadow",
+      "click": "Enter",
+      "observe": "Meadow/People"
+    },
+    {
+      "root": "Meadow",
+      "waitPlayer": {
+        "player": "cleo",
+        "did": "back"
+      },
+      "click": "Push",
+      "timeout": 15
+    },
+    {
+      "root": "Meadow",
+      "text": [
+        "石头推开了，归 Cleo"
+      ],
+      "hidden": [
+        "Stone"
+      ],
+      "captureViewport": true,
+      "wait": 1.2
+    }
+  ]
+}

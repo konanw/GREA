@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "contract": "grea-qa-progression-suite/1",
+  "profiles": {
+    "local": "."
+  },
+  "runner": {
+    "app": "Build/vp/Town.app",
+    "save": {
+      "file": "Library/none.json"
+    },
+    "player": {
+      "scenarioEnv": "GREA_STEPS_SCENARIO",
+      "timeoutSeconds": 180
+    },
+    "env": {
+      "GREA_VIEWPORT": "750x1334",
+      "GREA_STEPS_CAPTURE_DIR": "{run}/captures",
+      "GREA_STEPS_RESULT": "{run}/steps.json"
+    },
+    "workers": {
+      "max": 1,
+      "loadFraction": 4,
+      "minFreeMemoryPercent": 10
+    }
+  },
+  "cases": [
+    {
+      "id": "good",
+      "profile": "local",
+      "seed": "fresh",
+      "scenario": "scenarios/town.json"
+    },
+    {
+      "id": "faulty",
+      "profile": "local",
+      "seed": "fresh",
+      "scenario": "scenarios/town.json",
+      "env": {
+        "FIXTURE_FAULT": "1"
+      }
+    }
+  ]
+}

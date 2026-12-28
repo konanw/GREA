@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "grea-weixin-check/1",
+  "type": "object",
+  "required": [
+    "contract",
+    "verdict",
+    "contentSha256",
+    "sizes",
+    "checks",
+    "notes"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "contract": {
+      "const": "grea-weixin-check/1"
+    },
+    "verdict": {
+      "enum": [
+        "passed",
+        "failed",
+        "not_checked"
+      ]
+    },
+    "contentSha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "sizes": {
+      "type": "object",
+      "required": [
+        "main",
+        "package",
+        "subpackages"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "main": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "package": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "subpackages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "bytes"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "bytes": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "state",
+          "message",
+          "details"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "enum": [
+              "package.files",
+              "size.main",
+              "size.package",
+              "size.subpackages",
+              "code.size",
+              "code.entry",
+              "script.syntax",
+              "render.exposure",
+              "release.testCode",
+              "release.development",
+              "release.addresses",
+              "release.addressesInCode",
+              "app.id"
+            ]
+          },
+          "state": {
+            "enum": [
+              "passed",
+              "failed",
+              "warning",
+              "not_run",
+              "not_applicable"
+            ]
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1
+          },
+          "details": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  }
+}

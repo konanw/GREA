@@ -9,7 +9,9 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
+import brotli
 import pytest
 from jsonschema import Draft202012Validator
 
@@ -29,6 +31,7 @@ GUIDS = ("a" * 32, "0123456789abcdef0123456789abcdef")
 FAKE = '''#!/usr/bin/env python3
 import base64, json, os, secrets, struct, sys
 from pathlib import Path
+from types import SimpleNamespace
 job = json.loads(Path(base64.b64decode(os.environ["GREA_DEVELOPMENT_RELEASE_JOB_BASE64"]).decode()).read_text())
 project = Path(sys.argv[sys.argv.index("-projectPath") + 1])
 log = Path(sys.argv[sys.argv.index("-logFile") + 1])
@@ -70,7 +73,7 @@ else:
         body += raw
     (out / "player.data").write_bytes(b"UnityWebData1.0\\0" + struct.pack("<I", head) + table + body)
     for name in ("player.wasm", "player.framework.js", "player.loader.js"):
-        (out / name).write_bytes(name.encode() * 50)
+        (out / name).write_bytes((b"\\0asm" if name.endswith(".wasm") else b"") + name.encode() * 50)
     (out.parent / "index.html").write_text("<html></html>")
 Path(job["report"]).write_text(json.dumps(report))
 sys.exit(0 if report["stage"] == "done" else 1)
@@ -251,6 +254,16 @@ def test_release_settings_choose_scenes_and_extra_inputs(project, editor, tmp_pa
     refused("RELEASE_CONFIG", project, editor)
 
 
+@unix
+def test_the_manifest_of_the_bundles_reaches_the_editor(project, editor, tmp_path):
+    configure(project, contentBuild="Game.Editor.Content.Build", bundleManifest="Build/Bundles/WebGL.manifest")
+    build.build(project, tmp_path / "out", editor)
+    assert json.loads((tmp_path / "out/logs/job.json").read_text())["bundleManifest"] == "Build/Bundles/WebGL.manifest"
+    for bad in ("/tmp/a.manifest", "../a.manifest", "Build/../../a.manifest", "Build/a.txt"):
+        configure(project, bundleManifest=bad)
+        refused("RELEASE_CONFIG", project, editor)
+
+
 def test_release_settings_have_no_place_for_credentials():
     assert not any(word in name.lower() for name in CONFIG_DOCUMENT["properties"] for word in ("secret", "password", "key", "token"))
 
@@ -396,6 +409,31 @@ def test_without_targets_the_hard_limits_still_apply(project, editor, tmp_path):
     assert code == 3 and receipt["error"]["code"] == "RELEASE_CONFIG"
 
 
+@unix
+def test_the_main_package_is_measured_on_the_mini_game_package_of_this_build(project, editor, tmp_path):
+    build.build(project, tmp_path / "one", editor)
+    package = tmp_path / "minigame"
+    (package / "code").mkdir(parents=True)
+    (package / "game.json").write_text(json.dumps(dict(subpackages=[dict(name="code", root="code/")])))
+    (package / "game.js").write_bytes(b"x" * 1000)
+    program = next((tmp_path / "one").rglob("player.wasm")).read_bytes()
+    (package / "code/1.wasm.br").write_bytes(brotli.compress(program))
+    code, receipt = cli("build", "release-size", "--build", tmp_path / "one", "--weixin-package", package)
+    result = receipt["result"]
+    main = 1000 + (package / "game.json").stat().st_size
+    assert code == 0 and {row["budget"]: row["state"] for row in result["checks"]} == dict(main="within", package="within")
+    assert result["partitions"]["main"]["compressedBytes"] == main
+    assert result["partitions"]["package"]["compressedBytes"] == main + (package / "code/1.wasm.br").stat().st_size
+    assert not any("没有主包" in note for note in result["notes"])
+    (package / "music.mp3").write_bytes(bytes(5 * 1024**2))
+    code, receipt = cli("build", "release-size", "--build", tmp_path / "one", "--weixin-package", package)
+    [over] = receipt["result"]["problems"]
+    assert code == 1 and over["budget"] == "main" and over["file"] == "music.mp3"
+    (package / "code/1.wasm.br").write_bytes(brotli.compress(program + b"another build"))
+    code, receipt = cli("build", "release-size", "--build", tmp_path / "one", "--weixin-package", package)
+    assert code == 3 and receipt["error"]["code"] == "WEIXIN_PACKAGE_OTHER_BUILD"
+
+
 def test_only_the_main_package_of_a_web_build_is_not_measured():
     parts = {name: dict(compressedBytes=10, largest=[]) for name in ("main", "package", "startup")}
     verdict, checks, problems, warnings = size.judge(parts, dict(main=4), {}, None, "weixin", [])
@@ -494,7 +532,7 @@ def test_smoke_in_a_real_browser(tmp_path, monkeypatch, name):
     (tmp_path / "build/release-manifest.json").write_text(json.dumps(manifest))
     code, receipt = cli("build", "release-smoke", "--build", tmp_path / "build", "--seconds", "5", "--start-timeout", "30")
     result = receipt["result"]
-    assert code == (1 if expected else 0), receipt
+    assert code == (1 if expected else 0), json.dumps(receipt, ensure_ascii=False)
     assert result["status"] == ("failed" if expected else "passed")
     for text in expected:
         assert any(text in reason for reason in result["reasons"]), result["reasons"]
@@ -509,6 +547,47 @@ def test_a_missing_browser_is_reported(tmp_path, monkeypatch):
     monkeypatch.setattr("grea.host.browser.find_browser", lambda: None)
     code, receipt = cli("build", "release-smoke", "--build", tmp_path)
     assert code == 3 and receipt["error"]["code"] == "BROWSER_MISSING"
+
+
+def test_a_browser_that_never_answers_is_named(tmp_path, monkeypatch):
+    import socket
+
+    from grea.host import browser
+
+    monkeypatch.setattr(browser, "STARTUP", 1)
+    with socket.create_server(("127.0.0.1", 0)) as silent:
+        port_file = tmp_path / "DevToolsActivePort"
+        port_file.write_text(f"{silent.getsockname()[1]}\n/devtools/browser/x\n")
+        own = browser.Browser.__new__(browser.Browser)
+        own.process = SimpleNamespace(poll=lambda: None)
+        with pytest.raises(browser.BrowserError, match="did not answer within 1 seconds"):
+            own._connect(port_file)
+
+
+def test_a_port_file_that_is_still_being_written_is_read_again(tmp_path, monkeypatch):
+    from grea.host import browser
+
+    answers = [FileNotFoundError(), PermissionError(13, "Permission denied"), "9222\n", "9222\n/devtools/browser/x\n"]
+
+    class PortFile:
+        def read_text(self, encoding):
+            answer = answers.pop(0)
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+
+    class Reached(Exception):
+        pass
+
+    def opener(*handlers):
+        raise Reached
+
+    monkeypatch.setattr(browser.urllib.request, "build_opener", opener)
+    own = browser.Browser.__new__(browser.Browser)
+    own.process = SimpleNamespace(poll=lambda: None)
+    with pytest.raises(Reached):
+        own._connect(PortFile())
+    assert not answers
 
 
 def test_websocket_frames_split_over_packets_are_joined():

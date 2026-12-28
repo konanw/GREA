@@ -1,0 +1,10 @@
+{
+  "contract": "grea-side-by-side/1",
+  "names": ["样品", "现在"],
+  "pairs": [
+    {"id": "market", "title": "集市：打开珍品页", "note": "先看哪里、每件值不值、点哪个按钮",
+     "reference": {"file": "集市.jpg", "crop": [458, 0, 908, 800]}, "candidate": {"file": "集市.jpg", "crop": [0, 0, 450, 800]}},
+    {"id": "ranking", "title": "排行榜：只有几个人上榜", "note": "空位多的时候像不像坏了",
+     "reference": {"file": "排行榜.jpg", "crop": [458, 0, 908, 800]}, "candidate": {"file": "排行榜.jpg", "crop": [0, 0, 450, 800]}}
+  ]
+}

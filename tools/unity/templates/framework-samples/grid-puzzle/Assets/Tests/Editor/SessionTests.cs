@@ -3,6 +3,7 @@ using System.IO;
 using NUnit.Framework;
 using Grea.Foundation.Contracts;
 using Grea.Foundation.Runtime;
+using Puzzle.Bootstrap;
 using Puzzle.Domain;
 using Puzzle.Gameplay;
 using Puzzle.Services;
@@ -46,6 +47,31 @@ namespace Puzzle.Tests
         {
             var memory=new Memory {Raw=raw}; var persistence=new Persistence(memory);
             Assert.Throws<InvalidDataException>(()=>persistence.Load()); Assert.AreEqual(raw,memory.Raw);
+        }
+        [TestCase(true)] [TestCase(false)]
+        public void ASaveThatWasCutOffDoesNotStopLaterSaves(bool played)
+        {
+            string root=Path.Combine(Path.GetTempPath(),"grea-sample-"+Guid.NewGuid().ToString("N")), path=Path.Combine(root,"grid-puzzle-qa","save.v1");
+            try
+            {
+                var persistence=new Persistence(SampleBootstrap.Open(root,true)); persistence.Save(persistence.Load());
+                string saved=File.ReadAllText(path); if(!played) File.Delete(path);
+                File.WriteAllText(path+".pending",saved.Substring(0,saved.Length/2));
+                Assert.Throws(played?typeof(IOException):typeof(InvalidDataException),()=>new Persistence(new FileSaveStore(root,"grid-puzzle-player","grid-puzzle-qa",true)).Save(persistence.Load()));
+                persistence=new Persistence(SampleBootstrap.Open(root,true)); persistence.Save(persistence.Load());
+                Assert.AreEqual(saved,File.ReadAllText(path)); Assert.AreEqual(1,Directory.GetFiles(Path.GetDirectoryName(path),"*.corrupt-*").Length);
+            }
+            finally { if(Directory.Exists(root)) Directory.Delete(root,true); }
+        }
+        [Test] public void ADamagedSaveWithoutABackupIsReportedAndKept()
+        {
+            string root=Path.Combine(Path.GetTempPath(),"grea-sample-"+Guid.NewGuid().ToString("N")), path=Path.Combine(root,"grid-puzzle-qa","save.v1");
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(path)); File.WriteAllText(path,"corrupt");
+                Assert.Throws<InvalidDataException>(()=>new Persistence(SampleBootstrap.Open(root,true)).Load()); Assert.AreEqual("corrupt",File.ReadAllText(path));
+            }
+            finally { if(Directory.Exists(root)) Directory.Delete(root,true); }
         }
         [Test] public void IndependentFileStoreReopenUsesOnlyQaNamespace()
         {

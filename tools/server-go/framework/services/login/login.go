@@ -90,6 +90,15 @@ func Migrations() store.Set {
  updated_ms BIGINT NOT NULL,
  PRIMARY KEY (game_id, realm_id, name_key)
 ){table}`}},
+		{Version: 6, Name: "account bans", Statements: []string{`CREATE TABLE grea_account_bans (
+ game_id VARCHAR(64) NOT NULL,
+ realm_id VARCHAR(64) NOT NULL,
+ account_id VARCHAR(160) NOT NULL,
+ until_ms BIGINT NOT NULL,
+ reason VARCHAR(512) NOT NULL,
+ created_ms BIGINT NOT NULL,
+ PRIMARY KEY (game_id, realm_id, account_id)
+){table}`}},
 	}}
 }
 
@@ -205,6 +214,9 @@ func (s *Service) open(ctx context.Context, account string) (*v1.Session, error)
 	access, refresh := newToken(), newToken()
 	out := &v1.Session{SessionId: kernel.NewID(), AccountId: account, AccessToken: access, RefreshToken: refresh, Version: 1}
 	err := s.db.Transact(ctx, s.clock, func(tx *store.Tx) error {
+		if err := refuseBanned(ctx, tx, s.cfg.Game, s.cfg.Realm, account); err != nil {
+			return err
+		}
 		expires := tx.Now.Add(s.cfg.Login.SessionTTL.D())
 		out.ExpiresAt = timestamppb.New(expires)
 		if _, err := tx.ExecContext(ctx, `INSERT INTO grea_sessions(session_id, game_id, realm_id, account_id, access_hash, refresh_hash, version, expires_ms, created_ms)
@@ -305,6 +317,10 @@ func (s *Service) ValidateSession(ctx context.Context, q *v1.ValidateSessionRequ
 		if err != nil {
 			return err
 		}
+		// A sign-in that ran beside the ban may have left a session.
+		if err := refuseBanned(ctx, tx, s.cfg.Game, s.cfg.Realm, sess.account); err != nil {
+			return err
+		}
 		reply = &v1.ValidateSessionReply{SessionId: sess.id, AccountId: sess.account, Version: sess.version, ExpiresAt: timestamppb.New(time.UnixMilli(sess.expires))}
 		if q.Player == nil {
 			return nil
@@ -379,6 +395,9 @@ func (s *Service) Refresh(ctx context.Context, q *v1.RefreshRequest) (*v1.Sessio
 	err := s.db.Transact(ctx, s.clock, func(tx *store.Tx) error {
 		sess, err := lookup(ctx, tx, "refresh_hash", q.RefreshToken, s.cfg.Game, s.cfg.Realm, tx.ForUpdate())
 		if err != nil {
+			return err
+		}
+		if err := refuseBanned(ctx, tx, s.cfg.Game, s.cfg.Realm, sess.account); err != nil {
 			return err
 		}
 		access, refresh := newToken(), newToken()

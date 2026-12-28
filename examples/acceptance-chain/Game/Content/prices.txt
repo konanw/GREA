@@ -1,0 +1,3 @@
+drum=45
+kite=30
+lantern=12

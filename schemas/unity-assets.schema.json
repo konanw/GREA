@@ -1,0 +1,295 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Report of exporting everything in Unity/Tuanjie bundles to common formats",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "contract",
+    "status",
+    "files",
+    "objects",
+    "types",
+    "assets",
+    "references",
+    "animations",
+    "problemCount",
+    "problems"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "contract": {
+      "const": "grea-recovery-unity-assets/1"
+    },
+    "status": {
+      "enum": [
+        "ok",
+        "partial"
+      ]
+    },
+    "files": {
+      "type": "object",
+      "required": [
+        "input",
+        "exported",
+        "unreadable",
+        "failed",
+        "tooLarge",
+        "damaged",
+        "notBundles",
+        "notBundlesByExtension"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "input": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "exported": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unreadable": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "tooLarge": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "damaged": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "notBundles": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "notBundlesByExtension": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "objects": {
+      "type": "object",
+      "required": [
+        "total",
+        "exported",
+        "inside",
+        "read",
+        "skipped",
+        "failed"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "exported": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "inside": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "read": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "skipped": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failed": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "types": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "objects",
+          "exported",
+          "inside",
+          "read",
+          "skipped",
+          "failed",
+          "skippedBecause",
+          "failedBecause"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "objects": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "exported": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "inside": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "read": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "skipped": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "failed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "skippedBecause": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "failedBecause": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      }
+    },
+    "assets": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "references": {
+      "type": "object",
+      "required": [
+        "followed",
+        "missing",
+        "broken",
+        "missingFiles",
+        "brokenFiles"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "followed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "missing": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "broken": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "missingFiles": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "brokenFiles": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "animations": {
+      "type": "object",
+      "required": [
+        "requested",
+        "clips",
+        "moving",
+        "files",
+        "withoutSkeleton",
+        "failed"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "requested": {
+          "type": "boolean"
+        },
+        "clips": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "moving": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "files": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "withoutSkeleton": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failed": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "problemCount": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "problems": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "source",
+          "type",
+          "name",
+          "reason"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "part": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

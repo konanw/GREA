@@ -9,10 +9,12 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
 
+	"github.com/konanw/GREA/tools/server-go/framework/admin"
 	"github.com/konanw/GREA/tools/server-go/framework/config"
 	"github.com/konanw/GREA/tools/server-go/framework/kernel"
 	"github.com/konanw/GREA/tools/server-go/framework/rpc"
@@ -26,6 +28,7 @@ import (
 //	migrate   -config <file>                  apply pending migrations (servers)
 //	check     -config <file>                  validate the configuration and list pending migrations
 //	companion -bundle <dir> -data <dir> [-watch-stdin]   local profile for a client
+//	admin     <command> -config <file> ...            look players up, grant, announce, ban, read the ledger
 //	pki       -dir <dir> -instances role=id,...           development certificates
 func Main[S any](factory Factory[S]) {
 	os.Exit(run(factory, os.Args[1:], os.Stdout, os.Stderr))
@@ -33,11 +36,18 @@ func Main[S any](factory Factory[S]) {
 
 func run[S any](factory Factory[S], args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
-		fmt.Fprintln(stderr, "usage: <binary> serve|migrate|check|companion|pki|probe [flags]")
+		fmt.Fprintln(stderr, "usage: <binary> serve|migrate|check|companion|admin|pki|probe [flags]")
 		return 2
 	}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
+	if args[0] == "admin" {
+		if err := admin.Run(ctx, args[1:], adminOpener(factory), stdout, stderr); err != nil {
+			fmt.Fprintln(stderr, "error:", err)
+			return 1
+		}
+		return 0
+	}
 	fs := flag.NewFlagSet(args[0], flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	cfgPath := fs.String("config", "", "configuration file")
@@ -155,4 +165,36 @@ func run[S any](factory Factory[S], args []string, stdout, stderr io.Writer) int
 		return 2
 	}
 	return 0
+}
+
+// adminOpener reads the configuration of the server the administrator commands
+// work on. For a companion, data is the directory it was started with.
+func adminOpener[S any](factory Factory[S]) admin.Opener[S] {
+	return func(file, data string) (admin.Game[S], error) {
+		var none admin.Game[S]
+		if file == "" {
+			return none, errors.New("-config is required")
+		}
+		if err := kernel.RejectTestClock(); err != nil {
+			return none, err
+		}
+		c, err := config.Load(file)
+		if err != nil {
+			return none, err
+		}
+		if data != "" {
+			if c.Profile != config.Local {
+				return none, errors.New("-data belongs to the local profile")
+			}
+			if data, err = filepath.Abs(data); err != nil {
+				return none, err
+			}
+			c.Storage.SQLite.Path = filepath.Join(data, companionDatabases)
+		}
+		g, err := factory(c)
+		if err != nil {
+			return none, err
+		}
+		return admin.Game[S]{Config: c, Module: g.Module, Sets: g.OwnerSets()}, nil
+	}
 }

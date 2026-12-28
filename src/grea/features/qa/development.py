@@ -162,7 +162,7 @@ def _qa_parameters(sub):
     suite.add_argument("--out", required=True, help="New directory for suite evidence and results")
     suite.add_argument("--only", nargs="+", metavar="ID", help="Run the specified case IDs")
     suite.add_argument("--tag", action="append", help="Run cases with any of these tags (repeatable)")
-    suite.add_argument("--baseline", help="Previous results.json to reuse")
+    suite.add_argument("--baseline", help="Previous results.json to reuse, or the unfinished.json of a suite that was killed")
     suite.add_argument("--foreground", action="store_true",
                        help="Launch visible Players (app without LSBackgroundOnly, no -batchmode) to watch the run")
     suite.add_argument("--workers", type=int, help="Maximum parallel Players for this run")
@@ -170,6 +170,18 @@ def _qa_parameters(sub):
                        help="Run failed cases again up to N times (0-5) after the first pass, overriding runner.rerun.max")
     suite.add_argument("--capture-windows", action="store_true",
                        help="Photograph every window the selected cases open, using runner.captureWindows or its defaults")
+    suite.add_argument("--screens", action="store_true",
+                       help="Photograph every window on several screens (plain, with a notch, tablet), find what does not fit and put the "
+                            "pictures side by side, using runner.screens or its defaults")
+    suite.add_argument("--font", metavar="FILE", help="TrueType font for titles on the sheets of --screens that are not ASCII")
+    suite.add_argument("--scene-budget", metavar="FILE", help="grea-scene-budget/1 JSON: measure its views and idle time at the steps they name; "
+                       "judge the result with grea project scene-check --measured")
+    screens = qa.add_parser("screens-report", help="Judge pages photographed on several screens again, with other limits or from several runs")
+    screens.add_argument("--input", required=True, action="append",
+                         help="Suite results.json or its directory, or a screens.jsonl; repeat it to put runs with different screens together")
+    screens.add_argument("--config", help="Screens, limits, expected pages and what to leave out, as in runner.screens (default: three screens)")
+    screens.add_argument("--font", metavar="FILE", help="TrueType font for titles on the sheets that are not ASCII")
+    screens.add_argument("--out", required=True, help="New directory for the sheets, index.html, findings.md and screens.json")
     audit = qa.add_parser("text-audit", help="Find raw text IDs, unfilled placeholders and program values shown to the player")
     audit.add_argument("--results", required=True, action="append", help="Suite results.json or its directory (repeatable)")
     audit.add_argument("--pattern", action="append", default=[], metavar="ID=REGEX",
@@ -198,7 +210,11 @@ def _qa(a):
         from grea.development.qa_progression import run
 
         return run(a.manifest, a.out, only=a.only, tags=a.tag, baseline=a.baseline, foreground=a.foreground,
-                   workers=a.workers, rerun=a.rerun, capture_windows=a.capture_windows)
+                   workers=a.workers, rerun=a.rerun, capture_windows=a.capture_windows, screens=a.screens, font=a.font, scene_budget=a.scene_budget)
+    if a.action == "screens-report":
+        from grea.development.qa_screens import read_settings, report
+
+        return report(a.input, a.out, read_settings(a.config) if a.config else None, font=a.font)
     if a.action == "text-audit":
         from grea.development.qa_text_audit import audit
 
@@ -308,14 +324,37 @@ def _report_parameters(sub):
                    help="Repeatable results.json / report.json / GREA_STEPS_RESULT file, or the directory holding one")
     p.add_argument("--inventory", help="Project inventory (grea-qa-inventory/1) of windows, protocol commands and tags")
     p.add_argument("--previous", help="Earlier report.json built from the same inputs in the same order, for comparison")
+    p.add_argument("--conclusions", metavar="FILE", help="Conclusions written by qa conclude: adds the false alarms of every case, and the "
+                   "failures nobody has judged yet")
+    p.add_argument("--recent-days", type=int, default=30, help="Count the conclusions about failures of this many days (default 30)")
     p.add_argument("--out", required=True, help="Fresh directory for report.json and report.md")
+
+
+@actions.declare("conclude")
+def _conclude_parameters(sub):
+    p = sub.add_parser("conclude", help="Record what you found out about a failed case: a real defect, a false alarm or an outdated test")
+    p.add_argument("--results", required=True, help="results.json of qa progression-suite, or the directory holding it")
+    p.add_argument("--case", required=True, metavar="ID", help="The failed case; also one that passed only when it was repeated")
+    p.add_argument("--as", dest="conclusion", required=True, choices=("defect", "false-alarm", "outdated"),
+                   help="defect: the game is wrong. false-alarm: the game was right, the test was unreliable. outdated: the game was changed "
+                        "on purpose, the test still expects the old behaviour")
+    p.add_argument("--reason", required=True, help="What was found, in one sentence")
+    p.add_argument("--log", required=True, metavar="FILE", help="The project's conclusions file; created when it does not exist. A later "
+                   "conclusion about the same failure corrects the earlier one")
+
+
+@actions.handle("conclude")
+def _conclude(a):
+    from grea.development import qa_conclusions
+
+    return qa_conclusions.conclude(a.results, a.case, a.conclusion, a.reason, a.log)
 
 
 @actions.handle("report")
 def _report(a):
     from grea.development import qa_report
 
-    return qa_report.report(a.input, a.out, a.inventory, a.previous)
+    return qa_report.report(a.input, a.out, a.inventory, a.previous, a.conclusions, a.recent_days)
 
 
 @actions.declare("steps")

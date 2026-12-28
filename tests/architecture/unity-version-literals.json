@@ -25,6 +25,10 @@
    "count": 1,
    "reason": "verbatim"
   },
+  "src/grea/features/build/weixin_recipes.py": {
+   "count": 1,
+   "reason": "fact"
+  },
   "src/grea/kernel/unity_modules.py": {
    "count": 4,
    "reason": "fact"

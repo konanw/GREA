@@ -23,14 +23,20 @@ import uuid
 
 HERE = Path(__file__).resolve().parent
 SERVER = HERE / 'Server'
+FRAMEWORK = 'github.com/konanw/GREA/tools/server-go/framework'
 READY = 'GREA_SERVER_READY '
 CALLBACK = '/billing/callback/sandbox'
 
 
 def build():
-    """The server program; building again takes a second when nothing changed."""
+    """The server program, with the framework of this checkout. Building again takes a second when nothing changed."""
     target = SERVER / 'bin/server'
-    subprocess.run(['go', 'build', '-o', str(target), './cmd/server'], cwd=SERVER, check=True)
+    target.parent.mkdir(exist_ok=True)
+    module = target.with_name('go.mod')
+    for name in ('go.mod', 'go.sum'):
+        shutil.copyfile(SERVER / name, module.with_name(name))
+    subprocess.run(['go', 'mod', 'edit', f'-replace={FRAMEWORK}={HERE.parents[1] / "tools/server-go/framework"}', str(module)], check=True)
+    subprocess.run(['go', 'build', f'-modfile={module}', '-o', str(target), './cmd/server'], cwd=SERVER, check=True)
     return target
 
 

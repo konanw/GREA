@@ -83,7 +83,7 @@ FairyGUI 界面包的格式、布局和缓动规则参照 [FairyGUI-unity](https
 | github.com/google/uuid | v1.6.0 | BSD-3-Clause |
 | filippo.io/edwards25519 | v1.2.0 | BSD-3-Clause |
 | github.com/remyoudompheng/bigfft | v0.0.0-20230129092748-24d4a6f8daec | BSD-3-Clause |
-| golang.org/x/net、sys、text | v0.58.0、v0.49.0、v0.41.0 | BSD-3-Clause |
+| golang.org/x/net、sys、text | v0.64.0、v0.50.0、v0.44.0 | BSD-3-Clause |
 | github.com/cespare/xxhash/v2 | v2.3.0 | MIT |
 | github.com/dustin/go-humanize | v1.1.0 | MIT |
 | github.com/mattn/go-isatty | v0.0.24 | MIT |
@@ -100,6 +100,10 @@ FairyGUI 界面包的格式、布局和缓动规则参照 [FairyGUI-unity](https
 - [System.Runtime.CompilerServices.Unsafe 4.5.3](https://www.nuget.org/packages/System.Runtime.CompilerServices.Unsafe/4.5.3)，MIT（.NET Foundation）。
 
 随游戏发布时须保留这两个库的许可通知。
+
+## 网页场景
+
+`grea asset web-scene-read` 读取使用者自己的 three.js 页面，不携带也不下载 three.js。`src/grea/development/web_scene/shader.js` 里和 three.js 内置着色片段同名的几段，按 [three.js](https://github.com/mrdoob/three.js)（MIT，Copyright © 2010-2026 three.js authors）的公式写成，使读出的画面一致。
 
 ## JavaScript 行为对照测试
 

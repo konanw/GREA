@@ -69,8 +69,9 @@ def _physical_rect(node, *, root_scope):
     rows = node.get('physicalComponents')
     rows = [row for row in rows if isinstance(row, dict)
             and row.get('nativeType') == 'UnityEngine.RectTransform'] if isinstance(rows, list) else []
-    if len(rows) != 1:
+    if not rows:
         return None
+    # The node's own comes first; a second one belongs to the child that draws another Graphic of the same source node.
     row = rows[0]
     identity = _guid_local(row.get('guid'), row.get('localFileId'))
     uuid = f"{row.get('guid')}:{row.get('localFileId')}"
@@ -104,6 +105,19 @@ def _scene_component_rows(readback, source_id):
     return rows
 
 
+def _content_left_to_code(source):
+    """The source names no content node; its script assigns one while the game runs."""
+    profile = source.get('sourceControlProfile')
+    defaults = profile.get('defaults') if isinstance(profile, dict) else None
+    return source.get('content') is None and isinstance(defaults, dict) and '_N$content' in defaults
+
+
+def reference_is_empty(fields, prefix):
+    """The saved ScrollRect refers to nothing here, neither to a source node nor to any other object."""
+    return (not fields.get(prefix + 'Node') and not fields.get(prefix + 'Guid')
+            and fields.get(prefix + 'LocalFileId') == 0 and fields.get(prefix + 'Persistent') is False)
+
+
 def _validate_scroll_fields(fields, source, *, phase, identity, content_id, viewport_id, scope):
     gaps = []
     if not isinstance(fields, dict):
@@ -118,8 +132,8 @@ def _validate_scroll_fields(fields, source, *, phase, identity, content_id, view
         'localFileId': identity[1] if identity else None,
         'horizontal': source.get('horizontal'),
         'vertical': source.get('vertical'),
-        'contentNode': content_id,
-        'viewportNode': viewport_id,
+        **{key: node_id for key, node_id in (('contentNode', content_id), ('viewportNode', viewport_id))
+           if node_id is not None},
     }
     for key, value in expected.items():
         if fields.get(key) != value or (key in ('horizontal', 'vertical')
@@ -131,6 +145,10 @@ def _validate_scroll_fields(fields, source, *, phase, identity, content_id, view
         ('contentNode', 'contentGuid', 'contentLocalFileId', 'contentPersistent'),
         ('viewportNode', 'viewportGuid', 'viewportLocalFileId', 'viewportPersistent'),
     ):
+        if expected.get(node_key) is None:
+            if not reference_is_empty(fields, node_key[:-len('Node')]):
+                gaps.append(scope + '-static-scroll-field-mismatch:' + node_key)
+            continue
         if (fields.get(node_key) is None or not _guid_local(fields.get(guid_key), fields.get(file_key))
                 or fields.get(persistent_key) is not True):
             gaps.append(scope + '-static-scroll-reference-identity-invalid:' + node_key)
@@ -158,18 +176,24 @@ def _verify_one(plan, readback, coverage_row, source, plan_nodes):
     content_id = source.get('content')
     content = plan_nodes.get(content_id) if isinstance(content_id, str) else None
     viewport_id = content.get('parent') if isinstance(content, dict) else None
-    if not isinstance(content, dict) or not isinstance(viewport_id, str) or not viewport_id:
+    left_to_code = _content_left_to_code(source)
+    if left_to_code:
+        control = source.get('nativeControl')
+        viewport_id = (control.get('viewportNode') or None) if isinstance(control, dict) else None
+    elif not isinstance(content, dict) or not isinstance(viewport_id, str) or not viewport_id:
         gaps.append('source-content-or-viewport-node-unresolved')
+    expected_node_ids = {source.get('node'), content_id, viewport_id}
+    if left_to_code:
+        expected_node_ids.discard(None)
     source_nodes = [node for node in plan.get('nodes', []) if isinstance(node, dict)
-                    and node.get('sourceId') in {source.get('node'), content_id, viewport_id}]
-    if len(source_nodes) != len({source.get('node'), content_id, viewport_id}):
+                    and node.get('sourceId') in expected_node_ids]
+    if len(source_nodes) != len(expected_node_ids):
         gaps.append('source-node-identity-ambiguous')
 
     # The source owner is a source graph join. Candidate scene objects are a
     # separate saved asset scope, not assumed to share owner Prefab GUIDs.
     from grea.recovery.prefab.prefab_component_coverage import _planned_owner
     owner_id, owner_error = _planned_owner(plan, source)
-    expected_node_ids = {source.get('node'), content_id, viewport_id}
     if owner_error or None in expected_node_ids or any(
             _node_owners(plan, node_id) != [owner_id] for node_id in expected_node_ids if node_id):
         gaps.append('source-scroll-content-viewport-owner-scope-mismatch')
@@ -323,8 +347,9 @@ def _verify_one(plan, readback, coverage_row, source, plan_nodes):
         'viewportNode': viewport_id,
         'horizontal': source['horizontal'],
         'vertical': source['vertical'],
-        'contentIdentity': scene_node_evidence[content_id],
-        'viewportIdentity': scene_node_evidence[viewport_id],
+        'contentAssignedByCode': left_to_code,
+        'contentIdentity': scene_node_evidence.get(content_id),
+        'viewportIdentity': scene_node_evidence.get(viewport_id),
         'staticScrollFields': dict(scene_fields),
         'ownerStaticScrollFields': dict(owner_fields),
         'ownerScrollIdentity': {'guid': owner_identity[0], 'localFileId': owner_identity[1]},

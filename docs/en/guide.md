@@ -227,6 +227,7 @@ These make the result `partial`. The following are listed as remaining work and 
 - `SUBSTITUTE_COMPONENTS`: in a project without the compatibility code, text, outlines, shadows, rich text, masks and Spine are shown by Unity components instead. You can see them, with the listed differences, such as Unity's built-in font.
 - `CONTROLS_WAIT_FOR_CODE`: buttons and toggles are converted but switched off. Enable them after you connect their code.
 - `EFFECTS_NOT_COMPARED`: particles and motion streaks are played by the compatibility code that comes with the project; their parameters are not compared item by item, so check them against the original.
+- `PICTURES_SCALED_DOWN`: a picture has a side longer than 8192 pixels, more than the import can create as a texture, so it was scaled down in proportion. It is shown at the same size with less detail; cut it into several pictures if you need the original detail.
 
 If you run `project native-import` directly, the same groups are in `result.failures`. Every single record that failed is in `Verification/verification.json`.
 
@@ -279,7 +280,7 @@ Many LayaAir and Cocos mini-games build their interface with FairyGUI and publis
 uv run grea source inspect-fairygui --source outputs/unpacked --output outputs/interface-packages
 ```
 
-`packages.json` lists the components, atlases and dependencies of each package, and the pictures and items that are missing. Packages and pictures are recognised by their content, so caches that renamed their files and Cocos bundles work too. Then convert:
+`packages.json` lists the components, atlases and dependencies of each package, and the pictures and items that are missing. Packages and pictures are recognised by their content, so caches that renamed their files and Cocos bundles work too. Packages published by early editors can be read as well: a zip with XML files, and beside it `<package>@sprites.txt` and `<package>@atlas0.png`. Keep these files together. Then convert:
 
 ```sh
 uv run grea source convert-fairygui --source outputs/unpacked --output outputs/interface-project --unity-editor /Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents/MacOS/Unity
@@ -294,7 +295,7 @@ Useful options:
 
 Everything without a counterpart is listed in `Analysis/interface-gaps.json`, most often lists with pages, the list that a combo box opens, blend modes and skewed objects. The command returns `partial` when there are gaps. Code that opens the views, fills them and answers clicks is yours to write; the conversion covers the interface itself.
 
-2,382 components from five mini-game sources were built with Unity 6000.7.1f1 without a lost reference, and those whose atlases were complete were compared picture by picture with FairyGUI's own Unity version. It has not been checked on phones.
+2,382 components from five mini-game sources were built with Unity 6000.7.1f1 without a lost reference, and those whose atlases were complete were compared picture by picture with FairyGUI's own Unity version. It has not been checked on phones. The early XML packages were read with 6,040 packages and 10,420 components of one game, and nothing in them was unknown; one interface was built in Unity and looked at, but not compared with the original.
 
 ## Convert a Unity package to a project
 
@@ -363,6 +364,96 @@ Add one `--dependency-source` for each package it depends on. References to miss
 
 The samples used for checking came from Unity 2021.3, 6000.6 and 6000.7; for 6000.6 and 6000.7 there are only small self-made projects, and the same content reads the same in both versions. In packages without type trees, script fields need a layout from `--unity-schema-manifest`; `[SerializeReference]` fields of 6000.7 cannot be read even then. AssetRipper 2.0.0 cannot read the serialized format of 6000.5 and later, so conversion writes a copy in the older format under `ProviderInput-<index>` in the output folder and gives that copy to AssetRipper. The original package is not changed, and `providerInputs` in `conversion-result.json` lists every copy. When a source uses a format that GREA cannot read, the result reports `UNITY_SOURCE_VERSION_UNSUPPORTED` with the Unity version and file format of the source.
 
+### Export only the assets
+
+To look at the assets or use them as a reference, without a Unity project, export them straight from the bundles. This works with Unity and Tuanjie:
+
+```sh
+uv run grea source export-unity-assets --source ./bundles --output outputs/assets
+```
+
+Every asset becomes one file below `<kind>/<path of its bundle>/`. Textures and sprites are `.png`, models and terrains are `.glb`, and sounds are `.wav` or the format they were stored in. Videos, texts and fonts come out as they are. Prefabs, scenes, materials, shader properties, animator controllers, clip facts and data assets are `.json`. Animated skeletons are in `animations/`. A `ref` in a JSON file is the path of another exported file, so you can go from a prefab to its models, materials and textures.
+
+- `assets.jsonl` has a line for each exported file with the files it uses. `files.jsonl` has a line for each input file: how many objects of each class were exported or skipped, and why. `unity-assets.json` is the summary.
+- When a file or an object cannot be read, or a reference leads nowhere, the exit code is 1. Everything else is still exported.
+- After an interruption, run the same command with `--resume`. If the source has changed, export into a new directory instead.
+- If it takes too much memory, lower `--jobs`, or leave out very large bundles with `--max-bundle-mb`.
+
+What this command cannot do:
+
+- It does not decrypt. Encrypted bundles have to be decrypted first.
+- It reads bundles only, not the loose `level0` and `*.assets` files of an installed game. Use `source convert` for those.
+- Shaders keep their name, properties and tags, but not the compiled programs. Light probes, navigation meshes and baked lighting are not exported. Crunched cube maps that hold all six faces in one stream are not supported.
+- When a bundle was built without type information, a script component only gives the name of its script, not its fields.
+- A model gets its colours from a renderer that draws it. Textures that a game sets while it runs are not recognised; such a model has no texture, or the texture of an effect.
+
+It was tried on a small set of bundles from each of three Unity mobile games, 434 bundles and 10,508 files. Compared with another exporter, 652 pictures were identical in every pixel, and 931 models had the same number of vertices and triangles. 54 script components had no type information, so their fields could not be read.
+
+For characters and animations only, use the first command here:
+
+```sh
+uv run grea source export-unity-animation --source ./bundles --output outputs/characters
+uv run grea asset check-glb --source outputs/characters
+uv run grea asset extract-fmod-banks --source ./sounds --output outputs/sounds
+```
+
+The first command writes one `.glb` for each bundle that holds animation, with the skeleton, the animations, the meshes and their main textures. Any glTF viewer opens it. The textures are in `images/`, so keep the output folder together. The skeleton comes from the Avatar in the bundle. Without one it comes from the prefab in the source that plays the animations, or, if no prefab refers to them, from the one whose nodes match. `--source` therefore has to include the bundles with the prefabs and textures, not only the animations. In the report `unity-animation.json`, `prefabRigs` names the prefab used for each file; `candidates` above 1 means that several prefabs fit equally well, usually different looks of one character.
+
+The second command checks that the files are whole and that their textures are there; it does not judge how they look. The third turns FMOD `.bank` and `.fsb` files into `.wav`. Encrypted banks cannot be read.
+
+The export has these limits:
+
+- Only position, rotation and scale are animated. There are no particles or material animations, and no static meshes without bones.
+- Materials keep the main texture, its tiling, the kind of transparency and the cut-out threshold. A glow drawn over a character would hide the body, so it is left out and listed in the report as `effectLayer`.
+- When a mesh or texture is not in the source, that part is missing. The report says what is missing, and the exit code is 1.
+
+It was tried on a small set of bundles from each of three Unity mobile games, 553 bundles with 1,234 animations: 1,102 of them move something after the export. Most of the others only control effects or switch objects on and off, or have no matching skeleton.
+
+## Find and take assets
+
+An export often has tens of thousands of files, most of them with short names. Build an index first, then search, look at pictures and take what you need. The asset directory is only read. It can be any directory with assets, not only an export of GREA:
+
+```sh
+uv run grea asset index-assets --source outputs/assets --output outputs/assets-index --config asset-library.json
+uv run grea asset search-assets --index outputs/assets-index --words horse --kinds model --textured
+uv run grea asset preview-assets --index outputs/assets-index --assets 262 --assets 343 --output outputs/preview
+uv run grea asset take-assets --index outputs/assets-index --assets 262 --output my-game/Assets/Taken
+uv run grea asset check-sources --project my-game
+```
+
+**The index** holds the kind, name, package, size, triangles, bones, clips and length of every file, and which files refer to which. When the assets have changed, run the same command again; only the changed files are read. `--check` compares without changing the index.
+
+**The configuration** is optional. With it you can search by category and by other words, and the licence is filled in when you take assets:
+
+```json
+{
+  "contract": "grea-asset-library/1",
+  "categories": [
+    {"category": "mount", "kinds": ["model", "prefab"], "match": ["mount_", "zuoqi"], "notMatch": ["_shadow"]},
+    {"category": "interface", "match": ["(^|/)ui_"]}
+  ],
+  "synonyms": {"马": ["horse", "_ma_"]},
+  "sources": [
+    {"match": ["bundles/pack_a"],
+     "provenance": {"method": "purchased", "creator": "Some Studio", "license": "commercial", "licenseReference": "contract 2026-07"}}
+  ]
+}
+```
+
+`match` holds regular expressions. They are searched in the path, the name, the package and the path in the original project, without regard to case, and the first rule that fits counts. Assets that no rule fits are in the category `未分类` (unsorted); GREA does not guess.
+
+**Search**: all words have to fit. A word can be in the path, the name or the name of a clip. You can also filter by `--kinds`, `--categories`, triangles, bones, size and length. `--asset <number>` shows everything about one asset, with what it uses and what uses it. When `index.state` is `stale`, the directory has changed since it was indexed; run `asset index-assets` again.
+
+**Preview** puts the pictures on one sheet. Models are drawn from the front and the back, and clips at three moments. Prefabs and materials are shown by the models and pictures they use. Models need Blender. Without it, the result says which ones were not drawn, and pictures are shown all the same. GREA does not install Blender for a preview.
+
+**Take** copies the chosen assets and every file they refer to. The relative paths stay the same, so models still find their textures. A file with the same name and other content is never replaced. `asset-sources.json` next to the files records where each one came from, who made it and on what terms. What is not known is listed in `lacking`, and the exit code is 1. Until it is filled in, `build release-build` only builds with `--development`.
+
+- GREA checks that a licence is written down, not that it is valid.
+- A file that was moved or renamed after it was taken is not recognised; it is listed as `absent`.
+- Of sounds and videos, only the length of `.wav` files is known. `.fbx` and `.obj` files have no triangle count and no preview.
+
+It was measured on a Mac with an Apple M5 Pro and 64 GB of memory, with a directory of 1.21 million files. The first index took 3 minutes and 40 seconds and has about 1 GB. A query takes less than a second, and a search through MCP about 0.3 seconds. On the command line, each start of `grea` adds about 2 seconds.
+
 ## Recover C# code
 
 The result is C# for people to read and edit. It is not the original source. Methods that were not recovered are listed with the reason.
@@ -423,6 +514,16 @@ Spine 3.8 skeletons can be upgraded to 4.3 without the Spine editor:
 uv run grea asset spine-upgrade --input ./hero.skel --output outputs/hero
 ```
 
+To look at a skeleton or take its contents out, use `export-spine`. It reads `.skel` files of versions 3.6, 3.8, 4.1 and 4.2 and writes JSON of the same version; nothing is upgraded:
+
+```sh
+uv run grea asset export-spine --source ./skeletons --output outputs/skeletons
+```
+
+The atlas and its pictures have to be beside the skeleton, or have a name that exists only once in the source. Each skeleton gives `<name>.json`, the single parts in `<name>.parts/`, and `<name>.preview.png`. The preview is the setup pose without constraints, clipping and blend modes. It shows what a file holds and is no proof of how it looks in the game. When an atlas or a picture is missing, or a file is damaged, the exit code is 1 and `spine-export.json` names it.
+
+677 skeletons from several games were read (573 of version 3.6, 79 of 4.1 and 25 of 4.2), each exactly to the end of its file. 271 of them were exported with their atlases, and no part was missing. 327 skeletons of version 3.8 from another game were read to the end as well, and the JSON written for them agrees in every value with the older 3.8 reader of GREA; the preview was looked at for only 3 of them. Binary files of 3.7, 4.0 and 4.3 are not supported.
+
 ## Write a game again, system by system
 
 If the original still runs on your computer and you want to write it again in new C#, use the `port-*` commands. They list the systems of the original, check the new code, let both versions play the same steps and compare the results, and keep the order: two pilots first, and no other system before they were played. Finished systems are handed to you as versions to accept.
@@ -440,6 +541,275 @@ uv run grea code port-status --plan ./port/port.json
 - `port-play-original` plays the original by real touches in its own background browser, which can reach nothing but this computer. It supports web builds of Creator 3.x.
 - `port-compare` judges by the messages sent, the texts on screen and the final state. Pictures are ranked by difference for a person to look at.
 - The full procedure, the template of a specification and the format of the plan are in the `grea-develop` skill (in Chinese). The tools were tested on self-made samples; no complete game has gone through the procedure yet.
+
+## Check a project after a merge
+
+When several people change one Unity project, a Prefab can be broken although Git reported no conflict: a field is written twice, an override lost a part, or two assets share a GUID. The compiler and unit tests do not notice. Run this after a merge:
+
+```sh
+uv run grea project merge-check --project examples/firefly-ferry/Project
+```
+
+It only reads files and does not start Unity. With `--changed HEAD^1` it checks only the files this merge changed and the Prefabs that use them; `--output` names a new directory for the complete list of problems. The exit code is 0 when nothing was found and 1 when there are problems, so it fits a commit hook or CI. Every problem has a file, a line, a reason and a fix.
+
+Findings you accept and files made by a script go into a configuration file passed with `--config`; its format is [`merge-check.schema.json`](../../schemas/merge-check.schema.json). The generator commands in it run only with `--run-generators`: the files are made again in a temporary directory and compared.
+
+## Move a branch only when every check passes
+
+When one person merges for several others, write the compiler, the code checks and the fast tests into a configuration file; its format is [`merge-gate.schema.json`](../../schemas/merge-gate.schema.json):
+
+```json
+{
+  "contract": "grea-merge-gate/1",
+  "branch": "next",
+  "checks": [
+    {"id": "server", "folder": "Server", "command": ["go", "vet", "./..."]},
+    {"id": "rules", "command": ["python3", "Tools/check_code.py"], "mustNotSay": ["failed"]}
+  ]
+}
+```
+
+Merge in a working tree of its own, not in a branch that others are using:
+
+```sh
+git worktree add --detach ../merge next
+uv run grea project merge-gate --project ../merge --config gate.json --from ../colleague --take 1a2b3c4 --message "Add the shop" --advance --output outputs/gate-1
+```
+
+It merges the commit from `--from`, runs all checks at the same time, and moves `next` to the new commit only when all of them passed. Nothing is pushed. When a check fails the exit code is 2, and the report names the check and what it said; the full output of each one is in `logs/`. Fix it, commit, and run again without `--take`. With conflicts the exit code is 3 and the files are listed for you to resolve. Many scripts end with 0 although they found something: `mustSay` and `mustNotSay` look at what they printed.
+
+The commands in the configuration are run as they are. Read that file before you merge somebody else's branch.
+
+## Run everything from the merge to the acceptance
+
+Merging, packing tables, building, unit tests and acceptance started one by one need somebody to watch. Write the steps into a list and run them with one command. Try it first with the example of this repository. It makes a small market stall game, a working tree used only for merging, and a colleague's copy. A Python script stands in for the game, so it needs no Unity, but macOS or Linux:
+
+```sh
+uv run python examples/acceptance-chain/create.py --output outputs/stall
+```
+
+It ends by printing the commit of the colleague, which goes into `--take`:
+
+```sh
+uv run grea workflow acceptance --project outputs/stall/merge --config outputs/stall/merge/acceptance.json --from outputs/stall/colleague --take 1a2b3c4 --message "Sell fans" --output outputs/runs/1
+```
+
+At the end it lists only what did not pass, with the commit and the package it was for. The same is in `report.md` in the output directory.
+
+Now see it with one broken segment. With `--break` for the same example, the colleague commits once more and makes the drum too expensive to buy. The new commit is printed:
+
+```sh
+uv run python examples/acceptance-chain/create.py --output outputs/stall --break
+uv run grea workflow acceptance --project outputs/stall/merge --config outputs/stall/merge/acceptance.json --from outputs/stall/colleague --take 5d6e7f8 --message "Raise the price of the drum" --output outputs/runs/2
+```
+
+This time the exit code is 1. Only `accept / drum` is listed, marked as newly broken because it passed in run 1.
+
+The format of the list is [`acceptance-chain.schema.json`](../../schemas/acceptance-chain.schema.json); the example uses [`acceptance.json`](../../examples/acceptance-chain/Game/acceptance.json):
+
+```json
+{
+  "contract": "grea-acceptance-chain/1",
+  "generated": ["Content/*"],
+  "steps": [
+    {"id": "merge", "mergeGate": "gate.json", "advance": true},
+    {"id": "content", "command": ["python3", "Tools/pack_content.py"], "mustSay": ["^packed \\d+"]},
+    {"id": "package", "command": ["python3", "Tools/build.py"], "mustSay": ["^BUILD Succeeded"], "product": "Build/Stall.app"},
+    {"id": "unit", "command": ["python3", "Tools/unit_tests.py"], "results": {"junit": "Logs/tests.xml"}, "onFailure": "go-on"},
+    {"id": "accept", "suite": "QA/suite.json"}
+  ]
+}
+```
+
+- **Three kinds of steps**: `mergeGate` is the merge gate of the previous section, `command` is a command of the project, and `suite` is a manifest of `qa progression-suite`, which tests the package that an earlier `product` named.
+- **Single results**: `results` reads an NUnit or JUnit file, or finds every segment in the output of the command with regular expressions. No test at all, a result file from before, or a named segment without a result count as failed.
+- **After a failure**: a failed command stops the run, and the later steps are listed as not run. `"onFailure": "go-on"` lets them run all the same, which is the default for a suite.
+- **The working tree stays clean**: name the files that steps rewrite in `generated`. The next run first sets them back to the commit and keeps what they held in its output directory. A step that changes any other file has failed.
+- **Only some segments**: `--segment accept=kite`, repeatable; the step can be left out when only one step has segments. For a command, put `{segments}` into `command`.
+
+A run often takes hours: add `--detach` to run it in the background, watch it with `run-status` and end it with `run-stop`. After it was stopped, or after a fix, continue it:
+
+```sh
+uv run grea workflow run-resume --run outputs/runs/2
+```
+
+- **After a fix**: make it in the working tree and commit only the source files you changed, not the ones in `generated`. In the example, set `drum` in `outputs/stall/merge/Rules/prices.json` back to 45 and run `git -C outputs/stall/merge commit -m "Lower the price" Rules/prices.json`.
+- **After it was killed**: a command it started may still be running, and `run-resume` then refuses. End it with `run-stop` first. The segment that was cut off has not failed; it runs again when you continue. To try this with the example, set `STALL_SECONDS=20` before the run: every segment then takes 20 seconds longer, which leaves time to kill it. The process number is `process.pid` in `run-status`.
+
+While the commit and the package are the same, finished steps and passed segments are not repeated. After a new commit everything runs again, because one result speaks for one commit only. Only one run at a time works in a tree; a later one waits for it.
+
+Every test is compared with the last time it ran, and what is newly broken comes first. Earlier results are taken from runs of the same working tree that lie next to the output directory, so keep the runs together, like `outputs/runs/1` and `outputs/runs/2` above. Use `--previous` to compare with one certain run, and `--previous none` to compare with nothing.
+
+On a machine that is too busy, segments that wait for a number of seconds are the first to fail, and nobody can tell a defect from a delay. Set a limit for the load in the list. The number depends on your machine; this one is only an example:
+
+```json
+{"machine": {"maxLoad": 25, "waitMinutes": 30, "whenBusy": "one-at-a-time", "rerunWaitMinutes": 120}}
+```
+
+- Before each step it waits until the one-minute load average is below the limit, for `waitMinutes` at most.
+- If the machine is still busy, the step runs all the same, one segment at a time; `busyEnv` names the environment variables that make a command of the project do so. With `"whenBusy": "stop"` it stops and waits for a person, for the hours when somebody is watching.
+- What failed on a busy machine is listed separately. It neither passed nor really failed. It runs once more after the load has fallen, the second result counts, and the report shows both. If the load never falls, nothing is repeated; do it later with `run-resume`.
+
+When the list lies in the working tree, commit your change before you run it. To only try something, change a copy outside; the places in it still start at the working tree. For the example, set `maxLoad` to 1 and both numbers of minutes to 1, and run once more:
+
+```sh
+cp outputs/stall/merge/acceptance.json outputs/busy.json
+uv run grea workflow acceptance --project outputs/stall/merge --config outputs/busy.json --output outputs/runs/3
+```
+
+Without `machine` the load is only written down. Windows has no such number.
+
+All suites on a machine share one set of Player slots. While a suite of another working tree is running, the acceptance step waits in line and looks as if it stood still. It starts when its turn comes; there is nothing to do.
+
+## Check code and text without Unity
+
+After a change or a merge three commands tell within a minute whether something is obviously wrong. They only read files.
+
+**Does it compile?** The code as it is now is compiled again with the same compiler and the settings Unity used the last time:
+
+```sh
+uv run grea project compile-check --project ./MyUnityProject
+```
+
+Unity must have opened the project once. For a copy that was never opened, name one that was with `--library`. With `--player` the settings of the last player build are used, which finds code that only compiles in the Editor. New assemblies and new packages cannot be judged: they are listed in `notChecked`, and the exit code is 1, not a pass. Assets are not imported and no test is run.
+
+**Does it follow the rules?** The rules are the project's own; the format is [`style-check.schema.json`](../../schemas/style-check.schema.json):
+
+```json
+{
+  "contract": "grea-style-check/1",
+  "groups": [
+    {"id": "client", "files": ["Assets/*.cs"], "tests": ["*/Tests/*"], "maxLine": 140, "maxFunction": 80, "oneStatementPerLine": true,
+     "forbiddenUse": [{"files": ["Assets/Rules/*"], "pattern": "^UnityEngine", "reason": "规则代码不能用引擎"}],
+     "allowed": {"long-function": 3}}
+  ]
+}
+```
+
+```sh
+uv run grea code style-check --config style.json
+```
+
+Problems that were there before go into `allowed`; only more than that fails. When there are fewer, the report tells you to lower the number.
+
+**Are the old names gone?** Write down the old and new names and the places to look at; the format is [`rename-check.schema.json`](../../schemas/rename-check.schema.json):
+
+```json
+{
+  "contract": "grea-rename-check/1",
+  "renamed": {"公会": "宗门"},
+  "places": [{"id": "tables", "files": ["Config/*.json"]}, {"id": "pages", "files": ["Assets/*.prefab"]}, {"id": "code", "files": ["Assets/*.cs"]}]
+}
+```
+
+```sh
+uv run grea project rename-check --config names.json
+```
+
+It looks at the values in tables, the texts shown by Prefabs, changed instances included, and the strings in the code, not at comments. Text that is painted into a picture you have to look at yourself.
+
+All three can go into the `checks` of the merge gate.
+
+## Put a reference and your version side by side
+
+When something looks wrong and nobody can say why, look at both at once. Pictures stand left and right:
+
+```sh
+uv run grea evidence side-by-side reference.png ours.png --output outputs/shop
+```
+
+Recordings are aligned at the second in which the same event begins. You get a strip of moments and a video in which both play together; this needs ffmpeg:
+
+```sh
+uv run grea evidence side-by-side reference.mp4 ours.mp4 --reference-at 12.4 --candidate-at 3.0 --seconds 2 --output outputs/strike
+```
+
+For many pages write a list and pass it with `--plan`; its format is [`side-by-side.schema.json`](../../schemas/side-by-side.schema.json). This list compares two designs that come with the repository:
+
+```sh
+uv run grea evidence side-by-side --plan examples/remake-design/对照.json --output outputs/compare
+```
+
+Open `index.html` in the output directory. A pair with a missing file or a recording that is too short is listed, and the exit code is 1. The command only puts things next to each other; it does not say which side is right.
+
+## Check the sounds
+
+A sound that is fine once can be unbearable every second. Start with the files: the command finds those that ring like a bell, are too loud, too quiet, clipped, empty or too long, or begin or end with a click. This uses the toy shop game that comes with the repository:
+
+```sh
+uv run grea qa sound-check --sounds examples/tide-toys/Project/assets/common/sounds --output outputs/sounds
+```
+
+The built-in limits are only examples. Write down in your own rules which files are music, which sounds you listened to and want to keep, and how loud is too loud. The format is [`sound-rules.schema.json`](../../schemas/sound-rules.schema.json):
+
+```sh
+uv run grea qa sound-check --sounds examples/tide-toys/Project/assets/common/sounds --rules examples/qa/sound-rules.json --output outputs/sounds-with-rules
+```
+
+Then check a recording of the game. A test Player that runs with `GREA_AUDIO_TRACE=<directory>` writes down when each sound starts. Give that folder to the same command with `--trace <directory>` to find sounds that start too often in a minute, come in a row or overlap. Sounds that are heard all the time are held to stricter limits and come first.
+
+Open `index.html` in the output directory and listen to each one. The exit code is 1 when there is something to listen to. The command can only point at suspects; whether a sound is pleasant is for a person to decide. See [checking sounds](../../plugin/skills/grea-test/references/声音体检.md) (in Chinese).
+
+## Check the cost of 3D scenes
+
+What makes a 3D game slow is hard to see: shadows, triangles, the number of materials, and the memory that textures take. This command reads the project files without starting Unity and puts the numbers of every scene next to a budget:
+
+```sh
+uv run grea project scene-check --project ./MyUnityProject --platform Android --output outputs/scenes
+```
+
+Open `index.html` in the output directory (the page is in Chinese). For each kind of cost it says what it is, why it makes a phone hot or slow, and what usually helps. Whatever is over the budget is listed with the things it mostly comes from. The built-in budget is only an example. Write your own limits into a file; the format is [`scene-budget.schema.json`](../../schemas/scene-budget.schema.json):
+
+```sh
+uv run grea project scene-check --budget ./MyUnityProject/scene-budget.json --output outputs/scenes-with-budget
+```
+
+Every platform has limits of its own. What was over the budget before goes into `allowed`; it may shrink but not grow. Exit code 1 means that something is over the budget, so the command can be one of the [checks before a merge](#move-a-branch-only-when-every-check-passes). No game runs here, so there are no frame rates.
+
+What the camera really sees has to be measured in a running game. Write a few places to look from into the budget and add `--scene-budget` to a test run. Every view is counted: triangles, draws, shadows and layers of see-through things, and how many frames are drawn while nobody touches the game:
+
+```sh
+uv run grea qa progression-suite --manifest suite.json --scene-budget ./MyUnityProject/scene-budget.json --output outputs/town-run
+uv run grea project scene-check --budget ./MyUnityProject/scene-budget.json --measured outputs/town-run --output outputs/town
+```
+
+The report shows a picture of every view and a map of its layers: the more see-through things lie over each other, the redder it is, so the costly spot is easy to see. Numbers from a computer do not count as results for a phone. See [scene budgets](../../plugin/skills/grea-develop/references/3D场景体检和画面预算.md) (in Chinese) for how to choose the limits and the views.
+
+## Bring a 3D scene from a web page into Unity
+
+A scene built with three.js on a web page shows every change after a reload. When it is settled, two commands make a Unity scene of it. Once everything has loaded, the page has to set `window.greaScene = { THREE, scene, camera, renderer }`. All files that it uses belong in one folder:
+
+```sh
+uv run grea asset web-scene-read --site ./garden --output outputs/garden
+uv run grea asset web-scene-import --read outputs/garden --project ./MyUnityProject --name Garden --unity-editor /path/to/Unity --output outputs/garden-import
+```
+
+The first command reads the meshes, places, textures, lights and material code in an invisible browser. It lists whatever would look different in Unity; change the page and read it again. The second one puts the scene into `Assets/WebScenes/Garden/` and takes pictures from the same places. Open `outputs/garden-import/compare/index.html`: the page is on the left, Unity on the right.
+
+After a change to the page, run both again. The GUIDs of the assets stay the same, and files that somebody changed in Unity are not overwritten. Characters, points of light and post-processing are not brought along. See [building a 3D scene on a web page](../../plugin/skills/grea-develop/references/网页搭3D场景再搬进Unity.md) (in Chinese) for how to write the page and which materials work.
+
+## Show samples at one address
+
+Scenes, pictures, sounds and recordings go into the same gallery, which a phone can open too:
+
+```sh
+uv run grea evidence gallery-put --gallery ./gallery --id garden --title Garden --source ./garden --state look
+uv run grea evidence gallery-serve --gallery ./gallery --network
+uv run grea evidence gallery-list --gallery ./gallery
+```
+
+Whoever looks can accept or return a sample and write a sentence (the page is in Chinese). The verdict counts only for the version that was seen, and `gallery-list` names samples whose original has changed since. Use `--network` only in a network you trust: there is no encryption, and everybody who has the address can look.
+
+## Bring files that Git ignores to another working copy
+
+When pictures and models stay out of Git, a merge brings only the code. After merging the code, make a list on the receiving side first, then add `--apply` to copy:
+
+```sh
+uv run grea project hand-over --from ../town-copy --project . --path Assets/Art/Town --output ../town-list
+uv run grea project hand-over --from ../town-copy --project . --path Assets/Art/Town --output ../town-files --apply
+```
+
+If the code is not merged yet, a GUID already belongs to another file, or a different file would be replaced, the command stops, gives the reason and changes nothing.
 
 ## Manage configuration tables
 
@@ -511,7 +881,19 @@ See what it looks like first. This command builds Firefly Ferry for background t
 uv run grea workflow to-player --project outputs/my-ferry --output outputs/my-player --define FERRY_QA --prepare-method Ferry.EditorTools.FerryContentBuild.App --suite examples/qa/ferry-suite.json
 ```
 
-To write a test from nothing, follow [Let it test itself](tutorial/05-let-it-test-itself.md) in the tutorial. For a project of your own the steps are:
+To write a test from nothing, follow [Let it test itself](tutorial/05-let-it-test-itself.md) in the tutorial. For a project of your own, start with one command that runs a first test:
+
+```sh
+uv run grea workflow to-player --project outputs/my-ferry --output outputs/my-first-test --starter
+```
+
+It adds the step runner to a copy of the project, builds and starts it, sees which buttons the first screen has, writes a first step file and manifest, and runs them. The project itself is not changed; its interface has to use uGUI. The version of Firefly Ferry without a server takes about two minutes. The buttons named in the result are the names you can use in your next steps. Both files are in `outputs/my-first-test/first-suite`, and you can change them without building again:
+
+```sh
+uv run grea qa progression-suite --manifest outputs/my-first-test/first-suite/suite.json --output outputs/my-second-test
+```
+
+This first test only waits for the screen and takes a picture. It does not click anything. If your game shows no screen until its own server runs, write the manifest as described below. The steps from here:
 
 1. **Write the steps.** Each step says which window to use, what to click and what should appear; see [`buy-item.json`](../../examples/qa/buy-item.json). Check the file first:
 
@@ -519,7 +901,7 @@ To write a test from nothing, follow [Let it test itself](tutorial/05-let-it-tes
    uv run grea qa steps-check --scenarios examples/qa/buy-item.json
    ```
 
-2. **Add the runner to your project.** Generate the scripts and copy the files from the output folder into the project, in an assembly that is only used for testing. For Firefly Ferry, `create.py --tests` has done this. If you build the game yourself and need screenshots in the background, also add the component from the second command. `workflow to-player` in the next step adds it for you.
+2. **Add the runner to your project.** Skip this while you only write ordinary steps: `workflow to-player` adds the runner to the copy if the project has none. You need it for extensions of your own, for example to check numbers in the account. Generate the scripts and copy the files from the output folder into the project, in an assembly that is only used for testing. For Firefly Ferry, `create.py --tests` has done this. If you build the game yourself and need screenshots in the background, also add the component from the second command. `workflow to-player` in the next step adds it for you.
 
    ```sh
    uv run grea qa steps-stage --project outputs/my-ferry --output outputs/steps --directory Assets/Tools/QA
@@ -536,11 +918,26 @@ To write a test from nothing, follow [Let it test itself](tutorial/05-let-it-tes
 
    You do not need a real platform SDK to test purchases, ads and login. If the project uses the framework's platform adapter, a `platform` section in a step can cancel a payment, let it time out or cut the network after it. See [`purchase.json`](../../examples/qa/purchase.json) for an example and [the platform SDK adapter](../../plugin/skills/grea-develop/references/平台SDK适配层.md) for the setup. [Firefly Ferry](../../examples/firefly-ferry/README.md) (in Chinese) shows how a complete game handles every way a payment or an ad can end.
 
-4. **Read the results.** `grea qa report` combines several runs, `grea qa text-audit` finds untranslated IDs and placeholders, and `grea qa captures-compare` compares the screenshots of two runs, including changes in colour only.
+   **Whether a player finds the way alone** is something steps do not show: they keep pressing when the guide has ended or a button is covered. With `walk` instead of `steps` the runner only does what a person can: touch nothing, press only what the guide points at, follow the red dots, or walk to every place an item is said to come from and see whether it arrives. It presses only what is visible, reachable and not covered, writes down what happened at which second, and takes a picture where it gets stuck. It also lists what the game claimed or bought without a press, and windows that keep coming back by themselves. The project decides how long is stuck and how often is too often; a limit it does not give is reported as not checked. The project has to tell the runner where the guide points and which dots are lit; see [walking like a player](../../plugin/skills/grea-test/references/游戏内步骤执行器.md#按玩家的走法走) (in Chinese).
+
+4. **Read the results and judge the failures.** The results say how many cases were selected, executed and passed. A case that was named but not executed counts as failed. When you know the cause of a failure, record whether it was a real defect (`defect`), a false alarm (`false-alarm`) or a test that no longer matches the game (`outdated`). This is for a person to decide; the tool does not guess:
+
+   ```sh
+   uv run grea qa conclude --results outputs/my-second-test --case first --as false-alarm --reason "界面还没出来就去查" --log outputs/qa-conclusions.json
+   uv run grea qa report --input outputs/my-second-test --conclusions outputs/qa-conclusions.json --output outputs/my-report
+   ```
+
+   The report lists the false alarms of each case in the last 30 days, and the failures nobody has judged yet. Keep the file with your project.
+
+   `grea qa report` also combines several runs, `grea qa text-audit` finds untranslated IDs and placeholders, and `grea qa captures-compare` compares the screenshots of two runs, including changes in colour only.
 
 Step files are described in [the in-game step runner](../../plugin/skills/grea-test/references/游戏内步骤执行器.md), and manifests in [automated Player tests](../../plugin/skills/grea-test/references/Player自动化验收与虚拟输入.md#按清单运行存档功能套件).
 
 `--capture-windows` also takes a screenshot of every window and never changes a result. The game needs the current step runner for this: after upgrading GREA, update it with `qa steps-stage --replace` and build again.
+
+`--screens` photographs every window on a plain phone, a phone with a notch and a tablet and puts the three pictures side by side. Red frames mark what the notch covers, texts that overlap or do not fit, backgrounds that stop before the edge, and buttons that cannot be tapped; open `screens/index.html` in the output folder. A person decides whether a marked place is a defect, and pages that could not be photographed are listed. Screen sizes and limits go into `runner.screens` of the manifest, see [three screens at once](../../plugin/skills/grea-test/references/Player自动化验收与虚拟输入.md#三种屏幕一次拍完).
+
+A case can have several players: list them under `players` of the case in the manifest. Each is a program without a picture that speaks the game's protocol, and the suite connects all of them and the visible game to one server. A step can wait until another player has done something. If somebody was not seen, never came in or was lost on the way, the case fails and names that player. It can also check who owns what they did together and whether a player comes back as it was after losing its connection; what the server decided goes first. See [several players](../../plugin/skills/grea-test/references/Player自动化验收与虚拟输入.md#几个玩家一起验).
 
 A check that finds nothing to look at returns `not_checked`, which is not a pass. For example, `text-audit` can only read the logs of step scenarios; if some cases have no text to check, it lists them.
 
@@ -611,7 +1008,7 @@ uv run grea build release-size --build outputs/web-1
 ```
 
 - **Hard limits** are built in from the official WeChat mini-game documentation: 30M for the main package and all subpackages together, and 4M for the main package. The result names the documents and the date they were read. Over a hard limit the exit code is 1, and `problems` gives the excess, the largest file, and the largest asset in the data file with the scenes that use it.
-- **A web build has no platform project yet**, so the main package cannot be measured and is `not_checked`. The package counts the page, scripts and code. By default the data file is served from a server; add `"startupData": "package"` to count it in the package.
+- **A web build has no main package of its own**, so this item is `not_checked`. When you have made a WeChat mini-game package from it, add `--weixin-package <package>` to judge the main package and the whole package by that one. The package counts the page, scripts and code. By default the data file is served from a server; add `"startupData": "package"` to count it in the package.
 - **The first download** is the page, scripts, code and data file. It excludes `StreamingAssets` and anything the game downloads after it starts. The platform sets no hard limit for it.
 - **Asset attribution**: the build records every asset Unity packs into the data file. The result lists the 20 largest and why each one is included: the scenes that use it, the `Resources` folder or an asset there that references it, Unity's built-in assets, or a reference from other assets or settings. Asset sizes are uncompressed packed bytes, so do not add them to compressed file sizes.
 
@@ -627,6 +1024,55 @@ A project can set its own targets in `Release/release.json`. A target stricter t
 ```
 
 Give a target as a byte count or as a binary unit such as `512KiB` or `3.5MiB` (1 MiB = 1,048,576 bytes). `remote` lists the folders, relative to the project, where `contentBuild` writes content served from a server. Their files are counted separately. A changed target needs no new build: pass the new settings file with `--config`. The result is saved in `size/attempt-1` below the output directory. All sizes are compressed bytes and a local estimate; the platform's developer tools decide its package limits.
+
+### Make a WeChat mini-game package
+
+One command turns a Unity project into a WeChat mini-game package. It builds the game, converts it with WeChat's plugin, applies corrections, splits the package, measures it and checks it.
+
+You need two things first. WeChat's Unity converter is third-party software and does not come with GREA. Download it and check out the registered commit:
+
+```sh
+git clone https://github.com/wechat-miniprogram/minigame-tuanjie-transform-sdk.git outputs/weixin-sdk
+git -C outputs/weixin-sdk checkout 71c054b05ccde920898277fe9c8e8c2c5a3b8055
+```
+
+Then put the AppID of your mini-game into the environment variable `GREA_WEIXIN_APPID` and export, here with the sample project made above for the web version:
+
+```sh
+uv run grea build weixin-export --project outputs/ferry-single --sdk outputs/weixin-sdk --output outputs/ferry-weixin
+```
+
+- Open `outputs/ferry-weixin/minigame` in the WeChat DevTools. The command signs in nowhere, uploads nothing and makes no preview code.
+- Your project is not changed and does not need the converter. Everything that is missing is listed at the start, not after the build.
+- The corrections are only for the registered versions of Unity and the converter. With another version, or when one of them does not fit, the command stops instead of guessing.
+- `outputs/ferry-weixin/weixin-export.json` records the versions, the corrections and the files of the package. Two exports of the same source on the same computer give the same document.
+- When the project has `StreamingAssets`, write their download address into `weixin.cdn` of `Release/release.json`. The files for your server are then in the folder `cdn` of the output directory.
+
+A passed check does not prove that the game starts. When you are signed in to the WeChat DevTools and their service port is on (Settings, Security), GREA can start it on this computer:
+
+```sh
+uv run grea build weixin-run --package outputs/ferry-weixin/minigame --output outputs/ferry-weixin-run
+```
+
+This checks whether the game starts, reports errors, or shows a black or stretched picture. With `--previous` it also compares the memory with an earlier version. Add `--like-iphone` to find black screens that only happen on iPhones. It uploads nothing, but it clears the compile cache of the DevTools. The simulator does not replace a phone, so still look at the game on phones yourself.
+
+Saves are kept on the phone without a change to your game. To keep the interface clear of the buttons in the top right corner, use `UIHost` or `SafeScreen.Area` of the framework.
+
+### Check and send a WeChat mini-game package
+
+These three commands check a package, send it and prepare the review. The package can come from `weixin-export` or from WeChat's own plugin. `--package` is the folder with `game.json` that the WeChat DevTools open:
+
+```sh
+uv run grea build weixin-check --package <package>
+uv run grea build weixin-send --package <package> --action upload --version 1.2.0 --description "Shop fix"
+uv run grea build weixin-review --package <package> --version 1.2.0 --output outputs/review-1
+```
+
+- **`weixin-check`** only reads the package and finds what would waste an upload: a stripped program, a size over the limit, new syntax WeChat refuses, a render setting that leaves iPhones black, and test code or local addresses in a release package. The syntax check needs Node.js. What it cannot check is `not_run`, with exit code 3, and does not count as passed.
+- **`weixin-send`** only lists what it would send unless you add `--execute`. With it, the command clears the caches of the DevTools, sends the package, and compares the size of each subpackage the platform received. The DevTools sometimes send an old package and still report success; this finds it. The command never submits a version for review and never releases one.
+- **`weixin-review`** writes a list. It looks up what it can; for the rest, a person fills in who confirmed it and when in `answers.json`, and you run it again with `--answers`. An item nobody confirmed stays `not_run`.
+
+Keep the real AppID in the environment variable `GREA_WEIXIN_APPID`. The commands compare it and never print it. A passed check does not prove that the game starts, so still look at it on phones. No real upload has been made with this command; its comparison was verified with a simulated command line tool.
 
 ### Check for original art that was not replaced
 
@@ -758,7 +1204,7 @@ It returns `ok` when the folders are identical, or `partial` with a list of diff
 
 `grea build package-windows-portable` turns a finished Windows build into a single EXE. You have to install NSIS and 7-Zip.
 
-GREA cannot build WeChat or Douyin mini-game packages. For iOS it only creates the Xcode project; you sign and package it yourself. Submitting to any store is also up to you.
+GREA cannot build WeChat or Douyin mini-game packages; it can only check and send a finished WeChat package. For iOS it only creates the Xcode project; you sign and package it yourself. Submitting to any store is also up to you.
 
 ## Set up a Go server
 
@@ -799,6 +1245,37 @@ The server owns the orders: the client creates one, the channel's callback or a 
 "billing": {"provider": {"type": "sandbox", "keyFile": "sandbox.key"}, "expireAfter": "24h", "reconcileEvery": "30s"}
 ```
 
+### Deploy to a server
+
+Create the settings once, review them, then build the package. It needs Docker; add `--pull` to download the pinned MySQL and Redis images when they are missing:
+
+```sh
+uv run grea server release-init --project outputs/my-server --package ./cmd/server
+uv run grea server release-pack --project outputs/my-server --settings outputs/my-server/release/release.json --version 1.0.0 --out outputs/server-1.0.0
+```
+
+Copy the `.tar` to a Linux server with Docker, unpack it and follow the `README.md` inside (in Chinese). It needs neither root nor network access. The one script `ops.py` installs, upgrades, rolls back, backs up, restores and resets:
+
+- An upgrade makes a backup first. When the new version does not start, the old version and its saves return by themselves, with the reason.
+- Restoring, resetting and rolling back with the saves happen only after you type a given phrase, and make a backup first.
+- A missing key, a full disk, a damaged package or a damaged backup is refused before the server stops.
+- After a power cut in the middle, `ops.py recover` goes back.
+- Once the server is live, `ops.py admin` looks players up, makes up for losses, announces, disconnects, bans and checks the ledger.
+- To see when real players reach a step and where they stop, export with `ops.py admin progress` and compare with your targets by `grea server calibrate`; see [calibrating with real progress](../../plugin/skills/grea-release/references/真实进度校准.md) (Chinese).
+
+Before each upgrade, make the package of the new version and rehearse on your machine with the old and the new one. `--play` names a program of your project that stands for the players; without it only the database tables are compared and the result is incomplete:
+
+```sh
+uv run grea server release-pack --project outputs/my-server --settings outputs/my-server/release/release.json --version 1.1.0 --out outputs/server-1.1.0
+uv run grea server release-rehearse --old outputs/server-1.0.0/demo-1.0.0-linux-amd64.tar --new outputs/server-1.1.0/demo-1.1.0-linux-amd64.tar --play "./player" --out outputs/rehearsal
+```
+
+The packages must be for the processor of this machine: on Apple silicon build them once more with `--architecture arm64`. The settings, the program for the players and the checklist are described in [server releases and rehearsals](../../plugin/skills/grea-release/references/服务端正式部署与升级演练.md).
+
+**Known limits**: the whole flow ran in Docker on macOS and with a separate Docker inside a Linux container (arm64), where the whole Docker engine was also killed and recovered. It has not run on a real Linux server, and of the `amd64` package only the images were checked. Load balancer, public certificate, `crontab` and copying backups were not rehearsed. Only the single-process form is supported.
+
+### Example and references
+
 [Firefly Ferry](../../examples/firefly-ferry/README.md) (in Chinese) is a complete example with login, cloud saves, orders and a ranking. The built-in `sandbox` is for development only, and there is no real channel yet. An order paid twice is delivered once, and the extra payment is recorded as due for a refund. A payment whose amount or currency differs from the order is not delivered and is recorded the same way. The rules are in [orders and payment callbacks](../../plugin/skills/grea-develop/references/服务器命令事务与回执.md#订单与支付回调).
 
 Read [the Go server framework](../../plugin/skills/grea-develop/references/Go服务端六服框架.md) for development, and the [framework README](../../tools/server-go/framework/README.md) for its source code.
@@ -815,6 +1292,7 @@ After you [install the plugin](installation.md#install-the-plugin), say what you
 | `grea-develop` | Changing Unity projects, configuration, artwork and servers |
 | `grea-test` | Writing and running automated tests |
 | `grea-release` | Checking and packaging deliveries |
+| `grea-remake` | Carrying a recovered or existing game through to a new released version: what each step must deliver and what you decide first, with a design standard for interfaces and art |
 
 It helps to say where the input is, where the result should go and which files must not change. For example:
 

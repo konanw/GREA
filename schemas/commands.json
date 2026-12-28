@@ -1,5 +1,5 @@
 {
-  "version": "2.5.0",
+  "version": "2.8.0",
   "modules": {
     "system": "版本、能力、工具发现和环境诊断",
     "workflow": "工作流、案例和验收范围",
@@ -3320,6 +3320,86 @@
     },
     {
       "module": "asset",
+      "action": "check-glb",
+      "usage": "usage: grea asset check-glb [-h] --source SOURCE [--output OUTPUT]",
+      "description": "Check that exported .glb files are whole and that the pictures they refer to exist.",
+      "parameters": [
+        {
+          "name": "source",
+          "flags": [
+            "--source"
+          ],
+          "dest": "source",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "A .glb file, or a directory that is searched for them; it is only read"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for glb-check.json, which lists every file with a problem"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Exit code 0: no file has a problem; 1: some files are damaged or miss a picture, see damaged and missingImages; 3: the source holds no .glb file."
+      ],
+      "inputs": [
+        "One .glb file or a directory tree of them, for example the output of source export-unity-animation or source export-laya. Keep the pictures next to the .glb files as they were exported."
+      ],
+      "effects": [
+        "Reads every .glb: whether the file is whole, whether its nodes, meshes, skins, animations and materials refer to parts that exist, whether its data lies inside the file, and whether every picture it refers to is there. The first 40 files of each kind are shown; --output keeps all of them.",
+        "Only the structure is checked. Open a few files in a viewer to see that they look right."
+      ],
+      "nextSteps": [
+        "Export damaged files again. For missing pictures, see failedTextures and the reason of each sub-mesh in the report of the export."
+      ]
+    },
+    {
+      "module": "asset",
+      "action": "check-sources",
+      "usage": "usage: grea asset check-sources [-h] --project PROJECT",
+      "description": "Check that every asset taken into a project has a maker and a licence on record.",
+      "parameters": [
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Project or directory with files from asset take-assets; it is only read"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Exit code 0: the source and licence of every taken file are written down. 1: some are missing, see incomplete. 3: there is no record, nothing was checked.",
+        "changed and absent are for information: a taken file may be edited, and one that was moved is not looked for."
+      ],
+      "inputs": [
+        "Every asset-sources.json below the directory, except in the folders Unity makes itself."
+      ],
+      "nextSteps": [
+        "Complete the provenance of the listed files in asset-sources.json: method, creator, license and licenseReference; with method ai also tool and model."
+      ]
+    },
+    {
+      "module": "asset",
       "action": "classify-unity-shaders",
       "usage": "usage: grea asset classify-unity-shaders [-h] --project PROJECT --manifest MANIFEST --expected-manifest EXPECTED_MANIFEST --output OUT [--source-mapping SOURCE_MAPPING] [--expected-source-mapping EXPECTED_SOURCE_MAPPING]",
       "description": "Classify frozen recovered Shader evidence without compiling, moving or re-exporting assets",
@@ -3659,6 +3739,81 @@
     },
     {
       "module": "asset",
+      "action": "export-spine",
+      "usage": "usage: grea asset export-spine [-h] --source SOURCE --output OUTPUT [--no-parts] [--no-preview]",
+      "description": "Export Spine skeletons to JSON of their own version, with the single parts of the atlas and a picture of the setup pose.",
+      "parameters": [
+        {
+          "name": "source",
+          "flags": [
+            "--source"
+          ],
+          "dest": "source",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "A .skel, .skel.bytes or Spine .json file, or a directory that is searched for them; it is only read"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for the JSON files, parts, previews and spine-export.json"
+        },
+        {
+          "name": "no-parts",
+          "flags": [
+            "--no-parts"
+          ],
+          "dest": "no_parts",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Do not write the single parts of the atlases"
+        },
+        {
+          "name": "no-preview",
+          "flags": [
+            "--no-preview"
+          ],
+          "dest": "no_preview",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Do not draw the setup pose"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Exit code 0: everything was exported; 1: a skeleton failed, or an atlas, page or part is missing, see failed and incomplete; 3: there is no skeleton in the source.",
+        "The preview leaves out constraints, clipping and blend modes; it is no proof of how a game looks. Spine data and runtimes stay under Spine's own licence."
+      ],
+      "inputs": [
+        "Binary skeletons of Spine 3.6, 3.8, 4.1 and 4.2, or JSON of any version. The atlas has the name of the skeleton and ends in .atlas, .atlas.txt or .atlas.bytes; it and its pages are looked up beside the skeleton, then by a name that exists only once in the source."
+      ],
+      "effects": [
+        "Writes <name>.json in the version of the source; nothing is converted. <name>.parts/ holds the parts of the atlas, upright and with their transparent border; <name>.preview.png shows the setup pose with the first skin.",
+        "A binary file only counts as read when the reader arrives exactly at its end."
+      ],
+      "nextSteps": [
+        "To use a 3.8 skeleton in a new project, convert it with asset spine-upgrade."
+      ]
+    },
+    {
+      "module": "asset",
       "action": "export-unity-textures",
       "usage": "usage: grea asset export-unity-textures [-h] --source SOURCE --derivative DERIVATIVE --hydration-report HYDRATION_REPORT --expected-hydration-sha256 EXPECTED_HYDRATION_SHA256 --selection-manifest SELECTION_MANIFEST --output OUT [--provider-python PROVIDER_PYTHON] [--budget-seconds BUDGET_SECONDS]",
       "description": "Export exact selected hydrated Texture2D pixels as PNG candidates without whole-container AssetRipper export",
@@ -3763,6 +3918,54 @@
         }
       ],
       "exclusiveGroups": []
+    },
+    {
+      "module": "asset",
+      "action": "extract-fmod-banks",
+      "usage": "usage: grea asset extract-fmod-banks [-h] --source SOURCE --output OUTPUT",
+      "description": "Extract the sounds of FMOD .bank and .fsb files as named .wav files.",
+      "parameters": [
+        {
+          "name": "source",
+          "flags": [
+            "--source"
+          ],
+          "dest": "source",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "An FMOD .bank or .fsb file, or a directory that is searched for them; it is only read"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for the .wav files and the fmod-banks.json report"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Exit code 0: every sound found was written; 1: a bank or a sound could not be decoded, see failures; an encrypted bank ends up there or under withoutSounds. 3: the source holds no bank."
+      ],
+      "inputs": [
+        "FMOD Studio .bank files or .fsb files that a game ships beside its resource packages. AudioClip objects inside Unity bundles are extracted by asset extract-unity-audio instead."
+      ],
+      "effects": [
+        "Reads the source; writes every sound as a 16-bit .wav below a directory named after its bank, under the name the bank gives it, and a fmod-banks.json report. A bank built without names gives sound_1, sound_2 and so on.",
+        "A bank without sound data, such as the .strings.bank or a bank that only holds events, is listed under withoutSounds. Events, mixing and random choices of FMOD Studio are not restored."
+      ],
+      "nextSteps": [
+        "Listen to a few of the .wav files, and import those the project needs."
+      ]
     },
     {
       "module": "asset",
@@ -4366,6 +4569,108 @@
         }
       ],
       "exclusiveGroups": []
+    },
+    {
+      "module": "asset",
+      "action": "index-assets",
+      "usage": "usage: grea asset index-assets [-h] --source SOURCE --output OUTPUT [--config CONFIG] [--check | --no-check]",
+      "description": "Index a directory of exported assets: kind, name, category, size, faces, bones, clips and the references between files. The directory is only read.",
+      "parameters": [
+        {
+          "name": "source",
+          "flags": [
+            "--source"
+          ],
+          "dest": "source",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "help": "Explicit local path; do not substitute a historical path."
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "help": "Directory for the index, outside of the source: new, or that of an earlier index, which is brought up to date."
+        },
+        {
+          "name": "config",
+          "flags": [
+            "--config"
+          ],
+          "dest": "config",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "help": "Optional file with categories, synonyms and sources (asset-library.schema.json)."
+        },
+        {
+          "name": "check",
+          "flags": [
+            "--check",
+            "--no-check"
+          ],
+          "dest": "check",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "help": "Only compare the directory with the index."
+        }
+      ],
+      "exclusiveGroups": [],
+      "requestSchema": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Explicit local path; do not substitute a historical path."
+          },
+          "output": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Directory for the index, outside of the source: new, or that of an earlier index, which is brought up to date."
+          },
+          "config": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Optional file with categories, synonyms and sources (asset-library.schema.json)."
+          },
+          "check": {
+            "type": "boolean",
+            "default": false,
+            "description": "Only compare the directory with the index."
+          }
+        },
+        "required": [
+          "source",
+          "output"
+        ],
+        "additionalProperties": false
+      },
+      "conditions": [
+        "Exit code 0: the index is complete; damaged files are in it with their problem. 1: an assets.jsonl could not be read, or with --check the index is stale. 2: a path or the configuration cannot be used.",
+        "Sizes come from pictures, models, .wav files and what the export says; the length of other sounds and of videos is not known."
+      ],
+      "inputs": [
+        "Any directory of asset files. Of an export of source export-unity-assets the assets.jsonl files are read too: they add the name, package, bones and references.",
+        "The configuration sorts assets into categories with regular expressions that are searched in the path, the name, the package and the path in the original project; the first rule that fits counts, and what no rule fits is 未分类. sources gives the maker and licence of assets in the same way. Without --config the index that is brought up to date keeps its own."
+      ],
+      "effects": [
+        "Reads only the headers of the files and writes one SQLite file. Files with the same size and time as in the earlier index are not read again."
+      ],
+      "nextSteps": [
+        "asset search-assets --index OUTPUT --words with some words."
+      ]
     },
     {
       "module": "asset",
@@ -6122,6 +6427,149 @@
     },
     {
       "module": "asset",
+      "action": "preview-assets",
+      "usage": "usage: grea asset preview-assets [-h] --index INDEX --assets ASSETS --output OUTPUT [--renderer RENDERER] [--clip CLIP] [--timeout TIMEOUT]",
+      "description": "Show up to 40 assets of an index on one sheet: pictures as they are, models from the front and the back, clips at three moments. Models need Blender. Open the returned files to see them.",
+      "parameters": [
+        {
+          "name": "index",
+          "flags": [
+            "--index"
+          ],
+          "dest": "index",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "help": "Directory written by index_assets."
+        },
+        {
+          "name": "assets",
+          "flags": [
+            "--assets"
+          ],
+          "dest": "assets",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": true,
+          "help": "Chosen assets."
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "help": "New directory for the pictures."
+        },
+        {
+          "name": "renderer",
+          "flags": [
+            "--renderer"
+          ],
+          "dest": "renderer",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "help": "Blender executable. Omit for the one GREA installed, or an installed one."
+        },
+        {
+          "name": "clip",
+          "flags": [
+            "--clip"
+          ],
+          "dest": "clip",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "help": "Clip to show. Omit for the first one."
+        },
+        {
+          "name": "timeout",
+          "flags": [
+            "--timeout"
+          ],
+          "dest": "timeout",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "help": "Limit for drawing, in seconds."
+        }
+      ],
+      "exclusiveGroups": [],
+      "requestSchema": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Directory written by index_assets."
+          },
+          "assets": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Number or path of an asset, as search_assets shows it."
+            },
+            "description": "Chosen assets.",
+            "minItems": 1,
+            "maxItems": 200
+          },
+          "output": {
+            "type": "string",
+            "minLength": 1,
+            "description": "New directory for the pictures."
+          },
+          "renderer": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Blender executable. Omit for the one GREA installed, or an installed one."
+          },
+          "clip": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Clip to show. Omit for the first one."
+          },
+          "timeout": {
+            "type": "integer",
+            "minimum": 10,
+            "default": 300,
+            "maximum": 7200,
+            "description": "Limit for drawing, in seconds."
+          }
+        },
+        "required": [
+          "index",
+          "assets",
+          "output"
+        ],
+        "additionalProperties": false
+      },
+      "conditions": [
+        "Exit code 0: every asset is shown. 1: some are not, see notShown; without Blender these are the models, pictures are shown all the same. 2: an asset is not in the index.",
+        "farAway names parts of a model that lie so far off that they were left out of the picture."
+      ],
+      "inputs": [
+        "A prefab, material or sprite is shown by the pictures and models it uses."
+      ],
+      "effects": [
+        "Writes small pictures, one sheet of all of them, and Blender's log. Models are drawn in the background by Blender; it is never installed for this."
+      ],
+      "nextSteps": [
+        "Open sheet/sheet.png. The labels are the numbers of the assets."
+      ]
+    },
+    {
+      "module": "asset",
       "action": "rebind-animation-paths",
       "usage": "usage: grea asset rebind-animation-paths [-h] --project PROJECT --bundles BUNDLES [--include INCLUDE] [--jobs JOBS] --output OUTPUT [--apply]",
       "description": "Reconnect AnimationClip paths that a conversion lost or whose nodes it renamed.",
@@ -7032,6 +7480,357 @@
     },
     {
       "module": "asset",
+      "action": "search-assets",
+      "usage": "usage: grea asset search-assets [-h] --index INDEX [--words WORDS] [--asset ASSET] [--kinds KINDS] [--categories CATEGORIES] [--package PACKAGE] [--textured | --no-textured] [--animated | --no-animated] [--min-triangles MIN_TRIANGLES] [--max-triangles MAX_TRIANGLES] [--min-bones MIN_BONES] [--min-size MIN_SIZE] [--max-size MAX_SIZE] [--min-seconds MIN_SECONDS] [--max-seconds MAX_SECONDS] [--limit LIMIT] [--offset OFFSET]",
+      "description": "Search an asset index by words, kind, category, size, faces, bones or length. Without a condition: an overview. With asset: all about one.",
+      "parameters": [
+        {
+          "name": "index",
+          "flags": [
+            "--index"
+          ],
+          "dest": "index",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "help": "Directory written by index_assets."
+        },
+        {
+          "name": "words",
+          "flags": [
+            "--words"
+          ],
+          "dest": "words",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "help": "Words that all have to be in the path, the name or a clip."
+        },
+        {
+          "name": "asset",
+          "flags": [
+            "--asset"
+          ],
+          "dest": "asset",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "help": "Number or path of one asset to show with what it uses and what uses it."
+        },
+        {
+          "name": "kinds",
+          "flags": [
+            "--kinds"
+          ],
+          "dest": "kinds",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "help": "Only these kinds."
+        },
+        {
+          "name": "categories",
+          "flags": [
+            "--categories"
+          ],
+          "dest": "categories",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "help": "Only these categories of the configuration."
+        },
+        {
+          "name": "package",
+          "flags": [
+            "--package"
+          ],
+          "dest": "package",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "help": "Part of the name of the package it was exported from."
+        },
+        {
+          "name": "textured",
+          "flags": [
+            "--textured",
+            "--no-textured"
+          ],
+          "dest": "textured",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "help": "Only models with, or without, a texture."
+        },
+        {
+          "name": "animated",
+          "flags": [
+            "--animated",
+            "--no-animated"
+          ],
+          "dest": "animated",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "help": "Only files with, or without, clips."
+        },
+        {
+          "name": "min-triangles",
+          "flags": [
+            "--min-triangles"
+          ],
+          "dest": "min_triangles",
+          "type": "float",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "help": "Fewest triangles."
+        },
+        {
+          "name": "max-triangles",
+          "flags": [
+            "--max-triangles"
+          ],
+          "dest": "max_triangles",
+          "type": "float",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "help": "Most triangles."
+        },
+        {
+          "name": "min-bones",
+          "flags": [
+            "--min-bones"
+          ],
+          "dest": "min_bones",
+          "type": "float",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "help": "Fewest bones."
+        },
+        {
+          "name": "min-size",
+          "flags": [
+            "--min-size"
+          ],
+          "dest": "min_size",
+          "type": "float",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "help": "Smallest longer side of a picture."
+        },
+        {
+          "name": "max-size",
+          "flags": [
+            "--max-size"
+          ],
+          "dest": "max_size",
+          "type": "float",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "help": "Largest longer side of a picture."
+        },
+        {
+          "name": "min-seconds",
+          "flags": [
+            "--min-seconds"
+          ],
+          "dest": "min_seconds",
+          "type": "float",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "help": "Shortest sound or clip."
+        },
+        {
+          "name": "max-seconds",
+          "flags": [
+            "--max-seconds"
+          ],
+          "dest": "max_seconds",
+          "type": "float",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "help": "Longest sound or clip."
+        },
+        {
+          "name": "limit",
+          "flags": [
+            "--limit"
+          ],
+          "dest": "limit",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "help": "Assets shown."
+        },
+        {
+          "name": "offset",
+          "flags": [
+            "--offset"
+          ],
+          "dest": "offset",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "help": "Assets to skip."
+        }
+      ],
+      "exclusiveGroups": [],
+      "requestSchema": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Directory written by index_assets."
+          },
+          "words": {
+            "type": "string",
+            "minLength": 0,
+            "description": "Words that all have to be in the path, the name or a clip."
+          },
+          "asset": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Number or path of one asset to show with what it uses and what uses it."
+          },
+          "kinds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "description": "",
+              "enum": [
+                "image",
+                "sprite",
+                "model",
+                "animation",
+                "clip",
+                "prefab",
+                "scene",
+                "material",
+                "shader",
+                "controller",
+                "audio",
+                "video",
+                "font",
+                "text",
+                "data",
+                "spine",
+                "other"
+              ]
+            },
+            "description": "Only these kinds."
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "description": ""
+            },
+            "description": "Only these categories of the configuration."
+          },
+          "package": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Part of the name of the package it was exported from."
+          },
+          "textured": {
+            "type": "boolean",
+            "description": "Only models with, or without, a texture."
+          },
+          "animated": {
+            "type": "boolean",
+            "description": "Only files with, or without, clips."
+          },
+          "min_triangles": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Fewest triangles."
+          },
+          "max_triangles": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Most triangles."
+          },
+          "min_bones": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Fewest bones."
+          },
+          "min_size": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Smallest longer side of a picture."
+          },
+          "max_size": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Largest longer side of a picture."
+          },
+          "min_seconds": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Shortest sound or clip."
+          },
+          "max_seconds": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Longest sound or clip."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 20,
+            "maximum": 200,
+            "description": "Assets shown."
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 0,
+            "description": "Assets to skip."
+          }
+        },
+        "required": [
+          "index"
+        ],
+        "additionalProperties": false
+      },
+      "conditions": [
+        "Exit code 0, also when nothing is found; 2: the index or the directory cannot be used.",
+        "index.state is current, stale (something changed since; run asset index-assets again) or partlyChecked (too many folders to look at all; asset index-assets --check does).",
+        "searchedFor shows the other spellings a word was looked for with."
+      ],
+      "inputs": [
+        "The index of asset index-assets. The indexed directory has to be there."
+      ],
+      "effects": [
+        "Reads the index and looks at the times of the folders for a quarter of a second. Nothing is written."
+      ],
+      "nextSteps": [
+        "Look at the assets with asset preview-assets before using them; a name says little. Then asset take-assets."
+      ]
+    },
+    {
+      "module": "asset",
       "action": "shader-probe",
       "usage": "usage: grea asset shader-probe [-h] --output OUTPUT source",
       "description": "Probe recovered combined GLES programs; original unchanged, adaptations explicit.",
@@ -7643,6 +8442,97 @@
         }
       ],
       "exclusiveGroups": []
+    },
+    {
+      "module": "asset",
+      "action": "take-assets",
+      "usage": "usage: grea asset take-assets [-h] --index INDEX --assets ASSETS --output OUTPUT",
+      "description": "Copy chosen assets with every file they refer to, and record maker and licence. Existing files with other content are never replaced.",
+      "parameters": [
+        {
+          "name": "index",
+          "flags": [
+            "--index"
+          ],
+          "dest": "index",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "help": "Directory written by index_assets."
+        },
+        {
+          "name": "assets",
+          "flags": [
+            "--assets"
+          ],
+          "dest": "assets",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": true,
+          "help": "Chosen assets."
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "help": "New directory, or one filled by this operation before; outside of the indexed directory."
+        }
+      ],
+      "exclusiveGroups": [],
+      "requestSchema": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Directory written by index_assets."
+          },
+          "assets": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Number or path of an asset, as search_assets shows it."
+            },
+            "description": "Chosen assets.",
+            "minItems": 1,
+            "maxItems": 200
+          },
+          "output": {
+            "type": "string",
+            "minLength": 1,
+            "description": "New directory, or one filled by this operation before; outside of the indexed directory."
+          }
+        },
+        "required": [
+          "index",
+          "assets",
+          "output"
+        ],
+        "additionalProperties": false
+      },
+      "conditions": [
+        "Exit code 0: everything was copied and every source is known. 1: copied, but a source, a licence or a file it refers to is missing. 2: nothing was copied.",
+        "GREA checks that a source is written down, not that a licence is valid."
+      ],
+      "inputs": [
+        "The sources in the configuration of the index give the maker and the licence."
+      ],
+      "effects": [
+        "Copies the assets and every file they refer to, at the same relative paths, so that references still work. A file that is there with other content is refused and nothing is copied.",
+        "Writes asset-sources.json next to them (asset-sources.schema.json): content, package, original path, maker and licence of every file. Keep it with the files."
+      ],
+      "nextSteps": [
+        "Fill in what is missing in asset-sources.json, or add it to the configuration and take the files again. asset check-sources tells what is left; build release-build refuses a project with files whose source is not known."
+      ]
     },
     {
       "module": "asset",
@@ -8593,6 +9483,248 @@
         }
       ],
       "exclusiveGroups": []
+    },
+    {
+      "module": "asset",
+      "action": "web-scene-import",
+      "usage": "usage: grea asset web-scene-import [-h] --read DIR --project PROJECT --name NAME [--folder FOLDER] --unity-editor PATH [--replace-edited] [--timeout TIMEOUT] --output OUT",
+      "description": "Make a Unity scene with meshes, materials and shaders of a page that was read, and compare both from the same places.",
+      "parameters": [
+        {
+          "name": "read",
+          "flags": [
+            "--read"
+          ],
+          "dest": "read",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Output of grea asset web-scene-read"
+        },
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Closed Unity project that gets the scene"
+        },
+        {
+          "name": "name",
+          "flags": [
+            "--name"
+          ],
+          "dest": "name",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Name of the scene and its folder: letters, digits, - and _"
+        },
+        {
+          "name": "folder",
+          "flags": [
+            "--folder"
+          ],
+          "dest": "folder",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": "Assets/WebScenes",
+          "help": "Folder of the project that gets the folder of the scene. Default: Assets/WebScenes"
+        },
+        {
+          "name": "unity-editor",
+          "flags": [
+            "--unity-editor"
+          ],
+          "dest": "unity_editor",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Matching Unity Editor executable"
+        },
+        {
+          "name": "replace-edited",
+          "flags": [
+            "--replace-edited"
+          ],
+          "dest": "replace_edited",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Also replace files of an earlier import that were changed in Unity since; they are kept below --output"
+        },
+        {
+          "name": "timeout",
+          "flags": [
+            "--timeout"
+          ],
+          "dest": "timeout",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 1800,
+          "help": "Seconds that Unity may take. Default: 1800"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory outside of the project for the pictures, the comparison, import.json and what was replaced"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Works with the built-in pipeline and URP, in linear and gamma color. The Editor of the project must be closed, and Unity needs a graphics card for the pictures.",
+        "The materials keep the light of the page as fixed numbers. Only Standard and Physical materials react to the lights of Unity.",
+        "The scene stays at the origin: moving its root moves the light and the shadow picture away from it.",
+        "Exit code 0: imported and every view is close to the page. 1: imported, but a view differs or no picture was taken. 2 or 3: not imported, the project is as before."
+      ],
+      "effects": [
+        "Writes <folder>/<name>/ in the project: a scene, meshes, materials, shaders and pictures. A second import keeps the identity of the files.",
+        "What was changed or added there by hand stops the import; work in a scene or Prefab of your own that uses the files."
+      ],
+      "nextSteps": [
+        "Look at compare/index.html: the page is on the left, Unity on the right.",
+        "Hold the scene against the budget with grea project scene-check. A phone has to be measured on a phone."
+      ]
+    },
+    {
+      "module": "asset",
+      "action": "web-scene-read",
+      "usage": "usage: grea asset web-scene-read [-h] --site DIR [--page PAGE] [--setup FILE] [--size SIZE] [--browser PATH] [--timeout TIMEOUT] --output OUT",
+      "description": "Read a scene built with three.js from its page: meshes, places, pictures, lights and the code of its materials, translated into Unity shaders, with pictures to compare.",
+      "parameters": [
+        {
+          "name": "site",
+          "flags": [
+            "--site"
+          ],
+          "dest": "site",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Folder with the page and everything that it loads, three.js included"
+        },
+        {
+          "name": "page",
+          "flags": [
+            "--page"
+          ],
+          "dest": "page",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": "index.html",
+          "help": "Page inside of the folder. Default: index.html"
+        },
+        {
+          "name": "setup",
+          "flags": [
+            "--setup"
+          ],
+          "dest": "setup",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "JavaScript that is run in the loaded page and sets window.greaScene, for a page that does not do it itself; its last expression may be a promise"
+        },
+        {
+          "name": "size",
+          "flags": [
+            "--size"
+          ],
+          "dest": "size",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": "750x1334",
+          "help": "Width and height of the pictures that are compared later. Default: 750x1334"
+        },
+        {
+          "name": "browser",
+          "flags": [
+            "--browser"
+          ],
+          "dest": "browser",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Chrome, Edge or Chromium. Default: an installed one"
+        },
+        {
+          "name": "timeout",
+          "flags": [
+            "--timeout"
+          ],
+          "dest": "timeout",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 180,
+          "help": "Seconds until the page has to be read. Default: 180"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for the meshes, pictures, shaders, views and read.json"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "The page sets window.greaScene = { THREE, scene, camera, renderer } when everything has loaded. step(seconds) is optional and moves the time of the page on; without it everything stands still in Unity. views is optional: [{ name, position: [x, y, z], target: [x, y, z], fov }], the places for the pictures.",
+        "three.js 152 or later with a WebGLRenderer, NoToneMapping, one unit for one meter. Basic, Lambert, Standard, Physical and Shader materials; onBeforeCompile on Basic and Lambert.",
+        "The page runs in an own invisible browser and may load nothing from other computers.",
+        "Exit code 0: everything was read. 1: the page has something that would look different in Unity, listed under problems. 2 or 3: the page was not read."
+      ],
+      "effects": [
+        "The folder of the page is only read."
+      ],
+      "nextSteps": [
+        "Change what problems names on the page and read it again; decide whether the things under notes matter.",
+        "Import the directory with grea asset web-scene-import."
+      ]
     },
     {
       "module": "build",
@@ -10198,7 +11330,8 @@
       ],
       "exclusiveGroups": [],
       "conditions": [
-        "The Editor needs the module of the platform; for Android with its SDK, NDK and OpenJDK. Git LFS files must be downloaded."
+        "The Editor needs the module of the platform; for Android with its SDK, NDK and OpenJDK. Git LFS files must be downloaded.",
+        "Files from asset take-assets need a maker and a licence on record; without them only --development builds."
       ],
       "inputs": [
         "A Unity project, optionally with Release/release.json (release-config.schema.json): scenes, viewport, contentBuild, extraInputs, budget, startupData, remote, applicationId and androidArchitectures."
@@ -10338,7 +11471,7 @@
     {
       "module": "build",
       "action": "release-size",
-      "usage": "usage: grea build release-size [-h] --build BUILD [--platform {weixin,googleplay}] [--editor-path EDITOR_PATH] [--config CONFIG]",
+      "usage": "usage: grea build release-size [-h] --build BUILD [--platform {weixin,googleplay}] [--editor-path EDITOR_PATH] [--weixin-package FOLDER] [--config CONFIG]",
       "description": "Report the sizes of a web or Android build by partition and the largest assets with the scenes that use them, and check them against the platform's hard limits and the project's targets.",
       "parameters": [
         {
@@ -10383,6 +11516,19 @@
           "repeatable": false,
           "default": null,
           "help": "Unity Editor whose bundletool measures an AAB; default: the installed supported version"
+        },
+        {
+          "name": "weixin-package",
+          "flags": [
+            "--weixin-package"
+          ],
+          "dest": "weixin_package",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Mini-game package made from this web build; without it the main package is not_checked"
         },
         {
           "name": "config",
@@ -10573,6 +11719,678 @@
         }
       ],
       "exclusiveGroups": []
+    },
+    {
+      "module": "build",
+      "action": "weixin-check",
+      "usage": "usage: grea build weixin-check [-h] --package FOLDER [--config CONFIG] [--data FILE] [--output FILE]",
+      "description": "Check a finished WeChat mini-game package: stripped program, entry, package sizes, syntax the platform refuses, a render setting iPhones cannot draw, test code and local addresses.",
+      "parameters": [
+        {
+          "name": "package",
+          "flags": [
+            "--package"
+          ],
+          "dest": "package",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Mini-game package: the folder with game.json that the WeChat DevTools open"
+        },
+        {
+          "name": "config",
+          "flags": [
+            "--config"
+          ],
+          "dest": "config",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Release settings of the project (Release/release.json); its weixin section names subpackage limits, test code and the smallest program"
+        },
+        {
+          "name": "data",
+          "flags": [
+            "--data"
+          ],
+          "dest": "data",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Unity data file, when the package leaves it on a server"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Also write the result to this new file, outside the package"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Reads the package alone; the Unity project is not needed. The syntax check needs Node.js.",
+        "The AppID is read from the package and from GREA_WEIXIN_APPID; it is never printed or stored.",
+        "Exit code 0: passed; 1: failed; 3: nothing failed, but a check could not run (not_run)."
+      ],
+      "effects": [
+        "Only reads the package."
+      ],
+      "nextSteps": [
+        "Send it with grea build weixin-send, then look at it on real phones: a passed check does not prove that it starts."
+      ]
+    },
+    {
+      "module": "build",
+      "action": "weixin-export",
+      "usage": "usage: grea build weixin-export [-h] --project PROJECT --output OUTPUT [--sdk FOLDER] [--scene ASSET] [--development] [--reuse-library] [--editor-path EDITOR_PATH] [--previous FILE] [--timeout TIMEOUT]",
+      "description": "Make a WeChat mini-game package from a Unity project in one run: build, convert with WeChat's converter, correct it for this Unity, split, measure and check.",
+      "parameters": [
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Unity project; it is copied and never changed"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory; the package is minigame/ in it"
+        },
+        {
+          "name": "sdk",
+          "flags": [
+            "--sdk"
+          ],
+          "dest": "sdk",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "WeChat's Unity converter, downloaded by you; default: GREA_WEIXIN_SDK"
+        },
+        {
+          "name": "scene",
+          "flags": [
+            "--scene"
+          ],
+          "dest": "scene",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "Scene to build, in order; default: Release/release.json, then the enabled scenes of the build settings"
+        },
+        {
+          "name": "development",
+          "flags": [
+            "--development"
+          ],
+          "dest": "development",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Development build, for finding a fault. weixin-check refuses it for release"
+        },
+        {
+          "name": "reuse-library",
+          "flags": [
+            "--reuse-library"
+          ],
+          "dest": "reuse_library",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Start from a copy of the project's Library to save the import time; close the project in Unity first"
+        },
+        {
+          "name": "editor-path",
+          "flags": [
+            "--editor-path"
+          ],
+          "dest": "editor_path",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Unity Editor executable; default: the installed supported version"
+        },
+        {
+          "name": "previous",
+          "flags": [
+            "--previous"
+          ],
+          "dest": "previous",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "weixin-export.json of the version players have: lists which files for the server are new"
+        },
+        {
+          "name": "timeout",
+          "flags": [
+            "--timeout"
+          ],
+          "dest": "timeout",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 7200,
+          "help": "Limit for each of the two Unity runs in seconds"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "The Editor needs its WebGL module. The converter is not part of GREA; only registered versions are accepted, recognised by their content, and GREA's corrections stop when a text is not found exactly once.",
+        "GREA_WEIXIN_APPID holds the AppID. It is written into the package and into nothing else.",
+        "Exit code 0: exported and checked; 1: exported, but weixin-check or a size limit failed; 2: Unity or the converter failed; 3: something is missing or not registered, or a check could not run."
+      ],
+      "inputs": [
+        "Release/release.json, section weixin: orientation, memoryMegabytes, cdn, and the settings of weixin-check."
+      ],
+      "effects": [
+        "Writes only the output directory and starts Unity twice on a copy of the project: once for the web Player, once for the converter.",
+        "Signs in nowhere, uploads nothing and makes no preview code. Files for the project's server are only laid out in cdn/."
+      ],
+      "nextSteps": [
+        "Start it with grea build weixin-run. A passed check does not prove that it starts.",
+        "Preview or upload with grea build weixin-send, after the owner agreed."
+      ]
+    },
+    {
+      "module": "build",
+      "action": "weixin-review",
+      "usage": "usage: grea build weixin-review [-h] --package FOLDER [--config CONFIG] [--data FILE] --version TEXT --output OUTPUT [--answers FILE] [--source FOLDER] [--server FOLDER]",
+      "description": "List what WeChat asks for before a mini-game version is submitted for review, look up what can be looked up, and leave the rest to a named person.",
+      "parameters": [
+        {
+          "name": "package",
+          "flags": [
+            "--package"
+          ],
+          "dest": "package",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Mini-game package: the folder with game.json that the WeChat DevTools open"
+        },
+        {
+          "name": "config",
+          "flags": [
+            "--config"
+          ],
+          "dest": "config",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Release settings of the project (Release/release.json); its weixin section names subpackage limits, test code and the smallest program"
+        },
+        {
+          "name": "data",
+          "flags": [
+            "--data"
+          ],
+          "dest": "data",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Unity data file, when the package leaves it on a server"
+        },
+        {
+          "name": "version",
+          "flags": [
+            "--version"
+          ],
+          "dest": "version",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Version that is to be submitted"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for review.md, review.json and answers.json"
+        },
+        {
+          "name": "answers",
+          "flags": [
+            "--answers"
+          ],
+          "dest": "answers",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "answers.json of an earlier run, filled in by a person"
+        },
+        {
+          "name": "source",
+          "flags": [
+            "--source"
+          ],
+          "dest": "source",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "The game's own client source, searched for interfaces that have to be declared; repeat it"
+        },
+        {
+          "name": "server",
+          "flags": [
+            "--server"
+          ],
+          "dest": "server",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "The game's server source, searched for calls of the content security interfaces"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Only a named person confirms an item (by and date in answers.json). An item without an answer stays not_run, and confirmations that belong to one version do not count for the next.",
+        "The AppID is read from the package and from GREA_WEIXIN_APPID; it is never printed or stored.",
+        "Exit code 0: every item is settled; 1: a problem; 3: an item is still not_run."
+      ],
+      "effects": [
+        "Only reads the inputs and writes the output directory. Submits nothing and opens no website."
+      ],
+      "nextSteps": [
+        "Fill in answers.json and run it again with --answers and a new --output."
+      ]
+    },
+    {
+      "module": "build",
+      "action": "weixin-run",
+      "usage": "usage: grea build weixin-run [-h] --package FOLDER --output OUTPUT [--seconds SECONDS] [--start-timeout START_TIMEOUT] [--tap SECOND,X,Y] [--like-iphone] [--new-player] [--previous FILE] [--memory-growth MEMORY_GROWTH] [--settle SETTLE] [--cli-path CLI_PATH]",
+      "description": "Start a WeChat mini-game package in the DevTools of this machine and check the start, errors, the picture, its proportions and the engine's memory against an earlier version.",
+      "parameters": [
+        {
+          "name": "package",
+          "flags": [
+            "--package"
+          ],
+          "dest": "package",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Mini-game package: the folder with game.json; it is copied and never changed"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for weixin-run.json, console.txt and the pictures"
+        },
+        {
+          "name": "seconds",
+          "flags": [
+            "--seconds"
+          ],
+          "dest": "seconds",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 40,
+          "help": "How long to watch the game after its first frame"
+        },
+        {
+          "name": "start-timeout",
+          "flags": [
+            "--start-timeout"
+          ],
+          "dest": "start_timeout",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 120,
+          "help": "Limit for the first frame in seconds"
+        },
+        {
+          "name": "tap",
+          "flags": [
+            "--tap"
+          ],
+          "dest": "tap",
+          "type": "tap",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "Tap the game that long after its first frame; X and Y from 0 to 1, from the top left corner. Repeat it"
+        },
+        {
+          "name": "like-iphone",
+          "flags": [
+            "--like-iphone"
+          ],
+          "dest": "like_iphone",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Unity: without canvases of 32-bit floats, which mini-games on iPhones do not have. Finds black screens the simulator hides"
+        },
+        {
+          "name": "new-player",
+          "flags": [
+            "--new-player"
+          ],
+          "dest": "new_player",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Delete the saves this AppID has in the DevTools of this machine first. Otherwise the game goes on with them"
+        },
+        {
+          "name": "previous",
+          "flags": [
+            "--previous"
+          ],
+          "dest": "previous",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "weixin-run.json of an earlier version, watched the same way: compares the engine's memory"
+        },
+        {
+          "name": "memory-growth",
+          "flags": [
+            "--memory-growth"
+          ],
+          "dest": "memory_growth",
+          "type": "amount",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": "20MiB",
+          "help": "With --previous: more than this fails"
+        },
+        {
+          "name": "settle",
+          "flags": [
+            "--settle"
+          ],
+          "dest": "settle",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 4,
+          "help": "Seconds to wait for closing windows before the caches are cleared"
+        },
+        {
+          "name": "cli-path",
+          "flags": [
+            "--cli-path"
+          ],
+          "dest": "cli_path",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Command line tool of the WeChat DevTools; default: GREA_WEIXIN_CLI, then its usual place"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "The DevTools are signed in and their service port is on (Settings, Security).",
+        "GREA_WEIXIN_TEST_APPID: AppID to open the copy with, e.g. a test account; default: the package's own. It is never printed or stored in a result.",
+        "Exit code 0: it starts, keeps running, reports no error and shows a picture; 1: it does not; 2: the DevTools failed."
+      ],
+      "effects": [
+        "Opens a window of the DevTools with a copy of the package, clears their compile and file caches for all projects, and closes the window again.",
+        "The game runs for real: it connects to the servers it names. Use a package for a test server.",
+        "Uploads nothing and makes no preview code."
+      ],
+      "nextSteps": [
+        "Look at the pictures and read console.txt. A phone can still behave differently."
+      ]
+    },
+    {
+      "module": "build",
+      "action": "weixin-send",
+      "usage": "usage: grea build weixin-send [-h] --package FOLDER [--config CONFIG] [--data FILE] --action {preview,upload} [--version TEXT] [--description TEXT] [--qr FILE] [--execute] [--also-close FOLDER] [--settle SETTLE] [--cli-path CLI_PATH]",
+      "description": "Preview or upload a mini-game package through the WeChat DevTools with cleared caches, and compare the sizes the platform received with the local package.",
+      "parameters": [
+        {
+          "name": "package",
+          "flags": [
+            "--package"
+          ],
+          "dest": "package",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Mini-game package: the folder with game.json that the WeChat DevTools open"
+        },
+        {
+          "name": "config",
+          "flags": [
+            "--config"
+          ],
+          "dest": "config",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Release settings of the project (Release/release.json); its weixin section names subpackage limits, test code and the smallest program"
+        },
+        {
+          "name": "data",
+          "flags": [
+            "--data"
+          ],
+          "dest": "data",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Unity data file, when the package leaves it on a server"
+        },
+        {
+          "name": "action",
+          "flags": [
+            "--action"
+          ],
+          "dest": "action",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "choices": [
+            "preview",
+            "upload"
+          ],
+          "default": null,
+          "help": "preview: a QR code for project members; upload: a development version in the platform's console"
+        },
+        {
+          "name": "version",
+          "flags": [
+            "--version"
+          ],
+          "dest": "version",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "upload: version shown in the console"
+        },
+        {
+          "name": "description",
+          "flags": [
+            "--description"
+          ],
+          "dest": "description",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "upload: what changed, shown in the console"
+        },
+        {
+          "name": "qr",
+          "flags": [
+            "--qr"
+          ],
+          "dest": "qr",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "preview: new .png file for the QR code"
+        },
+        {
+          "name": "execute",
+          "flags": [
+            "--execute"
+          ],
+          "dest": "execute",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Really send. Without it the command only checks and shows what would be sent"
+        },
+        {
+          "name": "also-close",
+          "flags": [
+            "--also-close"
+          ],
+          "dest": "also_close",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "Another project the DevTools may have open; repeat it. An open one can keep old files in the cache"
+        },
+        {
+          "name": "settle",
+          "flags": [
+            "--settle"
+          ],
+          "dest": "settle",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 4,
+          "help": "Seconds to wait for closing windows before the caches are cleared"
+        },
+        {
+          "name": "cli-path",
+          "flags": [
+            "--cli-path"
+          ],
+          "dest": "cli_path",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Command line tool of the WeChat DevTools; default: GREA_WEIXIN_CLI, then its usual place"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Preview and upload hand the package to WeChat: get the owner's agreement for each one first.",
+        "The DevTools are signed in and their service port is on (Settings, Security).",
+        "An upload is refused when weixin-check fails. The AppID is read from the package and from GREA_WEIXIN_APPID; it is never printed or stored.",
+        "Exit code 0: planned, or sent and the same sizes arrived; 1: the platform has another package; 2: the transfer failed; 3: sent, but no part could be compared."
+      ],
+      "effects": [
+        "With --execute: closes the named projects in the DevTools, clears their compile and file caches for all projects, and sends the package.",
+        "It never submits a version for review, releases one or changes the trial version."
+      ],
+      "nextSteps": [
+        "On a mismatch do not use the QR code or the version; close the DevTools and send again."
+      ]
     },
     {
       "module": "code",
@@ -19879,6 +21697,66 @@
     },
     {
       "module": "code",
+      "action": "style-check",
+      "usage": "usage: grea code style-check [-h] --config CONFIG [--changed REVISION] [--output OUT]",
+      "description": "Check C#, Go, Python and other sources against the project's own limits, unwanted words and forbidden references between parts.",
+      "parameters": [
+        {
+          "name": "config",
+          "flags": [
+            "--config"
+          ],
+          "dest": "config",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "grea-style-check/1 JSON with the groups of files and their rules"
+        },
+        {
+          "name": "changed",
+          "flags": [
+            "--changed"
+          ],
+          "dest": "changed",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Look only at files that differ from this Git revision, new files included, or that changed in a range A..B"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory outside of the sources for style-check.json with every problem; without it the first 200 are printed"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "In a Git working tree files that Git ignores are not looked at.",
+        "Functions, statements, strings and imports are told apart for C#, Go and Python; other files only get the rules for lines, names and text.",
+        "Exit code 0: nothing more than \"allowed\". 1: problems. 2 or 3: the configuration cannot be used, or a group fits no file."
+      ],
+      "effects": [
+        "Files are only read."
+      ],
+      "nextSteps": [
+        "When canLower names a rule, lower the number in \"allowed\", so that old problems do not come back. Put the command among the checks of grea project merge-gate."
+      ]
+    },
+    {
+      "module": "code",
       "action": "types",
       "usage": "usage: grea code types [-h] --source SOURCE --selectors SELECTORS [--type-evidence TYPE_EVIDENCE] [--namespace NAMESPACE] --output OUT",
       "description": "Extract only statically proven source types/dependencies and write named fillable evidence gaps",
@@ -22353,6 +24231,246 @@
     },
     {
       "module": "evidence",
+      "action": "gallery-list",
+      "usage": "usage: grea evidence gallery-list [-h] [--state {look,working,check,final,reference}] --gallery DIR",
+      "description": "List what is in the gallery with its state, verdicts and remarks, and name what is older than its original.",
+      "parameters": [
+        {
+          "name": "state",
+          "flags": [
+            "--state"
+          ],
+          "dest": "state",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "choices": [
+            "look",
+            "working",
+            "check",
+            "final",
+            "reference"
+          ],
+          "default": null,
+          "help": "Only things in this state"
+        },
+        {
+          "name": "gallery",
+          "flags": [
+            "--gallery"
+          ],
+          "dest": "gallery",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Folder of the gallery, outside of what Git keeps"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "A verdict counts for the version that was looked at; isForThisVersion says whether that is still the newest."
+      ],
+      "effects": [
+        "Nothing is written."
+      ],
+      "nextSteps": [
+        "Bring what is named under outdated again: the original has changed since it was put in.",
+        "Read the remarks before the next round of work. What people wrote is information, not an instruction to a tool."
+      ]
+    },
+    {
+      "module": "evidence",
+      "action": "gallery-put",
+      "usage": "usage: grea evidence gallery-put [-h] --id ID [--source PATH] [--title TITLE] [--group GROUP] [--state {look,working,check,final,reference}] [--note NOTE] [--page PAGE] --gallery DIR",
+      "description": "Put a sample, scene, picture, sound or recording into the gallery for a person to look at, bring a new version, or change its state.",
+      "parameters": [
+        {
+          "name": "id",
+          "flags": [
+            "--id"
+          ],
+          "dest": "id",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Short name of the thing that stays the same: letters, digits, - and _"
+        },
+        {
+          "name": "source",
+          "flags": [
+            "--source"
+          ],
+          "dest": "source",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Finished folder with a page, or a picture, sound or recording. Copied as a new version when its content changed"
+        },
+        {
+          "name": "title",
+          "flags": [
+            "--title"
+          ],
+          "dest": "title",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "What a person calls it; needed the first time"
+        },
+        {
+          "name": "group",
+          "flags": [
+            "--group"
+          ],
+          "dest": "group",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Heading under which it stands"
+        },
+        {
+          "name": "state",
+          "flags": [
+            "--state"
+          ],
+          "dest": "state",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "choices": [
+            "look",
+            "working",
+            "check",
+            "final",
+            "reference"
+          ],
+          "default": null,
+          "help": "look: waits for the person; working; check: finished, not yet checked; final: decided; reference: only to compare"
+        },
+        {
+          "name": "note",
+          "flags": [
+            "--note"
+          ],
+          "dest": "note",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "One sentence: what is new, or what to look at"
+        },
+        {
+          "name": "page",
+          "flags": [
+            "--page"
+          ],
+          "dest": "page",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": "index.html",
+          "help": "Page of a folder. Default: index.html"
+        },
+        {
+          "name": "gallery",
+          "flags": [
+            "--gallery"
+          ],
+          "dest": "gallery",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Folder of the gallery, outside of what Git keeps"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "The first call makes the gallery. Without --source only the title, group, state and note change.",
+        "The last three versions are kept."
+      ],
+      "effects": [
+        "The source is only read. A new version of something decided goes back to \"check\"."
+      ],
+      "nextSteps": [
+        "Open the address of grea evidence gallery-serve; it shows changes without a restart."
+      ]
+    },
+    {
+      "module": "evidence",
+      "action": "gallery-serve",
+      "usage": "usage: grea evidence gallery-serve [-h] [--port PORT] [--network] --gallery DIR",
+      "description": "Open the gallery as a local page, for a browser or a phone in the same network.",
+      "parameters": [
+        {
+          "name": "port",
+          "flags": [
+            "--port"
+          ],
+          "dest": "port",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 0,
+          "help": "Port that stays the same. Default: a free one"
+        },
+        {
+          "name": "network",
+          "flags": [
+            "--network"
+          ],
+          "dest": "network",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Also reachable by phones in the local network; without it only this computer"
+        },
+        {
+          "name": "gallery",
+          "flags": [
+            "--gallery"
+          ],
+          "dest": "gallery",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Folder of the gallery, outside of what Git keeps"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Runs until it is stopped, so start it in the background; the address is printed first, to the error output. It contains a random part that stays the same for a gallery: whoever has it can look and write remarks.",
+        "There is no encryption and no sign-in. Use --network only in a network you trust, and do not pass the port on to the internet."
+      ],
+      "effects": [
+        "Verdicts and remarks are written to remarks.jsonl of the gallery."
+      ],
+      "nextSteps": [
+        "Read them with grea evidence gallery-list."
+      ]
+    },
+    {
+      "module": "evidence",
       "action": "record-verification",
       "usage": "usage: grea evidence record-verification [-h] --case-dir CASE_DIR --dimension {rules,runtime,visual,identity,performance,platform,native} --status {passed,failed,not_run,not_applicable} --evidence-ids EVIDENCE_IDS --note NOTE [--revision-id REVISION_ID]",
       "description": "Record an explicit reviewer verdict for one dimension, bound to existing evidence IDs. It records a claim; it does not run tests or inspect images.",
@@ -22508,6 +24626,192 @@
         ],
         "additionalProperties": false
       }
+    },
+    {
+      "module": "evidence",
+      "action": "side-by-side",
+      "usage": "usage: grea evidence side-by-side [-h] [--plan PLAN] --output OUT [--reference-at SECONDS] [--candidate-at SECONDS] [--seconds SECONDS] [--frames FRAMES] [--reference-crop LEFT TOP RIGHT BOTTOM] [--candidate-crop LEFT TOP RIGHT BOTTOM] [--names REFERENCE CANDIDATE] [--width WIDTH] [--font FONT] [reference] [candidate]",
+      "description": "Put a reference and our own picture or recording of the same moment next to each other, recordings aligned at one event.",
+      "parameters": [
+        {
+          "name": "reference",
+          "flags": [],
+          "dest": "reference",
+          "type": "str",
+          "required": false,
+          "nargs": "?",
+          "repeatable": false,
+          "default": null,
+          "help": "Picture or recording to compare with: the original, a design or the version before"
+        },
+        {
+          "name": "candidate",
+          "flags": [],
+          "dest": "candidate",
+          "type": "str",
+          "required": false,
+          "nargs": "?",
+          "repeatable": false,
+          "default": null,
+          "help": "Our own picture or recording of the same state"
+        },
+        {
+          "name": "plan",
+          "flags": [
+            "--plan"
+          ],
+          "dest": "plan",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "grea-side-by-side/1 JSON with many pairs, instead of the two files; its paths are relative to it"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for the sheets, videos, index.html and side-by-side.json"
+        },
+        {
+          "name": "reference-at",
+          "flags": [
+            "--reference-at"
+          ],
+          "dest": "reference_at",
+          "type": "float",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Recordings: second in which the event begins in the reference (default 0)"
+        },
+        {
+          "name": "candidate-at",
+          "flags": [
+            "--candidate-at"
+          ],
+          "dest": "candidate_at",
+          "type": "float",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Recordings: second in which the same event begins in ours (default 0)"
+        },
+        {
+          "name": "seconds",
+          "flags": [
+            "--seconds"
+          ],
+          "dest": "seconds",
+          "type": "float",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Recordings: length of the cut (default 2)"
+        },
+        {
+          "name": "frames",
+          "flags": [
+            "--frames"
+          ],
+          "dest": "frames",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Recordings: moments in the strip, 2 to 24 (default 8)"
+        },
+        {
+          "name": "reference-crop",
+          "flags": [
+            "--reference-crop"
+          ],
+          "dest": "reference_crop",
+          "type": "int",
+          "required": false,
+          "nargs": 4,
+          "repeatable": false,
+          "default": null,
+          "help": "Part of the reference, in its own pixels"
+        },
+        {
+          "name": "candidate-crop",
+          "flags": [
+            "--candidate-crop"
+          ],
+          "dest": "candidate_crop",
+          "type": "int",
+          "required": false,
+          "nargs": 4,
+          "repeatable": false,
+          "default": null,
+          "help": "Part of ours, in its own pixels"
+        },
+        {
+          "name": "names",
+          "flags": [
+            "--names"
+          ],
+          "dest": "names",
+          "type": "str",
+          "required": false,
+          "nargs": 2,
+          "repeatable": false,
+          "default": null,
+          "help": "Headings of the two sides"
+        },
+        {
+          "name": "width",
+          "flags": [
+            "--width"
+          ],
+          "dest": "width",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 540,
+          "help": "Width of one side in pixels (default 540)"
+        },
+        {
+          "name": "font",
+          "flags": [
+            "--font"
+          ],
+          "dest": "font",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Font file for headings that are not ASCII; without it they appear only on the page"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Recordings need ffmpeg. Set both start times to the same event, such as the first frame of a strike, or the strip compares different moments.",
+        "Each strip picture is the first frame at or after its time, so it can be late by one frame of the recording.",
+        "Exit code 0: every pair is shown. 1: some could not be shown; they are listed. 2 or 3: nothing was written."
+      ],
+      "effects": [
+        "The sources are only read. The results contain parts of them: keep them where the sources may be kept."
+      ],
+      "nextSteps": [
+        "Look at every sheet and write down each difference. The command does not say which side is right."
+      ]
     },
     {
       "module": "evidence",
@@ -25311,6 +27615,79 @@
     },
     {
       "module": "project",
+      "action": "compile-check",
+      "usage": "usage: grea project compile-check [-h] --project PROJECT [--library PROJECT] [--player] [--output OUT]",
+      "description": "Compile the scripts of a Unity project in seconds without starting Unity, with the settings of Unity's last compilation.",
+      "parameters": [
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Unity project whose scripts are compiled; it is only read"
+        },
+        {
+          "name": "library",
+          "flags": [
+            "--library"
+          ],
+          "dest": "library",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Another copy of the project that Unity has compiled, for a copy that was never opened"
+        },
+        {
+          "name": "player",
+          "flags": [
+            "--player"
+          ],
+          "dest": "player",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Compile the way the last player build did, without the Editor. Finds runtime code that only compiles in the Editor"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for compile-check.json with every error; without it the first 100 are printed"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Unity must have compiled the project once, here or in the copy named by --library, and that Editor must still be installed.",
+        "Exit code 0: everything compiles. 1: there are errors, or something could not be checked, such as a new assembly or a changed package list. 2 or 3: the check could not run.",
+        "Assemblies that Unity itself leaves out for this platform are listed as leftOut and are not a problem."
+      ],
+      "effects": [
+        "Runs the C# compiler and the source generators of the project. Everything is written to a temporary folder; Unity is not started and may be open."
+      ],
+      "nextSteps": [
+        "Use it after a merge and before a build. It does not import assets or run tests."
+      ]
+    },
+    {
+      "module": "project",
       "action": "forecast-unity-gaps",
       "usage": "usage: grea project forecast-unity-gaps [-h] --project PROJECT [--focus FOCUS] --output OUT",
       "description": "List the recovery gaps an imported assemble-unity-sources project will reach (load, lifecycle, per-frame, focus) from its compiled IL",
@@ -25577,6 +27954,106 @@
     },
     {
       "module": "project",
+      "action": "hand-over",
+      "usage": "usage: grea project hand-over [-h] --from DIR --project DIR --path PATH [--apply] [--replace] --output OUT",
+      "description": "Bring pictures, models and generated files that Git ignores from the working copy where they were made to the one that merged the code, after checking GUIDs and what would be replaced.",
+      "parameters": [
+        {
+          "name": "from",
+          "flags": [
+            "--from"
+          ],
+          "dest": "source",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Working copy in which the files were made"
+        },
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Working copy that gets them; its code is already merged"
+        },
+        {
+          "name": "path",
+          "flags": [
+            "--path"
+          ],
+          "dest": "path",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "File or folder inside of the working copy, for example Assets/Art/Town; repeatable"
+        },
+        {
+          "name": "apply",
+          "flags": [
+            "--apply"
+          ],
+          "dest": "apply",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Copy. Without it only the list is written"
+        },
+        {
+          "name": "replace",
+          "flags": [
+            "--replace"
+          ],
+          "dest": "replace",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Also replace files that are there with other content; they are kept below --output"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory outside of both working copies for hand-over.json and what was replaced"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Both folders are Git working copies of the same project, and the commit of the other one is part of this one.",
+        "Only files that Git ignores are taken, with their .meta files. Library, Temp, Logs and the like never are.",
+        "Exit code 0: the list was written, or everything was copied. 3: a GUID belongs to another file, Git keeps a file here, or a file would be replaced without --replace; nothing was copied."
+      ],
+      "effects": [
+        "With --apply the files are copied and compared again; if one fails, all are taken back."
+      ],
+      "nextSteps": [
+        "Look at onlyHere: files below the same paths that the other copy does not have any more. They are not deleted.",
+        "Generate the lists and configuration that name these files again, and look whether Git shows a change."
+      ]
+    },
+    {
+      "module": "project",
       "action": "import-unity-minigame",
       "usage": "usage: grea project import-unity-minigame [-h] --candidate CANDIDATE --output OUTPUT [--editor-path EDITOR_PATH] [--budget-seconds BUDGET_SECONDS] [--previews NUMBER]",
       "description": "Open a converted Unity or Tuanjie mini game in the target Unity version and check what loads.",
@@ -25742,6 +28219,92 @@
     },
     {
       "module": "project",
+      "action": "merge-check",
+      "usage": "usage: grea project merge-check [-h] --project PROJECT [--changed REVISION] [--config CONFIG] [--run-generators] [--output OUT]",
+      "description": "Find damage in a Unity project that a Git merge left without a conflict: doubled fields and IDs, broken or stale Prefab overrides, markers, .meta files and GUIDs.",
+      "parameters": [
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Unity project to check; it is only read"
+        },
+        {
+          "name": "changed",
+          "flags": [
+            "--changed"
+          ],
+          "dest": "changed",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Check only files that differ from this Git revision, new files included, or that changed in a range A..B. Prefabs that use a changed Prefab are checked too. The working tree is read in both cases"
+        },
+        {
+          "name": "config",
+          "flags": [
+            "--config"
+          ],
+          "dest": "config",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "grea-merge-check/1 JSON with accepted findings and generated files"
+        },
+        {
+          "name": "run-generators",
+          "flags": [
+            "--run-generators"
+          ],
+          "dest": "run_generators",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Run the generator commands of --config in a temporary copy and compare the result. They are never run without this option"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for merge-check.json and merge-check.md with every problem; without it the first 200 are printed"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "After a merge commit use --changed HEAD^1; before committing the merge use --changed HEAD.",
+        "Exit code 0: nothing found. 1: problems. 2 or 3: the check could not run. Generated files that were not compared are listed and do not change the code.",
+        "Assets saved in binary form and files that Unity does not import are not read."
+      ],
+      "effects": [
+        "The project is not changed. --run-generators starts the commands written in --config; review them first."
+      ],
+      "nextSteps": [
+        "Every problem has a file, a line, a reason and a fix. A clean result says nothing about how the game looks or runs."
+      ]
+    },
+    {
+      "module": "project",
       "action": "merge-conversion",
       "usage": "usage: grea project merge-conversion [-h] --manifest MANIFEST --expected-manifest EXPECTED_MANIFEST --output OUTPUT",
       "description": "Merge converted assets into a fresh Unity project copy with GUID and MonoScript rebinding",
@@ -25784,6 +28347,118 @@
         }
       ],
       "exclusiveGroups": []
+    },
+    {
+      "module": "project",
+      "action": "merge-gate",
+      "usage": "usage: grea project merge-gate [-h] --project PROJECT --config CONFIG [--take COMMIT] [--from REPOSITORY] [--message MESSAGE] [--advance] --output OUT",
+      "description": "Take a commit into a merge tree, run the project's own checks at once, and move a branch forward only when all of them pass.",
+      "parameters": [
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Git working tree used only for merging, without uncommitted changes"
+        },
+        {
+          "name": "config",
+          "flags": [
+            "--config"
+          ],
+          "dest": "config",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "grea-merge-gate/1 JSON with the branch and the checks"
+        },
+        {
+          "name": "take",
+          "flags": [
+            "--take"
+          ],
+          "dest": "take",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Merge this commit first. Without it, what is already committed in the tree is checked"
+        },
+        {
+          "name": "from",
+          "flags": [
+            "--from"
+          ],
+          "dest": "source",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Folder or remote that has the commit; its branches are fetched"
+        },
+        {
+          "name": "message",
+          "flags": [
+            "--message"
+          ],
+          "dest": "message",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Text of the merge commit; required with --take"
+        },
+        {
+          "name": "advance",
+          "flags": [
+            "--advance"
+          ],
+          "dest": "advance",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Move the branch of --config to the checked commit when every check passed"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory outside the tree for merge-gate.json and the full log of every check"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "The checks are commands written in --config and run with your rights. Review the file first, above all when it comes from the branch you merge.",
+        "All checks run at the same time, as many as \"parallel\" allows. They must not write tracked files; that counts as a failure.",
+        "Exit code 0: every check passed. 2: a check failed or the input is wrong. 3: the merge has conflicts, which stay open in the tree."
+      ],
+      "effects": [
+        "--take adds a merge commit to the tree, which stays there when a check fails. --advance moves one local branch forward. Nothing is pushed."
+      ],
+      "nextSteps": [
+        "After a failure fix the named check, commit in the tree and run again without --take. Put grea project merge-check among the checks of a Unity project."
+      ]
     },
     {
       "module": "project",
@@ -26938,6 +29613,52 @@
     },
     {
       "module": "project",
+      "action": "rename-check",
+      "usage": "usage: grea project rename-check [-h] --config CONFIG [--output OUT]",
+      "description": "Find names that were replaced but are still in tables, Prefabs or strings of the code, where a player can see them.",
+      "parameters": [
+        {
+          "name": "config",
+          "flags": [
+            "--config"
+          ],
+          "dest": "config",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "grea-rename-check/1 JSON with the old and new names and the places to look at"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory outside of the project for rename-check.json with every finding; without it the first 200 are printed"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Looks at the values of JSON files, the texts of Prefabs and scenes, string literals of C#, Go and Python, and the lines of other files.",
+        "Exit code 0: no old name is left. 1: old names, or files that could not be read. 2 or 3: the configuration cannot be used, or a place fits no file."
+      ],
+      "effects": [
+        "Files are only read; nothing is renamed."
+      ],
+      "nextSteps": [
+        "Text that is part of a picture is not read: look at the pictures yourself. Put the command among the checks of grea project merge-gate."
+      ]
+    },
+    {
+      "module": "project",
       "action": "restore-unity-plan",
       "usage": "usage: grea project restore-unity-plan [-h] --index INDEX --expected-index EXPECTED_INDEX --output OUT",
       "description": "Reassemble the exact owned plan stage from its pinned index",
@@ -26981,6 +29702,102 @@
         }
       ],
       "exclusiveGroups": []
+    },
+    {
+      "module": "project",
+      "action": "scene-check",
+      "usage": "usage: grea project scene-check [-h] [--budget FILE] [--project PROJECT] [--platform {Android,iOS,WebGL,MiniGame,Standalone}] [--measured PATH] [--output OUT]",
+      "description": "Count triangles, draws, materials, texture memory, lights, shadows, effects, transparent things and particles of the 3D scenes and Prefabs of a Unity project, add what a running game measured, and name what is over the budget and what it comes from.",
+      "parameters": [
+        {
+          "name": "budget",
+          "flags": [
+            "--budget"
+          ],
+          "dest": "budget",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "grea-scene-budget/1 JSON: the project, its scenes, the limits of each platform and problems from before. Default: built-in limits that are only examples"
+        },
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Unity project to read. Default: the one named in the budget"
+        },
+        {
+          "name": "platform",
+          "flags": [
+            "--platform"
+          ],
+          "dest": "platform",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "choices": [
+            "Android",
+            "iOS",
+            "WebGL",
+            "MiniGame",
+            "Standalone"
+          ],
+          "default": null,
+          "help": "Platform whose limits, texture settings and picture settings count. Default: the one named in the budget"
+        },
+        {
+          "name": "measured",
+          "flags": [
+            "--measured"
+          ],
+          "dest": "measured",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "What a running game measured at the views of the budget: the output of qa progression-suite --scene-budget, a views.jsonl, or the log of a device with GREA-SCENE lines; repeatable"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory outside of the project for index.html and scene-check.json; without it the first 200 findings are printed"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Unity is not started and no build is needed. Scenes, Prefabs and materials must be saved as text (Force Text).",
+        "Everything that stands in a scene and is switched on is added up, near and far. What a camera sees at once, layers of transparent things and frame rates are only known in a running game: measure them with qa progression-suite --scene-budget and add --measured.",
+        "Meshes of Unity, FBX (binary), OBJ and glTF files are counted. Meshes made by code, terrains and other files are listed under notChecked.",
+        "Exit code 0: within the budget, or not more than \"allowed\". 1: something is over the budget, or a scene could not be read. 2 or 3: nothing could be checked."
+      ],
+      "effects": [
+        "The project is only read. index.html shows the pictures from where they are; it holds no copy."
+      ],
+      "nextSteps": [
+        "Every finding names what it comes from; start with the first. The page explains each kind in plain words.",
+        "To start with a project that is over its budget, copy allowedNow of scene-check.json to \"allowed\" of the budget and write down the reasons. Lower the values when canLower names them.",
+        "Put the command among the checks of grea project merge-gate."
+      ]
     },
     {
       "module": "project",
@@ -28754,6 +31571,85 @@
     },
     {
       "module": "qa",
+      "action": "conclude",
+      "usage": "usage: grea qa conclude [-h] --results RESULTS --case ID --as {defect,false-alarm,outdated} --reason REASON --log FILE",
+      "description": "Record what you found out about a failed case: a real defect, a false alarm or an outdated test",
+      "parameters": [
+        {
+          "name": "results",
+          "flags": [
+            "--results"
+          ],
+          "dest": "results",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "results.json of qa progression-suite, or the directory holding it"
+        },
+        {
+          "name": "case",
+          "flags": [
+            "--case"
+          ],
+          "dest": "case",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "The failed case; also one that passed only when it was repeated"
+        },
+        {
+          "name": "as",
+          "flags": [
+            "--as"
+          ],
+          "dest": "conclusion",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "choices": [
+            "defect",
+            "false-alarm",
+            "outdated"
+          ],
+          "default": null,
+          "help": "defect: the game is wrong. false-alarm: the game was right, the test was unreliable. outdated: the game was changed on purpose, the test still expects the old behaviour"
+        },
+        {
+          "name": "reason",
+          "flags": [
+            "--reason"
+          ],
+          "dest": "reason",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "What was found, in one sentence"
+        },
+        {
+          "name": "log",
+          "flags": [
+            "--log"
+          ],
+          "dest": "log",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "The project's conclusions file; created when it does not exist. A later conclusion about the same failure corrects the earlier one"
+        }
+      ],
+      "exclusiveGroups": []
+    },
+    {
+      "module": "qa",
       "action": "debug-inspect",
       "usage": "usage: grea qa debug-inspect [-h] --session SESSION",
       "description": "",
@@ -29746,7 +32642,7 @@
     {
       "module": "qa",
       "action": "progression-suite",
-      "usage": "usage: grea qa progression-suite [-h] --manifest MANIFEST --output OUT [--only ID [ID ...]] [--tag TAG] [--baseline BASELINE] [--foreground] [--workers WORKERS] [--rerun N] [--capture-windows]",
+      "usage": "usage: grea qa progression-suite [-h] --manifest MANIFEST --output OUT [--only ID [ID ...]] [--tag TAG] [--baseline BASELINE] [--foreground] [--workers WORKERS] [--rerun N] [--capture-windows] [--screens] [--font FILE] [--scene-budget FILE]",
       "description": "Run a background Player progression suite with isolated saves and cold readbacks",
       "parameters": [
         {
@@ -29813,7 +32709,7 @@
           "nargs": null,
           "repeatable": false,
           "default": null,
-          "help": "Previous results.json to reuse"
+          "help": "Previous results.json to reuse, or the unfinished.json of a suite that was killed"
         },
         {
           "name": "foreground",
@@ -29866,6 +32762,45 @@
           "repeatable": false,
           "default": false,
           "help": "Photograph every window the selected cases open, using runner.captureWindows or its defaults"
+        },
+        {
+          "name": "screens",
+          "flags": [
+            "--screens"
+          ],
+          "dest": "screens",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Photograph every window on several screens (plain, with a notch, tablet), find what does not fit and put the pictures side by side, using runner.screens or its defaults"
+        },
+        {
+          "name": "font",
+          "flags": [
+            "--font"
+          ],
+          "dest": "font",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "TrueType font for titles on the sheets of --screens that are not ASCII"
+        },
+        {
+          "name": "scene-budget",
+          "flags": [
+            "--scene-budget"
+          ],
+          "dest": "scene_budget",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "grea-scene-budget/1 JSON: measure its views and idle time at the steps they name; judge the result with grea project scene-check --measured"
         }
       ],
       "exclusiveGroups": []
@@ -29873,7 +32808,7 @@
     {
       "module": "qa",
       "action": "report",
-      "usage": "usage: grea qa report [-h] --input INPUT [--inventory INVENTORY] [--previous PREVIOUS] --output OUT",
+      "usage": "usage: grea qa report [-h] --input INPUT [--inventory INVENTORY] [--previous PREVIOUS] [--conclusions FILE] [--recent-days RECENT_DAYS] --output OUT",
       "description": "Merge QA results into one report with failure classes and coverage",
       "parameters": [
         {
@@ -29916,6 +32851,32 @@
           "help": "Earlier report.json built from the same inputs in the same order, for comparison"
         },
         {
+          "name": "conclusions",
+          "flags": [
+            "--conclusions"
+          ],
+          "dest": "conclusions",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Conclusions written by qa conclude: adds the false alarms of every case, and the failures nobody has judged yet"
+        },
+        {
+          "name": "recent-days",
+          "flags": [
+            "--recent-days"
+          ],
+          "dest": "recent_days",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 30,
+          "help": "Count the conclusions about failures of this many days (default 30)"
+        },
+        {
           "name": "output",
           "flags": [
             "--output",
@@ -29928,6 +32889,68 @@
           "repeatable": false,
           "default": null,
           "help": "Fresh directory for report.json and report.md"
+        }
+      ],
+      "exclusiveGroups": []
+    },
+    {
+      "module": "qa",
+      "action": "screens-report",
+      "usage": "usage: grea qa screens-report [-h] --input INPUT [--config CONFIG] [--font FILE] --output OUT",
+      "description": "Judge pages photographed on several screens again, with other limits or from several runs",
+      "parameters": [
+        {
+          "name": "input",
+          "flags": [
+            "--input"
+          ],
+          "dest": "input",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "Suite results.json or its directory, or a screens.jsonl; repeat it to put runs with different screens together"
+        },
+        {
+          "name": "config",
+          "flags": [
+            "--config"
+          ],
+          "dest": "config",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Screens, limits, expected pages and what to leave out, as in runner.screens (default: three screens)"
+        },
+        {
+          "name": "font",
+          "flags": [
+            "--font"
+          ],
+          "dest": "font",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "TrueType font for titles on the sheets that are not ASCII"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for the sheets, index.html, findings.md and screens.json"
         }
       ],
       "exclusiveGroups": []
@@ -30023,6 +33046,81 @@
         }
       ],
       "exclusiveGroups": []
+    },
+    {
+      "module": "qa",
+      "action": "sound-check",
+      "usage": "usage: grea qa sound-check [-h] [--sounds PATH] [--trace PATH] [--rules FILE] --output OUT",
+      "description": "Find sounds a person should listen to: ringing, too loud or quiet, clipped, clicking, empty or long files, and in a recording of the game sounds that repeat, overlap or come in a row.",
+      "parameters": [
+        {
+          "name": "sounds",
+          "flags": [
+            "--sounds"
+          ],
+          "dest": "sounds",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "Sound file, or folder searched for sound files; repeatable"
+        },
+        {
+          "name": "trace",
+          "flags": [
+            "--trace"
+          ],
+          "dest": "trace",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Recording of the game: the folder a test Player wrote with GREA_AUDIO_TRACE, one run-N in it, or a clips.jsonl"
+        },
+        {
+          "name": "rules",
+          "flags": [
+            "--rules"
+          ],
+          "dest": "rules",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "grea-sound-rules/1 JSON with the project's own limits, groups such as music and voices, and sounds already accepted. Default: built-in limits that are only examples"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for index.html and sound-check.json"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Give --sounds, --trace or both. Only with both can the check find a ringing sound that is heard all the time.",
+        "WAV files are read directly; other formats need ffmpeg.",
+        "A trace names the clip of an AudioSource. Sounds started with PlayOneShot are missing in it.",
+        "Exit code 0: nothing to listen to. 1: there are findings, or something could not be checked; it is listed. 2 or 3: nothing could be checked."
+      ],
+      "effects": [
+        "Sounds and recordings are only read. index.html plays them from where they are; it holds no copy."
+      ],
+      "nextSteps": [
+        "Open index.html and listen to what it lists, frequent sounds first. Numbers can reject a sound, they cannot approve one.",
+        "Enter a sound you want to keep under accepted in the rules, with the reason."
+      ]
     },
     {
       "module": "qa",
@@ -31099,6 +34197,78 @@
     },
     {
       "module": "server",
+      "action": "calibrate",
+      "usage": "usage: grea server calibrate [-h] --data FILE --plan FILE [--simulated FILE] --output OUT",
+      "description": "Compare how players really get on with the targets and a simulation: how long every stretch takes, and where players stop.",
+      "parameters": [
+        {
+          "name": "data",
+          "flags": [
+            "--data"
+          ],
+          "dest": "data",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Output of `<server> admin progress`: numbers only, without names and accounts"
+        },
+        {
+          "name": "plan",
+          "flags": [
+            "--plan"
+          ],
+          "dest": "plan",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Targets and limits (progress-plan.schema.json)"
+        },
+        {
+          "name": "simulated",
+          "flags": [
+            "--simulated"
+          ],
+          "dest": "simulated",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "The same output from bots on a test server, or written by a simulation"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for calibration.md and calibration.json"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "A file with anything but the expected numbers in it is refused.",
+        "Exit code 0: every stretch is within the limits; 2: something stands out; 3: nothing stands out, but a stretch had too few players to judge."
+      ],
+      "effects": [
+        "Reads and writes local files only."
+      ],
+      "nextSteps": [
+        "Look at the stretches that are named, change the numbers of the game or the targets, and compare a new export after the next release."
+      ]
+    },
+    {
+      "module": "server",
       "action": "check",
       "usage": "usage: grea server check [-h] --project PROJECT [--package PACKAGE]",
       "description": "",
@@ -32054,6 +35224,568 @@
     },
     {
       "module": "server",
+      "action": "players-compare",
+      "usage": "usage: grea server players-compare [-h] --before BEFORE --after AFTER --output OUT [--names BEFORE AFTER]",
+      "description": "Compare two reports of players step by step: attempts first, then minutes.",
+      "parameters": [
+        {
+          "name": "before",
+          "flags": [
+            "--before"
+          ],
+          "dest": "before",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Report of the earlier version, or of real players: report.json or the folder of the run"
+        },
+        {
+          "name": "after",
+          "flags": [
+            "--after"
+          ],
+          "dest": "after",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Report of the later version"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for comparison.md and comparison.json"
+        },
+        {
+          "name": "names",
+          "flags": [
+            "--names"
+          ],
+          "dest": "names",
+          "type": "str",
+          "required": false,
+          "nargs": 2,
+          "repeatable": false,
+          "default": [
+            "旧",
+            "新"
+          ],
+          "help": "Names of the two in the page"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Both reports have the same steps.",
+        "Milliseconds of two live runs are comparable only when both ran at the same time on the same machine: use players-live --against-url."
+      ],
+      "effects": [
+        "The reports are only read."
+      ],
+      "nextSteps": [
+        "Look at the changed steps: attempts first, then minutes. With few players, run other seeds before you believe a difference."
+      ]
+    },
+    {
+      "module": "server",
+      "action": "players-fast",
+      "usage": "usage: grea server players-fast [-h] --project PROJECT [--package PACKAGE] --output OUT [--players PLAYERS] [--for TIME] [--drop DROP] [--drop-every TIME] [--set NAME=VALUE] [--sample-every TIME] [--start TIME] [--seed SEED] [--against-project AGAINST_PROJECT] [--against-set NAME=VALUE]",
+      "description": "Let players play by the server's rules in virtual time, many days in a minute, and report how long they take to get where.",
+      "parameters": [
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Go module of the game server"
+        },
+        {
+          "name": "package",
+          "flags": [
+            "--package"
+          ],
+          "dest": "package",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": "./cmd/players",
+          "help": "The game's players, a main package on the framework package players (default ./cmd/players)"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for the reports"
+        },
+        {
+          "name": "players",
+          "flags": [
+            "--players"
+          ],
+          "dest": "players",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 100,
+          "help": "Players in all (default 100)"
+        },
+        {
+          "name": "for",
+          "flags": [
+            "--for"
+          ],
+          "dest": "for",
+          "type": "_duration",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": "1d",
+          "help": "Length of the run, such as 10m, 8h or 30d (default 1d)"
+        },
+        {
+          "name": "drop",
+          "flags": [
+            "--drop"
+          ],
+          "dest": "drop",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Connections cut at a time, to see that players go on afterwards"
+        },
+        {
+          "name": "drop-every",
+          "flags": [
+            "--drop-every"
+          ],
+          "dest": "drop_every",
+          "type": "_duration",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Time between two cuts"
+        },
+        {
+          "name": "set",
+          "flags": [
+            "--set"
+          ],
+          "dest": "set",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "An option of the game's own players; repeatable"
+        },
+        {
+          "name": "sample-every",
+          "flags": [
+            "--sample-every"
+          ],
+          "dest": "sample_every",
+          "type": "_duration",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Virtual time between two lines of the report (default one day)"
+        },
+        {
+          "name": "start",
+          "flags": [
+            "--start"
+          ],
+          "dest": "start",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "First moment, such as 2026-01-05T08:00:00Z (the default), so that daily limits come out the same in every run"
+        },
+        {
+          "name": "seed",
+          "flags": [
+            "--seed"
+          ],
+          "dest": "seed",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "The same seed gives the same report (default 1)"
+        },
+        {
+          "name": "against-project",
+          "flags": [
+            "--against-project"
+          ],
+          "dest": "against_project",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Go module with the earlier version: both play with the same seed, and the reports are compared"
+        },
+        {
+          "name": "against-set",
+          "flags": [
+            "--against-set"
+          ],
+          "dest": "against_set",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "Options of the earlier version instead of --set; repeatable"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "The game's players can run without a network: they use the server's own rules (players.NewRules) or move the server's scene themselves.",
+        "The rules use no chance and no time of their own, or two runs with one seed differ."
+      ],
+      "effects": [
+        "Nothing is started and no server is needed. The project is only read."
+      ],
+      "nextSteps": [
+        "Read report.md, or comparison.md for two versions. A step that takes more attempts by itself is where players get stuck."
+      ]
+    },
+    {
+      "module": "server",
+      "action": "players-live",
+      "usage": "usage: grea server players-live [-h] --project PROJECT [--package PACKAGE] --output OUT [--players PLAYERS] [--for TIME] [--drop DROP] [--drop-every TIME] [--set NAME=VALUE] [--url URL] [--provider {companion,devtoken}] [--credential-file CREDENTIAL_FILE] [--group GROUP] [--group-every TIME] [--sample-every TIME] [--speed SPEED] [--seed SEED] [--server-pid SERVER_PID] [--against-url AGAINST_URL] [--against-credential-file AGAINST_CREDENTIAL_FILE] [--against-server-pid AGAINST_SERVER_PID] [--against-project AGAINST_PROJECT]",
+      "description": "Let many players without anybody in front of them play on a running test server: joining in groups, losing connections, measured over time.",
+      "parameters": [
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Go module of the game server"
+        },
+        {
+          "name": "package",
+          "flags": [
+            "--package"
+          ],
+          "dest": "package",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": "./cmd/players",
+          "help": "The game's players, a main package on the framework package players (default ./cmd/players)"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for the reports"
+        },
+        {
+          "name": "players",
+          "flags": [
+            "--players"
+          ],
+          "dest": "players",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 10,
+          "help": "Players in all (default 10)"
+        },
+        {
+          "name": "for",
+          "flags": [
+            "--for"
+          ],
+          "dest": "for",
+          "type": "_duration",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": "5m",
+          "help": "Length of the run, such as 10m, 8h or 30d (default 5m)"
+        },
+        {
+          "name": "drop",
+          "flags": [
+            "--drop"
+          ],
+          "dest": "drop",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Connections cut at a time, to see that players go on afterwards"
+        },
+        {
+          "name": "drop-every",
+          "flags": [
+            "--drop-every"
+          ],
+          "dest": "drop_every",
+          "type": "_duration",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Time between two cuts"
+        },
+        {
+          "name": "set",
+          "flags": [
+            "--set"
+          ],
+          "dest": "set",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "An option of the game's own players; repeatable"
+        },
+        {
+          "name": "url",
+          "flags": [
+            "--url"
+          ],
+          "dest": "url",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Client address of the running server's gateway"
+        },
+        {
+          "name": "provider",
+          "flags": [
+            "--provider"
+          ],
+          "dest": "provider",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "choices": [
+            "companion",
+            "devtoken"
+          ],
+          "default": null,
+          "help": "How players sign in: companion for a local server (default), devtoken for a test server"
+        },
+        {
+          "name": "credential-file",
+          "flags": [
+            "--credential-file"
+          ],
+          "dest": "credential_file",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "The companion secret, or the file of tokens the test server reads"
+        },
+        {
+          "name": "group",
+          "flags": [
+            "--group"
+          ],
+          "dest": "group",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Players that join at a time (default all at once)"
+        },
+        {
+          "name": "group-every",
+          "flags": [
+            "--group-every"
+          ],
+          "dest": "group_every",
+          "type": "_duration",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Time between two groups, such as 30s"
+        },
+        {
+          "name": "sample-every",
+          "flags": [
+            "--sample-every"
+          ],
+          "dest": "sample_every",
+          "type": "_duration",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": "30s",
+          "help": "Time between two measurements (default 30s)"
+        },
+        {
+          "name": "speed",
+          "flags": [
+            "--speed"
+          ],
+          "dest": "speed",
+          "type": "float",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "How much faster than normal players act (default 1)"
+        },
+        {
+          "name": "seed",
+          "flags": [
+            "--seed"
+          ],
+          "dest": "seed",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "The same seed gives the same players (default 1)"
+        },
+        {
+          "name": "server-pid",
+          "flags": [
+            "--server-pid"
+          ],
+          "dest": "server_pid",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Process of the server on this machine, to measure its processor time and memory"
+        },
+        {
+          "name": "against-url",
+          "flags": [
+            "--against-url"
+          ],
+          "dest": "against_url",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "A second server with the earlier version: the same players play on both at the same time"
+        },
+        {
+          "name": "against-credential-file",
+          "flags": [
+            "--against-credential-file"
+          ],
+          "dest": "against_credential_file",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Secret or tokens of the earlier version (default those of --credential-file)"
+        },
+        {
+          "name": "against-server-pid",
+          "flags": [
+            "--against-server-pid"
+          ],
+          "dest": "against_server_pid",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Process of the earlier version"
+        },
+        {
+          "name": "against-project",
+          "flags": [
+            "--against-project"
+          ],
+          "dest": "against_project",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Go module of the earlier version, when its players differ too"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "The server is running and is a test server: players sign in only with the providers that a production configuration refuses.",
+        "All players come from one address. Raise gateway.clientRate on the test server, or the report lists RESOURCE_EXHAUSTED.",
+        "ok: no player lost the connection by itself. partial: some did, or could not get in; the report lists why."
+      ],
+      "effects": [
+        "Creates accounts and saves on that server. The project is only read."
+      ],
+      "nextSteps": [
+        "Read report.md: first how many attempts each step took, then how long. Refused requests with large counts are usually a mistake of the behaviour."
+      ]
+    },
+    {
+      "module": "server",
       "action": "protocol-diff",
       "usage": "usage: grea server protocol-diff [-h] --before BEFORE --after AFTER",
       "description": "",
@@ -32106,6 +35838,279 @@
         }
       ],
       "exclusiveGroups": []
+    },
+    {
+      "module": "server",
+      "action": "release-init",
+      "usage": "usage: grea server release-init [-h] --project PROJECT --package PACKAGE [--output OUT] [--game GAME]",
+      "description": "Write the release settings of a game server: names, databases, ports, limits, retention and stop commands.",
+      "parameters": [
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Go module of the game server"
+        },
+        {
+          "name": "package",
+          "flags": [
+            "--package"
+          ],
+          "dest": "package",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Main package, ./cmd/<name>"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory inside the project (default <project>/release)"
+        },
+        {
+          "name": "game",
+          "flags": [
+            "--game"
+          ],
+          "dest": "game",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Game of the server configuration (default from the local config)"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "The project uses the GREA Go server framework."
+      ],
+      "effects": [
+        "Creates release.json (names, ports, limits, hooks, defaults) and server.json (production configuration). Existing settings are never overwritten."
+      ],
+      "nextSteps": [
+        "Review both files, keep them in version control, then run grea server release-pack."
+      ]
+    },
+    {
+      "module": "server",
+      "action": "release-pack",
+      "usage": "usage: grea server release-pack [-h] --project PROJECT --settings FILE --version TEXT [--architecture {amd64,arm64}] [--pull] --output OUT",
+      "description": "Build a server release: images and one script that installs, upgrades, rolls back, backs up, restores and resets on a Linux machine with Docker, without root and without network access.",
+      "parameters": [
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Go module of the game server"
+        },
+        {
+          "name": "settings",
+          "flags": [
+            "--settings"
+          ],
+          "dest": "settings",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "release.json; server.json lies beside it"
+        },
+        {
+          "name": "version",
+          "flags": [
+            "--version"
+          ],
+          "dest": "version",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Name of this release, never used twice"
+        },
+        {
+          "name": "architecture",
+          "flags": [
+            "--architecture"
+          ],
+          "dest": "architecture",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "choices": [
+            "amd64",
+            "arm64"
+          ],
+          "default": "amd64",
+          "help": "Processor of the server"
+        },
+        {
+          "name": "pull",
+          "flags": [
+            "--pull"
+          ],
+          "dest": "pull",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Download the pinned MySQL and Redis images for that processor when they are missing"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for the .tar and package.json"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Docker is running; the MySQL and Redis images named in release.json are on this machine, or --pull is given.",
+        "The package is refused when it would contain a private key, a file called like a secret, or a path of this machine."
+      ],
+      "effects": [
+        "Creates images tagged <game>-server, <game>-mysql and <game>-redis in the local Docker.",
+        "Uses the network only with --pull. Nothing is sent to a server."
+      ],
+      "nextSteps": [
+        "Rehearse the upgrade with grea server release-rehearse, then copy the .tar to the server and follow README.md in it."
+      ]
+    },
+    {
+      "module": "server",
+      "action": "release-rehearse",
+      "usage": "usage: grea server release-rehearse [-h] --old FILE --new FILE [--play COMMAND] [--secrets FOLDER] [--config FILE] --output OUT",
+      "description": "Rehearse a server upgrade on this machine: upgrade twice, roll back with and without saves, survive a broken release and a power cut, restore and reset; reports down time and changed tables.",
+      "parameters": [
+        {
+          "name": "old",
+          "flags": [
+            "--old"
+          ],
+          "dest": "old",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Package that is in use now"
+        },
+        {
+          "name": "new",
+          "flags": [
+            "--new"
+          ],
+          "dest": "new",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Package that is to replace it"
+        },
+        {
+          "name": "play",
+          "flags": [
+            "--play"
+          ],
+          "dest": "play",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Program that plays on the server; it is started with seed, verify or online as its last argument and gets GREA_REHEARSAL_URL and GREA_REHEARSAL_DIR. Without it only the tables are compared"
+        },
+        {
+          "name": "secrets",
+          "flags": [
+            "--secrets"
+          ],
+          "dest": "secrets",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Test values for the files listed as secrets in release.json, laid out as below secrets/. Never use the real ones"
+        },
+        {
+          "name": "config",
+          "flags": [
+            "--config"
+          ],
+          "dest": "config",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "server.json to rehearse with, e.g. a copy of the one in use"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for rehearsal.md, rehearsal.json and transcript.log"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Docker is running and both packages are for the processor of this machine.",
+        "Exit code 0: every step passed; 2: a step failed; 3: nothing failed, but a step was not run."
+      ],
+      "effects": [
+        "Starts its own containers on a free local port and removes them afterwards. An installed server is not touched.",
+        "Runs the command of --play."
+      ],
+      "nextSteps": [
+        "Copy the down times and changed tables into the release checklist. Load balancer, public certificate and cron are not rehearsed."
+      ]
     },
     {
       "module": "server",
@@ -33734,6 +37739,54 @@
     },
     {
       "module": "source",
+      "action": "export-laya",
+      "usage": "usage: grea source export-laya [-h] --source SOURCE --output OUTPUT",
+      "description": "Read a LayaAir resource cache and export an AI-readable tree: LAYAMODEL meshes to glb, plus sorted textures, scenes, materials, shaders, animations, interface packages, audio and configuration tables.",
+      "parameters": [
+        {
+          "name": "source",
+          "flags": [
+            "--source"
+          ],
+          "dest": "source",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "LayaAir resource directory or runtime cache; it is only read. Files are identified by content, whatever their names"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for the export tree and laya-export.json"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Exit code 0 (status ok): every file is accounted for, none failed, every LAYAMODEL mesh was decoded, and every character exported cleanly. KTX textures (including the float KTX that carry baked bone matrices) are copied as-is and listed in ktxTextures; they do not affect the exit code.",
+        "Exit code 1 (status partial): some files failed (failures), some LAYAMODEL meshes could not be decoded (unsupported, e.g. compressed-mesh variants), the file count did not reconcile, or a character has gaps: missing meshes/textures/nested prefabs (missing), dropped skins (skinsDropped), bones fallen back to the root (jointFallbacks), clip problems (clipsMissing/clipsWithoutChannels/clipsFailed), or a prefab with an Animator or renderer that produced no output (charactersDropped). See unsupported, failures and the characters[] report."
+      ],
+      "inputs": [
+        "A directory of LayaAir resources: a runtime cache of hash-named files, or an unpacked resource folder. No code in it is executed; every file is read as bytes and identified by its magic number."
+      ],
+      "effects": [
+        "Reads the source; writes an export tree (models/ images/ scenes/ materials/ shaders/ animations/ interface/ audio/ config/ other/), an index.jsonl and a laya-export.json summary. LAYAMODEL meshes become .glb; config-table archives stored without their leading byte are repaired and unpacked."
+      ],
+      "nextSteps": [
+        "Review laya-export.json; open the .glb models and run grea source convert-fairygui on interface/ packages."
+      ]
+    },
+    {
+      "module": "source",
       "action": "export-unity",
       "usage": "usage: grea source export-unity [-h] --source SOURCE [--dependency DEPENDENCY] [--asset-ripper ASSET_RIPPER] --output OUT [--budget-seconds BUDGET_SECONDS] [--managed-layouts]",
       "description": "Export a Unity bundle through an existing fixed AssetRipper in an isolated copy",
@@ -33816,6 +37869,197 @@
         }
       ],
       "exclusiveGroups": []
+    },
+    {
+      "module": "source",
+      "action": "export-unity-animation",
+      "usage": "usage: grea source export-unity-animation [-h] --source SOURCE --output OUTPUT [--skeleton SKELETON] [--fps FPS]",
+      "description": "Export animated characters from Unity/Tuanjie packages to glTF-binary: decode streamed, dense and constant transform curves against their skeleton and write the rig, one animation per clip, and the skinned meshes with their main textures. The rig comes from an Avatar or from a prefab.",
+      "parameters": [
+        {
+          "name": "source",
+          "flags": [
+            "--source"
+          ],
+          "dest": "source",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "A Unity/Tuanjie AssetBundle, or a directory of them; it is only read"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for the .glb files and the unity-animation.json report"
+        },
+        {
+          "name": "skeleton",
+          "flags": [
+            "--skeleton"
+          ],
+          "dest": "skeleton",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "A bundle whose Avatar supplies the rig of every package; without it each package uses its own Avatar, or else the prefab in the source that plays its clips or has their nodes"
+        },
+        {
+          "name": "fps",
+          "flags": [
+            "--fps"
+          ],
+          "dest": "fps",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Override the clips' sample rate when sampling"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Exit code 0: every clip found was exported under a skeleton, every bundle-extension file was read, and every skinned mesh, material and main texture that is referred to was found and readable; 1: some packages had clips but no skeleton, a clip, bundle, mesh, material or texture could not be found or decoded, or a bundle-extension file was not readable, see packagesWithoutSkeleton, failures, unresolvedMeshes, meshes, failedTextures and skippedFiles."
+      ],
+      "inputs": [
+        "One Unity/Tuanjie AssetBundle, or a directory tree of them, holding AnimationClip objects and, for the rig, Avatars or the prefabs of the characters. Byte-complete standard UnityFS packages, including a Tuanjie .ab that carries a prefix: the prefix is stripped automatically on read, so no separate normalise step is needed."
+      ],
+      "effects": [
+        "Reads the source; writes one <name>.glb per package (the skeleton as a node hierarchy, one animation per clip, and the package's skinned meshes attached to that skeleton), the main texture of every material as a PNG below images/, and a unity-animation.json report. The .glb files refer to the pictures by relative path, so keep the output directory together. Meshes, materials and textures in other bundles are looked for in the same directory first, then in the whole source. A mesh that no renderer of its package draws is left off as unused when the package draws another one; otherwise it is attached with the materials of the first bundle in its directory that draws it. A mesh whose bones mostly do not match the skeleton is left off as another character's.",
+        "A package without an Avatar, or with one that was not made for its clips, gets its rig from a prefab: the one whose Animator, controller or Animation component plays the clip, otherwise the one that has at least 70 percent of the nodes the clip turns, and of equal ones the closest by directory and name. See prefabRigs: rig, how many clips it plays itself (referenced) and how many rigs fitted (candidates; above 1 they are usually variants of one character). Further rigs of one package are written as <name>~<rig>.glb. Such a file holds the prefab's meshes; a part that is switched off is left off as inactive when others are on, and a second, blended drawing of the same mesh with a pattern that is not its own texture is left off as effectLayer, because glTF would show the glow in place of the body. So is a blended mesh without any main texture when the character has textured ones.",
+        "A mesh, material or texture that cannot be read is recorded, see unresolvedMeshes, the reason of each sub-mesh under meshes, and failedTextures; everything else still exports. In counts, meshesFound = meshesAttached + meshesUnused + meshesOtherSkeleton + meshesInactive + meshesEffectLayer + meshesFailed, submeshes = submeshesTextured + noRenderer + emptyMaterial + noMainTexture + missingReference + materialFailed + textureFailed, and inputFiles = bundles + withoutAnimation (read, but no clip or Avatar) + unreadable + skipped + notBundles. A package that holds clips but no usable skeleton is reported, not skipped; a file with a bundle extension that is not readable UnityFS, or whose recorded size does not match the file, is listed under skippedFiles.",
+        "Transform curves only, of packed and of legacy clips. Of a material only the main texture, its tiling, the way it is blended and the threshold of a cut-out are used; its tint is reported and not applied. Static meshes are not exported. Bringing the clips of several packages into one file is left to the caller."
+      ],
+      "nextSteps": [
+        "Open the .glb files in any glTF viewer; review unity-animation.json for unbound paths, empty clips, quaternion-deviation warnings, meshes that were not attached and any skippedFiles (a cut-off or padded bundle has to be fetched again)."
+      ]
+    },
+    {
+      "module": "source",
+      "action": "export-unity-assets",
+      "usage": "usage: grea source export-unity-assets [-h] --source SOURCE --output OUTPUT [--resume] [--no-animations] [--fps FPS] [--jobs JOBS] [--max-bundle-mb MAX_BUNDLE_MB]",
+      "description": "Export everything in Unity/Tuanjie packages to common formats: pictures, models, sounds, prefabs, scenes, materials, controllers and clips, with an account of every file and object.",
+      "parameters": [
+        {
+          "name": "source",
+          "flags": [
+            "--source"
+          ],
+          "dest": "source",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "A Unity/Tuanjie AssetBundle, or a directory of them; it is only read"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for the exported files, assets.jsonl, files.jsonl and unity-assets.json"
+        },
+        {
+          "name": "resume",
+          "flags": [
+            "--resume"
+          ],
+          "dest": "resume",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Go on with an export into --output that was interrupted; the source and the other options must be the same"
+        },
+        {
+          "name": "no-animations",
+          "flags": [
+            "--no-animations"
+          ],
+          "dest": "no_animations",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Leave out the animated .glb files; clips then only get their length, loop flag and events"
+        },
+        {
+          "name": "fps",
+          "flags": [
+            "--fps"
+          ],
+          "dest": "fps",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Override the clips' sample rate when sampling animations"
+        },
+        {
+          "name": "jobs",
+          "flags": [
+            "--jobs"
+          ],
+          "dest": "jobs",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Bundles read at the same time; each one is in memory as a whole (default: half of the processors, at most 4)"
+        },
+        {
+          "name": "max-bundle-mb",
+          "flags": [
+            "--max-bundle-mb"
+          ],
+          "dest": "max_bundle_mb",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 1024,
+          "help": "Leave out larger bundles and report them (default: %(default)s)"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Exit code 0: every bundle was read, no object failed, and every reference was followed to a file that exists. 1: something failed or is missing, see failedTypes, problems and references; everything else was exported. 3: the source, the output or --resume cannot be used."
+      ],
+      "inputs": [
+        "One Unity/Tuanjie AssetBundle or a directory tree of them, UnityFS and older containers, including a Tuanjie .ab with a prefix and data.unity3d. Loose serialized files of an installed game (level0, *.assets) are not read, use source convert for them. Encrypted packages have to be decrypted first."
+      ],
+      "effects": [
+        "Reads the source; writes one file per asset below <kind>/<path of its bundle>/: textures and sprites as .png, meshes and terrains as .glb, sounds as .wav or as they were stored, videos, texts and fonts as they are, and prefabs, scenes, materials, shaders, animator controllers, clips and data assets as .json. animations/ holds one .glb per bundle with clips, see source export-unity-animation.",
+        "In the .json files a reference is {ref: path of the exported file} or {node: path of a node in the same file}; missing, builtin and unexported say why it leads nowhere. Values stay in Unity's axes, .glb files are in glTF's. A mesh gets the materials of a renderer that draws it, one with a picture in the source first, then one in its own bundle. A skinned mesh is the shape in the pose of its prefab without the skeleton, which is in animations/.",
+        "assets.jsonl has a row per exported file with what it uses; files.jsonl has a row per input file with the result of every class of object. In unity-assets.json, files.input is the sum of the states, and for each class objects = exported + inside (written in a prefab or scene) + read (facts only) + skipped + failed, with the reasons.",
+        "Not exported: compiled shader programs, light probes, navigation meshes and baked light data, cube maps whose faces are crunched into one stream, looks that a script sets while the game runs, and script fields of bundles built without type trees. Lines and points keep their positions only."
+      ],
+      "nextSteps": [
+        "Run asset check-glb on the output, and look at some files of every kind. After an interruption run the same command with --resume."
+      ]
     },
     {
       "module": "source",
@@ -34666,6 +38910,53 @@
         }
       ],
       "exclusiveGroups": []
+    },
+    {
+      "module": "source",
+      "action": "normalize-tuanjie",
+      "usage": "usage: grea source normalize-tuanjie [-h] --source SOURCE --output OUTPUT",
+      "description": "Remove the variable-length prefix from Tuanjie AssetBundles and write byte-complete standard UnityFS packages, so the pinned Unity reader and exporter read them unchanged.",
+      "parameters": [
+        {
+          "name": "source",
+          "flags": [
+            "--source"
+          ],
+          "dest": "source",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "A Tuanjie AssetBundle (.ab) or a directory of them; it is only read"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for the standard UnityFS copies and the tuanjie-normalize.json report"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Exit code 0: every file that looked like a bundle became a byte-complete standard UnityFS package; 1: some files carried a UnityFS signature whose recorded size did not match the file, or could not be read, see failures."
+      ],
+      "inputs": [
+        "One Tuanjie AssetBundle, or a directory tree of them. Each file is read as bytes; the random prefix a Tuanjie bundle carries before the UnityFS container is removed by locating the signature and confirming the container's recorded size reaches the end of the file. No key or decryption is used."
+      ],
+      "effects": [
+        "Reads the source; writes a standard UnityFS copy of every bundle under the output directory, keeping the relative paths, plus a tuanjie-normalize.json report. Files that are already standard UnityFS are copied unchanged; files that are not bundles are left out and counted as skipped."
+      ],
+      "nextSteps": [
+        "Read the standard UnityFS copies with any Tuanjie-aware Unity command, for example grea source export-unity or grea source inspect."
+      ]
     },
     {
       "module": "source",
@@ -37575,6 +41866,275 @@
     },
     {
       "module": "workflow",
+      "action": "acceptance",
+      "usage": "usage: grea workflow acceptance [-h] --project PROJECT --config CONFIG --output OUTPUT [--take COMMIT] [--from REPOSITORY] [--message MESSAGE] [--segment [STEP=]NAME] [--previous RUN] [--detach | --dry-run]",
+      "description": "Merge, build, test and accept a project in one run by its own list of steps, continue after an interruption, and name only what did not pass.",
+      "parameters": [
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Git working tree used only for merging and accepting, without uncommitted changes"
+        },
+        {
+          "name": "config",
+          "flags": [
+            "--config"
+          ],
+          "dest": "config",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "grea-acceptance-chain/1 JSON with the steps of the project"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory outside the tree for this run; every step keeps its log and results there"
+        },
+        {
+          "name": "take",
+          "flags": [
+            "--take"
+          ],
+          "dest": "take",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Merge this commit in the first mergeGate step. Without it, what is already committed is accepted"
+        },
+        {
+          "name": "from",
+          "flags": [
+            "--from"
+          ],
+          "dest": "source",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Folder or remote that has the commit of --take"
+        },
+        {
+          "name": "message",
+          "flags": [
+            "--message"
+          ],
+          "dest": "message",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Text of the merge commit; required with --take"
+        },
+        {
+          "name": "segment",
+          "flags": [
+            "--segment"
+          ],
+          "dest": "segment",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": [],
+          "help": "Run only this segment of a suite, or of a command that takes {segments}; repeatable. Default: all of them"
+        },
+        {
+          "name": "previous",
+          "flags": [
+            "--previous"
+          ],
+          "dest": "previous",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Compare with this earlier run, or none. Default: every test with its latest result in the runs of the same tree next to --output"
+        },
+        {
+          "name": "detach",
+          "flags": [
+            "--detach"
+          ],
+          "dest": "detach",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Run in the background and return at once; watch it with run-status and end it with run-stop"
+        },
+        {
+          "name": "dry-run",
+          "flags": [
+            "--dry-run"
+          ],
+          "dest": "dry_run",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Check the settings and list the steps without writing or starting anything"
+        }
+      ],
+      "exclusiveGroups": [
+        {
+          "required": false,
+          "options": [
+            "detach",
+            "dry_run"
+          ]
+        }
+      ],
+      "conditions": [
+        "The steps are commands written in --config and run with your rights. Review the file first.",
+        "Only one run at a time works in a tree; a second one waits until the first has ended.",
+        "Exit code 0: everything passed. 1: every step ran, but something did not pass. 2: a step failed and the later ones did not run. 3: a person has to settle something first, for example a merge conflict."
+      ],
+      "effects": [
+        "Runs the steps in the tree. Files listed as generated are first set back to the commit; what they held is kept in the output directory. A mergeGate step may merge and move one local branch. Nothing is pushed."
+      ],
+      "nextSteps": [
+        "Read report.md: it lists only what did not pass, with the commit and the package it was for.",
+        "After an interruption or a fix run grea workflow run-resume. Finished steps and passed segments are kept as long as the commit and the package are the same."
+      ]
+    },
+    {
+      "module": "workflow",
+      "action": "acceptance-step",
+      "usage": "usage: grea workflow acceptance-step [-h] --project PROJECT --config CONFIG --step STEP [--segment NAME] [--product PATH] [--busy] --output OUT",
+      "description": "Run one command step of an acceptance chain and read the result of its single tests.",
+      "parameters": [
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Git working tree in which the command runs"
+        },
+        {
+          "name": "config",
+          "flags": [
+            "--config"
+          ],
+          "dest": "config",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "grea-acceptance-chain/1 JSON with the step"
+        },
+        {
+          "name": "step",
+          "flags": [
+            "--step"
+          ],
+          "dest": "step",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Id of a step with a command"
+        },
+        {
+          "name": "segment",
+          "flags": [
+            "--segment"
+          ],
+          "dest": "segment",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": [],
+          "help": "Run only this segment; the command must take {segments}; repeatable"
+        },
+        {
+          "name": "product",
+          "flags": [
+            "--product"
+          ],
+          "dest": "product",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "What an earlier step made, for {product} in the command"
+        },
+        {
+          "name": "busy",
+          "flags": [
+            "--busy"
+          ],
+          "dest": "busy",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Add the busyEnv of the step, as on a busy machine"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output",
+            "--out"
+          ],
+          "dest": "out",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory outside the tree for step.json and the full log"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Exit code 0: the command and all its tests passed. 2: something failed, a selected segment has no result, or no test ran."
+      ],
+      "effects": [
+        "Runs one command of the project in the tree, with your rights."
+      ],
+      "nextSteps": [
+        "Use it to try a step while writing the settings; grea workflow acceptance runs all of them."
+      ]
+    },
+    {
+      "module": "workflow",
       "action": "analyze",
       "usage": "usage: grea workflow analyze [-h] --source SOURCE --output OUTPUT [--evidence EVIDENCE] [--remote PATH] [--recording RECORDING] [--project PROJECT] [--convert] [--crop CROP] [--exclude SPAN] [--editor-path EDITOR_PATH] [--screens DIR] [--configs DIR] [--judgments JUDGMENTS] [--detach | --dry-run]",
       "description": "Turn an original game package into a local analysis report: technology stack, platform facts and scale, each with its evidence.",
@@ -39389,7 +43949,7 @@
           "nargs": null,
           "repeatable": false,
           "default": null,
-          "help": "Repeat this step and the following ones: animations, assemble, build, captures, check, convert, copy, gameplay, import, package, prepare, report, scan, smoke, suite"
+          "help": "Repeat this step and the following ones: animations, assemble, build, captures, check, convert, copy, gameplay, import, package, prepare, report, scan, smoke, suite; for an acceptance run the ids in its settings"
         },
         {
           "name": "editor-path",
@@ -40225,7 +44785,7 @@
     {
       "module": "workflow",
       "action": "to-player",
-      "usage": "usage: grea workflow to-player [-h] --project PROJECT --output OUTPUT [--scene SCENE] [--prepare-method CLASS.METHOD] [--define SYMBOL] [--viewport WIDTHxHEIGHT] [--suite SUITE] [--editor-path EDITOR_PATH] [--detach | --dry-run]",
+      "usage": "usage: grea workflow to-player [-h] --project PROJECT --output OUTPUT [--scene SCENE] [--prepare-method CLASS.METHOD] [--define SYMBOL] [--viewport WIDTHxHEIGHT] [--suite SUITE | --starter] [--editor-path EDITOR_PATH] [--detach | --dry-run]",
       "description": "Turn a Unity project into a macOS Player that is tested in the background: copy, build, package, startup check and an optional test suite.",
       "parameters": [
         {
@@ -40320,6 +44880,19 @@
           "help": "Progression suite manifest for grea qa progression-suite; its runner.app is replaced by the new Player"
         },
         {
+          "name": "starter",
+          "flags": [
+            "--starter"
+          ],
+          "dest": "starter",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "No suite yet: write a first one from the screen the game starts with to first-suite in the output directory, and run it"
+        },
+        {
           "name": "editor-path",
           "flags": [
             "--editor-path"
@@ -40363,13 +44936,21 @@
         {
           "required": false,
           "options": [
+            "suite",
+            "starter"
+          ]
+        },
+        {
+          "required": false,
+          "options": [
             "detach",
             "dry_run"
           ]
         }
       ],
       "conditions": [
-        "macOS only. Without --suite only the start of the Player is checked, not the gameplay."
+        "macOS only. Without --suite only the start of the Player is checked, not the gameplay.",
+        "The step runner and the viewport runtime are added to the copy when the project has none of its own."
       ],
       "effects": [
         "Writes the output directory, starts Unity for a copy of the project and runs the Player in the background. The project itself is not changed."

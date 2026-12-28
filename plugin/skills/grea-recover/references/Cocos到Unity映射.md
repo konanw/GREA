@@ -47,7 +47,7 @@ Unity 汇总回执超过 128 MiB 时，`grea source verify --level editor` 和 `
 
 没通过的项按原因归类，写在 `project native-import` 的 `result.failures` 和 `workflow to-project` 的后续工作里（后者的代码为 `CHECK_` 加类别），每类带对象数、影响和处理办法。处理时先看对象数多的类别；`ASSET_NOT_RECOVERED` 先确认来源里有没有这个文件，来源缺少的另列为 `SOURCE_ASSETS_MISSING`。出现 `UNEXPECTED` 表示报告还不认识这个代码，应当反馈。
 
-工程没有兼容代码时，没有原生对应的组件由替代组件显示，计划里写在 `substitute`，核对时登记为 `substitute-component`：文字和富文本用 uGUI `Text`（字体是 Unity 自带字体），描边和阴影用对应的效果组件，椭圆、图片和反向矩形遮罩用 `Mask`，`sp.Skeleton` 在有 Spine 4.3 提供方时用 `SkeletonGraphic`，场景里的 `cc.Canvas` 用 `Canvas`，`cc.Camera` 只保留层级顺序。替代组件列在后续工作 `SUBSTITUTE_COMPONENTS` 里，每种都写明和来源的差别。兼容代码播放的粒子和拖尾参数没有逐项核对，列在 `EFFECTS_NOT_COMPARED`。同一节点只能有一个图形，第二个文字会列为没有转出。
+工程没有兼容代码时，没有原生对应的组件由替代组件显示，计划里写在 `substitute`，核对时登记为 `substitute-component`：文字和富文本用 `CreatorText`（继承 uGUI `Text`，按 Creator 的规则换行，数字和单词不拆开；字体是 Unity 自带字体），描边和阴影用对应的效果组件，椭圆、图片和反向矩形遮罩用 `Mask`，`sp.Skeleton` 在有 Spine 4.3 提供方时用 `SkeletonGraphic`，场景里的 `cc.Canvas` 用 `Canvas`，`cc.Camera` 只保留层级顺序。替代组件列在后续工作 `SUBSTITUTE_COMPONENTS` 里，每种都写明和来源的差别。兼容代码播放的粒子和拖尾参数没有逐项核对，列在 `EFFECTS_NOT_COMPARED`。一边超过 8192 像素的图片按比例缩小后导入，显示大小不变，列在 `PICTURES_SCALED_DOWN`。同一节点只能有一个图形，第二个文字会列为没有转出。
 
 Creator 3.8 的贴图指向图片资源，图片可能由另一个资源包提供。精灵和 Spine 都沿这条引用找到唯一的图片；几个包给出不同内容时不猜，按缺少处理。贴图的编码以文件头为准：扩展名是 `.pvr`、内容是 ASTC 的文件按 ASTC 解码，真正的 PVR 还不支持。Creator 3.8.2 起 `cc.LabelOutline` 自己没有数值，只打开文字组件里保存的描边，GREA 把两者当成同一个描边。
 

@@ -540,38 +540,38 @@
     },
     {
       "tool_id": "go",
-      "version": "1.26.2",
+      "version": "1.26.12",
       "kind": "download",
       "upstream": "https://go.dev/dl/",
       "artifacts": {
         "darwin-x64": {
-          "url": "https://go.dev/dl/go1.26.2.darwin-amd64.tar.gz",
-          "sha256": "bc3f1500d9968c36d705442d90ba91addf9271665033748b82532682e90a7966",
+          "url": "https://go.dev/dl/go1.26.12.darwin-amd64.tar.gz",
+          "sha256": "2fe7122cfcb50fd1e41e804402900c9ff142bd00aa9e4ffaa0de4f0340b0b5e6",
           "entry": "go/bin/go"
         },
         "darwin-arm64": {
-          "url": "https://go.dev/dl/go1.26.2.darwin-arm64.tar.gz",
-          "sha256": "32af1522bf3e3ff3975864780a429cc0b41d190ec7bf90faa661d6d64566e7af",
+          "url": "https://go.dev/dl/go1.26.12.darwin-arm64.tar.gz",
+          "sha256": "8b4ad658d0e26c675a8ea1577dd19720e0abaa71d1b74745fb780e271889674d",
           "entry": "go/bin/go"
         },
         "linux-x64": {
-          "url": "https://go.dev/dl/go1.26.2.linux-amd64.tar.gz",
-          "sha256": "990e6b4bbba816dc3ee129eaeaf4b42f17c2800b88a2166c265ac1a200262282",
+          "url": "https://go.dev/dl/go1.26.12.linux-amd64.tar.gz",
+          "sha256": "625e6b3f7170876645a980a9c5813c1bba8b3182ba2d06f002b8dcbb599b9f1f",
           "entry": "go/bin/go"
         },
         "linux-arm64": {
-          "url": "https://go.dev/dl/go1.26.2.linux-arm64.tar.gz",
-          "sha256": "c958a1fe1b361391db163a485e21f5f228142d6f8b584f6bef89b26f66dc5b23",
+          "url": "https://go.dev/dl/go1.26.12.linux-arm64.tar.gz",
+          "sha256": "f9d17b1a3568a74cf5ff519f43de64dd6b90460fb0fc875324b3df8aba991428",
           "entry": "go/bin/go"
         },
         "windows-x64": {
-          "url": "https://go.dev/dl/go1.26.2.windows-amd64.zip",
-          "sha256": "98eb3570bade15cb826b0909338df6cc6d2cf590bc39c471142002db3832b708",
+          "url": "https://go.dev/dl/go1.26.12.windows-amd64.zip",
+          "sha256": "9c7ccefaccc9865cc5493fb02f6eddc053d45acbc6e86f30ab6c400613d7fcf4",
           "entry": "go/bin/go.exe"
         },
         "windows-arm64": {
-          "url": "https://go.dev/dl/go1.26.2.windows-arm64.zip",
-          "sha256": "094d05caaf6ba235e2bd570b625d064ceb65943866252722a8f3fdba232139c6",
+          "url": "https://go.dev/dl/go1.26.12.windows-arm64.zip",
+          "sha256": "c197d382c02a4f74f1d693fd055d8901d485457f8509c3ddd07a445635d86ef3",
           "entry": "go/bin/go.exe"
         }
       }

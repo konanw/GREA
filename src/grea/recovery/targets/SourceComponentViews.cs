@@ -133,9 +133,9 @@ namespace Grea
                 nativeAssets.Add(view, new NativeAsset { value = a });
                 view.Add("name", a.name);
                 if (a is Sprite sprite) {
-                    view.Add("getRect", V.HostFunction(0,(r,args) => new Record {{"x",sprite.rect.x},{"y",sprite.rect.y},{"width",sprite.rect.width},{"height",sprite.rect.height}}));
+                    view.Add("getRect", V.HostFunction(0,(r,args) => { var area = CreatorAssetIndex.SourceRect(sprite); return new Record {{"x",area.x},{"y",area.y},{"width",area.width},{"height",area.height}}; }));
                     var original = binding?.originalFrameSize ?? Vector2.zero;
-                    if (original.x<=0 || original.y<=0) original=sprite.rect.size;
+                    if (original.x<=0 || original.y<=0) original=CreatorAssetIndex.SourceRect(sprite).size;
                     view.Add("getOriginalSize", V.HostFunction(0,(r,args) => new Record {{"width",original.x},{"height",original.y}}));
                 }
                 SourceEngineNodes.Property(view, "refCount", r => nativeAssets.GetValue((Record)r, _ => new NativeAsset()).references);

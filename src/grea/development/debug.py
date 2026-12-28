@@ -419,7 +419,6 @@ def stop(session):
     _atomic_json(path.parent/'stop-request.json', dict(requestedUtc=datetime.now(timezone.utc).isoformat(),
                                                        sessionId=load(read(path, max_bytes=2*1024*1024))['sessionId']))
     return dict(status='stopping', stopResult='termination_requested', control='worker-owned Popen handle')
-    return record
 
 
 def tail(session, lines=80):

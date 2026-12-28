@@ -13,6 +13,7 @@ from grea.kernel.io import load, read, sha, write_json
 
 from . import artifact, mobile
 from .build import load_config
+from .weixin_package import Package
 
 UNITS = {"KiB": 1024, "MiB": 1024**2, "GiB": 1024**3}
 # What the entries of an Android package are. Thousands of small files can take the room without any of them standing out.
@@ -43,10 +44,13 @@ ANDROID_NOTES = {
             "其他应用商店的上限没有内置，用 Release/release.json 的 budget.package 写自己的目标。"),
     "aab": ("按 bundletool 估算的下载体积判断，取各机型里最大的一个。主包是 base 模块，包内是首次安装时下载的全部模块。",),
 }
+PACKAGE_NOTE = "包内是页面、脚本和代码，startupData 为 package 时再加数据文件。StreamingAssets 和 remote 目录按放在服务器上计算。"
+WEIXIN_NOTE = "主包和包内按给出的小游戏代码包统计，用文件原来的字节。上传后平台会改写脚本，最终以开发者工具的数字为准。"
+MAIN_NOTE = "网页版本身没有主包。用 --weixin-package 给出由它转成的小游戏代码包，才能统计和判定。"
 NOTES = (
     "体积按压缩后字节判断：代码、数据和脚本按 Brotli 计算，其余文件按原始字节计算。",
-    "包内是页面、脚本和代码，startupData 为 package 时再加数据文件。StreamingAssets 和 remote 目录按放在服务器上计算。",
-    "网页版还没有平台工程，主包要等生成平台工程后才能统计，所以不判定。",
+    PACKAGE_NOTE,
+    MAIN_NOTE,
     "首次下载是页面、脚本、代码和数据文件，不含 StreamingAssets，也不含游戏启动时自己再下载的内容。平台对它没有硬上限。",
     "资源大小是 Unity 打包时的未压缩字节，和压缩后的文件大小不能直接相加。",
     "本地估算只供参考，平台的包体限制以平台工具给出的结果为准。",
@@ -175,6 +179,32 @@ def judge(parts, limits, targets, top, platform, notes, main_measured=False):
     return verdict, checks, problems, warnings
 
 
+def program(raw):
+    """The program of a build or of the package made from it, without compression; None for another file."""
+    if raw.startswith(b"\0asm"):
+        return raw
+    decoder = artifact.compressor()
+    try:
+        opened = decoder.decompress(raw)
+    except decoder.error:
+        return None
+    return opened if opened.startswith(b"\0asm") else None
+
+
+def weixin_partitions(folder, manifest, root):
+    """Main package and all packages as they are uploaded. The package has to contain the program of this build."""
+    package = Package(folder)
+    built = {row["sha256"] for row in manifest["files"] if row["path"].endswith(".wasm")}
+    programs = (program(package.raw(row["path"])) for row in package.files if row["path"].endswith((".wasm", ".br", ".unityweb")))
+    if not any(raw is not None and sha(raw) in built for raw in programs):
+        fail("WEIXIN_PACKAGE_OTHER_BUILD", folder, "这个小游戏代码包里的程序不是这次构建的。用同一次构建转成的包。")
+
+    def rows(files):
+        return part([dict(path=row["path"], bytes=row["bytes"], compressedBytes=row["bytes"]) for row in files])
+
+    return dict(main=rows(package.main()), package=rows(package.files))
+
+
 def read_assets(build, manifest):
     entry = manifest.get("assets")
     if not entry:
@@ -218,12 +248,14 @@ def android_partitions(manifest, root, editor):
     return parts
 
 
-def size(build, config=None, platform=None, editor=None):
+def size(build, config=None, platform=None, editor=None, weixin_package=None):
     manifest, root = artifact.read_manifest(build, ("web", "android"))
     android = manifest["parameters"]["platform"] == "android"
     platform = platform or ("googleplay" if android else "weixin")
     if android != (platform == "googleplay"):
         fail("RELEASE_PLATFORM", platform, f"{NAMES[platform].strip()}的限制不适用于 {manifest['parameters']['platform']} 构建。")
+    if weixin_package and platform != "weixin":
+        fail("RELEASE_PLATFORM", platform, "--weixin-package 只用于网页版构建。")
     build = Path(build).absolute()
     if config and not Path(config).is_file():
         fail("RELEASE_CONFIG", config, "找不到这个配置文件。")
@@ -239,13 +271,16 @@ def size(build, config=None, platform=None, editor=None):
     else:
         parts, notes = partitions(manifest, root, settings.get("startupData", "remote")), list(NOTES)
         hard = LIMITS[platform]
+        if weixin_package:
+            parts.update(weixin_partitions(weixin_package, manifest, root))
+            notes = [WEIXIN_NOTE if note == MAIN_NOTE else note for note in notes if note != PACKAGE_NOTE]
     document = read_assets(build, manifest)
     found = sources(document) if document else None
     if document is None:
         notes.append("这次构建没有记录资源清单，无法指出最大的资源。用当前版本的 release-build 重新构建。")
     for name in manifest.get("remote", {}).get("missing", []):
         notes.append(f"远程目录 {name} 在构建后不存在，远程资源没有计入。请检查 contentBuild 是否写到了这里。")
-    verdict, checks, problems, warnings = judge(parts, hard["values"], targets, found[0] if found else None, platform, notes, android)
+    verdict, checks, problems, warnings = judge(parts, hard["values"], targets, found[0] if found else None, platform, notes, android or bool(weixin_package))
     result = dict(contract=SIZE, verdict=verdict, platform=platform, limits=hard,
                   contentSha256=manifest["artifact"]["contentSha256"], partitions=parts, checks=checks, problems=problems,
                   warnings=warnings, data=dict(entries=manifest["sizes"]["data"], packed=packed_files(document) if document else []),

@@ -6,6 +6,7 @@ from contextlib import contextmanager
 from graphlib import CycleError, TopologicalSorter
 import os
 from pathlib import Path
+import re
 import signal
 import threading
 import time
@@ -15,17 +16,21 @@ from jsonschema import Draft202012Validator
 from grea.contracts.qa_progression import MANIFEST, RESULT_CONTRACT, from_folder
 from grea.kernel.errors import fail
 from grea.kernel.io import load, new_output, read, write_json
-from . import qa_captures
+from . import qa_captures, qa_screens
+from .scene import measured
 from .qa_progression_clock import shift, started as clock_started
 from .qa_progression_evidence import parse_path
-from .qa_progression_process import DEFAULT_ARGS, background_executable, command_arguments, player_arguments, run_scene
+from .qa_progression_process import DEFAULT_ARGS, INTERRUPTED, background_executable, command_arguments, player_arguments, run_scene
 from .qa_progression_slots import PlayerSlots
 from .qa_progression_templates import render_profile
 from .qa_text_audit import compile_rules, coverage, coverage_lines, group, markdown
 from .qa_progression_triage import CLASSES, FAILING, classify, match, rules, signature, summary
 
 
+STAMP = re.compile(r"^GREA-STEPS \S+ ")
+TOGETHER = ("players", "seeEachOther", "targets", "comeBack", "referee")     # keys of a case with several players
 STATUSES = ("passed", "failed", "blocked", "timeout", "error")
+UNFINISHED = "unfinished.json"  # what a suite that was killed leaves behind; --baseline takes it like a results.json
 
 
 def _manifest(path):
@@ -58,6 +63,8 @@ def _paths(config):
         raise ValueError("Server readiness, scenario and Player home environment variables must be distinct")
     # Validate templates before creating evidence directories or starting a process.
     command_arguments(config["server"]["command"], **paths)
+    for path in config["server"].get("addressPaths", ()):
+        parse_path(path)
     parse_path(config["snapshot"].get("rolePath", "role"))
 
 
@@ -150,8 +157,10 @@ def _selection(cases, dependencies, order, previous, only, tags):
     if only or tags:
         selected = {ident for ident, case in cases.items()
                     if (not only or ident in only) and (not tags or set(tags).intersection(case.get("tags", ())))}
-        if not selected:
-            raise ValueError("No cases match the selected IDs and tags")
+        if missed := sorted(set(only or ()) - selected):
+            raise ValueError(f"Named cases would not run, because they have none of the selected tags: {', '.join(missed)}")
+        if unused := sorted(tag for tag in set(tags or ()) if not any(tag in cases[ident].get("tags", ()) for ident in selected)):
+            raise ValueError(f"No selected case has the tag: {', '.join(unused)}")
     else:
         selected = {ident for ident in cases if previous.get(ident, {}).get("status") != "passed"}
     for ident in reversed(order):
@@ -181,7 +190,7 @@ def _offset(config, case, upstream):
 def _refresh(config, executable, refresh, directory, cancel):
     """Rebuild an expired seed by running its producing case again, without its cold check."""
     upstream, profile, seed, producer = refresh
-    checks = {key: upstream[key] for key in ("expect", "ledger", "timeoutSeconds", "env", "prepare", "snapshot", "captureSeconds") if key in upstream}
+    checks = {key: upstream[key] for key in ("expect", "ledger", "timeoutSeconds", "env", "prepare", "snapshot", "captureSeconds", *TOGETHER) if key in upstream}
     offset = _offset(config, upstream, producer)
     result = run_scene({**config, "clockOffset": offset}, executable, directory / "seed-refresh",
                        _profile(profile, directory / "seed-refresh-profile", offset), Path(upstream["scenario"]), seed,
@@ -254,7 +263,21 @@ def _cancellation():
             signal.signal(sig, handler)
 
 
-def _execute(config, executable, output, cases, dependencies, order, profiles, selected, results, cancel):
+def _record(output, manifest_path, cases, dependencies, results):
+    """Save the cases finished so far, so that ending the suite in the middle does not lose them."""
+    rows = [{"id": ident, "profile": cases[ident]["profile"], "dependency": dependencies[ident],
+             "source": {"kind": "executed" if row["runDir"] else "unrun"}, **row} for ident, row in results.items()]
+    pending = output / ".unfinished.tmp"
+    write_json(pending, dict(schemaVersion=1, contract=RESULT_CONTRACT, manifest=str(manifest_path), status="unfinished", cases=rows))
+    pending.replace(output / UNFINISHED)
+
+
+def cut_off(row):
+    """The suite was told to stop before this case had come to its end."""
+    return row["status"] == "error" and INTERRUPTED in (row.get("diagnostic") or "")
+
+
+def _execute(config, executable, output, cases, dependencies, order, profiles, selected, results, cancel, record=lambda: None):
     slots = PlayerSlots(config.get("workers", {}))
     pending = {ident: index for index, ident in enumerate(order, 1) if ident in selected}
     active = {}
@@ -294,7 +317,7 @@ def _execute(config, executable, output, cases, dependencies, order, profiles, s
             for ident, index in sorted(pending.items(), key=urgency):
                 upstream = dependencies[ident]
                 if cancel.is_set():
-                    results[ident] = _unrun("error", "Suite interrupted before execution")
+                    results[ident] = _unrun("error", f"{INTERRUPTED} before execution")
                 elif upstream is not None and upstream not in results:
                     continue
                 elif upstream is not None and results[upstream]["status"] != "passed":
@@ -324,6 +347,8 @@ def _execute(config, executable, output, cases, dependencies, order, profiles, s
                     ident, fd = active.pop(future)
                     os.close(fd)
                     results[ident] = future.result()
+                if done:
+                    record()
             elif pending:
                 cancel.wait(0.2)
     except BaseException:
@@ -335,7 +360,7 @@ def _execute(config, executable, output, cases, dependencies, order, profiles, s
             os.close(fd)
 
 
-def _rerun(config, executable, output, cases, dependencies, order, profiles, executed, results, compiled, cancel):
+def _rerun(config, executable, output, cases, dependencies, order, profiles, executed, results, compiled, cancel, record):
     """Run failed cases again after the first pass; every replaced attempt stays in the row's "reruns"."""
     policy = config.get("rerun", {})
     limited = {**config, "workers": {**config.get("workers", {}), "max": policy.get("workers", 1)}}
@@ -353,7 +378,7 @@ def _rerun(config, executable, output, cases, dependencies, order, profiles, exe
             if ident in executed and results[ident]["status"] == "blocked" and dependencies[ident] in again:
                 again.add(ident)
         replaced = {ident: results.pop(ident) for ident in again}
-        _execute(limited, executable, output / f"rerun-{index}", cases, dependencies, order, profiles, again, results, cancel)
+        _execute(limited, executable, output / f"rerun-{index}", cases, dependencies, order, profiles, again, results, cancel, record)
         for ident, row in replaced.items():
             # A case blocked by its seed never ran, so it is no failed attempt of its own.
             earlier = row.get("reruns", []) + ([] if row["status"] == "blocked" else [summary(row)])
@@ -380,9 +405,15 @@ def _clock_probe(config, executable, output, cases, dependencies, order, profile
         results[ident]["clockProbe"] = {**summary(row), "clockStart": row.get("clockStart")}
 
 
-def _asserted(case, driven):
-    """Whether the suite checks more than exit codes: gateway replies, the ledger, a cold restart, a role or a driver."""
-    return driven or case.get("role") == "bootstrap" or any(case.get(key) for key in ("expect", "ledger", "cold"))
+def first_failure(row):
+    """The failure in words for a reader: the lines that name it, without the marks every log line carries."""
+    said = [STAMP.sub("", line["text"]) for line in (row.get("blockingLines") or ())[:2]]
+    return " / ".join(said or [(signature(row) or {}).get("text") or row.get("diagnostic") or ""])[:400]
+
+
+def _asserted(case, driven, walked=None):
+    """Whether the suite checks more than exit codes: gateway replies, the ledger, a cold restart, a role, other players or a driver."""
+    return driven or bool(walked) or case.get("role") == "bootstrap" or any(case.get(key) for key in ("expect", "ledger", "cold", "players"))
 
 
 def _report(output, manifest_path, base, cases, dependencies, results, previous=None, compiled=(), audited=False,
@@ -400,13 +431,27 @@ def _report(output, manifest_path, base, cases, dependencies, results, previous=
                                              previous.get(ident) if row["source"]["kind"] != "baseline" else None, compiled)
         # A smoke case may mean to check only that the Player starts and quits; it still passes, but says so.
         row.pop("noAssertions", None)
-        if row["status"] == "passed" and not _asserted(case, driven):
+        if row["status"] == "passed" and not _asserted(case, driven, row.get("walk")):
             row["noAssertions"] = True
         rows.append(row)
     counts = Counter(row["status"] for row in rows)
+    fresh = [row for row in rows if row["source"]["kind"] != "baseline"]
+    # Executed means that the Player was started for the case, not only that its folder was prepared.
+    executed = [row for row in fresh if any("playerPid" in attempt for attempt in row.get("attempts", ()))]
+    reached = dict(selected=len(fresh), executed=len(executed),
+                   passed=sum(row["status"] == "passed" for row in executed),
+                   reused=len(rows) - len(fresh))
+    unchecked = [row["id"] for row in executed if (row.get("serverIdentity") or {}).get("status") == "not_checked"]
     classes = Counter(row["classification"]["class"] for row in rows)
     status = "passed" if all(row["status"] == "passed" for row in rows) else "failed"
-    lines = ["# Progression suite", "", f"**{status}** · " + " · ".join(f"{key} {counts[key]}" for key in STATUSES)]
+    lines = ["# Progression suite", "", f"**{status}** · " + " · ".join(f"{key} {counts[key]}" for key in STATUSES),
+             "", f"Selected {reached['selected']}, executed {reached['executed']}, passed {reached['passed']}"
+             + (f"; {reached['reused']} results reused from the baseline" if reached["reused"] else "") + "."]
+    if never := [row["id"] for row in fresh if row not in executed]:
+        lines += ["", f"Selected but never executed, which counts as failed: {', '.join(f'`{ident}`' for ident in never)}"]
+    if unchecked:
+        lines += ["", f"Not confirmed that the Player used the server this run started ({len(unchecked)} cases): "
+                  + executed[[row["id"] for row in executed].index(unchecked[0])]["serverIdentity"]["reason"] + "."]
     unasserted = [row["id"] for row in rows if row.get("noAssertions")]
     if unasserted:
         lines += ["", f"Passed without assertions: {len(unasserted)} (no expect, ledger, cold check or driver; only the "
@@ -420,13 +465,24 @@ def _report(output, manifest_path, base, cases, dependencies, results, previous=
         for row in attention:
             found = row["classification"]
             first = (row.get("reruns") or [row])[0]
-            text = ((signature(first) or {}).get("text") or first.get("diagnostic") or "").replace("|", "\\|")[:200]
+            text = first_failure(first).replace("|", "\\|")
             name = found["class"] + (f" ({found['rule']})" if found.get("rule") else "")
             lines.append(f"| `{row['id']}` | {name} | {found.get('reason') or '—'} | {text} |")
+        lines += ["", "Look into each one, then record what it was: `grea qa conclude --results <this folder> --case <id> "
+                  "--as defect|false-alarm|outdated --reason <what you found> --log <project file>`."]
     lines += ["", "## Cases", "", "| Case | Status | Time (s) | Cold | Source |", "| --- | --- | ---: | --- | --- |"]
     for row in rows:
         cold = (row.get("cold") or {}).get("status", "—")
         lines.append(f"| `{row['id']}` | {row['status']} | {row['durationSeconds']:.3f} | {cold} | {row['source']['kind']} |")
+    if walks := [row for row in rows if row.get("walk")]:
+        lines += ["", "## Walks", "", "| Case | Way | Result | Not checked | Time line |", "| --- | --- | --- | --- | --- |"]
+        lines += [f"| `{row['id']}` | {row['walk']['way']} | {row['walk']['status']}, {len(row['walk']['findings'])} findings | "
+                  f"{', '.join(row['walk']['notChecked']) or '—'} | {row['walk']['page'] or '—'} |" for row in walks]
+    if met := [row for row in rows if row.get("players")]:
+        lines += ["", "## Several players", "", "| Case | Players | Result | Time line |", "| --- | --- | --- | --- |"]
+        lines += [f"| `{row['id']}` | {', '.join(row['players']['players'])} | {row['players']['status']}, {len(row['players']['findings'])} findings | "
+                  f"{row['players']['page']} |" for row in met]
+        lines += [f"\nNot checked in `{row['id']}`: {'; '.join(row['players']['notChecked'])}." for row in met if row["players"]["notChecked"]]
     texts = group({row["id"]: issues for row in rows
                    if (issues := [*row.get("textIssues", ()), *(row.get("cold") or {}).get("textIssues", ())])})
     read = dict(textAudit=coverage(rows)) if audited else {}
@@ -444,23 +500,38 @@ def _report(output, manifest_path, base, cases, dependencies, results, previous=
     totals = {key: counts[key] for key in STATUSES}
     write_json(pending_report, dict(schemaVersion=1, contract=RESULT_CONTRACT, manifest=str(manifest_path),
                                     baseline=str(base) if base else None, status=status,
-                                    counts=totals, classes={name: classes[name] for name in CLASSES if classes[name]},
+                                    counts=totals, reached=reached, serverNotConfirmed=unchecked,
+                                    classes={name: classes[name] for name in CLASSES if classes[name]},
                                     omitted=omitted, noAssertions=unasserted, textIssues=texts, **read, cases=rows))
     pending_report.replace(report)
     player_started = any(
         "playerPid" in attempt for row in rows if row["source"]["kind"] == "executed" for attempt in row["attempts"]
     )
-    return dict(status=status, report=str(report), summary=str(outcomepath), counts=totals,
+    return dict(status=status, report=str(report), summary=str(outcomepath), counts=totals, reached=reached, serverNotConfirmed=len(unchecked),
                 classes={name: classes[name] for name in CLASSES if classes[name]}, noAssertions=len(unasserted),
                 textIssues=len(texts),
                 **(dict(textAudit=read["textAudit"]["status"], textsRead=read["textAudit"]["textsRead"]) if audited else {}),
                 playerStarted=player_started)
 
 
-def run(manifest, output, *, only=None, tags=None, baseline=None, foreground=False, workers=None, rerun=None, capture_windows=False):
+def scene_views(budget):
+    """What a Player needs to know to measure the views of a scene budget."""
+    from .scene.budget import read_budget
+    from .scene.files import Project
+    from .scene.look import Look
+
+    rules = read_budget(budget)
+    project = (Path(budget).resolve().parent / rules["project"]).resolve()
+    return measured.settings(rules, Look(Project(project)).solid() if (project / "Assets").is_dir() else ())
+
+
+def run(manifest, output, *, only=None, tags=None, baseline=None, foreground=False, workers=None, rerun=None, capture_windows=False,
+        screens=False, font=None, scene_budget=None):
     """Run the suite; ``foreground`` launches visible Players (no -batchmode), ``workers`` caps parallel Players and
     ``rerun`` runs failed cases again that many times after the first pass. ``capture_windows`` photographs every window
-    the selected cases open, with the settings of runner.captureWindows."""
+    the selected cases open, with the settings of runner.captureWindows. ``screens`` does that on every screen of
+    runner.screens and judges the pictures; ``font`` writes titles that are not ASCII on the sheets.
+    ``scene_budget`` measures the views of that budget at the steps it names."""
     manifest_path = Path(manifest).resolve()
     baseline_path = Path(baseline).resolve() if baseline else None
     document = _manifest(manifest_path)
@@ -475,6 +546,10 @@ def run(manifest, output, *, only=None, tags=None, baseline=None, foreground=Fal
         if not 0 <= rerun <= 5:
             raise ValueError("--rerun must be between 0 and 5")
         config["rerun"] = {**config.get("rerun", {}), "max": rerun}
+    turned = qa_screens.settings(config.get("screens")) if screens or config.get("screens", {}).get("always") else None
+    if font is not None:
+        qa_screens.check_font(font)
+    views = scene_views(scene_budget) if scene_budget else None
     compiled = rules(config.get("failureRules"))
     compile_rules(config.get("textAudit"))  # reject a bad pattern before any Player starts
     clocks = [config.get("clock"), config.get("rerun", {}).get("clockProbe"), *(case.get("clock") for case in document["cases"])]
@@ -489,6 +564,23 @@ def run(manifest, output, *, only=None, tags=None, baseline=None, foreground=Fal
             raise ValueError(f"{case['id']}: {used[0]} needs a server; a game with runner.save has none")
         if "save" in config and case.get("role"):
             raise ValueError(f"{case['id']}: a game with runner.save starts every fresh case from an empty save; it needs no bootstrap")
+        if idle := [key for key in TOGETHER[1:] if key in case and not case.get("players")]:
+            raise ValueError(f"{case['id']}: {idle[0]} needs players")
+        if used := case.get("players"):
+            if "save" in config:
+                raise ValueError(f"{case['id']}: players needs a server; a game with runner.save has none")
+            if len({row["id"] for row in used}) != len(used):
+                raise ValueError(f"{case['id']}: two players have the same id")
+            named = {name for row in case.get("targets", ()) for key in ("by", "owners") for name in row.get(key, ())} | set(case.get("comeBack", {}).get("players", ()))
+            if unknown := sorted(named - {"main", *(row["id"] for row in used)}):
+                raise ValueError(f"{case['id']}: there is no player {unknown[0]}")
+            if len({row["target"] for row in case.get("targets", ())}) != len(case.get("targets", ())):
+                raise ValueError(f"{case['id']}: two targets have the same name")
+            if "referee" in case:
+                command_arguments(case["referee"]["command"], **{name: Path("/") / name for name in ("run", "profile", "data", "scenario", "phase")})
+            for row in used:
+                for word in (row["command"], row.get("env", {}).values()):
+                    command_arguments(word, **{name: Path("/") / name for name in ("run", "profile", "data", "scenario", "phase", "player", "home")})
         if "snapshot" in case:
             _paths({**config, "snapshot": {**config["snapshot"], **case["snapshot"]}})
     for path, template in profiles.values():
@@ -501,7 +593,9 @@ def run(manifest, output, *, only=None, tags=None, baseline=None, foreground=Fal
     selected = _selection(cases, dependencies, order, previous, only, tags)
     results = {ident: row for ident, row in previous.items() if ident in cases and ident not in selected}
     app = Path(config["app"]).resolve()
-    inputs = [manifest_path, app, *(path for path, _ in profiles.values())]
+    inputs = [manifest_path, app]
+    if "save" not in config:  # Without a server nobody reads the profile folder, so the results may lie below it.
+        inputs.extend(path for path, _ in profiles.values())
     if baseline_path is not None:
         inputs.append(baseline_path)
     inputs.extend(Path(row["runDir"]) for row in results.values() if row["runDir"] is not None)
@@ -512,18 +606,36 @@ def run(manifest, output, *, only=None, tags=None, baseline=None, foreground=Fal
         if case["seed"].startswith("/"):
             inputs.append(Path(case["seed"]).resolve())
     executable = background_executable(app, foreground) if selected else None
-    photos = qa_captures.settings(config.get("captureWindows")) if capture_windows or config.get("captureWindows", {}).get("always") else None
+    photos = None
+    if turned or capture_windows or config.get("captureWindows", {}).get("always"):
+        # One moment of a window is enough to see it on every screen; a project that wants more says so.
+        photos = qa_captures.settings({**({"perWindow": 1} if turned and not capture_windows else {}), **config.get("captureWindows", {})})
     root = new_output(Path(output).absolute().parent.resolve() / Path(output).name, inputs)
     if photos and selected:
         copies = qa_captures.plan(list(cases.values()), root / "scenarios", root / "captures", photos, selected)
+        if turned:
+            copies = qa_screens.prepare(copies, root / "screen-settings", turned)
         cases = {case["id"]: case for case in copies}
+    if views and selected:
+        cases.update({case["id"]: case for case in measured.prepare([cases[ident] for ident in selected], root / "scene-settings", views)})
     if selected:
+        def record():
+            _record(root, manifest_path, cases, dependencies, results)
+
         with _cancellation() as cancel:
-            _execute(config, executable, root, cases, dependencies, order, profiles, selected, results, cancel)
-            _rerun(config, executable, root, cases, dependencies, order, profiles, selected, results, compiled, cancel)
+            _execute(config, executable, root, cases, dependencies, order, profiles, selected, results, cancel, record)
+            _rerun(config, executable, root, cases, dependencies, order, profiles, selected, results, compiled, cancel, record)
             _clock_probe(config, executable, root, cases, dependencies, order, profiles, selected, results, compiled, cancel)
     outcome = _report(root, manifest_path, baseline_path, cases, dependencies, results, previous, compiled,
                       audited=config.get("textAudit") is not None, driven="driver" in config)
+    (root / UNFINISHED).unlink(missing_ok=True)
     if photos and selected:
         outcome["captures"] = qa_captures.index(root, [{"id": ident, **results[ident]} for ident in cases if ident in selected], photos)
+        if turned:
+            index = load(read(root / "captures/index.json"))
+            outcome["screens"] = qa_screens.report([root], root / "screens", turned, font=font, extra=index["missing"])
+    if views and selected:
+        rows, _ = measured.collect(root)
+        outcome["scene"] = dict(views=len(views["views"]), measured=len({row["view"] for row in rows if "view" in row and "problem" not in row}),
+                                next=["grea", "project", "scene-check", "--budget", str(Path(scene_budget).resolve()), "--measured", str(root), "--output", str(root.parent / f"{root.name}-scene")])
     return outcome
