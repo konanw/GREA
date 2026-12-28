@@ -167,11 +167,11 @@ def write(source, out, packages=None, fonts=None):
 
 
 def _run(editor, project, method, seconds):
-    """One run of the Editor in the background, without a window."""
+    """One run of the Editor in the background, without a window. Without a method it only imports the files."""
     require_project(project, fail)
-    log = project / "Logs" / (method.rpartition(".")[2] + ".log")
+    log = project / "Logs" / ((method or "Open").rpartition(".")[2] + ".log")
     log.parent.mkdir(parents=True, exist_ok=True)
-    command = [str(editor), "-batchmode", "-nographics", "-projectPath", str(project), "-executeMethod", method, "-logFile", str(log)]
+    command = [str(editor), "-batchmode", "-nographics", "-projectPath", str(project), *(("-executeMethod", method) if method else ("-quit",)), "-logFile", str(log)]
     child = subprocess.Popen(command, cwd=project, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT, env=dict(os.environ))
     try:
         return child.wait(timeout=seconds), log
