@@ -201,7 +201,7 @@ def player(folder, out, scenario=SCENARIO, text=None, **options):
     pictures.mkdir(exist_ok=True)
     for index in (0, 3):
         Image.new("RGB", (75, 133), "#4d4033").save(pictures / f"step-{index:02d}.png")
-    text = (FIXTURE / "player.log").read_text(encoding="utf-8") if text is None else text
+    text = (FIXTURE / "player-log.txt").read_text(encoding="utf-8") if text is None else text
     log = save(folder / "player.log", text.replace("/captures/", pictures.as_posix() + "/"))
     result = player_log.convert(log, scenario, out, start="empty", build="fixture", **options)
     return result, json.loads((out / "run.json").read_text(encoding="utf-8"))
@@ -221,14 +221,14 @@ def test_a_player_log_becomes_a_run(tmp_path):
 
 
 def test_a_player_that_ended_early_did_not_pass(tmp_path):
-    whole = (FIXTURE / "player.log").read_text(encoding="utf-8")
+    whole = (FIXTURE / "player-log.txt").read_text(encoding="utf-8")
     result, run = player(tmp_path, tmp_path / "new", text=whole[:whole.index("operate step=3 ")])
     assert result["status"] == "failed" and "log ends" in result["failure"] and "failure" in run["steps"][3]
     refused("PORT_PLAYER_LOG", player, tmp_path, tmp_path / "none", text="nothing\n")
 
 
 def test_the_last_try_in_a_log_counts(tmp_path):
-    whole = (FIXTURE / "player.log").read_text(encoding="utf-8")
+    whole = (FIXTURE / "player-log.txt").read_text(encoding="utf-8")
     result, run = player(tmp_path, tmp_path / "new", text=whole[:whole.index("operate step=3 ")] + "\n" + whole)
     assert result["status"] == "passed" and len(run["messages"]) == 2
 

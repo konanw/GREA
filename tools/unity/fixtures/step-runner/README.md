@@ -33,7 +33,7 @@ Without the viewport runtime a batch-mode Player is 640×480 and cannot capture;
 `record` 0: buys one item and records the message, the answer and the state with `GreaStepRunner.RecordMessage` and
 `RecordState`. `tests/fixtures/port` holds a web page that behaves the same and the log of one such run; the test
 `tests/development/test_port.py` plays the page and compares both. After a change of the shop or of the log lines, run
-`record` again and replace `player.log` (only the `GREA-STEPS` lines, pictures as `/captures/step-NN.png`).
+`record` again and replace `player-log.txt` (only the `GREA-STEPS` lines, pictures as `/captures/step-NN.png`).
 
 ## Autoplay
 
