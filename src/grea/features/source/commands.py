@@ -34,6 +34,8 @@ def declared_commands():
 
     from .fairygui import fairygui_commands
     yield from fairygui_commands()
+    from .fairygui_compare import fairygui_compare_command
+    yield fairygui_compare_command()
     from .unity_animation_export import unity_animation_commands
     yield from unity_animation_commands()
     from .unity_asset_export import unity_asset_commands

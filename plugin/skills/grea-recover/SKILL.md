@@ -19,7 +19,7 @@ description: 来源恢复。在授权范围内从游戏原包识别引擎、取�
 | 从原包完整恢复 Prefab、追查源组件/字段/事件遗漏 | [独立对照与源分母](references/恢复流程与初版交接.md#prefab完整恢复的独立对照)；已维护 Prefab 的迭代转开发阶段 |
 | 成组页面/Prefab 批量恢复；模型、纹理、图集、Shader、字体、动画可编辑恢复 | [Prefab 与视觉资产恢复](references/Prefab与视觉资产恢复.md)（GREA 的 `prefab` 模块，先静态完整再接业务） |
 | 非 Unity 来源 → 原生 Unity | [跨引擎原生转换规范](references/跨引擎原生转换规范.md)（先用一个代表节点验证目标原生能力，见[目标能力选型与批量映射](references/跨引擎原生转换规范.md#目标能力选型与批量映射)）；Cocos 来源另读[Cocos Creator 到 Unity 映射](references/Cocos到Unity映射.md) |
-| 来源里有 FairyGUI 界面包（常见于 Laya、Cocos 小游戏）→ uGUI 界面 | [FairyGUI 界面包转换](references/FairyGUI界面包转换.md)：`grea source inspect-fairygui` 识别，`grea source convert-fairygui` 转换，再处理缺口清单 |
+| 来源里有 FairyGUI 界面包（常见于 Laya、Cocos 小游戏）→ uGUI 界面 | [FairyGUI 界面包转换](references/FairyGUI界面包转换.md)（画面用 `grea source compare-fairygui` 对照）：`grea source inspect-fairygui` 识别，`grea source convert-fairygui` 转换，再处理缺口清单 |
 | JS 全量代码恢复 | [JavaScript 代码恢复与审计](references/JavaScript代码恢复与审计.md)：全量导出、按唯一源方法汇总问题、集中修复后全量复验 |
 | 按批转换完整 Unity 资源与合并工程副本 | [Unity 分批转换与资产合并](references/Unity分批转换与资产合并.md) |
 | Cocos 结构、序列化（含 CCON）与源码证据 | [Cocos 离线解析工具](references/Cocos离线解析工具.md) |

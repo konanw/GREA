@@ -1,9 +1,10 @@
-"""FairyGUI interface packages: what a source holds, and what their conversion made of them."""
+"""FairyGUI interface packages: what a source holds, what their conversion made of them, and how alike the two look."""
 
 from .qa_smoke import SCHEMA, closed
 
 PACKAGES = "grea-fairygui-packages/1"
 CONVERSION = "grea-fairygui-conversion/1"
+COMPARISON = "grea-fairygui-comparison/1"
 
 _TEXT = {"type": "string", "minLength": 1}
 _NAME = {"type": ["string", "null"]}
@@ -45,5 +46,23 @@ CONVERSION_DOCUMENT = {"$schema": SCHEMA, "title": "Conversion of FairyGUI packa
     native={"enum": ["not_run", "completed", "completed_with_problems"]}, unity=closed(["import", "verification"], **{"import": _RUN, "verification": _RUN}), nextStep=_TEXT)}
 
 
+_SHARE = {"type": "number", "minimum": 0}
+_VIEW = dict(source=_TEXT, package=_TEXT, component=_NAME, prefab=_TEXT)
+_SIZES = {"enum": ["own", "stretched"]}
+_SPREAD = closed(["pictures"], pictures=_COUNT, mean=_SHARE, median=_SHARE, largest=_SHARE, below1Percent=_COUNT, below3Percent=_COUNT, below10Percent=_COUNT)
+COMPARISON_DOCUMENT = {"$schema": SCHEMA, "title": "FairyGUI components beside their converted Prefabs", **closed(
+    ["schemaVersion", "contract", "status", "project", "runtime", "counts", "summary", "rows", "failed", "skipped", "unityErrors"], schemaVersion={"const": 1}, contract={"const": COMPARISON},
+    status={"enum": ["ok", "partial", "not_checked"]}, project=_TEXT,
+    # turnedClockwise: the runtime was changed in the copy to read atlases of publishers for Cocos.
+    runtime=closed(["path", "turnedClockwise"], path=_TEXT, turnedClockwise=_FLAG), counts={"type": "object", "additionalProperties": _COUNT},
+    summary=closed(["own", "stretched", "pages"], own=_SPREAD, stretched=_SPREAD, pages=_SPREAD),
+    # Largest difference first. share is different / drawn; null when neither side draws anything, which proves nothing.
+    rows=_rows(closed([*_VIEW, "size", "pixels", "cropped", "share", "different", "drawn", "pictures"], **_VIEW, size=_SIZES, pixels=_SIZE, cropped=_FLAG,
+                      state=closed(["controller", "page"], controller=_TEXT, page=_TEXT), share={"type": ["number", "null"], "minimum": 0}, different=_COUNT, drawn=_COUNT,
+                      pictures={**_STRINGS, "minItems": 2, "maxItems": 2})),
+    failed=_rows(closed([*_VIEW, "size", "reason"], **_VIEW, size=_SIZES, reason=_TEXT)), skipped=_rows(closed([*_VIEW, "reason"], **_VIEW, reason=_TEXT)),
+    unityErrors=_STRINGS, sheet=_TEXT, stopped=_TEXT)}
+
+
 def documents():
-    return {"fairygui-packages.schema.json": PACKAGES_DOCUMENT, "fairygui-conversion.schema.json": CONVERSION_DOCUMENT}
+    return {"fairygui-comparison.schema.json": COMPARISON_DOCUMENT, "fairygui-packages.schema.json": PACKAGES_DOCUMENT, "fairygui-conversion.schema.json": CONVERSION_DOCUMENT}

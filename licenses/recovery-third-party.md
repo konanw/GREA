@@ -18,4 +18,4 @@ The retired NativeFlowLayoutGroup implementation from the frozen dev3 tool is re
 
 ## FairyGUI package rules
 
-`src/grea/recovery/fairygui` reads FairyGUI interface packages and works out their layout, states and easing independently, with the open-source FairyGUI-unity runtime (commit `8cc8f214cca79685532eef13372d0a4f74acdf08`, MIT) as the reference for the format and the rules. Its license text is included as `FAIRYGUI-MIT.txt`. No FairyGUI source or binary is distributed or copied into converted projects.
+`src/grea/recovery/fairygui` reads FairyGUI interface packages and works out their layout, states and easing independently, with the open-source FairyGUI-unity runtime (commit `8cc8f214cca79685532eef13372d0a4f74acdf08`, MIT) as the reference for the format and the rules. Its license text is included as `FAIRYGUI-MIT.txt`. No FairyGUI file is distributed or copied into converted projects. `compare.py` quotes a few lines of the runtime, under the same license, to adapt a copy that the user supplies.

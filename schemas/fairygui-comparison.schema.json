@@ -1,0 +1,381 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FairyGUI components beside their converted Prefabs",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "contract",
+    "status",
+    "project",
+    "runtime",
+    "counts",
+    "summary",
+    "rows",
+    "failed",
+    "skipped",
+    "unityErrors"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "contract": {
+      "const": "grea-fairygui-comparison/1"
+    },
+    "status": {
+      "enum": [
+        "ok",
+        "partial",
+        "not_checked"
+      ]
+    },
+    "project": {
+      "type": "string",
+      "minLength": 1
+    },
+    "runtime": {
+      "type": "object",
+      "required": [
+        "path",
+        "turnedClockwise"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "turnedClockwise": {
+          "type": "boolean"
+        }
+      }
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "summary": {
+      "type": "object",
+      "required": [
+        "own",
+        "stretched",
+        "pages"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "own": {
+          "type": "object",
+          "required": [
+            "pictures"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "pictures": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "mean": {
+              "type": "number",
+              "minimum": 0
+            },
+            "median": {
+              "type": "number",
+              "minimum": 0
+            },
+            "largest": {
+              "type": "number",
+              "minimum": 0
+            },
+            "below1Percent": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "below3Percent": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "below10Percent": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "stretched": {
+          "type": "object",
+          "required": [
+            "pictures"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "pictures": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "mean": {
+              "type": "number",
+              "minimum": 0
+            },
+            "median": {
+              "type": "number",
+              "minimum": 0
+            },
+            "largest": {
+              "type": "number",
+              "minimum": 0
+            },
+            "below1Percent": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "below3Percent": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "below10Percent": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "pages": {
+          "type": "object",
+          "required": [
+            "pictures"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "pictures": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "mean": {
+              "type": "number",
+              "minimum": 0
+            },
+            "median": {
+              "type": "number",
+              "minimum": 0
+            },
+            "largest": {
+              "type": "number",
+              "minimum": 0
+            },
+            "below1Percent": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "below3Percent": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "below10Percent": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      }
+    },
+    "rows": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "source",
+          "package",
+          "component",
+          "prefab",
+          "size",
+          "pixels",
+          "cropped",
+          "share",
+          "different",
+          "drawn",
+          "pictures"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "type": "string",
+            "minLength": 1
+          },
+          "package": {
+            "type": "string",
+            "minLength": 1
+          },
+          "component": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "prefab": {
+            "type": "string",
+            "minLength": 1
+          },
+          "size": {
+            "enum": [
+              "own",
+              "stretched"
+            ]
+          },
+          "pixels": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "cropped": {
+            "type": "boolean"
+          },
+          "state": {
+            "type": "object",
+            "required": [
+              "controller",
+              "page"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "controller": {
+                "type": "string",
+                "minLength": 1
+              },
+              "page": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "share": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "different": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "drawn": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "pictures": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 2,
+            "maxItems": 2
+          }
+        }
+      }
+    },
+    "failed": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "source",
+          "package",
+          "component",
+          "prefab",
+          "size",
+          "reason"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "type": "string",
+            "minLength": 1
+          },
+          "package": {
+            "type": "string",
+            "minLength": 1
+          },
+          "component": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "prefab": {
+            "type": "string",
+            "minLength": 1
+          },
+          "size": {
+            "enum": [
+              "own",
+              "stretched"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "skipped": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "source",
+          "package",
+          "component",
+          "prefab",
+          "reason"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "type": "string",
+            "minLength": 1
+          },
+          "package": {
+            "type": "string",
+            "minLength": 1
+          },
+          "component": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "prefab": {
+            "type": "string",
+            "minLength": 1
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "unityErrors": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "sheet": {
+      "type": "string",
+      "minLength": 1
+    },
+    "stopped": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

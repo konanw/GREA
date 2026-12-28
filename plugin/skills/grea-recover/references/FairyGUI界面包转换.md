@@ -66,9 +66,26 @@ grea source convert-fairygui --source UNPACKED_DIR --package NAME --font FONT.tt
 
 ## 核对
 
-- 画面：用同一组件的原版截图对照。原版网页运行时的字体与 Unity 不同，文字粗细和字宽会有细小差别。
+- 画面：先用下面的 `compare-fairygui` 逐个组件对照，再用原版截图抽查。原版网页运行时的字体与 Unity 不同，文字粗细和字宽会有细小差别。
 - 拉伸：把根节点改成目标屏幕的大小，再看锚点是否正确。
 - 行为：点击、切换状态、滚动和动效要在 Play 模式里实际操作一遍。导入成功不代表界面可用。
+
+### 逐个组件对照画面
+
+`compare-fairygui` 用 FairyGUI 的 Unity 官方运行库画出原界面，和转换出来的 Prefab 并排，按差异大小排序：
+
+```sh
+grea source compare-fairygui --source UNPACKED_DIR --project CONVERTED_PROJECT --runtime FAIRYGUI_UNITY_DIR --output NEW_DIR
+```
+
+- 官方运行库不随 GREA 提供，要自己取得 [FairyGUI-unity](https://github.com/fairygui/FairyGUI-unity)，用 `--runtime` 给出本机目录。缺少或目录不对时命令直接报错，不会跳过。转换规则参照的版本是提交 `8cc8f214cca79685532eef13372d0a4f74acdf08`，换版本后不认识的写法会报 `FAIRYGUI_RUNTIME_VERSION`。
+- 工程要先由 `convert-fairygui --unity-editor` 生成好 Prefab。Unity 在工程副本里后台运行，原工程不变，也不会留下 FairyGUI 的代码；副本默认删除，要细查时加 `--keep-project`。
+- 每个组件画原始大小、拉伸后（宽 1.25 倍、高 1.15 倍）和其他状态页（最多 8 页）。
+- 从上往下看 `largest-differences.png`，左边是原界面，右边是转换结果，编号对应 `comparison.json` 里 `rows` 的顺序。`share` 是明显不同的像素占画出像素的比例；两边都没画出内容时为 `null`，不能当成一致。
+- 命令只测量和排序，不判断对错。文字多的组件总有少量差异；先看差异大而文字少的。
+- 只比静止画面。动效、滚动和点击仍要在 Play 模式里操作。早期的 XML 包官方运行库读不了，列在 `skipped`。
+
+Cocos 发布的图集里，旋转的图片是顺时针放的，记录的是图片本身的宽高；官方 Unity 运行库只认逆时针、记录图集区域的写法。不处理时原界面这一侧会切错区域、图片颠倒，正确的转换反而显示为差异。命令发现这种图集时，会在副本里改运行库的三个文件（报告里 `turnedClockwise` 为 `true`）：`NTexture` 的取图区域和坐标，`NGraphics` 的坐标，`UIPackage` 读取没有裁边的图片时的宽高。两种方向的包不能一次对照，用 `--package` 分开。
 
 没有覆盖的还有：滚动条、下拉刷新、输入框的字符限制、状态切换时的过渡动画、树形列表、3D 内容。骨骼动画按 Spine 或 DragonBones 的方式另行转换。
 
