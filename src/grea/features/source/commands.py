@@ -34,6 +34,8 @@ def declared_commands():
 
     from .fairygui import fairygui_commands
     yield from fairygui_commands()
+    from .fairygui_compare import fairygui_compare_command
+    yield fairygui_compare_command()
     from .laya_world import command as laya_world_command
     yield laya_world_command()
     from .laya_game import command as laya_game_command

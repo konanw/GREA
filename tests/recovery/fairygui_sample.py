@@ -32,13 +32,13 @@ def badge(size, color, edge):
     return image
 
 
-def packages(package=package):
-    """Both packages, as ``package`` writes them, and the two atlas pictures."""
+def packages(package=package, clockwise=False):
+    """Both packages, as ``package`` writes them, and the two atlas pictures. ``clockwise``: the turned picture as publishers for Cocos store it."""
     atlas, shared = Image.new("RGBA", (256, 128)), Image.new("RGBA", (128, 64))
     panel = badge((48, 48), "#f0e0c0", "#a06030")
     atlas.paste(panel, (0, 0))
     star = badge((40, 24), "#ffd040", "#d02020")
-    atlas.paste(star.transpose(Image.ROTATE_90), (50, 0))  # Turned counterclockwise, as the publisher for Unity does.
+    atlas.paste(star.transpose(Image.ROTATE_270 if clockwise else Image.ROTATE_90), (50, 0))  # The publisher for Unity turns counterclockwise.
     dot = badge((20, 20), "#4080e0", "#ffffff")
     atlas.paste(dot, (80, 0))
     for index, color in enumerate(("#e04040", "#40c040", "#4040e0")):
@@ -125,14 +125,14 @@ def packages(package=package):
              dict(kind="movieclip", id="clip", name="blink", size=[20, 20], clip=dict(interval=100, frames=[dict(rect=[index * 2, 2, 16, 16], delay=0, sprite=f"f{index}") for index in range(3)])),
              dict(kind="font", id="font", name="digits", font=dict(tint=True, resizable=True, size=20, lineHeight=20, glyphs=[dict(char=char, image=f"d{char}", size=[14, 20], advance=15) for char in "12"])),
              dict(kind="atlas", id="atlas0", file="atlas0.png", size=[256, 128])]
-    sprites = dict(panel=dict(atlas="atlas0", rect=[0, 0, 48, 48]), star=dict(atlas="atlas0", rect=[50, 0, 24, 40], rotated=True), dot=dict(atlas="atlas0", rect=[80, 0, 20, 20], offset=[2, 4], size=[24, 26]),
+    sprites = dict(panel=dict(atlas="atlas0", rect=[0, 0, 48, 48]), star=dict(atlas="atlas0", rect=[50, 0, 40, 24] if clockwise else [50, 0, 24, 40], rotated=True), dot=dict(atlas="atlas0", rect=[80, 0, 20, 20], offset=[2, 4], size=[24, 26]),
                    **{f"f{index}": dict(atlas="atlas0", rect=[100 + index * 18, 0, 16, 16]) for index in range(3)}, **{f"d{char}": dict(atlas="atlas0", rect=[160 + index * 16, 0, 14, 20]) for index, char in enumerate("12")})
     return package(items, sprites, id=MAIN, name="Sample", dependencies=[dict(id=SHARED, name="Shared")]), parts, atlas, shared
 
 
-def write(folder):
+def write(folder, clockwise=False):
     """The source as published: each package beside its atlas."""
-    main, parts, atlas, shared = packages()
+    main, parts, atlas, shared = packages(clockwise=clockwise)
     home = folder / "res/ui"
     home.mkdir(parents=True)
     (home / "Sample.bin").write_bytes(main)
