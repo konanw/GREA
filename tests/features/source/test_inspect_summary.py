@@ -17,11 +17,14 @@ def test_the_words_of_the_exporter_are_passed_on(tmp_path):
     assert _provider_error(tmp_path / "export.json") is None
 
 
-def test_a_document_of_no_stage_is_answered_with_those_that_are(tmp_path):
+def test_the_file_list_is_answered_with_the_name_of_the_manifest(tmp_path):
+    from argparse import Namespace
+
     import pytest
 
-    from grea.recovery.io import stage_bytes
+    from grea.features.source.recovery import _normalize
 
-    (tmp_path / "manifest.json").write_text('{"files": [{"path": "source-manifest.json", "bytes": 2}]}')
-    with pytest.raises(Exception, match="source-manifest.json"):
-        stage_bytes(tmp_path / "manifest.json")
+    for name in ("manifest.json", "source-manifest.json"):
+        (tmp_path / name).write_text("{}")
+    with pytest.raises(Exception, match="pass source-manifest.json"):
+        _normalize(Namespace(manifest=tmp_path / "manifest.json", out=tmp_path / "out"), usage_parser=None)

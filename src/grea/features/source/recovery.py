@@ -1408,6 +1408,10 @@ def _normalize_parameters(sub):
 
 @actions.handle("normalize")
 def _normalize(args, *, usage_parser):
+    if Path(args.manifest).name == "manifest.json" and (Path(args.manifest).parent / "source-manifest.json").is_file():
+        from grea.recovery.sources.compiled import fail
+
+        fail("SOURCE_MANIFEST", str(args.manifest), "This is the list of files of the folder; pass source-manifest.json beside it")
     result = normalize(args.manifest, args.out)
     return (
         dict(
