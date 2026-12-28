@@ -30,10 +30,10 @@ _HANDOFF_TEXT = f"""# Editable Unity6 initial handoff
 
 Start with Analysis/Tasks/initial-handoff.json, full-resource-handoff.json, full-input-disposition.json and code-evidence-handoff.json.
 Every frozen original source file and acquired texture has retained byte/hash evidence; unused textures remain raw inputs. Retained archives, schema copies and metadata declarations are not extra native assets.
-Assets contains the one whole-pool AssetRipper export, signed-format source media and only proven nonempty schema C# fields. SourceRecovery retains original packages/code, all typed resource shards and named metadata declaration drafts; no method body is claimed implemented.
+Assets contains what the prepared candidate held: the native resources that the ledger counts, signed-format source media and only proven nonempty schema C# fields. SourceRecovery retains original packages/code, all typed resource shards and named metadata declaration drafts; no method body is claimed implemented.
 Large source Font.m_FontData and AssetBundle.m_PreloadTable may use UnityArrayChunks descriptors. All sealed chunks are under Analysis/Evidence/typed-data/ beside the typed JSON; preserve this complete closure. Ordinary references list inline PPtrs, while streamed table references must be read from their ordered, endian-tagged chunks. The typed document records parseLimits and parseUsage. These are development evidence, not a Player interpreter.
 Exact source container paths map only to unique exported asset paths/GUIDs; unresolved mappings/references are explicit. Do not reuse by first matching name. Sprite localIDs/importer/Editor compilation and save/reload have not run for this candidate.
-Original HTTP404 texture objects were quarantined from derived provider inputs, leaving original references unresolved; no placeholder pixels were fabricated. Source containers remain unchanged.
+Texture inputs that could not be had, for example after HTTP 404, are named in all-texture-inputs.json; references to them stay unresolved and no placeholder pixels were fabricated. Source containers remain unchanged.
 Runtime numeric configuration must use UTF-8 JSON as the sole editable source and be parsed at runtime. Raw binary/config evidence is retained; implement typed loaders without silent fallback before gameplay acceptance.
 Open in Unity {UNITY_EDITOR} for development; this is an initial recovery project with missing dependency/field/runtime work. Editor, Player, visuals and gameplay remain separate unrun gates.
 """

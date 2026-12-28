@@ -40,6 +40,11 @@ def editor_namespace(project: Path) -> str | None:
     return match.group(1) if match else None
 
 
+def _editor(editor):
+    if not Path(editor).is_file():  # Before anything in the candidate is written
+        fail("UNITY_EDITOR_MISSING", str(editor), "Name the executable of the supported Unity Editor")
+
+
 def install(project: Path) -> tuple[Path, str]:
     """Write the editor step next to the importer, in the importer's namespace. Returns (path, executeMethod)."""
     from importlib.resources import files
@@ -62,6 +67,7 @@ def link(project, plan, editor, out, dry_run=False, pass_='references'):
         fail("RUNTIME_REFERENCES_PLAN_MISSING", str(plan), "Pass the export plan.json the project was imported from")
     if out.exists():
         fail("RUNTIME_REFERENCES_OUTPUT_EXISTS", str(out), "Choose a new output directory")
+    _editor(editor)
     out.mkdir(parents=True)
     _, method = install(project)
     receipt_path = out / "receipt.json"

@@ -143,7 +143,8 @@ class Browser:
     def _attach(self, port_file, deadline):
         while time.monotonic() < deadline:
             if self.process.poll() is not None:
-                raise BrowserError(f"The browser ended at startup with code {self.process.returncode}")
+                raise BrowserError(f"The browser {self.process.args[0]} ended at startup with code {self.process.returncode}. "
+                                   "Inside of a sandbox it often may not start; run the command outside of it")
             try:
                 lines = port_file.read_text(encoding="utf-8").splitlines()
             except (FileNotFoundError, PermissionError):
