@@ -115,8 +115,8 @@ def printed_result(operation):
         except SystemExit as error:
             code = error.code if isinstance(error.code, int) else int(error.code is not None)
             diagnostic = error.code if isinstance(error.code, str) else ""
-        except (OSError, ValueError, RuntimeError) as error:
-            code, diagnostic = 2, str(error)
+        except (OSError, ValueError, RuntimeError, KeyError) as error:
+            code, diagnostic = 2, said(error)
         output.seek(0)
         body = output.read()
     try:

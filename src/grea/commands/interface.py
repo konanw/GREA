@@ -14,6 +14,7 @@ from .catalog import commands
 from grea.contracts.command import nonfinite, parameters
 from grea.features.catalog import MODULES
 from grea.features.common_commands import COMMON
+from grea.kernel.errors import said
 
 
 def inventory(module=None, action=None):
@@ -247,8 +248,8 @@ def run_command(module, action, raw, request_file=None):
             code = error.code if isinstance(error.code, int) else int(error.code is not None)
             if isinstance(error.code, str):
                 errors.write(error.code)
-        except (OSError, ValueError, RuntimeError, GreaError) as error:
-            errors.write(str(error))
+        except (OSError, ValueError, RuntimeError, KeyError, GreaError) as error:
+            errors.write(said(error))
             code = 2
             if isinstance(error, GreaError):
                 structured_error = error.as_dict()

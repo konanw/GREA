@@ -120,5 +120,5 @@ def main(argv=None):
  try:
   if a.cmd=='snapshot':return snapshot(a.project,a.output)
   plan(a.backup,a.package,a.output);return 0
- except (OSError,ValueError,KeyError,tarfile.TarError) as e:p.error(str(e))
+ except tarfile.TarError as e:raise ValueError('The package archive cannot be read: '+str(e)) from e
 if __name__=='__main__':raise SystemExit(main())

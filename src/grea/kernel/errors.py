@@ -5,6 +5,7 @@ module-level kernel helpers; recovery binds the same helpers to ``ParseError``.
 Extracted from the original recovery tool; MIT notice in licenses/RECOVERY-ORIGIN-MIT.txt.
 """
 import math
+from pathlib import Path
 
 
 class DevelopmentError(ValueError):
@@ -21,7 +22,13 @@ class DevelopmentError(ValueError):
 
 def said(error):
     """The words of an error; the key that a KeyError holds says nothing by itself."""
-    return f"The input has no {error.args[0]!r}" if type(error) is KeyError and len(error.args) == 1 else str(error)
+    if type(error) is not KeyError or len(error.args) != 1:
+        return str(error)
+    trace = error.__traceback__
+    while trace and trace.tb_next:
+        trace = trace.tb_next
+    place = f" ({Path(trace.tb_frame.f_code.co_filename).name}:{trace.tb_lineno})" if trace else ""  # In case the fault is ours
+    return f"The input has no {error.args[0]!r}{place}"
 
 
 def fail(code, location, message, status=None):
