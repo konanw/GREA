@@ -15,6 +15,10 @@ class NativeLayoutPatchTests(unittest.TestCase):
     def spec(self,**kwargs):
         row=dict(sourceId='grid',startAxis=0,constraint=0,affectedByScale=False,resize=1,cellSize=[40,40],enabled=True,horizontalDirection=0,verticalDirection=1,padding=[0,10,0,10],spacingXY=[20,20])
         return dict(row,**kwargs)
+    def test_the_numbers_are_those_of_the_plan(self):
+        from grea.recovery.editor.native_layout_patch import _counts
+        plan=dict(targets=[dict(aggregate=False,cases=[1]),dict(aggregate=False,cases=[1,2]),dict(aggregate=True,cases=[1,2,3])])
+        self.assertEqual(_counts(plan),dict(sourcePrefabs=2,targets=3,componentSlots=6))
     def test_uniform_cells_choose_unity_grid_without_source_arrangement(self):
         row=classify(self.spec(),dict(size=[500,300]),[dict(size=[100,100]),dict(size=[100,100])])
         self.assertEqual(row['mode'],'unity-content-grid');self.assertEqual(row['cellSize'],[100,100]);self.assertTrue(row['fitVertical'])

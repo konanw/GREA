@@ -19,6 +19,11 @@ class DevelopmentError(ValueError):
                     retry='new_plan_after_resolving_precondition' if self.status=='blocked' else 'inspect_transaction_before_retry')
 
 
+def said(error):
+    """The words of an error; the key that a KeyError holds says nothing by itself."""
+    return f"The input has no {error.args[0]!r}" if type(error) is KeyError and len(error.args) == 1 else str(error)
+
+
 def fail(code, location, message, status=None):
     raise DevelopmentError(code, location, message,status)
 

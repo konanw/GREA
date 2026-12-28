@@ -1,4 +1,5 @@
 import json
+import re
 import shutil
 from pathlib import Path
 
@@ -37,6 +38,9 @@ def test_retired_seed_actions_explain_their_replacement():
     with pytest.raises(DevelopmentError) as caught:
         development._server(type("A", (), {"action": "compose-plan"})())
     assert caught.value.code == "SERVER_ACTION_RETIRED" and "grea server stack" in str(caught.value)
+    from grea.commands.catalog import commands
+    flags = commands()["server", "stack"].parser._option_string_actions
+    assert all(flag in flags for flag in re.findall(r"--[a-z-]+", server_go.RETIRED["compose-plan"]))
 
 
 @pytest.mark.skipif(shutil.which("go") is None, reason="needs the Go toolchain")

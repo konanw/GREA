@@ -641,8 +641,8 @@ def _receiver(tokens, index):
 
 
 def _initial(tokens, source, first, target_text, evaluator):
-    """Values assigned to the target in the same statement group just before the chain: `<t>.scale = v,` or
-    `<t>.setScale(v)` / `<t>.setPosition(v)` / `<t>.opacity = v`."""
+    """Values given to the target right before the chain, in the same statement or in statements of their own:
+    `<t>.scale = v,` or `<t>.opacity = v;` or `<t>.setScale(v)` / `<t>.setPosition(v)`."""
     initial, resolved = {}, {}
     k = first - 1
     boundary = first
@@ -652,8 +652,16 @@ def _initial(tokens, source, first, target_text, evaluator):
     if not target_text:
         return initial
     target = tokenize(target_text)
+    words = [t.text for t in target]
+    while boundary > 1 and tokens[boundary - 1].kind == 'punct' and tokens[boundary - 1].text == ';':
+        start = boundary - 1  # The statement before: it counts only when it begins with the target
+        while start > 0 and not (tokens[start - 1].kind == 'punct' and tokens[start - 1].text in (';', '{', '}')):
+            start -= 1
+        if [t.text for t in tokens[start:start + len(target)]] != words or tokens[start + len(target)].text != '.':
+            break
+        boundary = start
     for k in range(boundary, first):
-        if [t.text for t in tokens[k:k + len(target)]] != [t.text for t in target]:
+        if [t.text for t in tokens[k:k + len(target)]] != words:
             continue
         rest = k + len(target)
         if rest + 2 >= first or tokens[rest].text != '.':

@@ -51,8 +51,8 @@ def _resource(a):
         return dict(status="ok", **inspect_image(a.input))
     if a.action == "image-produce":
         return produce_image(a.input, a.out, load(read(a.policy)), a.expected_source)
-    step = validate_step(load(read(a.spec)))
-    return dict(status="ok", step=step, paths=declared_paths(a.project, step), native="not_run")
+    document = load(read(a.spec))  # declared_paths checks the step as it was written, not the prepared one
+    return dict(status="ok", step=validate_step(document), paths=declared_paths(a.project, document), native="not_run")
 
 
 @actions.declare("references")
