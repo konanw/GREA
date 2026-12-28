@@ -4,7 +4,7 @@ English | [简体中文](../../专题/骨骼动画和特效.md)
 
 The windows are converted, the pictures are there and the texts are right. But when you play, it does not feel the same. The sparks of a merge look tired, a character turns the long way round, and windows have lost the little bounce when they open.
 
-Animations and effects are the last part of a conversion, and the hardest to call finished. This topic is about why they are difficult, which can be converted exactly and which only approximately, and how to compare them without being fooled. The examples are Tide Toys, the sample game in this repository (its third phase), and test data we made ourselves.
+Animations and effects are the last part of a conversion, and the hardest to call finished. This topic is about why they are difficult, which can be converted exactly and which only approximately, and how to compare them without being fooled. The examples are [Tide Toys](https://github.com/konanw/GREA/tree/v2.9.0/examples/tide-toys), a sample game of ours (its third phase; the source is kept in version 2.9.0), and test data we made ourselves.
 
 ## Three kinds, three levels of difficulty
 
@@ -49,7 +49,7 @@ Even easier to miss are **animations in code**. A window that pops up or a coin 
 
 ## Particles: converted, but not right
 
-In Tide Toys a handful of sand flies up when you scrape sand away. The effect is [`Grains.prefab`](../../../examples/tide-toys/Project/assets/common/pieces/Grains.prefab). After converting it with GREA, the Unity project contains this effect, with its number, lifetime and speed filled in. The report says that the parameters were not compared one by one.
+In Tide Toys a handful of sand flies up when you scrape sand away. The effect is [`Grains.prefab`](https://github.com/konanw/GREA/blob/v2.9.0/examples/tide-toys/Project/assets/common/pieces/Grains.prefab). After converting it with GREA, the Unity project contains this effect, with its number, lifetime and speed filled in. The report says that the parameters were not compared one by one.
 
 So we compared them. With the values stored in the Prefab, the original engine and the converted project in Unity each played it 30 times, and we recorded how far the grains had spread on average, in pixels:
 

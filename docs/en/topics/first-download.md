@@ -4,7 +4,7 @@ English | [简体中文](../../专题/小游戏首包和加载.md)
 
 A mini-game is not installed. Players tap it and want to play. That also means they can leave at any moment. With ten more seconds of progress bar, some of them never see your game.
 
-This topic is about three things: what has to be downloaded first, what can come later, and how to measure the real waiting time. The examples are Tide Toys, the Cocos mini-game in this repository (its third phase), and Firefly Ferry, made with Unity.
+This topic is about three things: what has to be downloaded first, what can come later, and how to measure the real waiting time. The examples are two sample games of ours: [Tide Toys](https://github.com/konanw/GREA/tree/v2.9.0/examples/tide-toys), made with Cocos (its third phase; the source is kept in version 2.9.0), and Firefly Ferry, made with Unity.
 
 ## Know the limits first
 
@@ -117,4 +117,4 @@ The target should be stricter than the platform's limit to leave room for later.
 
 - Everything about building, size and the start check: [Build a web version and check it](../guide.md#build-a-web-version-and-check-it)
 - How to split assets into bundles: [Updating content without a new package](content-updates.md#how-to-split-it-into-bundles)
-- How areas become bundles that load on entering: [Tide Toys](../../../examples/tide-toys/README.md#代码在哪里) (Chinese)
+- How areas become bundles that load on entering: [Tide Toys](https://github.com/konanw/GREA/blob/v2.9.0/examples/tide-toys/README.md#代码在哪里) (Chinese)

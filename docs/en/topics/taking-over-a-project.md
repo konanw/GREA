@@ -26,7 +26,7 @@ With a package you get statistics in a few seconds, without reading code:
 uv run grea workflow analyze --source GAME.apk --output outputs/analysis
 ```
 
-These are the results for the two sample games of this repository (for Tide Toys, the release web version of its third phase):
+These are the results for two sample games of ours (for [Tide Toys](https://github.com/konanw/GREA/tree/v2.9.0/examples/tide-toys), the release web version of its third phase; its source is kept in version 2.9.0):
 
 | | Firefly Ferry | Tide Toys |
 | --- | --- | --- |

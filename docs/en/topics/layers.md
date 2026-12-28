@@ -63,7 +63,7 @@ Assets/Game/Scripts/Gameplay/GameSession.cs(6,13): error CS0234: The type or nam
 
 No reviewer has to point it out, and nobody has to be the strict one. Whoever writes it knows within seconds.
 
-Languages without assemblies can do something similar. Tide Toys is written in TypeScript and has no such mechanism, so an automatic test fails when a file in `core` or `app` refers to the engine.
+Languages without assemblies can do something similar. [Tide Toys](https://github.com/konanw/GREA/tree/v2.9.0/examples/tide-toys), another sample game of ours, is written in TypeScript and has no such mechanism, so an automatic test fails when a file in `core` or `app` refers to the engine.
 
 ## What you get for it
 

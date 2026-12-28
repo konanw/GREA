@@ -758,16 +758,16 @@ Open `index.html` in the output directory. A pair with a missing file or a recor
 
 ## Check the sounds
 
-A sound that is fine once can be unbearable every second. Start with the files: the command finds those that ring like a bell, are too loud, too quiet, clipped, empty or too long, or begin or end with a click. This uses the toy shop game that comes with the repository:
+A sound that is fine once can be unbearable every second. Start with the files: the command finds those that ring like a bell, are too loud, too quiet, clipped, empty or too long, or begin or end with a click. This uses Firefly Ferry, the sample game in this repository:
 
 ```sh
-uv run grea qa sound-check --sounds examples/tide-toys/Project/assets/common/sounds --output outputs/sounds
+uv run grea qa sound-check --sounds examples/firefly-ferry/Project/Assets/Game/Content/Audio --output outputs/sounds
 ```
 
 The built-in limits are only examples. Write down in your own rules which files are music, which sounds you listened to and want to keep, and how loud is too loud. The format is [`sound-rules.schema.json`](../../schemas/sound-rules.schema.json):
 
 ```sh
-uv run grea qa sound-check --sounds examples/tide-toys/Project/assets/common/sounds --rules examples/qa/sound-rules.json --output outputs/sounds-with-rules
+uv run grea qa sound-check --sounds examples/firefly-ferry/Project/Assets/Game/Content/Audio --rules examples/qa/sound-rules.json --output outputs/sounds-with-rules
 ```
 
 Then check a recording of the game. A test Player that runs with `GREA_AUDIO_TRACE=<directory>` writes down when each sound starts. Give that folder to the same command with `--trace <directory>` to find sounds that start too often in a minute, come in a row or overlap. Sounds that are heard all the time are held to stricter limits and come first.

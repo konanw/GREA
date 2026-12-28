@@ -4,7 +4,7 @@ English | [简体中文](../../专题/用模拟调难度.md)
 
 Level ten is too hard, so lower the health of its enemies a little. How much? Most teams change the number, play it twice, and commit when it feels right. But designers know their own game by heart, and two games say nothing about probability. By the time players report back, weeks have passed.
 
-If the rules of a battle can run without the picture, a computer needs about a millisecond for a battle of a hundred seconds. Change a number, and a few seconds later you know what it did to the win rate. This topic explains how, and how far to trust the result. The examples are Firefly Ferry and Tide Toys, the two sample games in this repository.
+If the rules of a battle can run without the picture, a computer needs about a millisecond for a battle of a hundred seconds. Change a number, and a few seconds later you know what it did to the win rate. This topic explains how, and how far to trust the result. The examples are Firefly Ferry, the sample game in this repository, and [Tide Toys](https://github.com/konanw/GREA/tree/v2.9.0/examples/tide-toys), whose source is kept in version 2.9.0.
 
 ## The condition: rules that do not know the picture
 
@@ -89,7 +89,7 @@ Three things are plain. The game can be finished without paying. Upgrades are ne
 
 ## Games without battles
 
-Tide Toys is about merging and running a shop. Nobody loses, so the worry is pace: does a player go for a long time without completing an order?
+Tide Toys is about merging and running a shop. Nobody loses, so the worry is pace: does a player go for a long time without completing an order? Run this in the source of version 2.9.0:
 
 ```sh
 node examples/tide-toys/campaign.mjs
