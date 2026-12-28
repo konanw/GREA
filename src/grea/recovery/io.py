@@ -74,7 +74,10 @@ def stage_bytes(path):
     limit=UNITY_INSTRUCTION if path.name=='plan.json' else STAGE_DOCUMENT
     manifest=load(read(path.parent/'manifest.json',max_bytes=limit),max_nodes=GENERATED_DOCUMENT_NODES)
     entry=next((f for f in manifest.get('files',[]) if f['path']==path.name),{})
-    if not entry or entry.get('bytes',0)>limit:fail('STAGE_DOCUMENT_BUDGET',str(path),'Missing or oversized generated document')
+    if not entry:
+        listed=', '.join(f['path'] for f in manifest.get('files',[])[:8]) or 'nothing'
+        fail('STAGE_DOCUMENT_BUDGET',str(path),'The manifest.json beside it does not list this document; it lists '+listed)
+    if entry.get('bytes',0)>limit:fail('STAGE_DOCUMENT_BUDGET',str(path),'The generated document is larger than '+str(limit)+' bytes')
     raw=read(path,max_bytes=limit)
     if entry.get('sha256')!=sha(raw) or entry.get('bytes')!=len(raw):
         fail('STAGE_DOCUMENT_CHANGED',str(path),'Document differs from its owning stage manifest')

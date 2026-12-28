@@ -1390,7 +1390,7 @@ def _catalog(args, *, usage_parser):
     return (
         dict(
             status=result["status"],
-            assets=result.get("counts", {}).get("assets", len(result.get("assets", []))),
+            assets=len(result["selection"]),
             spriteFrames=_sprite_frames(result),
             diagnostics=len(result["diagnostics"]),
             report=str(args.out) + "/manifest.json",
